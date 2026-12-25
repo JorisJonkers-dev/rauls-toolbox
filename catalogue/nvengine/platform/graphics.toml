@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "platform.graphics"
+title = "Graphics systems"
+origin = "ours"
+notes = "How the set is tested, its numbers, its order and its sources: docs/research/engine-map-world-2026-12-24.md. A row that is deferred is not part of the first usable version."
+
+[[item]]
+id = "system_choice"
+title = "Starts on Vulkan, Direct3D 12 or Metal, as the computer offers"
+status = "partial"
+notes = "Original: draws through Direct3D 9 [documented] specs/dds/texture-formats.md C1. wgpu: covers all three. Built: an example and a test draw through what the computer offers. Missing: a program that starts a game and draws it. Needs: platform.features.native_builds."
+evidence = ["engine/crates/nvengine-render-wgpu/tests/picture.rs"]
+
+[[item]]
+id = "clear_refusal"
+title = "Says what is missing when the graphics card cannot run the game"
+status = "missing"
+notes = "Needs: platform.graphics.system_choice, platform.features.launch_plan."
+
+[[item]]
+id = "ready_shaders"
+title = "Prepares shaders before they are needed"
+status = "missing"
+notes = "Needs: platform.graphics.system_choice, rendering.materials.colour_and_shape_maps."
+
+[[item]]
+id = "switch_programs"
+title = "Lets the player switch to another program and back"
+status = "missing"
+notes = "Original: with one setting of a fix plugin, switching away in full screen breaks the game [documented] Modding Linked performance guide. Needs: platform.graphics.system_choice, rendering.settings.display."
+
+[[item]]
+id = "no_card_needed"
+title = "Runs the world without a graphics card, for tests and servers"
+status = "implemented"
+notes = "Ours: the rules never touch the picture [documented] docs/design/engine-side.md. Built: the rules, the scene and its digest. Needs: platform.frame.steady_speed."
+evidence = ["engine/crates/nvengine-systest/tests/headless.rs#fn the_engine_wiring_runs_a_few_updates_headless", "crates/nvsim-game/tests/replay.rs#fn a_replay_gives_the_committed_hashes", "engine/crates/nvengine-render/src/digest.rs#fn a_scene_has_the_same_digest_on_every_machine"]
+
+[[item]]
+id = "driver_reset"
+title = "Carries on after the graphics driver was reset"
+status = "deferred"
+reason = "Later: a clean stop with a crash report is enough to start with."
+notes = "Bevy: can recover from a lost device since 0.19 [documented] Bevy 0.19 notes. Needs: platform.graphics.system_choice."
+
+[[item]]
+id = "card_choice"
+title = "Lets the player choose between two graphics cards"
+status = "deferred"
+reason = "Later: the faster card is chosen until then."
+notes = "Needs: platform.graphics.system_choice, rendering.settings.display."

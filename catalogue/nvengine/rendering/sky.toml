@@ -1,0 +1,89 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "rendering.sky"
+title = "Sky and weather"
+origin = "original"
+notes = "How the set is tested, its numbers, its order and its sources: docs/research/engine-map-rendering-2026-12-24.md. A row that is deferred is not part of the first usable version."
+
+[[item]]
+id = "sky_colours"
+title = "Colours the sky by the weather and the time of day"
+aliases = ["rendering.features.sky_weather"]
+status = "missing"
+notes = "Original: a weather gives ten kinds of colour, among them the upper and lower sky and the horizon, each for sunrise, day, sunset, night, noon and midnight [documented] GECK Wiki, GetWeatherRGBColor. RTX: sky and haze follow the clock and the weather, with own settings for the add-ons [documented] New Vegas RTX README and releases. Needs: Foundations: weather and climate records."
+
+[[item]]
+id = "sun_and_moon"
+title = "Moves the sun and the moon across the sky by the clock"
+status = "missing"
+notes = "Original: a climate gives the hours of sunrise and sunset, which moons there are and how long a phase lasts [documented] GECK Wiki, GetClimateTraitNumeric. NUMOS: draws moon phases [documented] NUMOS README. Needs: rendering.sky.sky_colours."
+
+[[item]]
+id = "stars"
+title = "Shows the stars at night"
+status = "missing"
+notes = "Original: a weather gives a colour for the stars [documented] GECK Wiki, GetWeatherRGBColor. NUMOS: draws stars and the Milky Way [documented] NUMOS README. Needs: rendering.sky.sky_colours."
+
+[[item]]
+id = "clouds"
+title = "Moves layers of clouds at the speed that the weather sets"
+status = "missing"
+notes = "Original: there are four layers, each with a texture, a colour and a speed [documented] GECK Wiki, GetWeatherTexture and GetWeatherTraitNumeric. RTX: draws volumetric clouds; the 1.3.0 presets made them 12 to 30 percent cheaper [documented] press article, see the note. Needs: rendering.sky.sky_colours."
+
+[[item]]
+id = "weather_choice"
+title = "Chooses the weather from the climate and the region, with their odds"
+status = "missing"
+notes = "Original: a climate lists weathers with a chance, and a region can bring its own with a priority [documented] GECK Wiki, GetClimateNthWeatherChance and GetRegionWeatherPriority. Ours: the simulation chooses, so that every machine sees the same weather. Needs: world_streaming.worlds.regions."
+
+[[item]]
+id = "weather_change"
+title = "Blends from one weather to the next"
+status = "missing"
+notes = "Original: a weather gives the speed of the change [documented] GECK Wiki, GetWeatherTraitNumeric. Needs: rendering.sky.weather_choice."
+
+[[item]]
+id = "weather_by_script"
+title = "Lets a script set the climate and read the weather"
+status = "missing"
+notes = "Original: [documented] GECK Wiki, ForceClimate and GetCurrentWeather. Needs: rendering.sky.weather_choice, the Scripting and extenders capability."
+
+[[item]]
+id = "rain_and_snow"
+title = "Lets rain, snow and dust fall when the weather brings them"
+status = "missing"
+notes = "Original: a weather names a model for what falls and when it fades in and out [documented] GECK Wiki, GetWeatherPrecipitationModel and GetWeatherTraitNumeric; the rain was flat and looked wrong when looking up or down [documented] Viva New Vegas, visuals, on 3D Rain. Needs: rendering.sky.weather_change, rendering.effects.particles."
+
+[[item]]
+id = "distance_fog"
+title = "Thickens the fog with distance, for day and for night"
+status = "missing"
+notes = "Original: a weather gives a near and a far distance and a power for day and night; a room has its own fog and a distance where drawing ends [documented] GECK Wiki, GetWeatherTraitNumeric and GetInteriorLightingTraitNumeric. RTX: open desert is hazier and rooms stay clear [documented] New Vegas RTX releases. Needs: rendering.sky.sky_colours, rendering.lighting.room_light."
+
+[[item]]
+id = "sun_glare"
+title = "Shows glare when the player looks toward the sun"
+status = "missing"
+notes = "Original: a weather sets its strength [documented] GECK Wiki, GetWeatherTraitNumeric; its texture was lost after the player visited a cell [documented] specs/original-faults/engine-bugs-jip-jg-ttw.md C30. Needs: rendering.sky.sun_and_moon, physics.queries.first_hit."
+
+[[item]]
+id = "lightning"
+title = "Flashes lightning in a storm"
+status = "deferred"
+reason = "Later: a storm is readable without it."
+notes = "Original: a weather gives a frequency, a fade and a colour [documented] GECK Wiki, GetWeatherTraitNumeric. NUMOS: draws lightning in clouds [documented] NUMOS README. Needs: rendering.sky.weather_change."
+
+[[item]]
+id = "rain_shelter"
+title = "Keeps rain out from under a roof"
+status = "deferred"
+reason = "Later: depends on the answer to the observation."
+notes = "Original: that the original does this is [hypothesis], settled by standing under a roof in the rain. Needs: rendering.sky.rain_and_snow, physics.queries.first_hit."
+
+[[item]]
+id = "modern_sky"
+title = "Draws a physically based sky with volumetric clouds as an option"
+status = "deferred"
+reason = "Later: our own sky comes first (docs/PLAN.md, decision 50)."
+origin = "ours"
+notes = "NUMOS: a model with cloud shadows, haze and weather presets, on Vulkan only [documented] NUMOS README. Bevy: has a physically based atmosphere without weather or clouds of a game [documented] Bevy 0.16 and 0.18 notes. Needs: rendering.sky.sky_colours, rendering.sky.weather_change."

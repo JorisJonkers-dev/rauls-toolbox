@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "physics.triggers"
+title = "Triggers"
+origin = "original"
+notes = "How the set is tested, its numbers, its order and its sources: docs/research/engine-map-world-2026-12-24.md. A row that is deferred is not part of the first usable version."
+
+[[item]]
+id = "enter_and_leave"
+title = "Notices who enters, stays in and leaves a trigger"
+status = "missing"
+notes = "Original: one block runs in every frame while something touches the trigger, another once for each body that enters, one body per frame and none lost [documented] GECK Wiki, OnTrigger and OnTriggerEnter. Rapier: has sensors [documented] Rapier documentation. Ours: per step and not per frame. Needs: physics.collision.solid_world, the Scripting and extenders capability."
+
+[[item]]
+id = "boxes_and_balls"
+title = "Uses boxes and balls of any size as triggers"
+status = "missing"
+notes = "Original: an author can stretch them along each side [documented] GECK Wiki, Creating Primitives. Needs: physics.triggers.enter_and_leave."
+
+[[item]]
+id = "only_who_counts"
+title = "Answers only to the actors or shots that a trigger asks for"
+status = "missing"
+notes = "Original: [documented] GECK Wiki, Creating Primitives. Needs: physics.triggers.enter_and_leave, physics.collision.layers."
+
+[[item]]
+id = "fast_bodies"
+title = "Notices a body that passes through a thin trigger in one step"
+status = "deferred"
+reason = "Later: shots are swept already; it matters for fast bodies only."
+origin = "ours"
+notes = "Original: [hypothesis] that the original misses some; settled by shots through triggers of falling depth. Needs: physics.triggers.enter_and_leave."

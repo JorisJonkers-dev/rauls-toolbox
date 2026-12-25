@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "platform.work"
+title = "Background work and memory"
+origin = "ours"
+notes = "How the set is tested, its numbers, its order and its sources: docs/research/engine-map-world-2026-12-24.md. A row that is deferred is not part of the first usable version."
+
+[[item]]
+id = "background_jobs"
+title = "Runs loading work beside the game within a time limit for each frame"
+aliases = ["platform.features.job_scheduling"]
+status = "partial"
+notes = "Original: makes little use of a processor with many cores [documented] Modding Linked performance guide. Built: models and textures are read, and saves written, away from the thread that draws. Missing: the time limit for each frame. Needs: platform.frame.steady_speed."
+evidence = ["engine/crates/nvengine-assets/src/loader.rs#fn a_file_is_read_away_from_the_thread_that_draws", "engine/crates/nvengine-loop/src/saves/tests.rs#fn the_game_goes_on_while_the_save_of_a_tick_is_written"]
+
+[[item]]
+id = "same_on_any_number_of_cores"
+title = "Gives the same result on two cores and on sixteen"
+status = "missing"
+notes = "Rapier: gives the same result on several threads when its strict mode is on [documented] Rapier documentation. Ours: jobs hand in their results at one point of the step. Needs: platform.work.background_jobs."
+
+[[item]]
+id = "memory_budget"
+title = "Stays within its memory on a long walk through the world"
+status = "missing"
+notes = "Original: running out of memory is one of the four failures that a crash guard catches [documented] specs/original-faults/crash-guard.md C4. Needs: platform.work.background_jobs, world_streaming.loading.cells_around_the_player."
+
+[[item]]
+id = "card_memory"
+title = "Lowers the detail of textures before the graphics card is full"
+status = "missing"
+notes = "Original: large texture mods are free until the card is full, and then the game becomes very slow [documented] Modding Linked performance guide. Needs: platform.work.memory_budget, rendering.materials.colour_and_shape_maps."
+
+[[item]]
+id = "many_mod_files"
+title = "Opens the files of as many mods as a player has"
+status = "partial"
+notes = "Original: at most 512 files can be open, and each plugin takes 3 or 4 [documented] specs/original-faults/file-handle-limit.md C3 and C4. Built: 300 plugins are read in one check. Missing: a test with as many archives. Needs: Foundations: archives and file layers."
+evidence = ["engine/crates/nvengine/tests/plugins.rs#fn three_hundred_plugins_are_read"]

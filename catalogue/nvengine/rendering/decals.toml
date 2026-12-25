@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "rendering.decals"
+title = "Marks on surfaces"
+origin = "original"
+notes = "How the set is tested, its numbers, its order and its sources: docs/research/engine-map-rendering-2026-12-24.md. A row that is deferred is not part of the first usable version."
+
+[[item]]
+id = "impact_marks"
+title = "Leaves bullet holes and scorch marks on what was hit"
+status = "missing"
+notes = "Original: size, depth, shine and direction come from the impact data of the weapon and the material [documented] GECK Wiki, GetImpactDataTrait. Bevy: has marks that are cast as boxes, and marks as flat shapes [documented] Bevy 0.16 notes. Needs: rendering.effects.impacts."
+
+[[item]]
+id = "marks_in_models"
+title = "Draws posters, dirt and stains of a model without flicker"
+status = "missing"
+notes = "Original: a flag marks shapes that lie flat on another one [documented] NifTools nif.xml. Needs: rendering.materials.transparency."
+
+[[item]]
+id = "mark_limit"
+title = "Removes the oldest marks when there are too many"
+status = "missing"
+notes = "Original: a slider limits blood marks and does not change bullet holes [documented] NVIDIA tweak guide, Decal Cap; which mark goes first is [hypothesis], settled by filling a wall with marks. Needs: rendering.decals.impact_marks."
+
+[[item]]
+id = "blood"
+title = "Leaves blood on walls and floors"
+status = "deferred"
+reason = "Later: a fight is readable without it."
+notes = "Original: blood is thrown along rays when a limb is lost [documented] GECK Wiki, ITR_OnSprayDecal; its shader made coloured flashes on some systems [documented] Viva New Vegas, bugfix, on Blood Decal Flashing Fix. Needs: rendering.decals.impact_marks, physics.queries.first_hit."
+
+[[item]]
+id = "marks_on_moving_things"
+title = "Keeps marks in place on bodies and doors that move"
+status = "deferred"
+reason = "Later: marks on still surfaces come first."
+notes = "Original: the marks of blows do not follow the body that was hit [documented] specs/tweaks/settings-audio-visual-1.md C44. Needs: rendering.decals.impact_marks, rendering.scene.skinned_meshes."

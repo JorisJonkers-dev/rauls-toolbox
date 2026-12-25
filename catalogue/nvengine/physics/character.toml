@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "physics.character"
+title = "Movement of the player and of actors"
+origin = "original"
+notes = "How the set is tested, its numbers, its order and its sources: docs/research/engine-map-world-2026-12-24.md. A row that is deferred is not part of the first usable version."
+
+[[item]]
+id = "walking"
+title = "Walks, runs and sneaks at the speed of the character"
+aliases = ["physics.features.character_movement"]
+status = "missing"
+notes = "Original: the speed is a value of the actor [hypothesis] general knowledge of the game; settled by timing a walk over a marked distance for several values. Rapier: has a character controller without weight and turning; pushing things is left to the caller [documented] Rapier documentation. Needs: physics.collision.solid_world, physics.collision.land, the Gameplay capability."
+
+[[item]]
+id = "steps_and_slopes"
+title = "Climbs steps and slopes up to the limit of the original"
+status = "missing"
+notes = "Original: 47 degrees is the steepest slope [documented] specs/tweaks/settings-movement.md C26; the highest step is [hypothesis], settled by a row of boxes of growing height. Rapier: has a steepest slope, steps and a snap to the ground [documented] Rapier documentation. Needs: physics.character.walking."
+
+[[item]]
+id = "jump_and_fall"
+title = "Jumps, falls and lands with the height and time of the original"
+status = "missing"
+notes = "Original: scripts can read how long a fall has lasted [documented] GECK Wiki, GetFallTimeElapsed; a fall hurts from a height that a game setting gives [documented] specs/tweaks/settings-movement.md C30, and a world can spare everyone but the player from it [documented] GECK Wiki, GetWorldspaceFlag; the player could land on a ledge that is not there [documented] specs/original-faults/engine-bugs-tweaks-gameplay.md C38. Height and gravity are [hypothesis], settled by timing jumps. Needs: physics.character.walking."
+
+[[item]]
+id = "swimming"
+title = "Swims and dives in water"
+status = "missing"
+notes = "Original: a script can read how much of a body is under water, and above 0.875 the player dives [documented] GECK Wiki, GetWaterImmersionPerc. Needs: physics.character.walking, world_streaming.worlds.cell_settings."
+
+[[item]]
+id = "sneak_height"
+title = "Fits under low openings while sneaking"
+status = "missing"
+notes = "Original: [hypothesis]; settled by a row of openings of falling height. Needs: physics.character.walking."
+
+[[item]]
+id = "camera_out_of_walls"
+title = "Keeps the third-person camera out of walls"
+status = "missing"
+notes = "Original: a kind of collision exists for the camera [documented] NifTools nif.xml. Needs: physics.queries.first_hit, physics.collision.layers."
+
+[[item]]
+id = "same_at_any_rate"
+title = "Moves the same way at every frame rate"
+status = "missing"
+origin = "ours"
+notes = "Original: physics misbehaves above 60 frames a second [documented] specs/original-faults/timing-and-stutter.md C3. Ours: movement is part of the fixed step of the rules. Needs: platform.frame.steady_speed."
+
+[[item]]
+id = "stays_on_the_ground"
+title = "Keeps feet on the ground when walking down slopes and stairs"
+status = "deferred"
+reason = "Later: a change of the original feel, so it is an option."
+origin = "ours"
+notes = "Original: actors are launched forward [documented] specs/tweaks/settings-movement.md C33. Rapier: can snap to the ground. Needs: physics.character.steps_and_slopes."
+
+[[item]]
+id = "pushing"
+title = "Pushes loose objects and other people aside"
+status = "deferred"
+reason = "Later: walking past them is enough to start with."
+notes = "Original: [hypothesis]; settled by walking into cans, crates and a companion. Rapier: leaves this to the caller. Needs: physics.bodies.loose_objects, physics.character.walking."

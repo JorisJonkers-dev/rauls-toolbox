@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "rendering.settings"
+title = "Graphics settings"
+origin = "original"
+notes = "How the set is tested, its numbers, its order and its sources: docs/research/engine-map-rendering-2026-12-24.md. A row that is deferred is not part of the first usable version."
+
+[[item]]
+id = "additions_off"
+title = "Starts with every graphics addition switched off"
+aliases = ["rendering.features.graphics_settings"]
+status = "missing"
+origin = "ours"
+notes = "Ours: the original look is the reference that tests compare with [documented] docs/PLAN.md 8.7."
+
+[[item]]
+id = "display"
+title = "Changes the resolution, the window mode and vertical sync while playing"
+status = "missing"
+origin = "ours"
+notes = "Original: vertical sync stayed on whatever the player chose [documented] NVIDIA tweak guide, Vertical Sync. Ours: what the player chooses counts. Needs: platform.graphics.system_choice."
+
+[[item]]
+id = "wide_screens"
+title = "Shows the right shape and field of view on every screen"
+status = "missing"
+notes = "Original: a wrong aspect ratio stretches the picture [documented] NVIDIA tweak guide, Aspect Ratio; how the field of view follows a wide screen is [hypothesis], settled by a room of known size on two screen shapes. Needs: rendering.settings.display."
+
+[[item]]
+id = "presets"
+title = "Offers presets from low to ultra and keeps single changes"
+status = "missing"
+notes = "Original: [documented] NVIDIA tweak guide, Detail. RTX: five presets, and an automatic choice that never goes above medium [documented] press article, see the note. Needs: rendering.settings.additions_off."
+
+[[item]]
+id = "draw_distances"
+title = "Lets the player set how far objects, people, items, grass and lamps are drawn"
+status = "missing"
+notes = "Original: one slider for each [documented] NVIDIA tweak guide, fade sliders. Needs: rendering.scene.view_culling."
+
+[[item]]
+id = "sharp_edges"
+title = "Smooths edges and keeps slanted textures sharp"
+status = "missing"
+notes = "Original: 2, 4 or 8 samples and up to 15 steps for textures, with a choice for see-through surfaces [documented] NVIDIA tweak guide. RTX: switches the smoothing of the game off [documented] New Vegas RTX README. Bevy: has several kinds [documented] Bevy documentation. Needs: rendering.scene.frame_drawing."
+
+[[item]]
+id = "scaled_picture"
+title = "Draws at a lower resolution and scales the picture up"
+status = "deferred"
+reason = "Later: needs motion of every object in the picture."
+origin = "ours"
+notes = "Bevy: DLSS on RTX cards under Windows and Linux [documented] Bevy 0.17 notes. Needs: rendering.settings.sharp_edges."

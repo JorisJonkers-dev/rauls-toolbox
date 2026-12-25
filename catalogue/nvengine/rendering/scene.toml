@@ -1,0 +1,102 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "rendering.scene"
+title = "Scene and visibility"
+origin = "original"
+notes = "How the set is tested, its numbers, its order and its sources: docs/research/engine-map-rendering-2026-12-24.md. A row that is deferred is not part of the first usable version."
+
+[[item]]
+id = "frame_drawing"
+title = "Draws the world, frame after frame, as the game rules left it"
+aliases = ["rendering.features.frame_drawing"]
+status = "partial"
+notes = "Original: the processor and not the graphics card holds a frame up, and many objects cost much [documented] Modding Linked performance guide. RTX: the world goes to the path tracer as objects, bones and lights and not as draw calls [documented] New Vegas RTX README. Built: a made-up world is drawn in every frame from the state of the rules, into a window or into memory. Missing: a game that starts, and people, land and sky in the picture. Needs: platform.graphics.system_choice, platform.frame.steady_speed."
+evidence = ["engine/crates/nvengine-render-wgpu/tests/picture.rs#fn what_moved", "engine/crates/nvengine-render/src/tests.rs#fn a_moved_reference_changes_the_digest_of_the_frame"]
+
+[[item]]
+id = "static_meshes"
+title = "Draws placed objects with their models and textures"
+aliases = ["rendering.features.static_meshes"]
+status = "partial"
+notes = "Original: models hold shapes, each with a shader kind and a texture set [documented] NifTools nif.xml. RTX: statics, land and plants are all traced [documented] New Vegas RTX README. Built: models from an archive with their colour texture, at their place. Missing: the turn and the size of an object, the other textures, and kinds of object with more than one model. Needs: world_streaming.worlds.object_placement, Foundations: meshes and textures."
+evidence = ["engine/crates/nvengine-render-wgpu/tests/picture.rs#fn each_thing"]
+
+[[item]]
+id = "skinned_meshes"
+title = "Draws people and creatures with bodies and clothes that follow their bones"
+status = "missing"
+notes = "Original: a shape can be marked as bent by bones [documented] NifTools nif.xml. RTX: sends actors with their bones [documented] New Vegas RTX README. Needs: rendering.scene.static_meshes, the Animation capability (poses)."
+
+[[item]]
+id = "first_person_view"
+title = "Draws the player's hands and weapon in front of the world"
+status = "missing"
+notes = "Original: the weapon shook while aiming, because numbers lost precision, and had wrong shine and no muzzle light [documented] Viva New Vegas, bugfix, on Viewmodel Shake Fix and Viewmodel Shading Fix. Needs: rendering.scene.skinned_meshes."
+
+[[item]]
+id = "missing_assets"
+title = "Shows a stand-in for a missing model or texture and names what is missing"
+status = "implemented"
+origin = "ours"
+notes = "Original: what the original shows is [hypothesis]; settled by placing an object whose model does not exist. Ours: a stand-in and one line in the run log [documented] docs/design/engine-side.md. Built: a magenta cube for a model, magenta and black squares for a texture, and a line with the file, its mod and the reason. Needs: rendering.scene.static_meshes, platform.features.run_log."
+evidence = ["engine/crates/nvengine-render-wgpu/tests/picture.rs#fn missing_model", "engine/crates/nvengine-assets/src/loader.rs#fn a_model_that_is_missing_or_damaged_is_a_cube_and_one_without_its_texture_is_there", "engine/crates/nvengine-assets/src/report.rs#fn a_refused_file_is_logged_with_its_mod_archive_and_reason"]
+
+[[item]]
+id = "view_culling"
+title = "Skips what the camera does not look at"
+status = "missing"
+notes = "Original: each object is tested against the view [documented] GECK Wiki, Occlusion Culling. RTX: a traced picture also needs what stands behind the camera, for shadows and mirrors [hypothesis]. Needs: rendering.scene.frame_drawing."
+
+[[item]]
+id = "rooms_and_portals"
+title = "Draws only the rooms that can be seen through open portals"
+status = "missing"
+notes = "Original: a level's author places rooms and portals; a room without a visible portal is not drawn, and a portal can open to the outside [documented] GECK Wiki, Occlusion Culling and Bethsoft Tutorial Optimization. Needs: rendering.scene.view_culling."
+
+[[item]]
+id = "group_culling"
+title = "Hides a whole group of objects when the box around it is hidden"
+status = "missing"
+notes = "Original: such boxes never move, and a box is tested as one object [documented] GECK Wiki, Occlusion Culling. Needs: rendering.scene.view_culling."
+
+[[item]]
+id = "occlusion_planes"
+title = "Hides what stands behind a plane that a level's author placed"
+status = "missing"
+notes = "Original: every box is tested against every plane in each frame [documented] GECK Wiki, Occlusion Culling. Needs: rendering.scene.group_culling."
+
+[[item]]
+id = "transparent_order"
+title = "Draws glass, smoke and leaves in an order that looks right"
+status = "missing"
+notes = "Original: some see-through effects broke with transparency smoothing [documented] Viva New Vegas, bugfix, on Fallout Alpha Rendering Tweaks. Needs: rendering.materials.transparency."
+
+[[item]]
+id = "large_coordinates"
+title = "Draws without shaking at the far edge of a large world"
+status = "missing"
+origin = "ours"
+notes = "Original: the held weapon shook, because numbers lost precision [documented] Viva New Vegas, bugfix, on Viewmodel Shake Fix; that this grows with the distance from the middle of the world is [hypothesis], settled by filming the same scene in two far corners. Ours: positions are drawn relative to the camera. Needs: rendering.scene.frame_drawing."
+
+[[item]]
+id = "automatic_occlusion"
+title = "Skips objects behind other objects without help from the level's author"
+status = "deferred"
+reason = "Later: the planes and rooms of the game's own levels come first; this one helps crowded mod lists."
+origin = "ours"
+notes = "Original: only placed planes and rooms hide objects [documented] GECK Wiki, Occlusion Culling. Bevy: has this as an experiment that can hide too much [documented] Bevy 0.16 notes. Needs: rendering.scene.view_culling."
+
+[[item]]
+id = "local_map_picture"
+title = "Draws the area from above for the local map"
+status = "deferred"
+reason = "Later: the Pip-Boy has to exist first."
+notes = "Original: shapes can be marked as shown in, or hidden from, the local map [documented] NifTools nif.xml. Needs: rendering.scene.frame_drawing, the UI and menus capability."
+
+[[item]]
+id = "working_scopes"
+title = "Shows a second, magnified view inside a scope"
+status = "deferred"
+reason = "Later: the overlay of the original is enough to aim."
+origin = "ours"
+notes = "Original: a scope is a flat overlay; a mod adds real scopes [documented] Wasteland Survival Guide, changelog of 2024, on B42 Optics. RTX: scopes are traced [documented] New Vegas RTX README. Needs: rendering.scene.first_person_view."

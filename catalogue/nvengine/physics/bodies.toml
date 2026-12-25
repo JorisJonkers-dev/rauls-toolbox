@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "physics.bodies"
+title = "Loose objects"
+origin = "original"
+notes = "How the set is tested, its numbers, its order and its sources: docs/research/engine-map-world-2026-12-24.md. A row that is deferred is not part of the first usable version."
+
+[[item]]
+id = "loose_objects"
+title = "Drops, slides and stacks loose objects by their weight"
+aliases = ["physics.features.physics_bodies"]
+status = "missing"
+notes = "Original: a shape has a mass in kilograms, friction, damping and bounce, and a mass of 0 cannot move [documented] GECK Wiki, GetCollisionObjProperty. Rapier: has all of these. Needs: physics.collision.solid_world."
+
+[[item]]
+id = "rest_until_touched"
+title = "Leaves objects where their author put them until something touches them"
+status = "missing"
+notes = "Original: movable things such as mines jumped to the middle of the world when a cell two steps away was loaded for the first time [documented] specs/original-faults/engine-bugs-open.md C23; whether shelves settle on load is [hypothesis], settled by comparing positions right after loading and a minute later. Rapier: bodies at rest cost nearly nothing [hypothesis]; settled by our own bench. Needs: physics.bodies.loose_objects, world_streaming.changes.changed_objects."
+
+[[item]]
+id = "grab_and_carry"
+title = "Carries an object in front of the player and lets it go"
+status = "missing"
+notes = "Original: [documented] GECK Wiki, IsGrabbable and OnPlayerGrab; a jump drops it [documented] specs/tweaks/settings-world-1.md C27. Needs: physics.bodies.loose_objects, physics.queries.crosshair_pick."
+
+[[item]]
+id = "pushed_by_force"
+title = "Pushes objects with shots, blows and explosions"
+status = "missing"
+notes = "Original: a projectile has an impact force and an explosion a force [documented] GECK Wiki, GetProjectileTraitNumeric and GetExplosionTraitNumeric. Needs: physics.bodies.loose_objects, physics.projectiles.explosions."
+
+[[item]]
+id = "bounce"
+title = "Lets objects bounce as their surface says"
+status = "deferred"
+reason = "Later: the values are there, but levels were made without bounce, so it starts off."
+origin = "ours"
+notes = "Original: bounce has almost no effect; Fallout 3 does it right [documented] specs/original-faults/engine-bugs-open.md C22. Needs: physics.bodies.loose_objects."
+
+[[item]]
+id = "break_in_stages"
+title = "Breaks objects in stages as they take damage"
+status = "deferred"
+reason = "Later: needs damage from the Gameplay capability."
+notes = "Original: each stage has a share of health, a model, debris and an explosion [documented] GECK Wiki, GetNthDestructionStageTrait and GetNthDestructionStageDebris. Needs: physics.projectiles.flying_shots, physics.projectiles.explosions, world_streaming.changes.changed_objects, the Gameplay capability."
+
+[[item]]
+id = "hanging_things"
+title = "Swings signs, lamps and chains on their joints"
+status = "deferred"
+reason = "Later: looks only."
+notes = "Original: models can hold joints with a priority [documented] NifTools nif.xml. Rapier: has fixed, ball, hinge and sliding joints with limits and motors [documented] Rapier documentation. Needs: physics.bodies.loose_objects."
+
+[[item]]
+id = "floating"
+title = "Floats light objects on water"
+status = "deferred"
+reason = "Later: depends on the answer to the observation."
+notes = "Original: [hypothesis]; settled by dropping a wooden and a metal object. Needs: physics.bodies.loose_objects, world_streaming.worlds.cell_settings."

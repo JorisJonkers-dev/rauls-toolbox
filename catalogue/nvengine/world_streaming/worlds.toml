@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "world_streaming.worlds"
+title = "Worlds and cells"
+origin = "original"
+notes = "How the set is tested, its numbers, its order and its sources: docs/research/engine-map-world-2026-12-24.md. A row that is deferred is not part of the first usable version."
+
+[[item]]
+id = "world_cells"
+title = "Builds the playable world from its worlds and cells"
+aliases = ["world_streaming.features.world_cells"]
+status = "missing"
+notes = "Original: the outdoors is a grid of cells of 4096 by 4096 units, and a room or a building is a cell of its own [documented] GECK Wiki, GetExteriorCellState and OnLoad. Needs: Foundations: plugins (cells and worlds)."
+
+[[item]]
+id = "object_placement"
+title = "Places each object at its position, turn and size"
+aliases = ["world_streaming.features.object_placement"]
+status = "partial"
+notes = "Original: a placed object has a scale of its own [documented] fopdoc, REFR; the order in which the three turns are applied is [hypothesis], settled by one test object turned around two axes. Built: the position. Missing: the turn and the size. Needs: world_streaming.worlds.world_cells."
+evidence = ["crates/nvsim-world/src/forms/reference.rs#fn a_record_becomes_a_reference_with_its_position", "engine/crates/nvengine-render-wgpu/tests/picture.rs#fn each_thing"]
+
+[[item]]
+id = "mod_changes_combined"
+title = "Shows the winning version of each object when several mods change a cell"
+status = "partial"
+notes = "Original: a later plugin replaces a record as a whole [hypothesis] general knowledge of the load order; settled by two plugins that change the same object, one its size and the later one its place. Ours: the winner comes from the shared load-order code, the same that Raul shows. Built: the winning record of each object and each placed reference. Missing: cells, which are not read yet. Needs: world_streaming.worlds.object_placement, Foundations: load order."
+evidence = ["crates/nvsim-core/src/form/table/tests.rs#fn a_form_is_made_from_the_winning_record", "crates/nvsim-world/src/forms/object.rs#fn the_last_plugin_that_changes_an_object_says_what_its_model_is"]
+
+[[item]]
+id = "persistent_objects"
+title = "Keeps persistent objects present wherever the player is"
+status = "missing"
+notes = "Original: one cell of each world holds them [documented] GECK Wiki, GetWorldspacePersistentCell. Needs: world_streaming.worlds.object_placement."
+
+[[item]]
+id = "cell_settings"
+title = "Gives each cell its water, light, weather, music and echo"
+status = "missing"
+notes = "Original: a cell can name water and its height, a light template, a climate, an image space, music, an acoustic space and its regions [documented] fopdoc, CELL; a room can be marked to behave like the outdoors [documented] GECK Wiki, GetCellFlag. Needs: world_streaming.worlds.world_cells."
+
+[[item]]
+id = "parent_worlds"
+title = "Lets a small world use the land, water, map and climate of a larger one"
+status = "missing"
+notes = "Original: a world names its parent, and a flag for each kind of data says that the parent's is used [documented] fopdoc, WRLD, and GECK Wiki, GetWorldspaceParentWorldspace. Needs: world_streaming.worlds.world_cells."
+
+[[item]]
+id = "load_doors"
+title = "Takes the player through a door to the place behind it"
+status = "missing"
+notes = "Original: a door names the door on the other side with a position and a turn [documented] fopdoc, REFR, and GECK Wiki, GetTeleportCell. Needs: world_streaming.worlds.object_placement, world_streaming.loading.jump_to_a_place."
+
+[[item]]
+id = "linked_visibility"
+title = "Shows and hides objects together with the object they depend on"
+status = "missing"
+notes = "Original: an object can follow another one or do the opposite of it, and a flag lets it appear at once [documented] record layout REFR, and GECK Wiki, SetEnableParent. Needs: world_streaming.worlds.object_placement."
+
+[[item]]
+id = "regions"
+title = "Knows which regions a place lies in"
+status = "missing"
+notes = "Original: a cell lists its regions, and a region brings weather and a name on the map [documented] fopdoc, CELL, and GECK Wiki, GetPlayerRegions and GetRegionMapName. Needs: world_streaming.worlds.world_cells."
+
+[[item]]
+id = "edge_of_the_world"
+title = "Stops the player at the edge of the playable world"
+status = "missing"
+notes = "Original: a world gives the corners of its usable cells [documented] fopdoc, WRLD; flying past the edge with collision off puts the player back [documented] specs/original-faults/engine-bugs-tweaks-menus.md C39. Needs: world_streaming.worlds.world_cells, physics.character.walking."
+
+[[item]]
+id = "very_large_worlds"
+title = "Runs worlds of mods that are larger than any world of the game"
+status = "deferred"
+reason = "Later: no mod world of that size is in the first test lists."
+origin = "ours"
+notes = "Original: movable things misbehave past the bounds of the physics world [documented] specs/original-faults/engine-bugs-open.md C20. Ours: cells are numbered with whole numbers, and positions count from the cell. Needs: rendering.scene.large_coordinates, physics.collision.same_everywhere."

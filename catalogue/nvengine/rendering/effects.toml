@@ -1,0 +1,86 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "rendering.effects"
+title = "Particles and effects"
+origin = "original"
+notes = "How the set is tested, its numbers, its order and its sources: docs/research/engine-map-rendering-2026-12-24.md. A row that is deferred is not part of the first usable version."
+
+[[item]]
+id = "particles"
+title = "Plays smoke, fire, dust and sparks from the models that hold them"
+aliases = ["rendering.features.effects"]
+status = "missing"
+notes = "Original: models hold particle systems with emitters, colours over time and strips [documented] NifTools nif.xml. RTX: particles are traced [documented] New Vegas RTX README. Needs: rendering.scene.static_meshes, rendering.materials.transparency."
+
+[[item]]
+id = "glowing_shapes"
+title = "Draws unlit, glowing shapes such as light beams and halos"
+status = "missing"
+notes = "Original: a shader kind without lighting fades by the angle of view [documented] NifTools nif.xml. Needs: rendering.materials.transparency."
+
+[[item]]
+id = "shots"
+title = "Draws muzzle flashes, tracers, beams and flames"
+status = "missing"
+notes = "Original: a projectile has a kind, a chance of a tracer and a muzzle flash [documented] GECK Wiki, GetProjectileTraitNumeric; a shot that hits at once is drawn only in V.A.T.S. unless a function changes that [documented] GECK Wiki, SetForceDrawHitscanProjectiles; beams stay on the muzzle while the shooter turns [documented] specs/tweaks/settings-audio-visual-1.md C34. Needs: rendering.effects.particles, physics.projectiles.instant_hits, physics.projectiles.flying_shots."
+
+[[item]]
+id = "explosions"
+title = "Shows an explosion with its model, its light and a shake of the view"
+status = "missing"
+notes = "Original: the shake is scaled by a tweak [documented] specs/tweaks/settings-audio-visual-1.md C29. Needs: rendering.effects.particles, rendering.lighting.moving_lamps, physics.projectiles.explosions."
+
+[[item]]
+id = "impacts"
+title = "Throws dust, sparks or chips from the surface that was hit"
+status = "missing"
+notes = "Original: a set names one effect for each material that can be hit [documented] record layout IPDS, and each effect has a duration [documented] GECK Wiki, GetImpactDataTrait. Needs: rendering.effects.particles, physics.collision.surface_materials."
+
+[[item]]
+id = "water_splash"
+title = "Splashes where a shot meets water"
+status = "missing"
+notes = "Original: a slow shot left no mark on water even when one was set [documented] specs/original-faults/engine-bugs-open.md C27. Needs: rendering.effects.impacts, physics.projectiles.flying_shots."
+
+[[item]]
+id = "body_effects"
+title = "Covers a body with a glow or dissolves it"
+status = "missing"
+notes = "Original: an effect can give a body an edge glow, a texture that moves, particles and holes that grow [documented] GECK Wiki, GetEffectShaderTraitNumeric. Needs: rendering.scene.skinned_meshes, rendering.effects.particles."
+
+[[item]]
+id = "soft_particles"
+title = "Fades smoke where it touches a wall or the ground"
+status = "deferred"
+reason = "Later: an addition that starts off."
+origin = "ours"
+notes = "Original: shows a hard edge [documented] Viva New Vegas, visuals, on Vanilla Plus Particles. Needs: rendering.effects.particles."
+
+[[item]]
+id = "casings"
+title = "Throws casings out of a weapon"
+status = "deferred"
+reason = "Later: looks only."
+notes = "Original: in first person casings vanish almost at once [documented] specs/original-faults/engine-bugs-jip-jg-ttw.md C8. Needs: physics.bodies.loose_objects."
+
+[[item]]
+id = "gore"
+title = "Shows torn-off limbs, blood and what is left"
+status = "deferred"
+reason = "Later: a fight works without it."
+notes = "Original: a body has parts that can be torn off or burst, each with debris and marks [documented] fopdoc, BPTD, and GECK Wiki, DismemberLimb. Needs: physics.ragdoll.torn_limbs, rendering.decals.blood."
+
+[[item]]
+id = "attached_effects"
+title = "Adds small effects to the places that a model marks for them"
+status = "deferred"
+reason = "Later: looks only."
+notes = "Original: such an effect has a number, and a limit for all of its kind together [documented] record layout ADDN. Needs: rendering.effects.particles."
+
+[[item]]
+id = "effects_by_mods"
+title = "Lets a mod change the values of an effect as data"
+status = "deferred"
+reason = "Later: the effects of the game come first."
+origin = "ours"
+notes = "Ours: values and presets, no shaders of a mod [documented] docs/design/README.md, decision D40. Needs: rendering.effects.particles, the Modding interface capability."

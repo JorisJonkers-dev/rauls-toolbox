@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "physics.queries"
+title = "Questions about space"
+origin = "original"
+notes = "How the set is tested, its numbers, its order and its sources: docs/research/engine-map-world-2026-12-24.md. A row that is deferred is not part of the first usable version."
+
+[[item]]
+id = "first_hit"
+title = "Finds the first thing on a line or in the way of a shape"
+aliases = ["physics.features.spatial_queries"]
+status = "missing"
+notes = "Original: [documented] GECK Wiki, GetRayCastPos, GetRayCastRef and GetRayCastMaterial. Rapier: has queries for lines and shapes. Needs: physics.collision.layers, physics.collision.surface_materials."
+
+[[item]]
+id = "line_of_sight"
+title = "Tells whether one character can see another"
+status = "missing"
+notes = "Original: a kind of collision exists for it [documented] NifTools nif.xml; from which point to which is [hypothesis], settled by a wall with a gap that is moved up. OpenMW: can keep answers for some frames [documented] OpenMW documentation. Needs: physics.queries.first_hit."
+
+[[item]]
+id = "crosshair_pick"
+title = "Finds the object under the crosshair"
+status = "missing"
+notes = "Original: a kind of collision exists for picking items [documented] NifTools nif.xml; the reach is [hypothesis], settled by walking away from one item. Needs: physics.queries.first_hit."
+
+[[item]]
+id = "rays_for_scripts"
+title = "Lets a script ask what a ray meets, by kind"
+status = "deferred"
+reason = "Later: comes with the functions of the extenders."
+notes = "Original: it gets the point, the object and the material [documented] GECK Wiki, GetRayCastPos and following. Needs: physics.queries.first_hit, the Scripting and extenders capability."
+
+[[item]]
+id = "free_ground"
+title = "Finds free ground for something that has to appear there"
+status = "deferred"
+reason = "Later: placed objects come with a position."
+notes = "Original: a function moves an object down to the land [documented] GECK Wiki, MoveToTerrain. Needs: physics.queries.first_hit, physics.collision.land."

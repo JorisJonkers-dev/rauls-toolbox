@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "world_streaming.changes"
+title = "What stays changed"
+origin = "original"
+notes = "How the set is tested, its numbers, its order and its sources: docs/research/engine-map-world-2026-12-24.md. A row that is deferred is not part of the first usable version."
+
+[[item]]
+id = "changed_objects"
+title = "Keeps moved, taken and broken objects as the player left them"
+aliases = ["world_streaming.features.world_state"]
+status = "partial"
+notes = "Original: the game keeps the state of cells that were visited [documented] GECK Wiki, GetExteriorCellState; which changes it keeps is [hypothesis], settled by moving, taking and breaking one object each and coming back. Built: moved objects, also through a save. Missing: taken and broken objects, and cells that are let go of. Needs: world_streaming.worlds.object_placement, the Saves capability."
+evidence = ["engine/crates/nvengine-systest/tests/reference.rs#fn a_reference_is_loaded_moved_saved_and_loaded_again"]
+
+[[item]]
+id = "new_objects"
+title = "Keeps what the player dropped and what scripts created"
+status = "partial"
+notes = "Original: [hypothesis] general knowledge of the game; settled by dropping an item and coming back to its cell, once in the same session and once after a reload. Built: an object that a command placed is there again after a load. Missing: dropping by the player and creating by a script. Needs: world_streaming.changes.changed_objects."
+evidence = ["crates/nvsim-world/src/section.rs#fn a_reference_that_was_made_in_play_is_there_again_with_its_object"]
+
+[[item]]
+id = "shown_and_hidden"
+title = "Hides, shows or removes an object when a script asks"
+status = "missing"
+notes = "Original: an object can start disabled and can be marked as deleted [documented] GECK Wiki, GetReferenceFlag; most disabled objects have no 3D form [documented] GECK Wiki, OnLoad. Needs: world_streaming.worlds.object_placement, world_streaming.worlds.linked_visibility."
+
+[[item]]
+id = "places_that_reset"
+title = "Restores a place some days after the last visit"
+status = "missing"
+notes = "Original: a cell expires three days after the player last entered it, by a setting in hours, and is restored when it is loaded again [documented] GECK Wiki, OnReset and IsCellExpiredEx. Needs: world_streaming.changes.changed_objects."
+
+[[item]]
+id = "places_that_never_reset"
+title = "Never restores a place that is marked for it"
+status = "missing"
+notes = "Original: an encounter zone can say so, and ash piles in such places never go away [documented] specs/original-faults/engine-bugs-jip-jg-ttw.md C15. Needs: world_streaming.changes.places_that_reset."
+
+[[item]]
+id = "bounded_leftovers"
+title = "Removes bodies, casings and other leftovers after a while"
+status = "missing"
+notes = "Original: bodies and casings fade [hypothesis] general knowledge of the game; settled by counting bodies after a fight and after an hour. Needs: world_streaming.changes.changed_objects."
+
+[[item]]
+id = "reset_by_script"
+title = "Lets a script mark a room for restoring"
+status = "deferred"
+reason = "Later: comes with the functions of the extenders."
+notes = "Original: a function only marks the room; it is cleaned at the next visit [documented] GECK Wiki, ResetInteriorAlt. Needs: world_streaming.changes.places_that_reset, the Scripting and extenders capability."

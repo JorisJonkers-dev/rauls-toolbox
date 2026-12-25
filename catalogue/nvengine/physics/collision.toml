@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "physics.collision"
+title = "Collision"
+origin = "original"
+notes = "How the set is tested, its numbers, its order and its sources: docs/research/engine-map-world-2026-12-24.md. A row that is deferred is not part of the first usable version."
+
+[[item]]
+id = "solid_world"
+title = "Stops bodies at walls, floors and objects"
+aliases = ["physics.features.collision"]
+status = "missing"
+notes = "Original: models carry their own collision shapes, apart from what is drawn [documented] NifTools nif.xml. Rapier: has boxes, balls, capsules, convex shapes, triangle meshes, height fields and groups of shapes [documented] Rapier documentation. Bevy: has no physics. Needs: world_streaming.worlds.object_placement, Foundations: collision shapes."
+
+[[item]]
+id = "land"
+title = "Carries bodies on the land"
+status = "missing"
+notes = "Original: [hypothesis] that the drawn heights are also the solid ones; settled by comparing the ground height a script reads with the 33 by 33 heights. Rapier: has height fields. Needs: physics.collision.solid_world, Foundations: land records."
+
+[[item]]
+id = "layers"
+title = "Lets things meet or pass each other by their kind"
+status = "missing"
+notes = "Original: each shape has one of 44 kinds, such as static, clutter, trigger, water, invisible wall and line of sight [documented] NifTools nif.xml, and GECK Wiki, GetCollisionObjLayerType; which kinds meet which is [hypothesis], settled by a test room with one pair of kinds at a time. Rapier: has 32 groups for each collider, so 44 kinds need a table of our own. Needs: physics.collision.solid_world."
+
+[[item]]
+id = "surface_materials"
+title = "Knows what a surface is made of, for steps, shots and sound"
+status = "missing"
+notes = "Original: 32 materials, each also as a stairs and a platform form [documented] NifTools nif.xml, and GECK Wiki, GetGroundMaterial. Needs: physics.collision.solid_world."
+
+[[item]]
+id = "moving_solids"
+title = "Carries and blocks bodies with doors, lifts and platforms that move"
+status = "missing"
+notes = "Original: a shape can be moved by an animation, with no weight limit on what it pushes [documented] NifTools nif.xml. Needs: physics.collision.solid_world, the Animation capability."
+
+[[item]]
+id = "placed_walls"
+title = "Blocks the way with walls that an author placed and nobody sees"
+status = "missing"
+notes = "Original: an author can place boxes with a kind of collision [documented] fopdoc, REFR, and GECK Wiki, Creating Primitives. Needs: physics.collision.layers."
+
+[[item]]
+id = "same_everywhere"
+title = "Keeps walls solid out of view, while loading and far from the middle"
+status = "missing"
+origin = "ours"
+notes = "Original: actors and shots sometimes passed through walls out of view or while loading [documented] specs/original-faults/engine-bugs-open.md C21; movable things jumped past the bounds of the physics world [documented] the same file, C20. Needs: physics.collision.solid_world, world_streaming.loading.ground_first."
+
+[[item]]
+id = "walk_through_walls"
+title = "Lets a tester move through walls"
+status = "deferred"
+reason = "Later: a tool, not part of play."
+notes = "Original: with collision off, moving diagonally did not work [documented] specs/original-faults/engine-bugs-tweaks-gameplay.md C39. Needs: physics.character.walking, the Tools capability."

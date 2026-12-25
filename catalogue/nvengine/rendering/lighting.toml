@@ -1,0 +1,104 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "rendering.lighting"
+title = "Lighting"
+origin = "original"
+notes = "How the set is tested, its numbers, its order and its sources: docs/research/engine-map-rendering-2026-12-24.md. A row that is deferred is not part of the first usable version."
+
+[[item]]
+id = "sunlight"
+title = "Lights the outdoors with a sun that follows the clock"
+aliases = ["rendering.features.lighting"]
+status = "missing"
+notes = "Original: the weather gives a sunlight colour for six times of the day [documented] GECK Wiki, GetWeatherRGBColor. RTX: a traced sun with the size of the original one [documented] New Vegas RTX releases. Needs: rendering.sky.sky_colours."
+
+[[item]]
+id = "ambient_light"
+title = "Fills the shade with the ambient colour of the weather or the room"
+status = "missing"
+notes = "Original: [documented] GECK Wiki, GetWeatherRGBColor and GetInteriorLightingTraitNumeric. Needs: rendering.lighting.sunlight."
+
+[[item]]
+id = "room_light"
+title = "Lights a room from its own settings or from a shared template"
+status = "missing"
+notes = "Original: a room has an ambient colour, a directed light and fog, and so has a template [documented] GECK Wiki, GetInteriorLightingTraitNumeric and GetLightingTemplateTraitNumeric; a flag for each value says whether the template gives it [documented] record layout CELL. Needs: world_streaming.worlds.cell_settings."
+
+[[item]]
+id = "lamps"
+title = "Lights surfaces from lamps with a radius, a colour and a falloff"
+status = "missing"
+notes = "Original: [documented] GECK Wiki, GetLightTraitNumeric. RTX: lamps of the game become traced lights, and a lamp inside its fixture lights the room [documented] New Vegas RTX README and releases. Needs: rendering.materials.colour_and_shape_maps."
+
+[[item]]
+id = "many_lamps"
+title = "Keeps every lamp near a surface lit, without lights that switch off as others come close"
+status = "missing"
+origin = "ours"
+notes = "Original: each lamp on a piece of geometry about doubles its cost [documented] GECK Wiki, Bethsoft Tutorial Lighting; land took at most 3 lamps, and a mod raises that to 24 [documented] Viva New Vegas, bugfix, on Vanilla Plus Terrain. Bevy: sorts lamps by place on the graphics card, so that their number matters little [documented] Bevy 0.19 notes. Needs: rendering.lighting.lamps."
+
+[[item]]
+id = "spotlights"
+title = "Lights a cone in front of a spotlight"
+status = "missing"
+notes = "Original: a lamp can be a spotlight with an angle [documented] fopdoc, LIGH. Needs: rendering.lighting.lamps."
+
+[[item]]
+id = "flicker_and_pulse"
+title = "Makes lamps flicker and pulse, fast or slowly"
+status = "missing"
+notes = "Original: [documented] GECK Wiki, GetLightFlag. Needs: rendering.lighting.lamps."
+
+[[item]]
+id = "negative_lamps"
+title = "Darkens a place with a lamp that takes light away"
+status = "missing"
+notes = "Original: a lamp can be negative [documented] GECK Wiki, GetLightFlag. RTX: light cannot be negative in a path tracer, so this needs a rule of its own [hypothesis]. Needs: rendering.lighting.lamps."
+
+[[item]]
+id = "moving_lamps"
+title = "Lights the surroundings from muzzle flashes, shots and explosions"
+status = "missing"
+notes = "Original: lamps on shots and explosions did not shine [documented] specs/original-faults/engine-bugs-jip-jg-ttw.md C12; the light of a muzzle flash stayed in use after the shot [documented] Viva New Vegas, bugfix, on Muzzle Flash Light Fix. Needs: rendering.lighting.lamps, physics.projectiles.explosions."
+
+[[item]]
+id = "hand_light"
+title = "Lights the way with the Pip-Boy light"
+status = "missing"
+notes = "Original: the light stays or goes out when the player changes cell, depending on a tweak [documented] specs/tweaks/settings-world-1.md C4. Needs: rendering.lighting.lamps, the Gameplay capability."
+
+[[item]]
+id = "lamp_fade"
+title = "Fades distant lamps out without a jump"
+status = "missing"
+notes = "Original: a slider sets the distance [documented] NVIDIA tweak guide, Light Fade. Needs: rendering.lighting.lamps, rendering.settings.draw_distances."
+
+[[item]]
+id = "light_at_a_point"
+title = "Tells the game rules how much light falls on a person or a point"
+status = "missing"
+notes = "Original: scripts can ask for 0 to 100 at a point or on an actor [documented] GECK Wiki, GetLightAmountAtPoint and GetActorLightAmount; the value on actors, used for sneaking, is renewed every 3 seconds [documented] specs/tweaks/settings-world-2.md C5. Ours: the simulation computes it without a graphics card, so that it is the same on every machine. Needs: rendering.lighting.lamps, rendering.lighting.sunlight."
+
+[[item]]
+id = "moonlight"
+title = "Lets light at night come from the moon"
+status = "deferred"
+reason = "Later: a change of the original look, so it starts off."
+origin = "ours"
+notes = "Original: at night the light still came from where the sun is [documented] Viva New Vegas, visuals, on MoonlightNVSE. Needs: rendering.lighting.sunlight, rendering.sky.sun_and_moon."
+
+[[item]]
+id = "ambient_occlusion"
+title = "Darkens corners and gaps where little light reaches"
+status = "deferred"
+reason = "Later: an addition that starts off."
+origin = "ours"
+notes = "Bevy: has it in screen space [documented] Bevy documentation. Needs: rendering.lighting.ambient_light."
+
+[[item]]
+id = "light_shafts"
+title = "Shows shafts of light in dust and fog"
+status = "deferred"
+reason = "Later: an addition that starts off."
+origin = "ours"
+notes = "Bevy: has fog that catches light, for the sun, lamps and boxes of fog [documented] Bevy 0.14 and 0.15 notes. Needs: rendering.shadows.sun_shadows, rendering.sky.distance_fog."

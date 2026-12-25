@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "world_streaming.loading"
+title = "Loading around the player"
+origin = "original"
+notes = "How the set is tested, its numbers, its order and its sources: docs/research/engine-map-world-2026-12-24.md. A row that is deferred is not part of the first usable version."
+
+[[item]]
+id = "cells_around_the_player"
+title = "Loads the cells around the player and lets go of those behind"
+aliases = ["world_streaming.features.cell_streaming"]
+status = "missing"
+notes = "Original: a grid of five by five cells is loaded around the player, and a setting changes its size [documented] GECK Wiki, OnLoad and GetGridsToLoad. Needs: world_streaming.worlds.object_placement, platform.work.background_jobs."
+
+[[item]]
+id = "steady_while_loading"
+title = "Keeps the picture smooth while cells load"
+aliases = ["world_streaming.features.background_loading"]
+status = "missing"
+notes = "Original: loading models while playing makes the game stutter [documented] specs/original-faults/timing-and-stutter.md C6, and so do many load scripts at once [documented] GECK Wiki, OnLoad. OpenMW: prepares cells on one background thread and spends only spare frame time on them [documented] OpenMW documentation. Needs: world_streaming.loading.cells_around_the_player, platform.work.background_jobs, platform.work.memory_budget."
+
+[[item]]
+id = "jump_to_a_place"
+title = "Loads the place behind a door or after fast travel and says how far it is"
+status = "missing"
+notes = "Original: the player waits at a loading screen [hypothesis] general knowledge of the game; how long is settled by timing doors in the original. Needs: world_streaming.loading.cells_around_the_player."
+
+[[item]]
+id = "ground_first"
+title = "Holds the player and the actors until the ground under them is there"
+status = "missing"
+notes = "Original: actors and shots sometimes ignored walls while a cell was loading [documented] specs/original-faults/engine-bugs-open.md C21. Needs: world_streaming.loading.cells_around_the_player, physics.collision.land."
+
+[[item]]
+id = "load_events"
+title = "Tells scripts when an object appears"
+status = "missing"
+notes = "Original: a script block runs when the 3D form of an object loads; it does not run while the object is disabled or when its form is still in memory, and seems to run only once in a session [documented] GECK Wiki, OnLoad. Ours: the event comes from the rules and not from the picture, so it also works without a graphics card. Needs: world_streaming.loading.cells_around_the_player, the Scripting and extenders capability."
+
+[[item]]
+id = "broken_files"
+title = "Carries on when a cell, a model or a texture is broken, and names it"
+status = "partial"
+origin = "ours"
+notes = "Original: a model with a broken collision shape or particle system crashed the game [documented] specs/original-faults/engine-bugs-tweaks-crashes.md C9 and C12. Built: damaged models, textures, archives and records are left out and named. Missing: cells and their land. Needs: rendering.scene.missing_assets, platform.features.run_log."
+evidence = ["engine/crates/nvengine-assets/src/loader.rs#fn a_damaged_file_is_named_with_its_mod", "engine/crates/nvengine-assets/src/source.rs#fn a_damaged_archive_is_left_out_and_named_with_its_mod", "engine/crates/nvengine/tests/plugins.rs#fn a_damaged_record_is_named_with_its_plugin"]
+
+[[item]]
+id = "nearest_first"
+title = "Loads what is near and in front of the player first"
+status = "deferred"
+reason = "Later: the order matters only when loading is slower than walking."
+origin = "ours"
+notes = "Needs: world_streaming.loading.steady_while_loading."
+
+[[item]]
+id = "loading_ahead"
+title = "Loads ahead in the direction of travel and behind near doors"
+status = "deferred"
+reason = "Later: needs numbers from real play first."
+origin = "ours"
+notes = "OpenMW: looks one second ahead and prepares what is behind doors [documented] OpenMW documentation. Needs: world_streaming.loading.steady_while_loading."
+
+[[item]]
+id = "cell_buffer"
+title = "Keeps places that the player just left in memory"
+status = "deferred"
+reason = "Later: plain loading has to meet its time first."
+notes = "Original: rooms and outdoor cells stay in a buffer [documented] GECK Wiki, GetBufferedCells. OpenMW: keeps 12 to 20 cells [documented] OpenMW documentation. Needs: platform.work.memory_budget."
+
+[[item]]
+id = "larger_grid"
+title = "Lets the player load more cells around them"
+status = "deferred"
+reason = "Later: scripts and quests expect five by five."
+notes = "Original: a save made with a larger grid crashed a game with a smaller one [documented] specs/original-faults/engine-bugs-tweaks-crashes.md C2. Ours: the size is a setting, never a part of the save. Needs: world_streaming.loading.cells_around_the_player."
