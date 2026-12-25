@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: rauls-trusty-toolbox/raul-cli-legacy
-//! `raul run` for a build that links the engine: the game is a child of raul's own binary in the play mode
-//! (ADR-0016), not a separate engine program.
+//! How `raul-legacy run` starts and stops nv-rs. The plan and what goes before the start are in `run`.
 //!
-//! nvmod plans and prepares the run as it always did (the Staging tree, the Instance lock, the log header) and hands
-//! the start of the program to [`PlayLauncher`], which starts `raul --play-mode <DATA> [arguments]` instead of the
-//! program nvmod found. Only the full `raul` calls [`enable`]; the CLI-only build keeps the program nvmod finds.
+//! In a build that links the engine the game is a child of this binary in the play mode, not a separate program:
+//! [`PlayLauncher`] starts it with `--play-mode <DATA> [arguments]`. Such a build calls [`enable`]; every other build
+//! starts the program that `--viewer` names.
 
 use nvmod_plan::{LaunchSpec, Launcher, Running};
 use std::io::Write;
@@ -23,8 +22,7 @@ pub const STOP_FILE_NAME: &str = "play.stop";
 
 static ENABLED: AtomicBool = AtomicBool::new(false);
 
-/// Makes `raul run` start the game in the play mode of this binary. The full `raul` calls it at start when it links
-/// the engine.
+/// Makes `raul-legacy run` start the game in the play mode of this binary. A build that links the engine calls it.
 pub fn enable() {
     ENABLED.store(true, Ordering::SeqCst);
 }
@@ -50,13 +48,12 @@ pub fn request_stop(run_dir: &Path) -> std::io::Result<()> {
     std::fs::write(stop_file(run_dir), b"stop")
 }
 
-/// Starts the programs of `raul run` through raul's own runner (`raul-runner`), so the Toolbox does not use the
-/// launcher of nvmod-run: the game in the play mode (see [`PlayLauncher`]) and the person's other programs.
+/// Starts a program through the runner of Raul (`raul-runner`).
 #[derive(Debug, Default, Clone, Copy)]
 pub struct RaulLauncher;
 
-/// A program `raul run` started. When it is dropped without a wait (the game, which outlives the run) its exit is
-/// still collected, so the app that runs `raul run` in process sees the game end (#950).
+/// A program that was started. When it is dropped without a wait (the game, which outlives the run) its exit is still
+/// collected, so whoever runs this in process sees the game end.
 struct Child(Option<raul_runner::Started>);
 
 impl Running for Child {
@@ -91,8 +88,7 @@ impl Launcher for RaulLauncher {
     }
 }
 
-/// Starts raul's own binary in the play mode when nvmod asks for the viewer it was given; any other program is
-/// started as nvmod asked.
+/// Starts this binary in the play mode when it is the program of the plan; any other program is started as planned.
 pub struct PlayLauncher<'a> {
     exe: String,
     inner: &'a dyn Launcher,
@@ -118,12 +114,12 @@ impl Launcher for PlayLauncher<'_> {
         match raul_core::game_ini::sync_run_folder(&spec.working_dir) {
             Ok(raul_core::game_ini::Outcome::Changed(said)) => {
                 eprintln!(
-                    "raul: run: game settings for this Profile: {}",
+                    "raul-legacy run: game settings for this Profile: {}",
                     said.join(", ")
                 );
             }
             Ok(_) => {}
-            Err(why) => eprintln!("raul: run: the game settings could not be checked: {why}"),
+            Err(why) => eprintln!("raul-legacy run: the game settings could not be checked: {why}"),
         }
         let mut play = spec.clone();
         play.args.insert(0, PLAY_MODE_ARG.to_owned());
@@ -140,35 +136,6 @@ impl Launcher for PlayLauncher<'_> {
         );
         self.inner.start(&play, attached)
     }
-}
-
-/// Whether `args` (the words after `run`) start the game natively: no Proton and no program of the person's own.
-fn native_game(args: &[String]) -> bool {
-    let value_flags = ["--instance", "--profile", "--proton", "--viewer"];
-    let mut positional = None;
-    let mut skip = false;
-    for a in args.iter().take_while(|a| a.as_str() != "--") {
-        if skip {
-            skip = false;
-        } else if value_flags.contains(&a.as_str()) {
-            skip = true;
-        } else if !a.starts_with("--") && positional.is_none() {
-            positional = Some(a.as_str());
-        }
-    }
-    matches!(positional, Some("game" | "nv-rs"))
-        && !args.iter().any(|a| a == "--via-proton" || a == "--viewer")
-}
-
-/// The words after `run` with this binary named as the viewer, when the run is the native game.
-#[must_use]
-pub fn with_viewer(args: &[String], exe: &Path) -> Vec<String> {
-    if !native_game(args) {
-        return args.to_vec();
-    }
-    let mut out = vec!["--viewer".to_owned(), exe.to_string_lossy().into_owned()];
-    out.extend(args.iter().cloned());
-    out
 }
 
 /// What a plain person is told about how the game ended, by the exit code it left (the engine's documented
@@ -190,24 +157,18 @@ pub fn exit_words(code: i32, asked_stop: bool) -> Option<&'static str> {
     }
 }
 
-/// `raul run --stop --instance <dir> [--profile <name>] [--json]`: asks a running game to stop between two frames.
+/// `raul-legacy run --stop --instance <dir> [--profile <name>] [--json]`: asks a running game to stop between two frames.
 /// Without a profile every run folder of the Instance is asked, since only one game runs at a time.
 pub fn stop(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> u8 {
-    let value = |flag: &str| {
-        args.iter()
-            .position(|a| a == flag)
-            .and_then(|i| args.get(i + 1))
-            .cloned()
-    };
-    let Some(instance) = value("--instance") else {
+    let Some(instance) = value_of(args, "--instance") else {
         let _ = writeln!(
             err,
-            "usage: raul run --stop --instance <dir> [--profile <name>] [--json]"
+            "usage: raul-legacy run --stop --instance <dir> [--profile <name>] [--json]"
         );
         return crate::USAGE;
     };
-    let runs = Path::new(&instance).join("run");
-    let folders: Vec<PathBuf> = match value("--profile") {
+    let runs = Path::new(instance).join("run");
+    let folders: Vec<PathBuf> = match value_of(args, "--profile") {
         Some(profile) => vec![runs.join(profile)],
         None => std::fs::read_dir(&runs).map_or_else(
             |_| Vec::new(),
@@ -222,7 +183,7 @@ pub fn stop(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> u8 {
     let mut asked = Vec::new();
     for folder in folders.iter().filter(|f| f.is_dir()) {
         if let Err(e) = request_stop(folder) {
-            let _ = writeln!(err, "raul: run: the stop could not be asked for: {e}");
+            let _ = writeln!(err, "raul-legacy run: the stop could not be asked for: {e}");
             return crate::FAILED;
         }
         asked.push(folder.to_string_lossy().into_owned());
@@ -237,51 +198,44 @@ pub fn stop(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> u8 {
     crate::OK
 }
 
-/// `raul run ...` for a build without the engine, or a program of the person's own: nvmod plans and prepares the run,
-/// raul's runner starts the program. `args` is the command line with `run` first; `log` writes the run log as every
-/// nvmod command does.
-pub fn run_plain(args: &[String], log: bool, out: &mut dyn Write, err: &mut dyn Write) -> u8 {
-    if !log {
-        return nvmod_cli::run_with_launcher(&args[1..], out, err, &RaulLauncher);
+/// `raul-legacy run`: `args` are the words after `run`. In a build that links the engine ([`enable`]) the game is this
+/// binary in the play mode. `log` says whether the command leaves a run log.
+pub(crate) fn run(
+    args: &[String],
+    state: Option<&Path>,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> u8 {
+    if !enabled() {
+        return crate::run::run(args, None, &RaulLauncher, state, out, err);
     }
-    match nvmod_cli::begin_run_log(args) {
-        Ok((rest, session)) => {
-            let code = nvmod_cli::run_with_launcher(&rest[1..], out, err, &RaulLauncher);
-            session.finish(code);
-            code
-        }
-        Err(why) => {
-            let _ = writeln!(err, "nvmod: {why}");
-            crate::USAGE
-        }
-    }
-}
-
-/// `raul run ...` with the play mode: `rest` is the command line with `run` first.
-pub fn run(rest: &[String], out: &mut dyn Write, err: &mut dyn Write) -> u8 {
     let Ok(exe) = std::env::current_exe() else {
-        let _ = writeln!(err, "raul: run: this program's own path is not known");
+        let _ = writeln!(
+            err,
+            "raul-legacy run: the path of this program is not known"
+        );
         return crate::FAILED;
     };
-    let args = with_viewer(&rest[1..], &exe);
     let launcher = PlayLauncher::new(&exe, &RaulLauncher);
-    let code = nvmod_cli::run_with_launcher(&args, out, err, &launcher);
+    let code = crate::run::run(args, Some(exe.clone()), &launcher, state, out, err);
     if args.iter().any(|a| a == "--wait") {
-        let asked = args
-            .iter()
-            .position(|a| a == "--instance")
-            .and_then(|i| args.get(i + 1))
-            .is_some_and(|i| {
-                std::fs::read_dir(Path::new(i).join("run")).is_ok_and(|d| {
-                    d.filter_map(Result::ok)
-                        .any(|e| stop_file(&e.path()).exists())
-                })
-            });
+        let asked = value_of(args, "--instance").is_some_and(|instance| {
+            std::fs::read_dir(Path::new(instance).join("run")).is_ok_and(|folders| {
+                folders
+                    .filter_map(Result::ok)
+                    .any(|folder| stop_file(&folder.path()).exists())
+            })
+        });
         if let Some(words) = exit_words(i32::from(code), asked) {
-            let _ = writeln!(err, "raul: run: {words}");
+            let _ = writeln!(err, "raul-legacy run: {words}");
         }
     }
     code
+}
+
+fn value_of<'a>(args: &'a [String], flag: &str) -> Option<&'a str> {
+    let at = args.iter().position(|a| a == flag)?;
+    args.get(at + 1).map(String::as_str)
 }
 
 #[cfg(test)]
@@ -462,30 +416,8 @@ mod tests {
         std::fs::remove_dir_all(&inst).unwrap();
     }
 
-    #[test]
-    fn only_the_native_game_names_this_binary_as_the_viewer() {
-        let exe = Path::new("/opt/raul");
-        assert_eq!(
-            with_viewer(&words("game --instance /i"), exe),
-            words("--viewer /opt/raul game --instance /i")
-        );
-        assert_eq!(
-            with_viewer(&words("--instance /i nv-rs"), exe)[..2],
-            words("--viewer /opt/raul")[..]
-        );
-        for same in [
-            "game --instance /i --via-proton",
-            "game --instance /i --viewer /x/nv-viewer",
-            "LOOT --instance /i",
-            "/some/tool --instance /i",
-            "--instance game",
-        ] {
-            assert_eq!(with_viewer(&words(same), exe), words(same), "{same}");
-        }
-    }
-
-    /// #950: a game that `raul run` started and let go of must not stay a zombie of this process once it ends, or
-    /// "is it running" keeps answering yes for as long as the app lives.
+    /// A game that was started and let go of must not stay a zombie of this process once it ends, or "is it running"
+    /// keeps answering yes for as long as this process lives.
     #[cfg(unix)]
     #[test]
     fn a_program_let_go_of_is_collected_when_it_ends_so_it_no_longer_counts_as_running() {
@@ -500,7 +432,7 @@ mod tests {
         let running = RaulLauncher.start(&spec, false).unwrap();
         let pid = running.pid();
         assert_eq!(find_pid(&HostProcesses, pid), PidCheck::Running, "it runs");
-        drop(running); // `raul run` returns and lets go of the game.
+        drop(running); // The run returns and lets go of the game.
         let end = std::time::Instant::now() + std::time::Duration::from_secs(10);
         while find_pid(&HostProcesses, pid) != PidCheck::NotRunning {
             assert!(

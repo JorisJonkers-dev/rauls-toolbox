@@ -9,8 +9,7 @@ of view, subtitles, audio and mouse. Both change only the options they are given
 
 ## State
 
-Built in the new `raul` program. The older commands `raul-legacy display` and `raul-legacy game` stay until the two command
-lines merge. Two keys (`iAdapter`, `bBorderless`) are never written, because their meaning for this game is not confirmed
+Built. Two keys (`iAdapter`, `bBorderless`) are never written, because their meaning for this game is not confirmed
 (see Limits).
 
 ## How to use it
@@ -38,28 +37,12 @@ The options of `raul settings game set`:
 | `--volume` | 0 to 100 |
 | `--sensitivity` | 1 to 10, in steps of 0.1 |
 
-The older commands:
-
-```sh
-raul-legacy display show --instance ~/raul/inst --profile Default
-raul-legacy display set --resolution 1920x1080 --window windowed --vsync on --frame-rate 60 \
-  --instance ~/raul/inst --profile Default
-raul-legacy game show --instance ~/raul/inst --profile Default --json
-raul-legacy game set --values "$(cat settings.json)" --instance ~/raul/inst --profile Default   # the options to change; the others keep their value
-```
-
-| Old | New |
-| --- | --- |
-| `raul-legacy display show`, `set` | `raul settings display show`, `set` |
-| `--frame-rate unlimited` | `--frame-rate 0` |
-| `raul-legacy game show`, `set --values <json>` | `raul settings game show`, `set` with an option for each value |
-
 `--all-profiles` and `--profile` cannot be used together.
 
 ## What happens
 
 - The settings are in the Profile's run folder, `<instance>/run/<profile>`, in `Fallout.ini`, `FalloutPrefs.ini` and
-  `FalloutCustom.ini`. The old commands show a missing line as Raul's own default.
+  `FalloutCustom.ini`.
 - `raul settings ... set` shows each line that would change with its old and its new value, such as
   `FalloutPrefs.ini [Display] iSize W: 1920 -> 1280`, and asks first. It holds the lock of the Instance, so it does not
   run while the game does. An option that has the value already changes nothing.
@@ -76,8 +59,6 @@ raul-legacy game set --values "$(cat settings.json)" --instance ~/raul/inst --pr
   Profiles before it keep their new values, and the message says so.
 - A missing Profile or an Instance that cannot be opened is refused (exit 2). A usage error (no option, an unknown option,
   a size that is no size) exits 5; a failed write exits 4.
-- `raul-legacy game set` writes a line for every option: one that `--values` does not name gets the value that was read,
-  or Raul's own default when the files had no line for it.
 
 ## Limits and known faults
 
@@ -89,5 +70,5 @@ raul-legacy game set --values "$(cat settings.json)" --instance ~/raul/inst --pr
 ## Where it lives
 
 - Component page: [raul](../components/raul.md).
-- Crates: [`raul-core`](../../crates/raul-core/) (`display`, `game_settings`, `game_ini`), [`raul-jobs`](../../crates/raul-jobs/src/settings/) (`settings`), [`raul-cli-legacy`](../../crates/raul-cli-legacy/src/display.rs) (`display.rs`, `game.rs`).
-- Tests: unit tests of `raul-jobs` (`settings/game.rs`) and of `raul-core` (`game_settings/change.rs`); `crates/raul-cli-legacy/tests/display.rs` and `game.rs`.
+- Crates: [`raul-core`](../../crates/raul-core/) (`display`, `game_settings`, `game_ini`), [`raul-jobs`](../../crates/raul-jobs/src/settings/) (`settings`).
+- Tests: unit tests of `raul-jobs` (`settings/game.rs`) and of `raul-core` (`game_settings/change.rs`).

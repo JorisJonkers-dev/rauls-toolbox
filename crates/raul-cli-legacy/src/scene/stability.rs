@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: rauls-trusty-toolbox/raul-cli-legacy
-//! The stability sweeps as a call the window makes: `raul stability` (also `raul scene sweep`) over the place lists nv-rs keeps, with the
+//! The stability sweeps as a call the window makes: `raul-legacy stability` (also `raul-legacy scene sweep`) over the place lists nv-rs keeps, with the
 //! place it is at reported while it runs, and a stop that reaches the game start.
 //!
 //! The engine's sweep library tells an observer which place it is loading (`fork_scene::tool::sweep_observed`), so the
@@ -9,7 +9,6 @@
 use super::stream::{StreamLevel, StreamLine, Tailer};
 use super::{Flags, Halt, SWEEP_PLACES, SceneLauncher, profile_start, setup, sweep_soak};
 use fork_scene::tool;
-use raul_core::context::Context;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
@@ -139,7 +138,6 @@ pub struct SweepEnd {
 /// Why the sweep could not be started or could not go on: no game folder, no engine in this build, the Instance is in use.
 #[allow(clippy::too_many_lines)] // one pass: start, watch, read the logs, end
 pub fn sweep_built_in(
-    ctx: &Context,
     instance: Option<&Path>,
     profile: Option<&str>,
     list: SweepList,
@@ -153,7 +151,7 @@ pub fn sweep_built_in(
         places: Some(list.places_name().to_owned()),
         ..Flags::default()
     };
-    let s = setup(ctx, "sweep", &flags)?;
+    let s = setup("sweep", &flags)?;
     let start = profile_start(&s)?;
     let halt = Arc::new(Halt::default());
     let mut launcher = SceneLauncher::new(&start);
@@ -610,12 +608,10 @@ mod tests {
         assert_eq!(SweepList::Mojave.places_name(), "sweep-mojave");
         assert_eq!(SweepList::CapitalWasteland.places_name(), "sweep-capital");
         let dir = nvdata_testkit::TempDir::new("sweep-no-game");
-        let ctx = Context::new();
         let mut seen = 0;
         let stop = || false;
         // Whatever this machine's settings say, a Profile that is not there is refused before any start.
         let r2 = sweep_built_in(
-            &ctx,
             None,
             Some("nope"),
             SweepList::CapitalWasteland,

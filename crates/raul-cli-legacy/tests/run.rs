@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: rauls-trusty-toolbox/raul-cli-legacy
-//! The Release test of #47, on synthetic data: the game starts through raul's own launcher. A synthetic Instance
-//! whose target is nv-rs is staged, and `raul run nv-rs --wait` starts a stand-in program as the viewer: the program
-//! is started in the run folder with the run's environment, its output goes to the run log, and the end of the run
-//! is the end of the program. No game data and no engine are involved, so it runs on every system in CI.
+//! `raul-legacy run` on made-up data: a stand-in program plays the part of nv-rs. It starts in the run folder with the
+//! Mods and the Profile in place, its output goes to the run log, and its end is the end of the run.
 // These tests start the built binary, which is not a tool call (see clippy.toml).
 #![allow(clippy::disallowed_methods)]
 
@@ -12,7 +10,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use nvdata_testkit::TempDir;
-use nvmod_testkit::BaseBuilder;
+use nvmod_testkit::{BaseBuilder, snapshot};
+
+mod world;
 
 struct Run {
     t: TempDir,
@@ -20,8 +20,9 @@ struct Run {
 }
 
 impl Run {
-    fn raul(&self, args: &[&str]) -> (i32, String, String) {
-        let out = Command::new(env!("CARGO_BIN_EXE_raul-legacy"))
+    fn command(&self, args: &[&str]) -> Command {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_raul-legacy"));
+        command
             .args(args)
             .env("RAUL_CONFIG_DIR", self.t.path().join("config"))
             .env("NVMOD_STATE_DIR", self.t.path().join("state"))
@@ -29,8 +30,12 @@ impl Run {
             .env("LOCALAPPDATA", self.t.path().join("local-app-data"))
             .env("HOME", self.t.path().join("home"))
             .env("USERPROFILE", self.t.path().join("home"))
-            .output()
-            .unwrap();
+            .env_remove("NV_VIEWER");
+        command
+    }
+
+    fn raul(&self, args: &[&str]) -> (i32, String, String) {
+        let out = self.command(args).output().unwrap();
         (
             out.status.code().unwrap_or(-1),
             String::from_utf8_lossy(&out.stdout).into_owned(),
@@ -38,25 +43,22 @@ impl Run {
         )
     }
 
-    /// A staged Instance that runs on nv-rs, as the window sets one up.
+    /// An Instance with one Mod over a made-up copy of the game, that is played with nv-rs.
     fn new(label: &str) -> Run {
+        let run = Run::with_the_engine_of_the_game(label);
+        world::choose_nv_rs(&run.instance);
+        run
+    }
+
+    fn with_the_engine_of_the_game(label: &str) -> Run {
         let t = TempDir::new(label);
         let base = t.path().join("base");
         BaseBuilder::steam().write(&base);
         let instance = t.path().join("instance");
-        let run = Run { t, instance };
-        let i = run.instance.to_string_lossy().into_owned();
-        let b = base.to_string_lossy().into_owned();
-        for args in [
-            vec!["init", "--base", &b, "--instance", &i],
-            vec!["target", "nv-rs", "--instance", &i],
-            vec!["profile", "create", "--instance", &i],
-            vec!["stage", "--instance", &i],
-        ] {
-            let (code, _, err) = run.raul(&args);
-            assert_eq!(code, 0, "{args:?}: {err}");
-        }
-        run
+        world::instance(&base, &instance);
+        world::add_mod(&instance, "Made");
+        nvdata_testkit::write_file(&instance, "mods/Made/textures/a.dds", b"made up");
+        Run { t, instance }
     }
 
     /// A program that says it started, with its first argument, and ends with `code`.
@@ -86,12 +88,11 @@ impl Run {
     }
 
     fn play(&self, viewer: &Path) -> (i32, String, String) {
-        // On Windows the run starts in the engine's folder of the Instance (`<instance>/nv-rs`), which the engine's own
-        // install makes; a build without the engine has none, so the stand-in's test makes the folder.
+        // On Windows the run starts in the folder of the engine in the Instance, which its install makes.
         std::fs::create_dir_all(self.instance.join("nv-rs")).unwrap();
         let i = self.instance.to_string_lossy().into_owned();
         let v = viewer.to_string_lossy().into_owned();
-        self.raul(&["run", "nv-rs", "--instance", &i, "--viewer", &v, "--wait"])
+        self.raul(&["run", "game", "--instance", &i, "--viewer", &v, "--wait"])
     }
 
     /// What every run log under the test's own folders holds, as text: where the log goes depends on the system
@@ -120,41 +121,116 @@ impl Run {
 #[test]
 fn the_game_starts_through_the_launcher_in_the_run_folder_and_its_output_is_logged() {
     covers(&[ids::play::launch::RUN_FOLDER]);
-    let run = Run::new("release-run-ok");
+    let run = Run::new("legacy-run-ok");
     let (code, out, err) = run.play(&run.stand_in(0));
     assert_eq!(code, 0, "{out}\n{err}");
     assert!(
         out.contains("stand-in-viewer"),
         "the plan names the program it starts: {out}"
     );
-    // Where the run's output goes differs on Windows (no run folder, no log of the program's output in the plan), so
-    // the log is checked where the plan names one.
-    if out.contains("log:") {
-        let logs = run.logs();
-        assert!(
-            logs.contains("stand-in started"),
-            "the program's output is in the run log: {logs:?}"
-        );
-        assert!(
-            logs.contains("run") && logs.contains("Default"),
-            "it started in the run folder of the Profile: {logs:?}"
-        );
+    // On Windows there is no run folder, and the plan names no log.
+    if !out.contains("log:") {
+        return;
     }
+    let logs = run.logs();
+    assert!(
+        logs.contains("stand-in started") && logs.contains("Default"),
+        "it started in the run folder of the Profile, and what it said is in the log: {logs:?}"
+    );
+    // The game's files are links, and the Profile is where the engine looks for it.
+    let folder = run.instance.join("run").join("Default");
+    for name in ["Data", "FalloutNV.exe"] {
+        assert!(folder.join(name).is_symlink(), "{name}");
+    }
+    assert!(folder.join("Data/textures/a.dds").is_file());
+    let lists = folder.join("userdata/AppData/Local/FalloutNV");
+    assert!(lists.join("plugins.txt").is_file());
 }
 
 #[test]
 fn a_game_that_ends_badly_ends_the_run_badly() {
     covers(&[ids::play::launch::BAD_EXIT]);
-    let run = Run::new("release-run-fail");
+    let run = Run::new("legacy-run-fail");
     let (code, out, err) = run.play(&run.stand_in(3));
-    assert_ne!(code, 0, "{out}\n{err}");
+    assert_eq!(code, 3, "{out}\n{err}");
 }
 
 #[test]
-fn a_viewer_that_does_not_exist_is_refused_and_nothing_starts() {
+fn a_run_that_cannot_start_is_refused_with_the_reason_and_starts_nothing() {
     covers(&[ids::play::launch::MISSING_VIEWER]);
-    let run = Run::new("release-run-missing");
+    let run = Run::new("legacy-run-missing");
     let (code, _, err) = run.play(&run.t.path().join("no-such-viewer"));
-    assert_ne!(code, 0, "{err}");
+    assert_eq!(code, 2, "{err}");
+    assert!(err.contains("no-such-viewer"), "{err}");
+    let instance = run.instance.to_string_lossy().into_owned();
+    let (code, _, err) = run.raul(&["run", "nv-rs", "--instance", &instance]);
+    assert_eq!(code, 2, "{err}");
+    assert!(err.contains("--viewer"), "{err}");
     assert_eq!(run.logs(), "");
+
+    let vanilla = Run::with_the_engine_of_the_game("legacy-run-vanilla");
+    let (code, _, err) = vanilla.play(&vanilla.stand_in(0));
+    assert_eq!(code, 2, "{err}");
+    assert!(err.contains("`raul play`"), "{err}");
+    assert!(!vanilla.instance.join("staging").exists());
+}
+
+#[test]
+fn a_dry_run_shows_the_plan_and_changes_nothing() {
+    let run = Run::new("legacy-run-dry");
+    let viewer = run.stand_in(0);
+    let before = snapshot(&run.instance);
+    let (instance, viewer) = (run.instance.to_string_lossy(), viewer.to_string_lossy());
+    let line = [
+        "run",
+        "game",
+        "--instance",
+        &*instance,
+        "--viewer",
+        &*viewer,
+    ];
+    let (code, out, err) = run.raul(&[&line[..], &["--dry-run", "--json"]].concat());
+    assert_eq!(code, 0, "{err}");
+    let plan: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(plan["kind"], "nv-rs");
+    assert_eq!(snapshot(&run.instance), before);
+}
+
+/// The game outlives the command that starts it, so the lock of the Instance is the game's.
+#[cfg(unix)]
+#[test]
+fn a_run_in_the_background_keeps_the_instance_locked_until_the_game_ends() {
+    use nvbase_process::{HostProcesses, PidCheck, find_pid};
+    let run = Run::new("legacy-run-detached");
+    let gate = run.t.path().join("gate");
+    nvmod_testkit::write_script(
+        &run.t.path().join("viewer"),
+        "waits",
+        &format!("while [ ! -e '{}' ]; do sleep 0.05; done", gate.display()),
+    );
+    let viewer = run.t.path().join("viewer").join("waits");
+    let (instance, viewer) = (run.instance.to_string_lossy(), viewer.to_string_lossy());
+    let line = [
+        "run",
+        "game",
+        "--instance",
+        &*instance,
+        "--viewer",
+        &*viewer,
+    ];
+    let (code, out, err) = run.raul(&line);
+    assert_eq!(code, 0, "{err}");
+    assert!(out.contains("stays locked"), "{out}");
+    let (code, _, err) = run.raul(&line);
+    std::fs::write(&gate, b"").unwrap();
+    assert_eq!(code, 2, "{err}");
+    assert!(err.contains("run nv-rs (program)"), "{err}");
+    let pid = out.split("(pid ").nth(1).unwrap();
+    let pid: u32 = pid[..pid.find(')').unwrap()].parse().unwrap();
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while find_pid(&HostProcesses, pid) == PidCheck::Running {
+        assert!(std::time::Instant::now() < end, "the game never ended");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    assert!(nvmod_plan::InstanceLock::acquire(&run.instance, "test").is_ok());
 }

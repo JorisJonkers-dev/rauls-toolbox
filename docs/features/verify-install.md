@@ -1,17 +1,15 @@
 # Verify an install
 
-Summary: confirm that an Instance is sound with `raul verify` (or `nvmod verify`), and look at one program file, the plugin catalogue and extender use with `pe`, `catalog` and `nvse-usage`.
+Summary: confirm that an Instance is sound with `raul verify`, and look at one program file, the plugin catalogue and extender use with `raul inspect`.
 
-`raul verify` and `nvmod verify` are the one command that says whether an install is confirmed. It runs the Doctor on the Instance, checks that
+`raul verify` is the one command that says whether an install is confirmed. It runs the Doctor on the Instance, checks that
 the installed nv-rs is the file its install record names, and prints the launch plan of the vanilla plus xNVSE path. Three
-read-only helpers sit beside it: `nvmod pe` inspects one program file, `nvmod catalog` lists the known NVSE plugins, and
-`nvmod nvse-usage` counts the extender commands the active plugins call.
+read-only helpers sit beside it: `raul inspect pe` inspects one program file, `raul inspect catalog` lists the known NVSE plugins,
+and `raul inspect nvse-usage` counts the extender commands the active plugins call.
 
 ## State
 
-Built. `raul verify` is a job of the registry over the same verification as `nvmod verify` (the job of `nvmod-api`), and is also the
-read-only tool `verify` of `raul mcp`. `nvmod verify` and `raul-legacy verify` still work and are duplicates that go when the area
-moves. `pe`, `catalog` and `nvse-usage` stay in `nvmod` for now. `nvse-usage` is built and tested on synthetic files only: its own document says not to run it on real game data until
+Built. `raul verify` is a job of the registry, and is also the read-only tool `verify` of `raul mcp`. `nvse-usage` is built and tested on synthetic files only: its own document says not to run it on real game data until
 the owner has recorded an answer on whether the scan may read compiled scripts.
 
 ## How to use it
@@ -20,10 +18,10 @@ the owner has recorded an answer on whether the scan may read compiled scripts.
 raul verify                                        # the current Instance and Profile of the settings
 raul verify --instance default --profile Main --fail-on warning
 raul verify --catalog ./my-plugins.json            # check the script extender plugins against a catalogue of your own
-nvmod verify --instance ~/fnv --profile Default --masterlist ./masterlist.yaml --fail-on warning
-nvmod pe ~/games/fnv/FalloutNV.exe                       # format, large address aware, versions, NVSE entry points
-nvmod catalog --instance ~/fnv                           # the plugins nvmod knows, with what provides each one
-nvmod nvse-usage --instance ~/fnv --profile Default --plugin-names ./names.tsv
+raul verify --masterlist ./masterlist.yaml         # compare the Load order with what the sort would give too
+raul inspect pe ~/games/fnv/FalloutNV.exe          # format, large address aware, versions, NVSE entry points
+raul inspect catalog                               # the plugins Raul knows, with what provides each one
+raul inspect nvse-usage --names ./names.tsv        # which extender commands the active plugins call
 ```
 
 `verify` also takes `--catalog <file>`, `--proton <program>` and `--json`. `pe`, `catalog` and `nvse-usage` take `--json`.
@@ -45,14 +43,13 @@ nvmod nvse-usage --instance ~/fnv --profile Default --plugin-names ./names.tsv
 - Exit codes of `verify`: 0 confirmed, 2 refused (not an Instance, no usable Profile, unreadable catalogue), 3 not
   confirmed, 5 command line not understood.
 - `pe` reads one file without running it: format, whether it is large address aware, file and product version, whether
-  it exports an NVSE plugin entry point, and the export count. A file that is not a readable PE exits 1.
-- `catalog` lists each entry with its DLL name, where it comes from, the date it was observed or marked unverified, and what provides it on the vanilla and nv-rs targets. With
-  `--instance` it also reads the Instance's `capabilities.json` and says whether it was used, missing or invalid.
+  it exports an NVSE plugin entry point, and the export count. A file that is not a readable PE exits 3.
+- `catalog` lists each entry with its DLL name, where it comes from, the date it was observed or marked unverified, and what provides it on the vanilla and nv-rs targets. For
+  an Instance with nv-rs it also reads the `capabilities.json` there and says how many commands of each extender nv-rs has.
 - `nvse-usage` needs a staged Instance. For the active plugins of the Profile it reads the compiled script bytes and counts
-  call sites of extender opcodes. The report holds only opcode numbers, command names from tables you name, counts, a status
-  (`built`, `missing`, `no-table`, `unchecked`) and plugin file names; script text and record contents never reach it. Without
-  `--jip-table` and `--nvse-names` the rows of those blocks have no name and are `unchecked`. Exit 2 when the Instance,
-  Profile, `plugins.txt`, staging tree or a named table cannot be read.
+  call sites of extender opcodes. The report holds only opcode numbers, command names from a list you name, counts and plugin file names; script text and record contents never reach it. Without
+  `--names` the rows have no name. Exit 2 when the Instance, Profile, `plugins.txt`, staging tree or the list cannot be
+  read ([Look inside a file](nvdata-inspector.md)).
 
 ## Limits and known faults
 
@@ -66,7 +63,8 @@ nvmod nvse-usage --instance ~/fnv --profile Default --plugin-names ./names.tsv
 
 - Job: `verify` in [`raul-jobs`](../../crates/raul-jobs/src/verify.rs), over `nvmod_api::uniform`.
 - Crates: [`nvmod-api`](../../crates/nvmod-api/src/verify.rs), [`nvmod-doctor`](../../crates/nvmod-doctor/),
-  [`nvmod-catalog`](../../crates/nvmod-catalog/), [`nvdata-pe`](../../crates/nvdata-pe/), the commands in
-  [`nvmod-cli`](../../crates/nvmod-cli/src/verify.rs) (`catalog.rs`, `pe.rs`, `nvse_usage.rs`). Component:
+  [`nvmod-catalog`](../../crates/nvmod-catalog/), [`nvdata-pe`](../../crates/nvdata-pe/), the commands of `raul inspect` in
+  [`raul-jobs`](../../crates/raul-jobs/src/inspect.rs). Component:
   [nvmod](../components/nvmod.md), [nvse-usage](../components/nvmod/nvse-usage.md).
-- Tests: `crates/nvmod-cli/tests/verify.rs` (10 tests), `tests/nvse_usage.rs` (7 tests); 17 in `nvmod-catalog`.
+- Tests: `crates/nvmod-api/tests/uniform.rs`, the test module of `raul-jobs` (`src/verify.rs`, `src/inspect/tests.rs`) and the
+  unit tests of `nvmod-catalog`.

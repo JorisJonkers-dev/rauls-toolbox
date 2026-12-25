@@ -1,7 +1,7 @@
 <!-- Ported-From: nvmod-rs@141f52e5ab966e10cbb69be7448505de7f4777b0 docs/doctor-readiness.md -->
 # Doctor readiness on the nv-rs target
 
-`nvmod doctor --instance <dir>` on an Instance whose target is nv-rs ends its report with a readiness block, and the
+`raul doctor --instance <name>` on an Instance whose target is nv-rs ends its report with a readiness block, and the
 `--json` output has the same data under `nv_rs.readiness`. It is computed from the catalogue (`category` and
 `provided_by.nv-rs` of each entry), the installed nv-rs's `capabilities.json` and the profile's Staging tree and
 `modlist.txt`. It reads nothing else and prints no mod names.

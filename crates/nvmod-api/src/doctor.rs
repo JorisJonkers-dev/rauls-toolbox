@@ -15,18 +15,9 @@ use std::path::{Path, PathBuf};
 
 const CHECK: &str = "doctor.check";
 
-/// The job name of a refusal to open an Instance whose schema is newer than this nvmod reads. The command line
-/// prints that refusal on its error stream even with `--json`, where every other refusal goes to its output, so
-/// the refusal names itself apart.
+/// The job name of a refusal to open an Instance whose schema is newer than this version reads, so that a caller can
+/// tell it from the other refusals.
 pub const OPEN_REFUSAL: &str = "doctor.open";
-
-/// Whether `error` is the refusal to open an nvmod Instance whose schema is newer than this nvmod reads. The
-/// command line sends that refusal to its error stream even with `--json`, so it is told apart here, in the module
-/// that makes it, rather than by its job name at the call site.
-#[must_use]
-pub fn is_open_refusal(error: &JobError) -> bool {
-    error.kind == ErrorKind::Refused && error.job == OPEN_REFUSAL
-}
 
 /// What the Doctor checks.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -125,8 +116,8 @@ pub struct CheckOutput {
 /// # Errors
 /// [`ErrorKind::Refused`] for every refusal of a check that cannot run on its input: the base copy is refused or
 /// is not a folder, the Instance's catalogue cannot be read or parsed, or the nvmod Instance has no such profile.
-/// An nvmod Instance file newer than this nvmod reads is also [`ErrorKind::Refused`], under job [`OPEN_REFUSAL`]
-/// (see [`is_open_refusal`]). [`ErrorKind::Failed`] when the Instance folder cannot be read as an nvmod Instance or
+/// An nvmod Instance file newer than this nvmod reads is also [`ErrorKind::Refused`], under job [`OPEN_REFUSAL`].
+/// [`ErrorKind::Failed`] when the Instance folder cannot be read as an nvmod Instance or
 /// a Mod Organizer 2 instance, when a Mod Organizer 2 instance names no selected profile (and none is passed), or
 /// when its profile cannot be loaded.
 pub fn check(

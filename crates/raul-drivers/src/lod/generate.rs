@@ -564,17 +564,7 @@ pub fn generate(req: &LodRequest, emit: &mut dyn FnMut(Event)) -> LodOutcome {
     generate_with_cancel(req, &CancelToken::new(), emit)
 }
 
-/// [`generate`] that stops when `stop` says so and on the timeout, and not on the process-wide request: the run a
-/// window starts, whose stop belongs to that run alone.
-pub fn generate_with_stop(
-    req: &LodRequest,
-    stop: Stop<'_>,
-    emit: &mut dyn FnMut(Event),
-) -> LodOutcome {
-    generate_stopped(req, &CancelToken::new(), stop, &mut |event, _| emit(event))
-}
-
-/// [`generate_with_stop`] for a caller that also shows each finished block.
+/// [`generate`] that stops when `stop` says so and on the timeout, and that also shows each finished block.
 pub fn generate_with_blocks(req: &LodRequest, stop: Stop<'_>, tell: &mut Tell<'_>) -> LodOutcome {
     generate_stopped(req, &CancelToken::new(), stop, tell)
 }

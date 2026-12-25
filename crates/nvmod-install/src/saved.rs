@@ -2,11 +2,9 @@
 // Ported-From: nvmod-rs/nvmod-modinstall
 //! The answers an install of a FOMOD was given, kept next to the Mod as `.nvmod/fomod-answers.json`, and the two
 //! things they are for: [`reinstall`] replays them against the archive, [`reconfigure`] replays them with some
-//! of them changed (and [`open_saved`] hands the previous choices to a [`Session`] so a prompt can show them
-//! ticked).
+//! of them changed.
 
 use crate::fomod::Answers;
-use crate::session::Session;
 use crate::{InstallError, Limits, OnConflict, Report, Request, install, journal};
 use nvmod_instance::{NvmodInstance, find_ci};
 use schemars::JsonSchema;
@@ -155,26 +153,10 @@ pub fn reinstall(request: &ReinstallRequest) -> Result<Report, InstallError> {
 }
 
 /// Like [`reinstall`], with `request.answers` replacing the saved answer of each group they name. A group the
-/// changes open up (a step a new flag shows) comes back as [`InstallError::Questions`], and nothing is written;
-/// [`open_saved`] and [`Session::next`] ask those step by step with the old choices ticked.
+/// changes open up (a step a new flag shows) comes back as [`InstallError::Questions`], and nothing is written.
 ///
 /// # Errors
 /// See [`InstallError`].
 pub fn reconfigure(request: &ReinstallRequest) -> Result<Report, InstallError> {
     replay(request, request.answers)
-}
-
-/// Open the archive a Mod was installed from, with the answers it was installed with: for a prompt that
-/// reconfigures it. Pass the saved answers as `previous` to [`Session::next`] and the answers collected from
-/// the owner as `answers`, then install with [`install`] using `name` = the Mod, [`OnConflict::Replace`] and
-/// the final answers as `answers_inline`.
-///
-/// # Errors
-/// The Mod has no saved answers, or its archive is gone or refused.
-pub fn open_saved(request: &ReinstallRequest) -> Result<(Session, AnswersFile), InstallError> {
-    let (_, saved) = read(request.instance, request.r#mod).map_err(InstallError::Refused)?;
-    let archive = archive_of(request, &saved)?;
-    let session = Session::open(request.instance, request.profile, &archive, request.limits)
-        .map_err(InstallError::Refused)?;
-    Ok((session, saved))
 }

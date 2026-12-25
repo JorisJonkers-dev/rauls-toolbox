@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The features that tests outside the scanned crates show (docs/testing.md).
+test	covers
+crates/raul-jobs/src/lod/tests.rs::a_run_for_files_needs_no_instance_and_writes_only_the_folder_it_names	cli.commands.generate_command
+crates/raul-jobs/src/lod/tests.rs::a_run_for_files_takes_single_plugins_beside_or_instead_of_a_load_order	cli.commands.options_parsing
+crates/raul-jobs/src/lod/tests.rs::far_shapes_and_rules_of_your_own_reach_the_generator	generate.run.threads_option
+crates/raul-jobs/src/lod/tests.rs::one_file_is_probed_as_the_kind_that_was_named	cli.commands.probe
+crates/raul-jobs/src/lod/tests.rs::the_heights_are_written_to_a_new_file_and_never_over_one	cli.commands.heightmap
+crates/raul-jobs/src/lod/tests.rs::the_lod_of_a_profile_is_checked_and_a_broken_file_is_a_problem	verify.folder.exit_codes
+crates/raul-jobs/src/lod/tests.rs::what_a_run_would_do_is_shown_without_a_run	cli.commands.plan
+crates/raul-cli/src/lib.rs::what_clap_refuses_is_a_usage_error_with_exit_5	cli.commands.usage_errors
+crates/raul/tests/lod_killed.rs::a_killed_run_keeps_the_old_lod_and_the_next_one_goes_on	generate.staging.kill_keeps_the_output, generate.staging.resume_after_kill

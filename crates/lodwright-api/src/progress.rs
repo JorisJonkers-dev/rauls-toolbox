@@ -147,7 +147,7 @@ impl ProgressEvent {
         }
     }
 
-    /// The events-file line (`lodwright generate --events`) of a finished block; `None` for the start of a step and
+    /// The line about a finished block in a file of events; `None` for the start of a step and
     /// for the steps that have no blocks. The line is made from this event, so the file and the callback cannot
     /// tell different stories.
     #[must_use]

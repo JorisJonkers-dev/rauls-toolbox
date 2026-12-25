@@ -4,79 +4,76 @@
 id = "gui.pages"
 title = "The pages"
 origin = "ours"
-reach = "old programs"
-notes = "The window works only with its demo, so nothing reaches these features yet."
+notes = "The old window had it. The window in apps/raul-desktop is checked for it page by page."
 
 [[item]]
 id = "first_run"
 title = "Sort the load order and choose the engine on the first run"
-status = "implemented"
+status = "missing"
 
 [[item]]
 id = "mods_page"
 title = "List, change and remove mods on the Mods page"
-status = "implemented"
+status = "missing"
 
 [[item]]
 id = "lod_page"
 title = "Build LOD on the LOD page, and see that a second run has nothing to do"
-status = "implemented"
+status = "missing"
 notes = "The LOD page generates and finds a second run current."
 
 [[item]]
 id = "ttw_flow"
 title = "Review a TTW install as a dry run, then install it"
-status = "implemented"
+status = "missing"
 
 [[item]]
 id = "settings_save"
 title = "Save a changed setting from the window"
-status = "implemented"
-notes = "A changed setting is saved through raul config set."
+status = "missing"
 
 [[item]]
 id = "update_button"
 title = "Check for updates with the button beside the version"
-status = "implemented"
+status = "missing"
 
 [[item]]
 id = "play_blocked"
 title = "See why Play is blocked, with the fix beside it"
-status = "implemented"
+status = "missing"
 notes = "A blocked Play explains itself and offers the fix."
 
 [[item]]
 id = "actions_are_commands"
 title = "Do everything the window does on the command line too"
-status = "implemented"
+status = "missing"
 
 [[item]]
 id = "home_page"
 title = "Open the Home page and see the Instance and the next step"
-status = "implemented"
+status = "missing"
 
 [[item]]
 id = "settings_page"
 title = "Set the game folders and the update check on the Settings page"
-status = "implemented"
+status = "missing"
 
 [[item]]
 id = "load_order_page"
 title = "Sort the load order from the Load order page"
-status = "implemented"
+status = "missing"
 
 [[item]]
 id = "lod_settings_page"
 title = "Set each LOD option on the LOD settings page"
-status = "implemented"
+status = "missing"
 
 [[item]]
 id = "mod_install_page"
 title = "Install a mod from the Mods install page"
-status = "implemented"
+status = "missing"
 
 [[item]]
 id = "window_built"
 title = "Open the window program"
 status = "missing"
-notes = "No window toolkit crate is in this repository yet. The view model and the service are built and tested."

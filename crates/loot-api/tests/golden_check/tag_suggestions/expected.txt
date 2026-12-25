@@ -1,0 +1,11 @@
+Checked 4 plugin(s)
+
+A.esp (group "default")
+  tag +Relev
+  tag +Names
+  tag -Delev
+
+B.esp (group "default")
+  tag -Delev
+
+0 broken rule(s)

@@ -14,6 +14,7 @@ use lodwright_api::{CancelToken, GenerateRequest, NoProgress, check_output, gene
 use lodwright_contract::Request;
 use lodwright_testkit::land::Heights;
 use lodwright_testkit::world::{SyntheticWorld, world_plugin};
+use lodwright_testkit::{covers, ids};
 
 /// A fresh folder with one plugin that holds the world `Island`.
 fn scratch(name: &str) -> PathBuf {
@@ -198,6 +199,7 @@ fn find(dir: &Path, extension: &str, found: &mut Vec<PathBuf>) {
 
 #[test]
 fn a_verification_refuses_before_it_reads_a_file() {
+    covers(&[ids::verify::folder::REFUSES_GIT_WORKING_TREES]);
     let dir = scratch("refusals");
     let folder = dir.join("made");
     std::fs::create_dir_all(&folder).unwrap();

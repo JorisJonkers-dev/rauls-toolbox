@@ -958,6 +958,12 @@ pub(crate) mod tests {
             json!({"instance": "second", "mo2": world.game(), "game": world.game()}),
         );
         assert!(why.contains("ModOrganizer.ini"), "{why}");
+        let gone = world.root().join("no-mo2");
+        let why = world.refused(
+            import,
+            json!({"instance": "second", "mo2": gone, "game": world.game()}),
+        );
+        assert!(why.contains("no-mo2"), "{why}");
         let why = world.refused(import, json!({"mo2": mo2, "game": world.game()}));
         assert!(why.contains("already exists"), "{why}");
         // The plan says so already: nobody is asked to agree to an import that cannot run.

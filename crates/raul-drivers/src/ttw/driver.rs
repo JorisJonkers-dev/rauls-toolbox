@@ -9,15 +9,12 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use nvmod_install::{InstallError, Limits, OnConflict, Placement, Request};
-use nvmod_instance::{NvmodInstance, find_ci};
+use nvmod_instance::{INSTANCE_FILE, NvmodInstance, find_ci};
 
 use super::package::{self, Package};
 use super::{CONTRACT, MOD_NAME, SCHEMA_VERSION, TtwError, TtwErrorCode, TtwResult};
 use crate::Stop;
 use crate::events::{Event, Status, ToolInfo};
-
-/// The `ttwright-events` version this build reads.
-pub const TTWRIGHT_EVENTS_VERSION: i64 = 1;
 
 /// The ttwright driver's name, as the result's `tool` block reports it.
 pub const TTWRIGHT: &str = "ttwright";
@@ -42,17 +39,51 @@ pub const INSTALL_NEED_BYTES: u64 = 40 * 1024 * 1024 * 1024;
 /// `None` when they are not known.
 pub type FreeSpace = fn(&Path) -> Option<u64>;
 
-/// What `raul ttw` was asked to do. The CLI fills the paths from flags or from `raul config`.
+/// Where an install puts its files.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Target {
+    /// Into an Instance, as one Mod.
+    Instance {
+        /// The Instance.
+        folder: PathBuf,
+        /// The Profile; the Instance's only or selected one when `None`.
+        profile: Option<String>,
+    },
+    /// Into a folder that no Instance knows, as they are. It is new or empty, or holds an install that stopped.
+    Folder(PathBuf),
+}
+
+impl Target {
+    fn root(&self) -> &Path {
+        match self {
+            Self::Instance { folder, .. } | Self::Folder(folder) => folder,
+        }
+    }
+
+    /// The folder that the install writes to.
+    fn output(&self) -> PathBuf {
+        match self {
+            Self::Instance { folder, .. } => folder.join(WORK_DIR).join(OUT_DIR),
+            Self::Folder(folder) => folder.clone(),
+        }
+    }
+}
+
+/// What an install was asked to do.
 #[derive(Debug, Clone)]
 pub struct TtwRequest {
-    /// The Instance.
-    pub instance: PathBuf,
-    /// The Profile; the Instance's only or selected one when `None`.
-    pub profile: Option<String>,
-    /// The Fallout 3 folder.
+    /// Where the files go.
+    pub target: Target,
+    /// The Fallout 3 folder, when the package needs it.
     pub fallout3: Option<PathBuf>,
-    /// The Fallout: New Vegas folder; the Instance's base game when `None`.
+    /// The Fallout: New Vegas folder, when the package needs it; the Instance's base game when `None`.
     pub newvegas: Option<PathBuf>,
+    /// The Oblivion folder, when the package needs it.
+    pub oblivion: Option<PathBuf>,
+    /// The folders and archives that the package asks for by name, each as `NAME=PATH`.
+    pub locations: Vec<String>,
+    /// Install a version of Tale of Two Wastelands that this build was not tried with.
+    pub allow_unsupported_version: bool,
     /// The TTW package: the `.mpi` file, or the archive the player downloaded, which holds it (see [`package`]).
     pub package: Option<PathBuf>,
     /// Read and check everything, write nothing.
@@ -114,6 +145,10 @@ struct Draft {
 
 impl Draft {
     fn new(req: &TtwRequest) -> Draft {
+        let (instance, profile) = match &req.target {
+            Target::Instance { folder, profile } => (folder.clone(), profile.clone()),
+            Target::Folder(_) => (PathBuf::new(), None),
+        };
         Draft {
             result: TtwResult {
                 schema_version: SCHEMA_VERSION,
@@ -121,8 +156,8 @@ impl Draft {
                 status: Status::Success,
                 dry_run: req.dry_run,
                 resumed: req.resume,
-                instance: req.instance.clone(),
-                profile: req.profile.clone().unwrap_or_default(),
+                instance,
+                profile: profile.unwrap_or_default(),
                 mod_name: None,
                 plugins_enabled: Vec::new(),
                 files: None,
@@ -179,17 +214,14 @@ pub fn refused(req: &TtwRequest, code: TtwErrorCode, message: &str) -> Outcome {
 
 /// The inputs that passed their checks.
 struct Ready {
-    instance: NvmodInstance,
+    /// The Instance; `None` for an install into a folder.
+    instance: Option<NvmodInstance>,
     /// The Profile the Mod is enabled in; `None` when the Instance has none to enable it in, and the Mod is then only
     /// installed (a Profile made or adopted later enables it).
     profile: Option<String>,
-    fallout3: PathBuf,
-    newvegas: PathBuf,
+    fallout3: Option<PathBuf>,
+    newvegas: Option<PathBuf>,
     package: Package,
-}
-
-fn missing(what: &str, flag: &str, key: &str) -> String {
-    format!("no {what}: pass {flag} or run `raul config set {key} <path>`")
 }
 
 /// The Profile the Mod is enabled in. A Profile named must exist. Without a name, the Profile the Instance resolves
@@ -207,41 +239,74 @@ fn enable_in(instance: &NvmodInstance, named: Option<&str>) -> Result<Option<Str
 /// once it is known (empty when the Instance has none).
 fn prepare(req: &TtwRequest, profile: &mut String) -> Result<Ready, (TtwErrorCode, String)> {
     use TtwErrorCode::{InstanceInvalid, MissingInput, ModExists, ProfileMissing};
-    let instance = NvmodInstance::open(&req.instance)
-        .map_err(|e| (InstanceInvalid, format!("{}: {e}", req.instance.display())))?;
-    let enabled_in =
-        enable_in(&instance, req.profile.as_deref()).map_err(|why| (ProfileMissing, why))?;
-    if let Some(name) = enabled_in.as_deref().or(req.profile.as_deref()) {
-        name.clone_into(profile);
-    }
-    let fallout3 = req.fallout3.clone().ok_or_else(|| {
-        (
-            MissingInput,
-            missing("Fallout 3 folder", "--fallout3 <dir>", "game.fallout3"),
-        )
-    })?;
+    let (instance, enabled_in) = match &req.target {
+        Target::Instance {
+            folder,
+            profile: named,
+        } => {
+            let instance = NvmodInstance::open(folder)
+                .map_err(|e| (InstanceInvalid, format!("{}: {e}", folder.display())))?;
+            let enabled_in =
+                enable_in(&instance, named.as_deref()).map_err(|why| (ProfileMissing, why))?;
+            if let Some(name) = enabled_in.as_deref().or(named.as_deref()) {
+                name.clone_into(profile);
+            }
+            (Some(instance), enabled_in)
+        }
+        Target::Folder(folder) => {
+            usable(folder, req.resume).map_err(|why| (MissingInput, why))?;
+            if let Some(instance) = instance_around(folder) {
+                return Err((
+                    MissingInput,
+                    format!(
+                        "{} is inside the Instance in {}; choose a folder outside it, or leave out `--folder` to add the files as a \
+                         Mod of it",
+                        folder.display(),
+                        instance.display()
+                    ),
+                ));
+            }
+            (None, None)
+        }
+    };
+    let fallout3 = req.fallout3.clone();
     let newvegas = req
         .newvegas
         .clone()
-        .unwrap_or_else(|| instance.config.base.clone());
-    for (dir, game) in [(&fallout3, "Fallout 3"), (&newvegas, "Fallout: New Vegas")] {
-        if !dir.is_dir() {
+        .or_else(|| instance.as_ref().map(|found| found.config.base.clone()));
+    for (dir, game) in [
+        (&fallout3, "Fallout 3"),
+        (&newvegas, "Fallout: New Vegas"),
+        (&req.oblivion, "Oblivion"),
+    ] {
+        if let Some(dir) = dir.as_ref().filter(|dir| !dir.is_dir()) {
             return Err((
                 MissingInput,
                 format!("the {game} folder {} is not a folder", dir.display()),
             ));
         }
+        // The games are only read, so nothing goes into one either.
+        if let (Some(dir), Target::Folder(folder)) = (dir, &req.target)
+            && ttwright_api::services::Containment::new(dir).contains(folder)
+        {
+            return Err((
+                MissingInput,
+                format!(
+                    "{} is inside the {game} folder; choose a folder outside your games",
+                    folder.display()
+                ),
+            ));
+        }
     }
-    let package = req.package.clone().ok_or_else(|| {
-        (
-            MissingInput,
-            missing("TTW package", "--package <file>", "ttw.package"),
-        )
-    })?;
+    let package = req
+        .package
+        .clone()
+        .ok_or_else(|| (MissingInput, "no TTW package was named".to_owned()))?;
     // By content: the `.mpi` itself, or an archive that holds exactly one; anything else is refused here, before a
     // work folder exists.
     let package = package::inspect(&package).map_err(|why| (MissingInput, why.to_string()))?;
-    if !req.dry_run && find_ci(&instance.root.join("mods"), MOD_NAME).is_some() {
+    let mods = instance.as_ref().map(|found| found.root.join("mods"));
+    if !req.dry_run && mods.is_some_and(|mods| find_ci(&mods, MOD_NAME).is_some()) {
         return Err((
             ModExists,
             format!("the Instance already has a Mod `{MOD_NAME}`; raul does not overwrite it"),
@@ -256,15 +321,52 @@ fn prepare(req: &TtwRequest, profile: &mut String) -> Result<Ready, (TtwErrorCod
     })
 }
 
+/// Whether an install can write into `folder`: it is new or empty, or holds the install that `resume` goes on with.
+/// Files that are in the way, of a person or of another package, would be written over without a word.
+fn usable(folder: &Path, resume: bool) -> Result<(), String> {
+    match std::fs::read_dir(folder) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(format!("{}: {e}", folder.display())),
+        Ok(mut entries) => {
+            if entries.next().is_none() {
+                return Ok(());
+            }
+        }
+    }
+    match (stopped_in(folder), resume) {
+        (Some(_), true) => Ok(()),
+        (Some(_), false) => Err(format!(
+            "{} holds an install that stopped; go on with it with `--resume`, or choose a new or an empty folder",
+            folder.display()
+        )),
+        (None, _) => Err(format!(
+            "{} holds other files; choose a new or an empty folder",
+            folder.display()
+        )),
+    }
+}
+
+/// The Instance that `folder` lies in, also through a link and when `folder` is not there yet: files written there
+/// would be Mods or saves that nobody added.
+fn instance_around(folder: &Path) -> Option<PathBuf> {
+    let there = folder
+        .ancestors()
+        .find_map(|above| above.canonicalize().ok())?;
+    there
+        .ancestors()
+        .find(|above| above.join(INSTANCE_FILE).is_file())
+        .map(Path::to_owned)
+}
+
 /// What an install that was asked for would work with.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Checked {
     /// The Profile the Mod is enabled in; `None` when there is none to choose, and the Mod is then in no Profile.
     pub profile: Option<String>,
-    /// The Fallout 3 folder.
-    pub fallout3: PathBuf,
-    /// The Fallout: New Vegas folder.
-    pub newvegas: PathBuf,
+    /// The Fallout 3 folder, when one was named.
+    pub fallout3: Option<PathBuf>,
+    /// The Fallout: New Vegas folder, when one was named or the Instance has it.
+    pub newvegas: Option<PathBuf>,
     /// The package.
     pub package: Package,
     /// The size of the file that was named as the package.
@@ -299,13 +401,17 @@ pub fn base_of(instance: &Path) -> Option<PathBuf> {
         .map(|found| found.config.base)
 }
 
-/// The install that stopped before its end in the Instance at `instance`, as the document that `ttwright` says it with:
-/// how much is written, and why it stopped. `None` when there is none. It reads only.
+/// The install that stopped before its end in `target`, as the document that `ttwright` says it with: how much is
+/// written, and why it stopped. `None` when there is none. It reads only.
 #[must_use]
-pub fn unfinished(instance: &Path) -> Option<ttwright_contract::ResultDoc> {
-    let dest = instance.join(WORK_DIR).join(OUT_DIR);
+pub fn unfinished(target: &Target) -> Option<ttwright_contract::ResultDoc> {
+    stopped_in(&target.output())
+}
+
+/// The install that stopped in the folder that it wrote to.
+fn stopped_in(dest: &Path) -> Option<ttwright_contract::ResultDoc> {
     dest.is_dir()
-        .then(|| ttwright_api::api::verify_destination(&dest))
+        .then(|| ttwright_api::api::verify_destination(dest))
         .filter(|found| found.error.is_some())
 }
 
@@ -326,6 +432,15 @@ pub(crate) fn is_link(path: &Path) -> bool {
     std::fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink())
 }
 
+/// Remove the work folder of an install into `target`. A folder that no Instance knows holds then nothing of Raul.
+fn clear_work(target: &Target) {
+    let _ = clear(&target.root().join(WORK_DIR));
+    if let Target::Folder(folder) = target {
+        // It goes only when it is empty.
+        let _ = std::fs::remove_dir(folder.join(".raul"));
+    }
+}
+
 /// Remove the work folder: a link is removed as a link, never followed; a missing folder is fine.
 pub(crate) fn clear(path: &Path) -> std::io::Result<()> {
     let result = if is_link(path) {
@@ -341,7 +456,7 @@ pub(crate) fn clear(path: &Path) -> std::io::Result<()> {
 
 /// The `.mpi` ttwright reads: the package itself, or the one unpacked from the download archive into the work folder
 /// (a resumed run keeps the one it unpacked). An archive is unpacked in process after a check of the free space where
-/// the Instance is; the reason it cannot be is the error, in plain words.
+/// the files go; the reason it cannot be is the error, in plain words.
 fn mpi_for(
     req: &TtwRequest,
     package: &Package,
@@ -365,7 +480,7 @@ fn mpi_for(
         let need = unpacked_bytes.saturating_add(install);
         if free < need {
             return Err(format!(
-                "there is not enough free space to unpack the TTW package: it needs {}{} and {} is free where the Instance is. Free {} or use an Instance on a drive with more room",
+                "there is not enough free space to unpack the TTW package: it needs {}{} and {} is free where the files go. Free {} or choose a drive with more room",
                 package::size_text(*unpacked_bytes),
                 if install == 0 {
                     String::new()
@@ -442,9 +557,8 @@ pub fn install_with_stop(req: &TtwRequest, stop: Stop<'_>, emit: &mut dyn FnMut(
     let mut outcome = run(req, stop, emit);
     // `tool` is set once the work folder was made.
     if req.dry_run && !req.resume && outcome.result.tool.is_some() {
-        let work = req.instance.join(WORK_DIR);
-        if !is_link(&work) {
-            let _ = clear(&work);
+        if !is_link(&req.target.root().join(WORK_DIR)) {
+            clear_work(&req.target);
         }
         outcome.result.staging = None;
         outcome.result.resumable = false;
@@ -459,8 +573,8 @@ fn run(req: &TtwRequest, stop: Stop<'_>, emit: &mut dyn FnMut(Event)) -> Outcome
         Ok(r) => r,
         Err((code, message)) => return draft.fail(Status::Refused, code, message),
     };
-    let work = ready.instance.root.join(WORK_DIR);
-    let dest = work.join(OUT_DIR);
+    let work = req.target.root().join(WORK_DIR);
+    let dest = req.target.output();
     let events = work.join("events.ndjson");
     let prepared = (|| {
         if !req.resume {
@@ -495,7 +609,7 @@ fn run(req: &TtwRequest, stop: Stop<'_>, emit: &mut dyn FnMut(Event)) -> Outcome
     emit(Event::Started {
         dry_run: req.dry_run,
         resume: req.resume,
-        instance: req.instance.clone(),
+        instance: draft.result.instance.clone(),
         profile: ready.profile.clone().unwrap_or_default(),
         tool,
     });
@@ -504,7 +618,7 @@ fn run(req: &TtwRequest, stop: Stop<'_>, emit: &mut dyn FnMut(Event)) -> Outcome
         Ok(mpi) => mpi,
         Err(why) => {
             if !req.resume {
-                let _ = clear(&work);
+                clear_work(&req.target);
                 draft.result.staging = None;
             }
             return draft.fail(Status::Refused, TtwErrorCode::MissingInput, why);
@@ -512,8 +626,11 @@ fn run(req: &TtwRequest, stop: Stop<'_>, emit: &mut dyn FnMut(Event)) -> Outcome
     };
     let job = ttwright_api::api::InstallJob {
         mpi_path: mpi,
-        fallout3_path: Some(ready.fallout3.clone()),
-        falloutnv_path: Some(ready.newvegas.clone()),
+        fallout3_path: ready.fallout3.clone(),
+        falloutnv_path: ready.newvegas.clone(),
+        oblivion_path: req.oblivion.clone(),
+        location_bindings: req.locations.clone(),
+        allow_unsupported_version: req.allow_unsupported_version,
         destination_path: dest.clone(),
         dry_run: req.dry_run,
         resume: req.resume,
@@ -553,7 +670,7 @@ fn run(req: &TtwRequest, stop: Stop<'_>, emit: &mut dyn FnMut(Event)) -> Outcome
             );
         }
         3 => {
-            let _ = clear(&work);
+            clear_work(&req.target);
             draft.result.staging = None;
             return draft.fail_ttwright(
                 Status::Unsupported,
@@ -568,7 +685,7 @@ fn run(req: &TtwRequest, stop: Stop<'_>, emit: &mut dyn FnMut(Event)) -> Outcome
                 Status::Cancelled,
                 TtwErrorCode::Cancelled,
                 ttwright_code.clone(),
-                "cancelled; `raul ttw --resume` continues",
+                "cancelled; `raul ttw install` with `--resume` continues",
             );
         }
         other => {
@@ -594,11 +711,11 @@ fn run(req: &TtwRequest, stop: Stop<'_>, emit: &mut dyn FnMut(Event)) -> Outcome
         return draft.fail(
             Status::Cancelled,
             TtwErrorCode::Cancelled,
-            "cancelled before the Mod was added; `raul ttw --resume` continues",
+            "cancelled before the Mod was added; `raul ttw install` with `--resume` continues",
         );
     }
     if req.dry_run {
-        let _ = clear(&work);
+        clear_work(&req.target);
         draft.result.staging = None;
         return Outcome {
             exit_code: 0,
@@ -607,12 +724,16 @@ fn run(req: &TtwRequest, stop: Stop<'_>, emit: &mut dyn FnMut(Event)) -> Outcome
         };
     }
 
-    emit(Event::Phase {
-        phase: "add_mod".to_owned(),
-    });
+    if ready.instance.is_some() {
+        emit(Event::Phase {
+            phase: "add_mod".to_owned(),
+        });
+    } else {
+        clear_work(&req.target);
+    }
     let files = count_files(&dest);
     if files == 0 {
-        let _ = clear(&work);
+        clear_work(&req.target);
         draft.result.staging = None;
         return draft.fail(
             Status::Failed,
@@ -620,11 +741,21 @@ fn run(req: &TtwRequest, stop: Stop<'_>, emit: &mut dyn FnMut(Event)) -> Outcome
             "ttwright reported success but wrote no files",
         );
     }
+    let Some(instance) = &ready.instance else {
+        // The files are where they were asked for.
+        draft.result.staging = None;
+        draft.result.files = Some(files);
+        return Outcome {
+            exit_code: 0,
+            result: draft.result,
+            changed: true,
+        };
+    };
     let why = match &ready.profile {
         // No Profile to enable the Mod in: it is placed in the Instance, and says so.
-        None => match place_unlisted(&ready.instance, &dest) {
+        None => match place_unlisted(instance, &dest) {
             Ok(name) => {
-                let _ = clear(&work);
+                clear_work(&req.target);
                 draft.result.staging = None;
                 draft.result.mod_name = Some(name);
                 draft.result.files = Some(files);
@@ -638,7 +769,7 @@ fn run(req: &TtwRequest, stop: Stop<'_>, emit: &mut dyn FnMut(Event)) -> Outcome
         },
         Some(profile) => {
             let request = Request {
-                instance: &ready.instance,
+                instance,
                 profile,
                 archive: &dest,
                 name: Some(MOD_NAME),
@@ -651,14 +782,14 @@ fn run(req: &TtwRequest, stop: Stop<'_>, emit: &mut dyn FnMut(Event)) -> Outcome
             };
             match nvmod_install::install(&request) {
                 Ok(report) => {
-                    let _ = clear(&work);
+                    clear_work(&req.target);
                     draft.result.staging = None;
                     draft.result.mod_name = Some(report.r#mod);
                     // The install enables the new plugins by name, so a master can follow the plugin that needs it:
                     // sort right away so the load order is valid when the player first looks. A sort that cannot run
                     // leaves the Mod in place and says so.
                     draft.result.plugins_enabled = match sort_new_plugins(
-                        &ready.instance,
+                        instance,
                         profile,
                         &report.plugins,
                     ) {
@@ -855,10 +986,12 @@ mod unpack_tests {
 
     fn request(free_space: Option<FreeSpace>, dry_run: bool, resume: bool) -> TtwRequest {
         TtwRequest {
-            instance: PathBuf::new(),
-            profile: None,
+            target: Target::Folder(PathBuf::new()),
             fallout3: None,
             newvegas: None,
+            oblivion: None,
+            locations: Vec::new(),
+            allow_unsupported_version: false,
             package: None,
             dry_run,
             resume,
@@ -1133,10 +1266,15 @@ mod no_profile_tests {
         bytes.extend_from_slice(&[0_u8; 16]);
         std::fs::write(&package, bytes).unwrap();
         let req = TtwRequest {
-            instance: instance.root.clone(),
-            profile: named.map(str::to_owned),
+            target: Target::Instance {
+                folder: instance.root.clone(),
+                profile: named.map(str::to_owned),
+            },
             fallout3: Some(fallout3),
             newvegas: Some(game),
+            oblivion: None,
+            locations: Vec::new(),
+            allow_unsupported_version: false,
             package: Some(package),
             dry_run: false,
             resume: false,

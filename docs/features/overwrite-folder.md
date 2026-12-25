@@ -16,7 +16,7 @@ separate target per program, and paths outside the Data folder such as logs of a
 ## How to use it
 
 ```sh
-nvmod run "Mod Editor" --instance ~/fnv --wait       # a program writes into the Staging tree
+raul run "Mod Editor"                                # a program writes into the Staging tree
 raul mods overwrite sweep --dry-run                  # say what it did
 raul mods overwrite sweep                            # move new and replaced files to Overwrite; --to <mod>
 raul mods overwrite list                             # each file, with the Mods that have the same path
@@ -30,9 +30,6 @@ Every command takes `--instance <name>` for an Instance other than the current o
 than the active one, and `--json`. A command that changes something shows what it would change and asks `Go on? [y/N]`;
 `--yes` does not ask, and `--dry-run` shows the plan and stops. Paths are written with `/` and are relative to
 Overwrite; on Windows `\` works too. A pattern uses `*` and `?` inside one name and `**` across folders, and ignores case.
-
-The older commands `nvmod sweep` and `nvmod overwrite` still exist and follow the same rules. They take the folder of the
-Instance (`--instance <dir>`) and do not ask.
 
 ## What happens
 
@@ -72,9 +69,8 @@ Instance (`--instance <dir>`) and do not ask.
 
 - Crates: [`nvmod-deploy`](../../crates/nvmod-deploy/src/sweep.rs) (scan), [`nvmod-install`](../../crates/nvmod-install/)
   (`lifecycle/overwrite.rs`), the rules as jobs in `nvmod-api` (`overwrite.rs`), the `raul` commands in
-  [`raul-jobs`](../../crates/raul-jobs/src/packages/overwrite.rs), the older commands in
-  [`nvmod-cli`](../../crates/nvmod-cli/src/overwrite.rs). Component: [nvmod](../components/nvmod.md).
+  [`raul-jobs`](../../crates/raul-jobs/src/packages/overwrite.rs). Component: [nvmod](../components/nvmod.md).
 - Decisions: [sweep](../components/nvmod/decisions/2026-11-21-sweep.md),
   [overwrite commands](../components/nvmod/decisions/2026-11-20-overwrite-commands.md).
-- Tests: `packages/tests.rs` of `raul-jobs`, and `tests/overwrite.rs` (9 tests) and `tests/sweep.rs` (10 tests) of
-  `nvmod-cli`.
+- Tests: `packages/tests.rs` and `mod_manager_tests.rs` of `raul-jobs`, the unit tests of `nvmod-deploy`, and
+  `crates/raul/tests/cut_off.rs` for a sweep that was cut off.

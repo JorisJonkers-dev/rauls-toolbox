@@ -52,7 +52,6 @@ regex = "1"
 rmcp = { version = "3", default-features = false }
 roxmltree = "0.21"
 rubato = "0.16.2"
-rusqlite = { version = "0.43.0", features = ["bundled"] }
 ruzstd = "0.9"
 schemars = "1"
 semver = "=1.0.28"

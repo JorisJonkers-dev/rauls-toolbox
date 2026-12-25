@@ -80,19 +80,19 @@ notes = ".nvmod/retention.json sets how many changes and days are kept."
 id = "report_dry_run"
 title = "See the size of the trash and what a clean-up would remove"
 status = "implemented"
-notes = "nvmod trash reports the size and what a pass would remove, and changes nothing."
+notes = "`raul instance trash` says the size and what a pass would remove, and changes nothing."
 
 [[item]]
 id = "clean"
 title = "Clean up the trash now"
 status = "implemented"
-notes = "nvmod trash clean runs the pass now."
+notes = "`raul instance trash clean` runs the pass now."
 
 [[item]]
 id = "empty"
 title = "Empty the whole trash"
 status = "implemented"
-notes = "nvmod trash empty removes the whole trash and the changes that owned it."
+notes = "`raul instance trash empty` removes the whole trash and the changes that owned it."
 
 [[item]]
 id = "api_job"

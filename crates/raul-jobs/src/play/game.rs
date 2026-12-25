@@ -327,7 +327,7 @@ fn own_engine(
     })
 }
 
-/// The original engine, started as `nvmod run game` does.
+/// The original engine, started from the run folder of the Profile.
 fn original_engine(
     env: &Env,
     instance: &KnownInstance,

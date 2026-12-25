@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: nvmod-rs/nvmod-run
-//! Starting a program. [`Launcher`] is the seam: `nvmod run` builds a [`LaunchSpec`] and hands it over, so the
-//! code that actually starts a process can move onto the `nvmod-runner` crate (nv-linux #75, ADR-0005) without
-//! touching the plan. [`ProcessLauncher`] is the one implementation here and hands the spec to `nvmod-runner`.
+//! Starting a program. [`Launcher`] is the seam: the run builds a [`LaunchSpec`] and hands it over, and the program that
+//! wires the mod manager starts the process.
 
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -43,34 +42,4 @@ pub trait Launcher {
     /// # Errors
     /// The program could not be started.
     fn start(&self, spec: &LaunchSpec, attached: bool) -> Result<Box<dyn Running>, String>;
-}
-
-/// Starts the program through `nvmod-runner` (ADR-0005).
-#[derive(Debug, Default, Clone, Copy)]
-pub struct ProcessLauncher;
-
-struct Child(nvmod_runner::Started);
-
-impl Running for Child {
-    fn pid(&self) -> u32 {
-        self.0.pid()
-    }
-
-    fn wait(self: Box<Self>) -> Result<i32, String> {
-        self.0.wait()
-    }
-}
-
-impl Launcher for ProcessLauncher {
-    fn start(&self, spec: &LaunchSpec, attached: bool) -> Result<Box<dyn Running>, String> {
-        nvmod_runner::start_program(
-            &spec.program,
-            &spec.args,
-            &spec.env,
-            &spec.working_dir,
-            attached,
-            spec.log.as_deref(),
-        )
-        .map(|c| Box::new(Child(c)) as Box<dyn Running>)
-    }
 }

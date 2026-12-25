@@ -544,18 +544,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "console"
-version = "0.16.7"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c6d7d7104419e9f286686dbf55e39bcd6671b36c3e3d65eab354be7941b0d03e"
-dependencies = [
- "encode_unicode",
- "libc",
- "unicode-width",
- "windows-link 0.2.1",
-]
-
-[[package]]
 name = "const-oid"
 version = "0.10.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1000,12 +988,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4ef6b89e5b37196644d8796de5268852ff179b44e96276cf4290264843743bb7"
 
 [[package]]
-name = "encode_unicode"
-version = "1.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "34aa73646ffb006b8f5147f3dc182bd4bcb190227ce861fc4a4844bf8e3cb2c0"
-
-[[package]]
 name = "encoding_rs"
 version = "0.8.44"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1228,28 +1210,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "futures"
-version = "0.3.34"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9a31d2a3fbaaeb2af2368bbdd904aa8e812d3c04a1ee10d3171f52d556e5d0a3"
-dependencies = [
- "futures-channel",
- "futures-core",
- "futures-executor",
- "futures-io",
- "futures-sink",
- "futures-task",
- "futures-util",
-]
-
-[[package]]
 name = "futures-channel"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b1f9e3d69d39e4862ffed03ed071a76f9a13ba1d9109d355b0f0aa6b15e393c4"
 dependencies = [
  "futures-core",
- "futures-sink",
 ]
 
 [[package]]
@@ -1304,7 +1270,6 @@ version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0d50a92467f8ba5dd6e3ee5d4bd04d73ab2e4e1c44474a0674821dfce14b79bc"
 dependencies = [
- "futures-channel",
  "futures-core",
  "futures-io",
  "futures-macro",
@@ -1944,41 +1909,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "jiff"
-version = "1.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "379ed44bd4e16d3926160e2b3a78b79ca0952ef5c037f124f554842ba272ef92"
-dependencies = [
- "jiff-core",
- "jiff-static",
- "log",
- "portable-atomic",
- "portable-atomic-util",
- "serde_core",
-]
-
-[[package]]
-name = "jiff-core"
-version = "1.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0df46fc314b4f458aee614afcd8676ed6cb3637413aa359d47d2646cbc038b79"
-dependencies = [
- "log",
-]
-
-[[package]]
-name = "jiff-static"
-version = "1.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "27b729c549d3efb5855b3c80b0ee8ee1850d56330a127382fe2760965741c1f3"
-dependencies = [
- "jiff-core",
- "proc-macro2",
- "quote",
- "syn 3.0.10",
-]
-
-[[package]]
 name = "jni"
 version = "0.21.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2245,6 +2175,7 @@ name = "lodwright-core"
 version = "0.0.0"
 dependencies = [
  "miniz_oxide 0.9.1",
+ "nvdata-land",
  "workspace-hack",
 ]
 
@@ -2789,6 +2720,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvdata-land"
+version = "0.0.0"
+dependencies = [
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvdata-loadorder"
 version = "0.0.0"
 dependencies = [
@@ -3155,7 +3093,6 @@ dependencies = [
  "nvmod-deploy",
  "nvmod-instance",
  "nvmod-mo2",
- "nvmod-runner",
  "serde",
  "serde_json",
  "workspace-hack",
@@ -3191,17 +3128,6 @@ dependencies = [
  "nvmod-mo2",
  "serde",
  "serde_json",
- "workspace-hack",
-]
-
-[[package]]
-name = "nvmod-runner"
-version = "0.0.0"
-dependencies = [
- "nvbase-digest",
- "nvbase-jobs",
- "nvdiag-log",
- "tracing",
  "workspace-hack",
 ]
 
@@ -3257,8 +3183,8 @@ dependencies = [
  "nvbase-fetch",
  "nvbase-files",
  "nvbase-jobs",
+ "nvbase-process",
  "nvdata-esm",
- "nvmod-runner",
  "schemars 1.2.3",
  "serde",
  "serde_json",
@@ -3607,12 +3533,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "pastey"
-version = "0.2.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2ee67f1008b1ba2321834326597b8e186293b049a023cdef258527550b9935b4"
-
-[[package]]
 name = "percent-encoding"
 version = "2.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3707,21 +3627,6 @@ dependencies = [
  "fdeflate",
  "flate2",
  "miniz_oxide 0.8.9",
-]
-
-[[package]]
-name = "portable-atomic"
-version = "1.15.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "05c8b63e8d9609db387f0324918f81d68fe27748f084ef092fb35954d0539a85"
-
-[[package]]
-name = "portable-atomic-util"
-version = "0.2.8"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "10ab3eb7f3becc3a1cbc4f2c6f20267996cfc1a6467a873763411b136a122715"
-dependencies = [
- "portable-atomic",
 ]
 
 [[package]]
@@ -3846,16 +3751,14 @@ dependencies = [
  "nvbase-paths",
  "nvbase-process",
  "nvdata-loadorder",
- "nvdata-pe",
  "nvdata-text",
  "nvmod-api",
  "nvmod-backup",
- "nvmod-deploy",
+ "nvmod-doctor",
  "nvmod-instance",
  "nvmod-journal",
  "nvmod-mo2",
  "nvmod-plan",
- "nvplay-contract",
  "nvplay-install",
  "raul-drivers",
  "raul-modlist",
@@ -4019,7 +3922,6 @@ name = "raul-runner"
 version = "0.0.0"
 dependencies = [
  "nvbase-jobs",
- "nvbase-process",
  "nvbase-time",
  "nvdiag-log",
  "sha2",
@@ -4185,46 +4087,6 @@ dependencies = [
  "wasm-bindgen-futures",
  "wasm-streams",
  "web-sys",
-]
-
-[[package]]
-name = "rmcp"
-version = "3.12.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cd5a841e76c67fd1268613d8117baaf6b021019b07bc152b2dca77865865fc2d"
-dependencies = [
- "futures",
- "indexmap",
- "jiff",
- "libc",
- "pastey",
- "percent-encoding",
- "pin-project-lite",
- "rmcp-macros",
- "schemars 1.2.3",
- "serde",
- "serde_json",
- "sha2",
- "thiserror 2.0.21",
- "tokio",
- "tokio-util",
- "tracing",
- "unicode-general-category",
- "unicode-normalization",
- "uuid",
-]
-
-[[package]]
-name = "rmcp-macros"
-version = "3.12.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "770b1a7541a18229dcd4a79c60ef01b0ac44b6559cc93bb1b379df1eaf6cffa4"
-dependencies = [
- "darling",
- "proc-macro2",
- "quote",
- "serde_json",
- "syn 3.0.10",
 ]
 
 [[package]]
@@ -5416,19 +5278,7 @@ dependencies = [
  "mio",
  "pin-project-lite",
  "socket2",
- "tokio-macros",
  "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "tokio-macros"
-version = "2.7.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "78773a2a397f451582ce068015985c33193cf6dea8b74d2a639fe457b2f07b0e"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 3.0.10",
 ]
 
 [[package]]
@@ -5440,7 +5290,6 @@ dependencies = [
  "bytes",
  "futures-core",
  "futures-sink",
- "libc",
  "pin-project-lite",
  "tokio",
 ]
@@ -5749,25 +5598,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 
 [[package]]
-name = "unicode-normalization"
-version = "0.1.26"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "75cd3fb03d5288b3ba9a1ee103ac7e9cbb59f0b03d64f8ddfcc04dd42758a85d"
-dependencies = [
- "tinyvec",
-]
-
-[[package]]
 name = "unicode-segmentation"
 version = "1.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8d309bcbf7a8c8c9b320728bfe9b8c49c0f177e26fd5bff47528db4cb7df8ddc"
-
-[[package]]
-name = "unicode-width"
-version = "0.2.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ca718471876992059f251e33aafc334346ada08042b7661dd1fe313a9bced557"
 
 [[package]]
 name = "url"
@@ -6435,10 +6269,7 @@ dependencies = [
  "cc",
  "clap",
  "clap_builder",
- "console",
  "crc32fast",
- "ctrlc",
- "errno",
  "flate2",
  "getrandom 0.4.3",
  "hashbrown",
@@ -6459,7 +6290,6 @@ dependencies = [
  "regex",
  "regex-automata",
  "regex-syntax",
- "rmcp",
  "rustix",
  "serde",
  "serde_core",

@@ -42,13 +42,13 @@ enum CatalogueTask {
 /// from, relative to the root.
 const ROOTS: &[(&str, &str)] = &[("tally", "crates/tally")];
 
-/// A file a catalogue reads that a command writes first, as `(catalogue, file, package, arguments)`:
-/// the standard output of `cargo run --package <package> -- <arguments>` goes to the file.
-const GENERATED: &[(&str, &str, &str, &[&str])] = &[(
+/// A file a catalogue reads that an example writes first, as `(catalogue, file, package, example)`:
+/// the standard output of `cargo run --package <package> --example <example>` goes to the file.
+const GENERATED: &[(&str, &str, &str, &str)] = &[(
     "ttwright",
     "target/contracts.json",
-    "ttwright-cli",
-    &["contracts", "--json"],
+    "ttwright-contract",
+    "contracts",
 )];
 
 /// Runs a catalogue task.
@@ -166,11 +166,11 @@ fn read_findings(output: &str) -> Findings {
 
 /// Writes the files a catalogue reads that a command makes.
 fn generate(root: &Path, name: &str) -> Result<()> {
-    for (_, file, package, arguments) in GENERATED.iter().filter(|(product, ..)| *product == name) {
+    for (_, file, package, example) in GENERATED.iter().filter(|(product, ..)| *product == name) {
         let output = Command::new("cargo")
             .current_dir(root)
-            .args(["run", "--quiet", "--locked", "--package", package, "--"])
-            .args(*arguments)
+            .args(["run", "--quiet", "--locked", "--package", package])
+            .args(["--example", example])
             .output()
             .context("cannot run cargo")?;
         if !output.status.success() {

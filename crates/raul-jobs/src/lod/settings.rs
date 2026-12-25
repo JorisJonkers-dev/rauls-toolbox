@@ -7,6 +7,7 @@ use std::fmt::Write as _;
 use std::sync::Arc;
 
 use nvbase_jobs::{CancelToken, Failure, ProgressSink};
+use raul_drivers::lod::RunLock;
 use raul_drivers::lod::on_folder::ProfileLod;
 use raul_drivers::lod::settings::{
     self, Edit, Preview, Refusal, RefusalCode, SettingsDoc, catalogue,
@@ -19,7 +20,7 @@ use serde_json::Value;
 
 use super::{LodIn, PAGE, opened, read};
 use crate::env::{Env, KnownInstance};
-use crate::on_instance::{NamesInstance, on_instance};
+use crate::on_instance::{NamesInstance, on_instance_beside};
 
 /// What `lod settings set` is asked.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -247,6 +248,14 @@ fn change(
     done().map_err(|refusal: Refusal| refused(&refusal))
 }
 
+/// Whether the LOD of the Profile is being made. That run read its settings when it began, so a change of them is one for
+/// the next run and does not have to wait.
+fn run_goes(instance: &KnownInstance, request: &Value) -> bool {
+    let profile = request.get("profile").and_then(Value::as_str);
+    ProfileLod::open(&instance.folder, profile)
+        .is_ok_and(|open| RunLock::in_progress(&instance.folder, open.profile()))
+}
+
 /// A job that changes the settings.
 fn changing<R>(
     env: &Env,
@@ -264,9 +273,10 @@ where
     for name in places {
         draft = draft.positional(name);
     }
-    on_instance(
+    on_instance_beside(
         env,
         draft.finish()?,
+        run_goes,
         move |instance, request: &R, _: &mut dyn ProgressSink, _: &CancelToken| {
             let edit = edit(request);
             let planned = ProfileLod::open(&instance.folder, request.profile())

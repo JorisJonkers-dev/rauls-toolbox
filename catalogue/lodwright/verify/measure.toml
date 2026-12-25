@@ -10,14 +10,14 @@ notes = "Tolerance bands over several runs and named landmarks (docs/components/
 id = "bands"
 title = "See the lowest and highest value over several reports"
 status = "implemented"
-notes = "lodwright bands prints the minimum and maximum of every statistic over several verify reports; a zero-width band is an exact match."
+notes = "`raul lod bands` prints the minimum and maximum of every statistic over several verify reports; a zero-width band is an exact match."
 evidence = ["crates/lodwright-contract/src/bands.rs"]
 
 [[item]]
 id = "landmarks"
 title = "See whether each landmark is drawn, and why not"
 status = "implemented"
-notes = "lodwright landmarks says whether each named landmark is written, missing, excluded, without a far model or unresolved. It goes by the rules of the request; `raul lod landmarks` by the LOD settings of the Profile."
+notes = "`raul lod landmarks` says whether each named landmark is written, missing, excluded, without a far model or unresolved. It goes by the rules of the request; `raul lod landmarks` by the LOD settings of the Profile."
 evidence = ["crates/lodwright-api/src/landmarks.rs"]
 
 [[item]]

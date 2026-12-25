@@ -620,26 +620,6 @@ pub fn bench_texts(seed: &str, player: &Texts, custom: Option<&Values>) -> Texts
     })
 }
 
-impl Values {
-    /// The options of `self` with the options `named` (a JSON object) set over them: an option the object does not
-    /// name keeps its value.
-    ///
-    /// # Errors
-    /// `named` is not an object, or a named option has a value of the wrong kind. The text says which.
-    pub fn with_named(&self, named: &serde_json::Value) -> Result<Self, String> {
-        let Some(named) = named.as_object() else {
-            return Err("the game settings must be a JSON object".to_owned());
-        };
-        let mut all = serde_json::to_value(self).map_err(|e| e.to_string())?;
-        if let Some(map) = all.as_object_mut() {
-            for (k, v) in named {
-                map.insert(k.clone(), v.clone());
-            }
-        }
-        serde_json::from_value(all).map_err(|e| e.to_string())
-    }
-}
-
 /// Writes `values` into the files of `run_dir` and says whether any file changed. A missing `Fallout.ini` is made from
 /// the run folder's `Fallout_default.ini`; a missing `FalloutPrefs.ini` is not made (the game makes it at its first
 /// start), so the write is refused then. A missing `FalloutCustom.ini` is made.
@@ -697,32 +677,6 @@ mod tests {
             prefs: PREFS.to_owned(),
             custom: String::new(),
         }
-    }
-
-    #[test]
-    fn a_named_option_changes_and_every_other_option_keeps_its_value() {
-        let current = Values {
-            width: 1280,
-            volume: 30,
-            music: false,
-            ..Values::default()
-        };
-        let merged = current
-            .with_named(&serde_json::json!({ "volume": 55 }))
-            .unwrap();
-        assert_eq!(merged.volume, 55);
-        assert_eq!((merged.width, merged.music), (1280, false));
-        assert_eq!(current.with_named(&serde_json::json!({})).unwrap(), current);
-    }
-
-    #[test]
-    fn named_options_of_the_wrong_kind_or_not_an_object_are_refused() {
-        let v = Values::default();
-        assert!(
-            v.with_named(&serde_json::json!({ "width": "wide" }))
-                .is_err()
-        );
-        assert!(v.with_named(&serde_json::json!([1])).is_err());
     }
 
     #[test]

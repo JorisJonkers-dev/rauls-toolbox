@@ -12,7 +12,7 @@ This page says where each old thing will live, so nobody has to guess.
 | --- | --- | --- | --- |
 | `rauls-trusty-toolbox` | The Raul app: CLI, GUI, setup pipeline, benchmarks | `crates/raul`, `crates/raul-*` | Phase 7 |
 | `nvmod-rs` | Mod installs, deployment, conflicts, doctor | `crates/nvmod-*` | Seeded (ledger `ports/ledger/nvmod-rs/`) |
-| `loot-core`, `loot-api`, `loot-cli` | Load-order sorting, masterlist | `crates/loot-core`, `crates/loot-api`, `crates/loot-cli` | Domain, service, app |
+| `loot-core`, `loot-api`, `loot-cli` | Load-order sorting, masterlist | `crates/loot-core`, `crates/loot-api`; the program is gone | Domain, service |
 | `lodwright-rs` | LOD generation | `crates/lodwright-*` | Seeded (ledger `ports/ledger/lodwright-rs/`) |
 | `ttwright-rs` | Tale of Two Wastelands builds | `crates/ttwright-*` | Seeded (ledger `ports/ledger/ttwright-rs/`) |
 | `tally` | Feature catalogue and progress reports | `crates/tally` | Seeded (ledger `ports/ledger/tally/`) |
@@ -30,20 +30,20 @@ Several old crates did the same job. Each job gets one crate, shared by everythi
 | Inspect an executable | `nvmod-pe`, loot-rs `exe_version.rs` | `nvdata-pe` (`inspect`; the strict version block of loot is `version_block`) |
 | Decide which file wins | `lodwright-assets` resolver, deployment logic in nvmod | `nvdata-vfs` (module `lod_resolve` is in; not merged yet) |
 | Load-order list files | Part of `nvmod-loadorder` | `nvdata-loadorder`; sorting moves to `nvmod-sort` |
-| Run another program | `nvmod-runner`, `raul-runner` | `nvbase-process` |
+| Run another program | `raul-runner` | `nvbase-process` |
 | The shape of a job | `nvmod-api`, `lodwright-api` | `nvbase-jobs` |
 | Test fixtures | `nvmod-testkit`, `lodwright-testkit` | One testkit per family, for example `nvdata-testkit`. Generators of game-format files (PE, BSA, plugin, save) and temporary folders live in `nvdata-testkit`; `nvmod-testkit` keeps what is about mod management |
 
 ## Player commands
 
-The commands players know keep working under one program:
+The old programs are gone. Players have one program, and [raul-commands.md](features/raul-commands.md) lists its commands:
 
-| Was | Becomes |
+| Was | Is now |
 | --- | --- |
-| nvmod commands | `raul mods …` |
-| loot-rs sorting | `raul loadorder …` |
-| lodwright | `raul lod …` |
-| ttwright | `raul ttw …` |
+| The programs of nvmod and of the old toolbox | `raul`, one command per job |
+| Sorting with loot-rs | `raul sort`, `raul sort check` |
+| lodwright | `raul lod` |
+| ttwright | `raul ttw` |
 
 ## The layout
 
@@ -91,7 +91,7 @@ A component is created by the change that brings its first caller. The names in 
 | --- | --- |
 | `crates/nvbase-*`, `crates/nvdata-*`, `crates/nvplay-*`, `crates/nvsim-*`, `crates/raul`, `crates/raul-*`, `crates/nvdev-*` | First small crates, each with tests |
 | `crates/nvmod-*` | The `nvmod-*` crates, seeded (with `catalogue/nvmod/`, `fuzz/nvmod/`, and the schemas and pinned copies of other producers' schemas inside the crates that read them) |
-| `crates/loot-*` | `loot-core`, `loot-api`, `loot-cli`, and `loot-testkit`, with `catalogue/loot/` and `fuzz/loot/` |
+| `crates/loot-*` | `loot-core`, `loot-api` and `loot-testkit`, with `catalogue/loot/` and `fuzz/loot/` |
 | `crates/lodwright-*` | The `lodwright-*` crates, with `catalogue/lodwright/`, `fuzz/lodwright/` and `notices/lodwright-rs/`, all seeded |
 | `crates/ttwright-*` | The `ttwright-*` crates, with `catalogue/ttwright/` and `fuzz/ttwright/`, all seeded |
 | `crates/tally` | The `tally` library (run as `cargo xtask tally`), with `catalogue/tally/` and `notices/tally/`, seeded |

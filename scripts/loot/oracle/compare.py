@@ -7,7 +7,7 @@
 PENDING REAL LOOT RUNS: nothing in this repository records LOOT output yet. This script only compares two
 JSON files; docs/components/loot/ORACLE.md describes how the LOOT side is produced and what is and is not comparable.
 
-    loot-rs sort --json ... > ours.json          (or `check --json`: then there is no order to compare)
+    sort_json ... > ours.json          (the example of loot-api)
     scripts/loot/oracle/loot_driver.py ... > loot.json
     scripts/loot/oracle/compare.py --ours ours.json --loot loot.json
 
@@ -22,7 +22,7 @@ The LOOT file has the shape (every key optional):
 
 Compared: the sorted order (it should be equal), messages (type and normalised text, as sets: order is not significant), bash tags, groups when LOOT
 gives them, cleaning data matched by CRC (the `dirty` list), and, when "sorted" is given, whether every
-load-after constraint loot-rs reports as violated, and every `after`, `req` and header-master rule of `loot-rs sort`
+load-after constraint loot-rs reports as violated, and every `after`, `req` and header-master rule of the sort
 (its `rules`), is satisfied by LOOT's own order. Rules that come from groups are printed as `note:` lines and
 do not count, and so does how far the two orders are apart (`info:`): LOOT also sorts by overlap and priority.
 Exit status: 0 no difference, 1 differences, 2 bad input.
@@ -138,7 +138,7 @@ def compare(ours: dict, loot: dict) -> list[str]:
                 1 for i, a in enumerate(names) for b in names[i + 1:] if position[a.lower()] > position[b.lower()]
             )
             differences.append(f"info: {apart} of {len(names) * (len(names) - 1) // 2} plugin pairs are in a different order")
-            # loot-rs sort ports LOOT's algorithm and reads the same record and archive data, so the same plugins
+            # the sort ports LOOT's algorithm and reads the same record and archive data, so the same plugins
             # in the same order should come out (docs/COMPATIBILITY.md).
             ours_order = [name.lower() for name in ours["sorted"]]
             loot_order = [name.lower() for name in loot["sorted"]]

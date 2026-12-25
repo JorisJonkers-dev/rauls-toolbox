@@ -2,12 +2,12 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Ported-From: loot-rs/loot-scripts
 # Original: scripts/oracle/materialise.py@52dfb392bbfc
-"""Build the Data directory of a golden case (crates/loot-cli/tests/golden/<case>/data.txt) in a directory.
+"""Build the Data directory of a golden case (crates/loot-api/tests/golden_check/<case>/data.txt) in a directory.
 
 The plugins are the same synthetic header-only plugins that the Rust tests write, so that loot-rs and LOOT
 (libloot) can be run on identical bytes.
 
-    scripts/loot/oracle/materialise.py crates/loot-cli/tests/golden/req_missing /tmp/oracle/req_missing
+    scripts/loot/oracle/materialise.py crates/loot-api/tests/golden_check/req_missing /tmp/oracle/req_missing
     scripts/loot/oracle/materialise.py --selftest
 """
 import struct

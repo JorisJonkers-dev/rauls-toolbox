@@ -10,13 +10,14 @@ id = "contracts_listed"
 title = "List the documents that the mod manager accepts"
 status = "n/a"
 reason = "a rule of the code, not something a player can do"
-notes = "contracts lists what this nvmod accepts."
+notes = "Gone: the parts of Raul are linked into one program and hand each other no documents."
 
 [[item]]
 id = "recorded_samples"
 title = "Accept the recorded example of every document"
 status = "n/a"
 reason = "a rule of the code, not something a player can do"
+notes = "Gone: the parts of Raul are linked into one program and hand each other no documents."
 
 [[item]]
 id = "newer_refused"
@@ -42,7 +43,7 @@ id = "version_negotiation"
 title = "Agree on the highest version that both sides know"
 status = "n/a"
 reason = "a rule of the code, not something a player can do"
-notes = "The highest common version not above the lock is picked."
+notes = "Gone: the parts of Raul are linked into one program and hand each other no documents."
 
 [[item]]
 id = "loot_sort_contract"
@@ -56,13 +57,14 @@ id = "lodwright_vendored"
 title = "Keep a copy of every document of the LOD builder"
 status = "n/a"
 reason = "a rule of the code, not something a player can do"
-notes = "Every schema of the lodwright handshake is vendored at version 1."
+notes = "Gone: the parts of Raul are linked into one program and hand each other no documents."
 
 [[item]]
 id = "nv_rs_manifest"
 title = "Read the release manifest of the engine"
 status = "n/a"
 reason = "a rule of the code, not something a player can do"
+notes = "Raul reads it when it gets a version of the engine; the mod manager does not."
 
 [[item]]
 id = "capabilities_file"

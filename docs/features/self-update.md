@@ -7,7 +7,7 @@ fetched until a command asks for it, and nothing that identifies you is sent.
 
 ## State
 
-Built in the new `raul` program. `raul-legacy update` does the same for the old command line and stays until the two merge.
+Built.
 A local development build, made from a checkout, is never updated: its commands say so and fetch nothing.
 
 ## How to use it
@@ -39,11 +39,11 @@ only shows. Every command takes `--json`. The window has all of them but `self-c
   exits 3, and an update that did not stay exits 4. A mistyped command is a usage error.
 - After an update, the first command confirms the new version before it does anything else, or puts the old one back
   when files are missing or changed. It says nothing when all is well. When something is wrong it says so on standard
-  error and in the [run log](run-logs.md), and the command goes on; `raul-legacy` stops there instead.
+  error and in the [run log](run-logs.md), and the command goes on.
 - An `AppImage` is updated only by the program that runs from it. A terminal that is an `AppImage` itself is not touched.
 - `self-check [--expect <version>]` is the check a new version runs on itself; it fails for another version than expected.
 - `auto on` or `auto off` changes one line of the window's settings, and `status` shows it. The window's check at start is off
-  until turned on. (`raul-legacy update auto` without a word shows the setting.)
+  until turned on.
 
 ## Limits and known faults
 
@@ -61,5 +61,5 @@ only shows. Every command takes `--json`. The window has all of them but `self-c
 ## Where it lives
 
 - Component page: [raul](../components/raul.md).
-- Crates: [`raul-core`](../../crates/raul-core/) (`selfupdate`, `update`), [`raul-jobs`](../../crates/raul-jobs/src/update.rs) (`update`), [`raul`](../../crates/raul/src/main.rs) (the first start), [`raul-cli-legacy`](../../crates/raul-cli-legacy/src/update.rs).
-- Tests: `crates/raul-jobs/src/update/tests.rs` on a made-up install, `crates/raul-cli-legacy/tests/update_flow.rs`, unit tests of `raul-core` on synthetic folders.
+- Crates: [`raul-core`](../../crates/raul-core/) (`selfupdate`, `update`), [`raul-jobs`](../../crates/raul-jobs/src/update.rs) (`update`), [`raul`](../../crates/raul/src/main.rs) (the first start).
+- Tests: `crates/raul-jobs/src/update/tests.rs` on a made-up install, unit tests of `raul-core` on synthetic folders.

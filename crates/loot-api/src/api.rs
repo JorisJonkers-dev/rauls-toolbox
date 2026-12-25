@@ -49,9 +49,6 @@
 //! `docs/API.md`.
 
 use crate::archives::archive_index;
-pub use crate::contracts::{
-    CHECK_CONTRACT, CONTRACTS, SCHEMA_VERSION, SORT_CONTRACT, contracts_json,
-};
 use crate::env::{FsEnv, crc32_file};
 use crate::files;
 use crate::load;
@@ -1083,7 +1080,7 @@ impl SortOutput {
         }
     }
 
-    /// Findings that fail a check (`hard`), over every plugin: the `hard_violations` of `loot-rs sort --json`.
+    /// Findings that fail a check (`hard`), over every plugin: as the JSON of the feature `serde` gives it.
     #[must_use]
     pub fn hard_violations(&self) -> usize {
         self.plugins
@@ -1498,12 +1495,12 @@ impl CheckOutput {
 
 /// Check a load order as it is, without sorting it: the messages, Bash Tags, cleaning data and findings (unmet
 /// `req`, present `inc`, violated `after` and group rules) of every installed plugin in the order given. This is
-/// what `loot-rs check` reports. `userlist`, when given, is merged over the masterlist as in [`sort_with`].
+/// what `raul sort check` reports. `userlist`, when given, is merged over the masterlist as in [`sort_with`].
 ///
 /// `options` supplies the languages, `strict_groups`, the game and additional data directories, the cancel token,
 /// the progress hook (stages [`Stage::ReadingPlugins`], one tick per plugin whose header was looked at, and
 /// [`Stage::Checking`]) and the skip switches; the mode, the threads beyond reading headers and the cache do not
-/// matter. Nothing is written. [`CheckOutput::warnings`] holds what `loot-rs check` lists as notes: the entries the
+/// matter. Nothing is written. [`CheckOutput::warnings`] holds what a check lists as notes: the entries the
 /// masterlist and the userlist left out, duplicate names, directories that are not ones and unreadable headers.
 ///
 /// # Errors

@@ -11,7 +11,6 @@ mod base;
 mod links;
 mod mo2;
 mod nvrs;
-mod standin;
 
 // The ids of the feature catalogue (catalogue/, docs/TESTING.md "Feature catalogue"), written by build.rs: a test says
 // which promises it proves with `covers(&[ids::area::group::ITEM])`, and an id the catalogue lacks does not compile.
@@ -25,10 +24,4 @@ pub use archive::{RarBuilder, RarFormat, TarBuilder, ZipBuilder};
 pub use base::{BaseBuilder, Store, snapshot};
 pub use links::{link_count, same_file};
 pub use mo2::{Mo2Builder, ModSpec};
-pub use nvrs::{
-    FAKE_ASSET, FAKE_BUILT_BANNER, FAKE_CHECK_REFUSED, FAKE_FAILING_RELEASE_BINARY,
-    FAKE_RELEASE_BINARY, FakeNvRs, FakeRelease, FakeServer, Reply, capabilities_json,
-    fake_failing_release_binary, fake_release_binary, nv_viewer_name, write_executable,
-    write_script,
-};
-pub use standin::Standin;
+pub use nvrs::{capabilities_json, write_script};

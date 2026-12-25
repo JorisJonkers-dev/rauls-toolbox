@@ -20,7 +20,7 @@ raul profile stage --profile Default --full # --copy never links, --full builds 
 
 The command shows how many files the tree will have and asks `Go on? [y/N]`; `--yes` does not ask and `--dry-run` shows
 the plan and stops. When a Mod gained or lost a file between the plan and the yes, the command refuses with "the plan is
-out of date" and builds nothing. The older command `nvmod stage --instance <dir>` still exists and follows the same rules.
+out of date" and builds nothing.
 
 ## What happens
 
@@ -43,7 +43,7 @@ out of date" and builds nothing. The older command `nvmod stage --instance <dir>
 ## Where it lives
 
 - Crate: [`nvmod-deploy`](../../crates/nvmod-deploy/), the `raul` command in
-  [`raul-jobs`](../../crates/raul-jobs/src/profile.rs), the older one in [`nvmod-cli`](../../crates/nvmod-cli/src/stage.rs),
+  [`raul-jobs`](../../crates/raul-jobs/src/profile.rs),
   the job in `nvmod-api`. Component: [nvmod](../components/nvmod.md).
-- Tests: unit tests in the crate, `crates/nvmod-deploy/tests/`, the unit tests of the job, and the system tests of
-  `nvmod-cli`.
+- Tests: unit tests in the crate, `crates/nvmod-deploy/tests/`, the unit tests of the job, and
+  `crates/raul-jobs/src/mod_manager_tests.rs`.

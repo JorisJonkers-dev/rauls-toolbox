@@ -36,6 +36,7 @@ workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 [dev-dependencies]
 # The tests of `src/lab.rs` run in every build, so that they need no build with the feature.
 nvdev-lab = { path = "../nvdev-lab" }
+lodwright-testkit = { path = "../lodwright-testkit" }
 nvmod-instance = { path = "../nvmod-instance" }
 nvmod-journal = { path = "../nvmod-journal" }
 nvmod-testkit = { path = "../nvmod-testkit" }

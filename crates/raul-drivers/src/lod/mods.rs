@@ -159,12 +159,6 @@ pub fn generated_mods(instance: &NvmodInstance, profile: &str) -> LodMods {
     }
 }
 
-/// The JSON Schema of [`LodMods`], as `contracts/raul-lod-mods.v1.json` holds it.
-#[must_use]
-pub fn mods_schema() -> String {
-    crate::schema_text(&schemars::schema_for!(LodMods))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

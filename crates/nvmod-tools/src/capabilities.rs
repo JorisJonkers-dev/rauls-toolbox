@@ -3,14 +3,17 @@
 //! What the installed nv-rs says it has built in: its `capabilities.json`, read at run time and checked against the
 //! vendored `nv-rs-capabilities` contract. Only names and counts are kept; the catalogue never holds a number.
 
-use crate::{ContractError, builtin};
+use crate::contract::Contract;
 use serde::Deserialize;
 use serde_json::Value;
 use std::fmt;
 use std::path::Path;
 
-/// The contract's name.
-pub const CONTRACT: &str = "nv-rs-capabilities";
+/// The schemas of the contract, by version.
+const SCHEMAS: &[(u32, &str)] = &[(
+    1,
+    include_str!("../schemas/pinned/nv-rs/nv-rs-capabilities.v1.json"),
+)];
 
 /// How many commands of one built-in extender nv-rs implements.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -106,11 +109,10 @@ impl Capabilities {
         let invalid = |why: String| CapabilitiesError::Invalid(why);
         let value: Value =
             serde_json::from_str(text).map_err(|e| invalid(format!("it is not JSON: {e}")))?;
-        let contract =
-            builtin(CONTRACT).ok_or_else(|| invalid("no contract is built in".into()))?;
+        let contract = Contract::new("nv-rs-capabilities", SCHEMAS).map_err(invalid)?;
         let schema_version = contract
             .check(&value)
-            .map_err(|e: ContractError| invalid(e.to_string()))?;
+            .map_err(|why| invalid(why.to_string()))?;
         let file: File = serde_json::from_value(value).map_err(|e| invalid(e.to_string()))?;
         let mut extenders = Vec::new();
         for e in file.extenders {
@@ -172,6 +174,18 @@ mod tests {
             let why = Capabilities::parse(text).unwrap_err().to_string();
             assert!(why.contains(want), "{text}: {why}");
         }
+    }
+
+    /// The hash file lists the copies of the schemas, with their SHA-256.
+    #[test]
+    fn the_hash_file_matches_the_copies_of_the_schemas() {
+        let sums = include_str!("../schemas/pinned/nv-rs/SHA256SUMS");
+        let of = |(version, text): &(u32, &str)| {
+            let sha256 = nvbase_digest::Sha256::of(text.as_bytes()).to_hex();
+            format!("{sha256}  nv-rs-capabilities.v{version}.json")
+        };
+        let copies: Vec<String> = SCHEMAS.iter().map(of).collect();
+        assert_eq!(sums.lines().collect::<Vec<_>>(), copies);
     }
 
     #[test]

@@ -24,8 +24,8 @@ cargo xtask tally site --out target/site --date 2026-12-24   # the progress of e
 In a test, tag what it proves with the ids module that `build.rs` makes from the catalogue; a wrong or removed id does not
 compile. Add a feature by adding an item to a group file `catalogue/<product>/<area>/<group>.toml`. The format is
 [FORMAT.md](../../crates/tally/docs/FORMAT.md); the commands are in [USAGE.md](../../crates/tally/docs/USAGE.md).
-A feature that works only in the old programs (`raul-legacy`, `nvmod`, `loot`, `lodwright`, `ttwright` and the old window)
-gets `reach = "old programs"`: it then counts as not built on the progress pages, and its status, tests and evidence stay as
+A feature that works only in the old program `raul-legacy`, which drives the engine nv-rs until `raul play` can, gets
+`reach = "old programs"`: it then counts as not built on the progress pages, and its status, tests and evidence stay as
 they are.
 
 ## What happens
@@ -47,8 +47,8 @@ they are.
   `<!-- tally:group -->` tables of a document, and `--check` only compares.
 - `cargo xtask catalogue check` runs `tally check` (the library, in the same process) on each folder with a `tally.toml` and names each
   catalogue that fails. Paths in a catalogue are relative to the repository root, except `tally`'s own, which is relative to
-  its crate. The `ttwright` catalogue first reads `target/contracts.json`, which the task writes by running
-  `ttwright contracts --json`.
+  its crate. The `ttwright` catalogue first reads `target/contracts.json`, which the task writes by running an
+  example of `ttwright-contract`.
 - `cargo xtask tally <command>` runs any tally command (`check`, `report`, `site`, `refs`, `ingest`, `ids`, `doc`, `help`) in the same process
   through the library; tally is no program of its own. Its options, output and exit codes (0 ok, 1 findings, 2 error or usage)
   are those of the old program.

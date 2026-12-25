@@ -17,7 +17,7 @@ status = "implemented"
 
 [[item]]
 id = "command"
-title = "List and set engine builds with raul-legacy engine"
+title = "List and set engine builds with raul engine"
 status = "implemented"
 notes = "`raul engine status`, `channel`, `update`, `rollback` and `remove`."
 

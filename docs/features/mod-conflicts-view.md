@@ -2,8 +2,8 @@
 
 Summary: see which Mod wins each contested file of a Profile, and which Mod provides each path of the Data folder.
 
-`nvmod conflicts` says, for a Profile, which paths more than one Mod provides and who wins each, and for every Mod
-whether it overwrites others, is overwritten, is mixed or is redundant. `nvmod tree` prints the virtual Data folder: each
+`raul mods conflicts` says, for a Profile, which paths more than one Mod provides and who wins each, and for every Mod
+whether it overwrites others, is overwritten, is mixed or is redundant. `raul mods tree` prints the virtual Data folder: each
 path with the layer that provides it. Both only read; they write nothing.
 
 ## State
@@ -35,24 +35,6 @@ Tall Walls: 3 file(s), wins 0, loses 1
   textures/roadkit/stone.dds: Tall Walls (Tall Walls.bsa) over Better Roads (Better Roads.bsa)
 ```
 
-The older commands do the same for the folder of an Instance:
-
-```sh
-nvmod conflicts --instance ~/fnv --profile Default
-nvmod conflicts --instance ~/fnv --mod "Better Roads"        # only what involves that Mod
-nvmod conflicts --instance ~/fnv --archives --json           # add the archive axes
-nvmod tree --instance ~/fnv --path meshes/roads              # a prefix; each path with its provider
-```
-
-Example output for two Mods that both provide `meshes/roadkit/shared.nif`:
-
-```
-nvmod conflicts: profile `Default`: 1 contested path(s)
-  Better Roads: overwrites others (1 won, 0 lost of 3 file(s))
-  Tall Walls: overwritten by others (0 won, 1 lost of 3 file(s))
-  meshes/roadkit/shared.nif: Better Roads beats Tall Walls
-```
-
 ## What happens
 
 - The layers, from the highest priority: Overwrite, the enabled Mods in `modlist.txt` order (the first line wins; `nvdata-vfs` decides), and
@@ -69,7 +51,7 @@ nvmod conflicts: profile `Default`: 1 contested path(s)
 - With `--only`, the archives of that Mod are shown and no others.
 - A line `note:` says what the answer leaves out: a Mod that cannot be read, or the file with your own asset rules
   (`asset-rules.toml` in the folder of the Instance) when it cannot be read. Then only the rules that Raul ships count.
-- A Profile that cannot be read, or a `--mod` that the Profile does not list, is refused (exit 2). `--json` prints the
+- A Profile that cannot be read, or an `--only` that the Profile does not list, is refused (exit 2). `--json` prints the
   same data for scripts.
 
 ### When the archive of a Mod loses
@@ -102,5 +84,5 @@ archives. What you can do:
 ## Where it lives
 
 - Crate: [`nvmod-conflicts`](../../crates/nvmod-conflicts/); the commands in
-  [`nvmod-cli`](../../crates/nvmod-cli/src/conflicts.rs). Component: [nvmod](../components/nvmod.md).
-- Tests: unit tests in the crate and `crates/nvmod-cli/tests/conflicts.rs`.
+  [`raul-jobs`](../../crates/raul-jobs/src/mods/conflicts.rs). Component: [nvmod](../components/nvmod.md).
+- Tests: unit tests in the crate, `crates/nvmod-api/tests/conflicts.rs` and `mods/tests.rs` of `raul-jobs`.

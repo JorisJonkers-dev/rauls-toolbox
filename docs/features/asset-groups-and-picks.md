@@ -65,9 +65,6 @@ Exit codes: 0 done, 1 when `rules` finds a mistake in your own rules, 2 refused 
 group, a mod that is not an enabled mod of the Profile, or a `profile.json` this build cannot
 read), 4 when the answer to the question was no, 5 usage.
 
-The older commands `nvmod picks` and `nvmod groups` still exist and follow the same rules. They
-take the folder of the Instance (`--instance <dir>`) and do not ask.
-
 To share a Profile, export the mod list with `raul modlist export`: it carries each pick as a group
 and the id of the mod in the list. Whoever rebuilds the list with `raul modlist install` or `fill`
 downloads the mods with their own account and gets the same winners. No file of a mod is copied
@@ -91,7 +88,7 @@ The roads of the Staging tree are `SynthWeathered`'s; its normal map does not ex
 file stays `SynthCrisp`'s (fall-through); the rocks and the wall are still `SynthCrisp`'s.
 `raul picks set rocks SynthOdd` then makes `raul picks groups rocks` warn that the mesh of
 `SynthOdd` names a texture `SynthCrisp` wins. The program test
-`crates/nvdev-systest/tests/picks_program.rs` runs this with the older commands.
+`crates/nvdev-systest/tests/picks_program.rs` runs this with the commands above.
 
 ### One worked example
 

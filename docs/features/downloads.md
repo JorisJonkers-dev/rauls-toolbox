@@ -31,14 +31,11 @@ stops.
 A line of `list` looks like `installed     Fine Grass-777-2-0-1700000000.zip -> Fine Grass`: the state, the file and the
 matched Mod.
 
-The older command `nvmod downloads` still exists and follows the same rules. It takes the folder of the Instance
-(`--instance <dir>`) and does not ask.
-
 ## What happens
 
 - A missing `.meta` file is not an error. The archive is listed, its Nexus ids come from the file name when it has the
   Nexus pattern (`name-modid-version-time`), and its state is read from the Mods alone.
-- A `.meta` is never written whole. The few keys that nvmod sets (`installed`, `uninstalled`, `removed`) are edited in place,
+- A `.meta` is never written whole. The few keys that Raul sets (`installed`, `uninstalled`, `removed`) are edited in place,
   so every other byte stays as Mod Organizer 2 wrote it. `hide` and `unhide` edit only the `.meta`.
 - `install` is [`raul mods install`](mod-install.md) on the archive (same options: `--profile`, `--name`, `--choose`,
   `--answers`, `--on-conflict`, a place in the Mod list and the extraction limits) and then marks the `.meta`
@@ -49,7 +46,7 @@ The older command `nvmod downloads` still exists and follows the same rules. It 
   `raul instance trash` shows and clears them ([Undo and trash](undo-and-trash.md)). A move that fails is put back.
   `raul instance undo` does not bring a forgotten archive back: move the file out of the trash yourself.
 - A name with a directory part, or a file that is not there, is refused (exit 2). Names are always bare file names.
-- A file named `*.unfinished`, or a `.meta` with `paused=true`, shows as `unfinished`. nvmod's own temporary files are
+- A file named `*.unfinished`, or a `.meta` with `paused=true`, shows as `unfinished`. Raul's own temporary files are
   not listed as archives, and sub-folders are not read. A `.meta` with `removed=true` shows as `hidden`.
 
 ## Limits and known faults
@@ -63,6 +60,6 @@ The older command `nvmod downloads` still exists and follows the same rules. It 
 ## Where it lives
 
 - Crate: [`nvmod-downloads`](../../crates/nvmod-downloads/), the rules as jobs in `nvmod-api` (`downloads.rs`), the `raul`
-  commands in [`raul-jobs`](../../crates/raul-jobs/src/packages/downloads.rs), the older command in
-  [`nvmod-cli`](../../crates/nvmod-cli/src/downloads.rs). Component: [nvmod](../components/nvmod.md).
-- Tests: unit tests in the crate, `packages/tests.rs` of `raul-jobs` and `crates/nvmod-cli/tests/downloads.rs`.
+  commands in [`raul-jobs`](../../crates/raul-jobs/src/packages/downloads.rs). Component: [nvmod](../components/nvmod.md).
+- Tests: `crates/nvmod-downloads/tests/library.rs`, `crates/nvmod-api/tests/downloads.rs` and `packages/tests.rs` of
+  `raul-jobs`.

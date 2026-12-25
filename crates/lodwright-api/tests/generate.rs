@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use lodwright_api::{
     CancelToken, GenerateOutcome, GenerateRequest, NoProgress, ProgressEvent, Step, generate,
 };
-use lodwright_contract::{MANIFEST_FILE, Manifest, Request};
+use lodwright_contract::{LevelRequest, MANIFEST_FILE, Manifest, Request};
 use lodwright_testkit::land::Heights;
 use lodwright_testkit::world::{SyntheticWorld, world_plugin};
 
@@ -262,6 +262,47 @@ fn cancel_at_first_block() -> (CancelToken, impl FnMut(&ProgressEvent)) {
             stopper.cancel();
         }
     })
+}
+
+#[test]
+fn unchanged_blocks_are_kept_changed_ones_rebuilt_and_dropped_ones_removed() {
+    covers(&[ids::generate::run::TERRAIN_BLOCKS_KEPT]);
+    let (mut job, out) = job("reuse");
+    let mut blocks = |levels: &[(u32, f32)]| {
+        job.request.terrain.levels = levels
+            .iter()
+            .map(|&(level, quality)| LevelRequest {
+                level,
+                quality,
+                max_vertices: 500,
+                diffuse_size: 64,
+                normal_size: 64,
+                specular_alpha: false,
+                skirts: false,
+            })
+            .collect();
+        let doc = done(generate(&job, &mut NoProgress, &CancelToken::new()).unwrap());
+        let blocks = doc.blocks.unwrap();
+        (blocks.up_to_date, blocks.generated)
+    };
+    let mesh = |name: &str| {
+        let folder = out.join("meshes").join("landscape").join("lod");
+        folder.join("island").join(name)
+    };
+    assert_eq!(blocks(&[(4, 10.0), (8, 10.0)]), (0, 3));
+    let kept = mesh("island.level4.x0.y0.nif");
+    let written = std::fs::metadata(&kept).unwrap().modified().unwrap();
+    // level 8 changes and level 16 is new: the two blocks of level 4 stay as they are
+    assert_eq!(blocks(&[(4, 10.0), (8, 20.0), (16, 10.0)]), (2, 2));
+    let after = std::fs::metadata(&kept).unwrap().modified().unwrap();
+    assert_eq!(after, written);
+    let dropped = mesh("island.level16.x0.y0.nif");
+    assert!(dropped.is_file());
+    // a kept file that was changed on disk is built again, and the files of a dropped level go away
+    std::fs::write(&kept, b"changed").unwrap();
+    assert_eq!(blocks(&[(4, 10.0)]), (1, 1));
+    assert!(std::fs::read(&kept).unwrap().len() > 100);
+    assert!(!dropped.exists());
 }
 
 #[test]

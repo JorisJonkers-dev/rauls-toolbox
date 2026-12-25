@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: rauls-trusty-toolbox/raul-cli-legacy
-//! Location pictures as a call the window makes: `raul scene run` over the built-in `mojave-day` places for the Profile
+//! Location pictures as a call the window makes: `raul-legacy scene run` over the built-in `mojave-day` places for the Profile
 //! as it is, into a folder the caller names, with a stop that reaches the game start.
 //!
 //! The engine writes one PNG per place under `<out>/profile/pictures`; the window reads them from there ([`read_picture`]).
@@ -8,7 +8,6 @@
 
 use super::{Flags, Halt, SceneLauncher, Source, Variant, lib_start, resolve, setup};
 use fork_scene::tool;
-use raul_core::context::Context;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -47,7 +46,6 @@ pub enum PicturesEnd {
 /// Why the pictures could not be taken: no game folder, no engine in this build, the Instance is in use, or the run
 /// found a problem.
 pub fn pictures_built_in(
-    ctx: &Context,
     instance: Option<&Path>,
     profile: Option<&str>,
     out: &Path,
@@ -60,7 +58,7 @@ pub fn pictures_built_in(
         out: Some(out.to_path_buf()),
         ..Flags::default()
     };
-    let s = setup(ctx, "run", &flags)?;
+    let s = setup("run", &flags)?;
     let variant = Variant {
         name: PICTURE_VARIANT.to_owned(),
         source: if s.instance.is_some() {
@@ -210,7 +208,7 @@ mod tests {
     #[test]
     fn pictures_of_a_profile_that_is_not_there_are_refused_before_any_start() {
         let dir = nvdata_testkit::TempDir::new("pictures-refused");
-        let r = pictures_built_in(&Context::new(), None, Some("nope"), dir.path(), &|| false);
+        let r = pictures_built_in(None, Some("nope"), dir.path(), &|| false);
         assert!(r.is_err());
     }
 }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: lodwright-rs/lodwright-contract
-//! Verify v1: what `lodwright verify --json` prints about a generated LOD folder.
+//! Verify v1: what `raul lod verify --json` prints about a generated LOD folder.
 //!
 //! The report carries file names (relative to the folder) and numbers only; nothing read from a file is copied
 //! into it.
@@ -17,7 +17,7 @@ pub struct VerifyFinding {
     pub problem: String,
 }
 
-/// Verify v1, the report of `lodwright verify --json`.
+/// Verify v1, the report of `raul lod verify --json`.
 // Not `Eq`: optional keys may carry measurements as floating-point numbers.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct VerifyDoc {

@@ -9,14 +9,14 @@ plugins of the Profile and their Load order. Every change is journaled, so `raul
 
 ## State
 
-Built. `raul mods` has every command of `nvmod mods`. The
+Built. The
 `mods` commands do not change the Load order: sort it afterwards ([Load order sorting](load-order-sorting.md)), or
 change it by hand with `raul plugins`.
 
 ## How to use it
 
 ```sh
-raul mods list                                      # --category <id> keeps one category
+raul mods list                                      # with version, categories and note; --category <id> keeps one category
 raul mods disable "Pretty Rocks" "Old Roads"        # raul mods enable works the same
 raul mods reorder "Pretty Rocks" --after "Better Roads"    # --top --bottom --before --position <n>
 raul mods conflicts                                 # the files that several Mods have, and who wins; --only <mod>
@@ -46,9 +46,6 @@ other than the active one, and `--json`. A command that changes something shows 
 `Go on? [y/N]`. `--yes` does not ask, and `--dry-run` shows the plan and stops. Where nobody can answer, as in a script,
 the command refuses (exit 2) unless one of the two is given. An assistant that uses Raul's tool server gets the plans of
 these commands and cannot apply them.
-
-The older commands `nvmod mods` and `nvmod plugins` still exist and follow the same rules. They take the folder of the
-Instance (`--instance <dir>`) and do not ask, and `nvmod mods category set` takes numbers only.
 
 `list` prints one line per entry: the position (1 is the highest priority), `+` enabled, `-` disabled or `*` for others, the
 name, `(separator)` or `(folder missing)` where it applies, and the categories in brackets, the main one first.
@@ -103,9 +100,9 @@ name, `(separator)` or `(folder missing)` where it applies, and the categories i
 
 - Crates: [`nvmod-install`](../../crates/nvmod-install/) (`lifecycle.rs`, `mods.rs`), the rules as jobs in `nvmod-api`
   (`mods.rs`, `plugins.rs`), the `raul` commands in [`raul-jobs`](../../crates/raul-jobs/src/mods.rs) (`mods.rs`,
-  `plugins.rs`), the older commands in [`nvmod-cli`](../../crates/nvmod-cli/src/mods.rs) (`mods_life.rs`). Components:
+  `plugins.rs`). Components:
   [nvmod](../components/nvmod.md), [raul](../components/raul.md).
 - Tests: the test modules of `crates/raul-jobs/src/mods.rs` and `plugins.rs`, one or more for each command, on an
-  Instance made in code; `crates/nvmod-api/src/mods.rs`; `crates/nvmod-cli/tests/mods.rs`, `mods_life.rs`,
-  `mod_groups.rs`, `mods_disable_plugins.rs`.
+  Instance made in code; `crates/nvmod-api/src/mods.rs` and `tests/mod_groups.rs`; `crates/raul-jobs/src/mod_manager_tests.rs`
+  for what several commands do together.
 - Related: [Installing a Mod](mod-install.md), [Conflicts view](mod-conflicts-view.md).

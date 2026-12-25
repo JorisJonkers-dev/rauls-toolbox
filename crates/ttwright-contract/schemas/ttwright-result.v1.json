@@ -312,7 +312,7 @@
       "type": "object",
       "properties": {
         "supported": {
-          "description": "Whether this build lists the package and version as supported (`ttwright contracts --json`).",
+          "description": "Whether this build lists the package and version as supported.",
           "type": "boolean"
         },
         "title": {

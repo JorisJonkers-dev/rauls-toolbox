@@ -4,32 +4,22 @@
 //! large synthetic mod set, and prints one line per case with the median in milliseconds and the peak memory of the
 //! program (on Linux, where it can be read).
 //!
-//! `conflicts` and `stage` are the whole commands `nvmod conflicts` and `nvmod stage` on mods on the disk.
+//! `conflicts` and `stage` are the whole commands `raul mods conflicts` and `raul profile stage` on mods on the disk.
 //! `conflicts-in-memory` and `tree-in-memory` are the work alone, on lists of files that are already read, so they can be
 //! run with many more files. A program keeps some of the memory it gave back, so compare the memory of two runs of one
 //! `--case`. The numbers are for comparing two runs on one machine; nothing here tunes anything.
 
+#[path = "../../tests/common/mod.rs"]
+mod common;
 mod world;
 
 use std::time::Instant;
 
+use common::{change, raul};
 use nvdata_testkit::TempDir;
 use nvmod_conflicts::{Kind, Layer, analyze, tree_of};
 use nvmod_testkit::BaseBuilder;
 use world::Shape;
-
-fn nvmod(args: &[&str]) -> u8 {
-    let args: Vec<String> = args.iter().map(|a| (*a).to_owned()).collect();
-    let (mut out, mut err) = (Vec::new(), Vec::new());
-    let code = nvmod_cli::run(&args, &mut out, &mut err);
-    if code != nvmod_cli::OK {
-        eprintln!(
-            "nvmod {args:?} exited {code}: {}",
-            String::from_utf8_lossy(&err)
-        );
-    }
-    code
-}
 
 fn median(mut runs: Vec<f64>) -> f64 {
     runs.sort_by(f64::total_cmp);
@@ -147,18 +137,22 @@ const CASES: [&str; 4] = [
 fn run(wanted: &[&str], shape: Shape, iterations: usize) -> bool {
     let work = TempDir::new("bench-world");
     let root = work.path().join("fnv");
-    let root_arg = root.to_string_lossy().into_owned();
+    let good = |(code, _, err): (u8, String, String)| {
+        if code != 0 {
+            eprintln!("raul exited {code}: {err}");
+        }
+        code == 0
+    };
     if wanted.iter().any(|case| !case.ends_with("-in-memory")) {
         let game = work.path().join("base");
         BaseBuilder::steam().write(&game);
         let game_arg = game.to_string_lossy().into_owned();
-        if nvmod(&["init", "--base", &game_arg, "--instance", &root_arg]) != nvmod_cli::OK {
+        if !good(change(&root, &["instance", "init", "--game", &game_arg])) {
             return false;
         }
         world::write(&root, shape);
     }
     let layers = || layers(shape);
-    let command = |args: &[&str]| nvmod(args) == nvmod_cli::OK;
     wanted.iter().all(|&case| match case {
         "conflicts-in-memory" => report(case, iterations, layers, |layers| {
             !analyze("bench", layers).mods.is_empty()
@@ -170,13 +164,13 @@ fn run(wanted: &[&str], shape: Shape, iterations: usize) -> bool {
             case,
             iterations,
             || (),
-            |()| command(&["conflicts", "--json", "--instance", &root_arg]),
+            |()| good(raul(&root, &["mods", "conflicts", "--json"])),
         ),
         _ => report(
             case,
             iterations,
             || (),
-            |()| command(&["stage", "--full", "--instance", &root_arg]),
+            |()| good(change(&root, &["profile", "stage", "--full"])),
         ),
     })
 }

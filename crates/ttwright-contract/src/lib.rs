@@ -2,11 +2,10 @@
 // Ported-From: ttwright-rs/ttwright-contract
 //! The documents `ttwright` prints for its callers (ADR-0009 of the Toolbox: the producer owns its Contracts).
 //!
-//! - [`ResultDoc`], Contract `ttwright-result` v1: one JSON document on stdout at the end of `install --json`,
-//!   also when the run failed or was cancelled.
-//! - [`EventLine`], Contract `ttwright-events` v1: newline-delimited JSON progress events on stderr, or in the
-//!   file named by `--events`.
-//! - [`Handshake`]: the answer of `ttwright contracts --json`, the Contracts and versions this build speaks and the
+//! - [`ResultDoc`], Contract `ttwright-result` v1: one JSON document at the end of an install, also
+//!   when the run failed or was cancelled.
+//! - [`EventLine`], Contract `ttwright-events` v1: newline-delimited JSON progress events.
+//! - [`Handshake`]: the Contracts and versions this build speaks and the
 //!   TTW versions and manifest features it supports.
 //!
 //! Every document carries an integer `schema_version`. A reader knows a newest version N, accepts N and N-1 and
@@ -42,11 +41,11 @@ pub const RESULT_VERSIONS: &[u32] = &[1];
 pub const EVENTS_CONTRACT: &str = "ttwright-events";
 /// The event versions this build can print, oldest first.
 pub const EVENTS_VERSIONS: &[u32] = &[1];
-/// The name of the handshake document (`ttwright contracts --json`).
+/// The name of the handshake document ([`Handshake`]).
 pub const HANDSHAKE_CONTRACT: &str = "ttwright-contracts";
 /// The handshake versions this build can print, oldest first.
 pub const HANDSHAKE_VERSIONS: &[u32] = &[1];
-/// The name of the in-process library API (`ttwright_api::api`), listed by `ttwright contracts --json`.
+/// The name of the in-process library API (`ttwright_api::api`), listed by the [`Handshake`].
 pub const API_CONTRACT: &str = "ttwright-api";
 /// The version of the in-process library API. It changes when a call, a type or an error code of that API
 /// changes in a way an existing caller would notice.
@@ -84,7 +83,7 @@ pub struct ContractInfo {
     pub supports: Option<Supports>,
 }
 
-/// The answer of `ttwright contracts --json`.
+/// The Contracts and versions that this build speaks, and what it supports. The feature catalogue reads it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Handshake {
     /// The handshake version; 1.

@@ -98,7 +98,6 @@ mod tests {
     use std::sync::Arc;
 
     use nvbase_jobs::FailureKind;
-    use nvmod_testkit::{covers, ids};
     use raul_job::{Job, Planned, Verdict};
     use schemars::JsonSchema;
     use serde::{Deserialize, Serialize};
@@ -142,7 +141,6 @@ mod tests {
 
     #[test]
     fn a_change_of_the_lists_makes_a_backup_first_when_the_last_one_is_too_old() {
-        covers(&[ids::safety::backup::AUTOMATIC_SNAPSHOT]);
         let world = world();
         interval(&world, u64::MAX);
         let plan = world.plan(DISABLE, json!({"mods": ["Alpha"]}));

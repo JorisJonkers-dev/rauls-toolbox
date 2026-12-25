@@ -4,7 +4,7 @@
 id = "install.features"
 title = "MPI manifest features"
 origin = "original"
-notes = "The manifest features of the MPI installer format (the TTW installer's package format) that an install supports, by the ids an unsupported_feature error names. ttwright contracts --json lists them (crates/ttwright-contract/src/supports.rs); a manifest that uses any other is refused."
+notes = "The manifest features of the MPI installer format (the TTW installer's package format) that an install supports, by the ids an unsupported_feature error names. crates/ttwright-contract/src/supports.rs lists them; a manifest that uses any other is refused."
 
 [[item]]
 id = "manifest_field_package"
@@ -166,8 +166,7 @@ notes = "`variable_type:4`: a registry path, replaced by the game copy given on 
 id = "variable__destination_"
 title = "Install to the folder that you choose"
 status = "implemented"
-reach = "old programs"
-notes = "`variable:%DESTINATION%`: the destination folder. `raul ttw install` always installs into the Mods of an Instance."
+notes = "`variable:%DESTINATION%`: the destination folder, `raul ttw install --folder`."
 
 [[item]]
 id = "variable__fo3root_"
@@ -185,8 +184,7 @@ notes = "`variable:%FNVROOT%`: the Fallout: New Vegas copy (also %FNVDATA%, %FAL
 id = "variable__tes4root_"
 title = "Use your Oblivion copy"
 status = "implemented"
-reach = "old programs"
-notes = "`variable:%TES4ROOT%`: the Oblivion copy (also %TES4DATA%, %OBLIVIONROOT%, %OBLIVIONDATA%). `raul ttw install` refuses a package that needs Oblivion."
+notes = "`variable:%TES4ROOT%`: the Oblivion copy (also %TES4DATA%, %OBLIVIONROOT%, %OBLIVIONDATA%), `raul ttw install --oblivion`."
 
 [[item]]
 id = "check_type_0"

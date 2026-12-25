@@ -22,5 +22,5 @@ status = "implemented"
 
 [[item]]
 id = "contracts"
-title = "ttwright contracts --json: supported manifest features as evidence"
+title = "The supported features of the TTW installer as evidence"
 status = "implemented"

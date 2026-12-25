@@ -4,7 +4,7 @@
 id = "generate.run"
 title = "A generate run"
 origin = "ours"
-notes = "What one call of `lodwright generate` (or `lodwright_api::generate`) promises (README, docs/components/lodwright/USAGE.md, docs/components/lodwright/contracts.md)."
+notes = "What one call of `lodwright_api::generate` promises, which `raul lod generate` runs (docs/components/lodwright/contracts.md)."
 
 [[item]]
 id = "writes_lod_and_manifest"
@@ -65,8 +65,8 @@ evidence = ["crates/lodwright-gen/src/par.rs"]
 id = "threads_option"
 title = "Set the number of cores to use"
 status = "implemented"
-notes = "A thread count on the command line replaces the one in the request file."
-evidence = ["crates/lodwright-cli/src/generate.rs"]
+notes = "`raul lod generate --threads` for files, and the setting `threads` of a Profile."
+evidence = ["crates/raul-jobs/src/lod/generate.rs"]
 
 [[item]]
 id = "load_order_file"

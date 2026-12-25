@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: rauls-trusty-toolbox/raul-core
 //! The Toolbox's data folder: where `raul` keeps what it makes for the person to look at, such as the pictures of
-//! `raul scene` (the configuration folder holds settings, this one holds results).
+//! `raul-legacy scene` (the configuration folder holds settings, this one holds results).
 
 use std::path::PathBuf;
 

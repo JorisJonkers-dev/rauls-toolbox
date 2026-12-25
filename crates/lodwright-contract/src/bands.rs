@@ -23,7 +23,7 @@ pub struct Band {
     pub runs: u64,
 }
 
-/// Bands v1: the answer of `lodwright bands`.
+/// Bands v1: the answer of `raul lod bands`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct BandsDoc {
     /// The document version; 1.

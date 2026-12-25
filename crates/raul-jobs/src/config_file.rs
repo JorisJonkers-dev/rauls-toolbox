@@ -3,7 +3,7 @@
 //! Raul's settings file as an [`Env`]. This is the edge: it reads the environment and the file. What the file means
 //! is decided by pure functions ([`parse`], [`config_folder`], [`env_from`]) that the tests call with text.
 //!
-//! The file is `config.toml` in Raul's configuration folder, the one `raul-legacy config` writes. Only the keys that
+//! The file is `config.toml` in Raul's configuration folder, the one `raul config set` writes. Only the keys that
 //! a job reads are read here: `game.newvegas`, `game.fallout3`, `storage.root`, `backup.automatic` (true without the
 //! key) and the list of Instances:
 //!

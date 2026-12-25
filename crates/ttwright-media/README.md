@@ -9,7 +9,7 @@ The crates are released together with one version number, so use the same versio
 You need your own copy of the games; no game files are included.
 
 Role: `adapter`. It implements the `AssetMedia` seam that `ttwright-api` owns (`ttwright_media::Media`).
-`ttwright-cli` and `raul-drivers` wire it to the service.
+`raul-drivers` wires it to the service.
 
 The optional feature `ffmpeg-audio` adds an in-process FFmpeg audio backend (for benchmarking; it needs FFmpeg to
 build) and the `bench_ffmpeg_lib_audio` example. The `bench_rust_audio` example runs the Rust audio code.

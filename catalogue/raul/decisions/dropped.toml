@@ -10,7 +10,7 @@ origin = "ours"
 id = "no_compat_launch"
 title = "No launch through Proton, Wine or CrossOver for the player"
 status = "n/a"
-reason = "Decision 10; old ADR-0006. The flags --via-proton and --proton still exist in raul-legacy and go."
+reason = "Decision 10; old ADR-0006. `raul-legacy run` refuses the flags --via-proton and --proton."
 
 [[item]]
 id = "no_submodules"

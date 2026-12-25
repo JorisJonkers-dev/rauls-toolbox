@@ -3,7 +3,9 @@
 //! The opt-in update check against the Toolbox's GitHub Releases (ADR-0005).
 
 use nvbase_fetch::{FetchError, Header, ScriptedFetcher, Step};
-use raul_core::update::{MAX_LIST_BYTES, RELEASES_URL, Settings, check, newer_release, unstamped};
+use raul_core::update::{
+    MAX_LIST_BYTES, RELEASES_URL, Release, Settings, check, newer_releases, unstamped,
+};
 use raul_testkit::{covers, ids};
 
 const RELEASES: &str = r#"[
@@ -12,6 +14,11 @@ const RELEASES: &str = r#"[
   {"tag_name": "v0.4.0", "prerelease": false, "draft": true, "html_url": "https://example.invalid/draft"},
   {"tag_name": "v0.1.0", "prerelease": false, "draft": false, "html_url": "https://example.invalid/0.1.0"}
 ]"#;
+
+/// The newest release that is newer than `current`.
+fn newer_release(current: &str, list: &str) -> Result<Option<Release>, String> {
+    Ok(newer_releases(current, list)?.into_iter().next())
+}
 
 #[test]
 fn a_newer_release_is_offered() {

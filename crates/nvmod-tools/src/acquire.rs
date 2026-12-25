@@ -12,7 +12,6 @@ use crate::lock::{Asset, Kind, ToolEntry, platform};
 use crate::store::{Store, StoreState};
 use crate::trust::Trust;
 use crate::verify::{Attestation, VerifyError, check_sha256, verify_attestation};
-use crate::{EXIT_REFUSED, EXIT_TOOL_FAILED, EXIT_VERIFICATION};
 use nvbase_digest::Sha256;
 use nvbase_fetch::{FetchDone, Fetcher, TempFile};
 use std::path::{Path, PathBuf};
@@ -21,24 +20,12 @@ use std::time::Duration;
 /// Why a tool was not acquired.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AcquireError {
-    /// The lock or the trust rules forbid it (exit code 2); nothing was changed.
+    /// The lock or the trust rules forbid it; nothing was changed.
     Refused(String),
-    /// A checksum, an attestation or a response did not check out (exit code 3); nothing was installed.
+    /// A checksum, an attestation or a response did not check out; nothing was installed.
     Verification(String),
-    /// The fetch or the write failed (exit code 4); nothing was installed.
+    /// The fetch or the write failed; nothing was installed.
     Failed(String),
-}
-
-impl AcquireError {
-    /// The exit code of the command that hit this error.
-    #[must_use]
-    pub fn exit_code(&self) -> u8 {
-        match self {
-            AcquireError::Refused(_) => EXIT_REFUSED,
-            AcquireError::Verification(_) => EXIT_VERIFICATION,
-            AcquireError::Failed(_) => EXIT_TOOL_FAILED,
-        }
-    }
 }
 
 impl std::fmt::Display for AcquireError {

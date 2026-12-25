@@ -22,11 +22,10 @@ loot-core = { path = "../loot-core" }
 ttwright-api = { path = "../ttwright-api" }
 ttwright-contract = { path = "../ttwright-contract" }
 ttwright-media = { path = "../ttwright-media" }
+nvbase-jobs = { path = "../nvbase-jobs" }
 raul-cli = { path = "../raul-cli" }
-raul-cli-legacy = { path = "../raul-cli-legacy" }
-raul-core = { path = "../raul-core" }
+raul-jobs = { path = "../raul-jobs" }
 nvmod-conflicts = { path = "../nvmod-conflicts" }
-nvmod-cli = { path = "../nvmod-cli" }
 nvmod-testkit = { path = "../nvmod-testkit" }
 nvbase-files = { path = "../nvbase-files" }
 nvdata-bsa = { path = "../nvdata-bsa" }
@@ -39,6 +38,7 @@ nvdata-resolve = { path = "../nvdata-resolve" }
 nvdata-script = { path = "../nvdata-script" }
 nvdata-testkit = { path = "../nvdata-testkit" }
 nvdev-synth = { path = "../nvdev-synth" }
+nvplay-install = { path = "../nvplay-install" }
 nvplay-ownership = { path = "../nvplay-ownership" }
 
 serde_json.workspace = true

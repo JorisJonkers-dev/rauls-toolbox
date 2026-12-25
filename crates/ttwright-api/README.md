@@ -20,7 +20,7 @@ The library entry point is `ttwright_api::api::install`.
 
 The install needs media work: turning assets into files (copy, patch, audio conversion, archive writing) and checking
 the audio parameters a manifest asks for. The service owns that need as the trait `AssetMedia` (with `AssetRun` and the
-request `AssetJob`) in `src/media.rs`. `ttwright-media` implements it and `ttwright-cli` wires the two, so `api::install`
+request `AssetJob`) in `src/media.rs`. `ttwright-media` implements it and `raul-drivers` wires the two, so `api::install`
 and `run_install` take the implementation as an argument.
 
 ## Edge files

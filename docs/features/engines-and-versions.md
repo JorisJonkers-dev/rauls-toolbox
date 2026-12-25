@@ -9,8 +9,7 @@ addons` makes small Mods of Raul's own for mods a Profile has.
 
 ## State
 
-All of it is in the new `raul`. `raul-legacy versions`, `stable`, `engine`, `loot rules` and `addons` still exist and work on
-the same files. `raul engine use` chooses the engine of an Instance ([launch-and-run.md](launch-and-run.md)); `raul addons`
+Built. `raul engine use` chooses the engine of an Instance ([launch-and-run.md](launch-and-run.md)); `raul addons`
 has its page in [pinned-tools.md](pinned-tools.md) and `raul sort rules` in [load-order-sorting.md](load-order-sorting.md).
 The stable channel offers no version of nv-rs yet: the list of versions tested with this release (`TESTED`) is empty, so only
 the rolling channel finds one. A `raul` that was built from a checkout is offered none. The stability test that
@@ -83,7 +82,7 @@ active Profile. One that changes something shows what it would do and asks `Go o
   just above the Mod that holds it, and its plugin right after the trigger. The Mod is made on your machine from numbers and
   from your copy of the trigger plugin; it carries a marker and is made again only when the add-on's version or the
   trigger plugin changed. A Profile without the trigger is not touched, and a Mod you turned off or removed stays so.
-  `raul-legacy setup` applies add-ons at its end; `raul-legacy run` (the `nvmod run` command, forwarded) checks them before the game starts.
+  `raul setup` makes the add-ons at its end, and `raul play` brings them up to date before the game starts.
 - Exit codes follow the other commands: 2 refused, 4 failed, 5 usage error.
 
 ## Limits and known faults
@@ -98,5 +97,5 @@ active Profile. One that changes something shows what it would do and asks `Go o
 - Component page: [raul](../components/raul.md).
 - Jobs: [`raul-jobs`](../../crates/raul-jobs/src/) (`profile/versions.rs`, `profile/stable.rs`, `engine/versions.rs`).
 - Crates: [`raul-core`](../../crates/raul-core/) (`engine`, `versions`, `stable_point`, `pinned`), [`raul-drivers`](../../crates/raul-drivers/src/addons.rs),
-  [`raul-cli-legacy`](../../crates/raul-cli-legacy/) (`engine.rs`, `versions.rs`, `stable.rs`, `loot.rs`, `addons.rs`), [`nvmod-backup`](../../crates/nvmod-backup/).
-- Tests: `crates/raul-jobs/src/profile/kept_tests.rs`, `crates/raul-cli-legacy/tests/versions.rs`, `stable.rs`, `addons.rs`; unit tests in `engine.rs` and `raul-core`.
+  [`raul-jobs`](../../crates/raul-jobs/) (`engine.rs`, `profile/versions.rs`, `profile/stable.rs`, `tools/addons.rs`), [`nvmod-backup`](../../crates/nvmod-backup/).
+- Tests: `crates/raul-jobs/src/profile/kept_tests.rs`, `engine/versions_tests.rs` and `tools/tests.rs`; unit tests in `raul-core`.

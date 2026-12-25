@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: lodwright-rs/lodwright-contract
-//! Progress events: newline-delimited JSON on stderr or in the file named by `--events`.
+//! Progress events: newline-delimited JSON.
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};

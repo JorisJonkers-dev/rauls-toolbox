@@ -701,7 +701,7 @@ fn an_update_needs_an_instance_to_check_against_and_downloads_nothing_without_on
         &mut |_| {},
     )
     .unwrap_err();
-    assert!(err.contains("raul config"), "{err}");
+    assert!(err.contains("`raul instance init`"), "{err}");
     assert!(net.asked.borrow().is_empty(), "nothing is fetched");
 }
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: rauls-trusty-toolbox/raul-drivers
-//! `raul ttw`: Tale of Two Wastelands through ttwright-rs. This module holds the `raul-ttw-result` v1 Contract, the
-//! document the `result` event of `raul ttw --json` carries, and the driver that produces it.
+//! `raul ttw install`: Tale of Two Wastelands through ttwright-rs. This module holds the `raul-ttw-result` v1 Contract, the
+//! document the `result` event of `raul ttw install --json` carries, and the driver that produces it.
 
 pub(crate) mod driver;
 pub(crate) mod inproc;
@@ -11,8 +11,8 @@ pub mod package;
 use std::path::PathBuf;
 
 pub use driver::{
-    Checked, DEFAULT_TIMEOUT, Outcome, TTWRIGHT, TTWRIGHT_EVENTS_VERSION, TtwRequest, WORK_DIR,
-    base_of, check, exit_code, install, install_with_stop, refused, unfinished,
+    Checked, DEFAULT_TIMEOUT, Outcome, TTWRIGHT, Target, TtwRequest, WORK_DIR, base_of, check,
+    exit_code, install, install_with_stop, refused, unfinished,
 };
 pub use inspect::inspect;
 
@@ -59,7 +59,7 @@ pub struct TtwResult {
     /// The folder ttwright wrote to. It is kept after a cancelled or failed run so `--resume` can continue there,
     /// and removed after a successful one.
     pub staging: Option<PathBuf>,
-    /// `raul ttw --resume` with the same arguments continues this run.
+    /// `raul ttw install --resume` with the same arguments continues this run.
     pub resumable: bool,
     /// The ttwright driver that ran in process: the `raul` executable, with its name and version and no SHA-256.
     /// `null` when no install started.
@@ -114,10 +114,4 @@ pub enum TtwErrorCode {
     Cancelled,
     /// ttwright succeeded but adding its output to the Instance failed and was rolled back (exit code 4).
     AddModFailed,
-}
-
-/// The JSON Schema of [`TtwResult`], as `contracts/raul-ttw-result.v1.json` holds it.
-#[must_use]
-pub fn schema() -> String {
-    crate::schema_text(&schemars::schema_for!(TtwResult))
 }

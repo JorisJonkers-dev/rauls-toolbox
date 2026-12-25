@@ -91,7 +91,7 @@ jobs:
           l0="$RUNNER_TEMP/l0.json"
           rm -f "$l0"
           code=2
-          if cargo build --locked --release -p loot-cli --features executable-versions >/dev/null 2>&1 \
+          if cargo build --locked --release -p loot-api --features serde --example sort_json >/dev/null 2>&1 \
              && cargo build --release --manifest-path scripts/loot/oracle/libloot-driver/Cargo.toml >/dev/null 2>&1; then
             # stdout is the L0 line only; stderr names a local path and is dropped. The config path comes from the
             # runner's environment file (ORACLE_CONFIG), outside every repository.

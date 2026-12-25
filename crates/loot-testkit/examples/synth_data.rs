@@ -3,7 +3,7 @@
 //! Write the synthetic `Data` directory a golden case describes (`data.txt`) into a real directory, so another
 //! program (the LOOT application, see `scripts/loot-app-capture/`) can read it.
 //!
-//! `cargo run -p loot-testkit --example synth_data -- crates/loot-cli/tests/golden_app/<case>/data.txt <Data directory>`
+//! `cargo run -p loot-testkit --example synth_data -- crates/loot-api/tests/golden_app/<case>/data.txt <Data directory>`
 
 use loot_testkit as common;
 

@@ -57,6 +57,10 @@ impl Machine {
         self.made.dir.join("instance")
     }
 
+    fn place(&self) -> verify::Place {
+        verify::Place::of(&self.env.instances[0], None)
+    }
+
     /// A download that holds `package`, a `.mpi`.
     fn download(&self, package: &[u8]) -> PathBuf {
         let download = self.made.dir.join("Synthetic download.zip");
@@ -264,7 +268,7 @@ fn an_install_that_stops_is_found_by_verify_and_the_next_plan_says_what_becomes_
     }
     // A program that was killed says no reason, and its install is found all the same.
     journal.flush().unwrap();
-    let killed = verify::unfinished("main", &machine.folder()).unwrap();
+    let killed = verify::unfinished(&machine.place()).unwrap();
     assert_eq!((killed.files, killed.reason.len()), (3, 0));
     journal
         .record_stop(ErrorCode::AssetFailed, "the disk is full")
@@ -352,6 +356,16 @@ fn a_copy_is_only_chosen_when_there_is_one() {
     };
     let choose = |env: &Env| only_copy(env, Game::Fallout3, "--fallout3");
     assert_eq!(choose(&known(&copies[..1])).unwrap(), copies[0]);
+    // The settings are asked before the usual places, so another copy in one of those is no reason to refuse.
+    let mut both = known(&copies[..1]);
+    let other = copies[1].clone();
+    both.places = Some(nvplay_install::Places {
+        extra: vec![other.clone()],
+        ..nvplay_install::Places::new(nvplay_install::Platform::Linux, &dir.path().join("home"))
+    });
+    assert_eq!(choose(&both).unwrap(), copies[0]);
+    both.known_game_folders.clear();
+    assert_eq!(choose(&both).unwrap(), other);
     let why = choose(&known(&copies)).unwrap_err().summary;
     assert!(
         why.contains("2 copies of Fallout 3") && why.contains("--fallout3"),
@@ -464,4 +478,232 @@ fn a_failed_install_keeps_its_warnings_and_says_how_to_go_on_only_when_it_can() 
         reason(true),
         "no\nwarning: odd\n`raul ttw install --resume` goes on with this install, once the cause is gone"
     );
+}
+
+/// A package of `made up` files, one from the game or the folder that `value` names, read as the location `name`.
+fn package_from(machine: &Machine, name: &str, value: &str) -> PathBuf {
+    let mut asks = Manifest::new("Synthetic pack", "1.0");
+    let from = asks.location(name, 0, value);
+    let to = asks.location("Destination", 0, "%DESTINATION%");
+    asks.asset(0, "", from, to, "textures\\a.dds", None);
+    let package = machine.made.dir.join("Pack.mpi");
+    write(&package, &mpi_package(&asks.build(), &[]));
+    package
+}
+
+#[test]
+fn a_folder_gets_the_files_as_they_are_and_no_instance_is_touched() {
+    let machine = Machine::new("jobs-folder", &manifest());
+    let job = machine.install();
+    let into = machine.made.dir.join("plain");
+    let mut request = machine.request();
+    request["folder"] = json!(into);
+    let Outcome::Completed(planned) = plan(job.as_ref(), request.clone()) else {
+        panic!("no plan");
+    };
+    assert!(
+        planned.text().contains("no Mod is made") && !planned.text().contains("New Vegas"),
+        "{}",
+        planned.text()
+    );
+    assert!(!into.exists(), "a plan writes nothing");
+    let made = done(job.apply(planned, &mut NoProgress, &CancelToken::new()));
+    assert_eq!(made.value["folder"], json!(into));
+    assert_eq!(made.value["mod_name"], Value::Null);
+    assert_eq!(made.value["files"], 6);
+    assert!(into.join("renamed.txt").is_file());
+    assert!(
+        !into.join(".raul").exists(),
+        "nothing of the work is left in the folder"
+    );
+    assert!(
+        !machine
+            .folder()
+            .join("mods/Tale of Two Wastelands")
+            .exists()
+    );
+    // The files of a person that are in the way stay.
+    let why = failure(plan(job.as_ref(), request.clone()));
+    assert_eq!(why.kind, FailureKind::Refused);
+    assert!(why.summary.contains("holds other files"), "{}", why.summary);
+    // Nothing goes into a game, which is only read.
+    let mut within = request.clone();
+    within["folder"] = json!(machine.made.fallout3.join("New"));
+    let why = failure(plan(job.as_ref(), within));
+    assert!(
+        why.summary.contains("inside the Fallout 3 folder"),
+        "{}",
+        why.summary
+    );
+    let mut within = request.clone();
+    within["folder"] = json!(machine.folder().join("mods/New"));
+    let why = failure(plan(job.as_ref(), within));
+    assert!(
+        why.summary.contains("inside the Instance in"),
+        "{}",
+        why.summary
+    );
+    request["instance"] = json!("main");
+    let why = failure(plan(job.as_ref(), request));
+    assert_eq!(why.kind, FailureKind::Invalid);
+}
+
+#[test]
+fn a_location_that_cannot_be_read_is_refused_before_a_download_is_unpacked() {
+    let machine = Machine::new("jobs-location", &manifest());
+    let mut request = machine.request();
+    request["package"] = json!(machine.download(&mpi_package(
+        &manifest().build(),
+        &[("new.txt", b"new synthetic file")]
+    )));
+    request["location"] = json!(["Texture Source"]);
+    let why = failure(plan(machine.install().as_ref(), request));
+    assert_eq!(why.kind, FailureKind::Invalid);
+    assert!(why.summary.contains("NAME=PATH"), "{}", why.summary);
+}
+
+#[test]
+fn a_folder_takes_the_download_too_and_an_install_that_stopped_there_goes_on() {
+    let machine = Machine::new("jobs-folder-stop", &manifest());
+    let job = machine.install();
+    let into = machine.made.dir.join("plain");
+    let mut request = machine.request();
+    request["folder"] = json!(into);
+    request["package"] = json!(machine.download(&mpi_package(
+        &manifest().build(),
+        &[
+            ("new.txt", b"new synthetic file"),
+            (
+                "patched.bin.xd3",
+                &ttwright_testkit::vcdiff(
+                    ttwright_testkit::PATCH_SOURCE,
+                    ttwright_testkit::PATCH_TARGET
+                )
+            ),
+        ]
+    )));
+    // A download says no needs before it is unpacked, so the other game is asked for as well.
+    request["new_vegas"] = json!(machine.made.dir.join("New Vegas"));
+    let cancel = CancelToken::new();
+    let mut progress = |event: &nvbase_jobs::Event| {
+        if event.label == "making the files" {
+            cancel.cancel();
+        }
+    };
+    assert_eq!(
+        job.run(request.clone(), &mut progress, &cancel),
+        Outcome::Cancelled
+    );
+    let verify = verify::verify(machine.env.clone()).unwrap();
+    let asked = json!({"fallout3": machine.made.fallout3, "folder": into});
+    let found = done(run(verify.as_ref(), asked.clone()));
+    assert_eq!(found.value["unfinished"]["folder"], json!(into));
+    assert_eq!(found.value["unfinished"]["instance"], Value::Null);
+    assert!(
+        found
+            .text
+            .contains("`raul ttw install` with `--folder` and `--resume`"),
+        "{}",
+        found.text
+    );
+    // Without `--resume` the files of another package would come between those that are there.
+    let why = failure(plan(job.as_ref(), request.clone()));
+    assert!(
+        why.summary.contains("holds an install that stopped"),
+        "{}",
+        why.summary
+    );
+    request["resume"] = json!(true);
+    assert_eq!(
+        done(run(job.as_ref(), request)).value["title"],
+        "Tale of Two Wastelands"
+    );
+    assert!(!into.join(".raul").exists());
+    assert_eq!(
+        done(run(verify.as_ref(), asked)).value["unfinished"],
+        Value::Null
+    );
+}
+
+#[test]
+fn a_package_that_needs_oblivion_takes_its_folder() {
+    let machine = Machine::new("jobs-oblivion", &manifest());
+    let package = package_from(&machine, "Oblivion Data", "%TES4DATA%");
+    let oblivion = machine.made.dir.join("Oblivion");
+    write(&oblivion.join("Data/textures/a.dds"), b"synthetic");
+    let inspect = package::inspect().unwrap();
+    let looked = done(run(inspect.as_ref(), json!({"package": package})));
+    assert_eq!(looked.value["games"], json!(["Oblivion"]));
+    assert_eq!(looked.verdict, Verdict::Clean, "{}", looked.text);
+
+    let into = machine.made.dir.join("plain");
+    let mut request = json!({"package": package, "folder": into});
+    let why = failure(plan(machine.install().as_ref(), request.clone()));
+    assert_eq!(why.kind, FailureKind::Refused);
+    assert!(why.summary.contains("--oblivion"), "{}", why.summary);
+    // Neither of the two other games is asked for: the package does not read them.
+    request["oblivion"] = json!(oblivion);
+    let made = done(run(machine.install().as_ref(), request));
+    assert_eq!(made.value["title"], "Synthetic pack");
+    assert!(into.join("textures/a.dds").is_file());
+}
+
+#[test]
+fn a_folder_that_the_package_asks_for_by_name_is_named_on_the_command_line() {
+    let machine = Machine::new("jobs-location", &manifest());
+    let package = package_from(&machine, "Texture Source", "%TEXTURE_SOURCE%");
+    let source = machine.made.dir.join("source");
+    write(&source.join("textures/a.dds"), b"synthetic");
+    let mut request = json!({"package": package, "folder": machine.made.dir.join("plain")});
+    let why = failure(plan(machine.install().as_ref(), request.clone()));
+    assert!(
+        why.summary.contains("--location 'Texture Source=PATH'"),
+        "{}",
+        why.summary
+    );
+    request["location"] = json!([format!("Texture Source={}", source.display())]);
+    let Outcome::Completed(planned) = plan(machine.install().as_ref(), request.clone()) else {
+        panic!("no plan");
+    };
+    assert!(
+        planned.text().contains("`Texture Source` in "),
+        "{}",
+        planned.text()
+    );
+    assert_eq!(
+        done(run(machine.install().as_ref(), request)).value["files"],
+        1
+    );
+}
+
+#[test]
+fn the_name_of_a_location_is_safe_to_paste_into_a_shell() {
+    for (name, quoted) in [
+        ("A\"; echo pwned; #", "'A\"; echo pwned; #=PATH'"),
+        ("$(touch pwned)", "'$(touch pwned)=PATH'"),
+        ("O'Brien", "'O'\\''Brien=PATH'"),
+    ] {
+        let said = install::location_option(name);
+        assert!(said.ends_with(quoted), "{name:?}: {said}");
+    }
+    for name in ["Texture\nSource", "Texture\u{7}Source"] {
+        let said = install::location_option(name);
+        assert!(!said.contains("Texture"), "{said:?}");
+    }
+}
+
+#[test]
+fn another_version_is_installed_only_when_the_person_asks_for_it() {
+    let machine = Machine::new("jobs-any-version", &manifest());
+    let mut other = Manifest::new("Tale of Two Wastelands", "9.9");
+    let from = other.location("FO3 Data", 0, "%FO3DATA%");
+    let to = other.location("Destination", 0, "%DESTINATION%");
+    other.asset(0, "", from, to, "loose.txt", None);
+    write(&machine.made.mpi, &mpi_package(&other.build(), &[]));
+    let mut request = machine.request();
+    let why = failure(plan(machine.install().as_ref(), request.clone()));
+    assert!(why.summary.contains("version 9.9"), "{}", why.summary);
+    request["allow_unsupported_version"] = json!(true);
+    let made = done(run(machine.install().as_ref(), request));
+    assert_eq!(made.value["version"], "9.9");
 }

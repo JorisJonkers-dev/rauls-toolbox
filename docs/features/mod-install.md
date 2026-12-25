@@ -50,10 +50,6 @@ To answer an installer without a terminal, run `raul mods questions <archive>`, 
 again, until no question is open. With `--json` the last result is a file for `--answers`. A question or an option with a `=`
 in its name goes in quotes of its own: `--choose '"Size=Big/Style"=Red'`.
 
-The older commands `nvmod install`, `nvmod mods reinstall` and `nvmod mods reconfigure` still exist and follow the same
-rules. They take the folder of the Instance (`--instance <dir>`) and do not ask before they change something. They ask the
-questions of the installer only with `--interactive`.
-
 ## What happens
 
 - The archive is extracted to a scratch folder first. A path that leaves the folder, a link, or a file past a limit
@@ -76,7 +72,7 @@ questions of the installer only with `--interactive`.
 - A FOMOD whose choices can be inferred installs with no questions; the plan lists what was chosen and why. When
   a choice cannot be inferred and nobody is at a terminal, nothing is written and the command is refused (exit 2) with the
   questions, their options and how many of them to choose. `--choose` and `--answers` complete it; `--choose` counts where both answer a question. Wrong
-  answers (too many, an unknown option, bad JSON) are refused with exit 2. (`nvmod install` exits 1 with the questions.)
+  answers (too many, an unknown option, bad JSON) are refused with exit 2.
 - The answers are saved as `mods/<name>/.nvmod/fomod-answers.json`. `reinstall` replays them against the archive the
   Mod came from (or `--archive`); `reconfigure` replays them with the new answers in their place.
 - The plan of an install unpacks the archive, and so does the change after your yes: a large archive takes that time more
@@ -98,8 +94,7 @@ questions of the installer only with `--interactive`.
 ## Where it lives
 
 - Crate: [`nvmod-install`](../../crates/nvmod-install/), the rules as jobs in `nvmod-api` (`install.rs`, `fomod.rs`), the
-  `raul` commands in [`raul-jobs`](../../crates/raul-jobs/src/packages/install.rs), the older command in
-  [`nvmod-cli`](../../crates/nvmod-cli/src/install_mod.rs). Component: [nvmod](../components/nvmod.md).
+  `raul` commands in [`raul-jobs`](../../crates/raul-jobs/src/packages/install.rs). Component: [nvmod](../components/nvmod.md).
 - Tests: `crates/nvmod-install/tests/` (bounded extraction, in-process archives), `packages/tests.rs` of
-  `raul-jobs`, and `install.rs`, `archives.rs` and `fomod_interactive.rs` in `crates/nvmod-cli/tests/`.
+  `raul-jobs`, and `crates/raul/tests/cut_off.rs` for an install that fails or is stopped.
 - Related: [Mod list and priority](mod-list-and-priority.md), [Downloads](downloads.md).

@@ -1,0 +1,9 @@
+Checked 4 plugin(s)
+
+A.esp (group "default")
+  error: This plugin requires "AlsoMissing\.esp" to be installed, but it is missing.
+  error: This plugin requires "Constrained\.esp" to be installed, but it is missing.
+  VIOLATION missing requirement: requires AlsoMissing.esp, which is not present.
+  VIOLATION missing requirement: requires Constrained.esp, which is not present.
+
+2 broken rule(s)

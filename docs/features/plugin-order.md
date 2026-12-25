@@ -8,8 +8,7 @@ where each comes from. It is the by-hand route; the automatic route is sorting
 
 ## State
 
-Built. The commands are `list`, `enable`, `disable`, `move`, `lock` and `unlock`. The older commands `nvmod plugins …`
-still exist and follow the same rules.
+Built. The commands are `list`, `enable`, `disable`, `move`, `lock` and `unlock`.
 
 ## How to use it
 
@@ -21,16 +20,7 @@ raul plugins lock Stones.esp 4                      # raul plugins unlock Stones
 ```
 
 Each of these but `list` shows what it would change and asks `Go on? [y/N]`; `--yes` does not ask and `--dry-run` shows
-the plan and stops. The older commands name the Instance and do not ask:
-
-```sh
-nvmod plugins list --instance ~/fnv --profile Default                  # --json for scripts
-nvmod plugins enable "Road Kit.esp" --with-masters --instance ~/fnv     # also the masters it needs
-nvmod plugins disable "Road Kit.esp" --instance ~/fnv
-nvmod plugins move "Road Kit.esp" --after "Rock Kit.esp" --instance ~/fnv   # --top --bottom --before --after
-nvmod plugins lock "Road Kit.esp" 5 --instance ~/fnv                    # hold it at position 5
-nvmod plugins unlock "Road Kit.esp" --instance ~/fnv
-```
+the plan and stops.
 
 `list` prints position, `*` for active, the name and notes: `forced first`, `locked at <n>`, the Mod that provides it, and
 the masters it needs that are missing. Every write command takes `--dry-run`.
@@ -38,7 +28,7 @@ the masters it needs that are missing. Every write command takes `--dry-run`.
 ## What happens
 
 - A write sets `plugins.txt` (Windows code page), `loadorder.txt` and, for a lock, `lockedorder.txt` together in one
-  journaled step, then sets the file times of the staged Plugins. `nvmod rollback` restores the files byte for byte.
+  journaled step, then sets the file times of the staged Plugins. `raul instance undo` restores the files byte for byte.
 - The forced primary Plugins stay first and cannot be moved, disabled or locked; nothing can be placed before them. A
   move to `--top` puts the Plugin right after them.
 - `enable` is refused when a master is not active, unless `--with-masters` enables the masters too, in order. It is
@@ -62,6 +52,5 @@ the masters it needs that are missing. Every write command takes `--dry-run`.
 ## Where it lives
 
 - Crate: [`nvmod-plugins`](../../crates/nvmod-plugins/), which writes through `nvmod-sort` and `nvmod-journal`; the
-  `raul` commands in [`raul-jobs`](../../crates/raul-jobs/src/plugins.rs) and the older ones in
-  [`nvmod-cli`](../../crates/nvmod-cli/src/plugins.rs). Component: [nvmod](../components/nvmod.md).
-- Tests: `crates/nvmod-cli/tests/plugins.rs` and unit tests in the crate.
+  `raul` commands in [`raul-jobs`](../../crates/raul-jobs/src/plugins.rs). Component: [nvmod](../components/nvmod.md).
+- Tests: unit tests in the crate, the test module of `crates/raul-jobs/src/plugins.rs`, and `mod_manager_tests.rs` there.

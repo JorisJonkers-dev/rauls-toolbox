@@ -33,8 +33,8 @@ status = "implemented"
 [[item]]
 id = "from_window"
 title = "Import from the window, in its own process, with no command line"
-status = "implemented"
-reach = "old programs"
+status = "missing"
+notes = "The old window had it. The window in apps/raul-desktop is checked for it page by page."
 
 [[item]]
 id = "raul_job"

@@ -29,9 +29,6 @@ shows the plan and stops. Where nobody can answer, as in a script, the command r
 given.
 An assistant that uses Raul's tool server cannot give a prefix.
 
-The older command `nvmod saves` still exists and follows the same rules, but it deletes no save. It takes the folder of the Instance
-(`--instance <dir>`) and does not ask.
-
 ## What happens
 
 - `raul saves backup`, `restore`, `transfer` and `delete` hold the lock of the Instance while they plan and while they apply.
@@ -70,7 +67,7 @@ The older command `nvmod saves` still exists and follows the same rules, but it 
 ## Limits and known faults
 
 - `raul play` and `raul run` compare the save folders before and after ([Run the game or a tool](launch-and-run.md)), and
-  `raul play` also makes a backup first when the newest one does not hold every save. The older `nvmod run` does neither.
+  `raul play` also makes a backup first when the newest one does not hold every save.
 - No backup is ever removed by itself, so the backups of `raul play` take more disk space over time.
 - Only `.fos` saves and their `.nvse` co-saves. `restore` does not remove saves that were made after the backup.
 - `backup` copies saves only; the lists and INIs of a Profile are [Backups](backups.md).
@@ -79,7 +76,6 @@ The older command `nvmod saves` still exists and follows the same rules, but it 
 ## Where it lives
 
 - Crate: [`nvmod-saves`](../../crates/nvmod-saves/) (header reading from `nvdata-fos`); the rules as jobs in `nvmod-api`
-  (`saves.rs`), the `raul` commands in [`raul-jobs`](../../crates/raul-jobs/src/saves.rs), the older commands in
-  [`nvmod-cli`](../../crates/nvmod-cli/src/saves.rs). Component: [nvmod](../components/nvmod.md).
-- Tests: unit tests in the crate (backup, check, delete, guard, transfer, list), `crates/nvmod-cli/tests/saves.rs`, and the test
+  (`saves.rs`), the `raul` commands in [`raul-jobs`](../../crates/raul-jobs/src/saves.rs). Component: [nvmod](../components/nvmod.md).
+- Tests: unit tests in the crate (backup, check, delete, guard, transfer, list), and the test
   module of `crates/raul-jobs/src/saves.rs`, on files made in code that are no saves.

@@ -6,16 +6,16 @@
 //! adopted (docs/DECISIONS.md), and a missing `gh` fails closed.
 
 use nvbase_digest::Sha256;
-use nvmod_runner::{Call, NETWORK_ENV, Runner, ToolError};
+use nvbase_process::{CommandLine, Limits, RunError};
 use std::path::Path;
 use std::time::Duration;
 
 /// Why a download was not accepted.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum VerifyError {
-    /// A checksum, an attestation or a response did not check out (exit code 3); nothing was installed.
+    /// A checksum, an attestation or a response did not check out; nothing was installed.
     Verification(String),
-    /// The fetch itself failed, after the retries (exit code 4).
+    /// The fetch itself failed, after the retries.
     Failed(String),
 }
 
@@ -69,54 +69,37 @@ pub fn verify_attestation(
     file: &Path,
     identity: &Attestation,
 ) -> Result<(), VerifyError> {
-    let mut args = vec![
-        "attestation".to_owned(),
-        "verify".to_owned(),
-        file.display().to_string(),
-        "--repo".to_owned(),
-        identity.repository.to_owned(),
-    ];
+    let mut call = CommandLine::new(gh)
+        .arg("attestation")
+        .arg("verify")
+        .arg(file)
+        .arg("--repo")
+        .arg(identity.repository);
     if let Some(workflow) = identity.workflow {
-        args.push("--signer-workflow".to_owned());
-        args.push(format!("{}/{workflow}", identity.repository));
+        call = call
+            .arg("--signer-workflow")
+            .arg(format!("{}/{workflow}", identity.repository));
     }
     let name = file
         .file_name()
         .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-    // `gh` reads its login from the user's config folder or from a token variable.
-    let runner = Runner {
-        timeout: Duration::from_secs(120),
-        max_output: 4 * 1024 * 1024,
-        ..Runner::default()
-    }
-    .inherit(NETWORK_ENV)
-    .inherit(&[
-        "HOME",
-        "XDG_CONFIG_HOME",
-        "GH_CONFIG_DIR",
-        "GH_TOKEN",
-        "GITHUB_TOKEN",
-        "GH_HOST",
-    ]);
-    let out = runner
-        .run_any(&Call::new("gh", gh, &args))
-        .map_err(|e| match e {
-            ToolError::Failed { reason, .. } if reason.starts_with("cannot start") => {
-                VerifyError::Verification(format!(
-                    "attestation could not be checked, cannot run {} (install the GitHub CLI, `gh`, or pass its path): {reason}",
-                    gh.display()
-                ))
-            }
-            other => VerifyError::Verification(format!(
-                "attestation could not be checked: {other}"
-            )),
-        })?;
-    if out.exit_code == 0 {
+    let limits = Limits {
+        time: Duration::from_secs(120),
+        output: 4 * 1024 * 1024,
+    };
+    let out = call.run(&limits).map_err(|e| match e {
+        RunError::NotStarted(reason) => VerifyError::Verification(format!(
+            "attestation could not be checked, cannot run {} (install the GitHub CLI, `gh`, or pass its path): {reason}",
+            gh.display()
+        )),
+        other => VerifyError::Verification(format!("attestation could not be checked: {other}")),
+    })?;
+    if out.code == Some(0) {
         Ok(())
     } else {
         Err(VerifyError::Verification(format!(
             "attestation verification failed for {name} (a missing attestation counts as failed): {}",
-            out.stderr.trim()
+            String::from_utf8_lossy(&out.stderr).trim()
         )))
     }
 }

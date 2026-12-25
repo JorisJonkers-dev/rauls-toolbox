@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: rauls-trusty-toolbox/raul-core
 //! The pinned data file the Toolbox fetches and checks itself: the LOOT masterlist behind
-//! `raul sort --fetch-masterlist` (rauls-trusty-toolbox#449; the Toolbox owns the fetcher and the store, nvmod-rs
+//! `raul sort` (rauls-trusty-toolbox#449; the Toolbox owns the fetcher and the store, nvmod-rs
 //! no longer needs them).
 //!
 //! The pin is a `tools.lock.toml` entry (the format nvmod-rs used, so `--lock <file>` takes either): a URL and a

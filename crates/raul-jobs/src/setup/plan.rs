@@ -26,7 +26,8 @@ use crate::instance::{ImportMo2Request, contradicts, import_lines, init_line, js
 use crate::nvmod::carry;
 use crate::packages::install::asked;
 use crate::sort::source::{Source, fail};
-use crate::ttw::{install as ttw, verify::unfinished};
+use crate::ttw::install::{self as ttw, looked};
+use crate::ttw::verify::{Place, unfinished};
 
 /// What a plan of a setup keeps: everything that it was made from. When one of these is another by the time of the yes,
 /// the plan is out of date.
@@ -411,23 +412,20 @@ impl Steps<'_> {
         let bytes = start::size(file);
         let checked = Checked {
             profile: Some(self.profile().to_owned()),
-            fallout3: wanted.fallout3.clone(),
-            newvegas: self.request.base.clone(),
+            fallout3: Some(wanted.fallout3.clone()),
+            newvegas: Some(self.request.base.clone()),
             package: inspect(file).map_err(|why| Failure::refused(why.to_string()))?,
             package_bytes: bytes.unwrap_or_default(),
         };
         let shown = ttw::InstallRequest {
             package: file.clone(),
-            instance: None,
-            profile: None,
-            fallout3: None,
-            new_vegas: None,
             resume: wanted.resume,
+            ..ttw::InstallRequest::default()
         };
-        let stopped = unfinished(&self.instance.name, &self.instance.folder);
+        let stopped = unfinished(&Place::of(self.instance, None));
         Ok(Some(Package {
             bytes,
-            lines: ttw::lines(&shown, &checked, stopped.as_ref())?,
+            lines: ttw::lines(&shown, looked(&shown)?.as_ref(), &checked, stopped.as_ref()),
         }))
     }
 

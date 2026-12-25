@@ -93,10 +93,6 @@ changes = "crates/raul-drivers/CHANGES.md"
 path = "crates/raul-drivers/contracts/raul-journal.v*.json"
 
 [[left_out]]
-path = "crates/raul-drivers/contracts/raul-{addons,config,events,lod-*,ttw-result}.v*.json"
-reason = "the answers of the old commands: they go with those"
-
-[[left_out]]
 path = "crates/raul-drivers/contracts/snapshots/**"
 reason = "copies of the schemas of other programs"
 

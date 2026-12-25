@@ -27,9 +27,9 @@
 //! # }
 //! ```
 //!
-//! The library prints nothing and never ends the process; the `ttwright` command line is a wrapper over it.
-//! [`API_VERSION`] is the version of this interface; `ttwright contracts --json` lists it as the `ttwright-api`
-//! contract.
+//! The library prints nothing and never ends the process; `raul ttw` is its command line.
+//! [`API_VERSION`] is the version of this interface; the [`Handshake`](ttwright_contract::Handshake) lists it as the
+//! `ttwright-api` contract.
 
 use nvbase_paths::tilde;
 use std::fmt;

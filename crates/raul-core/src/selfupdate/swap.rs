@@ -535,19 +535,6 @@ pub fn rollback(root: &Path) -> Result<Journal, Error> {
     Ok(j)
 }
 
-/// Remove the staging area (after a settled swap). The previous version stays.
-///
-/// # Errors
-/// [`Error::Io`] when the folder cannot be removed.
-pub fn clear_staging(root: &Path) -> Result<(), Error> {
-    let new = staging_dir(root);
-    match std::fs::remove_dir_all(&new) {
-        Ok(()) => Ok(()),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(e) => Err(io(&new, &e)),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: rauls-trusty-toolbox/raul-bench
-//! The `raul bench` suite (docs/PLAN.md, Phase 4). Every fixture is synthetic, built by nvmod's test kit: no game
+//! The suite of `raul-legacy bench`. Every fixture is synthetic, built by the testkit of the mod manager: no game
 //! data is read or kept. Results are wall-clock medians on the machine that runs them, so two reports are only
 //! comparable from the same machine. Shared CI runners are noisy, so `compare` reports regressions as warnings,
 //! never as failures.
@@ -17,6 +17,8 @@ use std::time::Instant;
 use loot_api::api::{Masterlist, PluginSlot, SortOptions, sort};
 use nvdata_testkit::plugin_builder::PluginBuilder;
 use nvdata_testkit::{TempDir, write_file};
+use nvmod_api::install::{InstallRequest, LimitOverrides, OnConflict, Placement};
+use nvmod_api::{CancelToken, JobError, NoProgress, init, install, profile};
 use nvmod_testkit::{BaseBuilder, ZipBuilder};
 use serde::{Deserialize, Serialize};
 
@@ -280,8 +282,36 @@ fn write_plugins(dir: &Path, count: usize) -> Vec<PluginSlot> {
     slots
 }
 
-/// Installs a synthetic 8 MiB zip into a fresh Instance through nvmod's `init`, `profile create` and `install`, once
-/// per run.
+/// Makes an Instance with a Profile and installs `archive` into it.
+fn install_once(base: &Path, instance: &Path, archive: &Path) -> Result<(), JobError> {
+    let (none, cancel) = (&mut NoProgress, CancelToken::new());
+    let made = init::CreateRequest {
+        instance: instance.to_owned(),
+        base: base.to_owned(),
+    };
+    init::create(&made, none, &cancel)?;
+    let created = profile::CreateRequest {
+        instance: instance.to_owned(),
+        name: None,
+    };
+    profile::create(&created, none, &cancel)?;
+    let request = InstallRequest {
+        instance: instance.to_owned(),
+        profile: None,
+        archive: archive.to_owned(),
+        name: None,
+        dry_run: false,
+        answers: None,
+        fomod_answers: None,
+        on_conflict: OnConflict::default(),
+        placement: Placement::default(),
+        max_extract_bytes: None,
+        extract_limits: LimitOverrides::default(),
+    };
+    install::install(&request, none, &cancel).map(drop)
+}
+
+/// Installs a synthetic 8 MiB zip into a fresh Instance, once per run.
 fn install_case(iterations: u32) -> Result<Measurement, String> {
     let work = TempDir::new("raul-bench-install");
     let base = work.path().join("base");
@@ -299,34 +329,15 @@ fn install_case(iterations: u32) -> Result<Measurement, String> {
             .bytes(),
     )
     .map_err(|e| e.to_string())?;
-    let run = |args: &[&str]| {
-        let args: Vec<String> = args.iter().map(|a| (*a).to_string()).collect();
-        let mut err = Vec::new();
-        let code = nvmod_cli::run(&args, &mut std::io::sink(), &mut err);
-        (code, String::from_utf8_lossy(&err).trim().to_string())
-    };
-    let (b, a) = (
-        base.to_string_lossy().into_owned(),
-        archive.to_string_lossy().into_owned(),
-    );
     let mut n = 0u32;
     let mut failure = None;
     let mut m = time("install/zip", iterations, || {
         n += 1;
-        let i = work
-            .path()
-            .join(format!("instance-{n}"))
-            .to_string_lossy()
-            .into_owned();
-        for step in [
-            vec!["init", "--base", b.as_str(), "--instance", i.as_str()],
-            vec!["profile", "create", "--instance", i.as_str()],
-            vec!["install", a.as_str(), "--instance", i.as_str()],
-        ] {
-            let (code, err) = run(&step);
-            if code != nvmod_cli::OK && failure.is_none() {
-                failure = Some(format!("nvmod {} exited {code}: {err}", step[0]));
-            }
+        let instance = work.path().join(format!("instance-{n}"));
+        if let Err(e) = install_once(&base, &instance, &archive)
+            && failure.is_none()
+        {
+            failure = Some(format!("{}: {}", e.job, e.summary));
         }
     });
     if let Some(reason) = failure {

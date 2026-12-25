@@ -21,6 +21,3 @@
 /.idea/
 /.vscode/
 *.swp
-
-# Run logs that an nvmod-cli test writes next to the crate (to fix in the test)
-**/nvmod/logs/*.ndjson

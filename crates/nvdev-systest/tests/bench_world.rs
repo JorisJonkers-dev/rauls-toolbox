@@ -5,8 +5,11 @@
 #[path = "../examples/bench/world.rs"]
 mod world;
 
+mod common;
+
 use std::collections::BTreeSet;
 
+use common::{change, raul};
 use nvdata_testkit::TempDir;
 use nvmod_testkit::BaseBuilder;
 use world::{Shape, paths_of_mod};
@@ -16,13 +19,6 @@ const SMALL: Shape = Shape {
     files_per_mod: 40,
     paths: 120,
 };
-
-fn nvmod(args: &[&str]) -> (u8, String) {
-    let args: Vec<String> = args.iter().map(|a| (*a).to_owned()).collect();
-    let (mut out, mut err) = (Vec::new(), Vec::new());
-    let code = nvmod_cli::run(&args, &mut out, &mut err);
-    (code, String::from_utf8_lossy(&out).into_owned())
-}
 
 #[test]
 fn every_mod_has_its_files_and_neighbours_overlap() {
@@ -42,19 +38,13 @@ fn the_world_is_written_and_both_timed_commands_succeed() {
     let game = work.path().join("base");
     BaseBuilder::steam().write(&game);
     let root = work.path().join("fnv");
-    let (game_arg, root_arg) = (
-        game.to_string_lossy().into_owned(),
-        root.to_string_lossy().into_owned(),
-    );
-    assert_eq!(
-        nvmod(&["init", "--base", &game_arg, "--instance", &root_arg]).0,
-        0
-    );
+    let init = ["instance", "init", "--game", game.to_str().unwrap()];
+    assert_eq!(change(&root, &init).0, 0);
     world::write(&root, SMALL);
-    let (code, out) = nvmod(&["conflicts", "--json", "--instance", &root_arg]);
+    let (code, out, _) = raul(&root, &["mods", "conflicts", "--json"]);
     assert_eq!(code, 0);
     assert!(out.contains("\"conflicts\""), "{out}");
-    assert_eq!(nvmod(&["stage", "--full", "--instance", &root_arg]).0, 0);
+    assert_eq!(change(&root, &["profile", "stage", "--full"]).0, 0);
 }
 
 #[test]

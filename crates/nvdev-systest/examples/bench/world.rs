@@ -59,7 +59,7 @@ pub fn modlist(shape: Shape) -> String {
     text
 }
 
-/// Writes the mods and the list into the Instance folder `root`, which `nvmod init` made.
+/// Writes the mods and the list into the Instance folder `root`, which `raul instance init` made.
 pub fn write(root: &Path, shape: Shape) {
     write_file(
         root,

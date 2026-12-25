@@ -1,6 +1,6 @@
 # raul-core
 
-The orchestration of Raul: game detection, the setup pipeline and its journal, the configuration and the Nexus identity, the pinned masterlist, the update check and the self-update, and the contracts of Raul's own documents. Terms follow `GLOSSARY.md`.
+The orchestration of Raul: the setup pipeline and its journal, the Nexus identity, the pinned masterlist, the engine builds, the saved versions of a Profile, the update check and the self-update. Terms follow `GLOSSARY.md`.
 
 Tokens are not stored in a secret store on Linux in this build: the Nexus key lives in `NEXUS_API_KEY` or the key file there, because the Secret Service store of `keyring` brings three unmaintained packages (RUSTSEC-2026-0370 to 0372). macOS uses the Keychain and Windows the Credential Manager.
 

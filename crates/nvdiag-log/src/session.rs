@@ -264,7 +264,7 @@ fn panic_text(program: &str, log_path: Option<&Path>) -> String {
         format!("{program}: the run log is {}\n", path.display())
     });
     format!(
-        "{program}: this is a bug in {program}.\n{log}{program}: `raul-legacy support-bundle` collects what a bug report needs; nothing is sent anywhere.\n"
+        "{program}: this is a bug in {program}.\n{log}{program}: `raul report bug` collects what a bug report needs; nothing is sent anywhere.\n"
     )
 }
 

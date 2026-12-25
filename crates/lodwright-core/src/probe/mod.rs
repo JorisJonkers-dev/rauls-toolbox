@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: lodwright-rs/lodwright-core
-//! `lodwright probe`: small readers that turn a NIF, DDS, settings or `.dtl` file into numbers and structure, so
+//! `raul lod probe`: small readers that turn a NIF, DDS, settings or `.dtl` file into numbers and structure, so
 //! the owner can take measurements without copying content.
 //!
 //! Every reader returns a [`Value`] tree. The tree can hold numbers, fixed labels and a few sanitised identifiers

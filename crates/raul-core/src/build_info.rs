@@ -74,21 +74,8 @@ impl Build {
     }
 }
 
-/// How the version of the engine shows: itself for a release, and for a development build "built from source".
-#[must_use]
-pub fn engine_label_for(version: &str, development: bool) -> String {
-    if development {
-        format!("{version} (built from source)")
-    } else {
-        version.to_owned()
-    }
-}
-
 /// Why a development build offers no update, in the words the System page and `raul update` say.
 pub const NO_UPDATES: &str = "This is a local development build, made from a checkout, so it is not updated. Updates are for release builds: install a release to get them.";
-
-/// Why a development build offers no engine update.
-pub const NO_ENGINE_UPDATES: &str = "This is a local development build: the engine is built from source with it, so engine updates are not offered.";
 
 #[cfg(test)]
 mod tests {
@@ -116,15 +103,6 @@ mod tests {
         assert_eq!(
             label_for("0.0.0", true, "unknown"),
             "0.0.0 (local development build)"
-        );
-    }
-
-    #[test]
-    fn the_engine_of_a_development_build_is_built_from_source() {
-        assert_eq!(engine_label_for("0.25.0", false), "0.25.0");
-        assert_eq!(
-            engine_label_for("0.25.0", true),
-            "0.25.0 (built from source)"
         );
     }
 

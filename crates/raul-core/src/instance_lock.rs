@@ -5,12 +5,10 @@
 //! One writer per Instance is a lock file in the Instance, not a mutex in memory: a job that dies leaves nothing
 //! poisoned, and the game launcher takes the same lock. The file is nvmod's own, `.nvmod/lock`, holding the pid,
 //! start time and command of the holder as one line of JSON; a lock whose pid is gone is taken over. This module
-//! takes that file through `nvmod_plan::InstanceLock`, the library type `nvmod`'s command line and `nvmod run` use,
-//! so the Toolbox, the command line and the launcher agree on the name, the format and the stale-lock rule by
-//! construction. What `nvmod-cli` adds around it (which commands write, one thread never locking twice) is
-//! command-line business; a job the Toolbox calls directly says itself that it writes.
+//! takes that file through `nvmod_plan::InstanceLock`, the library type that `raul-legacy run` uses too, so all agree on the
+//! name, the format and the stale-lock rule by construction. A job says itself that it writes.
 //!
-//! Like the command line, an Instance that is not one yet (no `nvmod-instance.json`) is not locked: the job
+//! An Instance that is not one yet (no `nvmod-instance.json`) is not locked: the job
 //! refuses it with its own words, and no `.nvmod` folder is made for it.
 
 use nvmod_instance::NvmodInstance;

@@ -9,14 +9,14 @@ directory (`Extra`, searched before `Data`), groups with `after` lists and
 `after` and `req` rules; both tools sort the same directory, given the same current order, and the sorted orders
 must be equal. An error is a result too: both refusing counts as agreement. Nothing here uses game files.
 
-The minimal-change mode (`loot-rs sort --mode minimal`) is checked on the same worlds against libloot as the oracle for
+The minimal-change mode (`sort_json --mode minimal`) is checked on the same worlds against libloot as the oracle for
 constraint satisfaction: the order must keep every hard constraint (master flag, header masters, `req`, `after`,
 `FalloutNV.esm` first) that libloot's order keeps, must move no more plugins than libloot's order displaces and report a
 reason for each move, and an order that is already valid (libloot's) must come back unchanged with no moves.
 
     # the libloot side: build it once (needs network for the crates), then
     cargo build --release --manifest-path scripts/loot/oracle/libloot-driver/Cargo.toml
-    scripts/loot/oracle/random_diff.py --loot-rs target/release/loot-rs \\
+    scripts/loot/oracle/random_diff.py --loot-rs target/release/examples/sort_json \\
         --driver scripts/loot/oracle/libloot-driver/target/release/libloot-driver --count 500 --seed 1
 
     scripts/loot/oracle/random_diff.py --selftest
@@ -352,10 +352,10 @@ def write(w: dict, root: Path) -> list[str]:
 
 
 def run_ours_json(binary: str, root: Path, extra: list[str] | None = None) -> dict | str:
-    """`loot-rs sort --json` of a world: the whole result, or `error: ...`."""
+    """The example `sort_json` on a world: the whole result, or `error: ...`."""
     done = subprocess.run(
-        [binary, "sort", "--masterlist", str(root / "masterlist.yaml"), "--plugins", str(root / "plugins.txt"),
-         "--data", str(root / "Data"), "--extra-data", str(root / "Extra"), *(extra or []), "--json",
+        [binary, "--masterlist", str(root / "masterlist.yaml"), "--plugins", str(root / "plugins.txt"),
+         "--data", str(root / "Data"), "--extra-data", str(root / "Extra"), *(extra or []),
          *(["--userlist", str(root / "userlist.yaml")] if (root / "userlist.yaml").exists() else []),
          *(["--language", (root / "language.txt").read_text()] if (root / "language.txt").exists() else [])],
         capture_output=True, text=True, check=False,
@@ -493,7 +493,7 @@ def displaced(given: list[str], result: list[str]) -> int:
 
 
 def check_minimal(w: dict, given: list[str], minimal: dict, libloot: list[str]) -> list[str]:
-    """Differences between `loot-rs sort --mode minimal --json` of the world and what libloot's order satisfies."""
+    """Differences between `sort_json --mode minimal` on the world and what libloot's order satisfies."""
     lines = []
     constraints = hard_constraints(w)
     # Conditional `after` rules (`version_after`) hold or not by their condition; the rules loot-rs reports as kept are

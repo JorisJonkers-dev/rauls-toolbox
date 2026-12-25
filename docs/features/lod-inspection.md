@@ -7,7 +7,7 @@ names only. They serve a mod author who wants to know whether generated LOD is w
 
 ## State
 
-Built. The commands on this page are in the new `raul`. The program `lodwright` has the same ones, and goes later.
+Built.
 Judging how the LOD looks in the game is not done by any command (see Limits).
 
 ## How to use it
@@ -52,8 +52,7 @@ raul lod bands run1.json run2.json run3.json         # the smallest and largest 
   size and leading integers). A file of another kind exits 3. `heightmap` writes the height raster of a world as a 16-bit
   PGM, north up, to a new file; it refuses one that is there already, and one inside the data folder.
 - A folder inside a git working tree is refused unless `--allow-in-repo` is given for that run.
-- `lodwright schema <verify|...>` prints the JSON Schema of a document; `lodwright contracts --json` lists the contract
-  versions this build speaks.
+- `raul schema "lod verify"` prints the JSON Schema of an answer, and so for every other command.
 
 ## Limits and known faults
 
@@ -67,6 +66,5 @@ raul lod bands run1.json run2.json run3.json         # the smallest and largest 
 
 - Component pages: [lodwright](../components/lodwright.md); see also [lod-generation.md](lod-generation.md).
 - Crates: [`raul-jobs`](../../crates/raul-jobs/src/lod.rs), [`lodwright-api`](../../crates/lodwright-api/) (`verify.rs`,
-  `probe.rs`, `landmarks.rs`, `heightmap.rs`), [`lodwright-cli`](../../crates/lodwright-cli/),
-  [`lodwright-core`](../../crates/lodwright-core/), [`lodwright-contract`](../../crates/lodwright-contract/).
-- Tests: `crates/raul-jobs/src/lod/tests.rs`, `crates/lodwright-api/tests/inspect.rs`, `crates/lodwright-cli/tests/` (`cli.rs`, `probe.rs`, `landmarks.rs`, `bands.rs`, ...); the regression notes are in [`docs/components/lodwright/regressions/`](../components/lodwright/regressions/).
+  `probe.rs`, `landmarks.rs`, `heightmap.rs`),   [`lodwright-core`](../../crates/lodwright-core/), [`lodwright-contract`](../../crates/lodwright-contract/).
+- Tests: `crates/raul-jobs/src/lod/tests.rs`, `crates/lodwright-api/tests/` (`inspect.rs`, `compare.rs`); the regression notes are in [`docs/components/lodwright/regressions/`](../components/lodwright/regressions/).

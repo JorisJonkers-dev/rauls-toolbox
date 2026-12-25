@@ -26,9 +26,6 @@ raul instance trash empty                             # remove the whole trash
 Every command takes `--instance <name>` for an Instance other than the current one, and `--json`. A command that changes
 something shows what it would do and asks `Go on? [y/N]`; `--yes` does not ask, and `--dry-run` shows the plan and stops.
 
-The older commands `nvmod rollback` and `nvmod trash` still exist and follow the same rules. They take the folder of the
-Instance (`--instance <dir>`) and do not ask.
-
 ## What happens
 
 - A change writes `.nvmod/journal/<id>/journal.json` and a copy of the profile files it will change. What it removes goes
@@ -56,7 +53,7 @@ Instance (`--instance <dir>`) and do not ask.
 - An entry whose `journal.json` cannot be read stops the undo (exit 4), because an older change is never undone
   across one that is unknown. An entry folder without that file is a change that was cut off before it began; it is
   passed over.
-- An undo takes the Instance lock, so it is refused (exit 2) while a program started by `nvmod run` still runs.
+- An undo takes the Instance lock, so it is refused (exit 2) while the game or a program that Raul started still runs.
   Nothing to undo is also exit 2 (`there is no change to undo`). A restore step that fails exits 4 and can be run
   again after the cause is fixed.
 - Retention: after every journaled change a pass removes the journal entries, with their trash, that are older than 14
@@ -84,8 +81,7 @@ Instance (`--instance <dir>`) and do not ask.
 
 - Crates: [`nvmod-journal`](../../crates/nvmod-journal/) (journal, `retention.rs`), the rules as jobs in
   [`nvmod-api`](../../crates/nvmod-api/) (`install::rollback`, `trash::pass`), the `raul` commands in
-  [`raul-jobs`](../../crates/raul-jobs/src/packages/undo.rs), the older ones in
-  [`nvmod-cli`](../../crates/nvmod-cli/src/trash.rs). Component: [nvmod](../components/nvmod.md).
+  [`raul-jobs`](../../crates/raul-jobs/src/packages/undo.rs). Component: [nvmod](../components/nvmod.md).
 - Decision: [trash retention](../components/nvmod/decisions/2026-12-12-trash-retention.md).
-- Tests: 49 unit and integration tests in `nvmod-journal` (`src/undo_tests.rs`, `tests/retention.rs`,
-  `tests/old_journal.rs`), `packages/tests.rs` of `raul-jobs` and `crates/nvmod-cli/tests/trash.rs` (12 tests).
+- Tests: unit and integration tests in `nvmod-journal` (`src/undo_tests.rs`, `tests/retention.rs`,
+  `tests/old_journal.rs`), `crates/nvmod-api/tests/trash.rs`, and `packages/tests.rs` of `raul-jobs`.

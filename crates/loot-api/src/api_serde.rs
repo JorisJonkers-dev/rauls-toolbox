@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: loot-rs/loot-rs
-//! `Serialize` for the output of `api::sort` (cargo feature `serde`), with the keys and values of
-//! `loot-rs sort --json` (`render::render_sort_json`) except the leading `schema_version` and `contract`. Written by
-//! hand so that no derive macro is needed and the shape is exactly the CLI's; `tests/serde.rs` compares the two.
+//! `Serialize` for the output of `api::sort` (cargo feature `serde`), with the keys that the comparison with libloot
+//! reads (`examples/sort_json.rs`, `scripts/loot/oracle/`). Written by hand so that no derive macro is needed.
 
 use serde::ser::{Serialize, SerializeSeq, SerializeStruct, Serializer};
 

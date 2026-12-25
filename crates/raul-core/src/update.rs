@@ -87,7 +87,7 @@ struct GithubRelease {
 }
 
 /// How the game's window is while a benchmark runs (Settings: "Game window" on the Benchmarks page,
-/// `raul bench game --window`).
+/// `raul-legacy bench game --window`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum BenchWindow {
     /// No window: the game draws offscreen.
@@ -265,15 +265,6 @@ pub fn newer_releases(current: &str, releases_json: &str) -> Result<Vec<Release>
         .collect())
 }
 
-/// The newest published release newer than `current`, if any: the first of [`newer_releases`].
-///
-/// # Errors
-///
-/// As [`newer_releases`].
-pub fn newer_release(current: &str, releases_json: &str) -> Result<Option<Release>, String> {
-    Ok(newer_releases(current, releases_json)?.into_iter().next())
-}
-
 /// Fetches the release list and returns every release newer than `current`, newest first.
 ///
 /// # Errors
@@ -325,8 +316,8 @@ mod release_notes_tests {
         assert_eq!(versions, ["0.7.0", "0.6.0"]);
         assert_eq!(all[1].notes[0].lines, ["Six"]);
         assert_eq!(
-            newer_release("0.7.0", list).unwrap(),
-            None,
+            newer_releases("0.7.0", list).unwrap(),
+            [],
             "the newest of the list is not newer than itself"
         );
     }
@@ -345,7 +336,7 @@ mod release_notes_tests {
     #[test]
     fn a_newer_release_carries_its_day_and_its_notes() {
         let list = r#"[{"tag_name":"v0.6.0","html_url":"https://example.invalid/0.6.0","published_at":"2026-11-21T10:00:00Z","body":"- Profiles: switch the whole setup at once\n"}]"#;
-        let r = newer_release("0.5.0", list).unwrap().unwrap();
+        let r = newer_releases("0.5.0", list).unwrap().remove(0);
         assert_eq!(r.published, "2026-11-21");
         assert_eq!(
             r.notes[0].lines,

@@ -19,7 +19,7 @@ status = "implemented"
 id = "fetch_option"
 title = "Fetch the masterlist as part of a sort"
 status = "implemented"
-notes = "--fetch-masterlist becomes a masterlist file for nvmod's sort."
+notes = "`raul sort` fetches the masterlist that this Raul pins when it is not here yet."
 
 [[item]]
 id = "missing_masterlist"

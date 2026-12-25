@@ -21,7 +21,7 @@ for target in "${targets[@]}"; do
   [ -d "$fuzz_dir/seeds/$target" ] && dirs+=("$fuzz_dir/seeds/$target")
   if [ "$target" = masterlist_yaml ]; then
     mkdir -p "$scratch/$target"
-    for file in crates/loot-cli/tests/golden/*/masterlist.yaml; do
+    for file in crates/loot-api/tests/golden_check/*/masterlist.yaml; do
       cp "$file" "$scratch/$target/$(basename "$(dirname "$file")")"
     done
     dirs+=("$scratch/$target")

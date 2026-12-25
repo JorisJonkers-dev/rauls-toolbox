@@ -34,7 +34,7 @@ pub use fomod::{Decided, GroupEvent, OptionEvent, StepEvent};
 pub use fomod::{GroupKind, Inferred, PluginType, Question, QuestionOption};
 pub use journal::{RollbackError, RollbackReport, rollback};
 pub use lists::Placement;
-pub use saved::{ANSWERS_PATH, AnswersFile, ReinstallRequest, open_saved, reconfigure, reinstall};
+pub use saved::{ANSWERS_PATH, AnswersFile, ReinstallRequest, reconfigure, reinstall};
 pub use session::{FomodEvent, PlanEvent, Session, answers_schema, events_schema};
 
 /// What to do when a Mod folder of the name already exists.

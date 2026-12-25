@@ -25,13 +25,13 @@ pub enum DocumentKind {
     Request,
     /// The manifest `generate` leaves in its output folder.
     Manifest,
-    /// The report of `verify --json`.
+    /// The report of `raul lod verify --json`.
     Verify,
     /// One progress event line.
     Events,
-    /// The request options with their defaults (`lodwright defaults --json`).
+    /// The request options with their defaults.
     Defaults,
-    /// The minimum and maximum of each statistic over several verify reports (`lodwright bands --json`).
+    /// The minimum and maximum of each statistic over several verify reports (`raul lod bands --json`).
     Bands,
 }
 

@@ -11,37 +11,53 @@ use nvmod_instance::{NvmodInstance, find_ci};
 use nvmod_sort::{Slot, read_slots};
 use std::path::PathBuf;
 
-const MASTER: &str = "TaleOfTwoWastelands.esm";
+/// The master that makes a Profile a Tale of Two Wastelands Profile.
+pub const TTW_MASTER: &str = "TaleOfTwoWastelands.esm";
 
-/// One value the game's INI needs: where it is, what it must be, and what goes wrong without it.
-struct Need {
+/// One value that the game's INI needs for Tale of Two Wastelands: the step "Custom INI" of its guide `[documented]`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TtwSetting {
+    /// The code of the finding.
     code: &'static str,
-    section: &'static str,
-    key: &'static str,
-    value: &'static str,
+    /// The section of `Fallout.ini`.
+    pub section: &'static str,
+    /// The name of the setting.
+    pub key: &'static str,
+    /// The value with Tale of Two Wastelands.
+    pub ttw: &'static str,
+    /// The game's own value.
+    pub default: &'static str,
+    /// What goes wrong without it.
     effect: &'static str,
 }
 
-const NEEDS: [Need; 3] = [
-    Need {
+/// The three settings. Raul sets them before the game starts, and the Doctor looks at what the game would read.
+pub const TTW_SETTINGS: [TtwSetting; 3] = [
+    // The start quest, which shows the choice of wasteland.
+    TtwSetting {
         code: "ttw-ini.start-quest",
         section: "General",
         key: "SCharGenQuest",
-        value: "001FFFF8",
+        ttw: "001FFFF8",
+        default: "00102037",
         effect: "a new game starts the New Vegas opening, not the choice of wasteland",
     },
-    Need {
+    // The one value that its scripts read.
+    TtwSetting {
         code: "ttw-ini.lip-files",
         section: "BackgroundLoad",
         key: "bBackgroundLoadLipFiles",
-        value: "1",
+        ttw: "1",
+        default: "0",
         effect: "Tale of Two Wastelands' scripts show the \"Misconfigured INI settings detected\" box",
     },
-    Need {
+    // The guide switches the New Vegas intro film off; no script checks it.
+    TtwSetting {
         code: "ttw-ini.intro-movie",
         section: "General",
         key: "sIntroMovie",
-        value: "",
+        ttw: "",
+        default: "Fallout INTRO Vsk.bik",
         effect: "the New Vegas intro film plays before the main menu",
     },
 ];
@@ -63,21 +79,21 @@ fn fallout_ini(instance: &NvmodInstance, profile: &str) -> Option<PathBuf> {
 fn has_ttw(slots: &[Slot]) -> bool {
     slots
         .iter()
-        .any(|s| s.active && s.name.eq_ignore_ascii_case(MASTER))
+        .any(|s| s.active && s.name.eq_ignore_ascii_case(TTW_MASTER))
 }
 
 /// What is wrong with the three values of a Tale of Two Wastelands Profile's `Fallout.ini`.
 fn ini_findings(ini: &Ini) -> Vec<Finding> {
     let mut findings = Vec::new();
-    for need in &NEEDS {
+    for need in &TTW_SETTINGS {
         let found = ini.get_first(need.section, need.key);
-        if found.is_some_and(|v| v.eq_ignore_ascii_case(need.value)) {
+        if found.is_some_and(|v| v.eq_ignore_ascii_case(need.ttw)) {
             continue;
         }
-        let wanted = if need.value.is_empty() {
+        let wanted = if need.ttw.is_empty() {
             "empty".to_owned()
         } else {
-            need.value.to_owned()
+            need.ttw.to_owned()
         };
         let now = match found {
             None => format!("has no {} line", need.key),

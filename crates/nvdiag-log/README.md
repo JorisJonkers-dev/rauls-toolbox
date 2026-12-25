@@ -2,7 +2,7 @@
 
 The local run log of nvmod (ADR-0012): the tracing subscriber that writes logs/<run_id>.ndjson, structural and pattern redaction, rotation, and the reader. The layout of a line is `nvdiag_contract::log`, described in [docs/design/logging.md](../../docs/design/logging.md). Nothing leaves the machine.
 
-Role: service. The run log is a tracing subscriber that writes a file, so most files are edge files. It is the log adapter of the diagnostics component (ADR 0046), but it keeps the role `service` and not `adapter` because `nvmod-runner` (a service) depends on it. The state folder and the environment variables it reads (`NVMOD_STATE_DIR`, `NVMOD_RUN_ID` and the others) are unchanged.
+Role: service. The run log is a tracing subscriber that writes a file, so most files are edge files. It is the log adapter of the diagnostics component (ADR 0046), but it keeps the role `service` and not `adapter` because `raul-runner` and `nvdiag-api` (services) depend on it. The state folder and the environment variables it reads (`NVMOD_STATE_DIR`, `NVMOD_RUN_ID` and the others) are unchanged.
 
 `WriteFilter` gives each module its own level and can be replaced while the program runs. A `debug` record that the filter leaves out waits in memory for 30 seconds, and reaches the file when an error follows. A run of more than two seconds also keeps these records in `<run>.recent`, so that the next start can add them to the log of a run that crashed.
 

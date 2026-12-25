@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: ttwright-rs/ttwright-contract
-//! Events v1: one JSON object per line, on stderr or in the file named by `--events`. Each line carries
+//! Events v1: one JSON object per line. Each line carries
 //! `schema_version` and an `event` tag. A reader ignores fields and events it does not know.
 
 use schemars::JsonSchema;

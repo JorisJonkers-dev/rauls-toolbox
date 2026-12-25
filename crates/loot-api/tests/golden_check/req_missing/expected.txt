@@ -1,0 +1,9 @@
+Checked 4 plugin(s)
+
+A.esp (group "default")
+  error: This plugin requires Missing Mod to be installed, but it is missing. Download it from the usual place.
+  error: This plugin requires "AlsoMissing\.esp" to be installed, but it is missing.
+  VIOLATION missing requirement: requires Missing Mod, which is not present. Download it from the usual place.
+  VIOLATION missing requirement: requires AlsoMissing.esp, which is not present.
+
+2 broken rule(s)

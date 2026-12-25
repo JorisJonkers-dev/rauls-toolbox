@@ -1,18 +1,16 @@
 # The Doctor
 
-Summary: check a base copy, an Instance or a Mod Organizer 2 folder for what is wrong, read only, and say it as findings with a severity and an id (`raul doctor`, also `nvmod doctor`).
+Summary: check a base copy, an Instance or a Mod Organizer 2 folder for what is wrong, read only, and say it as findings with a severity and an id (`raul doctor`).
 
-`raul doctor` and `nvmod doctor` look at a base copy of the game, or at an Instance (its Staging tree, Load order, extender plugins and
+`raul doctor` looks at a base copy of the game, or at an Instance (its Staging tree, Load order, extender plugins and
 Profile lists), and reports findings. It never writes and never runs anything. Each finding has a severity (`info`,
 `warning` or `error`), an id such as `loadorder.missing-master`, and a sentence that says what to do.
 
 ## State
 
-Built. `raul doctor` is a job of the registry over the same check as `nvmod doctor` (the job of `nvmod-api`), and is also the
-read-only tool `doctor` of `raul mcp`. `nvmod doctor` and `raul-legacy doctor` still work and print what they printed; they are
-duplicates that go when the area moves. Three targets exist: a base copy (`--base`), an Instance (`--instance`) and a folder of
+Built. `raul doctor` is a job of the registry, and is also the read-only tool `doctor` of `raul mcp`. Three targets exist: a base copy (`--base`), an Instance (`--instance`) and a folder of
 Mod Organizer 2 (`--mo2`). The extender checks read a catalogue
-of NVSE plugins (`nvmod catalog` lists it). Several facts the checks rest on are not verified: see Limits.
+of NVSE plugins (`raul inspect catalog` lists it). Several facts the checks rest on are not verified: see Limits.
 
 ## How to use it
 
@@ -22,10 +20,7 @@ raul doctor --instance default --profile Main       # an Instance and a Profile,
 raul doctor --base ~/fnv-base --json                # a base copy by itself, the report as JSON
 raul doctor --fail-on warning                       # exit 1 on a warning as well
 raul doctor --mo2 ~/mo2/fnv --game ~/games/fnv      # a Mod Organizer 2 folder, before you import it
-nvmod doctor --base ~/fnv-base                          # the base copy only
-nvmod doctor --instance ~/fnv --profile Default               # --json prints the report as JSON
-nvmod doctor --instance ~/fnv --masterlist masterlist.yaml    # also compare the Load order with what the sort would give
-nvmod doctor --instance ~/fnv --fail-on warning               # exit 1 on a warning as well
+raul doctor --masterlist masterlist.yaml            # also compare the Load order with what the sort would give
 ```
 
 Example output:
@@ -77,7 +72,7 @@ findings: 1 error(s), 0 warning(s), 1 info
     `ttw-ini.lip-files`, `ttw-ini.intro-movie`).
 - A fault is said once. When the check of the Load order says that a Profile has no lists, `profile.list-missing` does not say it
   again, and what `extender.*` or the built-in extenders of nv-rs settle is no missing requirement.
-- `nvmod doctor --instance` also takes a folder of Mod Organizer 2. The checks of the lists, the libraries and the refused
+- `--mo2` takes a folder of Mod Organizer 2. The checks of the lists, the libraries and the refused
   paths are the same ones there, and their sentences say what Mod Organizer 2 does. Only there it also names a library that
   the catalogue does not know (`catalog.unknown-plugin`) and says whether anything starts the extender (`launch.*`).
 - For an Instance, `raul doctor` also looks at its disk: less than 20 GiB free is a warning (`disk.low-space`), because an
@@ -125,7 +120,7 @@ findings: 1 error(s), 0 warning(s), 1 info
 ## Where it lives
 
 - Job: `doctor` in [`raul-jobs`](../../crates/raul-jobs/src/doctor.rs), over `nvmod_api::uniform` in [`nvmod-api`](../../crates/nvmod-api/src/uniform.rs).
-- Crate: [`nvmod-doctor`](../../crates/nvmod-doctor/), built on `nvdata-pe` and the catalogue crate `nvmod-catalog`;
-  the command in [`nvmod-cli`](../../crates/nvmod-cli/src/doctor.rs). Component: [nvmod](../components/nvmod.md).
-- Tests: unit tests of the job in `raul-jobs`, `crates/nvmod-api/tests/uniform.rs` and `doctor.rs` (the Mods of an Instance), unit tests in the crate (one per check family), `crates/nvmod-cli/tests/base.rs` and `base_masters.rs`.
+- Crate: [`nvmod-doctor`](../../crates/nvmod-doctor/), built on `nvdata-pe` and the catalogue crate `nvmod-catalog`.
+  Component: [nvmod](../components/nvmod.md).
+- Tests: unit tests of the job in `raul-jobs`, `crates/nvmod-api/tests/uniform.rs` and `doctor.rs` (the Mods of an Instance), unit tests in the crate (one per check family) and `crates/nvmod-doctor/tests/doctor.rs`.
 - Related: [Verify an install](verify-install.md), [Load order sorting](load-order-sorting.md).

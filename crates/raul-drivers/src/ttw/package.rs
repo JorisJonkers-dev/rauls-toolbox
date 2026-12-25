@@ -2,7 +2,7 @@
 // Ported-From: rauls-trusty-toolbox/raul-drivers
 //! What a TTW package is, and how raul gets one from the file a player downloaded.
 //!
-//! The one rule behind `raul ttw`, `raul config set ttw.package` and the TTW page:
+//! The one rule behind `raul ttw install` and `raul ttw inspect`:
 //!
 //! - A package is the `.mpi` file, recognised by its content: it starts with `BSA\0`, whatever it is called
 //!   (`Tale of Two Wastelands 3.4.mpi` for 3.4).
@@ -25,11 +25,6 @@ pub const MPI_HEADER: [u8; 4] = *b"BSA\0";
 
 /// Where the download comes from, for the messages.
 pub const DOWNLOAD_FROM: &str = "taleoftwowastelands.com";
-
-/// The start of the name of the download (`Tale of Two Wastelands 3.4-133-3.4.0-2026.06.11-[mod.pub].7z`), which is
-/// only a hint for finding it: a search may look at an archive with this name first, but what decides is what the
-/// archive holds.
-pub const DOWNLOAD_NAME_START: &str = "Tale of Two Wastelands";
 
 /// Decoder memory allowed while reading the names of a 7z archive, in KiB (the extractor's own bound).
 const LIST_MEMORY_KB: usize = 512 * 1024;

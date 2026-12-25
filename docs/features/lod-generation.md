@@ -8,8 +8,7 @@ for a Profile and keeps the output as the Mod `Generated LOD (<Profile>)`.
 
 ## State
 
-Built. The commands on this page are in the new `raul`. The older forms, `raul-legacy lod` and the program `lodwright`,
-still work and go later. Loading the generated blocks in the game has not been checked by a test; that is
+Built. Loading the generated blocks in the game has not been checked by a test; that is
 marked "owner only" in [the gap list](../components/lodwright/gap-list.md).
 
 ## How to use it
@@ -35,8 +34,7 @@ raul lod generate --data Data --plugins plugins.txt --out lod-out --far-shapes -
 ```
 
 Each command for a Profile takes `--instance` and `--profile`; without them it works on the current Instance and its
-active Profile. `raul-legacy lod plan` is `raul lod request` now, because `raul lod plan` plans the terrain. A request
-file is not an input any more: `--data`, `--plugins` or `--plugin`, and `--out` take its place.
+active Profile. A run without an Instance takes `--data`, `--plugins` or `--plugin`, and `--out`.
 
 ## What happens
 
@@ -60,6 +58,7 @@ file is not an input any more: `--data`, `--plugins` or `--plugin`, and `--out` 
   did not change are kept.
 - `raul lod settings set` checks a value first; a refused value changes nothing. `reset` removes every generation setting
   (`allow_in_repo` stays) and keeps the old file as `raul-lod.toml.previous`; `undo` puts it back, one level.
+  A setting can change while the LOD is being made; the next run takes the new value.
 - With files, `--plugin` names one plugin and may be given more than once: instead of `--plugins`, or beside it for plugins
   that the file does not have. Those come after the ones of the file. The masters of a plugin have to come before it.
 - With files the LOD goes into the folder of `--out`, and no Instance is read or changed. A folder with other files is
@@ -110,8 +109,7 @@ nothing. An object that is off when the game starts stays out.
 ### Packed LOD, and when you may still see the original distant land
 
 Raul packs the LOD it generates into one archive, `Lodwright LOD.bsa`, with a small Plugin that makes the game open it
-and an empty file `Lodwright LOD.override`. (`lodwright` on its own writes loose files unless the request asks for an
-archive.)
+and an empty file `Lodwright LOD.override`. A run for files (`--data` and `--out`) writes loose files.
 
 The game opens its own archives before this one, and some of them hold files with the same names. Of two archives with the
 same file the game uses the one it opened first. Public documentation says so (`[documented: geckwiki.com "BSA Files"]`); **nobody has verified it in the game yet**.
@@ -123,7 +121,7 @@ Two things help. You need only one of them:
   not have to generate the LOD again.
 - **Turn packing off** and generate the LOD again. The files are then loose files in the Mod, and a loose file wins over
   every archive while archive invalidation is on:
-  `raul-legacy lod settings set output.pack false --instance ~/raul/inst --profile Default`.
+  `raul lod settings set output.pack false`.
 
 `raul doctor` warns with `archive.packed-lod-loses` when the packed LOD and an archive that loads before it hold the same
 files and JIP LN is not in the Profile. Raul does not change anything by itself.
@@ -138,8 +136,8 @@ files and JIP LN is not in the Profile. Raul does not change anything by itself.
 
 - Component pages: [lodwright](../components/lodwright.md), [raul](../components/raul.md); documents in
   [`docs/components/lodwright/`](../components/lodwright/README.md). See also [lod-inspection.md](lod-inspection.md).
-- Crates: [`lodwright-cli`](../../crates/lodwright-cli/), [`lodwright-api`](../../crates/lodwright-api/),
+- Crates: [`lodwright-api`](../../crates/lodwright-api/),
   [`lodwright-gen`](../../crates/lodwright-gen/), [`lodwright-core`](../../crates/lodwright-core/),
   [`raul-drivers`](../../crates/raul-drivers/src/lod.rs), [`raul-jobs`](../../crates/raul-jobs/src/lod.rs).
-- Tests: `crates/raul-jobs/src/lod/tests.rs`; `crates/raul-cli-legacy/tests/lod.rs`, `lod_generate.rs`,
-  `lod_settings.rs`, `lod_stop.rs`; the tests of the `lodwright-*` crates; catalogue [`catalogue/lodwright/`](../../catalogue/lodwright/).
+- Tests: `crates/raul-jobs/src/lod/tests.rs`; `crates/raul/tests/lod_killed.rs`; the tests of `raul-drivers` and of the
+  `lodwright-*` crates; catalogue [`catalogue/lodwright/`](../../catalogue/lodwright/).

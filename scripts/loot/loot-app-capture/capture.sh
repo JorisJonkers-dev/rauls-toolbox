@@ -9,7 +9,7 @@
 # Nothing downloaded is kept in the repository. Everything lives in a scratch folder (default
 # ~/Games/Fallout New Vegas RS/LOOT capture/<version>), see docs/components/loot/LOOT-APP-CAPTURE.md.
 #
-#   scripts/loot/loot-app-capture/capture.sh crates/loot-cli/tests/golden_app/all_messages [more case directories]
+#   scripts/loot/loot-app-capture/capture.sh crates/loot-api/tests/golden_app/all_messages [more case directories]
 #
 # Needs: wine, Xvfb, xdotool, xclip, python3, cargo. On NixOS the display tools come from
 #   nix shell nixpkgs#xorg.xvfb nixpkgs#xdotool nixpkgs#xclip nixpkgs#imagemagick -c scripts/loot/loot-app-capture/capture.sh ...

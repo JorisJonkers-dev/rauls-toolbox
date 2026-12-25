@@ -17,47 +17,15 @@ const ALLOWED: &[(&str, &str)] = &[
         "runs the built raul binary as a black box",
     ),
     (
-        "raul-cli-legacy/tests/addons.rs",
-        "runs the built raul binary as a black box",
+        "raul/tests/cut_off.rs",
+        "ends the built raul binary while it changes a Mod",
     ),
     (
-        "raul-cli-legacy/tests/modlist.rs",
-        "runs the built raul binary as a black box",
-    ),
-    (
-        "raul-cli-legacy/tests/stable.rs",
-        "runs the built raul binary as a black box",
-    ),
-    (
-        "raul-cli-legacy/tests/versions.rs",
-        "runs the built raul binary as a black box",
-    ),
-    (
-        "raul-cli-legacy/tests/plugins_move.rs",
-        "runs the built raul binary as a black box",
-    ),
-    (
-        "raul-cli-legacy/tests/modlist_export.rs",
-        "runs the built raul binary as a black box",
-    ),
-    (
-        "raul-cli-legacy/tests/modlist_fill.rs",
-        "runs the built raul binary as a black box",
-    ),
-    (
-        "raul-cli-legacy/tests/modlist_install.rs",
-        "runs the built raul binary as a black box",
-    ),
-    (
-        "raul-cli-legacy/tests/modlist_fomod.rs",
-        "runs the built raul binary as a black box",
+        "raul/tests/lod_killed.rs",
+        "kills the built raul binary in the middle of a run",
     ),
     (
         "raul-cli-legacy/tests/cli.rs",
-        "runs the built raul binary as a black box",
-    ),
-    (
-        "raul-cli-legacy/tests/config.rs",
         "runs the built raul binary as a black box",
     ),
     (
@@ -67,30 +35,6 @@ const ALLOWED: &[(&str, &str)] = &[
     (
         "raul-cli-legacy/tests/scene.rs",
         "runs the built raul binary as a black box, with a fake scene tool",
-    ),
-    (
-        "raul-cli-legacy/tests/lod.rs",
-        "runs the built raul binary as a black box",
-    ),
-    (
-        "raul-cli-legacy/tests/staging.rs",
-        "runs the built raul binary as a black box",
-    ),
-    (
-        "raul-cli-legacy/tests/lod_generate.rs",
-        "runs the built raul binary as a black box",
-    ),
-    (
-        "raul-cli-legacy/tests/lod_settings.rs",
-        "runs the built raul binary as a black box",
-    ),
-    (
-        "raul-cli-legacy/tests/lod_stop.rs",
-        "runs the built raul binary as a black box, to make the Instance",
-    ),
-    (
-        "raul-cli-legacy/tests/ttw.rs",
-        "runs the built raul binary and sends it SIGINT to test cancellation",
     ),
 ];
 
@@ -232,42 +176,6 @@ fn tree(name: &str, files: &[(&str, &str)]) -> nvdata_testkit::TempDir {
         std::fs::write(path, text).unwrap();
     }
     dir
-}
-
-#[test]
-#[ignore = "crates/raul-gui (the window, a nested workspace of the old repository) is not in this repository yet"]
-fn the_guard_covers_the_gui_workspace() {
-    let gui = toolbox_crates().join("raul-gui");
-    assert!(
-        gui.join("crates").is_dir(),
-        "the GUI workspace moved; point the guard at it"
-    );
-    let dir = tree(
-        "guard-nested",
-        &[
-            ("raul-gui/src/main.rs", "use std::process::Command;"),
-            (
-                "raul-gui/crates/raul-ui-service/src/exec.rs",
-                "#![allow(clippy::disallowed_methods)]",
-            ),
-            (
-                "raul-gui/crates/raul-runner/src/lib.rs",
-                "use std::process::Command;",
-            ),
-            (
-                "raul-gui/crates/raul-ui-model/src/lib.rs",
-                "pub struct Route;",
-            ),
-        ],
-    );
-    assert_eq!(
-        offenders(dir.path(), &[]),
-        [
-            "raul-gui/crates/raul-runner/src/lib.rs",
-            "raul-gui/crates/raul-ui-service/src/exec.rs",
-            "raul-gui/src/main.rs",
-        ]
-    );
 }
 
 #[test]

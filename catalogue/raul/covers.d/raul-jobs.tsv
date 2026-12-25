@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The features that tests outside the scanned crates show (docs/testing.md).
+test	covers
+crates/nvmod-doctor/src/game.rs::another_version_warns_with_both_versions	detect.games.version_judged
+crates/nvplay-install/src/discover.rs::a_folder_reached_twice_is_one_install	detect.games.reported_once
+crates/nvplay-install/src/discover.rs::a_game_in_a_prefix_of_steam_or_of_wine_is_found_and_one_that_two_folders_lead_to_once	detect.games.gog, detect.games.proton_prefix_read
+crates/nvplay-install/src/discover.rs::a_steam_library_named_in_the_library_file_is_looked_in	detect.games.steam_libraries
+crates/nvplay-install/src/discover.rs::epic_manifests_name_an_install_location	detect.games.epic
+crates/nvplay-install/src/discover.rs::the_games_folders_of_the_home_and_a_data_folder_without_an_executable	detect.games.fallout3_for_ttw, detect.games.not_a_copy
+crates/nvplay-install/src/locate.rs::the_dlc_that_a_copy_lacks_are_named_by_their_main_file	detect.games.missing_dlc
+crates/raul-cli/src/lib.rs::what_clap_refuses_is_a_usage_error_with_exit_5	cli.commands.unknown_command
+crates/raul-core/src/config/store.rs::a_relative_folder_is_kept_as_an_absolute_one	detect.config.absolute_paths
+crates/raul-drivers/src/lod/generate.rs::a_run_without_an_instance_that_outlasts_its_time_is_an_error_and_the_next_one_finishes	lod.generate.timeout
+crates/raul-drivers/src/lod/marker.rs::the_name_holds_the_profile	lod.generate.per_profile
+crates/raul-drivers/src/ttw/package.rs::a_file_that_starts_with_bsa_is_the_package_whatever_it_is_called	detect.config.ttw_package_by_content
+crates/raul-drivers/src/ttw/package.rs::a_patch_archive_without_a_package_is_refused_whatever_it_is_called	ttw.install.patch_archive_refused
+crates/raul-jobs/src/doctor.rs::a_finding_is_a_problem_with_exit_1_and_an_install_not_confirmed_is_unverified_with_exit_3	diagnose.doctor.finding
+crates/raul-jobs/src/doctor.rs::the_doctor_job_reports_a_clean_base_copy_on_standard_output_with_exit_0	diagnose.doctor.run
+crates/raul-jobs/src/game.rs::a_synthetic_install_is_found_with_its_game_and_version_and_printed_as_a_line	detect.games.find_command, detect.games.picked_folder
+crates/raul-jobs/src/game.rs::space_tells_the_room_of_an_instance_and_of_downloads_that_are_elsewhere	detect.config.free_space
+crates/raul-jobs/src/instance.rs::import_mo2_brings_over_the_mods_the_mod_list_and_the_load_order	setup.import.mo2
+crates/raul-jobs/src/instance.rs::import_mo2_of_a_profile_that_contradicts_itself_is_refused_before_anyone_is_asked	setup.import.review
+crates/raul-jobs/src/instance.rs::import_mo2_refuses_a_folder_that_is_no_mod_organizer_instance_and_an_instance_that_exists	setup.import.missing_folder
+crates/raul-jobs/src/instance.rs::init_refuses_a_folder_that_exists_a_game_that_is_none_and_an_unknown_instance	setup.instance.base_refused
+crates/raul-jobs/src/instance.rs::init_shows_its_plan_and_makes_the_instance_in_the_folder_of_the_settings	setup.instance.create
+crates/raul-jobs/src/lod/tests.rs::a_new_lod_that_cannot_go_in_leaves_the_old_one	lod.generate.failed_replacement
+crates/raul-jobs/src/lod/tests.rs::a_run_for_a_profile_shows_its_plan_and_keeps_the_lod_as_one_mod	lod.generate.dry_run, lod.generate.named_and_marked, lod.generate.one_mod
+crates/raul-jobs/src/lod/tests.rs::a_run_is_refused_in_a_git_folder_and_next_to_another_run	lod.generate.git_folder_refused, lod.generate.second_run_refused
+crates/raul-jobs/src/lod/tests.rs::a_setting_is_changed_while_a_run_goes_and_is_for_the_next_run	lod.settings.applies_next_run
+crates/raul-jobs/src/lod/tests.rs::a_stopped_run_leaves_the_mods_alone_and_the_next_one_goes_on	lod.generate.stop_resumes
+crates/raul-jobs/src/lod/tests.rs::an_error_of_a_run_ends_with_its_code_in_the_text_and_in_the_json	lod.generate.refusals_exit_4
+crates/raul-jobs/src/lod/tests.rs::packed_lod_is_checked_in_its_archive_and_a_folder_without_lod_is_no_success	lod.generate.packing
+crates/raul-jobs/src/lod/tests.rs::the_generated_mod_is_listed_with_its_state	lod.generate.replaces, lod.stale.settings_change
+crates/raul-jobs/src/modlist/tests.rs::a_plan_says_what_is_there_and_where_to_get_the_rest	mods.modlist.command_plan
+crates/raul-jobs/src/modlist/tests.rs::a_profile_becomes_a_list_that_can_be_read_back_and_the_instance_stays_as_it_is	mods.modlist.command_export
+crates/raul-jobs/src/modlist/tests/choices.rs::the_questions_of_a_mod_are_shown_as_they_follow_from_the_answers	mods.fomod.choices
+crates/raul-jobs/src/modlist/tests/install.rs::a_list_goes_in_after_a_plan_that_says_all_of_it	mods.fomod.recommended, mods.fomod.unanswered, mods.install.from_downloads
+crates/raul-jobs/src/modlist/tests/install.rs::a_list_with_tale_of_two_wastelands_is_refused_without_it_and_lists_it_when_it_is_there	mods.collections.ttw_enabled, mods.collections.ttw_refused
+crates/raul-jobs/src/modlist/tests/install.rs::a_mod_that_waited_goes_in_when_the_person_answered	mods.fomod.edit
+crates/raul-jobs/src/modlist/tests/install.rs::an_answer_of_the_list_that_is_gone_waits_for_the_person_and_the_rest_goes_in	mods.fomod.stale
+crates/raul-jobs/src/mods/tests.rs::the_text_of_the_conflicts_has_the_archives_with_their_files_and_who_wins	mods.conflicts.view
+crates/raul-jobs/src/on_instance.rs::an_instance_in_use_an_unknown_one_and_a_program_without_locks_are_refusals	backup.snapshot.held
+crates/raul-jobs/src/on_instance/backup.rs::a_change_of_the_lists_makes_a_backup_first_when_the_last_one_is_too_old	backup.snapshot.automatic
+crates/raul-jobs/src/packages/tests.rs::an_archive_that_is_not_there_is_refused_before_anything_is_written	mods.install.missing_archive
+crates/raul-jobs/src/packages/tests.rs::install_shows_its_plan_installs_and_undo_removes_the_mod_again	backup.snapshot.undo_install, mods.install.plan_apply, mods.install.preview
+crates/raul-jobs/src/packages/tests.rs::undo_goes_back_one_change_at_a_time_and_ends_with_a_refusal	backup.snapshot.nothing_to_undo
+crates/raul-jobs/src/play/tests/needs.rs::an_add_on_that_fails_never_stops_the_start	mods.addons.check_never_stops_start
+crates/raul-jobs/src/profile.rs::create_makes_an_empty_profile_called_default_unless_it_is_named	mods.profile.create, setup.instance.default_profile
+crates/raul-jobs/src/report.rs::no_key_no_home_folder_and_no_hidden_name_is_in_a_bundle	cli.commands.support_bundle
+crates/raul-jobs/src/report.rs::the_plan_lists_every_file_and_the_zip_has_them	cli.commands.support_bundle
+crates/raul-jobs/src/settings/config.rs::a_file_that_cannot_be_read_right_is_refused_and_stays	detect.config.newer_schema
+crates/raul-jobs/src/settings/config.rs::a_game_folder_is_kept_only_when_that_game_is_in_it	detect.config.refuses_bad_folder, detect.config.set_then_get
+crates/raul-jobs/src/settings/config.rs::a_setting_is_set_with_a_plan_and_the_rest_of_the_file_stays	detect.config.unknown_keys_survive
+crates/raul-jobs/src/settings/config.rs::the_list_shows_every_setting_and_the_instances_by_name	detect.config.every_key
+crates/raul-jobs/src/sort/tests.rs::a_sort_fetches_the_pinned_rules_and_says_when_it_uses_older_ones	mods.sort.fetch_option
+crates/raul-jobs/src/sort/tests.rs::a_sort_writes_the_order_it_showed_and_one_rollback_takes_it_back	mods.sort.preview_apply_undo
+crates/raul-jobs/src/tools/tests.rs::an_add_on_goes_right_above_its_mod_and_its_plugin_after_the_last_master	mods.addons.placed_above_trigger, mods.addons.plugin_after_masters
+crates/raul-jobs/src/tools/tests.rs::an_add_on_is_made_when_its_plugin_is_active_and_stays_off_when_it_was_turned_off	mods.addons.off_stays_off, mods.addons.untouched_without_trigger
+crates/raul-jobs/src/ttw/tests.rs::a_copy_is_only_chosen_when_there_is_one	ttw.install.inputs_from_config
+crates/raul-jobs/src/ttw/tests.rs::a_damaged_package_in_a_download_is_found_after_the_plan_and_nothing_is_installed	ttw.install.exit_codes
+crates/raul-jobs/src/ttw/tests.rs::a_folder_takes_the_download_too_and_an_install_that_stopped_there_goes_on	ttw.install.download_archive
+crates/raul-jobs/src/ttw/tests.rs::a_stop_is_a_stop_and_says_that_the_install_can_go_on	ttw.install.resume, ttw.install.stop
+crates/raul-jobs/src/ttw/tests.rs::an_install_says_what_it_will_do_and_then_makes_one_mod_and_leaves_the_games_alone	ttw.install.adds_one_mod, ttw.install.dry_run
+crates/raul-jobs/src/update/tests.rs::a_build_from_a_checkout_is_compared_with_nothing_and_never_updated	update.install.development_build
+crates/raul-jobs/src/update/tests.rs::the_check_at_start_is_one_line_of_the_settings_of_the_window	update.check.remembered
+crates/raul-jobs/src/version.rs::it_says_the_version_and_as_json_also_the_kind_of_build_and_the_commit	cli.commands.version_text

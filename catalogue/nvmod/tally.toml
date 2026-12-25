@@ -3,7 +3,7 @@
 # The feature catalogue of nvmod-rs, read by tally (https://github.com/JorisJonkers-dev/tally, docs/FORMAT.md):
 # what nvmod promises, and which tests prove it.
 [repo]
-package = "nvmod-cli"
+package = "nvmod-api"
 name = "nvmod-rs"
 
 [scan]
@@ -12,7 +12,6 @@ paths = [
   "crates/nvmod-assets",
   "crates/nvmod-backup",
   "crates/nvmod-catalog",
-  "crates/nvmod-cli",
   "crates/nvmod-conflicts",
   "crates/nvmod-core",
   "crates/nvmod-deploy",
@@ -25,12 +24,16 @@ paths = [
   "crates/nvmod-plan",
   "crates/nvmod-plugins",
   "crates/nvmod-profile",
-  "crates/nvmod-runner",
   "crates/nvmod-saves",
   "crates/nvmod-sort",
   "crates/nvmod-testkit",
   "crates/nvmod-tools",
 ]
+
+# The tests of the jobs show features of more than one catalogue, so each catalogue lists its own here. The tests of the
+# libraries that show a feature by their name are listed the same way.
+[[map]]
+files = "catalogue/nvmod/covers.d/*.tsv"
 
 [areas]
 instance = "Instance and Profiles"

@@ -160,7 +160,6 @@ pub(super) fn delete(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
 #[cfg(test)]
 mod tests {
     use nvbase_jobs::Outcome;
-    use nvmod_testkit::{covers, ids};
     use serde_json::json;
 
     use crate::saves::tests::with_saves;
@@ -169,7 +168,6 @@ mod tests {
 
     #[test]
     fn a_save_goes_to_the_trash_with_its_cosave_and_a_backup_still_brings_it_back() {
-        covers(&[ids::safety::saves::BACKUP_RESTORE]);
         let world = with_saves();
         world.ok(&["saves", "backup"], json!({}));
         let saves = world

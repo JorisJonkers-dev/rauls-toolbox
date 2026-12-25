@@ -43,7 +43,7 @@ workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 loot-testkit = { path = "../loot-testkit" }
 # Property-based tests.
 proptest.workspace = true
-# Only for the test that compares the `serde` output with the CLI's JSON.
+# Only for the example that prints a sort as JSON.
 serde_json.workspace = true
 
 [features]
@@ -51,5 +51,9 @@ serde_json.workspace = true
 # New Vegas use them for the script extender and its plugins, so a build without them drops those items.
 default = ["executable-versions"]
 executable-versions = ["dep:loot-condition-interpreter"]
-# `Serialize` for `SortOutput` and its parts, with the keys of `loot-rs sort --json`.
+# `Serialize` for `SortOutput` and its parts, for the comparison with libloot (`examples/sort_json.rs`).
 serde = ["dep:serde"]
+
+[[example]]
+name = "sort_json"
+required-features = ["serde"]
