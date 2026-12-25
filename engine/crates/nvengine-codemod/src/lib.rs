@@ -58,7 +58,7 @@ pub use manifest::{
 pub use news::{Changed, Delivery, EventKind, Happened, News, RowChange, RowKind, Ticket};
 pub use note::{Note, What};
 pub use offer::{Misfit, Offer, Offered};
-pub use open::{OpenedData, OtherSource};
+pub use open::{NoCleanUp, OpenedData, OtherSource};
 pub use order::{Order, OrderProblem, order};
 pub use permission::{LOG, parse_permission};
 pub use runtime::{

@@ -226,6 +226,59 @@ fn another_mod_under_the_same_id_gets_the_data_only_when_the_player_agrees() {
     }
 }
 
+#[test]
+fn the_player_can_remove_what_a_mod_left_behind_and_not_what_a_mod_uses() {
+    let save = played(&["Base.esm"]);
+    let left = "the mod `made-up` from `a page`, version `1.0.0`, keeps 2 values in 22 bytes; forms that this \
+                game has: 1, forms that are not there now: 0";
+    // The mod is not there any more.
+    let another = [(keeps("another", 1, VALUES, ""), FIRST)];
+    let mut without = Game::start(&Start::of(&another));
+    without.load(&save);
+    assert_eq!(without.open(&[]), []);
+    assert_eq!(without.clean_up("made-up", 1), left);
+    // The command waits in a save like any other.
+    let saved = without.save();
+    let mut without = Game::start(&Start::of(&another));
+    without.load(&saved);
+    assert_eq!(without.open(&[]), []);
+    without.tick(&[]);
+    let kept_now = kept(without.sim.sim().world().stores());
+    assert_eq!(kept_now.of(&id("made-up")), None);
+    assert!(kept_now.of(&id("another")).is_some());
+    let none = "this game has no data of the mod `made-up`";
+    assert_eq!(without.clean_up("made-up", 2), none);
+
+    // It is there and runs.
+    let first = [first()];
+    let mut runs = Game::start(&Start::of(&first));
+    runs.load(&save);
+    let uses = "the mod `made-up` runs and uses its data, so nothing was removed; take the mod out of \
+                the profile first";
+    assert_eq!(runs.clean_up("made-up", 1), uses);
+    assert_eq!(runs.open(&[]), []);
+    runs.tick(&[]);
+    assert_eq!(runs.clean_up("made-up", 1), uses);
+
+    // Another one has its id: the player does not want that data, and it starts with none.
+    let mut other = Game::start(&Start {
+        came_from: "elsewhere",
+        ..Start::of(&first)
+    });
+    other.load(&save);
+    assert_eq!(other.open(&[]).len(), 1);
+    assert_eq!(other.clean_up("made-up", 1), left);
+    assert_eq!(other.open(&[]), []);
+    other.tick(&[]);
+    assert_eq!(other.status("made-up"), ModStatus::Running);
+    let kept_now = kept(other.sim.sim().world().stores());
+    let data = kept_now.of(&id("made-up")).unwrap();
+    assert_eq!(
+        (data.used().values, &*data.came_from().source),
+        (0, "elsewhere")
+    );
+}
+
 /// Ways to give what cannot be kept: the steps of `[migrate]` and the words for it.
 const SPOILED: [(&str, &str); 7] = [
     (

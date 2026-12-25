@@ -109,6 +109,8 @@ What `open_data` does depends on the data that is there:
 
 A mod whose data nobody opened is disabled in the first tick. The data that it does not get waits as it is for the mod that it fits.
 
+What a mod left behind goes away for good only when the player asks for it. `CodeModHost::clean_up` gives a text that says how much there is and how many forms of this game it is about, and the command to send when the player agrees. It refuses for a mod that uses its data. A player who wants a mod that is among the questions of `open_data`, but not with the data of the other one, removes that data first: the mod starts with none when `open_data` is called again. Without a yes and without a clean-up nothing is lost, and the mod does not run.
+
 `migrate` gets every value with its name and a number that says which values are about the same form, also when that form is not there now. What it does not give is gone. It has limits of its own (`Limits::migrate`), can send nothing, does not see its data through the rows before it is done, and calls no function of another mod: that one may not have its data yet.
 
 ## Promises of the host

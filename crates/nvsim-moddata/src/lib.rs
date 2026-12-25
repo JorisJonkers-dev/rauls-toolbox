@@ -11,6 +11,8 @@
 //!   [`KEPT`](stores::kept::KEPT).
 //! - Only a [`ModDataCommand`] changes it. A mod changes its own data and no other: whose data a command is about is
 //!   its source, and no command of a mod names a mod.
+//! - What a mod left behind sleeps here until the mod is back, or until the player removes it for good with
+//!   [`ModData::clean_up`].
 //! - [`DataLimits`] says how much one mod can keep.
 //! - [`save`] and [`load`] keep all of it in one section of a save, with a part for each mod that stands alone.
 //! - A [`ModDataEvent`] says that something changed, and not what the value is.
@@ -45,6 +47,10 @@ pub use value::DataValue;
 
 /// The permission to keep data, `mod_data.write`.
 pub const WRITE: Permission = Permission::new("mod_data", Level::Write);
+
+/// The permission to remove for good what a mod keeps, `mod_data.run`. It is for the player: a mod that has it is
+/// refused all the same.
+pub const CLEAN_UP: Permission = Permission::new("mod_data", Level::Run);
 
 /// The state of this domain, with the function that changes it: one module per file of `src/stores/`.
 pub mod stores {

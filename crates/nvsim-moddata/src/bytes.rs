@@ -3,6 +3,7 @@
 //! How the values of this crate are written into a save. The bytes can come from anybody, so everything that is read
 //! is held to the limits.
 
+use nvbase_digest::Sha256;
 use nvdata_resolve::FormId;
 use nvsim_save::{SaveError, SectionReader, SectionWriter, SessionKeys, StableKey};
 
@@ -148,6 +149,15 @@ pub fn read_values(
         Ok(())
     })?;
     Ok(values)
+}
+
+/// Reads the digest of some data.
+pub(crate) fn read_digest(input: &mut SectionReader<'_>) -> Result<Sha256, SaveError> {
+    let bytes: [u8; nvbase_digest::LEN] = input
+        .bytes()?
+        .try_into()
+        .map_err(|_| input.wrong("a digest has 32 bytes"))?;
+    Ok(bytes.into())
 }
 
 #[cfg(test)]

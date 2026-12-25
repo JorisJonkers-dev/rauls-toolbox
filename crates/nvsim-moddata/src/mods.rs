@@ -3,14 +3,17 @@
 //! What every mod keeps.
 
 use std::collections::BTreeMap;
+use std::fmt;
 use std::sync::Arc;
 
 use nvdata_resolve::FormId;
 use nvsim_core::{CommandSource, Forms, HashState, ModId, StateHash};
 
+use crate::commands::clean_up;
 use crate::data::{CameFrom, Data, Place, Used};
-use crate::events::{changed, opened};
+use crate::events::{changed, cleaned_up, opened};
 use crate::problem::DataProblem;
+use crate::problem::quoted;
 use crate::value::DataValue;
 use crate::{ModDataCommand, ModDataEvent};
 
@@ -41,6 +44,25 @@ pub struct About {
     pub gone: Vec<Place>,
 }
 
+/// As text it is fit to be shown to the player before a clean-up.
+impl fmt::Display for About {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let CameFrom { source, version } = &self.came_from;
+        write!(
+            f,
+            "the mod `{}` from {}, version {}, keeps {} values in {} bytes; forms that this game has: {}, forms that are not \
+             there now: {}",
+            self.id,
+            quoted(source),
+            quoted(version),
+            self.used.values,
+            self.used.bytes,
+            self.forms.len(),
+            self.gone.len()
+        )
+    }
+}
+
 /// A change that was checked. It fits the data that it was checked against.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Step {
@@ -52,6 +74,8 @@ pub(crate) enum Step {
     Take(ModId, Place, String),
     /// The mod has this data from now on.
     Open(ModId, Arc<Data>),
+    /// The mod keeps nothing any more.
+    CleanUp(ModId),
 }
 
 impl ModData {
@@ -117,26 +141,18 @@ impl ModData {
 
     /// What there is of every mod, in the order of their ids. `forms_now` are all forms that the game has.
     pub fn about(&self, forms_now: Forms<'_>) -> impl Iterator<Item = About> {
-        self.mods.iter().map(move |(id, data)| {
-            let (mut forms, mut gone) = (Vec::new(), Vec::new());
-            for place in data.values().keys() {
-                match place {
-                    Place::Game => {}
-                    Place::Form(form) if forms_now.record_kind(*form).is_some() => {
-                        forms.push(*form);
-                    }
-                    Place::Form(_) | Place::Gone(_) => gone.push(place.clone()),
-                }
-            }
-            About {
-                id: id.clone(),
-                schema: data.schema().version(),
-                came_from: data.came_from().clone(),
-                used: data.used(),
-                forms,
-                gone,
-            }
-        })
+        let mods = self.mods.iter();
+        mods.map(move |(id, data)| about(id, data, forms_now))
+    }
+
+    /// The command that removes what a mod keeps for good, with what there is of it, for the player to see before. It
+    /// is for a mod that does not run, and whoever runs the mods knows which ones do. `None` when nothing is kept for
+    /// the mod.
+    #[must_use]
+    pub fn clean_up(&self, id: &ModId, forms_now: Forms<'_>) -> Option<(About, clean_up::Command)> {
+        let data = self.of(id)?;
+        let (id, of) = (id.clone(), data.digest());
+        Some((about(&id, data, forms_now), clean_up::Command { id, of }))
     }
 
     /// Makes a change that was checked against this, and says what happened.
@@ -161,7 +177,31 @@ impl ModData {
                 let from = before.map(|data| data.schema().version());
                 Some(opened::Event { id, from, to }.into())
             }
+            Step::CleanUp(id) => {
+                self.mods.remove(&id);
+                Some(cleaned_up::Event { id }.into())
+            }
         }
+    }
+}
+
+/// What there is of the data of this mod.
+fn about(id: &ModId, data: &Data, forms_now: Forms<'_>) -> About {
+    let (mut forms, mut gone) = (Vec::new(), Vec::new());
+    for place in data.values().keys() {
+        match place {
+            Place::Game => {}
+            Place::Form(form) if forms_now.record_kind(*form).is_some() => forms.push(*form),
+            Place::Form(_) | Place::Gone(_) => gone.push(place.clone()),
+        }
+    }
+    About {
+        id: id.clone(),
+        schema: data.schema().version(),
+        came_from: data.came_from().clone(),
+        used: data.used(),
+        forms,
+        gone,
     }
 }
 

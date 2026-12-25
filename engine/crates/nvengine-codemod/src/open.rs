@@ -5,15 +5,16 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
-use nvsim_core::{Answer, Answered, CommandEnvelope, ModId};
+use nvsim_core::{Answer, Answered, CommandEnvelope, Forms, ModId};
+use nvsim_moddata::commands::clean_up;
 use nvsim_moddata::commands::open::{self, Instead};
-use nvsim_moddata::{CameFrom, Data, DataProblem, ModData, ModDataCommand, Place, Values};
+use nvsim_moddata::{About, CameFrom, Data, DataProblem, ModData, ModDataCommand, Place, Values};
 
 use crate::border::cross;
 use crate::call::{EngineRows, May};
 use crate::data::{data_value, value_of};
 use crate::host::CodeModHost;
-use crate::loaded::Disabled;
+use crate::loaded::{Disabled, LoadedMod};
 use crate::runtime::{KeptValue, Trap};
 use crate::text::shown;
 
@@ -153,6 +154,54 @@ impl<C: From<ModDataCommand>> CodeModHost<C> {
             tick,
             command: ModDataCommand::from(command).into(),
         }
+    }
+}
+
+/// Why the data of a mod is not cleaned up. As text it is fit to be shown to the player.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NoCleanUp {
+    /// The mod runs and uses its data.
+    InUse(ModId),
+    /// Nothing is kept for the mod.
+    NoData(ModId),
+}
+
+impl fmt::Display for NoCleanUp {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InUse(id) => write!(
+                f,
+                "the mod `{id}` runs and uses its data, so nothing was removed; take the mod out of \
+                 the profile first"
+            ),
+            Self::NoData(id) => write!(f, "this game has no data of the mod `{id}`"),
+        }
+    }
+}
+
+impl std::error::Error for NoCleanUp {}
+
+impl<C> CodeModHost<C> {
+    /// What there is of the data that a mod left behind, and the command that removes it for good.
+    /// The player sees the first before the second is sent as a command of theirs.
+    ///
+    /// The mod can be one that is not loaded, one that is disabled, or one whose data is
+    /// [asked about](OpenedData::asks): it starts with none after that, when its data is opened again.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`NoCleanUp`] when the mod uses its data, or has none.
+    pub fn clean_up(
+        &self,
+        id: &ModId,
+        kept: &ModData,
+        forms: Forms<'_>,
+    ) -> Result<(About, clean_up::Command), NoCleanUp> {
+        if self.get(id).is_some_and(LoadedMod::uses_data) {
+            return Err(NoCleanUp::InUse(id.clone()));
+        }
+        let found = kept.clean_up(id, forms);
+        found.ok_or_else(|| NoCleanUp::NoData(id.clone()))
     }
 }
 

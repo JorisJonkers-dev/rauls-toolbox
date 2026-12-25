@@ -9,8 +9,8 @@ use nvsim_core::{CommandSource, Forms, Guarded, ModId, Permission, SaveCommand};
 use nvsim_save::{SaveError, SectionReader, SectionWriter, SessionKeys};
 
 use crate::bytes::{
-    read_limits, read_schema, read_source, read_values, write_limits, write_schema, write_source,
-    write_values,
+    read_digest, read_limits, read_schema, read_source, read_values, write_limits, write_schema,
+    write_source, write_values,
 };
 use crate::data::{CameFrom, Data, Place, Values};
 use crate::limits::DataLimits;
@@ -128,11 +128,7 @@ impl SaveCommand for Command {
         let came_from = read_source(input)?;
         let limits = read_limits(input)?;
         let instead = if input.bool()? {
-            let of: [u8; nvbase_digest::LEN] = input
-                .bytes()?
-                .try_into()
-                .map_err(|_| input.wrong("a digest has 32 bytes"))?;
-            let of = of.into();
+            let of = read_digest(input)?;
             let values = read_values(input, *keys)?;
             Some(Instead { of, values })
         } else {

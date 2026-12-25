@@ -203,6 +203,11 @@ impl LoadedMod {
         self.instance.is_some() && matches!(self.data, DataState::Waits | DataState::Asks)
     }
 
+    /// Whether the mod runs with the data in the game, or will once it is opened.
+    pub(crate) fn uses_data(&self) -> bool {
+        self.instance.is_some() && !matches!(self.data, DataState::None | DataState::Asks)
+    }
+
     /// Whether the mod can use its data now.
     pub(crate) fn has_data(&self) -> bool {
         matches!(self.data, DataState::Sent(_) | DataState::Open)

@@ -24,6 +24,8 @@ pub enum DataProblem {
     BadSource,
     /// Whoever asks is no code mod, and nobody else has data here.
     NoMod,
+    /// Whoever asks to remove the data of a mod is a mod itself, or a guest in a session.
+    NotForYou,
     /// Nothing is kept for the mod. It has to declare its data first.
     NoData,
     /// The mod declared no such name.
@@ -90,6 +92,9 @@ impl fmt::Display for DataProblem {
                 "where a mod came from, and its version, are texts of at most {MOST_SOURCE} bytes"
             ),
             Self::NoMod => f.write_str("only a code mod has data of its own"),
+            Self::NotForYou => f.write_str(
+                "only the player can remove the data of a mod, and in a session only the host",
+            ),
             Self::NoData => f.write_str("the mod has no data in this game"),
             Self::Undeclared(name) => {
                 write!(f, "the mod declared no data with the name {}", quoted(name))
@@ -142,7 +147,7 @@ impl fmt::Display for DataProblem {
 impl std::error::Error for DataProblem {}
 
 /// A text of a mod in quotes, on one line and cut after [`MOST_SOURCE`] characters.
-fn quoted(text: &str) -> String {
+pub(crate) fn quoted(text: &str) -> String {
     let end = text.char_indices().nth(MOST_SOURCE);
     let start = end.map_or(text, |(end, _)| &text[..end]);
     format!("`{}`", start.escape_default())

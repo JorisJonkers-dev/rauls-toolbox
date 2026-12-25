@@ -13,8 +13,8 @@ Role: `domain`. No file, no clock, no process, and nothing of a sandbox or a man
 | `src/limits.rs` | How much a mod can keep, and the longest name and text |
 | `src/problem.rs` | `DataProblem`: every reason for a refusal, in words |
 | `src/stores/` | `kept.rs`: the one store, with one value, and `change_data`, the only function that changes it |
-| `src/commands/` | `open.rs`: a mod declares its data. `set.rs`: it gives a value. `remove.rs`: it takes one away |
-| `src/events/` | `opened.rs` and `changed.rs` |
+| `src/commands/` | `open.rs`: a mod declares its data. `set.rs`: it gives a value. `remove.rs`: it takes one away. `clean_up.rs`: the player removes everything that a mod left behind |
+| `src/events/` | `opened.rs`, `changed.rs` and `cleaned_up.rs` |
 | `src/rows/` | `kept.rs`: what there is of every mod, without a value, for a page that lists it |
 | `src/section.rs` | `save` and `load`: the section `mod-data`, with a part for each mod |
 | `src/bytes.rs` | How the values are written into a save |
@@ -25,6 +25,7 @@ Role: `domain`. No file, no clock, no process, and nothing of a sandbox or a man
 - **What was not declared is refused**: another name, another kind of value, a form where there is one value for the game, no form where there is one for each, a form that does not exist and a value that is not a number. The sender gets the reason, and nothing is changed.
 - **Each mod has its own limits**, so one that fills up its data takes nothing from another. A limit that was lowered takes nothing away: what is there can only shrink.
 - **Data goes over to another schema in one step.** An `Open` command for data with another schema, or of a mod from somewhere else, has to bring the new values and the digest of the data that they were made from. When that data changed in between, the command is refused.
+- **Only the player removes the data of a mod**, and in a session only the host. `ModData::clean_up` says what there is, how many forms of this game it is about and how many that are gone, and makes the command. Data that changed since is not removed. This crate does not know which mods run, so whoever runs them asks for a clean-up only of a mod that does not.
 - **One order.** Everything is sorted by the id of the mod, by what the value is about and by its name, so the order in which mods were loaded changes no hash.
 - **Both zeros are one number**, so equal values have equal hashes.
 - **An event says that a value changed and not what it is.** Every mod can hear events, and the data is the mod's own.

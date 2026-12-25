@@ -10,9 +10,9 @@ use nvengine_codemod::{
     Caller, CodeModHost, Disabled, EngineRows, ModStatus, News, Offer, OtherSource, change_data,
     data_rows, read_data,
 };
-use nvsim_core::{Grants, ModId, Precision, SimWorld};
+use nvsim_core::{CommandEnvelope, CommandSource, Grants, ModId, Precision, SimWorld};
 use nvsim_game::{Command, Event, Setup, Simulation};
-use nvsim_moddata::{DataValue, kept};
+use nvsim_moddata::{DataValue, ModDataCommand, kept};
 use nvsim_save::SaveFile;
 use nvsim_script::{CallError, Value};
 use nvsim_testkit::{Plugins, id as form, object, placed, schema};
@@ -97,10 +97,11 @@ impl Game {
         let plugins = start.plugins.iter();
         let plugins: Vec<_> = plugins.map(|name| (*name, &[][..], &records[..])).collect();
         let plugins = Plugins::new(&plugins);
+        let player = Grants::new().with_everything(CommandSource::Input);
         let grants = if start.granted {
-            host.grants(Grants::new())
+            host.grants(player)
         } else {
-            Grants::new()
+            player
         };
         let setup = Setup {
             order: plugins.order().clone(),
@@ -139,6 +140,26 @@ impl Game {
 
     pub fn save(&self) -> Vec<u8> {
         self.sim.save().unwrap().to_bytes().unwrap()
+    }
+
+    /// Asks to remove what this mod left behind, and does it with the next tick when that can be
+    /// done. Gives what the player reads before.
+    pub fn clean_up(&mut self, mod_: &str, seq: u64) -> String {
+        let sim = self.sim.sim_mut();
+        let stores = sim.world().stores();
+        let found = self.host.clean_up(&id(mod_), kept(stores), stores.forms());
+        let (about, command) = match found {
+            Ok(found) => found,
+            Err(why) => return why.to_string(),
+        };
+        let envelope = CommandEnvelope {
+            source: CommandSource::Input,
+            seq,
+            tick: sim.next_tick(),
+            command: ModDataCommand::from(command).into(),
+        };
+        sim.queue(envelope).unwrap();
+        about.to_string()
     }
 
     /// Opens the data of the mods, for a player who agreed to these, and gives the questions.
