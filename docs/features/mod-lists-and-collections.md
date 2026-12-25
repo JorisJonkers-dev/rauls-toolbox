@@ -21,6 +21,8 @@ raul modlist masters essentials                      # plugins that wait for one
 raul modlist export --output my-list.toml            # write the active Profile as a list; without --output it is printed
 raul modlist export --output my-list.toml --id my-list --name "My list" --notes essentials
 raul modlist nexus https://www.nexusmods.com/newvegas/collections/made-up-slug --save   # a collection as a list; no download
+raul modlist delete made-up-slug                      # delete a list that --save saved; the Mods from it stay
+raul modlist restore made-up-slug                     # bring it back
 raul modlist choices essentials --check              # what the installers are answered; exit 1 when an answer does not fit
 raul modlist choices essentials --mod paint          # the questions of one Mod, its options and what is chosen
 raul modlist choices essentials --mod paint --choose "Look/Style=Blue"                  # your answer; --clear drops it
@@ -56,6 +58,11 @@ assistant that uses Raul's tool server cannot name a file of your machine, so it
   plan says so when a list of that name is replaced. A Mod that the collection calls optional is switched off in the list;
   `--all-enabled` makes a second list, `<name>-all`, with every Mod on. No file of a Mod is downloaded. An API key is not
   needed. One that you saved is sent along in a header, and is in no message, no `--json` and no file.
+- `delete` deletes a list that was saved on this machine, after its plan. Raul keeps the file aside and `restore` brings it back; of
+  each name only the list that was deleted last is kept, and the plan says so when an earlier one goes for good. `list` names the
+  deleted lists. A list that Raul carries is not deleted (exit 2). `restore` is refused while a list has the name again, and both
+  stay. The Mods and the archives stay in both cases. `raul instance undo` does not know of it, because a list lies beside the
+  settings of Raul and not in an Instance.
 - `choices` shows each Mod whose installer asks something, and who answers it: the list, you, an install with other answers, or
   nobody yet. A Mod that nobody answers shows up only when its archive is in the downloads folder. `--check` compares the
   answers with the installers. `--mod <id>` shows the questions of one Mod as they follow from the answers. With `--choose` or

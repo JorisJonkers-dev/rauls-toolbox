@@ -4,6 +4,7 @@
      Get and install is one run that goes on while another page is open and can be gone on with after a stop. -->
 <script setup lang="ts">
 import type { ListMod, ListRun, Which } from '../parts/collections/lists'
+import type { OutcomeOf } from '../service'
 import type { MenuItem, RowParts } from '../ui'
 import { computed, ref } from 'vue'
 import ExportDialog from '../dialogs/ExportDialog.vue'
@@ -19,14 +20,16 @@ import PageWait from '../parts/PageWait.vue'
 import { useRead } from '../parts/reads'
 import { plural } from '../parts/words'
 import { isBusy, plainText, useRun } from '../service'
-import { UiButton, UiChip, UiEmpty, UiIcon, UiMore, UiNotice, UiPage, UiPageBar, UiRow, UiRows, UiStatus, UiTag, UiText } from '../ui'
+import { UiButton, UiChip, UiEmpty, UiGroup, UiIcon, UiMore, UiNotice, UiPage, UiPageBar, UiRow, UiRows, UiStatus, UiTag, UiText } from '../ui'
 
 const LIST: RowParts = {
   lead: '24px',
   tags: '150px',
   meta: ['100px'],
+  menu: true,
   chev: true,
 }
+const GONE: RowParts = { lead: '24px', acts: '150px' }
 const GAMES: Record<string, string> = { fnv: 'Fallout: New Vegas', fo3: 'Fallout 3' }
 const opened = useOpened()
 const lists = useRead('modlist_list', () => ({}))
@@ -123,6 +126,34 @@ function fromNexus(link: string): void {
       },
     ],
     done: (saved) => showList({ list: saved.id }),
+  })
+}
+type Line = OutcomeOf<'modlist_list'>['lists'][number]
+function menuOf(one: Line): MenuItem[] {
+  return one.bundled
+    ? []
+    : [
+        {
+          label: 'Delete…',
+          icon: 'trash',
+          danger: true,
+          run: () => void changes.ask({
+            job: 'modlist_delete',
+            request: { list: one.id },
+            title: `Delete the list ${one.name ?? one.id}?`,
+            ok: 'Delete',
+            danger: true,
+            note: 'The mods that you installed from it stay. The list is under Deleted lists after that, and you can put it back from there.',
+          }),
+        },
+      ]
+}
+function putBack(id: string): void {
+  void changes.ask({
+    job: 'modlist_restore',
+    request: { list: id },
+    title: `Put the list ${id} back?`,
+    ok: 'Put it back',
   })
 }
 function run<N extends ListRun>(job: N, title: string, ok: string, more?: Parameters<typeof askRun<N>>[5]): void {
@@ -262,8 +293,15 @@ function page(mod: string): void {
           <UiStatus v-if="one.problem" kind="err" label="Cannot be read" />
           <UiTag v-else-if="one.bundled" label="Comes with Raul" />
         </template>
+        <template #menu><UiMore v-if="menuOf(one).length" :items="menuOf(one)" :title="`${one.name ?? one.id} options`" /></template>
       </UiRow>
     </UiRows>
+    <UiGroup v-if="lists.value?.deleted.length" title="Deleted lists" :parts="GONE" :foldable="false">
+      <UiRow v-for="id in lists.value.deleted" :key="id" :name="id">
+        <template #lead><UiIcon name="trash" :size="20" /></template>
+        <template #acts><UiButton kind="sec" sm icon="undo" label="Put back…" @click="putBack(id)" /></template>
+      </UiRow>
+    </UiGroup>
   </UiPage>
   <NameDialog v-if="typing" v-bind="TYPED[typing]" @close="typing = null" @name="typed" />
   <ExportDialog

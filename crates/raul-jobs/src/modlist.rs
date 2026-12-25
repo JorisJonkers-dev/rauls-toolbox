@@ -28,6 +28,7 @@ mod install;
 mod nexus;
 mod read;
 mod scope;
+mod shelf;
 #[cfg(test)]
 mod tests;
 mod watch;
@@ -45,6 +46,8 @@ pub(crate) fn family(env: &Env) -> Result<Family, SpecError> {
         .job(export::export(env)?)
         .job(choices::choices(env)?)
         .job(nexus::nexus(env)?)
+        .job(shelf::delete(env)?)
+        .job(shelf::restore(env)?)
         .job(fetch::fetch(env)?)
         .job(watch::watch(env)?)
         .job(install::install(env)?)

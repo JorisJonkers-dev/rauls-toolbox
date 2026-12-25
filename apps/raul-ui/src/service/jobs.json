@@ -789,9 +789,15 @@
     {
       "changes": true,
       "faces": ["cli","window","mcp"],
+      "help": "Deletes a list that `raul modlist nexus --save` saved. The Mods that were installed from it stay, and so do the archives. `raul modlist restore` brings the list back; of each name the one that was deleted last is kept for that. A list that Raul carries itself is not deleted. The command shows what it would do and asks first; --yes does not ask and --dry-run only shows.",
+      "name": "modlist_delete",
       "outcome_schema": {"$schema":"https://json-schema.org/draft/2020-12/schema","description":"The list that was deleted or put back.","properties":{"file":{"description":"The file that has it now.","type":"string"},"list":{"description":"The name of the list.","type":"string"}},"required":["list","file"],"title":"ShelfMoved","type":"object"},
       "page": "mod-lists-and-collections",
+      "params": [{"default":null,"faces":["cli","window","mcp"],"help":"The name of the list, as `raul modlist list` shows it.","kind":"text","long":"list","name":"list","place":1,"repeated":false,"required":true}],
+      "path": ["modlist","delete"],
       "report": false,
+      "request_schema": {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"description":"What `modlist delete` and `modlist restore` are asked.","properties":{"list":{"description":"The name of the list, as `raul modlist list` shows it.","type":"string"}},"required":["list"],"title":"ShelfRequest","type":"object"},
+      "summary": "Delete a Mod list that was saved on this machine.",
       "tool_set": "player"
     },
     {
@@ -867,9 +873,9 @@
     {
       "changes": false,
       "faces": ["cli","window","mcp"],
-      "help": "Lists the Mod lists that Raul carries, and those that `raul modlist nexus --save` saved on this machine. The first word of a line is the name that the other commands take.",
+      "help": "Lists the Mod lists that Raul carries, and those that `raul modlist nexus --save` saved on this machine. The first word of a line is the name that the other commands take. A last line names the saved lists that were deleted and can come back.",
       "name": "modlist_list",
-      "outcome_schema": {"$defs":{"ListLine":{"description":"A list that this machine has.","properties":{"bundled":{"description":"Whether Raul carries it. The others were saved on this machine.","type":"boolean"},"id":{"description":"The name that the commands take.","type":"string"},"mods":{"description":"How many Mods it names.","format":"uint","minimum":0,"type":"integer"},"name":{"description":"The name for a person.","type":["string","null"]},"problem":{"description":"Why the list cannot be read, when it cannot.","type":["string","null"]}},"required":["id","mods","bundled"],"type":"object"}},"$schema":"https://json-schema.org/draft/2020-12/schema","description":"The lists that this machine has.","properties":{"lists":{"description":"The lists, those that Raul carries first.","items":{"$ref":"#/$defs/ListLine"},"type":"array"}},"required":["lists"],"title":"Lists","type":"object"},
+      "outcome_schema": {"$defs":{"ListLine":{"description":"A list that this machine has.","properties":{"bundled":{"description":"Whether Raul carries it. The others were saved on this machine.","type":"boolean"},"id":{"description":"The name that the commands take.","type":"string"},"mods":{"description":"How many Mods it names.","format":"uint","minimum":0,"type":"integer"},"name":{"description":"The name for a person.","type":["string","null"]},"problem":{"description":"Why the list cannot be read, when it cannot.","type":["string","null"]}},"required":["id","mods","bundled"],"type":"object"}},"$schema":"https://json-schema.org/draft/2020-12/schema","description":"The lists that this machine has.","properties":{"deleted":{"description":"The names of the saved lists that were deleted and that `raul modlist restore` brings back.","items":{"type":"string"},"type":"array"},"lists":{"description":"The lists, those that Raul carries first.","items":{"$ref":"#/$defs/ListLine"},"type":"array"}},"required":["lists","deleted"],"title":"Lists","type":"object"},
       "page": "mod-lists-and-collections",
       "params": [],
       "path": ["modlist","list"],
@@ -923,9 +929,15 @@
     {
       "changes": true,
       "faces": ["cli","window","mcp"],
+      "help": "Puts a list back that `raul modlist delete` deleted. `raul modlist list` names those that can come back. It refuses when a list has the name again; both stay then. The command shows what it would do and asks first; --yes does not ask and --dry-run only shows.",
+      "name": "modlist_restore",
       "outcome_schema": {"$schema":"https://json-schema.org/draft/2020-12/schema","description":"The list that was deleted or put back.","properties":{"file":{"description":"The file that has it now.","type":"string"},"list":{"description":"The name of the list.","type":"string"}},"required":["list","file"],"title":"ShelfMoved","type":"object"},
       "page": "mod-lists-and-collections",
+      "params": [{"default":null,"faces":["cli","window","mcp"],"help":"The name of the list, as `raul modlist list` shows it.","kind":"text","long":"list","name":"list","place":1,"repeated":false,"required":true}],
+      "path": ["modlist","restore"],
       "report": false,
+      "request_schema": {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"description":"What `modlist delete` and `modlist restore` are asked.","properties":{"list":{"description":"The name of the list, as `raul modlist list` shows it.","type":"string"}},"required":["list"],"title":"ShelfRequest","type":"object"},
+      "summary": "Bring a deleted Mod list back.",
       "tool_set": "player"
     },
     {

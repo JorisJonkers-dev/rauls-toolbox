@@ -132,6 +132,8 @@ evidence = [
 ]
 
 [[item]]
+id = "installer_answers"
+title = "See the answers that you gave to an installer, and change them"
 status = "implemented"
 notes = "In the menu of a mod on the page Installed. Those for the mods of a list are under Choices of that list."
 evidence = ["apps/raul-ui/flows/ways-back.flow.ts#the answers that a player gave to an installer are seen"]

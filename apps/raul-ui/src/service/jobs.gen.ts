@@ -3124,6 +3124,20 @@ export interface ModlistChoicesOutcome {
   steps: ModlistChoicesOutcomeExploredStep[]
 }
 
+/** What `modlist delete` and `modlist restore` are asked. */
+export interface ModlistDeleteRequest {
+  /** The name of the list, as `raul modlist list` shows it. */
+  list: string
+}
+
+/** The list that was deleted or put back. */
+export interface ModlistDeleteOutcome {
+  /** The file that has it now. */
+  file: string
+  /** The name of the list. */
+  list: string
+}
+
 /** What `modlist enable` is asked. */
 export interface ModlistEnableRequest {
   /** A file with the list, in the place of its name. */
@@ -3549,6 +3563,8 @@ export interface ModlistListOutcomeListLine {
 
 /** The lists that this machine has. */
 export interface ModlistListOutcome {
+  /** The names of the saved lists that were deleted and that `raul modlist restore` brings back. */
+  deleted: string[]
   /** The lists, those that Raul carries first. */
   lists: ModlistListOutcomeListLine[]
 }
@@ -3723,6 +3739,20 @@ export interface ModlistPlanOutcome {
   mods: ModlistPlanOutcomePlannedMod[]
   /** The Profile. */
   profile: string
+}
+
+/** What `modlist delete` and `modlist restore` are asked. */
+export interface ModlistRestoreRequest {
+  /** The name of the list, as `raul modlist list` shows it. */
+  list: string
+}
+
+/** The list that was deleted or put back. */
+export interface ModlistRestoreOutcome {
+  /** The file that has it now. */
+  file: string
+  /** The name of the list. */
+  list: string
 }
 
 /** What `modlist show` is asked. */
@@ -7572,6 +7602,7 @@ export interface JobTypes {
   lod_verify: { request: LodVerifyRequest; outcome: LodVerifyOutcome }
   logs: { request: LogsRequest; outcome: LogsOutcome }
   modlist_choices: { request: ModlistChoicesRequest; outcome: ModlistChoicesOutcome }
+  modlist_delete: { request: ModlistDeleteRequest; outcome: ModlistDeleteOutcome }
   modlist_enable: { request: ModlistEnableRequest; outcome: ModlistEnableOutcome }
   modlist_export: { request: ModlistExportRequest; outcome: ModlistExportOutcome }
   modlist_fetch: { request: ModlistFetchRequest; outcome: ModlistFetchOutcome }
@@ -7581,6 +7612,7 @@ export interface JobTypes {
   modlist_masters: { request: ModlistMastersRequest; outcome: ModlistMastersOutcome }
   modlist_nexus: { request: ModlistNexusRequest; outcome: ModlistNexusOutcome }
   modlist_plan: { request: ModlistPlanRequest; outcome: ModlistPlanOutcome }
+  modlist_restore: { request: ModlistRestoreRequest; outcome: ModlistRestoreOutcome }
   modlist_show: { request: ModlistShowRequest; outcome: ModlistShowOutcome }
   modlist_watch: { request: ModlistWatchRequest; outcome: ModlistWatchOutcome }
   mods_adopt: { request: ModsAdoptRequest; outcome: ModsAdoptOutcome }

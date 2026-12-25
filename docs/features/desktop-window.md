@@ -78,6 +78,10 @@ which then asks about Play again; for anything else, the Doctor. Nothing is star
 
 **What is gone, and how it comes back.** A backup, or a set of saves, that you put back first keeps the state before as a new backup, so putting that one back undoes it. A save that you delete goes
 to the trash of the Instance. Undo does not bring it back, and the window says so before your yes. Old backups that you remove are gone for good, and it says that too.
+A mod list that you saved and delete under Collections stands there under Deleted lists, with a button that puts it back.
+
+**Your answers to installers.** The menu of a mod on Installed has the answers that its installer got from you: other answers install the mod again in its place, and Undo takes that back.
+An open list under Collections has those that you gave for its mods, and drops them when you want the ones of the list again.
 
 **Which Instance.** The window opens the current Instance and its active Profile, as a command does that names neither. The only Instance is the current one. The bar at the
 top changes the Profile, and with several Instances also the Instance. `raul config set instance <name>` does the same.

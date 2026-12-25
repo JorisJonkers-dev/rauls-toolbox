@@ -22,8 +22,8 @@ export interface Profile {
 }
 /* the LOD settings that differ from the default, those before the last change, and what the last build was made from */
 export interface Lod { set: Record<string, unknown>; before: Record<string, unknown> | null; built: string | null }
-/* what a Mod folder holds. `needs` are the masters of its plugin. */
-export interface Installed { files: string[]; plugin?: string; needs?: string[]; categories: number[]; generated?: boolean }
+/* what a Mod folder holds. `needs` are the masters of its plugin, and `answers` those that its installer got. */
+export interface Installed { files: string[]; plugin?: string; needs?: string[]; categories: number[]; generated?: boolean; answers?: Record<string, string[]> }
 /* an archive in the downloads folder: the Mod in it, and the questions of its installer */
 export interface Download {
   file: string
@@ -83,6 +83,8 @@ export interface World {
   written: string[]
   /* the collections of Nexus Mods that were saved as a Mod list, and the answers of the player for the installers of a list's Mods */
   collections: string[]
+  /* the saved lists that were deleted and can come back */
+  deleted: string[]
   answers: Record<string, string[]>
   /* a setup that stopped: what it was asked, and how many of its steps are done */
   setup: { instance: string; request: SetupRequest; done: number } | null
@@ -394,7 +396,8 @@ export function newWorld(first = globalThis.location?.hash === '#first'): World 
     kept: firstKept(),
     rules: false,
     written: [],
-    collections: [],
+    collections: ['half-written'],
+    deleted: [],
     answers: {},
     raul: {
       version: '0.4.0',

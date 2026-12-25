@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /* The made-up runs about Mod lists: two that Raul carries, one that cannot be read, a collection of Nexus Mods, and what a run gets and
    installs of them. One archive is there already, one comes by itself, one the player gets, and one asks something. */
-import type { ModlistFillOutcome, ModlistInstallOutcome, ModlistPlanOutcomeGet, ModlistWatchOutcomeByHand } from '../jobs.gen'
+import type { ModlistFillOutcome, ModlistInstallOutcome, ModlistListOutcomeListLine, ModlistPlanOutcomeGet, ModlistWatchOutcomeByHand } from '../jobs.gen'
 import type { Failure } from '../types'
 import type { Change, Changes, Scripts } from './script'
 import type { Download, Installed, Instance, Of, Profile, Question, World } from './world'
@@ -433,6 +433,16 @@ function groupsOf(world: World, from: Omit<Open, 'todo'>, mod: ListMod): { step:
   }))
 }
 
+function lineOf(one: MadeList): ModlistListOutcomeListLine {
+  return {
+    id: one.id,
+    name: one.name,
+    bundled: one.bundled,
+    mods: one.mods.length,
+    problem: null,
+  }
+}
+
 export function listReads(world: World): Scripts {
   const listed = (mod: ListMod, at: number): Omit<ListMod, 'holds' | 'asks' | 'answers' | 'whyOff' | 'how'> & { position: number; enabled: boolean; choices: boolean; why_off: string | null; how: string | null } => ({
     id: mod.id,
@@ -449,29 +459,22 @@ export function listReads(world: World): Scripts {
   return {
     * modlist_list() {
       const lists = [
-        ...LISTS,
-        ...world.collections.map(() => COLLECTION),
-      ].map((one) => ({
-        id: one.id,
-        name: one.name,
-        bundled: one.bundled,
-        mods: one.mods.length,
-        problem: null,
-      }))
-      return {
-        value: {
-          lists: [
-            ...lists,
-            {
-              id: 'half-written',
+        ...LISTS.map(lineOf),
+        ...world.collections.map((id) => id === COLLECTION.id
+          ? lineOf(COLLECTION)
+          : {
+              id,
               name: null,
               bundled: false,
               mods: 0,
               problem: 'line 12 is not finished',
-            },
-          ],
-        },
-        text: lists.map((one) => `${one.id}: ${one.name}, ${one.mods} Mods`).join('\n'),
+            }),
+      ]
+      return {
+        value: { lists, deleted: world.deleted },
+        text: lists.map((one) => one.name === null
+          ? `${one.id}: cannot be read: ${one.problem}`
+          : `${one.id}: ${one.name}, ${one.mods} Mods`).join('\n'),
         exit: 0,
       }
     },
@@ -560,8 +563,48 @@ export function listReads(world: World): Scripts {
   }
 }
 
+const without = (all: string[], id: string): string[] => all.filter((one) => one !== id)
+
 export function listChanges(world: World): Changes {
   return {
+    modlist_delete({ list: id }) {
+      if (LISTS.some((one) => one.id === id)) return refused(`Raul carries the list \`${id}\` itself, so it is not deleted`)
+      if (!world.collections.includes(id)) return refused(`no Mod list is called \`${id}\``)
+      return {
+        changes: [
+          `delete the saved list \`${id}\``,
+          ...world.deleted.includes(id)
+            ? [`the list \`${id}\` that was deleted before this one is then gone for good`]
+            : [],
+        ],
+        make: () => {
+          world.collections = without(world.collections, id)
+          world.deleted = [
+            ...without(world.deleted, id),
+            id,
+          ]
+          return {
+            value: { list: id, file: `/home/demo/raul/collections/deleted/${id}.toml` },
+            text: `deleted the list \`${id}\`\nto have it back: \`raul modlist restore ${id}\``,
+          }
+        },
+      }
+    },
+    modlist_restore({ list: id }) {
+      if (!world.deleted.includes(id)) return refused(`no Mod list is called \`${id}\``)
+      if (world.collections.includes(id)) return refused(`there is a list called \`${id}\` again, so the deleted one is not put back`)
+      return {
+        changes: [`put the deleted list \`${id}\` back`],
+        make: () => {
+          world.deleted = without(world.deleted, id)
+          world.collections.push(id)
+          return {
+            value: { list: id, file: `/home/demo/raul/collections/${id}.toml` },
+            text: `the list \`${id}\` is back`,
+          }
+        },
+      }
+    },
     modlist_nexus(request) {
       if (!request.link.includes('/collections/')) {
         return refused('This is not a link to a New Vegas collection on Nexus Mods. It looks like https://www.nexusmods.com/newvegas/collections/<name>')
@@ -573,7 +616,7 @@ export function listChanges(world: World): Changes {
           ? [`save the collection \`${COLLECTION.name}\`, revision 4, as the list \`${COLLECTION.id}\``]
           : [],
         make: () => {
-          if (request.save && !world.collections.length) world.collections.push(COLLECTION.id)
+          if (request.save && !world.collections.includes(COLLECTION.id)) world.collections.push(COLLECTION.id)
           return {
             value: {
               id: COLLECTION.id,

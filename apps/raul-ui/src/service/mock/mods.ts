@@ -92,6 +92,10 @@ function neededBy(at: Instance, lists: Profile, name: string): string[] {
 function downloadOf(at: Instance, archive: string): Download | Refusal {
   return at.downloads.find((one) => one.file === archive.split('/').at(-1)) ?? refused(`there is no archive \`${archive}\` in the downloads folder`)
 }
+/* the archive that a Mod was installed from */
+function archiveOf(at: Instance, mod: string): Download | Refusal {
+  return at.downloads.find((one) => one.from === mod) ?? refused(`the archive that the Mod \`${mod}\` was installed from is not there any more`)
+}
 const idOf = (ask: { step: string; group: string }): string => `${ask.step}/${ask.group}`
 /* the answers of `Step/Group=Option`, by question */
 function answersOf(choose: string[]): Record<string, string[]> {
@@ -107,7 +111,8 @@ function answersOf(choose: string[]): Record<string, string[]> {
 function chosenFiles(from: Download, answers: Record<string, string[]>): string[] {
   return (from.asks ?? []).flatMap((ask) => ask.options.filter((one) => answers[idOf(ask)]?.includes(one.name)).flatMap((one) => one.files))
 }
-function questionsOf(from: Download, choose: string[]): ModsQuestionsOutcome {
+/* `before` are the answers that the Mod was installed with: they are marked in the place of what the installer recommends */
+function questionsOf(from: Download, choose: string[], before: Record<string, string[]> = {}): ModsQuestionsOutcome {
   const answers = answersOf(choose)
   const index = (from.asks ?? []).findIndex((ask) => !(idOf(ask) in answers))
   const open = from.asks?.[index]
@@ -153,7 +158,7 @@ function questionsOf(from: Download, choose: string[]): ModsQuestionsOutcome {
             description: one.description,
             dynamic: false,
             image: null,
-            selected: !!one.recommended,
+            selected: before[idOf(open)]?.includes(one.name) ?? !!one.recommended,
             type: one.recommended
               ? 'Recommended'
               : 'Optional',
@@ -269,10 +274,12 @@ export function modReads(world: World): Scripts {
     * mods_questions(request) {
       const at = instanceOf(world, request)
       if (isRefusal(at)) return at
-      const from = downloadOf(at, request.archive ?? '')
+      const from = request.installed == null
+        ? downloadOf(at, request.archive ?? '')
+        : archiveOf(at, request.installed)
       if (isRefusal(from)) return from
       yield { label: 'Reading the archive', done: 0, total: 1 }
-      const value = questionsOf(from, request.choose ?? [])
+      const value = questionsOf(from, request.choose ?? [], at.installed[request.installed ?? '']?.answers)
       return {
         value,
         text: value.step
@@ -437,8 +444,29 @@ export function modChanges(world: World): Changes {
       const asked = questionsOf(from, request.choose ?? [])
       if (asked.step) return refused(`the installer asks something: the step \`${asked.step.step}\` has no answer yet`)
       const name = request.name || from.file.replace(/ [\d-]+\.7z$/, '')
-      const holds = { ...from.holds, files: asked.plan?.files ?? [] }
+      const holds = { ...from.holds, files: asked.plan?.files ?? [], answers: asked.answers }
       return install(at, lists, from, name, holds, request.on_conflict ?? 'refuse', request)
+    }),
+    mods_reconfigure: onProfile(world, (lists, request, at) => {
+      const from = archiveOf(at, request.name)
+      const holds = at.installed[request.name]
+      if (isRefusal(from)) return from
+      if (!holds) return refused(`there is no Mod \`${request.name}\``)
+      const { answers = {} } = holds
+      const all = {
+        ...answers,
+        ...answersOf(request.choose ?? []),
+      }
+      if (JSON.stringify(all) === JSON.stringify(answers)) return []
+      at.installed[request.name] = {
+        ...holds,
+        answers: all,
+        files: [
+          ...from.holds.files,
+          ...chosenFiles(from, all),
+        ].sort(),
+      }
+      return [`install again the Mod \`${request.name}\` with other answers`]
     }),
     mods_downloads_hide: changing(world, (at, request) => {
       const one = downloadOf(at, request.archive)
