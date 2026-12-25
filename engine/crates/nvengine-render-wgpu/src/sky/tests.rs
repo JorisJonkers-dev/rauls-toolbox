@@ -9,7 +9,7 @@ use nvengine_assets::AssetPlugins;
 use nvengine_loop::LoopPlugins;
 use nvengine_render::{CameraState, RenderBackend, SceneFrame};
 use nvengine_settings::{Settings, SettingsPlugins};
-use nvengine_sky::{Civil, MOON_MAP, PLACE, PLACES, SkyPlugins, SkyTime};
+use nvengine_sky::{Civil, MILKY_WAY_MAP, MOON_MAP, PLACE, PLACES, SkyPlugins, SkyTime};
 use nvplay_contract::describe::SettingValue;
 
 use super::*;
@@ -136,23 +136,29 @@ fn nothing_is_written_while_the_sky_is_the_same() {
 }
 
 #[test]
-fn another_map_of_the_moon_takes_the_place_of_the_first() {
+fn another_map_takes_the_place_of_the_first() {
     let mut painting = Painting::new();
     let [noon, _] = skies();
     painting.show(Some(&noon));
     let shown = |painting: &Painting| {
         let world = painting.app.world();
         let mut airs = world.resource::<Assets<AirMaterial>>().iter();
-        airs.next().unwrap().1.map.clone()
+        let air = airs.next().unwrap().1;
+        [air.map.clone(), air.milky_way.clone()]
     };
     let first = shown(&painting);
     let mut other = SkyState::clone(&noon);
-    other.moon.map = Box::leak(MOON_MAP.to_vec().into_boxed_slice());
-    painting.show(Some(&Arc::new(other)));
+    // One at a time, and the other one stays.
+    other.moon.map = MILKY_WAY_MAP;
+    painting.show(Some(&Arc::new(other.clone())));
     let second = shown(&painting);
-    assert_ne!(first, second);
+    assert!(first[0] != second[0] && first[1] == second[1]);
+    other.milky_way.map = MOON_MAP;
+    painting.show(Some(&Arc::new(other)));
+    let third = shown(&painting);
+    assert!(second[0] == third[0] && second[1] != third[1]);
     let images = painting.app.world().resource::<Assets<Image>>();
-    assert!(images.contains(&second));
+    assert!(third.iter().all(|map| images.contains(map)));
 }
 
 #[test]

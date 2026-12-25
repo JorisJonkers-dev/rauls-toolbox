@@ -20,11 +20,16 @@ struct Air {
     /// What the air at the edge of the moon adds.
     moon_glow: vec4<f32>,
     to_map: mat3x3<f32>,
+    /// What a white place of the Milky Way adds.
+    milky_way: vec4<f32>,
+    to_milky_way: mat3x3<f32>,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var<uniform> air: Air;
 @group(constants::MATERIAL_BIND_GROUP) @binding(1) var moon_map: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(2) var moon_sampler: sampler;
+@group(constants::MATERIAL_BIND_GROUP) @binding(3) var milky_way_map: texture_2d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(4) var milky_way_sampler: sampler;
 
 const PI: f32 = 3.14159265;
 /// The moon is looked at in so many places of a pixel, along each side of it, because its edge and the edge
@@ -32,6 +37,8 @@ const PI: f32 = 3.14159265;
 const LOOKS: i32 = 3;
 /// Half of the width of the real sun, in radians.
 const REAL_SUN: f32 = 0.00465;
+/// How many magnitudes the air takes away from the Milky Way where it is straight up.
+const AIR: f32 = 0.25;
 
 struct Corner {
     @builtin(position) position: vec4<f32>,
@@ -137,6 +144,25 @@ fn moon(to: vec3<f32>, right: vec3<f32>, down: vec3<f32>, pixel: f32) -> vec3<f3
     return sum / f32(LOOKS * LOOKS);
 }
 
+/// What the Milky Way adds in one direction.
+fn milky_way(to: vec3<f32>, pixel: f32) -> vec3<f32> {
+    if air.milky_way.g <= 0.0 || to.y <= 0.0 {
+        return vec3(0.0);
+    }
+    let on_map = air.to_milky_way * to;
+    let where_on_map = vec2(
+        0.5 - atan2(on_map.y, on_map.x) / (2.0 * PI),
+        0.5 - asin(clamp(on_map.z, -1.0, 1.0)) / PI,
+    );
+    let level = max(log2(pixel * f32(textureDimensions(milky_way_map).y) / PI), 0.0);
+    let colour = textureSampleLevel(milky_way_map, milky_way_sampler, where_on_map, level).rgb;
+    // Low light goes a longer way through the air.
+    let way = 1.0 / (to.y + 0.025 * exp(-11.0 * to.y)) - 1.0;
+    // The moon is in front of it.
+    let beside = select(1.0, clamp((length(across(to, air.moon.xyz)) - air.moon.w) / pixel + 0.5, 0.0, 1.0), dot(to, air.moon.xyz) > 0.0);
+    return air.milky_way.rgb * colour * pow(10.0, -0.4 * AIR * way) * beside;
+}
+
 /// A number from 0 to 1 that is another one in the pixels around.
 fn grain(place: vec2<f32>) -> f32 {
     return fract(52.9829189 * fract(dot(place, vec2(0.06711056, 0.00583715))));
@@ -151,7 +177,7 @@ fn fragment(in: Corner) -> @location(0) vec4<f32> {
     // The earth is in front of what is below the horizon.
     let above = clamp(to.y / pixel + 0.5, 0.0, 1.0);
     let bodies = (sun(to, pixel) + moon(to, right, down, pixel)) * above;
-    let colour = min(colour_of_air(to) + bodies, vec3(1.0));
+    let colour = min(colour_of_air(to) + milky_way(to, pixel) + bodies, vec3(1.0));
     // A screen has 256 steps for each colour, which are seen as bands in a dark sky. Less than one step,
     // up or down, hides them. Red, green and blue do not go up in the same pixels.
     let step = max(vec3(1.0 / 12.92), 2.2 * pow(colour, vec3(0.545))) / 255.0;

@@ -5,11 +5,22 @@
 use std::sync::Arc;
 
 use bevy::math::{DMat3, DVec3, Mat3, Vec3};
-use nvengine_render::{AirState, LightState, MoonState, SkyState, StarState, SunState};
+use nvengine_render::{
+    AirState, LightState, MilkyWayState, MoonState, SkyState, StarState, SunState,
+};
 use nvsim_almanac::{Body, Civil, Place, Sky, refracted};
 
-use crate::MOON_MAP;
 use crate::look::{Taste, look, planet_colour, star_colour};
+use crate::{MILKY_WAY_MAP, MOON_MAP};
+
+/// The galaxy in the frame of the stars: the way to its middle, that to 90 degrees of its longitude, and
+/// that to its north pole. The numbers are those of the International Astronomical Union, for the year
+/// 2000 (The Hipparcos Catalogue, volume 1, section 1.5.3).
+pub const GALAXY: [[f64; 3]; 3] = [
+    [-0.054_875_560_4, -0.873_437_090_2, -0.483_835_015_5],
+    [0.494_109_427_9, -0.444_829_630_0, 0.746_982_244_5],
+    [-0.867_666_149_0, -0.198_076_373_4, 0.455_983_776_2],
+];
 
 /// The sky at this time in this place. `stars` are those of the year.
 pub fn sky(civil: Civil, place: Place, stars: Arc<[StarState]>, taste: Taste) -> SkyState {
@@ -52,6 +63,11 @@ pub fn sky(civil: Civil, place: Place, stars: Arc<[StarState]>, taste: Taste) ->
             colour: planet_colour(planet),
         }),
         starlight: look.starlight,
+        milky_way: MilkyWayState {
+            from_map: turn(sky.from_stars) * DMat3::from_cols_array_2d(&GALAXY).as_mat3(),
+            light: look.milky_way,
+            map: MILKY_WAY_MAP,
+        },
         light: LightState {
             from: if by_moon { moon } else { sun },
             direct: if by_moon {

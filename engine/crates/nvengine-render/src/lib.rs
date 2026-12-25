@@ -29,7 +29,8 @@ pub use backend::{MaterialModel, RenderBackend, RenderCaps, Renderer};
 pub use builder::Scene;
 pub use frame::{CameraState, InstanceId, MeshState, SceneFrame, Tracked};
 pub use sky::{
-    AirState, LightState, MoonState, Sky, SkyState, StarState, StarlightState, SunState,
+    AirState, LightState, MilkyWayState, MoonState, Sky, SkyState, StarState, StarlightState,
+    SunState,
 };
 
 /// Makes the [`Scene`] of every frame and hands it to the [`Renderer`].

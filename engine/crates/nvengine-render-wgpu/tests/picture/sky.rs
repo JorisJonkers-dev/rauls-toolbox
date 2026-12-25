@@ -8,12 +8,14 @@ use std::sync::Arc;
 
 use bevy::asset::RenderAssetUsages;
 use bevy::image::{CompressedImageFormats, Image, ImageSampler, ImageType};
-use bevy::math::{DVec3, Vec2, Vec3};
+use bevy::math::{DMat3, DVec3, Vec2, Vec3};
 use bevy::transform::components::Transform;
-use nvengine_render::{CameraState, Sky, SkyState, StarState};
+use nvengine_render::{CameraState, MilkyWayState, Sky, SkyState, StarState};
 use nvengine_render_wgpu::Picture;
 use nvengine_settings::{SettingKey, Settings};
-use nvengine_sky::{Civil, MOON_MAP, MOON_SIZE, PLACE, PLACES, REAL, SUN_SIZE, SkyTime};
+use nvengine_sky::{
+    Civil, GALAXY, MILKY_WAY_MAP, MOON_MAP, MOON_SIZE, PLACE, PLACES, REAL, SUN_SIZE, SkyTime,
+};
 use nvplay_contract::describe::SettingValue;
 use nvsim_almanac::{Moment, Moon, refracted, turn};
 
@@ -217,8 +219,8 @@ fn find_star(shown: &mut Shown, direction: Vec3, is_seen: bool) {
     }
 }
 
-/// A star goes out where the moon is, on its dark side too, and the dark side is a little brighter than
-/// the sky. It goes out behind a thing of the world as well.
+/// A star goes out where the moon is, on its dark side too, and so does the Milky Way. The dark side is a
+/// little brighter than the sky. It goes out behind a thing of the world as well.
 pub fn hidden(shown: &mut Shown) {
     let before = *shown.app.world().resource::<CameraState>();
     shown.sky_at(0, civil(2281, 10, 19, 19.0));
@@ -241,13 +243,17 @@ pub fn hidden(shown: &mut Shown) {
         field_of_view: 4.5 * moon.radius,
     };
     shown.app.insert_resource(camera);
-    let mut show = |planet: StarState| {
+    let mut show = |planet: StarState, band: f32| {
         let mut planets = night.planets.map(|_| star(-1000.0));
         planets[0] = planet;
         let sky = SkyState {
             planets,
             // No other one, which could be close to the moon by chance.
             stars: [].into(),
+            milky_way: MilkyWayState {
+                light: Vec3::splat(band),
+                ..night.milky_way
+            },
             ..SkyState::clone(&night)
         };
         shown.app.insert_resource(Sky(Some(Arc::new(sky))));
@@ -258,12 +264,16 @@ pub fn hidden(shown: &mut Shown) {
         let near = light.iter().filter(|(place, _)| place.distance(at) < 3.0);
         near.map(|(_, light)| *light).fold(0.0, f32::max)
     };
-    let behind = show(star(-0.5));
-    let next_to_it = show(star(-1.5));
+    let behind = show(star(-0.5), 0.0);
+    let band = show(star(-0.5), 1.0);
+    let next_to_it = show(star(-1.5), 0.0);
     assert!(near(&next_to_it, -1.5) > 0.3);
     assert!(near(&behind, -0.5) < 0.1);
     // Without a star in either place, the dark side is brighter than the air.
     assert!(near(&behind, -0.5) > near(&behind, -1.5) + 0.002);
+    // On this evening the moon is in the band of the Milky Way, and hides a part of it.
+    assert!(near(&band, -1.5) > near(&behind, -1.5) + 0.02);
+    assert!((near(&band, -0.5) - near(&behind, -0.5)).abs() < 0.002);
     // The same star, with the blue post in front of it and with nothing.
     let star = star(-1.5).direction;
     let mut in_the_middle = |place: Vec3| {
@@ -280,6 +290,89 @@ pub fn hidden(shown: &mut Shown) {
     };
     assert!(in_the_middle(Vec3::Y * 500.0) > 0.3);
     assert!(in_the_middle(POST.1 - star * 3.0) < 0.1);
+    shown.app.insert_resource(Sky(None));
+    shown.app.insert_resource(before);
+}
+
+/// The brightest part of the band is where the almanac has the middle of the galaxy, another galaxy is in its
+/// place, and what is far from the band is dark. When the moon is up, less of it is seen.
+pub fn milky_way(shown: &mut Shown) {
+    let before = *shown.app.world().resource::<CameraState>();
+    // Four degrees south of the middle of the galaxy, where no dust is in front of it, and next to it.
+    let at = |longitude: f64, latitude: f64| {
+        let (longitude, latitude) = (longitude.to_radians(), latitude.to_radians());
+        let place = DVec3::new(
+            longitude.cos() * latitude.cos(),
+            longitude.sin() * latitude.cos(),
+            latitude.sin(),
+        );
+        // From the rows to the frame of the stars.
+        (DMat3::from_cols_array_2d(&GALAXY) * place).to_array()
+    };
+    let mut middle = |day: u8, hour: f64, place: [f64; 3]| {
+        let sky = shown.sky_at(0, civil(2281, 10, day, hour));
+        let to = DVec3::from_array(refracted(turn(&sky.from_stars, place))).as_vec3();
+        assert!(to.y > 0.1, "{to}");
+        shown.app.insert_resource(CameraState {
+            place: Vec3::Y * 500.0,
+            rotation: Transform::default().looking_to(to, Vec3::Y).rotation,
+            field_of_view: 0.05,
+        });
+        let mut light = light(&shown.picture());
+        // The middle one of all pixels, so that no star counts.
+        let half = light.len() / 2;
+        light
+            .select_nth_unstable_by(half, |one, other| one.1.total_cmp(&other.1))
+            .1
+            .1
+    };
+    // On the evening of the 31st the moon is down, and on that of the 28th it is up and almost full.
+    let [dark, moonlit] = [31, 28].map(|day| {
+        let band = middle(day, 18.5, at(1.5, -4.0));
+        let next =
+            [(60.0, 45.0), (60.0, -45.0)].map(|(east, north)| middle(day, 18.5, at(east, north)));
+        (band, next[0].max(next[1]))
+    });
+    assert!(dark.0 > 5.0 * dark.1, "{dark:?}");
+    assert!(
+        moonlit.0 - moonlit.1 < 0.35 * (dark.0 - dark.1),
+        "{moonlit:?} {dark:?}"
+    );
+    // The band is much alike on both sides of its middle. The galaxy in Andromeda is only on one.
+    let andromeda = middle(31, 18.5, at(121.17, -21.57));
+    let beside = middle(31, 18.5, at(121.17, -28.0));
+    assert!(andromeda > 1.5 * beside, "{andromeda} {beside}");
+    shown.real_sky(false);
+    shown.app.insert_resource(before);
+}
+
+/// With another file for the moon or for the Milky Way the picture is another one, and with the first file
+/// it is the first one again.
+pub fn other_maps(shown: &mut Shown) {
+    let before = *shown.app.world().resource::<CameraState>();
+    shown.sky_at(0, civil(2281, 10, 28, 21.0));
+    let mut sky = SkyState::clone(&shown.take_sky());
+    sky.milky_way.light = Vec3::ONE;
+    shown.app.insert_resource(CameraState {
+        place: Vec3::Y * 500.0,
+        rotation: Transform::default()
+            .looking_to(sky.moon.direction, Vec3::Y)
+            .rotation,
+        field_of_view: 4.0 * sky.moon.radius,
+    });
+    let mut show = |moon: &'static [u8], milky_way: &'static [u8]| {
+        let mut sky = sky.clone();
+        (sky.moon.map, sky.milky_way.map) = (moon, milky_way);
+        shown.app.insert_resource(Sky(Some(Arc::new(sky))));
+        shown.picture()
+    };
+    // Each is a picture of a whole ball, so one can stand in for the other.
+    let first = show(MOON_MAP, MILKY_WAY_MAP);
+    let (moon, milky_way) = (show(MILKY_WAY_MAP, MILKY_WAY_MAP), show(MOON_MAP, MOON_MAP));
+    assert_ne!(moon, first);
+    assert_ne!(milky_way, first);
+    assert_ne!(moon, milky_way);
+    assert_eq!(show(MOON_MAP, MILKY_WAY_MAP), first);
     shown.app.insert_resource(Sky(None));
     shown.app.insert_resource(before);
 }

@@ -8,7 +8,9 @@ use std::sync::Arc;
 
 use bevy::math::{DMat3, DVec3, Mat3, Vec3};
 use bevy::transform::components::Transform;
-use nvengine_render::{AirState, CameraState, MoonState, SkyState, StarState, SunState};
+use nvengine_render::{
+    AirState, CameraState, MilkyWayState, MoonState, SkyState, StarState, SunState,
+};
 use nvsim_almanac::Moon;
 
 /// Where this moon stands, whatever the date: high enough that nothing is in front of it.
@@ -44,6 +46,10 @@ pub fn alone(moon: &Moon, sky: &SkyState) -> SkyState {
             dark: Vec3::ZERO,
             glow: Vec3::ZERO,
             map: sky.moon.map,
+        },
+        milky_way: MilkyWayState {
+            light: Vec3::ZERO,
+            ..sky.milky_way
         },
         stars: Arc::new([]),
         planets: sky.planets.map(|planet| StarState {

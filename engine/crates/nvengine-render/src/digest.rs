@@ -26,7 +26,9 @@ use nvbase_digest::Sha256;
 use nvsim_core::{Precision, StateHash};
 
 use crate::frame::{CameraState, InstanceId, MeshState, SceneFrame};
-use crate::sky::{AirState, LightState, MoonState, SkyState, StarState, StarlightState, SunState};
+use crate::sky::{
+    AirState, LightState, MilkyWayState, MoonState, SkyState, StarState, StarlightState, SunState,
+};
 use crate::{RenderBackend, RenderCaps};
 
 /// The step of a place in metres, about a millimetre. Up to 4096 metres from the middle the last bit
@@ -130,6 +132,7 @@ fn add_sky(hash: &mut StateHash, sky: &SkyState) {
         from_stars,
         planets,
         starlight,
+        milky_way,
         light,
     } = sky;
     let AirState {
@@ -185,6 +188,14 @@ fn add_sky(hash: &mut StateHash, sky: &SkyState) {
     for number in [faintest, contrast, strength, growth] {
         hash.rounded(number, LIGHT);
     }
+    let MilkyWayState {
+        from_map,
+        light: band,
+        map,
+    } = *milky_way;
+    turned(hash, &from_map);
+    vector(hash, band, LIGHT);
+    hash.put(map);
     let LightState {
         from,
         direct,
@@ -247,6 +258,11 @@ pub fn sky() -> SkyState {
             strength: 0.125,
             growth: 0.25,
         },
+        milky_way: MilkyWayState {
+            from_map: Mat3::from_cols(Vec3::Z, Vec3::X, Vec3::Y),
+            light: Vec3::splat(0.25),
+            map: b"a band",
+        },
         light: LightState {
             from: Vec3::new(0.6, 0.8, 0.0),
             direct: Vec3::splat(2000.0),
@@ -304,14 +320,14 @@ mod tests {
         real.sky = Some(Arc::new(sky()));
         assert_eq!(
             of(&real).to_hex(),
-            "2296fa8cf4b77ea0f078476ab6bc49800ebbca799d7239431b1824213cc15945"
+            "aa02a85e818905a119b361e0efd92622b8d213bdb309b1eaae9b09eef3049eba"
         );
     }
 
     #[test]
     fn every_part_of_the_sky_counts() {
         // One for each number, colour and picture in it. A star and a planet have the same parts.
-        let changes: [fn(&mut SkyState); 32] = [
+        let changes: [fn(&mut SkyState); 35] = [
             |sky| sky.air.overhead.z = 0.625,
             |sky| sky.air.horizon.z = 0.625,
             |sky| sky.air.glow.z = 0.625,
@@ -341,6 +357,9 @@ mod tests {
             |sky| sky.starlight.contrast = 0.625,
             |sky| sky.starlight.strength = 0.625,
             |sky| sky.starlight.growth = 0.625,
+            |sky| sky.milky_way.from_map = Mat3::IDENTITY,
+            |sky| sky.milky_way.light.x = 0.625,
+            |sky| sky.milky_way.map = b"no band",
             |sky| sky.light.from = Vec3::Y,
             |sky| sky.light.direct.z = 1000.0,
             |sky| sky.light.around.z = 200.0,

@@ -27,6 +27,7 @@ use nvengine_loop::Stage;
 use nvengine_render::{CameraState, Sky, SkyState, StarState};
 use nvengine_settings::{SettingDef, SettingKey, Settings, declare};
 pub use nvsim_almanac::{Civil, Place};
+pub use state::GALAXY;
 
 use crate::look::Taste;
 
@@ -38,6 +39,13 @@ pub const MOON_MAP: &[u8] = include_bytes!("../assets/lroc_color_2k.jpg");
 
 /// Whom the map is from, for a program that shows it.
 pub const MOON_CREDIT: &str = "Map of the moon: NASA's Scientific Visualization Studio";
+
+/// The Milky Way: a photograph of the whole sky by ESO/S. Brunier, changed as `notices/eso-milky-way/`
+/// says, as a JPEG file. The galaxy's equator is in the middle from left to right.
+pub const MILKY_WAY_MAP: &[u8] = include_bytes!("../assets/milky_way.jpg");
+
+/// Whom the picture is from, for a program that shows it.
+pub const MILKY_WAY_CREDIT: &str = "Milky Way: ESO/S. Brunier (CC BY 4.0), changed";
 
 /// Whether the sky is the real one. It starts on: the owner chose that, against the rule that an addition to
 /// the picture starts off (ADR 0059). Off, the sky is the plain one, and that is how everything has to run
@@ -60,6 +68,9 @@ pub const MOON_SIZE: SettingKey<i64> = SettingKey::new("sky.moon-size");
 /// How strong the stars are, in percent. 100 draws all of them equally wide, and with more the bright ones
 /// get larger.
 pub const STARS: SettingKey<i64> = SettingKey::new("sky.stars");
+/// How bright the Milky Way is, in percent.
+pub const MILKY_WAY: SettingKey<i64> = SettingKey::new("sky.milky-way");
+
 /// The date and the time that the sky shows. The program sets it.
 ///
 /// Without one there is nothing to work out, and the sky is the plain one.
@@ -138,6 +149,7 @@ fn taste(settings: &Settings) -> Taste {
         sun_size: number(SUN_SIZE),
         moon_size: number(MOON_SIZE),
         stars: number(STARS) / 100.0,
+        milky_way: number(MILKY_WAY) / 100.0,
     }
 }
 
@@ -156,7 +168,7 @@ impl Plugin for RealSkyPlugin {
     fn build(&self, app: &mut App) {
         // A player reads here whose pictures the sky is made of.
         let about = format!(
-            "Whether the sun, the moon and the stars are where they really are at the date and the place of the game. Off, the sky is the plain one. {MOON_CREDIT}."
+            "Whether the sun, the moon and the stars are where they really are at the date and the place of the game. Off, the sky is the plain one. {MOON_CREDIT}. {MILKY_WAY_CREDIT}."
         );
         let real = SettingDef::switch(REAL, "Real sky", &about, true);
         let place = SettingDef::choice(
@@ -184,7 +196,14 @@ impl Plugin for RealSkyPlugin {
             0..=400,
             200,
         );
-        declare(app, [real, place, sun, moon, stars]);
+        let milky_way = SettingDef::number(
+            MILKY_WAY,
+            "Brightness of the Milky Way",
+            "How bright the Milky Way of the real sky is, in percent. With 0 there is none.",
+            0..=300,
+            100,
+        );
+        declare(app, [real, place, sun, moon, stars, milky_way]);
         let system = follow.after(Stage::Mirror).before(Stage::Present);
         app.init_resource::<SkyTime>()
             .init_resource::<Sky>()

@@ -63,6 +63,9 @@ struct AirNumbers {
     moon_glow: Vec4,
     /// From a direction of the world to a point of the map of the moon.
     to_map: Mat3,
+    milky_way: Vec4,
+    /// From a direction of the world to a point of the map of the Milky Way.
+    to_milky_way: Mat3,
 }
 
 /// The air with the sun and the moon in it.
@@ -73,6 +76,9 @@ struct AirMaterial {
     #[texture(1)]
     #[sampler(2)]
     map: Handle<Image>,
+    #[texture(3)]
+    #[sampler(4)]
+    milky_way: Handle<Image>,
 }
 
 impl Material for AirMaterial {
@@ -245,6 +251,7 @@ fn paint(
         let air = airs.add(AirMaterial {
             numbers: AirNumbers::default(),
             map: Handle::default(),
+            milky_way: Handle::default(),
         });
         let points = stars.add(StarMaterial {
             numbers: StarNumbers::default(),
@@ -270,8 +277,12 @@ fn paint(
     }
     if let Some(mut air) = airs.get_mut(&parts.air.1) {
         air.numbers = air_numbers(&sky);
+        let before = before.as_ref();
         if !before.is_some_and(|before| std::ptr::eq(before.moon.map, sky.moon.map)) {
             air.map = images.add(map(sky.moon.map));
+        }
+        if !before.is_some_and(|before| std::ptr::eq(before.milky_way.map, sky.milky_way.map)) {
+            air.milky_way = images.add(map(sky.milky_way.map));
         }
     }
     if let Some(mut stars) = stars.get_mut(&parts.stars.1) {
@@ -306,7 +317,13 @@ fn apart(light: Vec3) -> (Color, f32) {
 }
 
 fn air_numbers(sky: &SkyState) -> AirNumbers {
-    let SkyState { air, sun, moon, .. } = sky;
+    let SkyState {
+        air,
+        sun,
+        moon,
+        milky_way,
+        ..
+    } = sky;
     AirNumbers {
         overhead: air.overhead.extend(0.0),
         horizon: air.horizon.extend(0.0),
@@ -322,6 +339,8 @@ fn air_numbers(sky: &SkyState) -> AirNumbers {
         moon_glow: moon.glow.extend(0.0),
         // It only turns, so the way back is the transposed one.
         to_map: moon.from_map.transpose(),
+        milky_way: milky_way.light.extend(0.0),
+        to_milky_way: milky_way.from_map.transpose(),
     }
 }
 
@@ -377,7 +396,7 @@ fn squares(stars: &[StarState]) -> Mesh {
     .with_inserted_indices(Indices::U32(triangles))
 }
 
-/// The map of the moon as a texture, with the smaller pictures of it for a moon that is small.
+/// A map of a whole ball as a texture, with the smaller pictures of it for where it is drawn small.
 fn map(file: &[u8]) -> Image {
     let sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
         // West of 180 degrees west it goes on in the east.
@@ -395,7 +414,7 @@ fn map(file: &[u8]) -> Image {
         sampler,
         RenderAssetUsages::RENDER_WORLD,
     );
-    let mut image = image.expect("the map of the moon is a JPEG file");
+    let mut image = image.expect("a map of the scene is a JPEG file");
     let size = image.texture_descriptor.size;
     let (mut width, mut height) = (size.width as usize, size.height as usize);
     let mut data = image.data.take().expect("it was just read");
@@ -413,7 +432,7 @@ fn map(file: &[u8]) -> Image {
 }
 
 /// A picture of half the width and half the height. Each pixel is the middle of four, with the numbers as
-/// they are in the file: they are close to each other everywhere on the moon.
+/// they are in the file: next to each other they are much alike in both maps.
 fn half(picture: &[u8], width: usize) -> Vec<u8> {
     let row = width * 4;
     let pairs = picture.chunks_exact(row * 2);

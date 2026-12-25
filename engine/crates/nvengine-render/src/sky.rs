@@ -38,6 +38,8 @@ pub struct SkyState {
     pub planets: [StarState; 5],
     /// How the light of a star is shown.
     pub starlight: StarlightState,
+    /// The band of the stars that are too far away to be seen one by one.
+    pub milky_way: MilkyWayState,
     /// What falls on the ground.
     pub light: LightState,
 }
@@ -120,6 +122,20 @@ pub struct StarlightState {
     /// How much larger a bright star is drawn than a faint one, because a screen shows nothing that is
     /// brighter than white. With 0 all have one size.
     pub growth: f32,
+}
+
+/// The glow of the Milky Way, as a picture of the whole sky.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MilkyWayState {
+    /// Turns a point of the map into a direction of the world. In the map x is its middle, where longitude
+    /// and latitude are 0, y is at 90 degrees of longitude, and z is the north pole.
+    pub from_map: Mat3,
+    /// What a white place of the map adds to the colour of the air, high in the sky.
+    pub light: Vec3,
+    /// The map: a JPEG file with the whole sky, as it is seen from inside. Longitude goes evenly from 180
+    /// degrees on the left through 0 in the middle down to -180 on the right, and latitude from the north
+    /// pole down to the south pole.
+    pub map: &'static [u8],
 }
 
 /// The light that falls on the things in the world.

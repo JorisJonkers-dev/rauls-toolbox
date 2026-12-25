@@ -69,6 +69,8 @@ fn all_steps() {
     );
     step("the sun, the moon and a star are in place", sky::bodies);
     step("the moon hides what is behind it", sky::hidden);
+    step("the Milky Way is in place", sky::milky_way);
+    step("another picture is seen at once", sky::other_maps);
     step("the moon of 2021 is that of NASA", sky::year_of_nasa);
     step("another backend leaves nothing", another_backend);
 }

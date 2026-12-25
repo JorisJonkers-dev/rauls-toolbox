@@ -165,6 +165,10 @@ const STAR_STRENGTH: f32 = 0.2;
 /// How much larger bright stars get with each step of their strength.
 const STAR_GROWTH: f32 = 0.45;
 
+/// How a night without the moon shows the Milky Way, as a part of the picture of it. The picture is a
+/// photograph of a long time, so it has more light and colour than an eye sees, and a part of that stays.
+const MILKY_WAY: f32 = 0.5;
+
 /// What the player chose. Every number is how many times.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Taste {
@@ -173,6 +177,8 @@ pub struct Taste {
     pub moon_size: f32,
     /// How strong the stars are. With 1 all of them are equally wide.
     pub stars: f32,
+    /// How bright the Milky Way is.
+    pub milky_way: f32,
 }
 
 /// What the sky looks like.
@@ -188,6 +194,7 @@ pub struct Look {
     pub moon_dark: Vec3,
     pub moon_glow: Vec3,
     pub starlight: StarlightState,
+    pub milky_way: Vec3,
     pub sun_light: Vec3,
     pub moon_light: Vec3,
     pub around: Vec3,
@@ -230,6 +237,7 @@ pub fn look(sun: f32, moon: f32, lit: f32, taste: Taste) -> Look {
             strength: STAR_STRENGTH * taste.stars.min(taste.stars.max(0.0).sqrt()),
             growth: STAR_GROWTH * (taste.stars - 1.0).max(0.0),
         },
+        milky_way: Vec3::splat(MILKY_WAY * taste.milky_way * smooth(4.7, 6.5, faintest)),
         sun_light: sun_colour * SUN * up(sun),
         moon_light: MOON * moon_colour * moonlit * up(moon),
         around: AROUND[1].lerp(AROUND[0], day) * (now.around + MOONLIT_AROUND * moonlit),
@@ -338,6 +346,7 @@ mod tests {
             sun_size: 4.0,
             moon_size: 4.0,
             stars: 2.0,
+            milky_way: 1.0,
         };
         look(sun.to_radians(), moon.to_radians(), lit, taste)
     }
@@ -357,6 +366,7 @@ mod tests {
             look.sun_light / SUN,
             look.moon_light / MOON.z,
             look.around / 300.0,
+            look.milky_way,
         ];
         let colours = colours.into_iter().flat_map(|colour| colour.to_array());
         colours

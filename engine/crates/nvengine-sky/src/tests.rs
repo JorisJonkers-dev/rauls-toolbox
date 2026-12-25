@@ -2,8 +2,10 @@
 
 //! The sky of an app without a picture: what the scene gets, and when.
 
+use std::f32::consts::{PI, TAU};
+
 use bevy::app::App;
-use bevy::math::Vec3;
+use bevy::math::{Vec2, Vec3};
 use nvbase_digest::Sha256;
 use nvengine_loop::LoopPlugins;
 use nvengine_render::{LightState, SkyState};
@@ -58,6 +60,13 @@ fn the_map_of_the_moon_is_the_file_that_nasa_publishes() {
 }
 
 #[test]
+fn the_picture_of_the_milky_way_is_the_one_of_the_notice() {
+    // The same number is in `notices/eso-milky-way/SOURCE.txt`.
+    let made = "73329eff61af33f454b61a02e7217ea027c60dd5ac1edfa4f53b430be6044092";
+    assert_eq!(Sha256::of(MILKY_WAY_MAP).to_hex(), made);
+}
+
+#[test]
 fn the_sky_is_the_real_one_as_soon_as_there_is_a_date_and_until_it_is_switched_off() {
     let mut app = app();
     assert_eq!(sky(&mut app), None);
@@ -94,8 +103,9 @@ fn a_player_reads_in_the_settings_whose_pictures_these_are() {
     let app = app();
     let settings = app.world().resource::<Settings>();
     let about = &settings.defs().get(REAL.name()).unwrap().about;
-    assert!(about.contains(MOON_CREDIT));
+    assert!(about.contains(MOON_CREDIT) && about.contains(MILKY_WAY_CREDIT));
     assert!(MOON_CREDIT.contains("NASA's Scientific Visualization Studio"));
+    assert!(MILKY_WAY_CREDIT.contains("ESO/S. Brunier (CC BY 4.0), changed"));
 }
 
 #[test]
@@ -209,6 +219,117 @@ fn stronger_stars_make_the_bright_ones_larger_and_nothing_else() {
         ..strong
     };
     assert_eq!(same, points);
+}
+
+/// A place of the sky, from its right ascension in hours and its declination in degrees, both of 2000.
+fn there(hours: f32, degrees: f32) -> Vec3 {
+    let (east, north) = ((hours * 15.0).to_radians(), degrees.to_radians());
+    Vec3::new(
+        east.cos() * north.cos(),
+        east.sin() * north.cos(),
+        north.sin(),
+    )
+}
+
+/// The same for longitude and latitude in the galaxy, both in degrees.
+fn galactic(longitude: f32, latitude: f32) -> Vec3 {
+    there(longitude / 15.0, latitude)
+}
+
+#[test]
+fn the_milky_way_turns_with_the_stars() {
+    let sky = sky(&mut real(63_000.0)).unwrap();
+    // The middle of the galaxy, its north pole, and Deneb.
+    for (place, on_map) in [
+        (there(17.7611, -28.936), Vec3::X),
+        (there(12.857, 27.128), Vec3::Z),
+        (there(20.6905, 45.2803), galactic(84.285, 1.998)),
+    ] {
+        let (is, says) = (sky.milky_way.from_map * on_map, sky.from_stars * place);
+        assert!(is.distance(says) < 1e-3, "{is} {says}");
+    }
+}
+
+/// The picture has everything where it has to have it. The places are those of the SIMBAD database.
+#[test]
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    clippy::cast_sign_loss,
+    reason = "it is a pixel"
+)]
+fn the_picture_of_the_milky_way_has_everything_in_its_place() {
+    let picture = image::load_from_memory(MILKY_WAY_MAP).unwrap().to_rgb8();
+    assert_eq!(picture.dimensions(), (4096, 2048));
+    let to_map = bevy::math::DMat3::from_cols_array_2d(&GALAXY)
+        .transpose()
+        .as_mat3();
+    // The middle of the numbers on a ring around a place, or on a disc. The radii are in degrees.
+    let light = |place: Vec3, from: f32, to: f32| {
+        let (right, up) = place.any_orthonormal_pair();
+        let steps = (-20..=20_i16).flat_map(|x| (-20..=20_i16).map(move |y| (x, y)));
+        let lights = steps.filter_map(|(x, y)| {
+            let off = Vec2::new(x.into(), y.into()) / 20.0 * to;
+            if off.length() < from || off.length() > to {
+                return None;
+            }
+            let place = place + right * off.x.to_radians() + up * off.y.to_radians();
+            let place = place.normalize();
+            let x = (0.5 - place.y.atan2(place.x) / TAU) * 4096.0;
+            let y = (0.5 - place.z.asin() / PI) * 2048.0;
+            let pixel = picture.get_pixel((x as u32).min(4095), (y as u32).min(2047));
+            Some(pixel.0.map(f32::from).iter().sum::<f32>() / 3.0)
+        });
+        let lights: Vec<f32> = lights.collect();
+        lights.iter().sum::<f32>() / lights.len() as f32
+    };
+    for (name, hours, degrees, radius) in [
+        ("the Large Magellanic Cloud", 5.393, -69.756, 2.0),
+        ("the Small Magellanic Cloud", 0.8772, -72.80, 0.7),
+        ("the galaxy in Andromeda", 0.7123, 41.269, 0.4),
+        ("the nebula in Orion", 5.5881, -5.391, 0.3),
+        ("the nebula around Eta Carinae", 10.7511, -59.684, 0.6),
+    ] {
+        let place = to_map * there(hours, degrees);
+        let inside = light(place, 0.0, radius);
+        let around = light(place, radius * 2.0, radius * 3.0);
+        assert!(inside > 1.35 * around + 4.0, "{name}: {inside} {around}");
+    }
+    // The band is bright close to the middle of the galaxy, less so on the other side, and dark at the pole.
+    let band = [(2.0, -4.0), (180.0, 0.0), (0.0, 85.0)];
+    let [near, far, pole] = band.map(|(east, north)| light(galactic(east, north), 0.0, 3.0));
+    assert!(
+        near > 2.0 * far && far > 20.0 && pole < 1.0,
+        "{near} {far} {pole}"
+    );
+    // The bright stars are gone, and so are the two planets.
+    for (name, place) in [
+        ("Sirius", to_map * there(6.7525, -16.716)),
+        ("Denebola", to_map * there(11.8177, 14.572)),
+        ("Vega", to_map * there(18.6156, 38.784)),
+        ("Jupiter", galactic(17.2, -18.0)),
+        ("Venus", galactic(75.4, -57.8)),
+    ] {
+        let (inside, around) = (light(place, 0.0, 0.4), light(place, 3.0, 4.0));
+        assert!(inside < around + 6.0, "{name}: {inside} {around}");
+    }
+}
+
+#[test]
+fn the_milky_way_fades_in_the_light_of_the_moon_and_is_gone_by_day() {
+    let light = |day: u8, hour: f64, percent: i64| {
+        let civil = Civil::new(2281, 10, day, hour * 3600.0).unwrap();
+        let sky = with(&mut real_at(civil), MILKY_WAY, percent);
+        sky.milky_way.light.max_element()
+    };
+    // The moon is up on the evening of the 28th, almost full, and down on that of the 31st.
+    let dark = light(31, 18.75, 100);
+    assert!(dark > 0.3, "{dark}");
+    assert!(light(28, 21.0, 100) < dark / 5.0);
+    assert!(light(31, 17.2, 100) < dark / 5.0, "it is still dusk");
+    assert_eq!(light(31, 12.0, 300), 0.0);
+    assert!((light(31, 18.75, 200) / dark - 2.0).abs() < 1e-3);
+    assert_eq!(light(31, 18.75, 0), 0.0);
 }
 
 fn real_at(civil: Civil) -> App {
