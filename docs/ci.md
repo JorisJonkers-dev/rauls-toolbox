@@ -21,7 +21,7 @@ reasons are in section 11 of [PLAN.md](PLAN.md).
 | `workflows/pages.yml` | A push to `main`, daily at 05:17 UTC, a change of a release, or by hand | Builds and deploys [the site](features/site.md); see [The site](#the-site). It does not use `workflow_run`, which zizmor refuses. |
 | `workflows/release.yml` | Weekly, or by hand | Opens one combined release pull request |
 | `workflows/release-labels.yml` | An issue gets or loses a milestone | Copies the milestone to the label `release:<product>-<version>`: `Raul 0.1` becomes `release:raul-0.1`. Any other `release:` label is taken off. It checks out nothing and may write issues only |
-| `actions/setup` | Used by the others | Pinned tools, the compiler cache and the Cargo cache |
+| `actions/setup` | Used by the others | Pinned tools, the Cargo cache, and the compiler cache for a job that asks for it |
 | `actions/window` | Pull requests and the merge queue | Format, Clippy and tests of Raul's window, and with `program` the window itself |
 | `rulesets/main.json` | Applied on 2026-12-15 | The rules for `main` |
 
@@ -267,15 +267,47 @@ out written beside it.
 
 ## Caches
 
-- **Compiler cache:** sccache as `RUSTC_WRAPPER`, backed by the GitHub Actions cache.
+- **Compiler cache:** sccache as `RUSTC_WRAPPER`, backed by the GitHub Actions cache, for the fuzz targets alone; see
+  [Why only the fuzz targets use sccache](#why-only-the-fuzz-targets-use-sccache).
 - **Cargo cache:** `Swatinem/rust-cache`, keyed per workspace, saved only from `main`, because GitHub lets no
   other run read what a pull request or the merge queue saves.
 - The local build cache (mr-boxington) is not installed in CI. Whether its action replaces
-  sccache and rust-cache is step 6 of the rollout in section 12.6 of the plan. Never save the
+  the two is step 6 of the rollout in section 12.6 of the plan. Never save the
   same data with two actions.
 
 The rule in `AGENTS.md` against setting `RUSTC_WRAPPER` is about a developer's shell, where it
-would switch the local cache off. CI sets it on purpose.
+would switch the local cache off. CI sets it on purpose, for the fuzz targets.
+
+### Why only the fuzz targets use sccache
+
+Every job had it until #463. In the logs of 40 runs of the merge queue (24 and 25 December 2026) it found almost nothing:
+
+| Job | Jobs | Crates found in sccache |
+| --- | --- | --- |
+| Clippy | 79 | 99 of 62,463 (0 %) |
+| Root tests on macOS and Windows | 184 | 1,346 of 22,679 (6 %) |
+| Root tests on Linux | 78 | 1,097 of 9,205 (12 %) |
+| Engine tests on macOS and Windows | 73 | 878 of 10,218 (9 %) |
+| Engine tests on Linux | 39 | 2,355 of 7,750 (30 %) |
+| Window | 38 | 2,475 of 23,204 (11 %) |
+| Front end | 40 | 3,538 of 6,830 (52 %) |
+| Guard | 40 | 4,287 of 4,382 (98 %) |
+| Fuzz targets, on pull requests | 8 | 5,110 of 7,254 (70 %) |
+
+Programs are never in it, and what else a test job builds differs from the crates that the last run on `main` built.
+
+It cost more than its 2 GB of the store. Every crate is a request, 5,000 to 6,000 of them in one run, and GitHub answers
+1,500 downloads a minute for a repository. In 8 of the 40 runs it then refused the Cargo cache to 16 jobs, with "Too Many
+Requests". Such a job builds every dependency again: the second part of the root tests on Windows took 15 to 21 minutes
+three times, where its median is 12 min 32 s, and the first part on macOS 18 min 51 s instead of 11 min 47 s. It is worst
+when the queue builds several groups at once, as it does after one was thrown out. At 16:40 UTC on 25 December it began four,
+and in the first two (51816132053, 51816135117) five jobs were refused a cache that was there. The engine tests had just got
+a new one: the job on Linux read it and took 2 min 13 s, the one on macOS was refused, compiled 390 packages and took
+10 min 17 s.
+
+Guard reads the Cargo cache that the site saves. The front end builds about 90 of our own crates more; it is not the job
+that a run waits for. The targets of the fuzz workspaces have build folders that no Cargo cache holds, so they keep sccache.
+That is about 900 requests for a job, spread over minutes, and only in a pull request that touches a target.
 
 ### When dependencies change
 
