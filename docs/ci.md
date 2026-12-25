@@ -308,6 +308,10 @@ stay as they were. Both last until the next night at most.
 GitHub keeps 10 GB for a repository. Above that it takes away what was not read for the longest time. So a cache that
 every run reads stays, also when the store is full, and what goes first is the cache of an earlier day.
 
+A workflow that runs on every push to `main` must not save a Cargo cache. The one for the site did: on 25 December 2026
+it had filled 2.4 GB with nine copies of the same tools in seven hours, because nearly every merge changes a manifest or a
+lock file. Now only its daily run and a run by hand save one, and the jobs Plan, Guard and Catalogue ids read it.
+
 ## Tests that need game data
 
 `.config/nextest.toml` serves both workspaces; the engine workspace is run with

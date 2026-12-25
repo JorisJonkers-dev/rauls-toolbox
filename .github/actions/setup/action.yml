@@ -10,6 +10,12 @@ inputs:
     description: Name of the Cargo cache. Jobs with the same name share one entry for each system and lock file.
     default: ""
 
+  cache-save:
+    description: >-
+      "false" only reads the Cargo cache, also on main. For a workflow that runs on every push: the name of the cache
+      changes with nearly every merge, and each time a run would save all of it again.
+    default: "true"
+
   cargo-workspaces:
     description: The workspaces whose build folders the Cargo cache holds, one on each line.
     default: |
@@ -61,4 +67,4 @@ runs:
       with:
         workspaces: ${{ inputs.cargo-workspaces }}
         shared-key: ${{ inputs.cache-key }}
-        save-if: ${{ github.ref == 'refs/heads/main' }}
+        save-if: ${{ github.ref == 'refs/heads/main' && inputs.cache-save == 'true' }}
