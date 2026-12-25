@@ -4,7 +4,7 @@
 //! `.nvmod/saves-backup/<UTC time>/files/` with `manifest.json` (size and SHA-256 of every file). A restore
 //! verifies the backup first, takes a backup of the current folder, and never deletes a file the backup lacks.
 
-use crate::{Env, Error, Location, copy_atomic, hash_file, io, is_missing};
+use crate::{Env, Error, Location, copy_atomic, hash_file, io, is_missing, is_save};
 use nvbase_files::{Atomic, FileSystem, Kind, remove_tree};
 use nvbase_paths::RelPath;
 use nvmod_backup::clock;
@@ -46,6 +46,23 @@ pub struct BackupReport {
     pub bytes: u64,
     /// Symbolic links that were not followed or copied.
     pub skipped_links: usize,
+}
+
+/// One backup of the saves, as its manifest says it. Its files are not compared with that here.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct KeptBackup {
+    /// The backup id (its folder name), which `restore` takes.
+    pub id: String,
+    /// When it was made, Unix seconds. `None` when the manifest cannot be read.
+    pub created_unix: Option<i64>,
+    /// The saves in it, without their co-saves.
+    pub saves: usize,
+    /// All files in it.
+    pub files: usize,
+    /// Their size in bytes.
+    pub bytes: u64,
+    /// Why it cannot be restored: its manifest cannot be read.
+    pub problem: Option<String>,
 }
 
 /// What `restore` did.
@@ -220,6 +237,50 @@ fn backup_ids(fs: &dyn FileSystem, root: &Path) -> Result<Vec<String>, Error> {
         }
     }
     Ok(ids)
+}
+
+/// The backups under `root` that are of `profile`, the newest first. One whose manifest cannot be read is listed with
+/// the reason, because nobody can say whose it is.
+///
+/// # Errors
+/// `Refused` when `root` is there and cannot be read whole.
+pub(crate) fn kept_on(
+    fs: &dyn FileSystem,
+    root: &Path,
+    profile: &str,
+) -> Result<Vec<KeptBackup>, Error> {
+    let mut ids = backup_ids(fs, root)?;
+    ids.retain(|id| !id.starts_with('.'));
+    ids.sort_unstable_by(|a, b| b.cmp(a));
+    let kept = ids.into_iter().filter_map(|id| {
+        let manifest = match read_manifest(fs, &root.join(&id)) {
+            Ok(manifest) if manifest.profile == profile => manifest,
+            Ok(_) => return None,
+            Err(Error::Refused(why) | Error::Corrupt(why) | Error::Failed(why)) => {
+                return Some(KeptBackup {
+                    id,
+                    created_unix: None,
+                    saves: 0,
+                    files: 0,
+                    bytes: 0,
+                    problem: Some(why),
+                });
+            }
+        };
+        Some(KeptBackup {
+            id,
+            created_unix: Some(manifest.created_unix),
+            saves: manifest
+                .files
+                .iter()
+                .filter(|f| is_save(Path::new(&f.path)))
+                .count(),
+            files: manifest.files.len(),
+            bytes: manifest.files.iter().map(|f| f.size).sum(),
+            problem: None,
+        })
+    });
+    Ok(kept.collect())
 }
 
 /// Copy the save folder of `location` into a new backup under `root`.
@@ -524,6 +585,43 @@ mod tests {
         );
         assert_eq!(newest(vec![".x".to_owned()]), None);
         assert_eq!(newest(Vec::new()), None);
+    }
+
+    #[test]
+    fn the_backups_of_a_profile_are_listed_the_newest_first_with_what_they_hold() {
+        let older = [("Save 1.fos", &b"one"[..])];
+        let newer = [
+            ("Save 1.fos", &b"one"[..]),
+            ("Save 1.nvse", b"with it"),
+            ("SAVE 2.FOS", b"two"),
+        ];
+        let fs = with_backup(MemFs::new(), "20240101T000000Z", "Default", &older);
+        let fs = with_backup(fs, "20240102T000000Z", "Default", &newer);
+        let fs = with_backup(fs, "20240103T000000Z", "Other", &older)
+            .file(format!("{ROOT}/20240101T120000Z/manifest.json"), 1)
+            .file(format!("{ROOT}/.20240104T000000Z.partial/manifest.json"), 1)
+            .file(format!("{ROOT}/notes.txt"), 1);
+        let kept = kept_on(&fs, Path::new(ROOT), "Default").unwrap();
+        let ids: Vec<&str> = kept.iter().map(|one| one.id.as_str()).collect();
+        assert_eq!(
+            ids,
+            ["20240102T000000Z", "20240101T120000Z", "20240101T000000Z"]
+        );
+        assert_eq!((kept[0].saves, kept[0].files, kept[0].bytes), (2, 3, 13));
+        assert_eq!(kept[0].problem, None);
+        assert!(kept[0].created_unix.is_some());
+        // Nobody can say whose this one is, and it stands in the way of `latest`, so it is shown.
+        assert!(
+            kept[1]
+                .problem
+                .as_ref()
+                .is_some_and(|why| why.contains("manifest.json"))
+        );
+        assert_eq!(kept[1].created_unix, None);
+        assert_eq!(
+            kept_on(&MemFs::new(), Path::new(ROOT), "Default").unwrap(),
+            []
+        );
     }
 
     #[test]

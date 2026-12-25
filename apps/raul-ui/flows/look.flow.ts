@@ -32,6 +32,7 @@ const PAGES = [
   'colls',
   'load',
   'vers',
+  'backups',
   'game',
   'pics',
   'far',

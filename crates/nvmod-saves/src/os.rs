@@ -3,7 +3,9 @@
 //! The edge of this crate: the real file system, the real safe point and game check, and the public entry points
 //! that bring them to the logic of the other files. Nothing decides here.
 
-use crate::backup::{BackupReport, RestoreReport, backup_on, find_on, restore_on};
+use crate::backup::{
+    BackupReport, KeptBackup, RestoreReport, backup_on, find_on, kept_on, restore_on,
+};
 use crate::check::{CheckReport, check_on};
 use crate::delete::{DeleteReport, chosen_on, delete_on};
 use crate::guard::{Guard, GuardReport, Sums, checksums_on, watch_plan};
@@ -114,6 +116,14 @@ pub fn backup(
     with_env(&instance.root, |env| {
         backup_on(env, &root(instance), profile, location, now)
     })
+}
+
+/// The backups of the saves of `profile`, the newest first. It writes nothing.
+///
+/// # Errors
+/// `Refused` when the folder of the backups is there and cannot be read whole.
+pub fn backups(instance: &NvmodInstance, profile: &str) -> Result<Vec<KeptBackup>, Error> {
+    kept_on(&OsFs, &root(instance), profile)
 }
 
 /// The id of the backup that [`restore`] puts back for `id` (or `latest`). It writes nothing.

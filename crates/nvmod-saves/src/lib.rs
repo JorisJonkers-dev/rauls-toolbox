@@ -20,13 +20,13 @@ use nvbase_files::{FileSystem, Kind};
 use nvmod_profile::Target;
 use std::path::{Path, PathBuf};
 
-pub use backup::{BackupReport, RestoreReport};
+pub use backup::{BackupReport, KeptBackup, RestoreReport};
 pub use check::{CheckReport, SaveCheck};
 pub use delete::DeleteReport;
 pub use guard::{Change, Guard, GuardReport};
 pub use list::SaveInfo;
 pub use os::{
-    backup, check, checksums, chosen, delete, find_backup, list, locate, restore, transfer,
+    backup, backups, check, checksums, chosen, delete, find_backup, list, locate, restore, transfer,
 };
 pub use transfer::TransferReport;
 
@@ -147,6 +147,12 @@ pub(crate) fn entries_of(
         })
 }
 
+/// Whether the name of `file` is that of a save.
+pub(crate) fn is_save(file: &Path) -> bool {
+    file.extension()
+        .is_some_and(|x| x.eq_ignore_ascii_case("fos"))
+}
+
 /// The `.fos` saves of a folder, sorted by name (a folder that is not there has none). Links are skipped.
 ///
 /// # Errors
@@ -154,10 +160,7 @@ pub(crate) fn entries_of(
 pub(crate) fn save_files(fs: &dyn FileSystem, dir: &Path) -> Result<Vec<(String, PathBuf)>, Error> {
     let mut out = Vec::new();
     for entry in entries_of(fs, dir)? {
-        let is_save = Path::new(&entry.name)
-            .extension()
-            .is_some_and(|x| x.eq_ignore_ascii_case("fos"));
-        if entry.kind == Kind::File && is_save {
+        if entry.kind == Kind::File && is_save(Path::new(&entry.name)) {
             out.push((
                 entry.name.to_string_lossy().into_owned(),
                 dir.join(&entry.name),

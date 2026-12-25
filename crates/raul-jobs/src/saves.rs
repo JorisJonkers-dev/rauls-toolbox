@@ -18,6 +18,7 @@ use crate::instance::{WITH_PATHS, clean, names_instance, reading};
 use crate::nvmod::carry;
 use crate::on_instance::on_instance;
 
+mod backups;
 mod delete;
 
 const PAGE: &str = "saves";
@@ -77,6 +78,7 @@ names_instance!(
     SavesRequest,
     SavesRestoreRequest,
     SavesTransferRequest,
+    backups::SavesBackupsRequest,
     delete::SavesDeleteRequest
 );
 
@@ -712,6 +714,7 @@ pub(crate) fn family(env: &Env) -> Result<Family, SpecError> {
         .job(check(env)?)
         .job(checksum(env)?)
         .job(backup(env)?)
+        .job(backups::backups(env)?)
         .job(restore(env)?)
         .job(transfer(env)?)
         .job(delete::delete(env)?))

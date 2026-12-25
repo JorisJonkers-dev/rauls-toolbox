@@ -2,11 +2,18 @@
 /* The flows of what a player looks for when something is wrong or gone: the button that helps beside a refusal, the backups and the
    saves. Each one does with the mouse and the keyboard what a player does, and looks whether a change is there afterwards. */
 import type { Browser } from './browser.ts'
+import assert from 'node:assert/strict'
 import { it } from 'node:test'
 import { DIALOG, onDemo } from './onDemo.ts'
 
 let browser: Browser
-const { openCommand, openPage, yes } = onDemo((opened) => void (browser = opened))
+const { openCommand, openPage, pick, yes } = onDemo((opened) => void (browser = opened))
+
+async function turn(mod: string, word: string): Promise<void> {
+  await openPage('mods')
+  await browser.click(`[role="switch"][aria-label="${mod} enabled"]`)
+  await yes(word)
+}
 
 it('a refused Play has the button that helps beside the reason, and then the game starts', async () => {
   await openPage('system')
@@ -52,4 +59,75 @@ it('the Doctor has the page that helps with a finding, and the job that a comman
   await browser.until('the sort is ready', () => [
     ...document.querySelectorAll('.ui-row'),
   ].some((row) => row.textContent.includes('Sort the load order') && row.textContent.includes('143 plugin(s)')))
+})
+
+it('a backup is made, kept, and put back, and the state before is a new one', async () => {
+  await openPage('backups')
+  await browser.shows('Made by Mod Organizer 2', '.ui-row')
+  await browser.shows('Version Before the weather', '.ui-row')
+  await browser.click('button', 'Make a backup')
+  await browser.shows('make a snapshot of the lists of the Profile Demo profile', DIALOG)
+  await browser.click(`${DIALOG} [role="switch"]`)
+  await browser.shows('with its saves', DIALOG)
+  await yes('Make it')
+  await browser.shows('With saves', '.ui-row')
+
+  /* the newest one is the first row: something changes after it, and it brings that back */
+  await turn('Soft Weather', 'Disable')
+  await openPage('backups')
+  await browser.keep('backups')
+  await browser.click('.ui-row button', 'Put back')
+  await browser.shows('the state of now is kept as a new snapshot first', DIALOG)
+  await yes('Put them back')
+  await openPage('mods')
+  await browser.until('the mod is on again', () => document.querySelector('[aria-label="Soft Weather enabled"]')?.getAttribute('aria-checked') === 'true')
+})
+
+it('a backup that is kept stays when old ones go, and the question says that there is no undo', async () => {
+  await openPage('backups')
+  await browser.click('button', 'Remove old ones')
+  await browser.shows('Nothing to change', DIALOG)
+  await browser.click(`${DIALOG} button`, 'Close')
+  await browser.click('button', 'Make a backup')
+  await yes('Make it')
+  await browser.click('.ui-row [aria-label^="Options of the backup"], .ui-row [title^="Options of the backup"]')
+  await browser.click('[role="menu"] button', 'Keep it')
+  await browser.shows('so that it is kept when old ones are removed', DIALOG)
+  await yes('Keep it')
+  await browser.shows('Kept', '.ui-row')
+  await browser.click('button', 'Make a backup')
+  await yes('Make it')
+  await browser.click('button', 'Make a backup')
+  await yes('Make it')
+  await browser.click('button', 'Remove old ones')
+  await browser.shows('remove 1 snapshot(s) of the Profile Demo profile for good', DIALOG)
+  await browser.shows('There is no undo for this', DIALOG)
+  await yes('Remove them')
+  await browser.shows('Kept', '.ui-row')
+})
+
+it('the saves say what they need, are copied and put back, and one that is deleted says there is no undo', async () => {
+  await openPage('backups')
+  await browser.click('[role="tab"]', 'Saves')
+  await browser.shows('1 plugin not active', '.ui-row')
+  await browser.click('.ui-row', 'Save 1.fos')
+  await browser.shows('Old Rain.esp', '.ui-lines')
+  await browser.shows('No backup of the saves yet')
+  await browser.click('button', 'Back up the saves')
+  await browser.shows('copy the 3 save(s) of the Profile Demo profile', DIALOG)
+  await yes('Copy them')
+  await browser.shows('3 saves', '.ui-row')
+  await pick('Save 2.fos options', 'Delete')
+  await browser.shows('move Save 2.fos of the Profile Demo profile to the trash of the Instance', DIALOG)
+  await browser.shows('Undo does not bring a save back', DIALOG)
+  await browser.keep('saves')
+  await yes('Delete')
+  await browser.until('the save is gone', () => !document.querySelector('.main')?.textContent.includes('Save 2.fos'))
+  await browser.click('.ui-row button', 'Put back')
+  await browser.shows('the 2 save(s) there now are copied to a new backup first', DIALOG)
+  await yes('Put them back')
+  await browser.shows('Save 2.fos', '.ui-row')
+  /* the state before is a backup too, so there are two of them below the three saves */
+  await browser.shows('2 saves', '.ui-row')
+  assert.equal(await browser.run(() => document.querySelectorAll('.ui-group .ui-row').length), 5)
 })

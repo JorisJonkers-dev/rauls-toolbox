@@ -67,6 +67,7 @@ When a job is added or its request or outcome changes:
 - A page changes something with `changes.ask({ job, request, title })`. The one dialog (`src/dialogs/PlanDialog.vue`) shows the plan, asks the questions that belong to it, and applies it after the yes. A refusal is shown in the words of the job. No page has a dialog of its own for this.
 - A refusal has the button that helps. The job that comes first is in the failure (`first`), which the job in Rust sets; without one the page that asks can name another page (`helps`). A finding of the
   Doctor gets its page from its code, in `src/parts/helps.ts`. Home and the Doctor share that table.
+- A change that nothing takes back says so (`note`), under the plan and before the yes.
 - A run that is long closes the dialog at the yes (`long`), and every page that calls `useRun(job)` sees it.
 - Texts of mods, lists and files are only ever shown as text.
 

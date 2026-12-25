@@ -6076,6 +6076,38 @@ export interface SavesBackupOutcome {
   skipped_links: number
 }
 
+/** What `saves backups` is asked. */
+export interface SavesBackupsRequest {
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** One backup of the saves. */
+export interface SavesBackupsOutcomeSavesBackupLine {
+  /** How large it is, in bytes. */
+  bytes: number
+  /** When it was made, in seconds since 1970. None when it cannot be read. */
+  created_unix?: number | null
+  /** How many files it has. */
+  files: number
+  /** Its id, which `saves restore` takes. */
+  id: string
+  /** Why it cannot be read, when it cannot. */
+  problem?: string | null
+  /** How many saves it has, without their co-saves. */
+  saves: number
+}
+
+/** The backups of the saves of a Profile. */
+export interface SavesBackupsOutcome {
+  /** The backups, the newest first. */
+  backups: SavesBackupsOutcomeSavesBackupLine[]
+  /** The Profile. */
+  profile: string
+}
+
 /** What a job on the saves of one Profile is asked: `saves list`, `check`, `checksum` and `backup`. */
 export interface SavesCheckRequest {
   /** The name of the Instance. Without it, the current Instance. */
@@ -7622,6 +7654,7 @@ export interface JobTypes {
   report_bundle: { request: ReportBundleRequest; outcome: ReportBundleOutcome }
   run: { request: RunRequest; outcome: RunOutcome }
   saves_backup: { request: SavesBackupRequest; outcome: SavesBackupOutcome }
+  saves_backups: { request: SavesBackupsRequest; outcome: SavesBackupsOutcome }
   saves_check: { request: SavesCheckRequest; outcome: SavesCheckOutcome }
   saves_checksum: { request: SavesChecksumRequest; outcome: SavesChecksumOutcome }
   saves_delete: { request: SavesDeleteRequest; outcome: SavesDeleteOutcome }

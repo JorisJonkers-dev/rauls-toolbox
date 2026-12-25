@@ -6,6 +6,7 @@ import type { DoctorOutcome, DoctorOutcomeCommandReady, DoctorOutcomeFindingOut 
 import type { OutcomeOf, RequestOf } from '../types'
 import type { Changes, End, Scripts, Step } from './script'
 import type { Of, World } from './world'
+import { backupChanges, backupReads } from './backups'
 import { listChanges, listReads } from './lists'
 import { lodChanges, lodReads } from './lod'
 import { modChanges, modReads } from './mods'
@@ -181,6 +182,7 @@ export function readsOf(world: World): Scripts {
     ...ttwReads(world),
     ...raulReads(world),
     ...versionReads(world),
+    ...backupReads(world),
     ...systemReads(world),
     ...listReads(world),
   }
@@ -194,6 +196,7 @@ export function changesOf(world: World): Changes {
     ...ttwChanges(world),
     ...raulChanges(world),
     ...versionChanges(world),
+    ...backupChanges(world),
     ...systemChanges(world),
     ...listChanges(world),
     ...setupChanges(world),

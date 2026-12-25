@@ -789,6 +789,14 @@
     {
       "changes": true,
       "faces": ["cli","window","mcp"],
+      "outcome_schema": {"$schema":"https://json-schema.org/draft/2020-12/schema","description":"The list that was deleted or put back.","properties":{"file":{"description":"The file that has it now.","type":"string"},"list":{"description":"The name of the list.","type":"string"}},"required":["list","file"],"title":"ShelfMoved","type":"object"},
+      "page": "mod-lists-and-collections",
+      "report": false,
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": ["cli","window","mcp"],
       "help": "Switches on the Mods of a list that the Profile has, as one change; with --off it switches them off. A Mod that the list itself has switched off stays off. The Mods keep their place and their groups. It shows which Mods it would switch and asks first; --yes does not ask and --dry-run only shows. `raul instance undo` takes the change back.",
       "name": "modlist_enable",
       "outcome_schema": {"$schema":"https://json-schema.org/draft/2020-12/schema","description":"The Mods of a list that were switched on or off.","properties":{"kept_off":{"description":"The Mods that stay switched off, because the list has them off.","items":{"type":"string"},"type":"array"},"list":{"description":"The name of the list.","type":"string"},"mods":{"description":"The Mods that were switched.","items":{"type":"string"},"type":"array"},"on":{"description":"Whether the Mods are switched on now.","type":"boolean"},"present":{"description":"How many Mods of the list the Profile has.","format":"uint","minimum":0,"type":"integer"},"profile":{"description":"The Profile.","type":"string"}},"required":["list","profile","on","present","mods","kept_off"],"title":"ListSwitched","type":"object"},
@@ -910,6 +918,14 @@
       "report": false,
       "request_schema": {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"description":"What `modlist plan` and `modlist masters` are asked.","properties":{"file":{"default":null,"description":"A file with the list, in the place of its name.","type":["string","null"]},"instance":{"default":null,"description":"The name of the Instance. Without it, the current Instance.","type":["string","null"]},"list":{"default":null,"description":"The name of the list, as `raul modlist list` shows it.","type":["string","null"]},"profile":{"default":null,"description":"The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.","type":["string","null"]}},"title":"ListOfProfileRequest","type":"object"},
       "summary": "Show which Mods of a list a Profile has, and where to get the others.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": ["cli","window","mcp"],
+      "outcome_schema": {"$schema":"https://json-schema.org/draft/2020-12/schema","description":"The list that was deleted or put back.","properties":{"file":{"description":"The file that has it now.","type":"string"},"list":{"description":"The name of the list.","type":"string"}},"required":["list","file"],"title":"ShelfMoved","type":"object"},
+      "page": "mod-lists-and-collections",
+      "report": false,
       "tool_set": "player"
     },
     {
@@ -1932,6 +1948,20 @@
       "report": false,
       "request_schema": {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"description":"What a job on the saves of one Profile is asked: `saves list`, `check`, `checksum` and `backup`.","properties":{"instance":{"default":null,"description":"The name of the Instance. Without it, the current Instance.","type":["string","null"]},"prefix":{"default":null,"description":"The Wine prefix that holds the saves of a Profile without saves of its own. Without it, the prefix of the\nInstance.","type":["string","null"]},"profile":{"default":null,"description":"The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.","type":["string","null"]}},"title":"SavesRequest","type":"object"},
       "summary": "Copy the saves of a Profile to a backup.",
+      "tool_set": "player"
+    },
+    {
+      "changes": false,
+      "faces": ["cli","window","mcp"],
+      "help": "Lists the backups that `raul saves backup`, `raul saves restore` and `raul play` made of the saves of a Profile, the newest first. Each has the id that `raul saves restore` takes. It reads only, and it does not compare the files with their checksums; a restore does.",
+      "name": "saves_backups",
+      "outcome_schema": {"$defs":{"SavesBackupLine":{"description":"One backup of the saves.","properties":{"bytes":{"description":"How large it is, in bytes.","format":"uint64","minimum":0,"type":"integer"},"created_unix":{"description":"When it was made, in seconds since 1970. None when it cannot be read.","format":"int64","type":["integer","null"]},"files":{"description":"How many files it has.","format":"uint64","minimum":0,"type":"integer"},"id":{"description":"Its id, which `saves restore` takes.","type":"string"},"problem":{"description":"Why it cannot be read, when it cannot.","type":["string","null"]},"saves":{"description":"How many saves it has, without their co-saves.","format":"uint64","minimum":0,"type":"integer"}},"required":["id","saves","files","bytes"],"type":"object"}},"$schema":"https://json-schema.org/draft/2020-12/schema","description":"The backups of the saves of a Profile.","properties":{"backups":{"description":"The backups, the newest first.","items":{"$ref":"#/$defs/SavesBackupLine"},"type":"array"},"profile":{"description":"The Profile.","type":"string"}},"required":["profile","backups"],"title":"SavesBackupsListed","type":"object"},
+      "page": "saves",
+      "params": [{"default":null,"faces":["cli","window","mcp"],"help":"The name of the Instance. Without it, the current Instance.","kind":"text","long":"instance","name":"instance","repeated":false,"required":false},{"default":null,"faces":["cli","window","mcp"],"help":"The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.","kind":"text","long":"profile","name":"profile","repeated":false,"required":false}],
+      "path": ["saves","backups"],
+      "report": false,
+      "request_schema": {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"description":"What `saves backups` is asked.","properties":{"instance":{"default":null,"description":"The name of the Instance. Without it, the current Instance.","type":["string","null"]},"profile":{"default":null,"description":"The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.","type":["string","null"]}},"title":"SavesBackupsRequest","type":"object"},
+      "summary": "List the backups of the saves of a Profile.",
       "tool_set": "player"
     },
     {

@@ -62,6 +62,7 @@ function chosen(q: Question): string {
       details="Raul cannot say beforehand what: that is up to the command."
     />
     <UiLines v-if="v.lines.length" :lines="v.lines" label="What will change" />
+    <UiText v-if="c.note && v.lines.length" spacing="block" :text="c.note" />
     <UiSettings v-if="v.questions.length">
       <template v-for="q in v.questions" :key="q.param">
         <UiChoice

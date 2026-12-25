@@ -16,6 +16,7 @@ save whose header cannot be read is listed as `unreadable`.
 ```sh
 raul saves list                          # name, size and Plugin count
 raul saves backup
+raul saves backups                       # the backups of the saves: id, number of saves and size
 raul saves restore latest                # or an id such as 20240102T101500Z
 raul saves transfer Default Hardcore     # --force copies a save with no co-save
 raul saves check                         # exit 1 when a save needs an inactive Plugin, or cannot be read
@@ -42,6 +43,9 @@ An assistant that uses Raul's tool server cannot give a prefix.
   give `--prefix <dir>`. Links are skipped.
 - `backup` copies the folder to `.nvmod/saves-backup/<UTC time>/` with `manifest.json` (size and SHA-256 of each file).
   Two backups in the same second get `-02`, `-03`. A failed copy removes the partial backup.
+- `backups` lists the backups of the saves of the Profile, the newest first, each with the id that `restore` takes, how many
+  saves it has and how large it is. It needs no prefix, because the backups are in the Instance. It does not compare the files with their
+  hashes; a restore does. A backup whose manifest cannot be read is listed with the reason, whoever it is of.
 - `restore` checks the backup against its manifest first (exit 3 on a mismatch, nothing changed), refuses while the
   game runs and for a backup of another Profile, backs up the folder as it is, then writes each file through a
   temporary file and a rename. It never deletes a file that the backup lacks.
@@ -77,5 +81,6 @@ An assistant that uses Raul's tool server cannot give a prefix.
 
 - Crate: [`nvmod-saves`](../../crates/nvmod-saves/) (header reading from `nvdata-fos`); the rules as jobs in `nvmod-api`
   (`saves.rs`), the `raul` commands in [`raul-jobs`](../../crates/raul-jobs/src/saves.rs). Component: [nvmod](../components/nvmod.md).
+- In the window the backups and the saves have a page of their own ([The window](desktop-window.md)).
 - Tests: unit tests in the crate (backup, check, delete, guard, transfer, list), and the test
-  module of `crates/raul-jobs/src/saves.rs`, on files made in code that are no saves.
+  module of `crates/raul-jobs/src/saves.rs` and the files beside it, on files made in code that are no saves.

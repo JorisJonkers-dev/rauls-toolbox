@@ -501,6 +501,7 @@ fn every_page_shows_the_instance_of_the_settings_file() {
         ("game", "Field of view"),
         ("far", "Something else comes first"),
         ("vers", "No saved version yet"),
+        ("backups", "Backups of the lists"),
         ("colls", "Collections"),
         ("system", "Engine of"),
         ("doctor", "Run all checks"),

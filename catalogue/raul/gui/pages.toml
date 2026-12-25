@@ -121,6 +121,8 @@ evidence = [
 ]
 
 [[item]]
+id = "backups_page"
+title = "See the backups and the saves of a profile, and put one back"
 status = "implemented"
 notes = "The page Backups and saves. A saved version is a backup too, and is opened on the page Versions."
 evidence = [

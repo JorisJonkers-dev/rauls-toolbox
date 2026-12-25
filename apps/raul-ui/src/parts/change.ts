@@ -31,6 +31,8 @@ export interface Ask<N extends string = string> {
   /** The button that does it. */
   ok?: string
   danger?: boolean
+  /** What the plan does not say itself, such as that nothing takes the change back. */
+  note?: string
   questions?: Question[]
   /** The page that helps when the job refuses and names no job that comes first. */
   helps?: Help
@@ -45,6 +47,7 @@ export interface Change {
   readonly title: string
   readonly ok: string
   readonly danger: boolean
+  readonly note: string
   readonly step: Step
   readonly request: Readonly<Record<string, unknown>>
   readonly questions: readonly Question[]
@@ -150,6 +153,7 @@ export function changesOver(pages: Pick<Pages, 'newRun' | 'useRun' | 'useJobs'>,
       title: ask.title,
       ok: ask.ok ?? 'Go on',
       danger: !!ask.danger,
+      note: ask.note ?? '',
       step: 'planning',
       request,
       questions: ask.questions ?? [],

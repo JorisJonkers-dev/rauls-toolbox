@@ -41,6 +41,7 @@ const NAV: Legacy['NAV'] = [
       ['colls', 'Collections', 'box'],
       ['load', 'Load order', 'load'],
       ['vers', 'Versions', 'clock'],
+      ['backups', 'Backups and saves', 'drive'],
     ],
   ],
   [

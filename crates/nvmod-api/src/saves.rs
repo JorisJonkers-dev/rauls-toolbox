@@ -6,7 +6,8 @@ use crate::{CancelToken, ErrorKind, Event, JobError, Outcome, Progress};
 use nvmod_backup::clock;
 use nvmod_profile::Target;
 pub use nvmod_saves::{
-    BackupReport, CheckReport, DeleteReport, RestoreReport, SaveCheck, SaveInfo, TransferReport,
+    BackupReport, CheckReport, DeleteReport, KeptBackup, RestoreReport, SaveCheck, SaveInfo,
+    TransferReport,
 };
 use nvmod_saves::{Error, Location};
 use serde::{Deserialize, Serialize};
@@ -17,6 +18,7 @@ const LIST: &str = "saves.list";
 const CHECK: &str = "saves.check";
 const CHECKSUM: &str = "saves.checksum";
 const BACKUP: &str = "saves.backup";
+const BACKUPS: &str = "saves.backups";
 const RESTORE: &str = "saves.restore";
 const TRANSFER: &str = "saves.transfer";
 const DELETE: &str = "saves.delete";
@@ -105,6 +107,24 @@ pub struct ChecksumOutput {
     pub files: BTreeMap<String, (u64, String)>,
     /// The same sums, under the name the job uses.
     pub checksums: BTreeMap<String, (u64, String)>,
+}
+
+/// What [`backups`] needs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BackupsRequest {
+    /// The Instance folder.
+    pub instance: PathBuf,
+    /// The profile, `None` for the only one there is.
+    pub profile: Option<String>,
+}
+
+/// The result of [`backups`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct BackupsOutput {
+    /// The profile.
+    pub profile: String,
+    /// Its backups, the newest first.
+    pub backups: Vec<KeptBackup>,
 }
 
 /// What [`backup`] needs.
@@ -508,6 +528,31 @@ pub fn delete(
         files,
         trashed_to,
     }))
+}
+
+/// List the backups of the saves of a profile, and write nothing. Their files are not compared with the manifests here.
+///
+/// # Errors
+/// [`ErrorKind::Refused`] when the folder is not an Instance, the profile cannot be chosen or the folder of the backups
+/// cannot be read whole.
+pub fn backups(
+    request: &BackupsRequest,
+    progress: &mut dyn Progress,
+    cancel: &CancelToken,
+) -> Result<Outcome<BackupsOutput>, JobError> {
+    let _scope = cancel.scope();
+    if cancel.is_cancelled() {
+        return Ok(Outcome::Cancelled);
+    }
+    progress.report(&Event::step("read-backups", "saves.backups.reading"));
+    let instance = crate::open(&request.instance, false, BACKUPS)?;
+    let profile = crate::profile(&instance, request.profile.as_deref(), BACKUPS)?;
+    match nvmod_saves::backups(&instance, &profile) {
+        Ok(backups) => Ok(Outcome::Done(BackupsOutput { profile, backups })),
+        Err(Error::Refused(why) | Error::Corrupt(why) | Error::Failed(why)) => {
+            Err(JobError::new(ErrorKind::Refused, BACKUPS, why))
+        }
+    }
 }
 
 /// Say which backup [`restore`] would restore, by its id, and write nothing. The files of the backup are not compared

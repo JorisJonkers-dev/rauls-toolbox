@@ -14,6 +14,7 @@ Partly built. It has the pages that work on the jobs:
 - **Collections** gets and installs lists of mods: those that Raul carries, a collection of Nexus Mods, or a list from a file.
 - **Load order** has the plugins, and sorts them.
 - **Versions** saves the Profile under a name and opens a version again.
+- **Backups and saves** lists the [backups](backups.md) of the Profile's lists, its [saves](saves.md) and the backups of those, makes new ones and puts one back.
 - **Game settings** has the settings of the game that Raul knows, for this Profile.
 - **Distant land** builds the [LOD](lod-generation.md) and shows what of it is there.
 - **Doctor** runs the checks of [`raul doctor`](doctor.md) and shows what they found, and which commands can start now. A finding has a button to the page that helps
@@ -75,6 +76,8 @@ yes, and then asks again about the change that you wanted. The pages Load order 
 **When Play is refused.** The window says why, and has the button that helps beside the reason: for an engine that cannot play, the one that goes back to the game's own engine,
 which then asks about Play again; for anything else, the Doctor. Nothing is started and nothing is changed until your yes.
 
+**What is gone, and how it comes back.** A backup, or a set of saves, that you put back first keeps the state before as a new backup, so putting that one back undoes it. A save that you delete goes
+to the trash of the Instance. Undo does not bring it back, and the window says so before your yes. Old backups that you remove are gone for good, and it says that too.
 
 **Which Instance.** The window opens the current Instance and its active Profile, as a command does that names neither. The only Instance is the current one. The bar at the
 top changes the Profile, and with several Instances also the Instance. `raul config set instance <name>` does the same.
