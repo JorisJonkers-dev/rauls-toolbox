@@ -6,6 +6,10 @@ Fixed command lines for running other programs, and the one check whether a prog
 - `CommandLine::run` runs the program to its end, for no longer and with no more output than the `Limits` of its caller,
   and stops it otherwise. On Linux and macOS it also stops what the program started; on Windows only the program. A
   program that is left behind with the output open does not hold the caller.
+- On Windows a console tool opens no console window. It shares the console of the program that starts it; when that is a
+  window program, which has none, the tool gets a console without a window. What it writes still arrives, and a game or an
+  editor still opens its own windows. `CommandLine::with_console_window` is for a tool that the player is to see or to type
+  into.
 - `find_named` and `find_pid` answer running, not running or unknown. A caller that guards a write never takes unknown for
   not running.
 - `ProcessSource::started` says when a process started, and gives a mark that no later process with the same number has.
