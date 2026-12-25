@@ -8,13 +8,18 @@
 //! stored in the file (the high byte indexes this plugin's master list); [`crate::worldspace`] resolves them
 //! through the load order.
 //!
-//! Derived from: the UESP and `Tes4Mod` mod-file-format pages (`provenance/sources.toml`: `plugin-*`, `cell-xclc-grid`,
-//! `wrld-edid`). Never from decompiled or unlicensed code.
+//! What the subrecords of `LAND`, `CELL` and `WRLD` say about the ground is read by `nvdata-land`.
+//!
+//! Derived from: the UESP and `Tes4Mod` mod-file-format pages (`provenance/sources.toml`: `plugin-*`, `wrld-edid`).
+//! Never from decompiled or unlicensed code.
 
 use crate::Error;
-use crate::land::{CellHeights, decode_vhgt};
-use crate::layers::{CellLayers, LayerReader};
+use crate::land::CellHeights;
+use crate::layers::CellLayers;
 use crate::texture::{LandTexture, TextureSet};
+use nvdata_land::cell::CellFields;
+use nvdata_land::land::LandReader;
+use nvdata_land::world::WorldFields;
 
 // source: plugin-record-header
 const RECORD_HEADER: usize = 24;
@@ -387,41 +392,28 @@ fn le_f32(bytes: &[u8], at: usize) -> Option<f32> {
 /// The fields of a `WRLD` record's subrecords.
 fn world_record(data: &[u8]) -> Result<(Option<String>, WorldRecord), Error> {
     let mut editor_id = None;
-    let mut record = WorldRecord::default();
-    let (mut min, mut max) = (None, None);
-    record.unnamed = true;
+    let mut unnamed = true;
+    let mut fields = WorldFields::default();
     for (signature, payload) in subrecords(data)? {
         match &signature {
-            b"FULL" => record.unnamed = false,
+            b"FULL" => unnamed = false,
             // source: wrld-edid
             b"EDID" => editor_id = Some(zstring(payload)),
-            // source: wrld-parent
-            b"WNAM" if payload.len() >= 4 => {
-                record.parent = Some(le_u32(payload, 0)).filter(|id| *id != 0);
-            }
-            b"PNAM" if payload.len() >= 2 => {
-                record.parent_flags = Some(u16::from_le_bytes([payload[0], payload[1]]));
-            }
-            // source: wrld-land-data
-            b"DNAM" if payload.len() >= 8 => {
-                record.default_land_height = le_f32(payload, 0);
-                record.default_water_height = le_f32(payload, 4);
-            }
-            // source: wrld-bounds
-            b"NAM0" => {
-                min = le_f32(payload, 0)
-                    .zip(le_f32(payload, 4))
-                    .map(|(x, y)| [x, y]);
-            }
-            b"NAM9" => {
-                max = le_f32(payload, 0)
-                    .zip(le_f32(payload, 4))
-                    .map(|(x, y)| [x, y]);
-            }
-            _ => {}
+            // a field too short to read is left out
+            _ => _ = fields.subrecord(signature, payload),
         }
     }
-    record.bounds = min.zip(max).map(|(min, max)| DeclaredBounds { min, max });
+    let record = WorldRecord {
+        parent: fields.parent,
+        parent_flags: fields.parent_flags,
+        default_land_height: fields.default_land_height,
+        default_water_height: fields.default_water_height,
+        bounds: fields
+            .min_corner
+            .zip(fields.max_corner)
+            .map(|(min, max)| DeclaredBounds { min, max }),
+        unnamed,
+    };
     Ok((editor_id, record))
 }
 
@@ -512,34 +504,20 @@ impl Walker {
             b"CELL" => {
                 let data = record.data()?;
                 self.cell = None;
-                let (mut grid, mut has_water, mut water_height) = (None, false, None);
+                let mut fields = CellFields::default();
                 for (signature, payload) in subrecords(&data)? {
-                    match &signature {
-                        // source: cell-xclc-grid
-                        b"XCLC" if payload.len() >= 8 => {
-                            grid = Some((
-                                i32::from_le_bytes([
-                                    payload[0], payload[1], payload[2], payload[3],
-                                ]),
-                                i32::from_le_bytes([
-                                    payload[4], payload[5], payload[6], payload[7],
-                                ]),
-                            ));
-                        }
-                        // source: cell-water
-                        b"DATA" => has_water = payload.first().is_some_and(|f| f & 0x02 != 0),
-                        b"XCLW" => water_height = le_f32(payload, 0),
-                        _ => {}
-                    }
+                    // a field too short to read is left out
+                    _ = fields.subrecord(signature, payload);
                 }
+                let grid = fields.grid.map(|g| (g.x, g.y));
                 if let (Some(world), Some(coords)) = (self.world, grid) {
                     self.worlds[world].cell_coords.push(coords);
                 }
                 self.cell = grid.map(|(x, y)| CellInfo {
                     x,
                     y,
-                    has_water,
-                    water_height,
+                    has_water: fields.flags.has_water(),
+                    water_height: fields.water_height,
                 });
             }
             b"LAND" => {
@@ -548,21 +526,21 @@ impl Walker {
                 };
                 self.worlds[world].land_coords.push((cell.x, cell.y));
                 let data = record.data()?;
-                let mut heights = None;
-                let mut layers = self.options.land_layers.then(LayerReader::default);
+                let mut reader = if self.options.land_layers {
+                    LandReader::default()
+                } else {
+                    LandReader::heights_only()
+                };
                 for (signature, payload) in subrecords(&data)? {
-                    if &signature == b"VHGT" {
-                        heights = Some(decode_vhgt(payload)?);
-                    } else if let Some(reader) = &mut layers {
-                        reader.subrecord(signature, payload)?;
-                    }
+                    reader.subrecord(signature, payload)?;
                 }
-                if let Some(heights) = heights {
+                let land = reader.finish();
+                if let Some(heights) = land.heights {
                     self.worlds[world].cells.push(LandCell {
                         x: cell.x,
                         y: cell.y,
                         heights,
-                        layers: layers.map(LayerReader::finish),
+                        layers: self.options.land_layers.then_some(land.layers),
                         has_water: cell.has_water,
                         water_height: cell.water_height,
                     });
