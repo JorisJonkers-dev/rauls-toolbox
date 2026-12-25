@@ -6,7 +6,7 @@ use bevy::asset::Asset;
 use bevy::reflect::TypePath;
 
 use super::names::{Found, Names};
-use super::{MAX_BONES, MAX_NAME, Place};
+use super::{MAX_BONES, MAX_NAME, Moves, Place};
 use crate::convert::EngineAsset;
 
 /// The bones of a figure, at rest. It has at least one, and each comes after the one above it.
@@ -99,6 +99,14 @@ impl Skeleton {
         Pose {
             places: self.bones.iter().map(|bone| bone.rest).collect(),
         }
+    }
+
+    /// The pose of an animation at a time of its curves. What it does not move is at rest.
+    #[must_use]
+    pub fn pose(&self, moves: &Moves, time: f32) -> Pose {
+        let mut pose = self.rest();
+        moves.play(&mut pose, time);
+        pose
     }
 
     /// Where each bone is in the space of the figure. A bone that the pose has no place for is at rest,

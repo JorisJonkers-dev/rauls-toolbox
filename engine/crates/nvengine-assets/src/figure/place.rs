@@ -4,7 +4,7 @@
 
 use bevy::math::{Affine3A, Mat3, Quat, Vec3};
 use nvdata_nif::model::Transform;
-use nvengine_world::axes::{to_bevy, to_plugin};
+use nvengine_world::axes::{direction_to_bevy, to_bevy, to_plugin};
 
 /// The largest number of a place. Bones multiply, so a damaged file could ask for one that is none.
 const FARTHEST: f32 = 1e15;
@@ -99,6 +99,12 @@ impl Place {
 pub(crate) fn matrix(transform: &Transform) -> Affine3A {
     let [x, y, z] = columns(transform).map(|column| (column * transform.scale).into());
     Affine3A::from_cols(x, y, z, to_bevy(transform.translation).into())
+}
+
+/// The turn of the four numbers w, x, y and z of a file.
+pub(super) fn turn([w, x, y, z]: [f32; 4]) -> Quat {
+    // The axis of a turn is a direction like any other, because the change of axes is no mirror.
+    Quat::from_vec4(direction_to_bevy([x, y, z]).extend(w))
 }
 
 /// Whether every number of a matrix is one that can be multiplied with a [`Place`] and drawn.

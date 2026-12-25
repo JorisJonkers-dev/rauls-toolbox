@@ -5,14 +5,15 @@
 use bevy::ecs::system::{Res, ResMut, SystemParam};
 use nvdata_vfs::VPath;
 
-use super::{Doubts, Fit, Skeleton, SkinnedModel};
+use super::{Animation, Doubts, Fit, Moves, Skeleton, SkinnedModel};
 use crate::loader::GameFiles;
 use crate::report::{AssetNote, AssetReport};
 
 /// An asset with the path of its file.
 pub type Filed<'a, A> = (&'a str, &'a A);
 
-/// Puts a model on a skeleton, and the report gets a line for a file whose bones do not fit.
+/// Puts a model or an animation on a skeleton, and the report gets a line for a file whose bones do not
+/// fit.
 ///
 /// Do it once for each pair, when both are there, and keep the answer.
 #[derive(SystemParam)]
@@ -27,6 +28,13 @@ impl Matcher<'_> {
         let fit = model.1.fit(skeleton.1);
         self.tell(skeleton.0, model.0, &fit.doubts);
         fit
+    }
+
+    /// Finds the bones of an animation in a skeleton: [`Animation::fit`].
+    pub fn moves(&mut self, skeleton: Filed<Skeleton>, animation: Filed<Animation>) -> Moves {
+        let moves = animation.1.fit(skeleton.1);
+        self.tell(skeleton.0, animation.0, &moves.doubts);
+        moves
     }
 
     fn tell(&mut self, skeleton: &str, path: &str, doubts: &Doubts) {

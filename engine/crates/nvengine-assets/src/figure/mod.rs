@@ -7,6 +7,7 @@
 //! [`Skeleton::find`]. Everything here is plain data and pure functions: a [`Pose`] needs no entity
 //! for its bones, and nothing here draws.
 
+mod animation;
 #[cfg(test)]
 pub(crate) mod made;
 mod matcher;
@@ -15,6 +16,8 @@ mod place;
 mod skeleton;
 mod skinned;
 
+pub(crate) use animation::BoneTrack;
+pub use animation::{Animation, Moves};
 pub use matcher::{Filed, Matcher};
 pub use names::{Doubts, Found};
 pub use place::Place;

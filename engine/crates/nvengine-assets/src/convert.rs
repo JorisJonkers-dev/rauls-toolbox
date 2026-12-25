@@ -5,6 +5,7 @@
 //! where a format gives several.
 
 mod dds;
+mod kf;
 mod nif;
 mod skeleton;
 mod skin;
@@ -16,6 +17,7 @@ use bevy::asset::Asset;
 use bevy::ecs::system::{SystemParam, SystemParamItem};
 
 pub use dds::DdsConverter;
+pub use kf::KfConverter;
 pub use nif::NifConverter;
 pub use skeleton::SkeletonConverter;
 pub use skin::SkinConverter;
