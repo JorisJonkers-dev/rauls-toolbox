@@ -19,6 +19,7 @@ The Vue front end of Raul ([ADR 0052](../adr/0052-raul-desktop-app-with-a-shared
 | `src/site/` | The site: its frame, its pages and parts, its look (`site.css`), and made-up data for the checks (`example/`) |
 | `src/bridge.ts`, `src/mock.ts`, `src/legacy.ts` | Behind `made-up.ts`: the click and input handlers, the made-up state, and its types |
 | `src/shell.ts`, `src/tour.ts`, `src/App.vue`, `src/main.ts` | The app shell, the Play button and sidebar data, the guided-tour hook |
+| `flows/` | The flows of the demo in a browser: the checks, the driver of the browser and the server |
 | `scripts/check-components.ts` | Part of `pnpm check`: every shared component is exported, shown in the gallery and used; class names are the component's own |
 | `scripts/gen-types.ts`, `schema-types.ts` | `pnpm types`, and the other part of `pnpm check`: `jobs.gen.ts` fits `jobs.json` |
 | `scripts/site.ts` | Puts the data of the site into its page: the folder in `SITE_DATA`, or the made-up data |
@@ -65,6 +66,17 @@ light colours, because the window of Raul is dark only.
 The lint refuses HTML from a string and every way to ask for something in `src/site/`. The page also carries a content security
 policy that names no other host.
 
+## The flows
+
+`flows/demo.flow.ts` does what [the page of the demo](../features/front-end-demo.md) promises, with the mouse and the keyboard in a
+browser: it is the acceptance test of the front end. After each flow it also checks that the page logged no error and asked no
+other host for anything. `pnpm flows` runs them on what `pnpm build` made, in about 15 seconds; `pnpm verify` does not.
+
+The browser is a Firefox that is on the machine already, started without a window. `flows/browser.ts` drives it through WebDriver
+BiDi, a standard that Firefox speaks itself, over the WebSocket of Node. So there is no package for it and no download. Set
+`FIREFOX` to the path of another Firefox. With `FLOWS_PICTURES=<folder>` the flows keep a picture of each page there, of made-up data
+only.
+
 ## Rules that hold
 
 - A component draws what the state holds and runs actions with `data-act` and `data-arg`. It does not call the desktop shell.
@@ -86,6 +98,7 @@ SITE_DATA=<folder> pnpm build:site   # the real site into dist/site/, from what 
 pnpm check        # the component rules, and that the types fit the job descriptions
 pnpm types        # write the types again from the job descriptions
 pnpm test         # the unit tests
+pnpm flows        # the flows in a browser, after pnpm build
 pnpm lint         # eslint; pnpm lint:css for the styles; pnpm verify runs them all
 ```
 

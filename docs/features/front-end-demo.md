@@ -57,4 +57,4 @@ An example: open Commands, click `raul logs`, switch Follow on and press Start. 
 
 ## Where it lives
 
-[raul-ui](../components/raul-ui.md) is the component overview. [ADR 0052](../adr/0052-raul-desktop-app-with-a-shared-web-front-end.md) is the decision. The commands on the Commands page come from `raul schema`. `pnpm verify` in the package runs every check, the tests and the builds.
+[raul-ui](../components/raul-ui.md) is the component overview. [ADR 0052](../adr/0052-raul-desktop-app-with-a-shared-web-front-end.md) is the decision. The commands on the Commands page come from `raul schema`. `pnpm verify` in the package runs every check, the tests and the builds, and `pnpm flows` does in a browser what this page promises.

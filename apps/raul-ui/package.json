@@ -19,7 +19,8 @@
     "lint:css": "stylelint \"src/**/*.{css,vue}\" --max-warnings 0",
     "check": "node scripts/check-components.ts && node scripts/gen-types.ts --check",
     "types": "node scripts/gen-types.ts",
-    "test": "node scripts/test.ts"
+    "test": "node scripts/test.ts",
+    "flows": "node --test --test-concurrency=1 \"flows/*.flow.ts\""
   },
   "devDependencies": {
     "@antfu/eslint-config": "10.0.0",

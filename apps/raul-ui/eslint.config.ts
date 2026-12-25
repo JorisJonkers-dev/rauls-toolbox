@@ -101,6 +101,11 @@ export default antfu(
     rules: { 'test/no-import-node-test': 'off' },
   },
   {
+    /* a flow reads what a person sees: `textContent` also has what is hidden */
+    files: ['flows/**/*.ts'],
+    rules: { 'unicorn/prefer-dom-node-text-content': 'off' },
+  },
+  {
     files: ['**/*.vue'],
     rules: {
       'vue/define-emits-declaration': 'error',

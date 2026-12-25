@@ -57,8 +57,9 @@ described with them.
 6. **Front end.** Only when `front_end` is true: a file under `apps/raul-ui/` changed, or the program
    `raul` is affected. The steps are in `.github/actions/front-end/`: `pnpm install` from the lock
    file without the scripts of the packages, `pnpm verify` (lint, components, types, tests and the
-   three builds), and `cargo xtask ui-schema --check`, which fails when the front end's copy of the
-   job schema is not what `raul schema` prints. `apps/raul-ui/mise.toml` pins node and pnpm.
+   builds), `pnpm flows` (the demo in the Firefox that the runner has already, without a window), and
+   `cargo xtask ui-schema --check`, which fails when the front end's copy of the job schema is not what
+   `raul schema` prints. `apps/raul-ui/mise.toml` pins node and pnpm.
 7. **Licences and advisories.** Only when a manifest or a lock file changed.
 8. **Workflow security and secrets.** Always. `actionlint` and `zizmor --offline` (configuration
    `.github/zizmor.yml`) read the workflow files; `gitleaks git` (configuration `.gitleaks.toml`)
