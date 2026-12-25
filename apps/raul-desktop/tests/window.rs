@@ -40,6 +40,11 @@ struct Window {
 
 impl Window {
     fn open() -> Self {
+        Self::open_with(&["one"])
+    }
+
+    /// With settings that give the Instance each of these names, and name none of them as the current one.
+    fn open_with(names: &[&str]) -> Self {
         let root = tempfile::tempdir().unwrap();
         let at = root.path();
         let (base, folder) = (at.join("game"), at.join("instance"));
@@ -53,7 +58,9 @@ impl Window {
         }
         let list = folder.join("profiles/Default/modlist.txt");
         std::fs::write(list, "-Lantern\n+Rain\n").unwrap();
-        let settings = format!("[instances.folders]\none = '{}'\n", folder.display());
+        let line = |name: &&str| format!("{name} = '{}'\n", folder.display());
+        let folders: String = names.iter().map(line).collect();
+        let settings = format!("[instances.folders]\n{folders}");
         std::fs::create_dir(at.join("config")).unwrap();
         std::fs::write(at.join("config/config.toml"), settings).unwrap();
         // In the place of the browser of the player: it keeps the addresses that it is given.
@@ -435,6 +442,17 @@ fn every_page_shows_the_instance_of_the_settings_file() {
     window.sees("[role=dialog]", "Start the game?");
     window.press("[role=dialog] button", "Cancel");
     assert_eq!(window.script("done(wrong)", &json!([])), json!([]));
+}
+
+#[test]
+#[ignore = "needs a screen and the web view: docs/features/desktop-window.md has the command"]
+fn a_page_asks_for_a_choice_when_there_are_several_instances() {
+    let window = Window::open_with(&["one", "two"]);
+    for page in ["home", "mods", "load"] {
+        window.page(page, "No Instance is chosen");
+        window.sees("body", "There are several: one, two.");
+        assert!(!window.text().contains("Lantern"), "{page}");
+    }
 }
 
 #[test]
