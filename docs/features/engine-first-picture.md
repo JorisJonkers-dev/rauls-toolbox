@@ -1,6 +1,6 @@
 # A first picture of the engine
 
-Summary: open a window on a small made-up world that the engine draws, and fly through it (`cargo run -p nvengine-render-wgpu --example first_picture`).
+Summary: open a window on a small made-up world that the engine draws under the real sky, and fly through it (`cargo run -p nvengine-render-wgpu --example first_picture`).
 
 A program that shows what the engine can draw so far. Everything in it is made by code when it starts: the models, their
 textures, the archive that holds them and the plugin that places them. No game and no file of one is needed.
@@ -26,6 +26,9 @@ The first time it builds Bevy's renderer, which takes some minutes. Then a windo
 | Left Shift | flies four times as fast |
 | Right mouse button | turns the view while it is held |
 | Escape | closes the window |
+
+The keys of the clock, the place and the moon are on the page of [the real sky](engine-sky.md), and so is how to write a
+picture to a file.
 
 There is a green ground with a red box that goes up and down, a blue post, a yellow board on which no light falls, and a
 white fence with holes.
@@ -53,7 +56,7 @@ This draws it into memory and compares where each thing is with where it has to 
 - It needs Vulkan on Linux, DirectX 12 or Vulkan on Windows, or Metal on macOS.
 - On Linux the window goes through X11, also in a Wayland session. Without a display the program stops with a message of
   the window library.
-- One sun and one light from the sky, with fixed numbers. No shadows, no smooth edges, no water, no sky.
+- One light from the sun or the moon and one from the whole sky. No shadows, no smooth edges and no water.
 - Models rest. What a skeleton moves, particles and animation are left out, and so is every texture but the one with the
   colours.
 - Nothing turns, and nothing has a size of its own yet. The order in which the game applies the angles of a placed object is
