@@ -8,18 +8,32 @@ use std::sync::Arc;
 use nvdata_land::heights::{CellHeights, decode_vhgt};
 use nvdata_land::write::{Heights, encode_vhgt};
 use nvdata_resolve::FormId;
+use nvsim_core::{FormKinds, FormTable, Start, Stores};
+use nvsim_testkit::{Plugins, schema};
 
-use crate::SolidsCache;
 use crate::cell::CellKey;
 use crate::mover::{Body, Wish, step_body};
 use crate::rules::Rules;
 use crate::solids::{Contents, Solids, Thing};
+use crate::{SolidsCache, seconds_per_tick};
 
 /// The worldspace of these tests.
 pub const WORLD: FormId = FormId::MAX;
 
 pub fn id(local: u32) -> FormId {
-    FormId::from_parts(0, local).unwrap()
+    nvsim_testkit::id(0, local)
+}
+
+/// The stores of this domain, empty.
+pub fn stores() -> Stores {
+    let plugins = Plugins::new(&[]);
+    let open = |plugin: &_| plugins.open(plugin);
+    let kinds = FormKinds::new();
+    let table = FormTable::build(&kinds, plugins.order(), plugins.records(), schema(), open);
+    let table = Arc::new(table.unwrap().0);
+    let mut start = Start::new(&table);
+    crate::stores::register(&mut start);
+    start.finish().unwrap()
 }
 
 /// Land whose heights a function gives, by the points from the west and from the south. They are rounded to 8 units.
@@ -83,7 +97,7 @@ impl World {
 
     pub fn step(&self, body: Body, wish: Wish) -> Body {
         let solids = self.solids(body.at);
-        step_body(body, wish, &self.rules, 1.0 / 60.0, &solids)
+        step_body(body, wish, &self.rules, seconds_per_tick(), &solids)
     }
 
     /// Every place of a body that goes one way for so many ticks.

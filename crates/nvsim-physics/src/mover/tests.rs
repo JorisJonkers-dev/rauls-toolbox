@@ -10,7 +10,7 @@ const STILL: [f32; 2] = [0.0; 2];
 
 /// One tick of full speed.
 fn stride(world: &World) -> f32 {
-    world.rules.speed / 60.0
+    world.rules.speed * crate::seconds_per_tick()
 }
 
 fn near(one: f32, other: f32) -> bool {

@@ -7,6 +7,7 @@ publish.workspace = true
 rust-version.workspace = true
 version.workspace = true
 readme = "README.md"
+build = "build.rs"
 
 [package.metadata.raul]
 role = "domain"
@@ -15,13 +16,22 @@ role = "domain"
 nvdata-land = { path = "../nvdata-land" }
 nvdata-resolve = { path = "../nvdata-resolve" }
 nvsim-core = { path = "../nvsim-core" }
+nvsim-save = { path = "../nvsim-save" }
 parry3d.workspace = true
 workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[build-dependencies]
+nvbase-discover = { path = "../nvbase-discover" }
 
 [dev-dependencies]
 nvbase-digest = { path = "../nvbase-digest" }
 nvdata-land = { path = "../nvdata-land", features = ["writer"] }
 nvdata-testkit = { path = "../nvdata-testkit" }
+nvsim-testkit = { path = "../nvsim-testkit" }
+
+[[bench]]
+name = "bodies"
+harness = false
 
 [lints]
 workspace = true
