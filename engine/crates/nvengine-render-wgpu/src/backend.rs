@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use nvengine_render::{
     CameraState, InstanceId, MaterialModel, MeshState, RenderBackend, RenderCaps, SceneFrame,
+    SkyState,
 };
 
 /// Draws with Bevy's renderer. [`WgpuPlugins`](crate::WgpuPlugins) switches it on.
@@ -29,6 +30,8 @@ pub struct News {
     pub camera: Option<CameraState>,
     /// The states of what is new or other, and nothing for what is gone.
     pub changes: BTreeMap<InstanceId, Option<[MeshState; 2]>>,
+    /// The sky of the last frame.
+    pub sky: Option<Arc<SkyState>>,
     /// The backend is switched off.
     pub off: bool,
 }
@@ -61,6 +64,7 @@ impl RenderBackend for WgpuBackend {
         self.0.with(|news| {
             news.fraction = frame.fraction;
             news.camera = Some(frame.camera);
+            news.sky.clone_from(&frame.sky);
             let changes = meshes.changed().map(|id| (id, states(id)));
             news.changes.extend(changes);
         });
@@ -69,6 +73,9 @@ impl RenderBackend for WgpuBackend {
 
 impl Drop for WgpuBackend {
     fn drop(&mut self) {
-        self.0.with(|news| news.off = true);
+        self.0.with(|news| {
+            news.off = true;
+            news.sky = None;
+        });
     }
 }

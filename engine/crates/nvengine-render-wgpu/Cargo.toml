@@ -24,7 +24,11 @@ nvdata-nif = { path = "../../../crates/nvdata-nif" }
 nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
 nvdata-testkit = { path = "../../../crates/nvdata-testkit" }
 nvengine-app = { path = "../nvengine-app" }
+nvengine-settings = { path = "../nvengine-settings" }
+nvengine-sky = { path = "../nvengine-sky" }
 nvengine-world = { path = "../nvengine-world" }
+nvplay-contract = { path = "../../../crates/nvplay-contract" }
+nvsim-almanac = { path = "../../../crates/nvsim-almanac" }
 nvsim-core = { path = "../../../crates/nvsim-core" }
 nvsim-game = { path = "../../../crates/nvsim-game" }
 nvsim-testkit = { path = "../../../crates/nvsim-testkit" }

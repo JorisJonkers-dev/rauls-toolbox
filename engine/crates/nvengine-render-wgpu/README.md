@@ -25,6 +25,25 @@ Bevy draws entities. The systems of this crate run after the stage `Present` and
 
 When another backend takes its place, everything that it drew goes.
 
+## The sky
+
+The plain sky is one colour behind everything, with a sun and a light from the whole sky that never change. It is two constants and no entity. While the real sky is switched off nothing is made, sent or drawn for it. Its two materials stay registered with Bevy.
+
+A real sky is two entities, and both are behind everything else that is drawn:
+
+1. **The air, the sun and the moon** are one triangle over the whole picture (`src/sky.wesl`). A pixel works out in which direction it looks, and what is there. The moon is a ball: the pixel asks which point of it is seen, looks that up in the map, and lights it from the side of the sun. Nine looks in a pixel make its edge smooth, and only the pixels at the moon do them.
+2. **Each star is a small square** that the graphics card puts in its place (`src/stars.wesl`). The squares go to the card once a year. Turning the sky is one matrix. A star behind the moon or below the horizon has no size.
+
+What it takes:
+
+| When | What happens |
+| --- | --- |
+| The first frame with a real sky | The map of the moon is read and gets its smaller pictures, and the squares are made: about 40 ms, once |
+| The sky turned enough to be seen, about every two seconds of the clock of the game | The numbers of both materials and of the two lights are written, less than a kilobyte |
+| Any other frame | Nothing is made and nothing is sent. Drawing it takes less than the 0.3 ms by which two measurements differ, for 1920 by 1080 pixels on a Radeon RX 7900 XTX, and 18 ms with llvmpipe, which has no graphics card. |
+
+The map keeps 11 MB on the card. A star is spread over a pixel or two by a fixed amount, because a point would come and go between two pixels.
+
 ## A picture in memory
 
 With `Target::Memory` nothing is drawn until `Picture::of` asks for it. It lets the app draw, copies that frame and waits for the copy. So a picture is always of a frame that began after the call, however far the graphics card is behind. A frame that asked for a shader which was not there yet does not count, and the next one is drawn.
@@ -35,13 +54,15 @@ With some drivers the shaders are most of the time of a check: Bevy compiles 45 
 
 `RenderCaps` says it: one material model, `Plain`, and no ray tracing. The plain material has the texture with the colours, the colours of the vertices and light that comes back in every direction alike.
 
-There is one sun and one light from the whole sky. Their direction, their strength and the colour of the background are constants in `src/draw.rs`. They are a choice of this engine and say nothing about the game. Shadows, smooth edges and other additions are off, and there is no setting for them yet.
+There is one light from the sun or the moon and one from the whole sky. Under the plain sky their direction, their strength and the colour of the background are constants in `src/draw.rs`. They are a choice of this engine and say nothing about the game. Shadows, smooth edges and other additions are off, and there is no setting for them yet.
 
 ## Tests
 
 The unit tests read the entities and need no graphics card.
 
-`tests/picture.rs` draws the made-up world of the example into memory and looks at the numbers: where the pixels of one colour are, and whether that is where the camera has to see the thing. Drivers round differently, so the edges have room for two pixels and no test compares one pixel with a number. It runs with a driver that draws without a graphics card too, such as llvmpipe of Mesa. It is one test with several steps on one app, because each app compiles its shaders anew. Where there is no driver at all, this program has another test in its place, and the name says so: `all_left_out_because_there_is_no_graphics_driver`.
+`tests/picture.rs` draws the made-up world of the example into memory and looks at the numbers: where the pixels of one colour are, and whether that is where the camera has to see the thing. Drivers round differently, so the edges have room for two pixels and no test compares one pixel with a number. It runs with a driver that draws without a graphics card too, such as llvmpipe of Mesa. It is one test with several steps on one app, because each app compiles its shaders anew. Its steps with the real sky are in `tests/picture/sky.rs`: the sun, the moon and a bright star are where the almanac has them, by day, at dusk and at night, at both places. The moon of one hour of each month of 2021 is compared with NASA's table: the lit part, and how much the picture is like NASA's map on a ball that is turned as the table says. It is less like it with two degrees more or less in any way.
+
+Where there is no driver at all, this program has another test in its place, and the name says so: `all_left_out_because_there_is_no_graphics_driver`.
 
 `WGPU_ADAPTER_NAME=llvmpipe` picks a driver by a part of its name. That is a variable of Bevy.
 
@@ -49,6 +70,7 @@ The unit tests read the entities and need no graphics card.
 
 - **Nobody lists this group.** `nvengine-app` gets it with the program that plays a game.
 - A backend tells nothing after a frame, such as how long it took.
+- The moon is a smooth ball: its mountains throw no shadows.
 - The compressed formats of textures need a graphics card that has them, as those of desktops do. What happens on one without them was not tried.
 - What an alpha mixes is drawn in the order of the distance of its middle, as Bevy does it.
 - A picture of a window is not checked by a test, because the machines of the checks have no screen.

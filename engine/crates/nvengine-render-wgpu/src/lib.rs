@@ -18,6 +18,7 @@ mod adapter;
 mod backend;
 mod draw;
 mod picture;
+mod sky;
 
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, TaskPoolOptions, TaskPoolPlugin};
 use bevy::camera::CameraPlugin;
@@ -98,6 +99,7 @@ impl Plugin for BackendPlugin {
         let backend = WgpuBackend::default();
         draw::add(app, &backend);
         draw::add_view(app);
+        sky::add(app, &backend);
         if let Target::Memory { width, height } = self.0 {
             picture::add(app, width, height);
         }

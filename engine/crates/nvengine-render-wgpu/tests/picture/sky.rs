@@ -1,0 +1,512 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! The steps with a real sky. Each leaves the plain one.
+//!
+//! Where a thing has to be comes from the almanac, whose own tests compare it with tables of NASA.
+
+use std::sync::Arc;
+
+use bevy::asset::RenderAssetUsages;
+use bevy::image::{CompressedImageFormats, Image, ImageSampler, ImageType};
+use bevy::math::{DVec3, Vec2, Vec3};
+use bevy::transform::components::Transform;
+use nvengine_render::{CameraState, Sky, SkyState, StarState};
+use nvengine_render_wgpu::Picture;
+use nvengine_settings::Settings;
+use nvengine_sky::{Civil, MOON_MAP, PLACE, PLACES, REAL, SkyTime};
+use nvplay_contract::describe::SettingValue;
+use nvsim_almanac::{Moment, Moon, refracted, turn};
+
+use super::{HEIGHT, POST, Shown, WIDTH, moon, seen};
+
+impl Shown {
+    fn set(&mut self, name: &str, value: SettingValue) {
+        let mut settings = self.app.world_mut().resource_mut::<Settings>();
+        settings.set(name, value).unwrap();
+    }
+
+    fn real_sky(&mut self, on: bool) {
+        self.set(REAL.name(), SettingValue::Bool(on));
+    }
+
+    /// The real sky at a place and a time, and that of the almanac.
+    fn sky_at(&mut self, place: usize, civil: Civil) -> nvsim_almanac::Sky {
+        let (name, place) = PLACES[place];
+        self.set(PLACE.name(), SettingValue::Text(name.to_owned()));
+        self.app.insert_resource(SkyTime(Some(civil)));
+        self.real_sky(true);
+        nvsim_almanac::Sky::at(civil, place)
+    }
+
+    /// The real sky as the scene has it. Then it is off, and a step can show a sky of its own.
+    fn take_sky(&mut self) -> Arc<SkyState> {
+        self.app.update();
+        let sky = self.app.world().resource::<Sky>().0.clone();
+        self.real_sky(false);
+        self.app.update();
+        sky.unwrap()
+    }
+}
+
+fn civil(year: i32, month: u8, day: u8, hour: f64) -> Civil {
+    Civil::new(year, month, day, hour * 3600.0).unwrap()
+}
+
+/// A camera far above the world that looks past this direction, so that it is not in the middle.
+fn beside(direction: Vec3, field_of_view: f32) -> CameraState {
+    let ahead = Transform::default().looking_to(direction, Vec3::Y);
+    let aside = ahead.rotation * Vec3::new(0.2, -0.15, 0.0) * field_of_view;
+    CameraState {
+        place: Vec3::Y * 500.0,
+        rotation: ahead.looking_to(direction + aside, Vec3::Y).rotation,
+        field_of_view,
+    }
+}
+
+/// How bright each pixel is, from 0 to 1 and as an amount of light, with the place of its middle.
+fn light(picture: &Picture) -> Vec<(Vec2, f32)> {
+    let linear = |byte: u8| {
+        let part = f32::from(byte) / 255.0;
+        if part <= 0.04045 {
+            part / 12.92
+        } else {
+            ((part + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    let pixels = picture.pixels().map(|([x, y], [r, g, b, _])| {
+        #[allow(clippy::cast_precision_loss, reason = "a picture has few pixels")]
+        let place = Vec2::new(x as f32, y as f32) + 0.5;
+        (place, (linear(r) + linear(g) + linear(b)) / 3.0)
+    });
+    pixels.collect()
+}
+
+/// How many pixels the picture has for a radian in its middle.
+#[allow(clippy::cast_precision_loss, reason = "a picture has few pixels")]
+fn pixels_per_radian(camera: &CameraState) -> f32 {
+    HEIGHT as f32 / 2.0 / (camera.field_of_view / 2.0).tan()
+}
+
+pub fn off_again(shown: &mut Shown) {
+    let before = shown.picture();
+    shown.sky_at(0, civil(2281, 10, 19, 13.0));
+    let real = shown.picture();
+    assert_ne!(real, before);
+    shown.real_sky(false);
+    assert_eq!(shown.picture(), before);
+}
+
+/// What there is to see at one time.
+#[derive(Clone, Copy, PartialEq)]
+enum See {
+    Sun,
+    Moon,
+    Star,
+}
+
+/// By day, at dusk and at night, at both places.
+pub fn bodies(shown: &mut Shown) {
+    use See::{Moon, Star, Sun};
+    let before = *shown.app.world().resource::<CameraState>();
+    let times: [(usize, Civil, &[See]); 6] = [
+        (0, civil(2281, 10, 19, 13.0), &[Sun, Moon]),
+        (0, civil(2281, 10, 19, 17.6), &[Moon, Star]),
+        (0, civil(2281, 10, 27, 22.0), &[Moon, Star]),
+        (1, civil(2277, 8, 19, 8.0), &[Sun, Moon]),
+        (1, civil(2277, 8, 22, 19.6), &[Star]),
+        (1, civil(2277, 8, 19, 23.0), &[Moon, Star]),
+    ];
+    for (place, time, there) in times {
+        let real = shown.sky_at(place, time);
+        let up = |direction: [f64; 3]| {
+            let direction = DVec3::from_array(refracted(direction)).as_vec3();
+            (direction.y > 0.05).then_some(direction)
+        };
+        let sun = up(real.sun.direction);
+        assert_eq!(sun.is_some(), there.contains(&Sun), "{time:?}");
+        if let Some(sun) = sun {
+            find_sun(shown, sun, real.sun.angular_radius);
+        }
+        let moon = up(real.moon.body.direction);
+        assert_eq!(moon.is_some(), there.contains(&Moon), "{time:?}");
+        if let Some(direction) = moon {
+            find_moon(shown, direction, &real.moon);
+        }
+        let stars = nvsim_almanac::stars(time.year());
+        let stars = stars.filter_map(|star| {
+            // Not a low one, whose light the air takes.
+            let direction = up(turn(&real.from_stars, star.direction))?;
+            (direction.y > 0.3).then_some((direction, star.magnitude))
+        });
+        let brightest = stars.min_by(|one, other| one.1.total_cmp(&other.1));
+        find_star(shown, brightest.unwrap().0, there.contains(&Star));
+    }
+    shown.app.insert_resource(before);
+    shown.real_sky(false);
+}
+
+/// The white disc is as wide as the sun and around its middle.
+#[allow(clippy::cast_possible_truncation, reason = "it is a small angle")]
+#[allow(clippy::cast_precision_loss, reason = "a picture has few pixels")]
+fn find_sun(shown: &mut Shown, direction: Vec3, radius: f64) {
+    let camera = beside(direction, 0.04);
+    shown.app.insert_resource(camera);
+    let light = light(&shown.picture());
+    let disc = light.iter().filter(|(_, light)| *light > 0.99);
+    let (sum, count) = disc.fold((Vec2::ZERO, 0.0), |(sum, count), (place, _)| {
+        (sum + place, count + 1.0)
+    });
+    let (middle, at) = (sum / count, seen(&camera, camera.place + direction));
+    assert!(middle.distance(at) < 1.0, "{middle} {at}");
+    let wide = (count / std::f32::consts::PI).sqrt();
+    let right = radius as f32 * pixels_per_radian(&camera);
+    assert!((wide - right).abs() < 1.0, "{wide} {right}");
+}
+
+/// All that is brighter than the air is in the disc of the moon, and it is as large a part of the disc as
+/// the almanac says. Next to the dark side it is too faint to be told from the air of the day.
+#[allow(clippy::cast_possible_truncation, reason = "it is a small angle")]
+#[allow(clippy::cast_precision_loss, reason = "a picture has few pixels")]
+fn find_moon(shown: &mut Shown, direction: Vec3, real: &Moon) {
+    let camera = beside(direction, 0.02);
+    shown.app.insert_resource(camera);
+    let light = light(&shown.picture());
+    let at = seen(&camera, camera.place + direction);
+    let radius = real.body.angular_radius as f32 * pixels_per_radian(&camera);
+    let outside = light
+        .iter()
+        .filter(|(place, _)| place.distance(at) > radius + 1.0);
+    let air = outside.map(|(_, light)| *light).fold(0.0, f32::max);
+    let brighter = light.iter().filter(|(_, light)| *light > air + 0.01);
+    let part = brighter.count() as f32 / (radius * radius * std::f32::consts::PI);
+    let lit = real.lit as f32;
+    assert!(part > lit - 0.1 && part < lit + 0.03, "{part} {lit}");
+}
+
+/// The star is the brightest thing where it has to be, or there is none because it is day.
+fn find_star(shown: &mut Shown, direction: Vec3, is_seen: bool) {
+    let camera = beside(direction, 0.04);
+    shown.app.insert_resource(camera);
+    let light = light(&shown.picture());
+    let at = seen(&camera, camera.place + direction);
+    let brightest = light.iter().max_by(|one, other| one.1.total_cmp(&other.1));
+    let brightest = brightest.unwrap();
+    let faintest = light.iter().map(|(_, light)| *light).fold(1.0, f32::min);
+    if is_seen {
+        assert!(brightest.0.distance(at) < 1.5, "{brightest:?} {at}");
+        assert!(brightest.1 > faintest + 0.05, "{brightest:?} {faintest}");
+    } else {
+        assert!(brightest.1 < faintest + 0.05, "{brightest:?} {faintest}");
+    }
+}
+
+/// A star goes out where the moon is, on its dark side too, and the dark side is a little brighter than
+/// the sky. It goes out behind a thing of the world as well.
+pub fn hidden(shown: &mut Shown) {
+    let before = *shown.app.world().resource::<CameraState>();
+    shown.sky_at(0, civil(2281, 10, 19, 19.0));
+    let night = shown.take_sky();
+    let moon = night.moon;
+    assert!(moon.direction.y > 0.05);
+    // Half a radius from the middle, away from the sun.
+    let to_sun = moon.to_sun - moon.direction * moon.direction.dot(moon.to_sun);
+    let aside = to_sun.normalize() * moon.radius;
+    let star = |radii: f32| StarState {
+        direction: (moon.direction + aside * radii).normalize(),
+        magnitude: 0.0,
+        colour: Vec3::ONE,
+    };
+    let camera = CameraState {
+        place: Vec3::Y * 500.0,
+        rotation: Transform::default()
+            .looking_to(moon.direction, Vec3::Y)
+            .rotation,
+        field_of_view: 0.02,
+    };
+    shown.app.insert_resource(camera);
+    let mut show = |planet: StarState| {
+        let mut planets = night.planets.map(|_| star(-1000.0));
+        planets[0] = planet;
+        let sky = SkyState {
+            planets,
+            ..SkyState::clone(&night)
+        };
+        shown.app.insert_resource(Sky(Some(Arc::new(sky))));
+        light(&shown.picture())
+    };
+    let near = |light: &[(Vec2, f32)], radii: f32| {
+        let at = seen(&camera, camera.place + star(radii).direction);
+        let near = light.iter().filter(|(place, _)| place.distance(at) < 3.0);
+        near.map(|(_, light)| *light).fold(0.0, f32::max)
+    };
+    let behind = show(star(-0.5));
+    let next_to_it = show(star(-1.5));
+    assert!(near(&next_to_it, -1.5) > 0.3);
+    assert!(near(&behind, -0.5) < 0.1);
+    // Without a star in either place, the dark side is brighter than the air.
+    assert!(near(&behind, -0.5) > near(&behind, -1.5) + 0.002);
+    // The same star, with the blue post in front of it and with nothing.
+    let star = star(-1.5).direction;
+    let mut in_the_middle = |place: Vec3| {
+        let camera = CameraState {
+            place,
+            rotation: Transform::default().looking_to(star, Vec3::Y).rotation,
+            field_of_view: 0.2,
+        };
+        shown.app.insert_resource(camera);
+        let light = light(&shown.picture());
+        let at = seen(&camera, place + star);
+        let near = light.iter().filter(|(place, _)| place.distance(at) < 3.0);
+        near.map(|(_, light)| *light).fold(0.0, f32::max)
+    };
+    assert!(in_the_middle(Vec3::Y * 500.0) > 0.3);
+    assert!(in_the_middle(POST.1 - star * 3.0) < 0.1);
+    shown.app.insert_resource(Sky(None));
+    shown.app.insert_resource(before);
+}
+
+/// A row of NASA's table of the moon in 2021: the hours since the year began, the lit part in percent, the
+/// diameter in seconds of arc, the place on the moon under the earth and that under the sun (east and
+/// north, in degrees), and how far the north pole of the moon leans to the east.
+struct Row(f64, f32, f32, [f32; 2], [f32; 2], f32);
+
+/// One hour of each month, from `mooninfo_2021.json` of the page "Moon Phase and Libration, 2021" of
+/// NASA's Scientific Visualization Studio (<https://svs.gsfc.nasa.gov/4874>).
+const NASA: [Row; 12] = [
+    Row(
+        390.0,
+        17.82,
+        1822.8,
+        [4.962, 6.738],
+        [135.213, -0.994],
+        336.851,
+    ),
+    Row(
+        1164.0,
+        38.16,
+        1771.9,
+        [-0.691, 3.37],
+        [102.942, -1.495],
+        344.772,
+    ),
+    Row(
+        1962.0,
+        70.85,
+        1848.0,
+        [-7.276, -4.587],
+        [58.118, -1.48],
+        12.784,
+    ),
+    Row(
+        2772.0,
+        99.26,
+        1998.4,
+        [-2.419, -4.693],
+        [6.686, -0.914],
+        19.856,
+    ),
+    Row(
+        3438.0,
+        92.62,
+        1988.4,
+        [-3.477, -4.296],
+        [27.814, -0.226],
+        18.884,
+    ),
+    Row(
+        3726.0,
+        22.65,
+        1780.4,
+        [4.754, 5.44],
+        [-118.595, 0.141],
+        338.693,
+    ),
+    Row(
+        5010.0,
+        76.22,
+        1828.4,
+        [5.883, 6.005],
+        [-52.454, 1.345],
+        337.311,
+    ),
+    Row(
+        5160.0,
+        19.64,
+        1779.6,
+        [-1.465, -1.246],
+        [-128.832, 1.407],
+        356.794,
+    ),
+    Row(
+        6510.0,
+        48.52,
+        1786.5,
+        [-3.857, -3.784],
+        [-95.473, 1.322],
+        4.785,
+    ),
+    Row(
+        7164.0,
+        71.91,
+        1775.1,
+        [-3.692, -3.925],
+        [-67.574, 0.769],
+        4.438,
+    ),
+    Row(
+        7458.0,
+        11.84,
+        1981.3,
+        [3.18, 2.749],
+        [143.044, 0.444],
+        0.648,
+    ),
+    Row(
+        8280.0,
+        59.65,
+        1830.2,
+        [7.534, 5.912],
+        [86.294, -0.524],
+        337.32,
+    ),
+];
+
+pub fn year_of_nasa(shown: &mut Shown) {
+    let before = *shown.app.world().resource::<CameraState>();
+    let map = Map::new();
+    shown.sky_at(0, civil(2021, 1, 1, 0.0));
+    let any = shown.take_sky();
+    let new_year = Moment::new(civil(2021, 1, 1, 0.0), 0.0);
+    for row in NASA {
+        let moon = Moon::from_earths_centre(new_year.later(row.0 / 24.0));
+        let sky = moon::alone(&moon, &any);
+        let camera = moon::camera(0.0105);
+        shown.app.insert_resource(Sky(Some(Arc::new(sky))));
+        shown.app.insert_resource(camera);
+        let light = light(&shown.picture());
+        let drawn = Disc::new(&light, &camera, row.2);
+        let (part, hour) = (drawn.lit(), row.0);
+        assert!((part - row.1).abs() < 2.0, "{hour}: {part} {}", row.1);
+        let same = drawn.like(&map, &row, [0.0; 3]);
+        assert!(same > 0.96, "{hour}: {same}");
+        // Turned by two degrees more, any way, it looks less like the picture.
+        for number in 0..3 {
+            for other in [-2.0, 2.0] {
+                let mut turned = [0.0; 3];
+                turned[number] = other;
+                let turned_like = drawn.like(&map, &row, turned);
+                assert!(
+                    same > turned_like,
+                    "{hour}, {turned:?}: {same} {turned_like}"
+                );
+            }
+        }
+    }
+    shown.app.insert_resource(Sky(None));
+    shown.app.insert_resource(before);
+}
+
+/// The map of the moon as light, with the middle of 8 times 8 pixels in one.
+struct Map(Vec<f32>);
+
+impl Map {
+    const WIDTH: usize = 256;
+
+    fn new() -> Self {
+        let image = Image::from_buffer(
+            MOON_MAP,
+            ImageType::Extension("jpg"),
+            CompressedImageFormats::NONE,
+            true,
+            ImageSampler::Default,
+            RenderAssetUsages::all(),
+        );
+        let image = image.unwrap();
+        let mut sums = vec![0.0; Self::WIDTH * Self::WIDTH / 2];
+        for (number, pixel) in image.data.unwrap().as_chunks::<4>().0.iter().enumerate() {
+            let [x, y] = [number % 2048 / 8, number / 2048 / 8];
+            // Near enough to what a screen makes of the number.
+            sums[y * Self::WIDTH + x] += (f32::from(pixel[1]) / 255.0).powf(2.2) / 64.0;
+        }
+        Self(sums)
+    }
+
+    /// The colour at a point of the ball.
+    #[allow(clippy::cast_possible_truncation, reason = "it is a pixel")]
+    #[allow(clippy::cast_precision_loss, reason = "the map is small")]
+    #[allow(clippy::cast_sign_loss, reason = "it is not below 0")]
+    fn at(&self, point: Vec3) -> f32 {
+        let width = Self::WIDTH as f32;
+        let x = (0.5 + point.y.atan2(point.x) / std::f32::consts::TAU) * width;
+        let y = (0.5 - point.z.clamp(-1.0, 1.0).asin() / std::f32::consts::PI) * width / 2.0;
+        let x = (x as usize).min(Self::WIDTH - 1);
+        self.0[(y as usize).min(Self::WIDTH / 2 - 1) * Self::WIDTH + x]
+    }
+}
+
+/// The pixels of the moon in the middle of a picture: their place, with the edge at 1, up and to the
+/// right, and their light.
+struct Disc(Vec<(Vec2, f32)>);
+
+impl Disc {
+    #[allow(clippy::cast_precision_loss, reason = "a picture has few pixels")]
+    fn new(light: &[(Vec2, f32)], camera: &CameraState, seconds_of_arc: f32) -> Self {
+        let radius = (seconds_of_arc / 2.0 / 3600.0).to_radians() * pixels_per_radian(camera);
+        let middle = Vec2::new(WIDTH as f32, HEIGHT as f32) / 2.0;
+        let places = light.iter().map(|(place, light)| {
+            let place = (*place - middle) / radius;
+            (Vec2::new(place.x, -place.y), *light)
+        });
+        let (inside, outside): (Vec<_>, Vec<_>) =
+            places.partition(|(place, _)| place.length() < 1.0);
+        let edge = 1.0 + 1.5 / radius;
+        let around = outside.iter().filter(|(place, _)| place.length() > edge);
+        assert_eq!(around.filter(|(_, light)| *light > 0.01).count(), 0);
+        Self(inside)
+    }
+
+    /// The part of it that is lit, in percent.
+    #[allow(clippy::cast_precision_loss, reason = "a picture has few pixels")]
+    fn lit(&self) -> f32 {
+        let lit = self.0.iter().filter(|(_, light)| *light > 0.01);
+        100.0 * lit.count() as f32 / self.0.len() as f32
+    }
+
+    /// How much it looks like the map on a ball that is turned and lit as the row says: 1 is alike, and 0
+    /// is nothing in common. The turn is changed by some degrees: the lean, to the east and to the north.
+    #[allow(clippy::cast_precision_loss, reason = "a picture has few pixels")]
+    fn like(&self, map: &Map, row: &Row, more: [f32; 3]) -> f32 {
+        let point = |east: f32, north: f32| {
+            let (east, north) = (east.to_radians(), north.to_radians());
+            Vec3::new(
+                north.cos() * east.cos(),
+                north.cos() * east.sin(),
+                north.sin(),
+            )
+        };
+        let (lean, sun) = ((row.5 + more[0]).to_radians(), point(row.4[0], row.4[1]));
+        let middle = point(row.3[0] + more[1], row.3[1] + more[2]);
+        let east = Vec3::Z.cross(middle).normalize();
+        let north = middle.cross(east);
+        let pairs = self.0.iter().map(|(place, light)| {
+            // The pole leans to the left, which is the east of the sky.
+            let along = Vec2::from_angle(lean);
+            let (x, y) = (place.dot(along), place.dot(along.perp()));
+            let facing = (1.0 - place.length_squared()).sqrt();
+            let there = middle * facing + east * x + north * y;
+            let height = there.dot(sun).max(0.0);
+            (map.at(there) * height / (height + facing), *light)
+        });
+        let pairs: Vec<(f32, f32)> = pairs.collect();
+        let mean =
+            |of: fn(&(f32, f32)) -> f32| pairs.iter().map(of).sum::<f32>() / pairs.len() as f32;
+        let (one, other) = (mean(|pair| pair.0), mean(|pair| pair.1));
+        let sum = |of: &dyn Fn(f32, f32) -> f32| {
+            pairs
+                .iter()
+                .map(|pair| of(pair.0 - one, pair.1 - other))
+                .sum::<f32>()
+        };
+        sum(&|a, b| a * b) / (sum(&|a, _| a * a) * sum(&|_, b| b * b)).sqrt()
+    }
+}

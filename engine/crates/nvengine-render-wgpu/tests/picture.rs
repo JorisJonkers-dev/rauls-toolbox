@@ -16,6 +16,10 @@
 //! A machine without a graphics driver has nothing to draw with. This program then has another test,
 //! whose name says that everything is left out.
 
+#[path = "../examples/first_picture/moon.rs"]
+mod moon;
+#[path = "picture/sky.rs"]
+mod sky;
 #[path = "../examples/first_picture/world.rs"]
 mod world;
 
@@ -53,6 +57,13 @@ fn all_steps() {
     step("a thing that moved is somewhere else", what_moved);
     step("the picture is seen from the camera", another_camera);
     step("a model that is missing is a magenta cube", missing_model);
+    step(
+        "a real sky that is off again leaves nothing",
+        sky::off_again,
+    );
+    step("the sun, the moon and a star are in place", sky::bodies);
+    step("the moon hides what is behind it", sky::hidden);
+    step("the moon of 2021 is that of NASA", sky::year_of_nasa);
     step("another backend leaves nothing", another_backend);
 }
 
