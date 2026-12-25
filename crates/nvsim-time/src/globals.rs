@@ -10,8 +10,9 @@ use crate::{Clock, TimeEvent};
 /// A global of the game that shows a part of the clock. `[documented]`, claims C1 and C2 of
 /// `specs/world/time-and-cell-reset.md`.
 ///
-/// The clock is the state and the globals follow it. Whoever joins the domains sets the globals after every tick to
-/// [`TimeGlobal::of`], and hands what a script wrote into one to [`TimeGlobal::set`].
+/// The clock is the state and the globals follow it. Whoever joins the domains finds them with
+/// [`shown`](crate::forms::global::shown), sets them in every tick to [`TimeGlobal::of`], and hands what a script wrote
+/// into one to [`TimeGlobal::set`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TimeGlobal {
     /// The hour of the day, with its fraction.
@@ -50,6 +51,12 @@ impl TimeGlobal {
             Self::DaysPassed => "GameDaysPassed",
             Self::Scale => "TimeScale",
         }
+    }
+
+    /// The one with this name. A name of a plugin can be written with capitals or without: a choice of this engine.
+    pub(crate) fn called(name: &str) -> Option<Self> {
+        let mut all = Self::ALL.into_iter();
+        all.find(|global| global.name().eq_ignore_ascii_case(name))
     }
 
     /// What it shows of this clock.

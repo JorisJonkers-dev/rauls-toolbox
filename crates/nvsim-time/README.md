@@ -12,6 +12,7 @@ Role: `domain`. No file, no clock of the machine, no process. The rules are in [
 | `src/stores/clock.rs` | The clock in play, with `pass`, `set_hour` and `set_scale` |
 | `src/stores/cells.rs` | The cells that somebody was in, with `enter_cell`, `leave_cell` and `expire_cell` |
 | `src/forms/cell.rs` | What a cell and its encounter zone say about the reset |
+| `src/forms/global.rs` | Which globals of the plugins show the time, and the clock with which a game starts |
 | `src/globals.rs` | `TimeGlobal`: which global of the game shows what |
 | `src/commands/`, `src/events/`, `src/rows/` | One file for each command, event and kind of row |
 | `src/section.rs` | The section `time` of a save |
@@ -35,9 +36,9 @@ A cell expires 72 whole hours after the last player has left it (C7, C8), or whe
 
 ## The globals of the game
 
-A script reads the time from globals such as `GameHour`. The clock is the state, and the globals follow it: whoever joins the domains sets each global after every tick to `TimeGlobal::of`, and hands what a script wrote into one to `TimeGlobal::set`. The hour and the scale can be written. The day, the month, the year and the days passed cannot, because no page says what the game does then.
+A script reads the time from globals such as `GameHour`. The clock is the state, and the globals follow it. This crate knows which globals those are, by their names (`forms::global::shown`), and [`nvsim-game`](../nvsim-game/README.md) keeps the two the same: at the end of every tick it hands what somebody wrote into such a global to `TimeGlobal::set`, and then sets each of them to `TimeGlobal::of`. The hour and the scale can be written. The day, the month, the year and the days passed cannot, because no page says what the game does then, so they show the clock again after the tick.
 
-Two things are missing until the globals are joined: a game starts at the first hour of 13 October 2281 and not at the hour that its plugins name, and a script does not see the clock.
+A new game starts at the hour and with the time scale that these globals have in the plugins, and always on 13 October 2281. Plugins that begin in another year are not followed yet.
 
 ## What is a guess
 

@@ -6,6 +6,7 @@ use nvdata_resolve::FormId;
 use nvsim_core::{Change, Refusal, Start, Store, StoreKey, Stores};
 
 use crate::events::{jumped, scaled};
+use crate::forms::global::first_clock;
 use crate::{Clock, Moment, Scale, TimeEvent};
 
 /// The clock. It belongs to no form, so the store has one value, under [`HOME`].
@@ -16,10 +17,10 @@ pub const HOME: FormId = FormId::MAX;
 
 /// Adds the store of this file. The build calls it.
 ///
-/// A game starts at the first hour of its first day. `[hypothesis]`: the globals of the plugins say at which hour a game
-/// starts, and this domain does not see them yet.
+/// A game starts on its first day, at the hour that the globals of its plugins name.
 pub fn register(start: &mut Start<'_>) {
-    start.store(CLOCK, [(HOME, Clock::default())]);
+    let clock = first_clock(start.forms());
+    start.store(CLOCK, [(HOME, clock)]);
 }
 
 /// The clock, as a system or a function in a tick sees it.
