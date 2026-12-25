@@ -7,6 +7,9 @@ mod stats;
 
 pub use runtime::system_memory;
 
+// The media adapter opens the archives of the games: with the checks, not with `ba2` itself.
+pub use nvdata_bsa::installer_archive;
+
 pub use archive::*;
 pub use install::*;
 pub use runtime::*;

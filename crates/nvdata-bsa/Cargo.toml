@@ -14,6 +14,7 @@ parser = true
 edge = [
     "src/file.rs",
     "src/installer_archive/builder.rs",
+    "src/installer_archive/open.rs",
     "src/installer_archive/sizes.rs",
     "src/installer_archive/streaming_builder.rs",
     "src/lod_extract.rs",

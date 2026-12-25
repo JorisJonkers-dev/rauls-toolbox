@@ -14,13 +14,11 @@ description = "Drivers of the process components (TTW through ttwright, LOD thro
 role = "seeded"
 
 [dependencies]
-ba2.workspace = true
 flate2 = { workspace = true, features = ["rust_backend"] }
 jsonschema.workspace = true
 lodwright-api = { path = "../lodwright-api" }
 lodwright-contract = { path = "../lodwright-contract" }
 lodwright-core = { path = "../lodwright-core" }
-lz4_flex.workspace = true
 nvdata-bsa = { path = "../nvdata-bsa" }
 nvbase-jobs = { path = "../nvbase-jobs" }
 nvdiag-log = { path = "../nvdiag-log" }

@@ -53,21 +53,6 @@ pub fn get_bsa_file_sizes(bsa_path: &Path, file_paths: &[&str]) -> Result<HashMa
     Ok(sizes)
 }
 
-/// One file of an archive, read with the reader of this crate: the fallback of the installer for an archive that
-/// `ba2` refuses (a small dummy archive that mods ship is one). `None` when this reader refuses the archive too, has
-/// no such file, or the file is larger than `cap` bytes.
-#[must_use]
-pub fn extract_file_with_directory_reader(
-    bsa_path: &Path,
-    file_path: &str,
-    cap: u64,
-) -> Option<Vec<u8>> {
-    let mut file = std::io::BufReader::new(std::fs::File::open(bsa_path).ok()?);
-    let archive = crate::lod_reader::Archive::open(&mut file).ok()?;
-    let entry = archive.find(file_path)?;
-    archive.extract(&mut file, entry, cap).ok()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

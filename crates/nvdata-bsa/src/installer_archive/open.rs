@@ -1,13 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Opens a package or a game archive with `ba2`, after a check of the sizes that `ba2` trusts.
+//! The one way to open an archive with `ba2`, and to unpack a file of it: with a check of the sizes that `ba2` trusts.
 //!
 //! In front of the data of a file an archive may store its name (one length byte and the text) and its unpacked
 //! length (4 bytes), and the size in the file table counts both. `ba2` 3.0.1 takes them off that size without looking
 //! whether they fit. On a damaged table it panics, or, in a build without overflow checks, reads a file of an archive
 //! on disk as empty and says nothing. So the table is walked here first, in the order in which `ba2` walks it.
+//!
+//! `ba2` also sets memory aside for the unpacked length that a file states, which is any number up to 4 GB.
+//! [`unpack`] refuses a length that the stored bytes cannot unpack to.
+//!
+//! # Known limit
+//!
+//! The check and the read are two passes over the file. A program that changes the file between them gets past the
+//! check. A copy in memory would close that gap, but an archive can be larger than the memory of the machine.
 
 use anyhow::{Context, Result, bail, ensure};
-use ba2::tes4::{Archive, ArchiveOptions};
+use ba2::tes4::{Archive, ArchiveOptions, File as ArchivedFile, FileCompressionOptions};
 use ba2::{Borrowed, Reader};
 use std::fs::File;
 use std::io::{BufReader, Cursor, ErrorKind, Read, Seek, SeekFrom};
@@ -27,12 +35,16 @@ const COMPRESSION_FLIPPED: u32 = 1 << 30;
 const SIZE_MASK: u32 = (1 << 30) - 1;
 /// The bits of a file offset that hold the offset.
 const OFFSET_MASK: u32 = (1 << 31) - 1;
+/// The most bytes that one stored byte unpacks to. Versions 103 and 104 store zlib data, and that format cannot do
+/// better than 1032 to 1 (<https://zlib.net/zlib_tech.html>, "Maximum Compression Factor"). Version 105 stores LZ4
+/// frames, which stay under 256 to 1: a byte of a match length counts for at most 255 bytes.
+const MOST_PER_STORED_BYTE: usize = 1032;
 
 /// Open the archive at `path`.
 ///
 /// # Errors
 /// When the file cannot be read, is not an archive, or is damaged.
-pub(super) fn open_file(path: &Path) -> Result<(Archive<'static>, ArchiveOptions)> {
+pub fn open_file(path: &Path) -> Result<(Archive<'static>, ArchiveOptions)> {
     let file = File::open(path)?;
     let is_archive = check_table(&mut BufReader::new(&file))?;
     explain(Archive::read(&file), is_archive)
@@ -42,9 +54,33 @@ pub(super) fn open_file(path: &Path) -> Result<(Archive<'static>, ArchiveOptions
 ///
 /// # Errors
 /// When the bytes are not an archive, or a damaged one.
-pub(super) fn open_bytes(bytes: &[u8]) -> Result<(Archive<'_>, ArchiveOptions)> {
+pub fn open_bytes(bytes: &[u8]) -> Result<(Archive<'_>, ArchiveOptions)> {
     let is_archive = check_table(&mut Cursor::new(bytes))?;
     explain(Archive::read(Borrowed(bytes)), is_archive)
+}
+
+/// The bytes of a file of an open archive, unpacked when it is stored compressed. `compression` comes from the options
+/// that the archive was opened with.
+///
+/// # Errors
+/// When the file states an unpacked size that its stored bytes cannot unpack to (no memory is set aside for it), or
+/// does not unpack to the size it states.
+pub fn unpack(file: &ArchivedFile<'_>, compression: &FileCompressionOptions) -> Result<Vec<u8>> {
+    let stored = file.as_bytes();
+    let Some(stated) = file.decompressed_len() else {
+        return Ok(stored.to_vec());
+    };
+    let most = stored.len().saturating_mul(MOST_PER_STORED_BYTE);
+    ensure!(
+        stated <= most,
+        "the file is damaged: it states an unpacked size of {stated} bytes, and its {} stored bytes unpack to at most \
+         {most}",
+        stored.len()
+    );
+    let mut unpacked = Vec::new();
+    file.decompress_into(&mut unpacked, compression)
+        .context("the file is damaged: its data does not unpack to the size it states")?;
+    Ok(unpacked)
 }
 
 /// Say that the file is damaged when `ba2` refuses something that has the header of an archive.
@@ -226,6 +262,100 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn data_that_lies_past_the_end_of_the_archive_is_refused() {
+        let whole = archive(104, NAMES, 3, b"abc");
+        assert_eq!(read(&whole), Ok(b"abc".to_vec()));
+        let offset_at = whole.len() - 3 - 2 - 4;
+        let mut damaged = whole.clone();
+        damaged[offset_at..offset_at + 4].copy_from_slice(&0x7F00_0000_u32.to_le_bytes());
+        let too_long = archive(104, NAMES, 4, b"abc");
+        let dir = nvdata_testkit::TempDir::new("open-past-the-end");
+        for bytes in [damaged, too_long] {
+            assert!(open_bytes(&bytes).is_err());
+            nvdata_testkit::write_file(dir.path(), "a.bsa", &bytes);
+            assert!(open_file(&dir.path().join("a.bsa")).is_err());
+        }
+    }
+
+    /// What [`unpack`] gives for the one file, or the whole error on one line.
+    fn unpacked(bytes: &[u8]) -> Result<Vec<u8>, String> {
+        let (archive, options) = open_bytes(bytes).unwrap();
+        let (_, folder) = archive.iter().next().unwrap();
+        let (_, file) = folder.iter().next().unwrap();
+        unpack(file, &(&options).into()).map_err(|error| format!("{error:#}"))
+    }
+
+    /// An archive whose one file is the zlib stream `stored` and states that it unpacks to `stated` bytes.
+    fn compressed(stated: u32, stored: &[u8]) -> Vec<u8> {
+        let data = [&stated.to_le_bytes(), stored].concat();
+        archive(
+            104,
+            NAMES | COMPRESSED,
+            u32::try_from(data.len()).unwrap(),
+            &data,
+        )
+    }
+
+    #[test]
+    fn a_file_that_packs_as_well_as_zlib_can_is_unpacked() {
+        // Zeros pack best. This much of them comes close to the limit, which must not refuse a healthy file.
+        let zeros = vec![0; 8_000_000];
+        let stored = miniz_oxide::deflate::compress_to_vec_zlib(&zeros, 9);
+        assert!(stored.len() * 1000 < zeros.len(), "{}", stored.len());
+        // Not `assert_eq!`: it would print 8 MB.
+        assert!(unpacked(&compressed(8_000_000, &stored)).is_ok_and(|bytes| bytes == zeros));
+        assert_eq!(unpacked(&archive(104, NAMES, 2, b"ab")), Ok(b"ab".to_vec()));
+    }
+
+    #[test]
+    fn an_unpacked_size_that_the_stored_bytes_cannot_hold_is_damage() {
+        let stored = miniz_oxide::deflate::compress_to_vec_zlib(b"data", 9);
+        let most = u32::try_from(stored.len()).unwrap() * 1032;
+        assert_eq!(unpacked(&compressed(4, &stored)), Ok(b"data".to_vec()));
+        for stated in [most + 1, u32::MAX] {
+            assert_eq!(
+                unpacked(&compressed(stated, &stored)).unwrap_err(),
+                format!(
+                    "the file is damaged: it states an unpacked size of {stated} bytes, and its {} stored bytes unpack \
+                     to at most {most}",
+                    stored.len()
+                )
+            );
+        }
+        // Under the limit the size is only wrong, and `ba2` finds that when it has unpacked the file.
+        for stated in [3, 5, most] {
+            let error = unpacked(&compressed(stated, &stored)).unwrap_err();
+            assert!(
+                error.starts_with(
+                    "the file is damaged: its data does not unpack to the size it states"
+                ),
+                "{error}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_file_with_no_stored_bytes_or_with_other_bytes_does_not_unpack() {
+        for stored in [&b""[..], b"no zlib stream"] {
+            let error = unpacked(&compressed(9, stored)).unwrap_err();
+            assert!(error.starts_with("the file is damaged"), "{error}");
+        }
+    }
+
+    #[test]
+    fn an_archive_on_disk_is_checked_like_one_in_memory() {
+        let dir = nvdata_testkit::TempDir::new("open-archive");
+        let whole = archive(104, NAMES, 4, b"data");
+        let damaged = archive(104, NAMES | COMPRESSED, 3, b"data");
+        nvdata_testkit::write_file(dir.path(), "whole.bsa", &whole);
+        nvdata_testkit::write_file(dir.path(), "damaged.bsa", &damaged);
+        assert!(open_file(&dir.path().join("whole.bsa")).is_ok());
+        let error = open_file(&dir.path().join("damaged.bsa")).err().unwrap();
+        assert!(error.to_string().contains("size of 3 bytes"), "{error}");
+        assert!(open_file(&dir.path().join("none.bsa")).is_err());
     }
 
     #[test]

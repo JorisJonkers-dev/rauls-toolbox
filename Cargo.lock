@@ -1120,19 +1120,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "indicatif"
-version = "0.18.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9433806cd6b4ec1aba79c021c7e4c58fb4c3b9977c085062e611ac929998fb0c"
-dependencies = [
- "console",
- "portable-atomic",
- "unicode-width",
- "unit-prefix",
- "web-time",
-]
-
-[[package]]
 name = "insta"
 version = "1.49.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3223,14 +3210,12 @@ dependencies = [
 name = "raul-drivers"
 version = "0.0.0"
 dependencies = [
- "ba2",
  "flate2",
  "jsonschema",
  "lodwright-api",
  "lodwright-contract",
  "lodwright-core",
  "lodwright-testkit",
- "lz4_flex",
  "nvbase-jobs",
  "nvdata-bsa",
  "nvdata-testkit",
@@ -4465,9 +4450,8 @@ dependencies = [
  "ba2",
  "cc",
  "dirs",
+ "fs4",
  "hex",
- "indicatif",
- "libc",
  "lz4_flex",
  "md-5",
  "nvbase-files",
@@ -4536,15 +4520,12 @@ dependencies = [
  "dirs",
  "ffmpeg-next",
  "hound",
- "indicatif",
- "libc",
  "mp3lame-encoder",
  "oxidelta",
  "rayon",
  "rubato",
  "serde_json",
  "symphonia",
- "sysinfo",
  "time",
  "tracing",
  "tracing-appender",
@@ -4552,7 +4533,6 @@ dependencies = [
  "ttwright-api",
  "ttwright-contract",
  "ttwright-core",
- "ttwright-store",
  "ttwright-testkit",
  "vorbis_rs",
  "workspace-hack",
@@ -4635,12 +4615,6 @@ name = "unicode-width"
 version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ca718471876992059f251e33aafc334346ada08042b7661dd1fe313a9bced557"
-
-[[package]]
-name = "unit-prefix"
-version = "0.5.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "81e544489bf3d8ef66c953931f56617f423cd4b5494be343d9b9d3dda037b9a3"
 
 [[package]]
 name = "utf8parse"
@@ -4783,16 +4757,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3b1f9c3798725016c6ee5f2f57869ec0831e8bbc0ab0310a86e787e97f41389e"
 dependencies = [
  "unicode-ident",
-]
-
-[[package]]
-name = "web-time"
-version = "1.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5a6580f308b1fad9207618087a65c04e7a10bc77e02c8e84e9b00dd4b12fa0bb"
-dependencies = [
- "js-sys",
- "wasm-bindgen",
 ]
 
 [[package]]

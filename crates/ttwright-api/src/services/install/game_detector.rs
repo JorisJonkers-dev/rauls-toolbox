@@ -84,11 +84,16 @@ pub struct GameDetection {
 }
 
 impl GameDetection {
+    /// Look for the games in the places below the home folder where the stores put them.
     pub fn detect() -> Self {
+        dirs::home_dir().map_or_else(Self::default, |home| Self::detect_below(&home))
+    }
+
+    fn detect_below(home: &Path) -> Self {
         let mut candidates = Vec::new();
-        candidates.extend(detect_steam_games());
-        candidates.extend(detect_heroic_games());
-        candidates.extend(detect_common_game_dirs());
+        candidates.extend(detect_steam_games(home));
+        candidates.extend(detect_heroic_games(home));
+        candidates.extend(detect_common_game_dirs(home));
 
         let mut seen = HashSet::new();
         candidates.retain(|game| {
@@ -112,21 +117,28 @@ impl GameDetection {
 }
 
 pub fn validate_game_path(kind: GameKind, path: &Path) -> bool {
-    path.is_dir()
-        && kind
-            .required_files()
-            .iter()
-            .all(|relative| path_has_case_insensitive(path, relative))
+    path.is_dir() && missing_game_files(kind, path).is_empty()
+}
+
+/// The files that a copy of the game always has and the folder `path` does not, whatever the case of their names. This
+/// does not say that the files are whole: only the checks of a package compare what is in them.
+#[must_use]
+pub fn missing_game_files(kind: GameKind, path: &Path) -> Vec<&'static str> {
+    kind.required_files()
+        .iter()
+        .copied()
+        .filter(|relative| !path_has_case_insensitive(path, relative))
+        .collect()
 }
 
 fn best_candidate(candidates: &[DetectedGame], kind: GameKind) -> Option<DetectedGame> {
     candidates.iter().find(|game| game.kind == kind).cloned()
 }
 
-fn detect_steam_games() -> Vec<DetectedGame> {
+fn detect_steam_games(home: &Path) -> Vec<DetectedGame> {
     let mut detected = Vec::new();
 
-    for steam_root in steam_roots() {
+    for steam_root in steam_roots(home) {
         for library in steam_libraries(&steam_root) {
             let steamapps = library.join("steamapps");
             if !steamapps.is_dir() {
@@ -166,11 +178,8 @@ fn detect_steam_games() -> Vec<DetectedGame> {
     detected
 }
 
-fn detect_heroic_games() -> Vec<DetectedGame> {
+fn detect_heroic_games(home: &Path) -> Vec<DetectedGame> {
     let mut detected = Vec::new();
-    let Some(home) = dirs::home_dir() else {
-        return detected;
-    };
 
     for heroic_root in [
         home.join(".config/heroic"),
@@ -183,11 +192,8 @@ fn detect_heroic_games() -> Vec<DetectedGame> {
     detected
 }
 
-fn detect_common_game_dirs() -> Vec<DetectedGame> {
+fn detect_common_game_dirs(home: &Path) -> Vec<DetectedGame> {
     let mut detected = Vec::new();
-    let Some(home) = dirs::home_dir() else {
-        return detected;
-    };
 
     let roots = [
         home.join("Games"),
@@ -288,11 +294,7 @@ fn detect_heroic_epic(heroic_root: &Path, detected: &mut Vec<DetectedGame>) {
     }
 }
 
-fn steam_roots() -> Vec<PathBuf> {
-    let Some(home) = dirs::home_dir() else {
-        return Vec::new();
-    };
-
+fn steam_roots(home: &Path) -> Vec<PathBuf> {
     [
         ".local/share/Steam",
         ".steam/debian-installation",
@@ -325,22 +327,25 @@ fn steam_libraries(steam_root: &Path) -> Vec<PathBuf> {
     libraries
 }
 
+/// The library folders a `libraryfolders.vdf` names: one `path` for each library.
 fn parse_library_folders(vdf: &str) -> Vec<PathBuf> {
-    parse_vdf_pairs(vdf)
-        .into_iter()
-        .filter_map(|(key, value)| (key == "path").then(|| PathBuf::from(unescape_vdf(&value))))
+    vdf_pairs(vdf)
+        .filter_map(|(key, value)| (key == "path").then(|| PathBuf::from(value)))
         .collect()
 }
 
 fn parse_vdf_pairs(vdf: &str) -> HashMap<String, String> {
-    let mut pairs = HashMap::new();
-    for line in vdf.lines() {
-        let values = quoted_values(line);
-        if values.len() >= 2 {
-            pairs.insert(values[0].to_ascii_lowercase(), unescape_vdf(&values[1]));
-        }
-    }
-    pairs
+    vdf_pairs(vdf).collect()
+}
+
+/// The lines of a file of Steam that hold a name and a value, in the order of the file. A name can come back: every
+/// library has a `path`.
+fn vdf_pairs(vdf: &str) -> impl Iterator<Item = (String, String)> {
+    vdf.lines().filter_map(|line| {
+        let mut values = quoted_values(line).into_iter();
+        let name = values.next()?.to_ascii_lowercase();
+        Some((name, values.next()?))
+    })
 }
 
 fn quoted_values(line: &str) -> Vec<String> {
@@ -369,10 +374,6 @@ fn quoted_values(line: &str) -> Vec<String> {
     }
 
     values
-}
-
-fn unescape_vdf(value: &str) -> String {
-    value.replace("\\\\", "\\")
 }
 
 fn read_json(path: &Path) -> Result<Value> {
@@ -451,7 +452,147 @@ fn canonical_or_clone(path: &Path) -> PathBuf {
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_library_folders, parse_vdf_pairs, quoted_values};
+    use super::*;
+    use std::fmt::Write as _;
+    use ttwright_testkit::{TempDir, write};
+
+    /// Make a folder that passes for a copy of `kind`, with its file names in lower case.
+    fn game(kind: GameKind, at: &Path) {
+        for file in kind.required_files() {
+            write(&at.join(file.to_lowercase()), b"synthetic");
+        }
+    }
+
+    fn found(game: Option<&DetectedGame>) -> Option<(&Path, &str)> {
+        game.map(|g| (g.path.as_path(), g.source.as_str()))
+    }
+
+    #[test]
+    fn a_game_is_found_in_every_library_that_steam_lists() {
+        let home = TempDir::new("detect-steam");
+        let steam = home.join(".local/share/Steam/steamapps");
+        let libraries = ["one", "two", "three"].map(|name| home.join(name));
+        // In JSON a string is escaped as in this file, which matters for the folders of Windows.
+        let mut listed = String::new();
+        for (at, path) in libraries.iter().enumerate() {
+            let path = Value::from(path.to_str().unwrap());
+            let _ = writeln!(listed, "\"{at}\"\n{{\n\"path\" {path}\n}}");
+        }
+        write(&steam.join("libraryfolders.vdf"), listed.as_bytes());
+        for (library, id, folder, kind) in [
+            (&libraries[0], "22300", "Fallout 3", GameKind::Fallout3),
+            (
+                &libraries[1],
+                "22380",
+                "Fallout New Vegas",
+                GameKind::FalloutNewVegas,
+            ),
+            (&libraries[2], "22330", "Oblivion", GameKind::Oblivion),
+        ] {
+            game(kind, &library.join("steamapps/common").join(folder));
+            write(
+                &library.join(format!("steamapps/appmanifest_{id}.acf")),
+                format!("\"appid\" \"{id}\"\n\"installdir\" \"{folder}\"\n").as_bytes(),
+            );
+        }
+        let games = GameDetection::detect_below(home.path());
+        assert_eq!(games.detected_count(), 3);
+        let place = libraries[0]
+            .join("steamapps")
+            .join("common")
+            .join("Fallout 3");
+        assert_eq!(
+            found(games.fallout3.as_ref()),
+            Some((place.as_path(), "Steam"))
+        );
+        let place = libraries[1]
+            .join("steamapps")
+            .join("common")
+            .join("Fallout New Vegas");
+        assert_eq!(
+            found(games.falloutnv.as_ref()),
+            Some((place.as_path(), "Steam"))
+        );
+        let place = libraries[2]
+            .join("steamapps")
+            .join("common")
+            .join("Oblivion");
+        assert_eq!(
+            found(games.oblivion.as_ref()),
+            Some((place.as_path(), "Steam"))
+        );
+    }
+
+    #[test]
+    fn a_folder_that_lacks_a_file_of_the_game_is_not_a_copy_of_it() {
+        let home = TempDir::new("detect-partial");
+        let folder = home.join("Games/Fallout 3");
+        game(GameKind::Fallout3, &folder);
+        assert!(validate_game_path(GameKind::Fallout3, &folder));
+        assert!(!validate_game_path(GameKind::FalloutNewVegas, &folder));
+        let games = GameDetection::detect_below(home.path());
+        assert_eq!(
+            found(games.fallout3.as_ref()),
+            Some((folder.as_path(), "Common game folder"))
+        );
+        std::fs::remove_file(folder.join("data/fallout - voices.bsa")).unwrap();
+        assert!(!validate_game_path(GameKind::Fallout3, &folder));
+        assert_eq!(missing_game_files(GameKind::Fallout3, &folder).len(), 1);
+        assert_eq!(GameDetection::detect_below(home.path()).detected_count(), 0);
+    }
+
+    #[test]
+    fn the_games_of_heroic_are_read_from_its_lists_for_gog_and_epic() {
+        let home = TempDir::new("detect-heroic");
+        let gog = home.join("elsewhere/new vegas");
+        let epic = home.join("elsewhere/fallout 3");
+        game(GameKind::FalloutNewVegas, &gog);
+        game(GameKind::Fallout3, &epic);
+        let heroic = home.join(".config/heroic");
+        write(
+            &heroic.join("gog_store/installed.json"),
+            serde_json::json!({"installed": [
+                {"title": "Fallout New Vegas", "install_path": gog},
+                {"title": "Another game", "install_path": home.join("elsewhere/other")},
+                {"title": "Fallout 3"},
+            ]})
+            .to_string()
+            .as_bytes(),
+        );
+        write(
+            &heroic.join("legendaryConfig/legendary/installed.json"),
+            serde_json::json!({"x": {"title": "Fallout 3", "install_path": epic}})
+                .to_string()
+                .as_bytes(),
+        );
+        let games = GameDetection::detect_below(home.path());
+        assert_eq!(
+            found(games.falloutnv.as_ref()),
+            Some((gog.as_path(), "Heroic (GOG)"))
+        );
+        assert_eq!(
+            found(games.fallout3.as_ref()),
+            Some((epic.as_path(), "Heroic (Epic)"))
+        );
+        assert!(games.oblivion.is_none());
+    }
+
+    #[test]
+    fn a_home_without_games_and_with_damaged_lists_finds_nothing() {
+        let home = TempDir::new("detect-nothing");
+        assert_eq!(GameDetection::detect_below(home.path()).detected_count(), 0);
+        for file in [
+            "gog_store/installed.json",
+            "store_cache/legendary_library.json",
+        ] {
+            write(&home.join(".config/heroic").join(file), b"[{");
+        }
+        write(
+            &home.join(".steam/steam/steamapps/appmanifest_1.acf"),
+            b"\"appid\"",
+        );
+        assert_eq!(GameDetection::detect_below(home.path()).detected_count(), 0);
+    }
 
     #[test]
     fn parses_appmanifest_pairs() {
@@ -479,11 +620,18 @@ mod tests {
                 {
                     "path" "/mnt/games/SteamLibrary"
                 }
+                "1"
+                {
+                    "path" "D:\\Steam"
+                }
             }
             "#,
         );
 
-        assert_eq!(libraries[0].to_string_lossy(), "/mnt/games/SteamLibrary");
+        assert_eq!(
+            libraries,
+            [Path::new("/mnt/games/SteamLibrary"), Path::new(r"D:\Steam")]
+        );
     }
 
     #[test]

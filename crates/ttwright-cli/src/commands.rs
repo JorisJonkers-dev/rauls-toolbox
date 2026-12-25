@@ -5,8 +5,9 @@
 use anyhow::{Result, bail};
 use std::path::Path;
 use ttwright_api::{
-    app::{LocationBindings, find_manifest, inspect_manifest},
-    services::{DetectedGame, GameDetection, ManifestLoader, MpiExtractor},
+    app::{CancelToken, LocationBindings, inspect_manifest},
+    package::{extract, load_manifest},
+    services::{DetectedGame, GameDetection, GameKind, ManifestLoader, validate_game_path},
 };
 use ttwright_contract::{ErrorCode, VersionSupport, ttw_version_support};
 use ttwright_media::{Logger, Media};
@@ -14,26 +15,7 @@ use ttwright_media::{Logger, Media};
 pub(crate) fn run_extract(mpi_path: &Path, output: &Path) -> Result<()> {
     println!("=== TTW MPI Extractor ===\n");
 
-    if !MpiExtractor::is_mpi_file(mpi_path) {
-        if let Some(message) = MpiExtractor::not_a_package_message(mpi_path) {
-            bail!("{message}");
-        }
-        bail!("Not an MPI file: {}", mpi_path.display());
-    }
-
-    // Extract to output directory
-    let extracted = MpiExtractor::extract_to_temp(mpi_path)?;
-
-    // Move to desired location
-    if output.exists() {
-        bail!("Output directory already exists: {}", output.display());
-    }
-
-    if std::fs::rename(&extracted, output).is_err() {
-        // Cross-device move, need to copy
-        copy_dir_recursive(&extracted, output)?;
-        std::fs::remove_dir_all(&extracted)?;
-    }
+    extract(mpi_path, output, &CancelToken::new())?;
 
     println!("\nExtracted to: {}", output.display());
     Ok(())
@@ -43,21 +25,7 @@ pub(crate) fn run_inspect(mpi_path: &Path, verbose: bool, location: &[String]) -
     println!("=== TTW MPI Inspector ===\n");
     let bindings = LocationBindings::parse(location)?;
 
-    // Handle MPI extraction if needed
-    let (mpi_dir, cleanup_needed) = if MpiExtractor::is_mpi_file(mpi_path) {
-        let extracted = MpiExtractor::extract_to_temp(mpi_path)?;
-        (extracted, true)
-    } else if mpi_path.is_dir() {
-        (mpi_path.to_path_buf(), false)
-    } else if let Some(message) = MpiExtractor::not_a_package_message(mpi_path) {
-        bail!("{message}");
-    } else {
-        bail!("Invalid MPI path: {}", mpi_path.display());
-    };
-
-    // Find and load manifest
-    let manifest_path = find_manifest(&mpi_dir)?;
-    let manifest = ManifestLoader::load_from_file(&manifest_path)?;
+    let manifest = load_manifest(mpi_path)?;
 
     // Print package info
     if let Some(pkg) = &manifest.package {
@@ -150,11 +118,6 @@ pub(crate) fn run_inspect(mpi_path: &Path, verbose: bool, location: &[String]) -
         }
     }
 
-    // Cleanup
-    if cleanup_needed {
-        MpiExtractor::cleanup_temp(&mpi_dir)?;
-    }
-
     Ok(())
 }
 
@@ -178,7 +141,7 @@ pub(crate) fn run_verify(
             .and_then(|detected| detected_path(detected.fallout3.as_ref()))
     }) {
         println!("Checking Fallout 3: {}", fo3_path.display());
-        if verify_fo3_install(fo3_path) {
+        if validate_game_path(GameKind::Fallout3, fo3_path) {
             println!("  [OK] Valid Fallout 3 installation");
         } else {
             println!("  [FAIL] Invalid or incomplete Fallout 3 installation");
@@ -192,7 +155,7 @@ pub(crate) fn run_verify(
             .and_then(|detected| detected_path(detected.falloutnv.as_ref()))
     }) {
         println!("Checking Fallout New Vegas: {}", fnv_path.display());
-        if verify_fnv_install(fnv_path) {
+        if validate_game_path(GameKind::FalloutNewVegas, fnv_path) {
             println!("  [OK] Valid Fallout New Vegas installation");
         } else {
             println!("  [FAIL] Invalid or incomplete Fallout New Vegas installation");
@@ -206,7 +169,7 @@ pub(crate) fn run_verify(
             .and_then(|detected| detected_path(detected.oblivion.as_ref()))
     }) {
         println!("Checking Oblivion: {}", oblivion_path.display());
-        if verify_oblivion_install(oblivion_path) {
+        if validate_game_path(GameKind::Oblivion, oblivion_path) {
             println!("  [OK] Valid Oblivion installation");
         } else {
             println!("  [FAIL] Invalid or incomplete Oblivion installation");
@@ -274,92 +237,6 @@ fn print_detected_game(label: &str, game: Option<&DetectedGame>) {
         ),
         None => println!("  [--] {}: not found", label),
     }
-}
-
-fn verify_fo3_install(path: &Path) -> bool {
-    // Check for essential Fallout 3 files
-    let required = [
-        "Data/Fallout3.esm",
-        "Data/Fallout - Meshes.bsa",
-        "Data/Fallout - Textures.bsa",
-        "Data/Fallout - Voices.bsa",
-    ];
-
-    for file in required {
-        let file_path = path.join(file);
-        if !file_path.exists() {
-            // Try lowercase
-            let lower_path = path.join(file.to_lowercase());
-            if !lower_path.exists() {
-                return false;
-            }
-        }
-    }
-
-    true
-}
-
-fn verify_fnv_install(path: &Path) -> bool {
-    // Check for essential FNV files
-    let required = [
-        "Data/FalloutNV.esm",
-        "Data/Fallout - Meshes.bsa",
-        "Data/Fallout - Textures.bsa",
-        "Data/Fallout - Voices1.bsa",
-    ];
-
-    for file in required {
-        let file_path = path.join(file);
-        if !file_path.exists() {
-            // Try lowercase
-            let lower_path = path.join(file.to_lowercase());
-            if !lower_path.exists() {
-                return false;
-            }
-        }
-    }
-
-    true
-}
-
-fn verify_oblivion_install(path: &Path) -> bool {
-    // Check for essential Oblivion files
-    let required = [
-        "Data/Oblivion.esm",
-        "Data/Oblivion - Meshes.bsa",
-        "Data/Oblivion - Textures - Compressed.bsa",
-    ];
-
-    for file in required {
-        let file_path = path.join(file);
-        if !file_path.exists() {
-            // Try lowercase
-            let lower_path = path.join(file.to_lowercase());
-            if !lower_path.exists() {
-                return false;
-            }
-        }
-    }
-
-    true
-}
-
-fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<()> {
-    std::fs::create_dir_all(dst)?;
-
-    for entry in std::fs::read_dir(src)? {
-        let entry = entry?;
-        let path = entry.path();
-        let dest_path = dst.join(entry.file_name());
-
-        if path.is_dir() {
-            copy_dir_recursive(&path, &dest_path)?;
-        } else {
-            std::fs::copy(&path, &dest_path)?;
-        }
-    }
-
-    Ok(())
 }
 
 pub(crate) fn run_logs(count: usize) -> Result<()> {

@@ -5,18 +5,20 @@ use crate::services::runtime::Containment;
 use anyhow::{Context, Result};
 use ba2::tes4::{ArchiveFlags, ArchiveTypes, Version};
 use std::collections::HashMap;
-use std::fs;
 use std::path::{Path, PathBuf};
 use tracing::info;
 
-/// These prefixes are internal identifiers, not part of actual output filenames
-/// Where the archive `name` is written in `dest_dir`; refuses a path that resolves outside it.
-fn archive_output_path(dest_dir: &Path, name: &str) -> Result<PathBuf> {
+/// Where the archive `name` is written in `dest_dir`.
+///
+/// # Errors
+/// When the path resolves outside the folder, for example through a link of that name.
+pub fn archive_output_path(dest_dir: &Path, name: &str) -> Result<PathBuf> {
     let path = dest_dir.join(name);
     Containment::new(dest_dir).check(&path)?;
     Ok(path)
 }
 
+/// The name without the prefix that a manifest uses to tell archives apart. It is not part of the file name.
 fn strip_bsa_prefix(name: &str) -> &str {
     // Common prefixes used in MPI manifests to identify BSA sources/targets
     // Check case-insensitively
@@ -202,13 +204,6 @@ impl BsaWriterManager {
         builder.add_file(file_path, data)
     }
 
-    /// Get file count for a specific BSA
-    pub fn file_count(&self, location_index: i32) -> Option<usize> {
-        self.builders
-            .get(&location_index)
-            .map(|(_, b)| b.file_count())
-    }
-
     /// Take a builder out of the manager for independent building.
     /// Returns (bsa_name, builder) if the location exists and has files.
     pub fn take_builder(&mut self, location_index: i32) -> Option<(String, StreamingBsaBuilder)> {
@@ -216,177 +211,100 @@ impl BsaWriterManager {
             .remove(&location_index)
             .filter(|(_, b)| !b.is_empty())
     }
+}
 
-    /// Build a single BSA by location index. Removes it from the manager.
-    /// Returns (bsa_name, output_size_bytes) on success.
-    pub fn build_single(
-        &mut self,
-        location_index: i32,
-        dest_dir: &Path,
-    ) -> Result<Option<(String, u64)>> {
-        let (bsa_name, builder) = match self.take_builder(location_index) {
-            Some(b) => b,
-            None => return Ok(None),
-        };
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::services::BsaHandler;
+    use ttwright_testkit::TempDir;
 
-        let output_path = archive_output_path(dest_dir, &bsa_name)?;
-        let file_count = builder.file_count();
-
-        info!("Building BSA: {} ({} files)", bsa_name, file_count);
-        builder
-            .build(&output_path)
-            .with_context(|| format!("Failed to build BSA: {}", bsa_name))?;
-
-        let size = fs::metadata(&output_path).map(|m| m.len()).unwrap_or(0);
-        info!("Built BSA: {} ({} MB)", bsa_name, size / 1024 / 1024);
-
-        Ok(Some((bsa_name, size)))
+    /// Register `name` with the settings of a manifest, build it with one file, and give its name and its bytes.
+    fn built(
+        name: &str,
+        kind: Option<u16>,
+        flags: Option<u32>,
+        packed: Option<bool>,
+    ) -> (String, Vec<u8>) {
+        let dir = TempDir::new("writer");
+        let mut manager = BsaWriterManager::new(dir.path().to_path_buf());
+        manager
+            .register_bsa(7, name, kind, flags, None, packed)
+            .unwrap();
+        assert!(manager.is_bsa_location(7) && !manager.is_bsa_location(0));
+        assert_eq!(manager.bsa_location_indices(), [7]);
+        manager
+            .add_file(7, r"text\a.txt", vec![b'a'; 4096])
+            .unwrap();
+        assert!(manager.add_file(0, "a", Vec::new()).is_err());
+        let output = manager.bsa_name(7).unwrap().to_owned();
+        let (name, builder) = manager.take_builder(7).unwrap();
+        assert_eq!(name, output);
+        let path = archive_output_path(dir.path(), &name).unwrap();
+        builder.build(&path).unwrap();
+        let bytes = std::fs::read(path).unwrap();
+        assert_eq!(
+            BsaHandler::extract_from_bytes(&bytes, "text/a.txt").unwrap(),
+            [b'a'; 4096]
+        );
+        (name, bytes)
     }
 
-    /// Write all BSA archives to the destination directory (one at a time, full CPU)
-    /// Each BSA's compression uses all cores via par_iter internally.
-    /// Building one at a time keeps RAM to ~1 BSA's worth instead of all 26.
-    pub fn write_all(&mut self, dest_dir: &Path) -> Result<(usize, usize)> {
-        // Collect all non-empty builders
-        let non_empty_keys: Vec<_> = self
-            .builders
-            .iter()
-            .filter(|(_, (_, b))| !b.is_empty())
-            .map(|(idx, _)| *idx)
-            .collect();
-
-        if non_empty_keys.is_empty() {
-            tracing::info!("\nNo BSA files to create (all are empty)");
-            return Ok((0, 0));
-        }
-
-        // Extract builders, sorted largest first for better progress visibility
-        let mut builders_to_process: Vec<_> = non_empty_keys
-            .iter()
-            .filter_map(|idx| {
-                self.builders.remove(idx).map(|(name, builder)| {
-                    let file_count = builder.file_count();
-                    (*idx, name, builder, file_count)
-                })
-            })
-            .collect();
-        builders_to_process.sort_by_key(|b| std::cmp::Reverse(b.3));
-
-        let total = builders_to_process.len();
-        tracing::info!(
-            "\n=== Writing {} BSA Archives (sequential, full CPU per BSA) ===\n",
-            total
-        );
-
-        let mut success = 0usize;
-        let mut fail = 0usize;
-
-        for (idx, (_, bsa_name, builder, file_count)) in builders_to_process.into_iter().enumerate()
-        {
-            let output_path = match archive_output_path(dest_dir, &bsa_name) {
-                Ok(path) => path,
-                Err(e) => {
-                    tracing::warn!("{bsa_name}: {e:#}");
-                    fail += 1;
-                    continue;
-                }
-            };
-
-            tracing::info!(
-                "  [{}/{}] {} ({} files) ... building",
-                idx + 1,
-                total,
-                bsa_name,
-                file_count
-            );
-
-            match builder.build(&output_path) {
-                Ok(_) => {
-                    let size_mb = fs::metadata(&output_path)
-                        .map(|m| m.len() / 1024 / 1024)
-                        .unwrap_or(0);
-                    tracing::info!(
-                        "  [{}/{}] {} ... OK ({} MB)",
-                        idx + 1,
-                        total,
-                        bsa_name,
-                        size_mb
-                    );
-                    success += 1;
-                }
-                Err(e) => {
-                    tracing::info!("  [{}/{}] {} ... FAILED: {}", idx + 1, total, bsa_name, e);
-                    fail += 1;
-                }
-            }
-        }
-
-        tracing::info!(
-            "\nBSA Creation: {}/{} succeeded, {} failed",
-            success,
-            total,
-            fail
-        );
-
-        Ok((success, fail))
+    /// The version field of the header.
+    fn version(bytes: &[u8]) -> u32 {
+        u32::from_le_bytes(bytes[4..8].try_into().unwrap())
     }
 
-    /// Write all BSA archives with progress callback for GUI (sequential, full CPU per BSA)
-    /// callback(current, total, bsa_name)
-    pub fn write_all_with_callback<F>(
-        &mut self,
-        dest_dir: &Path,
-        callback: F,
-    ) -> Result<(usize, usize)>
-    where
-        F: Fn(usize, usize, &str) + Sync,
-    {
-        let non_empty_keys: Vec<_> = self
-            .builders
-            .iter()
-            .filter(|(_, (_, b))| !b.is_empty())
-            .map(|(idx, _)| *idx)
-            .collect();
-
-        if non_empty_keys.is_empty() {
-            return Ok((0, 0));
+    #[test]
+    fn an_archive_gets_its_file_name_without_the_mark_and_the_folders_of_the_manifest() {
+        for (given, name) in [
+            ("TTW Synthetic - Main.bsa", "Synthetic - Main.bsa"),
+            ("New Synthetic.bsa", "New Synthetic.bsa"),
+            (r"C:\elsewhere\Synthetic.bsa", "Synthetic.bsa"),
+            ("../../Synthetic.bsa", "Synthetic.bsa"),
+        ] {
+            assert_eq!(built(given, None, None, None).0, name);
         }
+    }
 
-        let mut builders_to_process: Vec<_> = non_empty_keys
-            .iter()
-            .filter_map(|idx| {
-                self.builders
-                    .remove(idx)
-                    .map(|(name, builder)| (*idx, name, builder))
-            })
-            .collect();
-        builders_to_process.sort_by_key(|b| std::cmp::Reverse(b.2.file_count()));
+    #[test]
+    fn the_version_comes_from_the_name_of_an_oblivion_archive_or_from_the_manifest() {
+        assert_eq!(version(&built("Synthetic.bsa", None, None, None).1), 104);
+        assert_eq!(
+            version(&built("Synthetic.bsa", Some(105), None, None).1),
+            105
+        );
+        assert_eq!(
+            version(&built("Oblivion - Main.bsa", Some(104), None, None).1),
+            103
+        );
+    }
 
-        let total = builders_to_process.len();
-        let mut success = 0usize;
-        let mut fail = 0usize;
+    #[test]
+    fn the_manifest_says_whether_the_files_are_packed() {
+        let packed = built("Synthetic.bsa", None, Some(0x3), Some(true)).1;
+        let plain = built("Synthetic.bsa", None, Some(0x7), Some(false)).1;
+        assert!(packed.len() < 1024 && plain.len() > 4096);
+    }
 
-        for (idx, (_, bsa_name, builder)) in builders_to_process.into_iter().enumerate() {
-            callback(idx + 1, total, &bsa_name);
-            let output_path = match archive_output_path(dest_dir, &bsa_name) {
-                Ok(path) => path,
-                Err(e) => {
-                    tracing::warn!("{bsa_name}: {e:#}");
-                    fail += 1;
-                    continue;
-                }
-            };
+    #[test]
+    fn an_archive_without_files_is_not_built() {
+        let dir = TempDir::new("writer-empty");
+        let mut manager = BsaWriterManager::new(dir.path().to_path_buf());
+        manager
+            .register_bsa(1, "Synthetic.bsa", None, None, None, None)
+            .unwrap();
+        assert!(manager.take_builder(1).is_none() && manager.take_builder(1).is_none());
+    }
 
-            match builder.build(&output_path) {
-                Ok(_) => {
-                    success += 1;
-                }
-                Err(_) => {
-                    fail += 1;
-                }
-            }
-        }
-
-        Ok((success, fail))
+    #[cfg(unix)]
+    #[test]
+    fn a_link_out_of_the_destination_is_not_written_through() {
+        let dir = TempDir::new("writer-link");
+        let destination = dir.join("out");
+        std::fs::create_dir_all(&destination).unwrap();
+        std::os::unix::fs::symlink(dir.join("elsewhere.bsa"), destination.join("Out.bsa")).unwrap();
+        assert!(archive_output_path(&destination, "Out.bsa").is_err());
+        assert!(archive_output_path(&destination, "Other.bsa").is_ok());
     }
 }

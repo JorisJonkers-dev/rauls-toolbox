@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: ttwright-rs/ttwright-core
 use anyhow::{Context, Result};
-use ba2::ByteSlice;
-use indicatif::ProgressBar;
+use ba2::tes4::FileCompressionOptions;
+use nvdata_bsa::installer_archive::open_file;
 use rayon::prelude::*;
 use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use ttwright_contract::ErrorCode;
 
-use super::LZ4_FRAME_MAGIC;
-use super::archive_progress_style;
-use crate::services::archive::open::open_file;
+use super::{package_files, unpack_file};
+use crate::app::{CancelToken, InstallError};
 use ttwright_core::path_utils::safe_join;
+
 /// Extracts .mpi files (BSA archives) to a temporary directory
 pub struct MpiExtractor;
 
@@ -67,141 +67,61 @@ impl MpiExtractor {
         })
     }
 
-    /// Extract .mpi file to a directory
-    /// If output_dir is None, extracts to a subdirectory next to the MPI file
-    /// Returns the path to the extracted directory
-    pub fn extract_to_temp(mpi_path: &Path) -> Result<PathBuf> {
-        // Extract next to the MPI file by default
-        let default_output = mpi_path
-            .parent()
-            .unwrap_or(Path::new("."))
-            .join(format!("ttw_mpi_extracted_{}", uuid_simple()));
-        Self::extract_to(mpi_path, &default_output)
+    /// Extract the package at `mpi_path` into the folder `output_dir`, on all cores, and give that folder.
+    ///
+    /// # Errors
+    /// When the package cannot be opened or is damaged, a file does not unpack, or a file cannot be written (`io`). A
+    /// folder that was made for the files is removed again.
+    pub fn extract_to(mpi_path: &Path, output_dir: &Path) -> Result<PathBuf> {
+        Self::extract_until(mpi_path, output_dir, &CancelToken::new())
     }
 
-    /// Extract .mpi file to a specific directory (parallel)
+    /// [`Self::extract_to`] that stops at the next file once `cancel` is set, with the error `cancelled`.
     ///
-    /// Phase 1: Scan archive and collect all file entries (single-threaded, fast)
-    /// Phase 2: Pre-create all directories (single-threaded, eliminates per-file create_dir_all)
-    /// Phase 3: Decompress + write files in parallel across all CPU cores
-    pub fn extract_to(mpi_path: &Path, output_dir: &Path) -> Result<PathBuf> {
+    /// # Errors
+    /// Those of [`Self::extract_to`], and `cancelled`.
+    pub fn extract_until(
+        mpi_path: &Path,
+        output_dir: &Path,
+        cancel: &CancelToken,
+    ) -> Result<PathBuf> {
         if !mpi_path.exists() {
             anyhow::bail!("MPI file not found: {}", mpi_path.display());
         }
-
         tracing::info!(
-            "\nExtracting MPI package: {}",
-            mpi_path.file_name().unwrap_or_default().to_string_lossy()
+            "Extracting {} to {}",
+            mpi_path.display(),
+            output_dir.display()
         );
-        tracing::info!("Extracting to: {}", output_dir.display());
-        tracing::info!("This may take a few minutes...\n");
-
-        fs::create_dir_all(output_dir)?;
-        let temp_dir = output_dir.to_path_buf();
-
-        {
-            let (archive, options) = open_file(mpi_path)
-                .with_context(|| format!("Failed to open MPI archive {}", mpi_path.display()))?;
-            let compression_options: ba2::tes4::FileCompressionOptions = (&options).into();
-
-            struct FileEntry<'a> {
-                output_path: PathBuf,
-                file: &'a ba2::tes4::File<'a>,
-            }
-
-            let mut entries: Vec<FileEntry> = Vec::new();
-            for (dir_key, folder) in archive.iter() {
-                let dir_name =
-                    String::from_utf8_lossy(dir_key.name().as_bytes()).replace('\\', "/");
-
-                for (file_key, file) in folder.iter() {
-                    let file_name = String::from_utf8_lossy(file_key.name().as_bytes()).to_string();
-                    let relative_path = if dir_name.is_empty() || dir_name == "." {
-                        file_name
-                    } else {
-                        format!("{}/{}", dir_name, file_name)
-                    };
-                    let output_path = safe_join(&temp_dir, &relative_path)?;
-                    entries.push(FileEntry { output_path, file });
-                }
-            }
-
-            let mut dirs_needed: HashSet<PathBuf> = HashSet::new();
-            for entry in &entries {
-                if let Some(parent) = entry.output_path.parent() {
-                    dirs_needed.insert(parent.to_path_buf());
-                }
-            }
-
-            let total_files = entries.len();
-            tracing::info!("Archive opened: {} files found", total_files);
-
-            for dir in &dirs_needed {
-                fs::create_dir_all(dir)?;
-            }
-
-            let pb = ProgressBar::new(total_files as u64);
-            pb.set_style(archive_progress_style());
-
-            let extracted = AtomicUsize::new(0);
-            let failed = AtomicUsize::new(0);
-
-            entries.par_iter().for_each(|entry| {
-                let data = if entry.file.is_compressed() {
-                    let compressed = entry.file.as_bytes();
-                    if compressed.len() >= 4 && compressed[0..4] == LZ4_FRAME_MAGIC {
-                        Self::decompress_lz4_frame(compressed)
-                    } else {
-                        entry
-                            .file
-                            .decompress(&compression_options)
-                            .map(|d| d.as_bytes().to_vec())
-                            .map_err(|e| anyhow::anyhow!("{}", e))
-                    }
-                } else {
-                    Ok(entry.file.as_bytes().to_vec())
-                };
-
-                match data {
-                    Ok(bytes) => {
-                        if fs::write(&entry.output_path, &bytes).is_ok() {
-                            extracted.fetch_add(1, Ordering::Relaxed);
-                        } else {
-                            failed.fetch_add(1, Ordering::Relaxed);
-                        }
-                    }
-                    Err(_) => {
-                        failed.fetch_add(1, Ordering::Relaxed);
-                    }
-                }
-
-                pb.inc(1);
-            });
-
-            pb.finish_with_message("Extraction complete");
-
-            let extracted = extracted.load(Ordering::Relaxed);
-            let failed = failed.load(Ordering::Relaxed);
-
-            tracing::info!("\nMPI extraction complete: {} files extracted", extracted);
-            if failed > 0 {
-                tracing::info!("{} files failed to extract", failed);
-            }
+        let made = !output_dir.exists();
+        let extracted = Self::extract_files(mpi_path, output_dir, cancel);
+        if made && extracted.is_err() {
+            let _ = fs::remove_dir_all(output_dir);
         }
-
-        Ok(temp_dir)
+        extracted.map(|()| output_dir.to_path_buf())
     }
-    /// Decompress LZ4 frame format data
-    pub(super) fn decompress_lz4_frame(compressed: &[u8]) -> Result<Vec<u8>> {
-        use lz4_flex::frame::FrameDecoder;
-        use std::io::Read;
 
-        let mut decoder = FrameDecoder::new(compressed);
-        let mut decompressed = Vec::new();
-        decoder
-            .read_to_end(&mut decompressed)
-            .context("LZ4 frame decompression failed")?;
-        Ok(decompressed)
+    fn extract_files(mpi_path: &Path, output_dir: &Path, cancel: &CancelToken) -> Result<()> {
+        let (archive, options) = open_file(mpi_path)
+            .with_context(|| format!("Failed to open MPI archive {}", mpi_path.display()))?;
+        let compression = FileCompressionOptions::from(&options);
+        let entries = package_files(&archive)
+            .map(|(path, file)| Ok((safe_join(output_dir, &path)?, path, file)))
+            .collect::<Result<Vec<_>>>()?;
+        // The folders first: many files share one.
+        let folders: HashSet<&Path> = entries.iter().filter_map(|(to, ..)| to.parent()).collect();
+        for folder in folders {
+            fs::create_dir_all(folder).map_err(|e| not_written(folder, &e))?;
+        }
+        entries.par_iter().try_for_each(|(to, path, file)| {
+            if cancel.is_cancelled() {
+                return Err(
+                    InstallError::new(ErrorCode::Cancelled, "The unpacking was cancelled").into(),
+                );
+            }
+            let bytes = unpack_file(path, file, &compression)?;
+            fs::write(to, bytes).map_err(|e| not_written(to, &e).into())
+        })
     }
 
     /// Clean up a temporary extraction directory
@@ -231,11 +151,87 @@ impl MpiExtractor {
     }
 }
 
-/// Generate a simple UUID-like string
-fn uuid_simple() -> String {
-    use std::time::{SystemTime, UNIX_EPOCH};
-    let duration = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default();
-    format!("{:x}{:x}", duration.as_secs(), duration.subsec_nanos())
+/// The refusal when `path` cannot be written: not a fault of the package.
+fn not_written(path: &Path, why: &std::io::Error) -> InstallError {
+    InstallError::new(
+        ErrorCode::Io,
+        format!(
+            "The package cannot be unpacked: {} cannot be written: {why}",
+            path.display()
+        ),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ttwright_testkit::{TempDir, mpi_package, write};
+
+    #[test]
+    fn a_package_is_known_by_its_name_or_its_first_bytes_and_another_archive_is_named() {
+        let dir = TempDir::new("mpi-kind");
+        let file = |name: &str, bytes: &[u8]| {
+            write(&dir.join(name), bytes);
+            dir.join(name)
+        };
+        assert!(MpiExtractor::is_mpi_file(&file("a.MPI", b"")));
+        assert!(MpiExtractor::is_mpi_file(&file(
+            "renamed.bin",
+            b"BSA\0rest"
+        )));
+        assert!(!MpiExtractor::is_mpi_file(&file("a.7z", b"BS")));
+        assert!(!MpiExtractor::is_mpi_file(dir.path()));
+        for (header, kind) in [
+            (&b"7z\xBC\xAF\x27\x1C"[..], "a 7-Zip archive"),
+            (b"PK\x03\x04", "a ZIP archive"),
+            (b"Rar!", "a RAR archive"),
+            (b"text", "does not start with the package header"),
+        ] {
+            let message = MpiExtractor::not_a_package_message(&file("x", header)).unwrap();
+            assert!(message.contains(kind), "{message}");
+        }
+        assert_eq!(MpiExtractor::not_a_package_message(&dir.join("none")), None);
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_written_is_no_fault_of_the_package() {
+        let dir = TempDir::new("mpi-unwritable");
+        let package = dir.join("whole.mpi");
+        write(
+            &package,
+            &mpi_package(&serde_json::json!({}), &[("text/a.txt", b"synthetic")]),
+        );
+        let out = dir.join("out");
+        let extracted = MpiExtractor::extract_to(&package, &out).unwrap();
+        assert_eq!(
+            fs::read(extracted.join("text/a.txt")).unwrap(),
+            b"synthetic"
+        );
+        // A folder stands where the file goes. The other files of that folder are not ours to remove.
+        fs::remove_file(out.join("text/a.txt")).unwrap();
+        fs::create_dir(out.join("text/a.txt")).unwrap();
+        let error = MpiExtractor::extract_to(&package, &out).unwrap_err();
+        assert_eq!(
+            error.downcast_ref::<InstallError>().unwrap().code,
+            ErrorCode::Io
+        );
+        assert!(out.join("text/a.txt").is_dir());
+        assert!(MpiExtractor::extract_to(&dir.join("none.mpi"), &out).is_err());
+    }
+
+    #[test]
+    fn only_a_folder_that_was_made_for_a_package_is_cleaned_up() {
+        let dir = TempDir::new("mpi-cleanup");
+        for (name, ours) in [
+            (".mpi_package", true),
+            ("ttw_mpi_package_1", true),
+            ("Data", false),
+        ] {
+            let folder = dir.join(name);
+            write(&folder.join("a.txt"), b"synthetic");
+            assert_eq!(MpiExtractor::cleanup_temp(&folder).is_ok(), ours, "{name}");
+            assert_eq!(folder.exists(), !ours, "{name}");
+        }
+        MpiExtractor::cleanup_temp(&dir.join(".mpi_package")).unwrap();
+    }
 }

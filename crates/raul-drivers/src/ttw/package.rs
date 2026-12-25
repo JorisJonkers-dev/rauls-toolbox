@@ -460,7 +460,7 @@ pub fn manifest_needed_bytes(manifest: &str) -> Option<u64> {
     let value: serde_json::Value = serde_json::from_str(manifest).ok()?;
     max_free_size(&value)
         .filter(|mb| *mb > 0)
-        .map(|mb| mb.unsigned_abs() * MIB)
+        .map(|mb| mb.unsigned_abs().saturating_mul(MIB))
 }
 
 fn max_free_size(value: &serde_json::Value) -> Option<i64> {
@@ -478,35 +478,8 @@ fn max_free_size(value: &serde_json::Value) -> Option<i64> {
 /// unpacked, not the rest of the archive. A file that cannot be read, or holds no manifest, gives `None`.
 #[must_use]
 pub fn mpi_needed_bytes(path: &Path) -> Option<u64> {
-    use ba2::{ByteSlice, Reader};
-    let (archive, options) = ba2::tes4::Archive::read(path).ok()?;
-    let compression: ba2::tes4::FileCompressionOptions = (&options).into();
-    for (dir_key, folder) in &archive {
-        let dir = String::from_utf8_lossy(dir_key.name().as_bytes()).replace('\\', "/");
-        for (file_key, file) in folder {
-            let name = String::from_utf8_lossy(file_key.name().as_bytes()).to_string();
-            let full = if dir.is_empty() || dir == "." {
-                name
-            } else {
-                format!("{dir}/{name}")
-            };
-            if !full.eq_ignore_ascii_case("_package/index.json") {
-                continue;
-            }
-            let raw = file.as_bytes();
-            let bytes = if !file.is_compressed() {
-                raw.to_vec()
-            } else if raw.starts_with(&[0x04, 0x22, 0x4D, 0x18]) {
-                let mut out = Vec::new();
-                Read::read_to_end(&mut lz4_flex::frame::FrameDecoder::new(raw), &mut out).ok()?;
-                out
-            } else {
-                file.decompress(&compression).ok()?.as_bytes().to_vec()
-            };
-            return manifest_needed_bytes(std::str::from_utf8(&bytes).ok()?);
-        }
-    }
-    None
+    let manifest = ttwright_api::read_manifest(path).ok()?;
+    manifest_needed_bytes(std::str::from_utf8(&manifest).ok()?)
 }
 
 /// Bytes as `1.9 GB` or `640 MB`, for messages.

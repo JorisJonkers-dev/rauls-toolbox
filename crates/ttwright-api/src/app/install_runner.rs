@@ -2,6 +2,7 @@
 // Ported-From: ttwright-rs/ttwright-core
 use anyhow::{Context, Result};
 use sha1::{Digest, Sha1};
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -19,9 +20,9 @@ use crate::app::{
 use crate::media::{AssetJob, AssetMedia};
 use crate::services::system_memory::SystemMemory;
 use crate::services::{
-    FileVerifier, GameDetection, LocationResolver, ManifestLoader, MpiExtractor, MpiPathIndex,
-    MpiStore, ProcessingStats, apply_file_attrs, compute_md5, compute_sha1,
-    files_written_by_journal, redirected_attr_targets,
+    BsaHandler, FileVerifier, GameDetection, LocationResolver, ManifestLoader, MpiExtractor,
+    MpiPathIndex, MpiStore, ProcessingStats, apply_file_attrs, archive_key, compute_md5,
+    compute_sha1, damaged_package, files_written_by_journal, no_manifest, redirected_attr_targets,
 };
 use ttwright_core::models::{Asset, Check, InstallConfig};
 use ttwright_core::schedule::{ScheduleError, batches, waves};
@@ -114,14 +115,6 @@ where
         .map(|e| classify(&e));
     report.elapsed = start.elapsed();
     InstallOutcome { report, error }
-}
-
-fn mpi_invalid(error: anyhow::Error) -> anyhow::Error {
-    InstallError::new(
-        ErrorCode::MpiInvalid,
-        format!("The MPI package cannot be read: {error:#}"),
-    )
-    .into()
 }
 
 fn digest(parts: &[&[u8]]) -> String {
@@ -616,7 +609,8 @@ struct FolderFacts<'a> {
     package_dir: &'a Path,
     store: Option<&'a MpiStore>,
     index: Option<&'a MpiPathIndex>,
-    archives: Mutex<crate::services::BsaHandler>,
+    /// What each archive of a game holds, listed once; `None` for one that cannot be read.
+    archives: Mutex<HashMap<PathBuf, Option<HashSet<String>>>>,
 }
 
 impl SourceFacts for FolderFacts<'_> {
@@ -638,8 +632,13 @@ impl SourceFacts for FolderFacts<'_> {
     fn exists(&self, location: i32, path: &str) -> Option<bool> {
         if self.resolver.is_bsa_location(location) {
             let archive = self.resolver.get_bsa_path(location).ok()?;
-            let mut handler = self.archives.lock().ok()?;
-            return handler.file_exists(&archive, path).ok();
+            let mut archives = self.archives.lock().ok()?;
+            let files = archives
+                .entry(archive)
+                .or_insert_with_key(|archive| BsaHandler::files(archive).ok());
+            return files
+                .as_ref()
+                .map(|files| files.contains(&archive_key(path)));
         }
         let dir = self.resolver.resolve_path(location).ok()?;
         let joined = ttwright_core::path_utils::safe_join(&dir, &path.replace('\\', "/")).ok()?;
@@ -686,7 +685,7 @@ where
         package_dir,
         store,
         index,
-        archives: Mutex::new(crate::services::BsaHandler::new()),
+        archives: Mutex::new(HashMap::new()),
     };
     let problems = check_assets(assets, &facts);
     if let Some((code, feature, message)) = failure(&problems) {
@@ -1040,7 +1039,7 @@ where
         let extract_dir = mpi_work_dir(request);
 
         if use_inmemory {
-            let store = MpiStore::load(&request.mpi_path).map_err(mpi_invalid)?;
+            let store = MpiStore::load(&request.mpi_path).map_err(|e| damaged_package(&e))?;
             std::fs::create_dir_all(&extract_dir)?;
             let manifest_dir = extract_dir.join("_package");
             std::fs::create_dir_all(&manifest_dir)?;
@@ -1048,11 +1047,7 @@ where
             if let Some(manifest_data) = store.get_manifest() {
                 std::fs::write(manifest_dir.join("index.json"), manifest_data)?;
             } else {
-                return Err(InstallError::new(
-                    ErrorCode::ManifestMissing,
-                    "No manifest found in MPI package (_package/index.json)",
-                )
-                .into());
+                return Err(no_manifest().into());
             }
 
             Ok((extract_dir, true, Some(store), None))
@@ -1061,8 +1056,8 @@ where
                 "System has {:.1} GB available RAM, using disk extraction (need 10+ GB for in-memory mode)",
                 available_gb
             )));
-            let extracted =
-                MpiExtractor::extract_to(&request.mpi_path, &extract_dir).map_err(mpi_invalid)?;
+            let extracted = MpiExtractor::extract_to(&request.mpi_path, &extract_dir)
+                .map_err(|e| damaged_package(&e))?;
             let index = MpiPathIndex::build(&extracted)?;
             Ok((extracted, true, None, Some(index)))
         }
@@ -1171,8 +1166,8 @@ mod order_tests;
 
 #[cfg(test)]
 mod tests {
-    use super::{InstallRequest, failure_message, mpi_work_dir};
-    use std::path::PathBuf;
+    use super::*;
+    use ttwright_testkit::{TempDir, mpi_package, write};
 
     fn request(dry_run: bool) -> InstallRequest {
         InstallRequest {
@@ -1208,5 +1203,140 @@ mod tests {
         let message = failure_message(2, 0, 0, 2).unwrap();
         assert!(message.contains("2 asset operations failed"));
         assert!(message.contains("missing patch files"));
+    }
+
+    fn code<T>(result: Result<T>) -> (ErrorCode, Option<String>) {
+        let Err(error) = result else {
+            panic!("an error was expected");
+        };
+        let error = error.downcast::<InstallError>().unwrap();
+        (error.code, error.feature)
+    }
+
+    #[test]
+    fn a_folder_that_is_given_must_exist_and_the_refusal_names_the_game() {
+        let dir = TempDir::new("request");
+        let mut asked = InstallRequest {
+            mpi_path: dir.join("none.mpi"),
+            destination_path: dir.join("out"),
+            ..InstallRequest::default()
+        };
+        assert_eq!(
+            code(validate_request(&asked)),
+            (ErrorCode::MpiNotFound, None)
+        );
+        asked.mpi_path = dir.path().to_path_buf();
+        validate_request(&asked).unwrap();
+        for (game, at) in [("fallout3", 0), ("falloutnv", 1), ("oblivion", 2)] {
+            let mut asked = asked.clone();
+            let slots = [
+                &mut asked.fallout3_path,
+                &mut asked.falloutnv_path,
+                &mut asked.oblivion_path,
+            ];
+            *slots.into_iter().nth(at).unwrap() = Some(dir.join("none"));
+            let refused = code(validate_request(&asked));
+            assert_eq!(refused, (ErrorCode::GameNotFound, Some(game.to_owned())));
+        }
+    }
+
+    #[test]
+    fn only_a_game_that_the_package_needs_must_be_given() {
+        let needs = GameNeeds {
+            fallout3: false,
+            falloutnv: false,
+            oblivion: true,
+        };
+        let mut asked = request(false);
+        let missing = code(resolve_game_paths(&asked, needs, &|_| {}));
+        assert_eq!(
+            missing,
+            (ErrorCode::GamePathMissing, Some("oblivion".to_owned()))
+        );
+        asked.oblivion_path = Some(PathBuf::from("given"));
+        let paths = resolve_game_paths(&asked, needs, &|_| {}).unwrap();
+        assert_eq!(paths.oblivion.as_deref(), Some(Path::new("given")));
+        assert!(paths.fallout3.is_none() && paths.falloutnv.is_none());
+    }
+
+    #[test]
+    fn the_manifest_is_found_at_its_place_before_any_other_file_with_such_a_name() {
+        let dir = TempDir::new("find-manifest");
+        assert_eq!(
+            code(find_manifest(dir.path())).0,
+            ErrorCode::ManifestMissing
+        );
+        write(&dir.join("a/b/my-manifest.json"), b"{}");
+        write(&dir.join("a/manifest.txt"), b"{}");
+        assert!(
+            find_manifest(dir.path())
+                .unwrap()
+                .ends_with("my-manifest.json")
+        );
+        write(&dir.join("index.json"), b"{}");
+        assert_eq!(find_manifest(dir.path()).unwrap(), dir.join("index.json"));
+        write(&dir.join("_package/index.json"), b"{}");
+        assert_eq!(
+            find_manifest(dir.path()).unwrap(),
+            dir.join("_package/index.json")
+        );
+    }
+
+    #[test]
+    fn a_package_is_a_file_with_a_manifest_or_an_unpacked_folder() {
+        let dir = TempDir::new("load-package");
+        let load = |mpi_path: PathBuf| {
+            load_mpi_package(
+                &InstallRequest {
+                    mpi_path,
+                    destination_path: dir.join("out"),
+                    ..InstallRequest::default()
+                },
+                &|_| {},
+            )
+        };
+        let package = dir.join("whole.mpi");
+        write(
+            &package,
+            &mpi_package(&serde_json::json!({}), &[("a.txt", b"synthetic")]),
+        );
+        let (folder, unpacked, store, index) = load(package).unwrap();
+        assert!(unpacked && find_manifest(&folder).is_ok());
+        assert!(
+            store.is_some() != index.is_some(),
+            "in memory or on disk, never both"
+        );
+
+        write(&dir.join("folder/_package/index.json"), b"{}");
+        let (folder, unpacked, store, index) = load(dir.join("folder")).unwrap();
+        assert_eq!(folder, dir.join("folder"));
+        assert!(!unpacked && store.is_none() && index.is_some());
+
+        write(&dir.join("text.txt"), b"no package");
+        assert_eq!(code(load(dir.join("text.txt"))).0, ErrorCode::NotAPackage);
+        assert_eq!(code(load(dir.join("none"))).0, ErrorCode::MpiNotFound);
+    }
+
+    #[test]
+    fn every_reason_of_a_failure_is_in_its_message() {
+        assert_eq!(failure_message(0, 0, 0, 0), None);
+        let message = failure_message(0, 1, 2, 0).unwrap();
+        assert_eq!(
+            message,
+            "1 BSA archives failed to write; 2 post-install commands failed"
+        );
+    }
+
+    #[test]
+    fn a_size_is_written_with_the_unit_that_fits() {
+        for (bytes, text) in [
+            (0, "0 B"),
+            (1023, "1023 B"),
+            (1024, "1.00 KB"),
+            (1_610_612_736, "1.50 GB"),
+            (u64::MAX, "16777216.00 TB"),
+        ] {
+            assert_eq!(format_bytes(bytes), text);
+        }
     }
 }

@@ -3,7 +3,7 @@
 //! lane").
 //!
 //! Two readers of game files in `ttwright-api`. `validate_game_path` must recognise the game folder that holds each
-//! data root (New Vegas for the game root, Fallout 3 for the Fallout 3 root). `BsaHandler::extract_file`, which
+//! data root (New Vegas for the game root, Fallout 3 for the Fallout 3 root). `BsaHandler::extract_from_bytes`, which
 //! reads through `ba2`, extracts a sample of files of every archive and must give as many bytes as the reader of
 //! `nvdata-bsa` extracts. Only counts and error kinds are printed.
 
@@ -70,7 +70,10 @@ fn extract_inner(findings: &mut Findings, source: &Source) {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     let step = (entries / ENTRIES_PER_ARCHIVE).max(1);
-    let mut handler = BsaHandler::new();
+    let Ok(whole) = std::fs::read(&source.path) else {
+        findings.fail("ttwright_extract.io", source, "");
+        return;
+    };
     for at in (0..entries).step_by(step).take(ENTRIES_PER_ARCHIVE) {
         let entry = &archive.entries()[at];
         let Ok(ours) = archive.extract(&mut reader, entry, EXTRACT_CAP) else {
@@ -78,9 +81,9 @@ fn extract_inner(findings: &mut Findings, source: &Source) {
             continue;
         };
         let started = Instant::now();
-        let theirs = handler.extract_file(&source.path, &entry.path().replace('\\', "/"));
+        let theirs = BsaHandler::extract_from_bytes(&whole, &entry.path().replace('\\', "/"));
         findings.time(
-            "ttwright_extract.extract_file",
+            "ttwright_extract.extract_from_bytes",
             source,
             started.elapsed(),
             bytes,
@@ -88,7 +91,7 @@ fn extract_inner(findings: &mut Findings, source: &Source) {
         match theirs {
             Ok(data) if data.len() == ours.len() => findings.count("agree.extract.size", 1),
             Ok(_) => findings.fail("disagree.extract.size_differs", source, ""),
-            Err(_) => findings.fail("ttwright_extract.extract_file.error", source, ""),
+            Err(_) => findings.fail("ttwright_extract.extract_from_bytes.error", source, ""),
         }
     }
 }

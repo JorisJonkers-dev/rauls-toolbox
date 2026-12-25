@@ -31,6 +31,9 @@ pub const WORK_DIR: &str = ".raul/ttw";
 /// The folder inside the work folder where the package is unpacked to, when it was given as a download archive.
 pub const PACKAGE_DIR: &str = "package";
 
+/// The folder inside the work folder that the install writes to.
+const OUT_DIR: &str = "out";
+
 /// What the install itself needs on the Instance's storage besides the unpacked package: its output and the files it
 /// works with, rounded up (the same figure the TTW page's Output step checks).
 pub const INSTALL_NEED_BYTES: u64 = 40 * 1024 * 1024 * 1024;
@@ -253,6 +256,59 @@ fn prepare(req: &TtwRequest, profile: &mut String) -> Result<Ready, (TtwErrorCod
     })
 }
 
+/// What an install that was asked for would work with.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Checked {
+    /// The Profile the Mod is enabled in; `None` when there is none to choose, and the Mod is then in no Profile.
+    pub profile: Option<String>,
+    /// The Fallout 3 folder.
+    pub fallout3: PathBuf,
+    /// The Fallout: New Vegas folder.
+    pub newvegas: PathBuf,
+    /// The package.
+    pub package: Package,
+    /// The size of the file that was named as the package.
+    pub package_bytes: u64,
+}
+
+/// The checks that [`install`] makes before it writes anything, and nothing else: what a plan can say about an install.
+///
+/// # Errors
+/// The code and the reason, in plain words, that the install would be refused with.
+pub fn check(req: &TtwRequest) -> Result<Checked, (TtwErrorCode, String)> {
+    let ready = prepare(req, &mut String::new())?;
+    Ok(Checked {
+        profile: ready.profile,
+        fallout3: ready.fallout3,
+        newvegas: ready.newvegas,
+        package: ready.package,
+        package_bytes: req
+            .package
+            .as_ref()
+            .and_then(|file| std::fs::metadata(file).ok())
+            .map_or(0, |found| found.len()),
+    })
+}
+
+/// The Fallout: New Vegas folder of the Instance at `instance`, which an install reads when no other one is named.
+/// `None` when the folder is no Instance.
+#[must_use]
+pub fn base_of(instance: &Path) -> Option<PathBuf> {
+    NvmodInstance::open(instance)
+        .ok()
+        .map(|found| found.config.base)
+}
+
+/// The install that stopped before its end in the Instance at `instance`, as the document that `ttwright` says it with:
+/// how much is written, and why it stopped. `None` when there is none. It reads only.
+#[must_use]
+pub fn unfinished(instance: &Path) -> Option<ttwright_contract::ResultDoc> {
+    let dest = instance.join(WORK_DIR).join(OUT_DIR);
+    dest.is_dir()
+        .then(|| ttwright_api::api::verify_destination(&dest))
+        .filter(|found| found.error.is_some())
+}
+
 /// Files under `dir`, not following links (a link counts as one file, so a loop of links cannot recurse).
 pub(crate) fn count_files(dir: &Path) -> u64 {
     std::fs::read_dir(dir)
@@ -404,7 +460,7 @@ fn run(req: &TtwRequest, stop: Stop<'_>, emit: &mut dyn FnMut(Event)) -> Outcome
         Err((code, message)) => return draft.fail(Status::Refused, code, message),
     };
     let work = ready.instance.root.join(WORK_DIR);
-    let dest = work.join("out");
+    let dest = work.join(OUT_DIR);
     let events = work.join("events.ndjson");
     let prepared = (|| {
         if !req.resume {

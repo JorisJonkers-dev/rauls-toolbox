@@ -6,9 +6,11 @@
 //! are not merged with the other writers of this crate yet;
 //! `docs/components/nvdata.md` (section "Readers that overlap") says where they agree.
 //!
-//! What stayed in `ttwright-api`, because it needs a type of that crate: the extraction of files from archives with a
-//! memory limit (`BsaHandler`, which asks `SystemMemory`) and the manager of the archives of an install
-//! (`BsaWriterManager`, which checks every output path with `Containment`).
+//! Every product opens an archive with `ba2` through [`open_file`] or [`open_bytes`] and unpacks its files with
+//! [`unpack`], never with `ba2` itself: `ba2` trusts sizes that a damaged archive has wrong.
+//!
+//! What stayed in `ttwright-api`: the reader of one file or of the names (`BsaHandler`), and the manager of the archives
+//! of an install (`BsaWriterManager`), which checks every output path with a type of that crate (`Containment`).
 //!
 //! The writers create files and folders: edge files of this crate.
 
@@ -39,9 +41,11 @@
 )]
 
 mod builder;
+mod open;
 mod sizes;
 mod streaming_builder;
 
 pub use builder::BsaBuilder;
-pub use sizes::{extract_file_with_directory_reader, get_bsa_file_sizes};
+pub use open::{open_bytes, open_file, unpack};
+pub use sizes::get_bsa_file_sizes;
 pub use streaming_builder::StreamingBsaBuilder;
