@@ -8,7 +8,7 @@ use nvdata_resolve::FormId;
 use nvdata_script::unit::UnitOwner;
 use nvsim_core::{Form, FormError, FormKind, FormKinds, FormRecord, Forms};
 
-use super::script::{Script, units};
+use super::script::{Script, place, scripts};
 
 /// The scripts of one record, each with its place in it. `KIND` is the type of the record as a number, because Rust takes
 /// no text there.
@@ -23,11 +23,8 @@ impl<const KIND: u32> Form for Results<KIND> {
 
     /// Nothing in the record leaves the scripts out. One that cannot be read is named when it should run.
     fn from_record(record: &FormRecord<'_>) -> Result<Self, FormError> {
-        let units = units(record, KIND.to_be_bytes()).into_iter();
-        let scripts = units.map(|unit| {
-            let place = place(&unit.owner);
-            (place, Arc::new(Script::of(record, Some(unit))))
-        });
+        let scripts = scripts(record, KIND.to_be_bytes()).into_iter();
+        let scripts = scripts.map(|(place, script)| (place, Arc::new(script)));
         Ok(Self(scripts.collect()))
     }
 }
@@ -36,12 +33,6 @@ impl<const KIND: u32> Form for Results<KIND> {
 pub fn register(kinds: &mut FormKinds) {
     kinds.add::<OfQuest>();
     kinds.add::<OfLine>();
-}
-
-/// The place of a script in its record.
-fn place<F: Copy>(owner: &UnitOwner<F>) -> UnitOwner<()> {
-    let Ok(place) = owner.try_map_form(|_| Ok::<_, std::convert::Infallible>(()));
-    place
 }
 
 /// The script of an entry of a stage, or one of the two of a line of dialogue.
