@@ -1,6 +1,6 @@
 # The Nexus Mods key
 
-Summary: save, check and remove the API key with which Raul asks Nexus Mods (`raul account nexus-key set`, `status`, `clear`).
+Summary: save, check and remove the API key with which Raul asks Nexus Mods, with `raul account nexus-key` or on the Settings page of the window.
 
 Raul asks Nexus Mods which files a Mod has and, for a Premium account, downloads them. For that it needs the API key of your
 account, which you make on the page of your account at Nexus Mods. Without a key everything else in Raul works.
