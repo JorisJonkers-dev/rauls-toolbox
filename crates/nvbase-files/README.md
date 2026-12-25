@@ -15,8 +15,10 @@ Folders and files behind one trait.
 - `SystemLock`: a lock between programs that the system drops with the program that holds it, also after a crash.
 - `FileSystem::copy_new`: a copy of a file under a new name, flushed: for what an undo needs. Flush the folder too
   (`sync_dir`) before the original changes.
-- `FileSystem` also carries the write calls, and `MemFs` can fail any of them on demand, can be a full disk, and says what
-  a power cut now would leave (`power_cut`: a file that was not flushed is empty). On Windows `OsFs` waits about a second
+- `move_to`: moves a file or a folder, also to another drive: there it copies under a temporary name, flushes, compares the
+  size and renames, and removes the original last. On a failure the original stays and the copy goes.
+- `FileSystem` also carries the write calls, and `MemFs` can fail any of them on demand, can be a full disk, can have a second
+  drive, and says what a power cut now would leave (`power_cut`: a file that was not flushed is empty). On Windows `OsFs` waits about a second
   for a file that another program holds, such as a virus scanner, before a read, a rename or a removal is an error.
 - `find_ci`, `resolve_ci`, `find_path_ci`: case-insensitive lookup of a name, a relative path or a whole path.
   An exact-case match always wins; otherwise the first name in sorted order.

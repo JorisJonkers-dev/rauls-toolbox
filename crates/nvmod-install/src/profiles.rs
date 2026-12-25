@@ -10,6 +10,7 @@
 
 use crate::journal::{self, Entry};
 use crate::mods::ModsError;
+use nvbase_files::{OsFs, move_to};
 use nvmod_instance::{NvmodInstance, PROFILE_FILE, check_profile_name};
 use serde::Serialize;
 use std::fs;
@@ -207,7 +208,7 @@ fn move_to_trash(
     if let Some(parent) = target.parent() {
         fs::create_dir_all(parent).map_err(|e| io_err(parent, &e))?;
     }
-    fs::rename(instance.root.join(from), &target).map_err(|e| io_err(&target, &e))?;
+    move_to(&OsFs, &instance.root.join(from), &target).map_err(|e| e.to_string())?;
     Ok(to)
 }
 

@@ -124,12 +124,32 @@ pub trait FileSystem {
     /// The path does not exist, or cannot be removed.
     fn remove_file(&self, path: &Path) -> io::Result<()>;
 
+    /// Flushes the files `paths`, which are not read-only, to the disk: many at a time, which is several times faster than
+    /// one by one when they are small.
+    ///
+    /// # Errors
+    /// A file cannot be flushed. The others may or may not be.
+    fn sync_files(&self, paths: &[PathBuf]) -> io::Result<()>;
+
     /// Flushes the folder `dir` itself, so a rename in it survives a crash. A system that cannot do it
     /// (Windows) answers `Ok`.
     ///
     /// # Errors
     /// The folder cannot be flushed.
     fn sync_dir(&self, dir: &Path) -> io::Result<()>;
+
+    /// Makes the name of `path` last, after it was made or renamed: flushes the folder that it is in. Windows cannot do
+    /// that; there it flushes the file itself once more, or one file in the folder `path`, and with it the names that
+    /// were changed before. It matters when the next step is on another drive, which writes on its own.
+    ///
+    /// # Errors
+    /// The folder or the file cannot be flushed.
+    fn sync_name(&self, path: &Path) -> io::Result<()> {
+        match path.parent().filter(|p| !p.as_os_str().is_empty()) {
+            Some(folder) => self.sync_dir(folder),
+            None => Ok(()),
+        }
+    }
 
     /// Removes the empty folder `path`.
     ///
@@ -197,8 +217,16 @@ impl<T: FileSystem + ?Sized> FileSystem for &T {
         (**self).remove_file(path)
     }
 
+    fn sync_files(&self, paths: &[PathBuf]) -> io::Result<()> {
+        (**self).sync_files(paths)
+    }
+
     fn sync_dir(&self, dir: &Path) -> io::Result<()> {
         (**self).sync_dir(dir)
+    }
+
+    fn sync_name(&self, path: &Path) -> io::Result<()> {
+        (**self).sync_name(path)
     }
 
     fn remove_dir(&self, path: &Path) -> io::Result<()> {
@@ -244,7 +272,9 @@ mod tests {
         assert_eq!(fs.content("/r/c").unwrap(), b"abc");
         by_ref.rename(Path::new("/r/n"), Path::new("/r/m")).unwrap();
         by_ref.remove_file(Path::new("/r/m")).unwrap();
+        by_ref.sync_files(&["/r/a".into()]).unwrap();
         by_ref.sync_dir(Path::new("/r")).unwrap();
+        by_ref.sync_name(Path::new("/r/a")).unwrap();
         assert_ne!(by_ref.unique(), by_ref.unique());
         let dynamic: &dyn FileSystem = &fs;
         assert_eq!(dynamic.read(Path::new("/r/a")).unwrap(), b"abc");

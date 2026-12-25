@@ -2416,6 +2416,7 @@ version = "0.0.0"
 dependencies = [
  "md-5",
  "nvbase-digest",
+ "nvbase-files",
  "nvdata-testkit",
  "nvdata-vfs",
  "nvmod-mo2",

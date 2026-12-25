@@ -51,6 +51,8 @@ pub enum Op {
     RemoveFile,
     /// [`FileSystem::remove_dir`].
     RemoveDir,
+    /// [`FileSystem::sync_files`], once for every file.
+    SyncFile,
     /// [`FileSystem::sync_dir`].
     SyncDir,
 }
@@ -70,6 +72,7 @@ pub struct MemFs {
     unreadable: BTreeSet<PathBuf>,
     bad_entries: BTreeSet<PathBuf>,
     failing: BTreeSet<(Op, PathBuf)>,
+    drives: BTreeSet<PathBuf>,
     size: Option<u64>,
 }
 
@@ -80,6 +83,7 @@ impl Clone for MemFs {
             unreadable: self.unreadable.clone(),
             bad_entries: self.bad_entries.clone(),
             failing: self.failing.clone(),
+            drives: self.drives.clone(),
             size: self.size,
         }
     }
@@ -325,6 +329,22 @@ impl MemFs {
         self
     }
 
+    /// Makes the folder `dir` another drive: nothing is renamed between it and the rest.
+    #[must_use]
+    pub fn drive(mut self, dir: impl AsRef<Path>) -> Self {
+        self.drives.insert(dir.as_ref().to_path_buf());
+        self.dir(dir)
+    }
+
+    /// The drive that `path` is on.
+    fn drive_of(&self, path: &Path) -> Option<&PathBuf> {
+        let on = |drive: &&PathBuf| path.starts_with(drive);
+        self.drives
+            .iter()
+            .filter(on)
+            .max_by_key(|d| d.as_os_str().len())
+    }
+
     /// Makes a disk that holds `bytes` bytes of content in all, the files that are there already too. A new file that
     /// does not fit fails with [`io::ErrorKind::StorageFull`] and is not made.
     #[must_use]
@@ -504,7 +524,12 @@ impl FileSystem for MemFs {
 
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
         self.check(Op::Rename, to)?;
-        self.lock().rename(from, to)
+        let mut state = self.lock();
+        let places = (state.resolve(from, false, 0)?, state.resolve(to, false, 0)?);
+        if self.drive_of(&places.0) != self.drive_of(&places.1) {
+            return Err(io::Error::from(io::ErrorKind::CrossesDevices));
+        }
+        state.rename(from, to)
     }
 
     fn remove_dir(&self, path: &Path) -> io::Result<()> {
@@ -529,6 +554,18 @@ impl FileSystem for MemFs {
             return Err(io::Error::from(io::ErrorKind::IsADirectory));
         }
         state.nodes.remove(&real);
+        Ok(())
+    }
+
+    fn sync_files(&self, paths: &[PathBuf]) -> io::Result<()> {
+        for path in paths {
+            self.check(Op::SyncFile, path)?;
+            let mut state = self.lock();
+            let real = state.node(path, true)?.0;
+            if let Some(Node::File { flushed, .. }) = state.nodes.get_mut(&real) {
+                *flushed = true;
+            }
+        }
         Ok(())
     }
 

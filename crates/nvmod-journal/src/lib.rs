@@ -508,7 +508,8 @@ fn undo_ops(
                 if let Some(parent) = from.parent() {
                     fs::create_dir_all(parent).map_err(|e| io(parent, e))?;
                 }
-                fs::rename(&to, &from).map_err(|e| io(&to, e))?;
+                nvbase_files::move_to(&nvbase_files::OsFs, &to, &from)
+                    .map_err(|e| e.to_string())?;
             }
             Op::Create { path } | Op::Restore { path, saved: None } => made.remove(path)?,
             Op::Restore {

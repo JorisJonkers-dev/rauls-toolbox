@@ -7,7 +7,7 @@
 
 use nvbase_files::{Atomic, FileSystem, OsFs};
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
@@ -154,13 +154,14 @@ fn keep(fs: &dyn FileSystem, path: &Path, copy: &Path) -> Result<(), String> {
 /// first, once each. Without that a power cut could keep the removal and lose a change. The journal goes before the copies
 /// that it names: one without its copies would stop every later run.
 fn drop_journal(fs: &dyn FileSystem, entries: &[Entry], dir: &Path) {
-    let changed: BTreeSet<&Path> = entries
+    let changed: BTreeMap<_, &Path> = entries
         .iter()
-        .filter_map(|entry| Path::new(&entry.path).parent())
+        .map(|entry| Path::new(&entry.path))
+        .map(|path| (path.parent(), path))
         .collect();
-    for folder in changed {
+    for path in changed.into_values() {
         // A folder that the undo has removed cannot be flushed, and needs no flush.
-        let _ = fs.sync_dir(folder);
+        let _ = fs.sync_name(path);
     }
     let journal = dir.join("journal.json");
     if fs.remove_file(&journal).is_ok() && fs.sync_dir(dir).is_ok() {

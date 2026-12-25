@@ -15,6 +15,7 @@ use crate::groups;
 use crate::journal;
 use crate::lists;
 use crate::mods::{Doc, ModsError, Place, join};
+use nvbase_files::{OsFs, move_to};
 use nvdata_text::decode;
 use nvdata_vfs::limited::read_limited;
 use nvmod_instance::{NvmodInstance, find_ci};
@@ -1251,7 +1252,7 @@ fn do_step(
             if let Some(parent) = target.parent() {
                 fs::create_dir_all(parent).map_err(|e| io(parent, e))?;
             }
-            fs::rename(at(&from), &target).map_err(|e| io(&target, e))
+            move_to(&OsFs, &at(&from), &target).map_err(|e| e.to_string())
         }
         Step::Move { from, to } => {
             // Folders the move makes are recorded first, so a rollback (which undoes in reverse) removes them
@@ -1270,7 +1271,7 @@ fn do_step(
                 fs::create_dir(at(dir)).map_err(|e| io(&at(dir), e))?;
             }
             entry.record_move(instance, from, to)?;
-            fs::rename(at(from), at(to)).map_err(|e| io(&at(to), e))
+            move_to(&OsFs, &at(from), &at(to)).map_err(|e| e.to_string())
         }
         Step::TrashPath { from, keep } => {
             let to = format!(".nvmod/trash/{}/{keep}", entry.id);
@@ -1279,7 +1280,7 @@ fn do_step(
             if let Some(parent) = target.parent() {
                 fs::create_dir_all(parent).map_err(|e| io(parent, e))?;
             }
-            fs::rename(at(from), &target).map_err(|e| io(&target, e))
+            move_to(&OsFs, &at(from), &target).map_err(|e| e.to_string())
         }
         Step::Prune(dirs) => {
             // Not recorded: undoing the moves makes the folders again (a move's undo creates its parents).

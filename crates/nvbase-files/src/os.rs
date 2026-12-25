@@ -5,7 +5,7 @@
 use std::fs;
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 
 use crate::busy;
 use crate::system::{DirEntry, FileSystem, Kind, Meta};
@@ -71,6 +71,26 @@ fn new_file(path: &Path, private: bool) -> io::Result<fs::File> {
     #[cfg(not(unix))]
     let _ = private;
     options.open(path)
+}
+
+/// How many files are flushed at the same time.
+const FLUSHES: usize = 8;
+
+/// Flushes the file `path`, which can be opened for writing.
+fn flush(path: &Path) -> io::Result<()> {
+    // Windows flushes only what is open for writing.
+    when_free(|| fs::OpenOptions::new().write(true).open(path))?.sync_all()
+}
+
+/// `path` when it is a file that can be opened for writing, or such a file somewhere in the folder `path`.
+#[cfg(windows)]
+fn writable_file(path: &Path) -> Option<PathBuf> {
+    let meta = fs::symlink_metadata(path).ok()?;
+    if meta.is_dir() {
+        let mut entries = fs::read_dir(path).ok()?.flatten();
+        return entries.find_map(|entry| writable_file(&entry.path()));
+    }
+    (meta.is_file() && !meta.permissions().readonly()).then(|| path.to_path_buf())
 }
 
 /// Takes the read-only mark off the file `path` and returns what it was, when it has one: Windows puts nothing in the place
@@ -210,6 +230,27 @@ impl FileSystem for OsFs {
         Ok(bytes)
     }
 
+    fn sync_files(&self, paths: &[PathBuf]) -> io::Result<()> {
+        let next = AtomicUsize::new(0);
+        let work = || {
+            while let Some(path) = paths.get(next.fetch_add(1, Ordering::Relaxed)) {
+                flush(path)?;
+            }
+            Ok(())
+        };
+        std::thread::scope(|scope| {
+            let others: Vec<_> = (1..FLUSHES.min(paths.len()))
+                .map(|_| scope.spawn(work))
+                .collect();
+            let mine = work();
+            let theirs = others.into_iter().map(|other| {
+                let gone = |_| Err(io::Error::other("a flush was cut off"));
+                other.join().unwrap_or_else(gone)
+            });
+            std::iter::once(mine).chain(theirs).collect()
+        })
+    }
+
     fn sync_dir(&self, dir: &Path) -> io::Result<()> {
         #[cfg(unix)]
         {
@@ -220,6 +261,11 @@ impl FileSystem for OsFs {
             let _ = dir;
             Ok(())
         }
+    }
+
+    #[cfg(windows)]
+    fn sync_name(&self, path: &Path) -> io::Result<()> {
+        writable_file(path).map_or(Ok(()), |file| flush(&file))
     }
 
     fn unique(&self) -> String {
@@ -365,6 +411,22 @@ mod tests {
     }
 
     #[test]
+    fn many_files_are_flushed_and_one_that_is_not_there_is_an_error() {
+        let dir = disk();
+        let mut files: Vec<PathBuf> = (0..50)
+            .map(|n| dir.path().join(format!("sub/{n}")))
+            .collect();
+        for file in &files {
+            fs::write(file, b"x").unwrap();
+        }
+        OsFs.sync_files(&files).unwrap();
+        OsFs.sync_files(&[]).unwrap();
+        files.insert(40, dir.path().join("none"));
+        let failed = OsFs.sync_files(&files).unwrap_err();
+        assert_eq!(failed.kind(), io::ErrorKind::NotFound);
+    }
+
+    #[test]
     fn a_copy_has_the_content_the_time_and_the_mark_of_its_file() {
         let dir = disk();
         let (from, to) = (dir.path().join("a.txt"), dir.path().join("sub/b.txt"));
@@ -426,6 +488,15 @@ mod tests {
         OsFs.create_dir_all(&deep).unwrap();
         OsFs.sync_dir(&deep).unwrap();
         assert!(OsFs.sync_dir(&dir.path().join("none")).is_err() || cfg!(not(unix)));
+        // An empty folder, one that holds a file, a file, and a file that nobody can open for writing.
+        let file = dir.path().join("a.txt");
+        for path in [&deep, dir.path(), &file] {
+            OsFs.sync_name(path).unwrap();
+        }
+        let mut closed = fs::metadata(&file).unwrap().permissions();
+        closed.set_readonly(true);
+        fs::set_permissions(&file, closed).unwrap();
+        OsFs.sync_name(&file).unwrap();
         assert_ne!(OsFs.unique(), OsFs.unique());
     }
 

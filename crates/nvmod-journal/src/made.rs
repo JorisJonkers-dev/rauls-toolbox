@@ -175,7 +175,7 @@ impl<'a> TakeBack<'a> {
         if let Some(parent) = to.parent() {
             fs::create_dir_all(parent).map_err(|e| io(parent, &e))?;
         }
-        fs::rename(&from, &to).map_err(|e| io(&from, &e))?;
+        nvbase_files::move_to(&nvbase_files::OsFs, &from, &to).map_err(|e| e.to_string())?;
         self.kept.push(format!("{}/{name}", self.undone));
         Ok(())
     }

@@ -3,6 +3,7 @@
 //! The changes the library makes: the state keys of a `.meta`, and moving an archive to the trash.
 
 use crate::{Error, META_SUFFIX};
+use nvbase_files::{OsFs, move_to};
 use nvmod_mo2::metaini::MetaIni;
 use std::path::{Path, PathBuf};
 
@@ -119,17 +120,6 @@ pub fn change_meta(dir: &Path, file: &str, change: MetaChange) -> Result<bool, E
     Ok(changed)
 }
 
-fn move_file(from: &Path, to: &Path) -> std::io::Result<()> {
-    if std::fs::rename(from, to).is_ok() {
-        return Ok(());
-    }
-    // Another volume: copy, then remove, so nothing is lost when the copy fails.
-    std::fs::copy(from, to)?;
-    std::fs::remove_file(from).inspect_err(|_| {
-        let _ = std::fs::remove_file(to);
-    })
-}
-
 /// Move `<dir>/<file>` and its `.meta` into a new folder under `trash_root`; nothing is deleted here (the
 /// retention of the Instance removes the folder later, by the milliseconds in its name). Returns the new folder
 /// (`<trash_root>/<millis>-<pid>`).
@@ -146,20 +136,20 @@ pub fn trash(dir: &Path, file: &str, trash_root: &Path) -> Result<PathBuf, Error
     let to_dir = trash_root.join(format!("{millis:016}-{}", std::process::id()));
     std::fs::create_dir_all(&to_dir)
         .map_err(|e| Error::Failed(format!("{}: {e}", to_dir.display())))?;
-    let fail = |at: &Path, e: std::io::Error| Error::Failed(format!("{}: {e}", at.display()));
+    let fail = |e: nvbase_files::WriteError| Error::Failed(e.to_string());
     let to = to_dir.join(file);
-    move_file(&from, &to).map_err(|e| {
+    move_to(&OsFs, &from, &to).map_err(|e| {
         let _ = std::fs::remove_dir(&to_dir);
-        fail(&from, e)
+        fail(e)
     })?;
     let meta_name = format!("{file}{META_SUFFIX}");
     let meta_from = dir.join(&meta_name);
     if meta_from.is_file()
-        && let Err(e) = move_file(&meta_from, &to_dir.join(&meta_name))
+        && let Err(e) = move_to(&OsFs, &meta_from, &to_dir.join(&meta_name))
     {
-        let _ = move_file(&to, &from);
+        let _ = move_to(&OsFs, &to, &from);
         let _ = std::fs::remove_dir(&to_dir);
-        return Err(fail(&meta_from, e));
+        return Err(fail(e));
     }
     Ok(to_dir)
 }

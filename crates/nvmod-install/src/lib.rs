@@ -22,7 +22,7 @@ pub mod saved;
 pub mod session;
 
 use fomod::{Answers, Env, FileState};
-use nvbase_files::{CaseFold, FileSystem, Links, OnError, OsFs, Walk, Want};
+use nvbase_files::{CaseFold, FileSystem, Links, OnError, OsFs, Walk, Want, move_to};
 use nvmod_instance::{NvmodInstance, find_ci};
 use nvmod_mo2::{EntryKind, ModState, Modlist};
 use serde::Serialize;
@@ -709,8 +709,7 @@ pub fn install(request: &Request) -> Result<Report, InstallError> {
             if let Some(parent) = trashed.parent() {
                 fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
             }
-            fs::rename(instance.root.join(&from), &trashed)
-                .map_err(|e| format!("{}: {e}", trashed.display()))?;
+            move_to(&OsFs, &instance.root.join(&from), &trashed).map_err(|e| e.to_string())?;
             entry.record_create(instance, &from)?;
             fs::create_dir_all(&mod_dir).map_err(|e| format!("{}: {e}", mod_dir.display()))?;
             if conflict == Some("merged") {

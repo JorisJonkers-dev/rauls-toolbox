@@ -39,7 +39,7 @@ pub struct WriteError {
 
 impl WriteError {
     /// What was being done: `"read"`, `"create folder"`, `"replace"` (the file is read-only), `"write"`, `"back up"`,
-    /// `"rename"` or `"sync folder"`.
+    /// `"rename"`, `"sync folder"`, `"copy"` or `"remove"` (the last two by [`crate::move_to`] only).
     #[must_use]
     pub fn op(&self) -> &'static str {
         self.op
@@ -70,7 +70,7 @@ impl std::error::Error for WriteError {
     }
 }
 
-fn fail(op: &'static str, path: &Path, source: io::Error) -> WriteError {
+pub(crate) fn fail(op: &'static str, path: &Path, source: io::Error) -> WriteError {
     WriteError {
         op,
         path: path.to_path_buf(),
@@ -175,11 +175,9 @@ impl Atomic {
         } else {
             swap(fs, &temp, path)?;
         }
-        if self.sync == Sync::FileAndFolder
-            && let Some(parent) = parent
-        {
-            fs.sync_dir(parent)
-                .map_err(|e| fail("sync folder", parent, e))?;
+        if self.sync == Sync::FileAndFolder {
+            fs.sync_name(path)
+                .map_err(|e| fail("sync folder", parent.unwrap_or(path), e))?;
         }
         Ok(true)
     }
@@ -260,7 +258,7 @@ const LONGEST_NAME: usize = 255;
 
 /// The path of the temporary file for `path`: the name of the file and `.{unique}.tmp`. A name that is too long with
 /// that added loses its end, so that every name that can be written can be written this way.
-fn temporary(path: &Path, unique: &str) -> PathBuf {
+pub(crate) fn temporary(path: &Path, unique: &str) -> PathBuf {
     let ending = format!(".{unique}.tmp");
     let room = LONGEST_NAME.saturating_sub(ending.len());
     let mut name = path.file_name().unwrap_or_default().to_owned();

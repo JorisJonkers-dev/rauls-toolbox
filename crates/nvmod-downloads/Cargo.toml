@@ -19,6 +19,7 @@ edge = [
 [dependencies]
 md-5.workspace = true
 nvbase-digest = { path = "../nvbase-digest" }
+nvbase-files = { path = "../nvbase-files" }
 nvdata-vfs = { path = "../nvdata-vfs" }
 nvmod-mo2 = { path = "../nvmod-mo2" }
 schemars.workspace = true
