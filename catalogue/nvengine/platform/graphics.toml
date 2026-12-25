@@ -35,7 +35,7 @@ id = "no_card_needed"
 title = "Runs the world without a graphics card, for tests and servers"
 status = "implemented"
 notes = "Ours: the rules never touch the picture [documented] docs/design/engine-side.md. Built: the rules, the scene and its digest. Needs: platform.frame.steady_speed."
-evidence = ["engine/crates/nvengine-systest/tests/headless.rs#fn the_engine_wiring_runs_a_few_updates_headless", "crates/nvsim-game/tests/replay.rs#fn a_replay_gives_the_committed_hashes", "engine/crates/nvengine-render/src/digest.rs#fn a_scene_has_the_same_digest_on_every_machine"]
+evidence = ["engine/crates/nvengine-systest/tests/headless.rs#fn the_engine_wiring_runs_a_few_updates_headless", "crates/nvsim-game/tests/replay.rs#fn a_replay_gives_the_committed_hashes", "engine/crates/nvengine-testkit/src/digest.rs#fn a_scene_has_the_same_digest_on_every_machine"]
 
 [[item]]
 id = "driver_reset"
