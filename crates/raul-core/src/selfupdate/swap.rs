@@ -12,6 +12,7 @@
 use std::fmt;
 use std::path::{Component, Path, PathBuf};
 
+use nvbase_files::SystemLock;
 use nvbase_process::{HostProcesses, PidCheck, ProcessSource, find_pid};
 use serde::{Deserialize, Serialize};
 
@@ -203,6 +204,7 @@ fn sync_dir(dir: &Path) {
 
 /// The lock of an install while an update, rollback or recovery changes it. It is a file holding the process id,
 /// removed on drop; one left by a process that is known to no longer exist is taken over (a holder that the system cannot judge is not).
+/// One program at a time judges a lock and takes it, so two that find the same dead lock do not both take it over.
 struct Lock(PathBuf);
 
 /// What is known about the holder of a lock file that is already there.
@@ -218,9 +220,18 @@ enum Holder {
 
 impl Lock {
     fn take(root: &Path) -> Result<Self, Error> {
+        Self::take_asking(root, &HostProcesses)
+    }
+
+    /// [`Lock::take`] with `source` asked whether the holder runs.
+    fn take_asking(root: &Path, source: &dyn ProcessSource) -> Result<Self, Error> {
         let dir = root.join(WORK);
         std::fs::create_dir_all(&dir).map_err(|e| io(&dir, &e))?;
         let file = dir.join("lock");
+        let turn = dir.join("lock.turn");
+        let Some(_turn) = SystemLock::try_take(&turn).map_err(|e| io(&turn, &e))? else {
+            return Err(Error::Locked);
+        };
         for _ in 0..2 {
             match std::fs::OpenOptions::new()
                 .write(true)
@@ -235,7 +246,7 @@ impl Lock {
                     return Ok(Self(file));
                 }
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
-                    match Self::holder(&file, &HostProcesses) {
+                    match Self::holder(&file, source) {
                         Holder::Gone => {
                             let _ = std::fs::remove_file(&file);
                         }
@@ -877,6 +888,33 @@ mod tests {
         // A process id that cannot exist (above any system's limit) is a dead holder.
         write_file(&t.path().join(WORK), "lock", b"4294967295");
         rollback(t.path()).expect("the stale lock is taken over");
+    }
+
+    #[test]
+    fn two_updates_that_find_the_same_dead_lock_do_not_both_take_it() {
+        use nvbase_process::ProcessEntry;
+        use std::cell::RefCell;
+        /// Says that the holder is gone, and lets a second update take the lock while the first one asks.
+        struct Meanwhile<'a>(&'a Path, RefCell<Option<Result<Lock, Error>>>);
+        impl ProcessSource for Meanwhile<'_> {
+            fn snapshot(&self) -> Option<Vec<ProcessEntry>> {
+                Some(Vec::new())
+            }
+
+            fn pid_state(&self, _: u32) -> PidCheck {
+                let mut second = self.1.borrow_mut();
+                second.get_or_insert_with(|| Lock::take(self.0));
+                PidCheck::NotRunning
+            }
+        }
+        let t = install();
+        write_file(&t.path().join(WORK), "lock", b"4294967295");
+        let meanwhile = Meanwhile(t.path(), RefCell::new(None));
+        let first = Lock::take_asking(t.path(), &meanwhile);
+        let second = meanwhile.1.into_inner().unwrap();
+        assert_eq!(second.err(), Some(Error::Locked));
+        drop(first.expect("the first one has it"));
+        assert_eq!(std::fs::read_dir(t.path().join(WORK)).unwrap().count(), 1);
     }
 
     #[test]
