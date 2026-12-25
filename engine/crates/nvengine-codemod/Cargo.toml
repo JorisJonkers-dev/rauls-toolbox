@@ -16,6 +16,7 @@ nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
 nvdata-script = { path = "../../../crates/nvdata-script" }
 nvengine-modsdk = { path = "../nvengine-modsdk" }
 nvsim-core = { path = "../../../crates/nvsim-core" }
+nvsim-script = { path = "../../../crates/nvsim-script" }
 # The version that the root workspace has.
 semver = "=1.0.28"
 serde.workspace = true

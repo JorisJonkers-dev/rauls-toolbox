@@ -5,7 +5,7 @@
 //! The type is that of the simulation, [`Permission`]. The capabilities are those that the rows of
 //! the function table name, so there is one list of them.
 
-use nvdata_script::Capability;
+use nvdata_script::{Capability, Effect, Function};
 use nvsim_core::{Level, Permission};
 
 /// The levels with the word that a manifest has for each.
@@ -45,6 +45,21 @@ pub(crate) fn parts(permission: Permission) -> Option<(Capability, Level)> {
     all.find(|(capability, level)| Permission::new(capability.name(), *level) == permission)
 }
 
+/// The permissions that a mod needs to call this row of the engine: one for each capability that the
+/// row names in `needs`.
+pub(crate) fn needed(row: &Function) -> Vec<Permission> {
+    let needs = row.needs.iter().map(|capability| {
+        let level = match (row.effect, capability) {
+            (Effect::Reads, _) => Level::Read,
+            (_, Capability::Ui) => Level::Show,
+            (_, Capability::Sound) => Level::Run,
+            _ => Level::Write,
+        };
+        Permission::new(capability.name(), level)
+    });
+    needs.collect()
+}
+
 /// Whether somebody with this permission can change the game. Reading, showing and logging cannot.
 pub(crate) fn changes_the_game(permission: Permission) -> bool {
     !matches!(
@@ -55,7 +70,10 @@ pub(crate) fn changes_the_game(permission: Permission) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use nvdata_script::parse_group;
+
     use super::*;
+    use crate::text::list;
 
     #[test]
     fn every_permission_reads_back_as_it_is_written() {
@@ -92,5 +110,35 @@ mod tests {
             assert!(changes_the_game(parse_permission(text).unwrap()), "{text}");
         }
         assert!(changes_the_game(Permission::new("made-up", Level::Read)));
+    }
+
+    #[test]
+    fn a_row_needs_a_permission_for_every_capability_it_names() {
+        let group = parse_group(
+            "made_up",
+            r#"
+origin = "example"
+[[function]]
+name = "MadeUpLook"
+returns = "int"
+source = "synthetic"
+summary = ""
+needs = ["actors", "world"]
+effect = "reads"
+[[function]]
+name = "MadeUpAct"
+returns = "nothing"
+source = "synthetic"
+summary = ""
+needs = ["actors", "ui", "sound"]
+effect = "writes"
+"#,
+        )
+        .unwrap();
+        let [look, act] = &group.functions[..] else {
+            panic!("two rows")
+        };
+        assert_eq!(list(needed(look)), "actors.read and world.read");
+        assert_eq!(list(needed(act)), "actors.write, ui.show and sound.run");
     }
 }

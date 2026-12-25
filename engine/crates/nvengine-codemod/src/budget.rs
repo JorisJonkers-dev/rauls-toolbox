@@ -22,6 +22,27 @@ impl Budget {
     };
 }
 
+/// What the host gives to every mod. Whoever starts it can choose others; on every machine of a
+/// session they have to be the same.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Limits {
+    /// The most that one call into a mod may cost.
+    pub call: Budget,
+    /// The most events and changed rows in one delivery. The rest waits for the next one.
+    pub delivery: usize,
+}
+
+impl Limits {
+    /// The limits when whoever starts the host states no others.
+    ///
+    /// A delivery is a list that a mod goes through once per tick. 256 is more than one tick of a
+    /// quiet game brings, and few enough that a mod can look at all of them inside its budget.
+    pub const DEFAULT: Self = Self {
+        call: Budget::DEFAULT,
+        delivery: 256,
+    };
+}
+
 /// The limits that a manifest asks for. What it does not name is left to the host.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]

@@ -11,8 +11,17 @@ refuses a mod whose manifest states another licence.
 
 ## State
 
-The interface functions are synthetic examples: one host function (`log`) and one guest
-function (`on-load`). They prove the mechanism. They are not the final interface.
+The interface has the shape that [code-mods.md](../../../docs/design/code-mods.md) decided:
+
+- one function `call` for every row of the function table. A new row changes the table and never the
+  interface. A row that reads is answered at once, one that writes gives a ticket;
+- `log`, and functions that give the number behind a name;
+- three functions of the mod: `on-events` with what happened, `on-hook` for a value inside a rule,
+  and `call-function` for its own rows.
+
+It is one sample package. It is split into one for each capability when the first real one is added.
+No runtime is linked, so no mod can be built against it yet. The typed wrappers for the rows, made
+from the table, come with the first runtime.
 
 ## Versioning
 
@@ -21,7 +30,8 @@ compares them.
 
 - Adding a function is a minor change. A host accepts a mod built for the same major version
   and the same or an older minor version.
-- Removing or changing a function is a major change.
+- Removing or changing a function is a major change. So is a new case of a `variant` or a new field
+  of a `record`, because a mod that was built before does not know it.
 - While the major version is 0, the minor version must match exactly.
 
 ## Publishing

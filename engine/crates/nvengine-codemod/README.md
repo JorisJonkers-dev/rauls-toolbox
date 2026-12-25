@@ -14,6 +14,8 @@ This crate holds everything that does not depend on the sandbox technology.
 | `GrantSet`, `Standing` | What the player granted to one program of a mod, and whether that is enough for the program that is there now |
 | `Budget`, `Usage` | What one call may cost and what it did cost |
 | `ModRuntime`, `ModInstance`, `HostCalls` | The seam: the one trait a sandbox technology implements |
+| `EngineRows` | What stands behind the rows of the engine when a mod calls one |
+| `News`, `Delivery` | What a tick brought, and what of it one mod is told |
 | `CodeModHost` | Loads mods through a runtime and calls them inside their grants and their budget |
 
 The host is headless: it links no Bevy and needs no game.
@@ -32,7 +34,7 @@ permissions = ["world.read", "log.write"]  # <capability>.<read|write|show|run>
 hooks = []
 
 [requires]                                 # the interface the program was built for
-"nvengine:mod" = "0.1"
+"nvengine:mod" = "0.2"
 
 [depends]                                  # other mods; 1.2 means 1.2 or newer, below 2.0
 made-up-library = "1.2"
@@ -59,6 +61,17 @@ steps = 100000
 - An event, a projection and a hook need a permission too. It has to be in `permissions`.
 - A manifest of the format before this one is refused, with what its author has to change.
 
+## Around a tick
+
+1. `begin` starts the tick.
+2. While the simulation makes it, `run_hook` lets mods change a value inside a rule, and
+   `call_function` runs a function of a mod for a script.
+3. After it, `deliver` tells every mod what it wants to know, and gives back the commands of the mods
+   for the next tick, and notes for the run log. The one who calls it writes the notes there.
+
+After a load `go_on_from` takes the numbers of the last commands from the save, so that no command of
+a mod is taken for one from before.
+
 ## Promises of the host
 
 - A mod runs after the mods it needs, and apart from that in the order of the Profile. The names of mods decide nothing.
@@ -68,14 +81,22 @@ steps = 100000
 - A mod that asks for more than was granted is not loaded, and the answer names what is new. An update that asks for nothing new is loaded without a question, and the host gives back its new grant.
 - A mod has what its manifest asks for and nothing more, also when more was granted before. `CodeModHost::grants` gives the same to the gate of the simulation.
 - A mod never gets more budget than the host allows.
-- Every host function checks the calling mod's permissions.
+- Every host function checks the calling mod's permissions. A call that is refused gives the mod a reason, and the mod goes on.
+- A mod is told of the events and rows it subscribed to and of nothing else, in one delivery with a limit. What does not fit comes with the next one, with a mark that more follows. A row that changes again while it waits is told once, as it is now. A mod that falls too far behind gets a mark that something is missing.
+- A row that reads is answered at once. A row that writes gives a ticket, and nothing is changed yet. A later delivery says what became of it, to the mod that has the ticket and to no other. A row that does both, or that nobody sorted, cannot be called.
+- What a mod sends goes through the gate of the simulation with the mod as its source.
+- A hook can only read. Its value keeps its type.
+- A function of a mod that does not run, or fails, gives the script an empty value.
+- NaN never crosses the border between a mod and the engine, and `-0.0` crosses it as `0.0`.
 - A mod whose call fails or goes over budget is disabled and not called again. The usage a runtime reports is checked again by the host.
 - A text of a mod is cut and cleaned before anybody sees it.
 
-`tests/host.rs` shows each promise with a fake runtime. A real runtime must pass the same tests.
+`tests/host.rs` shows each promise with a made-up runtime. A real runtime must pass the same tests.
 
 ## Not here
 
+- The data of a mod that lasts, and `migrate`: they come with the mod data store of the simulation, as one more function of `HostCalls` and one of `ModInstance`.
+- Menus of mods, and which mods count in a session.
 - Where the grants of the player are kept, and the question to the player: whoever starts the host brings the grants and keeps the renewed ones.
 
 ## No real runtime yet

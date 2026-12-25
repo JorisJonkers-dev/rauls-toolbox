@@ -2876,6 +2876,7 @@ dependencies = [
  "nvdata-script",
  "nvengine-modsdk",
  "nvsim-core",
+ "nvsim-script",
  "semver",
  "serde",
  "toml",

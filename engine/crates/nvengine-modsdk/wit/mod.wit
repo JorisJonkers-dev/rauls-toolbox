@@ -5,22 +5,131 @@
 // This file and the SDK are licensed GPL-3.0-only. A code mod built against this interface
 // must be distributed under a licence that is compatible with GPL-3.0.
 //
-// SYNTHETIC: the functions below show the shape of the interface and are used by the host's
-// tests. They are not the final interface. A function is added with the engine feature it
-// exposes, and the version below changes with it (see the README).
+// It is one sample package. It is split into one package for each capability when the first real
+// one is added. The version below changes with every change here (see the README).
 
-package nvengine:mod@0.1.0;
+package nvengine:mod@0.2.0;
 
-/// What the host offers to a mod. Each function names the permission it needs.
-interface host {
-    /// Writes a line to the developer log. Permission: `log`.
-    log: func(message: string);
+/// What crosses the border.
+interface types {
+    /// A value of a row, an event or a hook. NaN never crosses it, in neither direction, and `-0.0`
+    /// is `0.0` on the other side.
+    variant value {
+        nothing,
+        int(s64),
+        float(f64),
+        text(string),
+    }
+
+    /// A form or a reference of this session. Do not keep it: after a load it can be another one.
+    type form = u64;
+
+    /// The place of a row, an event, a kind of row or a hook among those of this session. A program
+    /// looks it up by its name, so an engine that has more of them still runs an older program.
+    type number = u32;
+
+    /// The ticket of a call that writes.
+    type ticket = u64;
+
+    /// What became of a call that writes.
+    variant answer {
+        /// It was applied.
+        applied(applied),
+        /// It was refused, and this is why.
+        refused(string),
+        /// The mod sent more in one tick than it may. Nobody looked at it.
+        dropped,
+    }
+
+    record applied {
+        /// The tick in which it was applied.
+        tick: u64,
+        /// The form that it made, when it made one.
+        created: option<form>,
+    }
+
+    /// Something that happened.
+    record event {
+        kind: number,
+        tick: u64,
+        /// The form that it is about.
+        about: option<form>,
+        values: list<value>,
+    }
+
+    /// A row that changed. Without values it is gone.
+    record row-change {
+        kind: number,
+        form: form,
+        /// Whether the row is new.
+        added: bool,
+        values: option<list<value>>,
+    }
+
+    /// What a mod is told after a tick.
+    record delivery {
+        tick: u64,
+        /// What became of the calls that write.
+        answers: list<tuple<ticket, answer>>,
+        /// The events of the manifest's subscriptions, the oldest first.
+        events: list<event>,
+        /// The changes of the manifest's projections, the oldest first. A row that changed more than
+        /// once is here once, as it is now.
+        changes: list<row-change>,
+        /// Something happened that the mod will never be told. It has to read how things are now.
+        missing: bool,
+        /// Not everything fitted. The rest comes with the next tick.
+        more: bool,
+    }
 }
 
-/// What a mod offers to the host.
+/// What the host offers to a mod.
+interface host {
+    use types.{number, ticket, value};
+
+    /// What a call gave.
+    variant reply {
+        /// The row reads, and this is its value.
+        value(value),
+        /// The row writes. What became of it comes with a later delivery, under this ticket. Until
+        /// then the mod still sees how it was.
+        ticket(ticket),
+    }
+
+    /// Calls a row of the function table. Permission: one for each capability that the row names in
+    /// `needs`. A call that is refused gives the reason in words, and the mod goes on.
+    call: func(function: number, arguments: list<value>) -> result<reply, string>;
+
+    /// Writes a line for the author of the mod into the run log. Permission: `log.write`.
+    log: func(line: string) -> result<_, string>;
+
+    /// The number of a row by its name, or of a function `<mod>:<function>` of this mod or of one
+    /// that it needs. Permission: none.
+    function-number: func(name: string) -> option<number>;
+
+    /// The number of a kind of event that the manifest names. Permission: none.
+    event-number: func(name: string) -> option<number>;
+
+    /// The number of a kind of row that the manifest names. Permission: none.
+    row-number: func(name: string) -> option<number>;
+
+    /// The number of a hook that the manifest names. Permission: none.
+    hook-number: func(name: string) -> option<number>;
+}
+
+/// What a mod offers to the host. What the manifest does not name is never called.
 interface guest {
-    /// Called once, after the mod is loaded.
-    on-load: func();
+    use types.{delivery, number, value};
+
+    /// Tells the mod what happened in a tick.
+    on-events: func(news: delivery);
+
+    /// Lets the mod change a value inside a rule of the game. It can only read here, and the value
+    /// keeps its type.
+    on-hook: func(hook: number, input: value) -> value;
+
+    /// Calls a function that the manifest names. The arguments fit its row.
+    call-function: func(function: number, arguments: list<value>) -> value;
 }
 
 world code-mod {

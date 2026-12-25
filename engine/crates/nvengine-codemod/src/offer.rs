@@ -5,6 +5,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
+use nvdata_script::Function;
 use nvsim_core::Permission;
 use semver::{Version, VersionReq};
 
@@ -94,6 +95,9 @@ impl fmt::Display for Misfit {
 pub struct Offer {
     /// The packages of the interface, each with its version.
     pub packages: BTreeMap<String, Version>,
+    /// The rows of the function table that have a body. A mod can call those that read, and those
+    /// that write; one that does both is refused.
+    pub rows: Vec<Function>,
     /// The kinds of events.
     pub events: Vec<Offered>,
     /// The kinds of rows.
@@ -109,6 +113,7 @@ impl Default for Offer {
         let version = Version::new(major.into(), minor.into(), patch.into());
         Self {
             packages: BTreeMap::from([(nvengine_modsdk::PACKAGE.to_owned(), version)]),
+            rows: Vec::new(),
             events: Vec::new(),
             projections: Vec::new(),
             hooks: Vec::new(),
