@@ -216,6 +216,8 @@ export function raulReads(world: World): Scripts {
   }
 }
 
+const NO_BACKUPS = refused('this demo makes no backup by itself')
+
 export function raulChanges(world: World): Changes {
   return {
     settings_game_set: onInstance(world, (at, request) => {
@@ -297,6 +299,7 @@ export function raulChanges(world: World): Changes {
       },
     }),
     config_set: ({ key, value }) => {
+      if (key === 'backup.automatic') return NO_BACKUPS
       if (key !== 'instance') return folder(world, key, value)
       const at = instanceOf(world, { instance: value })
       if (isRefusal(at)) return at
@@ -314,9 +317,12 @@ export function raulChanges(world: World): Changes {
         },
       }
     },
-    config_unset: ({ key }) => key === 'instance'
-      ? refused('this demo keeps a current Instance')
-      : folder(world, key, null),
+    config_unset: ({ key }) => {
+      if (key === 'backup.automatic') return NO_BACKUPS
+      return key === 'instance'
+        ? refused('this demo keeps a current Instance')
+        : folder(world, key, null)
+    },
   }
 }
 function folder(world: World, key: 'game.newvegas' | 'game.fallout3', next: string | null): Change<{ key: typeof key; old: string | null; new: string | null }> | ReturnType<typeof refused> {
