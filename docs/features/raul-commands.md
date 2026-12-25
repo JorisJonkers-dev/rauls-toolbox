@@ -39,14 +39,14 @@ Partly built. The new `raul` is built from a registry of jobs ([ADR 0056](../adr
 | `raul ttw` | [ttw-install.md](ttw-install.md) |
 | `raul update` | [self-update.md](self-update.md) |
 | `raul verify` | [verify-install.md](verify-install.md) |
+| `raul version` | this page: the version, whether it is a development build, and its commit |
 
 A build with the feature `lab`, for work on this repository, also has `raul lab` ([lab.md](lab.md)). No release has it.
 
 `raul schema` prints the JSON Schemas of the jobs, and `raul mcp` serves them to an assistant, except those that
 are for the person only, such as `logs`, `account` and `update` ([raul-mcp.md](raul-mcp.md)). Of the commands planned in
 section 8.5 of [PLAN.md](../PLAN.md), `game get`, `game verify` and `compat` are not in the new program.
-Of the old command line, one thing is not there yet: the version as JSON (`raul-legacy version --json`). The old
-programs are there until they are deleted.
+The old programs are there until they are deleted.
 
 ## How to use it
 
@@ -64,6 +64,7 @@ raul play --profile Made-Up --dry-run     # show how the game would be started
 raul play --stop                          # end the games that Raul started, from another terminal
 raul run "Mod Editor"                     # start a program on the merged Mods
 raul config list                          # the game folders and the Instances
+raul version --json                       # {"raul", "development", "commit"}; `raul --version` prints one line
 raul-legacy --help                        # the Toolbox's own commands
 raul-legacy mods list --instance ~/inst   # any other command is run by the nvmod command line in the same process
 raul-legacy nvmod-help                    # the list of those commands

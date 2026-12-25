@@ -8,6 +8,9 @@
 //! nor an engine update. The decision is a constant of the program, not a setting and not something looked up at run
 //! time, so it cannot drift from the binary it describes.
 
+use schemars::JsonSchema;
+use serde::Serialize;
+
 /// The variable only the release workflow sets while it builds.
 pub const RELEASE_VARIABLE: &str = "RAUL_RELEASE_BUILD";
 
@@ -48,6 +51,29 @@ pub fn label() -> String {
     label_for(env!("CARGO_PKG_VERSION"), development(), commit())
 }
 
+/// What this build is, for a program that reads it: the document of `raul version --json`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct Build {
+    /// The plain version of Raul.
+    pub raul: String,
+    /// Whether it is a local development build, which has no updates.
+    pub development: bool,
+    /// The commit that it was built from, shortened, or `unknown`.
+    pub commit: String,
+}
+
+impl Build {
+    /// What this program is.
+    #[must_use]
+    pub fn this() -> Self {
+        Self {
+            raul: env!("CARGO_PKG_VERSION").to_owned(),
+            development: development(),
+            commit: commit().to_owned(),
+        }
+    }
+}
+
 /// How the version of the engine shows: itself for a release, and for a development build "built from source".
 #[must_use]
 pub fn engine_label_for(version: &str, development: bool) -> String {
@@ -67,6 +93,7 @@ pub const NO_ENGINE_UPDATES: &str = "This is a local development build: the engi
 #[cfg(test)]
 mod tests {
     use super::*;
+    use raul_testkit::{covers, ids};
 
     #[test]
     fn only_a_set_and_meant_variable_marks_a_release() {
@@ -98,6 +125,20 @@ mod tests {
         assert_eq!(
             engine_label_for("0.25.0", true),
             "0.25.0 (built from source)"
+        );
+    }
+
+    #[test]
+    fn the_document_names_the_version_the_kind_of_build_and_its_commit() {
+        covers(&[ids::cli::commands::VERSION_JSON]);
+        let document = serde_json::to_value(Build::this()).unwrap();
+        assert_eq!(
+            document,
+            serde_json::json!({
+                "raul": env!("CARGO_PKG_VERSION"),
+                "development": development(),
+                "commit": commit(),
+            })
         );
     }
 

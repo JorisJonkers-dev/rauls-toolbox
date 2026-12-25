@@ -9,8 +9,7 @@ origin = "ours"
 id = "version_json"
 title = "Print the version as JSON"
 status = "implemented"
-reach = "old programs"
-notes = "`raul --version` prints one line."
+notes = "`raul version --json`."
 
 [[item]]
 id = "version_text"

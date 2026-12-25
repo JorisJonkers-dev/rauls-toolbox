@@ -4,12 +4,13 @@
 //! `LocalSaves=true`, else the prefix's `My Games/FalloutNV/Saves`. This crate lists the saves (the header read is
 //! bounded and read only), backs the folder up with a manifest of hashes, restores a backup byte for byte,
 //! transfers saves between profiles with their `.nvse` co-saves, checks the plugin list of each save against the
-//! profile, and guards the folders across a run. It reads and writes only the save folders and
-//! `.nvmod/saves-backup/` (and the profile's `plugins.txt`, which `check` reads).
+//! profile, moves saves to the trash, and guards the folders across a run. It reads and writes only the save folders,
+//! `.nvmod/saves-backup/` and `.nvmod/trash/saves/` (and the profile's `plugins.txt`, which `check` reads).
 #![forbid(unsafe_code)]
 
 mod backup;
 mod check;
+mod delete;
 mod guard;
 mod list;
 mod os;
@@ -21,9 +22,12 @@ use std::path::{Path, PathBuf};
 
 pub use backup::{BackupReport, RestoreReport};
 pub use check::{CheckReport, SaveCheck};
+pub use delete::DeleteReport;
 pub use guard::{Change, Guard, GuardReport};
 pub use list::SaveInfo;
-pub use os::{backup, check, checksums, find_backup, list, locate, restore, transfer};
+pub use os::{
+    backup, check, checksums, chosen, delete, find_backup, list, locate, restore, transfer,
+};
 pub use transfer::TransferReport;
 
 /// Why a command did nothing (or stopped).

@@ -18,6 +18,8 @@ use crate::instance::{WITH_PATHS, clean, names_instance, reading};
 use crate::nvmod::carry;
 use crate::on_instance::on_instance;
 
+mod delete;
+
 const PAGE: &str = "saves";
 
 /// What a job on the saves of one Profile is asked: `saves list`, `check`, `checksum` and `backup`.
@@ -71,7 +73,12 @@ pub struct SavesTransferRequest {
     pub force: bool,
 }
 
-names_instance!(SavesRequest, SavesRestoreRequest, SavesTransferRequest);
+names_instance!(
+    SavesRequest,
+    SavesRestoreRequest,
+    SavesTransferRequest,
+    delete::SavesDeleteRequest
+);
 
 /// One save.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -700,17 +707,18 @@ fn transfer(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
 /// The jobs and the groups of this family.
 pub(crate) fn family(env: &Env) -> Result<Family, SpecError> {
     Ok(Family::new()
-        .group(&["saves"], "List, check, back up and move saves.")
+        .group(&["saves"], "List, check, back up, move and delete saves.")
         .job(list(env)?)
         .job(check(env)?)
         .job(checksum(env)?)
         .job(backup(env)?)
         .job(restore(env)?)
-        .job(transfer(env)?))
+        .job(transfer(env)?)
+        .job(delete::delete(env)?))
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use nvbase_jobs::Outcome;
     use raul_job::{Face, Verdict};
     use serde_json::json;
@@ -718,7 +726,7 @@ mod tests {
     use crate::instance::tests::World;
 
     /// A made-up Instance whose Profile keeps its own saves: two files that are no saves, one with a co-save.
-    fn with_saves() -> World {
+    pub(super) fn with_saves() -> World {
         let world = World::new();
         world.ok(
             &["profile", "set"],

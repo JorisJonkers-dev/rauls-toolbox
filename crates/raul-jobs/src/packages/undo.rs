@@ -178,6 +178,7 @@ fn about(item: &Removed) -> String {
         ),
         What::Orphan => "files of a change that is no longer known".to_owned(),
         What::Download => "a forgotten download".to_owned(),
+        What::Save => format!("saves that were deleted at {}", when(item.at_ms)),
     }
 }
 

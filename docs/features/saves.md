@@ -1,10 +1,10 @@
-# Saves: list, back up, restore, transfer, check
+# Saves: list, back up, restore, transfer, check, delete
 
-Summary: list the saves of a Profile, back them up with hashes, restore, copy them to another Profile, and check their Plugins.
+Summary: list the saves of a Profile, back them up with hashes, restore, copy them to another Profile, check their Plugins, and move old ones to the trash.
 
 `raul saves` looks after the saves of a Profile so that they are not damaged. It lists them, backs them up, restores a
-backup, copies them to another Profile with their `.nvse` co-saves, and checks that each save's Plugins are active
-in the Profile.
+backup, copies them to another Profile with their `.nvse` co-saves, checks that each save's Plugins are active
+in the Profile, and moves the ones that you do not want to the trash of the Instance.
 
 ## State
 
@@ -19,6 +19,7 @@ raul saves backup
 raul saves restore latest                # or an id such as 20240102T101500Z
 raul saves transfer Default Hardcore     # --force copies a save with no co-save
 raul saves check                         # exit 1 when a save needs an inactive Plugin, or cannot be read
+raul saves delete "Save 12.fos"          # to the trash of the Instance, with its co-save; more than one name is fine
 raul saves checksum                      # the size and the checksum of every file of the save folder
 ```
 
@@ -28,17 +29,17 @@ shows the plan and stops. Where nobody can answer, as in a script, the command r
 given.
 An assistant that uses Raul's tool server cannot give a prefix.
 
-The older command `nvmod saves` still exists and follows the same rules. It takes the folder of the Instance
+The older command `nvmod saves` still exists and follows the same rules, but it deletes no save. It takes the folder of the Instance
 (`--instance <dir>`) and does not ask.
 
 ## What happens
 
-- `raul saves backup`, `restore` and `transfer` hold the lock of the Instance while they plan and while they apply.
+- `raul saves backup`, `restore`, `transfer` and `delete` hold the lock of the Instance while they plan and while they apply.
   Their plans hold the list of the saves. When a save was written or removed between the plan and the yes, the command
   refuses with "the plan is out of date" and changes nothing; run it again. A backup id that does not exist is refused
   after the yes, and nothing is written.
-- Instances that keep their saves in the same Wine prefix share one save folder. While one of them backs up, restores or
-  transfers, the same commands of the others are refused (exit 2) and change nothing; run them again when it is done.
+- Instances that keep their saves in the same Wine prefix share one save folder. While one of them backs up, restores,
+  transfers or deletes, the same commands of the others are refused (exit 2) and change nothing; run them again when it is done.
 - The save folder is the Profile's own `saves/` when its `LocalSaves` switch is on ([Profile switches](profile-launch.md)),
   otherwise the `Saves` folder of the Wine prefix. Without local saves and without a prefix, the command is refused (exit 2);
   give `--prefix <dir>`. Links are skipped.
@@ -55,6 +56,11 @@ The older command `nvmod saves` still exists and follows the same rules. It take
 - `transfer <from> <to>` copies each save with its co-save. A save without its co-save is refused unless `--force`;
   a file that would overwrite a different file is always refused; the same two Profiles, or nothing to copy, is
   refused. When a copy fails, the files already made are removed.
+- `delete` moves saves, by the names that `list` shows, to a new folder in `.nvmod/trash/saves/` of the Instance, each with
+  its co-save. Nothing goes when one of the names is no save of the folder, or while the game runs, and a move that fails
+  puts back what was moved. The files stay in the trash as long as other things there: 14 days, or what the Instance says
+  ([Undo and the trash](undo-and-trash.md)). `raul instance undo` does not bring them back, because the saves may be in a
+  prefix outside the Instance; the answer names the folder to move them back from. Backups of the saves stay.
 - `check` compares each save's Plugin list with `plugins.txt` of the Profile (names without regard to case; the
   base game's main plugin counts as always active). A Profile without `plugins.txt` is refused.
 - `checksum` prints the size and SHA-256 of each save, for comparing before and after a launch by hand.
@@ -75,5 +81,5 @@ The older command `nvmod saves` still exists and follows the same rules. It take
 - Crate: [`nvmod-saves`](../../crates/nvmod-saves/) (header reading from `nvdata-fos`); the rules as jobs in `nvmod-api`
   (`saves.rs`), the `raul` commands in [`raul-jobs`](../../crates/raul-jobs/src/saves.rs), the older commands in
   [`nvmod-cli`](../../crates/nvmod-cli/src/saves.rs). Component: [nvmod](../components/nvmod.md).
-- Tests: unit tests in the crate (backup, check, guard, transfer, list), `crates/nvmod-cli/tests/saves.rs`, and the test
+- Tests: unit tests in the crate (backup, check, delete, guard, transfer, list), `crates/nvmod-cli/tests/saves.rs`, and the test
   module of `crates/raul-jobs/src/saves.rs`, on files made in code that are no saves.

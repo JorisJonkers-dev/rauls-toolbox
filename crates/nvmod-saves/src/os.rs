@@ -5,6 +5,7 @@
 
 use crate::backup::{BackupReport, RestoreReport, backup_on, find_on, restore_on};
 use crate::check::{CheckReport, check_on};
+use crate::delete::{DeleteReport, chosen_on, delete_on};
 use crate::guard::{Guard, GuardReport, Sums, checksums_on, watch_plan};
 use crate::list::{SaveInfo, list_on};
 use crate::transfer::{TransferReport, transfer_on};
@@ -151,6 +152,38 @@ pub fn transfer(
     force: bool,
 ) -> Result<TransferReport, Error> {
     with_env(Path::new(""), |env| transfer_on(env, from, to, force))
+}
+
+/// The files that [`delete`] would move for `names`: each save, and its co-save after it. It writes nothing.
+///
+/// # Errors
+/// `Refused` when no save is named, or one of the names is no save of the folder.
+pub fn chosen(location: &Location, names: &[String]) -> Result<Vec<String>, Error> {
+    with_env(Path::new(""), |env| chosen_on(env, location, names))
+}
+
+/// Move the saves `names` of `location`, each with its co-save, to a new folder `.nvmod/trash/saves/<millis>-<pid>`. The
+/// retention of the Instance removes it later.
+///
+/// # Errors
+/// `Refused` as [`chosen`], or when the game runs; `Failed` when a move fails (what was moved is put back).
+pub fn delete(
+    instance: &NvmodInstance,
+    location: &Location,
+    names: &[String],
+) -> Result<DeleteReport, Error> {
+    let millis = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis());
+    let folder = instance
+        .root
+        .join(".nvmod")
+        .join("trash")
+        .join("saves")
+        .join(format!("{millis:016}-{}", std::process::id()));
+    with_env(&instance.root, |env| {
+        delete_on(env, &folder, location, names)
+    })
 }
 
 /// The size and SHA-256 of every regular file directly in `dir` (links and folders are skipped).

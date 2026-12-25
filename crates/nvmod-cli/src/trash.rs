@@ -45,6 +45,7 @@ fn describe(item: &Removed) -> String {
         }
         What::Orphan => format!("{}  trash folder without a journal entry", item.id),
         What::Download => format!("downloads/{}  forgotten download", item.id),
+        What::Save => format!("saves/{}  deleted saves", item.id),
     }
 }
 

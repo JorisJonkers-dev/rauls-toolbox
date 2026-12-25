@@ -44,6 +44,7 @@ mod tools;
 mod ttw;
 mod update;
 mod verify;
+mod version;
 
 use raul_job::{Registry, RegistryError, SpecError};
 
@@ -110,6 +111,7 @@ fn families(env: &Env) -> Result<Vec<Family>, SpecError> {
         ttw::family(env)?,
         update::family(env)?,
         verify::family(env)?,
+        version::family()?,
     ])
 }
 
