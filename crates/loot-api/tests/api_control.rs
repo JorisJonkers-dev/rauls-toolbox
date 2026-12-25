@@ -14,8 +14,8 @@ use nvdata_bsa::sorter_index::synthetic_bsa;
 use nvdata_esm::loot_records::synthetic_records;
 use nvdata_esm::synthetic::synthetic_plugin;
 use std::fmt::Write as _;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
 
 /// 1024 plugins that all override the same base records (every pair overlaps), with a chain of `after` rules listed
 /// backwards and 40 groups: the heaviest shape of `tests/limits_sort.rs`, as files.
@@ -51,19 +51,24 @@ fn heavy_world() -> (Fixture, Vec<PluginSlot>, Masterlist) {
 }
 
 #[test]
-fn a_sort_cancelled_at_its_first_progress_report_stops_within_a_second_and_writes_nothing() {
+fn a_sort_cancelled_at_its_first_progress_report_stops_soon_and_writes_nothing() {
     let (fixture, slots, masterlist) = heavy_world();
     let before = fixture.snapshot();
     let cancel = CancelToken::new();
     let flag = cancel.clone();
+    let reports = Arc::new(AtomicUsize::new(0));
+    let seen = reports.clone();
     let options = SortOptions::default()
         .with_cancel(cancel)
-        .with_progress(ProgressHook::new(move |_| flag.cancel()));
-    let started = Instant::now();
+        .with_progress(ProgressHook::new(move |_| {
+            seen.fetch_add(1, Ordering::SeqCst);
+            flag.cancel();
+        }));
     let result = sort(&slots, &masterlist, &fixture.data(), &options);
-    let elapsed = started.elapsed();
     assert_eq!(result, Err(SortError::Cancelled));
-    assert!(elapsed < Duration::from_secs(1), "took {elapsed:?}");
+    // Counted and not timed: a busy machine needs its time. A whole sort of this world reports more than 2,000 times.
+    let reports = reports.load(Ordering::SeqCst);
+    assert!(reports <= 64, "{reports} reports after the cancel");
     assert_eq!(fixture.snapshot(), before);
 }
 
