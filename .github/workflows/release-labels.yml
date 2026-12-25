@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: GPL-3.0-only
+
+# Copies the milestone of an issue to a label: `Raul 0.1` becomes `release:raul-0.1`, `Engine 0.2.1`
+# becomes `release:engine-0.2.1`. The milestone is the source and the label is the copy (docs/adr/0058),
+# so a `release:` label that does not follow the milestone is taken off.
+#
+# The rule for the name of a milestone stands a second time in xtask/src/site_data/version.rs, which has
+# its tests. Change both. The site reads the milestone and not the label, so a wrong label shows nowhere.
+name: Release labels
+
+on:
+  issues:
+    types: [milestoned, demilestoned]
+
+permissions: {}
+
+# One run at a time per issue. Each reads the issue as it is then, so the last one is right whatever the order.
+concurrency:
+  group: release-label-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  label:
+    name: Copy the milestone to a label
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      # The name of a milestone goes through this script only, never through a shell line.
+      - uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0
+        with:
+          script: |
+            const issue = { ...context.repo, issue_number: context.payload.issue.number }
+            const { data } = await github.rest.issues.get(issue)
+            const [, product, version] = /^(raul|engine) ((?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){1,2})$/i.exec(data.milestone?.title.trim() ?? '') ?? []
+            const wanted = product && `release:${product.toLowerCase()}-${version}`
+
+            const labels = data.labels.map((label) => typeof label === 'string' ? label : label.name)
+            for (const name of labels.filter((one) => one.startsWith('release:') && one !== wanted)) {
+              await github.rest.issues.removeLabel({ ...issue, name }).catch((error) => {
+                if (error.status !== 404) throw error
+              })
+              core.info(`took off ${name}`)
+            }
+            if (wanted && !labels.includes(wanted)) {
+              // 422: another issue of this version made it before.
+              await github.rest.issues.createLabel({
+                ...context.repo,
+                name: wanted,
+                color: 'd4c5f9',
+                description: 'Copy of the milestone; set the milestone and not this label',
+              }).catch((error) => {
+                if (error.status !== 422) throw error
+              })
+              await github.rest.issues.addLabels({ ...issue, labels: [wanted] })
+              core.info(`put on ${wanted}`)
+            }

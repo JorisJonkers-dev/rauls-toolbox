@@ -1,6 +1,6 @@
 # raul-ui
 
-The Vue front end of Raul ([ADR 0052](../adr/0052-raul-desktop-app-with-a-shared-web-front-end.md), decision 68 of [PLAN.md](../PLAN.md)). It is one Vite package in `apps/raul-ui/`, not a crate. It has three builds: the clickable demo with mock data, the judge page and the component gallery. The desktop shell and the site build come later (Tasks #65 and #94).
+The Vue front end of Raul ([ADR 0052](../adr/0052-raul-desktop-app-with-a-shared-web-front-end.md), decision 68 of [PLAN.md](../PLAN.md)). It is one Vite package in `apps/raul-ui/`, not a crate. It has four builds: the clickable demo with mock data, the judge page, the component gallery and [the site](../features/site.md). The desktop shell comes later (Task #65).
 
 ## What is in the package
 
@@ -16,10 +16,15 @@ The Vue front end of Raul ([ADR 0052](../adr/0052-raul-desktop-app-with-a-shared
 | `src/service/jobs.json`, `jobs.gen.ts` | What `raul schema` prints, and the types made from it. Both are generated and committed |
 | `src/service/mock/` | The jobs in a browser without Raul: made-up runs, each written against the generated types |
 | `src/made-up.ts` | What the screens without a job read and run. A file that imports it shows something that is not real |
+| `src/site/` | The site: its frame, its pages and parts, its look (`site.css`), and made-up data for the checks (`example/`) |
 | `src/bridge.ts`, `src/mock.ts`, `src/legacy.ts` | Behind `made-up.ts`: the click and input handlers, the made-up state, and its types |
 | `src/shell.ts`, `src/tour.ts`, `src/App.vue`, `src/main.ts` | The app shell, the Play button and sidebar data, the guided-tour hook |
+| `flows/` | The flows of the demo and of the site in a browser: the checks, the driver of the browser and the server |
 | `scripts/check-components.ts` | Part of `pnpm check`: every shared component is exported, shown in the gallery and used; class names are the component's own |
 | `scripts/gen-types.ts`, `schema-types.ts` | `pnpm types`, and the other part of `pnpm check`: `jobs.gen.ts` fits `jobs.json` |
+| `scripts/site.ts` | Puts the data of the site into its page: the folder in `SITE_DATA`, or the made-up data; and the demo next to it |
+| `scripts/guide.ts`, `markdown.ts` | Make the guide from the Markdown of the repository: a tree of texts, never HTML. Notes of a release go the same way |
+| `scripts/check-site.ts`, `site-rules.ts` | Reads a built site and refuses whatever would ask another host for something, and a link to a file that is not there |
 | `scripts/test.ts` | `pnpm test`: runs every `*.test.ts` with the test runner of Node, loaded through Vite |
 
 ## The service
@@ -51,13 +56,37 @@ When a job is added or its request or outcome changes:
 
 `pnpm types` stops at a schema that the types cannot hold, such as a list with fixed first items that may be shorter or longer. A number above 2^53 loses digits in a browser. So a 64-bit number is fine for a count, a size or a time in milliseconds, and refused for a field whose name says that it is an id, a hash, a seed, a set of flags or a time in nanoseconds: send those as text.
 
+## The site
+
+`site.html` is the page of the site and `src/site/main.ts` its entry. The build writes the data into the page as a block of
+JSON, so nothing is loaded after it and no page has a state for that. `data.ts` has the types of the documents; `scripts/site.ts`
+reads them and stops when one has another form. The guide is a part of that data: `scripts/markdown.ts` reads the Markdown at build
+time, and `parts/MarkdownText.ts` draws its tree. It is our own reader of under 400 lines and not a package, because it has to know only what
+our pages use, and it cannot put out HTML. The address of a page stands after the `#` (`route.ts`), so the pages that tally
+writes keep their own addresses in the same folder. The pages use the tokens and some components of `src/ui/`; `site.css` adds
+light colours, because the window of Raul is dark only.
+
+The lint refuses HTML from a string and every way to ask for something in `src/site/`. The page also carries a content security
+policy that names no other host.
+
+## The flows
+
+`flows/demo.flow.ts` does what [the page of the demo](../features/front-end-demo.md) promises, with the mouse and the keyboard in a
+browser: it is the acceptance test of the front end. `flows/site.flow.ts` opens the pages of the site with made-up data. After each flow it also checks that the page logged no error and asked no
+other host for anything. `pnpm flows` runs them on what `pnpm build` made, in about 20 seconds; `pnpm verify` does not.
+
+The browser is a Firefox that is on the machine already, started without a window. `flows/browser.ts` drives it through WebDriver
+BiDi, a standard that Firefox speaks itself, over the WebSocket of Node. So there is no package for it and no download. Set
+`FIREFOX` to the path of another Firefox. With `FLOWS_PICTURES=<folder>` the flows keep a picture of each page there, of made-up data
+only.
+
 ## Rules that hold
 
 - A component draws what the state holds and runs actions with `data-act` and `data-arg`. It does not call the desktop shell.
 - A page reaches Raul through `src/service` only. The lint refuses a page that imports the mock, `bridge.ts` or the desktop shell, or that calls `fetch`.
 - Made-up state comes from `src/made-up.ts`, so the import shows what is not real yet. A page stops importing it when its jobs exist.
 - The package holds no game art, no picture made from game data and no screenshot. Icons are drawn in code; the UI font is named, not bundled.
-- The package is self-contained: nothing outside `apps/raul-ui/` is read by a build or a check. That is why it holds a copy of what `raul schema` prints.
+- The package is self-contained: nothing outside `apps/raul-ui/` is read by a build or a check, but for the data and the guide of the real site (`pnpm build:site`). That is why it holds a copy of what `raul schema` prints.
 
 ## Commands
 
@@ -66,14 +95,17 @@ In `apps/raul-ui/`, with pnpm (the lock file is `pnpm-lock.yaml`). `mise.toml` i
 ```
 pnpm install --frozen-lockfile
 pnpm dev          # the demo on a local server, drawn again after each change
-pnpm build        # vue-tsc, then the demo, judge and gallery builds into dist/
+pnpm build        # vue-tsc, then the demo, judge and gallery builds and the site with made-up data into dist/
+pnpm dev:site     # the site with made-up data on a local server
+SITE_DATA=<folder> pnpm build:site   # the real site into dist/site/, from what tally and `cargo xtask site-data` wrote
 pnpm check        # the component rules, and that the types fit the job descriptions
 pnpm types        # write the types again from the job descriptions
 pnpm test         # the unit tests
+pnpm flows        # the flows in a browser, after pnpm build
 pnpm lint         # eslint; pnpm lint:css for the styles; pnpm verify runs them all
 ```
 
-`pnpm build` writes `dist/index.html` (the demo), `dist/judge/judge.html` and `dist/gallery/gallery.html`, each one file. For one of them, run `pnpm exec vite build --mode demo`, `judge` or `gallery`; without a mode nothing is built.
+`pnpm build` writes `dist/index.html` (the demo), `dist/judge/judge.html` and `dist/gallery/gallery.html`, each one file, and the folder `dist/site-example/`, which needs a web server. For one of them, run `pnpm exec vite build --mode demo`, `judge`, `gallery` or `site-example`; without a mode nothing is built.
 
 ## Known limits
 

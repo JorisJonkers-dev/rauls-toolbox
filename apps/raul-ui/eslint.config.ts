@@ -101,6 +101,11 @@ export default antfu(
     rules: { 'test/no-import-node-test': 'off' },
   },
   {
+    /* a flow reads what a person sees: `textContent` also has what is hidden */
+    files: ['flows/**/*.ts'],
+    rules: { 'unicorn/prefer-dom-node-text-content': 'off' },
+  },
+  {
     files: ['**/*.vue'],
     rules: {
       'vue/define-emits-declaration': 'error',
@@ -163,6 +168,31 @@ export default antfu(
       'no-restricted-globals': [
         'error',
         { name: 'fetch', message: 'A page reads nothing itself: use a job.' },
+      ],
+    },
+  },
+  {
+    /* the site shows titles and notes that strangers wrote, so they are text and never HTML; and it asks nobody for anything */
+    files: ['src/site/**/*.{ts,vue}'],
+    rules: {
+      'vue/no-v-html': 'error',
+      'no-restricted-properties': [
+        'error',
+        ...[
+          'innerHTML',
+          'outerHTML',
+          'insertAdjacentHTML',
+          'write',
+        ].map((property) => ({ property, message: 'Show it as text.' })),
+      ],
+      'no-restricted-globals': [
+        'error',
+        ...[
+          'fetch',
+          'XMLHttpRequest',
+          'WebSocket',
+          'EventSource',
+        ].map((name) => ({ name, message: 'The data is in the page.' })),
       ],
     },
   },

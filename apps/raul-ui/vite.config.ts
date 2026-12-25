@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: rauls-trusty-toolbox/raul-ui-demo-vue
-// Builds the front end into single self-contained HTML files: the demo (dist/index.html), the judge page
-// (dist/judge/judge.html) and the component gallery (dist/gallery/gallery.html). Every script and style is inlined, so
-// each file opens from disk without a server. Nothing here reads a file outside this folder.
+// Builds the front end. Three builds are single self-contained HTML files: the demo (dist/index.html), the judge page
+// (dist/judge/judge.html) and the component gallery (dist/gallery/gallery.html). Every script and style is inlined, so each
+// file opens from disk without a server. The fourth is the site, a folder for a web server (dist/site/, or dist/site-example/
+// with made-up data). Only the real site reads files outside this folder: those that SITE_DATA names.
 import type { Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
+import { site } from './scripts/site.ts'
 
 /* puts the built JS and CSS inside the HTML page, so each artifact is one file */
 function singleFile(): Plugin {
@@ -31,28 +33,40 @@ function singleFile(): Plugin {
 }
 
 /* `vite build --mode demo` makes the demo (dist/index.html), `--mode judge` the judge page (dist/judge/judge.html) and
-     `--mode gallery` the component gallery (dist/gallery/gallery.html). There is no build without a mode: only the demo may hold
-     made-up jobs, so it is never what somebody gets by leaving something out. */
-const BUILDS = ['demo', 'judge', 'gallery']
+     `--mode gallery` the component gallery (dist/gallery/gallery.html). `--mode site` makes the site and `--mode site-example` the
+     same with made-up data (scripts/site.ts). There is no build without a mode: only the demo may hold made-up jobs, so it is never
+     what somebody gets by leaving something out. */
+const BUILDS = [
+  'demo',
+  'judge',
+  'gallery',
+  'site',
+  'site-example',
+]
 
 export default defineConfig(({ command, mode }) => {
   if (command === 'build' && !BUILDS.includes(mode)) throw new Error(`no build \`${mode}\`: give --mode ${BUILDS.join(', ')}`)
+  const isSite = mode === 'site' || mode === 'site-example'
   return {
     base: './',
     plugins: [
       vue(),
-      singleFile(),
+      isSite
+        ? site(mode)
+        : singleFile(),
     ],
     build: {
       outDir: mode === 'demo'
         ? 'dist'
         : `dist/${mode}`,
-      emptyOutDir: mode === 'demo',
+      emptyOutDir: mode === 'demo' || isSite,
       /* Vite 8 names the Rolldown input here; rollupOptions is a deprecated alias */
       rolldownOptions: {
         input: mode === 'demo'
           ? 'index.html'
-          : `${mode}.html`,
+          : isSite
+            ? 'site.html'
+            : `${mode}.html`,
       },
       cssCodeSplit: false,
       assetsInlineLimit: 100000000,

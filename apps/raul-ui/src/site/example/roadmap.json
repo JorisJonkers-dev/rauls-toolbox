@@ -1,0 +1,110 @@
+{
+  "schema": "site-roadmap.v1",
+  "repository": "https://github.com/JorisJonkers-dev/rauls-toolbox",
+  "products": [
+    {
+      "id": "raul",
+      "title": "Raul",
+      "versions": [
+        {
+          "version": "0.1",
+          "summary": "A first look for people who like to try things.",
+          "finished": true,
+          "issues": [
+            {
+              "number": 900001,
+              "title": "feat(raul): show the version",
+              "done": true
+            }
+          ],
+          "features": []
+        },
+        {
+          "version": "0.2",
+          "summary": "The mod manager itself: find the game, install mods, sort them and play.",
+          "finished": false,
+          "issues": [
+            {
+              "number": 900003,
+              "title": "feat(raul): install several mods at once",
+              "done": false
+            },
+            {
+              "number": 900004,
+              "title": "<img src=x onerror=alert(1)> is a title, and it is text",
+              "done": false
+            },
+            {
+              "number": 900002,
+              "title": "fix(raul-core)!: keep the order of a group",
+              "done": true
+            }
+          ],
+          "features": [
+            {
+              "title": "Group mods under a heading of your own",
+              "stage": "built"
+            },
+            {
+              "title": "Install several mods at once",
+              "stage": "not_built"
+            },
+            {
+              "title": "Undo the last install with `raul instance undo`",
+              "stage": "proven"
+            }
+          ]
+        },
+        {
+          "version": "0.3",
+          "summary": "Shortcuts and notes.",
+          "finished": false,
+          "issues": [
+            {
+              "number": 900005,
+              "title": "feat(raul): make a shortcut",
+              "done": false
+            }
+          ],
+          "features": [
+            {
+              "title": "Make a shortcut",
+              "stage": "not_built"
+            }
+          ]
+        },
+        {
+          "version": "1.0",
+          "finished": false,
+          "issues": [],
+          "features": []
+        }
+      ]
+    },
+    {
+      "id": "engine",
+      "title": "Engine",
+      "versions": []
+    }
+  ],
+  "tracks": [
+    {
+      "id": "raul",
+      "title": "Raul",
+      "not_planned": 1,
+      "without_version": 1
+    },
+    {
+      "id": "engine",
+      "title": "Engine",
+      "not_planned": 0,
+      "without_version": 0
+    },
+    {
+      "id": "foundations",
+      "title": "Foundations",
+      "not_planned": 1,
+      "without_version": 0
+    }
+  ]
+}

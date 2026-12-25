@@ -58,6 +58,16 @@ body:
     validations:
       required: true
   - type: textarea
+    id: features
+    attributes:
+      label: Features
+      description: >-
+        The catalogue ids that this Task delivers, one per line, with the catalogue in front. The roadmap of the site
+        reads them. Leave it empty when the Task delivers none.
+      placeholder: |
+        raul.mods.install.zip
+      render: text
+  - type: textarea
     id: blocked-by
     attributes:
       label: Blocked by

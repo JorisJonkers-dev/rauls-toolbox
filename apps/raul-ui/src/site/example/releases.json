@@ -1,0 +1,34 @@
+[
+  {
+    "tag": "raul-v0.2.0-rc.1",
+    "title": "Raul 0.2.0, first try",
+    "product": "raul",
+    "version": "0.2.0-rc.1",
+    "prerelease": true,
+    "date": "2026-01-30",
+    "notes": "Mods can be installed and undone.\n\n## New\n\n- Install a mod from a **zip file**.\n- Undo it with `raul instance undo`.\n\n<b>This is text.</b>\n",
+    "files": [
+      {
+        "name": "raul-linux.tar.gz",
+        "bytes": 12345678,
+        "url": "https://github.com/JorisJonkers-dev/rauls-toolbox/releases/download/raul-v0.2.0-rc.1/raul-linux.tar.gz",
+        "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+      },
+      {
+        "name": "raul-windows.zip",
+        "bytes": 9876543,
+        "url": "https://github.com/JorisJonkers-dev/rauls-toolbox/releases/download/raul-v0.2.0-rc.1/raul-windows.zip"
+      }
+    ]
+  },
+  {
+    "tag": "raul-v0.1.0",
+    "title": "Raul 0.1.0",
+    "product": "raul",
+    "version": "0.1.0",
+    "prerelease": false,
+    "date": "2026-01-02",
+    "notes": "",
+    "files": []
+  }
+]

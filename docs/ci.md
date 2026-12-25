@@ -17,8 +17,9 @@ reasons are in section 11 of [PLAN.md](PLAN.md).
 | `workflows/merge-queue.yml` | The merge queue | Both workspaces in full, test levels T0 to T2, on Linux, macOS and Windows, and the front end |
 | `workflows/nightly.yml` | Nightly, or by hand | Full tests on three platforms, fuzzing, mutation testing, unused dependencies |
 | `workflows/advisories.yml` | Daily, or by hand | `cargo deny check advisories` on both lock files; its own workflow so that a new advisory does not hold back the Pages deploy |
-| `workflows/pages.yml` | A push to `main`, daily at 05:17 UTC, or by hand | Renders the tally reports from the results of the latest green nightly run (looked up with `gh run list`; none yet means the reports show nothing as passing) and deploys the progress site. It no longer uses `workflow_run`, which zizmor refuses. |
+| `workflows/pages.yml` | A push to `main`, daily at 05:17 UTC, a change of a release, or by hand | Builds and deploys [the site](features/site.md); see [The site](#the-site). It does not use `workflow_run`, which zizmor refuses. |
 | `workflows/release.yml` | Weekly, or by hand | Opens one combined release pull request |
+| `workflows/release-labels.yml` | An issue gets or loses a milestone | Copies the milestone to the label `release:<product>-<version>`: `Raul 0.1` becomes `release:raul-0.1`. Any other `release:` label is taken off. It checks out nothing and may write issues only |
 | `actions/setup` | Used by the others | Pinned tools, the compiler cache and the Cargo cache |
 | `rulesets/main.json` | Applied on 2026-12-15 | The rules for `main` |
 
@@ -26,6 +27,25 @@ reasons are in section 11 of [PLAN.md](PLAN.md).
 
 Other workflows in the folder (digest, imports) belong to phases 3 and 6 and are
 described with them.
+
+## The site
+
+`pages.yml` gathers the data, builds one folder and deploys it:
+
+1. It looks up the newest finished nightly run on `main` that kept test results of all three systems. The run may be red: one
+   failed test or a fuzz target makes it so, and the results are still those of every test. With no such run in the
+   last twenty, nothing counts as tested.
+2. It fetches `progress/history.json` from the live site, the only place that has it. A site that is there without that file
+   starts a new series. Any other failure stops the run, because a build without the history would lose it. To go on
+   without it, run the workflow by hand with `new-history`.
+3. `cargo xtask tally ingest`, `cargo xtask catalogue prepare` and `cargo xtask tally site` count the progress and add the day.
+   `cargo xtask site-data` reads milestones, issues and releases from GitHub, with the token of the workflow, which may
+   read issues and nothing more of them.
+4. `pnpm build:site` puts it all into the pages, with the guide and the demo, and checks that no page asks another host for
+   something.
+
+A release runs the workflow on its tag, and the environment `github-pages` lets only `main` deploy. So for a release a small job
+starts the workflow again on `main`. When a run fails, the site stays as it was, and the next run catches up.
 
 ## The pull request run
 
@@ -57,8 +77,9 @@ described with them.
 6. **Front end.** Only when `front_end` is true: a file under `apps/raul-ui/` changed, or the program
    `raul` is affected. The steps are in `.github/actions/front-end/`: `pnpm install` from the lock
    file without the scripts of the packages, `pnpm verify` (lint, components, types, tests and the
-   three builds), and `cargo xtask ui-schema --check`, which fails when the front end's copy of the
-   job schema is not what `raul schema` prints. `apps/raul-ui/mise.toml` pins node and pnpm.
+   builds), `pnpm flows` (the demo in the Firefox that the runner has already, without a window), and
+   `cargo xtask ui-schema --check`, which fails when the front end's copy of the job schema is not what
+   `raul schema` prints. `apps/raul-ui/mise.toml` pins node and pnpm.
 7. **Licences and advisories.** Only when a manifest or a lock file changed.
 8. **Workflow security and secrets.** Always. `actionlint` and `zizmor --offline` (configuration
    `.github/zizmor.yml`) read the workflow files; `gitleaks git` (configuration `.gitleaks.toml`)
@@ -320,9 +341,8 @@ files.
   `googleapis/release-please-action` (`config-file`, `manifest-file`, `skip-github-release`).
 - **tally's command line.** The `Catalogue ids` job runs `cargo xtask catalogue check --base`,
   which runs `tally check` on every catalogue (the lodwright evidence documents that were not
-  brought over are the counted list in `catalogue/lodwright/known-gaps.tsv`). `pages.yml` runs `cargo xtask tally ingest --junit --os` and `cargo xtask tally report --catalogue
-  --format`; the workflow runs both on every push to `main`. With no green nightly run there are no results to
-  ingest yet, so `--junit --os` is only shown locally.
+  brought over are the counted list in `catalogue/lodwright/known-gaps.tsv`). `pages.yml` runs `cargo xtask tally ingest --junit --os` and
+  `cargo xtask tally site`; both were run locally on the results of a nightly run of 2026-12-24.
 - **`report-skipped = "all"`** in the JUnit settings comes from the plan. nextest 0.9.152 loads
   the file without a warning and writes `target/nextest/ci/junit.xml` locally; that skipped
   tests really appear in the file is not checked, because no test skips yet.

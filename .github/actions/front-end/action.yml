@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 name: Check the front end
-description: The checks of apps/raul-ui, and whether its copy of the job schema is what `raul schema` prints.
+description: The checks of apps/raul-ui, its flows in a browser, and whether its copy of the job schema is what `raul schema` prints.
 
 runs:
   using: composite
@@ -23,10 +23,16 @@ runs:
       working-directory: apps/raul-ui
       run: pnpm install --frozen-lockfile --ignore-scripts
 
-    - name: Lint, types, tests and the three builds
+    - name: Lint, types, tests and the builds
       shell: bash
       working-directory: apps/raul-ui
       run: pnpm verify
+
+    # In the Firefox that the runner has. Nothing is downloaded for it.
+    - name: The flows in a browser
+      shell: bash
+      working-directory: apps/raul-ui
+      run: pnpm flows
 
     - name: The copy of the job schema is up to date
       if: ${{ !cancelled() }}
