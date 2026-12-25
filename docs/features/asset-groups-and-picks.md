@@ -9,10 +9,9 @@ decision is [ADR 0054](../adr/0054-asset-groups-and-picks.md).
 
 ## State
 
-**Built, with a command line and no window yet.** You can pick mods per group with
-`nvmod picks` and look at the groups with `nvmod groups`; staging, the conflict view
-(`nvmod conflicts`, `nvmod tree`) and the launch plan digest follow the picks. The command
-becomes `raul picks ...` when `raul` is the only program ([ADR 0056](../adr/0056-one-interface-raul.md)).
+**Built, with a command line and no window yet.** You can pick mods per group and look at the
+groups with `raul picks`; staging, the conflict view (`raul mods conflicts`, `raul mods tree`)
+and the launch plan digest follow the picks.
 
 What works:
 
@@ -20,7 +19,7 @@ What works:
   default rule set Raul ships for textures and meshes; classification (every file in exactly
   one group, with the rule that decided); picks, with validation.
 - The Profile stores the picks in `profile.json` (schema 2; a schema 1 file reads as no picks).
-- `nvmod groups` reads the mod folders and archives of the Profile and shows, per group, what
+- `raul picks groups` reads the mod folders and archives of the Profile and shows, per group, what
   each mod offers: files, size, texture sizes and formats, where the mod stands among the
   picks and how many files it wins. It prints the warnings and the disagreements.
 - The Staging tree, the conflict view and the virtual Data tree take their winners from one
@@ -34,30 +33,41 @@ What works:
 **Not built yet:** no window offers the groups or the picks; nothing reads the use table from
 plugins and meshes, so a texture in an odd folder lands in `other` instead of with the object
 that uses it; LOD is not marked stale when a changed group feeds it; `raul` does not apply the picks of a list it installs
-(the list carries them, and `nvmod picks set` applies them by hand); the engine does not take the
+(the list carries them, and `raul picks set` applies them by hand); the engine does not take the
 picks from the launch plan yet.
 
 ## How to use it
 
 ```text
-nvmod groups --instance <dir> [--profile <name>] [<group>] [--json]
-nvmod picks list --instance <dir> [--profile <name>] [--json]
-nvmod picks set <group> <mod> [--fallback] --instance <dir> [--profile <name>] [--json]
-nvmod picks clear <group> [<mod>] --instance <dir> [--profile <name>] [--json]
+raul picks groups [<group>]
+raul picks list
+raul picks set <group> <mod> [--fallback]
+raul picks clear <group> [<mod>]
+raul picks rules
 ```
 
-1. Run `nvmod groups`. Each group lists the mods that offer files in it, with the number of
+Every command takes `--instance <name>` for an Instance other than the current one, `--profile
+<name>` for a Profile other than the active one (`rules` has none), and `--json`. `set` and
+`clear` show what they would change and ask `Go on? [y/N]`; `--yes` does not ask, and `--dry-run`
+shows the plan and stops.
+
+1. Run `raul picks groups`. Each group lists the mods that offer files in it, with the number of
    files, their size, and the sizes and formats of their textures.
-2. Pick a mod for a group with `nvmod picks set roads <mod>`. The mod becomes the strongest of
+2. Pick a mod for a group with `raul picks set roads <mod>`. The mod becomes the strongest of
    the group; a second pick is the stronger one, and `--fallback` makes it the weakest instead,
    used for the files the others do not have.
-3. Run `nvmod stage` as usual. The files of the group come from the picked mod. `nvmod groups`
-   shows the winners at once, without staging.
-4. `nvmod picks clear roads` removes every pick of the group, `nvmod picks clear roads <mod>`
+3. Run `raul profile stage` as usual. The files of the group come from the picked mod.
+   `raul picks groups` shows the winners at once, without staging.
+4. `raul picks clear roads` removes every pick of the group, `raul picks clear roads <mod>`
    one pick. Clearing nothing is not an error. The group `other` can be picked like any other.
+   A pick is not in the journal: `raul instance undo` does not take it back, `clear` does.
 
-Exit codes: 0 done, 2 refused (an unknown group, a mod that is not an enabled mod of the
-Profile, or a `profile.json` this build cannot read), 5 usage.
+Exit codes: 0 done, 1 when `rules` finds a mistake in your own rules, 2 refused (an unknown
+group, a mod that is not an enabled mod of the Profile, or a `profile.json` this build cannot
+read), 4 when the answer to the question was no, 5 usage.
+
+The older commands `nvmod picks` and `nvmod groups` still exist and follow the same rules. They
+take the folder of the Instance (`--instance <dir>`) and do not ask.
 
 To share a Profile, export the mod list: it carries each pick as a group and the id of the mod
 in the list. Whoever rebuilds the list downloads the mods with their own account and gets the
@@ -72,17 +82,16 @@ textures and a road mesh, one archive) and `SynthOdd` (a road texture, a rock me
 priority. Then:
 
 ```text
-$ nvmod groups --instance <instance>
-$ nvmod picks set roads SynthWeathered --instance <instance>
-nvmod picks set: profile `Default`: roads: now picks SynthWeathered (strongest first)
-$ nvmod stage --instance <instance>
+$ raul picks groups
+$ raul picks set roads SynthWeathered
+$ raul profile stage
 ```
 
 The roads of the Staging tree are `SynthWeathered`'s; its normal map does not exist, so that
 file stays `SynthCrisp`'s (fall-through); the rocks and the wall are still `SynthCrisp`'s.
-`nvmod picks set rocks SynthOdd` then makes `nvmod groups rocks` warn that the mesh of
+`raul picks set rocks SynthOdd` then makes `raul picks groups rocks` warn that the mesh of
 `SynthOdd` names a texture `SynthCrisp` wins. The program test
-`crates/nvdev-systest/tests/picks_program.rs` runs exactly this.
+`crates/nvdev-systest/tests/picks_program.rs` runs this with the older commands.
 
 ### One worked example
 
@@ -114,11 +123,11 @@ The third line is the look "roads of one mod, rocks of another, the rest by prio
 - **Fall-through.** A file the picked mod does not have goes to the next pick for the group,
   and when no pick has it, to the normal priority order. A group without a pick follows the
   normal priority order.
-- **Loose and archive.** `nvmod groups` applies a pick to a mod's files wherever they are, but
+- **Loose and archive.** `raul picks groups` applies a pick to a mod's files wherever they are, but
   staging can only choose between loose files ([Limits and known faults](#limits-and-known-faults)).
   Between files of the same pick rank, any loose file beats any archive. Of two archives the one that is loaded
   first wins; this is not verified in the game. The Load order of their plugins decides that, not
-  the mod list. `nvmod groups` names an archive that the game does not load, and its files win
+  the mod list. `raul picks groups` names an archive that the game does not load, and its files win
   nothing.
 - **Not picked.** Files that are not textures or meshes are never affected by a pick.
 - **The warning.** When a mesh won through a pick refers to a texture that another mod wins,
@@ -128,8 +137,8 @@ The third line is the look "roads of one mod, rocks of another, the rest by prio
   names a texture which only the game has gives no warning. Raul reads the loose meshes for this,
   not the ones inside an archive.
 - **Rules that cannot be read.** When `asset-rules.toml` has a mistake, Raul uses none of it. The
-  shipped rules stay in use, and `nvmod groups`, `nvmod picks list`, `nvmod conflicts` and
-  `nvmod stage` say what is wrong.
+  shipped rules stay in use, and `raul picks rules`, `groups` and `list` and `raul profile
+  stage` say what is wrong; `raul mods conflicts` says it only with `--json`.
 
 ### How to correct a rule
 
@@ -167,16 +176,16 @@ file_kind = "texture"
   and its `on_disagreement`: `"use"` where the use rules know better than the folders.
 - The [shipped rules](../../crates/nvmod-assets/rules/default.toml) show every kind of rule.
 
-After a change run `nvmod groups` to see where the files are now. The next start builds the Staging
-tree again. When you *delete* the file, run `nvmod stage` yourself: Raul does not notice that at the
-start.
+After a change run `raul picks rules` to check the file, and `raul picks groups` to see where the
+files are now. The next start builds the Staging tree again. When you *delete* the file, run
+`raul profile stage` yourself: Raul does not notice that at the start.
 
 Rules hold folders, name patterns and kinds of record, never names taken from a game file.
 
 ## Limits and known faults
 
 - **A pick does not reach into an archive.** Staging chooses between loose files. When the picked
-  mod has a file only inside its archive (`.bsa`), `nvmod groups` names it as the winner, but the
+  mod has a file only inside its archive (`.bsa`), `raul picks groups` names it as the winner, but the
   game still reads a loose file of another mod, or the archive it loads first. The game's own
   archives load before those of a mod, so they win over them. To make such a pick work, unpack
   the files from the archive into the mod as loose files and keep archive invalidation on. See
@@ -194,7 +203,8 @@ Rules hold folders, name patterns and kinds of record, never names taken from a 
 - Component pages: [nvmod](../components/nvmod.md), [nvdata](../components/nvdata.md).
 - Crates: [`nvmod-assets`](../../crates/nvmod-assets/README.md) (the rules),
   [`nvmod-instance`](../../crates/nvmod-instance/README.md) (reads and writes the picks and your
-  rules), [`nvmod-conflicts`](../../crates/nvmod-conflicts/README.md) (reads the files of the mods),
+  rules), `nvmod-api` (`picks.rs`, the jobs), [`raul-jobs`](../../crates/raul-jobs/src/picks.rs)
+  (the `raul` commands), [`nvmod-conflicts`](../../crates/nvmod-conflicts/README.md) (reads the files of the mods),
   [`nvdata-vfs`](../../crates/nvdata-vfs/README.md) (the override ranks).
 - Decision: [ADR 0054](../adr/0054-asset-groups-and-picks.md); related
   [ADR 0049](../adr/0049-no-fixed-limit-on-plugins-and-mods.md).
