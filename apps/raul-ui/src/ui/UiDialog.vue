@@ -1,13 +1,20 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!-- The gallery's dialog: the scrim, then the box with its title, its body (#default) and its buttons (#actions),
      right-aligned. size: '' (small: confirm, name, key), 'wide' (a list), 'xl' (the catalog). A click on the scrim and
-     Escape emit close; focus moves into the dialog when it opens and back when it closes. -->
+     Escape emit close; focus moves into the dialog when it opens, stays in it with Tab, and goes back when it closes. -->
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, onUpdated, ref, useId } from 'vue'
 import { providePlace } from './context'
 import UiButton from './UiButton.vue'
 
-withDefaults(defineProps<{ title: string; size?: '' | 'wide' | 'xl' | undefined; chip?: string | undefined; closable?: boolean | undefined }>(), { size: '' })
+const p = withDefaults(defineProps<{
+  title: string
+  size?: '' | 'wide' | 'xl' | undefined
+  chip?: string | undefined
+  closable?: boolean | undefined
+  /* still: the dialog itself takes the focus and none of its buttons, so a key that is held down does not answer it */
+  still?: boolean | undefined
+}>(), { size: '' })
 const emit = defineEmits<{ close: [] }>()
 /* a dialog is its own place: the scope of whatever opened it does not reach its buttons */
 providePlace('dialog')
@@ -20,15 +27,45 @@ function key(ev: KeyboardEvent): void {
     if (document.querySelector('.ui-menu')) return
     ev.stopPropagation()
     emit('close')
+  } else if (ev.key === 'Tab') {
+    turn(ev)
+  }
+}
+/* Tab on the last control goes to the first, and back */
+function turn(ev: KeyboardEvent): void {
+  const now = document.activeElement
+  /* a menu over the dialog, or another dialog, does this itself */
+  if (now !== document.body && !box.value?.contains(now)) return
+  const all = [
+    ...box.value?.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], [tabindex]') ?? [],
+  ].filter((el) => el.tabIndex >= 0 && !el.matches(':disabled') && el.checkVisibility())
+  const [first, last] = [
+    all[0],
+    all.at(-1),
+  ]
+  const from = now === box.value || now === document.body
+  if (ev.shiftKey
+    ? from || now === first
+    : now === document.body || now === last) {
+    ev.preventDefault()
+    ;(ev.shiftKey
+      ? last
+      : first)?.focus()
   }
 }
 onMounted(() => {
   document.addEventListener('keydown', key, true)
   /* first match in this order: the chosen row, a field, the main action, then the dialog itself */
   nextTick(() => {
-    const el = ['[aria-checked=true]', 'input', '.ui-btn-primary:not(:disabled)'].map((q) => box.value?.querySelector<HTMLElement>(q)).find(Boolean)
+    const el = p.still
+      ? null
+      : ['[aria-checked=true]', 'input', '.ui-btn-primary:not(:disabled)'].map((q) => box.value?.querySelector<HTMLElement>(q)).find(Boolean)
     ;(el ?? box.value)?.focus()
   })
+})
+/* the button that had the focus may be gone in the next step of the dialog */
+onUpdated(() => {
+  if (document.activeElement === document.body) box.value?.focus()
 })
 onBeforeUnmount(() => {
   document.removeEventListener('keydown', key, true)

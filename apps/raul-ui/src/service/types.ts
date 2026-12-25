@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /* The one interface between the front end and Raul (ADR 0052): what the jobs are, start one, cancel it, and the events of a
    run. The types of the requests, the outcomes and the events come from the Rust side (jobs.gen.ts). */
-import type { JobTypes, RunEvent, RunEventFailure, RunEventRunResult } from './jobs.gen'
+import type { JobTypes, RunEvent, RunEventFailure, RunEventPlan, RunEventRunResult } from './jobs.gen'
 
 /** The value of a parameter: free text, a path, a number, a switch, or one of a list of words. */
 export type ParamKind = 'text' | 'path' | 'integer' | 'number' | 'switch' | { choice: string[] }
@@ -44,16 +44,15 @@ export type RequestOf<N extends string> = N extends JobName
 export type OutcomeOf<N extends string> = N extends JobName ? JobTypes[N]['outcome'] : unknown
 
 export type Failure = RunEventFailure
+/** What a job would change, one line each, and the token that ties the yes of the player to exactly that. */
+export type Plan = RunEventPlan
 export type Progress = Extract<RunEvent, { event: 'progress' }>
 /** A part of the result that is ready before the job ends, such as a new line of a log that is followed. */
 export type Part = Extract<RunEvent, { event: 'part' }>
-/**
- * How a run ended. `planned` is left out: only the first phase of a job with a plan ends so, no page starts one yet, and the
- * runner refuses to start such a job without its plan. The reader takes it for an end that it cannot read.
- */
+/** How a run ended. Only a run that was started with `plan` ends as `planned`. */
 export type RunResult<T>
   = | (Omit<Extract<RunEventRunResult, { status: 'completed' }>, 'value'> & { value: T })
-    | Exclude<RunEventRunResult, { status: 'completed' | 'planned' }>
+    | Exclude<RunEventRunResult, { status: 'completed' }>
 export interface Finished<T> { event: 'finished'; result: RunResult<T> }
 /** One event of a run: `started`, then any number of `progress` and `part`, then one `finished`. */
 export type JobEvent<T> = Exclude<RunEvent, { event: 'part' | 'finished' }> | Part | Finished<T>
@@ -72,9 +71,14 @@ export interface RaulService {
   describe: () => Promise<Described>
   /**
    * Starts a job and gives the id of the run. Its events go to `on`, and may come before the id does.
-   * It fails with a StartError when the run did not start; then there are no events.
+   * It fails with a StartError when the run did not start; then there are no events. A job that has a plan does not start: it
+   * is planned, and then applied.
    */
   start: <N extends string>(job: N, request: RequestOf<N>, on: (event: JobEvent<OutcomeOf<N>>) => void) => Promise<string>
+  /** Starts a run that changes nothing and ends with the plan of the job; null when the job has none, and then nothing ran. */
+  plan: <N extends string>(job: N, request: RequestOf<N>, on: (event: JobEvent<OutcomeOf<N>>) => void) => Promise<string | null>
+  /** Starts a run that does what the plan lists. The job refuses a plan that is out of date, and has changed nothing then. */
+  apply: <N extends string>(job: N, plan: Plan, on: (event: JobEvent<OutcomeOf<N>>) => void) => Promise<string>
   /**
    * Asks a run to stop at its next safe point. Its last event then says `cancelled`, or how it ended before that.
    * A run that has ended is not an error.
@@ -90,5 +94,9 @@ export interface Wire {
   describe: () => Promise<unknown>
   /** Starts a job. Only the events of this run go to `on`. */
   start: (job: string, request: Record<string, unknown>, on: (event: unknown) => void) => Promise<string>
+  /** Plans a job; null when it has no plan (`StartError::NoPlan` of the runner). */
+  plan: (job: string, request: Record<string, unknown>, on: (event: unknown) => void) => Promise<string | null>
+  /** Applies a plan. It goes back as it came. */
+  apply: (plan: Plan, on: (event: unknown) => void) => Promise<string>
   cancel: (run: string) => Promise<void>
 }

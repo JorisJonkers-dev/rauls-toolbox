@@ -468,11 +468,6 @@ export interface Legacy {
   techModel: () => [label: string, value: string, mono: number][]
   CHANGED: [title: string, text: string, go: () => void][]
   SHORTCUTS: [keys: string, what: string][]
-  /* the toasts as data: the jobs running on other pages (key, label, icon, the button's text, its page, the text) and the notes */
-  toastModel: () => {
-    jobs: { key: string; label: string; icon: string; go: string; page: string; text: string }[]
-    toasts: { id: string; text: string; undo: boolean; bad: boolean }[]
-  }
   gameOk: () => boolean
   SEED: { id: string; name: string; blurb: string; on: string[]; ttw: boolean; stable: boolean }[]
   mlBeautiful: () => { mods: { on: boolean }[] }

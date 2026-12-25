@@ -3,11 +3,13 @@
    the real jobs, and the compiler checks them. A job without a script here is still described; its run says that the demo has no
    answer for it. */
 import type { DoctorOutcome, DoctorOutcomeFindingOut, LogsOutcomeLogRecord } from '../jobs.gen'
-import type { JobName, OutcomeOf, RequestOf } from '../types'
-import type { End, Script, Step } from './script'
+import type { OutcomeOf, RequestOf } from '../types'
+import type { Changes, End, Scripts, Step } from './script'
+import type { World } from './world'
+import { profileChanges, profileReads } from './profiles'
 import { failed, refused, stepsOf } from './script'
 
-const INSTANCE = 'Demo'
+const INSTANCES = ['Demo', 'Spare']
 const FINDINGS: DoctorOutcomeFindingOut[] = [
   {
     code: 'loadorder.missing-master',
@@ -49,8 +51,8 @@ function findings(): DoctorOutcome['summary'] {
 }
 const lines = (): string => FINDINGS.map((f) => `${f.severity}\t${f.code}\t${f.subject}: ${f.message}`).join('\n')
 function unknown(instance: string | null | undefined): End<never> | null {
-  return instance && instance !== INSTANCE
-    ? refused(`there is no Instance \`${instance}\` in the settings; this demo has one, \`${INSTANCE}\``)
+  return instance && !INSTANCES.includes(instance)
+    ? refused(`there is no Instance \`${instance}\` in the settings; this demo has \`Demo\` and \`Spare\``)
     : null
 }
 
@@ -177,9 +179,18 @@ function* logs(request: RequestOf<'logs'>): Generator<Step, End<OutcomeOf<'logs'
   }
 }
 
-export const JOBS: { [N in JobName]?: Script<RequestOf<N>, OutcomeOf<N>> } = {
-  doctor,
-  game_find: gameFind,
-  logs,
-  verify,
+/* the jobs that only read, and those that change something */
+export function readsOf(world: World): Scripts {
+  return {
+    doctor,
+    game_find: gameFind,
+    logs,
+    verify,
+    ...profileReads(world),
+  }
+}
+export function changesOf(world: World): Changes {
+  return {
+    ...profileChanges(world),
+  }
 }

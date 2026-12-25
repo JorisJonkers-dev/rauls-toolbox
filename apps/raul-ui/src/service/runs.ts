@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /* The runs as the pages see them. A page calls useRun('doctor') and reads `run.value`; the state stays when the player goes to
-   another page and comes back. Of each job there is one run at a time. */
-import type { ShallowRef } from 'vue'
-import type { Described, Failure, JobEvent, OutcomeOf, Part, RaulService, RequestOf, Wire } from './types'
-import { shallowRef } from 'vue'
+   another page and comes back. Of each job there is one run at a time. A job that changes something is not started by a page itself:
+   parts/change.ts plans it, shows the plan and applies it. */
+import type { Ref, ShallowRef } from 'vue'
+import type { Described, Failure, JobEvent, OutcomeOf, Part, Plan, RaulService, RequestOf, Wire } from './types'
+import { ref, shallowRef } from 'vue'
 import { readJobs } from './document'
 import { readEvent } from './event'
 import { StartError } from './types'
 
 /** Where a run is. `idle` is before the first one; `stopping` is after a cancel, until the job has stopped. */
-export type Phase = 'idle' | 'running' | 'stopping' | 'completed' | 'cancelled' | 'failed'
+export type Phase = 'idle' | 'running' | 'stopping' | 'completed' | 'planned' | 'cancelled' | 'failed'
 
 export interface RunState<T> {
   readonly phase: Phase
@@ -26,6 +27,8 @@ export interface RunState<T> {
   /** The exit code of the command: 0 is good, 1 is a problem found, 3 is a check that failed. */
   readonly exitCode: number | null
   readonly failure: Failure | null
+  /** The plan, once the job is planned; null then when the job has none. */
+  readonly plan: Plan | null
   /** When it ended, in milliseconds since 1970. */
   readonly endedAt: number | null
 }
@@ -40,6 +43,7 @@ const IDLE: RunState<never> = {
   text: '',
   exitCode: null,
   failure: null,
+  plan: null,
   endedAt: null,
 }
 /* a job that follows something gives parts without an end */
@@ -80,6 +84,7 @@ export function after<T>(state: RunState<T>, event: JobEvent<T>, now: number): R
         endedAt: now,
       }
       if (r.status === 'completed') return { ...end, value: r.value, text: r.text }
+      if (r.status === 'planned') return { ...end, plan: r.plan, text: r.text }
       return r.status === 'failed'
         ? { ...end, failure: r.failure }
         : end
@@ -99,6 +104,12 @@ export interface Run<N extends string> {
    * start is a `failed` one.
    */
   start: (request: RequestOf<N>) => Promise<boolean>
+  /** Plans the job, which changes nothing; as `start` otherwise. */
+  plan: (request: RequestOf<N>) => Promise<boolean>
+  /** Does what the plan lists; as `start` otherwise. */
+  apply: (plan: Plan) => Promise<boolean>
+  /** The state once nothing runs any more. */
+  ended: () => Promise<RunState<OutcomeOf<N>>>
   /** Asks the job to stop. It may be asked again while the job is stopping. */
   cancel: () => Promise<void>
 }
@@ -109,12 +120,18 @@ function messageOf(error: unknown): string {
     : String(error)
 }
 
-function runOf<N extends string>(service: RaulService, job: N): Run<N> {
+/* changed is called when a run ends that may have changed something */
+function runOf<N extends string>(service: RaulService, job: N, changed: () => void): Run<N> {
   const state = shallowRef<RunState<OutcomeOf<N>>>(IDLE)
   /* the start that the state is about. What comes from an earlier one is late: its id, its events, its failure. */
   let current: { id: string | null } | null = null
   let timer: ReturnType<typeof setTimeout> | undefined
+  const waiting: ((state: RunState<OutcomeOf<N>>) => void)[] = []
   const isOpen = (start: { id: string | null }): boolean => start === current && isBusy(state.value.phase)
+  function end(): void {
+    clearTimeout(timer)
+    for (const tell of waiting.splice(0)) tell(state.value)
+  }
 
   async function stop(start: { id: string | null }): Promise<void> {
     if (start.id === null) return
@@ -126,40 +143,61 @@ function runOf<N extends string>(service: RaulService, job: N): Run<N> {
       state.value = { ...state.value, phase: 'running', unanswered: true }
     }
   }
+  /* begins a run with one of the three calls of the service; one that only plans changes nothing */
+  async function begin(call: (on: (event: JobEvent<OutcomeOf<N>>) => void) => Promise<string | null>, plans = false): Promise<boolean> {
+    if (isBusy(state.value.phase)) return false
+    const start: { id: string | null } = { id: null }
+    let changes = false
+    current = start
+    state.value = { ...IDLE, phase: 'running' }
+    try {
+      const id = await call((event) => {
+        if (!isOpen(start)) return
+        if (event.event === 'started') changes = event.changes && !plans
+        state.value = after(state.value, event, Date.now())
+        if (isOpen(start)) return
+        /* before the end is told: who hears of it then finds that there is something new to ask for */
+        if (changes) changed()
+        end()
+      })
+      start.id = id
+      if (id === null && isOpen(start)) {
+        state.value = {
+          ...state.value,
+          phase: 'planned',
+          endedAt: Date.now(),
+        }
+        end()
+      }
+      /* Cancel was pressed before the run had an id */
+      if (isOpen(start) && state.value.phase === 'stopping') await stop(start)
+    } catch (error) {
+      if (!isOpen(start)) return true
+      state.value = {
+        ...IDLE,
+        phase: 'failed',
+        failure: {
+          kind: error instanceof StartError
+            ? 'invalid'
+            : 'internal',
+          summary: messageOf(error),
+        },
+        endedAt: Date.now(),
+      }
+      end()
+    }
+    return true
+  }
   return {
     get value() {
       return state.value
     },
-    async start(request) {
-      if (isBusy(state.value.phase)) return false
-      const start: { id: string | null } = { id: null }
-      current = start
-      state.value = { ...IDLE, phase: 'running' }
-      try {
-        start.id = await service.start(job, request, (event) => {
-          if (!isOpen(start)) return
-          state.value = after(state.value, event, Date.now())
-          if (!isOpen(start)) clearTimeout(timer)
-        })
-        /* Cancel was pressed before the run had an id */
-        if (isOpen(start) && state.value.phase === 'stopping') await stop(start)
-      } catch (error) {
-        if (!isOpen(start)) return true
-        clearTimeout(timer)
-        state.value = {
-          ...IDLE,
-          phase: 'failed',
-          failure: {
-            kind: error instanceof StartError
-              ? 'invalid'
-              : 'internal',
-            summary: messageOf(error),
-          },
-          endedAt: Date.now(),
-        }
-      }
-      return true
-    },
+    start: (request) => begin((on) => service.start(job, request, on)),
+    plan: (request) => begin((on) => service.plan(job, request, on), true),
+    apply: (plan) => begin((on) => service.apply(job, plan, on)),
+    ended: () => isBusy(state.value.phase)
+      ? new Promise((done) => waiting.push(done))
+      : Promise.resolve(state.value),
     async cancel() {
       if (!current || !isOpen(current)) return
       state.value = { ...state.value, phase: 'stopping', unanswered: false }
@@ -175,15 +213,20 @@ function runOf<N extends string>(service: RaulService, job: N): Run<N> {
 /* the typed service over a wire. The only place that takes the word of the Rust side for a type: readEvent checks an event, but
    that a completed run gives the outcome of the job that was asked for is what jobs.gen.ts says. */
 export function serviceOver(wire: Wire): RaulService {
-  const start = (job: string, request: Record<string, unknown>, on: (event: JobEvent<unknown>) => void): Promise<string> =>
-    wire.start(job, request, (raw) => {
-      const event = readEvent(raw)
-      if (event) on(event)
-    })
+  type On = (event: JobEvent<unknown>) => void
+  const reader = (on: On) => (raw: unknown): void => {
+    const event = readEvent(raw)
+    if (event) on(event)
+  }
+  const calls = {
+    start: (job: string, request: Record<string, unknown>, on: On) => wire.start(job, request, reader(on)),
+    plan: (job: string, request: Record<string, unknown>, on: On) => wire.plan(job, request, reader(on)),
+    apply: (_: string, plan: Plan, on: On) => wire.apply(plan, reader(on)),
+  }
   return {
     describe: async () => readJobs(await wire.describe()),
     // eslint-disable-next-line ts/consistent-type-assertions
-    start: start as RaulService['start'],
+    ...calls as Pick<RaulService, keyof typeof calls>,
     cancel: (run) => wire.cancel(run),
   }
 }
@@ -195,6 +238,10 @@ export type Jobs = Described & { error: string | null }
 export interface Pages {
   /** The run of a job, the same one on every page. */
   useRun: <N extends string>(job: N) => Run<N>
+  /** A run of a job that only its caller has: a read, or the plan of a change. */
+  newRun: <N extends string>(job: N) => Run<N>
+  /** Goes up when a run ends that may have changed something. What was read before that is old then. */
+  changes: Readonly<Ref<number>>
   /** The jobs; null until they are there. They are asked for once, and again when that failed. */
   useJobs: () => Readonly<ShallowRef<Jobs | null>>
 }
@@ -203,13 +250,19 @@ export function pagesOver(wire: Wire): Pages {
   const service = serviceOver(wire)
   const runs = new Map<string, unknown>()
   const jobs = shallowRef<Jobs | null>(null)
+  const changes = ref(0)
+  const newRun = <N extends string>(job: N): Run<N> => runOf(service, job, () => {
+    changes.value++
+  })
   let asked = false
   return {
+    newRun,
+    changes,
     useRun<N extends string>(job: N) {
       const known = runs.get(job)
       // eslint-disable-next-line ts/consistent-type-assertions
       if (known) return known as Run<N>
-      const run = runOf(service, job)
+      const run = newRun(job)
       runs.set(job, run)
       return run
     },
@@ -251,6 +304,8 @@ function pages(): NonNullable<typeof connected> {
   return connected
 }
 export const useRun: Pages['useRun'] = (job) => pages().useRun(job)
+export const newRun: Pages['newRun'] = (job) => pages().newRun(job)
+export const useChanges = (): Pages['changes'] => pages().changes
 export const useJobs: Pages['useJobs'] = () => pages().useJobs()
 /* whether the jobs are made up, so that the window says it */
 export const isMadeUp = (): boolean => pages().madeUp

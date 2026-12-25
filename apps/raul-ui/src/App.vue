@@ -8,6 +8,7 @@ import type { Component } from 'vue'
 import { computed } from 'vue'
 import { DIALOGS } from './dialogs'
 import PaletteDialog from './dialogs/PaletteDialog.vue'
+import PlanDialog from './dialogs/PlanDialog.vue'
 import ZoomLayer from './dialogs/ZoomLayer.vue'
 import { G, tick } from './made-up'
 import { PAGES_VUE } from './pages'
@@ -112,6 +113,7 @@ function goStep(i: number): void {
     </main>
     <UiFooter><UiStatus v-if="madeUp" kind="warn" :label="DEMO" /></UiFooter>
     <component :is="dialog" v-if="dialog" />
+    <PlanDialog />
     <PaletteDialog />
     <ZoomLayer />
     <ScenPanel v-if="scen" />
@@ -146,6 +148,7 @@ function goStep(i: number): void {
     </main>
     <UiFooter><UiStatus v-if="madeUp" kind="warn" :label="DEMO" /></UiFooter>
     <component :is="dialog" v-if="dialog" />
+    <PlanDialog />
     <PaletteDialog />
     <ZoomLayer />
     <ScenPanel v-if="scen" />

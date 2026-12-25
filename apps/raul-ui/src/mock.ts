@@ -376,7 +376,6 @@ export function createMock(): Legacy {
     SHORTCUTS: [
       ['Ctrl+K', 'Palette'],
     ],
-    toastModel: () => ({ jobs: [], toasts: [] }),
     gameOk: () => true,
     SEED: [],
     mlBeautiful: () => ({ mods: [] }),

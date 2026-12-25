@@ -2,6 +2,7 @@
 /* A run of a job in the words and colours of the shared components: its progress bar, and how it ended. */
 import type { RunState } from '../service'
 import type { TimeBar } from '../ui'
+import { plainText } from '../service'
 
 /* the bar of a run; without a total it only moves */
 export function barOf(run: RunState<unknown>): TimeBar {
@@ -35,21 +36,32 @@ const FAILED = {
   failed: 'Failed, what was changed is put back',
   internal: 'Something went wrong in Raul',
 }
-export interface RunEnd { kind: 'ok' | 'info' | 'warn' | 'err'; text: string }
+/* text is the whole sentence; title and why are its two halves, for a place with room for both */
+export interface RunEnd { kind: 'ok' | 'info' | 'warn' | 'err'; text: string; title: string; why: string }
+function said(kind: RunEnd['kind'], title: string, why = ''): RunEnd {
+  return {
+    kind,
+    title,
+    why,
+    text: why
+      ? `${title}: ${why}`
+      : title,
+  }
+}
 /* how a run ended, from its result and the exit code that the command line would give; null while it has not ended */
 export function endOf(run: RunState<unknown>): RunEnd | null {
   switch (run.phase) {
     case 'completed':
-      if (run.exitCode === 3) return { kind: 'err', text: 'Done, and a check failed' }
+      if (run.exitCode === 3) return said('err', 'Done, and a check failed')
       return run.exitCode === 0
-        ? { kind: 'ok', text: 'Done' }
-        : { kind: 'warn', text: 'Done, and a problem was found' }
+        ? said('ok', 'Done')
+        : said('warn', 'Done, and a problem was found')
     case 'cancelled':
-      return { kind: 'info', text: 'Cancelled' }
+      return said('info', 'Cancelled')
     case 'failed':
       return run.failure
-        ? { kind: 'err', text: `${FAILED[run.failure.kind]}: ${run.failure.summary}` }
-        : { kind: 'err', text: FAILED.internal }
+        ? said('err', FAILED[run.failure.kind], plainText(run.failure.summary))
+        : said('err', FAILED.internal)
     default:
       return null
   }

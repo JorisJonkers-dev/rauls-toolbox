@@ -4,7 +4,7 @@
 <script setup lang="ts">
 import type { Mark, MenuItem, Verb } from '../ui'
 import { ref } from 'vue'
-import { ACTIONS, UiAvatar, UiButton, UiCheckbox, UiChip, UiChipStrip, UiChoice, UiDot, UiField, UiFindBar, UiFolder, UiKbd, UiKv, UiLink, UiMenu, UiMore, UiPanel, UiPath, UiRunSplit, UiSelect, UiSlider, UiStatus, UiSwitch, UiTabs, UiTag, UiText, UiTip } from '../ui'
+import { ACTIONS, UiAvatar, UiButton, UiCheckbox, UiChip, UiChipStrip, UiChoice, UiDot, UiField, UiFindBar, UiFolder, UiKbd, UiKv, UiLines, UiLink, UiMenu, UiMore, UiPanel, UiPath, UiRunSplit, UiSelect, UiSlider, UiStatus, UiSwitch, UiTabs, UiTag, UiText, UiTip } from '../ui'
 import PageStage from './PageStage.vue'
 
 const verbs = Object.keys(ACTIONS).filter((v): v is Verb => v in ACTIONS)
@@ -271,6 +271,7 @@ const list: MenuItem[] = [
           :opts="[['auto', 'Automatic', 'With a Premium key the Toolbox downloads every file itself.'], ['man', 'Manual', 'A guide takes you through each mod page, one at a time.']]"
         />
         <UiKv :items="[['Version', '24'], ['Saved', '3 days ago'], ['Size', '12.4 GB'], ['Average', '74 fps'], ['Plugins', ['One.esp', 'Two.esm'], true]]" />
+        <UiLines label="What will change" :lines="['disable Paper Maps in the profile Main', 'its plugins leave the load order: Paper Maps.esp']" />
       </div>
     </PageStage>
   </section>
