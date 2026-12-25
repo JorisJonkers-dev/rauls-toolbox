@@ -131,7 +131,7 @@ impl ServerHandler for JobServer {
             }
         };
         let (outcome, ()) = tokio::join!(run, forward);
-        result_of(outcome).map(CallToolResponse::from)
+        result_of(&self.registry, self.tool_set, outcome).map(CallToolResponse::from)
     }
 }
 

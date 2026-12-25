@@ -5,7 +5,7 @@ use std::sync::Arc;
 use nvbase_jobs::FailureKind;
 use nvmod_testkit::BaseBuilder;
 use nvplay_testkit::InstallTree;
-use raul_job::{Done, ExitCode, Job, Plan, Verdict};
+use raul_job::{Done, ExitCode, Job, Plan, Shell, Verdict};
 use serde_json::{Value, json};
 use ttwright_testkit::{Fixture, Manifest, mpi_package, write};
 
@@ -683,11 +683,11 @@ fn the_name_of_a_location_is_safe_to_paste_into_a_shell() {
         ("$(touch pwned)", "'$(touch pwned)=PATH'"),
         ("O'Brien", "'O'\\''Brien=PATH'"),
     ] {
-        let said = install::location_option(name);
+        let said = install::location_option(name, Shell::Posix);
         assert!(said.ends_with(quoted), "{name:?}: {said}");
     }
     for name in ["Texture\nSource", "Texture\u{7}Source"] {
-        let said = install::location_option(name);
+        let said = install::location_option(name, Shell::here());
         assert!(!said.contains("Texture"), "{said:?}");
     }
 }

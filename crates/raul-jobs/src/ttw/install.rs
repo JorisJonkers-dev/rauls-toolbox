@@ -14,7 +14,7 @@ use raul_drivers::ttw::package::{Package, size_text};
 use raul_drivers::ttw::{
     Checked, DEFAULT_TIMEOUT, MOD_NAME, Target, TtwRequest, check, install_with_stop,
 };
-use raul_job::{ChangingEntry, Face, Faces, Job, JobSpec, Planned, SpecError, Verdict};
+use raul_job::{ChangingEntry, Face, Faces, Job, JobSpec, Planned, Shell, SpecError, Verdict};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ttwright_api::app::LocationBindings;
@@ -264,17 +264,13 @@ fn plan(
     })
 }
 
-/// How a person names the folder or the archive that a package calls `name`. The name is text of a stranger: in single
-/// quotes a shell takes it as it is, and one with a control character is not put into a command.
-pub(super) fn location_option(name: &str) -> String {
-    if name.chars().any(char::is_control) {
-        "name it with --location, as `raul ttw inspect` shows it".to_owned()
-    } else {
-        format!(
-            "name it with --location '{}=PATH'",
-            name.replace('\'', "'\\''")
-        )
-    }
+/// How a person names the folder or the archive that a package calls `name`. The name is text of a stranger, so one
+/// that `shell` could read as something else is not put into a command.
+pub(super) fn location_option(name: &str, shell: Shell) -> String {
+    shell.word(&format!("{name}=PATH")).map_or_else(
+        || "name it with --location, as `raul ttw inspect` shows it".to_owned(),
+        |word| format!("name it with --location {word}"),
+    )
 }
 
 /// What the package of `request` says about itself. None for a download, which is not unpacked for a plan; the install
@@ -310,7 +306,7 @@ pub(crate) fn looked(request: &InstallRequest) -> Result<Option<Inspected>, Fail
                     format!(
                         "it needs the folder or archive `{}`; {}",
                         location.name,
-                        location_option(&location.name)
+                        location_option(&location.name, Shell::here())
                     )
                 }),
         );
