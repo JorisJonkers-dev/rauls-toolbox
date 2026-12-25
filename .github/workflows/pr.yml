@@ -345,9 +345,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # What a pull request saves, no other run can read, and it pushes out what main saved.
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           install_args: aqua:EmbarkStudios/cargo-deny
+          cache_save: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo deny check
       - run: cargo deny --manifest-path engine/Cargo.toml check
 
@@ -364,6 +366,7 @@ jobs:
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           install_args: actionlint aqua:zizmorcore/zizmor
+          cache_save: ${{ github.ref == 'refs/heads/main' }}
       - run: actionlint
       - run: zizmor --offline --no-progress .github/workflows .github/actions
 
@@ -381,6 +384,7 @@ jobs:
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           install_args: gitleaks
+          cache_save: ${{ github.ref == 'refs/heads/main' }}
       - run: gitleaks git --redact --no-banner --config .gitleaks.toml --log-opts "$BASE..HEAD" .
 
   tally:
