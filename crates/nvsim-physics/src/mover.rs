@@ -140,16 +140,22 @@ fn plain(number: f32) -> f32 {
 
 /// A body that falls as fast as it can and is under the land was put there. The land takes it up.
 fn on_land(body: Body, rules: &Rules, solids: &[Arc<Solids>]) -> Body {
-    let land = solids
-        .iter()
-        .find_map(|solids| solids.ground_below(body.at));
-    match land {
+    match land_at(body.at, solids) {
         Some(land) if land > body.at[2] + rules.height => Body {
             at: [body.at[0], body.at[1], land + SKIN],
             motion: Motion::default(),
         },
         _ => body,
     }
+}
+
+/// How high the land is at a place in the world. On the border of two cells both have it. When they do not agree the higher
+/// one counts, and never the one that comes first.
+fn land_at(place: [f32; 3], solids: &[Arc<Solids>]) -> Option<f32> {
+    let heights = solids
+        .iter()
+        .filter_map(|solids| solids.ground_below(place));
+    heights.max_by(f32::total_cmp)
 }
 
 /// Every piece that a body can meet in this tick.
