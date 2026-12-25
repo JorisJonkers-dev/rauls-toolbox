@@ -3672,6 +3672,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvengine-actors"
+version = "0.0.0"
+dependencies = [
+ "bevy",
+ "nvdata-resolve",
+ "nvengine-input",
+ "nvengine-loop",
+ "nvengine-mirror",
+ "nvengine-render",
+ "nvengine-settings",
+ "nvengine-world",
+ "nvsim-actors",
+ "nvsim-core",
+ "nvsim-game",
+ "nvsim-testkit",
+ "nvsim-world",
+]
+
+[[package]]
 name = "nvengine-app"
 version = "0.0.0"
 dependencies = [
@@ -3955,6 +3974,17 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
+ "workspace-hack",
+]
+
+[[package]]
+name = "nvsim-actors"
+version = "0.0.0"
+dependencies = [
+ "nvbase-discover",
+ "nvdata-resolve",
+ "nvsim-core",
+ "nvsim-world",
  "workspace-hack",
 ]
 
