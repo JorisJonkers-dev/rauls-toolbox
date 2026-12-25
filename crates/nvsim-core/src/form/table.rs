@@ -16,8 +16,8 @@ use super::{
     Form, FormError, FormFault, FormKind, FormKinds, FormProblem, FormRecord, KindTwice, KnownForm,
 };
 
-/// The most problems told of one plugin one by one; the ones after that are counted. A plugin of a stranger can hold
-/// millions of records that are all wrong.
+/// The most records of one plugin whose problems are told one by one; the ones after that are counted. A plugin of a
+/// stranger can hold millions of records that are all wrong.
 const MOST_TOLD: usize = 100;
 
 /// All forms of one type in the code.
