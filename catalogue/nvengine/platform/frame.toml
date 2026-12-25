@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "platform.frame"
+title = "Frames and time"
+origin = "ours"
+notes = "How the set is tested, its numbers, its order and its sources: docs/research/engine-map-world-2026-12-24.md. A row that is deferred is not part of the first usable version."
+
+[[item]]
+id = "steady_speed"
+title = "Runs the game at the same speed at every frame rate"
+status = "implemented"
+notes = "Original: lips and physics ran wrong above 60 frames a second [documented] specs/original-faults/timing-and-stutter.md C2 and C3. Ours: the rules move in fixed steps [documented] docs/design/README.md, decision D14. Built: 60 steps a second at first, as a setting that the save keeps."
+evidence = ["engine/crates/nvengine-systest/tests/input.rs#fn the_same_input_gives_the_same_game_at_every_frame_rate", "crates/nvsim-core/src/clock.rs#fn the_same_time_gives_the_same_ticks_however_it_is_cut"]
+
+[[item]]
+id = "smooth_motion"
+title = "Shows smooth motion between two steps of the rules"
+status = "implemented"
+notes = "Ours: the picture blends the last two steps [documented] docs/design/README.md, decision D14. Built: for the place of an object, which is all that moves so far. Needs: platform.frame.steady_speed."
+evidence = ["engine/crates/nvengine-render-wgpu/tests/picture.rs#fn what_moved", "engine/crates/nvengine-world/src/reference.rs#fn a_reference_stands_between_its_last_two_positions"]
+
+[[item]]
+id = "slow_machine"
+title = "Slows the game down instead of freezing when the computer is too slow"
+status = "implemented"
+notes = "Ours: a limit on the steps of one frame, then time is dropped; the reason is well described [documented] Fix Your Timestep, see the note. Built: at most five steps in a frame at first, as a setting. Needs: platform.frame.steady_speed."
+evidence = ["crates/nvsim-core/src/clock.rs#fn a_machine_that_cannot_keep_up_runs_behind", "engine/crates/nvengine-loop/src/settings.rs#fn a_new_limit_counts_in_the_next_frame"]
+
+[[item]]
+id = "frame_limit"
+title = "Keeps the frame rate at the number that the player sets"
+status = "missing"
+notes = "Original: a guide advises an outside program for this [documented] Modding Linked performance guide. Needs: platform.frame.steady_speed, rendering.settings.display."
+
+[[item]]
+id = "frame_report"
+title = "Reports frame times, each jump and what caused it"
+status = "missing"
+notes = "Original: a small stutter comes from how the game measures time [documented] specs/original-faults/timing-and-stutter.md C1. Needs: platform.features.run_log."
+
+[[item]]
+id = "rest_in_background"
+title = "Uses little power while its window is hidden"
+status = "deferred"
+reason = "Later: only comfort."
+notes = "Original: opens its pause menu when it is no longer in front [documented] specs/tweaks/settings-misc.md C3. Needs: platform.frame.frame_limit."

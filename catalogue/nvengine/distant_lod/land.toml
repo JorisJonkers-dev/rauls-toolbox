@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "distant_lod.land"
+title = "Distant land and water"
+origin = "original"
+notes = "How the set is tested, its numbers, its order and its sources: docs/research/engine-map-world-2026-12-24.md. A row that is deferred is not part of the first usable version."
+
+[[item]]
+id = "distant_terrain"
+title = "Draws the land beyond the loaded cells"
+aliases = ["distant_lod.features.distant_terrain"]
+status = "missing"
+notes = "Original: each world has its own models and textures for this [documented] Nexus wiki, LOD Generation. RTX: distant land is traced too [documented] New Vegas RTX README. Needs: rendering.scene.frame_drawing, distant_lod.distance.start_of_the_grid, Foundations: meshes and textures."
+
+[[item]]
+id = "four_levels"
+title = "Shows land in coarser blocks the farther away it is"
+status = "missing"
+notes = "Original: blocks cover 4, 8, 16 or 32 cells on a side [documented] docs/components/lodwright/spec/terrain-lod.md. Needs: distant_lod.land.distant_terrain, distant_lod.distance.level_by_distance."
+
+[[item]]
+id = "land_colours"
+title = "Colours distant land with its own textures and a fine noise"
+status = "missing"
+notes = "Original: a colour and a normal texture for each block [documented] Nexus wiki, LOD Generation; a world can switch off a noise that is laid over them [documented] GECK Wiki, GetWorldspaceFlag; how often the noise repeats is described for Skyrim only [hypothesis], settled by counting its pattern on made-up flat land. Needs: distant_lod.land.distant_terrain."
+
+[[item]]
+id = "joined_land"
+title = "Joins loaded and distant land without gaps or overlap"
+status = "missing"
+notes = "Original: how the original hides distant land under the loaded cells is [hypothesis], settled by pictures at the edge of the loaded grid with made-up land of two heights. Needs: distant_lod.land.distant_terrain, rendering.land.land_surface."
+
+[[item]]
+id = "distant_water"
+title = "Draws water out to the horizon"
+status = "missing"
+notes = "Original: a world names the kind and the height of its distant water, and flags switch the water and its noise off [documented] fopdoc, WRLD, and GECK Wiki, GetWorldspaceFlag; distant water was hidden wrongly [documented] Viva New Vegas, bugfix, on LOD Fixes and Improvements. Needs: distant_lod.land.distant_terrain, rendering.water.surface."
+
+[[item]]
+id = "land_without_files"
+title = "Draws distant land from the heights in the plugins when no files were made"
+status = "deferred"
+reason = "Later: Raul and lodwright make the files before the start."
+origin = "ours"
+notes = "Original: without files there is no distant land [hypothesis]; settled by one world without them. OpenMW: builds distant land while playing, as a tree of squares [documented] OpenMW documentation. Needs: distant_lod.land.joined_land."

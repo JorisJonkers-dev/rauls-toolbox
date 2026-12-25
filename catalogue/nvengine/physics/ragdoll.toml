@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "physics.ragdoll"
+title = "Falling bodies"
+origin = "original"
+notes = "How the set is tested, its numbers, its order and its sources: docs/research/engine-map-world-2026-12-24.md. A row that is deferred is not part of the first usable version."
+
+[[item]]
+id = "dead_bodies"
+title = "Lets a killed character fall as a body with joints"
+aliases = ["physics.features.ragdoll"]
+status = "missing"
+notes = "Original: the data of a body names its ragdoll [documented] fopdoc, BPTD, and GECK Wiki, GetBodyPartDataRagdoll. Rapier: names ball joints for the shoulders of a ragdoll [documented] Rapier documentation. Needs: physics.bodies.loose_objects, the Animation capability (skeletons)."
+
+[[item]]
+id = "last_push"
+title = "Throws a body by the force of the last hit"
+status = "missing"
+notes = "Original: a weapon has a push for the kill [documented] GECK Wiki, GetWeaponKillImpulse. Needs: physics.ragdoll.dead_bodies."
+
+[[item]]
+id = "knockdown"
+title = "Knocks a character down and lets it stand up again"
+status = "missing"
+notes = "Original: an explosion can always knock down or decide by a formula [documented] GECK Wiki, GetExplosionFlag; how long a body lies is [hypothesis], settled by timing it. Needs: physics.ragdoll.dead_bodies, the Animation capability."
+
+[[item]]
+id = "bodies_come_to_rest"
+title = "Brings bodies to rest and keeps them there after a reload"
+status = "missing"
+notes = "Original: [hypothesis]; settled by comparing the pose of a body before and after a reload. Needs: physics.ragdoll.dead_bodies, world_streaming.changes.changed_objects."
+
+[[item]]
+id = "soft_start"
+title = "Blends from the animation into the fall"
+status = "deferred"
+reason = "Later: a hard start is readable."
+notes = "Original: models have a kind of collision object that blends [documented] NifTools nif.xml. Needs: physics.ragdoll.dead_bodies, the Animation capability."
+
+[[item]]
+id = "torn_limbs"
+title = "Separates a limb that is shot off or burst"
+status = "deferred"
+reason = "Later: comes together with what is drawn for it."
+notes = "Original: 14 parts can be named by a script [documented] GECK Wiki, DismemberLimb; pinning a torn limb crashed the game [documented] specs/original-faults/engine-bugs-tweaks-crashes.md C19. Needs: physics.ragdoll.dead_bodies, physics.projectiles.hit_body_part."

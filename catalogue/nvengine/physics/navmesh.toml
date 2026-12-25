@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "physics.navmesh"
+title = "Ground for paths"
+origin = "original"
+notes = "How the set is tested, its numbers, its order and its sources: docs/research/engine-map-world-2026-12-24.md. A row that is deferred is not part of the first usable version. Finding and following a path belongs to the Actors and AI capability."
+
+[[item]]
+id = "ground_of_a_cell"
+title = "Knows the walkable ground of each loaded cell"
+status = "missing"
+notes = "Original: a cell has triangles with links to each other, to doors and to the ground of other cells [documented] fopdoc, NAVM. Needs: world_streaming.loading.cells_around_the_player, Foundations: navmesh records."
+
+[[item]]
+id = "joined_ground"
+title = "Joins the ground across cells and through doors"
+status = "missing"
+notes = "Original: links across the edge of a cell and at doors are made in the editor [documented] GECK Wiki, NavMesh Generation, and fopdoc, NAVM. Needs: physics.navmesh.ground_of_a_cell."
+
+[[item]]
+id = "nearest_ground"
+title = "Finds the walkable ground nearest to a point"
+status = "missing"
+notes = "Original: [documented] GECK Wiki, GetNearestNavMeshTriangle and IsPointOnNavmesh. Needs: physics.navmesh.ground_of_a_cell."
+
+[[item]]
+id = "ground_on_and_off"
+title = "Switches a piece of ground on and off when a script asks"
+status = "missing"
+notes = "Original: made for a bridge that opens in Fallout 3 and called experimental; actors can lose their way at the seams [documented] GECK Wiki, Navmesh Disabling. Needs: physics.navmesh.joined_ground."
+
+[[item]]
+id = "cover_edges"
+title = "Knows edges that give cover"
+status = "missing"
+notes = "Original: the editor finds them [documented] GECK Wiki, NavMesh Generation, and the ground lists its triangles with cover [documented] record layout NAVM; what the cover value of a triangle means is [hypothesis], settled by plugins made with one marked edge. Needs: physics.navmesh.ground_of_a_cell."
+
+[[item]]
+id = "marked_ground"
+title = "Knows ledges, water, preferred ways and ground too narrow for large creatures"
+status = "missing"
+notes = "Original: triangles and links carry these marks [documented] record layout NAVM. Needs: physics.navmesh.ground_of_a_cell."
+
+[[item]]
+id = "obstacles"
+title = "Leads around objects that stand in the way"
+status = "deferred"
+reason = "Later: the ground of the game already leads around fixed objects."
+notes = "Original: a script can add an object to a list of obstacles [documented] GECK Wiki, AddNavmeshObstacle. OpenMW: cuts changed squares anew on a background thread [documented] OpenMW documentation. Needs: physics.navmesh.ground_of_a_cell, platform.work.background_jobs."
+
+[[item]]
+id = "ground_where_none_is"
+title = "Makes walkable ground where a mod has none"
+status = "deferred"
+reason = "Later: mods for the game bring their own."
+origin = "ours"
+notes = "OpenMW: makes all of its ground this way [documented] OpenMW documentation. Needs: physics.navmesh.ground_of_a_cell, physics.collision.solid_world."

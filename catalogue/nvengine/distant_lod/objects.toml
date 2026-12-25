@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "distant_lod.objects"
+title = "Distant objects and trees"
+origin = "original"
+notes = "How the set is tested, its numbers, its order and its sources: docs/research/engine-map-world-2026-12-24.md. A row that is deferred is not part of the first usable version."
+
+[[item]]
+id = "merged_objects"
+title = "Shows distant buildings and rocks from their simpler copies"
+aliases = ["distant_lod.features.lod_models"]
+status = "missing"
+notes = "Original: simpler models are merged into one block with one shared texture [documented] Nexus wiki, LOD Generation. Needs: distant_lod.distance.level_by_distance, Foundations: meshes and textures."
+
+[[item]]
+id = "marked_objects"
+title = "Shows an object from afar when its author marked it so"
+status = "missing"
+notes = "Original: [documented] GECK Wiki, GetReferenceFlag, which also names a high priority; an object can be marked as a stand-in for afar or for full shading there [documented] record layout REFR. Needs: distant_lod.objects.merged_objects."
+
+[[item]]
+id = "flat_trees"
+title = "Shows distant trees as flat pictures"
+status = "missing"
+notes = "Original: all worlds share one picture with all trees, and each block lists where they stand [documented] Nexus wiki, LOD Generation. Needs: distant_lod.distance.level_by_distance, Foundations: tree lists."
+
+[[item]]
+id = "gone_is_gone"
+title = "Removes the distant copy of an object that a quest removed or destroyed"
+status = "missing"
+notes = "Original: a disabled object with a distant copy crashed the game on load [documented] specs/original-faults/engine-bugs-tweaks-crashes.md C3; whether the copy goes away is [hypothesis], settled by disabling one marked object and walking off. Needs: distant_lod.objects.merged_objects, world_streaming.changes.shown_and_hidden."
+
+[[item]]
+id = "lights_at_night"
+title = "Shows lit windows and signs in the distance at night"
+status = "deferred"
+reason = "Later: the outline of the world comes first."
+notes = "Original: [hypothesis] general knowledge of the game; settled by looking at a city from afar at night. Raul: lodwright can already write far lights. Needs: distant_lod.objects.merged_objects, rendering.sky.sky_colours."
+
+[[item]]
+id = "moving_far_objects"
+title = "Keeps distant objects moving that move up close"
+status = "deferred"
+reason = "Later: few objects need it."
+notes = "Original: distant copies that move stop working in the outermost ring of loaded cells [documented] specs/original-faults/engine-bugs-open.md C34. Needs: distant_lod.objects.merged_objects, the Animation capability."

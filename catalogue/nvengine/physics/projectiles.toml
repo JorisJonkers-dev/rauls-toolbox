@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "physics.projectiles"
+title = "Shots and explosions"
+origin = "original"
+notes = "How the set is tested, its numbers, its order and its sources: docs/research/engine-map-world-2026-12-24.md. A row that is deferred is not part of the first usable version."
+
+[[item]]
+id = "instant_hits"
+title = "Hits at once with weapons that are marked for it"
+status = "missing"
+notes = "Original: a flag of the projectile [documented] GECK Wiki, GetProjectileFlag. Needs: physics.queries.first_hit, physics.collision.layers."
+
+[[item]]
+id = "flying_shots"
+title = "Flies missiles, plasma and grenades along their path"
+status = "missing"
+notes = "Original: a projectile has a speed, a range and its own gravity, and is thrown or flies straight [documented] GECK Wiki, GetProjectileTraitNumeric. Needs: physics.collision.solid_world."
+
+[[item]]
+id = "no_shot_through_walls"
+title = "Stops the fastest shot at the first thing in its way"
+status = "missing"
+origin = "ours"
+notes = "Ours: this row is about speed; walls that are out of view belong to physics.collision.same_everywhere. Rapier: sweeps fast bodies, but not against other fast ones, and its automatic form leaves out triangle meshes [documented] Rapier documentation; so shots use a swept query of our own. Needs: physics.projectiles.flying_shots."
+
+[[item]]
+id = "bounce_and_stick"
+title = "Bounces grenades and sticks what is made to stick"
+status = "missing"
+notes = "Original: a projectile has a value for bounce [documented] GECK Wiki, GetProjectileTraitNumeric; a stuck one cannot be picked up again and ignores its fade time [documented] specs/original-faults/engine-bugs-open.md C37 and C38. Needs: physics.projectiles.flying_shots."
+
+[[item]]
+id = "beams_and_flames"
+title = "Burns along a beam or a flame while the trigger is held"
+status = "missing"
+notes = "Original: beam, flame and lasting beam are kinds of projectile [documented] GECK Wiki, GetProjectileTraitNumeric; how wide and how often they hit is [hypothesis], settled by counting hits on a row of targets. Needs: physics.projectiles.instant_hits."
+
+[[item]]
+id = "hit_body_part"
+title = "Tells which part of the body was hit"
+status = "missing"
+notes = "Original: a body has up to 15 kinds of part, each with a damage factor and a chance to hit [documented] fopdoc, BPTD. Needs: physics.projectiles.instant_hits, the Animation capability (skeletons)."
+
+[[item]]
+id = "explosions"
+title = "Hurts and pushes what stands within the radius of an explosion"
+status = "missing"
+notes = "Original: force, damage and radius [documented] GECK Wiki, GetExplosionTraitNumeric; it pushed away from who caused it and not from its middle [documented] specs/original-faults/engine-bugs-tweaks-gameplay.md C16. How damage falls with distance is [hypothesis], settled by a row of targets. Needs: physics.queries.first_hit, physics.bodies.loose_objects."
+
+[[item]]
+id = "cover_from_explosions"
+title = "Shields what stands behind a wall from an explosion"
+status = "missing"
+notes = "Original: a flag of the explosion leaves this test out [documented] GECK Wiki, GetExplosionFlag. Needs: physics.projectiles.explosions."
+
+[[item]]
+id = "mines_and_timers"
+title = "Sets off mines and timed charges"
+status = "missing"
+notes = "Original: a projectile has a distance and a time for this [documented] GECK Wiki, GetProjectileTraitNumeric. Needs: physics.projectiles.explosions, physics.triggers.enter_and_leave."
+
+[[item]]
+id = "through_glass"
+title = "Passes shots through small see-through things"
+status = "deferred"
+reason = "Later: a stopped shot is a small fault."
+notes = "Original: a flag of the projectile and a kind of collision [documented] GECK Wiki, GetProjectileFlag, and NifTools nif.xml. Needs: physics.projectiles.instant_hits, physics.collision.layers."

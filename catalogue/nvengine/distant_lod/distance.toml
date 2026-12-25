@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "distant_lod.distance"
+title = "Distance and change-over"
+origin = "original"
+notes = "How the set is tested, its numbers, its order and its sources: docs/research/engine-map-world-2026-12-24.md. A row that is deferred is not part of the first usable version."
+
+[[item]]
+id = "level_by_distance"
+title = "Picks how fine each block is by its distance"
+aliases = ["distant_lod.features.lod_selection"]
+status = "missing"
+notes = "Original: sliders in the launcher set the distances for land, objects and trees [documented] NVIDIA tweak guide, Distant LOD. Needs: distant_lod.distance.start_of_the_grid."
+
+[[item]]
+id = "start_of_the_grid"
+title = "Reads where the distant blocks of a world begin"
+status = "missing"
+notes = "Original: one settings file for each world gives the south-west cell [documented] Nexus wiki, LOD Generation; its other fields are not described, see ticket #36 [hypothesis]. Needs: world_streaming.worlds.world_cells."
+
+[[item]]
+id = "never_twice"
+title = "Never shows an object together with its distant copy"
+status = "missing"
+notes = "Original: trees vanish for a moment as the player comes closer [documented] Nexus wiki, LOD Generation. Needs: distant_lod.objects.merged_objects, distant_lod.objects.flat_trees, world_streaming.loading.cells_around_the_player."
+
+[[item]]
+id = "steady_horizon"
+title = "Draws the horizon without flicker"
+status = "missing"
+origin = "ours"
+notes = "Original: distant objects flickered, because depth was stored too coarsely [documented] Viva New Vegas, bugfix, on LOD Flicker Fix. Needs: rendering.scene.frame_drawing."
+
+[[item]]
+id = "far_sliders"
+title = "Lets the player set how far land, objects and trees are drawn"
+status = "missing"
+notes = "Original: a change needs a restart [documented] NVIDIA tweak guide, Distant LOD. Ours: works while playing. Needs: distant_lod.distance.level_by_distance, rendering.settings.draw_distances."
+
+[[item]]
+id = "simpler_models_nearby"
+title = "Swaps a model for its simpler form inside the loaded cells"
+status = "deferred"
+reason = "Later: only speed; the finest form is always right."
+notes = "Original: a model can hold several forms, and scripts can read and set which one is shown [documented] GECK Wiki, GetNiLODLevel and SetNiLODLevel. Bevy: has visibility by distance with a soft change, but the forms have to exist [documented] Bevy 0.14 notes. Needs: rendering.scene.static_meshes."
+
+[[item]]
+id = "soft_change"
+title = "Blends from one level to the next without a jump"
+status = "deferred"
+reason = "Later: an addition that starts off."
+origin = "ours"
+notes = "Original: levels change at once [hypothesis], settled by filming one block while walking. Needs: distant_lod.distance.never_twice, distant_lod.distance.level_by_distance."
+
+[[item]]
+id = "fog_ends_drawing"
+title = "Skips what the fog hides completely"
+status = "deferred"
+reason = "Later: only speed."
+origin = "ours"
+notes = "Original: a mod adds this to the original [documented] Wasteland Survival Guide, optimizations, on Fog-based Object Culling. Needs: rendering.sky.distance_fog, distant_lod.distance.level_by_distance."
