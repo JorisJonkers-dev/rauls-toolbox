@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! People in the picture.
+//! People in the picture, and the player who sees through the eyes of their own body.
 //!
 //! - Every person of the simulation has an entity with a [`Person`], which stands and looks between their last two rows.
 //!   As long as nobody has a skin, a [`Figure`] stands there.
+//! - The picture is seen from the eyes of the player's [`OwnBody`]. Where the
+//!   body is comes from the simulation.
 //!
 //! [`ActorPlugins`] is this crate's one plugin group.
 
@@ -13,6 +15,7 @@ mod eyes;
 mod figure;
 mod own;
 mod person;
+mod settings;
 #[cfg(test)]
 mod tests;
 mod view;
@@ -22,12 +25,16 @@ use bevy::ecs::entity::Entity;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, Query, Res};
 use bevy::transform::components::Transform;
-use nvengine_loop::Stage;
+use nvengine_loop::{Stage, follow};
 use nvengine_mirror::MirrorPlugin;
+use nvengine_render::CameraState;
+use nvengine_settings::declare;
+use nvsim_actors::rows::person::PersonRow;
 
 pub use figure::{Figure, FigureShapes, Shape};
-pub use own::Me;
+pub use own::{Me, OwnBody};
 pub use person::{LooksUp, Person, PersonMirror, PlayedBy};
+pub use settings::{FIELD_OF_VIEW, HEIGHT_OF_EYES};
 
 /// Gives everybody a [`Figure`] but the player whose picture this is, and puts it where the person is.
 #[derive(Debug, Clone, Copy, Default)]
@@ -63,6 +70,21 @@ fn stand(
     }
 }
 
+/// Shows the world through the eyes of the player's own body.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct OwnBodyPlugin;
+
+impl Plugin for OwnBodyPlugin {
+    fn build(&self, app: &mut App) {
+        declare(app, settings::defs());
+        follow::<PersonRow>(app);
+        app.init_resource::<Me>()
+            .init_resource::<CameraState>()
+            .init_resource::<OwnBody>()
+            .add_systems(Update, own::see.after(Stage::Mirror).before(Stage::Present));
+    }
+}
+
 /// The plugin group of this crate.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct ActorPlugins;
@@ -72,5 +94,6 @@ impl PluginGroup for ActorPlugins {
         PluginGroupBuilder::start::<Self>()
             .add(MirrorPlugin::<PersonMirror>::default())
             .add(FigurePlugin)
+            .add(OwnBodyPlugin)
     }
 }

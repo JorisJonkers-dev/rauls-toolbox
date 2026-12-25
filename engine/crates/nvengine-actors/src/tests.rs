@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! People in an app without a window. The rows are made up and handed in where the simulation would give
+//! People and the player in an app without a window. The rows are made up and handed in where the simulation would give
 //! them, so no test needs a mover.
 
 use bevy::app::{App, Update};
@@ -13,10 +13,12 @@ use bevy::transform::components::Transform;
 use nvdata_resolve::FormId;
 use nvengine_loop::{Deltas, Frame, LoopPlugins, Stage};
 use nvengine_mirror::{MirrorIndices, MirrorPlugins};
+use nvengine_render::{CameraState, RenderPlugins, Scene};
+use nvengine_settings::{SettingValue, Settings};
 use nvengine_world::axes::to_bevy;
 use nvengine_world::{PlacedReference, WorldPlugins};
 use nvsim_actors::rows::person::PersonRow;
-use nvsim_actors::{FIRST, Look};
+use nvsim_actors::{FIRST, Look, Velocity};
 use nvsim_core::{EventSeq, PeerId, ProjectionDelta, Tick};
 use nvsim_testkit::id;
 use nvsim_world::Position;
@@ -74,6 +76,14 @@ fn leave(locals: &[u32]) -> Delta {
     }
 }
 
+/// What a load gives: everything that is there now.
+fn load(rows: Rows) -> Delta {
+    Delta {
+        full: true,
+        ..come(rows)
+    }
+}
+
 /// What the next frame gets in the place of what a simulation gives.
 #[derive(Resource, Default)]
 // state: presentation
@@ -98,7 +108,7 @@ fn hand_in(
 fn app() -> App {
     let mut app = App::new();
     app.add_plugins((LoopPlugins, MirrorPlugins))
-        .add_plugins((WorldPlugins, ActorPlugins))
+        .add_plugins((WorldPlugins, RenderPlugins, ActorPlugins))
         .init_resource::<Next>()
         .add_systems(Update, hand_in.after(Stage::Step).before(Stage::Mirror));
     app
@@ -135,6 +145,12 @@ fn is_at(app: &mut App, local: u32, place: [f32; 3]) -> bool {
 
 fn figures(app: &mut App) -> usize {
     app.world_mut().query::<&Figure>().iter(app.world()).count()
+}
+
+fn camera(app: &App) -> CameraState {
+    let drawn = app.world().resource::<Scene>().frame().camera;
+    assert_eq!(drawn, *app.world().resource::<CameraState>());
+    drawn
 }
 
 #[test]
@@ -212,6 +228,8 @@ fn who_comes_and_leaves_within_one_frame_leaves_nothing() {
         (None, None)
     );
     assert_eq!(figures(&mut app), 0);
+    assert_eq!(app.world().resource::<OwnBody>().id(), None);
+    assert_eq!(camera(&app), CameraState::default());
 }
 
 #[test]
@@ -267,7 +285,81 @@ fn everybody_has_a_figure_but_the_player_who_looks() {
     app.insert_resource(Me(PeerId(2)));
     frame(&mut app, Vec::new(), 0.0);
     assert!(has(&mut app, ANNA).is_some() && has(&mut app, BEN).is_none());
+    let own = app.world().resource::<OwnBody>();
+    assert_eq!((own.id(), own.look()), (Some(id(0, BEN)), row.look));
     // Nobody plays Ben any more.
     frame(&mut app, vec![go_on(vec![ben])], 0.0);
     assert_eq!(figures(&mut app), 2);
+}
+
+/// How the camera would be turned with this look.
+fn looks(look: Look) -> Quat {
+    view::View::of(look).rotation()
+}
+
+#[test]
+fn the_picture_is_seen_from_the_eyes_of_the_own_body() {
+    let mut app = app();
+    let look = Look::new(16_384, -4000).unwrap();
+    let mine = |x: f32| {
+        let (id, mut row) = played(FIRST, person(ANNA, [x * METRE, 0.0, 0.0], 0));
+        (row.look, row.velocity) = (look, Velocity::new([60.0 * METRE, 0.0, 0.0]).unwrap());
+        (id, row)
+    };
+    // Somebody else is in the world for longer, and that is no matter.
+    let other = person(BEN, [0.0; 3], 0);
+    frame(&mut app, vec![come(vec![other])], 0.0);
+    assert_eq!(camera(&app), CameraState::default());
+    frame(&mut app, vec![come(vec![mine(5.0)])], 0.0);
+    let seen = camera(&app);
+    assert!(seen.place.distance(Vec3::new(5.0, 1.65, 0.0)) < 1e-4);
+    assert!(seen.rotation.angle_between(looks(look)) < 1e-3);
+    assert!((seen.field_of_view.to_degrees() - 60.0).abs() < 1e-3);
+
+    frame(&mut app, vec![go_on(vec![mine(6.0)])], 0.25);
+    assert!(camera(&app).place.distance(Vec3::new(5.25, 1.65, 0.0)) < 1e-4);
+    // The two settings count at once.
+    let mut settings = app.world_mut().resource_mut::<Settings>();
+    for (key, value) in [(FIELD_OF_VIEW, 90), (HEIGHT_OF_EYES, 200)] {
+        settings
+            .set(key.name(), SettingValue::Integer(value))
+            .unwrap();
+    }
+    frame(&mut app, Vec::new(), 0.5);
+    let seen = camera(&app);
+    assert!(seen.place.distance(Vec3::new(5.5, 2.0, 0.0)) < 1e-4);
+    assert!((seen.field_of_view.to_degrees() - 90.0).abs() < 1e-3);
+
+    // The body leaves, and the picture stays where it is.
+    frame(&mut app, vec![leave(&[ANNA])], 0.0);
+    assert_eq!(camera(&app), seen);
+    // After a load the player looks where the loaded body does, and nothing glides there.
+    let (loaded, mut row) = mine(-9.0);
+    row.look = Look::level(300);
+    frame(&mut app, vec![load(vec![(loaded, row)])], 0.5);
+    let seen = camera(&app);
+    assert!(seen.place.distance(Vec3::new(-9.0, 2.0, 0.0)) < 1e-4);
+    assert!(seen.rotation.angle_between(looks(row.look)) < 1e-3);
+}
+
+#[test]
+fn of_two_bodies_with_one_player_the_one_that_was_there_stays() {
+    let mut app = app();
+    let anna = played(FIRST, person(ANNA, [0.0; 3], 0));
+    let ben = played(FIRST, person(BEN, [METRE; 3], 0));
+    let own = |app: &App| app.world().resource::<OwnBody>().id();
+    // Both at once is a fault. Then it is the one with the lower id on every machine.
+    frame(&mut app, vec![load(vec![anna, ben])], 0.0);
+    assert_eq!(own(&app), Some(anna.0));
+    frame(&mut app, vec![load(vec![ben])], 0.0);
+    frame(&mut app, vec![come(vec![anna])], 0.0);
+    assert_eq!(own(&app), Some(ben.0));
+    // It leaves, and the other one did not change in that tick.
+    frame(&mut app, vec![leave(&[BEN])], 0.0);
+    assert_eq!(own(&app), Some(anna.0));
+    frame(&mut app, vec![load(vec![ben])], 0.0);
+    // The player goes on with another character: one row loses the number in the tick in which the other gets it.
+    let nobody = person(BEN, [METRE; 3], 0);
+    frame(&mut app, vec![delta(vec![anna], vec![nobody])], 0.0);
+    assert_eq!(own(&app), Some(anna.0));
 }

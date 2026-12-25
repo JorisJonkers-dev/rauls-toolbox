@@ -11,7 +11,6 @@ use nvsim_actors::Look;
 /// How many parts one step of a [`Look`] has, as a power of two. So a whole turn has as many parts as a `u32`.
 const PARTS_OF_A_STEP: u32 = 16;
 /// Half a step, to round to the nearest one.
-#[cfg(test)]
 const HALF: u32 = 1 << (PARTS_OF_A_STEP - 1);
 /// How many parts a whole turn has.
 const TURN: i64 = 1 << 32;
@@ -50,7 +49,6 @@ impl View {
     }
 
     /// The nearest look.
-    #[cfg(test)]
     pub fn look(self) -> Look {
         let nearest = |parts: u32| parts.wrapping_add(HALF) >> PARTS_OF_A_STEP;
         let around = u16::try_from(nearest(self.around)).unwrap_or_default();
