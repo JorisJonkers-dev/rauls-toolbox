@@ -1,62 +1,120 @@
 # Setting up an Instance in one run
 
-Summary: turn a base copy into a modded, checked Instance with `raul-legacy setup`, resumable after an interruption.
+Summary: make an Instance that is ready to play with `raul setup`, and go on after a stop or start again.
 
-`raul-legacy setup` makes an Instance from a base copy of the game, or from a Mod Organizer 2 profile, and runs the steps in
-order: make the Instance and its first Profile, set the target, install Tale of Two Wastelands, install Mod archives,
-build the Staging tree, sort the Load order and check the result. Every finished step is written to a journal in the
-Instance, so an interrupted run can go on or be removed.
+`raul setup` makes an Instance from a copy of the game, or from a Profile of Mod Organizer 2, in one run: the Instance and
+its first Profile, the engine, Tale of Two Wastelands, your Mods, the Staging tree, the Load order, and a check at the
+end. It first reads everything you gave it, shows each step and asks. A run that stops keeps what it made, and goes on
+later without doing a step twice.
 
 ## State
 
-The `raul` commands on this page are in `raul-legacy`, the old Toolbox command line, until it and `raul` merge.
+Built. The name and the folder of the Instance have to be in the settings of Raul first. The Instance `default`, in the folder
+of `storage.root`, always is there; [the raul commands](raul-commands.md#what-happens) shows how to list more. A mod list and the display settings
+are no part of a setup: [`raul modlist`](mod-lists-and-collections.md) and [`raul settings`](game-settings.md) come after it.
 
-Built in the old Toolbox command line (`raul-legacy setup`). The window's setup wizard reads the same `--json` event
-stream. Not in the new `raul` program yet ([raul-commands.md](raul-commands.md)).
+The older command `raul-legacy setup` still exists, and the setup wizard of the old window uses it. It is described at the
+end of "What happens".
 
 ## How to use it
 
 ```sh
-raul-legacy setup --base /path/to/nv-copy --instance ~/raul/inst --masterlist ~/raul/masterlist.yaml \
-  --mod ~/Downloads/example-mod.zip --profile Default --dry-run     # prints the plan, writes nothing
-raul-legacy setup --base /path/to/nv-copy --instance ~/raul/inst --masterlist ~/raul/masterlist.yaml \
-  --mod ~/Downloads/example-mod.zip
-raul-legacy setup --resume --instance ~/raul/inst                    # after an interruption
-raul-legacy setup --restart --instance ~/raul/inst --yes             # remove an unfinished Instance
+raul setup --instance main --game ~/games/fnv                         # an empty Instance that plays
+raul setup --instance main --game ~/games/fnv --mod roads.zip --mod lights.7z --answers answers.json
+raul setup --instance main --game ~/games/fnv --mo2 ~/mo2/fnv --profile Default
+raul setup --instance main --game ~/games/fnv --fallout3 ~/games/fo3 --package ttw.mpi
+raul setup --instance main --resume                                   # go on after a stop
+raul setup --instance main --restart                                  # remove what a stopped setup made
 ```
 
-Other options: `--import-mo2 <dir>` (import a profile instead of making an empty Instance), `--fallout3 <dir>` with
-`--package <file>` (also install TTW), `--answers <file>` (answers for installers), `--catalog <file>`, `--skip-nv-rs`,
-`--sort` (sort an imported Instance too), `--copy` (copy instead of link), `--keep-partial`, `--json`.
+The command shows what it will do and asks `Go on? [y/N]`. `--yes` does not ask, and `--dry-run` shows the plan and stops.
+A plan with two Mods looks like this:
+
+```
+make the Instance `main` in /raul/main for the Steam copy of the game in /games/fnv
+make the empty Profile `Default`
+play it with the engine `nv-rs`
+install the Mod `roads` from /downloads/roads.zip: 41 file(s), with Roads.esp
+install the Mod `lights` from /downloads/lights.7z: 12 file(s)
+build the Staging tree, with the add-ons of Raul that go with the Mods
+sort the Load order by the LOOT rules that Raul pins, version v0.29, which are fetched first when they are not here
+check the Instance, also by the LOOT rules that Raul pins, version v0.29, which are fetched first when they are not here
+```
+
+| Option | Use |
+| --- | --- |
+| `--game <folder>` | The copy of the game. It is only read. `raul game find` lists the copies on this machine |
+| `--mo2 <folder>` | Import a Profile of this Mod Organizer 2 instance instead of making an empty Instance |
+| `--profile <name>` | The Profile to make, or the one to import |
+| `--mod <file>` | An archive or a folder to install as a Mod. Give it once for each, in the order of the installs |
+| `--answers <file>` | The answers to the questions of installers: `{"answers": {"Step/Group": ["Option"]}}` |
+| `--package <file>` | The package of Tale of Two Wastelands |
+| `--fallout3 <folder>` | The copy of Fallout 3 for the package. Not needed when this machine has one copy |
+| `--engine <name>` | `nv-rs` (the default) or `original` |
+| `--sort` | Sort the Load order of an imported Instance too |
+| `--copy` | Copy files instead of making hard links |
+| `--masterlist <file>` | LOOT rules of your own instead of the ones that Raul pins |
+| `--catalog <file>` | A catalogue of script extender plugins for the check, instead of the built-in one |
 
 ## What happens
 
-- The plan is, in order: `init` and `profile` (or `import-mo2`), `target` (unless `--skip-nv-rs`), `ttw` when a Fallout 3
-  folder is given, one `mod:<file name>` per `--mod`, `stage`, `sort`, and `verify`. An imported Instance keeps its
-  Mod Organizer 2 order: `sort` is skipped and a `stamp` step sets the plugin file times, unless `--sort` is given.
-- Each step runs in this process and is written to `<instance>/.raul/setup-journal.json` after it ends, through a
-  temporary file and a rename. A crash between the end of a step and its write repeats that step on a resume.
-- A run is all or nothing: a failing step removes what the run made, and a run whose final check fails removes the
-  Instance too, unless `--keep-partial` is given. A resume always keeps the Instance.
-- Ctrl+C or SIGTERM stops the run before its next step; `--resume` continues at the first unfinished step. A resume takes the
-  Instance lock and trusts the journal; it does not check the files of finished steps again.
-- `--restart` removes the Instance only when it has an unfinished setup, and only with `--yes`. A finished Instance, a
-  folder without a journal, or a missing `--yes` is refused.
-- An unfinished `nvmod setup` in the Instance (`.nvmod/setup.json`) is taken over once into the journal.
-- `--json` prints one event per line: `plan`, `step`, `resumed`, `skipped`, `finished`, each with `seq`.
-- Exit codes: 0 done, 2 refused (nothing changed), 3 the final check found the Instance does not verify, 4 a step failed,
-  5 the command line is not understood (`--resume` and `--restart` take the Instance and nothing else).
+**Before the question.** The plan writes nothing. It refuses what no run could finish: a folder that holds something, a
+copy of the game that does not pass the Doctor, an archive that cannot be read, an installer with a question that
+`--answers` does not answer, two archives that would become the same Mod, lists of Mod Organizer 2 that contradict each
+other, LOOT rules that cannot be read, and a package of Tale of Two Wastelands that Raul does not install. When one of
+the files changes between the plan and the yes, the command says that the plan is out of date and writes nothing.
+
+**The steps.** They run in the order of the plan. An imported Instance keeps the Load order of Mod Organizer 2, and its
+plugins get the file times that go with it, unless you give `--sort`. The LOOT rules are fetched before the first step, so
+without a connection nothing is made. The Instance is locked from the moment it exists until the run ends, so no other
+command changes it in between.
+
+**A stop.** Each step that ends is written to a journal in the Instance (`.raul/setup-journal.json`). When you press Ctrl+C or
+a step fails, everything that was made stays, and the message says which steps are done and how to go on:
+
+- `--resume` shows the steps that are left and goes on with the next one. No step runs twice, and an install of Tale of Two
+  Wastelands goes on where it was. It needs only the Instance: the journal knows what you asked for.
+- `--restart` removes the Instance, so that you can start again. It never touches the game or the folder of Mod
+  Organizer 2; where the Instance has hard links to its files, only the links go.
+
+**What `--restart` refuses.** It removes only what the setup made. It refuses a folder without a journal, an Instance whose
+setup is finished, an Instance that is in use, and one where something was added or changed since. The message names the
+Mods, Profiles or files that are not as the setup left them. Move away what you want to keep, or go on with `--resume`,
+which leaves your changes alone.
+
+**The check at the end.** When the Instance does not pass, it stays, and the outcome names what was found. Put that right,
+and `--resume` checks again.
+
+Exit codes: 0 the Instance is ready, or removed; 2 refused, nothing changed; 3 the Instance is made and does not pass the
+check; 4 a step failed or the run was stopped; 5 the options do not go together (`--resume` and `--restart` take the
+Instance and nothing else). With `--json` the outcome has `steps`, each with its `state` (`done`, `done-before`,
+`not-needed`, `failed`), `verified`, `findings` and `notes`.
+
+**The older command.** `raul-legacy setup --base <dir> --instance <dir> --masterlist <file>` takes the folder of the Instance
+itself and always needs a masterlist file. A step that fails removes the Instance there, unless `--keep-partial` is given,
+and `--restart` needs `--yes` and does not look for changes of yours. With `--json` it prints one event per line. `raul setup
+--resume` goes on with a setup that the older command began, and also with one of `nvmod setup`.
 
 ## Limits and known faults
 
-- It needs a masterlist file; it does not fetch one (see [engines-and-versions.md](engines-and-versions.md) for `loot rules update`).
-- A cancel that arrives while the last step runs is not seen; the run ends as done.
-- A resume does not re-check the files that finished steps left behind.
-- The sort step of an imported Instance reports no would-change counts.
+- The setup makes an Instance for `nv-rs` or `original`. Choose `nvengine` afterwards with `raul engine use nvengine`.
+- Each archive is read twice: once for the plan and once for its install.
+- An installer that looks for a plugin of Tale of Two Wastelands is tried in the plan without it, so it may still stop the run
+  with a question. Add the answer to the file of `--answers`, and go on with `--resume`.
+- After a crash in the middle of a step, `--restart` cannot tell what that step wrote from what you did, so it refuses and
+  names the parts. When the crash came in the install of a Mod or right after it, `--resume` refuses too, until
+  `raul instance undo` has taken the install back.
+- `--restart` refuses an Instance whose setup was begun by a Raul that kept no record of what it made.
+- A resume does not check again the files of the steps that are done. The check at the end does.
+- A stop that arrives while the last step runs is not seen; the run ends as done.
 
 ## Where it lives
 
 - Component pages: [raul](../components/raul.md), [nvmod](../components/nvmod.md).
-- Crates: [`raul-core`](../../crates/raul-core/) (`setup`, `journal`), [`raul-cli-legacy`](../../crates/raul-cli-legacy/src/setup.rs),
-  [`nvmod-api`](../../crates/nvmod-api/) for the steps. Related: [mod-install.md](mod-install.md), [ttw-install.md](ttw-install.md), [staging.md](staging.md).
-- Tests: `crates/raul-cli-legacy/tests/setup.rs`, unit tests of `raul-core` (plan, args, journal).
+- Crates: [`raul-jobs`](../../crates/raul-jobs/src/setup.rs) (the command), [`raul-core`](../../crates/raul-core/) (`setup`,
+  `journal`), [`nvmod-api`](../../crates/nvmod-api/) (the steps), [`raul-cli-legacy`](../../crates/raul-cli-legacy/src/setup.rs)
+  (the older command).
+- Related: [mod-install.md](mod-install.md), [mo2-import.md](mo2-import.md), [ttw-install.md](ttw-install.md),
+  [staging.md](staging.md), [load-order-sorting.md](load-order-sorting.md).
+- Tests: `crates/raul-jobs/src/setup/tests.rs` and the folder beside it, `crates/raul-core/tests/setup.rs`, `journal.rs` and
+  `setup_command.rs`.
