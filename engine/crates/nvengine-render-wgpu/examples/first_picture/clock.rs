@@ -12,7 +12,7 @@ use bevy::time::{Real, Time};
 use bevy::transform::components::Transform;
 use nvengine_render::CameraState;
 use nvengine_settings::Settings;
-use nvengine_sky::{Civil, MOON_CREDIT, PLACE, PLACES, REAL, SkyTime};
+use nvengine_sky::{Civil, MILKY_WAY_CREDIT, MOON_CREDIT, MOON_SIZE, PLACE, PLACES, REAL, SkyTime};
 use nvplay_contract::describe::SettingValue;
 use nvsim_almanac::{Sky, refracted};
 
@@ -27,8 +27,8 @@ P goes to the other place, M looks at the moon through a lens, R shows the plain
 const FAST: f64 = 60.0;
 const HOUR: f64 = 3600.0;
 const DAY: f64 = 24.0 * HOUR;
-/// How high the picture is through the lens, in radians: about twice as high as the moon.
-pub const LENS: f32 = 0.018;
+/// How high the picture is through the lens, in radians: about twice as high as a moon of the real size.
+const LENS: f32 = 0.018;
 
 /// A place, as a number in [`PLACES`], and a time there.
 #[derive(Resource, Debug, Clone, Copy)]
@@ -52,13 +52,14 @@ impl Clock {
     pub fn words(&self) -> String {
         let (civil, moon) = (self.civil, self.sky().moon);
         let month = MONTHS[usize::from(civil.month()) - 1];
+        let up = seen(moon.body.direction).y > 0.0;
         let minutes = (0..24 * 60).rev();
         let minute = minutes
             .into_iter()
             .find(|minute| f64::from(*minute) * 60.0 <= civil.seconds());
         let minute = minute.unwrap_or(0);
         format!(
-            "{}, {} {month} {}, {:02}:{:02}\nThe moon: {}, {:.0} % lit\n{MOON_CREDIT}",
+            "{}, {} {month} {}, {:02}:{:02}\nThe moon: {}, {:.0} % lit{}\n{MOON_CREDIT}\n{MILKY_WAY_CREDIT}",
             self.city(),
             civil.day(),
             civil.year(),
@@ -66,6 +67,7 @@ impl Clock {
             minute % 60,
             moon.phase.name(),
             moon.lit * 100.0,
+            if up { "" } else { ", below the horizon" },
         )
     }
 
@@ -194,7 +196,7 @@ pub fn run(
     if without_lens.is_some() {
         *camera = CameraState {
             place: camera.place,
-            ..through_lens(&clock.sky())
+            ..through_lens(&clock.sky(), &settings)
         };
     }
     clock.show(&mut sky, &mut settings);
@@ -205,14 +207,15 @@ pub fn run(
 }
 
 /// The camera that has the moon in the middle, with the sky as a place on the ground sees it.
-pub fn through_lens(sky: &Sky) -> CameraState {
+#[expect(clippy::cast_precision_loss, reason = "it is at most 10")]
+pub fn through_lens(sky: &Sky, settings: &Settings) -> CameraState {
     CameraState {
         // Far above the world.
         place: Vec3::Y * 500.0,
         rotation: Transform::default()
             .looking_to(seen(sky.moon.body.direction), Vec3::Y)
             .rotation,
-        field_of_view: LENS,
+        field_of_view: LENS * settings.get::<i64>(MOON_SIZE) as f32,
     }
 }
 

@@ -26,7 +26,9 @@ use nvbase_digest::Sha256;
 use nvsim_core::{Precision, StateHash};
 
 use crate::frame::{CameraState, InstanceId, MeshState, SceneFrame};
-use crate::sky::{AirState, LightState, MoonState, SkyState, StarState, StarlightState, SunState};
+use crate::sky::{
+    AirState, LightState, MilkyWayState, MoonState, SkyState, StarState, StarlightState, SunState,
+};
 use crate::{RenderBackend, RenderCaps};
 
 /// The step of a place in metres, about a millimetre. Up to 4096 metres from the middle the last bit
@@ -130,6 +132,7 @@ fn add_sky(hash: &mut StateHash, sky: &SkyState) {
         from_stars,
         planets,
         starlight,
+        milky_way,
         light,
     } = sky;
     let AirState {
@@ -153,6 +156,7 @@ fn add_sky(hash: &mut StateHash, sky: &SkyState) {
         from_map,
         lit,
         dark,
+        glow,
         map,
     } = *moon;
     vector(hash, direction, DIRECTION);
@@ -161,6 +165,7 @@ fn add_sky(hash: &mut StateHash, sky: &SkyState) {
     turned(hash, &from_map);
     vector(hash, lit, LIGHT);
     vector(hash, dark, LIGHT);
+    vector(hash, glow, LIGHT);
     hash.put(map);
     turned(hash, from_stars);
     hash.len(stars.len());
@@ -178,10 +183,19 @@ fn add_sky(hash: &mut StateHash, sky: &SkyState) {
         faintest,
         contrast,
         strength,
+        growth,
     } = *starlight;
-    for number in [faintest, contrast, strength] {
+    for number in [faintest, contrast, strength, growth] {
         hash.rounded(number, LIGHT);
     }
+    let MilkyWayState {
+        from_map,
+        light: band,
+        map,
+    } = *milky_way;
+    turned(hash, &from_map);
+    vector(hash, band, LIGHT);
+    hash.put(map);
     let LightState {
         from,
         direct,
@@ -232,6 +246,7 @@ pub fn sky() -> SkyState {
             from_map: Mat3::IDENTITY,
             lit: Vec3::ONE,
             dark: Vec3::splat(0.125),
+            glow: Vec3::splat(0.0625),
             map: b"a map",
         },
         stars: [star(0.6, 1.5), star(-0.6, 4.25)].into(),
@@ -241,6 +256,12 @@ pub fn sky() -> SkyState {
             faintest: 6.5,
             contrast: 0.5,
             strength: 0.125,
+            growth: 0.25,
+        },
+        milky_way: MilkyWayState {
+            from_map: Mat3::from_cols(Vec3::Z, Vec3::X, Vec3::Y),
+            light: Vec3::splat(0.25),
+            map: b"a band",
         },
         light: LightState {
             from: Vec3::new(0.6, 0.8, 0.0),
@@ -299,27 +320,46 @@ mod tests {
         real.sky = Some(Arc::new(sky()));
         assert_eq!(
             of(&real).to_hex(),
-            "9933511d08a8c51eaf8fff746e60f5ae3c785132591e323820d866d5a19c32e6"
+            "aa02a85e818905a119b361e0efd92622b8d213bdb309b1eaae9b09eef3049eba"
         );
     }
 
     #[test]
     fn every_part_of_the_sky_counts() {
-        let changes: [fn(&mut SkyState); 16] = [
+        // One for each number, colour and picture in it. A star and a planet have the same parts.
+        let changes: [fn(&mut SkyState); 35] = [
             |sky| sky.air.overhead.z = 0.625,
-            |sky| sky.air.glow_strength = 0.5,
-            |sky| sky.air.halo.x = 0.5,
+            |sky| sky.air.horizon.z = 0.625,
+            |sky| sky.air.glow.z = 0.625,
+            |sky| sky.air.above_glow.z = 0.625,
+            |sky| sky.air.glow_strength = 0.375,
+            |sky| sky.air.halo.z = 0.625,
             |sky| sky.sun.direction = Vec3::Y,
-            |sky| sky.sun.radius = 0.0046,
-            |sky| sky.moon.to_sun = Vec3::NEG_X,
-            // Another libration: the moon is where it was, and it shows another side.
-            |sky| sky.moon.from_map = Mat3::from_cols(Vec3::Y, Vec3::NEG_X, Vec3::Z),
-            |sky| sky.moon.dark.x = 0.25,
-            |sky| sky.moon.map = b"no map",
-            |sky| sky.stars = sky.stars[..1].into(),
+            |sky| sky.sun.radius = 0.03125,
+            |sky| sky.sun.colour.y = 0.625,
+            |sky| sky.moon.direction = Vec3::Y,
+            |sky| sky.moon.radius = 0.03125,
+            |sky| sky.moon.to_sun = Vec3::Y,
+            |sky| sky.moon.from_map = Mat3::from_cols(Vec3::Y, Vec3::Z, Vec3::X),
+            |sky| sky.moon.lit.y = 0.625,
+            |sky| sky.moon.dark.y = 0.625,
+            |sky| sky.moon.glow.y = 0.625,
+            |sky| sky.moon.map = b"another",
+            |sky| sky.stars = [sky.stars[0]].into(),
+            |sky| Arc::make_mut(&mut sky.stars)[1].direction = Vec3::Y,
+            |sky| Arc::make_mut(&mut sky.stars)[1].magnitude = 5.0,
+            |sky| Arc::make_mut(&mut sky.stars)[1].colour.y = 0.625,
             |sky| sky.from_stars = Mat3::IDENTITY,
+            |sky| sky.planets[4].direction = Vec3::Y,
             |sky| sky.planets[4].magnitude = -1.0,
+            |sky| sky.planets[4].colour.y = 0.625,
             |sky| sky.starlight.faintest = 6.0,
+            |sky| sky.starlight.contrast = 0.625,
+            |sky| sky.starlight.strength = 0.625,
+            |sky| sky.starlight.growth = 0.625,
+            |sky| sky.milky_way.from_map = Mat3::IDENTITY,
+            |sky| sky.milky_way.light.x = 0.625,
+            |sky| sky.milky_way.map = b"no band",
             |sky| sky.light.from = Vec3::Y,
             |sky| sky.light.direct.z = 1000.0,
             |sky| sky.light.around.z = 200.0,

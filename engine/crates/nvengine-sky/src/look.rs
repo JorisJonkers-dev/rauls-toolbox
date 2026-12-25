@@ -2,8 +2,8 @@
 
 //! How bright and in which colours the sky is drawn.
 //!
-//! **Every number here is a choice of this engine.** Where the sun, the moon and the stars are, and how
-//! large they are, comes from the almanac and not from here. The real sky is a billion times brighter by
+//! **Every number here is a choice of this engine.** Where the sun, the moon and the stars are comes from the
+//! almanac and not from here. The real sky is a billion times brighter by
 //! day than at night, and no screen shows that. So the numbers are picked by eye, for a day that looks
 //! like one and for a night in which one still finds the way. They say nothing about the game.
 
@@ -135,17 +135,18 @@ const AIR: Vec3 = Vec3::new(0.045, 0.095, 0.21);
 /// The light of a high sun on the ground, in lux.
 const SUN: f32 = 2000.0;
 /// The light of the full moon on the ground, in lux, by colour. It is bluish, as eyes see it.
-const MOON: Vec3 = Vec3::new(180.0, 220.0, 300.0);
+const MOON: Vec3 = Vec3::new(700.0, 860.0, 1150.0);
 /// What the full moon adds to the air when it is high at night, and to the light of the whole sky.
 const MOONLIT_AIR: Vec3 = Vec3::new(0.0035, 0.0065, 0.0145);
-const MOONLIT_AROUND: f32 = 40.0;
+const MOONLIT_AROUND: f32 = 25.0;
 /// By how many magnitudes the full moon hides the faint stars.
 const MOON_HIDES: f32 = 1.4;
 /// The colour of the light from the whole sky, by day and at night.
 const AROUND: [Vec3; 2] = [Vec3::new(0.93, 0.98, 1.0), Vec3::new(0.62, 0.78, 1.0)];
 
-/// How bright the disc of a high sun is. It is far more than white, so a low sun is still bright.
-const SUN_DISC: f32 = 40.0;
+/// How bright the disc of a high sun is, and of one at the horizon. By day it is far more than white. A low
+/// one has its colour, which is only seen below white.
+const SUN_DISC: [f32; 2] = [1.0, 40.0];
 /// What the air adds around a high sun.
 const HALO: f32 = 0.9;
 
@@ -155,9 +156,30 @@ const MOON_DISC: [f32; 2] = [0.5, 1.25];
 /// that of the earth, which is blue.
 const EARTHSHINE: Vec3 = Vec3::new(0.016, 0.021, 0.03);
 
+/// What the air at the edge of a full moon adds at night.
+const MOON_GLOW: Vec3 = Vec3::new(0.06, 0.072, 0.095);
+
 /// How far bright and faint stars are apart, and how bright all of them are.
 const STAR_CONTRAST: f32 = 0.5;
 const STAR_STRENGTH: f32 = 0.2;
+/// How much larger bright stars get with each step of their strength.
+const STAR_GROWTH: f32 = 0.45;
+
+/// How a night without the moon shows the Milky Way, as a part of the picture of it. The picture is a
+/// photograph of a long time, so it has more light and colour than an eye sees, and a part of that stays.
+const MILKY_WAY: f32 = 0.5;
+
+/// What the player chose. Every number is how many times.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Taste {
+    /// How large the sun and the moon are drawn. 1 is their real size.
+    pub sun_size: f32,
+    pub moon_size: f32,
+    /// How strong the stars are. With 1 all of them are equally wide.
+    pub stars: f32,
+    /// How bright the Milky Way is.
+    pub milky_way: f32,
+}
 
 /// What the sky looks like.
 pub struct Look {
@@ -170,26 +192,33 @@ pub struct Look {
     pub sun_disc: Vec3,
     pub moon_lit: Vec3,
     pub moon_dark: Vec3,
+    pub moon_glow: Vec3,
     pub starlight: StarlightState,
+    pub milky_way: Vec3,
     pub sun_light: Vec3,
     pub moon_light: Vec3,
     pub around: Vec3,
 }
 
 /// The look for the height of the sun and of the moon, in radians, and for how much of the moon is lit.
-pub fn look(sun: f32, moon: f32, lit: f32) -> Look {
+pub fn look(sun: f32, moon: f32, lit: f32, taste: Taste) -> Look {
     let (sun, moon) = (sun.to_degrees(), moon.to_degrees());
     let now = at(sun);
     // The moon gives light when it is up and the sun is well down. A half moon gives far less than half
     // of the light of a full one.
     let night = 1.0 - smooth(-9.0, -2.0, sun);
-    let moonlit = night * smooth(-0.5, 12.0, moon) * lit * lit;
+    let moonlit = night * smooth(-0.5, 8.0, moon) * lit * lit;
     let day = smooth(-8.0, 6.0, sun);
     let clear = through_air(90.0);
     let sun_colour = through_air(sun) / clear;
     let moon_colour = (through_air(moon) / clear).powf(0.6);
     let up = |height: f32| smooth(-0.6, 0.6, height);
+    // To the eye a low sun is orange, not red.
+    let low = sun_colour.powf(0.4);
+    let disc = (low / low.max_element()).lerp(sun_colour, smooth(4.0, 20.0, sun))
+        * SUN_DISC[0].lerp(SUN_DISC[1], smooth(2.0, 14.0, sun));
     let moon_disc = MOON_DISC[1].lerp(MOON_DISC[0], day);
+    let faintest = now.faintest - MOON_HIDES * moonlit;
     Look {
         overhead: now.overhead + MOONLIT_AIR * moonlit,
         horizon: now.horizon + MOONLIT_AIR * moonlit * 2.0,
@@ -197,14 +226,18 @@ pub fn look(sun: f32, moon: f32, lit: f32) -> Look {
         above_glow: now.above_glow + MOONLIT_AIR * moonlit * 1.5,
         glow_strength: now.glow_strength,
         halo: now.horizon * sun_colour.powf(0.5) * HALO * smooth(-6.0, 4.0, sun),
-        sun_disc: sun_colour * SUN_DISC,
+        sun_disc: disc,
         moon_lit: moon_colour * moon_disc,
         moon_dark: moon_colour * EARTHSHINE * MOON_DISC[1] * night * (1.0 - lit),
+        moon_glow: moon_colour * MOON_GLOW * moonlit,
         starlight: StarlightState {
-            faintest: now.faintest - MOON_HIDES * moonlit,
+            faintest,
             contrast: STAR_CONTRAST,
-            strength: STAR_STRENGTH,
+            // Stronger stars get larger more than brighter, or the faint ones become a fog.
+            strength: STAR_STRENGTH * taste.stars.min(taste.stars.max(0.0).sqrt()),
+            growth: STAR_GROWTH * (taste.stars - 1.0).max(0.0),
         },
+        milky_way: Vec3::splat(MILKY_WAY * taste.milky_way * smooth(4.7, 6.5, faintest)),
         sun_light: sun_colour * SUN * up(sun),
         moon_light: MOON * moon_colour * moonlit * up(moon),
         around: AROUND[1].lerp(AROUND[0], day) * (now.around + MOONLIT_AROUND * moonlit),
@@ -309,7 +342,13 @@ mod tests {
 
     /// The look for heights in degrees.
     fn look_at(sun: f32, moon: f32, lit: f32) -> Look {
-        look(sun.to_radians(), moon.to_radians(), lit)
+        let taste = Taste {
+            sun_size: 4.0,
+            moon_size: 4.0,
+            stars: 2.0,
+            milky_way: 1.0,
+        };
+        look(sun.to_radians(), moon.to_radians(), lit, taste)
     }
 
     fn numbers(look: &Look) -> Vec<f32> {
@@ -322,10 +361,12 @@ mod tests {
             look.halo,
             look.moon_lit,
             look.moon_dark,
-            look.sun_disc / SUN_DISC,
+            look.moon_glow,
+            look.sun_disc / SUN_DISC[1],
             look.sun_light / SUN,
             look.moon_light / MOON.z,
             look.around / 300.0,
+            look.milky_way,
         ];
         let colours = colours.into_iter().flat_map(|colour| colour.to_array());
         colours
@@ -371,7 +412,7 @@ mod tests {
         assert_eq!(look_at(10.0, 40.0, 1.0).moon_light, Vec3::ZERO);
         let [full, half] = [1.0, 0.5].map(|lit| look_at(-40.0, 40.0, lit).moon_light);
         assert!(half.max_element() > 0.0 && half.max_element() * 3.0 < full.max_element());
-        assert!(full.max_element() < look_at(40.0, -40.0, 1.0).sun_light.max_element() / 5.0);
+        assert!(full.element_sum() < look_at(40.0, -40.0, 1.0).sun_light.element_sum() / 2.0);
     }
 
     #[test]

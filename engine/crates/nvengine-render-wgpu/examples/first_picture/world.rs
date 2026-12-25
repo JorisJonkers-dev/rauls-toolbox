@@ -52,12 +52,23 @@ impl Placed {
     }
 }
 
+/// What a program puts into the world besides, or nothing.
+#[derive(Default)]
+pub struct More {
+    /// The models by name, each with its parts.
+    pub models: Vec<(&'static str, Vec<ModelPart>)>,
+    /// The textures by name.
+    pub textures: Vec<(&'static str, Vec<u8>)>,
+    /// What stands where: the name of a model, and metres to the east and to the south.
+    pub things: Vec<(&'static str, f32, f32)>,
+}
+
 /// An app with the whole engine that shows the world. The folder goes when it is dropped.
-pub fn show(app: &mut App, target: Target) -> TempDir {
+pub fn show(app: &mut App, target: Target, more: More) -> TempDir {
     let folder = TempDir::new("made-up-world");
     app.add_plugins((EnginePlugins, AssetPlugins, WgpuPlugins(target)))
-        .insert_resource(files(folder.path()))
-        .insert_resource(game())
+        .insert_resource(game(&more))
+        .insert_resource(files(folder.path(), more))
         .insert_resource(CameraState {
             place: Vec3::new(0.0, 1.6, 6.0),
             rotation: Quat::IDENTITY,
@@ -67,13 +78,13 @@ pub fn show(app: &mut App, target: Target) -> TempDir {
 }
 
 /// The plugin. Every object has a model but one.
-fn game() -> RunningGame {
+fn game(more: &More) -> RunningGame {
     let named = |number, model: &str| {
         let path = format!("made\\{model}.nif\0");
         object(number).sub(b"MODL", path.as_bytes())
     };
     let at = |number, base, place| placed(number, base, to_plugin(place));
-    let records = [
+    let mut records = vec![
         named(1, "ground"),
         named(2, "box"),
         named(3, "post"),
@@ -81,14 +92,28 @@ fn game() -> RunningGame {
         named(5, "fence"),
         named(LOST, "lost"),
         object(7),
-        at(0x20, 1, Vec3::ZERO),
         at(BOX.0, 2, BOX.1),
         at(POST.0, 3, POST.1),
-        at(BOARD.0, 4, BOARD.1),
         at(0x21, 5, Vec3::new(0.0, 0.5, -3.0)),
         // Right in front of the camera, and it is seen as nothing.
         at(0x22, 7, Vec3::new(0.0, 1.6, 5.0)),
     ];
+    // A street has a ground of its own, and a board that shines by itself looks wrong in one at night.
+    if more.things.is_empty() {
+        records.extend([at(0x20, 1, Vec3::ZERO), at(BOARD.0, 4, BOARD.1)]);
+    }
+    let base = |model: &str| {
+        let place = more.models.iter().position(|(name, _)| *name == model);
+        0x100 + u32::try_from(place.expect("the model is there")).expect("there are few")
+    };
+    records.extend(more.models.iter().map(|(name, _)| named(base(name), name)));
+    records.extend(
+        (0x200..)
+            .zip(&more.things)
+            .map(|(number, (name, east, south))| {
+                at(number, base(name), Vec3::new(*east, 0.0, *south))
+            }),
+    );
     let plugins = Plugins::new(&[("Made Up.esm", &[], &records)]);
     let setup = Setup {
         order: plugins.order().clone(),
@@ -106,19 +131,13 @@ fn game() -> RunningGame {
 }
 
 /// Writes the archive and opens it.
-fn files(folder: &Path) -> GameFiles {
+fn files(folder: &Path, more: More) -> GameFiles {
     let ground = ModelPart {
         textures: texture("grass"),
         ..block([12.0, 0.1, 12.0], 6.0)
     };
-    let ground = ModelPart {
-        // Its upper side is at the height of the reference.
-        transform: Transform {
-            translation: to_plugin(Vec3::NEG_Y * 0.05),
-            ..Transform::default()
-        },
-        ..ground
-    };
+    // Its upper side is at the height of the reference.
+    let ground = moved(ground, Vec3::NEG_Y * 0.05);
     let red = ModelPart {
         textures: texture("paint"),
         ..block([1.0; 3], 1.0)
@@ -158,14 +177,20 @@ fn files(folder: &Path) -> GameFiles {
         ("board", board),
         ("fence", fence),
     ] {
-        archive = archive.file(&format!("meshes/made/{name}.nif"), &nif(part));
+        archive = archive.file(&format!("meshes/made/{name}.nif"), &nif(vec![part]));
+    }
+    for (name, parts) in more.models {
+        archive = archive.file(&format!("meshes/made/{name}.nif"), &nif(parts));
     }
     for (name, bytes) in [
         ("grass", squares(0x0046_7a3c, 0x003a_6632)),
         ("paint", squares(0x00c8_281e, 0x00a0_2018)),
         ("light", squares(0x00fa_dc28, 0x00fa_dc28)),
         ("bars", bars()),
-    ] {
+    ]
+    .into_iter()
+    .chain(more.textures)
+    {
         archive = archive.file(&format!("textures/made/{name}.dds"), &bytes);
     }
     let path = folder.join("Made Up.bsa");
@@ -178,22 +203,34 @@ fn files(folder: &Path) -> GameFiles {
     GameFiles(Arc::new(AssetSource::mount(&layers)))
 }
 
-fn nif(part: ModelPart) -> Vec<u8> {
+fn nif(parts: Vec<ModelPart>) -> Vec<u8> {
     let model = Model {
-        parts: vec![part],
+        parts,
         left_out: Vec::new(),
     };
     let file = model.to_file().and_then(|file| file.write());
     file.expect("the model is sound")
 }
 
-fn texture(name: &str) -> Vec<String> {
+/// The part, so many metres from the middle of its model.
+pub fn moved(part: ModelPart, by: Vec3) -> ModelPart {
+    let translation = to_plugin(by);
+    ModelPart {
+        transform: Transform {
+            translation,
+            ..Transform::default()
+        },
+        ..part
+    }
+}
+
+pub fn texture(name: &str) -> Vec<String> {
     vec![format!("textures\\made\\{name}.dds")]
 }
 
 /// A block around its middle with these sides in metres. Its texture is there so many times along
 /// each side.
-fn block(sides: [f32; 3], times: f32) -> ModelPart {
+pub fn block(sides: [f32; 3], times: f32) -> ModelPart {
     let half = Vec3::from_array(sides) / 2.0;
     let mut part = ModelPart::default();
     let (mut normals, mut uv) = (Vec::new(), Vec::new());
@@ -225,7 +262,7 @@ fn block(sides: [f32; 3], times: f32) -> ModelPart {
 const SIZE: u32 = 16;
 
 /// Two by two squares in two colours, with the smaller pictures for what is far away.
-fn squares(one: u32, other: u32) -> Vec<u8> {
+pub fn squares(one: u32, other: u32) -> Vec<u8> {
     masked_file(SIZE, SIZE, 4, &Layout::XRGB8888, |level, x, y| {
         let half = (SIZE >> level) / 2;
         if (x / half + y / half).is_multiple_of(2) {

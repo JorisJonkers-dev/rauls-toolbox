@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! Words in the upper left corner of the picture, on a sheet right in front of the camera.
+//! Words in the lower left corner of the picture, on a sheet right in front of the camera.
 
 use bevy::app::{App, Update};
 use bevy::asset::{Assets, Handle, RenderAssetUsages};
@@ -15,7 +15,7 @@ use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, Local, Query, Res, ResMut, Single};
 use bevy::image::{Image, ImageSampler};
 use bevy::material::AlphaMode;
-use bevy::math::{UVec2, Vec3};
+use bevy::math::UVec2;
 use bevy::mesh::{Indices, Mesh, Mesh3d, PrimitiveTopology};
 use bevy::pbr::{MeshMaterial3d, StandardMaterial};
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
@@ -45,7 +45,7 @@ pub fn add(app: &mut App) {
 
 /// A point of a letter is this many pixels wide.
 fn size(picture: UVec2) -> u32 {
-    (picture.y / 300).max(1)
+    (picture.y / 450).max(1)
 }
 
 /// Makes a new sheet when the words or the height of the picture are other ones.
@@ -112,7 +112,7 @@ fn image(width: u32, height: u32, words: &Words) -> Image {
     image
 }
 
-/// A square that hangs from its upper left corner, with sides of 1.
+/// A square on its lower left corner, with sides of 1.
 fn square(meshes: &mut Assets<Mesh>) -> Handle<Mesh> {
     let corners = [[0.0, 0.0], [0.0, 1.0], [1.0, 1.0], [1.0, 0.0]];
     let mesh = Mesh::new(
@@ -122,7 +122,7 @@ fn square(meshes: &mut Assets<Mesh>) -> Handle<Mesh> {
     meshes.add(
         mesh.with_inserted_attribute(
             Mesh::ATTRIBUTE_POSITION,
-            corners.map(|[x, y]| [x, -y, 0.0]).to_vec(),
+            corners.map(|[x, y]| [x, 1.0 - y, 0.0]).to_vec(),
         )
         .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0, 0.0, 1.0]; 4])
         .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, corners.to_vec())
@@ -147,7 +147,7 @@ fn place(
     let edge = UVec2::splat(6 * size(picture)).as_vec2();
     let corner = (edge - (picture / 2).as_vec2()) * pixel;
     for (Sheet(sides), mut place) in &mut sheets {
-        let ahead = Vec3::new(corner.x, -corner.y, -AWAY);
+        let ahead = corner.extend(-AWAY);
         *place = Transform {
             translation: camera.place + camera.rotation * ahead,
             rotation: camera.rotation,

@@ -8,9 +8,12 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | --- | --- |
 | `SkyPlugins` | The one plugin group of this crate |
 | `SkyTime` | Resource: the date and the time that the sky shows, in the standard time of the place. The program sets it. Without one the sky is the plain one. |
-| `REAL` | The setting `sky.real`. It adds to the picture, so it starts off. |
+| `REAL` | The setting `sky.real`. It starts on, which the owner chose. **Whoever compares a picture with the original game or with an earlier one switches it off first.** |
 | `PLACE`, `PLACES` | The setting `sky.place`: Las Vegas, where it starts, or Washington |
+| `SUN_SIZE`, `MOON_SIZE` | The settings `sky.sun-size` and `sky.moon-size`: how many times their real size the two are drawn, 5 at the start |
+| `STARS`, `MILKY_WAY` | The settings `sky.stars` and `sky.milky-way`: how strong they are, in percent |
 | `MOON_MAP`, `MOON_CREDIT` | NASA's map of the moon as the bytes of its file, and the words that name its source |
+| `MILKY_WAY_MAP`, `MILKY_WAY_CREDIT` | The same for the Milky Way, a photograph by ESO/S. Brunier. `GALAXY` says how it lies among the stars. |
 
 [The real sky](../../../docs/features/engine-sky.md) says how to see it.
 
@@ -25,17 +28,30 @@ At the normal height of a picture that is every two seconds of the clock of the 
 `src/look.rs` has every number of brightness and colour, in one table for twelve heights of the sun and a few constants. **They are a choice of this engine.** They come neither from the game nor from a measurement:
 
 - By night the ground gets far more light than a real one, or nobody could walk there. A full moon makes it lighter, and hides the faint stars.
-- The moon is as bright as a white wall at night, and pale by day.
-- Bright and faint stars are closer to each other than in nature, because a screen has fewer steps than an eye.
+- The moon is as bright as a white wall at night, and pale by day. A full moon has a glow in the air around it.
+- Bright and faint stars are closer to each other than in nature, because a screen has fewer steps than an eye. The bright ones are drawn larger instead, so that Orion and the Big Dipper stand out.
+- The sun and the moon are five times as large as they are. The real size looks lost on a screen.
+- The Milky Way is half as bright as the photograph shows it, on a night without the moon. It goes with the faintest stars: dusk and the moon hide it.
 
-What is not a choice: where everything stands, how large it is, which part of the moon is lit and which side of it is seen, and in what order the stars come out.
+What is not a choice: where everything stands, which part of the moon is lit and which side of it is seen, and in what order the stars come out. A larger disc changes neither its middle nor the light on the ground.
 
 ## NASA's map
 
 `assets/lroc_color_2k.jpg` is NASA's, byte for byte, and not under the licence of this repository. The credit and the terms are in [notices/nasa-svs](../../../notices/nasa-svs/NOTICE.md). A test compares its SHA-256. The map goes to the backend as a file, because a backend gets nothing but the scene, and knows best what it makes of it.
 
+## The Milky Way
+
+`assets/milky_way.jpg` is a photograph of the whole sky, [The Milky Way panorama](https://www.eso.org/public/images/eso0932a/) of **ESO/S. Brunier**, changed, and under CC BY 4.0 like the original. The credit, the terms and every change are in [notices/eso-milky-way](../../../notices/eso-milky-way/NOTICE.md). The example `milky_way` makes it from ESO's file. Run it in `engine/`; it gives the same bytes each time:
+
+```sh
+curl -O https://cdn.eso.org/images/large/eso0932a.jpg
+mise exec -- cargo run --release -p nvengine-sky --example milky_way -- eso0932a.jpg crates/nvengine-sky/assets/milky_way.jpg
+```
+
+It finds the bright stars in the photograph and compares them with the almanac. The photograph has the equator of the galaxy as its middle line, turned by 3.8 degrees, and with that turned back half of 176 bright stars are within 0.1 degrees of their places. Then it takes the stars, two planets and the dark sky away. A test looks for the Magellanic Clouds, the galaxy in Andromeda and two nebulae in the result.
+
 ## Open
 
 - **Nobody sets the date but the example.** The calendar of the simulation will (#440).
 - No weather, no clouds and no climate records of the game. When the sun rises in the original game, and which moon it shows, is not looked at here.
-- The Milky Way and the light of cities are left out, and the moon never darkens in an eclipse: the almanac has the places for one, and the light is not worked out.
+- The light of cities is left out. There are no eclipses: the moon does not cover the sun, which with both drawn five times as large would happen far too often, and it does not darken in the shadow of the earth.

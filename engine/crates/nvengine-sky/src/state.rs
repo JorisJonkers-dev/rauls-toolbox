@@ -5,19 +5,30 @@
 use std::sync::Arc;
 
 use bevy::math::{DMat3, DVec3, Mat3, Vec3};
-use nvengine_render::{AirState, LightState, MoonState, SkyState, StarState, SunState};
+use nvengine_render::{
+    AirState, LightState, MilkyWayState, MoonState, SkyState, StarState, SunState,
+};
 use nvsim_almanac::{Body, Civil, Place, Sky, refracted};
 
-use crate::MOON_MAP;
-use crate::look::{look, planet_colour, star_colour};
+use crate::look::{Taste, look, planet_colour, star_colour};
+use crate::{MILKY_WAY_MAP, MOON_MAP};
+
+/// The galaxy in the frame of the stars: the way to its middle, that to 90 degrees of its longitude, and
+/// that to its north pole. The numbers are those of the International Astronomical Union, for the year
+/// 2000 (The Hipparcos Catalogue, volume 1, section 1.5.3).
+pub const GALAXY: [[f64; 3]; 3] = [
+    [-0.054_875_560_4, -0.873_437_090_2, -0.483_835_015_5],
+    [0.494_109_427_9, -0.444_829_630_0, 0.746_982_244_5],
+    [-0.867_666_149_0, -0.198_076_373_4, 0.455_983_776_2],
+];
 
 /// The sky at this time in this place. `stars` are those of the year.
-pub fn sky(civil: Civil, place: Place, stars: Arc<[StarState]>) -> SkyState {
+pub fn sky(civil: Civil, place: Place, stars: Arc<[StarState]>, taste: Taste) -> SkyState {
     let sky = Sky::at(civil, place);
     let sun = seen(sky.sun.direction);
     let moon = seen(sky.moon.body.direction);
     #[allow(clippy::cast_possible_truncation, reason = "a part from 0 to 1")]
-    let look = look(height(sun), height(moon), sky.moon.lit as f32);
+    let look = look(height(sun), height(moon), sky.moon.lit as f32, taste);
     let by_moon = look.moon_light.max_element() > look.sun_light.max_element();
     SkyState {
         air: AirState {
@@ -30,16 +41,17 @@ pub fn sky(civil: Civil, place: Place, stars: Arc<[StarState]>) -> SkyState {
         },
         sun: SunState {
             direction: sun,
-            radius: radius(&sky.sun),
+            radius: radius(&sky.sun) * taste.sun_size,
             colour: look.sun_disc,
         },
         moon: MoonState {
             direction: moon,
-            radius: radius(&sky.moon.body),
+            radius: radius(&sky.moon.body) * taste.moon_size,
             to_sun: single(sky.moon.to_sun),
             from_map: turn(sky.moon.from_map),
             lit: look.moon_lit,
             dark: look.moon_dark,
+            glow: look.moon_glow,
             map: MOON_MAP,
         },
         stars,
@@ -51,6 +63,11 @@ pub fn sky(civil: Civil, place: Place, stars: Arc<[StarState]>) -> SkyState {
             colour: planet_colour(planet),
         }),
         starlight: look.starlight,
+        milky_way: MilkyWayState {
+            from_map: turn(sky.from_stars) * DMat3::from_cols_array_2d(&GALAXY).as_mat3(),
+            light: look.milky_way,
+            map: MILKY_WAY_MAP,
+        },
         light: LightState {
             from: if by_moon { moon } else { sun },
             direct: if by_moon {

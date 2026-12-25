@@ -24,7 +24,9 @@ use bevy::ecs::query::With;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, Query, Res, ResMut};
-use bevy::light::{DirectionalLight, GlobalAmbientLight};
+use bevy::light::{
+    CascadeShadowConfig, CascadeShadowConfigBuilder, DirectionalLight, GlobalAmbientLight,
+};
 use bevy::material::AlphaMode;
 use bevy::math::{EulerRot, Quat, Vec3};
 use bevy::mesh::{Mesh, Mesh3d};
@@ -120,7 +122,7 @@ fn spawn_view(mut commands: Commands<'_, '_>) {
         // To smooth edges is an addition, so it starts off.
         Msaa::Off,
     ));
-    commands.spawn(plain_sun());
+    commands.spawn((plain_sun(), shadows()));
 }
 
 /// The sun of the plain sky, which is not seen itself. It shines over the shoulder of a camera that looks
@@ -133,6 +135,19 @@ pub fn plain_sun() -> (DirectionalLight, Transform) {
         ..DirectionalLight::default()
     };
     (light, Transform::from_rotation(down))
+}
+
+/// How the shadows of the one light are drawn, when it has any: with so much detail close to the camera, and
+/// with less up to the farthest that has one.
+fn shadows() -> CascadeShadowConfig {
+    let shadows = CascadeShadowConfigBuilder {
+        num_cascades: 3,
+        minimum_distance: NEAR,
+        first_cascade_far_bound: 15.0,
+        maximum_distance: 150.0,
+        overlap_proportion: 0.2,
+    };
+    shadows.build()
 }
 
 /// The light that the plain sky gives from all sides.
@@ -279,6 +294,12 @@ mod tests {
     use nvengine_render::{MeshState, RenderBackend, SceneFrame};
 
     use super::*;
+
+    #[test]
+    fn shadows_go_as_far_as_the_readme_says() {
+        let far = shadows().bounds.into_iter().map(f32::round);
+        assert_eq!(far.collect::<Vec<_>>(), [15.0, 47.0, 150.0]);
+    }
 
     /// The systems without a graphics card: what they make is read from the entities.
     struct Drawing {

@@ -31,18 +31,24 @@ The plain sky is one colour behind everything, with a sun and a light from the w
 
 A real sky is two entities, and both are behind everything else that is drawn:
 
-1. **The air, the sun and the moon** are one triangle over the whole picture (`src/sky.wesl`). A pixel works out in which direction it looks, and what is there. The moon is a ball: the pixel asks which point of it is seen, looks that up in the map, and lights it from the side of the sun. Nine looks in a pixel make its edge smooth, and only the pixels at the moon do them.
-2. **Each star is a small square** that the graphics card puts in its place (`src/stars.wesl`). The squares go to the card once a year. Turning the sky is one matrix. A star behind the moon or below the horizon has no size.
+1. **The air, the Milky Way, the sun and the moon** are one triangle over the whole picture (`src/sky.wesl`). A pixel works out in which direction it looks, and what is there. The moon is a ball: the pixel asks which point of it is seen, looks that up in the map, and lights it from the side of the sun. Nine looks in a pixel make its edge smooth, and only the pixels at the moon do them.
+2. **Each star is a small square** that the graphics card puts in its place (`src/stars.wesl`). The squares go to the card once a year. Turning the sky is one matrix. A star behind the moon or below the horizon has no size. A bright one gets a larger square, and its middle is never much brighter than white, so its edge stays soft.
 
 What it takes:
 
 | When | What happens |
 | --- | --- |
-| The first frame with a real sky | The map of the moon is read and gets its smaller pictures, and the squares are made: about 40 ms, once |
+| The first frame with a real sky, also after it was off | The maps of the moon and of the Milky Way are read and get their smaller pictures, and the squares are made: about 200 ms in a debug build, nearly all of it for the Milky Way. It belongs where a game loads. |
 | The sky turned enough to be seen, about every two seconds of the clock of the game | The numbers of both materials and of the two lights are written, less than a kilobyte |
 | Any other frame | Nothing is made and nothing is sent. Drawing it takes less than the 0.3 ms by which two measurements differ, for 1920 by 1080 pixels on a Radeon RX 7900 XTX, and 18 ms with llvmpipe, which has no graphics card. |
 
-The map keeps 11 MB on the card. A star is spread over a pixel or two by a fixed amount, because a point would come and go between two pixels.
+The Milky Way is less than 0.1 ms of that on the same card, and 2 ms with llvmpipe. Its map keeps 45 MB on the card, and that of the moon 11 MB. A star is spread over a pixel or two by a fixed amount, because a point would come and go between two pixels.
+
+## Shadows
+
+Under a real sky the one light throws shadows, from the sun by day and from the moon at night. Bevy draws the world for that three more times in each frame, as seen from the light: up to 15, 47 and 150 metres from the camera, each into 2048 by 2048 points. Farther away there is no shadow. When neither of the two is up nothing of it is drawn, and never under the plain sky. The direction, the colour and the strength come with the scene. The light goes out before it comes from the other one, so no shadow jumps.
+
+The street of the example takes 0.7 ms more with them on the Radeon RX 7900 XTX at 1920 by 1080 pixels, and 12 ms more with llvmpipe. That is measured over the whole frame, with the work of the processor. It grows with the number of things that are close, because each is drawn again. The three pictures keep 50 MB on the card. A frame at 60 pictures in a second has 16.7 ms, and shadows may take up to 2 ms of them on such a card. Nothing makes them less detailed by itself when they take longer.
 
 ## A picture in memory
 
@@ -54,13 +60,13 @@ With some drivers the shaders are most of the time of a check: Bevy compiles 45 
 
 `RenderCaps` says it: one material model, `Plain`, and no ray tracing. The plain material has the texture with the colours, the colours of the vertices and light that comes back in every direction alike.
 
-There is one light from the sun or the moon and one from the whole sky. Under the plain sky their direction, their strength and the colour of the background are constants in `src/draw.rs`. They are a choice of this engine and say nothing about the game. Shadows, smooth edges and other additions are off, and there is no setting for them yet.
+There is one light from the sun or the moon and one from the whole sky. Under the plain sky their direction, their strength and the colour of the background are constants in `src/draw.rs`. They are a choice of this engine and say nothing about the game, and there are no shadows. Smooth edges and other additions are off, and there is no setting for them yet.
 
 ## Tests
 
 The unit tests read the entities and need no graphics card.
 
-`tests/picture.rs` draws the made-up world of the example into memory and looks at the numbers: where the pixels of one colour are, and whether that is where the camera has to see the thing. Drivers round differently, so the edges have room for two pixels and no test compares one pixel with a number. It runs with a driver that draws without a graphics card too, such as llvmpipe of Mesa. It is one test with several steps on one app, because each app compiles its shaders anew. Its steps with the real sky are in `tests/picture/sky.rs`: the sun, the moon and a bright star are where the almanac has them, by day, at dusk and at night, at both places. The moon of one hour of each month of 2021 is compared with NASA's table: the lit part, and how much the picture is like NASA's map on a ball that is turned as the table says. It is less like it with two degrees more or less in any way.
+`tests/picture.rs` draws the made-up world of the example into memory and looks at the numbers: where the pixels of one colour are, and whether that is where the camera has to see the thing. Drivers round differently, so the edges have room for two pixels and no test compares one pixel with a number. It runs with a driver that draws without a graphics card too, such as llvmpipe of Mesa. It is one test with several steps on one app, because each app compiles its shaders anew. Its steps with the real sky are in `tests/picture/sky.rs`: the sun, the moon and a bright star are where the almanac has them, by day, at dusk and at night, at both places. The moon of one hour of each month of 2021 is compared with NASA's table: the lit part, and how much the picture is like NASA's map on a ball that is turned as the table says. It is less like it with two degrees more or less in any way. The shadow of a post is on the side away from the sun and the moon, and as long as their height says to four pixels. A bright star is wider than a faint one, unless the setting makes them alike. The Milky Way is where the almanac has the middle of the galaxy, the galaxy in Andromeda is on the right side of it, and the moon hides a part of it.
 
 Where there is no driver at all, this program has another test in its place, and the name says so: `all_left_out_because_there_is_no_graphics_driver`.
 

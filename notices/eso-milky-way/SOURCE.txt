@@ -1,0 +1,7 @@
+"The Milky Way panorama", ESO/S. Brunier, published on 14 September 2009: https://www.eso.org/public/images/eso0932a/
+The file from which the picture here was made, 6000 by 3000 pixels, as published in December 2026:
+https://cdn.eso.org/images/large/eso0932a.jpg
+8228817 bytes, SHA-256 60400c92c54b7c1bd12299c69e83b16e5b6256e7dabacc478c021758ecd28179
+It is not in this repository. The changed picture is engine/crates/nvengine-sky/assets/milky_way.jpg, 4096 by 2048 pixels:
+625146 bytes, SHA-256 73329eff61af33f454b61a02e7217ea027c60dd5ac1edfa4f53b430be6044092
+The credit, the terms and the changes are in NOTICE.md, and the text of the licence is in CC-BY-4.0.txt.

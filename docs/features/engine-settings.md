@@ -35,8 +35,10 @@ The settings that are there now:
 | --- | --- | --- | --- |
 | `loop.ticks-per-second`: how often the game works out what happens in a second | 20 to 240 | 60 | after you save and load; it is saved with the game and not in this file |
 | `loop.most-ticks-per-frame`: how many of those steps it may catch up on between two pictures | 1 to 60 | 5 | at once |
-| `sky.real`: whether the sky is [the real one](engine-sky.md) | on or off | off | at once |
+| `sky.real`: whether the sky is [the real one](engine-sky.md) | on or off | on | at once |
 | `sky.place`: from where the real sky is seen | `las-vegas`, `washington` | `las-vegas` | at once |
+| `sky.sun-size`, `sky.moon-size`: how many times their real size the sun and the moon are drawn | 1 to 10 | 5 | at once |
+| `sky.stars`, `sky.milky-way`: how strong the stars and the Milky Way are, in percent | 0 to 400, 0 to 300 | 200, 100 | at once |
 | `input.bind.menu.confirm`, `back`, `up`, `down`, `left`, `right`, `next`, `previous` | keys and buttons | Enter, Escape, the arrows, Page Down and Page Up; on a controller the lower and the right button, the directions and the left stick, and the shoulder buttons | at once |
 
 ## What happens

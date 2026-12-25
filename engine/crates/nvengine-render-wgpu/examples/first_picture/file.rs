@@ -15,10 +15,12 @@ use nvengine_render::{CameraState, Sky};
 use nvengine_render_wgpu::{Picture, Target};
 use nvengine_settings::Settings;
 use nvengine_sky::{Civil, MOON_CREDIT};
+use nvplay_contract::describe::SettingValue;
 use nvsim_almanac::{Moment, Moon, stars, turn};
 
 use crate::clock::{Clock, MONTHS, real, seen, through_lens};
 use crate::label::Label;
+use crate::street::street;
 use crate::words::Words;
 use crate::{label, moon, world};
 
@@ -29,6 +31,51 @@ pub enum Ahead {
     Moon,
     /// To this side: degrees from north, over the east.
     Side(f32),
+}
+
+/// What the picture of the world has in it.
+#[derive(Debug, Clone, Copy)]
+pub struct View {
+    ahead: Ahead,
+    /// How high the middle of the picture is, in degrees, or as it fits.
+    up: Option<f32>,
+    /// From the lower edge to the upper one, in degrees.
+    wide: f32,
+    /// The settings of the sky, by their names without `sky.`.
+    taste: [(&'static str, i64); 4],
+    lens: bool,
+}
+
+impl View {
+    pub fn new(ahead: Ahead) -> Self {
+        Self {
+            ahead,
+            up: None,
+            wide: 50.0,
+            taste: [
+                ("sun-size", 5),
+                ("moon-size", 5),
+                ("stars", 200),
+                ("milky-way", 100),
+            ],
+            lens: false,
+        }
+    }
+
+    /// Takes one of the numbers, or says nothing when there is none of this name.
+    pub fn set(&mut self, name: &str, number: i16) -> Option<()> {
+        match name {
+            "up" => self.up = Some(number.into()),
+            "wide" => self.wide = f32::from(number).clamp(1.0, 150.0),
+            "lens" => self.lens = number > 0,
+            _ => {
+                let mut taste = self.taste.iter_mut();
+                let taste = taste.find(|taste| taste.0.trim_end_matches("-size") == name)?;
+                taste.1 = number.into();
+            }
+        }
+        Some(())
+    }
 }
 
 /// A picture in memory: red, green and blue.
@@ -144,7 +191,8 @@ impl Studio {
     fn new(width: u32, height: u32) -> Self {
         let mut app = App::new();
         app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::ZERO));
-        let folder = world::show(&mut app, Target::Memory { width, height });
+        let target = Target::Memory { width, height };
+        let folder = world::show(&mut app, target, street());
         label::add(&mut app);
         app.finish();
         app.cleanup();
@@ -178,29 +226,44 @@ impl Studio {
     }
 }
 
-/// The world under the sky, with the moon through a lens in a corner when it is up.
-pub fn picture(file: &Path, clock: Clock, ahead: Ahead) -> std::io::Result<()> {
+/// The world under the sky, and the moon through a lens in a corner when it is asked for and up.
+pub fn picture(file: &Path, clock: Clock, view: &View) -> std::io::Result<()> {
     let mut studio = Studio::new(1600, 900);
     clock.set(&mut studio.app);
+    for (name, number) in view.taste {
+        let mut settings = studio.app.world_mut().resource_mut::<Settings>();
+        let set = settings.set(&format!("sky.{name}"), SettingValue::Integer(number));
+        set.map_err(|error| std::io::Error::other(error.to_string()))?;
+    }
     let sky = clock.sky();
     let moon = seen(sky.moon.body.direction);
-    let to = match ahead {
+    let to = match view.ahead {
         Ahead::Sun => seen(sky.sun.direction),
         Ahead::Moon => moon,
         Ahead::Side(degrees) => Quat::from_rotation_y(-degrees.to_radians()) * Vec3::NEG_Z,
     };
     let around = Quat::from_rotation_y((-to.x).atan2(-to.z));
-    // Half as high as it is, so that the ground is in the picture too.
-    let up = to.y.clamp(0.0, 1.0).asin() / 2.0;
+    // Lower than it is, so that the ground is in the picture too.
+    let fits = (to.y.asin().to_degrees() - view.wide / 6.0).max(view.wide / 4.0);
+    let up = view.up.unwrap_or(fits);
     let camera = CameraState {
-        // Beside the things of the world, so that none is in front of what it looks at.
-        place: around * Vec3::new(-3.0, 1.6, 6.0),
-        rotation: around * Quat::from_rotation_x(up.max(0.2)),
-        field_of_view: 0.9,
+        // In the street, with the things of the world ahead.
+        place: around * Vec3::new(0.0, 1.7, 13.0),
+        rotation: around * Quat::from_rotation_x(up.to_radians()),
+        field_of_view: view.wide.to_radians(),
     };
-    let mut sheet = studio.draw(camera, clock.words());
-    if moon.y > 0.0 {
-        let lens = studio.draw(through_lens(&sky), String::new());
+    let side = (-to.x).atan2(-to.z).to_degrees();
+    let side = (720.0 - side) % 360.0;
+    let [sun_size, moon_size, stars, milky_way] = view.taste.map(|taste| taste.1);
+    let words = format!(
+        "{}\nLooking {}, {up:.0} degrees up. Sun x{sun_size}, moon x{moon_size}, stars {stars} %, Milky Way {milky_way} %",
+        clock.words(),
+        side_of(side),
+    );
+    let mut sheet = studio.draw(camera, words);
+    if view.lens && moon.y > 0.0 {
+        let lens = through_lens(&sky, studio.app.world().resource::<Settings>());
+        let lens = studio.draw(lens, String::new());
         let side = lens.height / 3;
         let mut corner = Sheet::new(side + 4, side + 4);
         corner.pixels.fill([190; 3]);
@@ -219,6 +282,26 @@ pub fn picture(file: &Path, clock: Clock, ahead: Ahead) -> std::io::Result<()> {
         sheet.lay(sheet.width - side - 24, 20, &corner);
     }
     sheet.save(file)
+}
+
+/// The name of a side, from its degrees from north over the east.
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "it is one of eight"
+)]
+fn side_of(degrees: f32) -> &'static str {
+    let names = [
+        "north",
+        "north-east",
+        "east",
+        "south-east",
+        "south",
+        "south-west",
+        "west",
+        "north-west",
+    ];
+    names[(degrees / 45.0).round() as usize % 8]
 }
 
 /// The side of the pictures of which the map is made.
@@ -331,8 +414,15 @@ fn names(sheet: &mut Sheet, clock: &Clock) {
             }));
     }
     let mut taken: Vec<Vec2> = Vec::new();
-    for (name, to) in named {
-        let at = on_map(to) + Vec2::new(8.0, -7.0);
+    for (number, (name, to)) in named.into_iter().enumerate() {
+        // The first two are discs, and not points.
+        let beside = if number < 2 { 20.0 } else { 8.0 };
+        let mut at = on_map(to) + Vec2::new(beside, -7.0);
+        // A letter is twelve pixels wide.
+        let wide = 12.0 * name.len() as f32;
+        if at.x + wide > sheet.width as f32 {
+            at.x -= wide + 2.0 * beside;
+        }
         let free = |other: &Vec2| (at.x - other.x).abs() > 110.0 || (at.y - other.y).abs() > 20.0;
         if to.y > 0.02 && taken.iter().all(free) {
             sheet.write(at.x as usize, at.y as usize, name, 2);

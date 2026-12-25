@@ -7,7 +7,7 @@ import bevy_pbr::render::mesh_view_bindings::view;
 struct Stars {
     from_stars: mat3x3<f32>,
     moon: vec4<f32>,
-    /// The faintest that is seen, the contrast and the strength.
+    /// The faintest that is seen, the contrast, the strength and the growth.
     light: vec4<f32>,
     planets: array<vec4<f32>, 5>,
     planet_colours: array<vec4<f32>, 5>,
@@ -20,6 +20,9 @@ struct Stars {
 const SPREAD: f32 = 0.8;
 /// Half of the side of a square, in spreads.
 const SIDE: f32 = 3.5;
+/// The most light in the middle of one, where 1 is white. With far more all of its square would be white, and a
+/// planet would look like a small moon with a hard edge.
+const MOST: f32 = 1.6;
 /// How many magnitudes the air takes away from a star that is straight up.
 const AIR: f32 = 0.2;
 
@@ -71,7 +74,9 @@ fn vertex(
         return out;
     }
     let size = view.viewport.zw;
-    let spread = SPREAD * max(size.y / 1000.0, 1.0);
+    // A bright one is larger, because a screen has nothing that is brighter than white.
+    let larger = 1.0 + stars.light.w * log2(1.0 + light);
+    let spread = SPREAD * max(size.y / 1000.0, 1.0) * larger;
     // It is infinitely far away, so only its direction counts, and its depth is 0.
     let seen = view.view_from_world * vec4(direction, 0.0);
     var clip = view.clip_from_view * vec4(seen.xyz, 0.0);
@@ -79,11 +84,13 @@ fn vertex(
     clip.y += corner.y * SIDE * spread * 2.0 / size.y * clip.w;
     out.position = vec4(clip.xy, 0.0, clip.w);
     out.place = corner * SIDE;
-    out.light = colour * light;
+    out.light = colour * min(light, MOST);
     return out;
 }
 
 @fragment
 fn fragment(in: Corner) -> @location(0) vec4<f32> {
-    return vec4(in.light * exp(-0.5 * dot(in.place, in.place)), 0.0);
+    // It ends before the edge of the square, which would be seen around a bright one.
+    let light = exp(-0.5 * dot(in.place, in.place)) - exp(-0.5 * SIDE * SIDE);
+    return vec4(in.light * max(light, 0.0), 0.0);
 }

@@ -34,8 +34,10 @@ use bevy::time::TimeUpdateStrategy;
 use nvdata_testkit::TempDir;
 use nvengine_assets::{AssetReport, Loads, Model};
 use nvengine_loop::RunningGame;
-use nvengine_render::{CameraState, RenderBackend, RenderCaps, Renderer, SceneFrame};
+use nvengine_render::{CameraState, RenderBackend, RenderCaps, Renderer, SceneFrame, Sky};
 use nvengine_render_wgpu::{Picture, Target, adapter};
+use nvengine_settings::Settings;
+use nvengine_sky::REAL;
 use nvsim_core::CommandSource;
 use nvsim_testkit::id;
 use nvsim_world::WorldCommand;
@@ -52,17 +54,28 @@ fn all_steps() {
     let mut step = |name: &str, step: fn(&mut Shown)| {
         println!("{name}");
         step(&mut shown);
+        shown.app.update();
+        let world = shown.app.world();
+        assert_eq!(world.resource::<Sky>().0, None, "the sky is plain again");
+        assert!(!world.resource::<Settings>().get(REAL));
     };
     step("each thing is where the plugin puts it", each_thing);
     step("a thing that moved is somewhere else", what_moved);
     step("the picture is seen from the camera", another_camera);
+    step("shadows lie away from the sun and the moon", sky::shadows);
     step("a model that is missing is a magenta cube", missing_model);
     step(
         "a real sky that is off again leaves nothing",
         sky::off_again,
     );
     step("the sun, the moon and a star are in place", sky::bodies);
+    step(
+        "a bright star is wider than a faint one",
+        sky::width_of_stars,
+    );
     step("the moon hides what is behind it", sky::hidden);
+    step("the Milky Way is in place", sky::milky_way);
+    step("another picture is seen at once", sky::other_maps);
     step("the moon of 2021 is that of NASA", sky::year_of_nasa);
     step("another backend leaves nothing", another_backend);
 }
@@ -111,16 +124,19 @@ impl Shown {
             width: WIDTH,
             height: HEIGHT,
         };
-        let folder = world::show(&mut app, target);
+        let folder = world::show(&mut app, target, world::More::default());
         // What `App::run` does before the first frame.
         app.finish();
         app.cleanup();
         let info = app.world().resource::<RenderAdapterInfo>();
         println!("drawn with {} ({})", info.name, info.backend);
-        Self {
+        let mut shown = Self {
             app,
             _folder: folder,
-        }
+        };
+        // The first steps compare with the plain sky. The real one is on for a player.
+        shown.real_sky(false);
+        shown
     }
 
     /// One frame that takes this long. All others take no time, so the game stands still in them.
