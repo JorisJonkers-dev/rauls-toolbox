@@ -10,6 +10,7 @@ mod file;
 mod fly;
 mod label;
 mod moon;
+mod people;
 mod words;
 mod world;
 
@@ -32,13 +33,15 @@ use nvengine_sky::{Civil, PLACES};
 use nvengine_testkit::MadeUpWorld;
 use nvengine_testkit::places::{Hills, Room, Size, Street, street};
 use nvsim_core::CommandSource;
+use people::People;
 
 /// The world as this program shows it.
 fn made() -> MadeUpWorld {
-    MadeUpWorld::of(&[&Hills, &Street, &Room]).size(Size {
+    let world = MadeUpWorld::of(&[&Hills, &Street, &Room]).size(Size {
         cells_around: 8,
         pixels: 512,
-    })
+    });
+    world.with_files(people::files())
 }
 
 const HELP: &str = "\
@@ -50,8 +53,8 @@ A place is las-vegas or washington, a date is 2281-10-19, a time is 13:00 (the s
 place), and ahead is sun, moon, or degrees from north over the east. More are any of these, with other
 numbers: up=20 (degrees), wide=50 (degrees from the lower edge to the upper one), sun=5 and moon=5 (times
 the real size), stars=200 and milky-way=100 (percent), lens=1 (the moon through a lens, in a corner),
-real=0 (the plain sky), from=room, and from=80,-60 (a place on the hills, metres to the east and to the
-north of the street).";
+real=0 (the plain sky), from=room, from=80,-60 (a place on the hills, metres to the east and to the
+north of the street), and people=stand, walk, run, all, plain (without a skin) or forty.";
 
 fn main() -> ExitCode {
     let Some(adapter) = adapter() else {
@@ -112,6 +115,10 @@ fn to_file(words: &[String]) -> Option<std::io::Result<()>> {
                     };
                     continue;
                 }
+                if name == "people" {
+                    view.people = People::named(number)?;
+                    continue;
+                }
                 view.set(name, number.parse().ok()?)?;
             }
             Some(file::picture(file, clock, &view))
@@ -158,7 +165,7 @@ fn window() -> ExitCode {
     };
     app.insert_resource(start).add_systems(
         Update,
-        (fly::fly, fly::go_in, clock::run, push)
+        (fly::fly, fly::go_in, clock::run, push, people::go)
             .chain()
             .in_set(Stage::Input),
     );
