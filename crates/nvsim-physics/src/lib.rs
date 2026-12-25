@@ -2,7 +2,18 @@
 
 //! What holds a body in the world: the ground, the walls and the steps.
 //!
-//! So far this crate holds one thing: the proof in `tests/equal_results.rs` that the geometry library gives the same
-//! answers on every system.
+//! [`Solids`] are what is solid in a cell, made from its [`Contents`]. [`SolidsCache`] keeps those that were made already.
 
 #![forbid(unsafe_code)]
+
+#[allow(dead_code, reason = "the mover comes with the next change")]
+mod cache;
+mod cell;
+#[allow(dead_code, reason = "the mover comes with the next change")]
+mod solids;
+#[cfg(test)]
+mod testing;
+
+pub use cache::SolidsCache;
+pub use cell::CellKey;
+pub use solids::{Contents, Solids, Thing};

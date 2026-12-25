@@ -2747,6 +2747,8 @@ name = "nvsim-physics"
 version = "0.0.0"
 dependencies = [
  "nvbase-digest",
+ "nvdata-land",
+ "nvdata-resolve",
  "nvdata-testkit",
  "parry3d",
  "workspace-hack",
