@@ -166,6 +166,8 @@ impl Steering {
                 None
             }
             Act::Context(_) => {
+                // What a stick did before does not turn the view behind the menu, or after it.
+                self.turns = [0; 2];
                 self.jump = false;
                 None
             }
@@ -449,6 +451,10 @@ mod tests {
         let opens = Act::Context(InputContext::Menu);
         let jumps = [did(Does::Jump, Pressed), did(Does::Jump, Released), opens];
         assert_eq!(wish(&mut steering, &jumps, &[]), stands);
+        // Nor does a stick that was held turn the view behind the menu.
+        let turns = wish(&mut steering, &[], &held);
+        let opens = Act::Context(InputContext::Menu);
+        assert_eq!(wish(&mut steering, &[opens], &[]).look, turns.look);
     }
 
     /// The same way of the mouse and the stick, cut into frames in several ways: every tick has the same wish.
