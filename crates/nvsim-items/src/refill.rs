@@ -5,7 +5,7 @@
 use std::collections::BTreeSet;
 
 use nvdata_resolve::FormId;
-use nvsim_core::{Access, Change, Forms, SimSystem, SystemId, Tick};
+use nvsim_core::{Access, Change, SimSystem, SystemId, Tick};
 use nvsim_time::stores::cells::CELLS;
 use nvsim_world::forms::reference::ReferenceForm;
 
@@ -14,38 +14,40 @@ use crate::events::reset;
 use crate::forms::stock::respawns;
 use crate::stores::held::HELD;
 
-/// In which cell a reference stands, when it is known. The game gives it, because `nvsim-world` cannot say it yet.
-pub type CellOf = fn(Forms<'_>, FormId) -> Option<FormId>;
+/// In which cell a reference stands, when it is known. Whoever joins the domains answers from the state, because the cells
+/// near the players are not known here.
+pub type CellOf<E> = fn(&Change<'_, E>, FormId) -> Option<FormId>;
 
 /// Forgets what the containers of a cell hold that is reset in this tick, when they have the mark respawns. Whoever
 /// looks into one next finds what its base form gives, with the lists drawn anew. A container without the mark keeps what
 /// it has. `[hypothesis]`, claim C20 of `specs/world/time-and-cell-reset.md`, with the request that waits for it.
 ///
 /// It walks over the containers that somebody has looked into, and only in a tick in which a cell is reset.
-#[derive(Debug, Clone, Copy)]
-pub struct Refill {
-    cell_of: CellOf,
+#[derive(Debug, Clone)]
+pub struct Refill<E> {
+    known: Access,
+    cell_of: CellOf<E>,
 }
 
-impl Refill {
+impl<E> Refill<E> {
     /// Its name.
     pub const ID: SystemId = SystemId("items.refill");
 
-    /// The system with a function that knows the cells.
+    /// The system with a function that knows the cells. `known` states the stores that it reads.
     #[must_use]
-    pub const fn new(cell_of: CellOf) -> Self {
-        Self { cell_of }
+    pub const fn new(known: Access, cell_of: CellOf<E>) -> Self {
+        Self { known, cell_of }
     }
 }
 
-impl<E: From<ItemEvent>> SimSystem<E> for Refill {
+impl<E: From<ItemEvent>> SimSystem<E> for Refill<E> {
     fn id(&self) -> SystemId {
         Self::ID
     }
 
     /// Every system that lets somebody enter a cell runs before it, because it reads what they write.
     fn access(&self) -> Access {
-        Access::new().reads(CELLS).writes(HELD)
+        self.known.clone().reads(CELLS).writes(HELD)
     }
 
     fn run(&self, change: &mut Change<'_, E>) {
@@ -62,7 +64,7 @@ impl<E: From<ItemEvent>> SimSystem<E> for Refill {
         let held = change.read(HELD).iter().map(|(holder, _)| holder);
         let refilled = held.filter(|holder| {
             let base = forms.get::<ReferenceForm>(*holder).map(|form| form.base);
-            let cell = (self.cell_of)(forms, *holder);
+            let cell = (self.cell_of)(change, *holder);
             base.is_some_and(|base| respawns(forms, base))
                 && cell.is_some_and(|cell| reset.contains(&cell))
         });

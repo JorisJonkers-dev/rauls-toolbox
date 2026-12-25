@@ -5,15 +5,15 @@
 pub use nvsim_items::{ItemCommand as Command, ItemEvent as Event};
 
 use nvsim_conditions::{Question, Unanswered};
-use nvsim_core::Change;
+use nvsim_core::{Access, Change};
 use nvsim_items::stores::held::HELD;
 use nvsim_items::{CellOf, ItemsSection};
 
 use crate::Parts;
 use crate::parts::{Kept, Phase};
 
-/// No container is filled again until `nvsim-world` can say in which cell a reference stands.
-const CELL_OF: CellOf = |_, _| None;
+/// No container is filled again until a game knows which cells are near a player.
+const CELL_OF: CellOf<crate::Event> = |_, _| None;
 
 /// How many things of one form somebody holds. What somebody has who was never looked into is drawn at the first look, and
 /// a question changes nothing, so there is no answer until then.
@@ -34,7 +34,7 @@ pub fn register(parts: &mut Parts) {
     nvsim_items::functions::register(&mut parts.functions);
     nvsim_items::forms::register(&mut parts.kinds);
     parts.stores.push(nvsim_items::stores::register);
-    for system in nvsim_items::systems(CELL_OF) {
+    for system in nvsim_items::systems(Access::new(), CELL_OF) {
         parts.systems.push((Phase::Refill, system));
     }
     parts.answer([("GetItemCount", 47, count)]);

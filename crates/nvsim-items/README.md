@@ -8,7 +8,7 @@ Role: `domain`. No file, no clock, no process. The rules are in [stacks](../../s
 | --- | --- |
 | `src/thing.rs` | `Thing`: a base form with its `Details`, which are a `Condition` and an `Owner` |
 | `src/contents.rs` | `Contents`: the stacks of one holder, with the limit of a count |
-| `src/holder.rs` | Who can hold things: a container that is in the world, and a person or a creature |
+| `src/holder.rs` | Who can hold things: a container, a person or a creature that is in the world. The body of a player is one, though it is a reference that was made in play |
 | `src/draw.rs` | What a container or a person starts with, with all rules about levelled lists |
 | `src/luck.rs`, `src/stores/luck.rs` | The random numbers, the seed and the level that counts |
 | `src/refill.rs` | The system `items.refill`, which empties the containers of a cell that is reset |
@@ -37,7 +37,7 @@ A container has no entry in the store until somebody looks into it. The first fu
 - **A list that contains itself ends**, and so does a tree of lists that grows. A list inside itself, one that lies more than 32 deep, and what comes after 10,000 steps give nothing, and the event `filled` says that something is missing. A draw is a step, and one from a list of more than 256 entries costs one more for each 256.
 - **At a reset** a container with the mark respawns loses its entry, and everything in it is gone. The next look works it out anew. A container without the mark keeps what it has. The reset comes at the end of the tick in which a player enters the cell, so what is put into the container in that same tick is gone too.
 
-The system `items.refill` has to know in which cell a reference stands. `nvsim-world` cannot say it yet, so whoever joins the domains hands over a function.
+The system `items.refill` has to know in which cell a reference stands. This crate does not know which cells are near a player, so whoever joins the domains hands over a function and states the stores that it reads.
 
 ## Script functions
 
