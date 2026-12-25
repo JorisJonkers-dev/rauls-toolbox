@@ -231,6 +231,9 @@ export function lodReads(world: World): Scripts {
   }
 }
 
+/* the world that the demo builds LOD for */
+const WORLD = 'DemoWasteland'
+
 export function lodChanges(world: World): Changes {
   return {
     lod_settings_set: setting(world, (lists, { key, value = [] }) => {
@@ -272,6 +275,44 @@ export function lodChanges(world: World): Changes {
         mod_name: made,
         warnings: [],
         worlds: [],
+        built: current
+          ? []
+          : [
+              {
+                world: WORLD,
+                kind: 'terrain_mesh',
+                files: 341,
+                bytes: 214_000_000,
+              },
+              {
+                world: WORLD,
+                kind: 'object_lod',
+                files: 254,
+                bytes: 426_000_000,
+              },
+            ],
+        steps: current
+          ? []
+          : [
+              {
+                step: 'terrain',
+                files: 341,
+                bytes: 214_000_000,
+                wall_ms: 96_000,
+              },
+              {
+                step: 'objects',
+                files: 254,
+                bytes: 426_000_000,
+                wall_ms: 311_000,
+              },
+              {
+                step: 'pack',
+                files: 1,
+                bytes: 640_000_000,
+                wall_ms: 14_000,
+              },
+            ],
       }), {
         undo: false,
         steps: [

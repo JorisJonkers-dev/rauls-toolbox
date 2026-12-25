@@ -63,7 +63,9 @@ function saysOf(at: Instance, lists: Profile): SortCheckOutcomeRulesSay {
     const move = moved.get(name)
     return {
       plugin: name,
+      links: [],
       tags_added: [],
+      tags_in_description: [],
       tags_removed: [],
       says: [
         ...missing.map((need) => ({ kind: 'problem', text: `needs ${need}, which is not in the Load order` })),
@@ -81,6 +83,11 @@ function saysOf(at: Instance, lists: Profile): SortCheckOutcomeRulesSay {
     }
   }).filter((one) => one.says.length)
   return {
+    from: {
+      digest: '0'.repeat(40),
+      updated: null,
+      version: '0.1-demo',
+    },
     general: [],
     not_installed: [],
     plugins,
@@ -90,6 +97,12 @@ function saysOf(at: Instance, lists: Profile): SortCheckOutcomeRulesSay {
 }
 function rulesOf(world: World): SortRulesStatusOutcome {
   return {
+    bash_tags: world.rules
+      ? [
+          'Delev',
+          'Names',
+        ]
+      : [],
     messages: world.rules
       ? 412
       : 0,
