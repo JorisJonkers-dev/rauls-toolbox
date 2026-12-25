@@ -3,11 +3,11 @@
 The library a mod manager calls, role `service`: sort or check a load order against a masterlist (`api`), with the
 messages, Bash Tags and cleaning data that apply, the file-system load order the conditions are evaluated against
 (`env::FsEnv`), and the readers that open files for the data crates (`plugin`, `records`, `archives`, `exe_version`).
-The rules are in `loot-core`; the program is `loot-cli`.
+The rules are in `loot-core`; `raul sort` is the command.
 
 Features: `executable-versions` (default) reads `version()` and `product_version()` of executables through
-`loot-condition-interpreter`; `serde` adds `Serialize` for `SortOutput` and its parts, with the keys of
-`loot-rs sort --json`.
+`loot-condition-interpreter`; `serde` adds `Serialize` for `SortOutput` and its parts, for the comparison with
+libloot (`examples/sort_json.rs`).
 
 ## Edge files
 

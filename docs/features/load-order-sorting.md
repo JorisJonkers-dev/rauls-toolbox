@@ -33,8 +33,7 @@ A sort needs the Staging tree of the Profile, because it reads the plugins there
 command that builds it. `--masterlist <file>` sorts with a file of your own in the place of the pinned one.
 
 `raul sort files` prints the sorted order, the moves and what the rules say, and writes nothing. It and `raul sort check`
-also take `--userlist`, `--prelude`, `--game-dir`, `--extra-data`, `--language` and `--strict-groups`. The old
-`loot-rs sort` and `loot-rs check` take the same files.
+also take `--userlist`, `--prelude`, `--game-dir`, `--extra-data`, `--language` and `--strict-groups`.
 
 A program that links `loot-api` sorts with `api::sort`. It can pass a lower limit on the number of plugins with
 `SortOptions::with_max_plugins`, for a caller that does not trust its list.
@@ -101,6 +100,6 @@ these numbers, so that a slow machine does not fail them.
 
 [Component page](../components/loot.md), [resource limits](../components/loot/RESOURCE-LIMITS.md),
 [ADR 0049](../adr/0049-no-fixed-limit-on-plugins-and-mods.md). Crates: `loot-core` (`src/sort.rs`,
-`src/sort/ranks.rs`), `loot-api`, `loot-cli`, `nvmod-api`
+`src/sort/ranks.rs`), `loot-api`, `nvmod-api`
 (`src/sort_apply.rs`), `raul-core` (`src/sort_rules.rs`), `raul-jobs` (`src/sort.rs`). Tests: `crates/loot-core/tests/scale.rs`,
 `crates/nvdev-systest/tests/loot_synthetic.rs`.

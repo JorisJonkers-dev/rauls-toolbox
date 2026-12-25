@@ -21,9 +21,7 @@ aho-corasick = { version = "1" }
 bstr = { version = "1" }
 clap = { version = "4", features = ["derive", "string"] }
 clap_builder = { version = "4", default-features = false, features = ["color", "help", "std", "string", "suggestions", "usage"] }
-console = { version = "0.16", default-features = false, features = ["ansi-parsing", "std", "unicode-width"] }
 crc32fast = { version = "1" }
-ctrlc = { version = "3", default-features = false, features = ["termination"] }
 flate2 = { version = "1", features = ["zlib", "zlib-rs"] }
 getrandom = { version = "0.4", default-features = false, features = ["std", "sys_rng"] }
 hashbrown = { version = "0.17" }
@@ -41,7 +39,6 @@ rars = { version = "0.13", default-features = false, features = ["write"] }
 regex = { version = "1" }
 regex-automata = { version = "0.4", default-features = false, features = ["dfa-build", "dfa-onepass", "hybrid", "meta", "nfa", "perf", "std", "unicode"] }
 regex-syntax = { version = "0.8" }
-rmcp = { version = "3", default-features = false, features = ["macros", "server", "transport-io"] }
 serde = { version = "1", features = ["alloc", "derive", "rc"] }
 serde_core = { version = "1", default-features = false, features = ["alloc", "rc", "result", "std"] }
 serde_json = { version = "1", features = ["alloc", "float_roundtrip"] }
@@ -58,9 +55,7 @@ bstr = { version = "1" }
 cc = { version = "1", default-features = false, features = ["parallel"] }
 clap = { version = "4", features = ["derive", "string"] }
 clap_builder = { version = "4", default-features = false, features = ["color", "help", "std", "string", "suggestions", "usage"] }
-console = { version = "0.16", default-features = false, features = ["ansi-parsing", "std", "unicode-width"] }
 crc32fast = { version = "1" }
-ctrlc = { version = "3", default-features = false, features = ["termination"] }
 flate2 = { version = "1", features = ["zlib", "zlib-rs"] }
 getrandom = { version = "0.4", default-features = false, features = ["std", "sys_rng"] }
 hashbrown = { version = "0.17" }
@@ -80,13 +75,12 @@ rars = { version = "0.13", default-features = false, features = ["write"] }
 regex = { version = "1" }
 regex-automata = { version = "0.4", default-features = false, features = ["dfa-build", "dfa-onepass", "hybrid", "meta", "nfa", "perf", "std", "unicode"] }
 regex-syntax = { version = "0.8" }
-rmcp = { version = "3", default-features = false, features = ["macros", "server", "transport-io"] }
 serde = { version = "1", features = ["alloc", "derive", "rc"] }
 serde_core = { version = "1", default-features = false, features = ["alloc", "rc", "result", "std"] }
 serde_json = { version = "1", features = ["alloc", "float_roundtrip"] }
 sevenz-rust2 = { version = "0.27", default-features = false, features = ["bzip2", "compress", "deflate", "ppmd"] }
 simd-adler32 = { version = "0.3", default-features = false, features = ["std"] }
-syn-7b89eefb6aaa9bf3 = { package = "syn", version = "3", features = ["extra-traits", "full"] }
+syn-7b89eefb6aaa9bf3 = { package = "syn", version = "3", features = ["full"] }
 syn-f595c2ba2a3f28df = { package = "syn", version = "2", features = ["extra-traits", "full", "visit", "visit-mut"] }
 tinyvec = { version = "1", features = ["alloc", "rustc_1_57"] }
 tracing-core = { version = "0.1" }
@@ -95,28 +89,24 @@ zlib-rs = { version = "0.6", default-features = false, features = ["std"] }
 
 [target.aarch64-apple-darwin.dependencies]
 bitflags = { version = "2", default-features = false, features = ["std"] }
-errno = { version = "0.3", default-features = false, features = ["std"] }
 libc = { version = "0.2", default-features = false, features = ["extra_traits"] }
 nix = { version = "0.32", default-features = false, features = ["fs", "signal"] }
 rustix = { version = "1", features = ["fs"] }
 
 [target.aarch64-apple-darwin.build-dependencies]
 bitflags = { version = "2", default-features = false, features = ["std"] }
-errno = { version = "0.3", default-features = false, features = ["std"] }
 libc = { version = "0.2", default-features = false, features = ["extra_traits"] }
 nix = { version = "0.32", default-features = false, features = ["fs", "signal"] }
 rustix = { version = "1", features = ["fs"] }
 
 [target.x86_64-apple-darwin.dependencies]
 bitflags = { version = "2", default-features = false, features = ["std"] }
-errno = { version = "0.3", default-features = false, features = ["std"] }
 libc = { version = "0.2", default-features = false, features = ["extra_traits"] }
 nix = { version = "0.32", default-features = false, features = ["fs", "signal"] }
 rustix = { version = "1", features = ["fs"] }
 
 [target.x86_64-apple-darwin.build-dependencies]
 bitflags = { version = "2", default-features = false, features = ["std"] }
-errno = { version = "0.3", default-features = false, features = ["std"] }
 libc = { version = "0.2", default-features = false, features = ["extra_traits"] }
 nix = { version = "0.32", default-features = false, features = ["fs", "signal"] }
 rustix = { version = "1", features = ["fs"] }

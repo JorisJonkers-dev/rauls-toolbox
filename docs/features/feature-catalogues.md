@@ -47,8 +47,8 @@ they are.
   `<!-- tally:group -->` tables of a document, and `--check` only compares.
 - `cargo xtask catalogue check` runs `tally check` (the library, in the same process) on each folder with a `tally.toml` and names each
   catalogue that fails. Paths in a catalogue are relative to the repository root, except `tally`'s own, which is relative to
-  its crate. The `ttwright` catalogue first reads `target/contracts.json`, which the task writes by running
-  `ttwright contracts --json`.
+  its crate. The `ttwright` catalogue first reads `target/contracts.json`, which the task writes by running an
+  example of `ttwright-contract`.
 - `cargo xtask tally <command>` runs any tally command (`check`, `report`, `site`, `refs`, `ingest`, `ids`, `doc`, `help`) in the same process
   through the library; tally is no program of its own. Its options, output and exit codes (0 ok, 1 findings, 2 error or usage)
   are those of the old program.

@@ -1,41 +1,28 @@
 # Installer packages
 
-Summary: install an MPI package with `ttwright`, in a safe order, with a check before the first write and a marker for an unfinished install.
+Summary: install an MPI package with `raul ttw install`, in a safe order, with a check before the first write and a marker for an unfinished install.
 
 ## What it is
 
-`ttwright` installs an installer package (an MPI file, the format of the Tale of Two Wastelands installer) into a
-destination folder: it copies, patches and converts files from game copies and from the package, builds archives
-and runs the post-installation steps. In Raul it is the **Tale of Two Wastelands** page; `raul-legacy ttw` is the same
-from the command line. `ttwright` never writes outside the destination.
+`raul ttw install` installs an installer package (an MPI file, the format of the Tale of Two Wastelands installer) into a
+new Mod, or into a folder that you name: it copies, patches and converts files from game copies and from the package,
+builds archives and runs the post-installation steps. It never writes outside that Mod or folder. How to use it is in
+[ttw-install.md](ttw-install.md); this page says in which order it works, and what is left after a stop.
 
 ## State
 
-The `raul` commands on this page are in `raul-legacy`, the old Toolbox command line, until it and `raul` merge.
-
-Built. The order in which assets run, the check before the first write, and the marker of an install that did not
-finish are described below; they are new in this version.
+Built.
 
 ## How to use it
 
 ```sh
-# Install
-ttwright install --mpi TTW.mpi --fo3 <Fallout 3 folder> --fnv <New Vegas folder> --dest <output folder>
-
-# Read and check everything, write nothing (the same checks as an install)
-ttwright install --dry-run --mpi TTW.mpi --fo3 ... --fnv ... --dest <output folder>
-
-# Continue an install that was cancelled, interrupted or that failed
-ttwright install --resume --mpi TTW.mpi --fo3 ... --fnv ... --dest <output folder>
-
-# Does the destination hold an install that did not finish?
-ttwright verify --dest <output folder> [--json]
+raul ttw install TTW.mpi                      # into a new Mod of the current Instance
+raul ttw install TTW.mpi --folder ~/ttw       # into a new folder
+raul ttw install TTW.mpi --dry-run            # read and check everything, write nothing
+raul ttw install TTW.mpi --resume             # go on with an install that was stopped or that failed
+raul ttw verify                               # the game copies, and an install that did not finish
+raul ttw verify --folder ~/ttw                # does this folder hold an install that did not finish?
 ```
-
-`verify` without `--dest` checks game copies, as before (`--fo3`, `--fnv`, `--oblivion`). With `--dest` it checks
-the destination only, reads no package and writes nothing: it exits 0 when no unfinished install is in the
-folder, and exits 1 with the error code `install_incomplete` when one is. `--json` prints a `ttwright-result`
-document.
 
 ## What happens
 
@@ -71,14 +58,13 @@ files written so far stay. The journal records which assets and archives are don
 
 **To go on.** Fix the cause and run the same command with `--resume`. It skips the loose files and archives that are
 done and finishes the rest. It refuses a journal of another package or other game copies (`resume_mismatch`).
-**To start again**, delete the destination folder and install into an empty one; running without `--resume` starts
-afresh and ignores the journal, but files that are already there stay and a check that wants a path to be empty
-can refuse the install.
+**To start again**, run the command without `--resume`: the plan says how many files of the install that stopped it
+deletes first. With `--folder` nothing is deleted: choose another folder, or empty this one yourself.
 
 ## Limits and known faults
 
 - An install is not all-or-nothing: a failure after the first write leaves the files written so far. The journal
-  and `verify --dest` make that visible, and `--resume` finishes it. A copy through a staging folder was not
+  and `raul ttw verify` make that visible, and `--resume` finishes it. A copy through a staging folder was not
   chosen, because a package can hold tens of gigabytes.
 - A source inside a game archive is checked before the first write only when the archive can be opened; one that
   cannot be told is found when the asset runs.
@@ -91,5 +77,5 @@ can refuse the install.
 
 [Component page](../components/ttwright.md), [usage](../components/ttwright/USAGE.md). Crates: `ttwright-core`
 (`src/schedule.rs`, the order), `ttwright-api` (`src/app/asset_check.rs`, `src/app/install_runner.rs`,
-`src/app/journal.rs`), `ttwright-contract` (the error codes), `ttwright-cli` (`verify --dest`). Tests:
+`src/app/journal.rs`), `ttwright-contract` (the error codes), `raul-jobs` (`src/ttw/`). Tests:
 `crates/nvdev-systest/tests/ttwright_synthetic.rs`, `crates/ttwright-api/src/app/install_runner_order_tests.rs`.

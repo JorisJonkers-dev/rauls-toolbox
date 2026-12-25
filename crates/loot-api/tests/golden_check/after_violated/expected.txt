@@ -1,0 +1,9 @@
+Checked 4 plugin(s)
+
+A.esp (group "default")
+  VIOLATION load after: must load after B.esp, but B.esp is later in the load order
+
+B.esp (group "default")
+  VIOLATION load after: must load after C.esp, but C.esp is later in the load order
+
+2 broken rule(s)

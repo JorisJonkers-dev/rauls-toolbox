@@ -4,7 +4,7 @@
 id = "verify.folder"
 title = "Verifying a folder"
 origin = "ours"
-notes = "lodwright verify checks an output folder and compares it with a reference (docs/components/lodwright/contracts.md, Verify)."
+notes = "`raul lod verify` checks an output folder and compares it with a reference (docs/components/lodwright/contracts.md, Verify)."
 
 [[item]]
 id = "structure_checks"
@@ -17,8 +17,8 @@ evidence = ["crates/lodwright-gen/src/verify.rs"]
 id = "exit_codes"
 title = "Tell a clean folder from one with problems by the exit code"
 status = "implemented"
-notes = "verify exits 0 clean, 1 with findings, 2 on a usage error and 3 on an unreadable folder."
-evidence = ["crates/lodwright-cli/src/lib.rs"]
+notes = "`raul lod verify` exits 0 clean, 1 with findings and 2 for a folder without LOD."
+evidence = ["crates/raul-jobs/src/lod/inspect.rs"]
 
 [[item]]
 id = "reference_blocks_by_name"
@@ -74,11 +74,11 @@ id = "reports_hold_no_game_data"
 title = "Share a report without game data"
 status = "implemented"
 notes = "A report holds file names and numbers only, never content read from a file."
-evidence = ["crates/lodwright-cli/src/commands.rs"]
+evidence = ["crates/lodwright-api/src/verify.rs"]
 
 [[item]]
 id = "refuses_git_working_trees"
 title = "Refuse to check a folder inside a git folder"
 status = "implemented"
 notes = "verify refuses a folder or reference inside a git working tree unless --allow-in-repo is given for that run."
-evidence = ["crates/lodwright-cli/src/commands.rs"]
+evidence = ["crates/lodwright-api/src/verify.rs"]

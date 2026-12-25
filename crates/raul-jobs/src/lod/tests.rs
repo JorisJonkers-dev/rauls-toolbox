@@ -840,10 +840,13 @@ fn far_shapes_and_rules_of_your_own_reach_the_generator() {
     let asked = plan(
         &s.generate(),
         s.files_request(
-            &json!({"far_shapes": true, "far_shape_error": 0.5, "include": ["lights/*|far-shape"]}),
+            &json!({
+                "far_shapes": true, "far_shape_error": 0.5, "include": ["lights/*|far-shape"], "threads": 2
+            }),
         ),
     );
     let asked = &asked.data["request"];
+    assert_eq!(asked["limits"]["threads"], 2);
     assert_eq!(
         asked["objects"]["shapes_from_full_models"],
         json!({"keep": 0.25, "max_error": 0.5})

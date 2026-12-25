@@ -19,7 +19,7 @@ One line per page, sorted by title.
 - [Game display and options settings](game-settings.md): show and change a Profile's display settings and game options in the INI files the game reads (`raul settings display`, `raul settings game`).
 - [Generating LOD](lod-generation.md): build the distant view (terrain, water, objects, trees) for a Profile, or for plugins in a folder, with `raul lod`.
 - [Import from Mod Organizer 2](mo2-import.md): build a new Instance from one Mod Organizer 2 profile, and bring over its custom executables, without writing to the MO2 instance.
-- [Installer packages](installer-packages.md): install an MPI package with `ttwright`, in a safe order, with a check before the first write and a marker for an unfinished install.
+- [Installer packages](installer-packages.md): install an MPI package with `raul ttw install`, in a safe order, with a check before the first write and a marker for an unfinished install.
 - [Installing a Mod from an archive](mod-install.md): install a Mod from a zip, 7z, rar or tar archive (or a folder) into a Profile, with FOMOD installers, and undo it.
 - [Installing Tale of Two Wastelands](ttw-install.md): install an MPI package such as Tale of Two Wastelands from the player's own game copies with `raul ttw`.
 - [Instances and profiles](profiles.md): make an Instance from a game copy, then make, list, copy, rename, delete and select its Profiles, and choose what it runs on.

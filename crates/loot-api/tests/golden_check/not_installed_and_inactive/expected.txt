@@ -1,0 +1,7 @@
+Checked 4 plugin(s)
+
+B.esp (group "default", inactive)
+  say: B is listed but inactive
+note: Ghost.esp is listed but not installed, left out
+
+0 broken rule(s)

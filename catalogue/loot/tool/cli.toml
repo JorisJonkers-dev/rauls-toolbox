@@ -10,20 +10,20 @@ origin = "ours"
 id = "check_command"
 title = "Check a load order against the rules, and change nothing"
 status = "implemented"
-notes = "`loot-rs check`: read-only check of a load order against the masterlist rules."
+notes = "`raul sort check`: read-only check of a load order against the masterlist rules."
 evidence = ["crates/loot-core/src/check.rs"]
 
 [[item]]
 id = "strict_groups"
 title = "Treat a wrong order of groups as an error"
 status = "implemented"
-notes = "`--strict-groups`: group order violations are hard."
+notes = "`raul sort check --strict-groups`: group order violations are hard."
 
 [[item]]
 id = "json_output"
 title = "Get the sorted order as JSON"
 status = "implemented"
-notes = "JSON output of `sort` with an integer schema version."
+notes = "`raul sort --json` and `raul sort files --json`."
 
 [[item]]
 id = "parallel_sort"

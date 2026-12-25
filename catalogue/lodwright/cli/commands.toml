@@ -4,7 +4,7 @@
 id = "cli.commands"
 title = "Commands"
 origin = "ours"
-notes = "The lodwright binary (docs/components/lodwright/USAGE.md, lodwright --help)."
+notes = "The commands of `raul lod` (docs/features/lod-generation.md, docs/features/lod-inspection.md)."
 
 [[item]]
 id = "version_and_help"
@@ -17,8 +17,8 @@ notes = "--version and --help exit 0; --help lists every command and the exit co
 id = "usage_errors"
 title = "Refuse a wrong command line, and name the problem"
 status = "implemented"
-notes = "No arguments, an unknown command or an unknown argument is a usage error with exit code 2 that names the problem."
-evidence = ["crates/lodwright-cli/src/lib.rs"]
+notes = "An unknown command, an unknown argument or a missing value is a usage error with exit code 5 that names the problem."
+evidence = ["crates/raul-cli/src/tree.rs"]
 
 [[item]]
 id = "doctor"
@@ -31,22 +31,22 @@ notes = "doctor checks that a data folder exists and prints no path."
 id = "plan"
 title = "Preview what a run would build, per world and level"
 status = "implemented"
-notes = "plan prints what a run would build, per world and level, as text or JSON, with or without every block."
-evidence = ["crates/lodwright-cli/src/commands.rs"]
+notes = "`raul lod plan` prints what a run would build, per world and level, as text or JSON, with or without every block."
+evidence = ["crates/raul-jobs/src/lod/inspect.rs"]
 
 [[item]]
 id = "heightmap"
 title = "Export the heights of a world as a picture"
 status = "implemented"
-notes = "heightmap writes a 16-bit north-up PGM of one world and refuses to write inside a git working tree."
-evidence = ["crates/lodwright-cli/src/commands.rs"]
+notes = "`raul lod heightmap` writes a 16-bit north-up PGM of one world. It never writes over a file, into the data folder or inside a git working tree."
+evidence = ["crates/lodwright-api/src/heightmap.rs"]
 
 [[item]]
 id = "generate_command"
 title = "Build LOD from options, and see counts per kind"
 status = "implemented"
-notes = "generate builds the far view from flags and reports counts per kind, and so does `raul lod generate`. Only the old program also takes a request document, which goes with it."
-evidence = ["crates/lodwright-cli/src/generate.rs"]
+notes = "`raul lod generate` builds the far view from its options and reports counts per kind."
+evidence = ["crates/raul-jobs/src/lod/generate.rs"]
 
 [[item]]
 id = "schema_command"
@@ -60,11 +60,11 @@ id = "options_parsing"
 title = "Give options in any order, and combine a load order with single plugins"
 status = "implemented"
 notes = "Options are read in any place; --data is required where a command needs it; a load order file combines with --plugin."
-evidence = ["crates/lodwright-cli/src/options.rs"]
+evidence = ["crates/raul-jobs/src/lod/generate.rs"]
 
 [[item]]
 id = "probe"
 title = "See the numbers of one mesh or texture, never its content"
 status = "implemented"
-notes = "probe reports numbers about one file (a NIF, a DDS or a flat file) and never a byte of its content."
-evidence = ["crates/lodwright-cli/src/probe.rs"]
+notes = "`raul lod probe` reports numbers about one file (a NIF, a DDS or a flat file) and never a byte of its content."
+evidence = ["crates/lodwright-api/src/probe.rs"]

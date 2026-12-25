@@ -35,18 +35,18 @@ raul inspect nvse-usage --names ~/names.tsv            # which extender commands
   file, because its counts are too low; `--json` has these plugins in `plugins_read_in_part`. One that cannot be opened is
   named too, with the reason. It shows numbers and names only, never the text of a script.
 
-The older commands do the same, and `lodwright` looks into meshes and textures:
+The older command `nvmod pe` does the same as `raul inspect pe`, and `raul lod probe` looks into meshes and textures:
 
 ```sh
 nvmod pe ~/mods/MadeUpPlugin/MadeUpPlugin.dll --json   # inspect one PE file (a plugin DLL or an executable)
-lodwright probe nif ~/scratch/made-up.nif --json       # structure and numbers of one mesh file
-lodwright probe dds ~/scratch/made-up.dds              # header and channel statistics of one texture
+raul lod probe nif ~/scratch/made-up.nif --json        # structure and numbers of one mesh file
+raul lod probe dds ~/scratch/made-up.dds               # header and channel statistics of one texture
 ```
 
 - `nvmod pe <file> [--json]` prints the machine type, 32 or 64 bit, whether it is a DLL, whether it is large-address
   aware, the number of sections, the file and product versions of the version resource, the exports, the imports and the
   NVSE view of the exports. The file is read, never run.
-- `lodwright probe <nif|dds|settings|dtl> <file>` prints only structure and numbers of one file. A file inside a git
+- `raul lod probe <nif|dds|settings|dtl> <file>` prints only structure and numbers of one file. A file inside a git
   working tree is refused unless you give `--allow-in-repo`.
 - `nvmod nvse-usage` counts the extender opcodes the compiled scripts of the active plugins call; it prints opcode numbers,
   counts and plugin file names only.
@@ -55,7 +55,7 @@ lodwright probe dds ~/scratch/made-up.dds              # header and channel stat
 
 - `nvmod pe` exits 0 when the file was inspected and 1 when it could not be (with `--json`, an object with the file and
   the error is printed); wrong arguments exit 5.
-- `lodwright probe` prints no text from the file.
+- `raul lod probe` prints no text from the file.
 
 ## Limits and known faults
 
@@ -69,6 +69,6 @@ lodwright probe dds ~/scratch/made-up.dds              # header and channel stat
 - Libraries: [`nvdata-pe`](../../crates/nvdata-pe/), [`nvdata-esm`](../../crates/nvdata-esm/),
   [`nvdata-bsa`](../../crates/nvdata-bsa/), [`nvdata-nif`](../../crates/nvdata-nif/),
   [`nvdata-dds`](../../crates/nvdata-dds/). Commands: [`raul-jobs`](../../crates/raul-jobs/src/inspect.rs) (`inspect`),
-  over [`nvmod-tools`](../../crates/nvmod-tools/src/usage.rs) for the use of extender commands; `crates/nvmod-cli/src/pe.rs`, [`lodwright-cli`](../../crates/lodwright-cli/).
+  over [`nvmod-tools`](../../crates/nvmod-tools/src/usage.rs) for the use of extender commands; `crates/nvmod-cli/src/pe.rs`.
   Components: [nvdata](../components/nvdata.md), [nvmod](../components/nvmod.md), [lodwright](../components/lodwright.md).
 - Tests: `crates/raul-jobs/src/inspect/tests.rs`, and of the readers unit tests in each crate and the [real-file lane](game-data-lane.md).

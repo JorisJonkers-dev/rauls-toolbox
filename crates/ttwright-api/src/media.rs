@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The seam between the install service and the media work it needs: turning the manifest's assets into files
 //! (copying, patching, converting audio, writing archives) and checking the audio parameters a manifest asks for.
-//! The service owns these traits; `ttwright-media` implements them and `ttwright-cli` wires the two.
+//! The service owns these traits; `ttwright-media` implements them and `raul-drivers` wires the two.
 
 use std::path::PathBuf;
 use std::sync::Arc;

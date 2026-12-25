@@ -1,0 +1,6 @@
+Checked 4 plugin(s)
+
+A.esp (group "Late")
+  VIOLATION group order: (group "Late") loads before B.esp (group "Early"), but "Late" loads after "Early"
+
+1 broken rule(s)

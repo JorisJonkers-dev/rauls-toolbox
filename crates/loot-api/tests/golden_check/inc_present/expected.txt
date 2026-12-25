@@ -1,0 +1,7 @@
+Checked 4 plugin(s)
+
+A.esp (group "default")
+  error: This plugin is incompatible with Mod B, but both are present. Use one of them.
+  VIOLATION incompatible: is incompatible with Mod B, which is present. Use one of them.
+
+1 broken rule(s)

@@ -85,7 +85,7 @@ When there is no copy or more than one, the command says so and asks for the fol
 
 - Component pages: [ttwright](../components/ttwright.md), [raul](../components/raul.md); usage notes in
   [ttwright USAGE](../components/ttwright/USAGE.md).
-- Crates: [`ttwright-cli`](../../crates/ttwright-cli/), [`ttwright-api`](../../crates/ttwright-api/),
+- Crates: [`ttwright-api`](../../crates/ttwright-api/),
   [`ttwright-core`](../../crates/ttwright-core/), [`ttwright-media`](../../crates/ttwright-media/),
   [`raul-jobs`](../../crates/raul-jobs/src/ttw.rs), [`raul-drivers`](../../crates/raul-drivers/src/ttw.rs), [`raul-cli-legacy`](../../crates/raul-cli-legacy/src/ttw.rs).
 - Tests: `crates/raul-jobs/src/ttw/tests.rs`, `crates/raul-cli-legacy/tests/ttw.rs`, the unit tests of `raul-drivers`, and the tests of the `ttwright` crates.

@@ -271,7 +271,7 @@ mod tests {
                 &[
                     ("nvmod-core", "crates/nvmod-core"),
                     ("nvmod-deploy", "crates/nvmod-deploy"),
-                    ("loot-cli", "crates/loot-cli"),
+                    ("loot-api", "crates/loot-api"),
                     ("loot-core", "crates/loot-core"),
                     ("raul", "crates/raul"),
                     ("raul-cli", "crates/raul-cli"),
@@ -292,7 +292,7 @@ mod tests {
     #[test]
     fn a_package_name_gives_its_component() {
         assert_eq!(component_of("nvmod-parts-x").as_deref(), Some("nvmod"));
-        assert_eq!(component_of("loot-cli").as_deref(), Some("loot"));
+        assert_eq!(component_of("loot-api").as_deref(), Some("loot"));
         assert_eq!(component_of("raul").as_deref(), Some("raul"));
         assert_eq!(component_of("raul-cli").as_deref(), Some("raul"));
         assert_eq!(component_of("nvengine").as_deref(), Some("nvengine"));
@@ -314,7 +314,7 @@ mod tests {
         );
         assert_eq!(
             select(&all, "loot").unwrap(),
-            ("", vec!["loot-cli".to_owned(), "loot-core".to_owned()])
+            ("", vec!["loot-api".to_owned(), "loot-core".to_owned()])
         );
         assert_eq!(select(&all, "raul").unwrap().1, ["raul", "raul-cli"]);
         assert_eq!(select(&all, "nvengine").unwrap().0, "engine");
@@ -400,7 +400,7 @@ mod tests {
         let result = affected::affected(&workspaces, &changed);
         assert_eq!(
             changed_selection(&workspaces, &result),
-            [("", vec!["nvmod-core".to_owned(), "loot-cli".to_owned()])]
+            [("", vec!["nvmod-core".to_owned(), "loot-api".to_owned()])]
         );
         // A change to a root file that every crate depends on selects every crate but the hack.
         let everything = affected::affected(&workspaces, &[".config/nextest.toml".to_owned()]);

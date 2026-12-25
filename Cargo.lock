@@ -456,7 +456,6 @@ checksum = "c6d7d7104419e9f286686dbf55e39bcd6671b36c3e3d65eab354be7941b0d03e"
 dependencies = [
  "encode_unicode",
  "libc",
- "unicode-width",
  "windows-link 0.2.1",
 ]
 
@@ -573,40 +572,6 @@ dependencies = [
  "dispatch2",
  "nix",
  "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "darling"
-version = "0.24.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ed17f5901b6630b993ca003def43f2f8ef4014fc13b047b57aad617ff32bc2ec"
-dependencies = [
- "darling_core",
- "darling_macro",
-]
-
-[[package]]
-name = "darling_core"
-version = "0.24.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6837e2cf7485aaae18f86181d2f0e9a7ed297a025e220aeabf63fdebd3a2ddff"
-dependencies = [
- "ident_case",
- "proc-macro2",
- "quote",
- "strsim",
- "syn 3.0.10",
-]
-
-[[package]]
-name = "darling_macro"
-version = "0.24.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2ac7135c3ef02b2f7833bbeb1be5ba7f966dcde8a87c6b87f65a778d71a02785"
-dependencies = [
- "darling_core",
- "quote",
- "syn 3.0.10",
 ]
 
 [[package]]
@@ -773,18 +738,6 @@ name = "extended"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "af9673d8203fcb076b19dfd17e38b3d4ae9f44959416ea532ce72415a6020365"
-
-[[package]]
-name = "fallible-iterator"
-version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2acce4a10f12dc2fb14a218589d4f1f62ef011b2d0cc4b3cb1bba8e94da14649"
-
-[[package]]
-name = "fallible-streaming-iterator"
-version = "0.1.9"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7360491ce676a36bf9bb3c56c1aa791658183a54d2744120f27285738d90465a"
 
 [[package]]
 name = "fancy-regex"
@@ -1102,12 +1055,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "ident_case"
-version = "1.0.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b9e0384b61958566e926dc50660321d12159025e767c18e043daf26b70104c39"
-
-[[package]]
 name = "indexmap"
 version = "2.14.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1315,17 +1262,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "libsqlite3-sys"
-version = "0.40.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b06e69070b7e12262b0cd90832f0a7396f142a2b330181255562decf9f0c6215"
-dependencies = [
- "cc",
- "pkg-config",
- "vcpkg",
-]
-
-[[package]]
 name = "libz-sys"
 version = "1.1.33"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1368,22 +1304,6 @@ dependencies = [
  "nvdata-esm",
  "nvdata-nif",
  "schemars",
- "serde",
- "serde_json",
- "workspace-hack",
-]
-
-[[package]]
-name = "lodwright-cli"
-version = "0.0.0"
-dependencies = [
- "lodwright-api",
- "lodwright-contract",
- "lodwright-core",
- "lodwright-gen",
- "lodwright-testkit",
- "nvdata-dds",
- "nvdata-nif",
  "serde",
  "serde_json",
  "workspace-hack",
@@ -1457,18 +1377,6 @@ dependencies = [
  "proptest",
  "regex",
  "serde",
- "serde_json",
- "workspace-hack",
-]
-
-[[package]]
-name = "loot-cli"
-version = "0.0.0"
-dependencies = [
- "loot-api",
- "loot-core",
- "loot-testkit",
- "nvdata-esm",
  "serde_json",
  "workspace-hack",
 ]
@@ -2282,7 +2190,6 @@ dependencies = [
  "ctrlc",
  "jsonschema",
  "loot-api",
- "loot-cli",
  "nvbase-digest",
  "nvbase-fetch-curl",
  "nvbase-files",
@@ -3110,6 +3017,7 @@ name = "raul"
 version = "0.0.0"
 dependencies = [
  "ctrlc",
+ "lodwright-testkit",
  "nvbase-fetch-curl",
  "nvbase-jobs",
  "nvdev-lab",
@@ -3598,7 +3506,6 @@ dependencies = [
  "pastey",
  "percent-encoding",
  "pin-project-lite",
- "rmcp-macros",
  "schemars",
  "serde",
  "serde_json",
@@ -3613,34 +3520,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "rmcp-macros"
-version = "3.12.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "770b1a7541a18229dcd4a79c60ef01b0ac44b6559cc93bb1b379df1eaf6cffa4"
-dependencies = [
- "darling",
- "proc-macro2",
- "quote",
- "serde_json",
- "syn 3.0.10",
-]
-
-[[package]]
 name = "roxmltree"
 version = "0.21.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9da7f59328b09405b181fee1018925fad50f157afb43c0c0f5c522c256dd5907"
 dependencies = [
  "memchr",
-]
-
-[[package]]
-name = "rsqlite-vfs"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "353b74f9810d5b085b6c42c9d86a5f0fdb795553235cdd48753b32e3809d18a7"
-dependencies = [
- "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -3653,21 +3538,6 @@ dependencies = [
  "num-integer",
  "num-traits",
  "realfft",
-]
-
-[[package]]
-name = "rusqlite"
-version = "0.43.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f172c4812a19b26d1c23cdb0070e69db335503dfa378b910eb857386e5b8beba"
-dependencies = [
- "bitflags",
- "fallible-iterator",
- "fallible-streaming-iterator",
- "hashlink",
- "libsqlite3-sys",
- "smallvec",
- "sqlite-wasm-rs",
 ]
 
 [[package]]
@@ -3958,16 +3828,6 @@ checksum = "c3d1e2c7f27f8d4cb10542a02c49005dbd6e93095799d6f3be745fae9f8fedd4"
 dependencies = [
  "libc",
  "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "sqlite-wasm-rs"
-version = "0.6.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a6cd504cecbfe7eef649988840f9a6cb768d11085efec138f8e99f160632d867"
-dependencies = [
- "cc",
- "rsqlite-vfs",
 ]
 
 [[package]]
@@ -4530,22 +4390,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "ttwright-cli"
-version = "0.0.0"
-dependencies = [
- "anyhow",
- "clap",
- "ctrlc",
- "serde_json",
- "tracing",
- "ttwright-api",
- "ttwright-contract",
- "ttwright-media",
- "ttwright-testkit",
- "workspace-hack",
-]
-
-[[package]]
 name = "ttwright-contract"
 version = "0.0.0"
 dependencies = [
@@ -4590,17 +4434,6 @@ dependencies = [
  "ttwright-core",
  "ttwright-testkit",
  "vorbis_rs",
- "workspace-hack",
-]
-
-[[package]]
-name = "ttwright-store"
-version = "0.0.0"
-dependencies = [
- "anyhow",
- "rusqlite",
- "tracing",
- "ttwright-testkit",
  "workspace-hack",
 ]
 
@@ -4664,12 +4497,6 @@ checksum = "75cd3fb03d5288b3ba9a1ee103ac7e9cbb59f0b03d64f8ddfcc04dd42758a85d"
 dependencies = [
  "tinyvec",
 ]
-
-[[package]]
-name = "unicode-width"
-version = "0.2.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ca718471876992059f251e33aafc334346ada08042b7661dd1fe313a9bced557"
 
 [[package]]
 name = "utf8parse"
@@ -5035,10 +4862,7 @@ dependencies = [
  "cc",
  "clap",
  "clap_builder",
- "console",
  "crc32fast",
- "ctrlc",
- "errno",
  "flate2",
  "getrandom 0.4.3",
  "hashbrown",
@@ -5059,7 +4883,6 @@ dependencies = [
  "regex",
  "regex-automata",
  "regex-syntax",
- "rmcp",
  "rustix",
  "serde",
  "serde_core",

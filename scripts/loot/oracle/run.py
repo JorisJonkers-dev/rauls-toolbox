@@ -4,11 +4,11 @@
 # Original: scripts/oracle/run.py@52dfb392bbfc
 """Run loot-rs and libloot on the same load orders and compare them.
 
-    # the synthetic cases of the repository (crates/loot-cli/tests/golden, crates/loot-cli/tests/golden_sort): no game files needed
-    scripts/loot/oracle/run.py --loot-rs target/release/loot-rs --driver "python3 scripts/loot/oracle/loot_driver.py" --all
+    # the synthetic cases of the repository (crates/loot-api/tests/golden_check, crates/loot-api/tests/golden_sort): no game files needed
+    scripts/loot/oracle/run.py --loot-rs target/release/examples/sort_json --driver "python3 scripts/loot/oracle/loot_driver.py" --all
 
     # one case, or a real load order of the owner's machine (read only; nothing is written to the game)
-    scripts/loot/oracle/run.py --loot-rs ... --driver ... --case crates/loot-cli/tests/golden_sort/groups
+    scripts/loot/oracle/run.py --loot-rs ... --driver ... --case crates/loot-api/tests/golden_sort/groups
     scripts/loot/oracle/run.py --loot-rs ... --driver ... --real --game-path ~/Games/FNV \\
         --data ~/Games/FNV/Data --masterlist masterlist.yaml --plugins plugins.txt
 
@@ -33,12 +33,12 @@ sys.path.insert(0, str(HERE))
 import compare  # noqa: E402
 import materialise  # noqa: E402
 
-CASE_DIRS = ("crates/loot-cli/tests/golden_sort", "crates/loot-cli/tests/golden")
+CASE_DIRS = ("crates/loot-api/tests/golden_sort", "crates/loot-api/tests/golden_check")
 
 
 def run_ours(binary: str, data: Path, masterlist: Path, plugins: Path, extra: list[str]) -> dict:
-    """`loot-rs sort --json`: exit 0 and 1 (violations) are results, anything else is an error."""
-    command = [binary, "sort", "--masterlist", str(masterlist), "--plugins", str(plugins), "--data", str(data), *extra, "--json"]
+    """The example `sort_json` of loot-api: exit 0 and 1 (violations) are results, anything else is an error."""
+    command = [binary, "--masterlist", str(masterlist), "--plugins", str(plugins), "--data", str(data), *extra]
     done = subprocess.run(command, capture_output=True, text=True, check=False)
     if done.returncode not in (0, 1):
         raise RuntimeError(f"loot-rs exited {done.returncode}: {done.stderr.strip()}")

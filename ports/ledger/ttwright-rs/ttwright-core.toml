@@ -7,5 +7,5 @@ home = "crates/ttwright-core"
 kind = "adapted"
 scan = "clear"
 license = "GPL-3.0-only"
-reason = "TTW and MPI installer library, split by role: models in crates/ttwright-core, the install service in crates/ttwright-api, media code in crates/ttwright-media and the SQLite archive cache in crates/ttwright-store; unsafe kept as in the source and explained in the READMEs of api and media"
+reason = "TTW and MPI installer library, split by role: models in crates/ttwright-core, the install service in crates/ttwright-api and media code in crates/ttwright-media; unsafe kept as in the source and explained in the READMEs of api and media"
 notices = ["crates/ttwright-core/LICENSE", "crates/ttwright-core/ORIGIN.md"]

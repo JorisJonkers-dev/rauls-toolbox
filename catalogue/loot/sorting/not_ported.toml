@@ -13,21 +13,21 @@ id = "not_sorted_session"
 title = "\"You have not sorted your load order this session.\" (General Information)"
 status = "n/a"
 label = "Not ported"
-reason = "It describes the application's session (no sort has been applied since it started). `loot-rs sort` is the sort, and `check` has no session; a caller that wants the note knows its own session. The golden test drops this one line from the application's list"
+reason = "It describes the application's session (no sort has been applied since it started). `raul sort` is the sort, and a check has no session; a caller that wants the note knows its own session. The golden test drops this one line from the application's list"
 
 [[item]]
 id = "cycle_text"
 title = "Text for a sorting cycle: `Cyclic interaction detected between \"A.esp\" and \"B.esp\": A.esp [Masterlist Load After] B.esp [Masterlist Load After] A.esp`"
 status = "n/a"
 label = "Not ported, behaviour matches"
-reason = "Both refuse the sort and name the same two plugins; `SortError::Conflict` / `GroupCycle` carry the plugin names, not LOOT's Markdown path with the rule kinds. Difference listed, not a bug: `crates/loot-cli/tests/golden_app.rs` checks that both refuse and name the same plugins"
+reason = "Both refuse the sort and name the same two plugins; `SortError::Conflict` / `GroupCycle` carry the plugin names, not LOOT's Markdown path with the rule kinds. Difference listed, not a bug: `crates/loot-api/tests/golden_app.rs` checks that both refuse and name the same plugins"
 
 [[item]]
 id = "self_master"
 title = "See that a plugin names itself as its master"
 status = "implemented"
 label = "Reproduced, but only visible through `validate::plugin_messages`"
-notes = "A plugin that is its own master. `loot-rs sort` refuses such a load order (the plugin would have to load before itself, as in the application, whose sort also fails), so the message never reaches `sort` output. The text matches the application's (`crates/loot-cli/tests/golden_app/self_master`)"
+notes = "A plugin that is its own master. A sort refuses such a load order (the plugin would have to load before itself, as in the application, whose sort also fails), so the message never reaches the answer of a sort. The text matches the application's (`crates/loot-api/tests/golden_app/self_master`)"
 
 [[item]]
 id = "case_sensitive_paths"

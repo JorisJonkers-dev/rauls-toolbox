@@ -1,0 +1,12 @@
+Checked 4 plugin(s)
+
+FalloutNV.esm (group "default")
+  tag +Relev
+
+A.esp (group "default")
+  say: matches A and B
+
+B.esp (group "default")
+  say: matches A and B
+
+0 broken rule(s)

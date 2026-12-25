@@ -7,12 +7,12 @@ Builds Tale of Two Wastelands: a rewrite of SulfurNitride/TTW_Linux_Installer, s
 | Crate | Role | Does |
 | --- | --- | --- |
 | [`ttwright-core`](../../crates/ttwright-core/) | domain | The models of an install: manifest, assets, locations, checks, the install configuration and the safe path join. |
-| [`ttwright-contract`](../../crates/ttwright-contract/) | contract | The documents ttwright prints for its callers: the result and event Contracts, error codes, the handshake and their JSON Schemas. |
+| [`ttwright-contract`](../../crates/ttwright-contract/) | contract | The documents of an install: the result and event Contracts, error codes, the handshake and their JSON Schemas. |
 | [`ttwright-api`](../../crates/ttwright-api/) | service | The TTW and MPI install service: install runner, preflight, journal and resume, archives, checks, game detection. Owns the `AssetMedia` seam. The archive builders and the size query live in `nvdata-bsa` (`installer_archive`) and are re-exported here. |
 | [`ttwright-media`](../../crates/ttwright-media/) | adapter | Audio, asset operations, patching, archive staging and logs; implements the seam. The `unsafe` code of the audio code lives here. |
-| [`ttwright-store`](../../crates/ttwright-store/) | adapter | The SQLite cache of extracted archive files. No program uses it any more. |
-| [`ttwright-cli`](../../crates/ttwright-cli/) | app | The ttwright command: install, inspect and verify MPI packages, with JSON result and event Contracts. It wires the media adapter to the service. |
 | [`ttwright-testkit`](../../crates/ttwright-testkit/) | testkit | Synthetic fixtures for the tests of ttwright: MPI packages, manifests, game copies and archives, all generated in code. |
+
+The command is `raul ttw` ([ttw-install.md](../features/ttw-install.md)); `raul-drivers` wires the media adapter to the service.
 
 Not crates:
 
@@ -27,7 +27,7 @@ Brought from the `ttwright-rs` repository with their text ([`docs/components/ttw
 ## Tests
 
 ```
-cargo nextest run --locked -p ttwright-core -p ttwright-contract -p ttwright-api -p ttwright-media -p ttwright-store -p ttwright-cli -p ttwright-testkit
+cargo nextest run --locked -p ttwright-core -p ttwright-contract -p ttwright-api -p ttwright-media -p ttwright-testkit
 ```
 
 The layout is described in [docs/architecture.md](../architecture.md) and [ADR 0047](../adr/0047-flat-crates-folder.md); where each old repository went is in [docs/where-things-go.md](../where-things-go.md).

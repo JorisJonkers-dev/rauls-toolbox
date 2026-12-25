@@ -4,7 +4,7 @@
 id = "install.features"
 title = "MPI manifest features"
 origin = "original"
-notes = "The manifest features of the MPI installer format (the TTW installer's package format) that an install supports, by the ids an unsupported_feature error names. ttwright contracts --json lists them (crates/ttwright-contract/src/supports.rs); a manifest that uses any other is refused."
+notes = "The manifest features of the MPI installer format (the TTW installer's package format) that an install supports, by the ids an unsupported_feature error names. crates/ttwright-contract/src/supports.rs lists them; a manifest that uses any other is refused."
 
 [[item]]
 id = "manifest_field_package"

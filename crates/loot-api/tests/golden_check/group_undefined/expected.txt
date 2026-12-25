@@ -1,0 +1,7 @@
+Checked 4 plugin(s)
+
+A.esp (group "Nowhere")
+  error: This plugin belongs to the group \"Nowhere\"\, which does not exist\.
+  note undefined group: is in group "Nowhere", which is not defined
+
+0 broken rule(s)

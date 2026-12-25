@@ -3,24 +3,22 @@
 # The feature catalogue of ttwright-rs, read by tally (https://github.com/JorisJonkers-dev/tally, docs/FORMAT.md):
 # the MPI manifest features an install supports, and which tests prove them.
 [repo]
-package = "ttwright"
+package = "ttwright-api"
 name = "ttwright-rs"
 
 [scan]
 paths = [
   "crates/ttwright-api",
-  "crates/ttwright-cli",
   "crates/ttwright-contract",
   "crates/ttwright-core",
   "crates/ttwright-media",
-  "crates/ttwright-store",
   "crates/ttwright-testkit",
 ]
 
 [areas]
 install = "TTW installs"
 
-# The features `ttwright contracts --json` lists (written to target/contracts.json before tally check) are exactly the
+# The features that the installer lists (`cargo xtask catalogue` writes them to target/contracts.json first) are exactly the
 # implemented items of the group.
 [[evidence]]
 kind = "contracts"

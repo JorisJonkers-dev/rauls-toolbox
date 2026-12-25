@@ -1,0 +1,19 @@
+Checked 4 plugin(s)
+say: Global note
+
+A.esp (group "Late")
+  warn: A applies
+  error: This plugin requires Missing Mod to be installed, but it is missing.
+  error: This plugin is incompatible with "C\.esp", but both are present.
+  tag +Relev
+  tag -Delev
+  VIOLATION missing requirement: requires Missing Mod, which is not present.
+  VIOLATION incompatible: is incompatible with C.esp, which is present.
+  VIOLATION load after: must load after B.esp, but B.esp is later in the load order
+  note group order: (group "Late") loads before B.esp (group "default"), but "Late" loads after "default"
+  note group order: (group "Late") loads before C.esp (group "default"), but "Late" loads after "default"
+
+B.esp (group "default")
+  note unsupported: unsupported condition function product_version() (in `product_version("B.esp", ==, "1")`), item not applied
+
+3 broken rule(s)

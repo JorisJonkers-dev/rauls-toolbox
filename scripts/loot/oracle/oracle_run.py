@@ -10,7 +10,7 @@
     scripts/loot/oracle/oracle_run.py --selftest
 
 Local only. The script itself reads plugin HEADERS (the TES4 record, for the dataset digest) and directory listings.
-The programs it runs read more, on the owner's machine only: `loot-rs sort` reads the record headers of every installed
+The programs it runs read more, on the owner's machine only: `sort_json` (an example of loot-api) reads the record headers of every installed
 plugin (record ids, not field data), the folder and file tables of the BSA archives the plugins load (not the file
 data), a whole plugin for its CRC-32 when the masterlist has cleaning data or a checksum() condition for it, and the
 files that conditions name (`Data/BashTags/<plugin>.txt`; with `executable-versions`, an executable's version
@@ -21,7 +21,7 @@ summaries below. It never writes to the game or to an MO2 instance, and never wr
 The config lives outside every repository (default ~/.config/nvmod/oracle.toml) and holds the paths:
 
     [tools]
-    loot_rs    = "/path/to/loot-rs"                     # release build, ideally with --features executable-versions
+    loot_rs    = "/path/to/sort_json"                   # cargo build --release -p loot-api --features serde --example sort_json
     masterlist = "/path/to/masterlist.yaml"
     libloot_driver = "/path/to/libloot-driver"          # the Rust driver of this repository (task oracle:random builds it)
     driver     = "python3 /path/to/loot_driver.py"      # alternative: libloot's Python bindings must be installed
@@ -46,7 +46,7 @@ The config lives outside every repository (default ~/.config/nvmod/oracle.toml) 
     variant_of = "ttw"                                  # takes every key of [dataset.ttw]
     disable    = ["Some Plugin.esp"]                    # and/or: enabled_only = "/path/to/names.txt"
 
-`--time` (or `ORACLE_TIME_RUNS=N`, or `time_runs = N` under [oracle]) also runs `loot-rs sort` and the libloot driver's
+`--time` (or `ORACLE_TIME_RUNS=N`, or `time_runs = N` under [oracle]) also runs `sort_json` and the libloot driver's
 sort N times each (3 with `--time`) on the given order and writes, per dataset in L1, the median wall time in
 milliseconds, the peak resident memory in MiB and the ratio of the two times; numbers only, no names.
 
@@ -192,11 +192,11 @@ def measured_run(command: list[str]) -> tuple[subprocess.CompletedProcess, float
 
 
 def timing_of(tools: dict, stage_root: Path, order: list[str], plugins: Path, work: Path, runs: int) -> dict:
-    """Median wall time and peak memory of `loot-rs sort` and of the libloot driver's sort over `runs` runs each.
+    """Median wall time and peak memory of `sort_json` and of the libloot driver's sort over `runs` runs each.
     Only numbers are returned (they go to L1); a tool that fails gives no numbers."""
     masterlist = str(tools["masterlist"])
-    ours_command = [tools["loot_rs"], "sort", "--masterlist", masterlist, "--plugins", str(plugins), "--data",
-                    str(stage_root / "Data"), "--json"]
+    ours_command = [tools["loot_rs"], "--masterlist", masterlist, "--plugins", str(plugins), "--data",
+                    str(stage_root / "Data")]
     local = work / "local-timing"
     local.mkdir(parents=True, exist_ok=True)
     theirs_command = [*shlex.split(tools["libloot_driver"]), str(stage_root), str(local), masterlist, *order]

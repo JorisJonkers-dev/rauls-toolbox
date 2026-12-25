@@ -1,0 +1,11 @@
+Checked 4 plugin(s)
+say: Thanks to the author.
+
+A.esp (group "default")
+  warn: Compatibility note for A.
+  say: Own text wins.
+
+B.esp (group "default")
+  warn: Compatibility note for B.
+
+0 broken rule(s)
