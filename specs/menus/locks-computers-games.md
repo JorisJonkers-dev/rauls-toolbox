@@ -88,7 +88,7 @@ The small games of Fallout 3 and New Vegas that have a screen of their own: a lo
 - claim: The health of the pin that the screen shows when it opens is wrong in the unchanged game.
 - tag: documented
 - source: https://geckwiki.com/index.php?title=Engine_Bugs_(Fallout_New_Vegas)
-- method: the page was not opened here; taken from the merged spec [original-faults/engine-bugs-tweaks-menus](../original-faults/engine-bugs-tweaks-menus.md), C17
+- method: the merged spec read the page, which states what the original game does; it was not opened again here; taken from the merged spec [original-faults/engine-bugs-tweaks-menus](../original-faults/engine-bugs-tweaks-menus.md), C17
 - tried: rung 1
 - date: 2026-12-25
 - by: JorisJonkers-dev
@@ -105,7 +105,7 @@ The small games of Fallout 3 and New Vegas that have a screen of their own: a lo
 - date: 2026-12-25
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: The measurement of request menu-layout-other-menus puts the part more than 5 percent of the height of the screen away from the place named here, or finds the parts in another order.
+- falsified-by: The measurement of request menu-layout-other-menus puts a part more than 5 percent of the height of the screen away from the place named here, finds the parts in another order, or finds that another clause of this claim (a frame, a colour, a mark, how a text is set, what is seen behind) does not hold; the request records each such clause by itself.
 
 **A computer**
 
@@ -148,13 +148,13 @@ The small games of Fallout 3 and New Vegas that have a screen of their own: a lo
 ### C11
 
 - claim: The number keys do not choose an entry of a computer, Tab does not close it, and it closes without a fade when a key closes it.
-- tag: documented
-- source: https://www.nexusmods.com/newvegas/mods/66347?tab=docs
-- method: the page was not opened here; taken from the merged spec [tweaks/settings-menus-1](../tweaks/settings-menus-1.md), C7, [tweaks/settings-menus-2](../tweaks/settings-menus-2.md), C34, and [tweaks/settings-menus-3](../tweaks/settings-menus-3.md), C6
-- tried: rung 1
+- tag: hypothesis
+- source: none
+- method: none; inferred from the merged spec [tweaks/settings-menus-1](../tweaks/settings-menus-1.md), C7, [tweaks/settings-menus-2](../tweaks/settings-menus-2.md), C34, and [tweaks/settings-menus-3](../tweaks/settings-menus-3.md), C6, which says what a plugin of a collection of tweaks changes. That the unchanged game is as this claim says is the inference, and no page was opened for it
+- tried: rung 1: the documentation of the plugin, as the merged spec has it, says what the plugin changes and not what the unchanged game shows. rung 3: request menu-time-and-keys, which tries each such claim once, not run.
 - date: 2026-12-25
 - by: JorisJonkers-dev
-- confidence: medium
+- confidence: low
 - falsified-by: The key 1 opens the first entry of a computer in the unchanged game.
 
 ### C12
@@ -253,7 +253,7 @@ The small games of Fallout 3 and New Vegas that have a screen of their own: a lo
 - date: 2026-12-25
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: The measurement of request menu-layout-other-menus puts the part more than 5 percent of the height of the screen away from the place named here, or finds the parts in another order.
+- falsified-by: The measurement of request menu-layout-other-menus puts a part more than 5 percent of the height of the screen away from the place named here, finds the parts in another order, or finds that another clause of this claim (a frame, a colour, a mark, how a text is set, what is seen behind) does not hold; the request records each such clause by itself.
 
 **The games for money**
 
@@ -351,7 +351,7 @@ The small games of Fallout 3 and New Vegas that have a screen of their own: a lo
 - date: 2026-12-25
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: The measurement of request menu-layout-other-menus puts the part more than 5 percent of the height of the screen away from the place named here, or finds the parts in another order.
+- falsified-by: The measurement of request menu-layout-other-menus puts a part more than 5 percent of the height of the screen away from the place named here, finds the parts in another order, or finds that another clause of this claim (a frame, a colour, a mark, how a text is set, what is seen behind) does not hold; the request records each such clause by itself.
 
 ### C28
 

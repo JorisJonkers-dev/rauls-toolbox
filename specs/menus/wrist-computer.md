@@ -86,13 +86,13 @@ What the wrist computer of Fallout 3 and New Vegas shows: its three sections wit
 ### C6
 
 - claim: The unchanged game has no keys that lead to one section at once, and opens on the section used last; a collection of tweaks adds three function keys for the sections and a choice of the first page.
-- tag: documented
-- source: https://www.nexusmods.com/newvegas/mods/66347?tab=docs
-- method: the page was not opened here; taken from the merged spec [tweaks/settings-menus-1](../tweaks/settings-menus-1.md), C34, and [tweaks/settings-menus-3](../tweaks/settings-menus-3.md), C4
-- tried: rung 1
+- tag: hypothesis
+- source: none
+- method: none; inferred from the merged spec [tweaks/settings-menus-1](../tweaks/settings-menus-1.md), C34, and [tweaks/settings-menus-3](../tweaks/settings-menus-3.md), C4, which says what a plugin of a collection of tweaks changes. That the unchanged game is as this claim says is the inference, and no page was opened for it
+- tried: rung 1: the documentation of the plugin, as the merged spec has it, says what the plugin changes and not what the unchanged game shows. rung 3: request menu-time-and-keys, which tries each such claim once, not run.
 - date: 2026-12-25
 - by: JorisJonkers-dev
-- confidence: medium
+- confidence: low
 - falsified-by: The unchanged game opens the section of the things on a function key that the list of controls does not name.
 
 ### C7
@@ -105,7 +105,7 @@ What the wrist computer of Fallout 3 and New Vegas shows: its three sections wit
 - date: 2026-12-25
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: The measurement of request menu-layout-wrist-computer puts the part more than 5 percent of the height of the screen away from the place named here, or finds the parts in another order.
+- falsified-by: The measurement of request menu-layout-wrist-computer puts a part more than 5 percent of the height of the screen away from the place named here, finds the parts in another order, or finds that another clause of this claim (a frame, a colour, a mark, how a text is set, what is seen behind) does not hold; the request records each such clause by itself.
 
 ### C8
 
@@ -215,7 +215,7 @@ What the wrist computer of Fallout 3 and New Vegas shows: its three sections wit
 - date: 2026-12-25
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: The measurement of request menu-layout-wrist-computer puts the part more than 5 percent of the height of the screen away from the place named here, or finds the parts in another order.
+- falsified-by: The measurement of request menu-layout-wrist-computer puts a part more than 5 percent of the height of the screen away from the place named here, finds the parts in another order, or finds that another clause of this claim (a frame, a colour, a mark, how a text is set, what is seen behind) does not hold; the request records each such clause by itself.
 
 ### C17
 
@@ -227,7 +227,7 @@ What the wrist computer of Fallout 3 and New Vegas shows: its three sections wit
 - date: 2026-12-25
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: The measurement of request menu-layout-wrist-computer puts the part more than 5 percent of the height of the screen away from the place named here, or finds the parts in another order.
+- falsified-by: The measurement of request menu-layout-wrist-computer puts a part more than 5 percent of the height of the screen away from the place named here, finds the parts in another order, or finds that another clause of this claim (a frame, a colour, a mark, how a text is set, what is seen behind) does not hold; the request records each such clause by itself.
 
 **Things**
 
@@ -289,7 +289,7 @@ What the wrist computer of Fallout 3 and New Vegas shows: its three sections wit
 - date: 2026-12-25
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: The measurement of request menu-layout-wrist-computer puts the part more than 5 percent of the height of the screen away from the place named here, or finds the parts in another order.
+- falsified-by: The measurement of request menu-layout-wrist-computer puts a part more than 5 percent of the height of the screen away from the place named here, finds the parts in another order, or finds that another clause of this claim (a frame, a colour, a mark, how a text is set, what is seen behind) does not hold; the request records each such clause by itself.
 
 ### C23
 
@@ -301,7 +301,7 @@ What the wrist computer of Fallout 3 and New Vegas shows: its three sections wit
 - date: 2026-12-25
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: The measurement of request menu-layout-wrist-computer puts the part more than 5 percent of the height of the screen away from the place named here, or finds the parts in another order.
+- falsified-by: The measurement of request menu-layout-wrist-computer puts a part more than 5 percent of the height of the screen away from the place named here, finds the parts in another order, or finds that another clause of this claim (a frame, a colour, a mark, how a text is set, what is seen behind) does not hold; the request records each such clause by itself.
 
 **Maps, quests, notes and radio**
 
@@ -440,13 +440,13 @@ What the wrist computer of Fallout 3 and New Vegas shows: its three sections wit
 ### C35
 
 - claim: The clock on this section shows the time in one fixed form, and the date in the order month, day, year; the unchanged game offers no choice.
-- tag: documented
-- source: https://www.nexusmods.com/newvegas/mods/66347?tab=docs
-- method: the page was not opened here; taken from the merged spec [tweaks/settings-menus-1](../tweaks/settings-menus-1.md), C36, C37 and C40
-- tried: rung 1
+- tag: hypothesis
+- source: none
+- method: none; inferred from the merged spec [tweaks/settings-menus-1](../tweaks/settings-menus-1.md), C36, C37 and C40, which says what a plugin of a collection of tweaks changes. That the unchanged game is as this claim says is the inference, and no page was opened for it
+- tried: rung 1: the documentation of the plugin, as the merged spec has it, says what the plugin changes and not what the unchanged game shows. rung 3: request menu-time-and-keys, which tries each such claim once, not run.
 - date: 2026-12-25
 - by: JorisJonkers-dev
-- confidence: medium
+- confidence: low
 - falsified-by: The settings of the unchanged game have a choice for the form of the clock.
 
 ### C36
@@ -459,7 +459,7 @@ What the wrist computer of Fallout 3 and New Vegas shows: its three sections wit
 - date: 2026-12-25
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: The measurement of request menu-layout-wrist-computer puts the part more than 5 percent of the height of the screen away from the place named here, or finds the parts in another order.
+- falsified-by: The measurement of request menu-layout-wrist-computer puts a part more than 5 percent of the height of the screen away from the place named here, finds the parts in another order, or finds that another clause of this claim (a frame, a colour, a mark, how a text is set, what is seen behind) does not hold; the request records each such clause by itself.
 
 **Repair, and the parts of a weapon**
 
@@ -509,7 +509,7 @@ What the wrist computer of Fallout 3 and New Vegas shows: its three sections wit
 - date: 2026-12-25
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: The measurement of request menu-layout-wrist-computer puts the part more than 5 percent of the height of the screen away from the place named here, or finds the parts in another order.
+- falsified-by: The measurement of request menu-layout-wrist-computer puts a part more than 5 percent of the height of the screen away from the place named here, finds the parts in another order, or finds that another clause of this claim (a frame, a colour, a mark, how a text is set, what is seen behind) does not hold; the request records each such clause by itself.
 
 ### C41
 

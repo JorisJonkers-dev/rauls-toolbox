@@ -40,9 +40,10 @@ An unchanged New Vegas and an unchanged Fallout 3. Every file below the folder o
 | Name | Type | Unit | Meaning |
 | --- | --- | --- | --- |
 | game | enum | none | new-vegas, fallout-3 |
-| films | count | none | Files with a signature of the container |
-| loose | bool | none | The films are loose files, not in an archive |
-| folders | count | none | Different folders that hold films |
+| films | count | none | Files with a signature of the container, for each game |
+| folders | count | none | Different folders that hold films, for each game |
+| film | order | none | One row for each film from here on: its place in the list of films sorted by name |
+| loose | bool | none | This film is a loose file, not in an archive |
 | kind | enum | none | first, second |
 | revision | enum | none | The fourth letter, as its place in the alphabet |
 | width | int | pixels | Width of the picture |
@@ -65,6 +66,6 @@ The first kind in every film, one revision or two neighbouring ones, one sound t
 
 ## Proved wrong by
 
-A film of the second kind; a film with several sound tracks or none; a file whose table of frames does not end at its size.
+A film of the second kind; a film with several sound tracks or none; a film inside an archive, or films in several folders; a file whose table of frames does not end at its size.
 
 ## Result

@@ -62,13 +62,13 @@ The menus of Fallout 3 and New Vegas in which things change hands or are made: a
 ### C4
 
 - claim: The two sides choose their filters apart from each other in the unchanged game.
-- tag: documented
-- source: https://www.nexusmods.com/newvegas/mods/66347?tab=docs
-- method: the page was not opened here; taken from the merged spec [tweaks/settings-menus-2](../tweaks/settings-menus-2.md), C39
-- tried: rung 1
+- tag: hypothesis
+- source: none
+- method: none; inferred from the merged spec [tweaks/settings-menus-2](../tweaks/settings-menus-2.md), C39, which says what a plugin of a collection of tweaks changes. That the unchanged game is as this claim says is the inference, and no page was opened for it
+- tried: rung 1: the documentation of the plugin, as the merged spec has it, says what the plugin changes and not what the unchanged game shows. rung 3: request menu-time-and-keys, which tries each such claim once, not run.
 - date: 2026-12-25
 - by: JorisJonkers-dev
-- confidence: medium
+- confidence: low
 - falsified-by: Changing the filter at the left changes the one at the right in the unchanged game.
 
 ### C5
@@ -117,7 +117,7 @@ The menus of Fallout 3 and New Vegas in which things change hands or are made: a
 - date: 2026-12-25
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: The measurement of request menu-layout-other-menus puts the part more than 5 percent of the height of the screen away from the place named here, or finds the parts in another order.
+- falsified-by: The measurement of request menu-layout-other-menus puts a part more than 5 percent of the height of the screen away from the place named here, finds the parts in another order, or finds that another clause of this claim (a frame, a colour, a mark, how a text is set, what is seen behind) does not hold; the request records each such clause by itself.
 
 ### C9
 
@@ -143,7 +143,7 @@ The menus of Fallout 3 and New Vegas in which things change hands or are made: a
 - date: 2026-12-25
 - by: JorisJonkers-dev
 - confidence: medium
-- falsified-by: The filters of a container are missing in trade.
+- falsified-by: The top menu during a trade of the unchanged game is not 1053, trade shows one list only, or a key that the manual gives for a container does something else in trade.
 
 ### C11
 
@@ -184,13 +184,13 @@ The menus of Fallout 3 and New Vegas in which things change hands or are made: a
 ### C14
 
 - claim: When the sum is more than the merchant can pay, the unchanged game does not show the sum. The box for a number does not show the price of the number chosen.
-- tag: documented
-- source: https://www.nexusmods.com/newvegas/mods/66347?tab=docs
-- method: the page was not opened here; taken from the merged spec [tweaks/settings-menus-2](../tweaks/settings-menus-2.md), C46, and [tweaks/settings-menus-3](../tweaks/settings-menus-3.md), C2
-- tried: rung 1
+- tag: hypothesis
+- source: none
+- method: none; inferred from the merged spec [tweaks/settings-menus-2](../tweaks/settings-menus-2.md), C46, and [tweaks/settings-menus-3](../tweaks/settings-menus-3.md), C2, which says what a plugin of a collection of tweaks changes. That the unchanged game is as this claim says is the inference, and no page was opened for it
+- tried: rung 1: the documentation of the plugin, as the merged spec has it, says what the plugin changes and not what the unchanged game shows. rung 3: request menu-time-and-keys, which tries each such claim once, not run.
 - date: 2026-12-25
 - by: JorisJonkers-dev
-- confidence: medium
+- confidence: low
 - falsified-by: The box for a number of the unchanged game shows a price in trade.
 
 ### C15
@@ -203,7 +203,7 @@ The menus of Fallout 3 and New Vegas in which things change hands or are made: a
 - date: 2026-12-25
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: The measurement of request menu-layout-other-menus puts the part more than 5 percent of the height of the screen away from the place named here, or finds the parts in another order.
+- falsified-by: The measurement of request menu-layout-other-menus puts a part more than 5 percent of the height of the screen away from the place named here, finds the parts in another order, or finds that another clause of this claim (a frame, a colour, a mark, how a text is set, what is seen behind) does not hold; the request records each such clause by itself.
 
 **The box for a number**
 
@@ -229,7 +229,7 @@ The menus of Fallout 3 and New Vegas in which things change hands or are made: a
 - date: 2026-12-25
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: The measurement of request menu-layout-other-menus puts the part more than 5 percent of the height of the screen away from the place named here, or finds the parts in another order.
+- falsified-by: The measurement of request menu-layout-other-menus puts a part more than 5 percent of the height of the screen away from the place named here, finds the parts in another order, or finds that another clause of this claim (a frame, a colour, a mark, how a text is set, what is seen behind) does not hold; the request records each such clause by itself.
 
 **Repair by a merchant**
 
@@ -248,13 +248,13 @@ The menus of Fallout 3 and New Vegas in which things change hands or are made: a
 ### C19
 
 - claim: One entry of the menu repairs everything at once, and the unchanged game does not ask before it does.
-- tag: documented
-- source: https://www.nexusmods.com/newvegas/mods/66347?tab=docs
-- method: the page was not opened here; taken from the merged spec [tweaks/settings-menus-3](../tweaks/settings-menus-3.md), C35
-- tried: rung 1
+- tag: hypothesis
+- source: none
+- method: none; inferred from the merged spec [tweaks/settings-menus-3](../tweaks/settings-menus-3.md), C35, which says what a plugin of a collection of tweaks changes. That the unchanged game is as this claim says is the inference, and no page was opened for it
+- tried: rung 1: the documentation of the plugin, as the merged spec has it, says what the plugin changes and not what the unchanged game shows. rung 3: request menu-time-and-keys, which tries each such claim once, not run.
 - date: 2026-12-25
 - by: JorisJonkers-dev
-- confidence: medium
+- confidence: low
 - falsified-by: The unchanged game asks before everything is repaired.
 
 ### C20
@@ -267,7 +267,7 @@ The menus of Fallout 3 and New Vegas in which things change hands or are made: a
 - date: 2026-12-25
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: The measurement of request menu-layout-other-menus puts the part more than 5 percent of the height of the screen away from the place named here, or finds the parts in another order.
+- falsified-by: The measurement of request menu-layout-other-menus puts a part more than 5 percent of the height of the screen away from the place named here, finds the parts in another order, or finds that another clause of this claim (a frame, a colour, a mark, how a text is set, what is seen behind) does not hold; the request records each such clause by itself.
 
 **Recipes**
 

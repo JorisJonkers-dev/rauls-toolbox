@@ -38,13 +38,13 @@ The menus of Fallout 3 and New Vegas in which a character is made and grows: the
 ### C2
 
 - claim: The camera of the menu of the face stays where it is: it cannot be moved sideways or nearer.
-- tag: documented
-- source: https://www.nexusmods.com/newvegas/mods/66347?tab=docs
-- method: the page was not opened here; taken from the merged spec [tweaks/settings-menus-2](../tweaks/settings-menus-2.md), C29
-- tried: rung 1
+- tag: hypothesis
+- source: none
+- method: none; inferred from the merged spec [tweaks/settings-menus-2](../tweaks/settings-menus-2.md), C29, which says what a plugin of a collection of tweaks changes. That the unchanged game is as this claim says is the inference, and no page was opened for it
+- tried: rung 1: the documentation of the plugin, as the merged spec has it, says what the plugin changes and not what the unchanged game shows. rung 3: request menu-time-and-keys, which tries each such claim once, not run.
 - date: 2026-12-25
 - by: JorisJonkers-dev
-- confidence: medium
+- confidence: low
 - falsified-by: The right mouse button moves the camera of the menu of the face in the unchanged game.
 
 ### C3
@@ -62,13 +62,13 @@ The menus of Fallout 3 and New Vegas in which a character is made and grows: the
 ### C4
 
 - claim: The testing machine of New Vegas has one page for each of the seven attributes and a last page that shows all of them, on which they can still be changed.
-- tag: documented
-- source: https://www.nexusmods.com/newvegas/mods/66347?tab=docs
-- method: the page was not opened here; taken from the merged spec [tweaks/settings-menus-2](../tweaks/settings-menus-2.md), C16
-- tried: rung 1
+- tag: hypothesis
+- source: none
+- method: none; inferred from the merged spec [tweaks/settings-menus-2](../tweaks/settings-menus-2.md), C16, which says what a plugin of a collection of tweaks changes. That the unchanged game is as this claim says is the inference, and no page was opened for it
+- tried: rung 1: the documentation of the plugin, as the merged spec has it, says what the plugin changes and not what the unchanged game shows. rung 3: request menu-time-and-keys, which tries each such claim once, not run.
 - date: 2026-12-25
 - by: JorisJonkers-dev
-- confidence: medium
+- confidence: low
 - falsified-by: The machine of the unchanged New Vegas opens on the page that shows all attributes.
 
 ### C5
@@ -153,7 +153,7 @@ The menus of Fallout 3 and New Vegas in which a character is made and grows: the
 - date: 2026-12-25
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: The measurement of request menu-layout-other-menus puts the part more than 5 percent of the height of the screen away from the place named here, or finds the parts in another order.
+- falsified-by: The measurement of request menu-layout-other-menus puts a part more than 5 percent of the height of the screen away from the place named here, finds the parts in another order, or finds that another clause of this claim (a frame, a colour, a mark, how a text is set, what is seen behind) does not hold; the request records each such clause by itself.
 
 **Rising a level**
 
@@ -195,10 +195,10 @@ The menus of Fallout 3 and New Vegas in which a character is made and grows: the
 
 ### C15
 
-- claim: Rising a level is a menu with the number 1027 and two pages, the skills and then the perks. A script reads the page, how many points or perks there are to hand out, and how many were handed out.
+- claim: Rising a level is a menu with the number 1027. It has two pages, which a script reads as 0 for the skills and 1 for the perks, and a script reads how many points or perks there are to hand out and how many were handed out.
 - tag: documented
 - source: https://geckwiki.com/index.php?title=GetLevelUpMenuCurrentPage
-- method: read; page saved 2026-11-21; and the page GetLevelUpMenuPoints
+- method: read; page saved 2026-11-21; and the pages MenuMode, for the number, and GetLevelUpMenuPoints
 - tried: rung 1
 - date: 2026-12-25
 - by: JorisJonkers-dev
@@ -220,13 +220,13 @@ The menus of Fallout 3 and New Vegas in which a character is made and grows: the
 ### C17
 
 - claim: The page of the skills shows also when there are no points to hand out, and the page of the perks is left out at a level without a perk. The wheel does not change a skill.
-- tag: documented
-- source: https://www.nexusmods.com/newvegas/mods/66347?tab=docs
-- method: the page was not opened here; taken from the merged spec [tweaks/settings-menus-1](../tweaks/settings-menus-1.md), C9 and C43, and [tweaks/settings-menus-2](../tweaks/settings-menus-2.md), C26
-- tried: rung 1
+- tag: hypothesis
+- source: none
+- method: none; inferred from the merged spec [tweaks/settings-menus-1](../tweaks/settings-menus-1.md), C9 and C43, and [tweaks/settings-menus-2](../tweaks/settings-menus-2.md), C26, which says what a plugin of a collection of tweaks changes. That the unchanged game is as this claim says is the inference, and no page was opened for it
+- tried: rung 1: the documentation of the plugin, as the merged spec has it, says what the plugin changes and not what the unchanged game shows. rung 3: request menu-time-and-keys, which tries each such claim once, not run.
 - date: 2026-12-25
 - by: JorisJonkers-dev
-- confidence: medium
+- confidence: low
 - falsified-by: The wheel raises a skill in the menu of the unchanged game.
 
 ### C18
@@ -234,7 +234,7 @@ The menus of Fallout 3 and New Vegas in which a character is made and grows: the
 - claim: The row with the focus is lost when the arrow keys are used in this menu and in the menu of traits.
 - tag: documented
 - source: https://geckwiki.com/index.php?title=Engine_Bugs_(Fallout_New_Vegas)
-- method: the page was not opened here; taken from the merged spec [original-faults/engine-bugs-tweaks-menus](../original-faults/engine-bugs-tweaks-menus.md), C18
+- method: the merged spec read the page, which states what the original game does; it was not opened again here; taken from the merged spec [original-faults/engine-bugs-tweaks-menus](../original-faults/engine-bugs-tweaks-menus.md), C18
 - tried: rung 1
 - date: 2026-12-25
 - by: JorisJonkers-dev
@@ -263,7 +263,7 @@ The menus of Fallout 3 and New Vegas in which a character is made and grows: the
 - date: 2026-12-25
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: The measurement of request menu-layout-other-menus puts the part more than 5 percent of the height of the screen away from the place named here, or finds the parts in another order.
+- falsified-by: The measurement of request menu-layout-other-menus puts a part more than 5 percent of the height of the screen away from the place named here, finds the parts in another order, or finds that another clause of this claim (a frame, a colour, a mark, how a text is set, what is seen behind) does not hold; the request records each such clause by itself.
 
 ### C21
 

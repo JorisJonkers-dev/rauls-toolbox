@@ -76,12 +76,12 @@ What the screen shows on top of the world while the game is played in Fallout 3 
 - claim: A script can show and hide 17 parts of the display one by one: action points; health; the meter for radiation; the health of an enemy; the reminder of a quest; the name of the region or place; the middle of the crosshair; the meter for sneaking; messages; the facts of what is aimed at; subtitles; the hotkeys; the meter for experience; the meter for breath; the placing of an explosive; the sign for a crippled limb; and the meters of the mode with hunger, thirst and sleep.
 - tag: documented
 - source: https://geckwiki.com/index.php?title=GetHUDVisibilityFlags
-- method: read; page saved 2026-11-21; and the page GetHUDVisibilityOverride
+- method: read; page saved 2026-11-21; and the pages SetHUDVisibilityFlags and GetHUDVisibilityOverride
 - tried: rung 1
 - date: 2026-12-25
 - by: JorisJonkers-dev
 - confidence: medium
-- falsified-by: Hiding the ninth part by a script leaves the messages on the screen.
+- falsified-by: Hiding the ninth part by a script leaves the messages on the screen, or hiding one part hides another one with it.
 
 ### C6
 
@@ -93,7 +93,7 @@ What the screen shows on top of the world while the game is played in Fallout 3 
 - date: 2026-12-25
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: The measurement of request menu-layout-display-while-playing puts the part more than 5 percent of the height of the screen away from the place named here, or finds the parts in another order.
+- falsified-by: The measurement of request menu-layout-display-while-playing puts a part more than 5 percent of the height of the screen away from the place named here, finds the parts in another order, or finds that another clause of this claim (a frame, a colour, a mark, how a text is set, what is seen behind) does not hold; the request records each such clause by itself.
 
 ### C7
 
@@ -105,7 +105,7 @@ What the screen shows on top of the world while the game is played in Fallout 3 
 - date: 2026-12-25
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: The measurement of request menu-layout-display-while-playing puts the part more than 5 percent of the height of the screen away from the place named here, or finds the parts in another order.
+- falsified-by: The measurement of request menu-layout-display-while-playing puts a part more than 5 percent of the height of the screen away from the place named here, finds the parts in another order, or finds that another clause of this claim (a frame, a colour, a mark, how a text is set, what is seen behind) does not hold; the request records each such clause by itself.
 
 ### C8
 
@@ -167,7 +167,7 @@ What the screen shows on top of the world while the game is played in Fallout 3 
 - date: 2026-12-25
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: The measurement of request menu-layout-display-while-playing puts the part more than 5 percent of the height of the screen away from the place named here, or finds the parts in another order.
+- falsified-by: The measurement of request menu-layout-display-while-playing puts a part more than 5 percent of the height of the screen away from the place named here, finds the parts in another order, or finds that another clause of this claim (a frame, a colour, a mark, how a text is set, what is seen behind) does not hold; the request records each such clause by itself.
 
 **What can be used, and the crosshair**
 
@@ -205,7 +205,7 @@ What the screen shows on top of the world while the game is played in Fallout 3 
 - date: 2026-12-25
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: The measurement of request menu-layout-display-while-playing puts the part more than 5 percent of the height of the screen away from the place named here, or finds the parts in another order.
+- falsified-by: The measurement of request menu-layout-display-while-playing puts a part more than 5 percent of the height of the screen away from the place named here, finds the parts in another order, or finds that another clause of this claim (a frame, a colour, a mark, how a text is set, what is seen behind) does not hold; the request records each such clause by itself.
 
 ### C16
 
@@ -243,7 +243,7 @@ What the screen shows on top of the world while the game is played in Fallout 3 
 - date: 2026-12-25
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: The measurement of request menu-layout-display-while-playing puts the part more than 5 percent of the height of the screen away from the place named here, or finds the parts in another order.
+- falsified-by: The measurement of request menu-layout-display-while-playing puts a part more than 5 percent of the height of the screen away from the place named here, finds the parts in another order, or finds that another clause of this claim (a frame, a colour, a mark, how a text is set, what is seen behind) does not hold; the request records each such clause by itself.
 
 **Messages**
 
@@ -293,7 +293,7 @@ What the screen shows on top of the world while the game is played in Fallout 3 
 - date: 2026-12-25
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: The measurement of request menu-layout-display-while-playing puts the part more than 5 percent of the height of the screen away from the place named here, or finds the parts in another order.
+- falsified-by: The measurement of request menu-layout-display-while-playing puts a part more than 5 percent of the height of the screen away from the place named here, finds the parts in another order, or finds that another clause of this claim (a frame, a colour, a mark, how a text is set, what is seen behind) does not hold; the request records each such clause by itself.
 
 **Throwing**
 
@@ -349,7 +349,7 @@ What the screen shows on top of the world while the game is played in Fallout 3 
 
 ### C27
 
-- claim: There is no pointer in play. A script extension can switch one on for the display, so that the mouse moves the pointer and not the view; opening any menu switches it off.
+- claim: In play the mouse turns the view. A script extension can switch on a pointer for the display while playing, so that the mouse moves that pointer instead; opening any menu ends that mode, because a menu has the pointer of the menus.
 - tag: documented
 - source: https://geckwiki.com/index.php?title=ToggleHUDCursor
 - method: read; page saved 2026-11-21
@@ -357,7 +357,7 @@ What the screen shows on top of the world while the game is played in Fallout 3 
 - date: 2026-12-25
 - by: JorisJonkers-dev
 - confidence: medium
-- falsified-by: The pointer stays after a menu was opened and closed.
+- falsified-by: The pointer of the display is still there after a menu was opened and closed.
 
 **Targeting**
 
@@ -431,7 +431,7 @@ What the screen shows on top of the world while the game is played in Fallout 3 
 - date: 2026-12-25
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: The measurement of request menu-layout-display-while-playing puts the part more than 5 percent of the height of the screen away from the place named here, or finds the parts in another order.
+- falsified-by: The measurement of request menu-layout-display-while-playing puts a part more than 5 percent of the height of the screen away from the place named here, finds the parts in another order, or finds that another clause of this claim (a frame, a colour, a mark, how a text is set, what is seen behind) does not hold; the request records each such clause by itself.
 
 **The wheel for a companion**
 
@@ -469,7 +469,7 @@ What the screen shows on top of the world while the game is played in Fallout 3 
 - date: 2026-12-25
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: The measurement of request menu-layout-display-while-playing puts the part more than 5 percent of the height of the screen away from the place named here, or finds the parts in another order.
+- falsified-by: The measurement of request menu-layout-display-while-playing puts a part more than 5 percent of the height of the screen away from the place named here, finds the parts in another order, or finds that another clause of this claim (a frame, a colour, a mark, how a text is set, what is seen behind) does not hold; the request records each such clause by itself.
 
 ### C37
 

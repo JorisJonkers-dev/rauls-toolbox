@@ -81,30 +81,30 @@ What a loading screen of Fallout 3 and New Vegas shows, where its picture and it
 - date: 2026-12-25
 - by: JorisJonkers-dev
 - confidence: medium
-- falsified-by: With that switch off, the unchanged game never shows a loading screen that names another place than the one loaded.
+- falsified-by: With the switch on, the unchanged game shows a loading screen that names no place, or switching it changes nothing in which screens are shown over 20 loadings of one place.
 
 ### C6
 
 - claim: A loading screen shows a tip, and a wheel that turns while the game loads. Loading a saved game, a fast travel and a door all show one.
-- tag: documented
-- source: https://www.nexusmods.com/newvegas/mods/66347?tab=docs
-- method: the page was not opened here; taken from the merged spec [tweaks/settings-menus-1](../tweaks/settings-menus-1.md), C22, and [tweaks/settings-menus-3](../tweaks/settings-menus-3.md), C13
-- tried: rung 1
+- tag: hypothesis
+- source: none
+- method: none; inferred from the merged spec [tweaks/settings-menus-1](../tweaks/settings-menus-1.md), C22, and [tweaks/settings-menus-3](../tweaks/settings-menus-3.md), C13, which says what a plugin of a collection of tweaks changes. That the unchanged game is as this claim says is the inference, and no page was opened for it
+- tried: rung 1: the documentation of the plugin, as the merged spec has it, says what the plugin changes and not what the unchanged game shows. rung 3: request menu-time-and-keys, which tries each such claim once, not run.
 - date: 2026-12-25
 - by: JorisJonkers-dev
-- confidence: medium
+- confidence: low
 - falsified-by: A door between two cells of the unchanged game shows no loading screen at all.
 
 ### C7
 
 - claim: A loading screen goes as soon as loading is done, with a fade, and the game waits up to 3 seconds for that fade on the way to the first screen.
-- tag: documented
-- source: https://www.nexusmods.com/newvegas/mods/66347?tab=docs
-- method: the page was not opened here; taken from the merged spec [tweaks/settings-menus-1](../tweaks/settings-menus-1.md), C19, and [tweaks/settings-menus-3](../tweaks/settings-menus-3.md), C13
-- tried: rung 1
+- tag: hypothesis
+- source: none
+- method: none; inferred from the merged spec [tweaks/settings-menus-1](../tweaks/settings-menus-1.md), C19, and [tweaks/settings-menus-3](../tweaks/settings-menus-3.md), C13, which says what a plugin of a collection of tweaks changes. That the unchanged game is as this claim says is the inference, and no page was opened for it
+- tried: rung 1: the documentation of the plugin, as the merged spec has it, says what the plugin changes and not what the unchanged game shows. rung 3: request menu-time-and-keys, which tries each such claim once, not run.
 - date: 2026-12-25
 - by: JorisJonkers-dev
-- confidence: medium
+- confidence: low
 - falsified-by: The loading screen of the unchanged game stays until a key is pressed.
 
 ### C8
@@ -112,7 +112,7 @@ What a loading screen of Fallout 3 and New Vegas shows, where its picture and it
 - claim: While a loading screen shows, the console cannot be shown and Alt with F4 does not close the game.
 - tag: documented
 - source: https://geckwiki.com/index.php?title=Engine_Bugs_(Fallout_New_Vegas)
-- method: the page was not opened here; taken from the merged spec [original-faults/engine-bugs-tweaks-menus](../original-faults/engine-bugs-tweaks-menus.md), C30 and C38
+- method: the merged spec read the page, which states what the original game does; it was not opened again here; taken from the merged spec [original-faults/engine-bugs-tweaks-menus](../original-faults/engine-bugs-tweaks-menus.md), C30 and C38
 - tried: rung 1
 - date: 2026-12-25
 - by: JorisJonkers-dev
@@ -129,7 +129,7 @@ What a loading screen of Fallout 3 and New Vegas shows, where its picture and it
 - date: 2026-12-25
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: The measurement of request menu-layout-start-pause-settings puts the part more than 5 percent of the height of the screen away from the place named here, or finds the parts in another order.
+- falsified-by: The measurement of request menu-layout-start-pause-settings puts a part more than 5 percent of the height of the screen away from the place named here, finds the parts in another order, or finds that another clause of this claim (a frame, a colour, a mark, how a text is set, what is seen behind) does not hold; the request records each such clause by itself.
 
 ### C10
 
@@ -171,7 +171,7 @@ What a loading screen of Fallout 3 and New Vegas shows, where its picture and it
 
 ### C13
 
-- claim: A file of that format starts with three letters, BIK for the first kind and KB2 for the second, and a fourth letter for the revision. All numbers are little-endian. The first 44 bytes are: the signature, the size of the file without its first 8 bytes, the number of frames, the size of the largest frame, the number of frames once more, the width and the height of the picture, the two parts of the frame rate, flags, and the number of sound tracks. Then come, for each sound track, 4 bytes of which two are the number of channels, then 4 bytes for each with the sample rate and flags, then 4 bytes for each with its id.
+- claim: A file of that format starts with three letters, BIK for the first kind and KB2 for the second, and a fourth letter for the revision. All numbers are little-endian. The first 44 bytes are: the signature, the size of the file without its first 8 bytes, the number of frames, the size of the largest frame, the number of frames once more, the width and the height of the picture, the two parts of the frame rate, flags, and the number of sound tracks. Then come three tables with one entry of 4 bytes for each sound track, 12 bytes a track in all: first one that the page gives as two unknown bytes and two for the number of channels, then one with the sample rate and the flags of the track, then one with its id. The page names both the number of channels and a flag for stereo; a reader takes the flag and checks the number against it.
 - tag: documented
 - source: https://wiki.multimedia.cx/index.php/Bink_Container
 - method: read 2026-12-25
@@ -179,7 +179,7 @@ What a loading screen of Fallout 3 and New Vegas shows, where its picture and it
 - date: 2026-12-25
 - by: JorisJonkers-dev
 - confidence: medium
-- falsified-by: A file with the signature BIK whose two numbers at the bytes 20 to 27 are not the size of its picture.
+- falsified-by: A file with the signature BIK whose two numbers at the bytes 20 to 27 are not the size of its picture, or whose table of frames does not begin 44 bytes plus 12 for each sound track into the file.
 
 ### C14
 

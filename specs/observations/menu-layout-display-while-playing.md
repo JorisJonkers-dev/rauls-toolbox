@@ -48,6 +48,9 @@ The unchanged game, once New Vegas and once Fallout 3, in a window or on a scree
 | anchor | enum | none | The corner or edge of the screen that the part keeps its distance to when the shape of the picture changes, found at 4:3 and 16:9 |
 | ticks | count | none | Marks of a bar, where it has marks |
 | shown_when | enum | none | always, weapon drawn, sneaking, under water, radiation, enemy in sight, hurt |
+| colour_slot | enum | none | Which of the five colours of the interface the part follows when each is changed in turn |
+| claim | id | none | A hypothesis of the spec, as its file and number |
+| clause_holds | bool | none | For each clause of that claim that is not a place (a colour, a shape, when a part shows, what a setting does): whether it holds |
 | orders | count | none | Orders of the wheel |
 | order_place | order | none | Place of an order on the wheel, clockwise from the top |
 

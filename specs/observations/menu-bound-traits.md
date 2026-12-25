@@ -34,13 +34,13 @@ The program addresses a tile by the number in its id trait, sets the text of tex
 
 ## Inputs
 
-The unchanged New Vegas with xNVSE and the extension that has the documented functions for reading a trait by its path, and for Fallout 3 the same where such functions exist. For the menu in question: from request menu-folder-inventory the paths of all tiles with an id and of all numbered traits of the file's own. A script of the test reads every such trait once each frame into a table while a person does one thing at a time in the menu: opens it, moves the focus one entry, changes one value, leaves. Recorded is which trait changed after which act and to which kind of value. The content of a text is not recorded, only that it changed and how many letters it has. One file of results for each menu and game; the menus in the order of the groups of the design.
+The unchanged New Vegas with xNVSE and the extension that has the documented functions for reading a trait by its path, for Fallout 3 the same where such functions exist, and an installation of both games in one for the menus whose files differ from those of New Vegas by request menu-folder-inventory. For the menu in question: from request menu-folder-inventory the paths of all tiles with an id and of all numbered traits of the file's own. A script of the test reads every such trait once each frame into a table while a person does one thing at a time in the menu: opens it, moves the focus one entry, changes one value, leaves. Recorded is which trait changed after which act and to which kind of value. The content of a text is not recorded, only that it changed and how many letters it has. One file of results for each menu and game; the menus in the order of the groups of the design.
 
 ## Recorded values
 
 | Name | Type | Unit | Meaning |
 | --- | --- | --- | --- |
-| game | enum | none | new-vegas, fallout-3 |
+| game | enum | none | new-vegas, fallout-3, both-in-one |
 | menu_number | int | none | Number of the menu |
 | tile_id | int | none | The id of the tile |
 | tile_path_depth | count | none | How deep the tile lies below the menu |

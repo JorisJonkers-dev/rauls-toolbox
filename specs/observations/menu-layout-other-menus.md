@@ -51,6 +51,8 @@ The unchanged game, once New Vegas and once Fallout 3, in a window or on a scree
 | rows_shown | count | none | Rows or answers seen at once |
 | filters | count | none | Filters of a list |
 | world_seen | enum | none | hidden, darker, as in play |
+| claim | id | none | A hypothesis of one of the four specs, as its file and number |
+| clause_holds | bool | none | For each clause of that claim that is not a place, and for each claim on what an act does in these menus: whether it holds |
 
 ## Expected
 

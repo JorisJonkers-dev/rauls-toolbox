@@ -51,26 +51,26 @@ Places are shares of the screen: "the right third" is a share of its width, "the
 
 ### C3
 
-- claim: The first screen has one more entry, which ends the program, and choosing it asks a question first.
-- tag: documented
-- source: https://www.nexusmods.com/newvegas/mods/66347?tab=docs
-- method: the page was not opened here; taken from the merged spec [tweaks/settings-menus-2](../tweaks/settings-menus-2.md), C25
-- tried: rung 1
+- claim: The first screen has a seventh entry, the last, which ends the program, and choosing it asks a question first.
+- tag: hypothesis
+- source: none
+- method: none; inferred from the merged spec [tweaks/settings-menus-2](../tweaks/settings-menus-2.md), C25, which says what a plugin of a collection of tweaks changes. That the unchanged game is as this claim says is the inference, and no page was opened for it
+- tried: rung 1: the documentation of the plugin, as the merged spec has it, says what the plugin changes and not what the unchanged game shows. rung 3: request menu-time-and-keys, which tries each such claim once, not run.
 - date: 2026-12-25
 - by: JorisJonkers-dev
-- confidence: medium
+- confidence: low
 - falsified-by: Choosing the entry that ends the program closes the unchanged game without a question.
 
 ### C4
 
 - claim: Choosing to go on with the newest saved game asks a question first.
-- tag: documented
-- source: https://www.nexusmods.com/newvegas/mods/66347?tab=docs
-- method: the page was not opened here; taken from the merged spec [tweaks/settings-menus-1](../tweaks/settings-menus-1.md), C13
-- tried: rung 1
+- tag: hypothesis
+- source: none
+- method: none; inferred from the merged spec [tweaks/settings-menus-1](../tweaks/settings-menus-1.md), C13, which says what a plugin of a collection of tweaks changes. That the unchanged game is as this claim says is the inference, and no page was opened for it
+- tried: rung 1: the documentation of the plugin, as the merged spec has it, says what the plugin changes and not what the unchanged game shows. rung 3: request menu-time-and-keys, which tries each such claim once, not run.
 - date: 2026-12-25
 - by: JorisJonkers-dev
-- confidence: medium
+- confidence: low
 - falsified-by: The unchanged game loads at once.
 
 ### C5
@@ -88,13 +88,13 @@ Places are shares of the screen: "the right third" is a share of its width, "the
 ### C6
 
 - claim: A film plays behind or before the first screen while the game loads its data, and the name of the game fades in before the entries can be used.
-- tag: documented
-- source: https://www.nexusmods.com/newvegas/mods/66347?tab=docs
-- method: the page was not opened here; taken from the merged spec [tweaks/settings-menus-1](../tweaks/settings-menus-1.md), C15 and C19
-- tried: rung 1
+- tag: hypothesis
+- source: none
+- method: none; inferred from the merged spec [tweaks/settings-menus-1](../tweaks/settings-menus-1.md), C15 and C19, which says what a plugin of a collection of tweaks changes. That the unchanged game is as this claim says is the inference, and no page was opened for it
+- tried: rung 1: the documentation of the plugin, as the merged spec has it, says what the plugin changes and not what the unchanged game shows. rung 3: request menu-time-and-keys, which tries each such claim once, not run.
 - date: 2026-12-25
 - by: JorisJonkers-dev
-- confidence: medium
+- confidence: low
 - falsified-by: The entries of the unchanged game can be used from the first frame in which they are seen.
 
 ### C7
@@ -107,7 +107,7 @@ Places are shares of the screen: "the right third" is a share of its width, "the
 - date: 2026-12-25
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: The measurement of request menu-layout-start-pause-settings puts the part more than 5 percent of the height of the screen away from the place named here, or finds the parts in another order.
+- falsified-by: The measurement of request menu-layout-start-pause-settings puts a part more than 5 percent of the height of the screen away from the place named here, finds the parts in another order, or finds that another clause of this claim (a frame, a colour, a mark, how a text is set, what is seen behind) does not hold; the request records each such clause by itself.
 
 ### C8
 
@@ -131,7 +131,7 @@ Places are shares of the screen: "the right third" is a share of its width, "the
 - date: 2026-12-25
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: The number of different pictures behind the first screen is not the number of loading screen records with that mark.
+- falsified-by: A picture behind the first screen whose texture no loading screen record with that mark names, or a record with the mark whose picture never shows in ten minutes.
 
 ### C10
 
@@ -181,7 +181,7 @@ Places are shares of the screen: "the right third" is a share of its width, "the
 - date: 2026-12-25
 - by: JorisJonkers-dev
 - confidence: medium
-- falsified-by: The pause menu of the unchanged game has no entry that leads to a help page.
+- falsified-by: The function with the number for help opens no page of the pause in the unchanged game.
 
 ### C14
 
@@ -193,7 +193,7 @@ Places are shares of the screen: "the right third" is a share of its width, "the
 - date: 2026-12-25
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: The measurement of request menu-layout-start-pause-settings puts the part more than 5 percent of the height of the screen away from the place named here, or finds the parts in another order.
+- falsified-by: The measurement of request menu-layout-start-pause-settings puts a part more than 5 percent of the height of the screen away from the place named here, finds the parts in another order, or finds that another clause of this claim (a frame, a colour, a mark, how a text is set, what is seen behind) does not hold; the request records each such clause by itself.
 
 ### C15
 
@@ -212,7 +212,7 @@ Places are shares of the screen: "the right third" is a share of its width, "the
 - claim: A mod can add an entry to the pause menu; the mod configuration menu adds one, and choosing it opens a window with a list of mods.
 - tag: documented
 - source: https://www.nexusmods.com/newvegas/mods/42507?tab=files&file_id=105000
-- method: the page was not opened here; taken from the merged spec [mcm/menu-protocol](../mcm/menu-protocol.md), C8
+- method: the merged spec read the guide; it was not opened again here; taken from the merged spec [mcm/menu-protocol](../mcm/menu-protocol.md), C8
 - tried: rung 1
 - date: 2026-12-25
 - by: JorisJonkers-dev
@@ -224,7 +224,7 @@ Places are shares of the screen: "the right third" is a share of its width, "the
 - claim: In the unchanged game the Tab key does not go one step back in the first screen and the pause, and a change of the settings is lost when the menu is closed in another way than by its own entry for going back.
 - tag: documented
 - source: https://geckwiki.com/index.php?title=Engine_Bugs_(Fallout_New_Vegas)
-- method: the page was not opened here; taken from the merged spec [original-faults/engine-bugs-tweaks-menus](../original-faults/engine-bugs-tweaks-menus.md), C21, and [tweaks/settings-menus-1](../tweaks/settings-menus-1.md), C8
+- method: the merged spec read the page, which states what the original game does; it was not opened again here; taken from the merged spec [original-faults/engine-bugs-tweaks-menus](../original-faults/engine-bugs-tweaks-menus.md), C21, and [tweaks/settings-menus-1](../tweaks/settings-menus-1.md), C8
 - tried: rung 1
 - date: 2026-12-25
 - by: JorisJonkers-dev
@@ -262,7 +262,7 @@ Places are shares of the screen: "the right third" is a share of its width, "the
 - claim: The list of saved games shows one row for each save. A picture of the save is shown for the row under the pointer only. A save can be deleted from the list after a question. The game handles at most 1000 saves.
 - tag: documented
 - source: https://geckwiki.com/index.php?title=Engine_Bugs_(Fallout_New_Vegas)
-- method: the page was not opened here; taken from the merged spec [original-faults/engine-bugs-tweaks-menus](../original-faults/engine-bugs-tweaks-menus.md), C19, C20 and C29
+- method: the merged spec read the page, which states what the original game does; it was not opened again here; taken from the merged spec [original-faults/engine-bugs-tweaks-menus](../original-faults/engine-bugs-tweaks-menus.md), C19, C20 and C29
 - tried: rung 1
 - date: 2026-12-25
 - by: JorisJonkers-dev
@@ -279,7 +279,7 @@ Places are shares of the screen: "the right third" is a share of its width, "the
 - date: 2026-12-25
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: The measurement of request menu-layout-start-pause-settings puts the part more than 5 percent of the height of the screen away from the place named here, or finds the parts in another order.
+- falsified-by: The measurement of request menu-layout-start-pause-settings puts a part more than 5 percent of the height of the screen away from the place named here, finds the parts in another order, or finds that another clause of this claim (a frame, a colour, a mark, how a text is set, what is seen behind) does not hold; the request records each such clause by itself.
 
 ### C22
 
@@ -298,7 +298,7 @@ Places are shares of the screen: "the right third" is a share of its width, "the
 - claim: Loading a save that needs a plugin that is missing shows a box first, which does not say which plugins are missing. A quick load without any save does nothing and says nothing.
 - tag: documented
 - source: https://geckwiki.com/index.php?title=Engine_Bugs_(Fallout_New_Vegas)
-- method: the page was not opened here; taken from the merged spec [original-faults/engine-bugs-tweaks-menus](../original-faults/engine-bugs-tweaks-menus.md), C27 and C28
+- method: the merged spec read the page, which states what the original game does; it was not opened again here; taken from the merged spec [original-faults/engine-bugs-tweaks-menus](../original-faults/engine-bugs-tweaks-menus.md), C27 and C28
 - tried: rung 1
 - date: 2026-12-25
 - by: JorisJonkers-dev
@@ -341,7 +341,7 @@ Places are shares of the screen: "the right third" is a share of its width, "the
 - date: 2026-12-25
 - by: JorisJonkers-dev
 - confidence: medium
-- falsified-by: The page of the unchanged Fallout 3 has no difficulty.
+- falsified-by: The page of the unchanged Fallout 3 has no difficulty, or nothing on it can be switched on and off.
 
 ### C27
 
@@ -384,7 +384,7 @@ Places are shares of the screen: "the right third" is a share of its width, "the
 - claim: In the list of actions the key 2 cannot be given to an action, and Escape while a key is asked for does not take a key away.
 - tag: documented
 - source: https://geckwiki.com/index.php?title=Engine_Bugs_(Fallout_New_Vegas)
-- method: the page was not opened here; taken from the merged spec [original-faults/engine-bugs-tweaks-menus](../original-faults/engine-bugs-tweaks-menus.md), C25
+- method: the merged spec read the page, which states what the original game does; it was not opened again here; taken from the merged spec [original-faults/engine-bugs-tweaks-menus](../original-faults/engine-bugs-tweaks-menus.md), C25
 - tried: rung 1
 - date: 2026-12-25
 - by: JorisJonkers-dev
@@ -394,13 +394,13 @@ Places are shares of the screen: "the right third" is a share of its width, "the
 ### C31
 
 - claim: The page for display has no free sliders for red, green and blue of the colour of the display while playing; a plugin adds them.
-- tag: documented
-- source: https://www.nexusmods.com/newvegas/mods/66347?tab=docs
-- method: the page was not opened here; taken from the merged spec [tweaks/settings-menus-1](../tweaks/settings-menus-1.md), C29
-- tried: rung 1
+- tag: hypothesis
+- source: none
+- method: none; inferred from the merged spec [tweaks/settings-menus-1](../tweaks/settings-menus-1.md), C29, which says what a plugin of a collection of tweaks changes. That the unchanged game is as this claim says is the inference, and no page was opened for it
+- tried: rung 1: the documentation of the plugin, as the merged spec has it, says what the plugin changes and not what the unchanged game shows. rung 3: request menu-time-and-keys, which tries each such claim once, not run.
 - date: 2026-12-25
 - by: JorisJonkers-dev
-- confidence: medium
+- confidence: low
 - falsified-by: The unchanged game has three sliders for that colour.
 
 ### C32
@@ -425,7 +425,7 @@ Places are shares of the screen: "the right third" is a share of its width, "the
 - date: 2026-12-25
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: The measurement of request menu-layout-start-pause-settings puts the part more than 5 percent of the height of the screen away from the place named here, or finds the parts in another order.
+- falsified-by: The measurement of request menu-layout-start-pause-settings puts a part more than 5 percent of the height of the screen away from the place named here, finds the parts in another order, or finds that another clause of this claim (a frame, a colour, a mark, how a text is set, what is seen behind) does not hold; the request records each such clause by itself.
 
 ### C34
 
@@ -482,13 +482,13 @@ Places are shares of the screen: "the right third" is a share of its width, "the
 ### C38
 
 - claim: When a box opens, the game puts the pointer on its first button.
-- tag: documented
-- source: https://www.nexusmods.com/newvegas/mods/66347?tab=docs
-- method: the page was not opened here; taken from the merged spec [tweaks/settings-menus-1](../tweaks/settings-menus-1.md), C20
-- tried: rung 1
+- tag: hypothesis
+- source: none
+- method: none; inferred from the merged spec [tweaks/settings-menus-1](../tweaks/settings-menus-1.md), C20, which says what a plugin of a collection of tweaks changes. That the unchanged game is as this claim says is the inference, and no page was opened for it
+- tried: rung 1: the documentation of the plugin, as the merged spec has it, says what the plugin changes and not what the unchanged game shows. rung 3: request menu-time-and-keys, which tries each such claim once, not run.
 - date: 2026-12-25
 - by: JorisJonkers-dev
-- confidence: medium
+- confidence: low
 - falsified-by: The pointer stays where it was when a box opens in the unchanged game.
 
 ### C39
@@ -501,7 +501,7 @@ Places are shares of the screen: "the right third" is a share of its width, "the
 - date: 2026-12-25
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: The measurement of request menu-layout-start-pause-settings puts the part more than 5 percent of the height of the screen away from the place named here, or finds the parts in another order.
+- falsified-by: The measurement of request menu-layout-start-pause-settings puts a part more than 5 percent of the height of the screen away from the place named here, finds the parts in another order, or finds that another clause of this claim (a frame, a colour, a mark, how a text is set, what is seen behind) does not hold; the request records each such clause by itself.
 
 ### C40
 

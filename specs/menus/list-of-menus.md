@@ -34,7 +34,7 @@ A menu is named here by the name that the page MenuMode of the GECK wiki gives i
 
 ### C1
 
-- claim: The game is either in play or in menu mode. It is in menu mode whenever any menu is shown, and a script can ask for it in general, by a type or by the number of one menu.
+- claim: The game is either in play or in menu mode, and a script can ask for menu mode in general, by a type or by the number of one menu. The display while playing has a number as well; whether the general question counts it is not on the page, and request menu-time-and-keys records it.
 - tag: documented
 - source: https://geckwiki.com/index.php?title=MenuMode
 - method: read; page saved 2026-11-21
@@ -109,7 +109,7 @@ A menu is named here by the name that the page MenuMode of the GECK wiki gives i
 - claim: The first screen and the pause are one menu with the number 1013, from one file in the folder of options below the folder of menus.
 - tag: documented
 - source: https://www.nexusmods.com/newvegas/mods/42507?tab=files&file_id=105000
-- method: the page was not opened here; taken from the merged spec [mcm/menu-protocol](../mcm/menu-protocol.md), C9 to C11
+- method: the merged spec read the guide; it was not opened again here; taken from the merged spec [mcm/menu-protocol](../mcm/menu-protocol.md), C9 to C11
 - tried: rung 1
 - date: 2026-12-25
 - by: JorisJonkers-dev
@@ -150,7 +150,7 @@ A menu is named here by the name that the page MenuMode of the GECK wiki gives i
 - date: 2026-12-25
 - by: JorisJonkers-dev
 - confidence: medium
-- falsified-by: In the unchanged game the hour of the game goes on while the container menu is open. Request menu-time-and-keys measures it for each menu.
+- falsified-by: The function answers no for the container menu in the unchanged game without such a mod. Whether time in fact stands in each menu is a question of its own, which request menu-time-and-keys measures.
 
 ### C11
 

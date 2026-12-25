@@ -17,7 +17,7 @@ runs: 0
 reproduced-by: none
 ---
 
-# Observation: the size of the screen in the units of menu files
+# Observation: the size of the screen in the units of menu files, and two questions to the evaluator
 
 ## Question
 
@@ -33,7 +33,7 @@ The height is the same number at every size, and the width is that number times 
 
 ## Inputs
 
-The unchanged New Vegas with xNVSE and the extension that has the documented function for a value of the screen; Fallout 3 only if an extension with such a function exists for it. In the console, at the first screen: the function for each of its documented values. Repeated at five sizes of the picture: two of the shape 16:9, and one each of 4:3, 16:10 and 21:9.
+The unchanged New Vegas with xNVSE and the extension that has the documented function for a value of the screen; Fallout 3 only if an extension with such a function exists for it. In the console, at the first screen: the function for each of its documented values. Repeated at five sizes of the picture: two of the shape 16:9, and one each of 4:3, 16:10 and 21:9. Then, with the documented function that puts a piece of XML into an open menu, three made-up pieces, each written for this test and holding nothing of the game: one with two properties that each add 1 to the other, read after 1 frame and after 60; one with a property that is the result of a comparison that holds, read once; and one with an element that is shown only if its mouseover holds, looked at with the pointer on it and off it.
 
 ## Recorded values
 
@@ -44,13 +44,19 @@ The unchanged New Vegas with xNVSE and the extension that has the documented fun
 | ui_width | float | menu units | Width that the function reports for the interface |
 | ui_height | float | menu units | Height that the function reports for the interface |
 | converter | float | none | The value that converts between the two |
+| game_hangs | bool | none | The game hangs or closes on the piece with the circle |
+| circle_after_1 | float | none | Value of the first property of the circle after one frame |
+| circle_after_60 | float | none | The same after 60 frames |
+| comparison_true | float | none | What a comparison that holds reads as |
+| shown_under_pointer | bool | none | The element that asks for mouseover is seen with the pointer on it |
+| shown_without_pointer | bool | none | The same with the pointer off it |
 
 ## Expected
 
-The same height in all five rows; a width that is the height times the shape; a converter that is the real height by the height of the interface.
+The same height in all five rows; a width that is the height times the shape; a converter that is the real height by the height of the interface. No hang, the same value of the circle after 1 and after 60 frames, 2 for the comparison, and the element seen only under the pointer.
 
 ## Proved wrong by
 
-A height that changes with the size; a width that is the same for 4:3 and 16:9.
+A height that changes with the size; a width that is the same for 4:3 and 16:9. For the evaluator: a hang, a value that still grows, a comparison that reads as 1, or an element that stays hidden under the pointer.
 
 ## Result

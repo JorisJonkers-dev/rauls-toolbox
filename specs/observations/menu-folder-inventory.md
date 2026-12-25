@@ -57,13 +57,17 @@ The folders of menus of an unchanged New Vegas and an unchanged Fallout 3, read 
 | models_named | count | none | Menus that name a model |
 | sounds_named | count | none | Traits that name a sound |
 | not_well_formed | count | none | Files that a strict reader of XML refuses, with the kind of fault as enum |
+| tile_name | id | none | For each object element of each menu: its name, with the names of the elements it lies in. This list is the input of request menu-bound-traits and stays in the private store |
+| tile_id | int | none | The number in its id trait, when it has one |
+| tile_depth | count | none | How deep it lies below the menu |
+| tile_own_traits | count | none | Traits of the file's own that it has, with their names as id |
 
 ## Expected
 
-The same names in both games, all of them in the spec; zero unknown roles; zero files refused; the files of both games in one equal to those of New Vegas except for a few.
+The same names in both games; every name is an object, a trait, an operator or an include; zero files refused; the files of both games in one equal to those of New Vegas except for a few. A name that the spec does not have yet is a finding that the spec takes up, not a failure.
 
 ## Proved wrong by
 
-A name of an element with the role unknown; a file that a strict reader refuses; an entity or a form of `src` that the spec does not have; a menu above the limit.
+An element that is none of the four roles; a file that a strict reader refuses; a menu above the limit; a name that only one of the two games uses for a menu that both have; files of both games in one that are those of Fallout 3.
 
 ## Result

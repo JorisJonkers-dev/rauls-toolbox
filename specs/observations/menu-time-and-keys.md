@@ -34,7 +34,7 @@ The world stands still in every menu except the display while playing. Escape op
 
 ## Inputs
 
-The unchanged game, once New Vegas and once Fallout 3, with a keyboard and mouse and then with a controller. For each menu of the list in the spec: open it; note with the documented function for the number of the top menu which number it has; watch for 30 seconds whether something in the world behind it moves and whether the hour of the game advances (read before and after with the console); try Escape, Tab, Enter, the arrow keys, the letters W A S D, the wheel, both mouse buttons and each button of the controller, and note what each does as one of the enum values. For films: start the program, start a new game; press a key during each film.
+The unchanged game, once New Vegas and once Fallout 3, with a keyboard and mouse and then with a controller. For each menu of the list in the spec: open it; note with the documented function for the number of the top menu which number it has; watch for 30 seconds whether something in the world behind it moves and whether the hour of the game advances (read before and after with the console); try Escape, Tab, Enter, the arrow keys, the letters W A S D, the wheel, both mouse buttons and each button of the controller, and note what each does as one of the enum values. For films: start the program, start a new game; press a key during each film. Last, each hypothesis of the specs under specs/menus whose method says that it was inferred from what a plugin changes is tried once in the unchanged game, by doing what the claim names and noting whether the game does what it says.
 
 ## Recorded values
 
@@ -46,6 +46,10 @@ The unchanged game, once New Vegas and once Fallout 3, with a keyboard and mouse
 | opens_with | enum | none | The action that opens it, by the name of the action in the list of controls: its place in that list |
 | key_effect | enum | none | For each key tried: nothing, back, close, choose, focus up, down, left, right, page, scroll, other |
 | mouse_focus | bool | none | The pointer on an entry gives it the focus |
+| counts_as_menu_mode | bool | none | The documented function for menu mode in general answers yes while this menu is on top; asked also in play with only the display |
+| pause_query | bool | none | The documented function that asks whether a menu holds the game still answers yes for this menu |
+| claim | id | none | A hypothesis of a spec under specs/menus that was inferred from what a plugin changes, as its file and number |
+| claim_holds | bool | none | The unchanged game does what that claim says |
 | film_number | order | none | Which film of the session, in the order shown |
 | film_ends_on_key | bool | none | A key ends the film |
 | film_seconds | duration | seconds | Length of the film when no key is pressed |

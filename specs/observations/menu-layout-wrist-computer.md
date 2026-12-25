@@ -53,6 +53,11 @@ The unchanged game, once New Vegas and once Fallout 3, in a window or on a scree
 | figure_order | order | none | Place of a figure, from the left; the figure is named by the word of the spec |
 | focus_mark | enum | none | brighter, frame, fill, none |
 | prompts | count | none | Prompts for keys at the lower edge |
+| colour_slot | enum | none | Which of the five colours of the interface the screen of the device follows when each is changed in turn |
+| worn_mark | bool | none | A thing that is worn has a mark in its row |
+| piles_joined | bool | none | Several things of one kind are one row with their number |
+| claim | id | none | A hypothesis of the spec, as its file and number |
+| clause_holds | bool | none | For each clause of that claim that is not a place, and for each claim on what a key or an act does on these pages (a repair uses a thing up, the way to a target is drawn): whether it holds |
 
 ## Expected
 

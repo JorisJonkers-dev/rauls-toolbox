@@ -445,7 +445,7 @@ The tutorial says of itself that it is incomplete, and it points to the pages on
 
 ### C36
 
-- claim: A text that the program puts into a menu comes from a game setting of the plugins whose value is a text; the text of the box that asks for a number is one such setting.
+- claim: The text of the box that asks for a number comes from a game setting of the plugins whose value is a text.
 - tag: documented
 - source: https://geckwiki.com/index.php?title=ShowQuantityMenu
 - method: read; page saved 2026-11-21
@@ -484,7 +484,7 @@ The tutorial says of itself that it is incomplete, and it points to the pages on
 - claim: A menu file can name keys, so that a prompt shows the key that the player has bound; the names of the unchanged game do not cover the number keys, the function keys, the caps lock key, the tab key and the alt key.
 - tag: documented
 - source: https://geckwiki.com/index.php?title=Engine_Bugs_(Fallout_New_Vegas)
-- method: the page was not opened here; taken from the merged spec [original-faults/engine-bugs-tweaks-menus](../original-faults/engine-bugs-tweaks-menus.md), C36
+- method: the merged spec read the page, which states what the original game does; it was not opened again here; taken from the merged spec [original-faults/engine-bugs-tweaks-menus](../original-faults/engine-bugs-tweaks-menus.md), C36
 - tried: rung 1
 - date: 2026-12-25
 - by: JorisJonkers-dev
@@ -493,15 +493,27 @@ The tutorial says of itself that it is incomplete, and it points to the pages on
 
 ### C40
 
-- claim: A property that would depend on itself through other properties is worked out a fixed number of times and then keeps its value; the game does not hang.
+- claim: A property that depends on itself through other properties does not hang the game: it is worked out a limited number of times in a frame and then keeps its value until something else changes.
 - tag: hypothesis
 - source: none
 - method: none; a guess, needed because the evaluator of the engine must end
-- tried: rung 1: the tutorial does not say what a circle of properties does. rung 3: no request yet; a made-up menu file with two properties that copy each other, injected with the documented function, would show it.
+- tried: rung 1: the tutorial does not say what a circle of properties does. rung 3: request menu-screen-units, which puts a made-up piece with two properties that each add 1 to the other into a menu with the documented function and reads both after 1 and after 60 frames, not run.
 - date: 2026-12-25
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: The game hangs or closes on such a file.
+- falsified-by: The game hangs or closes on such a piece, or the two properties still grow from frame to frame.
+
+### C41
+
+- claim: What counts as true depends on where a value comes from: the result of a comparison is 2 (C22), a property that the program sets for yes, such as mouseover, is 1 (C13), and an operator that asks whether a value holds takes both as yes and 0 as no.
+- tag: hypothesis
+- source: none
+- method: none; a guess that makes both statements of the tutorial hold
+- tried: rung 1: the tutorial gives 2 for true and 1 for false in one place and has the program set 1 and 0 in another, and does not say how the two meet. rung 3: request menu-screen-units, which reads the result of a comparison and shows a made-up element only if mouseover holds, not run.
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: The made-up element of that request stays hidden under the pointer, or a comparison that holds reads as 1.
 
 ## Open questions
 

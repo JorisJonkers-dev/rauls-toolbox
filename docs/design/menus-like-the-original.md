@@ -27,8 +27,9 @@ page says how the engine gets there.
    the fonts, the loading screens with their texts, the music, the films, for New Vegas, for
    Fallout 3 and for both in one. Whatever a mod puts in their place is used the same way.
 3. **A stand-in is drawn only where a file is missing**: in a made-up world, in a test, for a menu
-   that the game does not have, and for a file that is refused. It has the same entries in the same
-   order at the same places, in the colour of the game, with free letters.
+   that the game does not have, and for a file that is refused or that the engine cannot fill yet
+   (P25). It has the same entries in the same order at the same places, in the colour of the game,
+   with free letters.
 4. **A menu has one logic and two faces**, the file and the stand-in. The logic says what is in the
    menu and what the player may do, and it is the same for both.
 5. **There is one tree of parts and one host**, as [engine-side.md](engine-side.md#menus) says. The
@@ -218,8 +219,10 @@ menu, and its result is a small data file of names and numbers for each game.
 A menu file without bindings can be drawn and cannot be filled. So the bindings of a menu are part
 of the work on that menu and not a later step, and those of the first screen, the pause and the
 settings come first (group M4). In the time between, a menu whose bindings are missing shows its
-stand-in, and the run log says which menus those are. That is a state of the work and not of the
-design: the count of menus with bindings is a number that the lab reports for each game.
+stand-in, and the run log says which menus those are, with the reason "not built yet" and not
+"file missing", so that the two cannot be mistaken for each other. P25 allows this for as long as
+the work lasts: the count of menus with bindings is a number that the lab reports for each game,
+and a release says which menus still show a stand-in.
 
 **Entities** are words of the program whose numbers are not published, except true and false. The
 evaluator keeps one as a name: "left", "the main colour". Only a script that reads such a value as
@@ -345,8 +348,9 @@ it with the setting, and it is no longer what a game starts with.
   that request `menu-folder-inventory` tests on both installations.
 - **Both games in one** (Tale of Two Wastelands) is played with the menu files that its
   installation has, which are those of New Vegas with what that project changed, so it takes the
-  bindings of New Vegas, and its stand-ins take the look of New Vegas. This is a hypothesis until
-  such an installation was read.
+  bindings of New Vegas, and its stand-ins take the look of New Vegas. This is a hypothesis:
+  requests `menu-folder-inventory` and `menu-bound-traits` read such an installation too, and a
+  menu whose ids differ there gets bindings of its own.
 - A made-up world names its look, and has that of New Vegas when it names none.
 - The setting `ui.look` (`auto`, `new-vegas`, `fallout-3`, `plain`) is for the player who wants the
   other one. It changes the stand-ins only: files look as they are written.
@@ -394,11 +398,12 @@ sequenceDiagram
 | Fonts | The font files that the settings file of the game lists by number (C31), read by `nvdata-font` | Three free fonts (#533): one with equal widths for computers and the wrist computer, one for the display, one for headings. Inter stays for every letter that those lack |
 | Sharp letters | `ui.letters = game` draws the pictures of the font. `sharp` draws the free font with the width of each letter taken from the game's font, so lines break at the same places. `sharp` is the default above a screen height of 1440 | Always sharp |
 
-A font of the game is an asset like a texture: `nvengine-assets` opens the file that wins, a converter
-hands the bytes to `nvdata-font`, and what draws gets the picture with all letters and the table that
-says where each one is. The layout of a font file is not published. Request `menu-font-file-layout`
-reads the player's own files as data. Until `nvdata-font` exists, a menu file is shown with the free fonts by the number of
-the font, and what does not fit its line is cut with a mark.
+A font of the game is an asset like a texture: `nvengine-assets` opens the file that wins, a
+converter hands the bytes to `nvdata-font`, and what draws gets the picture with all letters and the
+table that says where each one is. The layout of a font file is not published. Request
+`menu-font-file-layout` reads the player's own files as data. Until `nvdata-font` exists, a menu
+file is shown with the free fonts by the number of the font, and what does not fit its line is cut
+with a mark.
 
 ## Pictures, the first screen and loading screens
 
@@ -694,24 +699,23 @@ flowchart LR
   M2[M2 Reader of menu files] --> M3[M3 Tiles and values that follow]
   M3 --> M4[M4 The original files on the screen]
   M4 -- its first part --> M1[M1 Stand-ins of three screens]
+  M4 -- its first part --> M7[M7 Films of ours]
   M1 --> M6[M6 First screen, loading, credits]
-  M1 --> M7[M7 Films of ours]
   M7 --> M8[M8 Films of the game]
   M1 --> M9[M9 to M14: one group for each family of menus]
   M4 --> B[Their bindings, menu by menu]
   M9 --> B
-  M5[M5 Fonts of the game] --> M4
   M3 --> M15[M15 Menus of mods and scripts]
   M4 --> M15
-  O[Owner: the requests, the pages] -.-> M5 & M8 & B
+  O[Owner: the requests, the pages] -.-> M5[M5 Fonts of the game] & M8 & B
 ```
 
 **The order.** First the groups that bring the original menu files to the screen: M2 and M3, which
 are filed as one, and beside them the first part of M4, which draws an arrangement. Then the rest
 of M4: the first screen, the pause and the settings of both games from the player's files. The
 tests of all three are made-up menu files of the same kind, written by the testkit from what
-`menu-folder-inventory` counts. M1 gives the same three screens for where there are no files, and
-M7 starts beside them.
+`menu-folder-inventory` counts. M1 gives the same three screens for where there are no files. M1
+and M7 follow the first part of M4, and M5 waits only for its request.
 
 **What the owner can look at.** A picture of a menu that is drawn from files of the game is made
 from game data and never enters the repository, an issue or a pull request (rule 2 of
@@ -721,14 +725,14 @@ reports numbers for the real ones: tiles, bound parts, and parts without a tile.
 
 | # | Goal | Paths | Waits for | Size | Shows that it works | Needs |
 | --- | --- | --- | --- | --- | --- | --- |
-| M1 | The stand-ins of the pause, the settings and the first screen in the arrangement and the colours of both games, as pictures, for where there are no files. Parts: the two looks with their palettes and the roles of fonts; the three screens with their stand-ins, the pages of the original settings and ours sorted in | `engine/crates/nvengine-ui/src/look/`, `screens/`, `docs/features/engine-menus.md` | #499 for the folder of screens and the pause; the first part of M4; #533 for pictures and fonts, with fills and Inter until then | M | `--example menus -- --look new-vegas --pictures <folder>` writes six pictures. A test reads the place of every entry against the shares of the spec, one walks each menu with the directions alone, one counts the tint at the places | P |
+| M1 | The stand-ins of the pause, the settings and the first screen in the arrangement and the colours of both games, as pictures, for where there are no files. Parts: the two looks with their palettes and the roles of fonts; the three screens with their stand-ins, the pages of the original settings and ours sorted in | `engine/crates/nvengine-ui/src/look/`, `screens/`, `docs/features/engine-menus.md` | #499 for the folder of screens and the pause; the first part of M4; #533 for pictures and fonts, with fills and Inter until then | M | `--example menus -- --look new-vegas --pictures <folder>` writes six pictures. A test reads that every entry of the spec is there, in its order, inside the screen and clear of the others; one walks each menu with the directions alone; one counts the tint at the places. The shares of the screen are one table of data, guesses until request `menu-layout-start-pause-settings` is answered, and no test holds them fast before that | P |
 | M2 | A menu file as a document, written from [menu-files](../../specs/menus/menu-files.md): the reader, its limits and refusals, a writer of made-up files in `nvdata-testkit`, a fuzz target, and the count of request `menu-folder-inventory` as a tool of the lab that gives numbers and names of elements only, for the installations of both games | `crates/nvdata-menu/`, `crates/nvdata-testkit/src/menu/`, `crates/nvdev-lab/` | none | M | A made-up file is written and read back the same. Every refusal names its line. The seeds of the fuzz target run in the check | R |
 | M3 | The tile tree: traits, every operator and form of `src` of the spec, the last value wins, templates and rows, values of scripts, clicks, paths for scripts, an end for circles | `crates/nvsim-menu/`, `catalogue/nvengine/ui_menus/` | the document types of M2, as its first small pull request | L | One test for each claim C6 to C24 of the spec. A property test: every made-up file settles. The bench of the aim | R |
-| M4 | The original menu files on the screen. Parts, in this order: `Arrangement` and `Shown`, and drawing an arrangement with pictures of the player through `nvengine-assets`; the arrangement from tiles, tiles as buttons, the file of several pictures, the palette from the player's settings; bindings as data for each game; the first screen, the pause and the settings of New Vegas and of Fallout 3 bound; the fall back to a stand-in and the report | `engine/crates/nvengine-ui/src/arrange/`, `tiles/`, `engine/crates/nvengine-ui-bevy/src/`, `specs/menus/` | The first part: nothing. The others: M3; #499 for the screens; #539 for the game; requests `menu-folder-inventory` and `menu-bound-traits` for the three menus | L | A made-up first screen, pause and settings page, written by the testkit with the kinds of element that the real ones have, are drawn, filled and walked with a controller. A damaged one shows the stand-in and one line in the log. With the owner's files the lab gives numbers only, for each game: tiles, bound parts, parts without a tile | P |
+| M4 | The original menu files on the screen. Parts, in this order: `Arrangement` and `Shown`, and drawing an arrangement with pictures of the player through `nvengine-assets`; the arrangement from tiles, tiles as buttons, the file of several pictures, the palette from the player's settings; bindings as data for each game; the first screen, the pause and the settings of New Vegas and of Fallout 3 bound; the fall back to a stand-in and the report | `engine/crates/nvengine-ui/src/arrange/`, `tiles/`, `engine/crates/nvengine-ui-bevy/src/`, `specs/menus/` | The first part: nothing. The others: M3; #499 for the screens; #539 for the game; requests `menu-folder-inventory` and `menu-bound-traits` for the three menus | L | A made-up first screen, pause and settings page, written by the testkit with the kinds of element that the real ones have, are drawn, filled and walked with a controller. A damaged one shows the stand-in and one line in the log. With the owner's files the lab gives numbers only, for each game: tiles, bound parts, parts without a tile, and bound parts that lie outside the screen, have no size or cover each other, which must be none | P |
 | M5 | The fonts of the game | `specs/menus/`, `crates/nvdata-font/`, `engine/crates/nvengine-assets/src/convert/` | request `menu-font-file-layout`, on the owner's machine | M | A font made by the testkit is read and a line is measured. `sharp` breaks a text at the same places as `game` | R, then E |
 | M6 | The first screen with its pictures and music, the loading screen from the records and as a stand-in, the list of free pictures, the credits | `engine/crates/nvengine-ui/src/screens/`, `engine/crates/nvengine-ui/src/art/`, `engine/crates/nvengine-ui-bevy/assets/` (the list only) | M1; #533; #439 for the music | M | A test fails for a row without a file. A made-up world of two places shows a picture that fits each. The credits list every row | E, then P |
-| M7 | Films of ours: `FilmSource`, the player, a slide film, the film of the tests, on the screen and on a surface, with sound, ending it | `engine/crates/nvengine-video/`, `engine/crates/nvengine-render/` (the texture of a surface) | #439 for the sound; M1 for the screen | M | The film of coloured fields plays: a test compares the times of picture and sound, and that ending it frees the file | P |
-| M8 | Films of the game: the container from the public description, then the decoder by the way of P29 | `specs/menus/`, `crates/nvdata-bink/`, `ports/ledger/` | request `film-container-header`; the owner's word on P29; M7 | L | A film made by the testkit plays. With real files the lab gives the number of frames and seconds decoded, never a frame | R, then P |
+| M7 | Films of ours: `FilmSource`, the player, a slide film, the film of the tests, on the screen and on a surface, with sound, ending it | `engine/crates/nvengine-video/`, `engine/crates/nvengine-render/` (the texture of a surface) | #439 for the sound; the first part of M4 for the screen | M | The film of coloured fields plays: a test compares the times of picture and sound, and that ending it frees the file | P |
+| M8 | Films of the game: the container from the public description, then the decoder by the way of P29 | `specs/menus/`, `crates/nvdata-bink/`, `ports/ledger/` | request `film-container-header`; the owner's word on P29; M7 | L | Films made by the testkit, with every kind of block and both transforms of the sound that the decoder claims, decode to the pictures they were made from. With real files the lab compares a checksum of each decoded frame and of the sound with what the `ffmpeg` program of the owner gives for the same film (way E), and reports how many agree, never a frame | R, then P |
 | M9 | The display while playing: the bars, the compass, the line for what can be used, messages, the target | `engine/crates/nvengine-ui/src/screens/` (one file each, as for all of M9 to M14) | M1; the rows of #506 | L | As for each of M9 to M14: the plain text of every screen from rows made by hand; a walk with the directions alone; the stand-in in both looks as pictures | E |
 | M10 | The wrist computer with all pages, repair and weapon parts | as M9 | M1; the rows of things, quests and the map | L | as M9 | E |
 | M11 | Container, trade, the box for a number, repair by a merchant, recipes, the wheel for a companion | as M9 | M1; trade and recipes in the simulation | L | as M9 | E |
@@ -739,8 +743,8 @@ reports numbers for the real ones: tiles, bound parts, and parts without a tile.
 
 The bindings of a menu are the last part of its group in M9 to M14, after M4: request
 `menu-bound-traits` for that menu, the data file, and a test with a made-up file that has the same
-names. Of the 15 groups, 2 are `R` only, 8 end with `E` and 5 with `P`. M9 to M14 share no file, because every
-screen is one file.
+names. Of the 15 groups, 2 are `R` only, 8 end with `E` and 5 with `P`. M9 to M14 share no file,
+because every screen is one file.
 
 ## Open points
 
@@ -762,8 +766,8 @@ game, with a ruler on the screen or with a documented script function.
 | `menu-font-file-layout` | 2 | How a font file is built |
 | `film-container-header` | 2 | Which version, size, rate and sound the films have, and where they lie |
 | `menu-default-colours` | 2 | The five colours of the interface as shipped, in both games |
-| `menu-screen-units` | 3 | The size of the screen in the units of menu files, at three sizes of the window |
-| `menu-time-and-keys` | 3 | For each menu: whether time stands, which key and button opens and closes it, and what moves through it |
+| `menu-screen-units` | 3 | The size of the screen in the units of menu files, at five sizes of the picture; what a circle of traits does; what counts as true |
+| `menu-time-and-keys` | 3 | For each menu: whether time stands, which key and button opens and closes it, and what moves through it; and each claim that was inferred from what a plugin changes |
 | `menu-settings-options` | 3 | Every option of every page of the settings: its kind, the number of its values, its default |
 | `menu-layout-start-pause-settings` | 3 | The places on the first screen, the pause, the lists of saves, the settings, a box and a loading screen |
 | `menu-layout-display-while-playing` | 3 | The places of the display, of targeting and of the wheel for a companion |

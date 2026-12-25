@@ -53,6 +53,9 @@ The unchanged game, once New Vegas and once Fallout 3, in a window or on a scree
 | has_frame | bool | none | The part has a frame or a fill of its own |
 | focus_mark | enum | none | brighter, frame, fill, arrow, none |
 | rows_shown | count | none | Rows of a list that are seen at once |
+| claim | id | none | A hypothesis of the spec, as its file and number |
+| clause_holds | bool | none | For each clause of that claim that is not a place (a frame, a colour, a mark, how a text is set, what is seen behind, what a key does): whether it holds |
+| picture_in_marked | bool | none | The texture of a picture behind the first screen is named by a loading screen record with the mark for the first screen, by the name of the file |
 | picture_seconds | duration | seconds | How long a picture stays |
 | pictures_seen | count | none | Different pictures in three minutes |
 | fades | bool | none | A picture fades into the next |

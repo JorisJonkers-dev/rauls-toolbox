@@ -52,10 +52,10 @@ A new installation of the unchanged game with settings files that it has just wr
 
 ## Expected
 
-Four pages in each game; each option that the manuals name at some place; the three switches for saving on in New Vegas; five steps of difficulty.
+Four pages inside each game, and the program before the game as a fifth set of rows; each option that the manuals name at some place; the three switches for saving on in New Vegas; five steps of difficulty.
 
 ## Proved wrong by
 
-A fifth page; an option that the manuals name and that no page has; an option for the size of the picture inside the game.
+A fifth page inside the game; an option that the manuals name and that no page has; an option for the size of the picture inside the game.
 
 ## Result
