@@ -5,6 +5,7 @@ id = "bench.stability"
 title = "Run the stability test"
 origin = "ours"
 reach = "old programs"
+notes = "It goes with the old program: it drives the engine of this project, so the plan of the one program moves it to the lab."
 
 [[item]]
 id = "sweep"

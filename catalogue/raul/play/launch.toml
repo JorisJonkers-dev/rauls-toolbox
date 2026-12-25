@@ -4,13 +4,13 @@
 id = "play.launch"
 title = "Starting the game"
 origin = "ours"
-reach = "old programs"
 
 [[item]]
 id = "run_folder"
 title = "Start the game from its run folder, with its output in a log"
 status = "implemented"
-notes = "The game starts through the launcher in the run folder and its output is logged."
+reach = "old programs"
+notes = "The game starts through the launcher in the run folder and its output is logged. `raul play` starts the game and keeps none of its output."
 
 [[item]]
 id = "bad_exit"
@@ -31,27 +31,33 @@ status = "implemented"
 id = "stop"
 title = "Stop every running game, or the one you name"
 status = "implemented"
-notes = "Stop asks every run folder or the named one."
+reach = "old programs"
+notes = "Stop asks every run folder or the named one. Ctrl-C stops the game that `raul play` waits for; there is no command yet that stops a game from another terminal."
 
 [[item]]
 id = "ttw_settings"
 title = "Get the TTW game settings in place before the game starts"
 status = "implemented"
+reach = "old programs"
+notes = "`raul play` does not write them yet; `raul doctor` names those that are wrong for nv-rs."
 
 [[item]]
 id = "engine_target"
 title = "Tell an engine what Raul knows about its abilities"
 status = "implemented"
-notes = "The nv-rs target writes the engine's capabilities and vanilla writes none."
+reach = "old programs"
+notes = "The nv-rs target writes the engine's capabilities and vanilla writes none. No program gives Raul the list of what the engine can do, so nothing is written yet."
 
 [[item]]
 id = "real_game"
 title = "Play the game on the built-in engine"
 status = "implemented"
+reach = "old programs"
 gated = "needs the player's game data"
+notes = "`raul play` refuses `nvengine` and `nv-rs` for now, and says why."
 
 [[item]]
 id = "engine_adapter"
 title = "Start the game through an engine adapter, with no free-form program"
-status = "missing"
-notes = "raul play is not available yet in the raul program. The --viewer option of raul-legacy still takes a free-form program."
+status = "partial"
+notes = "`raul play` starts each engine through its adapter. `nvengine` and `nv-rs` start no game that way yet, and --engine-program still takes a program of your choice."

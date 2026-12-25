@@ -4,7 +4,6 @@
 id = "mods.collections"
 title = "Install Nexus collections"
 origin = "ours"
-reach = "old programs"
 
 [[item]]
 id = "read_link"
@@ -15,6 +14,8 @@ status = "implemented"
 id = "new_profile"
 title = "Put a collection on a new Profile named after it, when the Instance has none"
 status = "implemented"
+reach = "old programs"
+notes = "`raul modlist install` works on a Profile that is there; `raul profile create` makes one."
 
 [[item]]
 id = "ttw_refused"

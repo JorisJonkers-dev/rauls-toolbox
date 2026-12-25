@@ -10,6 +10,7 @@ id = "version_json"
 title = "Print the version as JSON"
 status = "implemented"
 reach = "old programs"
+notes = "`raul --version` prints one line."
 
 [[item]]
 id = "version_text"
@@ -44,4 +45,3 @@ notes = "The program is called raul in what nvmod prints."
 id = "support_bundle"
 title = "Make a support bundle that holds only the listed items and hides names on request"
 status = "implemented"
-reach = "old programs"

@@ -29,8 +29,6 @@ status = "implemented"
 id = "unmapped_drive"
 title = "Name an unmapped drive before anything is written"
 status = "implemented"
-reach = "old programs"
-notes = "`raul instance import-mo2` names the drive only after the import."
 
 [[item]]
 id = "from_window"
@@ -41,5 +39,5 @@ reach = "old programs"
 [[item]]
 id = "raul_job"
 title = "Import a Mod Organizer 2 instance from the raul command line"
-status = "partial"
-notes = "The import runs in nvmod-mo2 and the window service. The raul program has no import job yet."
+status = "implemented"
+notes = "`raul instance import-mo2` and `raul setup --mo2`."

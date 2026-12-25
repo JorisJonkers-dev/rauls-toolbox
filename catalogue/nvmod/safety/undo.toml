@@ -9,21 +9,18 @@ origin = "ours"
 id = "old_journal"
 title = "Undo a change that an older version recorded"
 status = "implemented"
-reach = "old programs"
 notes = "A journal in the old format is still rolled back."
 
 [[item]]
 id = "schema_rollback"
 title = "Undo a change to an Instance of an older version exactly"
 status = "implemented"
-reach = "old programs"
 notes = "rollback restores a schema 1 file byte for byte."
 
 [[item]]
 id = "sigterm_install"
 title = "Get everything back when an install is stopped from outside"
 status = "implemented"
-reach = "old programs"
 notes = "SIGTERM during an install rolls the step back."
 
 [[item]]

@@ -9,7 +9,6 @@ origin = "ours"
 id = "kept_rolls_back"
 title = "Undo a recent change also after old ones were cleaned up"
 status = "implemented"
-reach = "old programs"
 notes = "A change inside the window still rolls back byte for byte after a pass."
 
 [[item]]
@@ -28,7 +27,6 @@ notes = "The changes of a Profile that no longer exists are kept by their age al
 id = "removed_refused"
 title = "Learn in plain words that a change is too old to undo"
 status = "implemented"
-reach = "old programs"
 notes = "Rollback, restore and redo of a removed change are refused in plain words."
 
 [[item]]
@@ -82,26 +80,22 @@ notes = ".nvmod/retention.json sets how many changes and days are kept."
 id = "report_dry_run"
 title = "See the size of the trash and what a clean-up would remove"
 status = "implemented"
-reach = "old programs"
 notes = "nvmod trash reports the size and what a pass would remove, and changes nothing."
 
 [[item]]
 id = "clean"
 title = "Clean up the trash now"
 status = "implemented"
-reach = "old programs"
 notes = "nvmod trash clean runs the pass now."
 
 [[item]]
 id = "empty"
 title = "Empty the whole trash"
 status = "implemented"
-reach = "old programs"
 notes = "nvmod trash empty removes the whole trash and the changes that owned it."
 
 [[item]]
 id = "api_job"
 title = "Clean up the trash from another program"
 status = "implemented"
-reach = "old programs"
 notes = "The trash job reports the size, cleans and empties for a program that links nvmod."

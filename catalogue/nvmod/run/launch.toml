@@ -4,13 +4,12 @@
 id = "run.launch"
 title = "Starting the game and other programs"
 origin = "ours"
-reach = "old programs"
 
 [[item]]
 id = "dry_run_plan"
 title = "Preview how the game would start, and change nothing"
 status = "implemented"
-notes = "A dry run prints the plan and changes nothing. `raul verify` prints the plan as a part of its report."
+notes = "A dry run prints the plan and changes nothing. `raul verify` prints the plan as a part of its report too."
 
 [[item]]
 id = "proton"
@@ -22,7 +21,8 @@ notes = "On Linux the game runs through Proton with the prefix, app id and stage
 id = "nv_rs_native"
 title = "Play on nv-rs natively, with nothing copied"
 status = "implemented"
-notes = "On an nv-rs Instance the game runs natively and nothing is copied."
+reach = "old programs"
+notes = "On an nv-rs Instance the game runs natively and nothing is copied. `raul play` refuses nv-rs until its program speaks the contract of Raul."
 
 [[item]]
 id = "named_program"
@@ -38,13 +38,14 @@ status = "implemented"
 id = "instance_lock"
 title = "Refuse changes while a program runs, and go on after a crash"
 status = "implemented"
-reach = "this program"
 notes = "A live lock refuses every writing command; a dead one is taken over."
 
 [[item]]
 id = "detached_run_locks"
 title = "Keep the Instance locked until a program in the background ends"
 status = "implemented"
+reach = "old programs"
+notes = "`raul play` and `raul run` wait for the program and hold the Instance; they start none in the background."
 
 [[item]]
 id = "profile_placed_collected"

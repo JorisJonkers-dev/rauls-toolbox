@@ -4,7 +4,6 @@
 id = "update.engine"
 title = "Choose an engine channel"
 origin = "ours"
-reach = "old programs"
 
 [[item]]
 id = "stable"
@@ -19,8 +18,8 @@ status = "implemented"
 [[item]]
 id = "command"
 title = "List and set engine builds with raul-legacy engine"
-status = "partial"
-notes = "The engine command exists in raul-legacy. The raul program has no engine job yet (engine list, install and use are planned in PLAN 8.5)."
+status = "implemented"
+notes = "`raul engine status`, `channel`, `update`, `rollback` and `remove`."
 
 [[item]]
 id = "versions_page"

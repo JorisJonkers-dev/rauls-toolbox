@@ -4,7 +4,6 @@
 id = "detect.config"
 title = "The configuration file"
 origin = "ours"
-reach = "old programs"
 
 [[item]]
 id = "every_key"
@@ -31,7 +30,6 @@ status = "implemented"
 id = "newer_schema"
 title = "Refuse settings of a newer version, and leave them alone"
 status = "implemented"
-reach = "this program"
 notes = "A newer schema version is refused and the file is left alone."
 
 [[item]]
@@ -44,19 +42,23 @@ notes = "Keys this build does not know survive a set."
 id = "ttw_package_by_content"
 title = "Accept the TTW package by its content, not by its name"
 status = "implemented"
-reach = "this program"
 
 [[item]]
 id = "free_space"
 title = "See the free space of a folder"
 status = "implemented"
+notes = "`raul game space` shows it for the folder of an Instance and for its downloads."
 
 [[item]]
 id = "ttw_game_settings"
 title = "Give a TTW Profile its game settings, and leave a plain one at the defaults"
 status = "implemented"
+reach = "old programs"
+notes = "Nothing in `raul` writes these settings yet; `raul doctor` names those that are wrong for nv-rs."
 
 [[item]]
 id = "person_setting_kept"
 title = "Keep a game setting that you made yourself"
 status = "implemented"
+reach = "old programs"
+notes = "It is about the settings that Tale of Two Wastelands needs, which nothing in `raul` writes yet."

@@ -3,7 +3,6 @@
 id = "staging.asset_groups"
 title = "Asset groups and picks"
 origin = "ours"
-reach = "old programs"
 
 [[item]]
 id = "path_rules"
@@ -45,7 +44,8 @@ notes = "A pick that selects nothing and a picked mesh whose texture is won by a
 id = "picks_as_rules"
 title = "Share picks as rules that name a group and a mod, never a file"
 status = "implemented"
-notes = "Picks are shared as rules that name a group and a mod identity, never a file."
+reach = "old programs"
+notes = "Picks are shared as rules that name a group and a mod identity, never a file. The library reads and writes them; no command puts them into a Mod list yet."
 
 [[item]]
 id = "agrees_with_vfs"

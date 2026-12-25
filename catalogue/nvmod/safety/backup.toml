@@ -37,7 +37,7 @@ id = "automatic_snapshot"
 title = "Get a backup by itself when the last one is too old"
 status = "implemented"
 reach = "old programs"
-notes = "An automatic snapshot is taken when the last one is older than the interval."
+notes = "An automatic snapshot is taken when the last one is older than the interval. `raul` takes none by itself; `raul backup create` makes one."
 
 [[item]]
 id = "retention"

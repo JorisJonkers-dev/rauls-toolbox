@@ -4,7 +4,6 @@
 id = "mods.addons"
 title = "Add-ons for the mods you have"
 origin = "ours"
-reach = "old programs"
 
 [[item]]
 id = "list_complete"
@@ -42,6 +41,8 @@ status = "implemented"
 id = "check_never_stops_start"
 title = "Start the game also when the check of the add-ons fails"
 status = "implemented"
+reach = "old programs"
+notes = "`raul play` does not check the add-ons; `raul addons apply` does."
 
 [[item]]
 id = "added_by_setup"

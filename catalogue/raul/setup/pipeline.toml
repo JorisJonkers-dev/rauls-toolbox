@@ -4,7 +4,6 @@
 id = "setup.pipeline"
 title = "The setup pipeline"
 origin = "ours"
-reach = "old programs"
 
 [[item]]
 id = "fresh_order"
@@ -50,12 +49,15 @@ notes = "A stop request ends the run at the next step."
 [[item]]
 id = "rar_refused"
 title = "Refuse a RAR archive in plain words, and install nothing"
-status = "implemented"
+status = "n/a"
+reason = "RAR archives are read and installed since, so there is nothing to refuse"
 
 [[item]]
 id = "engine_capabilities"
 title = "Write down what the built-in engine can do, for the doctor"
 status = "implemented"
+reach = "old programs"
+notes = "No program gives Raul the list of what the engine can do, so nothing is written yet."
 
 [[item]]
 id = "cli_transcripts"

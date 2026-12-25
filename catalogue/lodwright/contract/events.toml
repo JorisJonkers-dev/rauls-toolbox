@@ -33,7 +33,7 @@ id = "library_progress_and_cancel"
 title = "Follow a run from another program, and cancel it"
 status = "implemented"
 reach = "old programs"
-notes = "The library reports each step and block through a Progress callback and stops at a cancel token."
+notes = "The library reports each step and block through a Progress callback and stops at a cancel token. `raul lod generate` is for a person: Ctrl-C stops it, and no other program can follow it."
 evidence = ["crates/lodwright-api/src/progress.rs"]
 
 [[item]]
@@ -41,7 +41,7 @@ id = "minutes_left"
 title = "See how many minutes are left"
 status = "implemented"
 reach = "old programs"
-notes = "Events carry seconds_left and minutes_left (rounded up) from the run's elapsed time and progress, once the run is 3 seconds and 2 percent in."
+notes = "Events carry seconds_left and minutes_left (rounded up) from the run's elapsed time and progress, once the run is 3 seconds and 2 percent in. `raul lod generate` shows how far the run is, without the time."
 evidence = ["crates/lodwright-api/src/progress.rs"]
 
 [[item]]

@@ -27,7 +27,6 @@ notes = "Applying twice gives the same order and changes nothing."
 id = "rollback"
 title = "Undo a sort"
 status = "implemented"
-reach = "old programs"
 
 [[item]]
 id = "minimal_mode"
@@ -79,7 +78,6 @@ notes = "A sort reports each stage of loot-rs with counts."
 id = "run_fixes_times"
 title = "Repair the file times before the game starts"
 status = "implemented"
-reach = "old programs"
 notes = "A run fixes plugin times that do not follow the load order."
 
 [[item]]
