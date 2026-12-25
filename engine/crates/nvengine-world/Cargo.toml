@@ -1,0 +1,24 @@
+[package]
+name = "nvengine-world"
+description = "What the plugins place in the world as entities: a placed reference at its place"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[package.metadata.raul]
+role = "adapter"
+
+[dependencies]
+bevy.workspace = true
+nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
+nvengine-mirror = { path = "../nvengine-mirror" }
+nvsim-world = { path = "../../../crates/nvsim-world" }
+
+[dev-dependencies]
+nvengine-loop = { path = "../nvengine-loop" }
+nvsim-core = { path = "../../../crates/nvsim-core" }
+
+[lints]
+workspace = true

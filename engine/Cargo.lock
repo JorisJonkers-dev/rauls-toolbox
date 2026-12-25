@@ -2894,6 +2894,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvengine-world"
+version = "0.0.0"
+dependencies = [
+ "bevy",
+ "nvdata-resolve",
+ "nvengine-loop",
+ "nvengine-mirror",
+ "nvsim-core",
+ "nvsim-world",
+]
+
+[[package]]
 name = "nvplay-conformance"
 version = "0.0.0"
 dependencies = [
