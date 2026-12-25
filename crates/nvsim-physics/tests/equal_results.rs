@@ -6,9 +6,17 @@
 //! queue runs it on Linux, macOS and Windows, on two kinds of processor.
 
 use std::fmt::Write as _;
+use std::sync::Arc;
 
 use nvbase_digest::Sha256;
+use nvdata_nif::model::Transform;
+use nvdata_nif::solid::{Form, Material, SolidBody, SolidModel, SolidShape};
+use nvdata_resolve::FormId;
 use nvdata_testkit::rng::Rng;
+use nvsim_physics::{
+    Body, CellKey, Contents, Motion, Rules, Shapes, Solids, SolidsCache, Thing, Wish, step_body,
+};
+use nvsim_testkit::id;
 use parry3d::bounding_volume::Aabb;
 use parry3d::math::{Pose, Rotation, Vector};
 use parry3d::partitioning::{Bvh, BvhBuildStrategy};
@@ -63,6 +71,17 @@ enum Kind {
     Corner,
 }
 
+/// The first digits of the hash of the ways of the walkers, one for each kind of shape that is all around them, and of one
+/// among all kinds.
+const WALKS: [(&str, &str); 6] = [
+    ("boxes", "5e37485d"),
+    ("balls", "a0a13338"),
+    ("capsules", "8b04ba50"),
+    ("hulls", "931dca33"),
+    ("meshes", "f492bc45"),
+    ("all", "9cbd9d50"),
+];
+
 /// A person: this wide around his middle, this far from there to the middle of the ball at each end, and kept this far
 /// from everything.
 const RADIUS: f32 = 18.0;
@@ -101,6 +120,30 @@ fn ten_thousand_questions_have_one_hash_on_every_system() {
 #[test]
 fn the_switch_for_equal_results_is_on() {
     assert_eq!(align_of::<Rotation>(), align_of::<f32>());
+}
+
+/// What the crate makes of the shapes of a model, and where bodies come among them: over a hilly floor of triangles, with
+/// things on it whose models are made of any shapes, in the middle of the world and at its end.
+#[test]
+fn a_walk_among_shapes_has_one_hash_on_every_system() {
+    let mut told = Vec::new();
+    for (kind, _) in WALKS {
+        let mut asker = Asker::new(514);
+        let mut answers = Answers::default();
+        for grid in [[0, 0], [31, -32]] {
+            asker.walk(kind, grid, &mut answers);
+        }
+        // They stand and fly often enough for both to count.
+        let Answers {
+            some, none, odd, ..
+        } = answers;
+        assert!(
+            some > 1000 && none > 1000 && odd == 0,
+            "{kind}: {some} {none} {odd}"
+        );
+        told.push((kind, Sha256::of(&answers.bytes).to_hex()[..8].to_owned()));
+    }
+    assert_eq!(told, WALKS.map(|(kind, hash)| (kind, hash.to_owned())));
 }
 
 /// The answers to one kind of question.
@@ -435,6 +478,180 @@ impl Asker {
     }
 }
 
+/// Walks among the shapes of models.
+impl Asker {
+    /// A shape of one kind, with sizes that are all in the world of a house.
+    fn form(&mut self, kind: &str) -> Form {
+        let mut point = |most: f32| self.vector(most).to_array();
+        let shell = 0.375;
+        match kind {
+            "boxes" => {
+                let half = point(40.0).map(f32::abs);
+                Form::Box { half, shell }
+            }
+            "balls" => {
+                let radius = 1.0 + point(40.0)[0].abs();
+                Form::Ball { radius }
+            }
+            "capsules" => {
+                let (ends, radius) = ([point(80.0), point(80.0)], point(20.0)[0].abs());
+                Form::Capsule { ends, radius }
+            }
+            "hulls" => {
+                let points = (0..20).map(|_| point(60.0)).collect();
+                Form::Hull { points, shell }
+            }
+            "meshes" => {
+                let points = (0..30).map(|_| point(90.0)).collect();
+                let triangles = (0..10).map(|first| [first * 3, first * 3 + 1, first * 3 + 2]);
+                let triangles = triangles.collect();
+                #[rustfmt::skip]
+                let mesh = Form::Mesh { points, triangles, shell };
+                mesh
+            }
+            _ => {
+                let kind = WALKS[self.rng.below(5) as usize].0;
+                self.form(kind)
+            }
+        }
+    }
+
+    /// A model with two shapes, each in a place of its own.
+    fn two(&mut self, forms: [Form; 2]) -> Arc<Shapes> {
+        let shapes = forms.map(|form| {
+            let turn = parry3d::math::Matrix::from_quat(self.turn()).transpose();
+            let place = Transform {
+                rotation: [turn.x_axis, turn.y_axis, turn.z_axis].map(|row| row.to_array()),
+                translation: self.vector(20.0).to_array(),
+                scale: 1.0 + self.number(0.5),
+            };
+            shape(place, form)
+        });
+        model(shapes.into())
+    }
+
+    /// Eight bodies that go to and fro in a cell, and every place to which each comes.
+    fn walk(&mut self, kind: &str, grid: [i32; 2], answers: &mut Answers) {
+        const SPACE: FormId = FormId::MAX;
+        let key = CellKey {
+            space: SPACE,
+            grid: Some(grid),
+        };
+        #[allow(clippy::cast_precision_loss, reason = "a world is small enough")]
+        let corner = grid.map(|number| number as f32 * 4096.0);
+        let thing = |local: u32, at: [f32; 3], turn: [f32; 4], shapes: &Arc<Shapes>| Thing {
+            id: id(0, local),
+            at,
+            turn,
+            low: [0.0; 3],
+            high: [0.0; 3],
+            shapes: Some(Arc::clone(shapes)),
+        };
+        // The floor is a sheet of triangles, without a back.
+        let ground = hills();
+        let height = |x: f32, y: f32| {
+            let near = |point: &&Vector| (point.x - x).abs().max((point.y - y).abs()) <= 64.0;
+            ground.vertices().iter().find(near).unwrap().z
+        };
+        let triangles = ground.indices().iter();
+        let triangles =
+            triangles.map(|triangle| triangle.map(|corner| u16::try_from(corner).unwrap()));
+        let floor = model(vec![shape(
+            Transform::default(),
+            Form::Mesh {
+                points: ground.vertices().iter().map(Vector::to_array).collect(),
+                triangles: triangles.collect(),
+                shell: 0.0,
+            },
+        )]);
+        let mut things = vec![thing(
+            1,
+            [corner[0], corner[1], 0.0],
+            [0.0, 0.0, 0.0, 1.0],
+            &floor,
+        )];
+        let models: Vec<_> = (0..12)
+            .map(|_| {
+                let forms = [self.form(kind), self.form(kind)];
+                self.two(forms)
+            })
+            .collect();
+        // In the middle 800 by 800 units of the cell.
+        for (local, model) in (2..200).zip(models.iter().cycle()) {
+            let [x, y] = [(); 2].map(|()| 2048.0 + self.number(500.0));
+            let height = height(x, y) + self.number(100.0).abs();
+            let turn = self.turn().to_array();
+            things.push(thing(
+                local,
+                [corner[0] + x, corner[1] + y, height],
+                turn,
+                model,
+            ));
+        }
+        let things = things.into();
+        let contents = Contents { land: None, things };
+        let cache = SolidsCache::new();
+        cache.warm(Arc::new(Solids::of(key, contents.clone())));
+        for _ in 0..8 {
+            let [x, y] = [(); 2].map(|()| 2048.0 + self.number(400.0));
+            let mut body = Body {
+                at: [corner[0] + x, corner[1] + y, height(x, y) + 400.0],
+                motion: Motion::default(),
+            };
+            let mut wish = Wish::default();
+            for tick in 0..300 {
+                if tick % 30 == 0 {
+                    let home = [0, 1].map(|axis| (corner[axis] + 2048.0 - body.at[axis]) / 500.0);
+                    wish.walk = home.map(|home| home + self.number(1.0));
+                }
+                wish.jump = self.rng.below(100) == 0;
+                let near = CellKey::at(SPACE, false, body.at).unwrap();
+                let solids = cache.around(near, |cell| {
+                    if cell == key {
+                        contents.clone()
+                    } else {
+                        Contents::default()
+                    }
+                });
+                body = step_body(body, wish, &Rules::default(), 1.0 / 60.0, &solids);
+                let Body { at, motion } = body;
+                // The lowest place of the floor is at zero.
+                assert!(at[2] > -1.0, "{kind}: {body:?} is under the floor");
+                let numbers = [at, motion.speed].concat();
+                if motion.on_ground {
+                    answers.hit(&numbers, &[]);
+                } else {
+                    answers.miss();
+                    answers.words(numbers.iter().map(|number| number.to_bits()));
+                }
+            }
+        }
+    }
+}
+
+fn shape(place: Transform, form: Form) -> SolidShape {
+    SolidShape {
+        place,
+        material: Material::default(),
+        filter: None,
+        form,
+    }
+}
+
+/// What the crate makes of a model with these shapes.
+fn model(shapes: Vec<SolidShape>) -> Arc<Shapes> {
+    let body = SolidBody {
+        shapes,
+        ..SolidBody::default()
+    };
+    let shapes = Shapes::of(&SolidModel {
+        bodies: vec![body],
+        left_out: Vec::new(),
+    });
+    assert_eq!(shapes.left_out(), []);
+    Arc::new(shapes)
+}
+
 /// The questions that are asked in more than one place.
 impl Answers {
     /// What a shape meets first on its way, when it is to keep some distance.
@@ -511,12 +728,23 @@ impl Answers {
 /// The ground of a cell: 33 by 33 points that are 128 apart, with hills in steps of 8.
 fn land(rng: &mut Rng) -> TriMesh {
     let mut height = 0.0;
-    let mut points = Vec::new();
-    for number in 0..33 * 33_u16 {
+    sheet(|_, _| {
         height += (f32::from(u8::try_from(rng.below(17)).unwrap()) - 8.0) * 8.0;
-        let [x, y] = [number % 33, number / 33].map(|side| f32::from(side) * 128.0);
-        points.push(Vector::new(x, y, height));
-    }
+        height
+    })
+}
+
+/// Hills on which one can walk, but not everywhere.
+fn hills() -> TriMesh {
+    sheet(|x, y| f32::from((x * 7 + y * 3) % 11 + (y * 5) % 7) * 8.0)
+}
+
+fn sheet(mut height: impl FnMut(u16, u16) -> f32) -> TriMesh {
+    let points = (0..33 * 33_u16).map(|number| {
+        let [x, y] = [number % 33, number / 33];
+        Vector::new(f32::from(x) * 128.0, f32::from(y) * 128.0, height(x, y))
+    });
+    let points = points.collect();
     let squares = (0..32).flat_map(|y| (0..32).map(move |x| y * 33 + x));
     let triangles =
         squares.flat_map(|west| [[west, west + 1, west + 34], [west, west + 34, west + 33]]);
