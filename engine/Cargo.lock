@@ -3676,7 +3676,10 @@ name = "nvengine-actors"
 version = "0.0.0"
 dependencies = [
  "bevy",
+ "nvdata-nif",
  "nvdata-resolve",
+ "nvdata-testkit",
+ "nvengine-assets",
  "nvengine-input",
  "nvengine-loop",
  "nvengine-mirror",
@@ -3688,6 +3691,7 @@ dependencies = [
  "nvsim-game",
  "nvsim-testkit",
  "nvsim-world",
+ "tracing",
 ]
 
 [[package]]

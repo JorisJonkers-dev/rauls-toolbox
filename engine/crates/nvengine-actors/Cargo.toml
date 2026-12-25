@@ -13,6 +13,7 @@ role = "adapter"
 [dependencies]
 bevy.workspace = true
 nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
+nvengine-assets = { path = "../nvengine-assets" }
 nvengine-input = { path = "../nvengine-input" }
 nvengine-loop = { path = "../nvengine-loop" }
 nvengine-mirror = { path = "../nvengine-mirror" }
@@ -22,8 +23,11 @@ nvengine-world = { path = "../nvengine-world" }
 nvsim-actors = { path = "../../../crates/nvsim-actors" }
 nvsim-core = { path = "../../../crates/nvsim-core" }
 nvsim-game = { path = "../../../crates/nvsim-game" }
+tracing.workspace = true
 
 [dev-dependencies]
+nvdata-nif = { path = "../../../crates/nvdata-nif" }
+nvdata-testkit = { path = "../../../crates/nvdata-testkit" }
 nvsim-testkit = { path = "../../../crates/nvsim-testkit" }
 nvsim-world = { path = "../../../crates/nvsim-world" }
 

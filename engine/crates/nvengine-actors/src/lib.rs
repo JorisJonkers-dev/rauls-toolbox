@@ -39,7 +39,7 @@ use nvsim_actors::rows::person::PersonRow;
 pub use figure::{Figure, FigureShapes, Shape};
 pub use own::{Me, OwnBody, WishCommand, Wishes};
 pub use person::{LooksUp, Person, PersonMirror, PlayedBy};
-pub use pose::{Does, Moving, PosePlugin, Way};
+pub use pose::{Does, FilesOfPeople, MoveFiles, Moving, PersonFiles, PosePlugin, Way};
 pub use settings::{FIELD_OF_VIEW, HEIGHT_OF_EYES, INVERTED, MOUSE_SPEED, STICK_SPEED};
 pub use wish::Wish;
 

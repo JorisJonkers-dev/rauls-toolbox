@@ -26,6 +26,7 @@ use bevy::math::{Quat, Vec2, Vec3};
 use bevy::time::TimeUpdateStrategy;
 use bevy::transform::components::Transform;
 use nvdata_resolve::FormId;
+use nvengine_assets::AssetPlugins;
 use nvengine_input::{Controls, InputContext, InputPlugins};
 use nvengine_loop::{Deltas, Frame, LoopPlugins, RunningGame, Stage};
 use nvengine_mirror::{MirrorIndices, MirrorPlugins};
@@ -125,7 +126,7 @@ fn hand_in(
 /// The engine as far as this crate needs it, without a game.
 pub fn app() -> App {
     let mut app = App::new();
-    app.add_plugins((LoopPlugins, InputPlugins, MirrorPlugins))
+    app.add_plugins((LoopPlugins, InputPlugins, MirrorPlugins, AssetPlugins))
         .add_plugins((WorldPlugins, RenderPlugins, ActorPlugins))
         .init_resource::<Next>()
         .add_systems(Update, hand_in.after(Stage::Step).before(Stage::Mirror));
