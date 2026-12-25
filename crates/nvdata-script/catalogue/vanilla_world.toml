@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Functions of the game itself that ask and change what is placed in the world.
+#
+# The page of none of them is in the archive (docs/source-archive.md). The `source` of a row is the page of the twin of
+# the function that an extender adds, which says what the two have in common. `Enable` and `Disable` have no body: the
+# simulation does not know yet that a reference can be disabled.
+
+origin = "vanilla"
+
+[[function]]
+name = "GetDistance"
+returns = "float"
+source = "https://geckwiki.com/index.php?title=GetDistance3D"
+summary = "Called on a reference. Returns how far it is from another one, in the units of the game."
+params = [
+    { name = "reference", type = "form" },
+]
+needs = ["world"]
+effect = "reads"
+built = true
+
+[[function]]
+name = "Enable"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=EnableAlt"
+summary = "Called on a reference that is disabled. It is in the world again, and an actor acts again. With 0 it appears at once. One with an enable parent cannot be enabled."
+params = [
+    { name = "fadeIn", type = "int", optional = true },
+]
+needs = ["world"]
+effect = "writes"
+
+[[function]]
+name = "Disable"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=DisableAlt"
+summary = "Called on a reference. It is not drawn any more, and an actor does nothing; its script runs on. With 1 it fades away. One with an enable parent cannot be disabled."
+params = [
+    { name = "fadeOut", type = "int", optional = true },
+]
+needs = ["world"]
+effect = "writes"

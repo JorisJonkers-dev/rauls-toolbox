@@ -80,9 +80,9 @@ A body reaches the outside only through its `BodyCtx`. Its row says in `needs` w
 | Capability | A body can | The bridge |
 | --- | --- | --- |
 | `log` | Write a line for the developer. Every body has it, whether its row names it or not. | Comes with the program that runs scripts |
-| `ui` | Show a message | `EventUi` writes a `ScriptEvent` into the event log |
+| `ui` | Show a message to some of the players | `EventUi` writes a `ScriptEvent` into the event log |
 | `sound` | Play a sound that ends by itself | `EventSound` does the same |
-| `world` | Put a reference somewhere | In `nvsim-game`. It calls the function of `nvsim-world` that a command calls, and that function says what happened. |
+| `world` | Put a reference somewhere, and ask for the way from one reference to another | In `nvsim-game`. It calls the function of `nvsim-world` that a command calls, and that function says what happened. |
 | `inventory` | Ask how many of a thing somebody holds, give things and take them, with a message for the player or without | `ScriptInventory` in [`nvsim-items`](../nvsim-items/README.md#script-functions), in the same way |
 | `quests` | Ask and set the stages and the objectives of a quest, start it and stop it | `ScriptQuests` in [`nvsim-quests`](../nvsim-quests/README.md#script-functions), in the same way |
 
@@ -91,7 +91,8 @@ A body reaches the outside only through its `BodyCtx`. Its row says in `needs` w
 - **A script asks nothing of the engine.** The bridges write an event, with the script as its origin and in the order in which it happened, and the engine reads the event log. So a server without a window has the same bridges as the game.
 - **What a body did before it failed stays done.** Nothing takes its events or its changes back, so a body checks its arguments first.
 - Nobody reads the lines of `log` yet when a game runs.
-- That a message and a sound are each a form is a `[hypothesis]`. No row of the catalogue takes one yet.
+- That a sound is a form is a `[hypothesis]`. No row with a body takes one yet.
+- The event of a message names the players who see it. They are those who get what the script gives. Nobody shows it yet.
 
 Every capability is one file in `src/capabilities/`, with its trait, a null fake that does nothing, a recording fake and its one bridge. To add one: write the file, give `BodyCtx` a `with_…` and a way to ask for it, and add the word to `WITH_A_TRAIT`. The compiler asks for the word in `BodyCtx::has`. A method is added to a trait together with the first body that needs it and the spec that describes it.
 
@@ -115,9 +116,11 @@ Most rows come from documentation and have no body. Such a row does not say `bui
 
 ## State
 
-The interpreter, the stores, the save, the table and the bridges are real. The one body here is a synthetic example, and `world` has no body of the game yet. The bodies about quests are in `nvsim-quests`, and those about things in `nvsim-items`.
+The interpreter, the stores, the save, the table and the bridges are real. The bodies here are `GetDistance`, `ShowMessage` and a synthetic example. Those about quests are in `nvsim-quests`, and those about things in `nvsim-items`.
 
 - **A real script stops at its first call.** No page gives the opcodes of the functions of the game, so the catalogue has none, and the table finds no row for them.
 - **The code of `GameMode` is a `[hypothesis]`** like some rules in `vm::rules`. Each names the request in [specs/observations](../../specs/observations) that settles it.
+- **`GetDistance` between two inner cells** gives the largest number of 32 bits. The page of its twin says that, and the request `script-quest-functions` asks for the function itself.
+- **`Enable` and `Disable` have a row and no body.** The simulation does not know yet that a reference can be disabled.
 - Quest scripts and effect scripts do not run, and neither does any other block type.
 - The script extender's loops, arrays, strings and expressions are not here. A script that has them stops there.

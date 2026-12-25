@@ -717,7 +717,7 @@ needs = ["actors", "sound"]
     fn ring(ctx: &mut BodyCtx<'_>, _: &[Value]) -> Result<Value, CallError> {
         ctx.log("ring");
         let bell = nvdata_resolve::FormId::MAX;
-        ctx.ui()?.show_message(bell, &[]);
+        ctx.ui()?.show_message(&[], bell, &[]);
         ctx.sound()?.play(bell, None);
         Ok(Value::Nothing)
     }

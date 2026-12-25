@@ -50,7 +50,7 @@ fn get_stage(ctx: &mut BodyCtx<'_>, args: &[Value]) -> Result<Value, CallError> 
 /// A stage that was reached already is no fault of the script: claim C15 there.
 fn set_stage(ctx: &mut BodyCtx<'_>, args: &[Value]) -> Result<Value, CallError> {
     let (quest, stage) = (quest(args)?, int_at(args, 1).unwrap_or_default());
-    let acting = ctx.acting();
+    let acting = ctx.players().acting();
     ctx.quests()?.set_stage(quest, stage, acting)?;
     Ok(Value::Nothing)
 }

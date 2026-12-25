@@ -35,11 +35,13 @@ What do the functions with which the script of a quest works return and change i
 | 6 | `AddItem` and `RemoveItem` with a count of 0, and with a count of -1 | 0 changes nothing and the script goes on; with -1 nothing changes and the script stops there |
 | 7 | `AddItem` and `RemoveItem` on the player with 1 as the last number, with 0, and without it | Only 1 shows no message |
 | 8 | `GetItemCount` of a form that is no thing, such as a quest | It returns 0 |
+| 9 | `GetDistance` between two things that lie in one inner cell, with a way of 200, 300 and 600 units between them, and between two in two inner cells | It returns 700, and 3.402823466e+38 |
 
 ## Tried above
 
 - rung 1: the saved pages show these functions in use, and the page of none of them is in the archive. A tutorial compares `GetStage` with a number below the first stage before any stage is set, which leaves 0 and every other small number open: https://geckwiki.com/index.php?title=Bethsoft_Tutorial_Basic_Quest. No page says what a wrong number does, or what starting a quest again puts back.
 - rung 1: for the last number of `AddItem` there is the page of the extender's twin of it, whose number hides the message: https://geckwiki.com/index.php?title=AddItemAlt. That the plain function has a third number, which is 0 when it is left out, is on https://geckwiki.com/index.php?title=Scripting_for_Beginners, without what it does.
+- rung 1: the page of the extender's twin of `GetDistance` gives the largest number when the two are not together, and says that the function of the game can end the game there: https://geckwiki.com/index.php?title=GetDistance3D. When it does not end the game, no page says what it returns.
 
 ## Inputs
 
@@ -59,7 +61,7 @@ The original game with xNVSE, a new game, and a plugin of this project's own wit
 
 ## Expected
 
-Case 1: returned 0, went_on true. Cases 2 and 3: went_on false, running false, stage 0. Case 4: running true, stage 20, and the script of stage 20 has run once. Case 5: held 0, went_on true. Case 6: held as before, went_on true for 0 and false for -1. Case 7: message false for 1 alone. Case 8: returned 0, went_on true.
+Case 1: returned 0, went_on true. Cases 2 and 3: went_on false, running false, stage 0. Case 4: running true, stage 20, and the script of stage 20 has run once. Case 5: held 0, went_on true. Case 6: held as before, went_on true for 0 and false for -1. Case 7: message false for 1 alone. Case 8: returned 0, went_on true. Case 9: returned 700 and 3.402823466e+38.
 
 ## Proved wrong by
 

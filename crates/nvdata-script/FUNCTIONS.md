@@ -9,9 +9,9 @@ A row says that a function exists, what it takes and what it returns. **Body** s
 | jip-ln | 25 | 0 | 0 | 25 |
 | johnnyguitar | 6 | 0 | 0 | 6 |
 | showoff | 3 | 0 | 0 | 3 |
-| vanilla | 17 | 11 | 0 | 16 |
+| vanilla | 21 | 13 | 0 | 20 |
 | xnvse | 132 | 0 | 0 | 131 |
-| **All** | 183 | 11 | 0 | 181 |
+| **All** | 187 | 13 | 0 | 185 |
 
 ## `jip_auxiliary_variables` (jip-ln, 10 rows)
 
@@ -98,6 +98,20 @@ A row says that a function exists, what it takes and what it returns. **Body** s
 | `GetObjectiveCompleted` | `quest: form`, `objective: int` | int | Returns 1 when an objective of a quest is completed, and 0 when it is not. | quests | reads | yes | [page](https://geckwiki.com/index.php?title=DecompileScript) |
 | `SetObjectiveDisplayed` | `quest: form`, `objective: int`, `displayed: int` | nothing | Shows an objective of a quest to the player with 1, which starts the quest, and hides it with 0. | quests | writes | yes | [page](https://geckwiki.com/index.php?title=Quest_and_Dialogue_Tutorial) |
 | `SetObjectiveCompleted` | `quest: form`, `objective: int`, `completed: int` | nothing | Marks an objective of a quest as completed with 1, and takes that back with 0. | quests | writes | yes | [page](https://geckwiki.com/index.php?title=Quest_and_Dialogue_Tutorial) |
+
+## `vanilla_ui` (vanilla, 1 rows)
+
+| Function | Parameters | Returns | What it does | Needs | Effect | Body | Source |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `ShowMessage` | `message: form`, `[value: float]` | nothing | Shows a message of a plugin to the player. A value can stand in its text. | ui | writes | yes | [page](https://geckwiki.com/index.php?title=Adding_an_Options_Menu) |
+
+## `vanilla_world` (vanilla, 3 rows)
+
+| Function | Parameters | Returns | What it does | Needs | Effect | Body | Source |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `GetDistance` | `reference: form` | float | Called on a reference. Returns how far it is from another one, in the units of the game. | world | reads | yes | [page](https://geckwiki.com/index.php?title=GetDistance3D) |
+| `Enable` | `[fadeIn: int]` | nothing | Called on a reference that is disabled. It is in the world again, and an actor acts again. With 0 it appears at once. One with an enable parent cannot be enabled. | world | writes | no | [page](https://geckwiki.com/index.php?title=EnableAlt) |
+| `Disable` | `[fadeOut: int]` | nothing | Called on a reference. It is not drawn any more, and an actor does nothing; its script runs on. With 1 it fades away. One with an enable parent cannot be disabled. | world | writes | no | [page](https://geckwiki.com/index.php?title=DisableAlt) |
 
 ## `xnvse_actors_and_quests` (xnvse, 9 rows)
 

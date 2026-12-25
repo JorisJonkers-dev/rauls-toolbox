@@ -120,7 +120,7 @@ Not in yet, and why:
 
 - Functions whose parameters are expressions, user-defined functions, arrays, string variables or the values of a format string. The pages use these most of all, and a row cannot state them yet.
 - Functions whose page leaves a part of the row open or states it in two ways. They are listed, each with a tagged claim, in [specs/script/function-rows.md](../../specs/script/function-rows.md).
-- Most functions of the game itself. The archive of saved pages holds six of their pages. A row of `vanilla_quests` or `vanilla_items` names a page that shows its function in use, because the function's own page is not saved.
+- Most functions of the game itself. The archive of saved pages holds six of their pages. The rows of `vanilla_quests`, `vanilla_items`, `vanilla_world` and `vanilla_ui` name a page that shows the function in use, or the page of its twin in an extender, because the function's own page is not saved.
 
 `catalogue/example.toml` holds the synthetic rows. Synthetic rows use opcodes from `SYNTHETIC_OPCODES_FROM` upward; that range is this project's own convention and says nothing about the game. The set of value types is provisional and grows with the first documented row that needs another type.
 

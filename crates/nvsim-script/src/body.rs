@@ -181,10 +181,10 @@ impl<'a> BodyCtx<'a> {
         self.origin
     }
 
-    /// The player whose action led to the script. What a body starts for later is told who it was.
+    /// Who plays. What a body starts for later is told who acted.
     #[must_use]
-    pub const fn acting(&self) -> Option<FormId> {
-        self.players.acting()
+    pub const fn players(&self) -> &'a Players {
+        self.players
     }
 
     /// To whom a gift for this form goes. That is the form itself, and for the player one of those who play, all

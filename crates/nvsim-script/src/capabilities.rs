@@ -64,7 +64,7 @@ mod tests {
     fn shows_and_plays(mut ctx: BodyCtx<'_>) {
         let args = [Value::Int(3)];
         ctx.sound().unwrap().play(id(1), Some(id(9)));
-        ctx.ui().unwrap().show_message(id(2), &args);
+        ctx.ui().unwrap().show_message(&[id(3)], id(2), &args);
         ctx.sound().unwrap().play(id(1), None);
     }
 
@@ -91,8 +91,8 @@ mod tests {
             let sound = id(1);
             Event::Script(ScriptEvent::SoundPlayed(SoundPlayed { sound, at }))
         };
-        let (message, args) = (id(2), vec![Value::Int(3)]);
-        let shown = ScriptEvent::MessageShown(MessageShown { message, args });
+        let (to, message, args) = (vec![id(3)], id(2), vec![Value::Int(3)]);
+        let shown = ScriptEvent::MessageShown(MessageShown { to, message, args });
         let order = [
             played(Some(id(9))),
             Event::Script(shown),
