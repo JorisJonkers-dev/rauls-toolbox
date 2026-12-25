@@ -9,14 +9,14 @@ use nvsim_save::{SaveError, SectionReader, SectionWriter};
 /// What sets one thing apart from another with the same base form. Two things that are the same in all of it lie in one
 /// stack, and two that differ in any of it do not: `[documented]`, claim C1 of `specs/inventory/stacks.md`.
 ///
-/// `F` names a form: a [`FormId`] in play, and a key that lasts in a save. A new property is a field here and a line in
-/// [`Details::write`], [`Details::read`], [`Details::with_forms`] and the hash. Every other part of the crate passes the
-/// details on as a whole.
+/// `F` names a form: a [`FormId`] in play, and a key that lasts in a save. The README of the crate says how a new
+/// property is added.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Details<F = FormId> {
-    /// How good it still is. Without one nobody said it, and the thing is as its base form has it.
+    /// How good it still is. Without one it is whole.
     pub condition: Option<Condition>,
-    /// Whose it is. Without one it belongs to whoever owns the place where it is.
+    /// Whose it is. Without one it belongs to whoever owns the place where it is: `[hypothesis]`, claim C25 of
+    /// `specs/world/time-and-cell-reset.md`. Nothing here asks for the owner of a place yet.
     pub owner: Option<Owner<F>>,
 }
 
@@ -39,6 +39,9 @@ pub struct Condition(
 );
 
 impl Condition {
+    /// Nothing is missing.
+    pub const WHOLE: Self = Self(1.0_f32.to_bits());
+
     /// A condition, unless the number is negative, infinite or no number.
     #[must_use]
     pub fn new(part: f32) -> Option<Self> {
@@ -133,6 +136,21 @@ impl<F> Details<F> {
     }
 }
 
+impl Thing {
+    /// The same without what says nothing, so that equal things are equal however they are named: a whole condition, and
+    /// the rank of an owner who is a person.
+    pub(crate) fn tidy(mut self, forms: Forms<'_>) -> Self {
+        let details = &mut self.details;
+        details.condition = details.condition.filter(|part| *part != Condition::WHOLE);
+        if let Some(owner) = &mut details.owner
+            && !is_one_of(&[*b"FACT"], forms, owner.form)
+        {
+            owner.rank = 0;
+        }
+        self
+    }
+}
+
 impl HashState for Details {
     fn hash_state(&self, hash: &mut StateHash) {
         hash.put(&self.condition.map(Condition::get));
@@ -173,6 +191,13 @@ pub(crate) fn can_be_held(forms: Forms<'_>, base: FormId) -> bool {
 /// Whether somebody can take one of this base form that stands in the world.
 pub(crate) fn can_be_taken(forms: Forms<'_>, base: FormId) -> bool {
     is_one_of(&CARRIED, forms, base)
+}
+
+/// Whether things of this base form have health that can be less than whole. `[documented]`, claim C9 of
+/// `specs/inventory/stacks.md`, for things without health; that armour and weapons alone have some is how their records
+/// are laid out.
+pub(crate) fn has_health(forms: Forms<'_>, base: FormId) -> bool {
+    is_one_of(&[*b"ARMO", *b"WEAP"], forms, base)
 }
 
 /// Whether there is a person or a faction with this id.

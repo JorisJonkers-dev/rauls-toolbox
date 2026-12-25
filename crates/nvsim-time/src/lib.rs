@@ -6,6 +6,9 @@
 //! [`TimeCommand`] and a script function change it through the same functions, which are in
 //! [`stores::clock`](mod@stores::clock). The date follows from the [`Moment`] and is never stored.
 //!
+//! It also knows which cells somebody was in, and resets one that has expired when somebody enters it again: see
+//! [`stores::cells`].
+//!
 //! No clock of the machine is asked anywhere.
 
 #![forbid(unsafe_code)]
@@ -28,13 +31,18 @@ pub use globals::TimeGlobal;
 pub use moment::{Date, Moment};
 pub use section::TimeSection;
 
-/// The permission to change the clock, `time.write`.
+/// The permission to change the clock and what is known of the cells, `time.write`.
 pub const WRITE: Permission = Permission::new("time", Level::Write);
 
 /// The systems of this domain.
 #[must_use]
 pub fn systems<E>() -> Vec<Box<dyn SimSystem<E>>> {
     vec![Box::new(Advance)]
+}
+
+/// What the records of the plugins become: one module per file of `src/forms/`.
+pub mod forms {
+    include!(concat!(env!("OUT_DIR"), "/forms.rs"));
 }
 
 /// The state of this domain, with the functions that change it: one module per file of `src/stores/`.

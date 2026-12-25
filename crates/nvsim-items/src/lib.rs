@@ -6,30 +6,49 @@
 //! of things that one container or person holds. What lies in the world is a reference of `nvsim-world`: when somebody
 //! takes it, it becomes a thing in the contents, and when somebody drops a thing it becomes a reference again.
 //!
+//! What a container starts with is worked out when somebody looks into it for the first time, by the rules in `draw.rs`,
+//! and again after its cell was reset. A container that nobody looks into costs nothing.
+//!
 //! One set of functions changes all of it, in [`stores::held`] and [`stores::lying`]. An [`ItemCommand`] calls them, and
 //! so does a script function.
 
 #![forbid(unsafe_code)]
 
 mod contents;
+mod draw;
+mod entry;
 mod holder;
+mod luck;
 #[cfg(test)]
 mod random_moves;
+mod refill;
 mod section;
 #[cfg(test)]
 mod testing;
 mod thing;
 
-use nvsim_core::{Level, Permission};
+use nvsim_core::{Level, Permission, SimSystem};
 
 pub use commands::ItemCommand;
 pub use contents::Contents;
 pub use events::ItemEvent;
+pub use luck::Luck;
+pub use refill::{CellOf, Refill};
 pub use section::ItemsSection;
 pub use thing::{Condition, Details, Owner, Thing};
 
 /// The permission to change what somebody holds, `items.write`.
 pub const WRITE: Permission = Permission::new("items", Level::Write);
+
+/// The permission to decide what everybody finds, `items.run`. Only whoever starts the game has it.
+pub const RUN: Permission = Permission::new("items", Level::Run);
+
+/// The systems that a game needs for this domain. `cell_of` knows in which cell a reference stands. Without the domain of
+/// time they cannot run.
+#[must_use]
+pub fn systems<E: From<ItemEvent>>(cell_of: CellOf) -> Vec<Box<dyn SimSystem<E>>> {
+    vec![Box::new(Refill::new(cell_of))]
+}
 
 /// What the records of the plugins become: one module per file of `src/forms/`.
 pub mod forms {

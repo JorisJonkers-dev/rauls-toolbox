@@ -9,8 +9,11 @@ use nvdata_resolve::FormId;
 use nvsim_core::{Change, Refusal, Start, StoreKey};
 
 use crate::contents::{Full, Only};
-use crate::events::{added, moved, removed};
+use crate::draw::draw;
+use crate::events::{added, filled, moved, removed};
 use crate::holder::holder_base;
+use crate::luck::Luck;
+use crate::stores::luck::{HOME, LUCK, luck};
 use crate::thing::{can_be_held, can_own};
 use crate::{Contents, ItemEvent, Thing};
 
@@ -37,7 +40,8 @@ pub fn add<E: From<ItemEvent>>(
     count: u32,
 ) -> Result<(), Refusal> {
     not_zero(count)?;
-    let mut contents = open(change, holder)?;
+    let mut open = Open::new(change);
+    let mut contents = open.holder(change, holder)?;
     let forms = change.forms();
     if !can_be_held(forms, thing.base) {
         let base = thing.base;
@@ -49,8 +53,9 @@ pub fn add<E: From<ItemEvent>>(
         let form = owner.form;
         return Err(impossible(format!("{form} is nobody who can own a thing")));
     }
+    let thing = thing.tidy(forms);
     put(&mut contents, holder, thing, count)?;
-    close(change, holder, contents);
+    open.close(change, [(holder, contents)]);
     let event = added::Event {
         holder,
         thing,
@@ -73,9 +78,11 @@ pub fn remove<E: From<ItemEvent>>(
     count: u32,
 ) -> Result<(), Refusal> {
     not_zero(count)?;
-    let mut contents = open(change, holder)?;
+    let mut open = Open::new(change);
+    let mut contents = open.holder(change, holder)?;
+    let thing = thing.tidy(change.forms());
     take(&mut contents, holder, thing, count)?;
-    close(change, holder, contents);
+    open.close(change, [(holder, contents)]);
     let event = removed::Event {
         holder,
         thing,
@@ -99,13 +106,14 @@ pub fn remove_any<E: From<ItemEvent>>(
     count: u32,
 ) -> Result<(), Refusal> {
     not_zero(count)?;
-    let mut contents = open(change, holder)?;
+    let mut open = Open::new(change);
+    let mut contents = open.holder(change, holder)?;
     let picked = contents.pick(&base, count);
     let picked = picked.map_err(|only| too_few(holder, base, count, only))?;
     for (thing, count) in &picked {
         take(&mut contents, holder, *thing, *count)?;
     }
-    close(change, holder, contents);
+    open.close(change, [(holder, contents)]);
     for (thing, count) in picked {
         let event = removed::Event {
             holder,
@@ -137,11 +145,13 @@ pub fn move_things<E: From<ItemEvent>>(
             "{from} cannot give something to itself"
         )));
     }
-    let (mut gives, mut gets) = (open(change, from)?, open(change, to)?);
+    let mut open = Open::new(change);
+    let mut gives = open.holder(change, from)?;
+    let mut gets = open.holder(change, to)?;
+    let thing = thing.tidy(change.forms());
     take(&mut gives, from, thing, count)?;
     put(&mut gets, to, thing, count)?;
-    close(change, from, gives);
-    close(change, to, gets);
+    open.close(change, [(from, gives), (to, gets)]);
     let event = moved::Event {
         from,
         to,
@@ -152,18 +162,69 @@ pub fn move_things<E: From<ItemEvent>>(
     Ok(())
 }
 
-/// What a holder holds now, to change it. Nothing is written until [`close`].
-pub(super) fn open<E>(change: &Change<'_, E>, holder: FormId) -> Result<Contents, Refusal> {
-    if holder_base(change, holder).is_none() {
-        let reason = format!("there is no container and nobody with the id {holder}");
-        return Err(impossible(reason));
+/// Somebody looks at what a container or a person holds. When nobody has done so before, it is worked out now. After that
+/// it is in [`HELD`], and only what somebody does changes it.
+///
+/// # Errors
+///
+/// Returns [`Refusal::Impossible`] with the reason when there is no such holder. Nothing is changed then.
+pub fn look<E: From<ItemEvent>>(change: &mut Change<'_, E>, holder: FormId) -> Result<(), Refusal> {
+    let mut open = Open::new(change);
+    let contents = open.holder(change, holder)?;
+    if !open.filled.is_empty() {
+        open.close(change, [(holder, contents)]);
     }
-    Ok(change.read(HELD).get(holder).cloned().unwrap_or_default())
+    Ok(())
 }
 
-/// Writes what a holder holds from now on.
-pub(super) fn close<E>(change: &mut Change<'_, E>, holder: FormId, contents: Contents) {
-    change.write(HELD).insert(holder, contents);
+/// The holders that one change is about. It works on copies, and nothing is written until [`Open::close`].
+pub(super) struct Open {
+    luck: Luck,
+    /// Who was looked into for the first time.
+    filled: Vec<filled::Event>,
+}
+
+impl Open {
+    pub(super) fn new<E>(change: &Change<'_, E>) -> Self {
+        let luck = luck(change.read(LUCK));
+        let filled = Vec::new();
+        Self { luck, filled }
+    }
+
+    /// What this one holds. When nobody has looked before, it is worked out now.
+    pub(super) fn holder<E>(
+        &mut self,
+        change: &Change<'_, E>,
+        holder: FormId,
+    ) -> Result<Contents, Refusal> {
+        let base = holder_base(change, holder).ok_or_else(|| {
+            let reason = format!("there is no container and nobody with the id {holder}");
+            impossible(reason)
+        })?;
+        if let Some(contents) = change.read(HELD).get(holder) {
+            return Ok(contents.clone());
+        }
+        let (contents, whole) = draw(change.forms(), base, &mut self.luck);
+        self.filled.push(filled::Event { holder, whole });
+        Ok(contents)
+    }
+
+    /// Writes what the holders have from now on.
+    pub(super) fn close<E: From<ItemEvent>, const N: usize>(
+        self,
+        change: &mut Change<'_, E>,
+        holders: [(FormId, Contents); N],
+    ) {
+        if self.luck != luck(change.read(LUCK)) {
+            change.write(LUCK).insert(HOME, self.luck);
+        }
+        for (holder, contents) in holders {
+            change.write(HELD).insert(holder, contents);
+        }
+        for event in self.filled {
+            change.emit(ItemEvent::from(event).into());
+        }
+    }
 }
 
 pub(super) fn put(
@@ -216,10 +277,10 @@ mod tests {
     const MOST: u32 = Contents::<FormId>::MOST;
 
     fn owned(base: u32, owner: u32) -> Thing {
-        let owner = Some(Owner {
-            form: of(owner),
-            rank: 2,
-        });
+        // Only a faction has ranks.
+        let rank = if owner == GUILD { 2 } else { 0 };
+        let form = of(owner);
+        let owner = Some(Owner { form, rank });
         let condition = Condition::new(0.5);
         let details = Details { condition, owner };
         let base = of(base);
@@ -280,6 +341,13 @@ mod tests {
             count,
         };
         assert_eq!(said[4], gone.into());
+
+        // A whole condition says nothing, so this is the same cup.
+        let mut whole = cup;
+        whole.details.condition = Some(Condition::WHOLE);
+        game.does(pass_on(ANN, BOX, whole, 1)).unwrap();
+        game.does(give(ANN, whole, 1)).unwrap();
+        assert_eq!(game.holds(of(BOX)), Some(vec![(cup, 4)]));
     }
 
     #[test]
@@ -348,7 +416,7 @@ mod tests {
         }
         let done = remove_any(&mut change, of(BOX), of(base), count);
         done.map_err(|refusal| refusal.to_string())?;
-        Ok(change.events().since(EventSeq(2)).unwrap().len())
+        Ok(change.events().since(EventSeq(3)).unwrap().len())
     }
 
     #[test]

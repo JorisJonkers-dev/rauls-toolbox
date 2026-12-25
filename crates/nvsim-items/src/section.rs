@@ -14,9 +14,10 @@ use nvsim_world::stores::positions::POSITIONS;
 
 use crate::holder::base_in;
 use crate::stores::held::HELD;
+use crate::stores::luck::{HOME, LUCK, luck};
 use crate::stores::lying::{LYING, Lying};
 use crate::thing::can_be_held;
-use crate::{Contents, Details, Thing};
+use crate::{Contents, Details, Luck, Thing};
 
 /// The section `items`: what everybody holds that somebody has looked into, and what lies in the world other than as its
 /// plugin has it.
@@ -25,6 +26,8 @@ use crate::{Contents, Details, Thing};
 /// somebody has taken.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ItemsSection {
+    /// The random numbers. Every game has them; they are missing only in what sleeps.
+    luck: Option<Luck>,
     /// What each holds. In what sleeps, a holder can be one that is there and has things that are not.
     held: BTreeMap<StableKey, Contents<StableKey>>,
     /// The references that stand for more than one plain thing.
@@ -39,6 +42,16 @@ impl DomainSection for ItemsSection {
         // An owner is a form that is there, so it has a key.
         let named = |details: Details| details.with_forms(|id| keys.to_stable(id).ok());
         let mut section = asleep;
+        section.luck = Some(luck(stores.get(LUCK)));
+        // Things of a holder who is here sleep only with a row of his own. When his cell was reset he has none, and the
+        // things are gone with the rest. Things that sleep come back when he was looked into again since, because
+        // nothing says that this happened.
+        let (held, positions) = (stores.get(HELD), stores.get(POSITIONS));
+        section.held.retain(|key, _| {
+            let id = keys.from_stable(key);
+            let id = id.filter(|id| base_in(stores.forms(), positions, *id).is_some());
+            id.is_none_or(|id| held.get(id).is_some())
+        });
         for (holder, contents) in stores.get(HELD).iter() {
             let kept = section.held.entry(stable(holder)?).or_default();
             for (thing, count) in contents.stacks() {
@@ -68,6 +81,10 @@ impl DomainSection for ItemsSection {
     ///
     /// Panics when these stores were changed in a tick already.
     fn restore(mut self, stores: &mut Stores, keys: &SessionKeys<'_>) -> Self {
+        if let Some(luck) = self.luck.take() {
+            let mut store = stores.get_mut(LUCK).at(Tick(0), &Start::ORIGIN);
+            store.insert(HOME, luck);
+        }
         let own = |details: Details<StableKey>| details.with_forms(|key| keys.from_stable(&key));
         self.gone.retain(|key| {
             let id = keys.from_stable(key);
@@ -114,7 +131,8 @@ impl DomainSection for ItemsSection {
     }
 }
 
-/// Version 1 is three lists. An item of the first is a holder and the list of its stacks: the base form, the details and
+/// Version 1 is whether there are random numbers, and then the seed and how many were drawn as `u64` and the level as
+/// `u32`. Then come three lists. An item of the first is a holder and the list of its stacks: the base form, the details and
 /// the count as `u32`. An item of the second is a reference, the details and the count. The third is references that are
 /// not in the world.
 impl SaveSection for ItemsSection {
@@ -129,6 +147,12 @@ impl SaveSection for ItemsSection {
         _keys: &SessionKeys<'_>,
         out: &mut SectionWriter,
     ) -> Result<(), SaveError> {
+        out.bool(state.luck.is_some());
+        if let Some(luck) = state.luck {
+            out.u64(luck.seed);
+            out.u64(luck.drawn);
+            out.u32(luck.level);
+        }
         out.list(&state.held, |out, (holder, contents)| {
             out.form(holder)?;
             out.list(contents.stacks(), |out, (thing, count)| {
@@ -145,6 +169,13 @@ impl SaveSection for ItemsSection {
 
     fn read(input: &mut SectionReader<'_>, _keys: &SessionKeys<'_>) -> Result<Self, SaveError> {
         let mut section = Self::default();
+        if input.bool()? {
+            section.luck = Some(Luck {
+                seed: input.u64()?,
+                drawn: input.u64()?,
+                level: input.u32()?,
+            });
+        }
         input.list(|input| {
             let holder = input.form()?;
             let mut contents = Contents::default();
@@ -339,7 +370,9 @@ mod tests {
             none(),
             none(),
         ];
-        assert!(game.read(good.concat()).is_ok());
+        // No random numbers, and then the lists.
+        let read = |parts: &[Vec<u8>]| game.read([&[0], parts.concat().as_slice()].concat());
+        assert!(read(&good).is_ok());
         let cases = [
             (
                 [list(&[holder(&[stack(1, 0)])]), none(), none()],
@@ -375,7 +408,7 @@ mod tests {
             ),
         ];
         for (parts, told) in cases {
-            let error = game.read(parts.concat()).unwrap_err().to_string();
+            let error = read(&parts).unwrap_err().to_string();
             assert!(error.contains(told), "{told}: {error}");
         }
     }

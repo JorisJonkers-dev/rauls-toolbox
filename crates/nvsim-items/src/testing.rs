@@ -10,8 +10,8 @@ use nvdata_resolve::{FormId, LocalId};
 use nvdata_testkit::plugin_file::RecordSpec;
 use nvsim_core::{
     Answer, Change, CommandEnvelope, CommandSource, CoreSection, DomainSection, EventSeq,
-    FormKinds, FormProblem, FormTable, Grants, Guarded, PeerId, Permission, Precision, Refusal,
-    SaveCommand, Schedule, SimLoop, SimSystem, SimWorld, Start, Stores, TickClock,
+    FormKinds, FormProblem, FormTable, Forms, Grants, Guarded, PeerId, Permission, Precision,
+    Refusal, SaveCommand, Schedule, SimLoop, SimSystem, SimWorld, Start, Stores, TickClock,
 };
 use nvsim_save::{
     SaveError, SaveFile, SaveHeader, SaveSection as _, Section, SectionReader, SectionWriter,
@@ -19,6 +19,7 @@ use nvsim_save::{
 };
 use nvsim_testkit::{Plugin, Plugins, schema};
 pub use nvsim_testkit::{id, object, placed};
+use nvsim_time::{TimeCommand, TimeEvent, TimeSection};
 use nvsim_world::forms::reference::ReferenceForm;
 use nvsim_world::stores::positions::POSITIONS;
 use nvsim_world::{WorldCommand, WorldEvent, WorldSection};
@@ -80,6 +81,7 @@ macro_rules! joined {
 
 joined!(
     World(WorldCommand, WorldEvent),
+    Time(TimeCommand, TimeEvent),
     Items(ItemCommand, ItemEvent)
 );
 
@@ -95,6 +97,9 @@ pub const CRATE: u32 = 0x21;
 pub const ANN: u32 = 0x22;
 pub const BOB: u32 = 0x23;
 pub const LAID: u32 = 0x24;
+/// Two cells.
+pub const CELL: u32 = 0x30;
+pub const OTHER_CELL: u32 = 0x31;
 /// A condition.
 pub const WORN: f32 = 0.5;
 
@@ -122,6 +127,32 @@ pub fn records() -> Vec<RecordSpec> {
         person(BOB, SMITH),
         placed(LAID, CUP, [3.0; 3]),
     ]
+}
+
+/// An entry of a container or of a person.
+pub fn entry(base: u32, count: i32) -> Vec<u8> {
+    [base.to_le_bytes(), count.to_le_bytes()].concat()
+}
+
+/// What says more about the entry before it: the owner, the four bytes of the rank, and the condition.
+pub fn more(owner: u32, rank: i32, condition: f32) -> Vec<u8> {
+    [
+        owner.to_le_bytes(),
+        rank.to_le_bytes(),
+        condition.to_le_bytes(),
+    ]
+    .concat()
+}
+
+/// A levelled list with its chance of nothing, its marks, and its entries: a level, a form and a count each.
+pub fn list(local: u32, nothing: u8, marks: u8, entries: &[(u16, u32, u16)]) -> RecordSpec {
+    let list = bare(*b"LVLI", local);
+    let list = list.sub(b"LVLD", &[nothing]).sub(b"LVLF", &[marks]);
+    entries.iter().fold(list, |list, (level, form, count)| {
+        let level = u32::from(*level).to_le_bytes();
+        let count = u32::from(*count).to_le_bytes();
+        list.sub(b"LVLO", &[level, form.to_le_bytes(), count].concat())
+    })
 }
 
 /// The form of the first plugin with this number.
@@ -155,6 +186,7 @@ impl Game {
         let plugins = Plugins::new(plugins);
         let mut kinds = FormKinds::new();
         nvsim_world::forms::register(&mut kinds);
+        nvsim_time::forms::register(&mut kinds);
         crate::forms::register(&mut kinds);
         let open = |plugin: &_| -> io::Result<_> { plugins.open(plugin) };
         let (table, problems) =
@@ -239,13 +271,13 @@ impl Game {
         )
     }
 
-    /// The events of this domain that are still kept.
+    /// The events of this domain that are still kept, without those that say that a holder was looked into.
     pub fn said(&self) -> Vec<ItemEvent> {
         let events = self.sim.world().events();
         let from = (0..).find_map(|seq| events.since(EventSeq(seq)).ok());
         let events = from.unwrap().filter_map(|record| match &record.event {
+            Event::World(_) | Event::Time(_) | Event::Items(ItemEvent::Filled(_)) => None,
             Event::Items(event) => Some(event.clone()),
-            Event::World(_) => None,
         });
         events.collect()
     }
@@ -281,6 +313,7 @@ impl Game {
         save.put::<CoreSection<Command>>(&self.sim.core(), &self.keys())
             .unwrap();
         self.put::<WorldSection>(&mut save);
+        self.put::<TimeSection>(&mut save);
         self.put::<ItemsSection>(&mut save);
         save
     }
@@ -299,11 +332,13 @@ impl Game {
         let core = save.get::<CoreSection<Command>>(&keys).unwrap().unwrap();
         let mut stores = stores(&self.table);
         restore::<WorldSection>(&mut save, &mut stores, keys);
+        restore::<TimeSection>(&mut save, &mut stores, keys);
         restore::<ItemsSection>(&mut save, &mut stores, keys);
+        // No number of a command is used twice, also not after many loads.
+        self.sent = 1000 * (save.header.tick + 1);
         save.header = self.asleep.header.clone();
         self.asleep = save;
         self.sim.load(core, stores);
-        self.sent += 1000;
     }
 
     /// What this section says is asleep.
@@ -327,12 +362,18 @@ fn restore<S: DomainSection>(save: &mut SaveFile, stores: &mut Stores, keys: Ses
 }
 
 fn systems() -> Vec<Box<dyn SimSystem<Event>>> {
-    Vec::new()
+    // The reference `BOX` is in the first cell, and every other in the second. No domain knows it yet.
+    let cell_of =
+        |_: Forms<'_>, id: FormId| Some(of(if id == of(BOX) { CELL } else { OTHER_CELL }));
+    let mut systems = nvsim_time::systems();
+    systems.extend(crate::systems(cell_of));
+    systems
 }
 
 fn stores(table: &Arc<FormTable>) -> Stores {
     let mut start = Start::new(table);
     nvsim_world::stores::register(&mut start);
+    nvsim_time::stores::register(&mut start);
     crate::stores::register(&mut start);
     start.finish().unwrap()
 }

@@ -23,6 +23,7 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 | GECK Wiki, DropAlt | https://geckwiki.com/index.php?title=DropAlt&oldid=21615 | 2026-11-21 |
 | GECK Wiki, RemoveItemTarget | https://geckwiki.com/index.php?title=RemoveItemTarget&oldid=31989 | 2026-11-21 |
 | GECK Wiki, GetItemRefCurrentHealth | https://geckwiki.com/index.php?title=GetItemRefCurrentHealth&oldid=32591 | 2026-11-21 |
+| GECK Wiki, AddItemHealthPercentOwner | https://geckwiki.com/index.php?title=AddItemHealthPercentOwner&oldid=39132 | 2026-11-21 |
 | fopdoc, Item | https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/Item.html | read 2026-12-25 |
 | fopdoc, REFR | https://tes5edit.github.io/fopdoc/FalloutNV/Records/REFR.html | read 2026-12-25 |
 | fopdoc, LIGH | https://tes5edit.github.io/fopdoc/FalloutNV/Records/LIGH.html | read 2026-12-25 |
@@ -128,6 +129,18 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 - by: JorisJonkers-dev
 - confidence: medium
 - falsified-by: A weapon with half its health that is whole after the move.
+
+### C9
+
+- claim: Some things have no health, such as caps. The function that adds an item with a health does nothing for them.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=AddItemHealthPercentOwner&oldid=39132
+- method: read; page saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A stack of caps for which a script reads a health below 1.0.
 
 ## Open questions
 

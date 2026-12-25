@@ -8,7 +8,7 @@ use nvsim_world::WorldEvent;
 use nvsim_world::forms::reference::ReferenceForm;
 use nvsim_world::stores::positions::{POSITIONS, place_reference};
 
-use super::held::{close, impossible, not_zero, open, put, take};
+use super::held::{Open, impossible, not_zero, put, take};
 use crate::events::{dropped, taken};
 use crate::thing::can_be_taken;
 use crate::{Details, ItemEvent, Thing};
@@ -78,7 +78,8 @@ pub fn take_reference<E: From<ItemEvent>>(
     let lies = change.read(LYING).get(reference).copied();
     let Lying { details, count } = lies.unwrap_or_default();
     let thing = Thing { base, details };
-    let mut contents = open(change, by)?;
+    let mut open = Open::new(change);
+    let mut contents = open.holder(change, by)?;
     put(&mut contents, by, thing, count)?;
 
     // No function of `nvsim-world` takes a reference away, and what has no position is not in the world.
@@ -86,7 +87,7 @@ pub fn take_reference<E: From<ItemEvent>>(
     if lies.is_some() {
         change.write(LYING).remove(reference);
     }
-    close(change, by, contents);
+    open.close(change, [(by, contents)]);
     let event = taken::Event {
         reference,
         by,
@@ -113,11 +114,13 @@ pub fn drop_things<E: From<ItemEvent> + From<WorldEvent>>(
     at: [f32; 3],
 ) -> Result<FormId, Refusal> {
     not_zero(count)?;
-    let mut contents = open(change, holder)?;
+    let mut open = Open::new(change);
+    let mut contents = open.holder(change, holder)?;
+    let thing = thing.tidy(change.forms());
     take(&mut contents, holder, thing, count)?;
     // The last thing that can be refused, and it changes nothing then.
     let reference = place_reference(change, thing.base, at)?;
-    close(change, holder, contents);
+    open.close(change, [(holder, contents)]);
     let details = thing.details;
     let lies = Lying { details, count };
     if lies != Lying::default() {

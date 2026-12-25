@@ -1,6 +1,6 @@
 # nvsim-time
 
-What time it is in the game: the moment, the date that it falls on, and how fast the clock goes.
+What time it is in the game: the moment, the date that it falls on, and how fast the clock goes. It also knows when a cell is reset.
 
 Role: `domain`. No file, no clock of the machine, no process. The rules are in [time-and-cell-reset](../../specs/world/time-and-cell-reset.md), and the code names the claim that it follows.
 
@@ -10,6 +10,8 @@ Role: `domain`. No file, no clock of the machine, no process. The rules are in [
 | `src/clock.rs` | `Clock`: the moment and the `Scale`, and how one tick moves it |
 | `src/advance.rs` | The system `time.advance`, which does that in every tick |
 | `src/stores/clock.rs` | The clock in play, with `pass`, `set_hour` and `set_scale` |
+| `src/stores/cells.rs` | The cells that somebody was in, with `enter_cell`, `leave_cell` and `expire_cell` |
+| `src/forms/cell.rs` | What a cell and its encounter zone say about the reset |
 | `src/globals.rs` | `TimeGlobal`: which global of the game shows what |
 | `src/commands/`, `src/events/`, `src/rows/` | One file for each command, event and kind of row |
 | `src/section.rs` | The section `time` of a save |
@@ -21,6 +23,15 @@ Role: `domain`. No file, no clock of the machine, no process. The rules are in [
 - **A jump is one step.** `pass` lets a night or a week go by in one tick. What depends on the time reads the clock when it is asked, so nothing has to be made up for the hours between.
 - **A clock that stands still changes nothing.** With a scale of 0 no reader is told anything.
 - **The last moment** is one million days after the first. The clock stops there.
+
+## The reset of a cell
+
+A cell expires 72 whole hours after the last player has left it (C7, C8), or when somebody marks it (C12). Nothing happens then. When a player enters it the next time it is reset, in that tick (C13): an event says so, and `Visit::reset_in` names the tick. Every other domain resets what is its own by that. A cell that nobody was in cannot expire (C10), and neither can one whose encounter zone never resets (C11).
+
+- **Whoever moves a player sends `enter` and `leave`.** Nobody does so yet, because `nvsim-world` does not know in which cell a player is. How many players are in a cell is part of the save, so nobody enters again after a load.
+- **A year costs nothing here.** Only a cell that somebody was in has an entry, and it is looked at when somebody enters it.
+- **The zone of a worldspace is not read**, so such a cell is reset although it should not be. Nothing says yet in which worldspace a cell is.
+- **The setting is a constant.** A plugin can change the 72 hours, and the settings of the game are not read yet.
 
 ## The globals of the game
 
@@ -36,6 +47,7 @@ Each stands in one place, so a measurement changes one line.
 | --- | --- | --- |
 | The months are the usual ones, without a leap year (C32) | `MONTHS` in `src/moment.rs` | An observation, not requested yet |
 | The days passed count from the first hour of 13 October 2281 (C33) | `Moment::days_passed` | The same |
+| The hours of a cell run from the moment of leaving and not of entering: the pages say both (C8, C9) | `leave_cell` in `src/stores/cells.rs` | The request `cell-expiry-start` |
 | Setting the hour to exactly 24 gives the next midnight, and an hour below 0 is refused (C4 is silent) | `set_hour` in `src/stores/clock.rs` | The same |
 
 The clock counts with 60 ticks in a second, the rate with which every game starts. A system is not told the rate of a save, so a game with another one has a clock that is wrong by that much.

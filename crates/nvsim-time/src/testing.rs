@@ -32,7 +32,8 @@ impl Game {
 
     pub fn of(plugins: &[Plugin<'_>]) -> Self {
         let plugins = Plugins::new(plugins);
-        let kinds = FormKinds::new();
+        let mut kinds = FormKinds::new();
+        crate::forms::register(&mut kinds);
         let open = |plugin: &_| plugins.open(plugin);
         let (table, problems) =
             FormTable::build(&kinds, plugins.order(), plugins.records(), schema(), open).unwrap();

@@ -13,10 +13,12 @@ build = "build.rs"
 role = "domain"
 
 [dependencies]
+nvbase-digest = { path = "../nvbase-digest" }
 nvdata-records = { path = "../nvdata-records" }
 nvdata-resolve = { path = "../nvdata-resolve" }
 nvsim-core = { path = "../nvsim-core" }
 nvsim-save = { path = "../nvsim-save" }
+nvsim-time = { path = "../nvsim-time" }
 nvsim-world = { path = "../nvsim-world" }
 workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 
@@ -24,10 +26,13 @@ workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 nvbase-discover = { path = "../nvbase-discover" }
 
 [dev-dependencies]
-nvbase-digest = { path = "../nvbase-digest" }
 nvdata-testkit = { path = "../nvdata-testkit" }
 nvsim-testkit = { path = "../nvsim-testkit" }
 proptest.workspace = true
+
+[[bench]]
+name = "tick"
+harness = false
 
 [lints]
 workspace = true

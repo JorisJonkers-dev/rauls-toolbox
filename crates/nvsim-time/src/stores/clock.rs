@@ -108,7 +108,7 @@ pub fn set_scale<E: From<TimeEvent>>(
     Ok(())
 }
 
-fn impossible(reason: String) -> Refusal {
+pub(super) fn impossible(reason: String) -> Refusal {
     Refusal::Impossible { reason }
 }
 

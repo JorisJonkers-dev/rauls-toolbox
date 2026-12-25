@@ -2,14 +2,35 @@
 
 //! Things go from hand to hand in random orders, and there are always as many.
 
+use nvbase_digest::Sha256;
 use nvdata_resolve::FormId;
+use nvsim_core::Precision;
+use nvsim_world::stores::positions::POSITIONS;
 use proptest::prelude::*;
 
-use crate::commands::{add, drop, move_, take};
-use crate::testing::{ANN, BOB, BOX, COIN, CRATE, CUP, GUILD, Game, LAID, made, of};
+use crate::commands::{add, drop, look, move_, take};
+use crate::stores::held::HELD;
+use crate::stores::luck::LUCK;
+use crate::stores::lying::LYING;
+use crate::testing::{
+    ANN, BOB, BOX, CHEST, COIN, CRATE, CUP, GUILD, Game, LAID, SMITH, bare, entry, list, made, of,
+    records,
+};
 use crate::{Condition, Contents, ItemCommand, Owner, Thing};
 
 const MOST: u32 = Contents::<FormId>::MOST;
+
+const LIST: u32 = 0x60;
+
+/// The world of the tests, in which a chest starts with a list of cups and coins and everybody with ten coins.
+fn game() -> Game {
+    let mut records = records();
+    records.retain(|record| ![bare(*b"CONT", CHEST), bare(*b"NPC_", SMITH)].contains(record));
+    records.push(bare(*b"CONT", CHEST).sub(b"CNTO", &entry(LIST, 8)));
+    records.push(bare(*b"NPC_", SMITH).sub(b"CNTO", &entry(COIN, 10)));
+    records.push(list(LIST, 0, 2, &[(1, CUP, 1), (1, COIN, 1)]));
+    Game::of(&[("Base.esm", &[], &records)])
+}
 
 /// Somebody, a container, or an id that holds nothing.
 fn holder() -> impl Strategy<Value = FormId> {
@@ -64,6 +85,18 @@ fn command() -> impl Strategy<Value = ItemCommand> {
     ]
 }
 
+/// What the commands of these tests can change, without the clock, which goes on in every tick.
+fn state(game: &Game) -> [Sha256; 4] {
+    let stores = game.stores();
+    let exact = Precision::Exact;
+    [
+        stores.get(HELD).digest(exact),
+        stores.get(LYING).digest(exact),
+        stores.get(LUCK).digest(exact),
+        stores.get(POSITIONS).digest(exact),
+    ]
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(48))]
 
@@ -73,24 +106,26 @@ proptest! {
         commands in prop::collection::vec(command(), 1..60),
         saved_at in 0..60_usize,
     ) {
-        let mut game = Game::new();
+        let mut game = game();
+        for holder in [BOX, CRATE, ANN, BOB].map(of) {
+            game.does(look::Command { holder }).unwrap();
+        }
         for (holder, thing, count) in start {
             // Some are refused, and those give nothing.
             let _ = game.does(add::Command { holder, thing, count });
         }
         let count = |game: &Game| [CUP, COIN].map(|base| game.counted(of(base)));
         let there = count(&game);
+        prop_assert!(there.iter().sum::<u64>() >= 37);
         for (at, command) in commands.into_iter().enumerate() {
-            let before = game.hash();
-            let stacks = [BOX, CRATE, ANN, BOB].map(|holder| game.holds(of(holder)));
-            if game.does(command.clone()).is_err() {
-                let after = [BOX, CRATE, ANN, BOB].map(|holder| game.holds(of(holder)));
-                prop_assert_eq!(stacks, after, "{:?} was refused", command);
-            }
+            let before = state(&game);
+            let done = game.does(command.clone());
+            // A refusal changes nothing, and everything else changes something.
+            let is_same = state(&game) == before;
+            prop_assert_eq!(done.is_err(), is_same, "{:?} gave {:?}", command, done);
             prop_assert_eq!(count(&game), there, "after {:?}", command);
-            prop_assert_ne!(game.hash(), before);
             if at == saved_at {
-                let mut other = Game::new();
+                let mut other = self::game();
                 other.load(&game.save());
                 prop_assert_eq!(other.hash(), game.hash());
                 game = other;
