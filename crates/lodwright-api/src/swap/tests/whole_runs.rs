@@ -10,7 +10,7 @@ use lodwright_testkit::world::{SyntheticWorld, world_plugin};
 use lodwright_testkit::{covers, ids};
 use nvbase_files::{FileSystem, OsFs};
 
-use super::{Death, Dies};
+use super::{Death, Dies, flushed_in_time};
 use crate::generate::generate_on;
 use crate::{CancelToken, GenerateOutcome, GenerateRequest, NoProgress};
 
@@ -94,7 +94,7 @@ fn a_run_that_dies_while_it_replaces_the_lod_is_ended_by_the_next_one() {
     run(&OsFs, &job(&root, "lod", false)).unwrap();
     std::fs::write(out.join("notes.txt"), b"mine").unwrap();
     let steps = [
-        ("write", "lod.lodwright-swap"),
+        ("flush folder", "lod.lodwright-staging"),
         ("rename", "lod.lodwright-swap"),
         ("rename", "lod.lodwright-old"),
         ("rename", "lod"),
@@ -106,17 +106,12 @@ fn a_run_that_dies_while_it_replaces_the_lod_is_ended_by_the_next_one() {
         // each run asks for the other of the two, so that the old and the new LOD differ
         let fine = at % 2 == 0;
         let job = job(&root, "lod", fine);
-        let when = if kind == "write" {
-            // before the marker has its name
-            Death::Steps(0)
-        } else {
-            Death::After(kind, name.to_owned())
-        };
-        let dies = Dies::new(&OsFs, when);
+        let dies = Dies::new(&OsFs, Death::After(kind, name.to_owned()));
         let _ = run(&dies, &job);
         assert!(dies.dead.get(), "no step `{kind} {name}`: {:?}", dies.done);
         // what runs next is a program that knows nothing of the other
         let code = run(&OsFs, &job);
+        // before the marker the next run goes on with the work, after it that is only put in place
         let ended = at > 0;
         let expected = if ended { "up_to_date" } else { "generated" };
         assert_eq!(code.as_deref(), Some(expected), "{kind} {name}");
@@ -133,5 +128,27 @@ fn a_run_that_dies_while_it_replaces_the_lod_is_ended_by_the_next_one() {
             .collect();
         beside.sort();
         assert_eq!(beside, ["data", "lod", "plain"], "{kind} {name}");
+    }
+}
+
+#[test]
+fn a_run_flushes_what_it_wrote_before_it_replaces_the_lod() {
+    covers(&[ids::generate::staging::FSYNC_BEFORE_SWAP]);
+    let root = world("flush");
+    for fine in [false, true] {
+        let all = Dies::new(&OsFs, Death::Steps(usize::MAX));
+        let done = run(&all, &job(&root, "lod", fine));
+        assert_eq!(done.as_deref(), Some("generated"));
+        // on the first run the folder was not there yet, so its path still has the links of the temporary folder
+        let real = std::fs::canonicalize(&root).unwrap();
+        let resolved = |(kind, path): &(&'static str, PathBuf)| {
+            let path = path
+                .strip_prefix(&root)
+                .map_or_else(|_| path.clone(), |rel| real.join(rel));
+            (*kind, path)
+        };
+        let steps: Vec<_> = all.done.borrow().iter().map(resolved).collect();
+        let out = real.join("lod");
+        flushed_in_time(&steps, &out, &OsFs, "a whole run");
     }
 }

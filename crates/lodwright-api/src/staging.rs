@@ -7,6 +7,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use lodwright_contract::{MANIFEST_FILE, Manifest, ManifestBlock, ManifestFile};
+use nvbase_files::{Atomic, FileSystem};
 
 use crate::Error;
 
@@ -97,8 +98,11 @@ pub(crate) fn resume_or_clear(
     Ok(checkpoint)
 }
 
-/// Write the checkpoint of a run: every file and block finished so far, with the request's own digest.
+/// Write the checkpoint of a run: every file and block finished so far, with the request's own digest. It is flushed to
+/// the disk before it takes the place of the one before. The files that it lists need not be: a resumed run compares each
+/// with its digest and builds again what a power cut took.
 pub(crate) fn write_checkpoint(
+    fs: &dyn FileSystem,
     stage: &Path,
     version: &str,
     request_digest: &str,
@@ -118,10 +122,12 @@ pub(crate) fn write_checkpoint(
     let text = serde_json::to_string_pretty(&manifest).map_err(|e| {
         Error::new("output_failed", "cannot write the checkpoint").with_detail(e.to_string())
     })? + "\n";
-    lodwright_gen::write_output_file(stage, CHECKPOINT_FILE, text.as_bytes())
+    Atomic::new()
+        .write(fs, &stage.join(CHECKPOINT_FILE), text.as_bytes())
         .map(|_| ())
         .map_err(|e| {
-            Error::new("output_failed", "cannot write the checkpoint").with_detail(e.to_string())
+            Error::new("output_failed", "cannot write the checkpoint")
+                .with_detail(e.io().to_string())
         })
 }
 
@@ -136,8 +142,15 @@ pub(crate) fn link_or_copy(from: &Path, to: &Path, rel: &str) -> Option<()> {
         std::fs::remove_file(&dst).ok()?;
     }
     std::fs::hard_link(&src, &dst)
-        .or_else(|_| std::fs::copy(&src, &dst).map(|_| ()))
+        .or_else(|_| copy(&src, &dst))
         .ok()
+}
+
+/// Copies the content alone. A copy of a file that the user made read-only can be written, so that it can be flushed to the
+/// disk like every file that is new there.
+fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
+    let (mut from, mut to) = (std::fs::File::open(from)?, std::fs::File::create(to)?);
+    std::io::copy(&mut from, &mut to).map(|_| ())
 }
 
 fn walk(root: &Path, dir: &Path, keep: &BTreeSet<String>, remove_unlisted: bool) {
@@ -218,9 +231,12 @@ pub(crate) fn finish_manifest(stage: &Path, manifest: &Manifest) -> Result<(), E
 
 #[cfg(test)]
 mod tests {
-    use super::{CHECKPOINT_FILE, check_room, prune, resume_or_clear, sibling, write_checkpoint};
+    use super::{
+        CHECKPOINT_FILE, check_room, copy, prune, resume_or_clear, sibling, write_checkpoint,
+    };
     use lodwright_contract::ManifestFile;
     use lodwright_testkit::{covers, ids};
+    use nvbase_files::OsFs;
     use std::path::{Path, PathBuf};
 
     fn temp(name: &str) -> PathBuf {
@@ -240,6 +256,24 @@ mod tests {
     }
 
     #[test]
+    fn a_copy_of_a_read_only_file_can_be_flushed() {
+        covers(&[ids::generate::staging::FSYNC_BEFORE_SWAP]);
+        let dir = temp("copy");
+        let (from, to) = (dir.join("from"), dir.join("to"));
+        std::fs::write(&from, "LOD").unwrap();
+        let of = |path: &Path| std::fs::metadata(path).unwrap().permissions();
+        let before = of(&from);
+        let mut read_only = before.clone();
+        read_only.set_readonly(true);
+        std::fs::set_permissions(&from, read_only).unwrap();
+        copy(&from, &to).unwrap();
+        assert_eq!(std::fs::read(&to).unwrap(), b"LOD");
+        assert!(of(&from).readonly() && !of(&to).readonly());
+        std::fs::set_permissions(&from, before).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
     fn staging_of_another_request_or_without_a_checkpoint_is_removed_and_the_same_one_is_kept() {
         covers(&[ids::generate::staging::OTHER_STAGING_DISCARDED]);
         let root = temp("resume");
@@ -249,11 +283,11 @@ mod tests {
         assert!(resume_or_clear(&stage, "r", "i").unwrap().is_none());
         assert!(!stage.exists(), "no checkpoint: removed");
         std::fs::create_dir_all(&stage).unwrap();
-        write_checkpoint(&stage, "0", "r", "i", &[file("x.txt")], &[]).unwrap();
+        write_checkpoint(&OsFs, &stage, "0", "r", "i", &[file("x.txt")], &[]).unwrap();
         assert!(resume_or_clear(&stage, "r", "other").unwrap().is_none());
         assert!(!stage.exists(), "other inputs: removed");
         std::fs::create_dir_all(&stage).unwrap();
-        write_checkpoint(&stage, "0", "r", "i", &[file("x.txt")], &[]).unwrap();
+        write_checkpoint(&OsFs, &stage, "0", "r", "i", &[file("x.txt")], &[]).unwrap();
         assert_eq!(
             resume_or_clear(&stage, "r", "i")
                 .unwrap()

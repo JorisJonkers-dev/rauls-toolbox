@@ -16,6 +16,9 @@
 //! | no | yes | no | somebody took the new LOD away | the old one is put back |
 //! | yes | yes | yes | somebody made a new folder in the gap | an empty one goes, anything else is refused |
 //!
+//! For a power cut, the finished LOD is flushed to the disk before the marker is written, and every rename before the next
+//! step. `docs/components/lodwright/interrupted-runs.md` says what a system does not promise.
+//!
 //! Every step goes through [`FileSystem`], so a test can stop after each of them.
 
 use std::collections::BTreeSet;
@@ -77,9 +80,14 @@ pub(crate) fn replace(fs: &dyn FileSystem, out: &Path) -> Result<(), Error> {
     }
     let text = "The LOD in the folder .lodwright-staging beside this file is finished. It is taking the place of the \
                 output folder, and the next run ends that if this one was stopped.\n";
+    // The marker says that the new LOD is whole, so all of that is on the disk before it, whatever the power does.
+    on_the_disk(fs, &places.stage)
+        .map_err(|e| failed("cannot flush the finished LOD to the disk", &e))?;
     Atomic::new()
         .write(fs, &places.marker, text.as_bytes())
         .map_err(|e| failed("cannot write the marker of the replacement", e.io()))?;
+    name_on_the_disk(fs, &places.marker)
+        .map_err(|e| failed("cannot flush the marker of the replacement to the disk", &e))?;
     put_in_place(fs, &places)?;
     // The LOD is in place. What cannot be tidied now is tidied by the next run, which finds the marker.
     let _ = tidy(fs, &places);
@@ -115,32 +123,82 @@ pub(crate) fn repair(fs: &dyn FileSystem, out: &Path) -> Result<(), Error> {
     tidy(fs, &places)
 }
 
-/// The renames: the previous output goes aside and the staging folder takes its name.
+/// Flushes everything in the folder `dir` to the disk, the folders and its own name too.
+fn on_the_disk(fs: &dyn FileSystem, dir: &Path) -> io::Result<()> {
+    let (mut files, mut dirs) = (Vec::new(), vec![dir.to_path_buf()]);
+    let mut next = 0;
+    while let Some(dir) = dirs.get(next).cloned() {
+        next += 1;
+        for entry in fs.list(&dir)? {
+            let entry = entry?;
+            let path = dir.join(entry.name);
+            match entry.kind {
+                Kind::Dir => dirs.push(path),
+                // A block that is kept from the previous output is the same file as there. One that the user made
+                // read-only since then cannot be opened to flush it, and it has long been on the disk.
+                Kind::File if !fs.lstat(&path)?.read_only => files.push(path),
+                _ => {}
+            }
+        }
+    }
+    fs.sync_files(&files)?;
+    for dir in dirs.iter().rev() {
+        can_or_need_not(fs.sync_dir(dir))?;
+    }
+    name_on_the_disk(fs, dir)
+}
+
+/// Flushes the name of `path`, which it was given a moment ago, so that no later step is on the disk without this one.
+fn name_on_the_disk(fs: &dyn FileSystem, path: &Path) -> io::Result<()> {
+    can_or_need_not(fs.sync_name(path))
+}
+
+/// The result of flushing a folder, without the answer of a file system that has no such thing.
+fn can_or_need_not(flushed: io::Result<()>) -> io::Result<()> {
+    match flushed {
+        Err(e)
+            if matches!(
+                e.kind(),
+                io::ErrorKind::InvalidInput | io::ErrorKind::Unsupported
+            ) =>
+        {
+            Ok(())
+        }
+        other => other,
+    }
+}
+
+/// The renames: the previous output goes aside and the staging folder takes its name. When one of them fails, the previous
+/// output is in place again, as long as that can be done.
 fn put_in_place(fs: &dyn FileSystem, places: &Places) -> Result<(), Error> {
     let Places {
         out, stage, old, ..
     } = places;
-    if there(fs, out) {
-        if there(fs, old) {
-            // The previous output is aside already, so this folder is not from here. An empty one is nobody's.
-            fs.remove_dir(out).map_err(|e| {
-                Error::new(
-                    "output_failed",
-                    "a run was stopped while it replaced the LOD, and there is another folder in its place now: move that folder away and run again",
-                )
-                .with_detail(format!("{}: {e}", out.display()))
-            })?;
-        } else {
-            fs.rename(out, old)
-                .map_err(|e| failed("cannot set the previous output folder aside; the new LOD is finished, and the next run puts it in place", &e))?;
-        }
+    if there(fs, out) && there(fs, old) {
+        // The previous output is aside already, so this folder is not from here. An empty one is nobody's.
+        fs.remove_dir(out).map_err(|e| {
+            Error::new(
+                "output_failed",
+                "a run was stopped while it replaced the LOD, and there is another folder in its place now: move that folder away and run again",
+            )
+            .with_detail(format!("{}: {e}", out.display()))
+        })?;
     }
-    fs.rename(stage, out).map_err(|e| {
-        if there(fs, old) {
+    let renamed = |from: &Path, to: &Path| {
+        fs.rename(from, to)?;
+        name_on_the_disk(fs, to)
+    };
+    let aside = if there(fs, out) {
+        renamed(out, old)
+    } else {
+        Ok(())
+    };
+    aside.and_then(|()| renamed(stage, out)).map_err(|e| {
+        if there(fs, old) && !there(fs, out) {
             let _ = fs.rename(old, out);
         }
         failed(
-            "cannot move the staging folder into place; the new LOD is finished, and the next run tries again",
+            "cannot move the finished LOD into the place of the previous one; it is kept, and the next run tries again",
             &e,
         )
     })
@@ -157,7 +215,8 @@ fn put_back(fs: &dyn FileSystem, places: &Places) -> Result<(), Error> {
 fn tidy(fs: &dyn FileSystem, places: &Places) -> Result<(), Error> {
     let Places { out, old, .. } = places;
     if there(fs, old) {
-        carry_over(fs, old, out).map_err(|e| {
+        let carried = carry_over(fs, old, out).and_then(|()| can_or_need_not(fs.sync_dir(out)));
+        carried.map_err(|e| {
             failed(
                 "cannot carry your own files over from the previous output folder; they are still in it",
                 &e,

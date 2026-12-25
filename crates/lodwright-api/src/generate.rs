@@ -594,6 +594,7 @@ pub(crate) fn generate_on(
     };
     let checkpoint = |files: &[ManifestFile], blocks: &[ManifestBlock]| {
         crate::staging::write_checkpoint(
+            fs,
             &stage,
             version,
             &digest,

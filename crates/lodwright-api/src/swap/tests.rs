@@ -193,7 +193,7 @@ fn manifest_of(files: &Files) -> Vec<u8> {
     serde_json::to_vec(&Manifest::new("1", "r", "i", listed.collect())).unwrap()
 }
 
-/// A disk on which the run of `case` has finished its staging folder.
+/// A disk on which the run of `case` has finished its staging folder, of which nothing is flushed yet.
 fn disk(case: &Case) -> MemFs {
     let mut fs = MemFs::new().dir("/mods");
     if let Some(old) = &case.old {
@@ -210,11 +210,17 @@ fn disk(case: &Case) -> MemFs {
                 p.join(part)
             })
     };
+    let written = |path: &str, text: &[u8]| {
+        let path = stage(path);
+        fs.create_dir_all(path.parent().unwrap()).unwrap();
+        fs.create_new(&path, text, false, false).unwrap();
+    };
     for (path, text) in &case.new {
-        fs = fs.file_bytes(stage(path), *text);
+        written(path, text.as_bytes());
     }
-    fs.file_bytes(stage(MANIFEST_FILE), manifest_of(&case.new))
-        .file_bytes(stage(CHECKPOINT_FILE), "{}")
+    written(MANIFEST_FILE, &manifest_of(&case.new));
+    written(CHECKPOINT_FILE, b"{}");
+    fs
 }
 
 /// Everything on the disk but the staging folder.
@@ -335,6 +341,108 @@ fn a_replacement_that_is_stopped_after_any_step_is_repaired_by_the_next_run() {
         assert!(ends[first_new..].iter().all(|new| *new), "{ends:?}");
         assert!(first_new > 0 && ends.len() - first_new >= 3, "{ends:?}");
     }
+}
+
+#[test]
+fn a_power_cut_after_any_step_leaves_a_disk_that_the_next_run_repairs() {
+    covers(&[ids::generate::staging::FSYNC_BEFORE_SWAP]);
+    for case in cases() {
+        let start = disk(&case);
+        let mut n = 0;
+        while let (fs, Some(when)) = killed(&start, n, |fs| drop(replace(fs, Path::new(OUT)))) {
+            // what was not flushed is empty now
+            let fs = fs.power_cut();
+            next_run(&fs);
+            one_whole_lod(&case, &fs, &format!("a power cut {when}"));
+            n += 1;
+        }
+        let fs = disk(&case);
+        replace(&fs, Path::new(OUT)).unwrap();
+        assert!(one_whole_lod(
+            &case,
+            &fs.power_cut(),
+            "a power cut at the end"
+        ));
+    }
+}
+
+#[test]
+fn everything_is_on_the_disk_before_the_marker_and_every_rename_before_the_next_step() {
+    covers(&[ids::generate::staging::FSYNC_BEFORE_SWAP]);
+    for case in cases() {
+        let fs = disk(&case);
+        let all = Dies::new(&fs, Death::Steps(usize::MAX));
+        replace(&all, Path::new(OUT)).unwrap();
+        flushed_in_time(&all.done.borrow(), Path::new(OUT), &fs, case.name);
+    }
+}
+
+/// Fails unless `done`, the steps of a finished replacement of `out` on `fs`, flush every file and folder of the new LOD
+/// before the marker has its name, and each of the renames before the next step.
+fn flushed_in_time(done: &[(&str, PathBuf)], out: &Path, fs: &dyn FileSystem, name: &str) {
+    let (stage, marker) = (
+        crate::staging::staging_of(out),
+        crate::staging::sibling(out, ".lodwright-swap"),
+    );
+    let step = |kind: &str, path: &Path| done.iter().position(|(k, p)| *k == kind && p == path);
+    let deadline = step("rename", &marker).unwrap();
+    // what the manifest lists, the manifest itself, and the folders they are in
+    let text = fs.read(&out.join(MANIFEST_FILE)).unwrap();
+    let mut files: Vec<PathBuf> = vec![PathBuf::from(MANIFEST_FILE)];
+    let listed = crate::staging::parse_manifest(&text).unwrap().files;
+    files.extend(listed.iter().map(|f| f.path.split('/').collect()));
+    for file in &files {
+        let flushed = step("flush", &stage.join(file)).unwrap_or(usize::MAX);
+        assert!(flushed < deadline, "{name}: {}", file.display());
+        for dir in file.ancestors().skip(1) {
+            // the folder itself is `` here, and joining that would change how its path is written
+            let dir = if dir.as_os_str().is_empty() {
+                stage.clone()
+            } else {
+                stage.join(dir)
+            };
+            let flushed = step("flush folder", &dir).unwrap_or(usize::MAX);
+            assert!(flushed < deadline, "{name}: {}", dir.display());
+        }
+    }
+    assert!(step("flush name", &stage).unwrap() < deadline, "{name}");
+    let old = crate::staging::sibling(out, ".lodwright-old");
+    for to in [&marker, &old, &out.to_path_buf()] {
+        if let Some(at) = step("rename", to) {
+            assert_eq!(done[at + 1], ("flush name", to.clone()), "{name}");
+        }
+    }
+    // a person's files are on the disk in their new place before the old one goes
+    if let Some(gone) = step("remove folder", &old) {
+        assert!(step("flush folder", out).unwrap() < gone, "{name}");
+    }
+}
+
+#[test]
+fn a_file_system_that_cannot_flush_a_folder_is_no_error_and_a_disk_that_fails_is() {
+    use std::io::ErrorKind;
+    assert!(super::can_or_need_not(Err(ErrorKind::InvalidInput.into())).is_ok());
+    assert!(super::can_or_need_not(Err(ErrorKind::Unsupported.into())).is_ok());
+    assert!(super::can_or_need_not(Err(io::Error::other("the disk is broken"))).is_err());
+    // and then the old LOD is in place, and nothing was renamed
+    let case = &cases()[0];
+    let broken = "/mods/lod.lodwright-staging/meshes/lod/a.nif";
+    let fs = disk(case).fail(Op::SyncFile, broken);
+    let refused = replace(&fs, Path::new(OUT)).unwrap_err();
+    assert!(refused.summary.contains("to the disk"), "{refused}");
+    assert!(!one_whole_lod(case, &fs, "a broken disk"));
+    // a rename that cannot be flushed is taken back
+    let fs = disk(case).fail(Op::SyncDir, "/mods");
+    assert!(replace(&fs, Path::new(OUT)).is_err());
+    assert!(fs.content(at("notes.txt")).is_some());
+}
+
+#[test]
+fn a_kept_block_that_the_player_made_read_only_does_not_stop_the_replacement() {
+    let case = &cases()[0];
+    let fs = disk(case).mode("/mods/lod.lodwright-staging/meshes/lod/a.nif", 0o444);
+    replace(&fs, Path::new(OUT)).unwrap();
+    assert!(one_whole_lod(case, &fs, "read-only"));
 }
 
 #[test]

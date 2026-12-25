@@ -87,5 +87,6 @@ evidence = ["crates/lodwright-api/src/swap.rs"]
 [[item]]
 id = "fsync_before_swap"
 title = "Keep the LOD safe when the power fails"
-status = "missing"
-notes = "Files, the checkpoint and the folders are synced before the swap."
+status = "implemented"
+notes = "Every file and folder of the finished LOD is synced before the swap, and every rename before the next step. docs/components/lodwright/interrupted-runs.md says what a system does not promise."
+evidence = ["crates/lodwright-api/src/swap.rs"]

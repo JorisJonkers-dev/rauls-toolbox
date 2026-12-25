@@ -1,7 +1,7 @@
 <!-- Ported-From: lodwright-rs@683044e217d8567779cf0bde7bb0c8a86f0a6468 docs/interrupted-runs.md -->
 # Interrupted runs: staging, swap, cancel and resume
 
-Status: staging, per-world checkpoints, swap, recovery of a killed swap and the free-space check are built (issue #134), and so are the lock (section 4) and the swap marker (sections 1 and 3); `fsync` is not. Where this page and `contracts.md` differ, `contracts.md` is current.
+Status: built, with one difference: a checkpoint is written after each world, and not after each step or block as section 2 proposes. Where this page and `contracts.md` differ, `contracts.md` is current.
 The contract today is in [contracts.md](contracts.md) under "Request and manifest".
 
 ## The problem
@@ -42,9 +42,24 @@ uninterrupted run byte for byte. The design below also makes sure the folder the
   Toolbox at start, through a library call) finishes the swap from the marker (section 3). That window is two renames
   long; making it disappear needs a link the game follows (a symbolic link or junction as the Mod folder), which
   this design does not propose.
-- Every file, the checkpoint and the marker are written to a temporary name, flushed (`fsync`), renamed, and the
-  parent folder is flushed after the rename, so a power loss leaves either the old or the new entry, never an empty
-  one. Before the swap the staging folder and its parent are flushed.
+- **Before step 1 everything is flushed** to the disk (`fsync`): every file of staging, every folder in it, and the name
+  of staging in its parent. The marker is flushed before and after its rename, and the name after each rename of steps 2 and
+  3 before anything else is done. In step 4 the output folder is flushed before `-old` is removed. So a power cut leaves
+  what a kill leaves, and section 3 repairs it. The finished files are flushed once, together, at the end of a run and not
+  one by one while it builds.
+- **A power cut while a run still builds** costs work, never the LOD. The checkpoint is flushed before it takes the place
+  of the one before. The files that it lists are not: the next run compares each with its digest and builds again what is
+  missing or empty.
+- **What a system does not promise:**
+  - Windows cannot flush a folder. A file is flushed there instead, and that NTFS keeps renames in the order in which they
+    were made is what the order of the steps rests on. A FAT or exFAT disk promises no order on any system.
+  - A file system that says that it cannot flush a folder is taken at its word, and the run goes on. Some network drives
+    are like that. A flush that fails for another reason ends the run with `output_failed`, and the old LOD stays.
+  - A disk, a controller or a virtual machine can say that something is written while it is still in its cache. No program
+    can see that. On macOS the flush asks the disk itself to empty its cache (`F_FULLFSYNC`), on Linux the file system does.
+  - For all of these, the repair compares staging with the digests of its manifest before it uses it, and the next run
+    compares every file of the output, so what was lost is built again. Only the old LOD cannot come back once it is
+    removed.
 - Staging must be on the same file system as `<output>`: a rename that fails as cross-device refuses the run
   (`output_failed`) instead of falling back to a copy. Network file systems are not supported targets for this
   guarantee.
@@ -139,8 +154,8 @@ changes how often a checkpoint is written, never what is in a file. The memory-p
 
 ## Contract changes
 
-- `docs/components/lodwright/contracts.md`: the output folder is replaced only on success; the four sibling names (`-staging`, `-swap`,
-  `-old`, `-lock`) are reserved; the new
+- `docs/components/lodwright/contracts.md`: the output folder is replaced only on success; the five sibling names (`-staging`, `-swap`,
+  `-old`, `-lock`, `-holder`) are reserved; the new
   error `output_busy`; what the next run does after an interruption (the table above).
 - The result gains nothing required. `GenerateOutcome::Cancelled` keeps its meaning; its doc changes from "the output
   folder holds a manifest of the blocks that finished" to "the staging folder holds a checkpoint".
@@ -150,6 +165,10 @@ changes how often a checkpoint is written, never what is in a file. The memory-p
   the output folder is never left half-built.
 
 ## Tests
+
+Built: `crates/lodwright-api/src/swap/tests.rs` stops the replacement after each of its steps, stops the repair of each of
+those after each of its steps, and cuts the power after each step, on a disk in memory that forgets what was not flushed.
+`src/swap/tests/whole_runs.rs` does it with whole runs on a real disk. A real power cut cannot be tested.
 
 - In process: cancel after N blocks, resume, compare every file and the manifest with an uninterrupted run.
 - **Killed process**: run the CLI as a child process with `--events FILE`, kill it with `SIGKILL` once N block events

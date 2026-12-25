@@ -217,6 +217,9 @@ possible).
   read and compared with its manifest before it is put in place by a repair; one that is not whole is not used, and the
   old LOD is put back. When somebody made a new folder in the place of the output in the meantime, an empty one is
   removed, and any other is refused with `output_failed` and left alone.
+- **A power cut.** Every file and folder of the finished LOD is flushed to the disk before the marker is written, and each
+  rename before the next step, so a power cut leaves what a kill leaves. What some systems and disks do not promise is in
+  `docs/components/lodwright/interrupted-runs.md`, section 1.
 - **A swap that fails** (a program has a file of the folder open) leaves the old LOD in place and the new one finished, and
   the next run puts it in place without building it again. A user's own file that cannot be carried over is never removed:
   it stays in `<output>.lodwright-old`, and the next run says so.
@@ -241,8 +244,6 @@ flag `resume_after_kill` already existed, no manifest, request or result key was
 optional manifest field would not raise it either), and no call, type or existing error code of the library changed, so
 `lodwright-api` stays at version 1. A consumer built for the earlier contract keeps working and sees a run that no longer
 touches the output folder until it has finished.
-
-Not yet in the contract (see `docs/components/lodwright/interrupted-runs.md`): the `fsync` of files and folders.
 
 ## Verify
 
