@@ -262,6 +262,28 @@ mod tests {
         );
     }
 
+    /// The line in the middle of the body goes exactly through an edge of the thing, or through the line of a capsule.
+    #[test]
+    fn who_stands_on_an_edge_with_his_middle_is_pushed_out() {
+        let capsule = Form::Capsule {
+            ends: [[-60.0, 0.0, 50.0], [60.0, 0.0, 50.0]],
+            radius: 10.0,
+        };
+        let (low, high) = ([0.0, -90.0, 0.0], [90.0, 90.0, 60.0]);
+        for form in [capsule, hull(low, high), crate_of_triangles(low, high)] {
+            let thing = shaped(1, [1000.0, 1000.0, 0.0], [0.0, 1.0], &shapes(&[form]));
+            let world = World::flat(&[thing]);
+            let motion = Motion::default();
+            let at = [1000.0, 1000.0, SKIN];
+            let body = world.after(Body { at, motion }, STILL, 1);
+            let area = Aabb::new(Vector::splat(-200.0), Vector::splat(200.0));
+            let solids = world.solids(body.at);
+            let near = super::super::around(body.at, &area, &world.rules, &solids);
+            assert!(near.deepest(Vector::ZERO).is_none(), "{body:?}");
+            assert_ne!(body.at, at);
+        }
+    }
+
     /// On the border of two cells one says that the land is high and the other that it is low.
     #[test]
     fn where_two_cells_do_not_agree_the_higher_land_counts() {

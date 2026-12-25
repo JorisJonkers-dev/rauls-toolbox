@@ -464,6 +464,35 @@ mod tests {
         assert!(through > 100, "{through}");
     }
 
+    /// Nothing is lost when the line in the middle of a body and an edge meet exactly: across, at an end, or all along.
+    #[test]
+    fn a_line_that_meets_an_edge_is_in_its_piece() {
+        let line = Segment::new(Vector::Z * 18.0, Vector::Z * 110.0);
+        let at = |x: f32, y: f32, z: f32| Vector::new(x, y, z);
+        for (from, to) in [
+            (at(-64.0, 0.0, 50.0), at(64.0, 0.0, 50.0)),
+            (at(-64.0, -32.0, 20.0), at(64.0, 32.0, 80.0)),
+            (at(0.0, 0.0, 50.0), at(64.0, 0.0, 50.0)),
+            (at(0.0, 0.0, 18.0), at(0.0, 64.0, 0.0)),
+            (at(0.0, 0.0, 110.0), at(0.0, 0.0, 300.0)),
+            (at(0.0, 0.0, 40.0), at(0.0, 0.0, 60.0)),
+            (line.a, line.b),
+        ] {
+            let edge = Segment::new(from, to);
+            let (one, other) = nearest_of_lines(&line, &edge).unwrap();
+            assert!(one.distance(other) < 0.001, "{edge:?} {one} {other}");
+            let triangle = Triangle::new(from, to, at(40.0, 90.0, 70.0));
+            for piece in [
+                Piece::Round(edge, 0.0),
+                Piece::Round(edge, 8.0),
+                Piece::Plate(triangle, 0.0),
+            ] {
+                let gap = gap(&line, &piece, SKIN);
+                assert!(matches!(gap, Gap::Inside), "{piece:?} {gap:?}");
+            }
+        }
+    }
+
     /// A body between two places, and what it meets first there: by the way here and by the search of the library.
     #[test]
     fn the_search_of_the_library_is_too_far_off_for_a_body_that_stands() {
