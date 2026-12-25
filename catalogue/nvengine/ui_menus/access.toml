@@ -8,14 +8,14 @@ notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2
 [[item]]
 id = "size"
 title = "Make menus and text larger or smaller"
-status = "missing"
-notes = "First version. [documented] docs/design/engine-side.md."
+status = "partial"
+notes = "First version. [documented] docs/design/engine-side.md. Built: a setting makes every menu of the engine larger or smaller, in an example. Missing: a program that plays a game."
 
 [[item]]
 id = "controller_everywhere"
 title = "Use every menu with a controller"
-status = "missing"
-notes = "First version. [documented] docs/design/engine-side.md."
+status = "partial"
+notes = "First version. [documented] docs/design/engine-side.md. Built: a controller reaches and uses every kind of part, in the pause menu and the settings page of an example. Missing: the menus of a game, and a program that plays one."
 
 [[item]]
 id = "read_aloud"

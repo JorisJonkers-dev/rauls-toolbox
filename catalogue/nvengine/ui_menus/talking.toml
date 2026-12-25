@@ -38,5 +38,5 @@ notes = "Later. [documented] specs/tweaks/settings-hud-1.md C37; GECK wiki 'Menu
 [[item]]
 id = "text_entry"
 title = "Type a name"
-status = "missing"
-notes = "First version. [documented] GECK wiki 'MenuMode'; specs/tweaks/settings-misc.md C20. [documented] docs/design/engine-side.md."
+status = "partial"
+notes = "First version. [documented] GECK wiki 'MenuMode'; specs/tweaks/settings-misc.md C20. [documented] docs/design/engine-side.md. Built: a field takes what a player types, also with a controller and a keyboard on the screen. Missing: a screen that asks for a name, and letters beyond English on that keyboard."

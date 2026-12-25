@@ -14,8 +14,8 @@ notes = "First version. [documented] official manual page 3."
 [[item]]
 id = "pause_menu"
 title = "Pause and choose save, load, settings or quit"
-status = "missing"
-notes = "First version. [documented] official manual page 24; specs/original-faults/engine-bugs-tweaks-menus.md C21, C22."
+status = "partial"
+notes = "First version. [documented] official manual page 24; specs/original-faults/engine-bugs-tweaks-menus.md C21, C22. Built: in an example, Escape or Start opens a menu with which a player goes on, changes settings or leaves. Missing: stopping the time, save and load, and a program that plays a game."
 
 [[item]]
 id = "save_list"
@@ -26,9 +26,9 @@ notes = "First version. [documented] specs/original-faults/engine-bugs-tweaks-me
 [[item]]
 id = "settings_page"
 title = "Change settings for play, picture, sound and controls"
-status = "missing"
+status = "partial"
 origin = "ours"
-notes = "First version. [documented] docs/design/engine-side.md; official manual page 24."
+notes = "First version. [documented] docs/design/engine-side.md; official manual page 24. Built: a page of an example changes every setting and keeps it, keys by their names. Missing: a key that is taken by pressing it, and a program that plays a game."
 
 [[item]]
 id = "loading_screen"

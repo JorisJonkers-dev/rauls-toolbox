@@ -44,9 +44,10 @@ notes = "Later. [documented] GECK wiki 'Tutorial: Understanding XML'."
 [[item]]
 id = "over_the_scene"
 title = "Draw menus sharp over the finished picture"
-status = "missing"
+status = "partial"
 origin = "ours"
-notes = "First version. [documented] docs/PLAN.md 8.7."
+notes = "First version. [documented] docs/PLAN.md 8.7. Built: a menu is drawn over the picture of the world, in an example. Missing: a program that plays a game."
+evidence = ["engine/crates/nvengine-ui-bevy/tests/drawn.rs#fn all_steps"]
 
 [[item]]
 id = "mod_menus"
