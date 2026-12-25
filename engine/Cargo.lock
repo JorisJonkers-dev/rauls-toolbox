@@ -3051,8 +3051,21 @@ dependencies = [
  "nvdata-records",
  "nvdata-resolve",
  "nvsim-core",
+ "nvsim-moddata",
  "nvsim-save",
  "nvsim-world",
+ "workspace-hack",
+]
+
+[[package]]
+name = "nvsim-moddata"
+version = "0.0.0"
+dependencies = [
+ "nvbase-digest",
+ "nvbase-discover",
+ "nvdata-resolve",
+ "nvsim-core",
+ "nvsim-save",
  "workspace-hack",
 ]
 

@@ -2728,6 +2728,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvsim-moddata"
+version = "0.0.0"
+dependencies = [
+ "nvbase-digest",
+ "nvbase-discover",
+ "nvdata-resolve",
+ "nvdata-testkit",
+ "nvsim-core",
+ "nvsim-save",
+ "nvsim-testkit",
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvsim-net"
 version = "0.0.0"
 dependencies = [
