@@ -1,23 +1,62 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! The window of Raul: the front end in the web view of the system. What it does is in the library; this connects it to
-//! Tauri. The page may call
-//! three commands and nothing else (`capabilities/page.json`).
+//! Tauri. The page may call the three commands below and nothing else (`capabilities/page.json`).
 
 #![forbid(unsafe_code)]
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 use std::process::ExitCode;
+use std::sync::Arc;
 
+use raul_desktop::calls::{Ask, Calls, Refused};
 use raul_desktop::link::{self, Lead};
+use raul_desktop::machine;
+use raul_jobs::RunEvent;
+use serde_json::Value;
+use tauri::ipc::Channel;
 use tauri::webview::NewWindowResponse;
-use tauri::{WebviewUrl, WebviewWindowBuilder};
+use tauri::{State, WebviewUrl, WebviewWindowBuilder};
 
 /// The only window, and the name that its rights are given to.
 const MAIN: &str = "main";
 const TITLE: &str = "Raul's Toolbox";
 /// The exit code of a command that did not do its work.
 const FAILED: u8 = 4;
+
+/// All that the page may call.
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri hands the arguments over by value"
+)]
+mod page {
+    use super::{Arc, Ask, Calls, Channel, Refused, RunEvent, State, Value};
+
+    /// The jobs, as `raul schema` prints them.
+    #[tauri::command(async)]
+    pub fn describe(calls: State<'_, Arc<Calls>>) -> Result<Value, Refused> {
+        calls.describe()
+    }
+
+    /// Starts a run and gives its id. Its events go to the channel.
+    #[tauri::command(async)]
+    pub fn start(
+        calls: State<'_, Arc<Calls>>,
+        ask: Ask,
+        events: Channel<RunEvent>,
+    ) -> Result<String, Refused> {
+        calls.start(ask, move |event| {
+            // The page may be gone, and nobody else wants to hear of it.
+            let _ = events.send(event);
+        })
+    }
+
+    /// Asks a run to stop.
+    #[tauri::command(async)]
+    pub fn cancel(calls: State<'_, Arc<Calls>>, run: &str) {
+        calls.cancel(run);
+    }
+}
 
 /// Shows an address in the browser of the player, when it is one of the web.
 fn lead_out(address: &str) {
@@ -58,6 +97,12 @@ fn open_window(app: &tauri::App) -> tauri::Result<()> {
 /// Opens the window and gives the exit code of the program once it is gone.
 fn run() -> i32 {
     let built = tauri::Builder::default()
+        .manage(Calls::new(machine::runner))
+        .invoke_handler(tauri::generate_handler![
+            page::describe,
+            page::start,
+            page::cancel
+        ])
         .setup(|app| Ok(open_window(app)?))
         .build(tauri::generate_context!());
     match built {

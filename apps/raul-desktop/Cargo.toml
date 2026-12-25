@@ -17,6 +17,10 @@ version = "0.0.0"
 [package.metadata.raul]
 role = "app"
 
+# Used by the source file of `raul` that src/machine.rs takes in, which stands outside of this folder.
+[package.metadata.cargo-machete]
+ignored = ["nvbase-fetch-curl", "nvplay-contract", "raul-engine", "raul-engine-nvengine"]
+
 [features]
 # The window itself. `custom-protocol` makes Tauri serve the front end that is built into the program, in every build.
 window = ["dep:tauri", "dep:tauri-build"]
@@ -27,12 +31,27 @@ path = "src/main.rs"
 required-features = ["window"]
 
 [dependencies]
+nvbase-fetch-curl = { path = "../../crates/nvbase-fetch-curl" }
+nvbase-jobs = { path = "../../crates/nvbase-jobs" }
 nvbase-process = { path = "../../crates/nvbase-process" }
+nvdiag-log = { path = "../../crates/nvdiag-log" }
+nvplay-contract = { path = "../../crates/nvplay-contract" }
+raul-core = { path = "../../crates/raul-core" }
+raul-engine = { path = "../../crates/raul-engine" }
+raul-engine-nvengine = { path = "../../crates/raul-engine-nvengine" }
+raul-job = { path = "../../crates/raul-job" }
+raul-jobs = { path = "../../crates/raul-jobs" }
+raul-runner = { path = "../../crates/raul-runner" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 tauri = { version = "=2.13.1", default-features = false, features = ["custom-protocol", "wry", "x11"], optional = true }
 tracing = "0.1.44"
 
 [dev-dependencies]
-serde_json = "1"
+nvmod-instance = { path = "../../crates/nvmod-instance" }
+nvmod-testkit = { path = "../../crates/nvmod-testkit" }
+schemars = "1"
+tempfile = "3"
 
 [build-dependencies]
 tauri-build = { version = "=2.8.1", default-features = false, optional = true }
