@@ -2819,6 +2819,8 @@ dependencies = [
  "nvdiag-log",
  "nvengine-extenders",
  "nvengine-loop",
+ "nvengine-mirror",
+ "nvengine-world",
  "nvplay-contract",
  "tracing",
 ]
@@ -2890,7 +2892,15 @@ dependencies = [
  "bevy",
  "nvengine-app",
  "nvengine-extenders",
+ "nvengine-loop",
+ "nvengine-mirror",
+ "nvengine-world",
+ "nvsim-core",
+ "nvsim-game",
+ "nvsim-save",
  "nvsim-script",
+ "nvsim-testkit",
+ "nvsim-world",
 ]
 
 [[package]]

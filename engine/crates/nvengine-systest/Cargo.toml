@@ -14,7 +14,15 @@ role = "support"
 bevy.workspace = true
 nvengine-app = { path = "../nvengine-app" }
 nvengine-extenders = { path = "../nvengine-extenders" }
+nvengine-loop = { path = "../nvengine-loop" }
+nvengine-mirror = { path = "../nvengine-mirror" }
+nvengine-world = { path = "../nvengine-world" }
+nvsim-core = { path = "../../../crates/nvsim-core" }
+nvsim-game = { path = "../../../crates/nvsim-game" }
+nvsim-save = { path = "../../../crates/nvsim-save" }
 nvsim-script = { path = "../../../crates/nvsim-script" }
+nvsim-testkit = { path = "../../../crates/nvsim-testkit" }
+nvsim-world = { path = "../../../crates/nvsim-world" }
 
 [lints]
 workspace = true
