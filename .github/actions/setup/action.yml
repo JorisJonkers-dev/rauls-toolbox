@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 name: Set up the build
-description: Pinned tools from mise.toml, the compiler cache and the Cargo cache.
+description: Pinned tools from mise.toml, the Cargo cache, and the compiler cache for a job that asks for it.
 
 inputs:
   tools:
@@ -9,6 +9,18 @@ inputs:
   cache-key:
     description: Name of the Cargo cache. Jobs with the same name share one entry for each system and lock file.
     default: ""
+
+  cache-save:
+    description: >-
+      "false" only reads the Cargo cache, also on main. For a workflow that runs on every push: the name of the cache
+      changes with nearly every merge, and each time a run would save all of it again.
+    default: "true"
+
+  compiler-cache:
+    description: >-
+      "true" puts sccache in front of the compiler. Only for a job that finds most of its crates there: every crate is a
+      request to the store, and beyond a number of them a minute GitHub refuses the Cargo caches of all jobs.
+    default: "false"
 
   cargo-workspaces:
     description: The workspaces whose build folders the Cargo cache holds, one on each line.
@@ -29,29 +41,33 @@ runs:
         # As below: what a pull request saves, no other run can read, and it pushes out what main saved.
         cache_save: ${{ github.ref == 'refs/heads/main' }}
 
-    - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
-
     - shell: bash
+      run: |
+        {
+          echo "CARGO_INCREMENTAL=0"
+          echo "CARGO_TERM_COLOR=always"
+        } >> "$GITHUB_ENV"
+
+    - if: inputs.compiler-cache == 'true'
+      uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+
+    - if: inputs.compiler-cache == 'true'
+      shell: bash
       env:
         # Set here as well: the server started below keeps the mode it starts with.
         SCCACHE_GHA_RW_MODE: ${{ github.ref == 'refs/heads/main' && 'READ_WRITE' || 'READ_ONLY' }}
       run: |
-        {
-          echo "SCCACHE_GHA_ENABLED=true"
-          echo "SCCACHE_GHA_RW_MODE=$SCCACHE_GHA_RW_MODE"
-          echo "RUSTC_WRAPPER=sccache"
-          echo "CARGO_INCREMENTAL=0"
-          echo "CARGO_TERM_COLOR=always"
-        } >> "$GITHUB_ENV"
         # Is the GitHub Actions cache reachable? Where it is not (a runner without the cache service, or a local
-        # run under `act`) sccache fails on the first compile and takes the whole job with it. Then the wrapper and
-        # the sccache variables are switched off and the job runs uncached. An empty RUSTC_WRAPPER means none.
-        if ! SCCACHE_GHA_ENABLED=true sccache --start-server >/dev/null 2>&1; then
-          echo "::warning title=sccache::the GitHub Actions cache is not reachable; this job runs without a compiler cache"
+        # run under `act`) sccache fails on the first compile and takes the whole job with it. So it is only switched on
+        # when its server starts, and otherwise the job runs without it.
+        if SCCACHE_GHA_ENABLED=true sccache --start-server >/dev/null 2>&1; then
           {
-            echo "RUSTC_WRAPPER="
-            echo "SCCACHE_GHA_ENABLED=false"
+            echo "SCCACHE_GHA_ENABLED=true"
+            echo "SCCACHE_GHA_RW_MODE=$SCCACHE_GHA_RW_MODE"
+            echo "RUSTC_WRAPPER=sccache"
           } >> "$GITHUB_ENV"
+        else
+          echo "::warning title=sccache::the GitHub Actions cache is not reachable; this job runs without a compiler cache"
         fi
 
     # Read by every run and written only from main. GitHub lets a run read the entries of its own branch and of
@@ -61,4 +77,4 @@ runs:
       with:
         workspaces: ${{ inputs.cargo-workspaces }}
         shared-key: ${{ inputs.cache-key }}
-        save-if: ${{ github.ref == 'refs/heads/main' }}
+        save-if: ${{ github.ref == 'refs/heads/main' && inputs.cache-save == 'true' }}

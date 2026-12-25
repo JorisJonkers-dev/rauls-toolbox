@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //
-// Which packages one test job builds, as arguments for Cargo.
+// Which packages one test job builds, as arguments for Cargo, and how it builds our own.
 //
 //   cargo metadata --no-deps --format-version 1 | node packages.js <part> <parts>
+//   cargo metadata --format-version 1 | node packages.js unoptimised > settings.toml
 //
 // FILTER, when it is set, is the filterset of the plan: `package(a) | package(b)`, or anything else for all of them.
 // Cargo then builds only those packages, where `--workspace` with the same filterset would build every one and run a
@@ -10,6 +11,11 @@
 //
 // The parts are chosen by the number of programs that a package builds for its tests, because that is what takes the
 // time: no compiler cache keeps them. The choice is the same on every runner.
+//
+// `unoptimised` prints Cargo settings, for `--config`, that build our own crates without optimisation (docs/ci.md, "Our own
+// crates without optimisation"). It names each one, also those that the engine and the window take from `crates/`: Cargo
+// counts these as dependencies there, which are built with all optimisation. The packages of others stay as they are, so
+// that the job reads the same Cargo cache as every other.
 
 'use strict';
 
@@ -51,10 +57,32 @@ function cargoArguments(metadata, filter, part, parts) {
   return names.length === 0 ? 'none' : names.map((name) => `-p ${name}`).join(' ');
 }
 
-module.exports = { namedPackages, divide, cargoArguments };
+/**
+ * Our crates that calculate much. Without optimisation their tests take four to eight times as long, and those are the
+ * longest there are: a test may take three minutes, and some hold a sort or a search against a clock.
+ * And `ttwright-media`, because it holds `unsafe` code, which the optimiser may change.
+ */
+const OPTIMISED = [
+  'loot-api', 'loot-core', 'lodwright-core', 'lodwright-gen', 'nvbase-digest', 'nvdata-inflate', 'nvdata-resolve', 'nvsim-core',
+  'ttwright-media',
+];
+
+/** Cargo settings that build the packages without a source, which are ours, without optimisation. */
+function unoptimised(metadata) {
+  const ours = metadata.packages.filter((pkg) => pkg.source === null).map((pkg) => pkg.name).sort();
+  if (ours.length === 0) {
+    throw new Error('the metadata holds no package of ours');
+  }
+  // No job prints a backtrace, and a panic names its file and line without debug information.
+  return ['[profile.ci]', 'debug = 0', '', '[profile.ci.package]',
+    ...ours.map((name) => `${name}.opt-level = ${OPTIMISED.includes(name) ? 1 : 0}`)].join('\n');
+}
+
+module.exports = { namedPackages, divide, cargoArguments, unoptimised, OPTIMISED };
 
 if (require.main === module) {
-  const [part, parts] = process.argv.slice(2).map(Number);
+  const args = process.argv.slice(2);
   const metadata = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
-  console.log(cargoArguments(metadata, process.env.FILTER, part, parts));
+  console.log(args[0] === 'unoptimised' ? unoptimised(metadata)
+    : cargoArguments(metadata, process.env.FILTER, ...args.map(Number)));
 }

@@ -128,6 +128,7 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           cache-key: fuzz
+          compiler-cache: "true"
       - name: Every target builds, and every committed seed runs through its target without a panic
         run: cargo xtask fuzz replay
 

@@ -36,6 +36,37 @@ jobs:
       - run: cargo fmt --all --check
         working-directory: engine
 
+  # When a pull request drops out, GitHub builds the groups behind it anew and lets their first runs go on, with the
+  # machines they hold. This stops the runs whose branch the queue has deleted, which it does before it starts the new ones.
+  # It is no check, so Pipeline Complete does not ask for it. Nothing of the repository runs here: the token may stop runs.
+  given-up:
+    name: Stop the runs of groups that the queue gave up
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # The runs first and then the branches, so that a group that begins in between has no run in the list.
+          runs=$(gh run list --workflow merge-queue.yml --event merge_group --limit 50 --json databaseId,headBranch,status \
+            --jq '.[] | select(.status != "completed") | "\(.databaseId) \(.headBranch)"')
+          branches=$(gh api --paginate "repos/$GH_REPO/git/matching-refs/heads/gh-readonly-queue/" --jq '.[].ref')
+          if ! grep -qxF "$GITHUB_REF" <<<"$branches"; then
+            echo "The queue has given up this group itself, or the list is not complete. Nothing is stopped."
+            exit 0
+          fi
+          while read -r run branch; do
+            [ -n "$run" ] && [ "$run" -lt "$GITHUB_RUN_ID" ] || continue
+            if ! grep -qxF "refs/heads/$branch" <<<"$branches"; then
+              echo "stopping $run of $branch"
+              gh run cancel "$run"
+            fi
+          done <<<"$runs"
+
   # Clippy for all three systems, on Linux: the runners of macOS and Windows only build and run the tests.
   clippy:
     name: Clippy (${{ matrix.workspace }}, three systems)
@@ -62,10 +93,15 @@ jobs:
         run: bash "$GITHUB_WORKSPACE/.github/scripts/clippy-other-systems.sh"
 
   test:
-    name: Tests (${{ matrix.slice.workspace }} ${{ matrix.slice.part }} of ${{ matrix.slice.parts }}, ${{ matrix.os }})
+    name: >-
+      ${{ matrix.slice.workspace == 'front-end' && 'Front end'
+      || matrix.slice.workspace == 'window' && format('Window ({0})', matrix.os)
+      || format('Tests ({0} {1} of {2}, {3})', matrix.slice.workspace, matrix.slice.part, matrix.slice.parts, matrix.os) }}
     runs-on: ${{ matrix.os }}
     strategy:
-      fail-fast: false
+      # One failure and the pull request drops out, and every group behind it is built anew. That should not wait for macOS
+      # machines. So the first failure stops the others, and that is why the window and the front end are in this matrix too.
+      fail-fast: true
       matrix:
         # Windows needs the most time to build and run the root tests, so they have three parts there.
         include:
@@ -79,6 +115,11 @@ jobs:
           - { os: windows-latest, slice: { workspace: root, part: 2, parts: 3 } }
           - { os: windows-latest, slice: { workspace: root, part: 3, parts: 3 } }
           - { os: windows-latest, slice: { workspace: engine, part: 1, parts: 1 } }
+          # The window itself: built with the front end on every system, and opened on Linux.
+          - { os: ubuntu-latest, slice: { workspace: window } }
+          - { os: macos-latest, slice: { workspace: window } }
+          - { os: windows-latest, slice: { workspace: window } }
+          - { os: ubuntu-latest, slice: { workspace: front-end } }
     env:
       DIR: ${{ matrix.slice.workspace == 'root' && '.' || 'engine' }}
     defaults:
@@ -88,49 +129,40 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup
+      - if: matrix.slice.workspace == 'window'
+        uses: ./.github/actions/window
+        with:
+          program: "true"
+      - if: matrix.slice.workspace == 'front-end'
+        uses: ./.github/actions/front-end
+      # Everything that is not one of the two is tests, so an entry with a mistake in it fails for want of its part.
+      - if: matrix.slice.workspace != 'window' && matrix.slice.workspace != 'front-end'
+        uses: ./.github/actions/setup
         with:
           tools: aqua:nextest-rs/nextest/cargo-nextest
           cache-key: ${{ matrix.slice.workspace }}
       - name: Tests
+        if: matrix.slice.workspace != 'window' && matrix.slice.workspace != 'front-end'
         working-directory: ${{ env.DIR }}
         run: |
           packages=$(cargo metadata --no-deps --format-version 1 --locked |
             node "$GITHUB_WORKSPACE/.github/scripts/packages.js" ${{ matrix.slice.part }} ${{ matrix.slice.parts }})
           read -ra packages <<<"$packages"
-          cargo nextest run "${packages[@]}" --tests --cargo-profile ci --profile ci \
+          # On Linux as the nightly run builds them, elsewhere without optimisation (docs/ci.md).
+          settings=()
+          if [ "$RUNNER_OS" != Linux ]; then
+            cargo metadata --format-version 1 --locked |
+              node "$GITHUB_WORKSPACE/.github/scripts/packages.js" unoptimised >"$RUNNER_TEMP/unoptimised.toml"
+            settings=(--config "$RUNNER_TEMP/unoptimised.toml")
+          fi
+          cargo nextest run "${packages[@]}" "${settings[@]}" --tests --cargo-profile ci --profile ci \
             --config-file "$GITHUB_WORKSPACE/.config/nextest.toml"
-
-  front-end:
-    name: Front end
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/front-end
-
-  # The window itself: built with the front end on every system, and opened on Linux.
-  window:
-    name: Window (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/window
-        with:
-          program: "true"
 
   complete:
     # The same name as in pr.yml, so one required check covers both events.
     name: Pipeline Complete
     if: always()
-    needs: [guard, clippy, test, front-end, window]
+    needs: [guard, clippy, test]
     runs-on: ubuntu-latest
     steps:
       - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')

@@ -4,7 +4,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
-const { cargoArguments, divide, namedPackages } = require('./packages.js');
+const { cargoArguments, divide, namedPackages, unoptimised, OPTIMISED } = require('./packages.js');
 
 const pkg = (name, programs) => ({
   name,
@@ -54,14 +54,33 @@ test('a package that is not there, or a part that is not there, is an error', ()
   }
 });
 
-test('the parts of this repository hold every package once', () => {
+test('the settings name every package of ours and none of others', () => {
+  const others = { name: 'serde', source: 'registry+https://github.com/rust-lang/crates.io-index' };
+  const settings = unoptimised({ packages: [{ name: 'raul', source: null }, others, { name: 'loot-core', source: null }] });
+  assert.equal(settings, '[profile.ci]\ndebug = 0\n\n[profile.ci.package]\nloot-core.opt-level = 1\nraul.opt-level = 0');
+  assert.throws(() => unoptimised({ packages: [others] }), /no package of ours/);
+});
+
+/** The packages of the root workspace, or null where there is no Cargo. */
+function real() {
   const read = ['metadata', '--no-deps', '--format-version', '1', '--locked', '--offline'];
-  let real;
   try {
-    real = JSON.parse(execFileSync('cargo', read, { maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] }));
+    return JSON.parse(execFileSync('cargo', read, { maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] }));
   } catch {
-    return; // No Cargo here.
+    return null;
   }
-  const dealt = [1, 2].flatMap((part) => names(cargoArguments(real, '', part, 2)));
-  assert.deepEqual(dealt.sort(), real.packages.map((each) => each.name).sort());
+}
+
+test('every crate that stays optimised is there', () => {
+  const there = real()?.packages.map((each) => each.name) ?? OPTIMISED;
+  assert.deepEqual(OPTIMISED.filter((name) => !there.includes(name)), []);
+});
+
+test('the parts of this repository hold every package once', () => {
+  const all = real();
+  if (!all) {
+    return;
+  }
+  const dealt = [1, 2].flatMap((part) => names(cargoArguments(all, '', part, 2)));
+  assert.deepEqual(dealt.sort(), all.packages.map((each) => each.name).sort());
 });
