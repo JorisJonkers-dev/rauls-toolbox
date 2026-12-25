@@ -1,0 +1,52 @@
+[package]
+name = "nvengine-audio"
+description = "What is heard, as plain data that a test can read, and kira behind the seam to what plays it"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[package.metadata.raul]
+role = "adapter"
+
+[dependencies]
+bevy = { workspace = true, features = ["bevy_asset"] }
+# No other crate names it (docs/adr/0029-kira-for-engine-audio.md). Its default features would link the audio library of
+# the system.
+kira = { version = "0.12", default-features = false, features = ["mp3", "ogg", "pcm", "vorbis", "wav"] }
+nvbase-digest = { path = "../../../crates/nvbase-digest" }
+nvdata-records = { path = "../../../crates/nvdata-records" }
+nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
+nvdata-vfs = { path = "../../../crates/nvdata-vfs" }
+nvengine-assets = { path = "../nvengine-assets" }
+nvengine-loop = { path = "../nvengine-loop" }
+nvengine-mirror = { path = "../nvengine-mirror" }
+nvengine-render = { path = "../nvengine-render" }
+nvengine-settings = { path = "../nvengine-settings" }
+nvengine-world = { path = "../nvengine-world" }
+nvsim-core = { path = "../../../crates/nvsim-core" }
+nvsim-game = { path = "../../../crates/nvsim-game" }
+nvsim-script = { path = "../../../crates/nvsim-script" }
+nvsim-world = { path = "../../../crates/nvsim-world" }
+# What kira decodes with, in the same version and with the same features. Raise the two together.
+symphonia = { version = "0.6", default-features = false, features = ["mp3", "ogg", "pcm", "vorbis", "wav"] }
+tracing.workspace = true
+
+[dev-dependencies]
+mp3lame-encoder = "0.3"
+nvdata-testkit = { path = "../../../crates/nvdata-testkit" }
+nvsim-testkit = { path = "../../../crates/nvsim-testkit" }
+vorbis_rs = "0.5"
+
+[features]
+# The sound device of the machine. It needs the audio library of the system to build (ALSA on Linux), so it is off unless
+# the program that starts a game asks for it.
+device = ["kira/cpal"]
+
+[[example]]
+name = "beep"
+required-features = ["device"]
+
+[lints]
+workspace = true

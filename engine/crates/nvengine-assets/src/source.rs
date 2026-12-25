@@ -232,6 +232,12 @@ impl AssetSource {
         self.vfs.problems()
     }
 
+    /// The path of every file of the game, in the order of the paths, for what a record names by its
+    /// folder.
+    pub fn paths(&self) -> impl Iterator<Item = &VPath> {
+        self.vfs.winners().map(|(path, _)| path)
+    }
+
     fn winner(&self, path: &str) -> Result<&Provider, AssetError> {
         VPath::new(path).map_err(AssetError::Path)?;
         self.vfs.winner(path).ok_or(AssetError::Missing)
@@ -321,6 +327,22 @@ mod tests {
         let source = AssetSource::mount(&layers);
         assert_eq!(source.open("TEXTURES\\made\\Up.dds").unwrap(), b"high");
         assert_eq!(source.provider(FILE).unwrap().to_string(), "High");
+    }
+
+    #[test]
+    fn every_path_is_there_once_and_in_order() {
+        let dir = TempDir::new("assets-paths");
+        let layers = Layers {
+            folders: vec![
+                folder(&dir, "Low", &[("Sound/B.wav", b"low"), (FILE, b"low")]),
+                folder(&dir, "Mid", &[("sound/a.wav", b"mid")]),
+                folder(&dir, "High", &[("SOUND/b.WAV", b"high")]),
+            ],
+            ..Layers::default()
+        };
+        let source = AssetSource::mount(&layers);
+        let paths: Vec<_> = source.paths().map(VPath::as_str).collect();
+        assert_eq!(paths, ["sound/a.wav", "sound/b.wav", FILE]);
     }
 
     #[test]

@@ -23,6 +23,10 @@ pub struct RowHistory<M: Mirror> {
     moving: Vec<FormId>,
     /// The forms that were added or came to rest since they were last shown.
     fresh: Vec<FormId>,
+    /// The last row of every form that went away since the last frame was shown.
+    going: BTreeMap<FormId, Row<M>>,
+    /// The same for the frame that is shown.
+    gone: BTreeMap<FormId, Row<M>>,
 }
 
 struct Kept<R> {
@@ -37,6 +41,8 @@ impl<M: Mirror> Default for RowHistory<M> {
             rows: BTreeMap::new(),
             moving: Vec::new(),
             fresh: Vec::new(),
+            going: BTreeMap::new(),
+            gone: BTreeMap::new(),
         }
     }
 }
@@ -63,6 +69,14 @@ impl<M: Mirror> RowHistory<M> {
         self.rows.get(&id).map(|kept| &kept.current)
     }
 
+    /// The last row of a form that a tick of this frame took away, for whoever hears after
+    /// [`Stage::Mirror`](nvengine_loop::Stage::Mirror) of the same frame that something happened to
+    /// it. The next frame does not have it any more. What a full delivery takes away is not here.
+    #[must_use]
+    pub fn gone(&self, id: FormId) -> Option<&Row<M>> {
+        self.gone.get(&id)
+    }
+
     /// Begins a tick: what the last one changed is at rest, unless this one changes it again.
     pub(crate) fn begin(&mut self) {
         for id in &self.moving {
@@ -81,6 +95,8 @@ impl<M: Mirror> RowHistory<M> {
         world: &mut World,
     ) {
         let gone: Vec<FormId> = if delta.full {
+            // Whatever there was belongs to another game, or nobody knows what became of it.
+            self.going.clear();
             self.rows.keys().copied().collect()
         } else {
             delta.removed.clone()
@@ -89,6 +105,9 @@ impl<M: Mirror> RowHistory<M> {
             if let Some(kept) = self.rows.remove(&id) {
                 M::remove(kept.entity, &mut MirrorWriter::new(world));
                 index.remove(id);
+                if !delta.full {
+                    self.going.insert(id, kept.current);
+                }
             }
         }
     }
@@ -133,6 +152,7 @@ impl<M: Mirror> RowHistory<M> {
     /// Shows the place between the last two ticks of every form that is not at rest, and of those
     /// that are new or came to rest.
     pub(crate) fn show(&mut self, fraction: f32, world: &mut World) {
+        self.gone = std::mem::take(&mut self.going);
         let mut due = std::mem::take(&mut self.fresh);
         due.extend(&self.moving);
         due.sort_unstable();

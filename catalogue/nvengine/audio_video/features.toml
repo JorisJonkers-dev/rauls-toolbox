@@ -8,14 +8,14 @@ notes = "Tags, sources and Foundations dependencies per row: docs/research/engin
 [[item]]
 id = "audio_mixing"
 title = "Plays and mixes sound effects, voices and music"
-status = "missing"
-notes = "[documented] docs/PLAN.md decision 45"
+status = "partial"
+notes = "[documented] docs/PLAN.md decision 45. nvengine-audio plays WAV, Ogg Vorbis and MP3 files. No program starts it yet, and nothing asks for music or voices."
 
 [[item]]
 id = "positional_audio"
 title = "Places sounds in 3D relative to the listener"
-status = "missing"
-notes = "[hypothesis] general engine knowledge"
+status = "partial"
+notes = "nvengine-audio plays a sound at its reference, with the ear at the camera. How it gets quieter with the distance is a [hypothesis]: specs/records/sound.md. No program starts it yet."
 
 [[item]]
 id = "music"

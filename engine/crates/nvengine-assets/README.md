@@ -28,7 +28,7 @@ Files of the game as engine assets. The engine gets every file from here, and no
 
 ## Limits
 
-- There are converters for DDS and for the geometry of NIF. Animations and sounds have none yet.
+- There are converters for DDS and for the geometry of NIF. The one of the sounds is in [nvengine-audio](../nvengine-audio). Animations have none yet.
 - A model rests. Shapes that a skeleton moves, particles and movement are left out, and nothing says so yet: `nvdata-nif` names them, and `AssetReport` has files only.
 - Of the textures of a model only the one with the colours is used. The others belong to the material of the game, which is not made yet.
 - That the colours of vertices are stored like those of a texture is a `[hypothesis]`.
