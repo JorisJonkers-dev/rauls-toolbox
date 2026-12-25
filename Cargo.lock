@@ -2039,6 +2039,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvdata-tree"
+version = "0.0.0"
+dependencies = [
+ "nvdata-testkit",
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvdata-vfs"
 version = "0.0.0"
 dependencies = [

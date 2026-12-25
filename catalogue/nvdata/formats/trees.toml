@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "formats.trees"
+title = "Trees"
+origin = "original"
+notes = "The description of a tree that grows when the game runs, by a public description of its sections (specs/trees/tree-files.md). No file of a game was read for it."
+
+[[item]]
+id = "tree_round_trip"
+title = "Read the file of a tree and write it back unchanged"
+status = "implemented"
+notes = "An SPT file gives its sections, one in the other, and is written again byte for byte."
+evidence = ["crates/nvdata-tree/src/section.rs"]
+
+[[item]]
+id = "tree_parts"
+title = "Read how a tree grows, what covers it and how it is lit"
+status = "implemented"
+notes = "The levels of the wood, leaves, fronds, roots, solid parts, light, steps of detail and the files of all pictures are values with names. Sections whose meaning nobody described are named with their place."
+evidence = ["crates/nvdata-tree/src/tree.rs"]
+
+[[item]]
+id = "tree_curves"
+title = "Read the curves that say how a branch changes along its length"
+status = "implemented"
+notes = "The text of a curve gives its two values, its variance and its points."
+evidence = ["crates/nvdata-tree/src/curve.rs"]
+
+[[item]]
+id = "tree_hostile_input"
+title = "Refuse a damaged tree with the reason"
+status = "implemented"
+notes = "A file that ends too early, a section that is not described, blocks that do not fit into each other, counts that do not agree and a number that is none are typed errors with their place, never a panic, and memory has a limit."
+evidence = ["crates/nvdata-tree/src/error.rs"]

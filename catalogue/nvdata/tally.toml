@@ -23,6 +23,7 @@ paths = [
   "crates/nvdata-script",
   "crates/nvdata-testkit",
   "crates/nvdata-text",
+  "crates/nvdata-tree",
   "crates/nvdata-vfs",
 ]
 
@@ -70,3 +71,4 @@ name = "File readers"
 "formats.plugins.stub_plugin" = "plugins"
 "formats.record_layouts" = "plugins"
 "formats.script_bytecode" = "scripts"
+"formats.trees" = "meshes"
