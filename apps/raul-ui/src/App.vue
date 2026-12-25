@@ -7,10 +7,11 @@
 import type { Component } from 'vue'
 import { computed, shallowRef } from 'vue'
 import { DIALOGS } from './dialogs'
+import { searching, useSearchKey } from './dialogs/palette'
 import PaletteDialog from './dialogs/PaletteDialog.vue'
 import PlanDialog from './dialogs/PlanDialog.vue'
 import ZoomLayer from './dialogs/ZoomLayer.vue'
-import { G, tick } from './made-up'
+import { act, G, tick } from './made-up'
 import { PAGES_VUE } from './pages'
 import { useGameDraft } from './parts/gameOptions'
 import { wearLooks } from './parts/looks'
@@ -33,6 +34,7 @@ wearLooks()
 const opened = useOpened()
 const game = useGameDraft(opened)
 useFirstSetup(opened)
+useSearchKey()
 /* the profile chip of the top bar, while its menu is open */
 const chip = shallowRef<HTMLElement | null>(null)
 /* the open dialog, when Vue draws it; the legacy overlay draws the others */
@@ -106,7 +108,6 @@ function goStep(i: number): void {
     <UiFooter><UiStatus v-if="madeUp" kind="warn" :label="DEMO" /></UiFooter>
     <component :is="dialog" v-if="dialog" />
     <PlanDialog />
-    <PaletteDialog />
     <ZoomLayer />
     <ScenPanel v-if="scen" />
     <MenuLayer />
@@ -115,7 +116,7 @@ function goStep(i: number): void {
   <template v-else>
     <UiTopBar
       :profile="opened.of?.profile ?? '…'" :can-back="view.canBack" :can-fwd="view.canFwd" :profile-open="!!chip"
-      @profile="chip = chip ? null : $event"
+      @profile="chip = chip ? null : $event" @search="searching = true"
     >
       <template #play>
         <UiButton
@@ -146,7 +147,7 @@ function goStep(i: number): void {
     <UiFooter><UiStatus v-if="madeUp" kind="warn" :label="DEMO" /></UiFooter>
     <component :is="dialog" v-if="dialog" />
     <PlanDialog />
-    <PaletteDialog />
+    <PaletteDialog v-if="searching" @page="act('nav', $event)" />
     <ZoomLayer />
     <ScenPanel v-if="scen" />
     <MenuLayer />

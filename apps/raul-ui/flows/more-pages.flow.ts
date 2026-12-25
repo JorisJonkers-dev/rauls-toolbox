@@ -28,6 +28,9 @@ afterEach(async () => {
 })
 
 const DIALOG = '[role="dialog"]'
+/* the keys as WebDriver writes them */
+const DOWN = '\uE015'
+const ESCAPE = '\uE00C'
 async function openPage(id: string): Promise<void> {
   await browser.click(`[data-act="nav"][data-arg="${id}"]`)
   await browser.until(`the page ${id} is open`, (page) => document.querySelector(`[data-arg="${page}"]`)?.getAttribute('aria-current') === 'page', id)
@@ -345,4 +348,50 @@ it('a setup that is stopped goes on where it was, and starting over removes what
   await browser.click('button', 'Not now')
   await openPage('mods')
   await browser.shows('No profile is open')
+})
+
+it('the search opens a page, a mod, a plugin and a command with the keyboard, and is closed with Escape', async () => {
+  const search = async (text: string, found: string): Promise<void> => {
+    await browser.run(() => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }))
+    })
+    await browser.shows('Home', `${DIALOG} [aria-selected="true"]`)
+    await browser.type(text)
+    await browser.shows(found, `${DIALOG} [aria-selected="true"]`)
+  }
+  await search('vers', 'Versions')
+  await browser.type(ENTER)
+  await browser.shows('Before the weather', '.ui-row')
+
+  await browser.click('button', 'Search pages, mods and commands')
+  await browser.type('soft')
+  await browser.shows('Soft Weather', `${DIALOG} [aria-selected="true"]`)
+  await browser.keep('search')
+  await browser.type(ENTER)
+  await noDialog()
+  await browser.shows('Soft Weather', '.ui-row')
+  await browser.until('only what was searched for is shown', () => !document.body.innerText.includes('Paper Maps'))
+
+  await search('paper maps.e', 'Paper Maps.esp')
+  await browser.type(ENTER)
+  await browser.shows('Paper Maps.esp', '.ui-row')
+  await browser.until('only what was searched for is shown', () => !document.body.innerText.includes('Demo Base.esm'))
+
+  await search('trash', 'raul')
+  await browser.type(DOWN)
+  await browser.type(ESCAPE)
+  await noDialog()
+  /* the dialog of the change has the focus, and not the button that opened the search */
+  await browser.click('button', 'Search pages, mods and commands')
+  await browser.type('testing')
+  await browser.shows('Testing', `${DIALOG} [aria-selected="true"]`)
+  await browser.type(ENTER)
+  await browser.shows('Open the profile', DIALOG)
+  await browser.until('the dialog has the focus', (at) => !!document.activeElement?.closest(at), DIALOG)
+  await browser.type(ESCAPE)
+  await noDialog()
+  await browser.until('the focus is back', () => document.activeElement?.getAttribute('aria-label') === 'Search (Ctrl K)')
+  await search('raul doctor', 'raul doctor')
+  await browser.type(ENTER)
+  await browser.shows('Start')
 })

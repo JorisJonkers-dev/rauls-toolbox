@@ -12,6 +12,7 @@ These work the way the desktop app will:
 
 - **Home** shows what is wrong with the open profile and the page that fixes it. **Play** starts the game.
 - **The top bar** opens another profile, and makes, copies, renames and deletes profiles.
+- **The search** at the top, or Ctrl and K, finds pages, profiles, instances, commands, and the mods and plugins of the open profile. The arrow keys move through what it finds, Enter opens it, and Escape closes the search. It also starts the setup of another instance.
 - **Installed** lists the mods with their switches, order, groups and conflicts, and installs a download with the questions of its installer.
 - **Load order** lists the plugins and what is wrong with them, and sorts them with the reasons.
 - **Distant land** builds the LOD, checks its files, and explains each setting. **Tale of Two Wastelands** opens from the menu of Installed.
