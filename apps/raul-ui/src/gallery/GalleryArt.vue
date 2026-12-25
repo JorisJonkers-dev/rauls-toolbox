@@ -6,7 +6,7 @@ import type { BarItem, LogLine } from '../ui'
 import type { ChartMark, ChartRun } from '../ui/UiChart.vue'
 import type { RouteMap } from '../ui/UiRouteMaps.vue'
 import { computed, onBeforeUnmount, ref } from 'vue'
-import { UiBar, UiBarChart, UiButton, UiCatCard, UiCatGrid, UiChart, UiJobCard, UiJobList, UiLodHero, UiLog, UiLogBox, UiNotice, UiPair, UiPicture, UiRouteMaps, UiSection, UiStateHero, UiStatTiles, UiTag, UiText, UiTimeBar, UiWelcomeMark } from '../ui'
+import { UiBar, UiBarChart, UiButton, UiChart, UiJobCard, UiJobList, UiLodHero, UiLog, UiLogBox, UiNotice, UiPair, UiPicture, UiRouteMaps, UiSection, UiStateHero, UiStatTiles, UiTag, UiText, UiTimeBar, UiWelcomeMark } from '../ui'
 import PageStage from './PageStage.vue'
 
 const runs: ChartRun[] = [68, 71, 70, 64, 66, 74, 73, 75].map((avg, i) => ({
@@ -169,21 +169,6 @@ const routes: RouteMap[] = [
           <UiJobList :items="files" :cur="16" label="Files" />
         </UiJobCard>
         <UiJobCard kind="refresh" title="Updating the engine to 0.25.0" note="The game keeps running on 0.24.0 until the next start." :bar="{ segs: [['ok', 40]], total: 100, left: 'Step 2 of 4 · Checking the download', right: '3s left' }" />
-      </div>
-    </PageStage>
-  </section>
-
-  <section class="jg-item">
-    <h2>Catalog grid</h2>
-    <PageStage>
-      <div class="pg">
-        <UiCatGrid>
-          <UiCatCard icon="mods" title="Beautiful" desc="Tale of Two Wastelands with textures, light and weather turned up." meta="328 mods · 96 GB">
-            <UiButton kind="ghost" sm label="Added" dis />
-          </UiCatCard>
-          <UiCatCard icon="bolt" title="Lean" desc="Fixes and performance only." meta="42 mods · 4 GB"><UiButton verb="add" sm /></UiCatCard>
-          <UiCatCard icon="lod" title="Viva" desc="New Vegas only, the full look." meta="210 mods · 60 GB"><UiButton verb="add" sm /></UiCatCard>
-        </UiCatGrid>
       </div>
     </PageStage>
   </section>

@@ -4,7 +4,7 @@
 <script setup lang="ts">
 import type { PickItem } from '../ui'
 import { nextTick, onMounted, ref } from 'vue'
-import { UiButton, UiCheckbox, UiField, UiPickList, UiRow, UiRows, UiSearch, UiSelect, UiSwitch, UiText } from '../ui'
+import { UiButton, UiField, UiPickList, UiRow, UiRows, UiSearch, UiSelect, UiSwitch, UiText } from '../ui'
 import { forceStates, markStates } from './forceStates'
 import PageStage from './PageStage.vue'
 
@@ -19,7 +19,6 @@ const COLS = [
   ['Focus', 'jg-f'],
 ] as const
 const on = ref(true)
-const tick = ref(true)
 const q = ref('')
 const sel = ref('Ultra')
 const pick = ref<string | null>(null)
@@ -56,9 +55,6 @@ const item: PickItem[] = [
         <UiText>Switch</UiText>
         <div v-for="[c, cls] in COLS" :key="c" :class="cls"><UiSwitch v-model="on" label="Switch" /></div>
         <div><UiSwitch v-model="on" label="Switch" dis /></div>
-        <UiText>Checkbox</UiText>
-        <div v-for="[c, cls] in COLS" :key="c" :class="cls"><UiCheckbox v-model="tick" label="Checkbox" /></div>
-        <div><UiCheckbox v-model="tick" label="Checkbox" dis /></div>
         <UiText>Select</UiText>
         <div v-for="[c, cls] in COLS" :key="c" :class="cls"><UiSelect v-model="sel" :opts="['Low', 'High', 'Ultra']" label="Quality" /></div>
         <div><UiSelect v-model="sel" :opts="['Low', 'High', 'Ultra']" label="Quality" dis /></div>

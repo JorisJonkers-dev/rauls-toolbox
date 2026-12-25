@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-/* Reading the running jobs of the legacy demo, and the time bar a job card shows for one. Call both after tick(). */
+/* The running tests of the design pages (see made-up.ts), and the time bar that a job card shows for one. Call both after tick(). */
 import type { Job } from '../legacy'
 import type { TimeBar } from '../ui'
 import { G } from '../made-up'
-import { clockT, etaText } from '../ui'
+import { clockT } from '../ui'
 
 function isJob(x: unknown): x is Job {
   return typeof x === 'object' && x !== null
@@ -16,19 +16,6 @@ export function jobOf(key: string): Job | null {
   return isJob(j)
     ? j
     : null
-}
-/* the bar of a job with named steps: the step on the left, the time left on the right */
-export function stepBar(j: Job, step: string): TimeBar {
-  const pct = Math.round(j.p * 100)
-  return {
-    segs: [
-      ['ok', pct],
-    ],
-    total: 100,
-    pct,
-    left: step,
-    right: etaText(G.jobEta(j).left),
-  }
 }
 /* the bar of a job with a label over it: the time gone on the left, the time left as a countdown on the right */
 export function clockBar(j: Job, label: string): TimeBar {

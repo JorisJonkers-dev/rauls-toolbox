@@ -4,7 +4,7 @@
 <script setup lang="ts">
 import type { NavGroup } from '../ui'
 import { ref } from 'vue'
-import { UiActionBar, UiButton, UiFolder, UiFooter, UiNextButton, UiNotice, UiPage, UiPageBar, UiPanel, UiSetupLayout, UiSidebar, UiStatus, UiStepNav, UiStepper, UiStepProgress, UiText, UiTopBar, UiWindow, UiWizNav } from '../ui'
+import { UiActionBar, UiButton, UiFolder, UiFooter, UiNextButton, UiNotice, UiPage, UiPageBar, UiPanel, UiSetupLayout, UiSidebar, UiStatus, UiStepNav, UiStepper, UiText, UiTopBar, UiWindow, UiWizNav } from '../ui'
 import PageStage from './PageStage.vue'
 
 const nav: NavGroup[] = [
@@ -130,13 +130,8 @@ const tab = ref('a')
   </section>
 
   <section class="jg-item">
-    <h2>Step progress: running with its stage, done, failed; Back and Next held, or the step's own action</h2>
+    <h2>Back and Next held, or the step's own action</h2>
     <div class="jg-stage">
-      <UiPanel>
-        <UiStepProgress :pct="42" :stages="['Downloading', 'Checking the download', 'Unpacking']" :stage="1" />
-        <UiStepProgress :pct="100" :stages="['Downloading', 'Checking the download', 'Unpacking']" :stage="2" done />
-        <UiStepProgress :pct="42" err />
-      </UiPanel>
       <UiStepNav ready hold hold-title="Install the mods first, or press Skip" skip />
       <UiStepNav :ready="false" alt="Import a collection…" skip />
     </div>

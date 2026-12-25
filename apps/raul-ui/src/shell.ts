@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
-/* What the shell components show, read from the legacy state: the sidebar's pages with their dots and spinners, the unsaved-changes bar. The components themselves only draw. */
+/* What the shell shows around a page: the sidebar with its spinners, and the keys that work on every page. */
 import type { NavGroup } from './ui/types'
-import { G } from './made-up'
+import { onMounted, onUnmounted } from 'vue'
+import { searching } from './dialogs/palette'
+import { act, G } from './made-up'
+import { step } from './parts/setup/setup'
 import { isBusy, useRun } from './service'
 
 /* the runs that go on while the player looks at another page, by the page that shows them */
-const LONG = {
+const LONG: Record<string, Parameters<typeof useRun>[0][]> = {
   far: ['lod_generate'],
   mods: ['ttw_install'],
   home: ['play'],
@@ -16,60 +19,48 @@ const LONG = {
     'modlist_watch',
   ],
   system: ['engine_update', 'update_download'],
-} as const
+}
+/* the pages that are drawn, but that no job answers yet */
+const DESIGNS = ['bench', 'stab', 'pics']
+export const isDesign = (page: string): boolean => DESIGNS.includes(page)
 
 export function navGroups(): NavGroup[] {
-  const { U } = G
-  const notes = G.NOTES()
-  const busy = new Set([
-    ...G.runningJobs().map((j) => j.nav),
-    ...Object.entries(LONG).filter(([, jobs]) => jobs.some((job) => isBusy(useRun(job).value.phase))).map(([nav]) => nav),
-  ])
+  const { page } = G.U
   return G.NAV.map(([head, items]) => ({
     head,
-    items: items.map(([id, label, icon]) => {
-      const mine = notes.filter((n) => n.nav === id)
-      const sev = mine.some((n) => n.sev === 'err')
-        ? 'err'
-        : 'warn'
-      const word = sev === 'err'
-        ? (mine.length === 1
-            ? 'problem'
-            : 'problems')
-        : (mine.length === 1
-            ? 'warning'
-            : 'warnings')
-      return {
-        id,
-        label,
-        icon,
-        on: U.page === id || (id === 'mods' && U.page === 'ttw'),
-        busy: busy.has(id),
-        dot: mine.length
-          ? { sev, why: `${mine.length} ${word}: ${mine.map((x) => x.text).join('; ')}` }
-          : undefined,
-      }
-    }),
+    items: items.map(([id, label, icon]) => ({
+      id,
+      label,
+      icon,
+      on: page === id || (id === 'mods' && page === 'ttw'),
+      busy: LONG[id]?.some((job) => isBusy(useRun(job).value.phase)) ?? false,
+    })),
   }))
 }
 
-const VBAR_PAGES = [
-  'home',
-  'mods',
-  'colls',
-  'vers',
-  'bench',
-  'stab',
-  'game',
-  'pics',
-  'load',
-  'settings',
-  'far',
-]
-/* the bar for unsaved changes: game settings have their own Apply; elsewhere the profile's pending change */
-export function changesBar(): 'profile' | null {
-  const { S, U } = G
-  const p = G.P()
-  if (!p?.pending || !S.wiz.done || !VBAR_PAGES.includes(U.page) || U.vbarGone === p.pending) return null
-  return 'profile'
+/* Ctrl K opens and closes the search, Alt and an arrow go back and forward. Not in the setup, and a dialog that is open is answered
+   first. */
+export function useKeys(): void {
+  function key(ev: KeyboardEvent): void {
+    const word = `${ev.ctrlKey || ev.metaKey
+      ? 'ctrl '
+      : ''}${ev.altKey
+      ? 'alt '
+      : ''}${ev.shiftKey
+      ? 'shift '
+      : ''}${ev.key.toLowerCase()}`
+    if (step.value || !['ctrl k', 'alt arrowleft', 'alt arrowright'].includes(word)) return
+    ev.preventDefault()
+    if (word === 'ctrl k' && searching.value) searching.value = false
+    if (document.querySelector('[aria-modal="true"]')) return
+    if (word === 'ctrl k') {
+      searching.value = true
+      return
+    }
+    act(word === 'alt arrowleft'
+      ? 'histBack'
+      : 'histFwd')
+  }
+  onMounted(() => document.addEventListener('keydown', key))
+  onUnmounted(() => document.removeEventListener('keydown', key))
 }

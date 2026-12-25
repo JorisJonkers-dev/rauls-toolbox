@@ -19,10 +19,3 @@ export function clockT(sec: number): string {
     ? `${h}:${pad(m)}:${pad(s % 60)}`
     : `${m}:${pad(s % 60)}`
 }
-/* time left, null while it is not known yet */
-export function etaText(eta: number | null): string {
-  if (eta == null) return 'estimating'
-  return eta <= 1
-    ? 'almost done'
-    : `${fmtT(eta)} left`
-}

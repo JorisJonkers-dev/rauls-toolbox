@@ -4,7 +4,7 @@
 <script setup lang="ts">
 import type { Mark, MenuItem, Verb } from '../ui'
 import { ref } from 'vue'
-import { ACTIONS, UiAvatar, UiButton, UiCheckbox, UiChip, UiChipStrip, UiChoice, UiDot, UiField, UiFindBar, UiFolder, UiKbd, UiKv, UiLines, UiLink, UiMenu, UiMore, UiPanel, UiPath, UiRunSplit, UiSelect, UiSlider, UiStatus, UiSwitch, UiTabs, UiTag, UiText, UiTip } from '../ui'
+import { ACTIONS, UiAvatar, UiButton, UiChip, UiChipStrip, UiChoice, UiDot, UiField, UiFindBar, UiFolder, UiKv, UiLines, UiLink, UiMenu, UiMore, UiPanel, UiPath, UiRunSplit, UiSelect, UiSlider, UiStatus, UiSwitch, UiTabs, UiTag, UiText, UiTip } from '../ui'
 import PageStage from './PageStage.vue'
 
 const verbs = Object.keys(ACTIONS).filter((v): v is Verb => v in ACTIONS)
@@ -40,7 +40,6 @@ const strip: [string, string][] = [
   'Hoover Dam',
 ].map((n) => [n, n])
 const sw = ref(true)
-const cb = ref<boolean | 'mixed' | undefined>('mixed')
 const dist = ref(6)
 const fps = ref(60)
 const ver = ref('Version 24 (current)')
@@ -166,7 +165,6 @@ const list: MenuItem[] = [
       <div class="pg jg-flex">
         <UiDot sev="warn" why="1 warning: A warning" /><UiDot sev="err" why="1 problem: A problem" />
         <UiText>(none renders nothing)</UiText>
-        <UiKbd>Ctrl K</UiKbd><UiKbd>Alt ←</UiKbd>
         <UiTip tip="A tooltip, kept inside the window at the edges"><UiButton kind="ghost" icon="info" title="Help" /></UiTip>
         <UiTip tip="A tooltip at the left edge" edge="l"><UiButton kind="ghost" icon="info" title="Help" /></UiTip>
       </div>
@@ -203,7 +201,6 @@ const list: MenuItem[] = [
       <div class="pg jg-flex">
         <UiSelect v-model="ver" :opts="versions" label="Version" />
         <UiSwitch v-model="sw" label="Enabled" /><UiSwitch :model-value="false" label="Off" dis />
-        <UiCheckbox v-model="cb" label="Some" />
         <UiSlider v-model="dist" :min="0" :max="10" label="View distance" />
         <UiSlider v-model="fps" :min="30" :max="144" label="Frame rate" unit=" fps" />
       </div>

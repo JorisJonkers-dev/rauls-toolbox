@@ -395,3 +395,18 @@ it('the search opens a page, a mod, a plugin and a command with the keyboard, an
   await browser.type(ENTER)
   await browser.shows('Start')
 })
+
+it('a page that is a design only says so, and the arrows go back and forward through the pages', async () => {
+  await openPage('stab')
+  await browser.shows('This page is a design')
+  await browser.keep('design')
+  await openPage('vers')
+  await browser.shows('Before the weather', '.ui-row')
+  await browser.until('nothing about a design', () => !document.body.innerText.includes('This page is a design'))
+  await browser.click('[title="Back (Alt+Left)"]')
+  await browser.shows('Stability', '[aria-current="page"]')
+  await browser.run(() => {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', altKey: true, bubbles: true }))
+  })
+  await browser.shows('Versions', '[aria-current="page"]')
+})

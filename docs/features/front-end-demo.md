@@ -6,12 +6,12 @@ Raul's screens are one set of Vue components (`apps/raul-ui/`). The demo is the 
 
 ## State
 
-Partly built. The components of the design are in place: the shell with its sidebar and top bar, the pages Home, Installed, Collections, Load order, Versions, Game settings, Side by side, Distant land, Benchmarks, Stability, Doctor, Commands, System and Settings, the Setup steps, and the dialogs.
+Partly built. The components of the design are in place: the shell with its sidebar and top bar, the pages Home, Installed, Collections, Load order, Versions, Game settings, Side by side, Distant land, Benchmarks, Stability, Doctor, Commands, System and Settings, the Setup steps, and the dialogs. Side by side, Benchmarks and Stability are a design only: no job of Raul answers them yet, and each says so above itself. The window of the desktop app leaves them out.
 
 These work the way the desktop app will:
 
 - **Home** shows what is wrong with the open profile and the page that fixes it. **Play** starts the game.
-- **The top bar** opens another profile, and makes, copies, renames and deletes profiles.
+- **The top bar** opens another profile, and makes, copies, renames and deletes profiles. Its arrows, or Alt and the left or right arrow key, go back and forward through the pages.
 - **The search** at the top, or Ctrl and K, finds pages, profiles, instances, commands, and the mods and plugins of the open profile. The arrow keys move through what it finds, Enter opens it, and Escape closes the search. It also starts the setup of another instance.
 - **Installed** lists the mods with their switches, order, groups and conflicts, and installs a download with the questions of its installer.
 - **Load order** lists the plugins and what is wrong with them, and sorts them with the reasons.
@@ -24,7 +24,7 @@ These work the way the desktop app will:
 - **Doctor** starts the job of `raul doctor` and shows its findings.
 - **Commands** lists everything that `raul` can do from the window, with a form for the options of each command.
 
-They talk to Raul's jobs, and in the demo a stand-in in the browser plays made-up runs of them, in a small made-up world: a change on one page is there on the next. A line at the bottom of the window says all the time that the data is made up. The other pages show a made-up state ([src/mock.ts](../../apps/raul-ui/src/mock.ts)). There, navigation and closing a dialog work; most other buttons do nothing.
+They talk to Raul's jobs, and in the demo a stand-in in the browser plays made-up runs of them, in a small made-up world: a change on one page is there on the next. A line at the bottom of the window says all the time that the data is made up. The three pages that are a design only show a profile without a single run ([src/mock.ts](../../apps/raul-ui/src/mock.ts)), and their buttons do nothing.
 
 ## How to use it
 
@@ -61,7 +61,6 @@ Another one: open Commands, click `raul logs`, switch Follow on and press Start.
 - When a command cannot be shown, for example one of a newer Raul, the others stay, and the page says how many are missing and why.
 - A run ends as done, done with a problem found, done with a failed check, cancelled, or failed with the reason. The text of the result is the text that the command line prints.
 - `raul my-helper clean` on the Commands page is a made-up tool. It shows that a tool added by a player gets a form too. It fails on a plugin called `broken.esp`.
-- On the other pages, every other button, field and menu item is drawn but does nothing in the demo. A change of a value is not kept.
 - The data is the same each time the page loads, and results of runs are gone. Only the choices under Appearance stay.
 
 ## Limits and known faults
@@ -75,7 +74,6 @@ Another one: open Commands, click `raul logs`, switch Follow on and press Start.
 - The Load order page has no rules of your own but the lock of a plugin to its place.
 - The made-up `raul logs` cannot count, and knows only the filters of the System page; it says so when you ask for another.
 - The System page opens no browser: the address of the form for a bug report is there to copy.
-- The keyboard shortcuts and the test situations panel show the mock data only.
 - The screens hold no game content and no picture made from game data. The place pictures are drawn vector scenes.
 
 ## Where it lives

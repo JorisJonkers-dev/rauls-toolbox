@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /* The search in the top bar: what it finds, in which order, and what the page that it opens is told. */
 import type { PaletteItem } from '../ui'
-import { onMounted, onUnmounted, shallowRef, watch } from 'vue'
+import { shallowRef, watch } from 'vue'
 
 /** One thing that can be found. */
 export interface Found extends PaletteItem {
@@ -11,16 +11,6 @@ export interface Found extends PaletteItem {
 }
 /** Whether the search is open. */
 export const searching = shallowRef(false)
-/* Ctrl K opens and closes it. A dialog that is open is answered first. */
-export function useSearchKey(): void {
-  function key(ev: KeyboardEvent): void {
-    if (!(ev.ctrlKey || ev.metaKey) || ev.altKey || ev.shiftKey || ev.key.toLowerCase() !== 'k') return
-    ev.preventDefault()
-    searching.value = !searching.value && !document.querySelector('[aria-modal="true"]')
-  }
-  onMounted(() => document.addEventListener('keydown', key))
-  onUnmounted(() => document.removeEventListener('keydown', key))
-}
 
 const MOST = 12
 /* how well it fits: the start of the name, the start of a word in it, somewhere in it, or in its other words; null when not at all */

@@ -20,7 +20,6 @@ import {
   UiJobCard,
   UiNotice,
   UiPager,
-  UiQuestion,
   UiRow,
   UiSearch,
   UiSeg,
@@ -36,7 +35,6 @@ import GalleryArt from './GalleryArt.vue'
 import GalleryBasics from './GalleryBasics.vue'
 import GalleryDialogs from './GalleryDialogs.vue'
 import GalleryLists from './GalleryLists.vue'
-import GalleryManual from './GalleryManual.vue'
 import GalleryPages from './GalleryPages.vue'
 import GallerySettings from './GallerySettings.vue'
 import GalleryShell from './GalleryShell.vue'
@@ -134,7 +132,6 @@ const segs: BarSeg[] = [
     <GalleryShell />
     <GallerySettings />
     <GalleryDialogs />
-    <GalleryManual />
     <GalleryStates />
 
     <section class="jg-item">
@@ -212,7 +209,6 @@ const segs: BarSeg[] = [
       <PageStage>
 <div class="pg jg-col">
         <UiStepper :steps="['Game', 'Engine', 'Storage', 'Mods', 'LOD']" :cur="2" />
-        <UiQuestion icon="drive" q="Where should the Toolbox keep its files?" sub="Mods, LOD and versions go here." />
         <UiHero title="Let's get New Vegas ready." lead="A few steps: find the game, install the engine, pick a starting setup." note="About 5 minutes.">
           <template #action><UiButton kind="primary" lg label="Start" /></template>
         </UiHero>
