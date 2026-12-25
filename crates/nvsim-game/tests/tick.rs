@@ -28,9 +28,10 @@ use nvsim_world::WorldCommand;
 use nvsim_world::commands::move_;
 use nvsim_world::stores::attended::ATTENDED;
 
-use place::{
-    FIELDS, Played, Topic, ground, holder, joins, line, of, players, quest, topics, world,
+use nvsim_testkit::records::{
+    FIELDS, Topic, ground, holder, joins, line, players, quest, topics, world,
 };
+use place::{Played, of};
 
 /// Who the players are, and who somebody else is.
 const WANDERER: u32 = 0x50;

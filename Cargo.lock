@@ -2896,12 +2896,19 @@ name = "nvsim-testkit"
 version = "0.0.0"
 dependencies = [
  "nvbase-digest",
+ "nvdata-land",
  "nvdata-records",
  "nvdata-resolve",
+ "nvdata-script",
  "nvdata-testkit",
+ "nvsim-actors",
  "nvsim-core",
+ "nvsim-dialogue",
  "nvsim-game",
+ "nvsim-items",
  "nvsim-net",
+ "nvsim-quests",
+ "nvsim-script",
  "nvsim-world",
  "workspace-hack",
 ]

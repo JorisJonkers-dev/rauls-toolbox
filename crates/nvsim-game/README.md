@@ -74,7 +74,22 @@ Whoever runs the session sends `Join` and `Leave` of [`nvsim-actors`](../nvsim-a
 - `src/domains/world.rs` tells which cells are near a player, and `src/domains/time.rs` that somebody is in them. So a cell can expire only while nobody is near it, and it is reset in the tick in which somebody comes near it again.
 - `src/domains/physics.rs` moves the bodies that are near a player over the land. Whoever is far from every player stands still. Things hold nobody yet, because the shapes in their models are not read.
 
-A body is moved 60 times in a second of the game, also when the rate of the save is another one: `nvsim-physics` does not ask for the rate yet.
+A body is moved by a sixtieth of a second in every tick, also when the rate of the save is another one: `nvsim-physics` does not ask for the rate yet.
+
+## What a player can use
+
+`Use` of [`nvsim-actors`](../nvsim-actors/README.md) names a thing in the world, and the simulation checks that it is in reach of the player's body. `Parts::used_as` then says what happens, by the kind of the object. Every domain adds the kinds that it knows in its own file:
+
+| Kind | What happens | Where |
+| --- | --- | --- |
+| A person, `NPC_` | The player talks to them and leads the conversation. One who is dead or who talks already is refused, and so is the body of a player | `src/domains/dialogue.rs` |
+| A thing that can be carried | The player takes it. The first who does has it, and the next is refused | `src/domains/items.rs` |
+
+Anything else is refused with "there is nothing to do with it". While the world rests nobody uses anything.
+
+The simulation does not read placed people (`ACHR`) yet. Until then a reference (`REFR`) with a person as its object stands for one, and that is how the tests place them.
+
+`plays` is what a player may do: steer the own body, use a thing, and choose, go on and end in a conversation. Who comes and goes, what moves the world, and the command that begins a conversation from anywhere are for the host alone.
 
 ## What a condition asks
 

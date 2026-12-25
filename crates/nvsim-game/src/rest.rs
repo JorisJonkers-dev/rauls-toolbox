@@ -6,7 +6,8 @@
 //! nothing of the world happens in them. This is the one question about it. [`Phase::rests`](crate::parts::Phase::rests)
 //! says who obeys it.
 
-use nvsim_core::{Access, Change};
+use nvdata_resolve::FormId;
+use nvsim_core::{Access, Change, Refusal};
 use nvsim_dialogue::stores::talks::TALKS;
 use nvsim_quests::stores::players::PLAYERS;
 use nvsim_time::stores::pause::{PAUSE, is_paused};
@@ -21,6 +22,18 @@ use crate::Event;
 pub fn rests(change: &Change<'_, Event>) -> bool {
     let is_alone = change.read(PLAYERS).len() <= 1;
     nvsim_dialogue::rests(change.read(TALKS)) || is_alone && is_paused(change.read(PAUSE))
+}
+
+/// Why nobody uses this now: nothing of the world happens while it rests.
+pub fn refusal(change: &Change<'_, Event>, thing: FormId) -> Option<Refusal> {
+    let reason = if change.read(TALKS).get(thing).is_some() {
+        format!("{thing} talks already")
+    } else if rests(change) {
+        "nobody uses anything while the world stands still".to_owned()
+    } else {
+        return None;
+    };
+    Some(Refusal::Impossible { reason })
 }
 
 /// Adds what [`rests`] reads.

@@ -4,12 +4,11 @@
 //! scripts, the quests, the things and the world at once, so no lower level can show it.
 //!
 //! The bytes of the script come from `nvsim-testkit`, and not from a compiler, because there is none yet. No page gives
-//! the numbers of the functions, so the ones here are made up and are given in this file alone.
+//! the numbers of the functions, so they are made up: `nvsim_testkit::village`.
 
 mod place;
 
 use nvbase_digest::Sha256;
-use nvdata_script::{Catalogue, SYNTHETIC_OPCODES_FROM};
 use nvdata_testkit::plugin_file::RecordSpec;
 use nvsim_core::{CommandEnvelope, CommandSource, Grants, PeerId, Precision};
 use nvsim_game::{Command, Event, Setup, Simulation};
@@ -17,10 +16,9 @@ use nvsim_quests::commands::{player, set_stage};
 use nvsim_quests::stores::progress::QUESTS;
 use nvsim_quests::{Mark, Progress, QuestCommand, Seat};
 use nvsim_save::SaveFile;
-use nvsim_script::capabilities::WITH_A_TRAIT;
+use nvsim_script::ScriptEvent;
 use nvsim_script::stores::globals::GLOBALS;
 use nvsim_script::vm::rules::GAME_MODE;
-use nvsim_script::{FunctionTable, ScriptEvent};
 use nvsim_testkit::script::{
     Arg, Line, On, Part, Script, a_global, count, global, num, op, scripted, set_global,
 };
@@ -28,53 +26,10 @@ use nvsim_testkit::{Plugins, id, object, placed, schema};
 use nvsim_world::WorldCommand;
 use nvsim_world::commands::move_;
 
-use place::{Played, quest, stage};
+use nvsim_testkit::records::{quest, stage};
+use nvsim_testkit::village::{PLAYER, call, functions, number};
+use place::Played;
 
-/// The functions that the script calls. The place in this list is the made-up number, counted from [`FIRST`].
-const CALLED: [&str; 12] = [
-    "GetStage",
-    "SetStage",
-    "StartQuest",
-    "StopQuest",
-    "GetObjectiveDisplayed",
-    "GetObjectiveCompleted",
-    "SetObjectiveDisplayed",
-    "SetObjectiveCompleted",
-    "GetItemCount",
-    "AddItem",
-    "RemoveItem",
-    "GetDistance",
-];
-const SHOW_MESSAGE: u32 = FIRST + 12;
-const FIRST: u32 = SYNTHETIC_OPCODES_FROM + 0x50;
-
-/// The rows of the game with their bodies, and with numbers that are made up.
-fn functions() -> FunctionTable {
-    let mut groups = Catalogue::builtin().unwrap().groups().to_vec();
-    for row in groups.iter_mut().flat_map(|group| &mut group.functions) {
-        let place = CALLED.iter().position(|name| *name == row.name);
-        row.opcode = match place {
-            Some(place) => Some(FIRST + u32::try_from(place).unwrap()),
-            None if row.name == "ShowMessage" => Some(SHOW_MESSAGE),
-            None => None,
-        };
-    }
-    let mut table = FunctionTable::new(Catalogue::from_groups(groups), &WITH_A_TRAIT);
-    nvsim_script::functions::register(&mut table);
-    nvsim_items::functions::register(&mut table);
-    nvsim_quests::functions::register(&mut table);
-    assert!(CALLED.iter().all(|name| table.is_built(name)));
-    assert!(table.is_built("ShowMessage"));
-    table
-}
-
-fn number(name: &str) -> u16 {
-    let place = CALLED.iter().position(|one| *one == name).unwrap();
-    u16::try_from(FIRST).unwrap() + u16::try_from(place).unwrap()
-}
-
-/// The player as a script names him. No plugin here has him.
-const PLAYER: On = On::Form(0x14);
 const QUEST: u32 = 0x40;
 const COIN: u32 = 0x41;
 const SWORD: u32 = 0x42;
@@ -87,10 +42,6 @@ const BOB: u32 = 0x52;
 const STONE: u32 = 7;
 const RICH: u32 = 8;
 const POOR: u32 = 9;
-
-fn call(on: On, name: &str, args: &[Arg]) -> Line {
-    Line::Call(on, number(name), args.to_vec())
-}
 
 /// Whether a function gives this number.
 fn gives(on: On, name: &str, args: &[Arg], is: &'static str) -> Vec<Part> {
@@ -137,10 +88,10 @@ fn well() -> Script {
         call(On::Own, "SetStage", &[quest(), Arg::Int(20)]),
         Line::ElseIf(and(is_at("20"), done)),
         call(PLAYER, "AddItem", &[Arg::Ref(On::Form(SWORD)), Arg::Int(1)]),
-        Line::Call(
+        call(
             On::Own,
-            u16::try_from(SHOW_MESSAGE).unwrap(),
-            vec![Arg::Ref(On::Form(THANKS)), Arg::Float(1.5)],
+            "ShowMessage",
+            &[Arg::Ref(On::Form(THANKS)), Arg::Float(1.5)],
         ),
         call(On::Own, "SetStage", &[quest(), Arg::Int(30)]),
         call(On::Own, "StopQuest", &[quest()]),

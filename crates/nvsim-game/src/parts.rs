@@ -6,8 +6,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use nvdata_resolve::{FormKey, LocalId};
+use nvsim_actors::Used;
 use nvsim_conditions::{Question, Unanswered};
-use nvsim_core::{Change, DomainSection, FormKinds, Forms, SimSystem, Start, Stores};
+use nvsim_core::{
+    Change, DomainSection, FormKind, FormKinds, Forms, Refusal, SimSystem, Start, Stores,
+};
 use nvsim_save::{SaveError, SaveFile, SectionId, SessionKeys};
 use nvsim_script::FunctionTable;
 
@@ -66,6 +69,12 @@ pub type Answer = fn(&Change<'_, Event>, &Question) -> Result<f32, Unanswered>;
 /// The functions that a condition can ask, by their number in a plugin.
 pub type Answers = BTreeMap<u16, Answer>;
 
+/// What a player does with a thing in reach.
+pub type Use = fn(&mut Change<'_, Event>, Used) -> Result<(), Refusal>;
+
+/// What a player can do with things, by the kind of the object.
+pub type Uses = BTreeMap<FormKind, Use>;
+
 /// What the domains bring to a simulation. The file of each adds its own with a function `register`.
 pub struct Parts {
     /// The functions that scripts can call. It has those of the scripts themselves already.
@@ -80,6 +89,8 @@ pub struct Parts {
     pub systems_from: Vec<(Phase, SystemFrom)>,
     /// The answers for conditions. Each domain adds those about itself.
     pub answers: Answers,
+    /// What a player can do with things. Each domain adds the kinds that it knows.
+    pub uses: Uses,
     /// What every domain keeps in a save.
     pub sections: Vec<Kept>,
 }
@@ -101,6 +112,18 @@ impl Parts {
         }
     }
 
+    /// Adds what a player does with things of these kinds.
+    ///
+    /// # Panics
+    ///
+    /// Panics when a player does something with such a thing already, which is a fault in the code.
+    pub fn used_as(&mut self, kinds: impl IntoIterator<Item = [u8; 4]>, does: Use) {
+        for kind in kinds.into_iter().map(FormKind::new) {
+            let other = self.uses.insert(kind, does);
+            assert!(other.is_none(), "{kind} is used in two ways");
+        }
+    }
+
     /// The parts of every domain.
     pub fn of_every_domain() -> Self {
         let mut parts = Self {
@@ -110,6 +133,7 @@ impl Parts {
             systems: Vec::new(),
             systems_from: Vec::new(),
             answers: Answers::new(),
+            uses: Uses::new(),
             sections: Vec::new(),
         };
         crate::domains::register(&mut parts);

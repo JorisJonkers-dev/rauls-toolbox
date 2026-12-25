@@ -7,8 +7,9 @@ pub use nvsim_items::{ItemCommand as Command, ItemEvent as Event};
 use nvdata_resolve::FormId;
 use nvsim_conditions::{Question, Unanswered};
 use nvsim_core::{Access, Change};
-use nvsim_items::ItemsSection;
 use nvsim_items::stores::held::HELD;
+use nvsim_items::stores::lying::take_reference;
+use nvsim_items::{CARRIED, ItemsSection};
 use nvsim_world::CellPlace;
 use nvsim_world::forms::reference::ReferenceForm;
 use nvsim_world::stores::attended::ATTENDED;
@@ -49,6 +50,9 @@ pub fn register(parts: &mut Parts) {
         parts.systems.push((Phase::Refill, system));
     }
     parts.answer([("GetItemCount", 47, count)]);
+    parts.used_as(CARRIED, |change, used| {
+        take_reference(change, used.thing, used.body)
+    });
     parts.sections.push(Kept {
         // It takes references out of the world that somebody has taken, so the world has to be there first.
         comes_last: true,

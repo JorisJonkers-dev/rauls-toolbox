@@ -22,9 +22,10 @@ use nvsim_testkit::{Plugins, placed};
 use nvsim_time::TimeCommand;
 use nvsim_time::commands::{pause, set_hour};
 
-use place::{
-    Played, Topic, Whom, asks, choices, holder, line, objective, of, quest, stage, topics,
+use nvsim_testkit::records::{
+    Topic, Whom, asks, choices, holder, line, objective, quest, stage, topics,
 };
+use place::{Played, of};
 
 const QUEST: u32 = 0x40;
 const COIN: u32 = 0x41;

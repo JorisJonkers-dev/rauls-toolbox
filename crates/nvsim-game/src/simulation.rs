@@ -10,16 +10,18 @@ use std::sync::Arc;
 use nvbase_digest::Sha256;
 use nvdata_records::Schema;
 use nvdata_records::table::LoadedTable;
-use nvdata_resolve::{LoadOrder, PluginKey};
+use nvdata_resolve::{FormId, LoadOrder, PluginKey};
+use nvsim_actors::ActorCommand;
+use nvsim_actors::commands::use_;
 use nvsim_core::{
     Access, Change, FormProblem, FormTable, Forms, Grants, KindTwice, ModId, NoOrder, NoStore,
-    Overrides, OverridesSection, Schedule, SimLoop, SimSystem, SimWorld, Start, StoreTwice, Stores,
-    SystemId, TickClock,
+    Overrides, OverridesSection, Refusal, Schedule, SimLoop, SimSystem, SimWorld, Start,
+    StoreTwice, Stores, SystemId, TickClock,
 };
 use nvsim_save::{SaveFile, SaveHeader, SaveSection as _, SectionId};
 use nvsim_script::FunctionTable;
 
-use crate::parts::{Given, Kept, Phase};
+use crate::parts::{Given, Kept, Phase, Uses};
 use crate::rest::{self, rests};
 use crate::{Command, Event, Parts};
 
@@ -133,7 +135,12 @@ impl Simulation {
         parts.systems.extend(made);
         let schedule = Schedule::new(in_order(parts.systems, systems))?;
         let stores = first_stores(&table, &Overrides::default(), &parts.stores)?;
-        let world = SimWorld::new(stores, schedule, Command::apply, grants, KEEP)?;
+        let uses = parts.uses;
+        let apply = move |command: &Command, change: &mut Change<'_, Event>| match command {
+            Command::Actors(ActorCommand::Use(command)) => use_thing(&uses, *command, change),
+            _ => command.apply(change),
+        };
+        let world = SimWorld::new(stores, schedule, apply, grants, KEEP)?;
         let header = SaveHeader {
             plan_digest,
             plugins: order.iter().cloned().collect(),
@@ -160,6 +167,22 @@ impl Simulation {
     pub const fn sim_mut(&mut self) -> &mut SimLoop<Command, Event> {
         &mut self.sim
     }
+}
+
+/// A player uses a thing. The table of the domains says what happens with one of its kind.
+fn use_thing(
+    table: &Uses,
+    command: use_::Command,
+    change: &mut Change<'_, Event>,
+) -> Result<Option<FormId>, Refusal> {
+    let used = command.used(change)?;
+    if let Some(refusal) = rest::refusal(change, used.thing) {
+        return Err(refusal);
+    }
+    let kind = change.forms().record_kind(used.base);
+    let does = kind.and_then(|kind| table.get(&kind));
+    let does = does.ok_or_else(|| used.useless())?;
+    does(change, used).map(|()| None)
 }
 
 /// The systems in the order that has to be stated: those of the domains by their [`Phase`], and then those of the caller.
