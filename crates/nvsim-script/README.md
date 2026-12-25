@@ -17,7 +17,7 @@ Role: `domain`. No file, no clock, no process.
 | `Body` | The type of a body: `fn(&mut BodyCtx, &[Value]) -> Result<Value, CallError>` |
 | `BodyCtx` | What a body is given: the log, the `Origin` of the call, who plays, and the capabilities that its row names |
 | `Players` | Whom a script means by "the player" |
-| `capabilities` | One small trait for each capability: `Log`, `Ui`, `Sound`, `World` and `Quests`. `WITH_A_TRAIT` lists them. |
+| `capabilities` | One small trait for each capability: `Log`, `Ui`, `Sound`, `World`, `Inventory` and `Quests`. `WITH_A_TRAIT` lists them. |
 | `ScriptEvent` | What a script did for the player to see or to hear, as an event of the simulation |
 | `Recording` | The recording fakes of all capabilities together, for the test of a body |
 | `functions` | The bodies whose domain is scripting itself: one module per file of `src/functions/`, found by the build |
@@ -83,6 +83,7 @@ A body reaches the outside only through its `BodyCtx`. Its row says in `needs` w
 | `ui` | Show a message | `EventUi` writes a `ScriptEvent` into the event log |
 | `sound` | Play a sound that ends by itself | `EventSound` does the same |
 | `world` | Put a reference somewhere | In `nvsim-game`. It calls the function of `nvsim-world` that a command calls, and that function says what happened. |
+| `inventory` | Ask how many of a thing somebody holds, give things and take them, with a message for the player or without | `ScriptInventory` in [`nvsim-items`](../nvsim-items/README.md#script-functions), in the same way |
 | `quests` | Ask and set the stages and the objectives of a quest, start it and stop it | `ScriptQuests` in [`nvsim-quests`](../nvsim-quests/README.md#script-functions), in the same way |
 
 - **What is missing is found when the table is built.** `FunctionTable::new` is told what the program offers. A row with a body that needs more is a `NeedsNotOffered` in `problems()`. It does not count as built, and a call of it returns an error before the body runs.
@@ -114,7 +115,7 @@ Most rows come from documentation and have no body. Such a row does not say `bui
 
 ## State
 
-The interpreter, the stores, the save, the table and the bridges are real. The one body here is a synthetic example, and `world` has no body of the game yet. The bodies about quests are in `nvsim-quests`.
+The interpreter, the stores, the save, the table and the bridges are real. The one body here is a synthetic example, and `world` has no body of the game yet. The bodies about quests are in `nvsim-quests`, and those about things in `nvsim-items`.
 
 - **A real script stops at its first call.** No page gives the opcodes of the functions of the game, so the catalogue has none, and the table finds no row for them.
 - **The code of `GameMode` is a `[hypothesis]`** like some rules in `vm::rules`. Each names the request in [specs/observations](../../specs/observations) that settles it.

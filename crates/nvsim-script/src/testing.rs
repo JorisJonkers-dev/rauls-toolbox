@@ -13,7 +13,9 @@ use nvsim_core::{
 use nvsim_save::SessionKeys;
 use nvsim_testkit::{Plugin, Plugins, id, schema};
 
-use crate::capabilities::{NullWorld, Quests, RecordingQuests, World};
+use crate::capabilities::{
+    Inventory, NullWorld, Quests, RecordingInventory, RecordingQuests, World,
+};
 use crate::{Around, Players, ScriptEvent};
 
 /// A reference, of which the scripts know the object only.
@@ -61,6 +63,14 @@ impl Around for Places {
     /// Two, and nobody acted.
     fn players(_: &Change<'_, ScriptEvent>) -> Players {
         Players::new(None, [0x30, 0x31].map(|local| id(0, local)).to_vec())
+    }
+
+    /// The first of them has 4 of the object of the tests.
+    fn inventory(_: &RefCell<Change<'_, ScriptEvent>>) -> Option<impl Inventory> {
+        Some(RecordingInventory {
+            held: [((id(0, 0x30), id(0, 7)), 4)].into(),
+            ..RecordingInventory::default()
+        })
     }
 
     /// The object of the tests is a quest at stage 7.

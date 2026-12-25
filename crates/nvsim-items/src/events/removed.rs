@@ -15,4 +15,6 @@ pub struct Event {
     pub thing: Thing,
     /// How many.
     pub count: u32,
+    /// Whether whoever did it wants the player to see no message.
+    pub quiet: bool,
 }

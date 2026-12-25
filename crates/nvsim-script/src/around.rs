@@ -7,7 +7,7 @@ use std::cell::RefCell;
 use nvdata_resolve::FormId;
 use nvsim_core::{Change, Forms};
 
-use crate::capabilities::{NullQuests, Quests, World};
+use crate::capabilities::{Inventory, NullInventory, NullQuests, Quests, World};
 use crate::forms::holder;
 use crate::{Players, ScriptEvent};
 
@@ -40,6 +40,12 @@ pub trait Around: Send + Sync + 'static {
     #[must_use]
     fn players(_: &Change<'_, Self::Event>) -> Players {
         Players::default()
+    }
+
+    /// The bridge to what people and containers hold.
+    #[must_use]
+    fn inventory(_: &RefCell<Change<'_, Self::Event>>) -> Option<impl Inventory> {
+        None::<NullInventory>
     }
 
     /// The bridge to the quests.

@@ -28,14 +28,7 @@ const DEEPEST: usize = 32;
 /// What a base form gives to somebody who has nothing yet, and whether that is all of it: a list that contains itself,
 /// that lies too deep or that asks for too much gives less.
 pub(crate) fn draw(forms: Forms<'_>, base: FormId, luck: &mut Luck) -> (Contents, bool) {
-    let mut draw = Draw {
-        forms,
-        luck,
-        contents: Contents::default(),
-        path: Vec::new(),
-        steps: MOST_STEPS,
-        whole: true,
-    };
+    let mut draw = Draw::new(forms, luck);
     for entry in entries_of(forms, base) {
         match forms.get::<List>(entry.base) {
             Some(list) => draw.list(entry.base, list, entry.count, entry.details),
@@ -43,6 +36,20 @@ pub(crate) fn draw(forms: Forms<'_>, base: FormId, luck: &mut Luck) -> (Contents
         }
     }
     (draw.contents, draw.whole)
+}
+
+/// What a levelled list gives when it is asked for this count, as if a container had it as its only entry, and whether
+/// that is all of it. Nothing when there is no such list.
+pub(crate) fn draw_list(
+    forms: Forms<'_>,
+    list: FormId,
+    count: u32,
+    luck: &mut Luck,
+) -> Option<(Contents, bool)> {
+    let form = forms.get::<List>(list)?;
+    let mut draw = Draw::new(forms, luck);
+    draw.list(list, form, count, Details::default());
+    Some((draw.contents, draw.whole))
 }
 
 struct Draw<'a> {
@@ -55,7 +62,18 @@ struct Draw<'a> {
     whole: bool,
 }
 
-impl Draw<'_> {
+impl<'a> Draw<'a> {
+    fn new(forms: Forms<'a>, luck: &'a mut Luck) -> Self {
+        Self {
+            forms,
+            luck,
+            contents: Contents::default(),
+            path: Vec::new(),
+            steps: MOST_STEPS,
+            whole: true,
+        }
+    }
+
     /// Whether there is one more step. Without one the rest is left out.
     fn step(&mut self) -> bool {
         self.steps(1)

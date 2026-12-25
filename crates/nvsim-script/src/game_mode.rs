@@ -224,6 +224,7 @@ impl<A: Around> Host for InPlay<'_, '_, A> {
     ) -> Result<Value, CallError> {
         let (mut ui, mut sound) = (EventUi::new(&self.change), EventSound::new(&self.change));
         let mut world = A::world(&self.change);
+        let mut inventory = A::inventory(&self.change);
         let mut quests = A::quests(&self.change);
         // Nobody reads the lines for the developer yet.
         let mut log = NullLog;
@@ -233,6 +234,9 @@ impl<A: Around> Host for InPlay<'_, '_, A> {
             .with_ui(&mut ui)
             .with_sound(&mut sound)
             .with_world(&mut world);
+        if let Some(inventory) = &mut inventory {
+            ctx = ctx.with_inventory(inventory);
+        }
         if let Some(quests) = &mut quests {
             ctx = ctx.with_quests(quests);
         }
@@ -327,7 +331,7 @@ mod tests {
     }
 
     /// Two functions that nobody has, with numbers that no page gave.
-    const PLAYERS_AND_QUESTS: &str = r#"
+    const PLAYERS_AND_DOMAINS: &str = r#"
 origin = "example"
 [[function]]
 name = "MadeUpRingAll"
@@ -339,19 +343,19 @@ needs = ["sound"]
 built = true
 
 [[function]]
-name = "MadeUpStage"
+name = "MadeUpStageAndCount"
 opcode = 0xFF51
 returns = "int"
 source = "synthetic"
-summary = "Gives the stage of a quest."
+summary = "Gives ten times the stage of a quest, and how many of it the first player has."
 params = [{ name = "quest", type = "form" }]
-needs = ["quests"]
+needs = ["quests", "inventory"]
 built = true
 "#;
 
     #[test]
-    fn a_script_of_a_tick_reaches_everyone_who_plays_and_the_quests() {
-        let group = nvdata_script::parse_group("made_up", PLAYERS_AND_QUESTS).unwrap();
+    fn a_script_of_a_tick_reaches_everyone_who_plays_and_every_domain() {
+        let group = nvdata_script::parse_group("made_up", PLAYERS_AND_DOMAINS).unwrap();
         let rows = nvdata_script::Catalogue::from_groups(vec![group]);
         let mut table = FunctionTable::new(rows, &crate::capabilities::WITH_A_TRAIT);
         table.register("MadeUpRingAll", |ctx, _| {
@@ -360,9 +364,11 @@ built = true
             }
             Ok(Value::Nothing)
         });
-        table.register("MadeUpStage", |ctx, args| {
-            let stage = ctx.quests()?.stage(crate::form_at(args, 0, "quest")?)?;
-            Ok(Value::Int(stage.unwrap_or(0)))
+        table.register("MadeUpStageAndCount", |ctx, args| {
+            let quest = crate::form_at(args, 0, "quest")?;
+            let stage = ctx.quests()?.stage(quest)?.unwrap_or(0);
+            let count = ctx.inventory()?.count(id(0, 0x30), quest)?;
+            Ok(Value::Int(10 * stage + i64::from(count)))
         });
         let quest = vec![Arg::Ref(On::Form(7))];
         let script = Script::new().int("n").block(
@@ -388,7 +394,7 @@ built = true
             ScriptEvent::SoundPlayed(SoundPlayed { sound, at })
         });
         assert_eq!(said, rang);
-        assert_eq!(counted(&stores), [(0x10, Held::Number(7.0))]);
+        assert_eq!(counted(&stores), [(0x10, Held::Number(74.0))]);
     }
 
     #[test]

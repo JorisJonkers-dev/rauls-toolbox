@@ -9,8 +9,8 @@ use nvdata_script::Capability;
 use nvsim_core::Origin;
 
 use crate::capabilities::{
-    Log, Quests, RecordingLog, RecordingQuests, RecordingSound, RecordingUi, RecordingWorld, Sound,
-    Ui, World,
+    Inventory, Log, Quests, RecordingInventory, RecordingLog, RecordingQuests, RecordingSound,
+    RecordingUi, RecordingWorld, Sound, Ui, World,
 };
 use crate::{CallError, Players, Value, is_the_player};
 
@@ -34,6 +34,7 @@ pub struct BodyCtx<'a> {
     ui: Option<&'a mut dyn Ui>,
     sound: Option<&'a mut dyn Sound>,
     world: Option<&'a mut dyn World>,
+    inventory: Option<&'a mut dyn Inventory>,
     quests: Option<&'a mut dyn Quests>,
 }
 
@@ -60,6 +61,7 @@ impl<'a> BodyCtx<'a> {
             ui: None,
             sound: None,
             world: None,
+            inventory: None,
             quests: None,
         }
     }
@@ -99,6 +101,13 @@ impl<'a> BodyCtx<'a> {
         self
     }
 
+    /// The same with what people and containers hold.
+    #[must_use]
+    pub fn with_inventory(mut self, inventory: &'a mut dyn Inventory) -> Self {
+        self.inventory = Some(inventory);
+        self
+    }
+
     /// The same with the quests.
     #[must_use]
     pub fn with_quests(mut self, quests: &'a mut dyn Quests) -> Self {
@@ -114,11 +123,11 @@ impl<'a> BodyCtx<'a> {
             Capability::Ui => self.ui.is_some(),
             Capability::Sound => self.sound.is_some(),
             Capability::World => self.world.is_some(),
+            Capability::Inventory => self.inventory.is_some(),
             Capability::Quests => self.quests.is_some(),
             // These have no trait yet.
             Capability::Actors
             | Capability::Forms
-            | Capability::Inventory
             | Capability::Input
             | Capability::Settings
             | Capability::Files
@@ -147,6 +156,11 @@ impl<'a> BodyCtx<'a> {
             && needs.contains(&Capability::World)
         {
             ctx = ctx.with_world(&mut **world);
+        }
+        if let Some(inventory) = &mut self.inventory
+            && needs.contains(&Capability::Inventory)
+        {
+            ctx = ctx.with_inventory(&mut **inventory);
         }
         if let Some(quests) = &mut self.quests
             && needs.contains(&Capability::Quests)
@@ -242,6 +256,18 @@ impl<'a> BodyCtx<'a> {
         }
     }
 
+    /// What people and containers hold.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CallError::NotNamed`] when the row of the function does not name `inventory` in its `needs`.
+    pub fn inventory(&mut self) -> Result<&mut dyn Inventory, CallError> {
+        match &mut self.inventory {
+            Some(inventory) => Ok(&mut **inventory),
+            None => Err(CallError::NotNamed(Capability::Inventory)),
+        }
+    }
+
     /// The quests.
     ///
     /// # Errors
@@ -270,6 +296,8 @@ pub struct Recording {
     pub sound: RecordingSound,
     /// What was moved.
     pub world: RecordingWorld,
+    /// What everybody holds.
+    pub inventory: RecordingInventory,
     /// What was asked of the quests.
     pub quests: RecordingQuests,
 }
@@ -285,6 +313,7 @@ impl Recording {
             ui: RecordingUi::default(),
             sound: RecordingSound::default(),
             world: RecordingWorld::default(),
+            inventory: RecordingInventory::default(),
             quests: RecordingQuests::default(),
         }
     }
@@ -296,6 +325,7 @@ impl Recording {
             .with_ui(&mut self.ui)
             .with_sound(&mut self.sound)
             .with_world(&mut self.world)
+            .with_inventory(&mut self.inventory)
             .with_quests(&mut self.quests)
     }
 }

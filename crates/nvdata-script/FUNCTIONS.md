@@ -9,9 +9,9 @@ A row says that a function exists, what it takes and what it returns. **Body** s
 | jip-ln | 25 | 0 | 0 | 25 |
 | johnnyguitar | 6 | 0 | 0 | 6 |
 | showoff | 3 | 0 | 0 | 3 |
-| vanilla | 14 | 8 | 0 | 13 |
+| vanilla | 17 | 11 | 0 | 16 |
 | xnvse | 132 | 0 | 0 | 131 |
-| **All** | 180 | 8 | 0 | 178 |
+| **All** | 183 | 11 | 0 | 181 |
 
 ## `jip_auxiliary_variables` (jip-ln, 10 rows)
 
@@ -66,6 +66,14 @@ A row says that a function exists, what it takes and what it returns. **Body** s
 | `GetEquippedWeapon` | none | form | Called on an actor. Returns the base form of its equipped weapon, and the form of the bare fists when no weapon is equipped. Added in version 1.50. | actors, inventory | reads | no | [page](https://geckwiki.com/index.php?title=GetEquippedWeapon) |
 | `GetEquippedWeaponRef` | none | form | Called on an actor. Returns its equipped weapon as an inventory reference, or 0 when no weapon is equipped. Added in version 1.50. | actors, inventory | reads | no | [page](https://geckwiki.com/index.php?title=GetEquippedWeaponRef) |
 | `IsBaseForm` | `refVar: form` | int | Returns 1 when a variable holds a valid base form, and 0 otherwise. | forms | reads | no | [page](https://geckwiki.com/index.php?title=IsBaseForm) |
+
+## `vanilla_items` (vanilla, 3 rows)
+
+| Function | Parameters | Returns | What it does | Needs | Effect | Body | Source |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `GetItemCount` | `item: form` | int | Called on a container or on somebody. Returns how many of a thing are held. | inventory | both | yes | [page](https://geckwiki.com/index.php?title=Adding_an_Options_Menu) |
+| `AddItem` | `item: form`, `count: int`, `[hideMessage: int]` | nothing | Called on a container or on somebody. Gives so many of a thing, or what a levelled list gives. With 1 at the end the player sees no message. | inventory | writes | yes | [page](https://geckwiki.com/index.php?title=How_to_give_an_NPC_random_but_persistent_clothing) |
+| `RemoveItem` | `item: form`, `count: int`, `[hideMessage: int]` | nothing | Called on a container or on somebody. Destroys so many of a thing that are held. With 1 at the end the player sees no message. | inventory | writes | yes | [page](https://geckwiki.com/index.php?title=RemoveItemTarget) |
 
 ## `vanilla_misc` (vanilla, 6 rows)
 
