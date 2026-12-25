@@ -1,6 +1,6 @@
 # nvengine-loop
 
-The engine steps the simulation. This crate says in which stages a frame runs, owns the game that runs, and hands what its ticks gave to the rest of the engine.
+The engine steps the simulation. This crate starts it from the plugins of a launch plan, says in which stages a frame runs, owns the game that runs, and hands what its ticks gave to the rest of the engine.
 
 Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-side.md).
 
@@ -8,9 +8,17 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | --- | --- |
 | `LoopPlugins` | The one plugin group of this crate. It adds Bevy's `TimePlugin` too, so no other crate does. |
 | `Stage` | The four stages of a frame, `Input`, `Step`, `Mirror` and `Present`, as system sets in `Update`. A system says in which one it is and nothing about the systems of other crates. |
+| `PluginFiles`, `PluginProblem` | The plugins of a launch plan. `find` looks for their files, and `start` reads them and gives a simulation with everything that is wrong with a plugin. `nvengine check` uses it, and so will `play`. |
 | `RunningGame` | Resource: the simulation in the hands of the engine. Put it in to start a game, take it out to end one. It sends commands, saves and loads. |
 | `follow`, `Deltas` | `follow` asks for one kind of row, and from then on the resource `Deltas` of that kind has what this frame changed |
 | `Frame` | Resource: how many ticks the frame made, how far it is between two ticks, the events, and the answers to commands |
+
+## From a launch plan to a simulation
+
+- `nvdata-vfs` says which copy of a plugin wins. Only loose files count: no archive is opened for a plugin.
+- A plugin that no folder has is an error, because the plan does not fit the disk any more. Everything that is wrong inside a plugin is a `PluginProblem`, and the simulation starts without what it names.
+- The layouts of the records are those of Fallout: New Vegas. The launch plan names no game.
+- The number of plugins has no limit of this crate ([ADR 0049](../../../docs/adr/0049-no-fixed-limit-on-plugins-and-mods.md)). One file is open at a time.
 
 ## A frame
 

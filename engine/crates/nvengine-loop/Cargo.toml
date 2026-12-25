@@ -1,6 +1,6 @@
 [package]
 name = "nvengine-loop"
-description = "The engine steps the simulation: the four stages of a frame, the game that runs, and what its ticks gave"
+description = "The engine steps the simulation: the plugins it starts from, the four stages of a frame, and what the ticks gave"
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
@@ -12,13 +12,18 @@ role = "adapter"
 
 [dependencies]
 bevy.workspace = true
+nvbase-digest = { path = "../../../crates/nvbase-digest" }
+nvdata-records = { path = "../../../crates/nvdata-records" }
+nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
+nvdata-vfs = { path = "../../../crates/nvdata-vfs" }
+nvplay-contract = { path = "../../../crates/nvplay-contract" }
 nvsim-core = { path = "../../../crates/nvsim-core" }
 nvsim-game = { path = "../../../crates/nvsim-game" }
 nvsim-save = { path = "../../../crates/nvsim-save" }
 tracing.workspace = true
 
 [dev-dependencies]
-nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
+nvdata-testkit = { path = "../../../crates/nvdata-testkit" }
 nvsim-testkit = { path = "../../../crates/nvsim-testkit" }
 nvsim-world = { path = "../../../crates/nvsim-world" }
 

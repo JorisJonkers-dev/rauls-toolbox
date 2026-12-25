@@ -8,6 +8,8 @@
 //! frame: the [`Deltas`] of every kind of row that somebody [follows](follow), and in [`Frame`] the
 //! events, the answers to commands and how far the frame is between two ticks.
 //!
+//! A game starts from the [`PluginFiles`] of a launch plan.
+//!
 //! [`LoopPlugins`] is this crate's one plugin group.
 
 #![forbid(unsafe_code)]
@@ -15,6 +17,7 @@
 mod deltas;
 mod frame;
 mod game;
+mod plugins;
 #[cfg(test)]
 mod testing;
 
@@ -27,6 +30,7 @@ use nvsim_game::{Command, Event};
 pub use deltas::{Deltas, Followed, follow};
 pub use frame::Frame;
 pub use game::{LOG_LIMIT, NoNumberLeft, RunningGame};
+pub use plugins::{PluginFiles, PluginFilesError, PluginProblem};
 
 /// The world of the simulation, to read it.
 pub type GameWorld = SimWorld<Command, Event>;

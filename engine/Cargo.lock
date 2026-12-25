@@ -2804,8 +2804,10 @@ dependencies = [
  "nvdiag-contract",
  "nvdiag-log",
  "nvengine-app",
+ "nvengine-loop",
  "nvplay-conformance",
  "nvplay-contract",
+ "nvsim-core",
  "tracing",
 ]
 
@@ -2862,7 +2864,12 @@ name = "nvengine-loop"
 version = "0.0.0"
 dependencies = [
  "bevy",
+ "nvbase-digest",
+ "nvdata-records",
  "nvdata-resolve",
+ "nvdata-testkit",
+ "nvdata-vfs",
+ "nvplay-contract",
  "nvsim-core",
  "nvsim-game",
  "nvsim-save",

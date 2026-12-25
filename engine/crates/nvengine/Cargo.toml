@@ -12,7 +12,9 @@ role = "app"
 
 [dependencies]
 nvengine-app = { path = "../nvengine-app" }
+nvengine-loop = { path = "../nvengine-loop" }
 nvplay-contract = { path = "../../../crates/nvplay-contract" }
+nvsim-core = { path = "../../../crates/nvsim-core" }
 tracing.workspace = true
 
 [dev-dependencies]

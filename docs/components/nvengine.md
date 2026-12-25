@@ -8,7 +8,7 @@ The engine product, the `nvengine-` family (a placeholder prefix; the engine has
 | --- | --- |
 | [`nvengine`](../../engine/crates/nvengine/) | The engine program |
 | [`nvengine-app`](../../engine/crates/nvengine-app/) | The plugin wiring of the engine, and the start of its run log |
-| [`nvengine-loop`](../../engine/crates/nvengine-loop/) | The stages of a frame, the game that runs, and what its ticks gave |
+| [`nvengine-loop`](../../engine/crates/nvengine-loop/) | The engine steps the simulation: the plugins it starts from, the four stages of a frame, and what the ticks gave |
 | [`nvengine-mirror`](../../engine/crates/nvengine-mirror/) | Entities that follow the simulation: one trait for each kind of row, and one plugin that runs them all |
 | [`nvengine-world`](../../engine/crates/nvengine-world/) | What the plugins place in the world as entities: a placed reference at its place |
 | [`nvengine-assets`](../../engine/crates/nvengine-assets/) | Files of the game as engine assets, with a placeholder for what is missing |
