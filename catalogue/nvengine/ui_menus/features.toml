@@ -8,8 +8,9 @@ notes = "Tags, sources and Foundations dependencies per row: docs/research/engin
 [[item]]
 id = "menus"
 title = "Menus as a headless tile tree that the screen draws"
-status = "missing"
-notes = "[documented] docs/PLAN.md 8.3 nvsim-menu"
+status = "partial"
+notes = "[documented] docs/PLAN.md 8.3 nvsim-menu. The menus of the engine are one tree of parts that a keyboard, a mouse and a controller go through (engine/crates/nvengine-ui, drawn by engine/crates/nvengine-ui-bevy). Missing: the calls with which a code mod asks for one, and the menu files of the game and of data mods."
+evidence = ["docs/features/engine-menus.md"]
 
 [[item]]
 id = "hud"
@@ -32,8 +33,9 @@ notes = "[documented] LEGAL.md rule 6"
 [[item]]
 id = "settings_screens"
 title = "The engine's settings screen and the ownership screen"
-status = "missing"
-notes = "[documented] docs/PLAN.md 8.5"
+status = "partial"
+notes = "[documented] docs/PLAN.md 8.5. The settings page is made from the declared settings. Missing: the ownership screen, and a way to press the new key of an action instead of writing its name."
+evidence = ["docs/features/engine-menus.md"]
 
 [[item]]
 id = "terminals"
