@@ -23,6 +23,9 @@ cargo xtask guard --base main               # game data, images, file size, sign
 cargo xtask lint && cargo xtask deps && cargo xtask sync-workspace --check
 cargo xtask areas --base main --one         # the change stays inside one area
 cargo xtask title "fix(nvmod-deploy): keep the old tree on a failed step"
+cargo xtask claim duplicates list live claims   # is there an issue for this already?
+cargo xtask claim overlap 12 15             # can these two Tasks be done at the same time, next to all others?
+cargo xtask claim overlap 12 --with docs/a.md crates/b/   # may Task 12 take these paths too?
 ```
 
 | Command | Checks |
@@ -36,6 +39,9 @@ cargo xtask title "fix(nvmod-deploy): keep the old tree on a failed step"
 | `title "<title>"` | A conventional commit title; a `feat`, `fix`, `perf`, `refactor` or `test` title must name a crate or an area |
 | `lock-diff --base <rev> [--deps-label]` | Lock files change only in a dependency change: with a manifest of their workspace, or under the label `deps` |
 | `claim <issue> [--agent <id>] [--type <type>] [--name <name>] [--base <rev>] [--worktrees <folder>]` | Not a check: posts `/claim` for the Task, waits for the bot's answer, and on a thumbs up makes the worktree with its claim file (Paths read from the issue). On a refusal it prints the bot's reason and exits non-zero |
+| `claim list` | Not a check: the live claims with Task, branch, holder, end and Paths |
+| `claim overlap <issue>… [--with <path>…]` | The Paths of the named Tasks meet neither each other, nor those of a live claim, nor the files of an open pull request. Names each pair with the paths that meet, and exits 1 |
+| `claim duplicates <words>` | Not a check: the open issues whose title holds at least half of the words, the best first |
 | `claim-scope` | A pull request links a Task its author has claimed, or is a small `no-task` fix |
 | `bench [--quick] [--mods N] [--files N] [--paths N] [--iterations N]` | Not a check: times the conflict view and the staging plan on a large synthetic mod set (default 100 mods of 2,000 files over 20,000 paths) in a release build, and prints the median of each in milliseconds. The world is made by code (`crates/nvdev-systest/examples/bench`) in the temporary folder; no game file is used. Numbers compare only on one machine; nothing is tuned yet |
 | `fuzz check` / `fuzz replay` | Every fuzz target compiles; every committed seed runs through its target and a panic fails |
@@ -72,6 +78,15 @@ cargo xtask title "fix(nvmod-deploy): keep the old tree on a failed step"
   `pre-push` hook asks GitHub with `gh` whether the claim is live and refuses the push when it is not, or when GitHub
   cannot be reached. Only the owner sets `RAUL_ALLOW_OFFLINE_PUSH=1` to push without the network check.
 - The claim bot refuses a claim whose Paths overlap those of another live claim and names that issue.
+- `claim list`, `claim overlap` and `claim duplicates` ask GitHub with `gh` and only read. `claim overlap` follows the
+  rule of the bot. A test of `xtask` asks both about the same Tasks; that test needs `node`. A Task is not compared with
+  its own claim, nor with its own pull request: one with a branch `<type>/<number>-<slug>` of the Task, or whose text
+  says that it fixes the Task. A note names the claim or the pull request that was left out for this.
+- A closed Task holds nothing, whatever its label says; `claim overlap` refuses one that you name. A claim past its end
+  counts until the bot gives it free at its hourly sweep, as it does for the bot.
+- `claim overlap <issue> --with <path>…` adds paths to those of one Task before they are compared. Ask this before you
+  change a claimed Task.
+- `claim duplicates` leaves out words such as `the`, and a word of four letters or more also finds a longer form.
 - `Cargo.lock` and `engine/Cargo.lock` need no line in the Paths of a Task that can change a manifest of the same workspace,
   and do not keep two such Tasks apart. When a changed manifest explains the lock file, `claim-scope`, `areas` and the
   `pre-commit` hook leave it out.
@@ -104,6 +119,11 @@ such an item is read. Rules about the repository as a whole, and rules about whe
 - In a merge commit, the `pre-commit` hook compares only the files that differ from both sides with the Paths; `claim-scope`
   in CI compares the whole pull request.
 - The `pre-push` check needs `gh` signed in; a worktree with no `.claim.json` is not checked.
+- `claim overlap` compares the part of a glob before its first wildcard, as the bot does. It can name two Tasks that no
+  real file brings together. It misses none, except for the lock files and the list of the feature pages: like the bot
+  it leaves them out for a Task or a pull request that also has a manifest or a page. A line in the Paths of a Task that
+  is a sentence and no path is compared as if it were a path, so it meets nothing.
+- GitHub lists at most 3,000 files of a pull request. `claim overlap` says so when a pull request reaches that.
 - Two overlapping Tasks claimed within the same seconds can both be accepted: the claim bot handles one request at a time
   per issue, not per repository.
 - The `no-task` mark is checked by the write hook only as present or absent; the 25-line, one-area and no-new-file limits
@@ -117,7 +137,7 @@ such an item is read. Rules about the repository as a whole, and rules about whe
 ## Where it lives
 
 - Crate: [`xtask`](../../xtask/) (one module per command: `guard`, `lint`, `deps`, `areas`, `affected`, `pull_request`,
-  `fuzz`, `dev`, `agent`, `check`). Command table: [AGENTS.md](../../AGENTS.md). Where each check runs in CI:
+  `fuzz`, `dev`, `agent`, `claim`, `check`). Command table: [AGENTS.md](../../AGENTS.md). Where each check runs in CI:
   [docs/ci.md](../ci.md) and `.github/workflows/pr.yml`. The rules behind them: [LEGAL.md](../../LEGAL.md),
   [docs/architecture.md](../architecture.md), [docs/testing.md](../testing.md).
 - Tests: unit tests in each module of `xtask`.
