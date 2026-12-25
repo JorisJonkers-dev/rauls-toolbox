@@ -2855,7 +2855,9 @@ version = "0.0.0"
 dependencies = [
  "bevy",
  "nvbase-discover",
+ "nvdata-resolve",
  "nvdata-script",
+ "nvsim-core",
  "nvsim-script",
 ]
 
@@ -2997,7 +2999,9 @@ name = "nvsim-script"
 version = "0.0.0"
 dependencies = [
  "nvbase-discover",
+ "nvdata-resolve",
  "nvdata-script",
+ "nvsim-core",
  "workspace-hack",
 ]
 

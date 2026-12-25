@@ -13,8 +13,12 @@ role = "adapter"
 
 [dependencies]
 bevy.workspace = true
+nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
 nvdata-script = { path = "../../../crates/nvdata-script" }
 nvsim-script = { path = "../../../crates/nvsim-script" }
+
+[dev-dependencies]
+nvsim-core = { path = "../../../crates/nvsim-core" }
 
 [build-dependencies]
 nvbase-discover = { path = "../../../crates/nvbase-discover" }

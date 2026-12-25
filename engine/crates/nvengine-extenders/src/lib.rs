@@ -5,7 +5,8 @@
 //! A script extender's documented functions are more rows of the one function catalogue
 //! (`nvdata-script`). A body that is pure simulation lives in the `nvsim` crate of its domain.
 //! A body that needs the client (UI, input, sound, rendering) lives here, in
-//! `src/functions/<group>.rs`. No DLL is ever loaded.
+//! `src/functions/<group>.rs`. It gets the capabilities that its row names in `needs`, and nothing
+//! else of the engine. No DLL is ever loaded.
 //!
 //! [`ExtenderPlugins`] is this crate's one plugin group. It puts two resources into the app:
 //! [`ScriptFunctions`], the table with every body bound, and [`BindingProblems`], the rows and
@@ -13,14 +14,11 @@
 
 #![forbid(unsafe_code)]
 
-mod client;
-
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder};
 use bevy::ecs::resource::Resource;
 use nvdata_script::Catalogue;
+use nvsim_script::capabilities::WITH_A_TRAIT;
 use nvsim_script::{BindProblem, FunctionTable};
-
-pub use client::{ClientHost, ExampleClient};
 
 /// The client-side bodies: one module per file of `src/functions/`.
 pub mod functions {
@@ -29,19 +27,23 @@ pub mod functions {
 
 /// The function table of the running engine: every row, with every body bound.
 #[derive(Resource, Debug, Clone)]
+// state: presentation
 pub struct ScriptFunctions(pub FunctionTable);
 
-/// What did not match when the table was built. Empty in a correct build.
+/// What did not match when the table was built: a row or a body without the other, or a row that
+/// needs a capability which the engine does not offer. Empty in a correct build.
 #[derive(Resource, Debug, Clone, Default, PartialEq, Eq)]
+// state: presentation
 pub struct BindingProblems(pub Vec<BindProblem>);
 
-/// The complete table: the built-in catalogue, the simulation's bodies, then the client's.
+/// The complete table: the built-in catalogue, the simulation's bodies, then the client's. The
+/// engine offers every capability that has a trait: their bridges write into the event log.
 ///
 /// # Errors
 ///
 /// Returns the catalogue's error when a group file cannot be read.
 pub fn build_table() -> Result<FunctionTable, nvdata_script::ParseError> {
-    let mut table = FunctionTable::new(Catalogue::builtin()?);
+    let mut table = FunctionTable::new(Catalogue::builtin()?, &WITH_A_TRAIT);
     nvsim_script::functions::register(&mut table);
     functions::register(&mut table);
     Ok(table)
@@ -58,7 +60,7 @@ impl Plugin for ScriptFunctionsPlugin {
         let (table, mut problems) = match build_table() {
             Ok(table) => (table, Vec::new()),
             Err(error) => (
-                FunctionTable::new(Catalogue::default()),
+                FunctionTable::new(Catalogue::default(), &WITH_A_TRAIT),
                 vec![BindProblem::RowWithoutBody(error.to_string())],
             ),
         };

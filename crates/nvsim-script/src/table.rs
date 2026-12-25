@@ -2,18 +2,14 @@
 
 //! The function table.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use nvdata_script::{Catalogue, Function, ValueType};
+use nvdata_script::{Capability, Catalogue, Function, ValueType};
 
-use crate::host::Host;
+use crate::body::{Body, BodyCtx};
+use crate::capabilities::WITH_A_TRAIT;
 use crate::value::Value;
-
-/// The Rust function behind a row.
-///
-/// The table has already checked the number and the types of the arguments against the row.
-pub type Body = fn(host: &mut dyn Host, args: &[Value]) -> Result<Value, CallError>;
 
 /// Why a call did not return a value.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -54,8 +50,17 @@ pub enum CallError {
         /// The type returned.
         found: ValueType,
     },
-    /// The body needs a part of the host that this host does not have.
-    HostLacks(&'static str),
+    /// The row needs capabilities that are not there. The table says so when it is built, with
+    /// [`BindProblem::NeedsNotOffered`], and the body does not run.
+    NeedsNotOffered {
+        /// The function.
+        function: String,
+        /// What is missing.
+        missing: Vec<Capability>,
+    },
+    /// The body asked for a capability that its row does not name in `needs`. That is a fault of the row or of the
+    /// body, whoever calls it.
+    NotNamed(Capability),
     /// The body refused the call.
     Failed(String),
 }
@@ -92,13 +97,28 @@ impl fmt::Display for CallError {
                 f,
                 "`{function}` returned {found:?}; its row says {expected:?}"
             ),
-            Self::HostLacks(part) => write!(f, "this host has no {part}"),
+            Self::NeedsNotOffered { function, missing } => {
+                write!(f, "`{function}` cannot run without {}", list(missing))
+            }
+            Self::NotNamed(capability) => write!(
+                f,
+                "the body asks for `{capability}`, which its row does not name in `needs`"
+            ),
             Self::Failed(reason) => f.write_str(reason),
         }
     }
 }
 
 impl std::error::Error for CallError {}
+
+/// The words of some capabilities, as a row writes them.
+fn list(capabilities: &[Capability]) -> String {
+    let words: Vec<String> = capabilities
+        .iter()
+        .map(|word| format!("`{word}`"))
+        .collect();
+    words.join(" and ")
+}
 
 /// A mismatch between rows and bodies.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -112,6 +132,13 @@ pub enum BindProblem {
     BodyWithoutRow(String),
     /// Two bodies were registered under one name. The first one is kept.
     DuplicateBody(String),
+    /// The body of a row needs capabilities that the program does not offer. The function cannot be called.
+    NeedsNotOffered {
+        /// The function.
+        function: String,
+        /// What is missing.
+        missing: Vec<Capability>,
+    },
 }
 
 impl fmt::Display for BindProblem {
@@ -128,6 +155,11 @@ impl fmt::Display for BindProblem {
                 write!(f, "a body is registered as `{name}`, which no row names")
             }
             Self::DuplicateBody(name) => write!(f, "two bodies are registered as `{name}`"),
+            Self::NeedsNotOffered { function, missing } => write!(
+                f,
+                "`{function}` has a body, and this program does not offer {}, which its row needs",
+                list(missing)
+            ),
         }
     }
 }
@@ -136,6 +168,7 @@ impl fmt::Display for BindProblem {
 #[derive(Debug, Clone)]
 pub struct FunctionTable {
     catalogue: Catalogue,
+    offers: BTreeSet<Capability>,
     /// Lower-case name to body.
     bodies: BTreeMap<String, Body>,
     orphans: Vec<String>,
@@ -143,11 +176,15 @@ pub struct FunctionTable {
 }
 
 impl FunctionTable {
-    /// A table over a catalogue, with no body bound yet.
+    /// A table over a catalogue, with no body bound yet. `offers` is what the program gives to the bodies it runs. The
+    /// log is always among it, and a word without a trait never is, because no context can hold it.
     #[must_use]
-    pub fn new(catalogue: Catalogue) -> Self {
+    pub fn new(catalogue: Catalogue, offers: &[Capability]) -> Self {
+        let offered = |word: &Capability| *word == Capability::Log || offers.contains(word);
+        let offers = WITH_A_TRAIT.into_iter().filter(offered).collect();
         Self {
             catalogue,
+            offers,
             bodies: BTreeMap::new(),
             orphans: Vec::new(),
             duplicates: Vec::new(),
@@ -191,10 +228,18 @@ impl FunctionTable {
             .is_some_and(|key| self.bodies.contains_key(&key))
     }
 
-    /// Whether the function is built: its row says so and a body is bound to it. Neither alone is enough.
+    /// Whether the function is built: its row says so, a body is bound to it, and the program offers what the row
+    /// needs. Nothing less is enough.
     #[must_use]
     pub fn is_built(&self, name: &str) -> bool {
-        self.has_body(name) && self.catalogue.by_name(name).is_some_and(|row| row.built)
+        let row = self.catalogue.by_name(name);
+        self.has_body(name) && row.is_some_and(|row| row.built && self.missing(row).is_empty())
+    }
+
+    /// What a row needs and the program does not offer.
+    fn missing(&self, row: &Function) -> Vec<Capability> {
+        let needs = row.needs.iter().copied();
+        needs.filter(|need| !self.offers.contains(need)).collect()
     }
 
     /// Every mismatch between rows and bodies, sorted. Call it after every crate has
@@ -227,20 +272,30 @@ impl FunctionTable {
                     .cloned()
                     .map(BindProblem::DuplicateBody),
             )
+            .chain(self.needs_not_offered())
             .collect();
         problems.sort();
         problems
     }
 
-    /// Calls a function by name.
+    /// The rows with a body that need more than the program offers. A row without a body may name any capability.
+    fn needs_not_offered(&self) -> impl Iterator<Item = BindProblem> {
+        let rows = self.catalogue.functions();
+        let rows = rows.filter(|row| self.has_body(&row.name));
+        rows.map(|row| (row.name.clone(), self.missing(row)))
+            .filter(|(_, missing)| !missing.is_empty())
+            .map(|(function, missing)| BindProblem::NeedsNotOffered { function, missing })
+    }
+
+    /// Calls a function by name. The body gets the capabilities that its row names, and no other one of `ctx`.
     ///
     /// # Errors
     ///
-    /// Returns a [`CallError`] when the name is unknown, no body is bound, the arguments do not
-    /// fit the row, the body fails, or the body returns another type than the row states.
+    /// Returns a [`CallError`] when the name is unknown, no body is bound, a capability is missing, the arguments do
+    /// not fit the row, the body fails, or the body returns another type than the row states.
     pub fn call(
         &self,
-        host: &mut dyn Host,
+        ctx: &mut BodyCtx<'_>,
         name: &str,
         args: &[Value],
     ) -> Result<Value, CallError> {
@@ -248,7 +303,7 @@ impl FunctionTable {
             .catalogue
             .by_name(name)
             .ok_or_else(|| CallError::UnknownFunction(name.to_owned()))?;
-        self.call_row(host, row, args)
+        self.call_row(ctx, row, args)
     }
 
     /// Calls a function by opcode, as compiled scripts do.
@@ -258,7 +313,7 @@ impl FunctionTable {
     /// As [`FunctionTable::call`].
     pub fn call_opcode(
         &self,
-        host: &mut dyn Host,
+        ctx: &mut BodyCtx<'_>,
         opcode: u32,
         args: &[Value],
     ) -> Result<Value, CallError> {
@@ -266,12 +321,12 @@ impl FunctionTable {
             .catalogue
             .by_opcode(opcode)
             .ok_or_else(|| CallError::UnknownFunction(format!("{opcode:#06x}")))?;
-        self.call_row(host, row, args)
+        self.call_row(ctx, row, args)
     }
 
     fn call_row(
         &self,
-        host: &mut dyn Host,
+        ctx: &mut BodyCtx<'_>,
         row: &Function,
         args: &[Value],
     ) -> Result<Value, CallError> {
@@ -283,6 +338,17 @@ impl FunctionTable {
         // it is solved the function is as little built as the page of functions says.
         if !row.built {
             return Err(CallError::NotBuilt(row.name.clone()));
+        }
+        // The second half is for a caller that gives less than the table was told it would.
+        let mut missing = self.missing(row);
+        missing.extend(row.needs.iter().filter(|need| !ctx.has(**need)));
+        if !missing.is_empty() {
+            missing.sort_unstable();
+            missing.dedup();
+            return Err(CallError::NeedsNotOffered {
+                function: row.name.clone(),
+                missing,
+            });
         }
         let allowed = (row.required_params(), row.params.len());
         if args.len() < allowed.0 || args.len() > allowed.1 {
@@ -302,7 +368,7 @@ impl FunctionTable {
                 });
             }
         }
-        let value = body(host, args)?;
+        let value = body(&mut ctx.only(&row.needs), args)?;
         if value.ty() != row.returns {
             return Err(CallError::ReturnType {
                 function: row.name.clone(),
@@ -317,9 +383,11 @@ impl FunctionTable {
 #[cfg(test)]
 mod tests {
     use nvdata_script::parse_group;
+    use nvsim_core::{Origin, SystemId};
 
     use super::*;
-    use crate::host::RecordingHost;
+    use crate::Recording;
+    use crate::capabilities::{NullUi, RecordingLog, RecordingUi};
 
     const GROUP: &str = r#"
 origin = "example"
@@ -349,8 +417,12 @@ source = "synthetic"
 summary = "A row that nobody built yet: it has no body and no opcode."
 "#;
 
-    fn double(host: &mut dyn Host, args: &[Value]) -> Result<Value, CallError> {
-        host.log("double");
+    fn recording() -> Recording {
+        Recording::new(Origin::System(SystemId("a test")))
+    }
+
+    fn double(ctx: &mut BodyCtx<'_>, args: &[Value]) -> Result<Value, CallError> {
+        ctx.log("double");
         let n = args[0].as_int().unwrap_or_default();
         n.checked_mul(2)
             .map(Value::Int)
@@ -358,29 +430,29 @@ summary = "A row that nobody built yet: it has no body and no opcode."
     }
 
     #[expect(clippy::unnecessary_wraps, reason = "a body has the type `Body`")]
-    fn wrong_type(_host: &mut dyn Host, _args: &[Value]) -> Result<Value, CallError> {
+    fn wrong_type(_: &mut BodyCtx<'_>, _: &[Value]) -> Result<Value, CallError> {
         Ok(Value::Int(1))
     }
 
     fn table() -> FunctionTable {
         let group = parse_group("made_up", GROUP).expect("a group");
-        FunctionTable::new(Catalogue::from_groups(vec![group]))
+        FunctionTable::new(Catalogue::from_groups(vec![group]), &WITH_A_TRAIT)
     }
 
     #[test]
     fn a_bound_function_is_called_by_name_in_any_case_and_by_opcode() {
         let mut table = table();
         table.register("madeupdouble", double);
-        let mut host = RecordingHost::default();
+        let mut asked = recording();
         assert_eq!(
-            table.call(&mut host, "MADEUPDOUBLE", &[Value::Int(4)]),
+            table.call(&mut asked.ctx(), "MADEUPDOUBLE", &[Value::Int(4)]),
             Ok(Value::Int(8))
         );
         assert_eq!(
-            table.call_opcode(&mut host, 0xFF40, &[Value::Int(5)]),
+            table.call_opcode(&mut asked.ctx(), 0xFF40, &[Value::Int(5)]),
             Ok(Value::Int(10))
         );
-        assert_eq!(host.lines, ["double", "double"]);
+        assert_eq!(asked.log.lines, ["double", "double"]);
     }
 
     #[test]
@@ -391,9 +463,9 @@ summary = "A row that nobody built yet: it has no body and no opcode."
             table.problems(),
             [BindProblem::RowWithoutBody("MadeUpIdle".to_owned())]
         );
-        let mut host = RecordingHost::default();
+        let mut asked = recording();
         assert_eq!(
-            table.call(&mut host, "MadeUpIdle", &[]),
+            table.call(&mut asked.ctx(), "MadeUpIdle", &[]),
             Err(CallError::NoBody("MadeUpIdle".to_owned()))
         );
     }
@@ -407,9 +479,9 @@ summary = "A row that nobody built yet: it has no body and no opcode."
         assert!(!table.has_body("MadeUpLater"));
         assert!(!table.is_built("MadeUpLater"));
         assert!(table.is_built("MadeUpDouble"));
-        let mut host = RecordingHost::default();
+        let mut asked = recording();
         assert_eq!(
-            table.call(&mut host, "MadeUpLater", &[]),
+            table.call(&mut asked.ctx(), "MadeUpLater", &[]),
             Err(CallError::NoBody("MadeUpLater".to_owned()))
         );
     }
@@ -429,7 +501,7 @@ summary = "A row that nobody built yet: it has no body and no opcode."
         assert!(!table.is_built("MadeUpLater"));
         // So the body does not run, and the error says what is missing.
         let error = table
-            .call(&mut RecordingHost::default(), "MadeUpLater", &[])
+            .call(&mut recording().ctx(), "MadeUpLater", &[])
             .expect_err("a row that is not built");
         assert_eq!(error, CallError::NotBuilt("MadeUpLater".to_owned()));
         assert!(error.to_string().contains("built = true"), "{error}");
@@ -457,19 +529,19 @@ summary = "A body arrived before the row said built."
 "#,
         )
         .expect("a group");
-        let mut table = FunctionTable::new(Catalogue::from_groups(vec![group]));
-        let mut host = RecordingHost::default();
+        let mut table = FunctionTable::new(Catalogue::from_groups(vec![group]), &WITH_A_TRAIT);
+        let mut asked = recording();
         assert_eq!(
-            table.call_opcode(&mut host, 0xFF50, &[]),
+            table.call_opcode(&mut asked.ctx(), 0xFF50, &[]),
             Err(CallError::NoBody("MadeUpEarly".to_owned()))
         );
         table.register("MadeUpEarly", double);
         assert_eq!(
-            table.call_opcode(&mut host, 0xFF50, &[]),
+            table.call_opcode(&mut asked.ctx(), 0xFF50, &[]),
             Err(CallError::NotBuilt("MadeUpEarly".to_owned()))
         );
         assert_eq!(
-            table.call(&mut host, "MadeUpEarly", &[]),
+            table.call(&mut asked.ctx(), "MadeUpEarly", &[]),
             Err(CallError::NotBuilt("MadeUpEarly".to_owned()))
         );
     }
@@ -479,9 +551,9 @@ summary = "A body arrived before the row said built."
         let mut table = table();
         table.register("mud", double);
         assert!(table.has_body("MadeUpDouble"));
-        let mut host = RecordingHost::default();
+        let mut asked = recording();
         assert_eq!(
-            table.call(&mut host, "MUD", &[Value::Int(4)]),
+            table.call(&mut asked.ctx(), "MUD", &[Value::Int(4)]),
             Ok(Value::Int(8))
         );
         // The name after the alias is a second body for one row, not a second row.
@@ -508,9 +580,9 @@ summary = "A body arrived before the row said built."
             ]
         );
         // The first body is the one that stays bound.
-        let mut host = RecordingHost::default();
+        let mut asked = recording();
         assert_eq!(
-            table.call(&mut host, "MadeUpDouble", &[Value::Int(1)]),
+            table.call(&mut asked.ctx(), "MadeUpDouble", &[Value::Int(1)]),
             Ok(Value::Int(2))
         );
     }
@@ -519,9 +591,9 @@ summary = "A body arrived before the row said built."
     fn calls_are_checked_against_the_row_before_the_body_runs() {
         let mut table = table();
         table.register("MadeUpDouble", double);
-        let mut host = RecordingHost::default();
+        let mut asked = recording();
         assert!(matches!(
-            table.call(&mut host, "MadeUpDouble", &[]),
+            table.call(&mut asked.ctx(), "MadeUpDouble", &[]),
             Err(CallError::ArgumentCount {
                 allowed: (1, 2),
                 found: 0,
@@ -530,24 +602,28 @@ summary = "A body arrived before the row said built."
         ));
         assert!(matches!(
             table.call(
-                &mut host,
+                &mut asked.ctx(),
                 "MadeUpDouble",
                 &[Value::Int(1), Value::Int(2), Value::Int(3)]
             ),
             Err(CallError::ArgumentCount { found: 3, .. })
         ));
         assert!(matches!(
-            table.call(&mut host, "MadeUpDouble", &[Value::Text("x".to_owned())]),
+            table.call(
+                &mut asked.ctx(),
+                "MadeUpDouble",
+                &[Value::Text("x".to_owned())]
+            ),
             Err(CallError::ArgumentType {
                 expected: ValueType::Int,
                 found: ValueType::Text,
                 ..
             })
         ));
-        assert_eq!(host.lines.len(), 0);
+        assert_eq!(asked.log.lines.len(), 0);
         assert_eq!(
             table.call(
-                &mut host,
+                &mut asked.ctx(),
                 "MadeUpDouble",
                 &[Value::Int(1), Value::Text("x".to_owned())]
             ),
@@ -560,9 +636,9 @@ summary = "A body arrived before the row said built."
         let mut table = table();
         table.register("MadeUpIdle", wrong_type);
         table.register("MadeUpDouble", double);
-        let mut host = RecordingHost::default();
+        let mut asked = recording();
         assert!(matches!(
-            table.call(&mut host, "MadeUpIdle", &[]),
+            table.call(&mut asked.ctx(), "MadeUpIdle", &[]),
             Err(CallError::ReturnType {
                 expected: ValueType::Nothing,
                 found: ValueType::Int,
@@ -570,7 +646,7 @@ summary = "A body arrived before the row said built."
             })
         ));
         assert_eq!(
-            table.call(&mut host, "MadeUpDouble", &[Value::Int(i64::MAX)]),
+            table.call(&mut asked.ctx(), "MadeUpDouble", &[Value::Int(i64::MAX)]),
             Err(CallError::Failed("the number is too large".to_owned()))
         );
     }
@@ -578,14 +654,146 @@ summary = "A body arrived before the row said built."
     #[test]
     fn an_unknown_name_and_an_unknown_opcode_are_errors() {
         let table = table();
-        let mut host = RecordingHost::default();
+        let mut asked = recording();
         assert_eq!(
-            table.call(&mut host, "Nope", &[]),
+            table.call(&mut asked.ctx(), "Nope", &[]),
             Err(CallError::UnknownFunction("Nope".to_owned()))
         );
         assert!(matches!(
-            table.call_opcode(&mut host, 0xFFFF, &[]),
+            table.call_opcode(&mut asked.ctx(), 0xFFFF, &[]),
             Err(CallError::UnknownFunction(_))
         ));
+    }
+    /// Rows that need something, and one that needs nothing.
+    const NEEDY: &str = r#"
+origin = "example"
+
+[[function]]
+name = "MadeUpBell"
+opcode = 0xFF60
+returns = "nothing"
+source = "synthetic"
+summary = "Rings a bell and says so."
+needs = ["sound", "ui", "log"]
+built = true
+
+[[function]]
+name = "MadeUpQuiet"
+returns = "nothing"
+source = "synthetic"
+summary = "Names nothing that it needs."
+built = true
+
+[[function]]
+name = "MadeUpMute"
+returns = "nothing"
+source = "synthetic"
+summary = "Names only a part of what it needs."
+needs = ["ui"]
+built = true
+
+[[function]]
+name = "MadeUpCrowd"
+returns = "nothing"
+source = "synthetic"
+summary = "Needs actors, which have no trait yet."
+needs = ["actors", "sound"]
+"#;
+
+    fn ring(ctx: &mut BodyCtx<'_>, _: &[Value]) -> Result<Value, CallError> {
+        ctx.log("ring");
+        let bell = nvdata_resolve::FormId::MAX;
+        ctx.ui()?.show_message(bell, &[]);
+        ctx.sound()?.play(bell, None);
+        Ok(Value::Nothing)
+    }
+
+    fn needy(offers: &[Capability]) -> FunctionTable {
+        let group = parse_group("made_up", NEEDY).expect("a group");
+        let mut table = FunctionTable::new(Catalogue::from_groups(vec![group]), offers);
+        table.register("MadeUpBell", ring);
+        table.register("MadeUpQuiet", ring);
+        table.register("MadeUpMute", ring);
+        if offers.contains(&Capability::Actors) {
+            table.register("MadeUpCrowd", ring);
+        }
+        table
+    }
+
+    #[test]
+    fn a_row_whose_capability_is_missing_is_found_when_the_table_is_built() {
+        let needs = |function: &str, missing: &[Capability]| BindProblem::NeedsNotOffered {
+            function: function.to_owned(),
+            missing: missing.to_vec(),
+        };
+        // The row that needs actors has no body here, and before it has one that is no problem.
+        let table = needy(&[Capability::Ui]);
+        let problem = needs("MadeUpBell", &[Capability::Sound]);
+        assert_eq!(table.problems(), std::slice::from_ref(&problem));
+        let told =
+            "`MadeUpBell` has a body, and this program does not offer `sound`, which its row needs";
+        assert_eq!(problem.to_string(), told);
+        assert!(table.has_body("MadeUpBell") && !table.is_built("MadeUpBell"));
+        let mut asked = recording();
+        let refused = table.call(&mut asked.ctx(), "MadeUpBell", &[]).unwrap_err();
+        assert_eq!(
+            refused.to_string(),
+            "`MadeUpBell` cannot run without `sound`"
+        );
+        assert_eq!(asked, recording());
+
+        let nothing = [
+            needs("MadeUpBell", &[Capability::Sound, Capability::Ui]),
+            needs("MadeUpMute", &[Capability::Ui]),
+        ];
+        assert_eq!(needy(&[]).problems(), nothing);
+
+        // A program cannot offer what no context can hold, so what counts as built can be called.
+        let actors = needs("MadeUpCrowd", &[Capability::Actors]);
+        assert!(needy(Capability::ALL).problems().contains(&actors));
+
+        let table = needy(&WITH_A_TRAIT);
+        assert_eq!(table.problems(), []);
+        assert!(table.is_built("MadeUpBell"));
+        let rang = table.call(&mut asked.ctx(), "MadeUpBell", &[]);
+        assert_eq!(rang, Ok(Value::Nothing));
+        let (log, ui, sound) = (&asked.log.lines, &asked.ui.messages, &asked.sound.sounds);
+        assert_eq!((log.len(), ui.len(), sound.len()), (1, 1, 1));
+    }
+
+    #[test]
+    fn a_body_gets_only_the_capabilities_that_its_row_names() {
+        let table = needy(&WITH_A_TRAIT);
+        let mut asked = recording();
+        let refused = table.call(&mut asked.ctx(), "MadeUpQuiet", &[]);
+        assert_eq!(refused, Err(CallError::NotNamed(Capability::Ui)));
+        assert_eq!(
+            refused.unwrap_err().to_string(),
+            "the body asks for `ui`, which its row does not name in `needs`"
+        );
+        assert_eq!(asked.ui, RecordingUi::default());
+        let refused = table.call(&mut asked.ctx(), "MadeUpMute", &[]);
+        assert_eq!(refused, Err(CallError::NotNamed(Capability::Sound)));
+        assert_eq!((asked.ui.messages.len(), asked.sound.sounds.len()), (1, 0));
+        // Every body has the log.
+        assert_eq!(asked.log.lines, ["ring", "ring"]);
+    }
+
+    #[test]
+    fn a_caller_that_gives_less_than_the_table_offers_is_refused_before_the_body_runs() {
+        let table = needy(&WITH_A_TRAIT);
+        let origin = Origin::System(SystemId("a test"));
+        let (mut log, mut ui) = (RecordingLog::default(), NullUi);
+        let mut ctx = BodyCtx::new(&mut log, &origin);
+        let bare = table.call(&mut ctx, "MadeUpBell", &[]).unwrap_err();
+        let told = "`MadeUpBell` cannot run without `ui` and `sound`";
+        assert_eq!(bare.to_string(), told);
+        let mut ctx = ctx.with_ui(&mut ui);
+        let by_name = table.call(&mut ctx, "MadeUpBell", &[]).unwrap_err();
+        let told = "`MadeUpBell` cannot run without `sound`";
+        assert_eq!(by_name.to_string(), told);
+        let by_opcode = table.call_opcode(&mut ctx, 0xFF60, &[]);
+        assert_eq!(by_opcode, Err(by_name));
+        assert_eq!(log.lines.len(), 0);
     }
 }
