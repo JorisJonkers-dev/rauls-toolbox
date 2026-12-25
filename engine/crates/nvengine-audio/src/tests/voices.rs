@@ -288,10 +288,13 @@ fn without_a_backend_nothing_piles_up_and_what_repeats_is_there_for_the_first_on
 }
 
 #[test]
-fn a_backend_that_refuses_a_sound_costs_that_sound() {
+fn a_backend_that_refuses_a_sound_costs_that_sound_unless_it_repeats() {
     let mut room = Room::default();
-    room.backend.refuse();
-    let ids = [effect(0.0), repeating(effect(0.0))].map(|one| room.sounds.play(one));
+    room.backend.refuse(true);
+    let [once, hum] = [effect(0.0), repeating(effect(0.0))].map(|one| room.sounds.play(one));
     assert_eq!(room.frame(), []);
-    assert!(ids.iter().all(|id| !room.sounds.is_on(*id)));
+    assert_eq!([once, hum].map(|id| room.sounds.is_on(id)), [false, true]);
+    // It begins as soon as the backend takes it.
+    room.backend.refuse(false);
+    assert_eq!(room.begun(), [(hum, 1.0)]);
 }

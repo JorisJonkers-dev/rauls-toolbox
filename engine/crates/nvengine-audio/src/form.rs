@@ -30,9 +30,9 @@ const OLD_DATA: [u8; 4] = *b"SNDX";
 const CURVE: [u8; 4] = *b"ANAM";
 const PRIORITY: [u8; 4] = *b"HNAM";
 
-/// How many game units a step of the near distance is: `[documented]`, claim C3.
+/// How many units a step of the near distance is: `[documented]`, claim C3.
 const NEAR_STEP: f32 = 5.0;
-/// How many game units a step of the far distance is: `[documented]`, claim C3.
+/// How many units a step of the far distance is: `[documented]`, claim C3.
 const FAR_STEP: f32 = 100.0;
 
 /// The sound that a record of a plugin describes. It is a [`SoundRequest`] without a place, for
@@ -133,7 +133,7 @@ fn small(number: i32) -> f32 {
 }
 
 /// A distance of the record. That it counts in the units of the places is a `[hypothesis]`, claim
-/// C3.
+/// C9.
 fn metres(steps: i32, step: f32) -> f32 {
     to_bevy([small(steps) * step, 0.0, 0.0]).length()
 }

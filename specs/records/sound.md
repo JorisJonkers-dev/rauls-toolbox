@@ -57,15 +57,15 @@ What the script functions do with these fields is in [jip-recipes-and-sounds](..
 
 ### C3
 
-- claim: The two distances are numbers of 8 bits: the near one counts steps of 5 and the far one steps of 100. The steps are in game units, the unit of the places of objects.
+- claim: The two distances are numbers of 8 bits: the near one counts steps of 5 and the far one steps of 100.
 - tag: documented
 - source: https://tes5edit.github.io/fopdoc/Fallout3/Records/SOUN.html
-- method: read 2026-12-25. The factors are on the page. It does not name the unit, so that the unit is the one of the places is a hypothesis and was not checked
+- method: read 2026-12-25. The factors are on the page. It does not name the unit: see C9
 - tried: rung 1
 - date: 2026-12-25
 - by: JorisJonkers-dev
-- confidence: low
-- falsified-by: A sound that can be heard at another distance than 100 game units for each step of the far number.
+- confidence: medium
+- falsified-by: Two sounds with the far numbers 1 and 2, of which the second is not heard twice as far away.
 
 **How loud it is**
 
@@ -131,9 +131,21 @@ What the script functions do with these fields is in [jip-recipes-and-sounds](..
 - confidence: low
 - falsified-by: A sound with the flag of a menu sound whose loudness changes with the volume of the effects.
 
+### C9
+
+- claim: The distances of a sound are in game units, the unit of the places of objects.
+- tag: hypothesis
+- source: none
+- method: none
+- tried: rung 1: the page on the record gives the factors of the two numbers and no unit (https://tes5edit.github.io/fopdoc/Fallout3/Records/SOUN.html, read 2026-12-25)
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A sound that can be heard at another distance than 100 game units for each step of the far number.
+
 ## Open questions
 
-- Wanted for the private archive, because it probably answers claims C2, C4, C5, C7 and C8: the page of the GECK Wiki on the sound form, https://geckwiki.com/index.php?title=Sound, and the pages on PlaySound and PlaySound3D there. Where they are silent, each of these claims needs an observation request.
+- Wanted for the private archive, because it probably answers claims C2, C4, C5, C7, C8 and C9: the page of the GECK Wiki on the sound form, https://geckwiki.com/index.php?title=Sound, and the pages on PlaySound and PlaySound3D there. Where they are silent, each of these claims needs an observation request.
 - What do the start and the stop time do? The page https://geckwiki.com/index.php?title=GetSoundTraitNumeric&oldid=14011 gives them in minutes and does not say of what.
 - Where does a repeating sound begin again? Only the page on looping sounds (https://geckwiki.com/index.php?title=How_to_Set_Up_a_Looping_Sound&oldid=37962) says something: the numbers of the first and the last sample of the loop come from the sound file. The layout has them in the last 8 bytes of SNDD, by the definitions of xEdit, and the public page on the record does not know these bytes.
 - What do the frequency shift, the random place, the low-frequency channel, the radius without direction and the reverb number do, and by how much?

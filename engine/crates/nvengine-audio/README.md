@@ -27,7 +27,7 @@ In the stage `Present` of every frame, one after the other:
 2. Every event of the frame that played a sound becomes one request. Each event is in one frame, so a sound is asked for once, however many ticks a frame has. One that repeats is not begun again from the same reference while it is on, so a script that plays it in every tick takes one voice.
 3. The ear goes where the `CameraState` of [nvengine-render](../nvengine-render) is. In an app without a camera it stays where somebody put it.
 4. `Sounds::hear` works out what is heard. A sound with a reference is where the entity of the reference is shown, and moves with it. A reference that went away in the same frame is heard where it was last.
-5. The files that were missing are asked for.
+5. The files for which there is no room are forgotten, and those that were missing are asked for.
 
 Nothing goes back: no command is sent, and the simulation does not know what was heard.
 
@@ -40,7 +40,7 @@ In every frame, `Sounds::hear` does the following, and tells the backend only wh
 3. The voices are given out. Sounds of an earlier group go first, in a group the more important ones, of those the louder ones, and of those the older ones. A sound that has a voice counts as 1.5 times as loud, so that two that are alike do not take it from each other in every other frame.
 4. What has a voice begins, or changes. The volumes of the player are in the loudness that the backend gets, and never decide who has a voice.
 
-A sound that is heard once and gets no voice is over. One that repeats waits, and begins from its start when it has a voice again. The same requests, places and ends give the same voices on every run, when the files are there at the same time.
+A sound that is heard once and gets no voice is over. One that repeats waits, and begins from its start when it has a voice again. It also waits when the device has no room for it at the moment. The same requests, places and ends give the same voices on every run, when the files are there at the same time.
 
 | Limit | Is |
 | --- | --- |
@@ -93,7 +93,7 @@ The files come from `nvengine-assets`, so the winning mod decides, and they are 
 | Short sound | 524,288 samples, about 11 seconds at 48 kHz and 4 MiB |
 | One file | 256 MiB and four hours |
 | Samples per second | 1,000 to 192,000 |
-| Files that nobody hears at the moment | 64 MiB and 2048 files. What was not asked for in the longest time goes first. |
+| Files that nobody hears at the moment | 64 MiB and 2048 files. What was not asked for in the longest time goes first, and what a sound waits for stays. |
 
 No real file has tested these numbers.
 

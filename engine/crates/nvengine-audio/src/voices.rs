@@ -264,30 +264,30 @@ impl Sounds {
                 continue;
             }
             let file = &kept.request.file;
-            let begun = match files.get(file) {
+            match files.get(file) {
                 Answer::Loading => {
                     kept.waited += now.passed;
                     if kept.place.is_none() || kept.request.repeats || kept.waited <= LATEST {
                         continue;
                     }
-                    false
                 }
                 Answer::Ready(sound) => {
-                    let begun = backend.start(*id, &sound, state, kept.request.repeats);
-                    if let Err(reason) = &begun
-                        && self.told.insert(Arc::clone(file))
-                    {
+                    let Err(reason) = backend.start(*id, &sound, state, kept.request.repeats)
+                    else {
+                        kept.heard = Some(state);
+                        continue;
+                    };
+                    if self.told.insert(Arc::clone(file)) {
                         tracing::warn!(path = &**file, reason, "a sound cannot be played");
                     }
-                    begun.is_ok()
+                    // The device can be behind for a moment, and nobody asks for this one again.
+                    if kept.request.repeats {
+                        continue;
+                    }
                 }
-                Answer::Nothing => false,
-            };
-            if begun {
-                kept.heard = Some(state);
-            } else {
-                self.kept.remove(id);
+                Answer::Nothing => {}
             }
+            self.kept.remove(id);
         }
     }
 }

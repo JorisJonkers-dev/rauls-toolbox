@@ -74,7 +74,8 @@ impl Plugin for SoundsPlugin {
     fn build(&self, app: &mut App) {
         declare(app, settings::defs());
         follow::<ReferenceRow>(app);
-        let present = (frame::ask, frame::listen, frame::hear, shelf::fetch);
+        let files = (shelf::make_room, shelf::fetch).chain();
+        let present = (frame::ask, frame::listen, frame::hear, files);
         app.init_resource::<Ear>()
             .init_resource::<SoundForms>()
             .init_resource::<Sounds>()

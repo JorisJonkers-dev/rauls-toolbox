@@ -48,7 +48,8 @@ pub trait SoundBackend: Send + Sync + 'static {
     ///
     /// # Errors
     ///
-    /// Returns why the sound cannot be played, for the run log. Then there is no voice.
+    /// Returns why the sound cannot be played, for the run log. Then there is no voice. One that repeats is asked for
+    /// again in the next frame.
     fn start(
         &mut self,
         voice: VoiceId,

@@ -27,31 +27,46 @@ pub struct Shelf {
     wanted: BTreeSet<String>,
     /// How often something was asked for. It says what was not asked for in the longest time.
     turn: u64,
+    /// What `turn` was when room was made last. What was asked for since then is wanted now.
+    tidied: u64,
 }
 
 #[derive(Debug)]
 struct Kept {
     handle: Handle<SoundFile>,
     turn: u64,
-    size: usize,
+    /// How much memory it takes. Nothing while it is being read.
+    size: Option<usize>,
 }
 
 impl Shelf {
+    /// Finds out how much memory the files take that were read since the last time.
+    fn weigh(&mut self, assets: &Assets<SoundFile>) {
+        for kept in self.files.values_mut().filter(|kept| kept.size.is_none()) {
+            kept.size = assets.get(&kept.handle).map(SoundFile::size);
+        }
+    }
+
     /// Forgets what was not asked for in the longest time, until the rest has room. What is heard goes
-    /// on, because it has a copy.
+    /// on, because it has a copy. What was asked for since the last time stays, whatever its size:
+    /// somebody waits for it, and it would be read again at once.
     fn tidy(&mut self, room: usize, most: usize) {
-        let mut size: usize = self.files.values().map(|kept| kept.size).sum();
+        let tidied = std::mem::replace(&mut self.tidied, self.turn);
+        let sizes = self.files.values().filter_map(|kept| kept.size);
+        let mut size: usize = sizes.sum();
         if size <= room && self.files.len() <= most {
             return;
         }
         let mut oldest: Vec<_> = self.files.iter().collect();
+        oldest.retain(|(_, kept)| kept.turn <= tidied);
         oldest.sort_unstable_by_key(|(_, kept)| kept.turn);
         let oldest: Vec<String> = oldest.into_iter().map(|(path, _)| path.clone()).collect();
         for path in oldest {
             if size <= room && self.files.len() <= most {
                 return;
             }
-            size -= self.files.remove(&path).map_or(0, |kept| kept.size);
+            let gone = self.files.remove(&path).and_then(|kept| kept.size);
+            size -= gone.unwrap_or_default();
         }
     }
 }
@@ -73,12 +88,22 @@ impl SoundFiles for Reading<'_> {
         match self.assets.get(&kept.handle) {
             None => Answer::Loading,
             Some(SoundFile(Content::Nothing)) => Answer::Nothing,
-            Some(file) => {
-                kept.size = file.size();
-                Answer::Ready(file.clone())
-            }
+            Some(file) => Answer::Ready(file.clone()),
         }
     }
+}
+
+/// Forgets the files for which there is no room. How large a file is comes out when it was read, and
+/// nobody has to ask for another one after that, so there is a look at it in every frame.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "a system takes its parameters by value"
+)]
+pub fn make_room(mut shelf: ResMut<'_, Shelf>, assets: Res<'_, Assets<SoundFile>>) {
+    if assets.is_changed() {
+        shelf.weigh(&assets);
+    }
+    shelf.tidy(ROOM, MOST_FILES);
 }
 
 /// Has the files read that somebody waits for, on another thread.
@@ -95,30 +120,33 @@ pub fn fetch(
         // Another game can have another file at the same path.
         shelf.files.clear();
     }
-    if shelf.wanted.is_empty() {
-        return;
-    }
     let turn = shelf.turn;
     for path in std::mem::take(&mut shelf.wanted) {
         let handle = loader.load(&path, ());
-        let size = 0;
+        let size = None;
         shelf.files.insert(path, Kept { handle, turn, size });
     }
-    shelf.tidy(ROOM, MOST_FILES);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::Arc;
 
-    /// A shelf with files of these sizes, the first of which was not asked for in the longest time.
+    /// A shelf with files of these sizes, the first of which was not asked for in the longest time. None
+    /// was asked for in this frame.
     fn shelf(sizes: &[usize]) -> Shelf {
-        let mut shelf = Shelf::default();
+        let turn = sizes.len() as u64;
+        let mut shelf = Shelf {
+            turn,
+            tidied: turn,
+            ..Shelf::default()
+        };
         for (turn, size) in (0_u64..).zip(sizes) {
             let kept = Kept {
                 handle: Handle::default(),
                 turn,
-                size: *size,
+                size: Some(*size),
             };
             shelf.files.insert(turn.to_string(), kept);
         }
@@ -138,5 +166,37 @@ mod tests {
         assert_eq!(left(shelf(&[4, 4, 4]), 11, 3), ["1", "2"]);
         assert_eq!(left(shelf(&[1, 1, 9]), 9, 3), ["2"]);
         assert_eq!(left(shelf(&[0, 0, 0]), 9, 2), ["1", "2"]);
+    }
+
+    #[test]
+    fn what_somebody_waits_for_stays_until_he_has_it() {
+        let mut shelf = shelf(&[9, 9]);
+        shelf.tidied = 0;
+        shelf.turn = 1;
+        shelf.tidy(8, 9);
+        assert_eq!(shelf.files.into_keys().collect::<Vec<_>>(), ["1"]);
+    }
+
+    #[test]
+    fn a_file_that_was_read_makes_room_although_nobody_asks_for_another() {
+        let mut assets = Assets::<SoundFile>::default();
+        let mut shelf = shelf(&[1, 1]);
+        let bytes: Arc<[u8]> = vec![0; 9].into();
+        let long = SoundFile(Content::Long {
+            rate: 1000,
+            length: 9,
+            bytes,
+        });
+        let kept = Kept {
+            handle: assets.add(long),
+            turn: 2,
+            size: None,
+        };
+        shelf.files.insert("long".to_owned(), kept);
+        shelf.tidy(9, 9);
+        assert_eq!(shelf.files.len(), 3);
+        shelf.weigh(&assets);
+        shelf.tidy(9, 9);
+        assert_eq!(shelf.files.into_keys().collect::<Vec<_>>(), ["long"]);
     }
 }

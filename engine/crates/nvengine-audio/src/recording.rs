@@ -57,8 +57,8 @@ impl RecordingBackend {
     }
 
     /// Lets it play nothing from now on.
-    pub fn refuse(&self) {
-        self.lock().refuses = true;
+    pub fn refuse(&self, refuses: bool) {
+        self.lock().refuses = refuses;
     }
 }
 
