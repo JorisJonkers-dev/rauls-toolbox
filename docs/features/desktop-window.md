@@ -19,7 +19,7 @@ Partly built. It has the pages that work on the jobs:
 - **Doctor** runs the checks of [`raul doctor`](doctor.md) and shows what they found.
 - **Commands** lists everything that Raul can do from a window, with a form for the options of each command.
 - **System** has the engines, the updates of Raul, the trash, the run logs, and the file for a bug report.
-- **Settings** has the folders of the game, the free space, and the account of Nexus Mods.
+- **Settings** has the folders of the game, the free space, and the account of Nexus Mods, for which it [saves the key](nexus-key.md).
 
 On a computer without an Instance the window opens the first setup. It finds the copy of the game and offers a name and a folder for the
 Instance, asks what goes in, shows the plan, and makes the Instance once you agree ([what a setup does](setup-pipeline.md#what-happens)).
@@ -88,7 +88,7 @@ run logs (`$XDG_STATE_HOME/nvmod`, on Windows `%LOCALAPPDATA%\nvmod`).
 **The run log.** The window writes one log for as long as it is open, and `raul logs` calls it `window`. It says which command started and how it ended, also when
 the window cut it off. The options that you gave are not in it.
 
-**What a page may do.** It can ask what Raul can do, start a command and cancel it. A plan is only applied when this window made it. A page has no access to
+**What a page may do.** It can ask what Raul can do, start a command and cancel it, and hand over the key of Nexus Mods that you typed. A plan is only applied when this window made it. A page has no access to
 the net, to files or to other programs, it loads nothing from outside, and the web view keeps nothing between two starts. It has no developer tools.
 
 ## Limits and known faults

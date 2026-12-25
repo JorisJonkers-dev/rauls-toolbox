@@ -68,7 +68,8 @@ Another one: open Commands, click `raul logs`, switch Follow on and press Start.
 - The demo does not run an engine, a job or a check. Every run, finding and log line in it is made up.
 - The Doctor page has no buttons that fix a finding: the job says in words what to do.
 - A path is typed as text, in a form and on the pages. There is no button to browse for a folder yet.
-- The key of Nexus Mods is saved with `raul account nexus-key set` in a terminal. The Settings page checks and removes it.
+- The Settings page of the demo has no field for the key of Nexus Mods, because nobody has to give a key to a page of the web. In
+  [Raul's window](desktop-window.md) it has one.
 - A list that was saved cannot be deleted: no command of Raul does that yet.
 - The Load order page has no rules of your own but the lock of a plugin to its place.
 - The made-up `raul logs` cannot count, and knows only the filters of the System page; it says so when you ask for another.

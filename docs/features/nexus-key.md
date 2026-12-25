@@ -19,10 +19,15 @@ raul account nexus-key clear                 # removes the saved key, after a qu
 NEXUS_API_KEY=... raul account nexus-key status   # a key from the environment, which is not saved
 ```
 
+In the [window](desktop-window.md), open Settings, paste the key into Your key and press Save. Check the key shows your account.
+
 ## What happens
 
 - The key is the first line of standard input. It is never an argument, because other programs on the machine can read those.
   At a terminal it is shown as you type.
+- In the window the key goes from its field to the same command, beside the request that every other command gets. The field is
+  empty from then on, also when the key was refused, and the page never gets the key back. The [demo](front-end-demo.md)
+  has no such field: a page of the web needs no key of yours.
 - `set` keeps the key in the keyring of macOS or Windows. This build knows no keyring on Linux, so there the key is in the file
   `nexus-api-key` beside the settings, which only you can read. When the keyring has taken the key, an earlier one in the
   file is removed. When it does not take the key, nothing is saved, and the message says what to do instead.
@@ -32,13 +37,14 @@ NEXUS_API_KEY=... raul account nexus-key status   # a key from the environment, 
   exits with 1 when there is no key or the key is not taken, and with 4 when Nexus Mods cannot be asked.
 - `set` and `clear` also remove the name of the account that an earlier version kept in its settings.
 - `clear` removes the key from this machine. The key still works until you revoke it on the page of your account.
-- The key is in no output, no `--json`, no message, no log and no bug report. The window can check and remove a key, and the
-  tool server for an assistant has none of these commands.
+- The key is in no output, no `--json`, no message, no log and no bug report. The window can save, check and remove a key, and
+  the tool server for an assistant has none of these commands.
 - A key that is not a key (empty, with a space or a quote in it) is refused with exit 5 and not repeated.
 
 ## Limits and known faults
 
-- A key that is typed is shown on the screen.
+- A key that is typed in a terminal is shown on the screen. The field of the window hides it until you press the eye.
+- Raul does not wipe the memory that held a key: until something else takes its place there, a program that may read the memory of Raul can find it.
 - `status` does not say how many requests are left today.
 
 ## Where it lives

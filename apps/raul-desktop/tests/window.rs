@@ -30,6 +30,46 @@ fn wait<T>(what: &str, mut found: impl FnMut() -> Option<T>) -> T {
     }
 }
 
+/// Writes a program for the window to find in the place of one of this machine.
+fn program(file: &Path, script: &str) {
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(file, format!("#!/bin/sh\n{script}\n")).unwrap();
+    let mode = std::os::unix::fs::PermissionsExt::from_mode(0o755);
+    std::fs::set_permissions(file, mode).unwrap();
+}
+
+/// A plugin that holds nothing but its header, and that other plugins may need.
+fn empty_master() -> Vec<u8> {
+    let mut header = b"HEDR\x0c\0".to_vec();
+    header.extend(1.34_f32.to_le_bytes());
+    header.extend([0; 8]);
+    let mut plugin = b"TES4".to_vec();
+    plugin.extend(u32::try_from(header.len()).unwrap().to_le_bytes());
+    plugin.extend(1_u32.to_le_bytes());
+    plugin.extend([0; 12]);
+    plugin.extend(header);
+    plugin
+}
+
+/// The files below `folder` that have `text` in them.
+fn files_with(folder: &Path, text: &str, found: &mut Vec<PathBuf>) {
+    for entry in std::fs::read_dir(folder).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_symlink() {
+            continue;
+        }
+        if path.is_dir() {
+            files_with(&path, text, found);
+        } else if let Ok(bytes) = std::fs::read(&path)
+            && bytes
+                .windows(text.len())
+                .any(|part| part == text.as_bytes())
+        {
+            found.push(path);
+        }
+    }
+}
+
 /// An open window on a made-up Instance, and what drives its page.
 struct Window {
     root: tempfile::TempDir,
@@ -63,16 +103,28 @@ impl Window {
         let settings = format!("[instances.folders]\n{folders}");
         std::fs::create_dir(at.join("config")).unwrap();
         std::fs::write(at.join("config/config.toml"), settings).unwrap();
+        Self::open_in(root, "Installed")
+    }
+
+    /// On a computer where Raul never ran: a copy of the game in one of the usual places, and no settings.
+    fn open_first() -> Self {
+        let root = tempfile::tempdir().unwrap();
+        let game = root.path().join("Games").join("Fallout New Vegas");
+        nvmod_testkit::BaseBuilder::steam().write(&game);
+        std::fs::write(game.join("Data").join("FalloutNV.esm"), empty_master()).unwrap();
+        // A setup that is to pass its check needs the script extender. This is a program that does nothing under its name.
+        std::fs::copy(game.join("FalloutNV.exe"), game.join("nvse_1_4.dll")).unwrap();
+        Self::open_in(root, "get New Vegas ready")
+    }
+
+    /// With the made-up home folder `root`, once the page says `says`.
+    fn open_in(root: tempfile::TempDir, says: &str) -> Self {
+        let at = root.path();
         // In the place of the browser of the player: it keeps the addresses that it is given.
-        let browser = at.join("bin/xdg-open");
-        std::fs::create_dir(at.join("bin")).unwrap();
-        let script = format!(
-            "#!/bin/sh\necho \"$@\" >> '{}'\n",
-            at.join("opened").display()
-        );
-        std::fs::write(&browser, script).unwrap();
-        let mode = std::os::unix::fs::PermissionsExt::from_mode(0o755);
-        std::fs::set_permissions(&browser, mode).unwrap();
+        let keep = format!("echo \"$@\" >> '{}'", at.join("opened").display());
+        program(&at.join("bin").join("xdg-open"), &keep);
+        // No window of a test reaches the net: this is what curl says without a connection.
+        program(&at.join("bin").join("curl"), "exit 6");
 
         let port = TcpListener::bind("127.0.0.1:0")
             .and_then(|free| free.local_addr())
@@ -88,6 +140,10 @@ impl Window {
             .env("RAUL_CONFIG_DIR", at.join("config"))
             .env("RAUL_DATA_DIR", at.join("data"))
             .env("NVMOD_STATE_DIR", at.join("state"))
+            .env("NVMOD_TOOLS_DIR", at.join("tools"))
+            // The keys of the player stay out of it, whatever this build knows of a keyring.
+            .env("RAUL_NO_KEYRING", "1")
+            .env_remove("NEXUS_API_KEY")
             .env_remove("NVMOD_RUN_ID")
             // What the driver of Tauri sets, so that the web view can be driven.
             .env("TAURI_AUTOMATION", "true")
@@ -114,9 +170,7 @@ impl Window {
             .as_str()
             .unwrap()
             .clone_into(&mut window.session);
-        wait("the page", || {
-            window.text().contains("Installed").then_some(())
-        });
+        wait("the page", || window.text().contains(says).then_some(()));
         window
     }
 
@@ -179,6 +233,21 @@ impl Window {
                       .find((e) => !e.disabled && e.innerText.includes(arguments[1])); it?.click(); done(!!it)";
         wait(&format!("{selector} {text}"), || {
             (self.script(script, &json!([selector, text])) == true).then_some(())
+        });
+    }
+
+    /// Types into a field, by its selector, as a person does who goes on to the next one.
+    fn type_into(&self, selector: &str, text: &str) {
+        let script = "const it = document.querySelector(arguments[0]); it.focus(); it.value = arguments[1];\
+                      it.dispatchEvent(new Event('input', { bubbles: true })); it.blur(); done()";
+        self.script(script, &json!([selector, text]));
+    }
+
+    /// Waits until a field, by its selector, holds `text`.
+    fn holds(&self, selector: &str, text: &str) {
+        let script = "done(document.querySelector(arguments[0])?.value ?? null)";
+        wait(&format!("{text} in {selector}"), || {
+            (self.script(script, &json!([selector])) == text).then_some(())
         });
     }
 
@@ -317,7 +386,7 @@ fn the_doctor_page_shows_what_a_made_up_instance_has() {
 
 #[test]
 #[ignore = "needs a screen and the web view: docs/features/desktop-window.md has the command"]
-fn a_page_has_three_commands_and_no_way_out() {
+fn a_page_has_four_commands_and_no_way_out() {
     let window = Window::open();
     assert!(window.invoke("describe", &json!({})).0);
     assert!(window.invoke("cancel", &json!({"run": "run-9"})).0);
@@ -378,6 +447,11 @@ fn a_program_goes_on_when_the_window_is_closed_once_and_is_stopped_when_it_is_cl
     let mut second = CommandLine::new(env!("CARGO_BIN_EXE_raul-desktop")).to_command();
     second.env("NVMOD_STATE_DIR", window.file("state"));
     assert!(second.status().unwrap().success());
+    // A window that opens asks whether a setup stopped halfway, and an Instance is of one command at a time.
+    let asked = |line: &str| line.contains("run ended") && line.contains("\"job\":\"setup\"");
+    wait("the end of its own question", || {
+        window.log().lines().any(asked).then_some(())
+    });
 
     let script = format!(
         "cd '{}'; trap 'echo > ended; exit' TERM; echo > begun; while :; do sleep 0.1; done",
@@ -478,4 +552,105 @@ fn a_mod_is_switched_on_in_the_files_of_the_player_and_undo_takes_it_back() {
     wait("the list as it was", || {
         (std::fs::read_to_string(&list).unwrap() == before).then_some(())
     });
+}
+
+#[test]
+#[ignore = "needs a screen and the web view: docs/features/desktop-window.md has the command"]
+fn the_first_setup_goes_from_no_settings_to_an_instance_that_plays() {
+    let window = Window::open_first();
+    let settings = window.file("config").join("config.toml");
+    assert!(!settings.exists());
+    let folder = window.file("Games").join("raul-main");
+    let next = "[data-tour=setup-next]";
+    window.press(next, "Start");
+    window.sees("[role=radio][aria-checked=true]", "Fallout New Vegas");
+    window.press(next, "Next");
+    window.holds("#setupName", "main");
+    window.holds("#setupFolder", folder.to_str().unwrap());
+    window.sees("body", "Next to the game");
+    window.press(next, "Next");
+    window.press("[role=radio]", "No mods");
+    window.press(next, "Next");
+    window.press("[role=radio]", "own engine");
+    window.press(next, "Next");
+    window.press("button", "Skip");
+    let set_it_up = || {
+        window.press(next, "Set it up");
+        window.sees("[role=dialog]", "add the Instance main in");
+        window.sees("[role=dialog]", folder.to_str().unwrap());
+        assert!(!settings.exists(), "a plan changes nothing");
+        window.press("[role=dialog] button", "Set it up");
+    };
+    // The rules to sort by come from the net, and there is none: nothing is left of the setup.
+    set_it_up();
+    window.sees("body", "Back to the questions");
+    assert!(!settings.exists() && !folder.exists(), "{}", window.text());
+    window.press(next, "Back to the questions");
+
+    // The test gives rules of its own. All else is what the page asks for.
+    let rules = window.file("rules.yaml");
+    std::fs::write(&rules, "plugins: []\n").unwrap();
+    let script = "const [rules, send] = [arguments[0], window.fetch];\
+                  window.fetch = (to, how) => {\
+                    const sent = String(to).endsWith('/start') ? JSON.parse(how.body) : null;\
+                    if (!sent?.ask.request?.folder) return send(to, how);\
+                    sent.ask.request.masterlist = rules;\
+                    return send(to, { ...how, body: JSON.stringify(sent) }) }; done()";
+    window.script(script, &json!([rules]));
+    set_it_up();
+    window.sees("body", "main is ready to play");
+    let text = std::fs::read_to_string(&settings).unwrap();
+    assert!(text.contains("current = \"main\""), "{text}");
+    assert!(folder.join("nvmod-instance.json").is_file());
+    window.press(next, "Done");
+    window.page("home", "Engine: original");
+    // What `raul play --dry-run` shows.
+    window.start(&json!({"phase": "plan", "job": "play", "request": {}}));
+    let planned = window.end();
+    let lines = planned["plan"]["changes"].to_string();
+    assert!(
+        lines.contains("start the game with `original`"),
+        "{planned}"
+    );
+}
+
+#[test]
+#[ignore = "needs a screen and the web view: docs/features/desktop-window.md has the command"]
+fn a_key_that_is_typed_is_where_keys_are_kept_and_nowhere_else() {
+    const KEY: &str = "made-up-key-0123456789";
+    const WRONG: &str = "made-up key";
+    let window = Window::open();
+    window.page("settings", "Files of one");
+    let in_the_page = |text: &str| {
+        let script = "const all = [document.documentElement.outerHTML, JSON.stringify(localStorage),\
+                      JSON.stringify(sessionStorage), ...[...document.querySelectorAll('input')].map((e) => e.value)];\
+                      done(all.some((one) => one.includes(arguments[0])))";
+        window.script(script, &json!([text])) == true
+    };
+    window.type_into("#nexusKey", WRONG);
+    assert!(in_the_page(WRONG), "it is found where it is");
+    window.press("button", "Save");
+    window.sees("[role=alert]", "nothing was saved");
+    window.holds("#nexusKey", "");
+    assert!(!in_the_page(WRONG), "{}", window.text());
+
+    window.type_into("#nexusKey", KEY);
+    window.press("button", "Save");
+    window.sees("body", "The key is saved in a file");
+    window.holds("#nexusKey", "");
+    assert!(!in_the_page(KEY));
+    let log = window.log();
+    assert!(log.contains("account_nexus_key_set"), "{log}");
+    let kept = window.file("config").join("nexus-api-key");
+    for (text, files) in [(KEY, vec![kept]), (WRONG, vec![])] {
+        let mut found = Vec::new();
+        files_with(window.root.path(), text, &mut found);
+        assert_eq!(found, files, "{text}");
+    }
+    let ask = json!({"phase": "run", "job": "account_nexus_key_set", "request": {}});
+    let refused = window.start(&ask);
+    assert!(
+        refused.contains("no job"),
+        "a request cannot save one: {refused}"
+    );
 }
