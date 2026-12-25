@@ -132,9 +132,7 @@ fn on_disk(path: &Path, guard: &Containment) -> Result<Option<PathBuf>> {
 
 fn parse_command(cmd: &str, destination: &str) -> Result<Command> {
     let cmd = cmd.trim();
-    let cmd = strip_shell_prefix(cmd);
-    let cmd = cmd.replace("%DESTINATION%", destination);
-    let cmd = cmd.replace('\\', "/");
+    let cmd = in_destination(strip_shell_prefix(cmd), destination);
 
     if cmd.get(..4).is_some_and(|v| v.eq_ignore_ascii_case("del ")) {
         let path = cmd[4..].trim().trim_matches('"');
@@ -163,6 +161,13 @@ fn parse_command(cmd: &str, destination: &str) -> Result<Command> {
         // The feature check refuses other commands before the install starts; never skip one silently.
         anyhow::bail!("Unsupported post-install command: {cmd}");
     }
+}
+
+/// The `text` of a manifest with the separators of this system, and with the destination in it as it is. Windows reads
+/// no `/` in a destination that starts with `\\?\`, so nothing in it may be changed.
+pub(crate) fn in_destination(text: &str, destination: &str) -> String {
+    text.replace(['\\', '/'], std::path::MAIN_SEPARATOR_STR)
+        .replace("%DESTINATION%", destination)
 }
 
 /// The result's record of a target the manifest meant outside the destination.
@@ -370,6 +375,31 @@ mod tests {
         assert_eq!((success, failed), (0, 1));
         assert!(file.exists());
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// On Windows the canonical path starts with `\\?\`, and `/` is no separator in it.
+    #[test]
+    fn a_command_reaches_its_file_when_the_destination_is_a_canonical_path() {
+        let dir = ttwright_testkit::TempDir::new("canonical");
+        for name in ["old.txt", "delete-me.txt"] {
+            fs::write(dir.join(name), b"made up").unwrap();
+        }
+        let commands = [
+            r#"cmd.exe /C ren "%DESTINATION%\old.txt" "new.txt""#,
+            r#"cmd.exe /C del "%DESTINATION%/delete-me.txt""#,
+        ];
+        let commands = commands.map(|command| PostCommand {
+            value: Some(command.to_owned()),
+            wait: false,
+            hidden: false,
+            extra: serde_json::Map::new(),
+        });
+        let destination = dir.path().canonicalize().unwrap();
+        let ran = ManifestLoader::execute_post_commands(&commands, &destination.to_string_lossy())
+            .unwrap();
+        assert_eq!(ran, (2, 0));
+        assert!(dir.join("new.txt").is_file() && !dir.join("old.txt").exists());
+        assert!(!dir.join("delete-me.txt").exists());
     }
 
     /// Run one command in `dir` and say how it ended: (done, failed).
