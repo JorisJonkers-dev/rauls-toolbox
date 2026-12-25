@@ -2,10 +2,12 @@
 
 //! The jobs of `raul game`.
 
+mod offer;
+
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use nvbase_jobs::{CancelToken, Outcome, ProgressSink};
+use nvbase_jobs::{CancelToken, Failure, Outcome, ProgressSink};
 use nvmod_api::downloads::downloads_dir;
 use nvplay_install::{FindOutput, FindRequest, Places, find_installs};
 use raul_core::space::{SpaceError, Storage, storage_of};
@@ -16,6 +18,9 @@ use serde::{Deserialize, Serialize};
 use crate::env::Env;
 use crate::family::Family;
 use crate::packages::size;
+
+pub use offer::Offered;
+pub(crate) use offer::{NAME, offered};
 
 const HELP: &str = "Looks for installs of the game and lists each one that it finds: a folder that has the game's \
 executable (FalloutNV.exe or Fallout3.exe) next to its Data folder. For each install it reports the game, the \
@@ -94,6 +99,9 @@ pub fn find(known: Vec<PathBuf>, places: Option<Places>) -> Result<Arc<dyn Job>,
 pub struct GameSpaceRequest {
     /// The name of the Instance. Without it, the current Instance.
     pub instance: Option<String>,
+    /// The folder of a copy of the game. With it, the answer is about a new Instance for that copy: the folder that fits
+    /// when nobody chooses one, and a name that is free when there is none.
+    pub game: Option<PathBuf>,
 }
 
 /// The room that the folders of an Instance have.
@@ -101,6 +109,8 @@ pub struct GameSpaceRequest {
 pub struct GameSpace {
     /// The name of the Instance.
     pub instance: String,
+    /// Why this folder is offered for a new Instance. None for an Instance that the settings know.
+    pub offered: Option<Offered>,
     /// The folder of the Instance itself, with its Mods, its Profiles and its Staging trees.
     pub folder: FolderSpace,
     /// The folder of its downloads, which can be on another storage.
@@ -148,6 +158,7 @@ fn space_of(instance: &str, folder: &Path, look: Look) -> GameSpace {
     };
     GameSpace {
         instance: instance.to_owned(),
+        offered: None,
         folder: told(folder.to_owned(), here),
         downloads: told(downloads, there),
         shared,
@@ -166,17 +177,29 @@ impl FolderSpace {
 }
 
 fn space_text(space: &GameSpace) -> String {
-    let mut lines = vec![
-        format!(
-            "the Instance `{}` in {}",
-            space.instance,
-            space.folder.text()
+    let (start, why) = match space.offered {
+        None => ("the Instance", None),
+        Some(Offered::NextToTheGame) => (
+            "a new Instance",
+            Some(
+                "that is next to the game, on the same storage, so the files of the game can be linked and need no room twice",
+            ),
         ),
+        Some(Offered::DataFolder) => (
+            "a new Instance",
+            Some(
+                "that is in the data folder of Raul: next to the game there is no place on the same storage",
+            ),
+        ),
+    };
+    let mut lines = vec![
+        format!("{start} `{}` in {}", space.instance, space.folder.text()),
         format!("its downloads in {}", space.downloads.text()),
     ];
     if space.shared == Some(true) {
         lines.push("both are on the same storage, so they share the free space".to_owned());
     }
+    lines.splice(1..1, why.map(str::to_owned));
     lines.join("\n")
 }
 
@@ -188,6 +211,20 @@ fn space_verdict(space: &GameSpace) -> Verdict {
     }
 }
 
+/// The room of the Instance that `request` is about, or of a new one.
+fn space_for(env: &Env, request: &GameSpaceRequest, look: Look) -> Result<GameSpace, Failure> {
+    let name = request.instance.as_deref();
+    let Some(game) = &request.game else {
+        let known = env.resolve_instance(name)?;
+        return Ok(space_of(&known.name, &known.folder, look));
+    };
+    let offer = offered(env, name, game, look)?;
+    Ok(GameSpace {
+        offered: Some(offer.why),
+        ..space_of(&offer.name, &offer.folder, look)
+    })
+}
+
 /// `game space`, with what looks up the storage of a folder.
 fn space(env: &Env, look: Look) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<GameSpaceRequest, GameSpace>(
@@ -195,18 +232,21 @@ fn space(env: &Env, look: Look) -> Result<Arc<dyn Job>, SpecError> {
         "Show how much free space an Instance and its downloads have.",
         "Shows how much space is free where the folder of the Instance is and where its downloads are, for a look before \
          a large install such as Tale of Two Wastelands. The downloads can be on another storage. A folder that does not \
-         exist yet is looked up by the nearest one above it. Ends as a problem when the free space is not known. It \
-         reads only.",
+         exist yet is looked up by the nearest one above it. With `--game` it says the same of a new Instance for that copy \
+         of the game, in the folder that fits when nobody chooses one: next to the game, or in the data folder of Raul \
+         when that is on another storage. `raul setup` takes the name and the folder. Ends as a problem when the free \
+         space is not known. It reads only.",
         "game-discovery",
     )
+    .path_param("game")
+    .param_faces("game", Faces::only(Face::Cli).with(Face::Window))
     .report(true)
     .finish()?;
     let env = env.clone();
     Ok(Arc::new(Entry::new(
         spec,
         move |request: GameSpaceRequest, _: &mut dyn ProgressSink, _: &CancelToken| {
-            let known = env.resolve_instance(request.instance.as_deref());
-            Outcome::from_result(known.map(|known| space_of(&known.name, &known.folder, look)))
+            Outcome::from_result(space_for(&env, &request, look))
         },
         space_text,
         space_verdict,
@@ -230,6 +270,7 @@ mod tests {
 
     use super::*;
     use crate::instance::tests::World;
+    use crate::on_instance::new::tests::{never_seen, read_again};
 
     const SPACE: &[&str] = &["game", "space"];
 
@@ -284,6 +325,33 @@ mod tests {
         assert!(done.value["folder"]["total_bytes"].as_u64().unwrap() > 0);
         let why = world.refused(SPACE, json!({"instance": "third"}));
         assert!(why.contains("no Instance is called `third`"), "{why}");
+    }
+
+    #[test]
+    fn space_offers_a_folder_for_a_new_instance_and_says_why_there() {
+        let mut world = never_seen();
+        let named = |name: &str| json!({"game": world.game(), "instance": name});
+        let new = json!({"game": world.game()});
+        let done = world.ok(SPACE, new.clone());
+        assert_eq!(done.value["instance"], "main");
+        assert_eq!(done.value["offered"], "next-to-the-game");
+        let folder = world.root().join("raul-main");
+        assert_eq!(done.value["folder"]["folder"], json!(folder));
+        let start = "a new Instance `main` in ";
+        assert!(done.text.starts_with(start), "{}", done.text);
+        let why = done.text.lines().nth(1).unwrap();
+        assert!(why.contains("can be linked"), "{why}");
+        let init = json!({"game": world.game(), "instance": "main", "folder": folder});
+        let again = named("main");
+        world.ok(&["instance", "init"], init);
+        read_again(&mut world);
+        // Without a name it is not about the current one.
+        let done = world.ok(SPACE, new);
+        assert_eq!(done.value["instance"], "main-2", "{}", done.text);
+        let why = world.refused(SPACE, again);
+        assert!(why.contains("already an Instance `main`"), "{why}");
+        let known = world.ok(SPACE, json!({}));
+        assert_eq!(known.value["offered"], json!(null));
     }
 
     fn run(job: &dyn Job, request: serde_json::Value) -> Outcome<raul_job::Done, Failure> {

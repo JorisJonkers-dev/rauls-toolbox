@@ -18,6 +18,7 @@ raul game find                           # the settings and the usual places
 raul game find --path /path/to/nv-copy   # only this folder: one line per install: folder, game, version, missing DLC
 raul game find --path ~/.wine            # a game that was installed in a Wine or Proton prefix
 raul game space                          # the free space for the current Instance and its downloads
+raul game space --game /path/to/nv-copy  # a name and a folder for a new Instance, and the free space there
 raul config list                         # the settings of Raul, and the Instances
 raul config set game.newvegas /path/to/nv-copy
 raul config set instance modded          # the Instance that commands work on
@@ -47,6 +48,11 @@ The Instance in the folder of `storage.root` has the name `default`, and `raul i
   The downloads can be on another storage, through a link; when both are on the same one, it says that they share the free
   space. `--instance <name>` names another Instance, and `--json` gives the bytes. A folder that is not made yet is looked up
   by the nearest one above it. Exit 1 when the free space is not known, because the storage is not in the system's list.
+- `raul game space --game <folder>` says where a new Instance for that copy of the game goes when you do not choose. That is the
+  folder `raul-<name>` next to the copy: on the same storage the Staging trees can link its files, so they need no room twice.
+  When the folder above the copy is on another storage or belongs to a Mod Organizer 2 instance, it is `instances/<name>` in the data folder of
+  Raul (`~/.local/share/raul` on Linux). The name is `main` unless you give one with `--instance`. A name or a folder that is taken gets a
+  number, but a name that you gave and that the settings have is refused. Nothing is made; `raul setup` takes both ([one run](setup-pipeline.md)).
 - `raul game find` takes one or more `--path` folders (repeat the option). Giving a path looks at that folder only. Without
   a path it looks at the game folders of the settings, then at the usual places, one function in `nvplay-install` that reads
   `libraryfolders.vdf` and the Epic manifests. Through the tool server it never takes a path. A folder is an install only when the game's
@@ -64,6 +70,8 @@ The Instance in the folder of `storage.root` has the name `default`, and `raul i
 ## Limits and known faults
 
 - `ttwright-api` has a finder of its own, to merge with this one.
+- `raul game space --game` does not try whether it may write in the folder that it offers. When it may not, the setup stops in its
+  first step and leaves nothing; choose another folder then.
 - Only one New Vegas version is marked supported. Fallout 3 copies are never marked.
 - No store sign-in and no download of the game exist yet.
 - Paths of the search come from the home folder and the environment of the process. The Windows places are read from the

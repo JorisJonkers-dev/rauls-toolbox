@@ -252,11 +252,19 @@ impl MakesInstance for InitRequest {
     fn folder(&self) -> Option<&Path> {
         self.folder.as_deref()
     }
+
+    fn game(&self) -> Option<&Path> {
+        Some(&self.game)
+    }
 }
 
 impl MakesInstance for ImportMo2Request {
     fn folder(&self) -> Option<&Path> {
         self.folder.as_deref()
+    }
+
+    fn game(&self) -> Option<&Path> {
+        Some(&self.game)
     }
 }
 

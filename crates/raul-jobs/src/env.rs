@@ -115,9 +115,11 @@ impl Env {
 
     fn no_instance_text(&self) -> String {
         match (&self.settings_problem, &self.settings_file) {
-            (Some(problem), _) => format!("no Instance is set up: the settings cannot be read: {problem}"),
+            (Some(problem), _) => {
+                format!("no Instance is set up: the settings cannot be read: {problem}")
+            }
             (None, Some(_)) => {
-                "no Instance is set up: the settings have no list of Instances and no `storage.root` (see `raul config`)".to_owned()
+                "no Instance is set up: the settings know none; `raul setup` makes one".to_owned()
             }
             (None, None) => "no Instance is set up: this machine has no settings file".to_owned(),
         }
@@ -278,7 +280,7 @@ mod tests {
             env.resolve_instance(None)
                 .unwrap_err()
                 .summary
-                .contains("no `storage.root`")
+                .contains("`raul setup` makes one")
         );
         env.settings_problem = Some("not valid".to_owned());
         assert_eq!(

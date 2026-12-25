@@ -64,7 +64,8 @@ copy of the game that does not pass the Doctor, an archive that cannot be read, 
 other, LOOT rules that cannot be read, and a package of Tale of Two Wastelands that Raul does not install. When one of
 the files changes between the plan and the yes, the command says that the plan is out of date and writes nothing.
 
-**A new Instance.** With `--folder`, the first line of the plan says what the settings get: the name and the folder, and
+**A new Instance.** When the settings do not know the name, the command is refused and says what to add: a name, and a folder that
+fits the copy of the game ([`raul game space --game`](game-discovery.md#what-happens) shows the same with its free space). With `--folder`, the first line of the plan says what the settings get: the name and the folder, and
 that this Instance is the current one from then on. A name that the settings have already, and a folder that another
 Instance is in, that is inside another Instance or around one, that is inside the copy of the game or that is there already, is
 refused before anything is written. The settings are written right before the first step. When that step fails or is

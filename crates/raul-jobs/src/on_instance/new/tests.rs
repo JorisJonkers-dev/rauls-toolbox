@@ -137,9 +137,20 @@ fn a_name_that_the_settings_do_not_know_is_refused_with_the_way_to_a_new_instanc
         said.starts_with("no Instance is called `fnv` (known: none). "),
         "{said}"
     );
-    assert!(said.contains("--instance fnv --folder "), "{said}");
+    let way = |name: &str| {
+        let folder = world.root().join(format!("raul-{name}"));
+        format!("--instance \"{name}\" --folder \"{}\"", folder.display())
+    };
+    assert!(said.ends_with(&way("fnv")), "{said}");
     let said = world.refused(INIT, json!({"game": world.game()}));
-    assert!(said.contains("--instance main --folder "), "{said}");
+    assert!(said.ends_with(&way("main")), "{said}");
+    // What it offers is taken.
+    let offer =
+        json!({"instance": "main", "folder": world.root().join("raul-main"), "game": world.game()});
+    assert_eq!(world.plan(INIT, offer).changes.len(), 2);
+    let nowhere = json!({"instance": "fnv", "game": world.root().join("none")});
+    let said = world.refused(INIT, nowhere);
+    assert!(said.ends_with("--folder \"<folder>\""), "{said}");
     // With several and none chosen, the choice is what is missing.
     let known = |name: &str| KnownInstance {
         name: name.to_owned(),
@@ -234,6 +245,10 @@ names_instance!(Make);
 impl MakesInstance for Make {
     fn folder(&self) -> Option<&Path> {
         self.folder.as_deref()
+    }
+
+    fn game(&self) -> Option<&Path> {
+        None
     }
 }
 

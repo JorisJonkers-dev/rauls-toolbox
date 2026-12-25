@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /* The setup of an Instance: what the player has chosen so far, whether the window opens with it, and whether one stopped halfway. It is
    one job at the end; the steps before it only collect what that job is asked. */
-import type { JobSpec, RequestOf } from '../../service'
+import type { RequestOf } from '../../service'
 import type { Opened } from '../opened'
 import { ref, shallowRef, watch } from 'vue'
 import { isBusy, newRun, plainText, useRun } from '../../service'
@@ -25,6 +25,8 @@ export interface Draft {
   place: 'listed' | 'new'
   name: string
   folder: string
+  /** The folder that Raul offered for it, so that one that the player typed is never changed. */
+  offered: string
   from: 'empty' | 'mo2'
   mo2: string
   /** The Profile to import, or the name of the first one. */
@@ -40,6 +42,7 @@ function blank(): Draft {
     place: 'listed',
     name: '',
     folder: '',
+    offered: '',
     from: 'empty',
     mo2: '',
     profile: '',
@@ -72,12 +75,8 @@ export function move(by: -1 | 1): void {
   step.value = order[order.indexOf(step.value ?? 'welcome') + by] ?? null
 }
 
-/* Whether this Raul can make an Instance in a folder that it is told. One that cannot makes only what its settings name. */
-export function takesFolder(jobs: { jobs: JobSpec[] } | null): boolean {
-  return !!jobs?.jobs.find((job) => job.name === 'setup')?.params.some((param) => param.name === 'folder')
-}
 /* what the job is asked; listed is the name of the Instance of the settings that is not made yet */
-export function requestOf(from: Draft, listed: string | null): RequestOf<'setup'> & { folder?: string } {
+export function requestOf(from: Draft, listed: string | null): RequestOf<'setup'> {
   const [name, folder, mo2, profile, pack, fallout3] = [
     from.name,
     from.folder,

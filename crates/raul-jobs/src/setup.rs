@@ -80,6 +80,10 @@ impl MakesInstance for SetupRequest {
         self.folder.as_deref()
     }
 
+    fn game(&self) -> Option<&Path> {
+        self.game.as_deref()
+    }
+
     fn begins(&self) -> bool {
         !(self.resume || self.restart)
     }

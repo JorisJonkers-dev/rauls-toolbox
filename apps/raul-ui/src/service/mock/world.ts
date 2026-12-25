@@ -65,7 +65,7 @@ export interface World {
   stable: Record<string, StablePoint>
   /* how many versions were ever saved */
   saved: number
-  /* the name of the current Instance */
+  /* the name of the current Instance; empty while there is none */
   current: string
   /* whether an install of Tale of Two Wastelands stopped halfway */
   halfway: boolean
@@ -311,7 +311,7 @@ function firstVersion(): Pick<World, 'versions' | 'stable' | 'saved'> {
   }
 }
 /* an Instance that nobody has made yet */
-export function unmade(name = 'default', folder = `/games/instances/${name}`): Instance {
+export function unmade(name: string, folder: string): Instance {
   return {
     ...spare(),
     name,
@@ -324,14 +324,12 @@ export function unmade(name = 'default', folder = `/games/instances/${name}`): I
 export function newWorld(first = globalThis.location?.hash === '#first'): World {
   return {
     instances: first
-      ? [
-          unmade(),
-        ]
+      ? []
       : [
           demo(),
           spare(),
         ],
-    current: first ? 'default' : 'Demo',
+    current: first ? '' : 'Demo',
     setup: null,
     ...firstVersion(),
     rules: false,
@@ -366,6 +364,7 @@ export const keyOf = (at: Instance, lists: Profile): string => `${at.name}/${lis
 export interface Of { instance?: string | null; profile?: string | null }
 export function instanceOf(world: World, of: Of): Instance | Refusal {
   const name = of.instance ?? world.current
+  if (!name) return refused('no Instance is set up: the settings know none; `raul setup` makes one')
   return world.instances.find((one) => same(one.name, name))
     ?? refused(`there is no Instance \`${name}\` in the settings; this demo has ${world.instances.map((one) => `\`${one.name}\``).join(' and ')}`)
 }

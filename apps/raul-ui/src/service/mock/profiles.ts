@@ -30,7 +30,7 @@ export function profileReads(world: World): Scripts {
           settings: [
             { key: 'game.newvegas', value: world.raul.folders['game.newvegas'] },
             { key: 'game.fallout3', value: world.raul.folders['game.fallout3'] },
-            { key: 'instance', value: world.current },
+            { key: 'instance', value: world.current || null },
           ],
         },
         text: instances.map((one) => `${one.current

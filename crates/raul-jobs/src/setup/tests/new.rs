@@ -109,7 +109,7 @@ fn a_resume_and_a_restart_take_no_folder_and_name_none() {
         assert!(!why.contains("--folder"), "{why}");
     }
     let why = world.refused(SETUP, with_name(request(&world)));
-    assert!(why.contains("--instance main --folder "), "{why}");
+    assert!(why.contains("--instance \"main\" --folder "), "{why}");
 }
 
 fn with_name(mut request: Value) -> Value {

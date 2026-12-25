@@ -21,7 +21,8 @@ Partly built. It has the pages that work on the jobs:
 - **System** has the engines, the updates of Raul, the trash, the run logs, and the file for a bug report.
 - **Settings** has the folders of the game, the free space, and the account of Nexus Mods.
 
-On a computer without an Instance the window opens the first setup. Its folder has to be in the settings of Raul first; the step says how.
+On a computer without an Instance the window opens the first setup. It finds the copy of the game and offers a name and a folder for the
+Instance, asks what goes in, shows the plan, and makes the Instance once you agree ([what a setup does](setup-pipeline.md#what-happens)).
 
 Three pages of [the design demo](front-end-demo.md) have no job yet and show invented data, so the window leaves them out: Side by side, Benchmarks and Stability.
 
@@ -51,7 +52,7 @@ On Windows the window uses WebView2, which is a part of Windows 11, and on macOS
 An example: open the window, press Run all checks, and read the problems, worst first. Then open Commands, choose `raul logs`, switch Follow on and
 press Start. The lines come in until you press Cancel or close the window.
 
-The window reads the same settings file as `raul`. Without an Instance in it, Doctor says that none is set up.
+The window reads the same settings file as `raul`, and the first setup adds the Instance to it.
 
 ## What happens
 

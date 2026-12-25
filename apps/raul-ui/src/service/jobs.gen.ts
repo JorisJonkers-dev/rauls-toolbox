@@ -820,6 +820,8 @@ export interface GameFindOutcome {
 
 /** What `game space` is asked. */
 export interface GameSpaceRequest {
+  /** The folder of a copy of the game. With it, the answer is about a new Instance for that copy: the folder that fits when nobody chooses one, and a name that is free when there is none. */
+  game?: string | null
   /** The name of the Instance. Without it, the current Instance. */
   instance?: string | null
 }
@@ -836,6 +838,9 @@ export interface GameSpaceOutcomeFolderSpace {
   total_bytes?: number | null
 }
 
+/** Why a folder is offered for a new Instance. */
+export type GameSpaceOutcomeOffered = 'next-to-the-game' | 'data-folder'
+
 /** The room that the folders of an Instance have. */
 export interface GameSpaceOutcome {
   /** The folder of its downloads, which can be on another storage. */
@@ -844,6 +849,8 @@ export interface GameSpaceOutcome {
   folder: GameSpaceOutcomeFolderSpace
   /** The name of the Instance. */
   instance: string
+  /** Why this folder is offered for a new Instance. None for an Instance that the settings know. */
+  offered?: GameSpaceOutcomeOffered | null
   /** Whether both are on the same storage, so that they share the free space. None when that is not known. */
   shared?: boolean | null
 }

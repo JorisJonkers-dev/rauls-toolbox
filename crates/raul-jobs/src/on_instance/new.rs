@@ -10,6 +10,7 @@ use std::sync::Arc;
 
 use nvbase_jobs::{CancelToken, Event, Failure, Outcome, ProgressSink};
 use raul_core::setup::start;
+use raul_core::space::storage_of;
 use raul_job::{Job, JobSpec, Planned, SpecError, Verdict};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -18,6 +19,7 @@ use serde_json::Value;
 use super::{NamesInstance, PARAM, Which, job};
 use crate::config_file::{NewInstance, whole};
 use crate::env::{Env, KnownInstance};
+use crate::game::{NAME, offered};
 
 /// The parameter that says where a new Instance goes.
 const FOLDER: &str = "folder";
@@ -26,6 +28,9 @@ const FOLDER: &str = "folder";
 pub(crate) trait MakesInstance: NamesInstance {
     /// The folder of a new Instance. Without it, the settings know the Instance.
     fn folder(&self) -> Option<&Path>;
+
+    /// The copy of the game that the Instance is for.
+    fn game(&self) -> Option<&Path>;
 
     /// Whether this begins an Instance, and does not go on with one.
     fn begins(&self) -> bool {
@@ -39,7 +44,7 @@ fn meant<R: MakesInstance>(env: &Env, request: &R) -> Result<KnownInstance, Fail
         (name, None) => env.resolve_instance(name).cloned().map_err(|failure| {
             let is_new = name.is_some() || env.instances.is_empty();
             if is_new && env.settings_problem.is_none() && request.begins() {
-                with_the_way(request, failure)
+                with_the_way(env, request, failure)
             } else {
                 failure
             }
@@ -54,11 +59,20 @@ fn meant<R: MakesInstance>(env: &Env, request: &R) -> Result<KnownInstance, Fail
     }
 }
 
-/// `failure`, which says that the settings do not know the Instance, with how to make a new one.
-fn with_the_way<R: MakesInstance>(request: &R, mut failure: Failure) -> Failure {
-    let name = request.instance().unwrap_or("main");
+/// `failure`, which says that the settings do not know the Instance, with how to make a new one: in the folder that
+/// `raul game space` offers for the same copy of the game.
+fn with_the_way<R: MakesInstance>(env: &Env, request: &R, mut failure: Failure) -> Failure {
+    let game = request.game();
+    let offer = game.map(|game| offered(env, request.instance(), game, storage_of));
+    let (name, folder) = match offer {
+        Some(Ok(offer)) => (offer.name, offer.folder.display().to_string()),
+        _ => (
+            request.instance().unwrap_or(NAME).to_owned(),
+            "<folder>".to_owned(),
+        ),
+    };
     failure.summary = format!(
-        "{}. A new one needs a name and a folder: --instance {name} --folder <folder>",
+        "{}. A new one needs a name and a folder, such as --instance \"{name}\" --folder \"{folder}\"",
         failure.summary
     );
     failure
