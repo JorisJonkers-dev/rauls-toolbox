@@ -1,6 +1,6 @@
 # nvengine-input
 
-What a player presses becomes an action. The rest of the engine knows actions and no keys.
+What a player presses becomes an action, and an action becomes a command for the simulation or a step in a menu. The rest of the engine knows no keys.
 
 Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-side.md#input).
 
@@ -11,6 +11,8 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | `ActionDef` | An action, as the crate that needs it declares it: its name, when it can be done, whether it is pressed or moved, its words for the player, and its default keys |
 | `InputContext` | What the player is doing: playing, in a menu, in a field that takes text, or in the console. A key can do another action in each. |
 | `InputMap` | Which key does which action, made from the declarations and the settings of the player |
+| `InputBridge` | The one place where actions become commands or steps in a menu. It is a plain value without a window, a device or a clock. |
+| `MenuStep`, `menu_actions` | The steps that every menu needs, and the actions for them: confirm, back, the four directions, next page and previous page |
 
 Which default an action has is a choice of this engine. It says nothing about the original game.
 
@@ -38,3 +40,38 @@ Who comes later and finds a key taken goes without it. `InputMap::conflicts` nam
 ## The keys are settings
 
 Every action has a setting of the player, `input.bind.` and the name of the action, with the keys and spaces between them. The map follows from the settings and is never saved itself. An action whose setting is an empty text has no key.
+
+## From an action to a command
+
+The crate that owns a command declares the action for it, with the way from what happens to the action to the command:
+
+```rust
+ActionDef::button(ActionId::new("example.ring"), InputContext::Play, "Ring", "Rings the bell.", "key:KeyR pad:West")
+    .commands(|change| (change == ActionChange::Pressed).then(|| Ring.into()))
+```
+
+The way gets nothing but the `ActionChange`: pressed, released, where an axis stands now, or how far the mouse moved it. It sees neither the world nor a clock, so the same input always gives the same commands. An action of the engine that becomes nothing is refused. An action of a mod becomes nothing yet.
+
+## What a tick gets
+
+The simulation gets the commands of the player per tick and not per frame, so their number does not depend on the frame rate.
+
+- **A button** gives its changes: every press and every release since the tick before, also both in one tick.
+- **A stick**, and keys that move an axis, are sampled once per tick: the tick gets where the axis stands right before it, and only when that is another place than the tick before got. What it did in between is lost.
+- **The mouse** is summed up: the tick gets its whole way since the tick before, added in the order in which the device told it. A tick without a movement gets nothing.
+- **The order** of the commands of one tick is that of the names of their actions, and for one action the order in which it happened. So it does not matter which device or which system told first.
+
+A stick presses something when it is half way out, and lets go when it is back at four tenths. Nearer to the middle than a tenth it is at rest.
+
+## A change of the context
+
+When the context changes, everything that is held lets go. What was pressed is released, an axis goes back to the middle, and the way that the mouse went until then still counts. A key or a stick that is still held does nothing until it was at rest once. So the key that opens a menu does not press anything in it, and closing the menu does not make the player walk off.
+
+The same happens when other keys are chosen while one is held.
+
+## Open
+
+- **What is typed** in a field or in the console does not reach the engine yet. It comes with the first field.
+- **The wheel of the mouse** does nothing yet.
+- **An event for a mod** whose action is pressed comes with the code mods.
+- **What a command keeps going**, such as a movement until the stick is at rest, has to end by itself when a save is loaded. The first such command decides how.

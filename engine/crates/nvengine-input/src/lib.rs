@@ -6,16 +6,25 @@
 //! [`ActionDef`]s that the crates of the engine and the mods declare and from what the player chose,
 //! which is a setting of the player for every action. What a key does depends on the
 //! [`InputContext`].
+//!
+//! The [`InputBridge`] is the one place where that becomes a command for the simulation or a
+//! [`MenuStep`].
 
 #![forbid(unsafe_code)]
 
 mod action;
+mod bridge;
 mod control;
+mod held;
 mod map;
+mod menu;
 
 pub use action::{ActionDef, ActionDefs, ActionId, InputContext, NotAnAction};
+pub use bridge::{Gives, InputBridge, MenuStep, Way};
 pub use control::{
     ActionKind, Binding, Control, Device, NotABinding, RawInput, Side, read_bindings,
     write_bindings,
 };
+pub use held::{ActionChange, InputChange};
 pub use map::{Conflict, InputMap, NotBound};
+pub use menu::menu_actions;

@@ -7,6 +7,7 @@ use std::fmt;
 use nvengine_settings::{NotSet, SettingValue, Settings};
 
 use crate::action::{ActionDef, ActionDefs, ActionId, InputContext};
+use crate::bridge::Gives;
 use crate::control::{Binding, NotABinding, read_bindings, write_bindings};
 
 /// Which key does which action, made from the declarations and from what the player chose.
@@ -149,6 +150,19 @@ impl InputMap {
             .map_or(&[], |(_, bindings)| bindings)
     }
 
+    /// What this action becomes.
+    pub(crate) fn gives(&self, action: &ActionId) -> Option<&Gives> {
+        self.def(action).ok().map(|def| &def.gives)
+    }
+
+    /// Whether the same keys do the same actions in both.
+    pub(crate) fn has_the_same_keys(&self, other: &Self) -> bool {
+        let same = |((one, keys), (other, others)): ((&ActionDef, &[_]), (&ActionDef, &[_]))| {
+            one.id == other.id && keys == others
+        };
+        self.actions.len() == other.actions.len() && self.iter().zip(other.iter()).all(same)
+    }
+
     /// Who goes without a key that somebody else has, such as a mod whose default is taken. The
     /// settings page shows them.
     #[must_use]
@@ -239,8 +253,9 @@ mod tests {
 
     /// Ring and wave of the engine, confirm in a menu, and two mods that want what is taken.
     fn actions() -> ActionDefs {
-        let button =
-            |id, context, defaults| ActionDef::button(id, context, "A", "Does a.", defaults);
+        let button = |id, context, defaults| {
+            ActionDef::button(id, context, "A", "Does a.", defaults).commands(|_| None)
+        };
         let mut defs = ActionDefs::default();
         for def in [
             button(id("play.ring"), PLAY, "key:KeyB pad:South"),

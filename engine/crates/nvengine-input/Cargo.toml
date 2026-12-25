@@ -13,6 +13,11 @@ role = "adapter"
 [dependencies]
 nvengine-settings = { path = "../nvengine-settings" }
 nvsim-core = { path = "../../../crates/nvsim-core" }
+nvsim-game = { path = "../../../crates/nvsim-game" }
+
+[dev-dependencies]
+nvsim-testkit = { path = "../../../crates/nvsim-testkit" }
+nvsim-world = { path = "../../../crates/nvsim-world" }
 
 [lints]
 workspace = true

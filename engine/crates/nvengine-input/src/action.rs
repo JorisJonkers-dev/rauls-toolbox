@@ -4,11 +4,15 @@
 
 use std::borrow::Cow;
 use std::fmt;
+use std::sync::Arc;
 
 use nvengine_settings::{SettingDef, TextCheck};
 use nvsim_core::ModId;
+use nvsim_game::Command;
 
+use crate::bridge::{Gives, MenuStep};
 use crate::control::{ActionKind, Binding, NotABinding, read_bindings};
+use crate::held::ActionChange;
 
 /// The first word of the id of an action of a mod.
 const OF_A_MOD: &str = "mod.";
@@ -86,6 +90,8 @@ pub struct ActionDef {
     /// What does it as long as the player chose nothing else, as [`read_bindings`] reads it. It is a
     /// choice of this engine and says nothing about any other.
     pub defaults: String,
+    /// What it becomes.
+    pub gives: Gives,
 }
 
 impl ActionDef {
@@ -102,7 +108,26 @@ impl ActionDef {
             label: label.to_owned(),
             about: about.to_owned(),
             defaults: defaults.to_owned(),
+            gives: Gives::Nothing,
         }
+    }
+
+    /// The action, as a step in a menu.
+    #[must_use]
+    pub fn steps(self, step: MenuStep) -> Self {
+        let gives = Gives::Step(step);
+        Self { gives, ..self }
+    }
+
+    /// The action, as a command of the player. The crate that owns the command says which one what
+    /// happens to the action becomes, and whether it becomes one.
+    #[must_use]
+    pub fn commands(
+        self,
+        way: impl Fn(ActionChange) -> Option<Command> + Send + Sync + 'static,
+    ) -> Self {
+        let gives = Gives::Command(Arc::new(way));
+        Self { gives, ..self }
     }
 
     /// An action that is pressed.
@@ -159,6 +184,8 @@ pub enum NotAnAction {
     Twice(ActionId),
     /// The default is none.
     Default(ActionId, NotABinding),
+    /// An action of the engine becomes nothing.
+    Nothing(ActionId),
     /// Two actions of the engine have the same default in the same context.
     SameDefault(Binding, [ActionId; 2]),
 }
@@ -168,6 +195,7 @@ impl fmt::Display for NotAnAction {
         match self {
             Self::Twice(id) => write!(f, "two actions are called `{id}`"),
             Self::Default(id, error) => write!(f, "the default of the action `{id}`: {error}"),
+            Self::Nothing(id) => write!(f, "the action `{id}` does nothing"),
             Self::SameDefault(binding, [one, other]) => {
                 write!(f, "`{binding}` is the default of `{one}` and of `{other}`")
             }
@@ -190,6 +218,9 @@ impl ActionDefs {
             bindings.map_err(|error| NotAnAction::Default(def.id.clone(), error))
         };
         let wanted = read(&def)?;
+        if matches!(def.gives, Gives::Nothing) && !def.id.is_of_a_mod() {
+            return Err(NotAnAction::Nothing(def.id));
+        }
         for other in &self.0 {
             if other.id == def.id {
                 return Err(NotAnAction::Twice(def.id));
@@ -226,7 +257,7 @@ mod tests {
     use super::*;
 
     fn action(name: &'static str, context: InputContext, defaults: &str) -> ActionDef {
-        ActionDef::button(ActionId::new(name), context, "A", "Does a.", defaults)
+        ActionDef::button(ActionId::new(name), context, "A", "Does a.", defaults).commands(|_| None)
     }
 
     fn of_a_mod(owner: &str, name: &str) -> ActionDef {
