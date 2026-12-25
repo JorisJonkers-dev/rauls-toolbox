@@ -53,15 +53,17 @@ pub fn register(kinds: &mut FormKinds) {
 
 The build script of the crate calls `nvbase_discover::modules` on the folder with `register` and `nvsim_core::FormKinds`, as `nvsim-script` does for its functions, so a new kind edits no other file.
 
-- One type of record has one form. Two kinds for the same type are refused before anything is read, with both names. A type that has no kind is skipped and is no problem.
+- **Each domain has its own form of a record.** A container has a model for one domain and a list of things for another. Both add a form for the same type of record, the record is read once, and each asks for its own with `Forms::get` and `Forms::ids_of`. A type of record without a form is skipped and is no problem.
+- Refused before anything is read, with the names: the same form twice, and two forms for one type of record that play can change, because a change is kept once for each id.
 - A converter names a subrecord and gets its value by the layout. An id in it becomes a `FormId` through the masters of the plugin that holds the record. An id of 0 names no form. `[documented]` for the texture lists of land in Oblivion (claim C18 of [cell-world-land-oblivion](../../specs/records/cell-world-land-oblivion.md)), `[hypothesis]` for every other field.
-- A record that cannot be converted is left out, and the version of an earlier plugin does not take its place. The `FormProblem` names the plugin, the record and the subrecord. After 100 problems of one plugin the rest is counted.
-- The ids of a kind come in the order of the ids, so a system that goes through them does the same on every machine.
+- A record that cannot be converted is left out, and the version of an earlier plugin does not take its place. When one form refuses it, the others are made all the same, and the problem says "in part". The `FormProblem` names the plugin, the record and the subrecord, and what several forms say alike is told once. After 100 such records of one plugin the rest is counted.
+- The ids of a form come in the order of the ids, so a system that goes through them does the same on every machine.
 
 ### Forms made in play
 
 `Change::make` makes a form that no plugin has, such as a reference that a command places. Whoever asks `Forms` finds it like any other. Its id has the place 255 in the load order, which no plugin has, and a number.
 
+- **It is one form**, for the domain that made it. Another domain that has a form for the same type of record gets nothing for this id.
 - **The number is settled when the command is applied**, never when it is sent. Commands apply in one order on every machine, so every machine gives the same number, and the `Answer` names the form.
 - **No number comes twice in a session.** The next form gets the lowest number that is not used up. When none is left, the command is refused and nothing is changed.
 - **Only a load frees numbers**, and only those that no section of the save names. `SaveFile::get_noting` collects the names while the sections are read, and `CoreSection::free_all_but` frees the rest. When a section that nobody here can read is in the save, nothing is freed.
@@ -70,7 +72,7 @@ The build script of the crate calls `nvbase_discover::modules` on the folder wit
 
 ### Forms changed in play
 
-`Change::change_form` gives a form another value, also one of a plugin. It is there for a script function that changes an object itself and not one reference to it. From then on every `Forms` gives the new value, for every reference of that object. The `FormTable` stays as it is.
+`Change::change_form` gives a form another value, also one of a plugin. It is there for a script function that changes an object itself and not one reference to it. From then on every `Forms` gives the new value, for every reference of that object. The `FormTable` stays as it is, and so do the forms of other domains for that record.
 
 - **The kind says that it can change.** It implements `ChangeableForm`, which writes a whole form and reads it, and is added with `FormKinds::add_changeable`. A change of any other kind is a fault in the code, because no save could hold it.
 - **Only what differs is held**, always as a whole form and never as a difference. A form that gets the value of its plugin again is unchanged.

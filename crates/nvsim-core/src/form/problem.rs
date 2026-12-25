@@ -38,6 +38,8 @@ pub enum FormFault {
         kind: FormKind,
         /// The record. It can belong to another plugin than the one whose version counts.
         record: FormKey,
+        /// Whether another domain has its form of this record all the same.
+        in_part: bool,
         /// Why not.
         error: FormError,
     },
@@ -105,9 +107,15 @@ impl fmt::Display for FormFault {
             Self::Record {
                 kind,
                 record,
+                in_part,
                 error,
-            } => write!(f, "{kind} {record} is left out: {error}"),
-            Self::More { records } => write!(f, "{records} more records are left out"),
+            } => {
+                let in_part = if *in_part { " in part" } else { "" };
+                write!(f, "{kind} {record} is left out{in_part}: {error}")
+            }
+            Self::More { records } => {
+                write!(f, "{records} more records are left out or left out in part")
+            }
         }
     }
 }

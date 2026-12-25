@@ -3,7 +3,7 @@
 //! Where every placed reference stands in play.
 
 use nvdata_resolve::FormId;
-use nvsim_core::{Change, Form, Refusal, Start, StoreKey};
+use nvsim_core::{Change, Refusal, Start, StoreKey};
 
 use crate::events::{moved, placed};
 use crate::forms::reference::{ReferenceForm, is_object};
@@ -16,7 +16,7 @@ pub const POSITIONS: StoreKey<Position> = StoreKey::new("world.positions");
 /// Adds the stores of this file. The build calls it.
 pub fn register(start: &mut Start<'_>) {
     let forms = start.forms();
-    let placed = forms.ids_of(ReferenceForm::KIND).filter_map(|id| {
+    let placed = forms.ids_of::<ReferenceForm>().filter_map(|id| {
         let form = forms.get::<ReferenceForm>(id)?;
         Some((id, form.position))
     });

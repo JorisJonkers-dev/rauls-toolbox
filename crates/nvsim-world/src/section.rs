@@ -4,7 +4,7 @@
 
 use std::collections::BTreeMap;
 
-use nvsim_core::{DomainSection, Form, Start, Stores, Tick};
+use nvsim_core::{DomainSection, Start, Stores, Tick};
 use nvsim_save::{
     SaveError, SaveSection, SectionId, SectionReader, SectionWriter, SessionKeys, StableKey,
 };
@@ -31,7 +31,7 @@ impl DomainSection for WorldSection {
         let forms = stores.forms();
         let mut section = asleep;
         for id in forms
-            .ids_of(ReferenceForm::KIND)
+            .ids_of::<ReferenceForm>()
             .filter(|id| id.is_run_time())
         {
             if let Some(form) = forms.get::<ReferenceForm>(id) {

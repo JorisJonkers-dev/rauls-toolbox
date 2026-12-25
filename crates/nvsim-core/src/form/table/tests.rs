@@ -3,12 +3,11 @@
 use std::cell::RefCell;
 
 use nvdata_records::table::BodyError;
-use nvdata_resolve::RecordKind;
 use nvdata_testkit::plugin_file::{Body, RecordSpec};
 use nvdata_testkit::record_order::RecordOrder;
 
 use super::super::testing::{
-    Chest, Lid, Plugins, chest, deleted, id, kinds, lid, load, plugin, schema,
+    Chest, Lid, Plugins, Weight, chest, deleted, id, kinds, lid, load, plugin, schema,
 };
 use super::*;
 use crate::form::Forms;
@@ -20,8 +19,8 @@ fn count(table: &FormTable, id: FormId) -> Option<u32> {
     table.get::<Chest>(id).map(|chest| chest.count)
 }
 
-fn ids(table: &FormTable, kind: FormKind) -> Vec<FormId> {
-    table.ids_of(kind).collect()
+fn ids<F: Form>(table: &FormTable) -> Vec<FormId> {
+    table.ids_of::<F>().collect()
 }
 
 /// A chest whose data is two bytes short.
@@ -74,7 +73,7 @@ fn a_record_that_cannot_be_read_is_a_problem_and_the_rest_loads() {
     // The version that the plugin replaced does not come back.
     assert_eq!(built.table.get::<Chest>(id(0, 0x10)), None);
     assert_eq!(built.table.kind(id(0, 0x10)), None);
-    assert_eq!(ids(&built.table, CHST), [id(0, 0x11), id(1, 0x10)]);
+    assert_eq!(ids::<Chest>(&built.table), [id(0, 0x11), id(1, 0x10)]);
     assert_eq!(count(&built.table, id(1, 0x10)), Some(3));
 }
 
@@ -95,7 +94,7 @@ fn a_deleted_record_is_no_form_and_no_problem() {
     ]);
     assert_eq!(built.problems, []);
     assert_eq!(built.table.kind(id(0, 0x10)), None);
-    assert_eq!(ids(&built.table, CHST), [id(0, 0x11)]);
+    assert_eq!(ids::<Chest>(&built.table), [id(0, 0x11)]);
     assert_eq!(count(&built.table, id(0, 0x11)), Some(5));
 }
 
@@ -108,8 +107,7 @@ fn a_type_of_record_without_a_form_is_no_problem() {
     let built = plugins.forms(&kinds());
     assert_eq!(built.problems, []);
     assert_eq!(built.table.kind(id(0, 0x10)), None);
-    assert_eq!(ids(&built.table, RecordKind::new(*b"ROPE")), []);
-    assert_eq!(ids(&built.table, CHST), [id(1, 0x10)]);
+    assert_eq!(ids::<Chest>(&built.table), [id(1, 0x10)]);
 }
 
 #[test]
@@ -140,46 +138,79 @@ fn the_ids_of_a_kind_come_in_their_order_and_not_in_that_of_the_files() {
         ),
     ]);
     let chests = [id(0, 0x20), id(0, 0x30), id(1, 2)];
-    assert_eq!(ids(&built.table, CHST), chests);
-    assert_eq!(ids(&built.table, LIDS), [id(1, 1)]);
+    assert_eq!(ids::<Chest>(&built.table), chests);
+    assert_eq!(ids::<Lid>(&built.table), [id(1, 1)]);
     assert_eq!(
         chests.map(|id| count(&built.table, id)),
         [4, 1, 3].map(Some)
     );
 }
 
-/// A second form for the records of a [`Chest`].
-struct Trunk;
-
-impl Form for Trunk {
-    const KIND: FormKind = CHST;
-
-    fn from_record(_: &FormRecord<'_>) -> Result<Self, FormError> {
-        Ok(Self)
-    }
+#[test]
+fn two_forms_for_one_type_of_record_are_made_from_one_reading() {
+    let files = Plugins::new(vec![(
+        "Base.esm",
+        plugin(&[], &[chest(0x10, 1), short(0x11), chest(0x12, 0)]),
+    )]);
+    let mut kinds = kinds();
+    kinds.add::<Weight>();
+    let opened = RefCell::new(0);
+    let open = |name: &PluginKey| {
+        *opened.borrow_mut() += 1;
+        Ok(files.file(name))
+    };
+    let (table, problems) =
+        FormTable::build(&kinds, &files.order, &files.loaded, &schema(), open).unwrap();
+    assert_eq!(*opened.borrow(), 1);
+    assert_eq!(count(&table, id(0, 0x10)), Some(1));
+    assert_eq!(table.get::<Weight>(id(0, 0x10)), Some(&Weight(10)));
+    // Nobody can read the second one, which is one problem. The third one has no weight and is a chest all the same.
+    assert_eq!(
+        told(&problems),
+        [
+            "Base.esm: CHST Base.esm:000011 is left out: DATA does not fit its layout: count: needs 4 bytes, 2 left",
+            "Base.esm: CHST Base.esm:000012 is left out in part: DATA weighs nothing",
+        ]
+    );
+    assert_eq!(table.get::<Weight>(id(0, 0x12)), None);
+    assert_eq!(table.kind(id(0, 0x12)), Some(CHST));
+    assert_eq!(table.kind(id(0, 0x11)), None);
+    assert_eq!(ids::<Chest>(&table), [id(0, 0x10), id(0, 0x12)]);
+    assert_eq!(ids::<Weight>(&table), [id(0, 0x10)]);
+    assert_eq!(
+        format!("{table:?}"),
+        "{RecordKind(CHST): 2, RecordKind(CHST): 1, RecordKind(LIDS): 0}"
+    );
 }
 
 #[test]
-fn two_kinds_for_one_type_of_record_are_refused() {
-    let plugins = Plugins::new(vec![("Base.esm", plugin(&[], &[chest(0x10, 1)]))]);
-    let mut kinds = kinds();
-    kinds.add::<Trunk>();
-    let open = |_: &PluginKey| -> io::Result<io::Cursor<&[u8]>> { panic!("nothing is read") };
-    let refused =
-        FormTable::build(&kinds, &plugins.order, &plugins.loaded, &schema(), open).unwrap_err();
+fn a_form_twice_and_two_that_play_can_change_are_refused_before_anything_is_read() {
+    let refused = |add: fn(&mut FormKinds)| {
+        let plugins = Plugins::new(vec![("Base.esm", plugin(&[], &[chest(0x10, 1)]))]);
+        let mut kinds = kinds();
+        add(&mut kinds);
+        let open = |_: &PluginKey| -> io::Result<io::Cursor<&[u8]>> { panic!("nothing is read") };
+        let built = FormTable::build(&kinds, &plugins.order, &plugins.loaded, &schema(), open);
+        built.unwrap_err().to_string()
+    };
     assert_eq!(
-        refused.to_string(),
-        "both `nvsim_core::form::testing::Chest` and `nvsim_core::form::table::tests::Trunk` are made from CHST records"
+        refused(FormKinds::add::<Lid>),
+        "`nvsim_core::form::testing::Lid` is added twice for LIDS records"
+    );
+    assert_eq!(
+        refused(FormKinds::add_changeable::<Weight>),
+        "both `nvsim_core::form::testing::Chest` and `nvsim_core::form::testing::Weight` are made from CHST records, \
+         and play can change only one of them"
     );
 }
 
 #[test]
 #[should_panic(
     expected = "the forms made from CHST records are `nvsim_core::form::testing::Chest` \
-                           and not `nvsim_core::form::table::tests::Trunk`"
+                           and not `nvsim_core::form::testing::Weight`"
 )]
 fn asking_with_another_type_for_the_same_records_is_a_fault() {
-    let _ = load(&[]).table.get::<Trunk>(id(0, 0x10));
+    let _ = load(&[]).table.get::<Weight>(id(0, 0x10));
 }
 
 #[test]
@@ -208,7 +239,7 @@ fn a_file_that_does_not_open_is_one_problem_and_the_rest_loads() {
         told(&problems),
         ["Mod.esp: the file does not open (permission denied); records left out because of it: 2"]
     );
-    assert_eq!(ids(&table, CHST), [id(0, 0x11)]);
+    assert_eq!(ids::<Chest>(&table), [id(0, 0x11)]);
 }
 
 #[test]
@@ -232,7 +263,7 @@ fn every_file_with_a_record_that_counts_is_opened_once_in_load_order() {
         FormTable::build(&kinds(), &plugins.order, &plugins.loaded, &schema(), open).unwrap();
     assert_eq!(problems, []);
     assert_eq!(opened.into_inner(), ["Base.esm", "Mod.esp"]);
-    assert_eq!(table.ids_of(CHST).len(), 3);
+    assert_eq!(table.ids_of::<Chest>().len(), 3);
 }
 
 #[test]
@@ -256,11 +287,11 @@ fn the_problems_of_a_plugin_come_in_the_order_of_its_file_up_to_a_limit() {
         ids.map(move |local| format!("{plugin}:{local:06X}"))
     };
     let told: Vec<String> = first("Many.esm", 103)
-        .chain(["Many.esm: 3 more records are left out".to_owned()])
+        .chain(["Many.esm: 3 more records are left out or left out in part".to_owned()])
         .chain(first("Full.esp", 100))
         .collect();
     assert_eq!(records, told);
-    assert_eq!(ids(&built.table, CHST), []);
+    assert_eq!(ids::<Chest>(&built.table), []);
 }
 
 #[test]
@@ -309,7 +340,7 @@ fn a_body_that_cannot_be_read_is_the_problem_of_its_record() {
         ),
         "{faults:?}"
     );
-    assert_eq!(ids(&built.table, CHST), [id(0, 0x11), id(1, 0x12)]);
+    assert_eq!(ids::<Chest>(&built.table), [id(0, 0x11), id(1, 0x12)]);
     assert_eq!(count(&built.table, id(1, 0x12)), Some(3));
 }
 
@@ -381,8 +412,11 @@ fn every_record_in_play_of_generated_load_orders_has_its_form() {
         assert_eq!(forms.kind(version.id), Some(version.kind));
     }
     assert!(held[0] > 500 && held[1] > 500, "{held:?}");
-    for (count, kind) in held.into_iter().zip(PLANNED) {
-        let ids: Vec<FormId> = forms.ids_of(RecordKind::new(kind)).collect();
+    let ids: [Vec<FormId>; 2] = [
+        forms.ids_of::<Length<0>>().collect(),
+        forms.ids_of::<Length<1>>().collect(),
+    ];
+    for (count, ids) in held.into_iter().zip(ids) {
         assert_eq!(ids.len(), count);
         assert!(ids.is_sorted());
     }
@@ -396,7 +430,7 @@ fn a_form_takes_24_bytes_besides_its_own() {
         &[chest(1, 1), chest(2, 2), chest(3, 3), chest(4, 4)],
     )]);
     assert_eq!(size_of::<FormId>() + size_of::<(FormId, FormKind)>(), 24);
-    let column = &built.table.columns[&CHST];
+    let column = &built.table.columns[&CHST][0];
     let forms: &Vec<Chest> = column.forms.downcast_ref().unwrap();
     assert_eq!(
         [

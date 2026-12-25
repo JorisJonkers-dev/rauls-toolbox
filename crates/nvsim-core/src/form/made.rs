@@ -111,6 +111,12 @@ impl<F: Form + HashState> Made for F {
     }
 }
 
+/// Whether this form is an `F`.
+fn is<F: Form>(form: &dyn Made) -> bool {
+    let form: &dyn Any = form;
+    form.is::<F>()
+}
+
 /// The forms that were made in play, which are state: they are hashed, and the domain of each kind saves its own.
 #[derive(Default)]
 pub(crate) struct RunTimeForms {
@@ -145,10 +151,10 @@ impl RunTimeForms {
         self.forms.insert(id, Box::new(form));
     }
 
-    /// Puts a form in the place of the one with this id. Returns whether there is one of its kind.
+    /// Puts a form in the place of the one with this id. Returns whether there is one of its type.
     pub(crate) fn replace<F: Form + HashState>(&mut self, id: FormId, form: F) -> bool {
         let made = self.forms.get_mut(&id);
-        let made = made.filter(|made| made.kind() == F::KIND);
+        let made = made.filter(|made| is::<F>(&***made));
         made.map(|made| *made = Box::new(form)).is_some()
     }
 
@@ -161,27 +167,17 @@ impl RunTimeForms {
     }
 
     pub(super) fn get<F: Form>(&self, id: FormId) -> Option<&F> {
-        let form = self.forms.get(&id).filter(|form| form.kind() == F::KIND)?;
-        let form: &dyn Any = &**form;
-        Some(form.downcast_ref().unwrap_or_else(|| {
-            let name = std::any::type_name::<F>();
-            panic!(
-                "a form of the kind {} is made in play and is not `{name}`",
-                F::KIND
-            )
-        }))
+        let form: &dyn Any = &**self.forms.get(&id)?;
+        form.downcast_ref()
     }
 
     pub(super) fn kind(&self, id: FormId) -> Option<FormKind> {
         self.forms.get(&id).map(|form| form.kind())
     }
 
-    pub(super) fn ids_of(&self, kind: FormKind) -> impl Iterator<Item = FormId> + use<'_> {
-        let of_kind = self
-            .forms
-            .iter()
-            .filter(move |(_, form)| form.kind() == kind);
-        of_kind.map(|(id, _)| *id)
+    pub(super) fn ids_of<F: Form>(&self) -> impl Iterator<Item = FormId> + use<'_, F> {
+        let of_type = self.forms.iter().filter(|(_, form)| is::<F>(&***form));
+        of_type.map(|(id, _)| *id)
     }
 
     pub(super) fn creator(&self, id: FormId) -> Option<&Creator> {

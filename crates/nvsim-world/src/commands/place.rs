@@ -91,7 +91,7 @@ mod tests {
         let form = forms.get::<ReferenceForm>(made).unwrap();
         assert_eq!((form.base, form.position), (base, position));
         assert_eq!(forms.kind(made), Some(ReferenceForm::KIND));
-        let all: Vec<_> = forms.ids_of(ReferenceForm::KIND).collect();
+        let all: Vec<_> = forms.ids_of::<ReferenceForm>().collect();
         assert_eq!(all, [id(0, 0x10), made]);
         let by = Creator::Source(CommandSource::Lab);
         assert_eq!(forms.creator(made), Some(&by));

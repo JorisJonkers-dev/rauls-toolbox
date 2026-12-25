@@ -97,7 +97,7 @@ fn game(plugins: &[Plugin<'_>], script: fn(&mut Change<'_, Event>)) -> Simulatio
     parts.kinds.add_changeable::<Stone>();
     parts.stores.push(|start| {
         let forms = start.forms();
-        let stones = forms.ids_of(Stone::KIND);
+        let stones = forms.ids_of::<Stone>();
         let sizes = stones.map(|id| (id, forms.get::<Stone>(id).unwrap().size));
         start.store(FIRST, sizes);
         start.store(MADE, []);

@@ -133,7 +133,7 @@ impl Stores {
         by: &Origin,
     ) -> bool {
         assert!(
-            self.table.can_change(F::KIND),
+            self.table.can_change::<F>(),
             "a form of the kind {} is changed, and `FormKinds` has it as one that never changes",
             F::KIND
         );
