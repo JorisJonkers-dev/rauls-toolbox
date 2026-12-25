@@ -8,6 +8,7 @@
 use raul_testkit as _;
 
 pub mod build_info;
+pub mod bundle;
 pub mod capabilities;
 pub mod checks;
 pub mod config;
