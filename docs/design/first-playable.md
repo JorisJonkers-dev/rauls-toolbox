@@ -248,8 +248,10 @@ session, and every player is in the conversation (P21). A choice in it is a comm
 tick, so a pause cannot be a loop that stops: rest is state, a flag in `nvsim-time`. A conversation
 sets it when it begins and takes it back however it ends, also when its leader leaves; the pause
 menu of a player who is alone does the same by a command. Rows 2 to 6 obey it, and so does the
-refill of containers in row 7. The commands of row 1, answers, votes and what they change in quests
-go on. Other menus do not stop the time in a session
+refill of containers in row 7. The commands of row 1, answers and what they change in quests go on.
+When rest begins, every wish is cleared, and prediction stops: nobody walks on in the picture, and
+nobody starts to walk by themselves when the world goes on. When another conversation waits, rest
+stays. Other menus do not stop the time in a session
 ([co-op.md](co-op.md#what-is-shared-d38)).
 
 ## Starting a game

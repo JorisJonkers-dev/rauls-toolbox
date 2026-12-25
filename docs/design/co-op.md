@@ -230,8 +230,10 @@ sequenceDiagram
 - **A conversation stops the world** (P21), as it does in a game alone. While it runs, nothing moves,
   fights or gets older for anybody, because a conversation can be forced on a player in the middle
   of a fight, and nobody may die because they cannot leave it. Every player of the session is in it,
-  wherever their character stands, also one who joins meanwhile. Answers, votes and what they change
-  go on, because they are commands. A second conversation waits until the first has ended.
+  wherever their character stands, also one who joins meanwhile. An answer is a command, so it and
+  what its script changes go on. A second conversation waits for the first, and the world rests on
+  between the two, without a single tick in which somebody could be hurt. A leader who went away
+  holds nobody: the others can end the conversation together, without a choice (provisional).
 - **One player leads a conversation** (P9): the one who started it. They choose, and are the acting
   player of what follows from it. Everyone sees who leads, and can vote for an answer that is open to
   the leader. The leader sees the votes and decides alone (P17). Voting is a matter of the display and

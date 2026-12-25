@@ -137,6 +137,6 @@ Four more, taken by the owner on 2026-12-25 with the page on the first stretch t
 | # | Question | Decision | Alternatives |
 | --- | --- | --- | --- |
 | P18 | How bodies meet the ground, walls and steps | Rules of our own over the geometry of `parry3d`, so that no state is hidden from the save, the hash and the repair. [ADR 0060](../adr/0060-bodies-move-by-our-own-rules.md) | Rapier with its own bodies and step; geometry of our own as well |
-| P19 | Made-up worlds or the player's own files first | Both beside each other. Made-up worlds are examples; the ownership check and the sign-in are built meanwhile, and `play` stays refused until they are there. | Either of them first |
+| P19 | Made-up worlds or the player's own files first | Both beside each other. Made-up worlds are examples; the ownership check and the sign-in are built meanwhile, and `play` stays refused without the record that only the sign-in gives. | Either of them first |
 | P20 | Where a new game with real files begins, until scripts can run its own beginning | At a place that a setting names, and the start screen says that this is a walk | A list of places; the game's own first quest |
 | P21 | What the world does during a conversation | It rests, always, alone and in co-op, and every player is in the conversation. Nobody may be killed in one that was forced on them. This changes the watching of P9 and P17. | It goes on in co-op; a setting |
