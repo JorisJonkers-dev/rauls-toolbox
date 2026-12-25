@@ -391,6 +391,8 @@ impl Runner {
         let mut command = self.command(call);
         // A group of its own, so that a timeout, the output cap or a cancel ends the programs the tool started too.
         crate::stream::own_group(&mut command);
+        // Read before the program runs, so that the time limit covers all of it.
+        let started = self.clock.now();
         let mut child = spawn(&mut command).map_err(|e| {
             failed(
                 call,
@@ -411,12 +413,7 @@ impl Runner {
         };
         let out = drain(stdout_pipe, self.max_output, Some(Arc::clone(&over)));
         let err = drain(stderr_pipe, self.max_stderr, None);
-        let watch = Watch::new(
-            self.clock.now(),
-            self.timeout,
-            self.max_output,
-            Duration::ZERO,
-        );
+        let watch = Watch::new(started, self.timeout, self.max_output, Duration::ZERO);
         let mut stop: Option<String>;
         let status = loop {
             let cancelled =
