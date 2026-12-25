@@ -7,12 +7,14 @@ use std::collections::BTreeSet;
 use nvdata_resolve::{FormKey, LocalId};
 use nvsim_core::{DomainSection, FormKinds, SimSystem, Start, Stores};
 use nvsim_save::{SaveError, SaveFile, SectionId, SessionKeys};
+use nvsim_script::FunctionTable;
 
 use crate::Event;
 
 /// What the domains bring to a simulation. The file of each adds its own with a function `register`.
-#[derive(Default)]
 pub struct Parts {
+    /// The functions that scripts can call. It has those of the scripts themselves already.
+    pub functions: FunctionTable,
     /// The kinds of form.
     pub kinds: FormKinds,
     /// For every domain the function that adds its stores.
@@ -26,7 +28,13 @@ pub struct Parts {
 impl Parts {
     /// The parts of every domain.
     pub fn of_every_domain() -> Self {
-        let mut parts = Self::default();
+        let mut parts = Self {
+            functions: nvsim_script::built_in(),
+            kinds: FormKinds::default(),
+            stores: Vec::new(),
+            systems: Vec::new(),
+            sections: Vec::new(),
+        };
         crate::domains::register(&mut parts);
         parts
     }
@@ -54,6 +62,11 @@ pub struct Kept {
     pub save: fn(&mut SaveFile, &Stores, &SessionKeys<'_>) -> Result<(), SaveError>,
     /// Puts the state of a save into stores that were just filled. In the save stays what has no place now.
     pub load: fn(&mut SaveFile, &mut Stores, &SessionKeys<'_>, &mut Met) -> Result<(), SaveError>,
+    /// Whether it asks for the forms of another domain when it loads. Such a section comes after all others.
+    pub comes_last: bool,
+    /// What a load of the player changes besides. A machine that joins a session does not do it, because it goes on
+    /// where the others are.
+    pub on_load: Option<fn(&mut Stores)>,
 }
 
 impl Kept {
@@ -75,6 +88,8 @@ impl Kept {
                 // The game was saved without this domain, so it starts from the plugins.
                 None => Ok(()),
             },
+            comes_last: false,
+            on_load: None,
         }
     }
 }

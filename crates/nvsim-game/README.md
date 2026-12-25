@@ -8,7 +8,7 @@ Role: `domain`. No file, no clock, no process. The crate holds registrations and
 | --- | --- |
 | `Command`, `Event` | One enum of the commands of every domain, and one of the events. The build joins them from the files in `src/domains/` |
 | `Setup` | What a simulation starts from: the load order, the records of its plugins and their layouts, the order of the code mods, and the `Grants` of every source of commands. Without a grant nobody may do anything, not even the player |
-| `Simulation` | The simulation of a game. `start` gives it with the list of the records that gave no form. `sim` and `sim_mut` give the `SimLoop`, which takes commands, makes ticks and shows the world. `save` gives a `SaveFile`, and `load` goes on from one |
+| `Simulation` | The simulation of a game. `start` gives it with the list of the records that gave no form. `start_with` does the same with the script functions of the caller. `sim` and `sim_mut` give the `SimLoop`, which takes commands, makes ticks and shows the world. `save` gives a `SaveFile`, and `load` goes on from one |
 | `LoadReport` | What a load says: the sections that were damaged and left out, the plugins that are missing with the number of their forms that sleep, the sections that no part of this program knows, the forms that play changed and their plugins have changed too, and the version that a section was brought up from |
 
 ## Saving
@@ -29,14 +29,22 @@ An id of a form that was made in play is free again after a load when nothing in
 
 ## The same on every machine
 
-`tests/replay.rs` plays games that a seed decides and compares the hash after every tick with [tests/golden/replay.txt](tests/golden/replay.txt). The merge queue does that on Linux, macOS and Windows. A tick that depends on anything but its commands, such as the order of a hash map or a function of the system's library, fails there. After a change that is meant to change the hashes, write the file again:
+`tests/replay.rs` plays games that a seed decides and compares the hash after every tick with [tests/golden/replay.txt](tests/golden/replay.txt). The merge queue does that on Linux, macOS and Windows. A tick that depends on anything but its commands, such as the order of a hash map or a function of the system's library, fails there. `tests/scripts.rs` does the same for a game with scripts and [tests/golden/scripts.txt](tests/golden/scripts.txt). After a change that is meant to change the hashes, write the files again:
 
 ```sh
-UPDATE_GOLDEN=1 mise exec -- cargo nextest run -p nvsim-game a_replay_gives_the_committed_hashes
+UPDATE_GOLDEN=1 mise exec -- cargo nextest run -p nvsim-game the_committed_hashes
 ```
+
+## The scripts of a tick
+
+When a plugin has a script, the system `GameMode` of [`nvsim-script`](../nvsim-script/README.md) runs before every other system. A script can write to every store, so the order has to be stated, and `Simulation` states it for all: no system names the scripts itself. A game without a script has no such system.
+
+`src/domains/script.rs` joins the scripts and the world. It says which object a reference stands for, and it lets a script move a reference with the function of the command.
 
 ## A new domain
 
 One file in `src/domains/`, like `world.rs`. It exports the `Command` and the `Event` of the crate of the domain, and its function `register` hands over the kinds of form, the stores and the section of a save. The build finds the file, and nobody edits a list. `cargo fmt` does not find it: format it with `rustfmt --edition 2024 <file>`.
+
+The section of a domain that asks for the forms of another one when it loads says `comes_last`, like the one of the scripts, whose variables belong to references.
 
 Two domains that do not fit together, such as two stores with one name, are a `StartError`, before the first tick.

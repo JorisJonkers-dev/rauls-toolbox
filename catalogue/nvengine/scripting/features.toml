@@ -8,8 +8,9 @@ notes = "Tags, sources and Foundations dependencies per row: docs/research/engin
 [[item]]
 id = "script_vm"
 title = "Runs compiled script bytecode headless, over a host trait"
-status = "missing"
-notes = "[documented] docs/PLAN.md 8.8"
+status = "partial"
+evidence = ["crates/nvsim-script/src/vm/run.rs", "crates/nvsim-script/src/game_mode.rs", "crates/nvsim-game/tests/scripts.rs"]
+notes = "[documented] docs/PLAN.md 8.8. The GameMode blocks of placed references run. Other block types, quest and effect scripts, loops and the values of the extender are missing."
 
 [[item]]
 id = "script_compiler"
@@ -20,8 +21,9 @@ notes = "[documented] docs/PLAN.md 8.8; provenance check before any port"
 [[item]]
 id = "script_functions"
 title = "A table of script functions that scripts call into the engine"
-status = "missing"
-notes = "[documented] docs/PLAN.md 8.8"
+status = "partial"
+evidence = ["crates/nvsim-script/src/table.rs"]
+notes = "[documented] docs/PLAN.md 8.8. Scripts call the table. The rows of the game have no body and no opcode yet."
 
 [[item]]
 id = "extender_functions"

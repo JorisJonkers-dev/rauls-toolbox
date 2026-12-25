@@ -92,7 +92,8 @@ impl Simulation {
     }
 
     /// Takes the place of another machine that made this save and plays on, with the same plugins. In every later tick
-    /// both do the same, so no id is free here that is not free there, as it is after [`Simulation::load`].
+    /// both do the same, so no id is free here that is not free there, as it is after [`Simulation::load`], and no
+    /// constant global goes back to its first number.
     ///
     /// # Errors
     ///
@@ -115,7 +116,8 @@ impl Simulation {
         self.sim.repair(shards, snapshot, &keys)
     }
 
-    /// Goes on from a save. `free` gives the ids that nothing names any more to new forms.
+    /// Goes on from a save. With `free` it is a load of the player: the ids that nothing names any more are for new
+    /// forms, and the domains do what they do at a load.
     fn go_on(
         &mut self,
         mut save: SaveFile,
@@ -179,6 +181,10 @@ impl Simulation {
                 }
                 loaded => loaded?,
             }
+        }
+        if free {
+            let all = self.sections.iter().filter_map(|section| section.on_load);
+            all.for_each(|on_load| on_load(&mut stores));
         }
         // What nobody here can read could name any form, so none is freed then.
         let read = report.unknown.is_empty() && report.unread.is_empty();

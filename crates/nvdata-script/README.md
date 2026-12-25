@@ -61,7 +61,7 @@ Ported from NVForever (ledger `nvforever-script-decode`, licence GPL-3.0-or-late
 | `decompile` | Canonical text of a program, with a `Names` lookup for another script's variables |
 | `resolve` | `ScriptIndex`: which script a form runs, which variables another script has, as a viewer at a place in the load order sees them |
 
-What is not here: the opcodes of the function rows (no page states one, so `decode` with a real script still counts every call as an opcode not in the table and reads its parameters as tagged values), the compiler (port 7) and the VM (port 8).
+What is not here: the opcodes of the function rows (no page states one, so `decode` with a real script still counts every call as an opcode not in the table and reads its parameters as tagged values) and the compiler (port 7). The interpreter is in [`nvsim-script`](../nvsim-script/README.md#running-a-script).
 
 ## The `source` field
 

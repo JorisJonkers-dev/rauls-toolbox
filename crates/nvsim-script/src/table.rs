@@ -168,6 +168,8 @@ impl fmt::Display for BindProblem {
 #[derive(Debug, Clone)]
 pub struct FunctionTable {
     catalogue: Catalogue,
+    /// The rows that a compiled script can call, by opcode. A script asks for one at every call.
+    by_opcode: BTreeMap<u32, Function>,
     offers: BTreeSet<Capability>,
     /// Lower-case name to body.
     bodies: BTreeMap<String, Body>,
@@ -182,8 +184,15 @@ impl FunctionTable {
     pub fn new(catalogue: Catalogue, offers: &[Capability]) -> Self {
         let offered = |word: &Capability| *word == Capability::Log || offers.contains(word);
         let offers = WITH_A_TRAIT.into_iter().filter(offered).collect();
+        let mut by_opcode = BTreeMap::new();
+        for row in catalogue.functions() {
+            if let Some(opcode) = row.opcode {
+                by_opcode.entry(opcode).or_insert_with(|| row.clone());
+            }
+        }
         Self {
             catalogue,
+            by_opcode,
             offers,
             bodies: BTreeMap::new(),
             orphans: Vec::new(),
@@ -195,6 +204,12 @@ impl FunctionTable {
     #[must_use]
     pub fn catalogue(&self) -> &Catalogue {
         &self.catalogue
+    }
+
+    /// The row with this opcode, the first one of several.
+    #[must_use]
+    pub fn by_opcode(&self, opcode: u32) -> Option<&Function> {
+        self.by_opcode.get(&opcode)
     }
 
     /// Binds a body to the row that scripts call by this name: its name or its alias, compared without regard
@@ -318,7 +333,6 @@ impl FunctionTable {
         args: &[Value],
     ) -> Result<Value, CallError> {
         let row = self
-            .catalogue
             .by_opcode(opcode)
             .ok_or_else(|| CallError::UnknownFunction(format!("{opcode:#06x}")))?;
         self.call_row(ctx, row, args)

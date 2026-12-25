@@ -12,11 +12,14 @@ use nvdata_records::Schema;
 use nvdata_records::table::LoadedTable;
 use nvdata_resolve::{LoadOrder, PluginKey};
 use nvsim_core::{
-    FormProblem, FormTable, Grants, KindTwice, ModId, NoOrder, NoStore, Overrides,
-    OverridesSection, Schedule, SimLoop, SimSystem, SimWorld, Start, StoreTwice, Stores, TickClock,
+    Access, Change, FormProblem, FormTable, Forms, Grants, KindTwice, ModId, NoOrder, NoStore,
+    Overrides, OverridesSection, Schedule, SimLoop, SimSystem, SimWorld, Start, StoreTwice, Stores,
+    SystemId, TickClock,
 };
 use nvsim_save::{SaveFile, SaveHeader, SaveSection as _, SectionId};
+use nvsim_script::{FunctionTable, GameMode};
 
+use crate::domains::script::References;
 use crate::parts::Kept;
 use crate::{Command, Event, Parts};
 
@@ -77,6 +80,24 @@ impl Simulation {
         Self::of(Parts::of_every_domain(), setup, open)
     }
 
+    /// The simulation of [`Simulation::start`], whose scripts call the functions of this table: those of
+    /// [`nvsim_script::built_in`] and more, or the made-up ones of a test. Every machine of a session has the same table.
+    ///
+    /// # Errors
+    ///
+    /// Like [`Simulation::start`].
+    pub fn start_with<R: Read + Seek>(
+        functions: FunctionTable,
+        setup: Setup<'_>,
+        open: impl FnMut(&PluginKey) -> io::Result<R>,
+    ) -> Result<(Self, Vec<FormProblem>), StartError> {
+        let parts = Parts {
+            functions,
+            ..Parts::of_every_domain()
+        };
+        Self::of(parts, setup, open)
+    }
+
     /// The simulation of these parts.
     pub(crate) fn of<R: Read + Seek>(
         mut parts: Parts,
@@ -98,10 +119,12 @@ impl Simulation {
                 return Err(StartError::Section(section.id.clone()));
             }
         }
+        parts.sections.sort_by_key(|section| section.comes_last);
         parts.systems.extend(systems);
-        let schedule = Schedule::new(parts.systems)?;
         let (table, problems) = FormTable::build(&parts.kinds, &order, records, schema, open)?;
         let table = Arc::new(table);
+        let scripts = GameMode::<References>::new(parts.functions, Forms::new(&table));
+        let schedule = Schedule::new(in_order(parts.systems, scripts))?;
         let stores = first_stores(&table, &Overrides::default(), &parts.stores)?;
         let world = SimWorld::new(stores, schedule, Command::apply, grants, KEEP)?;
         let header = SaveHeader {
@@ -129,6 +152,39 @@ impl Simulation {
     /// The loop, to queue commands and to make ticks.
     pub const fn sim_mut(&mut self) -> &mut SimLoop<Command, Event> {
         &mut self.sim
+    }
+}
+
+/// The systems with the scripts of a tick before all others. A script may write to every store, so an order has to be
+/// stated for each system that writes, and this is the one place that does. That the scripts come first is a choice of
+/// this engine. A game without a script has no such system.
+fn in_order(
+    systems: Vec<Box<dyn SimSystem<Event>>>,
+    scripts: Option<GameMode<References>>,
+) -> Vec<Box<dyn SimSystem<Event>>> {
+    let Some(scripts) = scripts else {
+        return systems;
+    };
+    let after = systems
+        .into_iter()
+        .map(|system| Box::new(AfterScripts(system)) as Box<_>);
+    after.chain([Box::new(scripts) as Box<_>]).collect()
+}
+
+/// A system that runs after the scripts of its tick.
+struct AfterScripts(Box<dyn SimSystem<Event>>);
+
+impl SimSystem<Event> for AfterScripts {
+    fn id(&self) -> SystemId {
+        self.0.id()
+    }
+
+    fn access(&self) -> Access {
+        self.0.access().after(GameMode::ID)
+    }
+
+    fn run(&self, change: &mut Change<'_, Event>) {
+        self.0.run(change);
     }
 }
 

@@ -1,18 +1,76 @@
 # nvsim-script
 
-The table that binds script function rows to their bodies, and the capabilities those bodies are given.
+The domain of the scripts: it runs compiled scripts, keeps what their variables and the globals hold, and has the table that binds script functions to their bodies.
+
+Role: `domain`. No file, no clock, no process.
 
 | Item | Purpose |
 | --- | --- |
+| `vm` | Runs one event of a decoded script over a small `Host`. The rules of the language are one function each in `vm::rules`. |
+| `GameMode` | The system that runs the block `GameMode` of every placed reference with a script, once in every tick |
+| `forms` | What the plugins say: a script with its plan, a global, and which record has which script |
+| `stores` | State in play, with the functions that change it: the variables, the globals, how often a script stopped, and where the next tick goes on |
+| `commands`, `rows` | `set_global` is what can be asked from outside. The rows show the variables of a reference with their names, and the globals. |
+| `ScriptSection` | What a save keeps of all this |
+| `Around` | What this crate asks of the game around it: the references, their objects and the bridge to the world. `nvsim-game` answers, so no other domain is named here. |
 | `FunctionTable` | Joins the rows of `nvdata-script` to bodies by name or alias, checks every call against its row, and reports where rows, bodies and capabilities do not fit together |
 | `Body` | The type of a body: `fn(&mut BodyCtx, &[Value]) -> Result<Value, CallError>` |
 | `BodyCtx` | What a body is given: the log, the `Origin` of the call, and the capabilities that its row names |
-| `capabilities` | One small trait for each capability: `Log`, `Ui` and `Sound`. `WITH_A_TRAIT` lists them. |
+| `capabilities` | One small trait for each capability: `Log`, `Ui`, `Sound` and `World`. `WITH_A_TRAIT` lists them. |
 | `ScriptEvent` | What a script did for the player to see or to hear, as an event of the simulation |
 | `Recording` | The recording fakes of all capabilities together, for the test of a body |
 | `functions` | The bodies whose domain is scripting itself: one module per file of `src/functions/`, found by the build |
 
 This crate never links Bevy and needs no GPU.
+
+## Running a script
+
+`vm::Plan` is a decoded program as a list of steps, and `vm::run` goes through it for one event. Everything else comes from a `Host`: the variables, the globals, the forms that there are, and the functions. It has no clock and no state, and it uses no rounding or other function of the platform, so a run gives the same on every machine.
+
+- **Every rule names its claim.** `vm::rules` has one function for each rule of the language, with the claim of `specs/script/` that it follows. A rule that no page settles says `[hypothesis]` there and names the observation request that waits for a measurement, so a measurement changes one function.
+- **A script that cannot go on stops where it is.** `Ran::stop` has the number of the statement and `Why`: a form that is not there, a wrong type, a function without a body, bytes that nobody can read. What it did before stays done.
+- **A run is bounded.** `Limits` counts steps and waiting values, and not time. A run has 50,000 steps: every statement is one, and so is every part of an expression and every argument. A script that takes more stops at the same step everywhere.
+
+## What a script keeps
+
+- **Variables belong to a reference.** Each reference with the script has its own. The store has only what is not 0, because every variable starts at 0; a reference without a row has all of them there.
+- **Globals belong to the game.** The store has them all. The number of a plugin is only the start; after that the save says what they hold.
+- **A save names a variable, and does not count it.** A newer version of a script keeps the variables that it still has, also when their numbers or their types are others. What has no place now stays in the save.
+- **A constant global goes back** to the number of its plugin when the player loads a save. A machine that joins a session goes on with the number that the others have.
+
+## The scripts of a tick
+
+- The scripts run after the commands of the tick and before every other system, in the order of the ids of their references. After a tick that was full, that order begins in the middle and goes round.
+- **A script that stops is named and not skipped.** It begins again in the next tick. `ScriptEvent::Stopped` says the script, the place, the reason and the count, the first time, the tenth, the hundredth and so on. A script without a program is said once.
+- **A tick has room for 100,000 steps** (`STEPS_OF_A_TICK`). The script that is running then goes on to its end. The others wait, and the next tick begins with them, so every script gets its turn. `ScriptEvent::Waits` says when that begins.
+- The simulation does not know which cells are loaded, so every reference in the world counts as loaded.
+
+What that costs, from `cargo bench -p nvsim-script --bench tick`, on a desktop with an 8-core x86-64 processor. A tick at 60 per second is 16,667 µs.
+
+| A game with 1,000 scripted references | A tick, middle of 300 |
+| --- | --- |
+| A small script: it counts, decides in three arms, and uses a global and a variable of another reference | 0.9 ms |
+| The same among 100,000 references without a script | 1.0 ms |
+| 20 times as long, so that the tick is full at 100,000 steps | 3.9 ms |
+
+## How to add the next thing
+
+- **A body for a script function**: a row in the catalogue and one file in `src/functions/` of the crate of its domain. [docs/extension-points.md](../../docs/extension-points.md) has the steps. `BodyCtx::reference` gives the reference that it is called on. A body that changes the game does it through a capability, whose bridge calls the function that the command of that domain calls.
+- **A block type**: its code goes next to `GAME_MODE` in `src/vm/rules.rs`, with the page or the observation that gives it. `vm::run` takes the code as its event, so the interpreter stays as it is. Then something has to say when the block runs. One that runs in every tick is a system like `src/game_mode.rs`. One that answers an event, such as a hit, runs where that event is handled, with `Change::for_script` and the same `Host`. When the block names what it waits for, its parameters are in `Block::params` of the decoder; `Plan` drops them today and has to keep them.
+- **A kind of script**: a quest script or an effect script. The type of record that has it is in the list of `src/forms/holder.rs`; quests are there already, for the scripts that use their variables. Then it needs a system that knows when it runs, and what its variables belong to: `stores::variables` takes any form as the owner. Take a claim of `specs/script/language-script-types-and-blocks.md` for each of these.
+- **A rule of the language**: one function in `src/vm/rules.rs`, with its claim.
+
+`cargo fmt` does not find the files of `src/functions/`, `src/forms/`, `src/stores/`, `src/commands/` and `src/rows/`, because only generated code declares them. Format one with `rustfmt --edition 2024 <file>`.
+
+## Tests
+
+A test makes its scripts by code, with `Script` of [`nvsim-testkit`](../nvsim-testkit/README.md): the variables by name, the statements one by one, and the record of a plugin at the end. No test holds the bytes of a script of the game.
+
+| Where | Tests |
+| --- | --- |
+| `src/vm/tests.rs` | The language, over a host of a few maps |
+| `src/section.rs`, `src/game_mode.rs` | The save, and the scripts of a tick, over a made-up world |
+| `crates/nvsim-game/tests/scripts.rs` | Whole games: the hash after every tick with and without a save, committed hashes, and scripts that cannot go on |
 
 ## Capabilities
 
@@ -23,11 +81,13 @@ A body reaches the outside only through its `BodyCtx`. Its row says in `needs` w
 | `log` | Write a line for the developer. Every body has it, whether its row names it or not. | Comes with the program that runs scripts |
 | `ui` | Show a message | `EventUi` writes a `ScriptEvent` into the event log |
 | `sound` | Play a sound that ends by itself | `EventSound` does the same |
+| `world` | Put a reference somewhere | In `nvsim-game`. It calls the function of `nvsim-world` that a command calls, and that function says what happened. |
 
 - **What is missing is found when the table is built.** `FunctionTable::new` is told what the program offers. A row with a body that needs more is a `NeedsNotOffered` in `problems()`. It does not count as built, and a call of it returns an error before the body runs.
 - **A body gets what its row names and nothing else.** When it asks for more, it gets `CallError::NotNamed`, also where the capability is there. So a word that is missing in `needs` shows in the first test that calls the body through the table.
 - **A script asks nothing of the engine.** The bridges write an event, with the script as its origin and in the order in which it happened, and the engine reads the event log. So a server without a window has the same bridges as the game.
 - **What a body did before it failed stays done.** Nothing takes its events or its changes back, so a body checks its arguments first.
+- Nobody reads the lines of `log` yet when a game runs.
 - That a message and a sound are each a form is a `[hypothesis]`. No row of the catalogue takes one yet.
 
 Every capability is one file in `src/capabilities/`, with its trait, a null fake that does nothing, a recording fake and its one bridge. To add one: write the file, give `BodyCtx` a `with_…` and a way to ask for it, and add the word to `WITH_A_TRAIT`. The compiler asks for the word in `BodyCtx::has`. A method is added to a trait together with the first body that needs it and the spec that describes it.
@@ -40,8 +100,9 @@ Most rows come from documentation and have no body. Such a row does not say `bui
 
 ## State
 
-The table, the capabilities and their bridges are real. The one body here is a synthetic example. The virtual machine that runs compiled scripts is not here yet; it will call `FunctionTable::call_opcode`. Then `ScriptEvent` joins the events of `nvsim-game`.
+The interpreter, the stores, the save, the table and the bridges are real. The one body here is a synthetic example, and `world` has no body of the game yet.
 
-`cargo fmt` does not find the files of `src/functions/`, because only generated code declares them. Format one with `rustfmt --edition 2024 <file>`.
-
-How to add a body: [docs/extension-points.md](../../docs/extension-points.md).
+- **A real script stops at its first call.** No page gives the opcodes of the functions of the game, so the catalogue has none, and the table finds no row for them.
+- **The code of `GameMode` is a `[hypothesis]`** like some rules in `vm::rules`. Each names the request in [specs/observations](../../specs/observations) that settles it.
+- Quest scripts and effect scripts do not run, and neither does any other block type.
+- The script extender's loops, arrays, strings and expressions are not here. A script that has them stops there.

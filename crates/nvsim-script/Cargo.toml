@@ -12,13 +12,25 @@ build = "build.rs"
 role = "domain"
 
 [dependencies]
+nvdata-esm = { path = "../nvdata-esm" }
+nvdata-records = { path = "../nvdata-records" }
 nvdata-resolve = { path = "../nvdata-resolve" }
 nvdata-script = { path = "../nvdata-script" }
 nvsim-core = { path = "../nvsim-core" }
+nvsim-save = { path = "../nvsim-save" }
 workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 
 [build-dependencies]
 nvbase-discover = { path = "../nvbase-discover" }
+
+[dev-dependencies]
+nvdata-testkit = { path = "../nvdata-testkit" }
+nvsim-game = { path = "../nvsim-game" }
+nvsim-testkit = { path = "../nvsim-testkit" }
+
+[[bench]]
+name = "tick"
+harness = false
 
 [lints]
 workspace = true

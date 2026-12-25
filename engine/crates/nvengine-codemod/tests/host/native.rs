@@ -56,7 +56,8 @@ impl Host<'_> {
 
 fn to_guest(value: Value) -> guest::Value {
     match value {
-        Value::Nothing => guest::Value::Nothing,
+        // The interface has no forms, so a mod gets nothing in the place of one.
+        Value::Form(_) | Value::Nothing => guest::Value::Nothing,
         Value::Int(int) => guest::Value::Int(int),
         Value::Float(float) => guest::Value::Float(float),
         Value::Text(text) => guest::Value::Text(text),

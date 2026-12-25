@@ -342,9 +342,9 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 
 - One page says an int is usually 32 bits and holds 32 flags; the page on int says an int variable is stored as a double-precision number, which holds whole numbers well beyond 32 bits. The two may both be right: the pages of the extender's bit functions give 32 bits for the numbers those functions take, whatever the variable can hold. How many bits survive in an int variable is not settled; both are kept. The request is [script-int-variable-width](../observations/script-int-variable-width.md).
 - Operator precedence: no page of this group ranks the operators. The beginner's page only advises parentheses.
-- Does the right side of an and or of an or run when the left side already decides the result? No page of this group says.
+- Does the right side of an and or of an or run when the left side already decides the result? No page of this group says. The request is [script-arithmetic-edges](../observations/script-arithmetic-edges.md), which also asks for a division by zero and for the remainder of negative numbers and of fractions.
 - In which order are the arguments of a call worked out?
 - Is there a limit on the length of a line, on the length of a script, or on how deeply ifs may be nested? No page of this group gives one.
-- Which further statements does the unextended language have (for instance a way to leave a block early)? The pages of this group do not list the keywords.
-- Does division of two whole numbers give a fraction before it is stored? The page on int rounds at storing only.
+- Which further statements does the unextended language have (for instance a way to leave a block early)? The pages of this group do not list the keywords. What `return` ends is asked in [script-order-in-a-frame](../observations/script-order-in-a-frame.md).
+- Does division of two whole numbers give a fraction before it is stored? The page on int rounds at storing only. The request is [script-arithmetic-edges](../observations/script-arithmetic-edges.md).
 - Are commas between arguments truly the same as spaces in every position, also after the function name?

@@ -269,7 +269,7 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 
 ## Open questions
 
-- Is a fraction rounded toward the lower number or toward zero when it is negative? The page says rounded down and shows positive numbers only.
+- Is a fraction rounded toward the lower number or toward zero when it is negative? The page says rounded down and shows positive numbers only. The request is [script-arithmetic-edges](../observations/script-arithmetic-edges.md), which also asks whether a short global is rounded and what a form does in a calculation.
 - The page on ref variables compares references with the equal operator; the beginner's page says that reference ids should be compared with GetIsReference and not with that operator, without saying what goes wrong. Both are kept. The page of a plugin that changes this says that the original compares in single precision ([jip-utility](jip-utility.md) C21). If that holds for references too, which no page says, two high ids could look equal; the request is [script-reference-equality](../observations/script-reference-equality.md).
 - Are float variables of a script stored in double precision like int variables? The page on int says so for int only; the page on globals describes single precision for globals.
 - What is the largest whole number an int variable holds exactly in play and in a saved game? The request is [script-int-variable-width](../observations/script-int-variable-width.md).
