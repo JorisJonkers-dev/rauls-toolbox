@@ -42,6 +42,9 @@ A kind that this engine does not know shows its fallback text with the parts in 
 - **A menu says of which mod it is.** `Shown::of_mod` has the id of the mod, and whatever draws has to show it, also over the keyboard on the screen.
 - **A menu of a mod comes below those of the engine**, and below the one in which the player is writing.
 - **The value of a part is the new one at once.** The owner hears it, and can change it with a `UiPatch`.
+- **A step back closes a menu**, and its owner hears it. A menu of the engine can say what it does instead: the action of its first part, the column or the list around all others. A menu of a mod cannot, so a player always gets out of it.
+- **A text that is longer than the screen is read with the directions.** A step up or down that leads out of a list, or nowhere, first moves the list by half of what is seen, as long as there is more of it.
+- **A button without an action** can have the focus, and nothing happens when it is pressed.
 - **A page stays the one that the player turned to** when the owner makes the menu anew, unless the owner names another.
 
 ## How to add a part

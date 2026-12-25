@@ -132,7 +132,8 @@ pub struct Node {
 pub struct UiModel {
     /// The name of the menu.
     pub id: MenuId,
-    /// The parts. The first one holds all others.
+    /// The parts. The first one holds all others. In a menu of the engine a step back does the action of
+    /// that one, when it has any, and closes nothing: the owner decides. A menu of a mod always closes.
     pub nodes: Vec<Node>,
 }
 

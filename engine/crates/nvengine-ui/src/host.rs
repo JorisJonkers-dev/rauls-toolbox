@@ -344,53 +344,70 @@ impl UiHost {
     /// Brings the part with the focus back when the player scrolled it out of view, and says whether it
     /// was. Nobody uses a part without seeing it.
     fn comes_back(&mut self) -> bool {
-        let is_away = |open: &Open| {
-            open.focus
-                .is_some_and(|part| self.places.is_hidden(&open.tree, part))
-        };
-        let is_away = self.front().is_some_and(is_away);
+        let is_away = self.is_away();
         if is_away {
             self.touch();
         }
         is_away
     }
 
+    /// Whether the part with the focus is scrolled out of view.
+    fn is_away(&self) -> bool {
+        let is_away = |open: &Open| {
+            open.focus
+                .is_some_and(|part| self.places.is_hidden(&open.tree, part))
+        };
+        self.front().is_some_and(is_away)
+    }
+
     fn go(&mut self, direction: Direction) {
         let Some(from) = self.front().and_then(|open| open.focus) else {
             return;
         };
-        let places = std::mem::take(&mut self.places);
-        if let Some(open) = self.front_mut() {
-            let tree = &open.tree;
-            let page_of = |part: usize| tree.parts()[part].parent;
-            let is_page = |part: usize| matches!(tree.parts()[part].kind, Kind::Page { .. });
-            // The way down from the name of a page leads into it.
-            let inside = usable(tree)
-                .find(|&part| tree.around(part).any(|one| one == from))
-                .filter(|_| is_page(from) && direction == Direction::Down);
-            let next = inside.or_else(|| places.next(tree, from, direction));
-            // To the sides these change their value, so the way out of a row is up and down.
-            let has_sides = matches!(
-                tree.parts()[from].kind,
-                Kind::Slider { .. } | Kind::Choice { .. }
-            );
-            let next = next.or_else(|| {
-                let next = || Places::new().next(tree, from, direction);
-                has_sides.then(next).flatten()
-            });
-            let next = next.map(|part| {
-                // The way out of it leads to its own name, also when that of another one is nearer.
-                let mut own = tree.around(from).filter(|_| is_page(part));
-                own.find(|&page| page_of(page) == page_of(part))
-                    .unwrap_or(part)
-            });
-            if let Some(part) = next {
-                open.focus = Some(part);
-                open.show_page(part);
-            }
+        if self.is_beyond(from, direction) && self.read_on(from, direction) {
+            return;
         }
-        self.places = places;
+        let Some(next) = self.next(from, direction) else {
+            // There is nothing to go to, but there can be something to read.
+            self.read_on(from, direction);
+            return;
+        };
+        if !self.is_in_list_of(from, next) && self.read_on(from, direction) {
+            return;
+        }
+        if let Some(open) = self.front_mut() {
+            open.focus = Some(next);
+            open.show_page(next);
+        }
         self.touch();
+    }
+
+    /// The part to which a direction leads from this one.
+    fn next(&self, from: usize, direction: Direction) -> Option<usize> {
+        let tree = &self.front()?.tree;
+        let places = &self.places;
+        let page_of = |part: usize| tree.parts()[part].parent;
+        let is_page = |part: usize| matches!(tree.parts()[part].kind, Kind::Page { .. });
+        // The way down from the name of a page leads into it.
+        let inside = usable(tree)
+            .find(|&part| tree.around(part).any(|one| one == from))
+            .filter(|_| is_page(from) && direction == Direction::Down);
+        let next = inside.or_else(|| places.next(tree, from, direction));
+        // To the sides these change their value, so the way out of a row is up and down.
+        let has_sides = matches!(
+            tree.parts()[from].kind,
+            Kind::Slider { .. } | Kind::Choice { .. }
+        );
+        let next = next.or_else(|| {
+            let next = || Places::new().next(tree, from, direction);
+            has_sides.then(next).flatten()
+        });
+        next.map(|part| {
+            // The way out of it leads to its own name, also when that of another one is nearer.
+            let mut own = tree.around(from).filter(|_| is_page(part));
+            own.find(|&page| page_of(page) == page_of(part))
+                .unwrap_or(part)
+        })
     }
 
     /// Goes to the next page or to the one before. In a menu without pages it goes some parts further.
@@ -478,10 +495,19 @@ impl UiHost {
     }
 
     /// Leaves what is on top: the keyboard on the screen, the field that is written in, or the menu.
-    /// Nothing that was written counts then. The owner of a menu is told that it closed.
+    /// Nothing that was written counts then. The owner of a menu is told that it closed. A menu of the
+    /// engine can say what happens instead, with an action of its first part, and then it stays open.
     pub fn back(&mut self) {
         if self.writing.take().is_some() {
             return self.touch();
+        }
+        if let Some((node, action)) = self.open.last().and_then(Open::steps_back) {
+            let value = None;
+            return self.answer(Did::Used {
+                node,
+                action,
+                value,
+            });
         }
         if !self.open.is_empty() {
             let open = self.remove(self.open.len() - 1);

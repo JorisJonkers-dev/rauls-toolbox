@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use crate::model::{MenuId, NodeId, Owner, UiModel};
+use crate::model::{MenuId, NodeId, Owner, UiAction, UiModel};
 use crate::parts::Kind;
 use crate::places::{Scroll, usable};
 use crate::tree::{Limits, UiProblem, UiTree};
@@ -41,6 +41,16 @@ impl Open {
 
     pub fn is(&self, owner: &Owner, menu: &MenuId) -> bool {
         self.owner == *owner && self.model.id == *menu
+    }
+
+    /// The name of the first part and what a step back does instead of closing the menu, when it says so.
+    /// Nobody can say so for the menu of a mod: a player always gets out of it.
+    pub fn steps_back(&self) -> Option<(NodeId, UiAction)> {
+        let first = &self.tree.parts()[0];
+        let holds = matches!(first.kind, Kind::Column { .. } | Kind::List { .. });
+        let action = first.action.clone();
+        let action = action.filter(|_| holds && self.owner == Owner::Engine);
+        action.map(|action| (first.id.clone(), action))
     }
 
     /// The name of the part with the focus.
