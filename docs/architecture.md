@@ -25,9 +25,9 @@ check. The decision is [ADR 0044](adr/0044-every-crate-has-a-role.md).
 | --- | --- | --- | --- |
 | `domain` | Rules and models: parsers over bytes, precedence, the script function table, validation | None | `nvdata-esm`, `nvsim-script`, `nvplay-ownership` |
 | `contract` | Versioned documents that cross a process or a disk, and their schemas | None | `nvplay-contract`, `nvengine-modsdk` |
-| `service` | Use cases: one job from request to outcome, written against the domain and against seams | Only in its edge files | `nvplay-install`, `nvdata-vfs`, later every `-api` crate |
-| `adapter` | One outside system behind a seam: a store, a network, an engine program, the GPU, Bevy | Yes | `nvengine-extenders`, later `raul-store-steam`, `raul-engine-*` |
-| `driver` | What takes commands from a person or a program: a command line, a window, a tool server | Yes | `raul-cli`, later `raul-gui` |
+| `service` | Use cases: one job from request to outcome, written against the domain and against seams | Only in its edge files | `nvplay-install`, `nvdata-vfs`, `nvmod-api` |
+| `adapter` | One outside system behind a seam: a store, a network, an engine program, the GPU, Bevy | Yes | `nvengine-extenders`, `raul-engine-nvengine` |
+| `driver` | What takes commands from a person or a program: a command line, a window, a tool server | Yes | `raul-cli`, `raul-mcp` |
 | `app` | The wiring: picks adapters and hands them to services. A binary, or the library a binary is a thin shell around | Yes | `raul`, `nvengine`, `nvengine-app` |
 | `testkit` | Generators and fakes for tests | Yes | `nvdata-testkit`, `nvplay-testkit` |
 | `support` | Build helpers and development tooling. Never shipped | Yes | `nvbase-discover`, `xtask`, the lab crates |
@@ -94,7 +94,7 @@ argument; it never asks for it.
 
 ## Processes
 
-A process is started only through `nvbase-process` (and through `nvmod-runner` and its copy `raul-runner` until they are merged
+A process is started only through `nvbase-process` (and through `raul-runner` until it is merged
 into it): that is where timeouts, output limits and the fakes of tests live (ADR-0005 of nvmod-rs,
 carried from its `clippy.toml`). `cargo xtask lint` reads `src/` of every other crate in `crates/`
 and `engine/crates/` and refuses `std::process::Command`, `Command::new` of that type and
@@ -133,12 +133,12 @@ crates.
 
 | Product part | Domain and contract | Service | Adapter | Driver and app |
 | --- | --- | --- | --- | --- |
-| Game data | `nvdata-*` readers, `nvdata-script`, `nvdata-loadorder` | `nvdata-vfs` (the scan of mod folders is its edge) | | `nvdata-cli` |
+| Game data | `nvdata-*` readers, `nvdata-script`, `nvdata-loadorder` | `nvdata-vfs` (the scan of mod folders is its edge) | | |
 | Playing | `nvplay-contract`, `nvplay-ownership` | `nvplay-install` | | |
 | Simulation | `nvsim-*`: every game system, with host traits as seams | | | |
-| Mod management | `nvmod-core`, `nvmod-contract` and the model crates | `nvmod-api` and the job crates | `nvmod-deploy`, `nvmod-downloads` | |
-| Raul | `raul-ui-model`, `raul-contract` | `raul-jobs`, `raul-ui-service` | `raul-store-*`, `raul-engine-*` | `raul-cli`, `raul-gui`; `raul` |
-| Engine | `nvengine-modsdk` | `nvengine-codemod` | every Bevy-facing crate: `nvengine-render`, `-audio`, `-extenders` | `nvengine-app`, `nvengine` |
+| Mod management | `nvmod-core`, `nvmod-assets`, `nvmod-catalog` | `nvmod-api` and the job crates, such as `nvmod-deploy` and `nvmod-downloads` | | |
+| Raul | `raul-job`, `raul-engine` | `raul-jobs`, `raul-modlist` | `raul-engine-nvengine` | `raul-cli`, `raul-mcp`; `raul`, and the window `raul-desktop` in `apps/` ([ADR 0052](adr/0052-raul-desktop-app-with-a-shared-web-front-end.md)) |
+| Engine | `nvengine-modsdk` | `nvengine-codemod` | every Bevy-facing crate: `nvengine-render`, `-extenders`, `-input`, `-settings` | `nvengine-app`, `nvengine` |
 
 Two notes on the engine. The simulation is the engine's domain, and it never links Bevy
 (plan 8.2, rule 3). Inside the Bevy crates the unit of structure is the plugin group and the

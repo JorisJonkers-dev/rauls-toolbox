@@ -2,7 +2,7 @@
 # Text captured from the LOOT application
 
 `generated_messages` and `generated_general_messages` reproduce what the LOOT application (not libloot) adds. Their
-expected text in `tests/golden_app/<case>/loot-app.txt` is what LOOT 0.29.2 (libloot 0.29.6) itself showed when it was
+expected text in `crates/loot-api/tests/golden_app/<case>/loot-app.txt` is what LOOT 0.29.2 (libloot 0.29.6) itself showed when it was
 run on the case, so it does not come from documentation or from reading the source.
 
 ## What was run
@@ -11,7 +11,7 @@ run on the case, so it does not come from documentation or from reading the sour
   `10685b03a43a77a7644b5c417eb757f6b405425f3c4d9abeaab4faaa967fb6e0` (the release has no Linux build).
 * Wine 11 (Staging) with a throw-away prefix, on an Xvfb virtual display. Nothing is shown on the desktop.
 * A synthetic Fallout: New Vegas install: an empty `FalloutNV.exe`, and a `Data` directory written from the case's
-  `data.txt` by `cargo run --example synth_data` (invented plugins, header only). The masterlist is the case's
+  `data.txt` by `cargo run -p loot-testkit --example synth_data` (invented plugins, header only). The masterlist is the case's
   `masterlist.yaml`; LOOT's own masterlist is never downloaded (`updateMasterlist = false`). `plugins.txt` is the case's.
 * LOOT's settings (`settings.toml`): game path and local path set, `minimumHeaderVersion = 1.32` (LOOT's default for
   this game), debug logging on, update checks off, "warn on case-sensitive paths" on.
@@ -27,14 +27,15 @@ the capture, in `runs/<case>/debug.log`) has the message text but without the Ma
 ```sh
 # Wine, Xvfb, xdotool, xclip, bsdtar, gh, cargo are needed; on NixOS:
 nix shell nixpkgs#xorg.xvfb nixpkgs#xdotool nixpkgs#xclip nixpkgs#imagemagick -c \
-  scripts/loot-app-capture/capture.sh tests/golden_app/all_messages tests/golden_app/self_master \
-  tests/golden_app/active_limit tests/golden_app/sort_cycle
+  scripts/loot/loot-app-capture/capture.sh crates/loot-api/tests/golden_app/all_messages \
+  crates/loot-api/tests/golden_app/self_master crates/loot-api/tests/golden_app/active_limit \
+  crates/loot-api/tests/golden_app/sort_cycle
 ```
 
 The script downloads the release, checks the hash, and keeps everything under
 `~/Games/Fallout New Vegas RS/LOOT capture/<version>/` (override with `LOOT_APP_SCRATCH`), outside every repository. Only the
 resulting `loot-app.txt` (first line: the LOOT version, libloot version and archive hash) is committed. CI does not run
-it; `crates/loot-cli/tests/golden_app.rs` compares the committed text with `loot-rs sort --json`.
+it; `crates/loot-api/tests/golden_app.rs` compares the committed text with the result of a sort.
 
 ## Cases
 

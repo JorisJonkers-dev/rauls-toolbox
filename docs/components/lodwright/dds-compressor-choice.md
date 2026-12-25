@@ -1,7 +1,9 @@
 <!-- Ported-From: lodwright-rs@683044e217d8567779cf0bde7bb0c8a86f0a6468 docs/dds-compressor-choice.md -->
 # DDS compressor choice
 
-`lodwright-dds` encodes BC1, BC3 and BC5 with `texpresso` 2.0.2 (MIT, pure Rust) and writes the container with
+The crate was called `lodwright-dds` in the old repository; here it is `nvdata-dds`.
+
+`nvdata-dds` encodes BC1, BC3 and BC5 with `texpresso` 2.0.2 (MIT, pure Rust) and writes the container with
 `ddsfile` 0.6.0 (MIT). The other candidate named in the plan, `intel_tex_2` 0.5.0 (MIT or Apache-2.0), was measured
 by hand and not chosen.
 
@@ -24,9 +26,9 @@ by hand and not chosen.
 | noise | BC5 | 94 ms, 29.2 dB | 9 ms, 29.3 dB |
 
 (The noise BC1 rows differ only because noise carries random alpha, which `texpresso` read as 1-bit transparency;
-`lodwright-dds` now encodes BC1 as opaque colour, after which it measures 13.4 dB on noise, like `intel_tex_2`.)
+`nvdata-dds` now encodes BC1 as opaque colour, after which it measures 13.4 dB on noise, like `intel_tex_2`.)
 
-`cargo bench -p lodwright-dds --bench encode` runs the same kind of measurement against the shipped crate
+`cargo bench -p nvdata-dds --bench encode` runs the same kind of measurement against the crate
 (`Quality::Fast` is range fit, `Quality::Normal` is cluster fit).
 
 ## Why `texpresso`
@@ -43,4 +45,4 @@ by hand and not chosen.
   on the owner's machine, which this repository never holds.
 
 If texture compression time becomes the bottleneck of `generate`, revisit this with real block counts from the owner's
-machine; the encoder sits behind `lodwright_dds::encode`, so the swap stays inside the crate.
+machine; the encoder sits behind `nvdata_dds::encode`, so the swap stays inside the crate.

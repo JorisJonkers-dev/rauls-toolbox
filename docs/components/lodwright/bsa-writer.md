@@ -18,7 +18,7 @@ Every format fact below names its row. A row is *draft* when it is in #165 (C1) 
 `bsa-v104-data-blocks`, `plugin-record-header` and `plugin-subrecord-layout` are not verified yet either, and neither
 is the C1 trio. The writer may rely on a row only after a second reader has verified it, and on the C1 rows only after
 #124's public test vector exists. Whoever specified those rows
-does not implement the writer without that second reading (`docs/clean-room.md`).
+does not implement the writer without that second reading ([clean-room.md](clean-room.md)).
 
 ## 1. What the writer takes and gives
 

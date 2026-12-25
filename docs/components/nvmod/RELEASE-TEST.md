@@ -1,6 +1,10 @@
 <!-- Ported-From: nvmod-rs@141f52e5ab966e10cbb69be7448505de7f4777b0 docs/RELEASE-TEST.md -->
 # Release test
 
+> **How the old repository did it.** This is the release test of `nvmod-rs`, which released on its own. Here nothing is
+> released yet, and nvmod will not have releases of its own. The program `nvmod` is gone too, so the commands
+> below are the old ones: `raul doctor` does step 2. Step 3 needs the old engine nv-rs and the bench of its repository.
+
 A release pull request is merged only after this test passes on the owner's machine, against the owner's own
 Instance. The results go in the release pull request as a comment, as numbers and verdicts only: no paths, mod names
 or plugin names.

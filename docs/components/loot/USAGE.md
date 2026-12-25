@@ -1,47 +1,51 @@
 <!-- Ported-From: loot-rs@52dfb392bbfcb3f9b8eaa935bf38c47687e2c0b4 docs/USAGE.md -->
 # Using loot-rs
 
-The [README](README.md) is the short version. This page has how raul uses loot-rs, the library and the
-command line, what it does not do, the optional executable versions, and the downloads.
+The [README](README.md) is the short version. This page has how the old Toolbox used loot-rs, the library and the
+commands, what it does not do, executable versions, and the downloads of the old repository.
 
-## Used from raul
+This page came with the code from the repository `loot-rs`. Here the library is the crate `loot-api`, and
+nothing is published yet. The program `loot-rs` is gone: `raul sort` does this now.
 
-raul's **Load order** page sorts the plugins of the active profile with loot-rs (through
-[nvmod-rs](https://github.com/JorisJonkers-dev/nvmod-rs), which links it). raul shows every move, each plugin's group
-and the masterlist's messages before anything changes; **Apply** writes the order, and the change can be undone.
+## Used from the old Toolbox
+
+The **Load order** page of the old Toolbox sorts the plugins of the active profile with loot-rs (through
+`nvmod-sort`, which links it). It shows every move, each plugin's group and the masterlist's messages before
+anything changes; **Apply** writes the order, and the change can be undone.
 
 <p align="center">
   <em>Picture, not carried into this repository: raul's Load order page: a preview of three moves with their groups and the masterlist's messages</em>
   <em>Picture, not carried into this repository: raul's Load order page when the plugins are already in the masterlist's order</em>
 </p>
 
-The same from raul's command line: `raul sort --instance <dir> --fetch-masterlist`, and `--apply` to write it.
+The same from the command line of this repository: `raul sort` shows the moves and asks before it writes them. See
+[load order sorting](../../features/load-order-sorting.md).
 
 ## On its own
 
-As a library, `loot_rs::api::sort(load_order, masterlist, data_dir, options)` returns the sorted order, the messages
+As a library, `loot_api::api::sort(load_order, masterlist, data_dir, options)` returns the sorted order, the messages
 and Bash Tags that apply, the findings, and the cleaning data that matches the installed files. See
-[docs/API.md](API.md) for the contract, the sorting algorithm (a port of libloot's plugin graph, see
-[docs/COMPATIBILITY.md](COMPATIBILITY.md)) and the semver policy.
+[API.md](API.md) for the contract and the sorting algorithm (a port of libloot's plugin graph, see
+[COMPATIBILITY.md](COMPATIBILITY.md)).
 
-As a program:
+From the command line, without an Instance:
 
 ```text
-loot-rs sort  --masterlist <masterlist.yaml> --plugins <plugins.txt> --data <Data dir> [--json]
-loot-rs check --masterlist <masterlist.yaml> --plugins <plugins.txt> --data <Data dir> [--strict-groups]
+raul sort files --masterlist <masterlist.yaml> --plugins <plugins.txt> --data <Data dir> [--json]
+raul sort check --masterlist <masterlist.yaml> --plugins <plugins.txt> --data <Data dir> [--strict-groups]
 ```
 
-`sort` prints the load order sorted with LOOT's algorithm and what applies to it; `check` reports which rules a given
+`sort files` prints the load order sorted with LOOT's algorithm and what applies to it; `sort check` reports which rules a given
 order breaks. Neither writes anything. The details of both are below.
 
 ## Use (command line)
 
-`loot-rs sort` takes the same arguments as `check` and prints the load order sorted with LOOT's algorithm (see
-[docs/API.md](API.md)), with what applies to it; `--json` prints it for tools. It writes nothing. The rest of this
-section describes `check`.
+`raul sort files` takes the same arguments as `raul sort check` and prints the load order sorted with LOOT's algorithm (see
+[API.md](API.md)), with what applies to it; `--json` prints it for tools. It writes nothing. `--mode minimal` moves only
+the plugins that a hard rule forces, and says why. The rest of this section describes `check`.
 
 ```text
-loot-rs check --masterlist <masterlist.yaml> --plugins <plugins.txt> --data <Data dir> [--strict-groups]
+raul sort check --masterlist <masterlist.yaml> --plugins <plugins.txt> --data <Data dir> [--strict-groups]
 ```
 
 * `--masterlist`: a LOOT masterlist (for example `masterlist.yaml` from https://github.com/loot/falloutnv).
@@ -49,29 +53,36 @@ loot-rs check --masterlist <masterlist.yaml> --plugins <plugins.txt> --data <Dat
   The order of the lines is the load order.
 * `--data`: the game's `Data` directory (for MO2, a directory that already shows the merged files). Paths in
   conditions are relative to it; `..` reaches the game directory. File names are matched case-insensitively.
+* `--game-dir`: the game directory, when `..` of `--data` is not it (a staging folder).
+* `--extra-data`: a further data directory, searched before `--data`. It can be given more than once.
+* `--userlist`: a userlist merged over the masterlist.
+* `--prelude`: a file that replaces the masterlist's `prelude:` section.
+* `--language`: a language for the message texts, most wanted first. It can be given more than once.
+* `--json`: one document for programs instead of text. `raul schema sort_check` prints its JSON Schema.
 
 It prints, for every installed plugin of the load order that has something to report:
 
 * the messages whose condition holds, and the Bash Tags suggested (`+Tag` add, `-Tag` remove);
-* **VIOLATION** lines (hard): a `req` file that is missing, an `inc` file that is present, an `after` plugin
+* `[problem]` lines (hard): a `req` file that is missing, an `inc` file that is present, an `after` plugin
   (or a `req` plugin) that loads later than the plugin;
-* `note` lines (soft): group-order violations, an undefined group, conditions that could not be evaluated, listed
-  plugins that are not in `Data`.
+* `[note]` lines (soft): group-order violations, an undefined group, conditions that could not be evaluated.
 
-Group findings are soft unless `--strict-groups` is given, see [docs/GROUPS.md](GROUPS.md).
+Listed plugins that are not in `Data` are named too.
+
+Group findings are soft unless `--strict-groups` is given, see [GROUPS.md](GROUPS.md).
 
 Exit code `0`: no hard violation. `1`: at least one hard violation (with `--strict-groups`, group violations and
-undefined groups count too). `2`: bad arguments or unreadable input. `check` does not sort and writes nothing.
+undefined groups count too). `2`: an input that cannot be read. `5`: a wrong command line. `check` does not sort and writes nothing.
 
 ## What it does NOT do
 
-* Nothing here writes `plugins.txt`, `loadorder.txt` or anything else. `sort` (command line and library) sorts: it is a
+* The library, `raul sort files` and `raul sort check` write no `plugins.txt`, no `loadorder.txt` and nothing else; only `raul sort` writes, after it asked. `sort` (command line and library) sorts: it is a
   port of libloot's plugin graph (masters, `req`, `after`, groups, record overlap, archive (BSA) overlap, tie-breaks),
   and `dirty` / `clean` CRCs are compared with the installed files. What is ported and what is not is listed in
-  [docs/COMPATIBILITY.md](COMPATIBILITY.md).
+  [COMPATIBILITY.md](COMPATIBILITY.md).
 * It does not run the game, Wine, Proton or MO2, and it does not download the masterlist or update it.
-* `version` and `product_version` on executables and DLLs need the cargo feature `executable-versions` (below).
-  An item guarded by a condition this crate cannot evaluate is not applied and is reported as unsupported (with a
+* `version` and `product_version` on executables and DLLs need the cargo feature `executable-versions`, which is on by
+  default (below). An item guarded by a condition this crate cannot evaluate is not applied and is reported as unsupported (with a
   count at the end); it is never guessed.
 * No Markdown rendering: message text is returned as the masterlist writes it.
 * `check` looks only at the plugin list you give and does not sort. Its group findings are pairwise: it does not drop
@@ -79,28 +90,25 @@ undefined groups count too). `2`: bad arguments or unreadable input. `check` doe
   group note that `sort` (and LOOT) would not enforce. `sort` reports only the group rules it really dropped
   (`dropped_group_rules`).
 
-Every LOOT feature is listed as supported, partial or unsupported in [docs/COMPATIBILITY.md](COMPATIBILITY.md).
+Every LOOT feature is listed as supported, partial or unsupported in [COMPATIBILITY.md](COMPATIBILITY.md).
 
-## Executable versions (opt-in)
+## Executable versions
 
-```text
-cargo build --release --features executable-versions
-```
-
-With the feature, `version(path, ...)` and `product_version(path, ...)` on a `.exe` or `.dll` under `Data` (or `..`,
+The cargo feature `executable-versions` is on by default. `--no-default-features` leaves it out. With it, `version(path, ...)` and `product_version(path, ...)` on a `.exe` or `.dll` under `Data` (or `..`,
 the game directory) read the file's PE version resource and compare it with LOOT's version grammar, through
 [`loot-condition-interpreter`](https://github.com/loot/loot-condition-interpreter) (MIT, by the LOOT authors). The
-default build does not contain it. The interpreter depends on `esplugin` (GPL-3.0), which is why the feature is
-off by default; this project is GPL-3.0 as well. A file that does not exist makes the condition false, as in
+interpreter depends on `esplugin` (GPL-3.0); this project is GPL-3.0 as well. A file that does not exist makes the condition false, as in
 LOOT; a file that is not a PE image, or whose headers are out of bounds, is a condition error (the item is not
 applied). The file is read once with every size checked and the interpreter is given only the validated version block, in a minimal image in a private temporary directory. `version()` on a plugin (`.esp`, `.esm`) needs no feature: it is read from the description field by this crate's own
 port of libloot's rules (`crates/loot-core/src/version.rs`). Every size read from the file is checked before the interpreter sees it, see
-[docs/RESOURCE-LIMITS.md](RESOURCE-LIMITS.md).
+[RESOURCE-LIMITS.md](RESOURCE-LIMITS.md).
 
 ## Systems and packages
 
-The library builds and its tests pass on Linux and macOS (Apple silicon) on every pull request; raul builds it from
-the pinned source on Linux, Windows and macOS. The `loot-rs` program is published for Linux x86-64 as an OCI package
+In this repository the merge queue and the nightly run test the crates on Linux, macOS and Windows; a pull request
+tests on Linux ([docs/ci.md](../../ci.md)). Nothing is published from here yet.
+
+Everything below is about the releases of the old repository `loot-rs`. The `loot-rs` program is published for Linux x86-64 as an OCI package
 (below) and for macOS as the release asset `loot-rs-universal-apple-darwin.tar.gz` (one binary for Apple silicon and
 Intel, with its `.sha256`).
 

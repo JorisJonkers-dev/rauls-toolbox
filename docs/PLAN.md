@@ -31,7 +31,7 @@ All rows were decided by the owner on 2026-12-13 unless the status says otherwis
 | 1 | Build the best combined project. NVForever's contributor rules do not bind this project. | Decided |
 | 2 | Kim2091's New Vegas RTX (C++) may be adopted. C++ in the build is acceptable. | Decided |
 | 3 | No submodules of other projects and not a fork of any of them. Work from other projects is taken daily. | Decided |
-| 4 | Separate progress bars per kind of work and per source project. | Decided |
+| 4 | Separate progress bars per kind of work and per source project. Changed 2026-12-15 (ADR 0057): progress is shown by track, capability, feature set and feature in four stages; bars per source project move to a later page of their own. | Decided; changed |
 | 5 | Support for all old mods is kept. | Decided |
 | 6 | Everything is gathered under Raul. | Decided |
 | 7 | NVForever's co-op work is wanted. | Decided |
@@ -55,7 +55,7 @@ All rows were decided by the owner on 2026-12-13 unless the status says otherwis
 | 25 | All decisions and research are merged into one document. | Done: this file |
 | 26 | The code-mod SDK and its WIT interface are licensed GPL-3.0. Code mods built with the SDK must use a GPL-3.0-compatible licence. | Decided |
 | 27 | The naming review is accepted with its required changes, and the owner's ADRs 0004, 0026 and 0033 are reconciled in writing. | Decided; section 8.9 |
-| 28 | Progress is tracked with the owner's own tool tally (`github.com/JorisJonkers-dev/tally`, GPL-3.0-only), moved into the monorepo at `tools/tally`. One catalogue per product. Reports are rendered in CI and deployed to GitHub Pages, not committed. The fork's progress generator is retired. | Decided; section 15 |
+| 28 | Progress is tracked with the owner's own tool tally (`github.com/JorisJonkers-dev/tally`, GPL-3.0-only), moved into the monorepo (now `crates/tally`, decision 64). One catalogue per product. Reports are rendered in CI and deployed to GitHub Pages, not committed. The fork's progress generator is retired. | Decided; section 15 |
 | 29 | The repository is built locally, with no remote, until every in-scope file of phases 0 to 6 is written and every check that can run locally passes. Scope of that run: skeleton and tooling only. tally is not moved, nothing is ported or seeded, and phases 7 to 11 wait. | Decided 2026-12-13 |
 | 30 | The old `rauls-trusty-toolbox` keeps working. Phase 0 step 4 (freeze) is dropped by decision 60. | Decided 2026-12-13 |
 | 31 | The engine's crate prefix is `nvengine`. It began as a neutral placeholder and became the name (decision 59). | Decided 2026-12-13 |
@@ -77,7 +77,7 @@ All rows were decided by the owner on 2026-12-13 unless the status says otherwis
 | 47 | The engine test-control channel is the project's own protocol in `nvdev-testctl-proto`, not Bevy's remote protocol. The lab does not use the MCP tasks extension: a long job returns a run id at once and is polled (ADR 0031). | Decided 2026-12-13 |
 | 48 | Agent projections are ignored by git and written only for tools that need one. Tools that read `.agents/skills/` and `AGENTS.md` themselves get none (ADR 0032). | Superseded 2026-12-14 by decision 71 |
 | 49 | Typed tally ids come from the family testkit, one catalogue per product. A catalogue item names its source with `ported_from` (ADR 0033). | Decided 2026-12-13 |
-| 50 | Smaller technical points, closed together. `cargo xtask affected` keeps its own reverse-dependency walk and marks everything when a manifest or lock file changes. The two workspaces stand (ADR 0007, ADR 0010); the pull request that adds `raul-gui` records the root lock size and the cold build time of `raul` before and after. CI starts with the per-job Rust cache only and decides on a remote cache after one week of measurements. Bevy's dynamic linking stays off and no linker is set in the committed configuration. steamroom sits behind a trait, pinned to an exact version, and SteamCMD stays until steamroom passes Raul's download tests on all three platforms. NUMOS is a reference for the sky model, not a dependency, until `nvengine-render` draws a sky of its own. Only the mod SDK's name needs reserving on crates.io. | Decided 2026-12-13 |
+| 50 | Smaller technical points, closed together. `cargo xtask affected` keeps its own reverse-dependency walk and marks everything when a manifest or lock file changes. The two workspaces stand (ADR 0007, ADR 0010); the pull request that adds the desktop shell (first planned as `raul-gui`; decision 68) records the root lock size and the cold build time of `raul` before and after. CI starts with the per-job Rust cache only and decides on a remote cache after one week of measurements. Bevy's dynamic linking stays off and no linker is set in the committed configuration. steamroom sits behind a trait, pinned to an exact version, and SteamCMD stays until steamroom passes Raul's download tests on all three platforms. NUMOS is a reference for the sky model, not a dependency, until `nvengine-render` draws a sky of its own. Only the mod SDK's name needs reserving on crates.io. | Decided 2026-12-13 |
 | 51 | A capture of the original game names its oracle class. Class A (Windows on x86-64 hardware with a real GPU) may prove values, orderings, state changes and timings. Class B (every other way to run the unmodified game) may prove values, orderings and state changes of game logic only. The first capture machine is the owner's Mac with Apple silicon, which is class B; a Linux x86-64 machine follows later. Until a class A machine exists, class B captures are provisional and timing requests stay open (ADR 0040). | Decided 2026-12-13 |
 | 52 | The ownership record is valid 30 days from the last successful check. Raul refreshes it silently when it is older than 7 days and a network is there, and gives notice from 7 days before the end. The period is one constant, not a player setting. | Decided 2026-12-13 |
 | 53 | Self-hosted runners never run pull request code. Pull requests and the merge queue run on GitHub-hosted runners. T3, T4 and capture run on the owner's machines from `main` only, as ephemeral runners or by hand. The home cluster holds no game copy (ADR 0041). | Decided 2026-12-13 |
@@ -209,7 +209,7 @@ Tools used by the setup:
 | [josh](https://github.com/josh-project/josh) | MIT | Splitting a directory out as its own repository, with history |
 | [determinator](https://docs.rs/determinator) and cargo-hakari (cargo-guppy project) | MIT OR Apache-2.0 | Affected crates; `workspace-hack` |
 | [cargo-nextest](https://github.com/nextest-rs/nextest) | MIT OR Apache-2.0 | Test runner, filtersets, archives |
-| [tally](https://github.com/JorisJonkers-dev/tally) (owner) | GPL-3.0-only | Feature catalogue, typed ids, progress reports; moves to `tools/tally` |
+| [tally](https://github.com/JorisJonkers-dev/tally) (owner) | GPL-3.0-only | Feature catalogue, typed ids, progress reports; is now `crates/tally` |
 | [SteamCMD](https://developer.valvesoftware.com/wiki/SteamCMD) | Valve's terms, not open source | Fallback game download |
 | [steamroom](https://docs.rs/crate/steamroom-cli/latest) | MIT OR Apache-2.0 | Rust Steam depot download as a library |
 | [DepotDownloader](https://github.com/SteamRE/DepotDownloader) | GPL-2.0 | Second fallback downloader. Only ever run as a separate program, never linked. |
@@ -280,17 +280,19 @@ How it works:
 
 A prefix names exactly one family. The word after it names the concern. Names describe function, not ownership or history (no `fork-*`, no generic `-formats` or `-assets`). The dependency direction can be read from the name.
 
-| Prefix | Rule | Workspace | Folder |
-| --- | --- | --- | --- |
-| nvbase- | Foundation with no game knowledge. Tiny and near frozen, because every change rebuilds everything. | root | crates/base/ |
-| nvdata- | The game's file formats and their resolution. Headless. | root | crates/data/ |
-| nvplay- | What both a launcher and an engine link: contract, ownership record, install discovery. | root | crates/play/ |
-| nvsim- | Game simulation. Never Bevy, never a GPU. | root | crates/sim/ |
-| nvmod- | Mod management, Raul side. | root | crates/mod/ |
-| raul- | The app: CLI, GUI, jobs, store sign-in, engine adapters. | root | crates/raul/ |
-| `loot-rs`, `lodwright-`, `ttwright-`, `tally` | Tools with their own names. | root | tools/ |
-| nvengine- | The engine product. The only family that may link Bevy. | engine | engine/ |
-| nvdev- | Development tooling. Never shipped, never published (`publish = false`). | root, non-default members | dev/ |
+| Prefix | Rule | Workspace |
+| --- | --- | --- |
+| nvbase- | Foundation with no game knowledge. Tiny and near frozen, because every change rebuilds everything. | root |
+| nvdata- | The game's file formats and their resolution. Headless. | root |
+| nvplay- | What both a launcher and an engine link: contract, ownership record, install discovery. | root |
+| nvsim- | Game simulation. Never Bevy, never a GPU. | root |
+| nvmod- | Mod management, Raul side. | root |
+| raul- | The app: CLI, desktop shell, jobs, store sign-in, engine adapters. | root |
+| `loot-rs`, `lodwright-`, `ttwright-`, `tally` | Tools with their own names. | root |
+| nvengine- | The engine product. The only family that may link Bevy. | engine |
+| nvdev- | Development tooling. Never shipped, never published (`publish = false`). | root, non-default members |
+
+A family is a name prefix, not a folder: every crate sits at `crates/<package-name>/`, or at `engine/crates/<package-name>/` in the engine workspace (decision 64).
 
 `devkit-` from the naming proposal is not used: `devkit` is taken on crates.io (0.1.0, 2024). `nvdev-` replaces it. On crates.io, `nvbase`, `nvdata`, `nvplay`, `nvmod`, `raul`, `lodwright` and `ttwright` were free on 2026-12-13; `nvsim`, `nvdev` and `nvengine` were not checked. Reserve only what gets published. `nv*` reads close to nv-rs and to NVIDIA, but `nvmod` already has 25 crates and consistency with it is worth more.
 
@@ -314,7 +316,7 @@ Further rules:
 
 1. Nothing shipped depends on `raul-*` or `nvdev-*`. One exception: `nvengine-testctl` links `nvdev-testctl-proto` (serde types only) behind the `testctl` feature.
 2. Raul never links the engine. It drives engines as programs through `nvplay-contract`.
-3. A test fails when a crate outside `nvengine-*` resolves `bevy`. The same test covers `wgpu`, with one recorded exemption: `raul-gui`, while eframe's `wgpu` backend is in use (the old GUI lock holds eframe with `glow` and `wgpu`).
+3. A test fails when a crate outside `nvengine-*` resolves `bevy`. The same test covers `wgpu`. No crate needs an exemption: `raul-gui` went with the egui app (ADR 0052), and its line in the check goes with #259.
 4. Each component uses the layer words `-core`, `-api` (in-process jobs: request, progress, cancel, outcome), `-contract` (versioned documents), `-cli`, `-testkit`. A layer crate is created only when a caller exists. Consumers use only `-api` and `-contract`; the old facade bypass (`raul-core` linking nine `nvmod-*` crates directly) is not repeated.
 5. No crate without a caller. The lists in 8.3 reserve names. A crate is created by the pull request that brings its first caller or seed.
 6. Features are additive only. No `test-support` features; one testkit crate per family instead.
@@ -354,17 +356,17 @@ Formats not yet placed (fonts, audio, video, lip, SpeedTree, FaceGen) get a crat
 
 **`nvmod-`** (seed: nvmod-rs, 25 crates): `-core`, `-api`, `-contract`, `-instance`, `-profile`, `-install` (FOMOD), `-downloads`, `-deploy` (writes the VFS view to disk, only for engines that need placed files), `-conflicts` (file and record view), `-sort` (the job that sorts a profile: loot-rs, journal, file times), `-saves`, `-backup`, `-journal`, `-mo2`, `-modlist`, `-compat` (verdicts), `-plan` (profile to LaunchPlan), `-catalog`, `-doctor`, `-testkit`. No `nvmod-vortex`: no Vortex code exists.
 
-**`raul-`**: `raul` (binary), `-cli`, `-gui`, `-ui-model` (toolkit-free view model), `-ui-service` (service seam with a fake; every GUI action is a CLI command), `-jobs` (orchestration through `-api` crates), `-setup`, `-bench`, `-update`, `-contract`, `-systest`, `-store-steam` (steamroom, SteamCMD), `-store-gog` (lgogdownloader, innoextract), and one crate per engine adapter so the adapters do not become a hotspot: `-engine-nvengine`, `-engine-nvrs` (nv-rs releases), `-engine-original` (the original game, optionally with New Vegas RTX).
+**`raul-`**: `raul` (binary), `-cli`, `-mcp` (the tool server), `-job` (the types of the job registry), `-engine` (one trait for every engine), `-modlist`, `-desktop` (the window: `apps/raul-desktop/`, a workspace of its own around the front end `apps/raul-ui/`; every GUI action is a CLI command), `-jobs` (orchestration through `-api` crates), `-setup`, `-bench`, `-update`, `-contract`, `-systest`, `-store-steam` (steamroom, SteamCMD), `-store-gog` (lgogdownloader, innoextract), and one crate per engine adapter so the adapters do not become a hotspot: `-engine-nvengine`, `-engine-nvrs` (nv-rs releases), `-engine-original` (the original game, optionally with New Vegas RTX).
 
 **`nvengine-`**
 
-| Group (folder) | Crates |
+| Group | Crates |
 | --- | --- |
-| engine/app/ | `nvengine` (binary), `nvengine-app` (each crate exports one plugin group; the app lists groups only), `nvengine-testctl` (test-control channel, feature `testctl`) |
-| engine/client/ | `nvengine-assets` (Bevy asset source on `nvdata-vfs`), `-render`, `-render-remix` (Windows), `-sky`, `-ui`, `-audio`, `-video`, `-input`, `-settings` |
-| engine/mods/ | `nvengine-extenders`, `nvengine-codemod` (host), `nvengine-modsdk` (guest SDK, published, GPL-3.0, own semver and MSRV) |
-| engine/net/ | `nvengine-relay`, `nvengine-lobby` (server binaries) |
-| engine/ffi/ | `nvengine-remix-sys`, `nvengine-numos-sys` (feature-gated, outside default members) |
+| app | `nvengine` (binary), `nvengine-app` (each crate exports one plugin group; the app lists groups only), `nvengine-testctl` (test-control channel, feature `testctl`) |
+| client | `nvengine-assets` (Bevy asset source on `nvdata-vfs`), `-render`, `-render-remix` (Windows), `-sky`, `-ui`, `-audio`, `-video`, `-input`, `-settings` |
+| mods | `nvengine-extenders`, `nvengine-codemod` (host), `nvengine-modsdk` (guest SDK, published, GPL-3.0, own semver and MSRV) |
+| net | `nvengine-relay`, `nvengine-lobby` (server binaries) |
+| ffi | `nvengine-remix-sys`, `nvengine-numos-sys` (feature-gated, outside default members) |
 
 There is no engine API crate. Ported pieces meet the engine through `nvsim` host traits, Bevy plugin groups and `nvplay-contract`. An API crate is added when a caller needs one.
 
@@ -383,12 +385,13 @@ There is no engine API crate. Ported pieces meet the engine through `nvsim` host
 
 ### 8.4 Workspaces and lock files
 
-There are two Cargo workspaces in one repository.
+There are three Cargo workspaces in one repository.
 
 | Workspace | Contains | Lock |
 | --- | --- | --- |
-| Root | Every Bevy-free crate: `crates/`, `tools/`, `dev/`, `xtask/` | Cargo.lock |
+| Root | Every Bevy-free crate: `crates/`, `xtask/` | Cargo.lock |
 | engine/ | `nvengine-*`. Path-depends on root crates. | engine/Cargo.lock |
+| apps/raul-desktop/ | The window of Raul. Path-depends on root crates. | apps/raul-desktop/Cargo.lock |
 
 Reason: the format, simulation and manager crates and their CI never compile Bevy. Measured lock sizes show the isolation is real: the old toolbox root lock has 394 packages and its nested GUI lock 795; NVForever has 627 in its root lock and 906 in its engine lock.
 
@@ -661,7 +664,7 @@ Once per machine:
 
 ```
 mbx setup && mbx doctor
-mbx settings set target.evict_first .claude/worktrees
+mbx settings set target.evict_first <the folder of the worktrees, section 12.4>
 mbx settings set scheduler.tests true
 mbx settings set scheduler.reserve_cpus 2        # keep the desktop responsive
 mbx settings set gc.max_total_size 150GiB        # adjust to disk
@@ -671,17 +674,17 @@ Rules for every agent, stated in `AGENTS.md`: always run `mise exec -- cargo …
 
 ### 12.4 Worktrees: `cargo xtask agent`
 
-Worktrees live at `<repo>/.claude/worktrees/<name>/` (gitignored). This is Claude Code's default location, so its cleanup sweep and mbx's `evict_first` both apply. The branch name comes from the claim (section 16): `<type>/<issue>-<slug>`.
+Worktrees live outside the repository, next to the clone: `<parent>/worktrees/<clone>/<name>/` for a clone at `<parent>/<clone>` (changed 2026-12-24; first `.claude/worktrees/` inside the clone). `--worktrees <folder>` names another folder. The branch name comes from the claim (section 16): `<type>/<issue>-<slug>`.
 
 `cargo xtask agent new <name> [--base <ref>]`:
 
-1. `git worktree add .claude/worktrees/<name> -b <branch> <base>`.
+1. `git worktree add <folder of the worktrees>/<name> -b <branch> <base>`.
 2. Copy `.worktreeinclude` entries, so non-Claude agents get the same files, and run `cargo xtask agents sync` in the worktree.
 3. Write `.env.agent` with `CARGO_TERM_PROGRESS_WHEN=never` and, only in fallback mode, `CARGO_BUILD_JOBS` and `NEXTEST_TEST_THREADS` set to cores divided by expected agents.
 4. Run `mise trust`, then `mise exec -- cargo check --workspace` to seed from the store. Print `mbx explain --last` if hits are low.
-5. Print launch lines: `claude --worktree <name>`, or `cd` plus `codex` or `opencode`.
+5. Print launch lines: `cd` into the worktree, then `claude`, `codex` or `opencode`.
 
-Companions: `xtask agent list`, `xtask agent rm <name>` (`git worktree remove`; mbx collects the target), `xtask agent doctor` (`mbx doctor`, `mbx cache stats`). The same logic is registered as the `WorktreeCreate` hook, so `claude --worktree` and `xtask` behave the same.
+Companions: `xtask agent list`, `xtask agent rm <name>` (`git worktree remove`; mbx collects the target), `xtask agent doctor` (`mbx doctor`, `mbx cache stats`). The same logic can be registered as the `WorktreeCreate` hook, which is not done yet; until then `claude --worktree` makes its worktree inside the clone, so use `xtask agent new`.
 
 **Why agents cannot corrupt each other.** Each worktree has its own target and incremental state. The shared store is content-addressed, edited crates are never published, and restores are reflinks or read-only hard links. The remote cache is read-only for agents.
 
@@ -738,7 +741,7 @@ id = "launcher-steam-detect"
 source = "nv-rs"
 upstream_path = "crates/nv-launcher/src/steam.rs"
 upstream_commit = "<commit>"
-home = "crates/play/nvplay-install/src/steam_detect.rs"
+home = "crates/nvplay-install/src/steam_detect.rs"
 kind = "adapted"           # direct | adapted | reimplementation | spec | reference
 scan = "clear"             # the scan result for every upstream file used
 license = "GPL-3.0-or-later AND MIT"
@@ -854,35 +857,44 @@ Artefact classes: `public` (numbers, verdicts), `local` (frames: returned to loc
 
 ## 15. Progress tracking and GitHub Pages
 
-Progress is tracked with **tally**, the owner's own tool (GPL-3.0-only, Rust, about 6.5k lines). loot-rs, rauls-trusty-toolbox, nvmod-rs, lodwright-rs and ttwright-rs already use it in CI. The fork's own progress generator is retired. Alternatives evaluated and rejected: mantra (last release January 2025), OpenFastTrace with cargo-ovft, and trace-doc; none has typed ids, the three-OS rule or the ratchet.
+Progress is counted by **tally**, the owner's own tool (GPL-3.0-only, Rust). It is the crate `crates/tally`, and every command runs as `cargo xtask tally <command>`; tally is no program of its own here (ADR 0056). The fork's own progress generator is retired. Alternatives evaluated and rejected: mantra (last release January 2025), OpenFastTrace with cargo-ovft, and trace-doc; none has typed ids, the three-OS rule or the ratchet.
 
-How tally works:
+How it is counted:
 
-- **Catalogue.** One TOML file per group, `<area>/<group>.toml`, listing items with a status (`missing`, `partial`, `implemented`, `n/a`, `deferred`), references and evidence. One file per group is the registry-per-file remedy: parallel work rarely edits the same file. Ids are never reused; a removed item stays with `retired`.
+- **Catalogue.** One folder per product, `catalogue/<product>/`, with one TOML file per group, `<area>/<group>.toml`. A file lists items with a status (`missing`, `partial`, `implemented`, `n/a`, `deferred`), references and evidence. One file per group is the registry-per-file remedy: parallel work rarely edits the same file. Ids are never reused; a removed item stays with `retired`.
 - **Reference lists.** `ref/*.tsv`, pinned by SHA-256 in `sources.toml`. Copyright rule 6 applies: public sources only.
-- **Typed ids.** `build.rs` generates an ids module. Tests call `covers(&[ids::area::group::ITEM])`. A wrong or removed id does not compile.
-- **Results.** `tally ingest` reads nextest JUnit per OS. An item is *covered* only when a tagged test passed on Linux, Windows and macOS. Skipped, ignored and retried tests never count. Items that need game data are `gated` and shown on their own.
+- **Typed ids.** The testkit of a family generates its ids module (decision 49). Tests call `covers(&[ids::area::group::ITEM])`. A wrong or removed id does not compile.
+- **Results.** `tally ingest` reads nextest JUnit per OS. An item is *covered* only when a tagged test passed on Linux, Windows and macOS. Skipped, ignored and retried tests never count. Items that need game data are `gated`.
 - **Checks.** `tally check --base <rev>` blocks removed ids; `--ratchet <report.json>` blocks falling counts.
-- **Reports.** `tally report --format term|md|json|svg` with stacked bars per area.
+- **Source.** An item names the project its code came from with `ported_from`, an id from `ports/sources.toml` (decision 49).
 
-Changes for the monorepo:
+What a reader sees ([ADR 0057](adr/0057-progress-tracks-capabilities-and-stages.md); the words are in [GLOSSARY.md](../GLOSSARY.md#progress)):
 
-1. **tally moves to `tools/tally`**, keeping its name and its release, so its binaries stay available to other repositories. CI here runs it from the workspace.
-2. **One catalogue per product**: `catalogue/nvdata`, `nvsim`, `engine`, `raul`, `nvmod`, `loot-rs`, `lodwright`, `ttwright`, each selected with `--catalogue`. How typed ids are generated for several catalogues in one workspace is settled during the move.
-3. **A source field per item.** tally already has `origin = "original" | "ours"`. Add a field that names the source project (an id from `ports/sources.toml`), so the site can draw bars per kind of work and per source project (decision 4).
-4. **Publishing changes.** Today loot-rs's `tally-progress.yml` has a bot commit reports to `main`. Here `pages.yml` renders md, json and svg plus a small static index and deploys to GitHub Pages. Nothing is committed. History is the JSON series kept in the Pages artifact or on a `gh-pages` branch.
+- **Four levels**: Track, Capability, Feature set, Feature. The tracks are Raul, Engine and Foundations. Raul's capabilities are jobs of a player, so the features of loot, lodwright, ttwright, nvmod and nvdiag show under those jobs. A table maps catalogue ids to capabilities; no id is renamed for it.
+- **Four stages**, from tally's states:
 
-The Pages site shows:
+| Stage | tally state |
+| --- | --- |
+| Not built | `missing` and `deferred`, the last marked "later"; also when the goal is reached in another way or the feature works only in the old program `raul-legacy` (both with a footnote count) |
+| Built | `implemented` or `partial` |
+| Tested | tagged, or passing on some systems |
+| Proven on Linux, Windows and macOS | covered |
 
-| Group | One bar per | Read from |
-| --- | --- | --- |
-| Features per product | Catalogue area: built, has a test, tested on some OSes, tested on all | tally catalogues and JUnit |
-| Extenders | xNVSE, JIP LN, JohnnyGuitar, ShowOff, kNVSE, MCM and others | Catalogue groups with reference lists from the extenders' public documentation |
-| Per source project | Source (NVForever, nv-rs original code, fnv-coop, NUMOS and so on) | The source field; `ports/ledger/` by kind (direct, adapted, reimplementation, spec, reference) |
-| Imports | Source: commits behind upstream, open Import issues | `ports/sources.toml` pins, issue counts |
-| Game-data test levels | Corpus gates, parity scores, mod lists, golden-frame scores per backend, co-op checklist | Numbers from the lab's `progress_snapshot`, uploaded by the nightly data lane |
+- **The total** is every feature that is needed. `n/a` and retired items leave it. "n of m" counts what is Built or further. A feature that can only be tested with the game stays in the stage it reached, Built or Tested, with a footnote, until a result from the lab lifts it.
+- **One picture answers one question**, has at most two dimensions and shows no ids:
 
-The README links to the site and embeds its SVGs by URL. Raul's GUI can show the same JSON.
+| Page | One bar per |
+| --- | --- |
+| README | Track |
+| Track | Capability |
+| Capability | Feature set, then a table of the features, those not built first |
+
+- **History** is a JSON series of counts per stage, kept with the site and extended on each deploy. The trend picture is drawn from it and is on the site only.
+- **Later, on pages of their own:** progress per source project, commits behind each source, and the lab's numbers (parity scores, corpus gates, mod lists).
+
+**Nothing is committed.** `pages.yml` draws the pictures and pages on `main` and deploys them; no bot pushes and no pull request edits a progress picture. The site is one build of the front end package, GitHub Pages first (ADR 0058), and the README embeds the bars of the tracks by address.
+
+What exists: the catalogues, the typed ids, the checks, the counts per track, capability and stage in tally, the pictures, the history and the static pages (`cargo xtask tally site`), their deployment to GitHub Pages, and the mark for features that only the old program `raul-legacy` has (`reach`). The Engine has no bar in the README yet.
 
 ## 16. Ticketing, claims and communication
 
@@ -985,7 +997,7 @@ Hook logic is tool-agnostic: each script in `.agents/hooks/` reads one JSON even
 | Profile | Where | Can read | Cannot | MCP servers |
 | --- | --- | --- | --- | --- |
 | build | .agents/profiles/ | The monorepo, `specs/` | Tier C sources, the analysis repository, Zword, the upstream cache | GitHub, lab (build) |
-| raul | .agents/profiles/ | The monorepo | Edit `engine/` and `crates/sim/` | GitHub, lab (build) |
+| raul | .agents/profiles/ | The monorepo | Edit `engine/` and `crates/nvsim-*` | GitHub, lab (build) |
 | porter | .agents/profiles/ | The monorepo; *clear* and *review* upstream files | *Excluded* files; tier C | GitHub, lab (porter) |
 | analysis | Private `raul-analysis` repository; used only while an approved analysis request is open (rule 7) | What the approved request names, the game executable on the owner's disk | Push to the public repository; write code | Zword, GitHub (read-only), lab (analysis) |
 
@@ -1110,7 +1122,7 @@ Work in this order. Each numbered step is one pull request against `rauls-toolbo
 2. sccache, rust-cache, nextest archive and partitions, `[profile.ci]`, concurrency groups.
 3. `merge-queue.yml` and `nightly.yml`. Turn on the ruleset: merge queue, squash only, linear history, required checks. If the merge queue is not available for this account, stop and ask.
 4. Lock-diff rule, `deps` label, Renovate (weekly, grouped, with a cooldown), release-please in manifest mode.
-5. Move tally into `tools/tally` with its ledger entry. Create `catalogue/<product>/` for the products that have crates, with reference lists from public sources only. Tag the existing tests with `covers`. Add `tally check --base` to `pr.yml` and JUnit output (`report-skipped = "all"`) per OS.
+5. Move tally into `crates/tally` with its ledger entry. Create `catalogue/<product>/` for the products that have crates, with reference lists from public sources only. Tag the existing tests with `covers`. Add `tally check --base` to `pr.yml` and JUnit output (`report-skipped = "all"`) per OS.
 6. `pages.yml`: `tally ingest` per OS, `tally report` as md, json and svg, a small static index, deploy to GitHub Pages. Keep the JSON history series. Nothing is committed.
 7. Register self-hosted runners with the labels of section 11, restricted to `schedule` and `workflow_dispatch`.
 

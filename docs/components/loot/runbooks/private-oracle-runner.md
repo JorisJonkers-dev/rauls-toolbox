@@ -1,6 +1,11 @@
 <!-- Ported-From: loot-rs@52dfb392bbfcb3f9b8eaa935bf38c47687e2c0b4 docs/runbooks/private-oracle-runner.md -->
 # Runbook: the private runner for the real-data oracle
 
+> This runbook came with the code from the repository `loot-rs`. The public workflow it speaks of,
+> `oracle-trigger.yml`, was not carried into this repository, so the steps that start it do not work here yet.
+> [docs/ci.md](../../../ci.md) says what is missing. "This repository" below is `loot-rs`, and the ADR numbers, the
+> integration design and issue #33 are those of the old repositories.
+
 Owner only. Nothing here can be done by a contributor, a pull request or a bot, and none of it is automated by the
 repositories. Background: ADR-0002 (private data never runs beside untrusted code), `docs/components/loot/ORACLE.md` (the script) and
 section 9 and 11 of the integration design in the umbrella repository. Until every step below is done, the
@@ -34,7 +39,7 @@ workflow can name its label. Do not register it anywhere else.
    `CARGO_BUILD_JOBS` to a small number in the environment file.
 5. **Write the oracle config** at `ORACLE_CONFIG`, mode 0600, outside any git work tree (the script refuses
    otherwise). The format is the docstring of `scripts/loot/oracle/oracle_run.py`. Point `[tools] loot_rs` and
-   `libloot_driver` at the binaries the job builds (`tool/target/release/loot-rs` and
+   `libloot_driver` at the binaries the job builds (`tool/target/release/examples/sort_json` and
    `tool/scripts/loot/oracle/libloot-driver/target/release/libloot-driver` under the runner's work directory), `masterlist`
    at a masterlist you keep there, and each `[dataset.<name>]` at a pinned copy of the load order and files. Use a
    copy or a read-only mount of the data, not the live MO2 instance: the script never writes to it, but a runner has
@@ -78,5 +83,5 @@ nvmod-rs has no real-data oracle to run yet: the checks of integration design se
 the MO2 profile's enabled Mod list and Load order, the Load order equals real LOOT's, the Staging tree has the
 expected path set) have no script on `main`. When one exists it takes the same shape: an `oracle_run`-style script
 with a config outside the repository that prints an L0 line, a second dispatch option in `real-data.yml`, and a
-trigger workflow like `oracle-trigger.yml`. It must run `nvmod import-mo2` on a copy of the MO2 data, never on the
+trigger workflow like `oracle-trigger.yml`. It must run `raul instance import-mo2` on a copy of the MO2 data, never on the
 live instance.

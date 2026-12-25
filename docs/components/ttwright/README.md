@@ -1,6 +1,10 @@
 <!-- Ported-From: ttwright-rs@4316ba5e5df69375bc9e3ea06934f7064f448820 README.md -->
 # ttwright-rs
 
+> This page came with the code from the repository `ttwright-rs`, and its pictures are of that
+> repository. "raul" on it is the old Toolbox. Here the code is in `crates/ttwright-*` ([the crates](../ttwright.md)), and nothing is published yet. The
+> program `ttwright` is gone: `raul ttw` ([its page](../../features/ttw-install.md)) does this now.
+
 **ttwright installs [Tale of Two Wastelands](https://taleoftwowastelands.com/)**, the mod that brings Fallout 3's
 world into Fallout: New Vegas. It builds it from your own copies of both
 games, on Linux, Windows and macOS, and leaves both games untouched.
@@ -29,8 +33,6 @@ mods. Pick your games and the TTW download, check the space it needs, and instal
 You need your own Fallout 3 and Fallout: New Vegas, and the TTW package from
 [mod.pub](https://mod.pub/ttw/133/files) (TTW 3.3 and 3.4 are supported).
 
-<!-- Progress picture: docs/coverage/tally.svg goes here once the feature catalogue reaches this repository. -->
-
 ## How it fits together
 
 <p align="center">
@@ -42,20 +44,14 @@ was rewritten from, [SulfurNitride/TTW_Linux_Installer](https://github.com/Sulfu
 
 ## Get it
 
-**[Download raul](https://github.com/JorisJonkers-dev/rauls-trusty-toolbox/releases/latest)**: ttwright is built in.
-It also works on its own from the command line ([docs/USAGE.md](USAGE.md)).
+The [old Toolbox](https://github.com/JorisJonkers-dev/rauls-trusty-toolbox/releases/latest) has ttwright built in. This
+repository has no release yet. The commands are in [USAGE.md](USAGE.md).
 
 ## Use as a crate
 
-The library crates are on crates.io, released together with one version number:
-
-```sh
-cargo add ttwright-core        # the installer library (ttwright_core::api::install)
-cargo install ttwright-cli     # the `ttwright` program
-```
-
-`ttwright-contract` holds the result and event documents, the error codes and their JSON Schemas. Use one version of
-all of them. The decision and what each package holds: [docs/adr/0001-publish-on-crates-io.md](decisions/0001-publish-on-crates-io.md).
+The crates are members of this workspace and are not on crates.io. `ttwright-api` is the installer library
+(`ttwright_api::api::install`). `ttwright-contract` holds the result and event documents, the error codes and their JSON
+Schemas.
 
 ## Learn more
 
@@ -63,4 +59,4 @@ all of them. The decision and what each package holds: [docs/adr/0001-publish-on
 - [More detail](OVERVIEW.md): where it comes from, why it is its own project, building it.
 
 No game files and no TTW package are in this repository or its releases. Licence: GPL-3.0-only ([LICENSE](../../../crates/ttwright-core/LICENSE)).
-Report problems here, not upstream ([FORK.md](../../../crates/ttwright-core/ORIGIN.md)).
+Report problems here, not upstream ([ORIGIN.md](../../../crates/ttwright-core/ORIGIN.md)).

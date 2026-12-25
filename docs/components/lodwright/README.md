@@ -1,6 +1,10 @@
 <!-- Ported-From: lodwright-rs@683044e217d8567779cf0bde7bb0c8a86f0a6468 README.md -->
 # lodwright-rs
 
+> This page came with the code from the repository `lodwright-rs`, and its pictures are of that repository.
+> "raul" on it is the old Toolbox. Here the code is in `crates/lodwright-*` ([the crates](../lodwright.md)), and nothing is published yet.
+> The program `lodwright` is gone: `raul lod` ([its page](../../features/lod-generation.md)) does this now.
+
 **lodwright builds the distant view of Fallout: New Vegas for your own mods**: the land, water, buildings and trees
 you see far away. Without it, mods change the world up close while the horizon still shows the old, unmodded one.
 
@@ -37,11 +41,8 @@ you see far away. Without it, mods change the world up close while the horizon s
 
 ## What it covers
 
-<p align="center">
-  <em>Picture, not carried into this repository: Feature catalogue: items, tagged, passing and covered per area</em>
-</p>
-
-Every promise lodwright makes is listed in a catalogue, and the chart shows how many of them a passing test on Linux, Windows and macOS proves.
+Every promise lodwright makes is listed in the catalogue `catalogue/lodwright/`, with its state. The tests name the
+promises they prove.
 
 ## How it fits together
 
@@ -54,22 +55,16 @@ tested on its own: its output is compared, piece by piece, with the game's own f
 
 ## Get it
 
-**[Download raul](https://github.com/JorisJonkers-dev/rauls-trusty-toolbox/releases/latest)**: lodwright is built
-in; open the LOD page (the far view) and press Generate. lodwright also runs on its own from the command line
-([docs/USAGE.md](USAGE.md)).
+The [old Toolbox](https://github.com/JorisJonkers-dev/rauls-trusty-toolbox/releases/latest) has lodwright built in: open
+its LOD page (the far view) and press Generate. This repository has no release yet. Its commands are on the page
+[LOD generation](../../features/lod-generation.md).
 
 ## Use as a crate
 
-The library crates are on crates.io, released together with one version number:
-
-```sh
-cargo add lodwright-api        # LOD generation called in process, with progress, cancel and copyable errors
-cargo install lodwright-cli    # the `lodwright` program
-```
-
-`lodwright-api` is the entry point; `lodwright-contract` holds the plan, result and event documents and their schemas,
-and `lodwright-core`, `-assets`, `-dds`, `-nif`, `-gen` and `-plugin-meta` are what the API is built from. Use one
-version of all of them. The decision and what each package holds: [docs/adr/0002-publish-on-crates-io.md](decisions/0002-publish-on-crates-io.md).
+The crates are members of this workspace and are not on crates.io. `lodwright-api` is the entry point: LOD generation
+called in process, with progress, cancel and copyable errors. `lodwright-contract` holds the request, plan, result and
+event documents and their schemas. `lodwright-core` and `lodwright-gen` are what the API is built from, on top of the
+readers and writers in the data family (`nvdata-bsa`, `nvdata-vfs`, `nvdata-esm`, `nvdata-nif`, `nvdata-dds`).
 
 ## Learn more
 
@@ -77,4 +72,4 @@ version of all of them. The decision and what each package holds: [docs/adr/0002
 - [More detail](OVERVIEW.md): recent work, the clean-room rule, and where to read next.
 - [What is still open](gap-list.md) and [speed measurements](performance.md).
 
-Licence: GPL-3.0-only, with two files translated from xEdit kept under MPL-2.0 ([docs/LICENSING.md](LICENSING.md)).
+Licence: GPL-3.0-only, with two files translated from xEdit kept under MPL-2.0 ([LICENSING.md](LICENSING.md)).

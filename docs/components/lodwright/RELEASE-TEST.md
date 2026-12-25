@@ -1,6 +1,10 @@
 <!-- Ported-From: lodwright-rs@683044e217d8567779cf0bde7bb0c8a86f0a6468 docs/RELEASE-TEST.md -->
 # Release test
 
+> **How the old repository did it.** This is the release test of `lodwright-rs`, which released on its own. Here nothing is
+> released yet, and lodwright will not have releases of its own. The program `lodwright` is gone too, so the
+> commands below are the old ones. `raul lod generate` and `raul lod verify` do what steps 1 and 2 ask.
+
 A release of lodwright is cut only after this test passes on a real machine. The release pull request
 (release-please, `chore(main): release X.Y.Z`) stays open until then. The results go into that pull request and into
 the release test ticket as numbers and verdicts only: no game data, no screenshots, no file contents and no paths of

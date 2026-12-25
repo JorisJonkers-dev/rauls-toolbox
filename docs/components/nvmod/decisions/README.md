@@ -1,15 +1,13 @@
 <!-- Ported-From: nvmod-rs@141f52e5ab966e10cbb69be7448505de7f4777b0 docs/decisions/README.md -->
 # Decisions
 
-Each new decision is ONE NEW FILE: `docs/decisions/<YYYY-MM-DD>-<slug>.md`. There is no running number, so two pull
-requests that each record a decision never touch the same file and never conflict.
+These are the decisions of the repository `nvmod-rs`, one file each, named by date, with the oldest ones together in
+[DECISIONS-before-monorepo.md](DECISIONS-before-monorepo.md). They are history: do not change them. A new decision is a
+numbered record in [docs/adr/](../../../adr/) that names the one it changes.
 
-`docs/components/nvmod/decisions/DECISIONS-before-monorepo.md` is frozen history. Never edit it again: `python3 scripts/repo_guards.py decisions` (part of
-`task guards`) fails when it grows.
+## How to read them
 
-## File format
-
-The same fields a row of the old table had:
+Each file has the same fields:
 
 ```markdown
 # <short title> (<issue or PR>)
@@ -20,5 +18,4 @@ The same fields a row of the old table had:
 - **Revisit:** when or on what evidence this should be looked at again, or `no`.
 ```
 
-Use the date the decision was made and a short lowercase slug (`2026-11-21-overwrite-sync-copies.md`). Longer
-decisions may add sections under the fields. Amending an earlier decision is a new file that names the one it changes.
+The date in the name is the day of the decision. A longer decision has sections under the fields.

@@ -10,7 +10,7 @@ happened without opening the files. Nothing is sent anywhere.
 Built: showing the last run, one run or all of them, the filter, the time limit, the counts, and following a log while
 programs write it. Not built yet: the log window.
 
-Today the `raul` and `nvmod` commands write logs. The engine will write them too when it is linked to the log
+The commands of `raul` write logs, and so do Raul's window and the engine (`nvengine`), in the same form and folder
 ([logging](../design/logging.md)).
 
 ## How to use it
@@ -23,6 +23,7 @@ raul logs --run all --since 2h --count-by mod --count-by msg    # what happens m
 raul logs --run 20261223T1401 --limit 1000         # one run, by the start of its id
 raul logs --filter 'tick in 88000..88200' --json   # for other programs
 raul logs --follow --filter 'level >= warn'        # go on while a program runs, until Ctrl+C
+raul logs --filter 'tool = "the game"'             # what the game printed
 raul doctor --log-level debug                      # show the log of this command while it runs
 ```
 
@@ -59,7 +60,10 @@ raul doctor --log-level debug                      # show the log of this comman
   filter or another option cannot be read.
 
 - `raul` puts the name of the command in the log and never its values. `raul logs`, `raul schema` and `--help` write no
-  log, so looking at the last run does not become the last run. A program that `raul` starts writes into the same run.
+  log, so looking at the last run does not become the last run. A program that `raul` starts and that writes a log, such as
+  `nvengine`, writes into the same run.
+- The lines that the game prints while `raul play` waits for it are in the log of that run, with `output` as the part of the
+  program. What the programs of `raul run` and `raul tools run` print is shown and not kept.
 - `--log-level` works on every `raul` command and says what also goes to standard error: `off`, `error`, `warn` (the
   default), `info`, `debug` or `trace`. The variable `NVMOD_LOG` says the same when the option is not there. `debug` and
   `trace` put more into the file too.

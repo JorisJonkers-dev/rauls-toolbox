@@ -21,16 +21,17 @@ Which version each licence was read from is the default branch at the time of re
 
 * **LOOT, libloot**: the rule semantics, read from the public metadata and condition-language
   documentation (`docs/metadata/` in libloot, published at https://loot-api.readthedocs.io), and, for the
-  sorter (`crates/loot-core/src/sort.rs`, `src/sort/`), the source of libloot's `src/sorting/` ported to Rust with its unit
+  sorter (`crates/loot-core/src/sort.rs` and the folder `sort/` beside it), the source of libloot's `src/sorting/` ported to Rust with its unit
   tests. This repository is GPL-3.0, libloot GPL-3.0-or-later, so that is allowed with attribution and the
-  licence kept; `NOTICE.md` says what was ported.
-* **esplugin, libloadorder**: nothing. The plugin header reader is `crates/nvdata-esm/src/header.rs`, which comes from
-  fnvorder (MIT OR Apache-2.0), see `NOTICE.md`.
-* **loot-condition-interpreter** (6.0.0): a dependency, but only behind the cargo feature
-  `executable-versions`, for `version()` and `product_version()` on executables and DLLs (PE version resources
-  and LOOT's version comparison). The default build does not contain it. The crate is MIT; its dependency
+  licence kept; [NOTICE.md](../../../notices/loot-rs/NOTICE.md) says what was ported.
+* **esplugin, libloadorder**: no code is copied (esplugin is linked through the interpreter, see below). The plugin
+  header reader is `crates/nvdata-esm/src/header.rs`, which comes from
+  fnvorder (MIT OR Apache-2.0), see the same file.
+* **loot-condition-interpreter** (6.0.0): a dependency behind the cargo feature
+  `executable-versions`, which is on by default, for `version()` and `product_version()` on executables and DLLs (PE version resources
+  and LOOT's version comparison). `--no-default-features` leaves it out. The crate is MIT; its dependency
   `esplugin` is GPL-3.0 (see above), which `deny.toml` allows because this project is GPL-3.0. The other
-  functions are still evaluated by `src/condition.rs`.
+  functions are evaluated by `crates/loot-core/src/condition.rs`.
 * **Masterlist data**: nothing is copied into this repository. The tool reads a masterlist from a path
   the user gives. Tests use small YAML written inside the tests. CC0 would permit copying, but the
   masterlist is large, changes daily and may carry third-party text, so it stays out of the tree.

@@ -18,7 +18,7 @@ Role: builder.
 ## Steps
 
 1. Read section 3 of [docs/extension-points.md](../../../docs/extension-points.md).
-2. Find the crate from section 8.3 of `docs/PLAN.md`. Create it only if this change brings its first caller: `engine/<group>/nvengine-<name>/` with `Cargo.toml`, `README.md` and `src/lib.rs` that starts with `#![forbid(unsafe_code)]`.
+2. Find the crate from section 8.3 of `docs/PLAN.md`. Create it only if this change brings its first caller: `engine/crates/nvengine-<name>/` with `Cargo.toml`, `README.md` and `src/lib.rs` that starts with `#![forbid(unsafe_code)]`.
 3. Write the test first: an `App` with only this crate's plugin group, one `update`, then assert on the crate's resources.
 4. Write the plugin. State goes in resources and components the crate owns.
 5. Export exactly one `PluginGroup` from the crate and add every plugin of the crate to it.

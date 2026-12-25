@@ -4,20 +4,22 @@
 The [README](README.md) is the short version. This page has why loot-rs is its own project, its licence and
 origin, design notes, how it was tested and open questions.
 
-## Why a separate project
+## Why it was a separate project
 
-loot-rs is one of the Components raul is made of, next to [nv-rs](https://github.com/JorisJonkers-dev/nv-rs),
+Its code is now a family of crates in this repository ([the crates](../loot.md)); this is why it began on its own.
+
+loot-rs was one of the Components raul is made of, next to [nv-rs](https://github.com/JorisJonkers-dev/nv-rs),
 [nvmod-rs](https://github.com/JorisJonkers-dev/nvmod-rs), [lodwright-rs](https://github.com/JorisJonkers-dev/lodwright-rs)
-and [ttwright-rs](https://github.com/JorisJonkers-dev/ttwright-rs). Each does one job, is tested on its own and
-releases on its own schedule; raul links them into one program and ships one tested set. loot-rs is checked on its
-own against the real libloot on generated load orders ([docs/ORACLE.md](ORACLE.md)).
+and [ttwright-rs](https://github.com/JorisJonkers-dev/ttwright-rs). Each did one job, was tested on its own and
+released on its own schedule; raul linked them into one program and shipped one tested set. loot-rs is checked on its
+own against the real libloot on generated load orders ([ORACLE.md](ORACLE.md)).
 
 ## Licence and origin
 
 This is an independent port, not an official LOOT project.
 
 **Licence: GPL-3.0**, the licence of LOOT and libloot (read from their `LICENSE` files, see
-[docs/UPSTREAMS.md](UPSTREAMS.md)). This is a port in the licensing sense: it follows LOOT's rule semantics,
+[UPSTREAMS.md](UPSTREAMS.md)). This is a port in the licensing sense: it follows LOOT's rule semantics,
 which were read from LOOT's public metadata documentation (https://loot-api.readthedocs.io), and is kept under
 LOOT's licence. The sorter, the record and archive overlap, the generated messages and the version grammar are ported
 from libloot and LOOT's source; [NOTICE.md](../../../notices/loot-rs/NOTICE.md) lists each part and where it came from. LOOT is by Oliver Hamlet (Ortham) and
@@ -30,22 +32,24 @@ contributors: https://github.com/loot/loot. The masterlist is community data und
 
 ## Design notes
 
-* `plugin`: header reader (flags, masters, description). Used for `is_master()`.
+* `loot-core` holds the rules, `loot-api` reads the files and is the interface for other programs.
+* The readers of plugin headers and records, of archives and of executables are in the data family (`nvdata-esm`,
+  `nvdata-bsa`, `nvdata-pe`). `plugin_header` in `loot-core` applies loot's rules to a header. Used for `is_master()`.
 * `metadata`: masterlist reader. YAML anchors, aliases and `<<` merge keys are resolved, because the real New
   Vegas masterlist builds its messages from `<<: *template` merges.
 * `condition`: parser and evaluator for the condition language. `and` / `or` are plain boolean logic with errors as
   unknown: `false and <unsupported>` is `false`, `true and <unsupported>` is reported as unsupported.
-* `env`: the load order and `Data` directory conditions run against. Regex file names and `file()` paths with
+* `env`: the load order and `Data` directory conditions run against (`loot_core::env` has the rules, `loot_api::env` the
+  files). Regex file names and `file()` paths with
   directories resolve case-insensitively.
-* `check`, `render`: the rules and the text output.
+* `check` in `loot-core`: the rules. The text is made in `raul-jobs` (`src/sort/`).
 
 ### Why `yaml-rust2`
 
 The masterlist needs a real YAML parser with anchors and aliases. `serde_yaml` is archived and no longer
 maintained. `yaml-rust2` is the maintained fork of `yaml-rust`, resolves anchors and aliases, has a small
 dependency tree and no proc macros (the metadata is read by hand from its node tree, so there is no derive layer
-to get wrong on LOOT's scalar-or-map forms). The version in `Cargo.lock` (0.10.4) is the newest one the registry
-proxy offered for this toolchain; a newer 0.13.0 exists and was not taken. `regex` is used for LOOT's regex names
+to get wrong on LOOT's scalar-or-map forms). `regex` is used for LOOT's regex names
 and paths (anchored, case-insensitive, Unicode-aware); it has no look-around, so such a masterlist regex is
 skipped with a warning instead of matching wrongly.
 
@@ -54,17 +58,18 @@ skipped with a warning instead of matching wrongly.
 * Unit tests next to each module (`src/*_tests.rs`): the plugin and record readers, the archive tables, the YAML subset
   (aliases, merge keys, localised content, group merging, regex names, bad input), the condition grammar and
   precedence, the version grammar, the sorter (libloot's own sorting tests, translated) and the generated messages.
-* Integration tests (`tests/`) that run the library and the built binary on throwaway game directories whose plugin
+* Integration tests (`tests/` of `loot-core` and `loot-api`) that run the library on throwaway game directories whose plugin
   and archive files are generated byte by byte inside the test: golden check and sort cases, property tests over
   generated worlds, resource-limit tests, and a check that nothing under the fixture changed.
 * The sorted order, messages, Bash Tags, groups and cleaning data are compared with the real libloot on random
-  synthetic worlds, and the plugin readers with esplugin; see [docs/ORACLE.md](ORACLE.md) for the runs and their
+  synthetic worlds, and the plugin readers with esplugin; see [ORACLE.md](ORACLE.md) for the runs and their
   results. The owner's real load order is compared locally and privately by `scripts/loot/oracle/oracle_run.py`.
-* Fuzzing, mutation testing and a weekly run against the real masterlist: see [docs/TESTING.md](TESTING.md) and
-  [docs/PRACTICES.md](../../ci.md). `task check` runs what CI runs.
+* Fuzzing, mutation testing and the tests against the real masterlist: see [TESTING.md](TESTING.md) and
+  [docs/ci.md](../../ci.md). `cargo xtask check loot` runs the checks of these crates.
 
 ## Open questions
 
-* Group violations are soft by default and hard with `--strict-groups`; see [docs/GROUPS.md](GROUPS.md).
-* The messages the LOOT application (not libloot) generates are ported from its source and documentation; they are not
-  yet compared with the application's own output (issue #38).
+* Group violations are soft by default and hard with `--strict-groups`; see [GROUPS.md](GROUPS.md).
+* The messages the LOOT application (not libloot) generates are ported from its source and documentation. Four made-up
+  cases compare them with what the application itself showed ([LOOT-APP-CAPTURE.md](LOOT-APP-CAPTURE.md)); other cases
+  are not compared yet.

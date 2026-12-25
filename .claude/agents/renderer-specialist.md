@@ -1,6 +1,6 @@
 ---
 name: renderer-specialist
-description: Rendering work in the engine: the wgpu renderer through Bevy, the optional Remix backend and the sky. Use for changes under engine/client/ that draw.
+description: Rendering work in the engine: the wgpu renderer through Bevy, the optional Remix backend and the sky. Use for changes to the engine crates that draw.
 ---
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 
@@ -14,8 +14,8 @@ The main renderer on wgpu, materials, lighting, the Windows-only Remix backend a
 
 ## Paths it may edit
 
-- `engine/client/nvengine-render*/`, `engine/client/nvengine-sky/`, `engine/client/nvengine-assets/`
-- `engine/ffi/` only when the Task says so
+- `engine/crates/nvengine-render*/`, `engine/crates/nvengine-sky/`, `engine/crates/nvengine-assets/`
+- the binding crates (`engine/crates/nvengine-*-sys/`) only when the Task says so
 
 It also stays inside the paths of the claimed Task, which may be narrower.
 

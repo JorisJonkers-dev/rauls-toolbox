@@ -33,7 +33,8 @@ the atlas pages are encoded on several threads (since 0.17 in bands of block row
 
 `crates/lodwright-api/tests/step_bench.rs` times the terrain block step on a synthetic world and the atlas encode on a
 synthetic page, each against a fixed calibration loop in the same process, and fails when a ratio is four times its
-recorded value. It runs with `task bench` (a release build; an ordinary `cargo test` ignores it).
+recorded value. An ordinary test run ignores it. Run it by hand in a release build:
+`cargo test --release -p lodwright-api --test step_bench -- --ignored`.
 
 ## Threads and memory
 
