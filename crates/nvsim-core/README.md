@@ -19,7 +19,7 @@ Role: `domain`. No file, no clock, no process. The design is in [docs/design/eng
 | `command` | `CommandEnvelope` with its `CommandSource`; `Inbox`, which takes every command once and gives one `CommandBatch` per tick in one fixed order; `Gate`, which every command passes; and one `Answer` for each: applied, with the tick and the form it made, refused with the reason, or dropped over the limit of the gate |
 | `permission` | `Permission`: a capability and a level, written `world.write`. A command says with `Guarded` which one it needs. `Grants` says what each source has, and is the `Gate` of a game: a source without an entry may do nothing |
 | `event` | `EventLog`: one list for all domains with a number that never repeats. Every reader keeps its own position. `Origin` says who caused an event, and `began_with` follows the causes back to the first |
-| `project` | `Projection`: a kind of row made from one store. A reader holds a `Subscription` and gets a `ProjectionDelta`: everything at first, and then only what was added, changed or removed |
+| `project` | `Projection`: a kind of row that belongs to one store, and what may stand beside it. A reader holds a `Subscription` and gets a `ProjectionDelta`: everything at first, and then only what was added, changed or removed |
 | `world` | `SimWorld`: the state, the event log and the systems. It can be read from outside and changed only by a step. `Apply` is what the crate that joins the domains implements to apply its commands |
 | `sim_loop` | `SimLoop`: a world, its `Inbox` and its `TickClock`. It is the only caller of the step and of a repair |
 | `clock` | `TickClock`: turns wall time into a whole number of ticks and a fraction for drawing between two |
@@ -109,6 +109,16 @@ A form that a waiting command names is not checked, neither when it is saved nor
 ## Readers
 
 A reader outside the simulation never holds a reference into it. `SimWorld::subscribe` gives the first delivery at once, with a row for every form. `SimWorld::project` then gives what changed since the reader was last told. A row is made from the value in one store and from the forms, only for a form that changed, and only for a kind that somebody asked for. The marks of the store say what changed, so nobody keeps a second list, and the reader keeps its own place.
+
+**A row belongs to one store**, its `Projection::STORE`. A form that has a value there has a row, and no other form has one. When the value goes, so does the row. A kind can name more stores in `BESIDE`, and then writes `row_beside`, which sees them:
+
+- **They are for what is said of the same form in another store**, such as whether it is switched off, when a domain keeps that apart from the value that every form has. A mark in one of them makes the row of that form again, once, however many of its stores changed.
+- **They make no row and take none away.** A value beside a form without a row is told to nobody until that form has one.
+- **They are not for the value of another form.** The row would be old as soon as that one changes, because only the marks of the form itself count. Whoever decides for several forms writes the value of each of them.
+- **A store that is not named is not asked.** Nothing checks that, and a row that holds something of one is old without a sign.
+- **Not a way to join domains.** Two domains have two kinds of row, and the reader puts them side by side by their ids.
+
+A kind that names none costs what it did before there was `BESIDE`.
 
 Every delivery names its tick and its position in the event log. A reader that starts with a full delivery reads events from that position, so it misses none and sees none twice. A reader that was not told for longer than the world remembers gets a full delivery again, and so does a reader that hands its `Subscription` to another world, such as the one that a load made. A reader of the event log gets `Expired` in the same cases. Both then start from the present state.
 

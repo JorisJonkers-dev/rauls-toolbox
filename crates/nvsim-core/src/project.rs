@@ -9,8 +9,9 @@ use nvdata_resolve::FormId;
 
 use crate::event::EventSeq;
 use crate::form::Forms;
-use crate::ids::Tick;
+use crate::ids::{StoreId, Tick};
 use crate::store::{Seen, StoreKey};
+use crate::stores::Stores;
 use crate::world::SimWorld;
 
 /// A kind of row that a reader can subscribe to: which store it is made from, and how.
@@ -22,12 +23,24 @@ pub trait Projection: 'static {
     type Value: 'static;
     /// What the reader gets for one form.
     type Row;
-    /// The store that the rows are made from. Its marks say which rows are made again.
+    /// The store that the rows belong to: there is a row for every form that has a value here, and for no other. Its marks
+    /// say which rows are made again.
     const STORE: StoreKey<Self::Value>;
+    /// The stores beside it, whose marks make a row again too. They say more about a form that has a value in
+    /// [`Projection::STORE`]: a value of one that has none there makes no row. Most kinds have none.
+    const BESIDE: &'static [StoreId] = &[];
 
     /// The row of one form. `forms` gives what the plugins say about it, such as its base object. A row is made again
-    /// when the value changes, and for no other reason, so it holds nothing of another store.
+    /// when the value changes, or when one beside it does, and for no other reason.
     fn row(id: FormId, value: &Self::Value, forms: Forms<'_>) -> Self::Row;
+
+    /// The row of one form, with what the stores beside the own one say about it. This is what a reader gets. A kind that
+    /// names stores in [`Projection::BESIDE`] writes it, and asks `stores` for those and for no other: what it takes from
+    /// another one is old as soon as that one changes. It asks each for the value of this form and of no other form, for
+    /// the same reason.
+    fn row_beside(id: FormId, value: &Self::Value, stores: &Stores) -> Self::Row {
+        Self::row(id, value, stores.forms())
+    }
 }
 
 /// The place of one reader: up to which tick of which world it was told. The reader keeps it and hands it in with
@@ -71,7 +84,8 @@ impl<C, E> SimWorld<C, E> {
     ///
     /// # Panics
     ///
-    /// Panics like [`Stores::get`](crate::Stores::get) when the world has no store for this kind.
+    /// Panics like [`Stores::get`](crate::Stores::get) when the world has no store for this kind, also when it is one
+    /// beside its own.
     #[must_use]
     pub fn subscribe<P: Projection>(&self) -> (Subscription<P>, ProjectionDelta<P::Row>) {
         let subscription = Subscription {
@@ -107,14 +121,53 @@ impl<C, E> SimWorld<C, E> {
             changed: Vec::new(),
             removed: Vec::new(),
         };
-        let store = self.stores().get(P::STORE);
-        let forms = self.stores().forms();
+        let stores = self.stores();
+        let store = stores.get(P::STORE);
+        let beside = Self::beside::<P>(stores, since);
+        // Who has to be told everything by one of the stores is told everything by all of them.
+        let since = since.filter(|_| beside.is_some());
         delta.full = store.visit_since(since, |id, seen| match seen {
-            Seen::Added(value) => delta.added.push((id, P::row(id, value, forms))),
-            Seen::Changed(value) => delta.changed.push((id, P::row(id, value, forms))),
+            Seen::Added(value) => delta.added.push((id, P::row_beside(id, value, stores))),
+            Seen::Changed(value) => delta.changed.push((id, P::row_beside(id, value, stores))),
             Seen::Removed => delta.removed.push(id),
         });
+        let beside = beside.filter(|beside| !delta.full && !beside.is_empty());
+        let Some(beside) = beside else { return delta };
+        let of_own_store = delta.changed.len();
+        for id in beside {
+            let is_told = |rows: &[(FormId, P::Row)]| rows.binary_search_by_key(&id, |row| row.0);
+            let is_told =
+                is_told(&delta.added).is_ok() || is_told(&delta.changed[..of_own_store]).is_ok();
+            // What the own store says nothing of has the value that it had, so the reader has a row of it.
+            if let Some(value) = store.get(id).filter(|_| !is_told) {
+                delta.changed.push((id, P::row_beside(id, value, stores)));
+            }
+        }
+        delta.changed.sort_by_key(|(id, _)| *id);
         delta
+    }
+
+    /// The forms with a mark since then in a store beside the own one of this kind, each once and in the order of the ids.
+    /// Nothing when one of the stores forgot what changed since then, or nobody was told before.
+    fn beside<P: Projection>(stores: &Stores, since: Option<Tick>) -> Option<Vec<FormId>> {
+        let changes = P::BESIDE.iter();
+        // Every store is asked before anything else, so the first reader of all is told of one that is missing.
+        let changes: Vec<_> = changes
+            .map(|store| stores.changed_since(*store, since))
+            .collect();
+        let mut ids = Vec::new();
+        for changes in changes {
+            let changes = changes?;
+            if changes.full {
+                return None;
+            }
+            ids.extend(changes.added);
+            ids.extend(changes.changed);
+            ids.extend(changes.removed);
+        }
+        ids.sort_unstable();
+        ids.dedup();
+        Some(ids)
     }
 }
 
@@ -370,6 +423,345 @@ mod tests {
                 }
                 prop_assert_eq!(delta.events, world.events().end());
                 read = delta.events;
+            }
+        }
+    }
+
+    /// The tests of rows that are made from a store and from another one beside it.
+    mod beside {
+        use super::*;
+        use crate::change::Change;
+        use crate::command::{CommandEnvelope, Gate, Refusal};
+        use crate::schedule::Schedule;
+
+        /// What is written on a form, beside its count.
+        const NOTES: StoreKey<u8> = StoreKey::new("test.notes");
+        /// Another store beside it.
+        const COLOURS: StoreKey<u8> = StoreKey::new("test.colours");
+        /// A store that no row is made from.
+        const OTHERS: StoreKey<u8> = StoreKey::new("test.others");
+
+        /// A value for a form in one of the stores, or none any more.
+        #[derive(Debug, Clone, Copy)]
+        enum Write {
+            Count(u32, Option<u64>),
+            /// In the store with this name.
+            Beside(&'static str, u32, Option<u8>),
+        }
+
+        impl Write {
+            fn apply(self, change: &mut Change<'_, ()>) {
+                match self {
+                    Self::Count(local, value) => put(change, COUNTS, local, value),
+                    Self::Beside(store, local, value) => {
+                        put(change, StoreKey::new(store), local, value);
+                    }
+                }
+            }
+        }
+
+        fn put<T: 'static>(
+            change: &mut Change<'_, ()>,
+            store: StoreKey<T>,
+            local: u32,
+            value: Option<T>,
+        ) {
+            let mut store = change.write(store);
+            match value {
+                Some(value) => store.insert(form(local), value),
+                None => store.remove(form(local)),
+            };
+        }
+
+        struct Open;
+
+        impl Gate<Write> for Open {
+            fn check(&self, _: &CommandEnvelope<Write>) -> Result<(), Refusal> {
+                Ok(())
+            }
+        }
+
+        type Noted = SimWorld<Write, ()>;
+
+        /// A world that remembers 4 ticks, in which the forms 1 to 3 have the count 10.
+        fn noted() -> Noted {
+            let mut stores = crate::testing::stores(3);
+            for store in [NOTES, COLOURS, OTHERS] {
+                stores.add(store).unwrap();
+            }
+            let apply = |write: &Write, change: &mut Change<'_, ()>| {
+                write.apply(change);
+                Ok(None)
+            };
+            SimWorld::new(stores, Schedule::new([]).unwrap(), apply, Open, 4).unwrap()
+        }
+
+        /// Makes the next tick from these writes.
+        fn tick(world: &mut Noted, writes: &[Write]) {
+            let tick = world.tick().next();
+            let mut inbox = Inbox::new(tick);
+            for (at, write) in (1..).zip(writes) {
+                let (source, seq) = (CommandSource::Input, tick.0 * 100 + at);
+                let command = *write;
+                let envelope = CommandEnvelope {
+                    source,
+                    seq,
+                    tick,
+                    command,
+                };
+                inbox.take_in(envelope).unwrap();
+            }
+            world.step(inbox.next_batch(&[]));
+        }
+
+        /// The count of a form, and what stands beside it.
+        type Row = (u64, Option<u8>, Option<u8>);
+
+        static ROWS_MADE: AtomicUsize = AtomicUsize::new(0);
+
+        struct WithNotes;
+
+        impl Projection for WithNotes {
+            type Value = u64;
+            type Row = Row;
+            const STORE: StoreKey<u64> = COUNTS;
+            const BESIDE: &'static [StoreId] = &[NOTES.id(), COLOURS.id()];
+
+            fn row(_: FormId, count: &u64, _: Forms<'_>) -> Row {
+                (*count, None, None)
+            }
+
+            fn row_beside(id: FormId, count: &u64, stores: &Stores) -> Row {
+                let beside = |store| stores.get(store).get(id).copied();
+                (*count, beside(NOTES), beside(COLOURS))
+            }
+        }
+
+        /// The same, and counts its rows. Only one test uses it.
+        struct CountedNotes;
+
+        impl Projection for CountedNotes {
+            type Value = u64;
+            type Row = Row;
+            const STORE: StoreKey<u64> = COUNTS;
+            const BESIDE: &'static [StoreId] = WithNotes::BESIDE;
+
+            fn row(id: FormId, count: &u64, forms: Forms<'_>) -> Row {
+                WithNotes::row(id, count, forms)
+            }
+
+            fn row_beside(id: FormId, count: &u64, stores: &Stores) -> Row {
+                ROWS_MADE.fetch_add(1, Ordering::Relaxed);
+                WithNotes::row_beside(id, count, stores)
+            }
+        }
+
+        fn note(local: u32, note: impl Into<Option<u8>>) -> Write {
+            Write::Beside(NOTES.id().0, local, note.into())
+        }
+
+        fn colour(local: u32, colour: impl Into<Option<u8>>) -> Write {
+            Write::Beside(COLOURS.id().0, local, colour.into())
+        }
+
+        fn count(local: u32, count: impl Into<Option<u64>>) -> Write {
+            Write::Count(local, count.into())
+        }
+
+        #[test]
+        fn a_row_is_made_again_once_when_both_its_stores_change_in_one_tick() {
+            let mut world = noted();
+            let (mut reader, first) = world.subscribe::<CountedNotes>();
+            assert_eq!(first.added.len(), 3);
+            assert_eq!(ROWS_MADE.swap(0, Ordering::Relaxed), 3);
+            tick(
+                &mut world,
+                &[count(2, 5), note(2, 7), colour(2, 8), note(2, 9)],
+            );
+            let next = world.project(&mut reader);
+            assert_eq!(next.changed, [(form(2), (5, Some(9), Some(8)))]);
+            assert!(!next.full && next.added.is_empty() && next.removed.is_empty());
+            assert_eq!(ROWS_MADE.swap(0, Ordering::Relaxed), 1);
+            // Also when a mark is in one of the stores beside it alone, and in more than one tick.
+            tick(&mut world, &[note(1, 1)]);
+            tick(&mut world, &[note(1, None), colour(1, 2)]);
+            let next = world.project(&mut reader);
+            assert_eq!(next.changed, [(form(1), (10, None, Some(2)))]);
+            assert_eq!(ROWS_MADE.load(Ordering::Relaxed), 1);
+        }
+
+        #[test]
+        fn the_rows_stay_in_the_order_of_the_ids() {
+            let mut world = noted();
+            let (mut reader, _) = world.subscribe::<WithNotes>();
+            let writes = [
+                colour(3, 3),
+                count(9, 1),
+                count(2, 5),
+                note(1, 1),
+                count(8, 1),
+                note(9, 4),
+            ];
+            tick(&mut world, &writes);
+            let next = world.project(&mut reader);
+            let ten = |note, colour| (10, note, colour);
+            let changed = [
+                (form(1), ten(Some(1), None)),
+                (form(2), (5, None, None)),
+                (form(3), ten(None, Some(3))),
+            ];
+            assert_eq!(next.changed, changed);
+            assert_eq!(
+                next.added,
+                [(form(8), (1, None, None)), (form(9), (1, Some(4), None))]
+            );
+        }
+
+        #[test]
+        fn what_only_a_store_beside_it_has_makes_no_row() {
+            let mut world = noted();
+            tick(&mut world, &[note(7, 1)]);
+            let (mut reader, first) = world.subscribe::<WithNotes>();
+            assert_eq!(first.added.len(), 3);
+            tick(&mut world, &[note(7, 2), colour(6, 1), note(7, None)]);
+            let nothing = world.project(&mut reader);
+            assert!(nothing.added.is_empty() && nothing.changed.is_empty());
+            assert!(nothing.removed.is_empty() && !nothing.full);
+            // It is there as soon as its own store has it, with what was beside it all the time.
+            tick(&mut world, &[count(6, 4)]);
+            let next = world.project(&mut reader);
+            assert_eq!(next.added, [(form(6), (4, None, Some(1)))]);
+        }
+
+        #[test]
+        fn a_form_that_goes_away_is_told_once_whatever_stands_beside_it() {
+            let mut world = noted();
+            let (mut reader, _) = world.subscribe::<WithNotes>();
+            tick(
+                &mut world,
+                &[count(1, None), note(1, 1), note(2, 1), count(2, None)],
+            );
+            let next = world.project(&mut reader);
+            assert_eq!(next.removed, [form(1), form(2)]);
+            assert!(next.added.is_empty() && next.changed.is_empty());
+            // A mark on what is gone already is none of the reader's.
+            tick(&mut world, &[note(1, None)]);
+            let next = world.project(&mut reader);
+            assert!(next.removed.is_empty() && next.changed.is_empty());
+        }
+
+        #[test]
+        fn a_reader_that_goes_on_in_another_world_gets_what_stands_beside_its_rows() {
+            let mut before = noted();
+            tick(&mut before, &[note(1, 1)]);
+            let (mut reader, _) = before.subscribe::<WithNotes>();
+            // As a load makes it: another world at the same tick, with another state.
+            let mut after = noted();
+            tick(&mut after, &[note(2, 2), count(1, None)]);
+            let first = after.project(&mut reader);
+            assert!(first.full && first.changed.is_empty());
+            let ten = |note| (10, note, None);
+            assert_eq!(first.added, [(form(2), ten(Some(2))), (form(3), ten(None))]);
+            tick(&mut after, &[note(2, None)]);
+            let next = after.project(&mut reader);
+            assert_eq!(
+                (next.full, next.changed),
+                (false, vec![(form(2), ten(None))])
+            );
+        }
+
+        static BARE_ROWS_MADE: AtomicUsize = AtomicUsize::new(0);
+
+        /// A kind that names no store beside its own. Only one test uses it.
+        struct Bare;
+
+        impl Projection for Bare {
+            type Value = u64;
+            type Row = u64;
+            const STORE: StoreKey<u64> = COUNTS;
+
+            fn row(_: FormId, count: &u64, _: Forms<'_>) -> u64 {
+                BARE_ROWS_MADE.fetch_add(1, Ordering::Relaxed);
+                *count
+            }
+        }
+
+        #[test]
+        fn a_kind_that_names_no_store_beside_its_own_is_told_of_no_other_and_makes_no_row_for_it() {
+            let mut world = noted();
+            let (mut reader, _) = world.subscribe::<Bare>();
+            BARE_ROWS_MADE.store(0, Ordering::Relaxed);
+            let others = Write::Beside(OTHERS.id().0, 1, Some(1));
+            tick(&mut world, &[note(1, 1), colour(2, 1), others]);
+            let next = world.project(&mut reader);
+            assert!(next.changed.is_empty() && next.added.is_empty());
+            // Not even a list is made for the stores beside it.
+            assert_eq!(
+                Noted::beside::<Bare>(world.stores(), Some(Tick(0)))
+                    .unwrap()
+                    .capacity(),
+                0
+            );
+            assert_eq!(BARE_ROWS_MADE.load(Ordering::Relaxed), 0);
+            // One that names others is not told of a store that it does not name.
+            let (mut reader, _) = world.subscribe::<WithNotes>();
+            tick(&mut world, &[others]);
+            assert_eq!(world.project(&mut reader).changed, []);
+        }
+
+        #[test]
+        #[should_panic(expected = "no store was added under `test.notes`")]
+        fn a_store_beside_it_that_the_world_does_not_have_is_a_fault() {
+            // Also before there is a row for which it would be asked.
+            let _ = world(0).subscribe::<WithNotes>();
+        }
+
+        fn writes() -> impl Strategy<Value = Write> {
+            let (value, local) = (|| prop::option::of(0_u8..3), 1_u32..6);
+            prop_oneof![
+                (local.clone(), value())
+                    .prop_map(|(local, count)| Write::Count(local, count.map(u64::from))),
+                (local.clone(), value()).prop_map(|(local, value)| note(local, value)),
+                (local, value()).prop_map(|(local, value)| colour(local, value)),
+            ]
+        }
+
+        proptest! {
+            /// A reader that adds up what it is told has the rows that a new reader gets, whichever store changed.
+            #[test]
+            fn the_deltas_added_up_equal_a_first_delivery(
+                ticks in prop::collection::vec(
+                    (prop::collection::vec(writes(), 0..5), prop::bool::weighted(0.5)),
+                    0..30,
+                ),
+            ) {
+                let mut world = noted();
+                let (mut reader, first) = world.subscribe::<WithNotes>();
+                let mut copy: BTreeMap<FormId, Row> = first.added.into_iter().collect();
+                for (writes, look) in ticks {
+                    tick(&mut world, &writes);
+                    if !look {
+                        continue;
+                    }
+                    let delta = world.project(&mut reader);
+                    if delta.full {
+                        copy.clear();
+                    }
+                    for rows in [&delta.added, &delta.changed] {
+                        prop_assert!(rows.windows(2).all(|two| two[0].0 < two[1].0));
+                    }
+                    for id in &delta.removed {
+                        prop_assert!(copy.remove(id).is_some());
+                    }
+                    for (id, row) in delta.added {
+                        prop_assert!(copy.insert(id, row).is_none());
+                    }
+                    for (id, row) in delta.changed {
+                        prop_assert!(copy.insert(id, row).is_some());
+                    }
+                    let (_, state) = world.subscribe::<WithNotes>();
+                    prop_assert_eq!(&copy, &state.added.into_iter().collect());
+                }
             }
         }
     }
