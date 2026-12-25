@@ -247,6 +247,7 @@ mod tests {
     use nvbase_jobs::{Part, ProgressSink};
     use proptest::prelude::*;
     use raul_job::{Entry, JobSpec, Verdict, cli_arguments};
+    use raul_testkit::{covers, ids};
     use serde_json::json;
 
     use super::*;
@@ -688,6 +689,10 @@ mod tests {
 
     #[test]
     fn schema_prints_every_job_and_the_run_events_or_one_job() {
+        covers(&[
+            ids::cli::schema::EVERY_COMMAND,
+            ids::cli::schema::ONE_COMMAND,
+        ]);
         let registry = real();
         let (code, out, err) = go(&["schema"], &registry);
         assert_eq!((code, err.as_str()), (0, ""));
