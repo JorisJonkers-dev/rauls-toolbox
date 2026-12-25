@@ -11,7 +11,7 @@ Role: `adapter`. The design is in [engine-extension.md](../../../docs/design/eng
 | `MirrorPlugin` | Runs one `Mirror`. The crate of the mirror has it in its plugin group. |
 | `Writes` | Says that a mirror writes components of one type |
 | `MirrorWriter` | Writes entities for one mirror, and only the components that it `Writes`. Anything else does not compile. |
-| `MirrorIndices` | Resource: the entity of every form that is shown |
+| `MirrorIndices` | Resource: the entity of every form that is shown, but for the mirrors that say with `IN_INDEX` that theirs are not in it |
 | `RowHistory` | Resource: the row of every form after the last tick and after the one before it, and for the rest of the frame the last row of a form that went away in it |
 
 ## What happens in a frame
@@ -33,4 +33,11 @@ A full delivery, as after a load, removes every entity of the mirror and makes n
 3. Name the mirrors whose entities yours looks up in `PARENTS`.
 4. Add `MirrorPlugin` of your type to the plugin group of your crate.
 
-A form has one entity, so two mirrors cannot show the same form. That, two mirrors with one name and mirrors that are parents of each other in a circle are faults in the code: the engine stops in the first frame that has them and names them.
+### A second mirror for the same forms
+
+A form has one entity in `MirrorIndices`: that of the mirror which shows that the form exists. A mirror that shows something else about forms that another one shows already sets `IN_INDEX` to `false`. Its entities then stand beside those of the other mirror, with components of their own, and nobody finds them by their form: `MirrorIndices` gives this mirror too the entity of the other one.
+
+- **A second mirror is right** when the rows come from another store and only some of the forms have one. The people among all references are such a case: a body is a reference with a place and an object like any other, and only a person looks somewhere and jumps.
+- **The row of the first mirror gets a field instead** when every form of it has the value, or when the value says how the thing itself is drawn, such as its size or its turn. Two entities that both say where one thing stands would be wrong.
+
+Two mirrors in the index that show the same form are a fault. That, two mirrors with one name and mirrors that are parents of each other in a circle are faults in the code: the engine stops in the first frame that has them and names them.

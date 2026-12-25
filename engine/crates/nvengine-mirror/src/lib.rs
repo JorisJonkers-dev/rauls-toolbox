@@ -60,6 +60,14 @@ pub trait Mirror: Sized + Send + Sync + 'static {
     /// The mirrors whose entities have to be there before one of this mirror is added, and that
     /// lose theirs after it. One that is not in the app is ignored.
     const PARENTS: &'static [MirrorId] = &[];
+    /// Whether its entities are those that [`MirrorIndices`] gives for their forms. A form has one entity there, that of
+    /// the mirror which shows that the form exists.
+    ///
+    /// A mirror says no when it shows something else about forms that another mirror shows already: its entities stand
+    /// beside those, and nobody finds them by their form. That is right when the rows are of another store and only some
+    /// of the forms have one, such as the people among all references. When every form of the other mirror has the value,
+    /// or the value says how the thing itself is drawn, the row of that mirror gets one more field instead.
+    const IN_INDEX: bool = true;
 
     /// Makes the entity of a form that is new.
     fn spawn(
@@ -98,7 +106,8 @@ pub trait Mirror: Sized + Send + Sync + 'static {
     }
 }
 
-/// The entity of every form that is shown, for all mirrors together. A form has one entity.
+/// The entity of every form that is shown, for all mirrors together that are [in it](Mirror::IN_INDEX). A form has one
+/// entity here.
 #[derive(Resource, Debug, Default)]
 // state: mirror
 pub struct MirrorIndices {
