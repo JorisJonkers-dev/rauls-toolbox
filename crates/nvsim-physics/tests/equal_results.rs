@@ -12,28 +12,33 @@ use nvdata_testkit::rng::Rng;
 use parry3d::bounding_volume::Aabb;
 use parry3d::math::{Pose, Rotation, Vector};
 use parry3d::partitioning::{Bvh, BvhBuildStrategy};
+use parry3d::query::details::closest_points_segment_segment;
 use parry3d::query::{
     ClosestPoints, Ray, ShapeCastOptions, cast_shapes, closest_points, contact, distance,
     intersection_test,
 };
-use parry3d::shape::{Capsule, ConvexPolyhedron, Cuboid, Segment, Shape, TriMesh, Triangle};
+use parry3d::shape::{
+    Capsule, ConvexPolyhedron, Cuboid, FeatureId, Segment, Shape, TriMesh, Triangle,
+};
 
 /// How many questions are asked.
 const QUESTIONS: usize = 10_000;
 
 /// The hash of all answers.
-const ALL: &str = "6094e325c8d41a455d4e123216ae081e5a2ef8de3a517b269cade49ca7f47e8c";
+const ALL: &str = "aa7799bcaead9450b17d400b4d8a4f027ad6d9e6e22aa625080541d5c0fa640e";
 
 /// Every kind of question, with the first digits of the hash of its answers. They are there for the machine that
 /// differs: it says in which kind.
-const KINDS: [(Kind, &str); 7] = [
-    (Kind::Line, "77a281c0"),
-    (Kind::MovingPerson, "f00d7e02"),
-    (Kind::MovingMiddle, "6827739f"),
-    (Kind::Distance, "467f336e"),
-    (Kind::ClosestPoints, "2feb41ed"),
-    (Kind::Contact, "44145bc8"),
-    (Kind::Tree, "6455f465"),
+const KINDS: [(Kind, &str); 9] = [
+    (Kind::Line, "b8a15b18"),
+    (Kind::MovingPerson, "954caeb2"),
+    (Kind::MovingMiddle, "73269029"),
+    (Kind::Distance, "bd58c993"),
+    (Kind::ClosestPoints, "24f65e76"),
+    (Kind::Contact, "389e1c3e"),
+    (Kind::Tree, "c9df2824"),
+    (Kind::Rest, "0a9d4bec"),
+    (Kind::Corner, "a5c36285"),
 ];
 
 #[derive(Debug, Clone, Copy)]
@@ -52,7 +57,17 @@ enum Kind {
     Contact,
     /// What a tree of boxes finds.
     Tree,
+    /// Everything that is asked for a person who stands still or goes one tick, and who touches a thing exactly.
+    Rest,
+    /// The same for one who touches a floor and a wall.
+    Corner,
 }
+
+/// A person: this wide around his middle, this far from there to the middle of the ball at each end, and kept this far
+/// from everything.
+const RADIUS: f32 = 18.0;
+const HALF: f32 = 46.0;
+const SKIN: f32 = 0.125;
 
 /// When this fails on one system only, the library gives other answers there, and no two machines of different systems
 /// can play together. When it fails everywhere, the library or its features changed: every session, save and replay then
@@ -78,6 +93,14 @@ fn ten_thousand_questions_have_one_hash_on_every_system() {
         writeln!(told, "{kind:?}: {same} answers, {hash}; {some} hits, {none} misses, {odd} with something that is no number").unwrap();
     }
     assert_eq!(Sha256::of(&all).to_hex(), ALL, "\n{told}");
+}
+
+/// The switch for equal results is on. Without it the maths uses the vector instructions of the processor, and a rotation
+/// then lies on a border of 16 bytes for them. The hash alone does not tell: without the switch it is the same on a plain
+/// processor, and other than that on one for which the program may also multiply and add in one step.
+#[test]
+fn the_switch_for_equal_results_is_on() {
+    assert_eq!(align_of::<Rotation>(), align_of::<f32>());
 }
 
 /// The answers to one kind of question.
@@ -115,8 +138,20 @@ impl Answers {
         self.bytes.push(0);
     }
 
-    fn word(&mut self, word: u32) {
-        self.bytes.extend_from_slice(&word.to_le_bytes());
+    /// Which part of a shape it was.
+    fn part(&mut self, feature: FeatureId, piece: u32) {
+        let (kind, number) = match feature {
+            FeatureId::Vertex(number) => (0, number),
+            FeatureId::Edge(number) => (1, number),
+            FeatureId::Face(number) => (2, number),
+            FeatureId::Unknown => (3, 0),
+        };
+        self.words([kind, number, piece]);
+    }
+
+    fn words(&mut self, words: impl IntoIterator<Item = u32>) {
+        let bytes = words.into_iter().flat_map(u32::to_le_bytes);
+        self.bytes.extend(bytes);
     }
 }
 
@@ -262,11 +297,11 @@ impl Asker {
     fn ask(&mut self, kind: Kind, number: usize, answers: &mut Answers) {
         let solid = self.solid(number);
         // A person: 128 high and 36 wide. Around the middle, so that the numbers stay small.
-        let (radius, half) = (18.0, 46.0);
-        let person = Capsule::new(Vector::Z * -half, Vector::Z * half, radius);
-        let middle = Segment::new(Vector::Z * -half, Vector::Z * half);
+        let person = Capsule::new(Vector::Z * -HALF, Vector::Z * HALF, RADIUS);
+        let middle = Segment::new(Vector::Z * -HALF, Vector::Z * HALF);
         // Where its middle is when it touches the spot, seen along the way out there.
-        let reach = solid.out * radius + Vector::Z * if solid.out.z < 0.0 { -half } else { half };
+        let end = Vector::Z * if solid.out.z < 0.0 { -HALF } else { HALF };
+        let reach = solid.out * RADIUS + end;
         let touching = solid.spot + reach;
         let away = self.direction();
         let along = solid.out.cross(away).normalize_or(away);
@@ -291,50 +326,38 @@ impl Asker {
                 let line = Ray::new(from - reach, way);
                 match shape.cast_ray_and_get_normal(pose, &line, 1.0, number.is_multiple_of(2)) {
                     Some(hit) => {
+                        answers.part(hit.feature, hit.subshape);
                         answers.hit(&[hit.time_of_impact], &[hit.normal]);
                     }
                     None => answers.miss(),
                 }
             }
-            Kind::MovingPerson | Kind::MovingMiddle => {
-                let (moving, keep): (&dyn Shape, f32) = match kind {
-                    Kind::MovingPerson => (&person, 0.0),
-                    _ => (&middle, radius),
-                };
-                let options = ShapeCastOptions {
-                    max_time_of_impact: 1.0,
-                    target_distance: keep,
-                    stop_at_penetration: !number.is_multiple_of(3),
-                    compute_impact_geometry_on_penetration: true,
-                };
-                match cast_shapes(&at, way, moving, pose, Vector::ZERO, shape, options).unwrap() {
-                    Some(hit) => {
-                        answers.word(hit.status as u32);
-                        answers.word(hit.subshape2);
-                        answers.hit(&[hit.time_of_impact], &[hit.witness2, hit.normal2]);
-                    }
-                    None => answers.miss(),
-                }
+            Kind::MovingPerson => {
+                let stop = !number.is_multiple_of(3);
+                answers.cast(&person, 0.0, (from, way), &solid, stop);
+            }
+            Kind::MovingMiddle => {
+                let stop = !number.is_multiple_of(3);
+                answers.cast(&middle, RADIUS, (from, way), &solid, stop);
             }
             Kind::Distance => {
                 let found = distance(&at, &person, pose, shape).unwrap();
-                answers.word(u32::from(
-                    intersection_test(&at, &person, pose, shape)
-                        .unwrap()
-                        .intersecting,
-                ));
+                let touch = intersection_test(&at, &person, pose, shape).unwrap();
+                // Which parts touch means nothing when none does.
+                answers.words(if touch.intersecting {
+                    [touch.subshape1, touch.subshape2]
+                } else {
+                    [u32::MAX; 2]
+                });
+                answers.words([found.subshape1, found.subshape2]);
                 answers.hit(&[found.distance], &[]);
             }
-            Kind::ClosestPoints => match closest_points(&at, &middle, pose, shape, 64.0).unwrap() {
-                ClosestPoints::WithinMargin(one, other) => {
-                    answers.hit(&[], &[one, other]);
-                }
-                ClosestPoints::Intersecting => answers.hit(&[], &[]),
-                ClosestPoints::Disjoint => answers.miss(),
-            },
+            Kind::ClosestPoints => answers.nearest(&middle, from, &solid),
             Kind::Contact => match contact(&at, &person, pose, shape, 2.0).unwrap() {
                 Some(found) => {
-                    answers.hit(&[found.dist], &[found.point2, found.normal2]);
+                    answers.words([found.subshape1, found.subshape2]);
+                    let points = [found.point1, found.point2, found.normal1, found.normal2];
+                    answers.hit(&[found.dist], &points);
                 }
                 None => answers.miss(),
             },
@@ -344,11 +367,142 @@ impl Asker {
                     .collect();
                 let tree = Bvh::from_leaves(BvhBuildStrategy::Binned, &boxes);
                 let asked = Aabb::from_half_extents(self.vector(256.0), self.vector(64.0).abs());
-                for found in tree.intersect_aabb(&asked) {
-                    answers.word(found);
-                }
+                answers.words(tree.intersect_aabb(&asked));
                 let around = shape.compute_aabb(pose);
                 answers.hit(&[], &[around.mins, around.maxs]);
+            }
+            Kind::Rest => {
+                let rests = solid.spot + solid.out * (RADIUS + SKIN) + end;
+                let ways = [
+                    along,
+                    -along,
+                    solid.out,
+                    -solid.out,
+                    -Vector::Z,
+                    Vector::ZERO,
+                ];
+                answers.tick(rests, ways[number % 6], &[solid]);
+            }
+            Kind::Corner => self.corner(number, answers),
+        }
+    }
+
+    /// A floor and a wall, turned about the upright axis or not, and a person who touches both.
+    fn corner(&mut self, number: usize, answers: &mut Answers) {
+        let turn = match self.vector(1.0).with_x(0.0).with_y(0.0) {
+            half if number.is_multiple_of(2) => {
+                let length = (half.z * half.z + 1.0).sqrt();
+                Rotation::from_xyzw(0.0, 0.0, half.z / length, 1.0 / length)
+            }
+            _ => Rotation::IDENTITY,
+        };
+        let scene = Pose::from_parts(self.place(), turn);
+        let solid = |half: Vector, middle: Vector| Solid {
+            shape: Box::new(Cuboid::new(half)),
+            pose: Pose::from_parts(scene.transform_point(middle), turn),
+            spot: middle,
+            out: Vector::ZERO,
+        };
+        // The corner between them is the Y axis of the scene.
+        let block = solid(Vector::new(128.0, 128.0, 8.0), Vector::Z * -8.0);
+        let wall = solid(Vector::new(2.0, 128.0, 64.0), Vector::new(-2.0, 0.0, 64.0));
+        let along = self.number(140.0);
+        let piece = |corners: [[f32; 2]; 3]| {
+            let corners = corners.map(|[x, y]| scene.transform_point(Vector::new(x, y, 0.0)));
+            let [a, b, c] = corners;
+            Solid {
+                shape: Box::new(Triangle::new(a, b, c)),
+                pose: Pose::IDENTITY,
+                spot: a,
+                out: Vector::Z,
+            }
+        };
+        let solids = if number.is_multiple_of(3) {
+            vec![block, wall]
+        } else {
+            // The floor is of ground, and the person can be over the edge between its two triangles.
+            let [near, far] = [-128.0, 128.0];
+            let south = piece([[near, near], [far, near], [far, far]]);
+            let north = piece([[near, near], [far, far], [near, far]]);
+            vec![south, north, wall]
+        };
+        let kept = RADIUS + SKIN;
+        let from = scene.transform_point(Vector::new(kept, along, kept + HALF));
+        let (x, y, z) = (Vector::X, Vector::Y, Vector::Z);
+        let ways = [y, -y, x, -x, z, -z, y - x, -x - z, y - x - z, Vector::ZERO];
+        let way = scene.transform_vector(ways[number % 10]);
+        answers.tick(from, way.normalize_or_zero(), &solids);
+    }
+}
+
+/// The questions that are asked in more than one place.
+impl Answers {
+    /// What a shape meets first on its way, when it is to keep some distance.
+    fn cast(
+        &mut self,
+        moving: &dyn Shape,
+        keep: f32,
+        (from, way): (Vector, Vector),
+        solid: &Solid,
+        stop: bool,
+    ) {
+        let options = ShapeCastOptions {
+            max_time_of_impact: 1.0,
+            target_distance: keep,
+            stop_at_penetration: stop,
+            compute_impact_geometry_on_penetration: true,
+        };
+        let Solid { shape, pose, .. } = solid;
+        let at = Pose::from_translation(from);
+        match cast_shapes(&at, way, moving, pose, Vector::ZERO, &**shape, options).unwrap() {
+            Some(hit) => {
+                self.words([hit.status as u32, hit.subshape1, hit.subshape2]);
+                let points = [hit.witness1, hit.witness2, hit.normal1, hit.normal2];
+                self.hit(&[hit.time_of_impact], &points);
+            }
+            None => self.miss(),
+        }
+    }
+
+    /// Where the line in the middle of a person is nearest to a thing.
+    fn nearest(&mut self, middle: &Segment, from: Vector, solid: &Solid) {
+        let Solid { shape, pose, .. } = solid;
+        let at = Pose::from_translation(from);
+        match closest_points(&at, middle, pose, &**shape, 64.0).unwrap() {
+            ClosestPoints::WithinMargin(one, other) => self.hit(&[], &[one, other]),
+            ClosestPoints::Intersecting => self.hit(&[], &[]),
+            ClosestPoints::Disjoint => self.miss(),
+        }
+    }
+
+    /// What is asked for a person in one tick, before his way and after it. The way has a length of 1 or none.
+    fn tick(&mut self, from: Vector, way: Vector, solids: &[Solid]) {
+        // The way of a person in one tick, and the little one of a fall that has just begun.
+        const WAYS: [f32; 2] = [350.0 / 60.0, 686.7 / 3600.0];
+        let person = Capsule::new(Vector::Z * -HALF, Vector::Z * HALF, RADIUS);
+        let middle = Segment::new(Vector::Z * -HALF, Vector::Z * HALF);
+        for solid in solids {
+            for length in WAYS {
+                let way = (from, way * length);
+                self.cast(&person, SKIN, way, solid, true);
+                self.cast(&middle, RADIUS + SKIN, way, solid, false);
+            }
+            for place in [from, from + way * WAYS[0]] {
+                self.nearest(&middle, place, solid);
+                // The points of a thing that are nearest to the ends of the line, and to the line on each edge.
+                for end in [middle.a, middle.b].map(|end| end + place) {
+                    let (found, part) = solid.shape.project_point_and_get_feature(&solid.pose, end);
+                    self.part(part, u32::from(found.is_inside));
+                    self.hit(&[], &[found.point]);
+                }
+                let edges = solid.shape.as_triangle().map(Triangle::edges);
+                for edge in edges.iter().flatten() {
+                    let at = Pose::from_translation(-place) * solid.pose;
+                    match closest_points_segment_segment(&at, &middle, edge, f32::MAX) {
+                        ClosestPoints::WithinMargin(one, other) => self.hit(&[], &[one, other]),
+                        ClosestPoints::Disjoint | ClosestPoints::Intersecting => self.miss(),
+                    }
+                }
             }
         }
     }
