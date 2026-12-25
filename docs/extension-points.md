@@ -129,8 +129,9 @@ has three implementations and no more:
 - a **recording fake** that keeps what was asked, for tests;
 - **one bridge** to the real thing.
 
-The traits of today are `Log`, `Ui` and `Sound`. The bridges of `Ui` and `Sound` write an event into
-the event log, which the engine reads like any other. The other words of `needs` get their trait
+The traits of today are `Log`, `Ui`, `Sound` and `World`. The bridges of `Ui` and `Sound` write an event
+into the event log, which the engine reads like any other. The bridge of `World` is in `nvsim-game` and
+calls the functions of `nvsim-world`. The other words of `needs` get their trait
 with the first body that needs it
 ([Capability traits](design/engine-extension.md#capability-traits-d11)).
 

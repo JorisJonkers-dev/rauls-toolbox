@@ -5,7 +5,7 @@
 //! - [`forms`] are the scripts, the globals and what has a script, as the plugins say it.
 //! - [`stores`] hold what the variables and the globals hold now. [`ScriptSection`] keeps that in a save, and [`rows`]
 //!   show it to readers.
-//! - [`vm`] runs one script over a host.
+//! - [`vm`] runs one script over a host, and [`GameMode`] runs all of them in every tick.
 //!
 //! The table binds script function rows to their bodies:
 //!
@@ -29,6 +29,7 @@ mod around;
 mod body;
 pub mod capabilities;
 mod event;
+mod game_mode;
 mod section;
 mod table;
 #[cfg(test)]
@@ -42,12 +43,27 @@ pub use around::{Around, script_of};
 pub use body::{Body, BodyCtx, Recording};
 pub use commands::ScriptCommand;
 pub use event::ScriptEvent;
+pub use game_mode::{GameMode, STEPS_OF_A_TICK};
 pub use section::ScriptSection;
 pub use table::{BindProblem, CallError, FunctionTable};
 pub use value::Value;
 
 /// The permission to change what scripts keep, `script.write`.
 pub const WRITE: Permission = Permission::new("script", Level::Write);
+
+/// The table of a game: every row that is built in, with the bodies of this crate. The domains and the engine add theirs.
+///
+/// # Panics
+///
+/// Panics when a file of the catalogue does not read. That is a fault in the code, and the tests of `nvdata-script` find
+/// it.
+#[must_use]
+pub fn built_in() -> FunctionTable {
+    let rows = nvdata_script::Catalogue::builtin().expect("the catalogue that is built in reads");
+    let mut table = FunctionTable::new(rows, &capabilities::WITH_A_TRAIT);
+    functions::register(&mut table);
+    table
+}
 
 /// The bodies that live in this crate: one module per file of `src/functions/`.
 pub mod functions {

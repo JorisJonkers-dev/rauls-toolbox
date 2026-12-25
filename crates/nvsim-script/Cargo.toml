@@ -25,7 +25,12 @@ nvbase-discover = { path = "../nvbase-discover" }
 
 [dev-dependencies]
 nvdata-testkit = { path = "../nvdata-testkit" }
+nvsim-game = { path = "../nvsim-game" }
 nvsim-testkit = { path = "../nvsim-testkit" }
+
+[[bench]]
+name = "tick"
+harness = false
 
 [lints]
 workspace = true

@@ -7,12 +7,14 @@ use std::collections::BTreeSet;
 use nvdata_resolve::{FormKey, LocalId};
 use nvsim_core::{DomainSection, FormKinds, SimSystem, Start, Stores};
 use nvsim_save::{SaveError, SaveFile, SectionId, SessionKeys};
+use nvsim_script::FunctionTable;
 
 use crate::Event;
 
 /// What the domains bring to a simulation. The file of each adds its own with a function `register`.
-#[derive(Default)]
 pub struct Parts {
+    /// The functions that scripts can call. It has those of the scripts themselves already.
+    pub functions: FunctionTable,
     /// The kinds of form.
     pub kinds: FormKinds,
     /// For every domain the function that adds its stores.
@@ -26,7 +28,13 @@ pub struct Parts {
 impl Parts {
     /// The parts of every domain.
     pub fn of_every_domain() -> Self {
-        let mut parts = Self::default();
+        let mut parts = Self {
+            functions: nvsim_script::built_in(),
+            kinds: FormKinds::default(),
+            stores: Vec::new(),
+            systems: Vec::new(),
+            sections: Vec::new(),
+        };
         crate::domains::register(&mut parts);
         parts
     }

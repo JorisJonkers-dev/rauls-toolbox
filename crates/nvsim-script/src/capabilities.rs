@@ -10,15 +10,22 @@
 mod log;
 mod sound;
 mod ui;
+mod world;
 
 use nvdata_script::Capability;
 
 pub use log::{Log, NullLog, RecordingLog};
 pub use sound::{EventSound, NullSound, RecordingSound, Sound, SoundPlayed};
 pub use ui::{EventUi, MessageShown, NullUi, RecordingUi, Ui};
+pub use world::{NullWorld, RecordingWorld, World};
 
 /// Every capability that has a trait here. A program that hands its bodies the bridges offers all of them.
-pub const WITH_A_TRAIT: [Capability; 3] = [Capability::Log, Capability::Ui, Capability::Sound];
+pub const WITH_A_TRAIT: [Capability; 4] = [
+    Capability::Log,
+    Capability::Ui,
+    Capability::Sound,
+    Capability::World,
+];
 
 #[cfg(test)]
 mod tests {
@@ -117,7 +124,7 @@ mod tests {
         assert_eq!(
             format!("{ctx:?}"),
             format!(
-                "BodyCtx {{ origin: Script({:?}), has: [Log, Ui, Sound], .. }}",
+                "BodyCtx {{ origin: Script({:?}), has: [Log, Ui, Sound, World], .. }}",
                 id(7)
             )
         );

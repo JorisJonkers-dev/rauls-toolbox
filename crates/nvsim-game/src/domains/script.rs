@@ -4,27 +4,55 @@
 
 pub use nvsim_script::{ScriptCommand as Command, ScriptEvent as Event};
 
+use std::cell::RefCell;
+
 use nvdata_resolve::FormId;
-use nvsim_core::{DomainSection as _, Forms};
+use nvsim_core::{Change, DomainSection as _, Forms};
 use nvsim_save::SaveSection as _;
+use nvsim_script::capabilities::World;
 use nvsim_script::stores::globals::take_constants_back;
-use nvsim_script::{Around, ScriptSection};
+use nvsim_script::{Around, CallError, ScriptSection};
 use nvsim_world::forms::reference::ReferenceForm;
+use nvsim_world::stores::positions::{POSITIONS, move_reference};
 
 use crate::Parts;
 use crate::parts::Kept;
 
 /// The world, for the scripts of its references.
-struct World;
+pub struct References;
 
-impl Around for World {
+impl Around for References {
+    type Event = crate::Event;
+
     fn base(forms: Forms<'_>, reference: FormId) -> Option<FormId> {
         forms.get::<ReferenceForm>(reference).map(|form| form.base)
+    }
+
+    fn references(forms: Forms<'_>) -> impl Iterator<Item = FormId> {
+        forms.ids_of::<ReferenceForm>()
+    }
+
+    fn is_placed(change: &Change<'_, crate::Event>, reference: FormId) -> bool {
+        change.read(POSITIONS).get(reference).is_some()
+    }
+
+    fn world(script: &RefCell<Change<'_, crate::Event>>) -> impl World {
+        Bridge(script)
+    }
+}
+
+/// Lets a script change the world with the functions of the commands.
+struct Bridge<'s, 'a>(&'s RefCell<Change<'a, crate::Event>>);
+
+impl World for Bridge<'_, '_> {
+    fn move_to(&mut self, reference: FormId, xyz: [f32; 3]) -> Result<(), CallError> {
+        let moved = move_reference(&mut self.0.borrow_mut(), reference, xyz);
+        moved.map_err(|refusal| CallError::Failed(refusal.to_string()))
     }
 }
 
 /// What a save keeps of the scripts of this world.
-type Section = ScriptSection<World>;
+type Section = ScriptSection<References>;
 
 /// Hands the parts of this domain over. The build calls it.
 pub fn register(parts: &mut Parts) {

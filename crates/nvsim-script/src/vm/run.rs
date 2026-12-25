@@ -24,7 +24,7 @@ pub struct Limits {
 impl Limits {
     /// The limits of a game.
     pub const DEFAULT: Self = Self {
-        steps: 100_000,
+        steps: 50_000,
         depth: 256,
     };
 }

@@ -2,6 +2,7 @@
 
 //! What the tests of this crate share: a game that starts from generated plugins, with a made-up world of references.
 
+use std::cell::RefCell;
 use std::sync::Arc;
 
 use nvdata_resolve::FormId;
@@ -12,6 +13,7 @@ use nvsim_core::{
 use nvsim_save::SessionKeys;
 use nvsim_testkit::{Plugin, Plugins, schema};
 
+use crate::capabilities::{NullWorld, World};
 use crate::{Around, ScriptEvent};
 
 /// A reference, of which the scripts know the object only.
@@ -37,8 +39,23 @@ impl HashState for Place {
 pub struct Places;
 
 impl Around for Places {
+    type Event = ScriptEvent;
+
     fn base(forms: Forms<'_>, reference: FormId) -> Option<FormId> {
         forms.get::<Place>(reference).map(|place| place.0)
+    }
+
+    fn references(forms: Forms<'_>) -> impl Iterator<Item = FormId> {
+        forms.ids_of::<Place>()
+    }
+
+    /// Those with an even id are.
+    fn is_placed(_: &Change<'_, ScriptEvent>, reference: FormId) -> bool {
+        reference.local().get().is_multiple_of(2)
+    }
+
+    fn world(_: &RefCell<Change<'_, ScriptEvent>>) -> impl World {
+        NullWorld
     }
 }
 

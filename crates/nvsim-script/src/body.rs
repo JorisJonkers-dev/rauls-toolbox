@@ -8,7 +8,9 @@ use nvdata_resolve::FormId;
 use nvdata_script::Capability;
 use nvsim_core::Origin;
 
-use crate::capabilities::{Log, RecordingLog, RecordingSound, RecordingUi, Sound, Ui};
+use crate::capabilities::{
+    Log, RecordingLog, RecordingSound, RecordingUi, RecordingWorld, Sound, Ui, World,
+};
 use crate::{CallError, Value};
 
 /// The Rust function behind a row.
@@ -26,6 +28,7 @@ pub struct BodyCtx<'a> {
     reference: Option<FormId>,
     ui: Option<&'a mut dyn Ui>,
     sound: Option<&'a mut dyn Sound>,
+    world: Option<&'a mut dyn World>,
 }
 
 impl fmt::Debug for BodyCtx<'_> {
@@ -49,6 +52,7 @@ impl<'a> BodyCtx<'a> {
             reference: None,
             ui: None,
             sound: None,
+            world: None,
         }
     }
 
@@ -73,6 +77,13 @@ impl<'a> BodyCtx<'a> {
         self
     }
 
+    /// The same with changes of the world.
+    #[must_use]
+    pub fn with_world(mut self, world: &'a mut dyn World) -> Self {
+        self.world = Some(world);
+        self
+    }
+
     /// Whether the context holds this capability.
     #[must_use]
     pub const fn has(&self, capability: Capability) -> bool {
@@ -80,10 +91,10 @@ impl<'a> BodyCtx<'a> {
             Capability::Log => true,
             Capability::Ui => self.ui.is_some(),
             Capability::Sound => self.sound.is_some(),
+            Capability::World => self.world.is_some(),
             // These have no trait yet.
             Capability::Actors
             | Capability::Forms
-            | Capability::World
             | Capability::Inventory
             | Capability::Quests
             | Capability::Input
@@ -108,6 +119,11 @@ impl<'a> BodyCtx<'a> {
             && needs.contains(&Capability::Sound)
         {
             ctx = ctx.with_sound(&mut **sound);
+        }
+        if let Some(world) = &mut self.world
+            && needs.contains(&Capability::World)
+        {
+            ctx = ctx.with_world(&mut **world);
         }
         ctx
     }
@@ -157,6 +173,18 @@ impl<'a> BodyCtx<'a> {
             None => Err(CallError::NotNamed(Capability::Sound)),
         }
     }
+
+    /// Changes of the world.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CallError::NotNamed`] when the row of the function does not name `world` in its `needs`.
+    pub fn world(&mut self) -> Result<&mut dyn World, CallError> {
+        match &mut self.world {
+            Some(world) => Ok(&mut **world),
+            None => Err(CallError::NotNamed(Capability::World)),
+        }
+    }
 }
 
 /// The recording fakes of all capabilities, for the test of a body.
@@ -170,6 +198,8 @@ pub struct Recording {
     pub ui: RecordingUi,
     /// What was played.
     pub sound: RecordingSound,
+    /// What was moved.
+    pub world: RecordingWorld,
 }
 
 impl Recording {
@@ -181,6 +211,7 @@ impl Recording {
             log: RecordingLog::default(),
             ui: RecordingUi::default(),
             sound: RecordingSound::default(),
+            world: RecordingWorld::default(),
         }
     }
 
@@ -189,5 +220,6 @@ impl Recording {
         BodyCtx::new(&mut self.log, &self.origin)
             .with_ui(&mut self.ui)
             .with_sound(&mut self.sound)
+            .with_world(&mut self.world)
     }
 }
