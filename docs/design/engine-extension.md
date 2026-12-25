@@ -413,8 +413,8 @@ mutable access hidden behind a type alias or a macro escapes it. Review covers t
 
 ## Capability traits (D11)
 
-Replaces `nvsim_script::Host::extension` (in the code today). One small trait per domain; a body or
-system asks for the traits it needs.
+One small trait per domain; a body or system asks for the traits it needs. `Log`, `Ui` and `Sound`
+are in the code today, and `BodyCtx` with them.
 
 The traits live in `nvsim-script`, one file each, and the crate of a domain implements its own
 (S2). `BodyCtx` names all of them and the domain crates register their bodies in `nvsim-script`, so
@@ -422,11 +422,6 @@ a trait in the crate of its domain would make a circle.
 
 ```mermaid
 classDiagram
-  class Host {
-    <<trait, today>>
-    +log(line)
-    +extension(TypeId) Option~dyn Any~
-  }
   class Log {
     <<trait>>
     +log(line: &str)

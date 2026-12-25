@@ -36,10 +36,6 @@ mod quarantine;
 mod quoted_text;
 mod roles;
 mod specs;
-#[allow(
-    dead_code,
-    reason = "its tests hold the engine to the rule until `lint` calls it"
-)]
 mod state_marks;
 mod sync_workspace;
 mod synth;
@@ -133,7 +129,8 @@ fn run(task: &Task) -> Result<()> {
     match task {
         Task::Guard(args) => guard::run(args),
         Task::Check(args) => check::run(args),
-        Task::Lint => lint::run(),
+        // Both run, so that one call shows every problem.
+        Task::Lint => lint::run().and(state_marks::run()),
         Task::Deps => deps::run(),
         Task::SyncWorkspace(args) => {
             if !args.check {

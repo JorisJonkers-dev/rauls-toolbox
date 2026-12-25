@@ -16,6 +16,7 @@ nvdiag-log = { path = "../../../crates/nvdiag-log" }
 nvengine-extenders = { path = "../nvengine-extenders" }
 nvengine-loop = { path = "../nvengine-loop" }
 nvengine-mirror = { path = "../nvengine-mirror" }
+nvengine-render = { path = "../nvengine-render" }
 nvengine-world = { path = "../nvengine-world" }
 nvplay-contract = { path = "../../../crates/nvplay-contract" }
 tracing.workspace = true

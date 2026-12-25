@@ -29,6 +29,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+use anyhow::{Result, bail};
+
+use crate::git;
+
 /// The exceptions.
 const LIST: &str = "xtask/state-marks.tsv";
 const PAGE: &str = "docs/design/engine-extension.md, How the rule is enforced";
@@ -631,6 +635,25 @@ pub fn check(files: &[(String, String)], list: Option<&str>) -> Vec<String> {
         ));
     }
     out
+}
+
+/// The step of `cargo xtask lint`: prints every problem of the tracked sources, and fails when there is one.
+///
+/// # Errors
+/// When there is a problem, or git cannot say which files are tracked.
+pub fn run() -> Result<()> {
+    let root = git::root()?;
+    let problems = check_tracked(&root, &git::tracked_paths(&root)?);
+    for problem in &problems {
+        eprintln!("refused: {problem}");
+    }
+    if problems.is_empty() {
+        return Ok(());
+    }
+    bail!(
+        "{} problem(s) with the marks on engine state",
+        problems.len()
+    );
 }
 
 /// Reads the tracked sources and the list, and checks them.
