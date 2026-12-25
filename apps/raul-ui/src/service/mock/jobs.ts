@@ -85,6 +85,11 @@ function* doctor(world: World, request: RequestOf<'doctor'>): Generator<Step, En
       found,
       summary: summary(all),
       report: null,
+      commands: request.base
+        ? []
+        : [
+            { command: 'raul sort', state: 'ready', says: '143 plugin(s)' },
+          ],
     },
     text: lines(all),
     exit: found ? 1 : 0,
