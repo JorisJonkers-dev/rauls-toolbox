@@ -505,18 +505,19 @@ The tutorial says of itself that it is incomplete, and it points to the pages on
 
 ### C41
 
-- claim: What counts as true depends on where a value comes from: the result of a comparison is 2 (C22), a property that the program sets for yes, such as mouseover, is 1 (C13), and an operator that asks whether a value holds takes both as yes and 0 as no.
+- claim: What counts as true depends on where a value comes from: the result of a comparison is 2 (C22); a property that the program or a script sets for yes, such as mouseover or visible, is 1 (C13); an operator that asks whether a value holds takes both as yes and 0 as no; and a switch of the program, such as visible, is on for every number but 0.
 - tag: hypothesis
 - source: none
-- method: none; a guess that makes both statements of the tutorial hold
-- tried: rung 1: the tutorial gives 2 for true and 1 for false in one place and has the program set 1 and 0 in another, and does not say how the two meet. rung 3: request menu-screen-units, which reads the result of a comparison and shows a made-up element only if mouseover holds, not run.
+- method: none; a guess that makes the statements of the tutorial and of the other spec hold together
+- tried: rung 1: the tutorial gives 2 for true and 1 for false in one place and has the program set mouseover to 1 and 0 in another, and does not say how the two meet; in [mcm/menu-protocol](../mcm/menu-protocol.md) a script shows a tile by setting visible to 1 and hides it with 0. rung 3: request menu-screen-units, which reads the result of a comparison, shows a made-up element only if mouseover holds, and sets visible to 0, 1 and 2 in turn, not run.
 - date: 2026-12-25
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: The made-up element of that request stays hidden under the pointer, or a comparison that holds reads as 1.
+- falsified-by: The made-up element of that request stays hidden under the pointer, a comparison that holds reads as 1, or an element whose visible a script set to 1 is hidden.
 
 ## Open questions
 
+- C22 and C13 do not agree as they stand: by C22 only the number 2 is true and 1 is false, while by C13 the program sets mouseover to 1 for yes, and in [mcm/menu-protocol](../mcm/menu-protocol.md) a script shows a tile with visible set to 1. A file that shows something only if mouseover holds would never show it under C22. C41 is the guess that joins them, and request menu-screen-units measures it. Until then a reader builds C22 for the results of comparisons and joins, and takes a switch of the program as on for every number but 0.
 - What hotrect is for, what a template may hold and when it is used, where the path of an include counts from, and every property that the tutorial leaves out: the pages on the menu files of Oblivion that the tutorial links (the category "Oblivion XML" of the Construction Set wiki, with its pages on object, property and operator elements and on entities) answer part of it. They refuse automated readers and are asked for in [the design page](../../docs/design/menus-like-the-original.md#pages-to-save).
 - Which elements, properties, operators, entities and forms of src the files of the two games really use, and how often: request menu-folder-inventory (rung 2). It also says whether the files of Fallout 3 and of New Vegas use the same set.
 - The layout of a font file: request menu-font-file-layout (rung 2).
