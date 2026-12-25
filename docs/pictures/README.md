@@ -1,0 +1,86 @@
+# Pictures
+
+What the project looks like today: first the engine, then Raul.
+
+Every picture here is drawn by our own programs from things that we made up: hills and houses that come from code, and mods that nobody
+can download. Nothing of the game is in them, no model, no texture and no text ([LEGAL.md](../../LEGAL.md)). In the game, the
+engine will draw your own game files.
+
+Every picture opens in its full size.
+
+## The engine
+
+It cannot play the game yet. What it does today: load a world, draw its ground and houses, and put the real sky over it. The sun and
+the moon light everything, and the shadows follow them.
+
+| | |
+| --- | --- |
+| [![A small village of white houses and two water towers in a valley, with long shadows](village-in-the-morning.jpg)](village-in-the-morning.jpg) | [![A street with houses under a full moon, with two rocks in front](street-in-the-moonlight.jpg)](street-in-the-moonlight.jpg) |
+| Morning, 19 October 2281, 07:15 | The same village with nothing but the full moon, 27 October, 20:30 |
+| [![The village far away between grass, sand and gravel](hills-by-day.jpg)](hills-by-day.jpg) | [![The sun stands just above a ridge, and the valley is dark already](low-sun.jpg)](low-sun.jpg) |
+| Afternoon, 14:00: grass, sand, gravel and rock fade into each other | 16:25: the sun goes down behind the ridge |
+| [![A room with a table in the light of a window](room.jpg)](room.jpg) | [![The sun as a disc beside a house, and a yellow sky](sunset.jpg)](sunset.jpg) |
+| A room at 12:30: the sun falls through the window. The yellow plate is a test block | Shortly before sunset, 16:38 |
+
+## The sky
+
+The sun, the moon, the planets and the stars stand where they will stand over Las Vegas in 2281 and over Washington, D.C. in 2277. The
+sun and the moon are drawn five times as large as they are, and the stars twice as bright; [you can change
+both](../features/engine-sky.md).
+
+| | |
+| --- | --- |
+| [![The bright middle of the Milky Way behind a dark hill](milky-way-over-the-rocks.jpg)](milky-way-over-the-rocks.jpg) | [![The Milky Way rises behind a water tower](milky-way-las-vegas.jpg)](milky-way-las-vegas.jpg) |
+| The middle of the Milky Way goes down behind the rocks, 20 July 2281, 22:30 | 31 October 2281, 18:30. The bright dot on the left is Jupiter |
+| [![The full moon low over the roofs](moonrise.jpg)](moonrise.jpg) | [![A thin moon and a bright planet at dusk over the roofs](crescent-and-jupiter.jpg)](crescent-and-jupiter.jpg) |
+| The moon has just come up, 28 October 2281, 18:15 | A thin moon at dusk with Jupiter beside it, 18 October 2281, 17:35 |
+| [![A round map of the evening sky with names of stars and planets](sky-map-las-vegas.jpg)](sky-map-las-vegas.jpg) | [![A round map of the night sky with names of stars](sky-map-washington.jpg)](sky-map-washington.jpg) |
+| The whole sky over Las Vegas, 19 October 2281, 18:30 | The whole sky over Washington, D.C., 17 August 2277, 23:30 |
+
+[![A small moon for each day, with one row for each month](moon-of-2281.jpg)](moon-of-2281.jpg)
+
+The moon on every day of 2281, at midnight in Greenwich.
+
+## The menus of the engine
+
+| | |
+| --- | --- |
+| [![A small menu with the entries Go on, Settings and Leave the game](menu-pause.png)](menu-pause.png) | [![A page of settings with a switch and a slider](menu-settings.png)](menu-settings.png) |
+| The pause menu | A page of the settings |
+
+They work with a keyboard, a mouse and a controller. This look is a first draft: they are being made anew after the menus of New Vegas and
+Fallout 3.
+
+## Raul
+
+Raul's window with made-up mods. [Try the same in your browser](https://jorisjonkers-dev.github.io/rauls-toolbox/demo/); it changes nothing
+on your computer.
+
+| | |
+| --- | --- |
+| [![A list of mods in three groups, each with a switch](raul-mods.png)](raul-mods.png) | [![A list of four plugins, of which one lacks a file that it needs](raul-load-order.png)](raul-load-order.png) |
+| The mods of a profile, in groups | The load order, with a plugin that lacks another one |
+| [![Settings of the game for the display, the picture, sound and controls](raul-game-settings.png)](raul-game-settings.png) | [![The page that builds distant land, with the time and the size that it takes](raul-distant-land.png)](raul-distant-land.png) |
+| The settings of the game | Building distant land |
+
+## Who made what is in the sky
+
+- **The moon:** NASA's Scientific Visualization Studio, from its CGI Moon Kit ([notice](../../notices/nasa-svs/NOTICE.md)). NASA has nothing
+  to do with this project.
+- **The Milky Way:** ESO/S. Brunier, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), changed: turned to the grid of the
+  sky, made smaller and darker, with its brightest stars taken out ([notice](../../notices/eso-milky-way/NOTICE.md)).
+- **The stars:** Wikidata, CC0 ([notice](../../notices/bright-stars/README.md)).
+
+Whoever uses one of the pictures of the sky somewhere else names them too.
+
+## Making them again
+
+A picture here shows the program of the day it was made. When something looks different by now, make it again in the same change.
+
+- **The world and the sky** come from the example `first_picture`. [The first picture](../features/engine-first-picture.md) and [the
+  sky](../features/engine-sky.md) have the commands with the place, the date and the direction.
+- **The menus** come from the example `menus` with `--pictures <folder>` ([the menus of the engine](../features/engine-menus.md)).
+- **Raul** is the preview on the site, in a window of 1280 by 800, dark.
+- Save photographs of the world as JPEG and windows as PNG, below 400 KB each. This folder is on the list of images in
+  [guard.toml](../../guard.toml), for pictures drawn from made-up things only. **A picture of the real game never comes here, not even
+  one drawn by our engine.**

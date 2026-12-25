@@ -10,8 +10,12 @@ max_file_bytes = 1048576
 # NASA's map of the moon, as NASA publishes it: notices/nasa-svs/ and docs/adr/0059.
 # The Milky Way, a photograph of the whole sky by ESO/S. Brunier (CC BY 4.0), changed: notices/eso-milky-way/
 # and docs/adr/0059. It has no pixel of the game.
+# docs/pictures/: what our own programs draw from worlds and mods that code makes up. Never a picture of the real game,
+# not even one drawn by our engine.
 [images]
 allow = [
+    "docs/pictures/*.jpg",
+    "docs/pictures/*.png",
     "engine/crates/nvengine-sky/assets/lroc_color_2k.jpg",
     "engine/crates/nvengine-sky/assets/milky_way.jpg",
 ]
