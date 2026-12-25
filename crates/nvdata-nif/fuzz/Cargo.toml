@@ -41,3 +41,10 @@ path = "fuzz_targets/motion.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "solid"
+path = "fuzz_targets/solid.rs"
+test = false
+doc = false
+bench = false
