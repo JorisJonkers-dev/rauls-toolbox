@@ -224,6 +224,7 @@ export function raulChanges(world: World): Changes {
           ...Array.from<string>({ length: 6 }).fill('The game is running'),
         ],
         make: () => {
+          delete lists.unstaged
           const value: PlayOutcome = {
             profile: lists.name,
             engine: 'nv-rs',

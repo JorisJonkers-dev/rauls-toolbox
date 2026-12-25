@@ -3,4 +3,4 @@
 export { blankForm, type FieldValue, type FormValues, labelOf, plainText, requestOf, shownTexts, wordsOf, type Wrong } from './form'
 export type { DoctorOutcomeFindingOut, JobTypes } from './jobs.gen'
 export { connect, isBusy, isMadeUp, newRun, type Pages, pagesOver, type Run, type RunState, useChanges, useJobs, useRun, useSaveNexusKey } from './runs'
-export type { JobName, JobSpec, OutcomeOf, ParamSpec, Plan, RequestOf } from './types'
+export type { First, JobName, JobSpec, OutcomeOf, ParamSpec, Plan, RequestOf } from './types'

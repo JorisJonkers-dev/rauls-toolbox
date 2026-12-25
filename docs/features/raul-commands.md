@@ -107,6 +107,8 @@ raul-legacy bench --quick                 # time a sort, the reading of plugins 
   exit 0.
 - With `--json`, the outcome is printed as JSON on standard output; a failure is `{"error":{"kind","summary"}}` on
   standard error. The shape is the schema `raul schema <job>` prints.
+- A refusal that another command solves ends with that command, with its options and quoted for your shell, so that you can paste it.
+  With `--json` the error has it as `first`: the job and its request.
 - `raul-legacy` has `run`, `bench`, `scene` and `stability`. It refuses every other command of the old Toolbox (exit 2) and
   names the command of `raul` that does the same. `raul engine use nv-rs` chooses the engine that `raul-legacy run` starts.
 - `raul-legacy scene`, `stability` and `bench game` print `not available in this build` and exit 4: they need the scene

@@ -90,7 +90,10 @@ export function profileChanges(world: World): Changes {
       const name = request.name ?? 'Default'
       const no = nameTaken(at, name)
       if (no) return no
-      at.profiles.push(emptyProfile(name))
+      at.profiles.push({
+        ...emptyProfile(name),
+        unstaged: true,
+      })
       return [`make the empty Profile \`${name}\``]
     }, (at) => ({ profile: at.profiles.at(-1)?.name ?? '' }), { undo: false }),
     profile_copy: changing(world, (at, request) => {

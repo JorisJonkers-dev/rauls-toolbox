@@ -63,6 +63,10 @@ is told that it is in use and by what. An Instance that you add in a terminal is
 Raul does what the plan lists once you agree, and refuses it when the Instance has changed since then. A change that can be taken back has Undo in the message
 that says it is done.
 
+**When something else comes first.** Some commands need another one before them: sorting and building LOD read the plugins of a Profile in its Staging tree, which a
+Profile that was never put together does not have. The window then says so and has a button for what comes first. It shows what that would change, does it after your
+yes, and then asks again about the change that you wanted. The pages Load order and LOD offer it too, in the place of what they cannot show yet.
+
 **Which Instance.** The window opens the current Instance and its active Profile, as a command does that names neither. The only Instance is the current one. With
 several, `raul config set instance <name>` chooses. The bar at the top changes the Profile.
 
@@ -94,7 +98,6 @@ the net, to files or to other programs, it loads nothing from outside, and the w
 ## Limits and known faults
 
 - A page that is loaded again, from the menu of the web view, loses its results. What it had started is asked to stop, but for the game.
-- A Profile that was never put together has no Staging tree. Sorting and building LOD need one, and refuse until Play or `raul profile stage` has made it.
 - The search in the bar at the top does nothing yet.
 - When you add an Instance while the window is open, the log shows its folder by its path until the window is opened again. The home folder is always replaced.
 - `raul update` in the window is about the window's own program, and a build from source gets no updates.
