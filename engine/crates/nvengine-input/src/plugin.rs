@@ -270,6 +270,7 @@ impl PluginGroup for InputPlugins {
         PluginGroupBuilder::start::<Self>()
             .add(InputPlugin)
             .add(ControlsPlugin)
+            .add(crate::hands::HandsPlugin)
     }
 }
 
