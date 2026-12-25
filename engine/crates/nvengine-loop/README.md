@@ -10,6 +10,7 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | `Stage` | The four stages of a frame, `Input`, `Step`, `Mirror` and `Present`, as system sets in `Update`. A system says in which one it is and nothing about the systems of other crates. |
 | `PluginFiles`, `PluginProblem` | The plugins of a launch plan. `find` looks for their files, and `start` reads them and gives a simulation with everything that is wrong with a plugin. `nvengine check` uses it, and so will `play`. |
 | `RunningGame` | Resource: the simulation in the hands of the engine. Put it in to start a game, take it out to end one. It sends commands, saves and loads. What a load did not find as it was left is in its `LoadReport` and in the run log. `load_without` goes on without damaged sections. |
+| `TICKS_PER_SECOND`, `MOST_TICKS_PER_FRAME` | The two settings of the clock |
 | `Saves`, `SaveFolder` | `Saves` is the resource that writes the game to the disk and loads it. `SaveFolder` is the seam `SaveStore` of `nvsim-save` over `nvbase-files` |
 | `follow`, `Deltas` | `follow` asks for one kind of row, and from then on the resource `Deltas` of that kind has what this frame changed |
 | `Frame` | Resource: how many ticks the frame made, how far it is between two ticks, the events, and the answers to commands |
@@ -27,9 +28,16 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 
 `Frame::fraction` is the time since the last tick in parts of a tick. What is drawn stands that far between the last two ticks, so a picture is one tick behind the simulation.
 
+## The clock
+
+The clock has two settings, declared in `src/settings.rs`. Their defaults are those of a new clock of `nvsim-core`.
+
+- `loop.ticks-per-second` belongs to the game. A new value goes into every save from then on and counts from the load of such a save, because a rate never changes in the middle of a game. A save from before the change keeps its own. A game that is started or loaded brings its rate with it, and what was chosen before is gone.
+- `loop.most-ticks-per-frame` belongs to the player and counts in the next frame. No tick depends on it.
+
 ## Commands
 
-`RunningGame::send` gives a command the next number of its source and the next tick. The number is one above the highest that the simulation took, so it goes on behind the numbers of a save that was loaded. When there is no higher number, the command is not sent. In a session the host numbers the commands; that is not built yet.
+`RunningGame::send` gives a command the next number of its source and the next tick. The number is one above the highest that the simulation took, so it goes on behind the numbers of a save that was loaded. When there is no higher number, the command is not sent. `RunningGame::send_for` names a later tick; the input uses it with `RunningGame::ticks_due`, so that each tick of a slow frame gets its own commands. In a session the host numbers the commands; that is not built yet.
 
 A command that is refused has a line in the run log with its sender, its number and the reason. After 100 of them the log only says how many there are, once for every 100 more. The reason holds ids and no text of a record.
 

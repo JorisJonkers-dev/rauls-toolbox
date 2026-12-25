@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! The input of the player.
+//!
+//! A device tells [`RawInput`]. The [`InputMap`] says which key does which action, from the
+//! [`ActionDef`]s that the crates of the engine and the mods declare and from what the player chose,
+//! which is a setting of the player for every action. What a key does depends on the
+//! [`InputContext`].
+//!
+//! The [`InputBridge`] is the one place where that becomes a command for the simulation or a
+//! [`MenuStep`].
+//!
+//! In the app the [`Controls`] are a resource. [`InputPlugins`] is this crate's one plugin group.
+
+#![forbid(unsafe_code)]
+
+mod action;
+mod bridge;
+mod control;
+mod devices;
+mod held;
+mod map;
+mod menu;
+mod plugin;
+
+pub use action::{ActionDef, ActionDefs, ActionId, InputContext, NotAnAction};
+pub use bridge::{Gives, InputBridge, MenuStep, Way};
+pub use control::{
+    ActionKind, Binding, Control, Device, NotABinding, RawInput, Side, read_bindings,
+    write_bindings,
+};
+pub use held::{ActionChange, InputChange};
+pub use map::{Conflict, InputMap, NotBound};
+pub use menu::menu_actions;
+pub use plugin::{Controls, ControlsPlugin, InputPlugins, MenuSteps, Recording, declare_actions};

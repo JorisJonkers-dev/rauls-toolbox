@@ -2846,9 +2846,11 @@ dependencies = [
  "nvdiag-contract",
  "nvdiag-log",
  "nvengine-extenders",
+ "nvengine-input",
  "nvengine-loop",
  "nvengine-mirror",
  "nvengine-render",
+ "nvengine-settings",
  "nvengine-world",
  "nvplay-contract",
  "tracing",
@@ -2895,6 +2897,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvengine-input"
+version = "0.0.0"
+dependencies = [
+ "bevy",
+ "nvengine-loop",
+ "nvengine-settings",
+ "nvsim-core",
+ "nvsim-game",
+ "nvsim-testkit",
+ "nvsim-world",
+ "tracing",
+]
+
+[[package]]
 name = "nvengine-loop"
 version = "0.0.0"
 dependencies = [
@@ -2905,6 +2921,7 @@ dependencies = [
  "nvdata-resolve",
  "nvdata-testkit",
  "nvdata-vfs",
+ "nvengine-settings",
  "nvplay-contract",
  "nvsim-core",
  "nvsim-game",
@@ -2943,14 +2960,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvengine-settings"
+version = "0.0.0"
+dependencies = [
+ "bevy",
+ "nvbase-files",
+ "nvbase-schema",
+ "nvdata-testkit",
+ "nvplay-contract",
+ "serde",
+ "toml",
+ "tracing",
+]
+
+[[package]]
 name = "nvengine-systest"
 version = "0.0.0"
 dependencies = [
  "bevy",
+ "nvdata-testkit",
  "nvengine-app",
  "nvengine-extenders",
+ "nvengine-input",
  "nvengine-loop",
  "nvengine-mirror",
+ "nvengine-settings",
  "nvengine-world",
  "nvsim-core",
  "nvsim-game",

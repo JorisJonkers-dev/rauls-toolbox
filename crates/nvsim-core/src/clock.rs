@@ -49,6 +49,17 @@ impl TickClock {
         self.per_second
     }
 
+    /// How many ticks it asks for at most in one call.
+    #[must_use]
+    pub const fn most_at_once(&self) -> NonZeroU32 {
+        self.most_at_once
+    }
+
+    /// Asks for at most this many ticks from the next call on. The time that is not a whole tick yet is not lost.
+    pub(crate) const fn set_most_at_once(&mut self, most_at_once: NonZeroU32) {
+        self.most_at_once = most_at_once;
+    }
+
     /// A clock with `per_second` ticks in a second that asks for at most `most_at_once` in one call.
     #[must_use]
     pub const fn new(per_second: NonZeroU32, most_at_once: NonZeroU32) -> Self {
@@ -116,6 +127,18 @@ mod tests {
         assert_eq!(clock.advance(Duration::ZERO).ticks, 0);
         let longest = clock.advance(Duration::MAX);
         assert_eq!((longest.ticks, longest.skipped), (4, u64::MAX));
+    }
+
+    #[test]
+    fn another_limit_keeps_the_time_that_is_not_a_tick_yet() {
+        let mut clock = clock(30, 10);
+        assert_eq!(clock.advance(Duration::from_millis(25)).ticks, 0);
+        clock.set_most_at_once(NonZeroU32::new(2).unwrap());
+        assert_eq!(clock.most_at_once().get(), 2);
+        let after = clock.advance(Duration::from_millis(25));
+        assert_eq!((after.ticks, after.fraction), (1, 0.5));
+        let late = clock.advance(Duration::from_secs(1));
+        assert_eq!((late.ticks, late.skipped), (2, 28));
     }
 
     #[test]

@@ -1,0 +1,450 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! The value of every setting.
+
+use std::collections::BTreeMap;
+use std::fmt;
+
+use bevy::ecs::resource::Resource;
+use nvplay_contract::describe::SettingValue;
+use toml::{Table, Value};
+
+use crate::{NotDeclared, Owner, SettingDef, SettingDefs, SettingKey, SettingType, TakesEffect};
+
+/// Every setting with its value.
+///
+/// A setting has two values: the one that somebody chose, and the one in force. They differ as long
+/// as a new value does not count yet ([`TakesEffect`]). Whoever uses a setting reads the one in
+/// force with [`Settings::get`], at the moment it needs it.
+///
+/// What a file has and what cannot count now is kept as it is ([`Settings::left_aside`]), so the
+/// file loses nothing that the player did not change.
+#[derive(Resource, Debug, Clone, Default)]
+// state: presentation
+pub struct Settings {
+    defs: SettingDefs,
+    /// What somebody chose, by the name of the setting. Every value fits.
+    chosen: BTreeMap<String, SettingValue>,
+    /// The value of every setting.
+    in_force: BTreeMap<String, SettingValue>,
+    /// What the file of the player has and what does not count.
+    aside: BTreeMap<String, Value>,
+    revision: u64,
+    choices: u64,
+}
+
+/// Why a setting was not changed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NotSet {
+    /// No setting has this name.
+    Unknown(String),
+    /// The value is none of the setting.
+    DoesNotFit {
+        /// The name of the setting.
+        name: String,
+        /// What it takes.
+        reason: String,
+    },
+}
+
+impl fmt::Display for NotSet {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Unknown(name) => write!(f, "there is no setting `{name}`"),
+            Self::DoesNotFit { name, reason } => {
+                write!(f, "the value does not fit the setting `{name}`: {reason}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for NotSet {}
+
+/// Something in the file of the player that does not count.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LeftAside {
+    /// The name in the file.
+    pub name: String,
+    /// Why it does not count.
+    pub why: WhyAside,
+}
+
+/// Why something in the file of the player does not count.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum WhyAside {
+    /// No setting has this name. It can be of a mod that is not there now.
+    Unknown,
+    /// The setting has its default, because it takes something else, as the text says.
+    DoesNotFit(String),
+    /// The setting is one of the game that is saved, and not of the player.
+    OfTheGame,
+}
+
+impl fmt::Display for LeftAside {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let name = &self.name;
+        match &self.why {
+            WhyAside::Unknown => write!(f, "there is no setting `{name}`; it is kept"),
+            WhyAside::DoesNotFit(reason) => {
+                write!(f, "the setting `{name}` has its default, because {reason}")
+            }
+            WhyAside::OfTheGame => write!(
+                f,
+                "the setting `{name}` belongs to a game that is saved, so it does not count here"
+            ),
+        }
+    }
+}
+
+impl Settings {
+    /// Adds a setting. When the file that was read has a value for it, it has that one from now on.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`NotDeclared`] like [`SettingDefs::add`].
+    pub fn declare(&mut self, def: SettingDef) -> Result<(), NotDeclared> {
+        let (name, default) = (def.name().to_owned(), def.setting.default.clone());
+        self.defs.add(def)?;
+        self.in_force.insert(name.clone(), default);
+        self.take_from_aside(&name);
+        self.revision += 1;
+        Ok(())
+    }
+
+    /// The declarations.
+    #[must_use]
+    pub const fn defs(&self) -> &SettingDefs {
+        &self.defs
+    }
+
+    /// The value in force.
+    ///
+    /// # Panics
+    ///
+    /// Panics when no setting was declared with this name and type, which is a fault in the code.
+    #[must_use]
+    pub fn get<T: SettingType>(&self, key: SettingKey<T>) -> T {
+        typed(self.value(key.name()), key)
+    }
+
+    /// The value that somebody chose, or the default. It is in force already or counts later.
+    ///
+    /// # Panics
+    ///
+    /// Panics like [`Settings::get`].
+    #[must_use]
+    pub fn get_chosen<T: SettingType>(&self, key: SettingKey<T>) -> T {
+        typed(self.chosen(key.name()), key)
+    }
+
+    /// The value in force, of a setting whose name is not known to the code that asks.
+    #[must_use]
+    pub fn value(&self, name: &str) -> Option<&SettingValue> {
+        self.in_force.get(name)
+    }
+
+    /// The value that somebody chose, or the default.
+    #[must_use]
+    pub fn chosen(&self, name: &str) -> Option<&SettingValue> {
+        let default = || self.defs.get(name).map(|def| &def.setting.default);
+        self.chosen.get(name).or_else(default)
+    }
+
+    /// Whether somebody chose a value, also when it is that of the default.
+    #[must_use]
+    pub fn is_chosen(&self, name: &str) -> bool {
+        self.chosen.contains_key(name)
+    }
+
+    /// A number that rises whenever a value comes into force. Who has to do something for a new
+    /// value compares it with the last one that it saw.
+    #[must_use]
+    pub const fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    /// How often somebody chose something since the start.
+    pub(crate) const fn choices(&self) -> u64 {
+        self.choices
+    }
+
+    /// Chooses a value, and says when it counts.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`NotSet`] when there is no such setting or it does not take this value.
+    pub fn set(&mut self, name: &str, value: SettingValue) -> Result<TakesEffect, NotSet> {
+        let def = self.defs.get(name);
+        let def = def.ok_or_else(|| NotSet::Unknown(name.to_owned()))?;
+        def.accepts(&value).map_err(|reason| NotSet::DoesNotFit {
+            name: name.to_owned(),
+            reason,
+        })?;
+        let takes_effect = def.takes_effect;
+        self.aside.remove(name);
+        self.chosen.insert(name.to_owned(), value.clone());
+        Ok(self.changed(name, value, takes_effect))
+    }
+
+    /// Goes back to the default, and says when it counts.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`NotSet::Unknown`] when there is no such setting.
+    pub fn reset(&mut self, name: &str) -> Result<TakesEffect, NotSet> {
+        let def = self.defs.get(name);
+        let def = def.ok_or_else(|| NotSet::Unknown(name.to_owned()))?;
+        let (default, takes_effect) = (def.setting.default.clone(), def.takes_effect);
+        self.aside.remove(name);
+        self.chosen.remove(name);
+        Ok(self.changed(name, default, takes_effect))
+    }
+
+    /// Says when a new value counts, and puts it into force when that is now.
+    fn changed(&mut self, name: &str, value: SettingValue, when: TakesEffect) -> TakesEffect {
+        self.choices += 1;
+        if self.in_force.get(name) == Some(&value) {
+            // It was set back before the other value counted.
+            return TakesEffect::AtOnce;
+        }
+        if when == TakesEffect::AtOnce {
+            self.put_in_force(name, value);
+        }
+        when
+    }
+
+    fn put_in_force(&mut self, name: &str, value: SettingValue) {
+        if self.in_force.insert(name.to_owned(), value.clone()) != Some(value) {
+            self.revision += 1;
+        }
+    }
+
+    /// A game was started or loaded. What the player chose for that moment counts now, and every
+    /// setting of the game has the value that `of_the_game` names, or its default. Whatever the save
+    /// says holds, so nothing looks here whether a value fits.
+    pub fn game_started<'a>(
+        &mut self,
+        of_the_game: impl IntoIterator<Item = (&'a str, SettingValue)>,
+    ) {
+        let mut of_the_game: BTreeMap<_, _> = of_the_game.into_iter().collect();
+        let mut news = Vec::new();
+        for def in self.defs.iter() {
+            let name = def.name();
+            if def.owner == Owner::Game {
+                self.chosen.remove(name);
+                if let Some(value) = of_the_game.remove(name) {
+                    self.chosen.insert(name.to_owned(), value);
+                }
+            }
+            if def.owner == Owner::Game || def.takes_effect == TakesEffect::NextLoad {
+                let value = self.chosen.get(name).unwrap_or(&def.setting.default);
+                news.push((name.to_owned(), value.clone()));
+            }
+        }
+        for (name, value) in news {
+            self.put_in_force(&name, value);
+        }
+    }
+
+    /// What the file of the player has and what does not count, each with the reason.
+    #[must_use]
+    pub fn left_aside(&self) -> Vec<LeftAside> {
+        let why = |(name, value): (&String, &Value)| LeftAside {
+            name: name.clone(),
+            why: self.why_aside(name, value),
+        };
+        self.aside.iter().map(why).collect()
+    }
+
+    fn why_aside(&self, name: &str, value: &Value) -> WhyAside {
+        let Some(def) = self.defs.get(name) else {
+            return WhyAside::Unknown;
+        };
+        if def.owner == Owner::Game {
+            return WhyAside::OfTheGame;
+        }
+        let refused = match setting_value(value) {
+            Some(value) => def.accepts(&value).err(),
+            None => Some(format!(
+                "a setting has no value of the type {}",
+                value.type_str()
+            )),
+        };
+        WhyAside::DoesNotFit(refused.unwrap_or_default())
+    }
+
+    /// Takes what the file of the player has, in place of everything that the player chose before.
+    /// Every value is in force from now on, because this is the start of the engine.
+    pub(crate) fn take_in(&mut self, file: Table) {
+        for def in self.defs.iter().filter(|def| def.owner == Owner::Player) {
+            self.chosen.remove(def.name());
+            let default = def.setting.default.clone();
+            self.in_force.insert(def.name().to_owned(), default);
+        }
+        self.aside = file.into_iter().collect();
+        let names: Vec<_> = self.defs.iter().map(|def| def.name().to_owned()).collect();
+        for name in names {
+            self.take_from_aside(&name);
+        }
+        self.revision += 1;
+    }
+
+    /// Uses the value that the file has for this setting, when it is the player's and the value fits.
+    fn take_from_aside(&mut self, name: &str) {
+        let (Some(def), Some(value)) = (self.defs.get(name), self.aside.get(name)) else {
+            return;
+        };
+        let value = setting_value(value).filter(|value| def.accepts(value).is_ok());
+        if let (Owner::Player, Some(value)) = (def.owner, value) {
+            self.aside.remove(name);
+            self.chosen.insert(name.to_owned(), value.clone());
+            self.in_force.insert(name.to_owned(), value);
+        }
+    }
+
+    /// What the file of the player has to hold: what the player chose, and what was in it and does
+    /// not count now. A setting of the game is never in it, except when it was there before.
+    pub(crate) fn for_the_file(&self) -> Table {
+        let of_the_player = |(name, _): &(&String, &SettingValue)| {
+            let def = self.defs.get(name);
+            def.is_some_and(|def| def.owner == Owner::Player)
+        };
+        let chosen = self.chosen.iter().filter(of_the_player);
+        let chosen = chosen.map(|(name, value)| (name.clone(), file_value(value)));
+        let aside = self.aside.iter();
+        let aside = aside.map(|(name, value)| (name.clone(), value.clone()));
+        aside.chain(chosen).collect()
+    }
+}
+
+fn typed<T: SettingType>(value: Option<&SettingValue>, key: SettingKey<T>) -> T {
+    let value = value.unwrap_or_else(|| panic!("no crate declared `{}`", key.name()));
+    T::of(value).unwrap_or_else(|| panic!("`{}` was declared with another type", key.name()))
+}
+
+fn setting_value(value: &Value) -> Option<SettingValue> {
+    match value {
+        Value::Boolean(on) => Some(SettingValue::Bool(*on)),
+        Value::Integer(number) => Some(SettingValue::Integer(*number)),
+        Value::String(text) => Some(SettingValue::Text(text.clone())),
+        _ => None,
+    }
+}
+
+fn file_value(value: &SettingValue) -> Value {
+    match value {
+        SettingValue::Bool(on) => Value::Boolean(*on),
+        SettingValue::Integer(number) => Value::Integer(*number),
+        SettingValue::Text(text) => Value::String(text.clone()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::{LAMPS, MIST, PACE, RATE, settings};
+
+    fn number(value: i64) -> SettingValue {
+        SettingValue::Integer(value)
+    }
+
+    #[test]
+    fn a_new_value_counts_when_the_declaration_says() {
+        let mut settings = settings();
+        let seen = settings.revision();
+        // At once.
+        let on = SettingValue::Bool(true);
+        assert_eq!(settings.set("test.lamps", on), Ok(TakesEffect::AtOnce));
+        assert!(settings.get(LAMPS));
+        assert_eq!(settings.revision(), seen + 1);
+
+        // From the next load, for one of the player and one of the game.
+        assert_eq!(
+            settings.set("test.pace", number(7)),
+            Ok(TakesEffect::NextLoad)
+        );
+        assert_eq!(
+            settings.set("test.rate", number(30)),
+            Ok(TakesEffect::NextLoad)
+        );
+        assert_eq!((settings.get(PACE), settings.get_chosen(PACE)), (4, 7));
+        assert_eq!((settings.get(RATE), settings.get_chosen(RATE)), (60, 30));
+
+        // From the next start.
+        let mist = SettingValue::Text("thin".to_owned());
+        assert_eq!(settings.set("test.mist", mist), Ok(TakesEffect::NextStart));
+        assert_eq!(settings.revision(), seen + 1);
+
+        settings.game_started([("test.rate", number(30))]);
+        assert_eq!((settings.get(PACE), settings.get(RATE)), (7, 30));
+        assert_eq!(
+            (settings.get(MIST), settings.get_chosen(MIST)),
+            ("off".to_owned(), "thin".to_owned())
+        );
+        assert_eq!(settings.revision(), seen + 3);
+        // The same game again brings nothing new.
+        settings.game_started([("test.rate", number(30))]);
+        assert_eq!(settings.revision(), seen + 3);
+    }
+
+    #[test]
+    fn a_setting_of_the_game_has_the_value_of_the_game_that_runs() {
+        let mut settings = settings();
+        settings.set("test.rate", number(30)).unwrap();
+        // The save has another one, which no player could choose.
+        settings.game_started([("test.rate", number(1000))]);
+        assert_eq!(
+            (settings.get(RATE), settings.get_chosen(RATE)),
+            (1000, 1000)
+        );
+        // A game that says nothing about it.
+        settings.game_started([]);
+        assert_eq!((settings.get(RATE), settings.get_chosen(RATE)), (60, 60));
+    }
+
+    #[test]
+    fn a_value_that_is_set_back_counts_at_once() {
+        let mut settings = settings();
+        assert_eq!(
+            settings.set("test.pace", number(7)),
+            Ok(TakesEffect::NextLoad)
+        );
+        assert_eq!(settings.reset("test.pace"), Ok(TakesEffect::AtOnce));
+        assert_eq!((settings.get(PACE), settings.get_chosen(PACE)), (4, 4));
+        let on = SettingValue::Bool(true);
+        settings.set("test.lamps", on).unwrap();
+        assert_eq!(settings.reset("test.lamps"), Ok(TakesEffect::AtOnce));
+        assert!(!settings.get(LAMPS));
+    }
+
+    #[test]
+    fn a_wrong_name_and_a_wrong_value_change_nothing() {
+        let mut settings = settings();
+        let refused = settings.set("test.pace", number(10)).unwrap_err();
+        assert_eq!(
+            refused.to_string(),
+            "the value does not fit the setting `test.pace`: it is a whole number from 1 to 9"
+        );
+        let refused = settings.set("test.paces", number(1)).unwrap_err();
+        assert_eq!(refused.to_string(), "there is no setting `test.paces`");
+        assert_eq!(settings.reset("test.paces"), Err(refused));
+        assert_eq!(settings.get_chosen(PACE), 4);
+    }
+
+    #[test]
+    #[should_panic(expected = "`test.pace` was declared with another type")]
+    fn a_key_of_another_type_is_a_fault_in_the_code() {
+        let _ = settings().get::<bool>(SettingKey::new("test.pace"));
+    }
+
+    #[test]
+    fn a_setting_that_is_declared_later_gets_its_value_from_the_file() {
+        let mut settings = Settings::default();
+        settings.take_in(r#""test.pace" = 6"#.parse().unwrap());
+        assert_eq!(settings.left_aside()[0].why, WhyAside::Unknown);
+        for def in crate::testing::defs() {
+            settings.declare(def).unwrap();
+        }
+        assert_eq!((settings.get(PACE), settings.left_aside()), (6, Vec::new()));
+    }
+}
