@@ -53,7 +53,7 @@ Commands apply first, in the order of their players and numbers. Then the system
 | `Scripts` | The blocks `GameMode` of the references. A game without a script has no such system | stands still |
 | `Moves` | Bodies move | stands still |
 | `Quests` | What the stages of quests start, and the conversations | goes on |
-| `Refill` | Containers that are filled again | stands still |
+| `Refill` | Containers that are filled again | goes on. It does only what `Near` has begun in the same tick, so it does nothing in a tick that rests from its start |
 | `End` | What shows the state after all others, such as the rows of the people and the globals of the time | goes on |
 
 The systems in `Setup`, which only a test has, run last and do not rest. `tests/tick.rs` has the names of all systems in their order, once.
@@ -76,7 +76,7 @@ While somebody talks to the players, nothing of the world happens: the clock sta
 
 `src/rest.rs` has the one question about it, and `Phase::rests` says who obeys. The question is asked for a whole phase, so a system that joins later cannot forget it. It counts from the moment in a tick in which the conversation begins. The answer follows from the state: from the store of the conversations, and from the store `time.pause` with the number of players. So a save has it, and so has a machine that joins. A load by the player closes the menu, because he does not see it any more.
 
-Everybody stands still in the tick in which it begins: every wish is taken back, and one that comes during the rest is taken back in its own tick. So nobody walks on afterwards with a wish from before. Players can look about. Whoever is in the air stays there and falls on after it.
+Everybody stands still from the tick in which it begins: the wish to walk or to jump is taken back, also one that comes during the rest. So nobody walks on afterwards with a wish from before. Players can look about. A script can begin a conversation in the middle of a tick, and then what ran before it in that tick has happened. Whoever is in the air stays there and falls on after it.
 
 A conversation goes on for as long as the leader does not answer, and a player who leads and leaves ends it.
 

@@ -85,6 +85,20 @@ fn a_person_talks_to_whoever_uses_them_when_alive_and_free() {
 }
 
 #[test]
+fn the_world_goes_on_when_the_one_who_leads_a_conversation_leaves() {
+    let (mut game, [one, _]) = at_the_smith();
+    assert_eq!(uses(&mut game, &one, of(SMITH)), Vec::<String>::new());
+    game.ticks(3);
+    let before = game.hour();
+    game.ticks(3);
+    assert_eq!(game.hour(), before);
+    game.lab(ActorCommand::from(leave::Command { player: PeerId(0) }));
+    game.ticks(2);
+    assert!(game.stores().get(TALKS).is_empty());
+    assert!(game.hour() > before);
+}
+
+#[test]
 fn a_thing_that_lies_there_goes_to_the_first_who_takes_it() {
     let (mut game, [one, two]) = at_the_smith();
     let ring = of(LOST);

@@ -59,7 +59,12 @@ impl Phase {
     /// Whether nothing of this phase happens while the world rests: P21 in `docs/design/README.md`. It is a question about
     /// the whole phase, so no system asks it, and one that joins later cannot forget to.
     pub const fn rests(self) -> bool {
-        !matches!(self, Self::Players | Self::Quests | Self::End)
+        // A cell is reset by `Near`, which rests. When a script brings the world to rest later in that tick, `Refill` still
+        // has to finish it, because nothing says it a second time.
+        !matches!(
+            self,
+            Self::Players | Self::Quests | Self::Refill | Self::End
+        )
     }
 }
 
