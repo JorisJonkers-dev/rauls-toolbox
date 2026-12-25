@@ -11,6 +11,7 @@ use nvmod_catalog::{Catalog, Kind, Plugin};
 use nvmod_core::{Finding, Severity};
 use nvmod_mo2::{Mo2Instance, Mo2Profile};
 use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
 
 const PLUGIN_DIR: &str = "nvse/plugins";
 
@@ -72,12 +73,13 @@ fn pe_findings(dll: &str, pe: &PeReport, findings: &mut Vec<Finding>) {
     }
 }
 
-/// The mods, other than the winner, that provide the same DLL, sorted and each once.
-fn shadowed_sources(providers: &[&Provider]) -> Vec<String> {
+/// The mods, other than the winner, that provide the same DLL, sorted and each once. A file of the `base` copy is
+/// there to be replaced, so it is not one of them.
+fn shadowed_sources(providers: &[&Provider], base: Option<&str>) -> Vec<String> {
     providers[1..]
         .iter()
         .map(|p| p.source.clone())
-        .filter(|s| *s != providers[0].source)
+        .filter(|s| *s != providers[0].source && Some(s.as_str()) != base)
         .collect::<BTreeSet<_>>()
         .into_iter()
         .collect()
@@ -169,27 +171,44 @@ fn plugin_dlls(index: &Vfs) -> Vec<Vec<&Provider>> {
         .collect()
 }
 
-pub(crate) fn check(
-    instance: &Mo2Instance,
-    profile: &Mo2Profile,
-    catalog: &Catalog,
-    findings: &mut Vec<Finding>,
-) -> Vec<PluginReport> {
-    // The merged view in `nvdata-vfs`: the Mods from the lowest priority to the highest, then Overwrite.
+/// The `nvse` folders of a folder of Mod Organizer 2, merged: the Mods from the lowest priority to the highest, then
+/// Overwrite.
+pub(crate) fn mo2_view(instance: &Mo2Instance, profile: &Mo2Profile) -> Vfs {
+    let files = |folder: &Path| -> Vec<(String, PathBuf)> {
+        files_under(folder, "nvse")
+            .into_iter()
+            .map(|file| (file.clone(), folder.join(file)))
+            .collect()
+    };
     let mut builder = VfsBuilder::new().keep_native_plugins();
     let enabled: Vec<_> = profile.modlist.enabled_mods().collect();
     for entry in enabled.iter().rev() {
-        builder = builder.loose_listing(
-            &entry.name,
-            files_under(&instance.mod_dir(&entry.name), "nvse"),
-        );
+        builder = builder.loose_files(&entry.name, files(&instance.mod_dir(&entry.name)));
     }
-    let index = builder
-        .overwrite_listing(OVERWRITE, files_under(&instance.overwrite_dir, "nvse"))
-        .build();
+    builder
+        .overwrite_files(OVERWRITE, files(&instance.overwrite_dir))
+        .build()
+}
 
+/// What is special about the merged view that [`check`] looks at.
+pub(crate) struct Around<'a> {
+    /// The source in it that is no Mod: the base copy.
+    pub(crate) base: Option<&'a str>,
+    /// Whether a library that the catalogue does not know is worth a line.
+    pub(crate) say_unknown: bool,
+    /// Whether another check already says if this plugin is there.
+    pub(crate) told_elsewhere: &'a dyn Fn(&Plugin) -> bool,
+}
+
+/// The plugin DLLs of the merged view `index`, and what is wrong with them.
+pub(crate) fn check(
+    index: &Vfs,
+    around: &Around<'_>,
+    catalog: &Catalog,
+    findings: &mut Vec<Finding>,
+) -> Vec<PluginReport> {
     let mut reports = Vec::new();
-    for providers in plugin_dlls(&index) {
+    for providers in plugin_dlls(index) {
         let winner = providers[0];
         let file_name = winner
             .spelling
@@ -197,20 +216,21 @@ pub(crate) fn check(
             .next()
             .unwrap_or(&winner.spelling)
             .to_owned();
-        let root = if winner.source == OVERWRITE {
-            instance.overwrite_dir.clone()
-        } else {
-            instance.mod_dir(&winner.source)
+        // A file inside an archive has no place on disk, and nothing loads a DLL from there.
+        let Some(file) = &winner.disk_path else {
+            continue;
         };
-        let shadowed = shadowed_sources(&providers);
+        let shadowed = shadowed_sources(&providers, around.base);
         findings.extend(shadow_finding(&file_name, &winner.source, &shadowed));
         let pe = pe_outcome(
             &file_name,
-            inspect_file(&root.join(&winner.spelling)).map_err(|why| why.to_string()),
+            inspect_file(file).map_err(|why| why.to_string()),
             findings,
         );
         let entry = catalog.by_dll(&file_name);
-        findings.extend(unknown_finding(&file_name, &winner.source, entry));
+        if around.say_unknown {
+            findings.extend(unknown_finding(&file_name, &winner.source, entry));
+        }
         reports.push(plugin_report(
             file_name,
             &winner.source,
@@ -219,7 +239,7 @@ pub(crate) fn check(
             pe,
         ));
     }
-    catalogue_checks(catalog, &index, &reports, findings);
+    catalogue_checks(catalog, index, &reports, around.told_elsewhere, findings);
     reports
 }
 
@@ -227,6 +247,7 @@ fn catalogue_checks(
     catalog: &Catalog,
     index: &Vfs,
     reports: &[PluginReport],
+    told_elsewhere: &dyn Fn(&Plugin) -> bool,
     findings: &mut Vec<Finding>,
 ) {
     let present: BTreeSet<&str> = reports
@@ -248,10 +269,9 @@ fn catalogue_checks(
             }
         }
         for required in &plugin.requires {
-            if !present.contains(required.as_str()) {
-                let name = catalog
-                    .plugin(required)
-                    .map_or(required.as_str(), |p| p.dll.as_str());
+            let entry = catalog.plugin(required);
+            if !present.contains(required.as_str()) && !entry.is_some_and(told_elsewhere) {
+                let name = entry.map_or(required.as_str(), |p| p.dll.as_str());
                 findings.push(Finding::new(
                     "plugin.missing-requirement",
                     Severity::Error,
@@ -331,7 +351,7 @@ mod tests {
             })
             .collect();
         let mut findings = Vec::new();
-        catalogue_checks(c, &index, &reports, &mut findings);
+        catalogue_checks(c, &index, &reports, &|_| false, &mut findings);
         findings
     }
 
@@ -449,7 +469,7 @@ mod tests {
     fn a_dll_one_mod_provides_has_no_shadow() {
         let one = provider("A", "nvse/plugins/x.dll");
         let providers = [&one];
-        assert_eq!(shadowed_sources(&providers), Vec::<String>::new());
+        assert_eq!(shadowed_sources(&providers, None), Vec::<String>::new());
         assert_eq!(shadow_finding("x.dll", "A", &[]), None);
     }
 
@@ -463,7 +483,12 @@ mod tests {
             provider("W", "a"),
         ];
         let providers: Vec<&Provider> = list.iter().collect();
-        assert_eq!(shadowed_sources(&providers), ["B", "Z"]);
+        assert_eq!(shadowed_sources(&providers, None), ["B", "Z"]);
+        assert_eq!(
+            shadowed_sources(&providers, Some("Z")),
+            ["B"],
+            "a file of the base copy is there to be replaced"
+        );
     }
 
     #[test]

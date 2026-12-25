@@ -12,6 +12,7 @@ description = "Builds the Staging tree of an nvmod Instance: a hard-link tree of
 role = "service"
 edge = [
     "src/incremental.rs",
+    "src/inputs.rs",
     "src/lib.rs",
     "src/lock.rs",
     "src/plan.rs",

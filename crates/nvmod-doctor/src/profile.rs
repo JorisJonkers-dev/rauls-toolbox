@@ -6,31 +6,68 @@ use nvmod_catalog::Catalog;
 use nvmod_core::{Finding, Severity};
 use nvmod_mo2::{Mo2Instance, Mo2Profile, ModMeta};
 
+/// What comes of a fault, which depends on the program that reads the Profile next.
+pub(crate) struct Words {
+    folder_missing: &'static str,
+    unlisted: &'static str,
+    ini_read_only: &'static str,
+    no_plugins: &'static str,
+    no_load_order: &'static str,
+    wrong_id: &'static str,
+}
+
+/// The sentences for a folder of Mod Organizer 2.
+pub(crate) const MO2: Words = Words {
+    folder_missing: "listed in modlist.txt but has no folder in mods/; MO2 drops the line on its next start",
+    unlisted: "has a folder in mods/ but is not in modlist.txt; MO2 adds it at the highest priority on its next start",
+    ini_read_only: "the profile's fallout.ini is read-only; MO2 stalls on a hidden dialog",
+    no_plugins: "the profile has no such file; every plugin counts as inactive until MO2 writes it",
+    no_load_order: "the profile has no such file; every plugin counts as inactive until MO2 writes it",
+    wrong_id: "MO2 cannot check this mod for updates",
+};
+
+/// The sentences for an Instance.
+pub(crate) const RAUL: Words = Words {
+    folder_missing: "listed in modlist.txt but has no folder in mods/; raul leaves it out of the game. Install it again, or take it off the list with `raul mods remove`",
+    unlisted: "has a folder in mods/ but no Profile lists it; raul leaves it out of the game. `raul mods adopt` puts it on the list",
+    ini_read_only: "the Profile's fallout.ini is read-only; raul does not put the Profile in place until the read-only flag is cleared",
+    no_plugins: "the Profile has no such file; raul counts every plugin as inactive",
+    no_load_order: "the Profile has no such file; raul takes the order of plugins.txt",
+    wrong_id: "raul goes by the id in meta.ini and takes this Mod for another one",
+};
+
+/// The checks of `profile` of `instance`, told in `words`. `unlisted_too` says whether a folder that the list of the
+/// Profile lacks is a fault.
 pub(crate) fn check(
     instance: &Mo2Instance,
     profile: &Mo2Profile,
     catalog: &Catalog,
+    words: &Words,
+    unlisted_too: impl Fn(&str) -> bool,
 ) -> Vec<Finding> {
-    let (missing, unlisted) = instance.reconcile(profile);
+    let (missing, mut unlisted) = instance.reconcile(profile);
+    unlisted.retain(|name| unlisted_too(name));
     findings(
         &instance.issues,
         missing,
         unlisted,
         profile,
         catalog,
+        words,
         |name| instance.mod_meta(name),
     )
 }
 
 /// The findings about the profile and its mods, from what was read of the instance: the path issues, the mods
 /// listed without a folder (`missing`) and the folders not listed (`unlisted`), and the `meta.ini` of a mod
-/// (`meta`).
-pub(crate) fn findings(
+/// (`meta`), told in `words`.
+fn findings(
     issues: &[String],
     missing: Vec<String>,
     unlisted: Vec<String>,
     profile: &Mo2Profile,
     catalog: &Catalog,
+    words: &Words,
     meta: impl Fn(&str) -> Option<ModMeta>,
 ) -> Vec<Finding> {
     let mut findings = Vec::new();
@@ -47,7 +84,7 @@ pub(crate) fn findings(
             "profile.mod-folder-missing",
             Severity::Warning,
             name,
-            "listed in modlist.txt but has no folder in mods/; MO2 drops the line on its next start",
+            words.folder_missing,
         ));
     }
     for name in unlisted {
@@ -55,7 +92,7 @@ pub(crate) fn findings(
             "profile.mod-unlisted",
             Severity::Info,
             name,
-            "has a folder in mods/ but is not in modlist.txt; MO2 adds it at the highest priority on its next start",
+            words.unlisted,
         ));
     }
     if profile.fallout_ini_read_only {
@@ -63,19 +100,19 @@ pub(crate) fn findings(
             "profile.fallout-ini-read-only",
             Severity::Warning,
             "fallout.ini",
-            "the profile's fallout.ini is read-only; MO2 stalls on a hidden dialog",
+            words.ini_read_only,
         ));
     }
-    for (file, list) in [
-        ("plugins.txt", &profile.plugins),
-        ("loadorder.txt", &profile.load_order),
+    for (file, list, effect) in [
+        ("plugins.txt", &profile.plugins, words.no_plugins),
+        ("loadorder.txt", &profile.load_order, words.no_load_order),
     ] {
         if list.is_none() {
             findings.push(Finding::new(
                 "profile.list-missing",
                 Severity::Warning,
                 file,
-                "the profile has no such file; every plugin counts as inactive until MO2 writes it",
+                effect,
             ));
         }
     }
@@ -98,7 +135,10 @@ pub(crate) fn findings(
                 "meta.modid-mismatch",
                 Severity::Warning,
                 entry.name.clone(),
-                format!("meta.ini says Nexus id {id}, the catalogue says {expected}; MO2 cannot check this mod for updates"),
+                format!(
+                    "meta.ini says Nexus id {id}, the catalogue says {expected}; {}",
+                    words.wrong_id
+                ),
             )),
             None => findings.push(Finding::new(
                 "meta.modid-missing",
@@ -162,8 +202,33 @@ mod tests {
             own(unlisted),
             profile,
             catalog,
+            &MO2,
             meta,
         )
+    }
+
+    #[test]
+    fn no_sentence_for_an_instance_speaks_of_mod_organizer() {
+        let c = Catalog::parse("schema = 1\n[[mod]]\nname = \"Known\"\nnexus_mod_id = 7\nprovenance = { source = \"s\", verified_on = \"2026-01-01\", verified = true }\n").unwrap();
+        let told = |words| {
+            findings(
+                &[],
+                vec!["Gone".to_owned()],
+                vec!["Extra".to_owned()],
+                &profile("+Known\n", false, false, true),
+                &c,
+                words,
+                metas(&[("Known", Some(9))]),
+            )
+        };
+        let (instance, mo2) = (told(&RAUL), told(&MO2));
+        assert_eq!(codes(&instance), codes(&mo2));
+        assert_eq!(instance.len(), 6);
+        for (ours, theirs) in instance.iter().zip(&mo2) {
+            assert!(!ours.message.contains("MO2"), "{}", ours.message);
+            assert!(theirs.message.contains("MO2"), "{}", theirs.message);
+            assert_eq!(ours.severity, theirs.severity);
+        }
     }
 
     fn quiet() -> Mo2Profile {

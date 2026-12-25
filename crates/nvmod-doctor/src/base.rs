@@ -7,9 +7,10 @@
 use crate::SUPPORTED_GAME_VERSION;
 use crate::builtin::{self, NvRsReport};
 use nvdata_pe::{PeReport, Version4, inspect_file};
-use nvmod_catalog::Catalog;
+use nvmod_catalog::{Catalog, Plugin};
 use nvmod_core::{Finding, Severity, Target};
 use nvmod_instance::{NvmodInstance, Storefront, detect_storefront, find_ci};
+use nvmod_mo2::{Mo2Instance, Mo2Profile};
 use serde::Serialize;
 use std::path::Path;
 
@@ -144,8 +145,9 @@ pub fn check_base(dir: &Path) -> Result<BaseReport, String> {
 }
 
 /// Check an nvmod Instance: its base copy and, when it has profiles, the Staging tree of `profile` (or of the
-/// only profile), its Load order (missing masters; the order loot-rs would give, from `masterlist` when one is
-/// given, else from the plugin headers only; file times) and its NVSE plugins against `catalog`.
+/// only profile), its lists and the folders of its Mods, its Load order (missing masters; the order loot-rs would give,
+/// from `masterlist` when one is given, else from the plugin headers only; file times), and the libraries of its merged
+/// view, also against `catalog`.
 ///
 /// # Errors
 /// The reason, when the base copy is refused, `profile` names no profile of the Instance or the Profiles cannot be read.
@@ -188,6 +190,7 @@ pub fn check_instance(
             },
             &mut report.findings,
         );
+        check_mods(instance, profile, catalog, &mut report.findings);
         if let Ok(data) = nvmod_sort::staging_data(instance, profile) {
             dlls = crate::order::staged_dlls(&data);
         }
@@ -201,6 +204,114 @@ pub fn check_instance(
     report.nv_rs = builtin::check(instance, catalog, &dlls, mods, &mut report.findings);
     report.recount();
     Ok(report)
+}
+
+/// The lists of `profile`, the folders of its Mods, and the libraries and refused paths among their files. `findings`
+/// holds what the other checks of the Profile found; none of it is said again.
+fn check_mods(
+    instance: &NvmodInstance,
+    profile: &str,
+    catalog: &Catalog,
+    findings: &mut Vec<Finding>,
+) {
+    let folders = folders_of(instance);
+    let lists = match folders.load_profile(profile) {
+        Ok(lists) => lists,
+        Err(why) => {
+            findings.push(Finding::new(
+                "profile.list-missing",
+                Severity::Warning,
+                "modlist.txt",
+                format!("the list of the Mods cannot be read, so none of them is checked: {why}"),
+            ));
+            return;
+        }
+    };
+    let lists_told = findings.iter().any(|f| f.code == "loadorder.lists-missing");
+    let other_lists: Option<Vec<Mo2Profile>> = instance.profile_names().ok().and_then(|names| {
+        let others = names.iter().filter(|name| *name != profile);
+        others.map(|name| folders.load_profile(name).ok()).collect()
+    });
+    let of_the_profile = crate::profile::check(
+        &folders,
+        &lists,
+        catalog,
+        &crate::profile::RAUL,
+        // While a list cannot be read, no folder can be said to be in none.
+        |name| {
+            other_lists
+                .as_ref()
+                .is_some_and(|others| in_no_list(name, std::iter::once(&lists).chain(others)))
+        },
+    );
+    findings.extend(
+        of_the_profile
+            .into_iter()
+            .filter(|f| !(lists_told && f.code == "profile.list-missing")),
+    );
+    // Without a base copy that has a `Data` folder there is no merged view, and `base.data-missing` says so.
+    if let Ok(view) = nvmod_deploy::merged_view(instance, profile) {
+        let on_nv_rs = instance.config.target == Target::NvRs;
+        crate::plugins::check(
+            &view,
+            &crate::plugins::Around {
+                base: Some(nvmod_deploy::BASE_SOURCE),
+                // Most libraries are in no catalogue, and nothing is wrong with them.
+                say_unknown: false,
+                // The extender is no plugin, and what nv-rs builds in needs no DLL: `builtin::check` tells about both.
+                told_elsewhere: &|plugin: &Plugin| {
+                    plugin.role.as_deref() == Some("extender")
+                        || (on_nv_rs && plugin.provided_by.nv_rs.kind.is_builtin())
+                },
+            },
+            catalog,
+            findings,
+        );
+    }
+    let enabled: Vec<_> = lists.modlist.enabled_mods().collect();
+    findings.extend(crate::refused::check(
+        enabled
+            .iter()
+            .rev()
+            .map(|entry| (entry.name.as_str(), instance.mod_dir(&entry.name)))
+            .chain([(
+                nvmod_deploy::OVERWRITE_SOURCE,
+                folders.overwrite_dir.clone(),
+            )]),
+    ));
+}
+
+/// The folders of an Instance for the reader of Mod Organizer 2's files: an Instance keeps its lists, its Mods and their
+/// `meta.ini` in the same form.
+fn folders_of(instance: &NvmodInstance) -> Mo2Instance {
+    Mo2Instance {
+        root: instance.root.clone(),
+        game_name: String::new(),
+        game_path_raw: None,
+        game_path: None,
+        selected_profile: None,
+        mods_dir: instance.root.join("mods"),
+        profiles_dir: instance.root.join("profiles"),
+        downloads_dir: instance.root.join("downloads"),
+        overwrite_dir: instance.root.join(nvmod_deploy::OVERWRITE_DIR),
+        executables: Vec::new(),
+        issues: Vec::new(),
+    }
+}
+
+/// Whether the folder `name` belongs on a list and no list of `lists` has it, in any case. The folder of a separator and
+/// a backup of a Mod (a name that ends in `backup` and a number) never take part in the game.
+fn in_no_list<'a>(name: &str, lists: impl IntoIterator<Item = &'a Mo2Profile>) -> bool {
+    let lower = name.to_ascii_lowercase();
+    let backup = lower
+        .trim_end_matches(|c: char| c.is_ascii_digit())
+        .ends_with("backup");
+    !backup
+        && !lower.ends_with("_separator")
+        && !lists
+            .into_iter()
+            .flat_map(|list| &list.modlist.entries)
+            .any(|entry| entry.name.eq_ignore_ascii_case(name))
 }
 
 /// What the executable of a base copy is, and what is wrong with it: the build nv-rs supports is 32-bit x86 at
@@ -288,6 +399,52 @@ mod tests {
         let mut p = pe();
         p.file_version = Some(SUPPORTED_GAME_VERSION);
         p
+    }
+
+    #[test]
+    fn a_folder_is_in_no_list_unless_a_profile_names_it_in_any_case() {
+        let list = |text: &str| Mo2Profile {
+            name: "P".to_owned(),
+            dir: "/p".into(),
+            modlist: nvmod_mo2::Modlist::parse(text),
+            plugins: None,
+            load_order: None,
+            fallout_ini_read_only: false,
+        };
+        let lists = [list("+One\n"), list("-Two\n")];
+        assert!(!in_no_list("ONE", &lists));
+        assert!(!in_no_list("two", &lists), "another Profile lists it");
+        assert!(in_no_list("Three", &lists));
+        assert!(!in_no_list("Three_separator", &lists));
+        assert!(!in_no_list("Three_backup12", &lists));
+    }
+
+    #[test]
+    fn a_library_from_the_players_own_catalogue_is_told_for_an_instance() {
+        use nvdata_testkit::{PeBuilder, TempDir, write_file};
+        let base = TempDir::new("doctor-overlay-base");
+        nvmod_testkit::BaseBuilder::steam().write(base.path());
+        let folder = TempDir::new("doctor-overlay");
+        let root = folder.path().join("fnv");
+        let instance = NvmodInstance::create(&root, base.path()).unwrap();
+        instance.create_profile("Default").unwrap();
+        let own = PeBuilder::nvse_plugin().nvse_version(1, 1).build();
+        write_file(&root, "mods/Mine/nvse/plugins/mine.dll", &own);
+        write_file(&root, "profiles/Default/modlist.txt", b"+Mine\r\n");
+        nvmod_deploy::stage(&instance, "Default", nvmod_deploy::Options::default()).unwrap();
+        let overlay = format!(
+            "schema = 1\n{}",
+            crate::testing::entry("mine", "mine.dll", "")
+        );
+        let catalog = Catalog::builtin().with_overlay(&[("mine.toml".to_owned(), overlay)]);
+        let report = check_instance(&instance, None, None, &catalog).unwrap();
+        let own: Vec<_> = report
+            .findings
+            .iter()
+            .filter(|f| f.code == "catalog.user-entry")
+            .map(|f| (f.severity, f.subject.as_str()))
+            .collect();
+        assert_eq!(own, [(Severity::Info, "mine.dll")]);
     }
 
     #[test]

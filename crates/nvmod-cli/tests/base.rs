@@ -304,3 +304,43 @@ mod init {
         assert_ne!(err, "");
     }
 }
+
+/// The report that a player reads of an Instance with five faults in its Mods. `raul doctor` prints the same text; the
+/// tests of `nvmod-api` hold that report to the same file.
+#[cfg(unix)]
+#[test]
+fn the_report_of_an_instance_with_five_faults_in_its_mods() {
+    use nvdata_testkit::write_file;
+    let base = base(&BaseBuilder::steam());
+    let dll = nvdata_testkit::PeBuilder::dll().build();
+    write_file(base.path(), "nvse_1_4.dll", &dll);
+    let esm = nvdata_testkit::plugin_builder::PluginBuilder::master().build();
+    write_file(base.path(), "Data/FalloutNV.esm", &esm);
+    let scratch = TempDir::new("faults");
+    let folder = scratch.path().join("fnv");
+    let instance = nvmod_instance::NvmodInstance::create(&folder, base.path()).unwrap();
+    instance.create_profile("Default").unwrap();
+    for (path, bytes) in [
+        ("mods/Alpha/nvse/plugins/made_up.dll", &b"alpha"[..]),
+        ("mods/Beta/nvse/plugins/made_up.dll", b"beta"),
+        ("mods/Unlisted/readme.txt", b"x"),
+        (
+            "profiles/Default/modlist.txt",
+            b"+Alpha\r\n+Beta\r\n+Gone\r\n",
+        ),
+    ] {
+        write_file(&folder, path, bytes);
+    }
+    let outside = scratch.path().join("outside.txt");
+    std::fs::write(&outside, b"x").unwrap();
+    std::os::unix::fs::symlink(outside, folder.join("mods/Beta/leak.txt")).unwrap();
+    let folder = folder.to_str().unwrap();
+    assert_eq!(nvmod(&["stage", "--instance", folder]).0, 0);
+    let (code, out, _) = nvmod(&["doctor", "--instance", folder]);
+    assert_eq!(code, 1, "a library that cannot be read is an error");
+    let real = std::fs::canonicalize(base.path()).unwrap();
+    assert_eq!(
+        out.replace(real.to_str().unwrap(), "<base>"),
+        include_str!("golden/doctor-instance.txt")
+    );
+}

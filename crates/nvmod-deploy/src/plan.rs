@@ -63,10 +63,10 @@ pub fn mod_files(dir: &Path) -> Vec<(String, PathBuf)> {
     files
 }
 
-/// The name the base copy goes by in the plan.
-pub(crate) const BASE: &str = "the base copy";
-/// The name the Overwrite folder goes by in the plan.
-pub(crate) const OVERWRITE: &str = "Overwrite";
+/// The name the base copy goes by in the plan and in the merged view.
+pub const BASE: &str = "the base copy";
+/// The name the Overwrite folder goes by in the plan and in the merged view.
+pub const OVERWRITE: &str = "Overwrite";
 
 /// The files an owner gives: the path as the owner spells it with `/`, and the full path.
 pub(crate) type Files = Vec<(String, PathBuf)>;
