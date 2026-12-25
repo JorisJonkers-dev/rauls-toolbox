@@ -3,11 +3,13 @@
 <script setup lang="ts">
 import { UiButton, UiToast, UiToasts } from '../ui'
 import { undo } from './change'
+import { useOpened } from './opened'
 import { dismiss, toasts } from './toasts'
 
+const opened = useOpened()
 function takeBack(id: number): void {
   dismiss(id)
-  undo()
+  if (opened.instance) undo(opened.instance)
 }
 </script>
 

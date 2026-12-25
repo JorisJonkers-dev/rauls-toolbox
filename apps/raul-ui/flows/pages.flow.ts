@@ -88,3 +88,52 @@ it('a job that refuses says why, and what is shown can be tried again', async ()
   await browser.click(`${DIALOG} button`, 'Close')
   await noDialog()
 })
+
+it('another profile is opened from the top bar, and a new one is made with the keyboard', async () => {
+  const chip = '[data-tour="profile-menu"]'
+  await browser.shows('Demo profile', chip)
+  await browser.click(chip)
+  await browser.click('[role="menu"] button', 'Testing')
+  await browser.shows('make Testing the active Profile of the Instance Demo', DIALOG)
+  await browser.click(`${DIALOG} button`, 'Open')
+  await browser.shows('Testing', chip)
+  await noDialog()
+  await browser.click(chip)
+  await browser.click('[role="menu"] button', 'New profile')
+  await browser.type('Winter')
+  await browser.type(ENTER)
+  await browser.shows('make the empty Profile Winter', DIALOG)
+  await browser.type(`${TAB}${TAB}${TAB}${ENTER}`)
+  await browser.shows('Done: make the empty Profile Winter', '.ui-toast')
+  await browser.click(chip)
+  await browser.shows('Winter', '[role="menu"]')
+})
+
+it('a profile is copied with its saves, renamed and deleted, and the open one is not', async () => {
+  const chip = '[data-tour="profile-menu"]'
+  const from = (name: string): string => `[aria-label="${name} options"], [title="${name} options"]`
+  await browser.click(chip)
+  await browser.click('[role="menu"] button', 'Manage profiles')
+  await browser.shows('Profiles of Demo', DIALOG)
+  await browser.click(from('Testing'))
+  await browser.click('[role="menu"] button', 'Copy')
+  await browser.type('Trials')
+  await browser.type(ENTER)
+  await browser.shows('copy the Profile Testing to Trials', DIALOG)
+  await browser.click(`${DIALOG} [role="switch"]`)
+  await browser.shows('copy its saves too', DIALOG)
+  await browser.click(`${DIALOG} button`, 'Copy')
+  await browser.shows('Trials', `${DIALOG} .ui-row`)
+  await browser.click(from('Trials'))
+  await browser.click('[role="menu"] button', 'Delete')
+  await browser.click(`${DIALOG} button`, 'Delete')
+  await browser.until('the copy is gone', () => ![
+    ...document.querySelectorAll('.ui-row'),
+  ].some((row) => row.textContent.includes('Trials')))
+  await browser.click(from('Demo profile'))
+  assert.ok(await browser.run(() => [
+    ...document.querySelectorAll('[role="menu"] button'),
+  ]
+    .filter((one) => /Rename|Delete/.test(one.textContent))
+    .every((one) => one.matches(':disabled, [aria-disabled="true"]'))))
+})

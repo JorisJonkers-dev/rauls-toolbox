@@ -191,11 +191,11 @@ export const changes = changesOver({
   newRun: (job) => newRun(job),
   useRun: (job) => useRun(job),
 }, tell)
-/* takes back the last change to the open Instance, after its plan like every change */
-export function undo(): void {
+/* takes back the last change to an Instance, after its plan like every change */
+export function undo(instance: string): void {
   void changes.ask({
     job: 'instance_undo',
-    request: {},
+    request: { instance },
     title: 'Undo the last change?',
     ok: 'Undo',
   })

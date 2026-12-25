@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: GPL-3.0-only
+/* The Instance and the Profile that are open: the current Instance of the settings, and its active Profile. Every page reads and
+   changes this one, and names both in each request, so that a plan is for what the player saw. */
+import type { JobName, OutcomeOf, RequestOf } from '../service'
+import type { Read } from './reads'
+import { useRead } from './reads'
+
+export interface Of { instance: string; profile: string }
+export interface Opened {
+  /** The names of both; null while they are asked for, and when there is no Instance or no active Profile. */
+  readonly of: Of | null
+  readonly instance: string | null
+  readonly instances: OutcomeOf<'config_list'>['instances']
+  readonly profiles: OutcomeOf<'profile_list'>['profiles']
+  /** Where the answer to `of` stands: a page shows it in place of its own state while there is none. */
+  readonly wait: Waiting | null
+}
+/** Why a page has nothing to show. */
+export interface Waiting { loading: boolean; text: string; detail: string; again?: () => void }
+
+export function useOpened(): Opened {
+  const config = useRead('config_list', () => ({}))
+  const current = (): string | null => config.value?.instances.find((one) => one.current)?.name ?? null
+  const list = useRead('profile_list', () => {
+    const instance = current()
+    return instance === null
+      ? null
+      : { instance }
+  })
+  return {
+    get instance() {
+      return current()
+    },
+    get instances() {
+      return config.value?.instances ?? []
+    },
+    get profiles() {
+      return list.value?.profiles ?? []
+    },
+    get of() {
+      const instance = current()
+      const profile = list.value?.selected ?? null
+      return instance === null || profile === null
+        ? null
+        : { instance, profile }
+    },
+    get wait() {
+      if (!config.value) return waitOf(config)
+      if (current() === null) {
+        return {
+          loading: false,
+          text: 'There is no Instance yet',
+          detail: 'An Instance is your mods and profiles for one copy of the game. Make one on the Commands page with raul instance init.',
+        }
+      }
+      if (!list.value) return waitOf(list)
+      return list.value.selected
+        ? null
+        : { loading: false, text: 'No profile is open', detail: 'Choose one at the top of the window.' }
+    },
+  }
+}
+/* what a page shows in place of an answer that is not there */
+export function waitOf(read: Read<unknown>): Waiting {
+  return read.error && !read.busy
+    ? {
+        loading: false,
+        text: 'This could not be read',
+        detail: read.error,
+        again: read.again,
+      }
+    : { loading: true, text: 'Reading', detail: '' }
+}
+
+/* the jobs that take an Instance and a Profile */
+type OfProfile = { [N in JobName]: RequestOf<N> extends { instance?: string | null; profile?: string | null }
+  ? N
+  : never }[JobName]
+/* asks a job about the open Profile */
+export function useOfProfile<N extends OfProfile>(opened: Opened, job: N, more: () => Omit<RequestOf<N>, 'instance' | 'profile'>): Read<OutcomeOf<N>> {
+  // eslint-disable-next-line ts/consistent-type-assertions
+  return useRead(job, () => opened.of && {
+    ...more(),
+    ...opened.of,
+  } as RequestOf<N>)
+}

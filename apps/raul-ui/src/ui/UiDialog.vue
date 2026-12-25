@@ -4,7 +4,7 @@
      Escape emit close; focus moves into the dialog when it opens, stays in it with Tab, and goes back when it closes. -->
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, onUpdated, ref, useId } from 'vue'
-import { providePlace } from './context'
+import { OPEN_DIALOGS, providePlace } from './context'
 import UiButton from './UiButton.vue'
 
 const p = withDefaults(defineProps<{
@@ -20,8 +20,9 @@ const emit = defineEmits<{ close: [] }>()
 providePlace('dialog')
 const id = useId()
 const box = ref<HTMLElement | null>(null)
-const back = document.activeElement
+const me = { id, back: document.activeElement }
 function key(ev: KeyboardEvent): void {
+  if (OPEN_DIALOGS.at(-1) !== me) return
   if (ev.key === 'Escape') {
     /* an open menu (the list of a select) takes the key and closes alone */
     if (document.querySelector('.ui-menu')) return
@@ -54,6 +55,7 @@ function turn(ev: KeyboardEvent): void {
   }
 }
 onMounted(() => {
+  OPEN_DIALOGS.push(me)
   document.addEventListener('keydown', key, true)
   /* first match in this order: the chosen row, a field, the main action, then the dialog itself */
   nextTick(() => {
@@ -68,8 +70,12 @@ onUpdated(() => {
   if (document.activeElement === document.body) box.value?.focus()
 })
 onBeforeUnmount(() => {
+  OPEN_DIALOGS.splice(OPEN_DIALOGS.indexOf(me), 1)
   document.removeEventListener('keydown', key, true)
-  if (back instanceof HTMLElement) back.focus()
+  const top = OPEN_DIALOGS.at(-1)
+  /* the next dialog was opened from this one: it keeps the focus, and gives it back to where this one would */
+  if (top?.back && box.value?.contains(top.back)) top.back = me.back
+  else if (me.back instanceof HTMLElement) me.back.focus()
 })
 </script>
 

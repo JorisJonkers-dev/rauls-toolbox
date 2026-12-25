@@ -5,7 +5,7 @@
      picture and the test situations panel are Vue; the legacy overlay is no longer drawn here. -->
 <script setup lang="ts">
 import type { Component } from 'vue'
-import { computed } from 'vue'
+import { computed, shallowRef } from 'vue'
 import { DIALOGS } from './dialogs'
 import PaletteDialog from './dialogs/PaletteDialog.vue'
 import PlanDialog from './dialogs/PlanDialog.vue'
@@ -13,6 +13,8 @@ import ZoomLayer from './dialogs/ZoomLayer.vue'
 import { G, tick } from './made-up'
 import { PAGES_VUE } from './pages'
 import MenuLayer from './parts/MenuLayer.vue'
+import { useOpened } from './parts/opened'
+import ProfileParts from './parts/ProfileParts.vue'
 import ScenPanel from './parts/ScenPanel.vue'
 import ToastLayer from './parts/ToastLayer.vue'
 import { isMadeUp } from './service'
@@ -23,6 +25,9 @@ import { UiActionBar, UiButton, UiFooter, UiHero, UiSetupLayout, UiSidebar, UiSt
 /* said on every screen, all the time: nobody may take the made-up results for their own */
 const DEMO = 'Demo data: nothing here is checked or changed on your computer'
 const madeUp = isMadeUp()
+const opened = useOpened()
+/* the profile chip of the top bar, while its menu is open */
+const chip = shallowRef<HTMLElement | null>(null)
 /* the open dialog, when Vue draws it; the legacy overlay draws the others */
 const dialog = computed(() => {
   tick()
@@ -56,16 +61,13 @@ const view = computed(() => {
   }
   const page: Component | null = PAGES_VUE[U.page] ?? null
   G.histTrack()
-  const p = G.P()
   return {
     mode: 'app' as const,
     page,
     title: G.pageTitle(),
     key: U.page,
-    profile: p?.name ?? '',
     canBack: G.HIST.back.length > 0,
     canFwd: G.HIST.fwd.length > 0,
-    profileOpen: U.menu?.anchor === 'profMenu:top',
     play: playButton(),
     nav: navGroups(),
     cur: U.page,
@@ -122,7 +124,8 @@ function goStep(i: number): void {
   </template>
   <template v-else>
     <UiTopBar
-      :profile="view.profile" :can-back="view.canBack" :can-fwd="view.canFwd" :profile-open="view.profileOpen"
+      :profile="opened.of?.profile ?? '…'" :can-back="view.canBack" :can-fwd="view.canFwd" :profile-open="!!chip"
+      @profile="chip = chip ? null : $event"
     >
       <template #play>
         <UiButton
@@ -131,6 +134,7 @@ function goStep(i: number): void {
         />
       </template>
     </UiTopBar>
+    <ProfileParts :anchor="chip" @close="chip = null" />
     <UiSidebar :groups="view.nav" :cur="view.cur" />
     <main id="main" class="main ui-main" :aria-label="view.title">
       <div class="mscroll ui-scroll-area">
