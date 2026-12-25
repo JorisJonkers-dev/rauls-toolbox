@@ -6,11 +6,26 @@ Role: `domain`. No file, no clock of the machine, no process. The plan is in [co
 
 | File or folder | Holds |
 | --- | --- |
+| `src/character.rs` | `Character`: whose body it is, who plays it now, and where it left |
+| `src/stores/players.rs` | The characters of all players, with `join` and `leave` |
+| `src/commands/`, `src/events/` | One file for each command and event |
 | `src/rows/person.rs` | `PersonRow`: what the picture gets of a person |
 | `src/stores/persons.rs` | The rows of all people in the world, put together for whoever reads them |
 | `src/look.rs` | `Look`: how a body is turned and where it looks, in whole steps |
 | `src/velocity.rs` | `Velocity`: how fast a body moves |
 | `src/player.rs` | Which player sends a command, and the number of the one who is alone |
+
+## Players and their bodies
+
+A **player** is a number that says who plays now: the one that the host has given in a session, and 0 for a player who is alone. A **character** is what somebody plays, and has a number of its own that lasts: the program of the player makes it once and brings it to every session. A character has one body, which is a reference made in play, for the first player as for the fourth.
+
+- **`Join`** lets a player play a character. One that this game does not know gets a new body at the place that the command names. Any other comes back where it left, with the body that it had, so everything that other domains keep about that body is there again.
+- **`Leave`** takes the body out of the world. The reference and the character stay in the save.
+- **Only the host may do that.** Both commands need the permission `actors.run`. In a session the players do not get it, and the host does: `Grants` can name `PeerId(0)` alone. Whoever has `world.write` can move every reference, so also every body. A player does not get that either.
+- **Two players on one machine** are two machines in a session, each with a number. One player plays one character at a time.
+- **A player who joins twice** is in the world once. With the same character nothing happens and nothing is said. With another one, the first leaves.
+- **Two players cannot play one character.** The one who comes later has it, such as after a link was lost and is back, and the other has no body until the next `Join`.
+- **A session after the last one.** When another player goes on as host, or alone, the characters of the last session still have the numbers of then. Whoever starts sends a `Leave` for every number that is in the store `PLAYERS`, and then a `Join` for each player who is there. Without the first part somebody who is not there would stand in the world, and a newcomer could get the number of somebody else.
 
 ## The row of a person
 

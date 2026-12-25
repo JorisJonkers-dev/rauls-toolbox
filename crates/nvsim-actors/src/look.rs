@@ -5,6 +5,8 @@
 use std::f32::consts::TAU;
 use std::fmt;
 
+use nvsim_core::{HashState, StateHash};
+
 /// How much of a turn one step is, in radians.
 const STEP: f32 = TAU / 65_536.0;
 
@@ -72,6 +74,13 @@ impl Look {
     #[must_use]
     pub fn up_radians(self) -> f32 {
         f32::from(self.up) * STEP
+    }
+}
+
+impl HashState for Look {
+    fn hash_state(&self, hash: &mut StateHash) {
+        hash.put(&self.around);
+        hash.put(&self.up);
     }
 }
 

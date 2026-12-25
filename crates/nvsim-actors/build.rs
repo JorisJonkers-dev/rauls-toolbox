@@ -5,10 +5,18 @@
 use std::io;
 use std::path::Path;
 
-use nvbase_discover::{declared, modules};
+use nvbase_discover::{declared, joined_enum, modules};
 
 fn main() -> io::Result<()> {
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     modules(&src.join("stores"), "register", "nvsim_core::Start<'_>")?.emit("stores.rs")?;
+    let commands = src.join("commands");
+    declared(&commands)?
+        .and(&joined_enum(&commands, "ActorCommand", "Command")?)
+        .emit("commands.rs")?;
+    let events = src.join("events");
+    declared(&events)?
+        .and(&joined_enum(&events, "ActorEvent", "Event")?)
+        .emit("events.rs")?;
     declared(&src.join("rows"))?.emit("rows.rs")
 }

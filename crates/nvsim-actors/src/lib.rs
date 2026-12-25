@@ -2,22 +2,90 @@
 
 //! Who has a body in the world.
 //!
-//! A person is a reference of `nvsim-world` that moves by itself. What the picture gets of one is a
-//! [`PersonRow`](rows::person::PersonRow).
+//! A person is a reference of `nvsim-world` that moves by itself. A player plays a [`Character`], and its body is such a
+//! reference, made in play. When the player leaves, the body leaves the world and the character stays in the save.
+//!
+//! What the picture gets of a person is a [`PersonRow`](rows::person::PersonRow).
 
 #![forbid(unsafe_code)]
 
+mod character;
 mod look;
 mod player;
+#[cfg(test)]
+mod testing;
 mod velocity;
 
+use nvsim_core::{Level, Permission};
+
+pub use character::{Character, CharacterId};
+pub use commands::ActorCommand;
+pub use events::ActorEvent;
 pub use look::{Look, NotALook};
 pub use player::{FIRST, player_of};
 pub use velocity::{NotAVelocity, Velocity};
 
+/// The permission to say who plays and as whom, `actors.run`. Whoever starts the game has it, and in a session the host
+/// alone.
+pub const RUN: Permission = Permission::new("actors", Level::Run);
+
 /// The state of this domain, with the functions that change it: one module per file of `src/stores/`.
 pub mod stores {
     include!(concat!(env!("OUT_DIR"), "/stores.rs"));
+}
+
+/// What can be asked of this domain from outside: one module per file of `src/commands/`.
+pub mod commands {
+    use nvdata_resolve::FormId;
+    use nvsim_core::{Change, Guarded, Permission, Refusal, SaveCommand};
+    use nvsim_save::{SaveError, SectionReader, SectionWriter, SessionKeys};
+
+    include!(concat!(env!("OUT_DIR"), "/commands.rs"));
+
+    impl ActorCommand {
+        /// Applies the command and returns the form that it made, when it made one.
+        ///
+        /// # Errors
+        ///
+        /// The [`Refusal`] for the sender. Nothing was changed then.
+        pub fn apply<E: From<crate::ActorEvent> + From<nvsim_world::WorldEvent>>(
+            &self,
+            change: &mut Change<'_, E>,
+        ) -> Result<Option<FormId>, Refusal> {
+            actor_command!(self, command => command.apply(change))
+        }
+    }
+
+    impl Guarded for ActorCommand {
+        fn permission(&self) -> Permission {
+            actor_command!(self, command => command.permission())
+        }
+    }
+
+    /// The name of the file, then the command.
+    impl SaveCommand for ActorCommand {
+        fn write(&self, keys: &SessionKeys<'_>, out: &mut SectionWriter) -> Result<(), SaveError> {
+            out.text(self.name())?;
+            actor_command!(self, command => command.write(keys, out))
+        }
+
+        fn read(
+            version: u32,
+            input: &mut SectionReader<'_>,
+            keys: &SessionKeys<'_>,
+        ) -> Result<Self, SaveError> {
+            actor_command!(
+                input.text()?,
+                type Part => Part::read(version, input, keys).map(Self::from),
+                _ => Err(input.wrong("there is no command with this name"))
+            )
+        }
+    }
+}
+
+/// What this domain says has happened: one module per file of `src/events/`.
+pub mod events {
+    include!(concat!(env!("OUT_DIR"), "/events.rs"));
 }
 
 /// What readers outside the simulation can subscribe to: one module per file of `src/rows/`.
