@@ -287,6 +287,19 @@ impl UiTree {
         })
     }
 
+    /// Gives a part a value that it has the name for, and reads it again.
+    pub(crate) fn set(&mut self, model: &mut UiModel, part: usize, name: &str, value: Value) {
+        let part = &mut self.parts[part];
+        let node = model.nodes.iter_mut().find(|node| node.id == part.id);
+        let node = node.expect("the tree was made from this model");
+        let before = node.kind.values.clone();
+        node.kind.values.set(name, value);
+        match Kind::read(node) {
+            Ok(kind) => part.kind = kind,
+            Err(_) => node.kind.values = before,
+        }
+    }
+
     /// The parts, each before those that are in it.
     #[must_use]
     pub fn parts(&self) -> &[Part] {

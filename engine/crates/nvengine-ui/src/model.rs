@@ -3,6 +3,7 @@
 //! A menu as its owner describes it. Nothing here is checked yet: that is what
 //! [`UiTree`](crate::UiTree) is for.
 
+use std::collections::BTreeSet;
 use std::fmt;
 
 use nvsim_core::ModId;
@@ -144,6 +145,53 @@ impl UiModel {
             nodes: all.0,
         }
     }
+
+    /// The value of a part.
+    pub(crate) fn value(&self, part: &NodeId, name: &str) -> Option<&Value> {
+        let node = self.nodes.iter().find(|node| node.id == *part)?;
+        node.kind.values.get(name)
+    }
+
+    /// The menu after these changes. A name that is not there changes nothing, and it is given back.
+    pub(crate) fn changed(&self, patch: UiPatch) -> Result<Self, NodeId> {
+        let mut model = self.clone();
+        for change in patch.0 {
+            match change {
+                UiChange::Set(id, name, value) => {
+                    let node = model.nodes.iter_mut().find(|node| node.id == id);
+                    node.ok_or(id)?.kind.values.set(&name, value);
+                }
+                UiChange::Put(nodes) => model.put(nodes)?,
+            }
+        }
+        Ok(model)
+    }
+
+    /// Puts these in the place of the part with the name of the first one, and of all that was in it.
+    fn put(&mut self, nodes: Vec<Node>) -> Result<(), NodeId> {
+        let Some(id) = nodes.first().map(|node| node.id.clone()) else {
+            return Ok(());
+        };
+        let at = self.nodes.iter().position(|node| node.id == id);
+        let at = at.ok_or_else(|| id.clone())?;
+        // What came with a change before this one is not checked yet, so a part can be in itself here.
+        let mut gone = BTreeSet::new();
+        let mut next = vec![id];
+        while let Some(id) = next.pop() {
+            if let Some(node) = self.nodes.iter().find(|node| node.id == id)
+                && gone.insert(id)
+            {
+                next.extend(node.children.iter().cloned());
+            }
+        }
+        let rest = self.nodes.split_off(at);
+        let stays = |node: &Node| !gone.contains(&node.id);
+        // A part can stand in the list before the one that it is in.
+        self.nodes.retain(stays);
+        self.nodes.extend(nodes);
+        self.nodes.extend(rest.into_iter().filter(stays));
+        Ok(())
+    }
 }
 
 /// A part with everything in it, as the list that a [`UiModel`] needs: the part itself comes first. The
@@ -231,6 +279,19 @@ impl UiPatch {
             name.to_owned(),
             value.into(),
         )])
+    }
+
+    /// How many changes and parts it has. The names of parts in others count too, because each of them is
+    /// looked for. No menu has more of those than it has parts.
+    pub(crate) fn size(&self) -> usize {
+        let parts = |change: &UiChange| match change {
+            UiChange::Set(..) => 1,
+            UiChange::Put(nodes) => {
+                let inside = nodes.iter().map(|node| node.children.len()).sum::<usize>();
+                nodes.len().max(inside).max(1)
+            }
+        };
+        self.0.iter().map(parts).sum()
     }
 
     /// The change that puts a part in the place of the one with the same name.

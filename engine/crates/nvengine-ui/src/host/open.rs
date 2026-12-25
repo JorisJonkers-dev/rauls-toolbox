@@ -1,0 +1,150 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! One menu that is open.
+
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use crate::model::{MenuId, NodeId, Owner, UiModel};
+use crate::parts::Kind;
+use crate::places::{Scroll, usable};
+use crate::tree::{Limits, UiProblem, UiTree};
+
+/// A menu that is open.
+#[derive(Debug, Clone)]
+pub struct Open {
+    pub owner: Owner,
+    pub model: UiModel,
+    /// Shared, because whoever looks through it changes the rest meanwhile.
+    pub tree: Arc<UiTree>,
+    pub focus: Option<usize>,
+    /// How far each list is scrolled.
+    pub scroll: BTreeMap<NodeId, Scroll>,
+    /// A number that no other menu had.
+    pub number: u64,
+}
+
+impl Open {
+    pub fn new(owner: Owner, model: UiModel, number: u64) -> Result<Self, UiProblem> {
+        let tree = Arc::new(UiTree::check(&model, Limits::of(&owner))?);
+        let mut open = Self {
+            owner,
+            model,
+            tree,
+            focus: None,
+            scroll: BTreeMap::new(),
+            number,
+        };
+        open.settle();
+        Ok(open)
+    }
+
+    pub fn is(&self, owner: &Owner, menu: &MenuId) -> bool {
+        self.owner == *owner && self.model.id == *menu
+    }
+
+    /// The name of the part with the focus.
+    pub fn focused(&self) -> Option<&NodeId> {
+        self.focus.map(|part| &self.tree.parts()[part].id)
+    }
+
+    /// The parts in this one that can have the focus. The names of pages are left out as long as there
+    /// is something else.
+    fn inside(&self, outer: usize) -> Vec<usize> {
+        let is_in = |part: &usize| self.tree.around(*part).any(|one| one == outer);
+        let is_page = |part: usize| matches!(self.tree.parts()[part].kind, Kind::Page { .. });
+        let mut inside: Vec<_> = usable(&self.tree).filter(is_in).collect();
+        if !inside.iter().all(|&part| is_page(part)) {
+            inside.retain(|&part| !is_page(part));
+        }
+        inside
+    }
+
+    /// Gives the focus to the first part that can have it.
+    fn settle(&mut self) {
+        let first = usable(&self.tree).next().filter(|&part| part == 0);
+        self.focus = first.or(self.inside(0).first().copied());
+    }
+
+    /// Takes another tree. The part with the focus keeps it when it is still there, and otherwise the
+    /// one that stands in its place gets it.
+    pub fn becomes(&mut self, model: UiModel, tree: Arc<UiTree>) {
+        let name = |part: usize| self.tree.parts()[part].id.clone();
+        let place = |outer: usize| {
+            let before = self.inside(outer).into_iter();
+            let before = before.take_while(|&part| Some(part) < self.focus);
+            (name(outer), before.count())
+        };
+        let had = self.focus.map(name);
+        let around = self
+            .focus
+            .into_iter()
+            .flat_map(|part| self.tree.around(part));
+        let around: Vec<_> = around.map(place).collect();
+        let pages = std::mem::take(&mut self.tree);
+        self.model = model;
+        self.tree = tree;
+        self.keep_pages(&pages);
+        let same = had.and_then(|id| self.tree.find(&id));
+        let same = same.filter(|same| usable(&self.tree).any(|part| part == *same));
+        let near = around.into_iter().find_map(|(outer, before)| {
+            let inside = self.inside(self.tree.find(&outer)?);
+            inside.get(before).or(inside.last()).copied()
+        });
+        match same.or(near) {
+            Some(part) => self.focus = Some(part),
+            None => self.settle(),
+        }
+        let tree = &self.tree;
+        self.scroll.retain(|list, _| tree.find(list).is_some());
+    }
+
+    /// Shows the pages that the player turned to in the tree before this one, wherever the owner says
+    /// nothing about it.
+    fn keep_pages(&mut self, before: &UiTree) {
+        let shown = before.parts().iter().filter_map(|tabs| match tabs.kind {
+            Kind::Tabs { shown } => Some(&before.parts()[tabs.children[shown]].id),
+            _ => None,
+        });
+        for page in shown {
+            let page = self.tree.find(page);
+            let tabs = page.and_then(|page| self.tree.parts()[page].parent);
+            if let (Some(page), Some(tabs)) = (page, tabs)
+                && self
+                    .model
+                    .value(&self.tree.parts()[tabs].id, "shown")
+                    .is_none()
+            {
+                self.show_page(page);
+            }
+        }
+    }
+
+    /// The tabs around the focus, or else the first ones that are seen.
+    pub fn tabs(&self) -> Option<usize> {
+        let parts = self.tree.parts();
+        let is_tabs = |part: &usize| matches!(parts[*part].kind, Kind::Tabs { .. });
+        let around = self
+            .focus
+            .into_iter()
+            .flat_map(|part| self.tree.around(part));
+        around
+            .chain((0..parts.len()).filter(|&part| self.tree.is_shown(part)))
+            .find(is_tabs)
+    }
+
+    /// Gives the focus to the first part of a page, or to its name when nothing in it can have it.
+    pub fn enter(&mut self, page: usize) {
+        self.focus = self.inside(page).first().copied().or(Some(page));
+    }
+
+    /// Shows this page of the tabs that it is in, when it is one.
+    pub fn show_page(&mut self, page: usize) {
+        let part = &self.tree.parts()[page];
+        let (Kind::Page { .. }, Some(tabs)) = (&part.kind, part.parent) else {
+            return;
+        };
+        let name = self.tree.parts()[page].id.as_str().to_owned();
+        Arc::make_mut(&mut self.tree).set(&mut self.model, tabs, "shown", name.into());
+    }
+}

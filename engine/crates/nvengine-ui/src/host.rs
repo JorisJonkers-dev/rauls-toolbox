@@ -1,0 +1,577 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! What is open, what has the focus, and what the player does with it.
+
+mod mouse;
+mod open;
+mod show;
+mod writing;
+
+use std::sync::Arc;
+
+use open::Open;
+
+use crate::model::{MenuId, NodeId, Owner, PlayerId, UiAction, UiRequest};
+use crate::parts::Kind;
+use crate::places::{Direction, Places, usable};
+use crate::texts::{ENGLISH, Texts};
+use crate::theme::Theme;
+use crate::tree::{Limits, UiProblem, UiTree};
+use crate::value::Value;
+
+/// What the player used last.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Device {
+    /// A keyboard.
+    #[default]
+    Keyboard,
+    /// A mouse.
+    Mouse,
+    /// A controller. A field gets a keyboard on the screen.
+    Pad,
+}
+
+/// What a player did with a menu. It is no command: whoever owns the menu decides what follows.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UiAnswer {
+    /// Whose menu it is.
+    pub owner: Owner,
+    /// Who did it.
+    pub player: PlayerId,
+    /// The name of the menu.
+    pub menu: MenuId,
+    /// What was done.
+    pub did: Did,
+}
+
+/// What a player did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Did {
+    /// Used a part that has an action.
+    Used {
+        /// The part.
+        node: NodeId,
+        /// Its action.
+        action: UiAction,
+        /// The new value, of a part that has one.
+        value: Option<Value>,
+    },
+    /// Closed the menu. When the owner closes it, no answer comes.
+    Closed,
+}
+
+/// What the player is writing. It is in the field with the focus of the menu on top.
+#[derive(Debug, Clone, Default)]
+struct Writing {
+    text: String,
+    /// The keyboard on the screen, when there is one.
+    keys: Option<Box<Open>>,
+    capitals: bool,
+}
+
+/// Every menu that is open for one player: which one is on top, what has the focus and what the player
+/// does with it. All menus go through it, those of the engine too.
+///
+/// It knows no device. It is told where to go, what is pressed and where the mouse is, and it asks a
+/// [`UiRenderer`] where the parts are.
+#[derive(Debug, Clone)]
+pub struct UiHost {
+    player: PlayerId,
+    texts: &'static Texts,
+    device: Device,
+    /// The last one is on top.
+    open: Vec<Open>,
+    writing: Option<Writing>,
+    /// The slider that the mouse holds.
+    held: Option<NodeId>,
+    answers: Vec<UiAnswer>,
+    /// The next number of a menu.
+    number: u64,
+    places: Places,
+    /// Whether the part with the focus has to come into view.
+    reveal: bool,
+    /// Whether something is other than what was drawn.
+    changed: bool,
+    /// The menu and the theme that were drawn last.
+    drawn: Option<(Option<u64>, Theme)>,
+}
+
+impl UiHost {
+    /// The menus of this player. None is open.
+    #[must_use]
+    pub const fn new(player: PlayerId) -> Self {
+        Self {
+            player,
+            texts: &ENGLISH,
+            device: Device::Keyboard,
+            open: Vec::new(),
+            writing: None,
+            held: None,
+            answers: Vec::new(),
+            number: 0,
+            places: Places::new(),
+            reveal: false,
+            changed: true,
+            drawn: None,
+        }
+    }
+
+    /// Whose menus they are.
+    #[must_use]
+    pub const fn player(&self) -> PlayerId {
+        self.player
+    }
+
+    /// The engine's own texts.
+    #[must_use]
+    pub const fn texts(&self) -> &'static Texts {
+        self.texts
+    }
+
+    /// Does what an owner asks for.
+    ///
+    /// A new menu comes on top. That of a mod comes below those of the engine, and below the menu in
+    /// which the player is writing, so nothing takes the place of what the player is doing there. A
+    /// menu for another player is checked and not opened.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`UiProblem`] when the menu is not one or is not there. Then nothing changes.
+    pub fn handle(&mut self, from: &Owner, request: UiRequest) -> Result<(), UiProblem> {
+        let at = |menu: &MenuId| self.open.iter().position(|open| open.is(from, menu));
+        match request {
+            UiRequest::Open(player, model) => {
+                let mut new = Open::new(from.clone(), model, self.number)?;
+                if player != self.player {
+                    return Ok(());
+                }
+                let before = at(&new.model.id);
+                let most = Limits::of(from).menus;
+                let of_owner = self.open.iter().filter(|open| open.owner == *from);
+                if before.is_none() && of_owner.count() >= most {
+                    return Err(UiProblem::TooManyMenus(most));
+                }
+                self.number += 1;
+                if let Some(before) = before {
+                    let before = self.remove(before);
+                    // It is the same menu for the player, so the focus stays where it was.
+                    let (model, tree) = (new.model.clone(), new.tree.clone());
+                    new = Open {
+                        number: new.number,
+                        ..before
+                    };
+                    new.becomes(model, tree);
+                }
+                let above = |open: &Open| open.owner == Owner::Engine && *from != Owner::Engine;
+                let above = self
+                    .open
+                    .iter()
+                    .rev()
+                    .take_while(|open| above(open))
+                    .count();
+                let above = above.max(usize::from(self.writing.is_some()));
+                self.open.insert(self.open.len() - above, new);
+            }
+            UiRequest::Update(menu, patch) => {
+                let at = at(&menu).ok_or(UiProblem::NotOpen(menu))?;
+                let limits = Limits::of(from);
+                if patch.size() > limits.parts {
+                    return Err(UiProblem::TooManyParts(limits.parts));
+                }
+                let is_seen = self.front().is_some_and(|open| {
+                    let focus = open.focus;
+                    focus.is_some_and(|part| self.places.is_seen(&open.tree, part))
+                });
+                let open = &mut self.open[at];
+                let model = open
+                    .model
+                    .changed(patch)
+                    .map_err(UiProblem::NothingToChange)?;
+                let tree = Arc::new(UiTree::check(&model, limits)?);
+                let focus = open.focused().cloned();
+                open.becomes(model, tree);
+                let same = open.focused() == focus.as_ref();
+                let kind = open.focus.map(|part| &open.tree.parts()[part].kind);
+                let writes_on = same && matches!(kind, Some(Kind::Field { .. }));
+                if at + 1 == self.open.len() && !writes_on {
+                    self.writing = None;
+                }
+                // It stays in view, unless the player scrolled away from it.
+                self.reveal |= !same || is_seen;
+                self.changed = true;
+                return Ok(());
+            }
+            UiRequest::Close(menu) => {
+                let at = at(&menu).ok_or(UiProblem::NotOpen(menu))?;
+                self.remove(at);
+            }
+        }
+        self.touch();
+        Ok(())
+    }
+
+    fn remove(&mut self, at: usize) -> Open {
+        if at + 1 == self.open.len() {
+            self.writing = None;
+            self.held = None;
+        }
+        self.open.remove(at)
+    }
+
+    fn touch(&mut self) {
+        self.changed = true;
+        self.reveal = true;
+    }
+
+    /// Whether a menu is open.
+    #[must_use]
+    pub const fn is_open(&self) -> bool {
+        !self.open.is_empty()
+    }
+
+    /// Whether the menu with this name is open, also below others.
+    #[must_use]
+    pub fn has(&self, owner: &Owner, menu: &MenuId) -> bool {
+        self.open.iter().any(|open| open.is(owner, menu))
+    }
+
+    /// The owner and the name of the menu on top.
+    #[must_use]
+    pub fn top(&self) -> Option<(&Owner, &MenuId)> {
+        self.open.last().map(|open| (&open.owner, &open.model.id))
+    }
+
+    /// The part that has the focus in what is on top.
+    #[must_use]
+    pub fn focus(&self) -> Option<&NodeId> {
+        self.front()?.focused()
+    }
+
+    /// Whether the player writes into a field with a keyboard, so that a key is a letter.
+    #[must_use]
+    pub const fn takes_letters(&self) -> bool {
+        matches!(&self.writing, Some(Writing { keys: None, .. }))
+    }
+
+    /// What the player did since the last call, the oldest first.
+    pub fn answers(&mut self) -> Vec<UiAnswer> {
+        std::mem::take(&mut self.answers)
+    }
+
+    /// The player uses this device now. A field that is written in gets a keyboard on the screen for a
+    /// controller, and loses it for a keyboard.
+    pub fn use_device(&mut self, device: Device) {
+        if std::mem::replace(&mut self.device, device) == device {
+            return;
+        }
+        let Some(writing) = &mut self.writing else {
+            return;
+        };
+        match device {
+            Device::Pad if writing.keys.is_none() => self.show_keys(),
+            Device::Keyboard if writing.keys.is_some() => {
+                writing.keys = None;
+                self.touch();
+            }
+            _ => {}
+        }
+    }
+
+    /// What the player sees: the keyboard on the screen, or the menu on top.
+    fn front(&self) -> Option<&Open> {
+        let keys = self
+            .writing
+            .as_ref()
+            .and_then(|writing| writing.keys.as_deref());
+        keys.or(self.open.last())
+    }
+
+    fn front_mut(&mut self) -> Option<&mut Open> {
+        let keys = self
+            .writing
+            .as_mut()
+            .and_then(|writing| writing.keys.as_deref_mut());
+        keys.or(self.open.last_mut())
+    }
+
+    fn focus_kind(&self) -> Option<&Kind> {
+        let open = self.front()?;
+        Some(&open.tree.parts()[open.focus?].kind)
+    }
+
+    /// Goes to the next part in a direction. To the left and to the right a slider and a choice change
+    /// their value instead.
+    pub fn navigate(&mut self, direction: Direction) {
+        if self.takes_letters() {
+            return;
+        }
+        let ahead = match direction {
+            Direction::Left => false,
+            Direction::Right => true,
+            Direction::Up | Direction::Down => return self.go(direction),
+        };
+        let new = match self.focus_kind() {
+            Some(Kind::Slider { .. }) => self.stepped(ahead),
+            Some(Kind::Choice {
+                options, chosen, ..
+            }) => {
+                let next = if ahead {
+                    chosen + 1
+                } else {
+                    chosen.wrapping_sub(1)
+                };
+                options.get(next).map(|option| option.clone().into())
+            }
+            _ => return self.go(direction),
+        };
+        if let Some(value) = new
+            && !self.comes_back()
+        {
+            self.change(value);
+        }
+    }
+
+    /// Brings the part with the focus back when the player scrolled it out of view, and says whether it
+    /// was. Nobody uses a part without seeing it.
+    fn comes_back(&mut self) -> bool {
+        let is_away = |open: &Open| {
+            open.focus
+                .is_some_and(|part| self.places.is_hidden(&open.tree, part))
+        };
+        let is_away = self.front().is_some_and(is_away);
+        if is_away {
+            self.touch();
+        }
+        is_away
+    }
+
+    fn go(&mut self, direction: Direction) {
+        let Some(from) = self.front().and_then(|open| open.focus) else {
+            return;
+        };
+        let places = std::mem::take(&mut self.places);
+        if let Some(open) = self.front_mut() {
+            let tree = &open.tree;
+            let page_of = |part: usize| tree.parts()[part].parent;
+            let is_page = |part: usize| matches!(tree.parts()[part].kind, Kind::Page { .. });
+            // The way down from the name of a page leads into it.
+            let inside = usable(tree)
+                .find(|&part| tree.around(part).any(|one| one == from))
+                .filter(|_| is_page(from) && direction == Direction::Down);
+            let next = inside.or_else(|| places.next(tree, from, direction));
+            // To the sides these change their value, so the way out of a row is up and down.
+            let has_sides = matches!(
+                tree.parts()[from].kind,
+                Kind::Slider { .. } | Kind::Choice { .. }
+            );
+            let next = next.or_else(|| {
+                let next = || Places::new().next(tree, from, direction);
+                has_sides.then(next).flatten()
+            });
+            let next = next.map(|part| {
+                // The way out of it leads to its own name, also when that of another one is nearer.
+                let mut own = tree.around(from).filter(|_| is_page(part));
+                own.find(|&page| page_of(page) == page_of(part))
+                    .unwrap_or(part)
+            });
+            if let Some(part) = next {
+                open.focus = Some(part);
+                open.show_page(part);
+            }
+        }
+        self.places = places;
+        self.touch();
+    }
+
+    /// Goes to the next page or to the one before. In a menu without pages it goes some parts further.
+    pub fn turn(&mut self, ahead: bool) {
+        /// How many parts are a page in a menu without pages.
+        const FURTHER: usize = 8;
+        if self.takes_letters() {
+            return;
+        }
+        let Some(open) = self.front_mut() else {
+            return;
+        };
+        let next = |at: usize, by: usize| {
+            if ahead {
+                at + by
+            } else {
+                at.saturating_sub(by)
+            }
+        };
+        if let Some(tabs) = open.tabs() {
+            let part = &open.tree.parts()[tabs];
+            let Kind::Tabs { shown } = part.kind else {
+                return;
+            };
+            if let Some(&page) = part
+                .children
+                .get(next(shown, 1))
+                .filter(|_| next(shown, 1) != shown)
+            {
+                open.show_page(page);
+                open.enter(page);
+            }
+        } else {
+            let list = |part: usize| {
+                let is_list = |at: &usize| matches!(open.tree.parts()[*at].kind, Kind::List { .. });
+                open.tree.around(part).find(is_list)
+            };
+            let same = open.focus.and_then(list);
+            let can = usable(&open.tree).filter(|&part| list(part) == same);
+            let can: Vec<_> = can.collect();
+            let at = can.iter().position(|part| Some(*part) == open.focus);
+            let to = next(at.unwrap_or_default(), FURTHER).min(can.len().saturating_sub(1));
+            open.focus = can.get(to).copied();
+        }
+        self.touch();
+    }
+
+    /// Uses the part that has the focus, or brings it back into view. While the player writes with a keyboard, it keeps the text.
+    pub fn activate(&mut self) {
+        if self.takes_letters() {
+            return self.keep();
+        }
+        if self.comes_back() {
+            return;
+        }
+        let new = match self.focus_kind() {
+            Some(Kind::Button { .. } | Kind::Unknown { .. }) => return self.press_button(),
+            Some(Kind::Switch { on, .. }) => (!on).into(),
+            Some(Kind::Choice {
+                options, chosen, ..
+            }) => options[(chosen + 1) % options.len()].clone().into(),
+            Some(Kind::Field { value, .. }) => {
+                let text = value.clone();
+                self.writing = Some(Writing {
+                    text,
+                    ..Writing::default()
+                });
+                if self.device == Device::Pad {
+                    self.show_keys();
+                }
+                return self.touch();
+            }
+            Some(Kind::Page { .. }) => {
+                if let Some(open) = self.front_mut()
+                    && let Some(page) = open.focus
+                {
+                    open.show_page(page);
+                    open.enter(page);
+                }
+                return self.touch();
+            }
+            _ => return,
+        };
+        self.change(new);
+    }
+
+    /// Leaves what is on top: the keyboard on the screen, the field that is written in, or the menu.
+    /// Nothing that was written counts then. The owner of a menu is told that it closed.
+    pub fn back(&mut self) {
+        if self.writing.take().is_some() {
+            return self.touch();
+        }
+        if !self.open.is_empty() {
+            let open = self.remove(self.open.len() - 1);
+            self.answers.push(UiAnswer {
+                owner: open.owner,
+                player: self.player,
+                menu: open.model.id,
+                did: Did::Closed,
+            });
+            self.touch();
+        }
+    }
+
+    fn press_button(&mut self) {
+        let Some(open) = self.front() else { return };
+        let Some(part) = open.focus.map(|part| &open.tree.parts()[part]) else {
+            return;
+        };
+        let Some(action) = part.action.clone() else {
+            return;
+        };
+        if self.writing.is_some() {
+            return self.press_key(&action);
+        }
+        let did = Did::Used {
+            node: part.id.clone(),
+            action,
+            value: None,
+        };
+        self.answer(did);
+    }
+
+    fn answer(&mut self, did: Did) {
+        if let Some(open) = self.open.last() {
+            self.answers.push(UiAnswer {
+                owner: open.owner.clone(),
+                player: self.player,
+                menu: open.model.id.clone(),
+                did,
+            });
+        }
+    }
+
+    /// Gives the part with the focus another value, and tells the owner.
+    fn change(&mut self, value: Value) {
+        let Some(open) = self.open.last_mut() else {
+            return;
+        };
+        let Some(at) = open.focus else { return };
+        let before = open.tree.parts()[at].kind.state();
+        let Some((name, _)) = before else { return };
+        Arc::make_mut(&mut open.tree).set(&mut open.model, at, name, value);
+        let part = &open.tree.parts()[at];
+        let now = part.kind.state();
+        if now == before {
+            return;
+        }
+        let used = part.action.clone().map(|action| Did::Used {
+            node: part.id.clone(),
+            action,
+            value: now.map(|(_, value)| value),
+        });
+        self.changed = true;
+        if let Some(did) = used {
+            self.answer(did);
+        }
+    }
+
+    /// The value of the slider with the focus after one step.
+    fn stepped(&self, ahead: bool) -> Option<Value> {
+        let Some(&Kind::Slider {
+            value,
+            least,
+            most,
+            step,
+            ..
+        }) = self.focus_kind()
+        else {
+            return None;
+        };
+        let [value, least, step] = [value, least, step].map(i128::from);
+        let steps = (value - least).div_euclid(step);
+        // A value between two steps goes to the nearest one on that side.
+        let between = i128::from((value - least).rem_euclid(step) != 0);
+        let steps = if ahead {
+            steps + 1
+        } else {
+            steps - 1 + between
+        };
+        Some(at_step(steps, [least, most.into(), step]).into())
+    }
+}
+
+/// The value of a slider after this many steps from its least one.
+fn at_step(steps: i128, [least, most, step]: [i128; 3]) -> i64 {
+    let value = least
+        .saturating_add(steps.saturating_mul(step))
+        .clamp(least, most);
+    i64::try_from(value).expect("it is between two of them")
+}
+
+#[cfg(test)]
+mod tests;
