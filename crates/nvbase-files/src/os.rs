@@ -541,6 +541,7 @@ mod tests {
         let own = Path::new("nvbase-files").join("Cargo.toml");
         let (mut tests, mut others) = (0, Vec::new());
         let crates = below("crates").chain(below("engine/crates"));
+        let crates = crates.chain(below("apps"));
         for manifest in manifests.into_iter().chain(crates) {
             let Ok(text) = fs::read_to_string(&manifest) else {
                 continue;
