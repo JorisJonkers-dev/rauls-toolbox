@@ -9,15 +9,15 @@ notes = "How the set is tested, its numbers, its order and its sources: docs/res
 id = "cells_around_the_player"
 title = "Loads the cells around the player and lets go of those behind"
 aliases = ["world_streaming.features.cell_streaming"]
-status = "missing"
-notes = "Original: a grid of five by five cells is loaded around the player, and a setting changes its size [documented] GECK Wiki, OnLoad and GetGridsToLoad. Needs: world_streaming.worlds.object_placement, platform.work.background_jobs."
+status = "partial"
+notes = "Original: a grid of five by five cells is loaded around the player, and a setting changes its size [documented] GECK Wiki, OnLoad and GetGridsToLoad. Built: the picture shows the cells near the camera and lets go of far ones, and the rules can say which cells are near each player. Missing: a game with a player whom the camera and the rules follow. Needs: world_streaming.worlds.object_placement, platform.work.background_jobs."
 
 [[item]]
 id = "steady_while_loading"
 title = "Keeps the picture smooth while cells load"
 aliases = ["world_streaming.features.background_loading"]
-status = "missing"
-notes = "Original: loading models while playing makes the game stutter [documented] specs/original-faults/timing-and-stutter.md C6, and so do many load scripts at once [documented] GECK Wiki, OnLoad. OpenMW: prepares cells on one background thread and spends only spare frame time on them [documented] OpenMW documentation. Needs: world_streaming.loading.cells_around_the_player, platform.work.background_jobs, platform.work.memory_budget."
+status = "partial"
+notes = "Original: loading models while playing makes the game stutter [documented] specs/original-faults/timing-and-stutter.md C6, and so do many load scripts at once [documented] GECK Wiki, OnLoad. OpenMW: prepares cells on one background thread and spends only spare frame time on them [documented] OpenMW documentation. Built: models and textures are read away from the thread that draws. Missing: the time limit for each frame and loading ahead. Needs: world_streaming.loading.cells_around_the_player, platform.work.background_jobs, platform.work.memory_budget."
 
 [[item]]
 id = "jump_to_a_place"
@@ -42,7 +42,7 @@ id = "broken_files"
 title = "Carries on when a cell, a model or a texture is broken, and names it"
 status = "partial"
 origin = "ours"
-notes = "Original: a model with a broken collision shape or particle system crashed the game [documented] specs/original-faults/engine-bugs-tweaks-crashes.md C9 and C12. Built: damaged models, textures, archives and records are left out and named. Missing: cells and their land. Needs: rendering.scene.missing_assets, platform.features.run_log."
+notes = "Original: a model with a broken collision shape or particle system crashed the game [documented] specs/original-faults/engine-bugs-tweaks-crashes.md C9 and C12. Built: damaged models, textures, archives, records and land are left out and named. Missing: the same shown for a damaged cell. Needs: rendering.scene.missing_assets, platform.features.run_log."
 evidence = ["engine/crates/nvengine-assets/src/loader.rs#fn a_damaged_file_is_named_with_its_mod", "engine/crates/nvengine-assets/src/source.rs#fn a_damaged_archive_is_left_out_and_named_with_its_mod", "engine/crates/nvengine/tests/plugins.rs#fn a_damaged_record_is_named_with_its_plugin"]
 
 [[item]]

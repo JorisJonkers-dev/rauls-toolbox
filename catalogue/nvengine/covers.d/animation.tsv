@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The features of animation that a test shows (docs/testing.md).
+test	covers
+engine/crates/nvengine-assets/src/figure/animation.rs::the_time_runs_as_fast_as_the_file_says_and_repeats_as_it_says	animation.playback.no_frame_link
+engine/crates/nvengine-assets/src/figure/tests.rs::a_figure_from_three_files_has_its_corners_where_they_are_by_hand	animation.bodies.skeleton
+engine/crates/nvengine-assets/src/figure/tests.rs::a_pose_is_the_one_of_the_reader_in_the_axes_and_the_unit_of_the_engine	animation.bodies.skeleton
+engine/crates/nvengine-assets/src/figure/tests.rs::an_animation_on_another_moves_its_own_bones_only_and_two_go_over_into_each_other	animation.playback.soft_changes animation.playback.upper_body
