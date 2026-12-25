@@ -3,7 +3,10 @@
 //! Saving a game and going on from it.
 
 use nvbase_digest::Sha256;
-use nvsim_core::{CoreSection, Overrides, OverridesSection, RestoredOverrides, Stores};
+use nvsim_core::{
+    CoreSection, Overrides, OverridesSection, RepairReport, RestoredOverrides, ShardMap,
+    ShardSnapshot, Stores,
+};
 use nvsim_save::{
     Damage, Part, SaveError, SaveFile, SaveHeader, SaveSection, SectionId, SessionKeys,
 };
@@ -82,8 +85,42 @@ impl Simulation {
     /// Like [`Simulation::load`].
     pub fn load_without(
         &mut self,
+        save: SaveFile,
+        without: &[SectionId],
+    ) -> Result<LoadReport, SaveError> {
+        self.go_on(save, without, true)
+    }
+
+    /// Takes the place of another machine that made this save and plays on, with the same plugins. In every later tick
+    /// both do the same, so no id is free here that is not free there, as it is after [`Simulation::load`].
+    ///
+    /// # Errors
+    ///
+    /// Like [`Simulation::load`].
+    pub fn join(&mut self, save: SaveFile) -> Result<(), SaveError> {
+        self.go_on(save, &[], false).map(drop)
+    }
+
+    /// Puts some shards of another machine in the place of these. See [`SimLoop::repair`](nvsim_core::SimLoop::repair).
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SaveError`] when the snapshot is of another tick or cannot be read. Nothing is changed then.
+    pub fn repair(
+        &mut self,
+        shards: &ShardMap,
+        snapshot: &ShardSnapshot,
+    ) -> Result<RepairReport, SaveError> {
+        let keys = SessionKeys::new(&self.order);
+        self.sim.repair(shards, snapshot, &keys)
+    }
+
+    /// Goes on from a save. `free` gives the ids that nothing names any more to new forms.
+    fn go_on(
+        &mut self,
         mut save: SaveFile,
         without: &[SectionId],
+        free: bool,
     ) -> Result<LoadReport, SaveError> {
         let keys = SessionKeys::new(&self.order);
         let may_lack = |id: &SectionId| without.contains(id) && self.can_load_without(id);
@@ -145,7 +182,7 @@ impl Simulation {
         }
         // What nobody here can read could name any form, so none is freed then.
         let read = report.unknown.is_empty() && report.unread.is_empty();
-        if read && save.section(&SectionId::DAMAGED).is_none() {
+        if free && read && save.section(&SectionId::DAMAGED).is_none() {
             core.free_all_but(&met.named);
         }
         report.note_missing(&save, &met.asleep, &self.order);
@@ -557,6 +594,20 @@ mod tests {
         assert_ne!(new, gone);
         game.sim_mut().run(5, |_| ());
         assert_eq!(at(&game, new), [3.0; 3], "the command was not for this one");
+    }
+
+    #[test]
+    fn a_machine_that_joins_frees_no_id_because_the_other_does_not() {
+        let mut game = simulation(&one_object());
+        let gone = placed_now(&mut game, 1, id(0, 7), [1.0; 3]);
+        // Without the section of the world nothing names the form that was made.
+        let mut save = game.save().unwrap();
+        save.take_unknown(&[Core::ID]);
+        let mut joined = simulation(&one_object());
+        joined.join(save.clone()).unwrap();
+        assert_ne!(placed_now(&mut joined, 2, id(0, 7), [1.0; 3]), gone);
+        game.load(save).unwrap();
+        assert_eq!(placed_now(&mut game, 2, id(0, 7), [1.0; 3]), gone);
     }
 
     #[test]

@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use nvbase_digest::Sha256;
 use nvbase_schema::{Contract, ReadPolicy, Refused};
-use nvsim_core::{ModId, PeerId, Tick};
+use nvsim_core::{ModId, PeerId, Place, Tick};
 
 use crate::bytes::{Malformed, Reader, TooLarge, Writer};
 use crate::limits;
@@ -39,6 +39,10 @@ pub enum Message {
     Piece(Piece),
     /// The sender ends the session for the receiver.
     Leave(WhyOver),
+    /// The hashes of the host's state after one tick, or a part of them.
+    Hashes(Hashes),
+    /// A player's state differs, and this is what it needs.
+    Repair(RepairRequest),
 }
 
 /// Both sides run the same version of the engine, and a difference would only hide a fault.
@@ -202,6 +206,46 @@ pub enum Copied {
     Shards,
 }
 
+/// Some of the hashes of the host's state at the end of one tick. Together the parts name every shard that has a value.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Hashes {
+    /// The tick.
+    pub tick: Tick,
+    /// Which part this is, from 0.
+    pub part: u16,
+    /// How many parts there are.
+    pub parts: u16,
+    /// The shards with their hashes.
+    pub shards: Vec<(ShardName, Sha256)>,
+}
+
+/// A shard as another machine names it. The receiver looks up whether it has such a store.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct ShardName {
+    /// The name of the store.
+    pub store: String,
+    /// Which part of the store.
+    pub place: Place,
+}
+
+/// What a player needs from the host, whose state is right.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RepairRequest {
+    /// The host answers when it has made this tick, with its state at the end of the last tick that it has made then.
+    pub after: Tick,
+    /// What the player needs.
+    pub wanted: Wanted,
+}
+
+/// How much of the state a player needs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Wanted {
+    /// All of it.
+    Whole,
+    /// These shards, at least one.
+    Shards(Vec<ShardName>),
+}
+
 /// Why a session is over for a machine.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum WhyOver {
@@ -274,6 +318,8 @@ const COMMANDS: u8 = 7;
 const BATCH: u8 = 8;
 const PIECE: u8 = 9;
 const LEAVE: u8 = 10;
+const HASHES: u8 = 11;
+const REPAIR: u8 = 12;
 
 impl Message {
     /// The bytes of the message.
@@ -324,6 +370,14 @@ impl Message {
                 out.u8(LEAVE);
                 out.u8(why.number());
             }
+            Self::Hashes(hashes) => {
+                out.u8(HASHES);
+                hashes.write(&mut out)?;
+            }
+            Self::Repair(request) => {
+                out.u8(REPAIR);
+                request.write(&mut out)?;
+            }
         }
         out.finish(limits::MESSAGE_BYTES)
     }
@@ -355,6 +409,8 @@ impl Message {
             BATCH => Self::Batch(Batch::read(&mut input)?),
             PIECE => Self::Piece(Piece::read(&mut input)?),
             LEAVE => Self::Leave(WhyOver::read(&mut input)?),
+            HASHES => Self::Hashes(Hashes::read(&mut input)?),
+            REPAIR => Self::Repair(RepairRequest::read(&mut input)?),
             _ => return Err(input.wrong("there is no such message").into()),
         };
         input.finish()?;
@@ -582,6 +638,101 @@ impl Piece {
             return Err(input.wrong("there is no such piece"));
         }
         Ok(piece)
+    }
+}
+
+/// The tick, which part of how many, and for every shard its name and its hash.
+impl Hashes {
+    fn write(&self, out: &mut Writer) -> Result<(), TooLarge> {
+        out.u64(self.tick.0);
+        out.u16(self.part);
+        out.u16(self.parts);
+        let most = limits::SHARDS_PER_MESSAGE;
+        out.list("shards", &self.shards, most, |out, (name, hash)| {
+            name.write(out)?;
+            out.digest(hash);
+            Ok(())
+        })
+    }
+
+    fn read(input: &mut Reader<'_>) -> Result<Self, Malformed> {
+        let (tick, part, parts) = (Tick(input.u64()?), input.u16()?, input.u16()?);
+        if parts > limits::HASH_PARTS || part >= parts {
+            return Err(input.wrong("there is no such part of the hashes"));
+        }
+        let shards = input.list(limits::SHARDS_PER_MESSAGE, |input| {
+            Ok((ShardName::read(input)?, input.digest()?))
+        })?;
+        Ok(Self {
+            tick,
+            part,
+            parts,
+            shards,
+        })
+    }
+}
+
+/// The name of the store, then 0 for the whole store, 1 with two `i32` for a cell, or 2 with a `u16` for a player.
+impl ShardName {
+    fn write(&self, out: &mut Writer) -> Result<(), TooLarge> {
+        let most = limits::STORE_BYTES;
+        out.bytes("bytes in the name of a store", self.store.as_bytes(), most)?;
+        match self.place {
+            Place::Whole => out.u8(0),
+            Place::Cell { x, y } => {
+                out.u8(1);
+                out.u32(x.cast_unsigned());
+                out.u32(y.cast_unsigned());
+            }
+            Place::Player(peer) => {
+                out.u8(2);
+                out.u16(peer.0);
+            }
+        }
+        Ok(())
+    }
+
+    fn read(input: &mut Reader<'_>) -> Result<Self, Malformed> {
+        let store = input.text(limits::STORE_BYTES)?.to_owned();
+        let place = match input.u8()? {
+            0 => Place::Whole,
+            1 => Place::Cell {
+                x: input.u32()?.cast_signed(),
+                y: input.u32()?.cast_signed(),
+            },
+            2 => Place::Player(PeerId(input.u16()?)),
+            _ => return Err(input.wrong("there is no such place")),
+        };
+        Ok(Self { store, place })
+    }
+}
+
+/// The tick, whether it is the whole state, and the shards when it is not.
+impl RepairRequest {
+    fn write(&self, out: &mut Writer) -> Result<(), TooLarge> {
+        out.u64(self.after.0);
+        out.bool(self.wanted == Wanted::Whole);
+        match &self.wanted {
+            Wanted::Whole => Ok(()),
+            Wanted::Shards(shards) => {
+                let most = limits::SHARDS_PER_REQUEST;
+                out.list("shards", shards, most, |out, name| name.write(out))
+            }
+        }
+    }
+
+    fn read(input: &mut Reader<'_>) -> Result<Self, Malformed> {
+        let after = Tick(input.u64()?);
+        let wanted = if input.bool()? {
+            Wanted::Whole
+        } else {
+            let shards = input.list(limits::SHARDS_PER_REQUEST, ShardName::read)?;
+            if shards.is_empty() {
+                return Err(input.wrong("a repair of no shard was asked for"));
+            }
+            Wanted::Shards(shards)
+        };
+        Ok(Self { after, wanted })
     }
 }
 

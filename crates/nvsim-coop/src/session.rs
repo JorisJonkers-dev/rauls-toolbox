@@ -16,9 +16,9 @@ use crate::{Host, NotSent, Peer, SessionEvent};
 #[derive(Debug)]
 pub enum Session {
     /// This machine orders the commands, and its state is right.
-    Host(Host),
+    Host(Box<Host>),
     /// This machine follows the host.
-    Peer(Peer),
+    Peer(Box<Peer>),
 }
 
 impl Session {

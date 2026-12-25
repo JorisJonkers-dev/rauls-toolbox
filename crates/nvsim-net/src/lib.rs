@@ -21,6 +21,6 @@ pub use bytes::{Malformed, TooLarge};
 pub use link::{Channel, Incoming, LinkId, LinkStats, Transport};
 pub use loopback::{Loopback, loopback};
 pub use message::{
-    Arrived, Batch, Commands, Copied, Hello, Message, ModPin, Numbered, Ordered, Piece, Refusal,
-    Rules, Unreadable, WhyOver,
+    Arrived, Batch, Commands, Copied, Hashes, Hello, Message, ModPin, Numbered, Ordered, Piece,
+    Refusal, RepairRequest, Rules, ShardName, Unreadable, Wanted, WhyOver,
 };

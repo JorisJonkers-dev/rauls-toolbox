@@ -7,18 +7,23 @@ use std::fmt;
 use std::num::NonZeroU32;
 use std::time::Duration;
 
-use nvsim_core::{Answer, Answered, CommandSource, PeerId, Tick};
+use nvsim_core::{Answer, Answered, CommandSource, PeerId, ShardId, ShardMap, ShardSnapshot, Tick};
 use nvsim_game::{Command, Simulation};
 use nvsim_net::{
-    Batch, Channel, Commands, Incoming, LinkId, Message, Numbered, Rules, Transport, WhyOver,
-    limits,
+    Batch, Channel, Commands, Incoming, LinkId, Message, Numbered, RepairRequest, Rules, Transport,
+    Wanted, WhyOver, limits,
 };
+use nvsim_save::SaveFile;
+
+use crate::compare::{Compare, Finding, name_of};
 
 use crate::event::{NotSent, Outcome, SessionEvent};
 use crate::host::send;
 use crate::journal::{BatchJournal, Closed, written};
+use crate::mend::{Come, Mend};
 use crate::numbers::Numbers;
 use crate::pace::Pace;
+use crate::shards::shards;
 
 /// A machine that follows the host.
 ///
@@ -34,8 +39,11 @@ pub struct Peer {
     pace: Pace,
     /// When something was heard of the host last.
     heard: Option<Duration>,
-    /// The batches whose tick is not made.
+    /// The batches whose tick is not made, and those that are needed again after a repair of the whole state.
     journal: BatchJournal,
+    shards: ShardMap,
+    compare: Compare,
+    mend: Mend,
     /// The number of the last command.
     seq: u64,
     /// The commands that have no answer yet.
@@ -72,9 +80,13 @@ impl Peer {
         rules: Rules,
         numbers: Numbers,
     ) -> Self {
+        let tick = simulation.sim().world().tick();
         Self {
             pace: pace(&rules),
-            reported: simulation.sim().world().tick(),
+            shards: shards(),
+            compare: Compare::new(rules.hash_every, &numbers, tick),
+            mend: Mend::default(),
+            reported: tick,
             simulation,
             numbers,
             host,
@@ -135,9 +147,15 @@ impl Peer {
             let heard = *self.heard.get_or_insert(now);
             if now.saturating_sub(heard) > self.rules.drop_after {
                 self.give_up(WhyOver::Silent, link);
-            } else if self.journal.after(self.tick()).len() > self.numbers.batches_kept {
-                self.give_up(WhyOver::Behind, link);
-            } else if self.make_ticks(now).is_none() {
+            } else if self.journal.len() > self.numbers.batches_kept {
+                let waits_for_all = self.mend.needs_after().is_some();
+                let why = if waits_for_all {
+                    WhyOver::TooSlow
+                } else {
+                    WhyOver::Behind
+                };
+                self.give_up(why, link);
+            } else if self.make_ticks(now, link).is_none() {
                 self.give_up(WhyOver::Broken, link);
             } else {
                 self.report(link);
@@ -199,6 +217,11 @@ impl Peer {
     fn hear(&mut self, bytes: &[u8]) -> Option<()> {
         match Message::read(bytes).ok()? {
             Message::Batch(batch) => self.take_batch(batch),
+            Message::Hashes(hashes) => {
+                let stores = self.simulation.sim().world().stores();
+                self.compare.heard(&hashes, stores)
+            }
+            Message::Piece(piece) => self.mend.take(piece),
             Message::Leave(why) => {
                 self.end(why);
                 Some(())
@@ -213,16 +236,18 @@ impl Peer {
     }
 
     /// Makes the ticks that are due, and more when this machine is behind.
-    fn make_ticks(&mut self, now: Duration) -> Option<()> {
+    fn make_ticks(&mut self, now: Duration, link: &mut dyn Transport) -> Option<()> {
         let mut due = self.pace.due(now);
         for _ in 0..self.numbers.catch_up {
+            self.compare(link);
+            self.put_right()?;
             let waiting = self.journal.after(self.tick());
             let behind = waiting.clone().next_back();
             let behind = behind.is_some_and(|last| waiting.len() > usize::from(last.delay));
             if due == 0 && !behind {
                 break;
             }
-            if waiting.len() == 0 {
+            if waiting.len() == 0 || self.mend.stops_at() == Some(self.tick()) {
                 self.waits.get_or_insert(now);
                 return Some(());
             }
@@ -253,13 +278,75 @@ impl Peer {
                 self.answer(seq, Outcome::Answer(answer));
             }
         }
-        self.journal.drop_through(self.tick());
+        let tick = self.tick();
+        let stores = self.simulation.sim().world().stores();
+        self.compare.made(tick, &self.shards, stores);
+        let needed = self.mend.needs_after().unwrap_or(tick);
+        self.journal.drop_through(tick.min(needed));
+        Some(())
+    }
+
+    /// Compares with the host, and asks for a repair when something differs again.
+    fn compare(&mut self, link: &mut dyn Transport) {
+        while !self.mend.waits()
+            && let Some((_, finding)) = self.compare.next(&self.shards)
+        {
+            match finding {
+                Finding::Same | Finding::Differs => {}
+                Finding::Repair(shards) => self.ask(Some(shards), link),
+                Finding::RepairAll => self.ask(None, link),
+            }
+        }
+    }
+
+    /// Asks for shards or for the whole state. This machine has to stop until shards come, so it asks for them as they
+    /// are about when they can be here. It plays on until the whole state comes, and makes the ticks after it again.
+    fn ask(&mut self, shards: Option<BTreeSet<ShardId>>, link: &mut dyn Transport) {
+        let tick = self.tick();
+        let shards = shards.and_then(|shards| {
+            let stores = self.simulation.sim().world().stores();
+            let hashes = self.shards.hashes(stores);
+            let near = hashes.iter().map(|(shard, _)| shard);
+            let near = near.filter(|shard| self.shards.can_take(*shard));
+            self.mend
+                .widened(shards, self.numbers.repairs_of_a_shard, near)
+        });
+        let ahead = self.pace.ticks(link.stats(self.host).round_trip).max(1);
+        let (after, wanted) = match &shards {
+            None => (tick, Wanted::Whole),
+            Some(shards) => {
+                let names = shards.iter().map(|shard| name_of(*shard)).collect();
+                (Tick(tick.0 + ahead), Wanted::Shards(names))
+            }
+        };
+        self.mend.ask(after, shards);
+        let request = Message::Repair(RepairRequest { after, wanted });
+        send(link, self.host, Channel::Ordered, &request);
+    }
+
+    /// Puts a copy in the place of the state here when it is there and its tick is made.
+    fn put_right(&mut self) -> Option<()> {
+        let repair = match self.mend.ready(self.tick()) {
+            None => return Some(()),
+            Some(Come::Whole(bytes)) => {
+                self.simulation.join(SaveFile::read(&bytes).ok()?).ok()?;
+                self.mend.mended_all(self.tick())
+            }
+            Some(Come::Shards(shards, bytes)) => {
+                let snapshot = ShardSnapshot::read(&bytes).ok()?;
+                let report = self.simulation.repair(&self.shards, &snapshot).ok()?;
+                self.mend.mended(self.tick(), shards, report)
+            }
+        };
+        self.compare.repaired(self.tick());
+        self.events.push(SessionEvent::Repaired(repair));
         Some(())
     }
 
     /// Sends the new commands at once, and every few ticks how far this machine is.
     fn report(&mut self, link: &mut dyn Transport) {
-        let made = self.tick();
+        // After a repair of the whole state this machine makes some ticks again.
+        let made = self.tick().max(self.reported);
         let unsent = std::mem::take(&mut self.unsent);
         if unsent.is_empty() && made.0 < self.reported.0 + self.numbers.report_every {
             return;

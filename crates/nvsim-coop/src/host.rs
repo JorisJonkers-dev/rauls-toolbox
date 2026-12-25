@@ -2,22 +2,26 @@
 
 //! The machine that orders the commands.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt;
 use std::time::Duration;
 
 use nvdata_resolve::FormId;
-use nvsim_core::{Answer, Answered, CommandSource, PeerId, Tick};
+use nvsim_core::{Answer, Answered, CommandSource, PeerId, ShardId, ShardMap, Tick};
 use nvsim_game::{Command, Simulation};
 use nvsim_net::{
-    Batch, Channel, Commands, Incoming, LinkId, Message, ModPin, Ordered, Rules, Transport,
-    WhyOver, limits,
+    Batch, Channel, Commands, Copied, Incoming, LinkId, Message, ModPin, Ordered, RepairRequest,
+    Rules, Transport, Wanted, WhyOver, limits,
 };
+
+use crate::compare::{is_compared, messages, shard_of};
+use crate::copy::Sending;
 
 use crate::event::{Characters, HOST, NotSent, Outcome, SessionEvent};
 use crate::journal::{BatchJournal, Closed, read, written};
 use crate::numbers::Numbers;
 use crate::pace::Pace;
+use crate::shards::shards;
 
 /// How a host starts a session.
 pub struct HostSetup {
@@ -63,6 +67,7 @@ pub struct Host {
     /// What the commands of this machine are for that have no answer yet.
     mine: BTreeMap<u64, Mine>,
     guests: BTreeMap<LinkId, Guest>,
+    shards: ShardMap,
     /// The highest number that a player got.
     last_peer: PeerId,
     over: bool,
@@ -97,6 +102,18 @@ struct Guest {
     /// Since when the machine is behind.
     behind: Option<Duration>,
     character: Character,
+    asked: Option<Asked>,
+    sending: Option<Sending>,
+    /// How many copies were made for this machine, and of which tick the last one is.
+    copies: u32,
+    copied: Tick,
+}
+
+/// What a machine asked for that is not copied yet.
+struct Asked {
+    after: Tick,
+    /// The shards, or nothing for the whole state.
+    shards: Option<BTreeSet<ShardId>>,
 }
 
 enum Character {
@@ -172,6 +189,7 @@ impl Host {
             seq,
             mine: BTreeMap::new(),
             guests: BTreeMap::new(),
+            shards: shards(),
             last_peer,
             over: false,
             events: Vec::new(),
@@ -203,6 +221,10 @@ impl Host {
             made: self.tick(),
             behind: None,
             character: Character::Entering,
+            asked: None,
+            sending: None,
+            copies: 0,
+            copied: self.tick(),
         };
         self.guests.insert(from, guest);
         self.admitted(peer);
@@ -254,6 +276,7 @@ impl Host {
             for _ in 0..self.pace.due(now) {
                 self.make_tick(now, link);
             }
+            self.copy(link);
         }
         std::mem::take(&mut self.events)
     }
@@ -343,6 +366,7 @@ impl Host {
     fn hear(&mut self, from: LinkId, bytes: &[u8], link: &mut dyn Transport) {
         let understood = match Message::read(bytes) {
             Ok(Message::Commands(commands)) => self.take_commands(from, commands),
+            Ok(Message::Repair(request)) => self.take_request(from, request),
             Ok(Message::Leave(_)) => {
                 self.lose(from, WhyOver::Left, link);
                 Some(())
@@ -380,6 +404,73 @@ impl Host {
         Some(())
     }
 
+    /// A machine needs a part of the state. It waits for that, so it does not ask for more meanwhile, and after it, it
+    /// has to compare twice before it asks again. That also limits how much work a stranger can make.
+    fn take_request(&mut self, from: LinkId, request: RepairRequest) -> Option<()> {
+        let stores = self.simulation.sim().world().stores();
+        let shards = match request.wanted {
+            Wanted::Whole => None,
+            Wanted::Shards(names) => {
+                let shards = names.iter().map(|name| {
+                    let shard = shard_of(name, stores)?;
+                    self.shards.can_take(shard).then_some(shard)
+                });
+                Some(shards.collect::<Option<_>>()?)
+            }
+        };
+        let every = u64::from(self.rules.hash_every.get());
+        let guest = self.guests.get_mut(&from)?;
+        let waits = guest.asked.is_some() || guest.sending.is_some();
+        if waits || request.after.0 < guest.copied.0.saturating_add(every) {
+            return None;
+        }
+        guest.asked = Some(Asked {
+            after: request.after,
+            shards,
+        });
+        Some(())
+    }
+
+    /// Makes the copies that were asked for and goes on with sending them.
+    fn copy(&mut self, link: &mut dyn Transport) {
+        let tick = self.tick();
+        let mut failed = Vec::new();
+        for (from, guest) in &mut self.guests {
+            if let Some(asked) = guest.asked.take_if(|asked| asked.after <= tick) {
+                let keys = self.simulation.keys();
+                let stores = self.simulation.sim().world().stores();
+                let (of, bytes) = match asked.shards {
+                    None => (
+                        Copied::Whole,
+                        self.simulation.save().and_then(|save| save.to_bytes()),
+                    ),
+                    Some(shards) => {
+                        let snapshot = self.shards.take(stores, tick, &shards, &keys);
+                        (
+                            Copied::Shards,
+                            snapshot.and_then(|snapshot| snapshot.to_bytes()),
+                        )
+                    }
+                };
+                guest.copies += 1;
+                guest.copied = tick;
+                let bytes = bytes.ok();
+                guest.sending = bytes.and_then(|bytes| Sending::new(guest.copies, of, tick, bytes));
+                if guest.sending.is_none() {
+                    failed.push(*from);
+                }
+            }
+            let ahead = self.numbers.copy_ahead.max(1);
+            guest
+                .sending
+                .take_if(|sending| sending.go_on(*from, link, ahead));
+        }
+        // A state that no save can hold. The machine cannot be put right, and whoever plays at the host goes on.
+        for from in failed {
+            self.lose(from, WhyOver::Unconfirmed, link);
+        }
+    }
+
     /// The session goes on without a machine. When it played, its character leaves with the next batch, and what the
     /// player wanted after that is not done any more.
     fn lose(&mut self, from: LinkId, why: WhyOver, link: &mut dyn Transport) {
@@ -411,6 +502,21 @@ impl Host {
         let answers = answers.expect("every number is higher than the one before");
         self.journal.drop_through(next);
         self.answered(answers);
+        if is_compared(next, self.rules.hash_every) && !self.guests.is_empty() {
+            let hashes = self.shards.hashes(self.simulation.sim().world().stores());
+            let messages = messages(next, &hashes);
+            // Of several parts one would be missing too often on a channel that loses some.
+            let one = messages.len() == 1;
+            let channel = if one { Channel::Latest } else { Channel::Bulk };
+            for from in self.guests.keys() {
+                // A link that is full gets those of a later tick.
+                if one || link.stats(*from).bulk_waiting < self.numbers.copy_ahead {
+                    for message in &messages {
+                        send(link, *from, channel, message);
+                    }
+                }
+            }
+        }
     }
 
     /// How many ticks before its tick a batch is closed: as long as a message to the slowest machine takes, and one for

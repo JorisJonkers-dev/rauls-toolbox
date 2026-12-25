@@ -33,5 +33,17 @@ pub const PIECE_BYTES: usize = 16 * 1024;
 /// The most pieces of a copy. Together they are as large as the largest save.
 pub const PIECES: u32 = 1 << 16;
 
+/// The most shards in one message of hashes.
+pub const SHARDS_PER_MESSAGE: usize = 1024;
+
+/// The most messages into which the hashes of one tick are split. A state with more shards cannot be compared.
+pub const HASH_PARTS: u16 = 64;
+
+/// The most shards that one request for a repair names. Who needs more asks for the whole state.
+pub const SHARDS_PER_REQUEST: usize = 64;
+
+/// The most bytes in the name of a store.
+pub const STORE_BYTES: usize = 64;
+
 /// The longest delay in ticks between closing a batch and making its tick that a host can ask for.
 pub const DELAY: u16 = 600;

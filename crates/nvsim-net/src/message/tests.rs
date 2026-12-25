@@ -94,6 +94,30 @@ fn every_message() -> Vec<Message> {
         }),
     ];
     every.extend(WhyOver::ALL.map(Message::Leave));
+    let names = [
+        Place::Whole,
+        Place::Cell { x: -3, y: i32::MAX },
+        Place::Player(PeerId(2)),
+    ];
+    let names = names.map(|place| ShardName {
+        store: "test.store".to_owned(),
+        place,
+    });
+    every.push(Message::Hashes(Hashes {
+        tick: Tick(45),
+        part: 1,
+        parts: 2,
+        shards: names
+            .iter()
+            .cloned()
+            .map(|name| (name, digest(6)))
+            .collect(),
+    }));
+    let after = Tick(46);
+    every.extend(
+        [Wanted::Whole, Wanted::Shards(names.to_vec())]
+            .map(|wanted| Message::Repair(RepairRequest { after, wanted })),
+    );
     every
 }
 
@@ -196,6 +220,21 @@ fn a_value_that_cannot_be_is_refused() {
     assert!(refused(Message::Piece(piece(2, 2, vec![]))).starts_with("there is no such piece"));
     let too_many = Message::Piece(piece(0, limits::PIECES + 1, vec![]));
     assert!(refused(too_many).starts_with("there is no such piece"));
+    for (part, parts) in [(0, 0), (2, 2), (0, limits::HASH_PARTS + 1)] {
+        let (tick, shards) = (Tick(1), vec![]);
+        let hashes = Message::Hashes(Hashes {
+            tick,
+            part,
+            parts,
+            shards,
+        });
+        assert!(refused(hashes).starts_with("there is no such part"));
+    }
+    let nothing = Message::Repair(RepairRequest {
+        after: Tick(1),
+        wanted: Wanted::Shards(vec![]),
+    });
+    assert!(refused(nothing).starts_with("a repair of no shard"));
     for max_delay in [0, limits::DELAY + 1] {
         let rules = Rules {
             max_delay,
@@ -225,7 +264,7 @@ proptest! {
     /// Whatever the bytes are, reading ends without a panic, and what is accepted has one way to be written.
     #[test]
     fn random_bytes_are_refused_or_written_again(
-        kind in 0..=12_u8,
+        kind in 0..=14_u8,
         rest in prop::collection::vec(prop_oneof![Just(0), Just(1), any::<u8>()], 0..200),
         framed in any::<bool>(),
     ) {

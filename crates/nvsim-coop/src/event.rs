@@ -7,6 +7,8 @@ use nvsim_core::{Answer, PeerId};
 use nvsim_game::Command;
 use nvsim_net::WhyOver;
 
+use crate::mend::Repair;
+
 /// The player at the host.
 pub const HOST: PeerId = PeerId(0);
 
@@ -24,6 +26,9 @@ pub enum SessionEvent {
     Joined(PeerId),
     /// A player is not in the session any more. Only the host says it.
     Left(PeerId, WhyOver),
+    /// The state of this machine differed from the host's and was put right. The program writes it into its run log. Only
+    /// a peer says it.
+    Repaired(Repair),
     /// The session is over for this machine.
     Over(WhyOver),
 }

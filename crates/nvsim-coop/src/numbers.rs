@@ -17,11 +17,23 @@ pub struct Numbers {
     pub max_peers: u8,
     /// Every machine hashes its state in each tick whose number is a multiple of this.
     pub hash_every: NonZeroU32,
+    /// How many ticks with hashes are kept until the hashes of the other side are there.
+    pub hashes_kept: usize,
+    /// How many shards can be repaired one by one. When more differ, the whole state is copied.
+    pub shards_at_once: usize,
+    /// After how many comparisons in a row that found a difference everything that differs is repaired, also when it is
+    /// never the same shard.
+    pub differences_in_a_row: u32,
+    /// After how many repairs of one shard everything in the same place is repaired with it.
+    pub repairs_of_a_shard: u32,
+    /// How many bytes of a copy wait for the link at once.
+    pub copy_ahead: usize,
     /// How many commands of one player can wait for a batch. Those over that are dropped.
     pub commands_waiting: usize,
     /// How many dropped commands of one player can wait until a batch names them. Who sends more is out.
     pub dropped_waiting: usize,
-    /// How many batches a machine keeps whose ticks it has not made. With more it gives up.
+    /// How many batches a machine keeps, because it has not made their ticks or waits for a copy of the state. With more
+    /// it gives up.
     pub batches_kept: usize,
     /// After how many ticks a machine says how far it is, when no command says it.
     pub report_every: u64,
@@ -39,6 +51,11 @@ impl Default for Numbers {
             drop_after: Duration::from_secs(10),
             max_peers: 4,
             hash_every: NonZeroU32::MIN.saturating_add(14),
+            hashes_kept: 16,
+            shards_at_once: 16,
+            differences_in_a_row: 4,
+            repairs_of_a_shard: 3,
+            copy_ahead: 128 * 1024,
             commands_waiting: 64,
             dropped_waiting: 4096,
             batches_kept: 7200,

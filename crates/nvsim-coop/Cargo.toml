@@ -18,12 +18,12 @@ nvsim-core = { path = "../nvsim-core" }
 nvsim-game = { path = "../nvsim-game" }
 nvsim-net = { path = "../nvsim-net" }
 nvsim-save = { path = "../nvsim-save" }
+nvsim-world = { path = "../nvsim-world" }
 workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 
 [dev-dependencies]
 nvdata-testkit = { path = "../nvdata-testkit" }
 nvsim-testkit = { path = "../nvsim-testkit" }
-nvsim-world = { path = "../nvsim-world" }
 
 [lints]
 workspace = true

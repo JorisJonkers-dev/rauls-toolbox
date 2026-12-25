@@ -11,13 +11,17 @@
 
 #![forbid(unsafe_code)]
 
+mod compare;
+mod copy;
 mod event;
 mod host;
 mod journal;
+mod mend;
 mod numbers;
 mod pace;
 mod peer;
 mod session;
+mod shards;
 #[cfg(test)]
 mod testing;
 #[cfg(test)]
@@ -25,6 +29,7 @@ mod tests;
 
 pub use event::{Characters, HOST, NotSent, Outcome, SessionEvent};
 pub use host::{Host, HostSetup};
+pub use mend::{Repair, Repaired};
 pub use numbers::Numbers;
 pub use peer::Peer;
 pub use session::Session;

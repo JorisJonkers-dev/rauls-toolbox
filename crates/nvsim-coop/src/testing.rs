@@ -7,14 +7,14 @@ use std::time::Duration;
 use nvbase_digest::Sha256;
 use nvdata_resolve::{FormId, LoadOrder, LocalId};
 use nvdata_testkit::rng::Rng;
-use nvsim_core::{CommandSource, Grants, Precision, SimSystem, Tick};
+use nvsim_core::{Access, Change, CommandSource, Grants, Precision, SimSystem, SystemId, Tick};
 use nvsim_game::{Command, Event, Setup, Simulation};
 use nvsim_net::LinkId;
 pub use nvsim_testkit::id;
 use nvsim_testkit::{ChaosNet, ChaosTransport, Plugins, Weather, object, placed, schema, systems};
-use nvsim_world::WorldCommand;
 use nvsim_world::commands::{move_, place};
 use nvsim_world::stores::positions::POSITIONS;
+use nvsim_world::{Position, WorldCommand};
 
 use crate::{Host, HostSetup, Peer, Session, SessionEvent};
 
@@ -68,6 +68,42 @@ pub fn game(systems: Systems) -> Simulation {
     simulation
 }
 
+/// Puts references where they do not belong, without a command and without an event. That stands for whatever makes one
+/// machine differ.
+#[derive(Debug, Clone)]
+pub struct Wrong {
+    /// The first tick in which it does that.
+    pub first: Tick,
+    /// After how many ticks it does it again. 0 is never.
+    pub every: u64,
+    pub references: Vec<FormId>,
+    /// How far along X.
+    pub by: f32,
+}
+
+impl SimSystem<Event> for Wrong {
+    fn id(&self) -> SystemId {
+        SystemId("test.wrong")
+    }
+
+    fn access(&self) -> Access {
+        Access::new().writes(POSITIONS)
+    }
+
+    fn run(&self, change: &mut Change<'_, Event>) {
+        let since = change.tick().0.checked_sub(self.first.0);
+        if since != Some(0) && since.and_then(|since| since.checked_rem(self.every)) != Some(0) {
+            return;
+        }
+        for reference in &self.references {
+            let mut positions = change.write(POSITIONS);
+            let [x, y, z] = positions.get(*reference).unwrap().xyz();
+            let wrong = Position::new([x + self.by, y, z]).unwrap();
+            positions.insert(*reference, wrong);
+        }
+    }
+}
+
 /// The game in which every reference moves in every tick and follows the one before it.
 pub fn busy_game() -> Simulation {
     game(systems(None))
@@ -116,7 +152,7 @@ impl Table {
             seats: Vec::new(),
             rng: Rng::new(seed),
         };
-        table.sit(Session::Host(Host::new(game, setup)), link);
+        table.sit(Session::Host(Box::new(Host::new(game, setup))), link);
         table
     }
 
@@ -161,7 +197,7 @@ impl Table {
         let me = host.seat(there);
         let (rules, numbers) = (host.rules().clone(), host.numbers().clone());
         let peer = Peer::seated(game, back, me, rules, numbers);
-        self.sit(Session::Peer(peer), link);
+        self.sit(Session::Peer(Box::new(peer)), link);
         self.seats.len() - 1
     }
 

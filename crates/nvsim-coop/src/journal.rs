@@ -136,6 +136,11 @@ impl BatchJournal {
         self.batches.back().map(|batch| batch.tick)
     }
 
+    /// How many batches are kept.
+    pub fn len(&self) -> usize {
+        self.batches.len()
+    }
+
     /// The batches after `tick`.
     pub fn after(&self, tick: Tick) -> vec_deque::Iter<'_, Closed> {
         let from = self.batches.partition_point(|batch| batch.tick <= tick);
