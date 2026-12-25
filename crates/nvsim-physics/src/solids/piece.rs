@@ -1,0 +1,143 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! [`Piece`]: one part of what is solid, as a body meets it.
+//!
+//! Every piece is a shape without a hollow, and some have a skin around them. A ball is a point with a thick skin, and a
+//! capsule a line with one. So the mover knows no kinds. It asks each piece for its nearest point and for its flat sides,
+//! and a round one has none of those.
+
+use parry3d::bounding_volume::{Aabb, BoundingVolume as _};
+use parry3d::math::{Pose, Vector};
+use parry3d::shape::{Cuboid, Segment, Triangle};
+
+use super::hull::Hull;
+
+const AXES: [Vector; 3] = [Vector::X, Vector::Y, Vector::Z];
+
+/// One convex piece of what is solid, seen from a body.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Piece<'a> {
+    /// A piece of the ground, whose corners go against the clock when they are seen from above.
+    Ground(Triangle),
+    /// A box, with half of its sides.
+    Block(Pose, Cuboid),
+    /// A triangle of a mesh, with its skin. It is solid from both sides.
+    Plate(Triangle, f32),
+    /// Everything that is as near as this to a line. When the line is only a point, it is a ball.
+    Round(Segment, f32),
+    /// A hull, whose skin is in it.
+    Hull(Pose, &'a Hull),
+}
+
+/// A flat side of a piece.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Side {
+    /// The way that it faces.
+    pub(crate) out: Vector,
+    number: usize,
+}
+
+impl Piece<'_> {
+    /// The upright box around it.
+    pub(crate) fn bounds(&self) -> Aabb {
+        match self {
+            Self::Ground(triangle) => triangle.local_aabb(),
+            Self::Block(pose, block) => block.aabb(pose),
+            Self::Plate(triangle, skin) => triangle.local_aabb().loosened(*skin),
+            Self::Round(line, skin) => line.local_aabb().loosened(*skin),
+            Self::Hull(pose, hull) => hull.bounds.transform_by(pose),
+        }
+    }
+
+    /// How thick the skin around it is. Its nearest point and its sides are those without the skin.
+    pub(crate) fn skin(&self) -> f32 {
+        match self {
+            Self::Ground(_) | Self::Block(..) => 0.0,
+            Self::Plate(_, skin) | Self::Round(_, skin) => *skin,
+            Self::Hull(_, hull) => hull.skin,
+        }
+    }
+
+    /// Whether it is the ground, under which nobody belongs.
+    pub(crate) fn is_ground(&self) -> bool {
+        matches!(self, Self::Ground(_))
+    }
+
+    /// Its flat sides. What is round has none.
+    pub(crate) fn sides(&self) -> impl Iterator<Item = Side> {
+        let count = match self {
+            Self::Ground(_) => 1,
+            Self::Plate(..) => 2,
+            Self::Block(..) => 6,
+            Self::Hull(_, hull) => hull.sides.len(),
+            Self::Round(..) => 0,
+        };
+        (0..count).map(|number| self.side(number))
+    }
+
+    fn side(&self, number: usize) -> Side {
+        let turned = |out: Vector| if number.is_multiple_of(2) { out } else { -out };
+        let out = match self {
+            Self::Ground(triangle) => triangle.normal().unwrap_or(Vector::Z),
+            Self::Plate(triangle, _) => turned(triangle.normal().unwrap_or(Vector::Z)),
+            Self::Block(pose, _) => {
+                let out = pose.transform_vector(AXES[number % 3]);
+                if number < 3 { out } else { -out }
+            }
+            Self::Hull(pose, hull) => pose.transform_vector(hull.sides[number].out),
+            Self::Round(..) => turned(AXES[number / 2 % 3]),
+        };
+        Side { out, number }
+    }
+
+    /// How far a point is behind a side. It is less than nothing in front of it.
+    pub(crate) fn behind(&self, side: Side, point: Vector) -> f32 {
+        let Side { out, number } = side;
+        match self {
+            Self::Ground(triangle) | Self::Plate(triangle, _) => (triangle.a - point).dot(out),
+            Self::Block(pose, block) => {
+                let half = pose.inverse_transform_vector(out).abs();
+                half.dot(block.half_extents) - (point - pose.translation).dot(out)
+            }
+            Self::Hull(pose, hull) => hull.sides[number].far - (point - pose.translation).dot(out),
+            Self::Round(line, _) => (line.a - point).dot(out).max((line.b - point).dot(out)),
+        }
+    }
+
+    /// Whether a side is wide enough to stand on. A hull has strips that are as thin as a hair where two sides meet.
+    pub(crate) fn is_wide(&self, side: Side) -> bool {
+        match self {
+            Self::Hull(_, hull) => !hull.sides[side.number].is_narrow,
+            _ => true,
+        }
+    }
+
+    /// The ways out for a line that goes through it, each so far that all of the line is `kept` in front of a side, skin
+    /// included. What is round is left along the axes of the world.
+    ///
+    /// The ground lets nobody out but straight up, so that he does not come out of a hill beside it. A plate that is as
+    /// flat as `flat` lets him out straight up and down, so that he does not go through the one next to it.
+    pub(crate) fn ways_out(
+        &self,
+        line: Segment,
+        kept: f32,
+        flat: f32,
+    ) -> impl Iterator<Item = Vector> {
+        let count = if let Self::Round(..) = self { 6 } else { 0 };
+        let axes = (0..count).map(|number| self.side(number));
+        self.sides().chain(axes).map(move |side| {
+            let deepest = self.behind(side, line.a).max(self.behind(side, line.b));
+            let way = deepest + kept + self.skin();
+            let is_upright = match self {
+                Self::Ground(_) => true,
+                Self::Plate(..) => side.out.z.abs() >= flat,
+                _ => false,
+            };
+            if is_upright {
+                Vector::Z * (way / side.out.z)
+            } else {
+                side.out * way
+            }
+        })
+    }
+}

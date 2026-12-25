@@ -10,12 +10,11 @@
 
 use parry3d::bounding_volume::{Aabb, BoundingVolume as _};
 use parry3d::math::{Pose, Vector};
-use parry3d::query::details::closest_points_segment_segment;
-use parry3d::query::{ClosestPoints, PointQuery as _};
+use parry3d::query::PointQuery as _;
 use parry3d::shape::{Cuboid, Segment, Triangle};
 
 use crate::rules::Rules;
-use crate::solids::Piece;
+use crate::solids::{Piece, Side, nearest_of_lines};
 
 /// How far a body stays away from everything. It is more than the rounding of a position is worth anywhere in a world.
 pub(super) const SKIN: f32 = 1.0 / 8.0;
@@ -29,7 +28,7 @@ const TRIES: usize = 16;
 /// The pieces near a body, seen from where its feet were when the tick began.
 pub(super) struct Near<'a> {
     pub(super) rules: &'a Rules,
-    pub(super) pieces: Vec<(Piece, Aabb)>,
+    pub(super) pieces: Vec<(Piece<'a>, Aabb)>,
 }
 
 /// Where a piece is, seen from a body.
@@ -46,11 +45,13 @@ pub(super) enum Gap {
 /// The point of a piece that is nearest to a body.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Touch {
-    /// How far it is from the line in the middle of the body.
+    /// How far it is from the line in the middle of the body. It is less than nothing when that line is in its skin.
     pub(super) distance: f32,
     /// The direction from there to the body. Its length is 1.
     pub(super) out: Vector,
     pub(super) on: Vector,
+    /// The same point under the skin of the piece. The sides of the piece go through it.
+    pub(super) under: Vector,
 }
 
 /// What a body meets.
@@ -74,7 +75,11 @@ impl Near<'_> {
     }
 
     /// Everything that is nearer to a body than `reach` from the line in its middle, in the order of the pieces.
-    pub(super) fn touching(&self, feet: Vector, reach: f32) -> impl Iterator<Item = (&Piece, Gap)> {
+    pub(super) fn touching(
+        &self,
+        feet: Vector,
+        reach: f32,
+    ) -> impl Iterator<Item = (&Piece<'_>, Gap)> {
         let line = self.line(feet);
         let around = line.local_aabb().loosened(reach);
         let near = self.pieces.iter();
@@ -88,7 +93,7 @@ impl Near<'_> {
     /// That is the way out, except beside a side of the piece. There the body touches the edge of the side a little off, and
     /// the way out is a little askew. When the body is as near to the plane of the side as to its edge, it touches the
     /// side. Otherwise the edge that two triangles of one steep slope share would be a place to stand on.
-    pub(super) fn faces(&self, piece: &Piece, touch: &Touch) -> Vector {
+    pub(super) fn faces(&self, piece: &Piece<'_>, touch: &Touch) -> Vector {
         faces(piece, touch, self.kept())
     }
 
@@ -130,7 +135,7 @@ impl Near<'_> {
         feet: Vector,
         ahead: Vector,
         end: f32,
-        piece: &Piece,
+        piece: &Piece<'_>,
         kept: f32,
     ) -> Option<Hit> {
         let mut gone = 0.0;
@@ -141,7 +146,7 @@ impl Near<'_> {
                 return None;
             };
             let nearer = -ahead.dot(touch.out);
-            if nearer <= SIDEWAYS {
+            if nearer <= SIDEWAYS || touch.distance <= 0.0 {
                 return None;
             }
             let free = touch.distance - kept;
@@ -180,28 +185,37 @@ pub(super) fn line(rules: &Rules, feet: Vector) -> Segment {
 }
 
 /// See [`Near::faces`].
-fn faces(piece: &Piece, touch: &Touch, kept: f32) -> Vector {
-    let least = (kept - CLOSE) / touch.distance;
-    let sides = piece.sides().into_iter();
-    let nearest = sides.max_by(|one, other| one.dot(touch.out).total_cmp(&other.dot(touch.out)));
+fn faces(piece: &Piece<'_>, touch: &Touch, kept: f32) -> Vector {
+    let skin = piece.skin();
+    let least = (kept - CLOSE + skin) / (touch.distance + skin);
+    let sides = piece
+        .sides()
+        .map(|Side { out, .. }| (out.dot(touch.out), out));
+    let nearest = sides.max_by(|one, other| one.0.total_cmp(&other.0));
     nearest
-        .filter(|side| side.dot(touch.out) >= least)
-        .unwrap_or(touch.out)
+        .filter(|(near, _)| *near >= least)
+        .map_or(touch.out, |(_, side)| side)
 }
 
 /// How far a piece is from the line in the middle of a body, up to `reach`.
-fn gap(line: &Segment, piece: &Piece, reach: f32) -> Gap {
-    let (body, on) = match piece {
-        Piece::Ground(triangle) => near_ground(line, triangle),
+fn gap(line: &Segment, piece: &Piece<'_>, reach: f32) -> Gap {
+    let (body, under) = match piece {
+        Piece::Ground(triangle) | Piece::Plate(triangle, _) => near_ground(line, triangle),
         Piece::Block(pose, block) => near_block(line, pose, block),
+        Piece::Hull(pose, hull) => hull.nearest_at(pose, line),
+        Piece::Round(middle, _) => nearest_of_lines(line, middle).unwrap_or((line.a, line.b)),
     };
-    let way = body - on;
-    let distance = way.length();
-    if distance < CLOSE {
+    let way = body - under;
+    let (length, skin) = (way.length(), piece.skin());
+    let distance = length - skin;
+    if length < CLOSE {
         Gap::Inside
     } else if distance <= reach {
-        let out = way / distance;
-        Gap::At(Touch { distance, out, on })
+        let out = way / length;
+        let on = under + out * skin;
+        #[rustfmt::skip]
+        let touch = Touch { distance, out, on, under };
+        Gap::At(touch)
     } else {
         // What has no distance holds nobody either. No sound piece comes here.
         Gap::Far
@@ -210,26 +224,26 @@ fn gap(line: &Segment, piece: &Piece, reach: f32) -> Gap {
 
 /// The nearest points of a line that goes straight up and of a triangle. Where the line goes through the triangle they are
 /// the same.
+///
+/// Seen from above an upright triangle is a line, and whether something is over it cannot be told from there. So a line that
+/// seems to go through is looked at once more.
 fn near_ground(line: &Segment, triangle: &Triangle) -> (Vector, Vector) {
     let up = triangle.scaled_normal();
     let [below, above] = [line.a, line.b].map(|end| (end - triangle.a).dot(up));
     let edges = triangle.edges();
     let is_over = |edge: &Segment| (line.a - edge.a).cross(edge.b - edge.a).z * up.z <= 0.0;
     if below.min(above) <= 0.0 && below.max(above) >= 0.0 && edges.iter().all(is_over) {
-        // A line in the plane of an upright triangle goes through it wherever one of its ends is, or its edges.
+        // A line in the plane of an upright triangle goes through its edges, when neither end is on it.
         let rise = below - above;
         let share = if rise.abs() > 0.0 { below / rise } else { 0.0 };
         let through = line.a.lerp(line.b, share);
-        return (through, through);
+        let on = triangle.project_local_point(through, false).point;
+        if on.distance_squared(through) < CLOSE * CLOSE {
+            return (through, through);
+        }
     }
     let ends = [line.a, line.b].map(|end| (end, triangle.project_local_point(end, false).point));
-    let along = edges.iter().filter_map(|edge| {
-        let same = &Pose::IDENTITY;
-        match closest_points_segment_segment(same, line, edge, f32::MAX) {
-            ClosestPoints::WithinMargin(body, on) => Some((body, on)),
-            ClosestPoints::Disjoint | ClosestPoints::Intersecting => None,
-        }
-    });
+    let along = edges.iter().filter_map(|edge| nearest_of_lines(line, edge));
     let all = ends.into_iter().chain(along);
     let nearest = all.min_by(|one, other| {
         let [one, other] = [one, other].map(|(body, on)| body.distance_squared(*on));
@@ -285,6 +299,10 @@ mod tests {
 
     use super::*;
 
+    /// What rounding may be worth. Only a triangle that is less than a unit wide needs so much, and hardly ever. In four
+    /// million triangles none was further off.
+    const LITTLE: f32 = CLOSE;
+
     /// How far a line is from a flat piece with these corners, found slowly: the line is tried in many places, ever nearer to
     /// the best one.
     fn slowly(line: &Segment, distance: impl Fn(Vector) -> f32) -> f32 {
@@ -317,7 +335,7 @@ mod tests {
             "{distance} and not {slow}: {line:?}"
         );
         // The point is one of the piece, and the other one of the line.
-        assert!(on_piece < 0.001, "{on} is {on_piece} from the piece");
+        assert!(on_piece < LITTLE, "{on} is {on_piece} from the piece");
         assert!(body.x.abs() < 0.001 && body.y.abs() < 0.001, "{body}");
     }
 
@@ -363,6 +381,40 @@ mod tests {
         assert!(through > 100, "{through}");
     }
 
+    /// A triangle of a mesh can stand in any way. Every third one here is upright, and every sixth is in one plane with the
+    /// line.
+    #[test]
+    fn the_nearest_points_of_a_line_and_a_triangle_that_stands_in_any_way_are_as_near_as_any() {
+        let mut rng = Rng::new(514);
+        let line = Segment::new(Vector::Z * 18.0, Vector::Z * 110.0);
+        let mut through = 0;
+        for case in 0..6000 {
+            let mut corners = [(); 3].map(|()| vector(&mut rng, 130.0));
+            if case % 3 == 0 {
+                let middle = if case % 2 == 0 {
+                    0.0
+                } else {
+                    number(&mut rng, 40.0)
+                };
+                let way = number(&mut rng, 1.0);
+                corners =
+                    corners.map(|corner| Vector::new(corner.x, middle + corner.x * way, corner.z));
+            }
+            let [a, b, c] = corners;
+            let triangle = Triangle::new(a, b, c);
+            let distance = |at| triangle.project_local_point(at, false).point.distance(at);
+            let found = near_ground(&line, &triangle);
+            if found.0 == found.1 {
+                // That is what `gap` calls inside.
+                assert!(distance(found.1) < CLOSE, "{triangle:?}");
+                through += 1;
+            } else {
+                check(&line, found, slowly(&line, distance), distance(found.1));
+            }
+        }
+        assert!(through > 100, "{through}");
+    }
+
     /// A body between two places, and what it meets first there: by the way here and by the search of the library.
     #[test]
     fn the_search_of_the_library_is_too_far_off_for_a_body_that_stands() {
@@ -395,6 +447,7 @@ mod tests {
             let (pose, shape): (Pose, &dyn parry3d::shape::Shape) = match &piece {
                 Piece::Ground(triangle) => (Pose::IDENTITY, triangle),
                 Piece::Block(pose, block) => (*pose, block),
+                _ => unreachable!("no other kind is made here"),
             };
             let options = ShapeCastOptions {
                 max_time_of_impact: 1.0,

@@ -12,16 +12,23 @@ use parry3d::partitioning::{Bvh, BvhBuildStrategy};
 use parry3d::shape::{Cuboid, Triangle};
 
 use crate::cell::{CellKey, SIDE};
+use shapes::Shapes;
+
+mod hull;
+mod piece;
+pub(crate) mod shapes;
+
+pub(crate) use hull::nearest_of_lines;
+pub(crate) use piece::{Piece, Side};
 
 /// The squares along one side of the ground of a cell.
 const SQUARES: u8 = 32;
 const _: () = assert!(SQUARES as usize + 1 == POINTS);
 /// The side of a square.
 const SQUARE: f32 = SIDE / 32.0;
-const AXES: [Vector; 3] = [Vector::X, Vector::Y, Vector::Z];
 
-/// A thing that is solid: the box around it, until the shapes inside models are read.
-#[derive(Debug, Clone, Copy)]
+/// A thing that is solid: by the shapes of its model, or else by the box around it.
+#[derive(Debug, Clone)]
 pub struct Thing {
     /// The reference.
     pub id: FormId,
@@ -33,6 +40,9 @@ pub struct Thing {
     pub low: [f32; 3],
     /// The corner with the greatest numbers.
     pub high: [f32; 3],
+    /// The solid shapes of its model. With them the box does not count. Without them, or when there is none among them, the
+    /// box is what is solid.
+    pub shapes: Option<Arc<Shapes>>,
 }
 
 impl Thing {
@@ -42,10 +52,16 @@ impl Thing {
     }
 }
 
-/// Two things are equal when every bit is, so that what is made of one is exactly what is made of the other.
+/// Two things are equal when every bit is, so that what is made of one is exactly what is made of the other. Shapes that
+/// both share are not looked at.
 impl PartialEq for Thing {
     fn eq(&self, other: &Self) -> bool {
-        self.id == other.id && same_bits(self.numbers(), other.numbers())
+        let shapes = match (&self.shapes, &other.shapes) {
+            (None, None) => true,
+            (Some(one), Some(other)) => Arc::ptr_eq(one, other) || one == other,
+            _ => false,
+        };
+        shapes && self.id == other.id && same_bits(self.numbers(), other.numbers())
     }
 }
 
@@ -86,86 +102,55 @@ pub struct Solids {
     cell: CellKey,
     contents: Contents,
     /// In the order of the ids of their things.
-    blocks: Vec<Block>,
-    /// Finds the blocks near a place, which is counted from the corner of the cell.
+    things: Vec<Solid>,
+    /// Finds those near a place, which is counted from the corner of the cell.
     tree: Bvh,
 }
 
-/// The box of a thing.
-#[derive(Debug, Clone, Copy)]
-struct Block {
+/// What is solid of a thing.
+#[derive(Debug, Clone)]
+struct Solid {
     /// Where the thing stands.
     at: [f32; 3],
-    /// The middle of the box, seen from there.
-    middle: Vector,
     turn: Rotation,
-    half: Vector,
+    form: Form,
 }
 
-/// One convex piece of what is solid, seen from a body.
-#[derive(Debug, Clone, Copy)]
-pub(crate) enum Piece {
-    /// A piece of the ground, whose corners go against the clock when they are seen from above.
-    Ground(Triangle),
-    /// A box, with half of its sides.
-    Block(Pose, Cuboid),
-}
-
-impl Piece {
-    /// The upright box around it.
-    pub(crate) fn bounds(&self) -> Aabb {
-        match self {
-            Self::Ground(triangle) => triangle.local_aabb(),
-            Self::Block(pose, block) => block.aabb(pose),
-        }
-    }
-
-    /// The way that each of its sides faces. The ground has one, and it is here six times.
-    pub(crate) fn sides(&self) -> [Vector; 6] {
-        match self {
-            Self::Ground(triangle) => [triangle.normal().unwrap_or(Vector::Z); 6],
-            Self::Block(pose, _) => {
-                let [x, y, z] = AXES.map(|axis| pose.transform_vector(axis));
-                [x, y, z, -x, -y, -z]
-            }
-        }
-    }
-
-    /// How far a point is behind the side that faces there. It is less than nothing in front of it.
-    pub(crate) fn behind(&self, side: Vector, point: Vector) -> f32 {
-        match self {
-            Self::Ground(triangle) => (triangle.a - point).dot(side),
-            Self::Block(pose, block) => {
-                let half = pose
-                    .inverse_transform_vector(side)
-                    .abs()
-                    .dot(block.half_extents);
-                half - (point - pose.translation).dot(side)
-            }
-        }
-    }
+#[derive(Debug, Clone)]
+enum Form {
+    /// Its box.
+    Block {
+        /// The middle, seen from where the thing stands.
+        middle: Vector,
+        half: Vector,
+    },
+    Shapes(Arc<Shapes>),
 }
 
 impl Solids {
     /// Makes the solids of a cell.
     ///
-    /// A thing with a number that is infinite or none, or whose box is inside out, is not solid.
+    /// A thing whose place is infinite or no number is not solid, and neither is a box with such a number or one that is
+    /// inside out.
     #[must_use]
     pub fn of(cell: CellKey, contents: Contents) -> Self {
         let mut things: Vec<&Thing> = contents.things.iter().collect();
         things.sort_by_key(|thing| thing.id);
-        let blocks: Vec<_> = things.into_iter().filter_map(Block::of).collect();
+        let solids: Vec<_> = things.into_iter().filter_map(Solid::of).collect();
         let [west, south] = cell.corner();
-        let bounds = |block: &Block| {
-            let (pose, shape) = block.seen_from([west, south, 0.0]);
-            shape.aabb(&pose)
+        let bounds = |solid: &Solid| {
+            let pose = solid.seen_from([west, south, 0.0]);
+            match &solid.form {
+                Form::Block { half, .. } => Cuboid::new(*half).aabb(&pose),
+                Form::Shapes(shapes) => shapes.bounds().transform_by(&pose),
+            }
         };
-        let bounds: Vec<_> = blocks.iter().map(bounds).collect();
+        let bounds: Vec<_> = solids.iter().map(bounds).collect();
         Self {
             tree: Bvh::from_leaves(BvhBuildStrategy::Binned, &bounds),
             cell,
             contents,
-            blocks,
+            things: solids,
         }
     }
 
@@ -185,7 +170,7 @@ impl Solids {
     /// world, so that their numbers are small however far out it is.
     ///
     /// Neighbours have the points on their border both, and both get the same bits here. So there is no gap between them.
-    pub(crate) fn near(&self, eye: [f32; 3], area: &Aabb, into: &mut Vec<Piece>) {
+    pub(crate) fn near<'a>(&'a self, eye: [f32; 3], area: &Aabb, into: &mut Vec<Piece<'a>>) {
         let [west, south] = self.cell.corner();
         let from_corner = Vector::new(eye[0] - west, eye[1] - south, eye[2]);
         // One unit more on each side, for what is lost in the rounding of numbers.
@@ -193,9 +178,13 @@ impl Solids {
         self.ground(eye, &here, area, into);
         let mut found: Vec<u32> = self.tree.intersect_aabb(&here).collect();
         found.sort_unstable();
-        for number in found {
-            let (pose, block) = self.blocks[number as usize].seen_from(eye);
-            into.push(Piece::Block(pose, block));
+        for number in 0..found.len() {
+            let solid = &self.things[found[number] as usize];
+            let pose = solid.seen_from(eye);
+            match &solid.form {
+                Form::Block { half, .. } => into.push(Piece::Block(pose, Cuboid::new(*half))),
+                Form::Shapes(shapes) => shapes.near(&pose, area, &mut found, into),
+            }
         }
     }
 
@@ -213,7 +202,7 @@ impl Solids {
             .find_map(|triangle| height_at_zero(&triangle))
     }
 
-    fn ground(&self, eye: [f32; 3], here: &Aabb, area: &Aabb, into: &mut Vec<Piece>) {
+    fn ground(&self, eye: [f32; 3], here: &Aabb, area: &Aabb, into: &mut Vec<Piece<'_>>) {
         let along = |low: f32, high: f32| {
             let last = f32::from(SQUARES - 1);
             let number = |place: f32| square(place.clamp(0.0, last * SQUARE)).unwrap_or(0);
@@ -268,32 +257,36 @@ impl Solids {
     }
 }
 
-impl Block {
+impl Solid {
     fn of(thing: &Thing) -> Option<Self> {
-        let (low, high) = (
-            Vector::from_array(thing.low),
-            Vector::from_array(thing.high),
-        );
         let [x, y, z, w] = thing.turn;
         let length = (x * x + y * y + z * z + w * w).sqrt();
         if !length.is_normal() {
             return None;
         }
         let turn = Rotation::from_xyzw(x / length, y / length, z / length, w / length);
-        let block = Self {
-            at: thing.at,
-            middle: turn * ((low + high) / 2.0),
-            turn,
-            half: (high - low) / 2.0,
+        let shapes = thing.shapes.iter().find(|shapes| !shapes.is_empty());
+        let form = if let Some(shapes) = shapes {
+            Form::Shapes(Arc::clone(shapes))
+        } else {
+            let [low, high] = [thing.low, thing.high].map(Vector::from_array);
+            let (middle, half) = (turn * ((low + high) / 2.0), (high - low) / 2.0);
+            let is_sound = middle.is_finite() && half.is_finite() && half.min_element() >= 0.0;
+            is_sound.then_some(Form::Block { middle, half })?
         };
-        let numbers = [block.middle, block.half, Vector::from_array(block.at)];
-        let sound = numbers.iter().all(|vector| vector.is_finite()) && turn.is_finite();
-        (sound && block.half.min_element() >= 0.0).then_some(block)
+        let at = thing.at;
+        let is_sound = turn.is_finite() && Vector::from_array(at).is_finite();
+        is_sound.then_some(Self { at, turn, form })
     }
 
-    fn seen_from(&self, eye: [f32; 3]) -> (Pose, Cuboid) {
-        let middle = seen(self.at, eye) + self.middle;
-        (Pose::from_parts(middle, self.turn), Cuboid::new(self.half))
+    /// Where its shapes stand, or the middle of its box.
+    fn seen_from(&self, eye: [f32; 3]) -> Pose {
+        let at = seen(self.at, eye);
+        let at = match self.form {
+            Form::Block { middle, .. } => at + middle,
+            Form::Shapes(_) => at,
+        };
+        Pose::from_parts(at, self.turn)
     }
 }
 
@@ -325,15 +318,17 @@ fn height_at_zero(triangle: &Triangle) -> Option<f32> {
 
 #[cfg(test)]
 mod tests {
+    use nvdata_nif::solid::{Form, SolidModel};
+
     use super::*;
-    use crate::testing::{WORLD, at, block, id, land};
+    use crate::testing::{WORLD, at, block, hull, id, land, shaped, shapes};
 
     fn solids(grid: [i32; 2], land: Option<Arc<CellHeights>>, things: &[Thing]) -> Solids {
         let things = things.into();
         Solids::of(at(grid), Contents { land, things })
     }
 
-    fn near(solids: &Solids, eye: [f32; 3], reach: f32) -> Vec<Piece> {
+    fn near(solids: &Solids, eye: [f32; 3], reach: f32) -> Vec<Piece<'_>> {
         let reach = Vector::splat(reach);
         let mut pieces = Vec::new();
         solids.near(eye, &Aabb::new(-reach, reach), &mut pieces);
@@ -391,7 +386,7 @@ mod tests {
             let pieces = near(solids, eye, 200.0);
             let corners = pieces.iter().flat_map(|piece| match piece {
                 Piece::Ground(triangle) => triangle.vertices().to_vec(),
-                Piece::Block(..) => Vec::new(),
+                _ => Vec::new(),
             });
             let there = corners.filter(|corner| corner.x.to_bits() == (border - eye[0]).to_bits());
             let mut bits: Vec<_> = there.map(|at| at.to_array().map(f32::to_bits)).collect();
@@ -408,8 +403,8 @@ mod tests {
         let post = |local: u32, x: f32| block(local, [x, 0.0, 0.0], [x + 10.0, 10.0, 10.0]);
         let things = [post(9, 30.0), post(2, 60.0), post(5, 0.0), post(7, 3000.0)];
         let solids = solids([0, 0], None, &things);
-        let middles = |pieces: Vec<Piece>| {
-            let middle = |piece: Piece| piece.bounds().center().x;
+        let middles = |pieces: Vec<Piece<'_>>| {
+            let middle = |piece: Piece<'_>| piece.bounds().center().x;
             pieces.into_iter().map(middle).collect::<Vec<_>>()
         };
         assert_eq!(middles(near(&solids, [0.0; 3], 100.0)), [65.0, 5.0, 35.0]);
@@ -426,6 +421,7 @@ mod tests {
             turn: [0.0, 0.0, 3.0, 3.0],
             low: [0.0, 0.0, 0.0],
             high: [40.0, 10.0, 20.0],
+            shapes: None,
         };
         let solids = solids([0, 0], None, &[thing]);
         let bounds = near(&solids, [100.0, 200.0, 0.0], 100.0)[0].bounds();
@@ -450,5 +446,63 @@ mod tests {
         let things = Arc::default();
         let room = Solids::of(room, Contents { land, things });
         assert!(near(&room, [0.0; 3], 100.0).is_empty());
+    }
+
+    #[test]
+    fn a_thing_is_as_solid_as_its_shapes_and_without_any_as_its_box() {
+        let two = shapes(&[
+            Form::Ball { radius: 5.0 },
+            hull([20.0, 0.0, 0.0], [30.0, 10.0, 10.0]),
+        ]);
+        let none = Arc::new(Shapes::of(&SolidModel::default()));
+        let with = |local: u32, shapes: &Arc<Shapes>| {
+            let mut thing = shaped(local, [0.0; 3], [0.0, 1.0], shapes);
+            (thing.low, thing.high) = ([0.0; 3], [1.0; 3]);
+            thing
+        };
+        let solids = solids(
+            [0, 0],
+            None,
+            &[with(3, &two), with(2, &none), with(1, &two)],
+        );
+        let kinds = near(&solids, [0.0; 3], 100.0);
+        let kinds = kinds.iter().map(|piece| match piece {
+            Piece::Round(..) => 'o',
+            Piece::Hull(..) => 'h',
+            Piece::Block(..) => 'b',
+            Piece::Plate(..) | Piece::Ground(_) => '-',
+        });
+        assert_eq!(kinds.collect::<String>(), "ohboh");
+        assert_eq!(near(&solids, [0.0, 0.0, 100.0], 20.0).len(), 0);
+    }
+
+    #[test]
+    fn contents_with_the_same_shapes_are_the_same() {
+        let ball = |radius: f32| shapes(&[Form::Ball { radius }]);
+        let contents = |shapes: Option<&Arc<Shapes>>| {
+            let mut thing = shaped(1, [0.0; 3], [0.0, 1.0], &ball(1.0));
+            thing.shapes = shapes.cloned();
+            let (land, things) = (None, [thing].into());
+            Contents { land, things }
+        };
+        let one = ball(5.0);
+        assert_eq!(contents(Some(&one)), contents(Some(&one)));
+        // Read once more from the same file.
+        assert_eq!(contents(Some(&one)), contents(Some(&ball(5.0))));
+        assert_ne!(contents(Some(&one)), contents(Some(&ball(6.0))));
+        assert_ne!(contents(Some(&one)), contents(None));
+    }
+
+    #[test]
+    fn a_thing_with_shapes_at_no_place_is_not_solid() {
+        let ball = shapes(&[Form::Ball { radius: 5.0 }]);
+        let good = shaped(1, [0.0; 3], [0.0, 1.0], &ball);
+        let [mut nowhere, mut unturned, mut boxless] = [good.clone(), good.clone(), good];
+        nowhere.at[2] = f32::NAN;
+        unturned.turn = [0.0; 4];
+        // Its box does not count.
+        boxless.low = [f32::NAN; 3];
+        let solids = solids([0, 0], None, &[nowhere, unturned, boxless]);
+        assert_eq!(near(&solids, [0.0; 3], 100.0).len(), 1);
     }
 }

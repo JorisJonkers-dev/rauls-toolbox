@@ -11,6 +11,7 @@ use std::sync::Arc;
 use parry3d::bounding_volume::BoundingVolume as _;
 use parry3d::math::Vector;
 
+use super::SAME;
 use super::near::{Gap, Near, SKIN, line};
 use crate::cell::SIDE;
 use crate::rules::Rules;
@@ -18,8 +19,9 @@ use crate::solids::{Piece, Solids};
 
 /// How often a body is pushed out of what it is in, in one tick.
 const PUSHES: usize = 8;
-/// How many ways out of one thing are tried when the nearest one leads nowhere.
-const WAYS: usize = 6;
+/// When the nearest way out of a thing leads nowhere, those that go at least 45 degrees another way are tried. This is how
+/// far two of them go the same way. A hull can have a hundred sides, and there is only room for some 14 such ways.
+const APART: f32 = std::f32::consts::FRAC_1_SQRT_2;
 
 /// A push out of a piece.
 #[derive(Debug, Clone, Copy)]
@@ -51,7 +53,7 @@ impl Near<'_> {
     }
 
     /// The thing in which a body is deepest, when it is in any.
-    fn deepest(&self, at: Vector) -> Option<(&Piece, Gap)> {
+    fn deepest(&self, at: Vector) -> Option<(&Piece<'_>, Gap)> {
         let touching = self.touching(at, self.rules.radius + SKIN / 2.0);
         let depths = touching.map(|(piece, gap)| (self.push(at, piece, gap).depth, piece, gap));
         let deepest = depths.max_by(|one, other| one.0.total_cmp(&other.0));
@@ -59,15 +61,14 @@ impl Near<'_> {
     }
 
     /// The shortest way out of a piece.
-    fn push(&self, at: Vector, piece: &Piece, gap: Gap) -> Push {
+    fn push(&self, at: Vector, piece: &Piece<'_>, gap: Gap) -> Push {
         let pushes = self.pushes(at, piece, gap);
         let shortest = pushes.min_by(|one, other| one.depth.total_cmp(&other.depth));
         shortest.expect("a piece has sides")
     }
 
-    /// Every way out of a piece: away from it, or over each of its sides when the middle of the body is in it. Ground pushes
-    /// straight up, so that nobody comes out of a hill beside it.
-    fn pushes(&self, at: Vector, piece: &Piece, gap: Gap) -> impl Iterator<Item = Push> {
+    /// Every way out of a piece: away from it, or over each of its sides when the middle of the body is in it.
+    fn pushes(&self, at: Vector, piece: &Piece<'_>, gap: Gap) -> impl Iterator<Item = Push> {
         let away = match gap {
             Gap::At(touch) => Some(Push {
                 depth: self.rules.radius - touch.distance,
@@ -77,35 +78,32 @@ impl Near<'_> {
             Gap::Far | Gap::Inside => None,
         };
         let line = self.line(at);
-        let over = piece.sides().map(move |side| {
-            let deepest = piece.behind(side, line.a).max(piece.behind(side, line.b));
-            let way = deepest + self.kept();
-            match piece {
-                Piece::Ground(_) => Push {
-                    depth: way / side.z,
-                    way: Vector::Z * (way / side.z),
-                    lifts: true,
-                },
-                Piece::Block(..) => Push {
-                    depth: way,
-                    way: side * way,
-                    lifts: false,
-                },
-            }
+        let over = away.is_none().then(|| {
+            let ways = piece.ways_out(line, self.kept(), self.rules.flat());
+            ways.map(|way| Push {
+                depth: way.length(),
+                way,
+                lifts: piece.is_ground(),
+            })
         });
-        let sides = if away.is_some() { 0 } else { over.len() };
-        away.into_iter().chain(over.into_iter().take(sides))
+        away.into_iter().chain(over.into_iter().flatten())
     }
 
     /// Whether a wall stands between a body and the end of a push: its middle would go through a thing in which it is not
-    /// yet. The ground is no wall. Whoever ends under it is lifted.
+    /// yet. The ground is no wall. Whoever ends under it is lifted. And what goes on beside the side over which the push
+    /// leads, in the same plane, is a part of what is left.
     fn is_walled(&self, at: Vector, push: &Push) -> bool {
         let length = push.way.length();
         let ahead = push.way / length;
+        let line = self.line(at);
         !push.lifts
             && self.pieces.iter().any(|(piece, _)| {
-                !matches!(piece, Piece::Ground(_))
+                !piece.is_ground()
                     && self.meets(at, ahead, length, piece, SKIN).is_some()
+                    && !piece.sides().any(|side| {
+                        let ends = [line.a, line.b].map(|end| piece.behind(side, end) > 0.0);
+                        side.out.dot(ahead) > SAME && ends[0] != ends[1]
+                    })
             })
     }
 }
@@ -127,8 +125,15 @@ impl<'a> Far<'a> {
         let (piece, gap) = here.deepest(Vector::ZERO)?;
         let mut pushes: Vec<_> = here.pushes(Vector::ZERO, piece, gap).collect();
         pushes.sort_by(|one, other| one.depth.total_cmp(&other.depth));
-        let mut pushes = pushes.into_iter().take(WAYS);
-        pushes.find_map(|push| self.follow(push))
+        let mut tried: Vec<Vector> = Vec::new();
+        pushes.into_iter().find_map(|push| {
+            let ahead = push.way.normalize_or_zero();
+            if tried.iter().any(|other| other.dot(ahead) > APART) {
+                return None;
+            }
+            tried.push(ahead);
+            self.follow(push)
+        })
     }
 
     /// Where one push leads, with the pushes of what stands there.
@@ -179,13 +184,14 @@ impl<'a> Far<'a> {
 
 #[cfg(test)]
 mod tests {
+    use nvdata_nif::solid::Form;
     use nvdata_testkit::rng::Rng;
     use parry3d::bounding_volume::Aabb;
     use parry3d::math::Vector;
 
     use super::super::near::SKIN;
     use crate::mover::{Body, Wish};
-    use crate::testing::{World, block};
+    use crate::testing::{World, block, crate_of_triangles, hull, shaped, shapes};
     use crate::{Motion, Thing};
 
     const STILL: [f32; 2] = [0.0; 2];
@@ -282,7 +288,7 @@ mod tests {
             thing.low = [number(150.0), number(150.0), number(100.0)].map(|part| -part.abs());
             thing.high = [number(150.0), number(150.0), number(100.0)].map(f32::abs);
             thing.turn = [number(0.3), number(0.3), number(1.0), 1.0];
-            let things: Vec<_> = room.into_iter().chain([thing]).collect();
+            let things: Vec<_> = room.iter().cloned().chain([thing.clone()]).collect();
             let world = World::flat(&things);
             let motion = Motion::default();
             let walk = [number(1.0), number(1.0)];
@@ -322,5 +328,83 @@ mod tests {
         let kept = world.rules.radius + SKIN;
         let walks = world.after(stays, [1.0, 0.0], 60);
         assert!(near(walks.at, [1198.0 - kept, 950.0, SKIN]), "{walks:?}");
+    }
+
+    /// A steep roof of four triangles comes up around a body, whose middle is in one of them. The way out over it goes through
+    /// the plane of the one beside it, and that is no wall.
+    #[test]
+    fn a_body_in_a_steep_plate_comes_out_across_the_seam_to_the_next() {
+        // It rises by 3 for 1 to the east. The seams go along it at the heights 60 and 90.
+        let points =
+            [0.0_f32, 60.0, 90.0, 300.0].map(|z| [[z / 3.0, -300.0, z], [z / 3.0, 300.0, z]]);
+        let triangles = [0_u16, 2, 4].map(|low| [[low, low + 1, low + 3], [low + 3, low + 2, low]]);
+        let roof = Form::Mesh {
+            points: points.concat(),
+            triangles: triangles.concat(),
+            shell: 0.0,
+        };
+        let shapes = shapes(&[roof]);
+        let kept = World::default().rules.radius + SKIN;
+        for (east, side) in [(1016.0, -1.0), (1033.0, 1.0)] {
+            let world = World::new(
+                None,
+                &[shaped(1, [1000.0, 1000.0, 0.0], [0.0, 1.0], &shapes)],
+            );
+            let motion = Motion::default();
+            let at = [east, 1000.0, 0.0];
+            let out = world.after(Body { at, motion }, STILL, 1);
+            // How far both ends of the line in his middle are from the roof.
+            let far = |z: f32| ((out.at[0] - 1000.0) * 3.0 - (out.at[2] + z)) / 10.0_f32.sqrt();
+            let far = [far(18.0) * side, far(110.0) * side];
+            assert!(
+                (far[0].min(far[1]) - kept).abs() < 0.1,
+                "{east}: {far:?} {out:?}"
+            );
+        }
+    }
+
+    /// A wall in between holds, whatever it is made of and however the thing around the body is made.
+    #[test]
+    fn a_wall_of_a_model_holds_too() {
+        let kept = World::default().rules.radius + SKIN;
+        let (low, high) = ([1000.0, 800.0, -10.0], [1400.0, 1200.0, 900.0]);
+        for wall in [crate_of_triangles, hull] {
+            let wall = shapes(&[wall([1040.0, 0.0, 0.0], [1040.0, 2000.0, 900.0])]);
+            let straight = [0.0, 1.0];
+            let things = [
+                shaped(1, [0.0; 3], straight, &shapes(&[hull(low, high)])),
+                shaped(2, [0.0; 3], straight, &wall),
+            ];
+            let body = after(&things, [1100.0, 950.0, SKIN]);
+            assert!(near(body.at, [1100.0, 800.0 - kept, SKIN]), "{body:?}");
+        }
+    }
+
+    /// A pillar with 32 sides comes up around a body, and a wall goes through it close by. The ways over the 13 nearest sides
+    /// all lead through the wall, so one that goes elsewhere has to be tried.
+    #[test]
+    fn a_body_in_a_round_pillar_beside_a_wall_comes_out_on_another_side() {
+        // A 32nd of a full turn.
+        let (cos, sin) = (0.980_785_25, 0.195_090_32);
+        let around = std::iter::successors(Some([200.0_f32, 0.0]), |[x, y]| {
+            Some([x * cos - y * sin, x * sin + y * cos])
+        });
+        let points = around
+            .take(32)
+            .flat_map(|[x, y]| [[x, y, -10.0], [x, y, 900.0]]);
+        let pillar = shapes(&[Form::Hull {
+            points: points.collect(),
+            shell: 0.0,
+        }]);
+        let wall = block(2, [900.0, 0.0, 0.0], [910.0, 2000.0, 900.0]);
+        let pillar = shaped(1, [1000.0, 1000.0, 0.0], [0.0, 1.0], &pillar);
+        let body = after(&[pillar, wall], [940.0, 1001.0, SKIN]);
+        let kept = World::default().rules.radius + SKIN;
+        let far = (body.at[0] - 1000.0).hypot(body.at[1] - 1000.0);
+        assert!(body.at[0] > 910.0 + kept - 0.1, "{body:?}");
+        assert!(
+            (200.0 + kept - 2.0..240.0).contains(&far),
+            "{far}: {body:?}"
+        );
     }
 }
