@@ -7,12 +7,15 @@ use std::sync::Arc;
 use nvdata_resolve::FormId;
 use nvdata_testkit::plugin_file::RecordSpec;
 use nvsim_core::{
-    Change, EventLog, EventSeq, FormKinds, FormTable, Precision, Refusal, Start, Stores, Tick,
+    Change, EventLog, EventSeq, FormKinds, FormTable, PeerId, Precision, Refusal, Start, Stores,
+    Tick,
 };
 use nvsim_testkit::{Plugin, Plugins, schema};
 
+use crate::commands::{change_value, join};
 use crate::stores::values::{ValueChange, change_value};
-use crate::{ActorEvent, ActorValue, NoNumber, People};
+use crate::testing::{Game, WORLD, joins};
+use crate::{ActorCommand, ActorEvent, ActorValue, NoNumber, People};
 
 /// The form with this local id of the first plugin.
 pub fn id(local: u32) -> FormId {
@@ -98,6 +101,43 @@ pub fn setting(local: u32, name: &str, number: f32) -> RecordSpec {
         .sub(b"DATA", &number.to_le_bytes())
 }
 
+/// The object of a body that is a person, and two people whom a plugin puts in the world. They have a health of 50.
+pub const HUMAN: u32 = 0x40;
+pub const PLACED: [u32; 2] = [0x41, 0x42];
+
+/// The world of the tests with people in it.
+pub fn people() -> Vec<RecordSpec> {
+    let mut records = WORLD();
+    records.push(Figure::new(HUMAN).record());
+    records.extend(PLACED.map(|local| placed(local, HUMAN)));
+    records
+}
+
+/// A game in that world.
+pub fn game() -> Game {
+    Game::of(&[("Base.esm", &[], &people())])
+}
+
+/// The character with this number comes into the world as a person.
+pub fn enters(player: PeerId, character: u64) -> join::Command {
+    let ActorCommand::Join(mut joins) = joins(player, character, [0.0; 3]) else {
+        unreachable!("it is a Join")
+    };
+    joins.base = id(HUMAN);
+    joins
+}
+
+/// This happens to a value of somebody, and nobody caused it.
+pub fn changes(person: FormId, value: ActorValue, what: ValueChange) -> ActorCommand {
+    let command = change_value::Command {
+        person,
+        value: value.code(),
+        what,
+        by: None,
+    };
+    command.into()
+}
+
 /// Some plugins and what play did to them, without a game around it.
 pub struct World {
     pub stores: Stores,
@@ -127,7 +167,7 @@ impl World {
         Self {
             stores: start.finish().unwrap(),
             problems: problems.iter().map(ToString::to_string).collect(),
-            events: EventLog::new(1, EventSeq(0)),
+            events: EventLog::new(0, EventSeq(0)),
             tick: Tick(1),
         }
     }
@@ -146,13 +186,19 @@ impl World {
         value: ActorValue,
         what: ValueChange,
     ) -> Result<(), String> {
-        let done = self.tick(|change| change_value(change, id(local), value, what));
+        let done = self.tick(|change| change_value(change, id(local), value, what, None));
         done.map_err(|refusal: Refusal| refusal.to_string())
     }
 
     /// At which number a value of the person with this id stands.
     pub fn now(&self, local: u32, value: ActorValue) -> Result<f32, NoNumber> {
         People::of(&self.stores).now(id(local), value)
+    }
+
+    /// What was said in the last tick.
+    pub fn said(&self) -> Vec<ActorEvent> {
+        let from = (0..).find_map(|seq| self.events.since(EventSeq(seq)).ok());
+        from.unwrap().map(|record| record.event.clone()).collect()
     }
 
     pub fn digest(&self) -> nvbase_digest::Sha256 {

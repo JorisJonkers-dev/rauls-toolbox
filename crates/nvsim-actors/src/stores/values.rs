@@ -11,7 +11,8 @@ use crate::forms::person::has_field;
 use crate::forms::setting::Setting;
 use crate::stores::players::PLAYERS;
 use crate::values::narrow;
-use crate::{ActorValue, Character, NoNumber, People};
+use crate::events::out_of_health;
+use crate::{ActorEvent, ActorValue, Character, NoNumber, People};
 
 /// What differs from what the plugins say, by the reference that is the person. Whoever is as their record says has no
 /// entry, so somebody whom nobody touched costs nothing here, in a hash and in a save.
@@ -76,7 +77,8 @@ impl HashState for Altered {
 /// What play has changed in one value of one person. By default nothing.
 ///
 /// The two sums have twice the digits of what goes in and comes out. So a value that was forced to a number stands at
-/// that number to the last digit. They are made by adding and taking away alone, which gives the same bits everywhere.
+/// that number to the last digit, as long as its damage is not 100 million times as large. They are made by adding and
+/// taking away alone, which gives the same bits everywhere.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Alteration {
     /// The base that was set, in place of that of the record.
@@ -158,7 +160,10 @@ impl ValueChange {
 }
 
 /// Changes one value of one person. Scripts, rules and the command `ChangeValue` all use this function, and nothing else
-/// writes the store.
+/// changes a value.
+///
+/// `by` is who or what causes it, when that is known. An event says so when the last health of a person goes
+/// ([`out_of_health`]). Nobody else is told of a change.
 ///
 /// Several changes in one tick count one after another, each on what the one before it left. The commands of a tick have
 /// one order, which is the same on every machine.
@@ -167,11 +172,12 @@ impl ValueChange {
 ///
 /// Returns [`Refusal::Impossible`] with the reason when this is no person, when the number is none or damage is below 0,
 /// and when a value is forced whose base nobody knows. Nothing is changed then.
-pub fn change_value<E>(
+pub fn change_value<E: From<ActorEvent>>(
     change: &mut Change<'_, E>,
     person: FormId,
     value: ActorValue,
     what: ValueChange,
+    by: Option<FormId>,
 ) -> Result<(), Refusal> {
     let refused = |reason| Refusal::Impossible { reason };
     let unknown = |reason: NoNumber| refused(reason.to_string());
@@ -188,7 +194,10 @@ pub fn change_value<E>(
         }
         ValueChange::Force(number) => {
             let base = people.base(person, value).map_err(unknown)?;
-            after.added = f64::from(number) - before.without_added(base) + 0.0;
+            // One that stands there already stays as it is, and the sums get no other last digit.
+            if before.on(base).to_bits() != number.to_bits() {
+                after.added = f64::from(number) - before.without_added(base) + 0.0;
+            }
         }
         ValueChange::Add(number) => after.added += f64::from(number),
         ValueChange::Damage(number) => after.damage += f64::from(number),
@@ -197,7 +206,16 @@ pub fn change_value<E>(
         }
     }
     if after != before {
+        let has_health = |people: People<'_>| {
+            let health = people.now(person, ActorValue::HEALTH);
+            health.is_ok_and(|health| health > 0.0)
+        };
+        let had = has_health(people);
         write(change, person, value, after);
+        if had && !has_health(People::during(change)) {
+            let event = out_of_health::Event { person, by };
+            change.emit(ActorEvent::from(event).into());
+        }
     }
     Ok(())
 }
@@ -349,6 +367,19 @@ mod tests {
             world.change(PERSON, ActorValue::HEALTH, what).unwrap();
             assert_eq!(mark(&world), before);
         }
+
+        // Forcing a value to where it stands leaves nothing behind that the numbers cannot take away again.
+        for what in [
+            ValueChange::Add(0.3),
+            ValueChange::Damage(0.1),
+            ValueChange::Force(20.2),
+            ValueChange::Restore(0.1),
+            ValueChange::Add(-0.3),
+        ] {
+            world.change(PERSON, ActorValue::GUNS, what).unwrap();
+        }
+        let guns = People::of(&world.stores).changed(id(PERSON), ActorValue::GUNS);
+        assert_eq!(guns, Alteration::default());
     }
 
     #[test]
@@ -383,6 +414,69 @@ mod tests {
         assert_eq!(world.digest(), before);
     }
 
+    /// Health that goes is told once, with who took it, and again only when there was some in between.
+    #[test]
+    fn a_health_that_reaches_nothing_is_said_once() {
+        let mut world = two();
+        let by = Some(id(0x21));
+        let gone = |by| {
+            let person = id(PERSON);
+            vec![ActorEvent::from(out_of_health::Event { person, by })]
+        };
+        for (value, what, said) in [
+            (ActorValue::HEALTH, ValueChange::Damage(49.5), vec![]),
+            (ActorValue::GUNS, ValueChange::Damage(900.0), vec![]),
+            (ActorValue::HEALTH, ValueChange::Damage(0.5), gone(by)),
+            (ActorValue::HEALTH, ValueChange::Damage(7.0), vec![]),
+            (ActorValue::HEALTH, ValueChange::Restore(7.0), vec![]),
+            (ActorValue::HEALTH, ValueChange::Restore(1.0), vec![]),
+            (ActorValue::HEALTH, ValueChange::Force(0.0), gone(by)),
+            (ActorValue::HEALTH, ValueChange::Force(0.3), vec![]),
+            (ActorValue::HEALTH, ValueChange::Add(-0.4), gone(by)),
+            (ActorValue::HEALTH, ValueChange::Force(50.0), vec![]),
+            (ActorValue::HEALTH, ValueChange::SetBase(-1.0), gone(by)),
+        ] {
+            world
+                .tick(|change| change_value(change, id(PERSON), value, what, by))
+                .unwrap();
+            assert_eq!(world.said(), said, "{value}: {what:?}");
+        }
+        // Nobody is known who did it.
+        for what in [ValueChange::Force(1.0), ValueChange::Force(0.0)] {
+            world.change(PERSON, ActorValue::HEALTH, what).unwrap();
+        }
+        assert_eq!(world.said(), gone(None));
+    }
+
+    #[test]
+    fn a_difference_in_any_part_is_one_in_the_state() {
+        let digest = |what: Option<ValueChange>| {
+            let mut world = two();
+            if let Some(what) = what {
+                world.change(PERSON, ActorValue::GUNS, what).unwrap();
+            }
+            world.digest()
+        };
+        let parts = [ValueChange::SetBase, ValueChange::Add, ValueChange::Damage];
+        let numbers = [1.0, 2.0];
+        let changes = parts.iter().flat_map(|part| numbers.map(part));
+        let mut digests: Vec<_> = changes.map(|what| digest(Some(what))).collect();
+        digests.push(digest(None));
+        for (at, digest) in digests.iter().enumerate() {
+            assert!(!digests[..at].contains(digest), "{at}");
+        }
+    }
+
+    #[test]
+    fn who_never_had_health_does_not_lose_it() {
+        let mut figure = Figure::new(0x10);
+        figure.health = 0;
+        let mut world = World::of(&[figure.record(), placed(PERSON, 0x10)]);
+        let hurts = ValueChange::Damage(5.0);
+        world.change(PERSON, ActorValue::HEALTH, hurts).unwrap();
+        assert_eq!(world.said(), []);
+    }
+
     /// Two changes of one tick count in their order, and together they are one entry of that tick.
     #[test]
     fn two_changes_of_one_tick_count_one_after_another() {
@@ -390,7 +484,7 @@ mod tests {
             let mut world = two();
             world.tick(|change| {
                 for what in [first, second] {
-                    change_value(change, id(PERSON), ActorValue::HEALTH, what).unwrap();
+                    change_value(change, id(PERSON), ActorValue::HEALTH, what, None).unwrap();
                 }
             });
             world.now(PERSON, ActorValue::HEALTH).unwrap()

@@ -291,6 +291,7 @@ impl Game {
         let plugins = Plugins::new(plugins);
         let mut kinds = FormKinds::new();
         nvsim_world::forms::register(&mut kinds);
+        crate::forms::register(&mut kinds);
         let open = |plugin: &_| plugins.open(plugin);
         let (table, problems) =
             FormTable::build(&kinds, plugins.order(), plugins.records(), schema(), open).unwrap();

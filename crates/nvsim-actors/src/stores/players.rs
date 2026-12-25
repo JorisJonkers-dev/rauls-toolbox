@@ -178,6 +178,7 @@ mod tests {
         let named = |event: ActorEvent| match event {
             ActorEvent::Joined(joined) => format!("{} in {}", joined.player.0, joined.body),
             ActorEvent::Left(left) => format!("{} out {}", left.player.0, left.body),
+            ActorEvent::OutOfHealth(gone) => format!("{} has no health", gone.person),
         };
         game.said().into_iter().map(named).collect()
     }

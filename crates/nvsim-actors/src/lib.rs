@@ -46,8 +46,8 @@ pub use wish::{Walk, Wish};
 /// The permission to steer the own body, `actors.write`. Every player has it.
 pub const WRITE: Permission = Permission::new("actors", Level::Write);
 
-/// The permission to say who plays and as whom, `actors.run`. Whoever starts the game has it, and in a session the host
-/// alone.
+/// The permission to say who plays and as whom, and to change a value of somebody, `actors.run`. Whoever starts the game
+/// has it, and in a session the host alone.
 pub const RUN: Permission = Permission::new("actors", Level::Run);
 
 /// The systems that a game needs for this domain. `motion` asks the mover about a body, and `mover` states the stores that
