@@ -1,15 +1,16 @@
 # nvengine-testkit
 
-What the tests of the engine share: a made-up world to walk in, a player made by code, and a backend that hashes what is drawn. Code makes every byte of it. Nothing here is a place, a name or a file of any game.
+What the tests of the engine share: a made-up world to walk in, a player made by code, a made-up person with a skin, and a backend that hashes what is drawn. Code makes every byte of it. Nothing here is a place, a name or a file of any game.
 
 Role: `testkit`. **Only tests and examples use it**, under `[dev-dependencies]`. `cargo xtask deps` refuses it under `[dependencies]` of any crate but a testkit or a support crate, so nothing that ships links it.
 
 | Item | Is |
 | --- | --- |
-| `MadeUpWorld` | Some places as one plugin and one archive. `plugins` gives the first and `archive` the second, and `start` a game before its first tick. `size` makes it larger, and `and` adds a plugin of the test. |
+| `MadeUpWorld` | Some places as one plugin and one archive. `plugins` gives the first and `archive` the second, and `start` a game before its first tick. `size` makes it larger, `and` adds a plugin of the test, and `with_files` puts more files into the archive. |
 | `places` | The places, one file for each, and `ALL` of them in one list |
 | `things` | The objects that several places have. Two of them are for tests: `LOST` has a model that is in no archive, and `UNSEEN` has none. |
 | `ScriptedPlayer` | A list of what somebody does. It gives one `Wish` of [nvsim-actors](../../../crates/nvsim-actors) for each tick. |
+| `person` | A made-up person: the file of 18 bones, bodies in clothes of any colour, the plain figure, and a `Stance` that says how they stand, walk and run. `person` puts all of it together as a `FigureState`. |
 | `DigestBackend`, `Digests`, `made_up_sky` | A backend of [nvengine-render](../nvengine-render#a-test-of-what-is-drawn) that hashes a frame in the place of drawing it, and a sky to hash |
 
 `DigestBackend` counts every part of a figure: where it stands, each part of the plain figure with its corners, and the files and the bones of the skin.
@@ -46,6 +47,18 @@ All distances are in metres, with the axes of [nvengine-world](../nvengine-world
 `Records` has a list for each thing that a place can add: records of any kind that lie in their own top group, worldspaces, inner cells, and what stands in the worldspace of another place. A place with something new, such as a door between two spaces, puts its records there too and needs no change of `MadeUpWorld`.
 
 A world with one id twice, or with something that stands in a worldspace that no place has, cannot be made: the message names the id.
+
+## The made-up person
+
+```rust
+let world = MadeUpWorld::of(&[&Hills]).with_files([skeleton(), body("red", &clothes)]);
+let stance = Stance::walks(0.3).with(ARMS[1] + 1, Quat::from_rotation_x(1.2));
+let state = person(feet, 0.0, &["meshes/made/red.nif"], &stance);
+```
+
+The person is 1.8 metres high and looks along -Z. `stands`, `walks` and `runs` take a part of the way, from 0 to 1. The lower foot is on the ground, and twice in a run both are in the air. `with` turns one bone, so a test can bend an arm by a known angle, and `places` says where every bone is then. The lower arms have a colour of their own, by which a test finds them in a picture. `body_with` changes a file before it is written, for a test with something wrong in it.
+
+No name of a bone, no number and no movement here was taken from a game or measured on one.
 
 ## The scripted player
 

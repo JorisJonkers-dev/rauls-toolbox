@@ -19,6 +19,7 @@ pub struct MadeUpWorld {
     places: Vec<&'static dyn Place>,
     size: Size,
     after: Vec<(&'static str, PluginFile)>,
+    more: Vec<File>,
 }
 
 impl MadeUpWorld {
@@ -35,6 +36,7 @@ impl MadeUpWorld {
                 pixels: 64,
             },
             after: Vec::new(),
+            more: Vec::new(),
         }
     }
 
@@ -54,6 +56,14 @@ impl MadeUpWorld {
     #[must_use]
     pub fn and(mut self, name: &'static str, plugin: PluginFile) -> Self {
         self.after.push((name, plugin));
+        self
+    }
+
+    /// With these files in its archive too, each with its path and its bytes, such as those of a
+    /// [`person`](crate::person).
+    #[must_use]
+    pub fn with_files(mut self, files: impl IntoIterator<Item = File>) -> Self {
+        self.more.extend(files);
         self
     }
 
@@ -105,7 +115,8 @@ impl MadeUpWorld {
 
     fn files(&self) -> impl Iterator<Item = File> {
         let files = self.places.iter().flat_map(|place| place.files(self.size));
-        things::files().into_iter().chain(files)
+        let more = self.more.iter().cloned();
+        things::files().into_iter().chain(files).chain(more)
     }
 
     fn plugin(&self) -> PluginFile {
