@@ -1,6 +1,6 @@
 # nvengine-world
 
-What the plugins place in the world, as entities. Today that is one kind of thing, a placed reference: an object at a place.
+What the plugins place in the world: each placed reference as an entity, the land of the cells, and which of both is near the camera.
 
 Role: `adapter`. The design is in [engine-extension.md](../../../docs/design/engine-extension.md#the-engine-mirror-d15). [nvsim-world](../../../crates/nvsim-world) owns the reference, and [nvengine-mirror](../nvengine-mirror) says how an entity follows it.
 
@@ -9,11 +9,27 @@ Role: `adapter`. The design is in [engine-extension.md](../../../docs/design/eng
 | `WorldPlugins` | The one plugin group of this crate |
 | `PlacedReference` | Component: which reference an entity shows, and its base object |
 | `ReferenceMirror` | The mirror. It writes `PlacedReference` and Bevy's `Transform`. |
+| `Cells` | Resource: the land of every cell that has one, by its place |
+| `Near`, `Things`, `Spot` | Which cells are shown, what is in each of them, and the place of a cell |
+| `CameraSpace` | Resource: the worldspace or the inner cell in which the camera is. Nothing in the game sets it yet. |
+| `CELLS_AROUND` | The setting `world.cells-around`: how many cells are shown on each side of the camera, 1 to 16, at first 4 |
 | `axes` | `to_bevy`, `direction_to_bevy` and `to_plugin`: from the axes and the unit of a plugin file to those of Bevy, and back |
 
 The `Transform` stands between the last two places of the reference, as far as the frame is between the last two ticks. In Bevy X points to the right, Y up and Z towards the viewer. One unit is one metre here.
 
+## What is near
+
+A cell of a worldspace is shown when it is at most so many cells from that of the camera as the setting says, along either axis. It goes when it is two cells further away than that, and not one. So a camera that goes back and forth over a border makes nothing come and go. When the setting changes, what is too far away goes at once. In an inner cell all of it is shown, and nothing else.
+
+`Near` works that out only when the camera comes to another cell, and `Things` finds what is in a cell that comes near without a look at all others. A thing counts to the cell in which its position is, because a persistent reference of a worldspace belongs to a cell that stands for all of it.
+
+This is a rule of this engine about what it shows. It says nothing about the game, and the simulation is not told: what is far away goes on as before, and no hash changes.
+
+The cells come from the simulation when a game starts and after a load, because nothing in play changes them. The land is shared with it and not copied.
+
 ## Open
+
+- **What was made in play is always shown**, in every space. No command says yet where it makes a thing, and a thing in the wrong place is easier to find than one that is missing.
 
 - **Which way X and Y point is a `[hypothesis]`**: claim C5 of [placed-reference.md](../../../specs/records/placed-reference.md) has X grow to the east and Y to the north. The request [placed-axes-from-map-bounds](../../../specs/observations/placed-axes-from-map-bounds.md) settles it. When it says something else, one table in `src/axes.rs` changes.
 - **A reference does not turn.** Its rotation is not read yet, because the order in which its angles apply is an open question on the same page.
