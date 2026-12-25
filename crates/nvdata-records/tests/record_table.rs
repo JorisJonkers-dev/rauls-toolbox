@@ -36,7 +36,12 @@ fn load(
         let source = Cursor::new(file(at));
         loader.add(scan_plugin(&order, &key_of(plan, at), source, &limits).unwrap());
     }
-    loader.finish()
+    let mut table = loader.finish();
+    // A plan does not say in which cell a reference is, so the groups around them name none.
+    table
+        .problems
+        .retain(|problem| !matches!(problem.fault, Fault::LostGroups { .. }));
+    table
 }
 
 /// The versions of every record as the plan has them, in load order.

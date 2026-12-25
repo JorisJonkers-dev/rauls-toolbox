@@ -114,6 +114,14 @@ pub enum Fault {
         /// The first of them; it names the master.
         first: FormKey,
     },
+    /// Groups with the children of a cell or a worldspace name one that is no such record in the load order. What they
+    /// hold is in the table, and nothing says in which cell or worldspace it is.
+    LostGroups {
+        /// How many groups.
+        groups: usize,
+        /// Where the first is.
+        offset: u64,
+    },
     /// More problems of this plugin that are not told one by one.
     More {
         /// How many.
@@ -194,6 +202,10 @@ impl fmt::Display for Fault {
                 f,
                 "the plugin uses ids of {} that this master does not define: {records}, the first is {first}",
                 first.plugin
+            ),
+            Self::LostGroups { groups, offset } => write!(
+                f,
+                "groups that belong to a cell or a worldspace that is not there: {groups}, the first at 0x{offset:x}; what they hold has no place"
             ),
             Self::More { count } => write!(f, "{count} more problems"),
         }
