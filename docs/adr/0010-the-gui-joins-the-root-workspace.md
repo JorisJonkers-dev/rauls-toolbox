@@ -1,6 +1,8 @@
 # 0010: The GUI joins the root workspace; the lock boundary moves to the engine
 
-- Status: Accepted, with an open part (the measurement old ADR-0004 asks for is still owed)
+- Status: Superseded for the window by the amendment of 2026-12-25 to
+  [0052](0052-raul-desktop-app-with-a-shared-web-front-end.md), which has the measurement: the
+  window has its own workspace in `apps/raul-desktop/`. The rest stands
 - Date: 2026-12-13
 - Supersedes old ADR-0004 of `rauls-trusty-toolbox`
 - Plan: decision 27; section 8.9
