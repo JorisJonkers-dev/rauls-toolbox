@@ -566,7 +566,11 @@ mod tests {
         assert!(refused.contains("`/release`"), "{refused}");
         // No manifest of its workspace changed.
         assert!(commit(&["docs/a.md", "Cargo.lock"]).is_err());
-        assert!(commit(&["crates/raul/Cargo.toml", "engine/Cargo.lock"]).is_err());
+        assert!(commit(&["crates/raul/src/lib.rs", "engine/Cargo.lock"]).is_err());
+        assert_eq!(
+            commit(&["crates/raul/Cargo.toml", "engine/Cargo.lock"]),
+            Ok(())
+        );
     }
 
     #[test]

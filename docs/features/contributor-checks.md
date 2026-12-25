@@ -87,8 +87,8 @@ cargo xtask claim overlap 12 --with docs/a.md crates/b/   # may Task 12 take the
 - `claim overlap <issue> --with <path>…` adds paths to those of one Task before they are compared. Ask this before you
   change a claimed Task.
 - `claim duplicates` leaves out words such as `the`, and a word of four letters or more also finds a longer form.
-- `Cargo.lock` and `engine/Cargo.lock` need no line in the Paths of a Task that can change a manifest of the same workspace,
-  and do not keep two such Tasks apart. When a changed manifest explains the lock file, `claim-scope`, `areas` and the
+- The lock file of a workspace needs no line in the Paths of a Task that can change a manifest of the same workspace or of
+  the root workspace, and does not keep two such Tasks apart. That holds for the engine, Raul's window and the fuzz workspaces. When a changed manifest explains the lock file, `claim-scope`, `areas` and the
   `pre-commit` hook leave it out.
 - To widen the Paths of a claimed Task: edit the Task, comment `/release`, wait for the bot's answer, comment `/claim`
   again with the same branch, and change `paths` in `.claim.json`. The bot refuses a second `/claim` while the first is live.

@@ -58,7 +58,7 @@ pub struct TitleArgs {
 pub fn run_title(args: &TitleArgs) -> Result<()> {
     let root = git::root()?;
     let areas = Areas::load(&root)?;
-    let workspaces = meta::load_all(&root)?;
+    let workspaces = meta::load_with_window(&root)?;
     let mut scopes: Vec<&str> = areas.names().collect();
     scopes.extend(
         workspaces
@@ -72,8 +72,19 @@ pub fn run_title(args: &TitleArgs) -> Result<()> {
     Ok(())
 }
 
-/// The lock files of the two workspaces.
-const WORKSPACE_LOCKS: [&str; 2] = ["Cargo.lock", "engine/Cargo.lock"];
+/// The folder of the workspace that a lock file belongs to: empty for the root workspace. Every other one is built from
+/// crates of the root workspace. `None` for any other path. `LOCK_FILE` in `.github/scripts/claims.js` is the same list.
+pub fn workspace_of(lock: &str) -> Option<&str> {
+    if lock == "Cargo.lock" {
+        return Some("");
+    }
+    let folder = lock.strip_suffix("/Cargo.lock")?;
+    matches!(
+        folder.split('/').collect::<Vec<_>>().as_slice(),
+        ["engine"] | ["apps", "raul-desktop"] | ["fuzz", _] | ["crates", _, "fuzz"]
+    )
+    .then_some(folder)
+}
 
 /// Whether a path below the folder of a workspace is the manifest of the workspace or of a member.
 /// Every other `Cargo.toml` belongs to a workspace with a lock file of its own: the fuzz targets and
@@ -109,9 +120,9 @@ fn has_page(changed: &[String]) -> bool {
 }
 
 /// The changed paths that count for the scope of a change. The lock file of a workspace follows from its
-/// manifests, so it does not count when one of them changed too: otherwise every Task that adds a
-/// crate would need the lock file in its Paths, and no two of them could be claimed at once. The list of
-/// the feature pages follows from the pages in the same way.
+/// manifests and from those of the root workspace, so it does not count when one of them changed too:
+/// otherwise every Task that adds a crate would need the lock file in its Paths, and no two of them could
+/// be claimed at once. The list of the feature pages follows from the pages in the same way.
 /// `.github/scripts/claims.js` follows the same rule.
 #[must_use]
 pub fn without_explained_locks(changed: &[String]) -> Vec<String> {
@@ -119,7 +130,9 @@ pub fn without_explained_locks(changed: &[String]) -> Vec<String> {
         .iter()
         .filter(|path| match path.as_str() {
             PAGE_INDEX => !has_page(changed),
-            lock if WORKSPACE_LOCKS.contains(&lock) => !has_manifest(lock, changed),
+            lock if workspace_of(lock).is_some() => {
+                !has_manifest(lock, changed) && !has_manifest("Cargo.lock", changed)
+            }
             _ => true,
         })
         .cloned()
@@ -234,6 +247,30 @@ mod tests {
             ];
             assert!(check_locks(&own, false).is_ok(), "{manifest}");
         }
+    }
+
+    #[test]
+    fn a_manifest_of_the_root_workspace_explains_the_lock_file_of_every_workspace_in_the_scope_only()
+     {
+        let manifest = ["crates/a/Cargo.toml".to_owned()];
+        for lock in [
+            "engine/Cargo.lock",
+            "apps/raul-desktop/Cargo.lock",
+            "fuzz/a/Cargo.lock",
+            "crates/b/fuzz/Cargo.lock",
+        ] {
+            let changed = [lock.to_owned(), manifest[0].clone()];
+            assert_eq!(without_explained_locks(&changed), manifest);
+            // It still needs the label: nothing of that workspace says why its lock file changed.
+            assert!(check_locks(&changed, false).is_err(), "{lock}");
+            let own = [lock.to_owned(), lock.replace(".lock", ".toml")];
+            assert_eq!(without_explained_locks(&own), own[1..]);
+            let alone = [lock.to_owned(), "crates/a/src/lib.rs".to_owned()];
+            assert_eq!(without_explained_locks(&alone), alone);
+        }
+        // Built from no crate of the repository.
+        let other = ["scripts/a/Cargo.lock".to_owned(), manifest[0].clone()];
+        assert_eq!(without_explained_locks(&other), other);
     }
 
     #[test]

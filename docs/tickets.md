@@ -76,13 +76,15 @@ starts several workers claims one Task after another. The comparison is made onc
 the issues have at that moment: a Task with no Paths is compared with nothing, and Paths added to a
 claimed Task later are not compared again. A closed issue holds no claim.
 
-**Lock files.** `Cargo.lock` and `engine/Cargo.lock` follow from the manifests of their workspace,
-so a Task that adds a crate or a dependency does not name them. A pull request may change one of
-them when it also changes a manifest of the same workspace, and the lock file then counts for no
-area. A Task that names a lock file without a path that can hold such a manifest, such as an update
-of the lock file, still keeps out a second Task that does the same. The lock files of the fuzz
-workspaces are ordinary paths. When two pull requests change one lock file, the second one takes
-the version of `main` and lets Cargo write it again (the `sync` skill).
+**Lock files.** The lock file of a workspace follows from its manifests. The engine, Raul's window
+(`apps/raul-desktop`) and the fuzz workspaces are built from crates of the root workspace, so their
+lock files follow from its manifests too. A Task that adds a crate or a dependency does not name any
+of them, and a lock file that a changed manifest explains counts for no area. A pull request may
+change a lock file when it also changes a manifest of the same workspace; with only a manifest of the
+root workspace it needs the label `deps`. A Task that names a lock file without a path that can hold
+such a manifest, such as an update of the lock file, still keeps out a second Task that does the same.
+When two pull requests change one lock file, the second one takes the version of `main` and lets
+Cargo write it again (the `sync` skill).
 
 **The page index.** `docs/features/INDEX.md` follows from the feature pages in the same way. A Task
 that names a page does not name the index, and a pull request that changes a page may change it.

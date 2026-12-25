@@ -9,8 +9,8 @@
 //! because a rule with an accept list can hold today's uses and refuse new ones; clippy can
 //! only allow or refuse a whole path.
 //!
-//! What is read: the Rust files in `crates/<crate>/src/` and `engine/crates/<crate>/src/` of
-//! every crate except the allowed ones. Not read: `tests/`, `benches/` and `examples/` folders
+//! What is read: the Rust files in `crates/<crate>/src/`, `engine/crates/<crate>/src/` and
+//! `apps/<app>/src/` of every crate except the allowed ones. Not read: `tests/`, `benches/` and `examples/` folders
 //! (they are not under `src/`), other test code ([`crate::lint::test_code`]) and comment lines.
 //! `xtask` itself, build scripts (`build.rs`) and `scripts/` are out of scope: they run on the
 //! developer's machine and in CI, and ship nowhere.
@@ -44,7 +44,8 @@ const ALLOWED_CRATES: [&str; 3] = ["nvbase-process", "nvmod-runner", "raul-runne
 fn source_crate(path: &str) -> Option<&str> {
     let rest = path
         .strip_prefix("engine/crates/")
-        .or_else(|| path.strip_prefix("crates/"))?;
+        .or_else(|| path.strip_prefix("crates/"))
+        .or_else(|| path.strip_prefix("apps/"))?;
     let (krate, below) = rest.split_once('/')?;
     let below = below.strip_prefix("src/")?;
     if Path::new(path).extension().is_none_or(|e| e != "rs") {
@@ -306,6 +307,7 @@ mod tests {
         let files = [
             file("crates/made-up/src/lib.rs", BAD),
             file("engine/crates/made-up-engine/src/a/b.rs", BAD),
+            file("apps/made-up-window/src/main.rs", BAD),
             file("crates/made-up/tests/it.rs", BAD),
             file("crates/made-up/benches/b.rs", BAD),
             file("crates/made-up/examples/e.rs", BAD),
@@ -322,6 +324,7 @@ mod tests {
         assert_eq!(
             paths,
             [
+                "apps/made-up-window/src/main.rs",
                 "crates/made-up/src/lib.rs",
                 "engine/crates/made-up-engine/src/a/b.rs"
             ]

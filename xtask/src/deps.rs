@@ -163,10 +163,10 @@ pub fn engine_only_in_root<'a>(resolved: impl IntoIterator<Item = &'a str>) -> V
     found
 }
 
-/// Runs every dependency rule over both workspaces.
+/// Runs every dependency rule over the three workspaces.
 pub fn run() -> Result<()> {
     let root = git::root()?;
-    let workspaces = meta::load_all(&root)?;
+    let workspaces = meta::load_with_window(&root)?;
     let mut problems = Vec::new();
     for workspace in &workspaces {
         for member in &workspace.members {
