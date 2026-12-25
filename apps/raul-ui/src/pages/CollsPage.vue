@@ -301,7 +301,7 @@ function page(mod: string): void {
     <UiGroup v-if="lists.value?.deleted.length" title="Deleted lists" :parts="GONE" :foldable="false">
       <UiRow v-for="id in lists.value.deleted" :key="id" :name="id">
         <template #lead><UiIcon name="trash" :size="20" /></template>
-        <template #acts><UiButton kind="sec" sm icon="undo" label="Put back…" :dis="isThere(id)" :title="isThere(id) ? 'There is a list with this name again. Delete that one first, or keep it.' : undefined" @click="putBack(id)" /></template>
+        <template #acts><UiButton kind="sec" sm icon="undo" label="Put back…" :dis="isThere(id)" :title="isThere(id) ? 'There is a list with this name again, so this one cannot come back. If you delete that list, it takes the place of this one.' : undefined" @click="putBack(id)" /></template>
       </UiRow>
     </UiGroup>
   </UiPage>

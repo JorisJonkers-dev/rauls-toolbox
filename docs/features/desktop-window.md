@@ -79,7 +79,7 @@ yes, and then asks again about the change that you wanted. The pages Load order 
 **When Play is refused.** The window says why, and has the button that helps beside the reason: for an engine that cannot play, the one that goes back to the game's own engine,
 which then asks about Play again; for anything else, the Doctor. Nothing is started and nothing is changed until your yes.
 
-**What is gone, and how it comes back.** A backup, or a set of saves, that you put back first keeps the state before as a new backup, so putting that one back undoes it. A save that you delete goes
+**What is gone, and how it comes back.** A backup, or a set of saves, that you put back first keeps the state before as a new backup, so putting that one back undoes it. Only a save that came back with it stays. A save that you delete goes
 to the trash of the Instance. Undo does not bring it back, and the window says so before your yes. Old backups that you remove are gone for good, and it says that too.
 A mod list that you saved and delete under Collections stands there under Deleted lists, with a button that puts it back.
 
