@@ -19,6 +19,8 @@ mod piece;
 pub(crate) mod shapes;
 
 pub(crate) use hull::nearest_of_lines;
+#[cfg(test)]
+pub(crate) use hull::{Real, cross, dot, less, long};
 pub(crate) use piece::{Piece, Side};
 
 /// The squares along one side of the ground of a cell.

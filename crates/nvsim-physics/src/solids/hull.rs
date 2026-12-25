@@ -59,13 +59,13 @@ struct Edge {
 /// A point of the grid.
 type Whole = [i64; 3];
 /// A point or a direction.
-pub(super) type Real = [f64; 3];
+pub(crate) type Real = [f64; 3];
 
-pub(super) fn less<T: Copy + Sub<Output = T>>(one: [T; 3], other: [T; 3]) -> [T; 3] {
+pub(crate) fn less<T: Copy + Sub<Output = T>>(one: [T; 3], other: [T; 3]) -> [T; 3] {
     [0, 1, 2].map(|axis| one[axis] - other[axis])
 }
 
-pub(super) fn cross<T>(one: [T; 3], other: [T; 3]) -> [T; 3]
+pub(crate) fn cross<T>(one: [T; 3], other: [T; 3]) -> [T; 3]
 where
     T: Copy + Mul<Output = T> + Sub<Output = T>,
 {
@@ -80,7 +80,7 @@ where
     cross(less(b, a), less(c, a))
 }
 
-pub(super) fn long(way: Real) -> f64 {
+pub(crate) fn long(way: Real) -> f64 {
     dot(way, way).sqrt()
 }
 
@@ -104,7 +104,7 @@ fn real(whole: Whole) -> Real {
     whole.map(|number| number as f64)
 }
 
-fn dot(one: Real, other: Real) -> f64 {
+pub(crate) fn dot(one: Real, other: Real) -> f64 {
     one[0] * other[0] + one[1] * other[1] + one[2] * other[2]
 }
 
@@ -221,11 +221,12 @@ impl Hull {
         }
     }
 
-    /// The nearest points of a line and of the hull without its skin. Where the line goes through it they are the same.
+    /// The nearest points of a line and of the hull without its skin, or nothing when all of the line is further than `most`
+    /// in front of a side. Where the line goes through it they are the same.
     ///
     /// The nearest point of the hull is on a side that at least one end of the line is in front of. When it is not on an edge
     /// of that side, it is straight below that end, and no other side is further below it.
-    pub(crate) fn nearest(&self, line: &Segment) -> (Vector, Vector) {
+    pub(crate) fn nearest(&self, line: &Segment, most: f32) -> Option<(Vector, Vector)> {
         // A line goes through a plate on a very short part of it, which rounding must not take away. On a line of a hundred
         // units this is a hundredth of a unit.
         const LITTLE: f32 = 1.0 / 8192.0;
@@ -243,6 +244,9 @@ impl Hull {
                 }
             }
             let [a, b] = heights;
+            if a.min(b) > most {
+                return None;
+            }
             let share = a / (a - b);
             match (a > 0.0, b > 0.0) {
                 (true, true) => from = f32::INFINITY,
@@ -253,7 +257,7 @@ impl Hull {
         }
         if from <= to + LITTLE {
             let through = line.a + way * from.min(1.0);
-            return (through, through);
+            return Some((through, through));
         }
         let below = [line.a, line.b].into_iter().zip(highest);
         let below = below.filter_map(|(end, (height, out))| {
@@ -272,14 +276,19 @@ impl Hull {
             .chain(along)
             .map(|(body, on)| (body.distance_squared(on), body, on));
         let nearest = all.min_by(|one, other| one.0.total_cmp(&other.0));
-        nearest.map_or((line.a, self.bounds.center()), |(_, body, on)| (body, on))
+        nearest.map(|(_, body, on)| (body, on))
     }
 
     /// The same for a hull that stands somewhere.
-    pub(crate) fn nearest_at(&self, pose: &Pose, line: &Segment) -> (Vector, Vector) {
+    pub(crate) fn nearest_at(
+        &self,
+        pose: &Pose,
+        line: &Segment,
+        most: f32,
+    ) -> Option<(Vector, Vector)> {
         let ends = [line.a, line.b].map(|end| pose.inverse_transform_point(end));
-        let (body, on) = self.nearest(&Segment::new(ends[0], ends[1]));
-        (pose.transform_point(body), pose.transform_point(on))
+        let nearest = self.nearest(&Segment::new(ends[0], ends[1]), most);
+        nearest.map(|(body, on)| (pose.transform_point(body), pose.transform_point(on)))
     }
 }
 
@@ -466,7 +475,8 @@ mod tests {
                 let middle = vector(&mut rng, [70.0; 3]);
                 let way = vector(&mut rng, [46.0; 3]);
                 let line = Segment::new(middle - way, middle + way);
-                let (body, on) = hull.nearest(&line);
+                let (body, on) = hull.nearest(&line, f32::MAX).unwrap();
+                assert!(hull.nearest(&line, body.distance(on) + 0.02).is_some());
                 let what = || format!("{kind} {case}: {line:?} {body} {on} {points:?}");
                 assert!(
                     outside(on) < 0.02 && is_in(&mut rng, &points, on),
