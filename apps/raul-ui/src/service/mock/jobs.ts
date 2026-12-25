@@ -16,6 +16,7 @@ import { raulChanges, raulReads } from './raul'
 import { stepsOf } from './script'
 import { setupChanges } from './setup'
 import { systemChanges, systemReads } from './system'
+import { toolChanges, toolReads } from './tools'
 import { ttwChanges, ttwReads } from './ttw'
 import { versionChanges, versionReads } from './versions'
 import { instanceOf, isRefusal, notStaged, profileOf } from './world'
@@ -179,6 +180,7 @@ export function readsOf(world: World): Scripts {
     ...modReads(world),
     ...pluginReads(world),
     ...lodReads(world),
+    ...toolReads(world),
     ...ttwReads(world),
     ...raulReads(world),
     ...versionReads(world),
@@ -193,6 +195,7 @@ export function changesOf(world: World): Changes {
     ...modChanges(world),
     ...pluginChanges(world),
     ...lodChanges(world),
+    ...toolChanges(world),
     ...ttwChanges(world),
     ...raulChanges(world),
     ...versionChanges(world),

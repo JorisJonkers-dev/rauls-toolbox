@@ -39,6 +39,7 @@ const PAGES = [
   'bench',
   'stab',
   'doctor',
+  'tools',
   'commands',
   'system',
   'settings',

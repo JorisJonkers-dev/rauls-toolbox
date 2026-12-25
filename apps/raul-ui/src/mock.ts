@@ -63,6 +63,7 @@ const NAV: Legacy['NAV'] = [
   [
     'Raul',
     [
+      ['tools', 'Add-ons and tools', 'dl'],
       ['commands', 'Commands', 'term'],
       ['system', 'System', 'info'],
       ['settings', 'Settings', 'settings'],

@@ -21,6 +21,7 @@ const REAL = [
   'backups',
   'colls',
   'system',
+  'tools',
   'commands',
   'settings',
 ]

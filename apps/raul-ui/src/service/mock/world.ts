@@ -79,6 +79,9 @@ export interface World {
   halfway: boolean
   /* whether the masterlist is on this machine */
   rules: boolean
+  /* the tools that were fetched, and the Profiles (keyOf) that got the add-on of Raul */
+  fetched: string[]
+  given: string[]
   /* the files that were written beside the Instances */
   written: string[]
   /* the collections of Nexus Mods that were saved as a Mod list, and the answers of the player for the installers of a list's Mods */
@@ -395,6 +398,8 @@ export function newWorld(first = globalThis.location?.hash === '#first'): World 
     ...firstVersion(),
     kept: firstKept(),
     rules: false,
+    fetched: [],
+    given: [],
     written: [],
     collections: ['half-written'],
     deleted: [],

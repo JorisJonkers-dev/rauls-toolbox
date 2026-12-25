@@ -145,6 +145,8 @@ status = "implemented"
 evidence = ["apps/raul-ui/flows/ways-back.flow.ts#a saved list is deleted and put back"]
 
 [[item]]
+id = "tools_page"
+title = "See the add-ons and the tools, and fetch or update one"
 status = "implemented"
 notes = "A tool that was fetched cannot be removed: Raul has no command for that."
 evidence = ["apps/raul-ui/flows/ways-back.flow.ts#the add-ons and the tools say where they stand"]

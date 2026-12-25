@@ -15,6 +15,7 @@ import PicsPage from './PicsPage.vue'
 import SettingsPage from './SettingsPage.vue'
 import StabPage from './StabPage.vue'
 import SystemPage from './SystemPage.vue'
+import ToolsPage from './ToolsPage.vue'
 import TtwPage from './TtwPage.vue'
 import VersionsPage from './VersionsPage.vue'
 
@@ -33,6 +34,7 @@ export const PAGES_VUE: Record<string, Component> = {
   settings: SettingsPage,
   stab: StabPage,
   system: SystemPage,
+  tools: ToolsPage,
   ttw: TtwPage,
   vers: VersionsPage,
 }

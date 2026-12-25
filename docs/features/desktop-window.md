@@ -21,6 +21,7 @@ Partly built. It has the pages that work on the jobs:
   with it, and a command that waits for something has one for what comes first.
 - **Commands** lists everything that Raul can do from a window, with a form for the options of each command.
 - **System** has the engines, the updates of Raul, the trash, the run logs, and the file for a bug report.
+- **Add-ons and tools** has the small mods that Raul makes for yours and the [tools and data files](pinned-tools.md) that it fetches, each with its version and where it stands.
 - **Settings** has the folders of the game, the free space, and the account of Nexus Mods, for which it [saves the key](nexus-key.md). Under More are how the
   window looks, whether Raul [backs up a Profile](backups.md) before a change, and whether it looks for a new version when the window opens.
 
@@ -115,7 +116,8 @@ the net, to files or to other programs, it loads nothing from outside, and the w
 
 - A page that is loaded again, from the menu of the web view, loses its results. What it had started is asked to stop, but for the game.
 - A folder or a file is typed: there is no button to look for one.
-- Backups, saves, tools and programs have no page of their own. Their commands are on the page Commands.
+- A tool that was fetched cannot be removed: Raul has no command for that.
+- Programs that you start with `raul run` have no page of their own. Their commands are on the page Commands.
 - When you add an Instance while the window is open, the log shows its folder by its path until the window is opened again. The home folder is always replaced.
 - `raul update` in the window is about the window's own program, and a build from source gets no updates.
 - On Windows a release says nothing when it cannot open its window, because it has no terminal to say it in. The reason is in the run log.

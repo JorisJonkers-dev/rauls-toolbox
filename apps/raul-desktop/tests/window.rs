@@ -502,6 +502,7 @@ fn every_page_shows_the_instance_of_the_settings_file() {
         ("far", "Something else comes first"),
         ("vers", "No saved version yet"),
         ("backups", "Backups of the lists"),
+        ("tools", "Tools and data"),
         ("colls", "Collections"),
         ("system", "Engine of"),
         ("doctor", "Run all checks"),

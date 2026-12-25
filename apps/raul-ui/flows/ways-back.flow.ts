@@ -180,3 +180,29 @@ it('a saved list is deleted and put back, and one that Raul carries has no such 
   await browser.until('nothing is deleted any longer', () => !document.querySelector('.main')?.textContent.includes('Deleted lists'))
   await browser.shows('Cannot be read', '.ui-row')
 })
+
+it('the add-ons and the tools say where they stand, and are updated and fetched after the yes', async () => {
+  await openPage('tools')
+  await browser.shows('Something is new', '.ui-row')
+  await browser.click('button', 'Update the add-ons')
+  await browser.shows('bring Demo Porch Lamps up to date with Better Doors.esp', DIALOG)
+  await yes('Go on')
+  await browser.shows('Up to date', '.ui-row')
+  await browser.keep('tools')
+  await browser.click('.ui-row button', 'Fetch')
+  await browser.shows('fetch demo-masterlist 2026.11 from', DIALOG)
+  await yes('Fetch it')
+  await browser.shows('Here and checked', '.ui-row')
+
+  /* the add-on is a mod, and one that is removed stays away until Undo */
+  await pick('Demo Porch Lamps options', 'Remove')
+  await browser.shows('Raul does not make it again by itself', DIALOG)
+  await yes('Remove')
+  await browser.shows('Switched off', '.ui-row')
+  await browser.click('.ui-toast button', 'Undo')
+  await yes('Undo')
+  await browser.shows('Up to date', '.ui-row')
+
+  await browser.click('.ui-row button', 'Check it')
+  await browser.shows('raul tools trust', 'h1')
+})
