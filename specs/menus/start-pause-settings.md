@@ -417,7 +417,7 @@ Places are shares of the screen: "the right third" is a share of its width, "the
 
 ### C33
 
-- claim: A page of the settings is a list of rows in the left two thirds of the screen: the word of an option at the left, its value at the right as a slider, a switch or a word with an arrow on each side. The pages are chosen from the column of entries of the pause, and one entry puts every option of the page back to its default.
+- claim: A page of the settings is a list of rows in the left two thirds of the screen: the word of an option at the left, its value at the right as a slider, a switch or a word with an arrow on each side. The pages are chosen from the column of entries, which holds them as long as the settings are open, whether they were opened from the first screen or from the pause, and one entry puts every option of the page back to its default.
 - tag: hypothesis
 - source: none
 - method: none; a guess from how the screen is remembered, to be measured

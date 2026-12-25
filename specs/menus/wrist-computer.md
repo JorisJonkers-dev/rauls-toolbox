@@ -233,7 +233,7 @@ What the wrist computer of Fallout 3 and New Vegas shows: its three sections wit
 
 ### C18
 
-- claim: The section has five lists, in this order: weapons, things to wear, aid, other things, ammunition. A script reads the list that is chosen as a number: 0 for none, then 1 to 5 in this order.
+- claim: The section has five lists, in this order: weapons, things to wear, aid, other things, ammunition. A script reads the list that is chosen as a number: 1 to 5 in this order, and 0 when no list is chosen. In a container the same 0 is the filter that shows everything ([things-and-trade](things-and-trade.md), C3), because this section has no such list.
 - tag: documented
 - source: https://geckwiki.com/index.php?title=GetMenuItemFilter
 - method: read; page saved 2026-11-21; and the manuals of both games, the part on the things

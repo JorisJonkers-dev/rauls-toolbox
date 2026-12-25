@@ -64,7 +64,7 @@ The unchanged game, once New Vegas and once Fallout 3, in a window or on a scree
 
 ## Expected
 
-The shares that the claims give, within a tenth of the screen; more than one picture at the first screen of Fallout 3 and one at that of New Vegas.
+The shares that the claims give, within 5 percent of the height of the screen; more than one picture at the first screen of Fallout 3 and one at that of New Vegas.
 
 ## Proved wrong by
 

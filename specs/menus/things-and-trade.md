@@ -135,7 +135,7 @@ The menus of Fallout 3 and New Vegas in which things change hands or are made: a
 
 ### C10
 
-- claim: Trade is a menu with the number 1053, with the same two lists and the same keys as a container. A script reads who the player trades with.
+- claim: Trade is a menu with the number 1053, with the same two lists as a container and the same keys for going through them and moving a thing. Whether the key that empties a container (C6) does anything here is not said. A script reads who the player trades with.
 - tag: documented
 - source: https://store.steampowered.com/manual/22300
 - method: read; the manual of the PC version of Fallout 3 as the store serves it, read 2026-12-25; the part on trade, with the page GetMenuTargetRef of the GECK wiki for the number
@@ -143,7 +143,7 @@ The menus of Fallout 3 and New Vegas in which things change hands or are made: a
 - date: 2026-12-25
 - by: JorisJonkers-dev
 - confidence: medium
-- falsified-by: The top menu during a trade of the unchanged game is not 1053, trade shows one list only, or a key that the manual gives for a container does something else in trade.
+- falsified-by: The top menu during a trade of the unchanged game is not 1053, trade shows one list only, or a key that goes through the lists or moves a thing in a container does something else in trade.
 
 ### C11
 
