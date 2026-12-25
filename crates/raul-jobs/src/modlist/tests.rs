@@ -13,7 +13,9 @@ use serde_json::{Value, json};
 use crate::instance::tests::World;
 
 mod choices;
+mod fill;
 mod get;
+mod install;
 mod nexus;
 
 /// The start of a list, and one Mod of it.

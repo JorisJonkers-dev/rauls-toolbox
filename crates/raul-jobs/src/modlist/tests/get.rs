@@ -57,15 +57,15 @@ fn answer(value: &Value) -> Step {
     Step::file(value.to_string())
 }
 
-fn account(premium: bool) -> Step {
+pub(super) fn account(premium: bool) -> Step {
     answer(&json!({"user_id": 1, "name": "Nobody", "is_premium": premium}))
 }
 
-fn link() -> Step {
+pub(super) fn link() -> Step {
     answer(&json!([{"name": "", "short_name": "", "URI": "https://files.example.invalid/signed"}]))
 }
 
-fn files_of_fog(name: &str) -> Step {
+pub(super) fn files_of_fog(name: &str) -> Step {
     answer(
         &json!({"files": [{"file_id": 80, "name": "Fog", "file_name": name, "version": "2.0",
         "category_name": "MAIN", "size_kb": 1, "uploaded_timestamp": 5}]}),

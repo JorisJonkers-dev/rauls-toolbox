@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use nvbase_jobs::{CancelToken, Failure, FailureKind, ProgressSink};
 use nvmod_api::downloads::downloads_dir;
 use nvmod_api::install::LimitOverrides;
+use nvmod_api::mods::CategorisedRow;
 use nvmod_api::{ErrorKind, JobError, Outcome, Progress};
 use nvmod_install::{FomodEvent, GroupKind, Limits, Session, StepEvent};
 use nvmod_instance::NvmodInstance;
@@ -46,6 +47,8 @@ pub(super) struct Scope {
     pub list: ModList,
     /// The answers that the person chose for its Mods.
     pub own: Overrides,
+    /// The lines of the Mod list of the Profile.
+    pub rows: Vec<CategorisedRow>,
     /// The names of the Mods that the Profile has.
     pub present: Vec<String>,
     /// The archives of the list in the downloads folder.
@@ -71,6 +74,7 @@ impl Scope {
             own: own_choices(folder, &rows.profile, &list.id).map_err(refused)?,
             root: folder.to_owned(),
             present: present(&rows.mods),
+            rows: rows.mods,
             profile: rows.profile,
             called: called(request),
             downloads,

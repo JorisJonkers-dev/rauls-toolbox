@@ -2832,6 +2832,36 @@ export interface ModlistChoicesOutcome {
   steps: ModlistChoicesOutcomeExploredStep[]
 }
 
+/** What `modlist enable` is asked. */
+export interface ModlistEnableRequest {
+  /** A file with the list, in the place of its name. */
+  file?: string | null
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the list, as `raul modlist list` shows it. */
+  list?: string | null
+  /** Switch the Mods off. */
+  off?: boolean
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** The Mods of a list that were switched on or off. */
+export interface ModlistEnableOutcome {
+  /** The Mods that stay switched off, because the list has them off. */
+  kept_off: string[]
+  /** The name of the list. */
+  list: string
+  /** The Mods that were switched. */
+  mods: string[]
+  /** Whether the Mods are switched on now. */
+  on: boolean
+  /** How many Mods of the list the Profile has. */
+  present: number
+  /** The Profile. */
+  profile: string
+}
+
 /** What `modlist export` is asked. */
 export interface ModlistExportRequest {
   /** The name that the commands take: small letters, digits and `-`. Without it, it is made from the name of the Profile. */
@@ -2942,6 +2972,240 @@ export interface ModlistFetchOutcome {
   profile: string
   /** The Mods of the list that the Profile lacks and whose archive was there already. */
   there: string[]
+}
+
+/** What `modlist fill` is asked. */
+export interface ModlistFillRequest {
+  /** Answer the installers yourself: a Mod for which only the list has answers waits for yours. */
+  ask?: boolean
+  /** Another downloads folder than `downloads` of the Instance. */
+  downloads?: string | null
+  /** A file with the list, in the place of its name. */
+  file?: string | null
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** How many pages to open at once. Without it, 10. */
+  limit?: number | null
+  /** The name of the list, as `raul modlist list` shows it. */
+  list?: string | null
+  /** A masterlist file to sort with. Without it, the one that this Raul pins, fetched when it is not here yet. */
+  masterlist?: string | null
+  /** Leave the Load order as it is. */
+  no_sort?: boolean
+  /** Only this Mod of the list, by its id. */
+  only?: string | null
+  /** Open the pages of the files that you get yourself in the browser. */
+  open?: boolean
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** A file that a person gets. */
+export interface ModlistFillOutcomeByHand {
+  /** The name of the file there. */
+  file?: string | null
+  /** What the list says about getting it. */
+  how?: string | null
+  /** The name of the Mod in the list. */
+  id: string
+  /** The name of its folder in an Instance. */
+  name: string
+  /** The page to open. */
+  page?: string | null
+  /** Why Raul does not download it. */
+  why: string
+}
+
+/** What came of getting the archives of a list. */
+export interface ModlistFillOutcomeFetched {
+  /** What a person gets. */
+  by_hand: ModlistFillOutcomeByHand[]
+  /** The downloads folder. */
+  downloads: string
+  /** What did not come. */
+  failed: ModlistFillOutcomeNotGot[]
+  /** What Raul downloaded. Each file was checked before it got its name. */
+  got: ModlistFillOutcomeGot[]
+  /** How many pages were opened in the browser. */
+  opened: number
+  /** Why the rest was left for a later run, when it was. */
+  paused?: string | null
+  /** The Mods of the list that the Profile lacks and whose archive was there already. */
+  there: string[]
+}
+
+/** A file that Raul downloaded. */
+export interface ModlistFillOutcomeGot {
+  /** The name of the file in the downloads folder. */
+  file: string
+  /** The name of the Mod in the list. */
+  id: string
+  /** The name of its folder in an Instance. */
+  name: string
+}
+
+/** What came of putting the Mods into the groups of the list. */
+export interface ModlistFillOutcomeGrouped {
+  /** How many groups were made. */
+  made: number
+  /** How many Mods got a place in one. */
+  moved: number
+}
+
+/** What came of installing a list. */
+export interface ModlistFillOutcomeInstalled {
+  /** What the list asks for and Raul does not do here, one sentence each. */
+  by_hand: string[]
+  /** The downloads folder. */
+  downloads: string
+  /** The Mods that something else makes. */
+  elsewhere: ModlistFillOutcomeNotGot[]
+  /** The Mods that could not be installed. */
+  failed: ModlistFillOutcomeNotGot[]
+  /** What was put right before the first Mod, one line each. */
+  first: string[]
+  /** What came of putting the Mods into the groups of the list. None when nothing was due. */
+  groups?: ModlistFillOutcomeGrouped | null
+  /** The Mods whose folder is there although the Profile does not list it. */
+  left: ModlistFillOutcomeNotGot[]
+  /** The name of the list. */
+  list: string
+  /** The Mods without an archive. */
+  missing: ModlistFillOutcomeNotGot[]
+  /** How many Mods of the list the Profile had already. */
+  present: number
+  /** The Profile. */
+  profile: string
+  /** What a person has to know about the groups or the sort, such as why one of them did not come. */
+  remarks: string[]
+  /** Whether the Load order was sorted. */
+  sorted: boolean
+  /** Whether the groups or the sort did not come. The next run tries them again. */
+  unfinished: boolean
+  /** The Mods whose installer asks something that nobody answered. */
+  waiting: ModlistFillOutcomeNotGot[]
+  /** The Mods that went in, in this order. */
+  went_in: ModlistFillOutcomeWentIn[]
+}
+
+/** A file that did not come. */
+export interface ModlistFillOutcomeNotGot {
+  /** The name of the Mod in the list. */
+  id: string
+  /** The name of its folder in an Instance. */
+  name: string
+  /** Why it did not. */
+  why: string
+}
+
+/** A Mod that went in. */
+export interface ModlistFillOutcomeWentIn {
+  /** The archive that it came from. */
+  archive: string
+  /** The name of the Mod in the list. */
+  id: string
+  /** The name of its folder in the Instance. */
+  name: string
+  /** Whether it is new in the Profile and switched off, as the list says. */
+  off: boolean
+}
+
+/** A list whose archives came and were installed, and what is still missing. */
+export interface ModlistFillOutcome {
+  /** The archives that came, and those that did not. */
+  fetched: ModlistFillOutcomeFetched
+  /** What was installed. */
+  installed: ModlistFillOutcomeInstalled
+}
+
+/** What `modlist install` is asked. */
+export interface ModlistInstallRequest {
+  /** Install the Mod of `only` again when it is there. The files that it has now go to the trash. */
+  again?: boolean
+  /** Answer the installers yourself: a Mod for which only the list has answers waits for yours. */
+  ask?: boolean
+  /** Another downloads folder than `downloads` of the Instance. */
+  downloads?: string | null
+  /** A file with the list, in the place of its name. */
+  file?: string | null
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the list, as `raul modlist list` shows it. */
+  list?: string | null
+  /** A masterlist file to sort with. Without it, the one that this Raul pins, fetched when it is not here yet. */
+  masterlist?: string | null
+  /** Leave the Load order as it is. */
+  no_sort?: boolean
+  /** Only this Mod of the list, by its id. */
+  only?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** What came of putting the Mods into the groups of the list. */
+export interface ModlistInstallOutcomeGrouped {
+  /** How many groups were made. */
+  made: number
+  /** How many Mods got a place in one. */
+  moved: number
+}
+
+/** A file that did not come. */
+export interface ModlistInstallOutcomeNotGot {
+  /** The name of the Mod in the list. */
+  id: string
+  /** The name of its folder in an Instance. */
+  name: string
+  /** Why it did not. */
+  why: string
+}
+
+/** A Mod that went in. */
+export interface ModlistInstallOutcomeWentIn {
+  /** The archive that it came from. */
+  archive: string
+  /** The name of the Mod in the list. */
+  id: string
+  /** The name of its folder in the Instance. */
+  name: string
+  /** Whether it is new in the Profile and switched off, as the list says. */
+  off: boolean
+}
+
+/** A list that was installed, and what is still missing. */
+export interface ModlistInstallOutcome {
+  /** What the list asks for and Raul does not do here, one sentence each. */
+  by_hand: string[]
+  /** The downloads folder. */
+  downloads: string
+  /** The Mods that something else makes. */
+  elsewhere: ModlistInstallOutcomeNotGot[]
+  /** The Mods that could not be installed. */
+  failed: ModlistInstallOutcomeNotGot[]
+  /** What was put right before the first Mod, one line each. */
+  first: string[]
+  /** What came of putting the Mods into the groups of the list. None when nothing was due. */
+  groups?: ModlistInstallOutcomeGrouped | null
+  /** The Mods whose folder is there although the Profile does not list it. */
+  left: ModlistInstallOutcomeNotGot[]
+  /** The name of the list. */
+  list: string
+  /** The Mods without an archive. */
+  missing: ModlistInstallOutcomeNotGot[]
+  /** How many Mods of the list the Profile had already. */
+  present: number
+  /** The Profile. */
+  profile: string
+  /** What a person has to know about the groups or the sort, such as why one of them did not come. */
+  remarks: string[]
+  /** Whether the Load order was sorted. */
+  sorted: boolean
+  /** Whether the groups or the sort did not come. The next run tries them again. */
+  unfinished: boolean
+  /** The Mods whose installer asks something that nobody answered. */
+  waiting: ModlistInstallOutcomeNotGot[]
+  /** The Mods that went in, in this order. */
+  went_in: ModlistInstallOutcomeWentIn[]
 }
 
 /** What `modlist list` is asked: nothing. */
@@ -6683,8 +6947,11 @@ export interface JobTypes {
   lod_verify: { request: LodVerifyRequest; outcome: LodVerifyOutcome }
   logs: { request: LogsRequest; outcome: LogsOutcome }
   modlist_choices: { request: ModlistChoicesRequest; outcome: ModlistChoicesOutcome }
+  modlist_enable: { request: ModlistEnableRequest; outcome: ModlistEnableOutcome }
   modlist_export: { request: ModlistExportRequest; outcome: ModlistExportOutcome }
   modlist_fetch: { request: ModlistFetchRequest; outcome: ModlistFetchOutcome }
+  modlist_fill: { request: ModlistFillRequest; outcome: ModlistFillOutcome }
+  modlist_install: { request: ModlistInstallRequest; outcome: ModlistInstallOutcome }
   modlist_list: { request: ModlistListRequest; outcome: ModlistListOutcome }
   modlist_masters: { request: ModlistMastersRequest; outcome: ModlistMastersOutcome }
   modlist_nexus: { request: ModlistNexusRequest; outcome: ModlistNexusOutcome }

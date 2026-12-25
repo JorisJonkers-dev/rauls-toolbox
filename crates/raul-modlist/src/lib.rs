@@ -30,6 +30,7 @@ mod parse;
 pub mod pattern;
 pub mod picks;
 pub mod plan;
+pub mod progress;
 pub mod store;
 pub mod watch;
 pub mod way;

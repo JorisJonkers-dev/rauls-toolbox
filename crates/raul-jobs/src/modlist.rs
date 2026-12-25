@@ -19,9 +19,12 @@ use crate::family::Family;
 use crate::instance::{Ran, WITH_PATHS};
 
 mod choices;
+mod enable;
 mod export;
 mod fetch;
+mod fill;
 mod get;
+mod install;
 mod nexus;
 mod read;
 mod scope;
@@ -43,7 +46,10 @@ pub(crate) fn family(env: &Env) -> Result<Family, SpecError> {
         .job(choices::choices(env)?)
         .job(nexus::nexus(env)?)
         .job(fetch::fetch(env)?)
-        .job(watch::watch(env)?))
+        .job(watch::watch(env)?)
+        .job(install::install(env)?)
+        .job(enable::enable(env)?)
+        .job(fill::fill(env)?))
 }
 
 fn refused(why: impl Into<String>) -> JobError {
