@@ -1,0 +1,25 @@
+[package]
+name = "nvengine-sky"
+description = "The real sky of the engine: the sun, the moon and the stars for a date and a place, as the scene of a frame"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[package.metadata.raul]
+role = "adapter"
+
+[dependencies]
+bevy.workspace = true
+nvengine-loop = { path = "../nvengine-loop" }
+nvengine-render = { path = "../nvengine-render" }
+nvengine-settings = { path = "../nvengine-settings" }
+nvsim-almanac = { path = "../../../crates/nvsim-almanac" }
+
+[dev-dependencies]
+nvbase-digest = { path = "../../../crates/nvbase-digest" }
+nvplay-contract = { path = "../../../crates/nvplay-contract" }
+
+[lints]
+workspace = true

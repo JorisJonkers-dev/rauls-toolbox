@@ -21,11 +21,12 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
-use bevy::math::Vec3;
+use bevy::math::{Mat3, Vec3};
 use nvbase_digest::Sha256;
 use nvsim_core::{Precision, StateHash};
 
 use crate::frame::{CameraState, InstanceId, MeshState, SceneFrame};
+use crate::sky::{AirState, LightState, MoonState, SkyState, StarState, StarlightState, SunState};
 use crate::{RenderBackend, RenderCaps};
 
 /// The step of a place in metres, about a millimetre. Up to 4096 metres from the middle the last bit
@@ -37,6 +38,11 @@ const FRACTION: f32 = 1.0 / 1024.0;
 const DIRECTION: f32 = 1.0 / 4096.0;
 /// The step of an angle in radians.
 const ANGLE: f32 = 1.0 / 4096.0;
+/// The step of half the width of the sun and of the moon, in radians. They are about 1/215.
+const WIDTH: f32 = 1.0 / 262_144.0;
+/// The step of a colour, of which 1 is the white of the screen, of a magnitude, and of what else says how
+/// bright something is.
+const LIGHT: f32 = 1.0 / 4096.0;
 
 /// The backend. [`DigestBackend::digests`] stays with the test when the engine takes the backend.
 #[derive(Debug, Default)]
@@ -86,18 +92,15 @@ impl RenderBackend for DigestBackend {
             self.scene, there,
             "the frame does not list all that changed"
         );
-        let digest = digest(frame.fraction, &frame.camera, &self.scene);
+        let digest = digest(frame, &self.scene);
         self.digests.0.lock().unwrap().push(digest);
     }
 }
 
-fn digest(
-    fraction: f32,
-    camera: &CameraState,
-    meshes: &BTreeMap<InstanceId, [MeshState; 2]>,
-) -> Sha256 {
+fn digest(frame: &SceneFrame, meshes: &BTreeMap<InstanceId, [MeshState; 2]>) -> Sha256 {
+    let camera = &frame.camera;
     let mut hash = StateHash::new(Precision::Rounded);
-    hash.rounded(fraction, FRACTION);
+    hash.rounded(frame.fraction, FRACTION);
     vector(&mut hash, camera.place, PLACE);
     vector(&mut hash, camera.rotation * Vec3::NEG_Z, DIRECTION);
     vector(&mut hash, camera.rotation * Vec3::Y, DIRECTION);
@@ -110,12 +113,140 @@ fn digest(
             vector(&mut hash, state.place, PLACE);
         }
     }
+    // The plain sky adds nothing.
+    if let Some(sky) = &frame.sky {
+        add_sky(&mut hash, sky);
+    }
     hash.finish()
+}
+
+fn add_sky(hash: &mut StateHash, sky: &SkyState) {
+    // Without `..`, so that nobody adds something to the sky and forgets it here.
+    let SkyState {
+        air,
+        sun,
+        moon,
+        stars,
+        from_stars,
+        planets,
+        starlight,
+        light,
+    } = sky;
+    let AirState {
+        overhead,
+        horizon,
+        glow,
+        above_glow,
+        glow_strength,
+        halo,
+    } = *air;
+    for colour in [overhead, horizon, glow, above_glow, halo, sun.colour] {
+        vector(hash, colour, LIGHT);
+    }
+    hash.rounded(glow_strength, LIGHT);
+    vector(hash, sun.direction, DIRECTION);
+    hash.rounded(sun.radius, WIDTH);
+    let MoonState {
+        direction,
+        radius,
+        to_sun,
+        from_map,
+        lit,
+        dark,
+        map,
+    } = *moon;
+    vector(hash, direction, DIRECTION);
+    hash.rounded(radius, WIDTH);
+    vector(hash, to_sun, DIRECTION);
+    turned(hash, &from_map);
+    vector(hash, lit, LIGHT);
+    vector(hash, dark, LIGHT);
+    hash.put(map);
+    turned(hash, from_stars);
+    hash.len(stars.len());
+    for star in stars.iter().chain(planets) {
+        let StarState {
+            direction,
+            magnitude,
+            colour,
+        } = *star;
+        vector(hash, direction, DIRECTION);
+        hash.rounded(magnitude, LIGHT);
+        vector(hash, colour, LIGHT);
+    }
+    let StarlightState {
+        faintest,
+        contrast,
+        strength,
+    } = *starlight;
+    for number in [faintest, contrast, strength] {
+        hash.rounded(number, LIGHT);
+    }
+    let LightState {
+        from,
+        direct,
+        around,
+    } = *light;
+    vector(hash, from, DIRECTION);
+    vector(hash, direct, LIGHT);
+    vector(hash, around, LIGHT);
+}
+
+fn turned(hash: &mut StateHash, turn: &Mat3) {
+    for direction in [turn.x_axis, turn.y_axis, turn.z_axis] {
+        vector(hash, direction, DIRECTION);
+    }
 }
 
 fn vector(hash: &mut StateHash, vector: Vec3, step: f32) {
     for number in vector.to_array() {
         hash.rounded(number, step);
+    }
+}
+
+/// A made-up sky. Every number is far from the edge of its step.
+pub fn sky() -> SkyState {
+    let star = |x: f32, magnitude| StarState {
+        direction: Vec3::new(x, 0.8, 0.0),
+        magnitude,
+        colour: Vec3::new(1.0, 0.75, 0.5),
+    };
+    SkyState {
+        air: AirState {
+            overhead: Vec3::new(0.125, 0.25, 0.5),
+            horizon: Vec3::splat(0.5),
+            glow: Vec3::new(1.0, 0.5, 0.25),
+            above_glow: Vec3::new(0.75, 0.75, 0.5),
+            glow_strength: 0.75,
+            halo: Vec3::splat(0.25),
+        },
+        sun: SunState {
+            direction: Vec3::new(0.6, 0.8, 0.0),
+            radius: 0.0047,
+            colour: Vec3::splat(20.0),
+        },
+        moon: MoonState {
+            direction: Vec3::new(0.0, 0.8, 0.6),
+            radius: 0.0045,
+            to_sun: Vec3::X,
+            from_map: Mat3::IDENTITY,
+            lit: Vec3::ONE,
+            dark: Vec3::splat(0.125),
+            map: b"a map",
+        },
+        stars: [star(0.6, 1.5), star(-0.6, 4.25)].into(),
+        from_stars: Mat3::from_cols(Vec3::Y, Vec3::Z, Vec3::X),
+        planets: [0.5, 0.25, 0.0, -0.25, -0.5].map(|x| star(x, -2.0)),
+        starlight: StarlightState {
+            faintest: 6.5,
+            contrast: 0.5,
+            strength: 0.125,
+        },
+        light: LightState {
+            from: Vec3::new(0.6, 0.8, 0.0),
+            direct: Vec3::splat(2000.0),
+            around: Vec3::splat(300.0),
+        },
     }
 }
 
@@ -163,6 +294,48 @@ mod tests {
     fn a_scene_has_the_same_digest_on_every_machine() {
         let expected = "8d217737326b5e3abc9949f427ee35d92a44a1d014c1cb21253d424bc4f22ef8";
         assert_eq!(of(&scene()).to_hex(), expected);
+        // The plain sky adds nothing to it, and the real one is a part of the scene.
+        let mut real = scene();
+        real.sky = Some(Arc::new(sky()));
+        assert_eq!(
+            of(&real).to_hex(),
+            "9933511d08a8c51eaf8fff746e60f5ae3c785132591e323820d866d5a19c32e6"
+        );
+    }
+
+    #[test]
+    fn every_part_of_the_sky_counts() {
+        let changes: [fn(&mut SkyState); 16] = [
+            |sky| sky.air.overhead.z = 0.625,
+            |sky| sky.air.glow_strength = 0.5,
+            |sky| sky.air.halo.x = 0.5,
+            |sky| sky.sun.direction = Vec3::Y,
+            |sky| sky.sun.radius = 0.0046,
+            |sky| sky.moon.to_sun = Vec3::NEG_X,
+            // Another libration: the moon is where it was, and it shows another side.
+            |sky| sky.moon.from_map = Mat3::from_cols(Vec3::Y, Vec3::NEG_X, Vec3::Z),
+            |sky| sky.moon.dark.x = 0.25,
+            |sky| sky.moon.map = b"no map",
+            |sky| sky.stars = sky.stars[..1].into(),
+            |sky| sky.from_stars = Mat3::IDENTITY,
+            |sky| sky.planets[4].magnitude = -1.0,
+            |sky| sky.starlight.faintest = 6.0,
+            |sky| sky.light.from = Vec3::Y,
+            |sky| sky.light.direct.z = 1000.0,
+            |sky| sky.light.around.z = 200.0,
+        ];
+        let real = |sky| SceneFrame {
+            sky: Some(Arc::new(sky)),
+            ..scene()
+        };
+        let mut seen = vec![of(&scene()), of(&real(sky()))];
+        for (number, change) in changes.into_iter().enumerate() {
+            let mut other = sky();
+            change(&mut other);
+            let digest = of(&real(other));
+            assert!(!seen.contains(&digest), "change {number}");
+            seen.push(digest);
+        }
     }
 
     #[test]

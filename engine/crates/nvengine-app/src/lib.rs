@@ -16,6 +16,7 @@ use nvengine_loop::LoopPlugins;
 use nvengine_mirror::MirrorPlugins;
 use nvengine_render::RenderPlugins;
 use nvengine_settings::SettingsPlugins;
+use nvengine_sky::SkyPlugins;
 use nvengine_world::WorldPlugins;
 
 /// Every plugin group of the engine, in the order they are added.
@@ -34,6 +35,7 @@ impl PluginGroup for EnginePlugins {
             .add_group(MirrorPlugins)
             .add_group(WorldPlugins)
             .add_group(RenderPlugins)
+            .add_group(SkyPlugins)
             .add_group(ExtenderPlugins)
     }
 }

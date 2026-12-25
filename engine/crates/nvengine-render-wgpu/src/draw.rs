@@ -102,11 +102,8 @@ pub fn add(app: &mut App, backend: &WgpuBackend) {
 
 /// Adds the camera and the lights.
 pub fn add_view(app: &mut App) {
-    app.insert_resource(GlobalAmbientLight {
-        brightness: SKY,
-        ..GlobalAmbientLight::default()
-    })
-    .add_systems(Startup, spawn_view);
+    app.insert_resource(plain_around())
+        .add_systems(Startup, spawn_view);
 }
 
 fn spawn_view(mut commands: Commands<'_, '_>) {
@@ -123,16 +120,27 @@ fn spawn_view(mut commands: Commands<'_, '_>) {
         // To smooth edges is an addition, so it starts off.
         Msaa::Off,
     ));
-    // Over the shoulder of a camera that looks north.
+    commands.spawn(plain_sun());
+}
+
+/// The sun of the plain sky, which is not seen itself. It shines over the shoulder of a camera that looks
+/// north.
+pub fn plain_sun() -> (DirectionalLight, Transform) {
     let down = Quat::from_euler(EulerRot::YXZ, -FRAC_PI_4 / 2.0, -FRAC_PI_4, 0.0);
-    commands.spawn((
-        DirectionalLight {
-            illuminance: SUN,
-            shadow_maps_enabled: false,
-            ..DirectionalLight::default()
-        },
-        Transform::from_rotation(down),
-    ));
+    let light = DirectionalLight {
+        illuminance: SUN,
+        shadow_maps_enabled: false,
+        ..DirectionalLight::default()
+    };
+    (light, Transform::from_rotation(down))
+}
+
+/// The light that the plain sky gives from all sides.
+pub fn plain_around() -> GlobalAmbientLight {
+    GlobalAmbientLight {
+        brightness: SKY,
+        ..GlobalAmbientLight::default()
+    }
 }
 
 /// Makes, moves and removes the things that a frame names, and touches no other.

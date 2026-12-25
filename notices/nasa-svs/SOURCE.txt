@@ -1,0 +1,6 @@
+The CGI Moon Kit is a page of NASA's Scientific Visualization Studio with maps of the moon for pictures made by a computer:
+https://science.nasa.gov/svs/cgi-moon-kit (number 4720 of the studio). One file of it is here, the colour map with 2048 by
+1024 pixels, as published in December 2026:
+https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a004700/a004720/lroc_color_2k.jpg
+457942 bytes, SHA-256 f7130a1822681fa7512d7dcfd40db8c10b9ba4f06777910348698260ed7a2170
+It is engine/crates/nvengine-sky/assets/lroc_color_2k.jpg, byte for byte. The credit and the terms are in NOTICE.md.

@@ -4,7 +4,7 @@
 
 One line per page, sorted by title.
 
-- [A first picture of the engine](engine-first-picture.md): open a window on a small made-up world that the engine draws, and fly through it (`cargo run -p nvengine-render-wgpu --example first_picture`).
+- [A first picture of the engine](engine-first-picture.md): open a window on a small made-up world that the engine draws under the real sky, and fly through it (`cargo run -p nvengine-render-wgpu --example first_picture`).
 - [Asset groups and picks](asset-groups-and-picks.md): choose parts of mods per Profile (partly built).
 - [Backups of a profile](backups.md): snapshots of a Profile's lists and INIs, made by yourself or by Raul before a change, with restore and prune.
 - [Bug report bundle](bug-report.md): write one zip with the versions, system, folders, Mod and plugin lists, Doctor report and recent logs for a bug report, and see where to report it (`raul report bundle`, `raul report bug`).
@@ -49,6 +49,7 @@ One line per page, sorted by title.
 - [The nvdata inspector](nvdata-inspector.md): look inside programs, DLLs and scripts with `raul inspect`; dump and verify plugin, archive and mesh files for mod authors (planned).
 - [The Raul program and its commands](raul-commands.md): the commands of `raul`, the player's one program, and how they behave alike; and the small program that still drives the engine nv-rs.
 - [The Raul tool server](raul-mcp.md): `raul mcp` serves the jobs of the registry to an assistant over the Model Context Protocol, read and plan only, never a file path.
+- [The real sky](engine-sky.md): the engine shows the sun, the moon, the planets and the stars where they really stand at a date and a place, such as Las Vegas in October 2281.
 - [The real-file lane](game-data-lane.md): run every reader of game files on your own game install, and get counts and no content.
 - [The site of the project](site.md): see how far Raul and the Engine are, what comes next, how to use it all, a live demo and what there is to download, on a site that is built from this repository.
 - [Undo and the trash](undo-and-trash.md): undo the last change to an Instance with `raul instance undo`, and see or empty the trash that makes undo possible.
