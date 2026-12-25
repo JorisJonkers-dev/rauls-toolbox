@@ -18,7 +18,6 @@ parser = true
 anyhow.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-tracing.workspace = true
 workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 
 [lints]

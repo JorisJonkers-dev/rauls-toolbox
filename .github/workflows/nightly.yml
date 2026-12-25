@@ -247,7 +247,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: cargo install --locked --version 0.10.1 cargo-machete
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          install_args: aqua:bnjbvr/cargo-machete
       # `workspace-hack` is generated and only sets features, so the folder is left out.
       - run: cargo machete crates xtask fuzz
       - run: cargo machete

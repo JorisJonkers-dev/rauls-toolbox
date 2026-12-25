@@ -4,6 +4,7 @@
 [tools]
 actionlint = "1.7.12"
 "aqua:EmbarkStudios/cargo-deny" = "0.21.0"
+"aqua:bnjbvr/cargo-machete" = "0.10.1"
 "aqua:nextest-rs/nextest/cargo-nextest" = "0.9.152"
 "aqua:zizmorcore/zizmor" = "1.33.1"
 "cargo:cargo-hakari" = "0.9"

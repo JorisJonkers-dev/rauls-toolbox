@@ -1718,7 +1718,6 @@ dependencies = [
  "anyhow",
  "serde",
  "serde_json",
- "tracing",
  "workspace-hack",
 ]
 
