@@ -95,10 +95,12 @@ pub struct Summary {
     pub stopped: Option<Stop>,
 }
 
-/// Where a file of `wanted` is saved in `dest`.
+/// Where a file of `wanted` is saved in `dest`; `None` when its name, which others made, could lead to another folder.
 #[must_use]
-pub fn place(dest: &Path, wanted: &Wanted) -> PathBuf {
-    dest.join(&wanted.name)
+pub fn place(dest: &Path, wanted: &Wanted) -> Option<PathBuf> {
+    let name = wanted.name.as_str();
+    let plain = !matches!(name, "" | "." | "..") && !name.contains(['/', '\\', ':']);
+    plain.then(|| dest.join(name))
 }
 
 /// The most bytes that the file can have.
@@ -160,7 +162,12 @@ pub fn run(
             summary.stopped = Some(Stop::Cancelled);
             break;
         }
-        let path = place(dest, file);
+        let Some(path) = place(dest, file) else {
+            let why = format!("`{}` is not a plain file name", file.name);
+            on(Event::Failed(index, why.clone()));
+            summary.failed.push((index, why));
+            continue;
+        };
         if is_intact(&path, file).unwrap_or(false) {
             summary.done.push(index);
             on(Event::Verified(index));
@@ -441,6 +448,16 @@ mod tests {
         assert_eq!(second.done, vec![0, 1]);
         assert_eq!(cdn.fetched.borrow().len(), 2);
         let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn a_name_that_leads_to_another_folder_is_never_downloaded() {
+        let names = ["../a.7z", "/a.7z", "b\\a.7z", "C:a.7z", "..", ""];
+        let (wanted, api) = (names.map(|name| file(name, 1)), api(vec![]));
+        let (d, stop) = (dir("plain"), AtomicBool::new(false));
+        let s = run(&api, &ScriptedFetcher::new([]), &wanted, &d, &stop, |_| {});
+        assert_eq!(s.failed.len(), names.len(), "{s:?}");
+        std::fs::remove_dir_all(d).unwrap();
     }
 
     #[test]
