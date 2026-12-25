@@ -6,6 +6,7 @@
 //! Cancellation is honoured before the layers are read. Reading them is not interrupted once it has started.
 
 use crate::{CancelToken, ErrorKind, Event, JobError, Outcome, Progress};
+pub use nvmod_conflicts::{Change, Without};
 use nvmod_conflicts::{ConflictError, Tree};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -31,6 +32,42 @@ pub struct TreeOutput {
     /// The virtual Data folder: every path once, in path order, with the layer that provides it. The command prints this
     /// value alone as its JSON; the `tree` member exists only where the whole output is serialised.
     pub tree: Tree,
+}
+
+/// Read the virtual Data folder of the request's profile without the enabled Mods `without` (in any case), and what that
+/// changes. With no name it is the tree of [`show`]. Nothing is written.
+///
+/// # Errors
+/// As for [`show`], and [`ErrorKind::Refused`] for a Mod that the profile does not enable.
+pub fn without(
+    request: &TreeRequest,
+    without: &[String],
+    progress: &mut dyn Progress,
+    cancel: &CancelToken,
+) -> Result<Outcome<Without>, JobError> {
+    if without.is_empty() {
+        return Ok(match show(request, progress, cancel)? {
+            Outcome::Done(shown) => Outcome::Done(Without {
+                left_out: Vec::new(),
+                tree: shown.tree,
+                changes: Vec::new(),
+            }),
+            Outcome::Cancelled => Outcome::Cancelled,
+        });
+    }
+    let _scope = cancel.scope();
+    if cancel.is_cancelled() {
+        return Ok(Outcome::Cancelled);
+    }
+    progress.report(&Event::step("open-instance", "tree.show.opening"));
+    let instance = crate::open(&request.instance, false, SHOW)?;
+    let profile = crate::profile(&instance, request.profile.as_deref(), SHOW)?;
+    progress.report(&Event::step("read-layers", "tree.show.reading"));
+    let left = nvmod_conflicts::tree_without(&instance, &profile, without)
+        .map_err(|ConflictError::Refused(why)| JobError::new(ErrorKind::Refused, SHOW, why))?;
+    Ok(Outcome::Done(
+        left.under(request.path.as_deref().unwrap_or_default()),
+    ))
 }
 
 /// Read the virtual Data folder of the request's profile. Nothing is written.

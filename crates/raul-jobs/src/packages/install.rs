@@ -6,6 +6,7 @@
 //! no plan yet, and names the questions. `mods questions` gives them one step at a time as data, for a screen.
 
 use std::collections::BTreeMap;
+use std::path::Path;
 use std::sync::Arc;
 
 use nvmod_api::fomod::{self, FomodEvent, NextRequest, PlanEvent, StepEvent};
@@ -20,6 +21,7 @@ use super::requests::{
     InstallRequest, QuestionsRequest, ReconfigureRequest, ReinstallRequest, answers, placement,
     refused,
 };
+use super::terminal::{ASKS_FIRST, asking};
 use crate::env::Env;
 use crate::instance::{Ran, Shown, WITH_PATHS, changing, clean, reading};
 
@@ -30,7 +32,8 @@ const ASKS: &str = "The command shows what it would change and asks first; --yes
 shows. `raul instance undo` takes the change back.";
 
 const QUESTIONS: &str = "When the installer of the Mod asks something, nothing is installed and the questions are \
-listed (exit code 2): answer them with --choose or --answers.";
+listed (exit code 2): answer them with --choose or --answers. At a terminal the command asks them one by one, and can \
+keep your answers in a file for --answers; not with --yes or --json.";
 
 /// The first names of `all`, and how many more there are.
 pub(crate) fn some_of(all: &[String]) -> String {
@@ -71,8 +74,7 @@ pub(crate) fn asked(questions: &[Question]) -> Vec<String> {
 
 /// Why nothing is installed yet: what the installer asks, and how to answer.
 fn open_questions(questions: &[Question]) -> JobError {
-    let mut lines =
-        vec!["the installer of this Mod asks something first, and nothing was changed:".to_owned()];
+    let mut lines = vec![format!("{ASKS_FIRST}, and nothing was changed:")];
     lines.extend(asked(questions));
     lines.push(
         "answer with --choose \"Step/Group=Option\", once for each option you choose, or with --answers <file>. \
@@ -161,7 +163,7 @@ pub(super) fn install(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     .faces(WITH_PATHS)
     .changes(true)
     .finish()?;
-    changing(
+    let job = changing(
         env,
         spec,
         |folder, request: &InstallRequest, dry_run, progress, cancel| {
@@ -181,7 +183,21 @@ pub(super) fn install(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
             answered(api::install(&install, progress, cancel)?)
         },
         shown,
-    )
+    )?;
+    let installer = |folder: &Path, request: &InstallRequest| {
+        Ok(NextRequest {
+            instance: folder.to_owned(),
+            profile: request.profile.clone(),
+            archive: Some(request.archive.clone()),
+            answers: answers(request.answers.as_deref(), &request.choose)?,
+            previous: BTreeMap::new(),
+            every_choice: false,
+            reconfigure: None,
+            max_extract_bytes: None,
+            extract_limits: request.limits(),
+        })
+    };
+    Ok(asking(env, job, installer, |_| false))
 }
 
 /// `mods reinstall`.
@@ -242,7 +258,7 @@ pub(super) fn reconfigure(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     .param_faces("archive", WITH_PATHS)
     .changes(true)
     .finish()?;
-    changing(
+    let job = changing(
         env,
         spec,
         |folder, request: &ReconfigureRequest, dry_run, progress, cancel| {
@@ -259,7 +275,25 @@ pub(super) fn reconfigure(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
             answered(api::reconfigure(&again, progress, cancel)?)
         },
         shown,
-    )
+    )?;
+    let installer = |folder: &Path, request: &ReconfigureRequest| {
+        let given = answers(request.answers.as_deref(), &request.choose)?;
+        Ok(NextRequest {
+            instance: folder.to_owned(),
+            profile: request.profile.clone(),
+            archive: request.archive.clone(),
+            every_choice: given.is_empty(),
+            answers: given,
+            previous: BTreeMap::new(),
+            reconfigure: Some(request.name.clone()),
+            max_extract_bytes: None,
+            extract_limits: request.limits(),
+        })
+    };
+    // Without a new answer there is nothing to do, so a person at a terminal is asked for each one.
+    Ok(asking(env, job, installer, |request| {
+        request.choose.is_empty() && request.answers.is_none()
+    }))
 }
 
 /// What the installer of a Mod asks next, or what it would install.

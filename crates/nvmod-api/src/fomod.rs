@@ -10,9 +10,13 @@
 //!
 //! The event and the saved answers file have JSON Schemas: [`events_schema`] (`schemas/fomod-events.v1.json`) and
 //! [`answers_schema`] (`schemas/fomod-answers.v1.json`). A call extracts the archive again; a caller that
-//! asks many steps of one large archive can hold an [`nvmod_install::Session`] instead.
+//! asks many steps of one large archive can hold an [`nvmod_install::Session`] instead. [`ask()`] does so, and asks the
+//! whole installer in words.
+
+mod ask;
 
 use crate::{CancelToken, ErrorKind, Event, JobError, Outcome, Progress};
+pub use ask::{Asked, Talk, ask};
 pub use nvmod_install::{
     AnswersFile, Decided, FomodEvent, GroupEvent, OptionEvent, PlanEvent, StepEvent,
     answers_schema, events_schema,
@@ -71,9 +75,26 @@ pub fn next(
     if cancel.is_cancelled() {
         return Ok(Outcome::Cancelled);
     }
+    progress.report(&Event::step("read", "fomod.next.reading"));
+    let Outcome::Done((session, previous)) = open_session(request, cancel)? else {
+        return Ok(Outcome::Cancelled);
+    };
+    let event = session
+        .next_with(&request.answers, &previous, request.every_choice)
+        .map_err(|why| JobError::new(ErrorKind::Refused, NEXT, why))?;
+    Ok(Outcome::Done(event))
+}
+
+/// The answers to show ticked, by question.
+type Previous = BTreeMap<String, Vec<String>>;
+
+/// Unpacks the archive of `request`, and says which answers to show ticked.
+fn open_session(
+    request: &NextRequest,
+    cancel: &CancelToken,
+) -> Result<Outcome<(Session, Previous)>, JobError> {
     let instance = crate::open(&request.instance, false, NEXT)?;
     let profile = crate::profile(&instance, request.profile.as_deref(), NEXT)?;
-    progress.report(&Event::step("read", "fomod.next.reading"));
     let mut overrides = request.extract_limits;
     if request.max_extract_bytes.is_some() {
         overrides.max_bytes = request.max_extract_bytes;
@@ -104,8 +125,5 @@ pub fn next(
         return Ok(Outcome::Cancelled);
     }
     let session = Session::open(&instance, &profile, &archive, limits).map_err(refused)?;
-    let event = session
-        .next_with(&request.answers, &previous, request.every_choice)
-        .map_err(refused)?;
-    Ok(Outcome::Done(event))
+    Ok(Outcome::Done((session, previous)))
 }

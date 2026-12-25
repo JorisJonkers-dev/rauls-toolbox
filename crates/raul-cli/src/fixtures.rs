@@ -4,9 +4,13 @@
 
 use std::sync::{Arc, Mutex};
 
-use raul_job::{ChangingEntry, Entry, Job, JobSpec, Planned, Registry, Verdict};
+use nvbase_jobs::{CancelToken, Failure, Outcome, ProgressSink};
+use raul_job::{
+    ChangingEntry, Done, Entry, Job, JobSpec, Person, Plan, Planned, Registry, Verdict,
+};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 /// A request with one parameter of every kind.
 #[derive(Debug, Default, Deserialize, Serialize, JsonSchema)]
@@ -168,6 +172,81 @@ pub fn changing(disk: &Arc<Mutex<Vec<String>>>) -> Arc<dyn Job> {
         |out| format!("moved {}", out.moved),
         |_| Verdict::Clean,
     ))
+}
+
+/// `files move`, which asks where to when the request does not say it.
+struct AsksWhere(Arc<dyn Job>);
+
+impl Job for AsksWhere {
+    fn spec(&self) -> &JobSpec {
+        self.0.spec()
+    }
+
+    fn plans(&self) -> bool {
+        true
+    }
+
+    fn plan(
+        &self,
+        request: Value,
+        progress: &mut dyn ProgressSink,
+        cancel: &CancelToken,
+    ) -> Outcome<Plan, Failure> {
+        if request["to"].is_null() {
+            return Outcome::Failed(Failure::refused("say where to"));
+        }
+        self.0.plan(request, progress, cancel)
+    }
+
+    fn ask(
+        &self,
+        request: &Value,
+        refused: Option<&Failure>,
+        person: &mut dyn Person,
+        _cancel: &CancelToken,
+    ) -> Outcome<Option<Value>, Failure> {
+        if refused.is_none_or(|why| why.summary != "say where to") {
+            return Outcome::Completed(None);
+        }
+        person.tell("the file needs a new place");
+        let Some(to) = person.answer("where to? ") else {
+            return Outcome::Cancelled;
+        };
+        let mut request = request.clone();
+        request["to"] = Value::from(to.trim());
+        Outcome::Completed(Some(request))
+    }
+
+    fn apply(
+        &self,
+        plan: Plan,
+        progress: &mut dyn ProgressSink,
+        cancel: &CancelToken,
+    ) -> Outcome<Done, Failure> {
+        self.0.apply(plan, progress, cancel)
+    }
+
+    fn run(
+        &self,
+        request: Value,
+        progress: &mut dyn ProgressSink,
+        cancel: &CancelToken,
+    ) -> Outcome<Done, Failure> {
+        match self.plan(request, progress, cancel) {
+            Outcome::Completed(plan) => self.apply(plan, progress, cancel),
+            Outcome::Cancelled => Outcome::Cancelled,
+            Outcome::Failed(why) => Outcome::Failed(why),
+        }
+    }
+}
+
+/// `files move` that asks what its request leaves open.
+pub fn asking_registry(disk: &Arc<Mutex<Vec<String>>>) -> Registry {
+    Registry::new(
+        vec![Arc::new(AsksWhere(changing(disk)))],
+        vec![(vec!["files".to_owned()], "The files.".to_owned())],
+    )
+    .unwrap()
 }
 
 /// `files move` and `top`.

@@ -114,7 +114,7 @@ fn replay(
     if cancel.is_cancelled() {
         return Ok(Outcome::Cancelled);
     }
-    let instance = crate::open(&request.instance, true, job)?;
+    let instance = crate::open(&request.instance, !request.dry_run, job)?;
     let profile = crate::profile(&instance, request.profile.as_deref(), job)?;
     progress.report(&Event::step("install", "install.install.installing"));
     let mut overrides = request.extract_limits;
@@ -205,7 +205,7 @@ pub fn install(
     if cancel.is_cancelled() {
         return Ok(Outcome::Cancelled);
     }
-    let instance = crate::open(&request.instance, true, INSTALL)?;
+    let instance = crate::open(&request.instance, !request.dry_run, INSTALL)?;
     let profile = crate::profile(&instance, request.profile.as_deref(), INSTALL)?;
     if cancel.is_cancelled() {
         return Ok(Outcome::Cancelled);

@@ -7,7 +7,7 @@ use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::time::Duration;
 
 use nvbase_jobs::CancelToken;
-use raul_job::Format;
+use raul_job::{Format, Person};
 
 use crate::progress::Screen;
 
@@ -52,9 +52,42 @@ impl<'a> Console<'a> {
         }
     }
 
+    /// The person in front of it, or None when nobody can answer.
+    pub(crate) fn person(&mut self) -> Option<AtTerminal<'_>> {
+        Some(AtTerminal {
+            answer: self.answer?,
+            err: self.err,
+            stop: self.stop.clone(),
+        })
+    }
+
     /// The screen that a job reports to while it runs.
     pub(crate) fn screen(&mut self, format: Format) -> Screen<'_> {
         Screen::new(self.out, self.err, self.terminal, format, self.stop.clone())
+    }
+}
+
+/// The person at the terminal of a [`Console`]. Questions go to the standard error, like the plan and its question.
+pub(crate) struct AtTerminal<'a> {
+    err: &'a mut dyn Write,
+    answer: fn() -> Option<String>,
+    stop: CancelToken,
+}
+
+impl Person for AtTerminal<'_> {
+    fn tell(&mut self, text: &str) {
+        let _ = writeln!(self.err, "{text}");
+    }
+
+    fn answer(&mut self, question: &str) -> Option<String> {
+        let _ = write!(self.err, "{question}");
+        let _ = self.err.flush();
+        let line = line(self.answer, &self.stop);
+        if line.is_none() {
+            // Nobody pressed Enter, so the question still stands on its line.
+            let _ = writeln!(self.err);
+        }
+        line
     }
 }
 
@@ -64,12 +97,17 @@ fn read_line() -> Option<String> {
     (read > 0).then_some(line)
 }
 
-/// Whether a person who was asked `y/N` said yes; any other line is a no. None when no line came: the input ended, or
-/// `stop` was cancelled while waiting.
+/// Whether `line`, what a person typed who was asked `y/N`, is a yes. Anything else is a no.
+pub fn is_yes(line: &str) -> bool {
+    let word = line.trim();
+    word.eq_ignore_ascii_case("y") || word.eq_ignore_ascii_case("yes")
+}
+
+/// The line that a person types. None when none came: the input ended, or `stop` was cancelled while waiting.
 ///
 /// The line is read on a thread of its own, because Ctrl-C does not end a read from the terminal. The program ends
 /// soon after a stop, and the thread with it.
-pub fn says_yes(answer: fn() -> Option<String>, stop: &CancelToken) -> Option<bool> {
+fn line(answer: fn() -> Option<String>, stop: &CancelToken) -> Option<String> {
     let (send, answers) = channel();
     std::thread::spawn(move || {
         let _ = send.send(answer());
@@ -79,11 +117,7 @@ pub fn says_yes(answer: fn() -> Option<String>, stop: &CancelToken) -> Option<bo
             return None;
         }
         match answers.recv_timeout(LOOK_EVERY) {
-            Ok(line) => {
-                let line = line?;
-                let word = line.trim();
-                return Some(word.eq_ignore_ascii_case("y") || word.eq_ignore_ascii_case("yes"));
-            }
+            Ok(line) => return line,
             Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => return None,
         }
@@ -96,14 +130,10 @@ mod tests {
 
     #[test]
     fn only_a_yes_is_a_yes() {
+        assert!(is_yes("y\n") && is_yes(" YES \r\n"));
+        assert!(!is_yes("\n") && !is_yes("yep\n") && !is_yes("no\n"));
         let stop = CancelToken::new();
-        let says = |answer| says_yes(answer, &stop);
-        assert_eq!(says(|| Some("y\n".to_owned())), Some(true));
-        assert_eq!(says(|| Some(" YES \r\n".to_owned())), Some(true));
-        assert_eq!(says(|| Some("\n".to_owned())), Some(false));
-        assert_eq!(says(|| Some("yep\n".to_owned())), Some(false));
-        assert_eq!(says(|| Some("no\n".to_owned())), Some(false));
-        assert_eq!(says(|| None), None, "the end of the input");
+        assert_eq!(line(|| None, &stop), None, "the end of the input");
     }
 
     #[test]
@@ -114,7 +144,7 @@ mod tests {
         let never = || loop {
             std::thread::park();
         };
-        assert_eq!(says_yes(never, &stop), None);
+        assert_eq!(line(never, &stop), None);
     }
 
     #[test]

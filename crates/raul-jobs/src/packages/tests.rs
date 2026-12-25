@@ -4,7 +4,7 @@
 
 use std::path::PathBuf;
 
-use nvbase_jobs::Outcome;
+use nvbase_jobs::{CancelToken, Failure, NoProgress, Outcome};
 use nvmod_testkit::ZipBuilder;
 use raul_job::{Face, ParamKind};
 use serde_json::{Value, json};
@@ -273,6 +273,165 @@ fn an_installer_that_asks_is_answered_step_by_step_or_nothing_is_installed() {
     let unknown = json!({"archive": paint, "name": "Other", "choose": ["Look/Style=Green"]});
     let why = world.refused(&["mods", "install"], unknown);
     assert!(why.contains("Green"), "{why}");
+}
+
+/// A person who types these lines, and what that person read.
+struct Types {
+    lines: Vec<String>,
+    read: String,
+}
+
+impl Types {
+    fn new(lines: &[&str]) -> Self {
+        Self {
+            lines: lines.iter().rev().map(|line| (*line).to_owned()).collect(),
+            read: String::new(),
+        }
+    }
+}
+
+impl raul_job::Person for Types {
+    fn tell(&mut self, text: &str) {
+        self.read.push_str(text);
+        self.read.push('\n');
+    }
+
+    fn answer(&mut self, question: &str) -> Option<String> {
+        self.read.push_str(question);
+        let line = self.lines.pop();
+        self.read.push('\n');
+        line
+    }
+}
+
+/// `mods.fomod.terminal_session`: what a terminal does with a job that asks.
+fn ask(world: &World, path: &[&str], request: &Value, person: &mut Types) -> Option<Value> {
+    let (job, stop) = (world.job(path), CancelToken::new());
+    let first = job.ask(request, None, person, &stop);
+    if let Outcome::Completed(Some(answered)) = first {
+        return Some(answered);
+    }
+    let Outcome::Failed(why) = job.plan(request.clone(), &mut NoProgress, &stop) else {
+        return None;
+    };
+    match job.ask(request, Some(&why), person, &stop) {
+        Outcome::Completed(answered) => answered,
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn a_person_at_a_terminal_answers_one_by_one_and_can_repeat_it_from_the_file() {
+    let world = World::new();
+    let paint = world.paint();
+    let install = &["mods", "install"][..];
+    let file = world.folder().join("paint.json");
+    let mut person = Types::new(&["9", "1", "1 2", file.to_str().unwrap()]);
+    let request = json!({"archive": paint});
+    let answered = ask(&world, install, &request, &mut person).unwrap();
+    let read = person.read.replace(&file.display().to_string(), "<file>");
+    insta::assert_snapshot!(read, @r#"
+    The installer of this Mod asks something. Type the numbers of your choice, or nothing for what is ticked.
+    Step 1: Look
+    Group Style (SelectExactlyOne, choose 1 to 1)
+      1. [ ] Red [Optional]
+           the red one
+      2. [ ] Blue [Optional]
+    choose> 
+      there is no option 9
+    Group Style (SelectExactlyOne, choose 1 to 1)
+      1. [ ] Red [Optional]
+           the red one
+      2. [ ] Blue [Optional]
+    choose> 
+    Step 2: Extras
+    Group Bits (SelectAny, choose 0 to 2)
+      1. [ ] Glow [Optional]
+      2. [ ] Dull [Optional]
+    choose> 
+    Keep the answers in a file, for --answers? Type its name, or nothing for no file: 
+    wrote the answers to <file>
+    "#);
+    assert_eq!(
+        answered["choose"],
+        json!(["Extras/Bits=Glow", "Extras/Bits=Dull", "Look/Style=Red"])
+    );
+    let done = world.ok(install, answered);
+    let from_file = json!({"archive": paint, "answers": file, "name": "Again"});
+    let again = world.ok(install, from_file);
+    assert_eq!(
+        done.value["report"]["files"],
+        again.value["report"]["files"]
+    );
+    assert_eq!(world.text("mods/Again/style.txt"), "red");
+
+    // Without a new answer `reconfigure` asks again, with the old choices ticked. An answer that is given is not asked.
+    let reconfigure = &["mods", "reconfigure"][..];
+    let mut person = Types::new(&["2", "", ""]);
+    let answered = ask(&world, reconfigure, &json!({"name": "Paint"}), &mut person).unwrap();
+    assert!(person.read.contains("  1. [x] Red"), "{}", person.read);
+    world.ok(reconfigure, answered);
+    assert_eq!(world.text("mods/Paint/style.txt"), "blue");
+    // Red opens a step that Blue did not have, so only that one is asked. Blue opens nothing.
+    let given = json!({"name": "Paint", "choose": ["Look/Style=Red"]});
+    let mut person = Types::new(&["2", ""]);
+    let answered = ask(&world, reconfigure, &given, &mut person).unwrap();
+    assert!(!person.read.contains("Group Style"), "{}", person.read);
+    assert_eq!(
+        answered["choose"],
+        json!(["Look/Style=Red", "Extras/Bits=Dull"])
+    );
+    let given = json!({"name": "Paint", "choose": ["Look/Style=Blue"]});
+    let nothing = ask(&world, reconfigure, &given, &mut Types::new(&[]));
+    assert_eq!(nothing, None);
+}
+
+#[test]
+fn nothing_is_asked_when_no_question_is_open_and_an_end_of_the_input_installs_nothing() {
+    let world = World::new();
+    let paint = world.paint();
+    let install = &["mods", "install"][..];
+    let mut nobody = Types::new(&[]);
+    let settled = json!({"archive": paint, "choose": ["Look/Style=Red", "Extras/Bits="]});
+    assert_eq!(ask(&world, install, &settled, &mut nobody), None);
+    let gone = json!({"archive": world.folder().join("gone.zip")});
+    assert_eq!(ask(&world, install, &gone, &mut nobody), None);
+    assert_eq!(nobody.read, "", "another refusal is no question");
+
+    let why = Failure::refused(format!("{}, and more", super::terminal::ASKS_FIRST));
+    let open = json!({"archive": paint});
+    let ended = world
+        .job(install)
+        .ask(&open, Some(&why), &mut nobody, &CancelToken::new());
+    let Outcome::Failed(why) = ended else {
+        panic!("{ended:?}");
+    };
+    assert!(why.summary.contains("input ended"), "{why}");
+    let stopped = CancelToken::new();
+    stopped.cancel();
+    let why = Failure::refused(super::terminal::ASKS_FIRST);
+    let ended = world
+        .job(install)
+        .ask(&open, Some(&why), &mut nobody, &stopped);
+    assert_eq!(ended, Outcome::Cancelled);
+}
+
+#[test]
+fn an_answer_comes_back_from_choose_whatever_the_names_are() {
+    for (question, options) in [
+        ("Look/Style", &["Red"][..]),
+        ("Look/Style", &[]),
+        ("a=b/c", &["d=e", " f "]),
+        ("\"q\"/x", &["\"y\""]),
+        ("q", &["\"y\""]),
+    ] {
+        let options: Vec<String> = options.iter().map(|&o| o.to_owned()).collect();
+        let written = super::requests::choice(question, &options);
+        let read = super::requests::answers(None, &written).unwrap();
+        assert_eq!(read.get(question), Some(&options), "{written:?}");
+    }
+    let plain = super::requests::choice("Look/Style", &["Red".to_owned()]);
+    assert_eq!(plain, ["Look/Style=Red"]);
 }
 
 #[test]

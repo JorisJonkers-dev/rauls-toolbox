@@ -10,6 +10,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::exit::Verdict;
+use crate::person::Person;
 use crate::plan::{Plan, Planned};
 use crate::spec::JobSpec;
 
@@ -57,7 +58,7 @@ pub fn run_phase(
     match phase {
         Phase::Run => run_guarded(job, request, progress, cancel),
         Phase::Plan => {
-            plan_guarded(job, request, progress, cancel).map(|plan| Done::of_plan(&plan))
+            preview_guarded(job, request, progress, cancel).map(|plan| Done::of_plan(&plan))
         }
     }
 }
@@ -93,6 +94,33 @@ pub trait Job: Send + Sync {
         Outcome::Failed(Failure::refused("this job has no plan"))
     }
 
+    /// The first phase for someone who only looks and applies nothing now. It is [`Job::plan`], and a job that takes a
+    /// lock for its plan needs none for this.
+    fn preview(
+        &self,
+        request: Value,
+        progress: &mut dyn ProgressSink,
+        cancel: &CancelToken,
+    ) -> Outcome<Plan, Failure> {
+        self.plan(request, progress, cancel)
+    }
+
+    /// Asks `person` what `request` leaves open, and gives back the request with the answers in it. None when there is
+    /// nothing to ask, which is so for most jobs.
+    ///
+    /// It is called before the first plan, and once more when that plan was refused, with the reason in `refused`.
+    /// Whoever answers here gives the job what a request could have said at once, so a face without a person loses
+    /// nothing.
+    fn ask(
+        &self,
+        _request: &Value,
+        _refused: Option<&Failure>,
+        _person: &mut dyn Person,
+        _cancel: &CancelToken,
+    ) -> Outcome<Option<Value>, Failure> {
+        Outcome::Completed(None)
+    }
+
     /// The second phase: does what `plan` lists. A plan that is not intact, or is for another job, is refused
     /// before anything is done.
     fn apply(
@@ -105,6 +133,13 @@ pub trait Job: Send + Sync {
     }
 }
 
+/// What `run` returns, and an internal failure when it panics.
+fn guarded<T>(run: impl FnOnce() -> Outcome<T, Failure>) -> Outcome<T, Failure> {
+    catch_unwind(AssertUnwindSafe(run)).unwrap_or_else(|_| {
+        Outcome::Failed(Failure::internal("the job stopped with an internal error"))
+    })
+}
+
 /// Runs `job` and turns a panic into an internal failure, so no face ends on a fault of one job.
 pub fn run_guarded(
     job: &dyn Job,
@@ -112,9 +147,7 @@ pub fn run_guarded(
     progress: &mut dyn ProgressSink,
     cancel: &CancelToken,
 ) -> Outcome<Done, Failure> {
-    catch_unwind(AssertUnwindSafe(|| job.run(request, progress, cancel))).unwrap_or_else(|_| {
-        Outcome::Failed(Failure::internal("the job stopped with an internal error"))
-    })
+    guarded(|| job.run(request, progress, cancel))
 }
 
 /// Runs the first phase of `job` and turns a panic into an internal failure.
@@ -124,9 +157,28 @@ pub fn plan_guarded(
     progress: &mut dyn ProgressSink,
     cancel: &CancelToken,
 ) -> Outcome<Plan, Failure> {
-    catch_unwind(AssertUnwindSafe(|| job.plan(request, progress, cancel))).unwrap_or_else(|_| {
-        Outcome::Failed(Failure::internal("the job stopped with an internal error"))
-    })
+    guarded(|| job.plan(request, progress, cancel))
+}
+
+/// Runs the first phase of `job` for someone who only looks, and turns a panic into an internal failure.
+pub fn preview_guarded(
+    job: &dyn Job,
+    request: Value,
+    progress: &mut dyn ProgressSink,
+    cancel: &CancelToken,
+) -> Outcome<Plan, Failure> {
+    guarded(|| job.preview(request, progress, cancel))
+}
+
+/// Lets `job` ask `person`, and turns a panic into an internal failure.
+pub fn ask_guarded(
+    job: &dyn Job,
+    request: &Value,
+    refused: Option<&Failure>,
+    person: &mut dyn Person,
+    cancel: &CancelToken,
+) -> Outcome<Option<Value>, Failure> {
+    guarded(|| job.ask(request, refused, person, cancel))
 }
 
 /// Runs the second phase of `job` and turns a panic into an internal failure.
@@ -136,9 +188,7 @@ pub fn apply_guarded(
     progress: &mut dyn ProgressSink,
     cancel: &CancelToken,
 ) -> Outcome<Done, Failure> {
-    catch_unwind(AssertUnwindSafe(|| job.apply(plan, progress, cancel))).unwrap_or_else(|_| {
-        Outcome::Failed(Failure::internal("the job stopped with an internal error"))
-    })
+    guarded(|| job.apply(plan, progress, cancel))
 }
 
 type RunFn<R, O> =

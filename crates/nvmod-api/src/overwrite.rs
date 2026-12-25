@@ -117,7 +117,7 @@ pub fn change(
     if cancel.is_cancelled() {
         return Ok(Outcome::Cancelled);
     }
-    let instance = crate::open(&request.instance, true, CHANGE)?;
+    let instance = crate::open(&request.instance, !request.dry_run, CHANGE)?;
     let profile = crate::profile(&instance, request.profile.as_deref(), CHANGE)?;
     if !request.dry_run
         && let Some(busy) = nvmod_backup::in_use(&instance.root)

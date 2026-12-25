@@ -9,7 +9,6 @@ use serde_json::{Value, json};
 use crate::instance::UNDO;
 use crate::instance::tests::World;
 
-/// The Mod list as `+Name` and `-Name`, the highest priority first.
 /// The active plugins of the Profile, in the Load order.
 fn active_plugins(world: &World) -> Vec<String> {
     let done = world.ok(&["plugins", "list"], json!({}));
@@ -22,6 +21,7 @@ fn active_plugins(world: &World) -> Vec<String> {
         .collect()
 }
 
+/// The Mod list as `+Name` and `-Name`, the highest priority first.
 fn list(world: &World) -> Vec<String> {
     let done = world.ok(&["mods", "list"], json!({}));
     done.value["mods"]
@@ -390,6 +390,12 @@ fn category_set_changes_the_category_and_nothing_else_and_one_undo_takes_it_back
     );
     let of_roads = world.ok(&["mods", "list"], json!({"category": 4}));
     assert_eq!(of_roads.value["mods"][0]["name"], "Alpha");
+    // `mods.lifecycle.list_priority` and `mods.lifecycle.categories`.
+    assert!(
+        of_roads.text.ends_with("\n   1 + Alpha  [Rocks, Roads]"),
+        "{}",
+        of_roads.text
+    );
     let again = world.ok(&set, json!({"name": "Alpha", "categories": ["9", "4"]}));
     assert_eq!(again.text, "nothing to change");
     world.ok(&["instance", "undo"], json!({}));
@@ -505,6 +511,36 @@ fn conflicts_and_tree_read_only_and_refuse_a_mod_that_is_not_enabled() {
          textures/shared.txt  (Alpha)"
     );
     world.refused(&["mods", "tree"], json!({"profile": "Nope"}));
+}
+
+/// `staging.tree.tree_without_a_mod`.
+#[test]
+fn the_tree_without_a_mod_says_what_another_one_gives_then_and_what_is_gone() {
+    let world = World::new();
+    let whole = world.ok(&["mods", "tree"], json!({}));
+    assert_eq!(whole.value["changes"], json!([]));
+    let shown = world.ok(&["mods", "tree"], json!({"without": ["alpha"]}));
+    insta::assert_snapshot!(shown.text, @r#"
+    without `Alpha` the game would see 4 file(s) for the Profile `Default`; 3 change:
+      alpha.esp  (gone, from Alpha)
+      textures/alpha.txt  (gone, from Alpha)
+      textures/shared.txt  (Beta instead of Alpha)
+    "#);
+    let files = |done: &raul_job::Done| done.value["files"].as_array().unwrap().len();
+    assert!(files(&shown) < files(&whole));
+    let under = json!({"without": ["Alpha"], "under": "textures"});
+    let under = world.ok(&["mods", "tree"], under);
+    let changes = under.value["changes"].as_array().unwrap();
+    assert_eq!(changes.len(), 2);
+    for change in changes {
+        assert!(change["path"].as_str().unwrap().starts_with("textures/"));
+    }
+    // It is the tree of the Profile once the Mod is disabled.
+    world.ok(&["mods", "disable"], json!({"mods": ["Alpha"]}));
+    let disabled = world.ok(&["mods", "tree"], json!({}));
+    assert_eq!(disabled.value["files"], shown.value["files"]);
+    let why = world.refused(&["mods", "tree"], json!({"without": ["Alpha"]}));
+    assert!(why.contains("does not enable a Mod `Alpha`"), "{why}");
 }
 
 #[test]

@@ -634,6 +634,15 @@ impl Job for Generate {
         self.of(&request).plan(request, progress, cancel)
     }
 
+    fn preview(
+        &self,
+        request: Value,
+        progress: &mut dyn ProgressSink,
+        cancel: &CancelToken,
+    ) -> Outcome<Plan, Failure> {
+        self.of(&request).preview(request, progress, cancel)
+    }
+
     fn apply(
         &self,
         plan: Plan,

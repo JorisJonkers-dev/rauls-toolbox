@@ -80,8 +80,7 @@ notes = "Paths are looked up ignoring case and slash style."
 id = "tree_without_a_mod"
 title = "See what would change without one mod"
 status = "implemented"
-reach = "old programs"
-notes = "A tree without one Mod shows what the next provider gives. `raul mods tree` shows only the tree with every enabled Mod."
+notes = "A tree without one Mod shows what the next provider gives. `raul mods tree --without` lists what changes and builds nothing."
 
 [[item]]
 id = "build_never_writes_the_game"

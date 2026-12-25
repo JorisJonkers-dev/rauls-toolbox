@@ -9,6 +9,7 @@ use nvmod_api::install::{LimitOverrides, OnConflict, Placement};
 use nvmod_api::{ErrorKind, JobError};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::instance::names_instance;
 
@@ -20,20 +21,54 @@ pub(super) fn refused(why: impl Into<String>) -> JobError {
     JobError::new(ErrorKind::Refused, "packages.request", why)
 }
 
+/// One answer as `question=option`. A question or an option that would not come back whole, such as one with a `=` in it,
+/// is a JSON string.
+fn pair(question: &str, option: &str) -> String {
+    let plain = format!("{question}={option}");
+    if split(&plain).is_some_and(|(q, o)| q == question && o == option) {
+        return plain;
+    }
+    format!("{}={}", Value::from(question), Value::from(option))
+}
+
+/// The answer to `question` as `--choose` takes it: once for each option, or once with nothing when none is chosen.
+pub(super) fn choice(question: &str, options: &[String]) -> Vec<String> {
+    if options.is_empty() {
+        return vec![pair(question, "")];
+    }
+    options
+        .iter()
+        .map(|option| pair(question, option))
+        .collect()
+}
+
+/// The question and the option of one answer: around the first `=`, or around the one after a question in quotes.
+fn split(choice: &str) -> Option<(String, String)> {
+    let mut quoted = serde_json::Deserializer::from_str(choice).into_iter::<String>();
+    if let Some(Ok(question)) = quoted.next()
+        && let Some(rest) = choice[quoted.byte_offset()..].strip_prefix('=')
+    {
+        let option = serde_json::from_str(rest).unwrap_or_else(|_| rest.trim().to_owned());
+        return Some((question, option));
+    }
+    let (question, option) = choice.split_once('=')?;
+    Some((question.trim().to_owned(), option.trim().to_owned()))
+}
+
 /// The answers of a request: those of the file, and over them those given one by one. Two answers to the same
 /// question are two chosen options.
 pub(crate) fn answers(file: Option<&Path>, chosen: &[String]) -> Result<Answers, JobError> {
     let mut given = Answers::new();
     for choice in chosen {
-        let Some((question, option)) = choice.split_once('=') else {
+        let Some((question, option)) = split(choice) else {
             return Err(refused(format!(
                 "`{choice}` is not an answer: write the question, a `=` and the option, such as \"Step/Group=Option\""
             )));
         };
-        let options = given.entry(question.trim().to_owned()).or_default();
+        let options = given.entry(question).or_default();
         // `Step/Group=` chooses nothing, which a group may allow.
-        if !option.trim().is_empty() {
-            options.push(option.trim().to_owned());
+        if !option.is_empty() {
+            options.push(option);
         }
     }
     let mut all = file

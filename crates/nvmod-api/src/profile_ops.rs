@@ -199,7 +199,7 @@ pub fn change(
     if cancel.is_cancelled() {
         return Ok(Outcome::Cancelled);
     }
-    let instance = crate::open(&request.instance, true, CHANGE)?;
+    let instance = crate::open(&request.instance, !request.dry_run, CHANGE)?;
     if !request.dry_run {
         refuse_when_in_use(&instance, CHANGE)?;
     }
@@ -388,7 +388,7 @@ pub fn set(
     if cancel.is_cancelled() {
         return Ok(Outcome::Cancelled);
     }
-    let instance = crate::open(&request.instance, true, SET)?;
+    let instance = crate::open(&request.instance, !request.dry_run, SET)?;
     let profile = crate::profile(&instance, request.profile.as_deref(), SET)?;
     let Some(key) = nvmod_profile::settings::known_key(&request.key) else {
         return Err(JobError::new(

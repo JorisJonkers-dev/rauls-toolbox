@@ -345,6 +345,8 @@ pub struct TreeRequest {
     pub profile: Option<String>,
     /// Only the files under this folder of the tree: `textures/armor`.
     pub under: Option<String>,
+    /// Show what changes without this enabled Mod. Give it once for each Mod.
+    pub without: Vec<String>,
 }
 
 names_instance!(
@@ -458,6 +460,17 @@ pub struct TreeLine {
     pub source_path: String,
 }
 
+/// A file that another source gives, or none, without the Mods that are left out.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct TreeChange {
+    /// The file, as the tree has it.
+    pub path: String,
+    /// The Mod it comes from now.
+    pub from: String,
+    /// Where it comes from then: another Mod or the game. None when it is gone.
+    pub to: Option<String>,
+}
+
 /// The files the game will see for a Profile.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct TreeShown {
@@ -465,6 +478,10 @@ pub struct TreeShown {
     pub profile: String,
     /// The folder of the tree that the list was limited to, when it was.
     pub under: Option<String>,
+    /// The Mods that are left out, when some are.
+    pub without: Vec<String>,
+    /// What changes without them, sorted. `files` is the tree that is left then.
+    pub changes: Vec<TreeChange>,
     /// The files, sorted.
     pub files: Vec<TreeLine>,
 }

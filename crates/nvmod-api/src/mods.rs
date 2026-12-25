@@ -154,7 +154,7 @@ pub fn change(
     if cancel.is_cancelled() {
         return Ok(Outcome::Cancelled);
     }
-    let instance = crate::open(&request.instance, true, CHANGE)?;
+    let instance = crate::open(&request.instance, !request.dry_run, CHANGE)?;
     let profile = crate::profile(&instance, request.profile.as_deref(), CHANGE)?;
     if cancel.is_cancelled() {
         return Ok(Outcome::Cancelled);
@@ -242,7 +242,7 @@ pub fn remove(
     if cancel.is_cancelled() {
         return Ok(Outcome::Cancelled);
     }
-    let instance = crate::open(&request.instance, true, REMOVE)?;
+    let instance = crate::open(&request.instance, !request.dry_run, REMOVE)?;
     let profile = crate::profile(&instance, request.profile.as_deref(), REMOVE)?;
     if cancel.is_cancelled() {
         return Ok(Outcome::Cancelled);
@@ -394,7 +394,7 @@ pub fn separator(
     if cancel.is_cancelled() {
         return Ok(Outcome::Cancelled);
     }
-    let instance = crate::open(&request.instance, true, SEPARATOR)?;
+    let instance = crate::open(&request.instance, !request.dry_run, SEPARATOR)?;
     let profile = crate::profile(&instance, request.profile.as_deref(), SEPARATOR)?;
     if cancel.is_cancelled() {
         return Ok(Outcome::Cancelled);
@@ -464,7 +464,7 @@ pub fn adopt(
     if cancel.is_cancelled() {
         return Ok(Outcome::Cancelled);
     }
-    let instance = crate::open(&request.instance, true, ADOPT)?;
+    let instance = crate::open(&request.instance, !request.dry_run, ADOPT)?;
     let profile = crate::profile(&instance, request.profile.as_deref(), ADOPT)?;
     if cancel.is_cancelled() {
         return Ok(Outcome::Cancelled);
@@ -666,7 +666,7 @@ pub fn edit(
     if cancel.is_cancelled() {
         return Ok(Outcome::Cancelled);
     }
-    let instance = crate::open(&request.instance, true, EDIT)?;
+    let instance = crate::open(&request.instance, !request.dry_run, EDIT)?;
     let profile = crate::profile(&instance, request.profile.as_deref(), EDIT)?;
     if cancel.is_cancelled() {
         return Ok(Outcome::Cancelled);
