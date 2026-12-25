@@ -2898,6 +2898,7 @@ dependencies = [
 name = "nvengine-input"
 version = "0.0.0"
 dependencies = [
+ "bevy",
  "nvengine-settings",
  "nvsim-core",
  "nvsim-game",

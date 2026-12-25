@@ -11,6 +11,9 @@ version.workspace = true
 role = "adapter"
 
 [dependencies]
+# What a keyboard, a mouse and a controller tell, as types and messages. None of the three opens a device: that is done
+# by the crate that opens a window, and by `bevy_gilrs` for a controller.
+bevy = { workspace = true, features = ["gamepad", "keyboard", "mouse"] }
 nvengine-settings = { path = "../nvengine-settings" }
 nvsim-core = { path = "../../../crates/nvsim-core" }
 nvsim-game = { path = "../../../crates/nvsim-game" }
