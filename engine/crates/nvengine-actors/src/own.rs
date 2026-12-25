@@ -15,7 +15,7 @@ use bevy::ecs::system::{Res, ResMut};
 use bevy::math::Vec3;
 use nvdata_resolve::FormId;
 use nvengine_input::{Acts, send};
-use nvengine_loop::{Deltas, Frame, RunningGame, TICKS_PER_SECOND};
+use nvengine_loop::{Deltas, Frame, RunningGame};
 use nvengine_render::CameraState;
 use nvengine_settings::Settings;
 use nvengine_world::axes::{direction_to_bevy, to_bevy};
@@ -25,7 +25,7 @@ use nvsim_core::{PeerId, ProjectionDelta, Tick};
 use nvsim_game::Command;
 
 use crate::eyes::Eyes;
-use crate::settings::{FIELD_OF_VIEW, HEIGHT_OF_EYES, Speeds};
+use crate::settings::{FIELD_OF_VIEW, HEIGHT_OF_EYES, Speeds, number, seconds_of_a_tick};
 use crate::view::View;
 use crate::wish::{Steering, Wish};
 
@@ -194,7 +194,7 @@ pub fn see(
     mut own: ResMut<'_, OwnBody>,
     mut camera: ResMut<'_, CameraState>,
 ) {
-    let seconds = 1.0 / number(settings.get(TICKS_PER_SECOND).max(1));
+    let seconds = seconds_of_a_tick(&settings);
     for delta in deltas.start.iter().chain(&deltas.ticks) {
         own.follow(me.0, delta, seconds);
     }
@@ -210,9 +210,4 @@ pub fn see(
     if *camera != seen {
         *camera = seen;
     }
-}
-
-/// The value of a setting. All of them are small.
-fn number(setting: i64) -> f32 {
-    f32::from(u16::try_from(setting).unwrap_or(u16::MAX))
 }

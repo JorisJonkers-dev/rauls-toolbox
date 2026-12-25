@@ -1,6 +1,6 @@
 # nvengine-actors
 
-People in the picture, and the player who sees through the eyes of their own body: how a person moves between two ticks, where the camera is, and what the player can do with their body.
+People in the picture, and the player who sees through the eyes of their own body: how a person moves between two ticks, how they walk, jump and stand, where the camera is, and what the player can do with their body.
 
 Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-side.md).
 
@@ -9,13 +9,16 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | `ActorPlugins` | The one plugin group of this crate |
 | `Person`, `PlayedBy`, `LooksUp` | A person of the simulation: the reference that is their body, who plays them, and how far up they look. The `Transform` beside them is where the feet are in this frame and how the body is turned. |
 | `PersonMirror` | Shows the rows of [nvsim-actors](../../../crates/nvsim-actors) |
+| `Does`, `Way`, `Moving` | What a person does: they stand, walk, run, jump, are in the air or land. `Moving` is the component that remembers it. |
+| `FilesOfPeople`, `PersonFiles`, `MoveFiles` | Resource: which skeleton, animations and models everybody has |
+| `Posed`, `Rig` | The pose of a person in this frame, with their files and their skeleton, for whoever draws them |
 | `Figure`, `FigureShapes`, `Shape` | A plain figure for everybody who has no skin: the shapes of its two parts as points and triangles, and where they are in this frame |
 | `Me` | Resource: the number of the player whose picture this is |
 | `OwnBody` | Resource: which body is theirs, and where they look |
 | `Wish`, `Wishes` | What the player wants their body to do in one tick, and all of this frame |
 | `WishCommand` | Resource: how a `Wish` becomes a command |
 
-An app adds one line to `EnginePlugins`: `.add_group(ActorPlugins)`. It needs a game that has the people of `nvsim-actors`; see [Open](#open).
+An app adds one line to `EnginePlugins`: `.add_group(ActorPlugins)`. It needs a game that has the people of `nvsim-actors`, see [Open](#open), and the `AssetPlugins` of [nvengine-assets](../nvengine-assets), which load the files of people.
 
 ## What a player can do
 
@@ -56,6 +59,86 @@ Every person has an entity that this crate makes from their row alone. It stands
 - **One reference cannot have two rows here.** The store in the simulation has one row for each form. Two people with the number of one player can only come from a fault. Then the one that was the player's body stays it, and without one it is the lowest id, so every machine takes the same one.
 - **Somebody who leaves in the tick in which they came**, or in a later tick of the same frame, never gets an entity.
 - **Somebody who comes back** is a new entity and is there at once. Nothing glides from where they stood before.
+
+## How people move
+
+A pose follows from the rows of a person and from nothing else. There are four steps in `src/pose/`. Each is plain functions that know no entity and no frame, and one system in `run.rs` takes everybody through them.
+
+1. **What somebody does** (`does.rs`) comes from the row of each tick, its events and what they did before. A small gap at every border keeps it from changing to and fro.
+2. **Which animation that is** (`files.rs`, `rig.rs`): their own one for it, or the next best one.
+3. **Where in it they are** (`playing.rs`): a walk and a run go on by the way of the body, and everything else by the time.
+4. **The pose** (`step.rs`, `head.rs`): what lies between the last two ticks at the moment that the picture shows. One animation goes over softly into the next, and the head turns to the look.
+
+- **The frame rate changes nothing.** A tick moves everything on, and a picture only looks at what is between two of them. Nothing here goes back to the simulation.
+- **A foot stays on its spot of the ground** at every speed. The simulation moves the body, so the way that the animation goes is taken out of the bone that walks away, evenly over one run. How that bone sways and how high it is stays as in the file.
+- **A walk that becomes a run goes on with the same foot.** Both step at the same moment while one goes over into the other, and their steps grow from those of the walk to those of the run.
+- **Nothing glides from where somebody was before.** Whoever comes into view, is put elsewhere or is there after a load is in the middle of what they do. Everybody who stands there breathes at another moment.
+- **Nothing jumps.** At most four animations go over into each other at once. When there are more changes than that, the next one waits.
+- **Somebody who goes on after a jump does not stop to land.** An edge that leaves a body without ground for a tenth of a second is no fall.
+- **The head** goes 40 degrees up and 50 down. It has made up half of the way to the look after a fourteenth of a second. It never turns to the side, because the body is always turned to where the person looks.
+
+**When the world rests**, in a conversation or a pause, the rows say that no body has a velocity, and rows that do not change do not come. So nobody walks on the spot, without a word to this crate:
+
+| Goes on | Stands still |
+| --- | --- |
+| Whoever stands breathes | The walk of whoever walked: they go over softly to standing and breathe |
+| Whoever lands comes to stand | Whoever is in the air hangs there, and goes on when the world does |
+| The head comes after the look | |
+
+### Which files
+
+`FilesOfPeople` has the files of everybody, and other ones for single people. **It is empty until somebody fills it**, and then everybody is a plain `Figure`. That will be whoever reads the records of a person. Nothing here knows how a file or a bone of the game is called.
+
+```rust
+let moves = MoveFiles {
+    skeleton: "meshes/made/skeleton.nif".into(),
+    animations: BTreeMap::from([(Does::Walks(Way::Ahead), "meshes/made/walk.kf".into())]),
+    head: "Made Head".into(), // the bone that turns to the look; empty for none
+};
+files.others = Some(Arc::new(PersonFiles { moves: Arc::new(moves), models }));
+```
+
+A movement whose animation is missing, damaged or made for other bones has the next best one, and at last rest:
+
+| Movement | Is tried in this order |
+| --- | --- |
+| A run | The run that way, then the walk that way, each also the opposite way and played backwards; for a side also the one ahead; standing |
+| A walk | The same with the walk first |
+| A jump | Being in the air, standing |
+| Being in the air | The jump, which stays at its end, standing |
+| A landing | Standing |
+
+The log names all of them in one line, once for each set of files. People with the same `MoveFiles` share one `Rig`, and its files are loaded once.
+
+### For whoever draws people
+
+- `Posed` is beside the `Transform` of a person and is right after the systems of `PosePlugin`, before the stage `Present`. `posed.files.models` are the files with the skin. `posed.rig.skeleton().places(&posed.pose)` gives the place of each bone in the space of the figure, and the `Transform` is the place of the figure.
+- Somebody without files has no `Posed`, and neither has one whose files are still being loaded. They have a `Figure`, which goes away as soon as there is a `Posed` with a model.
+- **Nobody works out the pose of somebody who is more than ten metres behind the camera.** They keep the last one. What they do goes on, so they are right in the frame in which they are seen again.
+- The player whose picture this is has neither.
+
+**What it costs:** for 40 people of 100 bones with 30 keys each, one frame takes 0.9 ms when everybody plays one animation, and 1.7 ms when everybody goes over from one to another. That is with the rows of a tick, the turn of the head and the places of all bones, on one thread of a Ryzen 7 5800X3D and in a release build. The test `the_poses_of_forty_people_fit_into_a_frame` measures it. Loading, and three or four animations at once, cost more and are not in it.
+
+### What nobody has measured
+
+All numbers of the movements are choices of this engine, at the top of the files in `src/pose/`. What is guessed about the original game or its files:
+
+| Claim | When it is wrong |
+| --- | --- |
+| The animations of a walk and of a run begin with the same foot, and one for the way back is like one for ahead that goes backwards. `[hypothesis]` | Whoever changes from one to the other crosses their feet for a fifth of a second |
+| A bone that the animation names as its root of accumulation carries the way of a walk. `[hypothesis]` | The walk goes by the time, and the feet slide |
+| An animation of a jump does not lift the body itself, or only a little. `[hypothesis]` | Whoever jumps goes up twice, once by the simulation and once by the file |
+
+### Limits of the poses
+
+- While one movement goes over into another, for a fifth of a second, a foot can slide a little.
+- An animation that goes less than 0.2 metres in one run counts as a walk on the spot. It goes by the time while the body goes, so its feet slide.
+- The bone above the one that walks away is taken to stand still. An animation that moves it as well lets the feet slide.
+- Whoever turns on the spot stands, and their feet turn with them.
+- There are four ways to go and none between them. Somebody who goes ahead and to the side has the walk ahead, and the feet slide sideways.
+- Whoever stands on something that carries them sideways walks on it: the row has one velocity, with everything that carries the body.
+- No upper body of its own: nobody holds, aims or sits. No feet that reach for a slope or a stair.
+- A `Rig` stays loaded when nobody needs it any more.
 
 ## The own eyes
 
@@ -112,7 +195,7 @@ Nothing draws a `Figure` yet: every mesh of a `SceneFrame` is a file. This is wh
 4. **This crate** keeps the two shapes of `FigureShapes` as `Arc`s, and writes `Shapes` from every `Figure` with the `FormId` of its `Person`: 0 is the body and 1 the head.
 5. **[nvengine-render-wgpu](../nvengine-render-wgpu)** makes one `Mesh` of triangles for each `Arc<Shape>`. The points, normals and numbers go in as they are: metres, Y up, -Z ahead, counterclockwise from outside. It gets one plain material, and each part its `Transform`.
 
-A skin takes the place of a figure without a change of `PersonMirror`: `FigurePlugin` then leaves out who has one.
+A skin takes the place of a figure: `FigurePlugin` leaves out who has a `Posed` with a model.
 
 ## Open
 
