@@ -50,10 +50,9 @@ fn how_many(min: usize, max: usize) -> String {
     }
 }
 
-/// Why nothing is installed yet: what the installer asks, and how to answer.
-fn open_questions(questions: &[Question]) -> JobError {
-    let mut lines =
-        vec!["the installer of this Mod asks something first, and nothing was changed:".to_owned()];
+/// What an installer asks: a line for each question, with its options.
+pub(crate) fn asked(questions: &[Question]) -> Vec<String> {
+    let mut lines = Vec::new();
     for question in questions {
         let options = question
             .options
@@ -67,6 +66,14 @@ fn open_questions(questions: &[Question]) -> JobError {
             how_many(question.min, question.max)
         ));
     }
+    lines
+}
+
+/// Why nothing is installed yet: what the installer asks, and how to answer.
+fn open_questions(questions: &[Question]) -> JobError {
+    let mut lines =
+        vec!["the installer of this Mod asks something first, and nothing was changed:".to_owned()];
+    lines.extend(asked(questions));
     lines.push(
         "answer with --choose \"Step/Group=Option\", once for each option you choose, or with --answers <file>. \
          `raul mods questions` shows one step at a time, with what each option is"

@@ -1,0 +1,7 @@
+---
+source: crates/nvdev-lab/src/jobs.rs
+---
+pass: fixtures/made-up.esp
+run: 20261213-00000-00
+42 bytes, 0 records, master file: no
+masters: none

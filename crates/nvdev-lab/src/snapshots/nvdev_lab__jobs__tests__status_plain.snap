@@ -1,6 +1,5 @@
 ---
-source: crates/nvdev-lab-cli/src/lib.rs
-expression: "output(&lab, &[\"lab\", \"status\"])"
+source: crates/nvdev-lab/src/jobs.rs
 ---
 lab 0.0.0
 engine protocol: 2

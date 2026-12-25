@@ -24,8 +24,6 @@ status = "implemented"
 id = "delete_to_trash"
 title = "Delete a Profile into a trash that rollback can undo"
 status = "implemented"
-reach = "old programs"
-notes = "`raul` deletes into the trash and has no rollback yet."
 
 [[item]]
 id = "select"
@@ -52,4 +50,3 @@ status = "implemented"
 id = "target_switch"
 title = "Choose the original game or nv-rs for an Instance"
 status = "implemented"
-reach = "old programs"

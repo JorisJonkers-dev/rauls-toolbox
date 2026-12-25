@@ -26,8 +26,6 @@ status = "implemented"
 id = "remove"
 title = "Remove a mod; rollback brings it back"
 status = "implemented"
-reach = "old programs"
-notes = "`raul` removes a mod and has no rollback yet."
 
 [[item]]
 id = "remove_dependants"
@@ -76,15 +74,11 @@ notes = "A separator closes its group: the entries above it, back to the previou
 id = "separator_move"
 title = "Move a separator with its whole group, as one undoable step that writes nothing when it is already there"
 status = "implemented"
-reach = "old programs"
-notes = "`raul` moves the group in one step and cannot undo it yet."
 
 [[item]]
 id = "separator_move_all_profiles"
 title = "Move, rename or remove a separator in every profile that has it, as one undoable step"
 status = "implemented"
-reach = "old programs"
-notes = "`raul` does it in one step and cannot undo it yet."
 
 [[item]]
 id = "move_mod_between_groups"
@@ -100,15 +94,14 @@ status = "implemented"
 id = "adopt"
 title = "Add an installed mod to a Profile's list, in one step that you can undo"
 status = "implemented"
-reach = "old programs"
-notes = "List an installed Mod in a profile, disabled unless asked, as one undoable step. `raul mods adopt` adds the mod and cannot undo it yet."
+notes = "List an installed Mod in a profile, disabled unless asked, as one undoable step."
 
 [[item]]
 id = "categories"
 title = "Set, list and filter by categories"
 status = "implemented"
 reach = "old programs"
-notes = "`raul mods list --category` filters by them and `--json` lists them; nothing sets them."
+notes = "`raul mods category set` sets them and `raul mods list --category` filters by them; the list shows them only with `--json`."
 
 [[item]]
 id = "disable_deactivates_plugins"

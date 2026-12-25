@@ -37,6 +37,7 @@ id = "missing_dlc"
 title = "See which DLC a copy lacks"
 status = "implemented"
 reach = "old programs"
+notes = "`raul game find` does not say it."
 
 [[item]]
 id = "reported_once"
@@ -65,3 +66,4 @@ id = "proton_prefix_read"
 title = "Read a Proton prefix to find the game's files, and nothing else"
 status = "implemented"
 reach = "old programs"
+notes = "`raul game find` looks in the folders of the stores, and in no prefix."

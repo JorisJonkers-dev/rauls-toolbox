@@ -93,8 +93,7 @@ evidence = ["crates/lodwright-api/src/generate.rs"]
 id = "warnings_capped"
 title = "See the first twenty warnings and how many more there are"
 status = "implemented"
-reach = "old programs"
-notes = "The result's own warning list holds at most twenty lines and the last line counts the rest. `raul lod generate` shows these warnings for files and not yet for a Profile."
+notes = "The result's own warning list holds at most twenty lines and the last line counts the rest."
 evidence = ["crates/lodwright-api/src/generate.rs"]
 
 [[item]]
@@ -110,5 +109,5 @@ id = "step_profile"
 title = "See how long each step took and what it wrote"
 status = "implemented"
 reach = "old programs"
-notes = "The result profiles every step with its time and the files it wrote."
+notes = "The result profiles every step with its time and the files it wrote. `raul lod generate` does not show it."
 evidence = ["crates/lodwright-api/src/profile.rs"]

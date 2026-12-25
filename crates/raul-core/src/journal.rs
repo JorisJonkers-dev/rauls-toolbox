@@ -17,8 +17,8 @@
 //! A step that finished is written after it ended, so a crash in between repeats that step on a resume. A write
 //! that fails stops the run through the caller's cancel token, which stays cancelled.
 //!
-//! The journal has one writer at a time, the setup job, as the configuration file has. The Toolbox has no
-//! Instance lock yet, so the journal does not claim one.
+//! The journal has one writer at a time, the setup job. It takes no lock itself: the caller holds the one of the
+//! Instance. Beside it, [`run`] keeps the record of what the setup has made ([`crate::setup::made`]).
 
 use nvbase_jobs::ProgressSink;
 use std::fmt;
@@ -27,6 +27,7 @@ use std::path::{Path, PathBuf};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::setup::made::Keeper;
 use crate::setup::{
     self, CancelToken, Event, Outcome, Planned, Progress, Request, SkipReason, Step,
 };
@@ -237,22 +238,62 @@ impl Journal {
         }
     }
 
+    /// The journal that [`Journal::open`] would open, and nothing is written: a file of an older version is migrated in
+    /// memory only, and so is an unfinished `nvmod setup` taken over. `None` when the Instance has neither.
+    ///
+    /// # Errors
+    /// As [`Journal::open`], without the writes.
+    pub fn look(instance: &Path) -> Result<Option<Self>, Error> {
+        let file = Self::file(instance);
+        match std::fs::read_to_string(&file) {
+            Ok(text) => parse(&file, &text).map(|(doc, _)| {
+                Some(Self {
+                    instance: instance.to_path_buf(),
+                    doc,
+                    on_disk: true,
+                })
+            }),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                Ok(Self::of_nvmod(instance)?.map(|(journal, _)| journal))
+            }
+            Err(e) => Err(Error::new(
+                ErrorKind::Unreadable,
+                format!("{}: {e}", file.display()),
+            )),
+        }
+    }
+
     fn take_over(instance: &Path) -> Result<Self, Error> {
-        let fresh = Self {
-            instance: instance.to_path_buf(),
-            doc: Self::blank(),
-            on_disk: false,
+        let Some((mut journal, text)) = Self::of_nvmod(instance)? else {
+            return Ok(Self {
+                instance: instance.to_path_buf(),
+                doc: Self::blank(),
+                on_disk: false,
+            });
         };
+        // The journal first: a crash between the two writes leaves a journal and no copy, never the reverse (a copy
+        // with no journal would stop the takeover for good).
+        journal.save()?;
         let copy = instance.join(FOLDER).join(NVMOD_COPY);
-        if copy.exists() {
-            return Ok(fresh);
+        if let Err(e) = write_atomic(&copy, text.as_bytes()) {
+            let _ = std::fs::remove_file(Self::file(instance));
+            return Err(e);
+        }
+        Ok(journal)
+    }
+
+    /// The journal that an unfinished `nvmod setup` in `instance` becomes, and the text of its state. `None` when there
+    /// is none, or it was taken over before.
+    fn of_nvmod(instance: &Path) -> Result<Option<(Self, String)>, Error> {
+        if instance.join(FOLDER).join(NVMOD_COPY).exists() {
+            return Ok(None);
         }
         let state = NVMOD_STATE
             .iter()
             .fold(instance.to_path_buf(), |p, s| p.join(s));
         let text = match std::fs::read_to_string(&state) {
             Ok(t) => t,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(fresh),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
             Err(e) => {
                 return Err(Error::new(
                     ErrorKind::TakeoverRefused,
@@ -261,24 +302,24 @@ impl Journal {
             }
         };
         let Some(old) = nvmod_state(&state, &text)? else {
-            return Ok(fresh);
+            return Ok(None);
         };
-        let mut journal = fresh;
-        journal.doc.taken_over = Some(TakenOver {
-            from: NVMOD_SOURCE.to_owned(),
-            version: old.version,
-        });
-        journal.doc.plan = old.plan;
-        journal.doc.finished = old.finished;
-        journal.doc.request = old.request;
-        // The journal first: a crash between the two writes leaves a journal and no copy, never the reverse (a copy
-        // with no journal would stop the takeover for good).
-        journal.save()?;
-        if let Err(e) = write_atomic(&copy, text.as_bytes()) {
-            let _ = std::fs::remove_file(Self::file(instance));
-            return Err(e);
-        }
-        Ok(journal)
+        let doc = JournalDoc {
+            taken_over: Some(TakenOver {
+                from: NVMOD_SOURCE.to_owned(),
+                version: old.version,
+            }),
+            plan: old.plan,
+            finished: old.finished,
+            request: old.request,
+            ..Self::blank()
+        };
+        let journal = Self {
+            instance: instance.to_path_buf(),
+            doc,
+            on_disk: false,
+        };
+        Ok(Some((journal, text)))
     }
 
     /// The document as it is now.
@@ -676,6 +717,7 @@ impl std::error::Error for RunError {}
 /// Records each finished step in the journal; a write that fails stops the run before the next step.
 struct Recording<'a> {
     journal: &'a mut Journal,
+    made: Keeper,
     inner: &'a mut dyn Progress,
     cancel: CancelToken,
     failed: Option<Error>,
@@ -696,6 +738,8 @@ impl ProgressSink<Event> for Recording<'_> {
                 if let Err(e) = self.journal.record_finished(step) {
                     self.failed = Some(e);
                     self.cancel.cancel();
+                } else {
+                    self.made.note();
                 }
             }
             _ => {}
@@ -723,13 +767,19 @@ pub fn run(
         done: journal.resume(request),
         ..request.clone()
     };
+    let made = Keeper::begin(&request.instance, journal.on_disk);
     let mut recording = Recording {
         journal: &mut journal,
+        made,
         inner: progress,
         cancel: cancel.clone(),
         failed: None,
     };
     let result = setup::run(&resumed, &mut recording, cancel);
+    // A step that stopped halfway leaves files too, such as the half of a long install that a resume goes on with.
+    if recording.journal.on_disk {
+        recording.made.note();
+    }
     if let Some(e) = recording.failed.take() {
         return Err(RunError::Journal(e));
     }

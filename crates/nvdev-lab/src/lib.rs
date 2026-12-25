@@ -4,8 +4,9 @@
 //!
 //! The lab runs tests and checks for developers and their agents and keeps what it finds in a
 //! store outside the repository. This crate is the whole logic: typed requests and results,
-//! the run store, the path sandbox, redaction and the output policy. The `lab` command line
-//! and the MCP server call [`Lab::handle`] and add nothing of their own.
+//! the run store, the path sandbox, redaction and the output policy. [`jobs`] makes each request a
+//! job of Raul's registry. A build of `raul` with the feature `lab` has them as commands
+//! (`cargo xtask lab …`) and as tools (`raul mcp --tools lab`).
 //!
 //! Two rules shape every type here:
 //!
@@ -16,6 +17,7 @@
 #![forbid(unsafe_code)]
 
 pub mod driver;
+pub mod jobs;
 mod lab;
 pub mod policy;
 pub mod redact;

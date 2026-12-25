@@ -210,32 +210,36 @@ where
     }
 }
 
-/// Runs a command line of the real program against the registry of this build, built for `env`. A stop of the whole
-/// process ([`nvbase_jobs::cancel::request`]) stops the command. Returns the process exit code.
-pub fn run_with<I, T>(args: I, env: &raul_jobs::Env) -> u8
+/// Runs a command line of the real program against `registry`, which the program built. A stop of the whole process
+/// ([`nvbase_jobs::cancel::request`]) stops the command. Returns the process exit code.
+pub fn run_on<I, T>(args: I, registry: &Registry) -> u8
 where
     I: IntoIterator<Item = T>,
     T: Into<OsString> + Clone,
 {
-    let registry = match raul_jobs::registry(env) {
-        Ok(registry) => registry,
-        Err(error) => {
-            let _ = writeln!(std::io::stderr(), "raul: {error}");
-            return ExitCode::Failed.code();
-        }
-    };
     let (mut out, mut err) = (std::io::stdout(), std::io::stderr());
-    run_to(args, &registry, Console::of_process(&mut out, &mut err))
+    run_to(args, registry, Console::of_process(&mut out, &mut err))
 }
 
-/// Runs a command line of the real program: the environment of this machine (its settings and its usual places for
-/// the game) is read once, here. Returns the process exit code.
+/// Says why the registry of the program cannot be built, and returns the process exit code. A test of `raul-jobs`
+/// shows that it can.
+#[must_use]
+pub fn no_registry(error: &raul_jobs::BuildError) -> u8 {
+    put(&mut std::io::stderr(), &format!("raul: {error}\n"));
+    ExitCode::Failed.code()
+}
+
+/// Runs a command line against the jobs of the player's build: the environment of this machine (its settings and its
+/// usual places for the game) is read once, here. Returns the process exit code.
 pub fn run<I, T>(args: I) -> u8
 where
     I: IntoIterator<Item = T>,
     T: Into<OsString> + Clone,
 {
-    run_with(args, &raul_jobs::load_env())
+    match raul_jobs::registry(&raul_jobs::load_env()) {
+        Ok(registry) => run_on(args, &registry),
+        Err(error) => no_registry(&error),
+    }
 }
 
 #[cfg(test)]
@@ -243,6 +247,7 @@ mod tests {
     use nvbase_jobs::{Part, ProgressSink};
     use proptest::prelude::*;
     use raul_job::{Entry, JobSpec, Verdict, cli_arguments};
+    use raul_testkit::{covers, ids};
     use serde_json::json;
 
     use super::*;
@@ -684,6 +689,10 @@ mod tests {
 
     #[test]
     fn schema_prints_every_job_and_the_run_events_or_one_job() {
+        covers(&[
+            ids::cli::schema::EVERY_COMMAND,
+            ids::cli::schema::ONE_COMMAND,
+        ]);
         let registry = real();
         let (code, out, err) = go(&["schema"], &registry);
         assert_eq!((code, err.as_str()), (0, ""));

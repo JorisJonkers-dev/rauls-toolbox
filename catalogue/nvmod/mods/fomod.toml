@@ -4,7 +4,6 @@
 id = "mods.fomod"
 title = "FOMOD installers"
 origin = "ours"
-reach = "old programs"
 
 [[item]]
 id = "inferred_choices"
@@ -31,7 +30,8 @@ status = "implemented"
 id = "terminal_session"
 title = "Answer the questions in the terminal, and keep the answers"
 status = "implemented"
-notes = "A terminal session asks the questions and saves the answers."
+reach = "old programs"
+notes = "A terminal session asks the questions and saves the answers. `raul mods questions` shows the questions, and `raul mods install --answers` takes a file with the answers; nothing asks them one by one."
 
 [[item]]
 id = "reinstall_reconfigure"

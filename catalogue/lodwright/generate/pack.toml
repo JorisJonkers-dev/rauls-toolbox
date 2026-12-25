@@ -66,8 +66,7 @@ evidence = ["crates/lodwright-api/src/pack.rs"]
 id = "packed_output_verifies"
 title = "Check a packed output for damage"
 status = "implemented"
-reach = "old programs"
-notes = "An archive extracted again is the same files and verifies clean; damage made before packing is found. `raul lod verify` does not look into an archive."
+notes = "An archive extracted again is the same files and verifies clean; damage made before packing is found. `raul lod verify` reads the archives in the folder too."
 evidence = ["crates/nvdata-bsa/src/lod_extract.rs"]
 
 [[item]]

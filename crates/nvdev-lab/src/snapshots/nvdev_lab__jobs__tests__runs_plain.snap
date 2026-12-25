@@ -1,6 +1,5 @@
 ---
-source: crates/nvdev-lab-cli/src/lib.rs
-expression: "output(&lab, &[\"lab\", \"runs\", \"list\"])"
+source: crates/nvdev-lab/src/jobs.rs
 ---
 20261213-00000-00  pass         fixture_generate
 20261213-00000-01  unavailable  engine_check

@@ -9,8 +9,7 @@ origin = "ours"
 id = "create"
 title = "Create an Instance with its folders and settings, from the window or the command line"
 status = "implemented"
-reach = "old programs"
-notes = "`raul instance init` makes the folder; its name must be in the settings already."
+notes = "`raul config set storage.root` says where, and `raul instance init` or `raul setup` makes it."
 
 [[item]]
 id = "base_refused"
@@ -21,8 +20,7 @@ status = "implemented"
 id = "default_profile"
 title = "Get a default Profile when the Instance has none"
 status = "implemented"
-reach = "old programs"
-notes = "`raul profile create` makes it only when you ask."
+notes = "`raul setup` makes it. After `raul instance init`, `raul profile create` does."
 
 [[item]]
 id = "read_only"

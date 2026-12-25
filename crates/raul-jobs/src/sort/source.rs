@@ -28,7 +28,7 @@ pub(crate) struct Source {
 }
 
 /// The failure that `error` is, with the same words.
-pub(super) fn fail(error: &PinnedError) -> Failure {
+pub(crate) fn fail(error: &PinnedError) -> Failure {
     let text = error.to_string();
     match error {
         PinnedError::Refused(_) => Failure::refused(text),

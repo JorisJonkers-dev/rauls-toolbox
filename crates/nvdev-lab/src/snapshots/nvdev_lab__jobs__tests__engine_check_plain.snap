@@ -1,6 +1,5 @@
 ---
-source: crates/nvdev-lab-cli/src/lib.rs
-expression: "output(&lab, &[\"lab\", \"engine\", \"check\"])"
+source: crates/nvdev-lab/src/jobs.rs
 ---
 unavailable
 run: 20261213-00000-01

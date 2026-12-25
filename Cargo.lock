@@ -2032,41 +2032,18 @@ dependencies = [
 name = "nvdev-lab"
 version = "0.0.0"
 dependencies = [
+ "insta",
+ "nvbase-jobs",
  "nvbase-paths",
  "nvbase-process",
  "nvdata-esm",
  "nvdata-testkit",
  "nvplay-contract",
+ "raul-job",
  "schemars",
  "serde",
  "serde_json",
  "tempfile",
- "workspace-hack",
-]
-
-[[package]]
-name = "nvdev-lab-cli"
-version = "0.0.0"
-dependencies = [
- "anyhow",
- "clap",
- "insta",
- "nvdev-lab",
- "serde_json",
- "tempfile",
- "workspace-hack",
-]
-
-[[package]]
-name = "nvdev-mcp"
-version = "0.0.0"
-dependencies = [
- "anyhow",
- "clap",
- "nvdev-lab",
- "rmcp",
- "tempfile",
- "tokio",
  "workspace-hack",
 ]
 
@@ -3082,6 +3059,7 @@ dependencies = [
  "ctrlc",
  "nvbase-fetch-curl",
  "nvbase-jobs",
+ "nvdev-lab",
  "nvdiag-log",
  "nvmod-instance",
  "nvmod-journal",
@@ -3094,6 +3072,7 @@ dependencies = [
  "raul-engine-nvengine",
  "raul-job",
  "raul-jobs",
+ "raul-mcp",
  "raul-runner",
  "serde_json",
  "tempfile",
@@ -3125,6 +3104,7 @@ dependencies = [
  "raul-job",
  "raul-jobs",
  "raul-mcp",
+ "raul-testkit",
  "schemars",
  "serde",
  "serde_json",
@@ -3337,6 +3317,7 @@ dependencies = [
  "nvplay-testkit",
  "raul-job",
  "raul-jobs",
+ "raul-testkit",
  "rmcp",
  "schemars",
  "serde",

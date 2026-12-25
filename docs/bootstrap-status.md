@@ -52,7 +52,7 @@ Work done ahead of its phase, on the owner's request, all fresh code on syntheti
 | Testing guide and gates | done | `docs/testing.md`; `cargo xtask lint` refuses a crate without a test, a parser without a fuzz folder, and a game-data test outside `tests/game_data*.rs` (ADR 0026) |
 | Research method | done | `docs/research-method.md`, spec, observation and analysis-request templates (ADR 0027, 0040). `cargo xtask specs check` enforces the tags, sources, oracle class, the register and the no-code rule; `cargo xtask lint` runs it and also refuses a self-hosted runner in a pull request workflow (ADR 0041). Specs exist for the file formats, scripts, extenders and more (`specs/`); some observations are done, and those that need the running game are open. |
 | Contract and data crates | done | `nvplay-contract` (plan, events, describe, SHA-256 digest, schema 2), `nvplay-install`, `nvdata-loadorder`, `nvdata-vfs`, testkits |
-| Development lab | done in part | `nvdev-lab`, `lab` CLI, `nvdev-mcp` with four safe tools, `nvdev-systest`. `ProgramDriver` is unproven against a real engine binary. |
+| Development lab | done in part | `nvdev-lab`, with four safe requests as `cargo xtask lab` and `raul mcp --tools lab`; `nvdev-systest`. `ProgramDriver` is unproven against a real engine binary. |
 | Extension seams | done in part | `nvdata-script` catalogue with a required `source` per row, `nvsim-script` host trait and function table, `nvengine-extenders`, `nvengine-codemod` with a `ModRuntime` trait and a fake runtime, `nvengine-modsdk` with a WIT file; `docs/extension-points.md` and three skills. Every row and body is a synthetic example. Wasmtime and Luau are not added yet: their own `deps` change. |
 
 ## Checks that wait for GitHub

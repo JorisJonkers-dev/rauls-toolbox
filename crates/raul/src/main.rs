@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! The `raul` program. All behaviour lives in the library crates; this wires them: the run log, the signals that stop
-//! a command, and what the jobs need of the machine.
+//! a command, what the jobs need of the machine and, in a build with the feature `lab`, the jobs of the development lab.
 
 #![forbid(unsafe_code)]
 
+#[cfg(any(test, feature = "lab"))]
+mod lab;
 mod log;
 mod seams;
 mod stop;
@@ -47,9 +49,12 @@ fn told(settled: Result<Startup, swap::Error>) -> Option<String> {
 fn run(args: &[OsString]) -> u8 {
     let update = settled(args);
     let env = seams::fill(raul_jobs::load_env());
-    let Ok(registry) = raul_jobs::registry(&env) else {
-        // `raul-cli` builds it again and says what is wrong.
-        return raul_cli::run_with(args, &env);
+    let registry = raul_jobs::registry(&env);
+    #[cfg(feature = "lab")]
+    let registry = registry.and_then(|player| lab::add(&player, args));
+    let registry = match registry {
+        Ok(registry) => registry,
+        Err(error) => return raul_cli::no_registry(&error),
     };
     let session = log::start(args, &registry, &env);
     if let Some(update) = update {
@@ -58,7 +63,7 @@ fn run(args: &[OsString]) -> u8 {
     if let Err(error) = stop::install() {
         tracing::warn!("Ctrl-C ends the program without a safe point: {error}");
     }
-    let code = raul_cli::run_with(args, &env);
+    let code = raul_cli::run_on(args, &registry);
     session.finish(code);
     code
 }

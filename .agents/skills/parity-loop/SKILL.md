@@ -17,9 +17,9 @@ Role: observer.
 
 ## Steps
 
-1. Ask for the work list: `lab parity next`.
-2. Replay a scenario: `lab parity replay <scenario>`, then `lab job wait <job_id>`.
-3. Diff: `lab parity diff <run_id>`. It returns scores, the engine's value and the delta. Holdout details are hidden.
+1. Ask for the work list: `cargo xtask lab parity next`.
+2. Replay a scenario: `cargo xtask lab parity replay <scenario>`, then `cargo xtask lab job wait <job_id>`.
+3. Diff: `cargo xtask lab parity diff <run_id>`. It returns scores, the engine's value and the delta. Holdout details are hidden.
 4. For each difference above tolerance, search for an existing issue with `gh issue list --search <scenario>`.
 5. File a new Bug only when none exists. Give the scenario id, the step, the score and the delta. Attach nothing.
 6. Do not change goldens, tolerances, comparators or baselines. If one looks wrong, set `needs-owner`.
@@ -37,4 +37,4 @@ Role: observer.
 
 ## Not available yet
 
-- Not available yet: `lab parity` arrives in phase 10.
+- Not available yet: `cargo xtask lab parity` arrives in phase 10.

@@ -285,6 +285,17 @@ fn create_request(instance: &KnownInstance, request: &InitRequest) -> CreateRequ
     }
 }
 
+/// What `instance init` would do.
+pub(crate) fn init_line(instance: &KnownInstance, found: &nvmod_api::init::PlanOutput) -> String {
+    format!(
+        "make the Instance `{}` in {} for the {} copy of the game in {}",
+        instance.name,
+        found.instance.display(),
+        found.storefront,
+        found.base.display()
+    )
+}
+
 fn made_text(made: &InstanceMade) -> String {
     format!(
         "made the Instance `{}` in {} for the {} copy of the game in {}\nnext: `raul profile create`",
@@ -324,13 +335,7 @@ fn init(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
                     nvmod_api::init::plan(&create_request(instance, request), progress, cancel)
                 },
                 |found| Planned {
-                    changes: vec![format!(
-                        "make the Instance `{}` in {} for the {} copy of the game in {}",
-                        instance.name,
-                        found.instance.display(),
-                        found.storefront,
-                        found.base.display()
-                    )],
+                    changes: vec![init_line(instance, &found)],
                     data: json(&found),
                 },
             )
@@ -409,7 +414,7 @@ fn imported_text(done: &Mo2Imported) -> String {
 const CONTRADICTIONS: usize = 8;
 
 /// Why nothing is imported: `found` is where the files of the Profile contradict each other.
-fn contradicts(found: &[nvmod_api::import_mo2::Finding]) -> JobError {
+pub(crate) fn contradicts(found: &[nvmod_api::import_mo2::Finding]) -> JobError {
     let mut named: Vec<String> = found
         .iter()
         .take(CONTRADICTIONS)
@@ -430,7 +435,7 @@ fn contradicts(found: &[nvmod_api::import_mo2::Finding]) -> JobError {
 }
 
 /// What the import would do, one line each.
-fn import_lines(
+pub(crate) fn import_lines(
     instance: &KnownInstance,
     request: &ImportMo2Request,
     folders: &nvmod_api::init::PlanOutput,

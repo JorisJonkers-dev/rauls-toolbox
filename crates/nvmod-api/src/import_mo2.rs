@@ -109,7 +109,8 @@ fn import_error(e: ImportError) -> JobError {
     }
 }
 
-/// Import the MO2 profile of `request` into a new nvmod Instance.
+/// Import the MO2 profile of `request` into a new nvmod Instance. The first event with a count comes as soon as the
+/// Instance is there, and one more after each Mod folder.
 ///
 /// # Errors
 /// [`ErrorKind::Refused`] before anything was written; [`ErrorKind::Failed`] when a step failed and the new
@@ -123,11 +124,19 @@ pub fn import(
     if cancel.is_cancelled() {
         return Ok(Outcome::Cancelled);
     }
-    progress.report(&Event::step("import", "import_mo2.import.importing"));
+    let importing = Event::step("import", "import_mo2.import.importing");
+    progress.report(&importing);
     if cancel.is_cancelled() {
         return Ok(Outcome::Cancelled);
     }
-    match nvmod_mo2::import(&request.inner()) {
+    let mut count = |done: usize, total: usize| {
+        progress.report(&Event {
+            done: Some(done as u64),
+            total: Some(total as u64),
+            ..importing.clone()
+        });
+    };
+    match nvmod_mo2::import_with(&request.inner(), &mut count) {
         Ok(report) => Ok(Outcome::Done(ImportOutput::Imported(report))),
         Err(ImportError::Disagree(findings)) => {
             Ok(Outcome::Done(ImportOutput::Disagreements(findings)))

@@ -18,9 +18,9 @@ Role: observer.
 ## Steps
 
 1. Check that a scenario file exists under `registry/scenarios/<area>/`. If not, write one as data: one TOML file per scenario.
-2. Queue the capture: `lab parity record <scenario>`. The owner confirms each capture. With no person present the tool refuses.
-3. Wait for the job: `lab job wait <job_id>`.
-4. Read the summary: `lab logs summary <run_id>`. It gives counts and verdicts only.
+2. Queue the capture: `cargo xtask lab parity record <scenario>`. The owner confirms each capture. With no person present the tool refuses.
+3. Wait for the job: `cargo xtask lab job wait <job_id>`.
+4. Read the summary: `cargo xtask lab logs summary <run_id>`. It gives counts and verdicts only.
 5. Fill in the observation request: game store and version, extender and version, language, mods, the capture handle the lab printed, and the number of runs. Run a probe at least three times.
 6. Leave the recording where the lab put it. Do not copy, move, attach or upload it.
 
@@ -39,4 +39,4 @@ Role: observer.
 
 ## Not available yet
 
-- Not available yet: `lab` arrives in phase 9; `lab parity record` and the capture plugin arrive in phase 10.
+- Not available yet: jobs, logs and history of the lab arrive in phase 9; `cargo xtask lab parity record` and the capture plugin arrive in phase 10.

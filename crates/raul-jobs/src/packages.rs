@@ -12,7 +12,7 @@ use crate::env::Env;
 use crate::family::Family;
 
 mod downloads;
-mod install;
+pub(crate) mod install;
 mod overwrite;
 mod requests;
 #[cfg(test)]

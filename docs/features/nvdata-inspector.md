@@ -30,8 +30,10 @@ raul inspect nvse-usage --names ~/names.tsv            # which extender commands
 - `raul inspect nvse-usage` counts the commands of the script extenders in the compiled scripts of the active plugins, and
   says which plugins call them. It reads the plugins from the Staging tree, so `raul profile stage` comes first. The names
   of the commands come from a list that you give: on each line the opcode in hexadecimal digits, a tab and the name. With
-  a name, and with nv-rs in the Instance, it also says whether nv-rs has the command. It shows numbers and names
-  only, never the text of a script.
+  a name, and with nv-rs in the Instance, it also says whether nv-rs has the command. A plugin that is damaged, or that
+  ends before its own sizes say, is counted as far as it can be read. It is then named, with the reason and the byte in the
+  file, because its counts are too low; `--json` has these plugins in `plugins_read_in_part`. One that cannot be opened is
+  named too, with the reason. It shows numbers and names only, never the text of a script.
 
 The older commands do the same, and `lodwright` looks into meshes and textures:
 

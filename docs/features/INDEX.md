@@ -10,11 +10,11 @@ One line per page, sorted by title.
 - [Checking generated LOD](lod-inspection.md): check a generated LOD folder against the game's formats and inspect single files with `raul lod verify`, `probe`, `landmarks`, `bands` and `heightmap`.
 - [Contributor checks](contributor-checks.md): the `cargo xtask` commands that check a change to this repository before and in a pull request.
 - [Damaged files](damaged-files.md): what the readers of game files, plugins, saves, textures, meshes and lists do with a file that is damaged, cut off or made to do harm.
-- [Development lab](lab.md): a small command line (`lab`) and tool server that make synthetic plugins and check an engine, keeping results outside the repository.
+- [Development lab](lab.md): commands (`cargo xtask lab`) and tools for contributors that make synthetic plugins and check an engine, keeping results outside the repository.
 - [Editing the Plugin list by hand](plugin-order.md): list the Plugins of a Profile, turn them on and off, move one, or hold one at a place in the Load order.
-- [Engines, saved versions and stable points](engines-and-versions.md): save and restore versions of a Profile and mark a stable point (`raul profile versions`, `raul profile stable`); choose and update the engine program, update the LOOT rules, and keep Raul's add-ons (`raul-legacy engine`, `loot rules`, `addons`).
+- [Engines, saved versions and stable points](engines-and-versions.md): save and restore versions of a Profile and mark a stable point (`raul profile versions`, `raul profile stable`); get, change and remove versions of the engine nv-rs (`raul engine update`, `rollback`, `remove`, `channel`).
 - [Feature catalogues](feature-catalogues.md): list what each program must do, tag the tests that prove it, and count how far each product is.
-- [Finding the game and the Toolbox settings](game-discovery.md): find the game copies on this machine, check the free space, and keep the folders Raul needs (`raul game find`, `raul config`, `raul-legacy detect`, `raul-legacy space`).
+- [Finding the game and the Toolbox settings](game-discovery.md): find the game copies on this machine, check the free space, and keep the folders Raul needs (`raul game find`, `raul game space`, `raul config`, `raul-legacy detect`).
 - [Game display and options settings](game-settings.md): show and change a Profile's display settings and game options in the INI files the game reads (`raul settings display`, `raul settings game`).
 - [Generating LOD](lod-generation.md): build the distant view (terrain, water, objects, trees) for a Profile, or for plugins in a folder, with `raul lod`.
 - [Import from Mod Organizer 2](mo2-import.md): build a new Instance from one Mod Organizer 2 profile, and bring over its custom executables, without writing to the MO2 instance.
@@ -33,7 +33,7 @@ One line per page, sorted by title.
 - [Run logs](run-logs.md): show, filter and count what the programs wrote while they ran, with `raul logs`.
 - [Run the game or a tool](launch-and-run.md): start the game or a tool on a Profile with `raul play` and `raul run`, choose the engine of an Instance, and see how the program ended and which saves changed; `nvmod run` is the older command.
 - [Saves: list, back up, restore, transfer, check](saves.md): list the saves of a Profile, back them up with hashes, restore, copy them to another Profile, and check their Plugins.
-- [Setting up an Instance in one run](setup-pipeline.md): turn a base copy into a modded, checked Instance with `raul-legacy setup`, resumable after an interruption.
+- [Setting up an Instance in one run](setup-pipeline.md): make an Instance that is ready to play with `raul setup`, and go on after a stop or start again.
 - [Staging a profile](staging.md): build the merged `Data` folder of a Profile with `raul profile stage`.
 - [Synthetic worlds](synthetic-worlds.md): write a made-up game install, mod archives and an installer package to try the programs on by hand.
 - [The clickable design demo](front-end-demo.md): the Vue front end of Raul, built as a clickable demo with mock data: every page and dialog of the design is shown, and the sidebar, the dialogs and the gallery work, but the actions only partly do what the real app does.

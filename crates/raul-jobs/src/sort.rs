@@ -9,7 +9,7 @@ mod check;
 mod files;
 mod rules;
 mod says;
-mod source;
+pub(crate) mod source;
 #[cfg(test)]
 mod tests;
 

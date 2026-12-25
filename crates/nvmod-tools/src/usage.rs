@@ -8,11 +8,12 @@
 use crate::{Capabilities, CapabilitiesError};
 use nvbase_files::{CaseFold, OsFs, Want, find_ci};
 use nvbase_jobs::CancelToken;
-use nvdata_esm::scripts::{command_calls, compiled_scripts};
+use nvdata_esm::scripts::{Fault, ScanLimits, ScanReport, command_calls, visit_compiled_scripts};
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
 use std::io::Read as _;
 use std::path::Path;
 
@@ -99,13 +100,88 @@ pub struct CommandUse {
     pub plugins: BTreeSet<String>,
 }
 
+/// A place in a plugin that could not be read.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct Place {
+    /// The offset in the file, in bytes.
+    pub at: u64,
+    /// What is wrong there. It never repeats what the file says.
+    pub why: String,
+}
+
+impl From<Fault> for Place {
+    fn from(fault: Fault) -> Self {
+        Self {
+            at: fault.at as u64,
+            why: fault.kind.to_string(),
+        }
+    }
+}
+
+/// A plugin that was read only in part, so that it can call more than was counted.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct ReadInPart {
+    /// Its name.
+    pub plugin: String,
+    /// How many of its records could not be read. The reading went on after each.
+    pub records_not_read: u64,
+    /// The first of them.
+    pub first_not_read: Option<Place>,
+    /// Where the reading ended before the end of the file, or of the group of records around that place.
+    pub ended_early: Option<Place>,
+}
+
+impl ReadInPart {
+    fn of(plugin: &str, report: &ScanReport) -> Option<Self> {
+        (!report.is_whole()).then(|| Self {
+            plugin: plugin.to_owned(),
+            records_not_read: report.unread_records as u64,
+            first_not_read: report.first_unread.map(Place::from),
+            ended_early: report.ended_early.map(Place::from),
+        })
+    }
+}
+
+impl fmt::Display for ReadInPart {
+    /// `Made.esp: 2 records could not be read, the first at byte 80: <why>; the reading ended early at byte 912: <why>`
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.plugin)?;
+        let mut mark = ": ";
+        if let Some(Place { at, why }) = &self.first_not_read {
+            match self.records_not_read {
+                1 => write!(f, "{mark}a record could not be read, at byte {at}: {why}"),
+                count => write!(
+                    f,
+                    "{mark}{count} records could not be read, the first at byte {at}: {why}"
+                ),
+            }?;
+            mark = "; ";
+        }
+        if let Some(Place { at, why }) = &self.ended_early {
+            write!(f, "{mark}the reading ended early, at byte {at}: {why}")?;
+        }
+        Ok(())
+    }
+}
+
+/// A plugin that could not be read at all.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct NotRead {
+    /// Its name.
+    pub plugin: String,
+    /// Why not.
+    pub why: String,
+}
+
 /// The commands of the extenders that some plugins call.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct ExtenderUsage {
-    /// How many plugins were read.
+    /// How many plugins were read, those that were read in part among them.
     pub plugins_read: u64,
-    /// The plugins that could not be read.
-    pub plugins_not_read: Vec<String>,
+    /// The plugins that were read in part. The counts are too low by what is in the rest of them.
+    pub plugins_read_in_part: Vec<ReadInPart>,
+    /// The plugins that could not be read at all.
+    pub plugins_not_read: Vec<NotRead>,
     /// How many compiled scripts they have.
     pub scripts: u64,
     /// What came of the file of the installed nv-rs: `used`, `missing` or `invalid`.
@@ -139,38 +215,50 @@ fn built(path: &Path) -> (&'static str, Built) {
     ("used", built)
 }
 
-fn read_plugin(data: &Path, name: &str) -> Option<Vec<u8>> {
-    let file = find_ci(&OsFs, data, name, Want::File, CaseFold::Ascii)?;
+/// The bytes of the plugin `name`, or why there are none.
+fn read_plugin(data: &Path, name: &str) -> Result<Vec<u8>, String> {
+    let file = find_ci(&OsFs, data, name, Want::File, CaseFold::Ascii);
+    let file = file.ok_or("it is not in the Staging tree")?;
     let mut bytes = Vec::new();
-    let file = std::fs::File::open(file).ok()?;
-    let read = file.take(MAX_PLUGIN_BYTES).read_to_end(&mut bytes);
-    read.ok().map(|_| bytes)
+    std::fs::File::open(file)
+        .and_then(|file| file.take(MAX_PLUGIN_BYTES + 1).read_to_end(&mut bytes))
+        .map_err(|e| format!("it cannot be opened or read: {}", e.kind()))?;
+    if bytes.len() as u64 > MAX_PLUGIN_BYTES {
+        return Err(format!("it is larger than {MAX_PLUGIN_BYTES} bytes"));
+    }
+    Ok(bytes)
 }
 
 /// The commands of the extenders that the scripts of the plugins of `request` call. Reads only. None when `cancel` is
-/// cancelled, which is looked at before each plugin.
+/// cancelled, which is looked at before each plugin. One plugin and one of its scripts are in memory at a time.
 #[must_use]
 pub fn extender_usage(request: &UsageRequest, cancel: &CancelToken) -> Option<ExtenderUsage> {
     let mut calls: BTreeMap<u16, (u64, BTreeSet<String>)> = BTreeMap::new();
     let mut plugins_not_read = Vec::new();
+    let mut plugins_read_in_part = Vec::new();
     let mut scripts = 0;
     for plugin in request.plugins {
         if cancel.is_cancelled() {
             return None;
         }
-        let Some(bytes) = read_plugin(request.data, plugin) else {
-            plugins_not_read.push(plugin.clone());
-            continue;
+        let bytes = match read_plugin(request.data, plugin) {
+            Ok(bytes) => bytes,
+            Err(why) => {
+                let plugin = plugin.clone();
+                plugins_not_read.push(NotRead { plugin, why });
+                continue;
+            }
         };
-        for script in compiled_scripts(&bytes) {
-            scripts += 1;
+        let report = visit_compiled_scripts(&bytes, &ScanLimits::DEFAULT, |script| {
             let of_an_extender = |opcode: &u16| extender_of(*opcode).is_some();
-            for opcode in command_calls(&script).into_iter().filter(of_an_extender) {
+            for opcode in command_calls(script).into_iter().filter(of_an_extender) {
                 let (count, callers) = calls.entry(opcode).or_default();
                 *count += 1;
                 callers.insert(plugin.clone());
             }
-        }
+        });
+        scripts += report.scripts as u64;
+        plugins_read_in_part.extend(ReadInPart::of(plugin, &report));
     }
     let (capabilities, built) = built(request.capabilities);
     let mut commands: Vec<CommandUse> = calls
@@ -200,6 +288,7 @@ pub fn extender_usage(request: &UsageRequest, cancel: &CancelToken) -> Option<Ex
     commands.sort_by(|a, b| b.calls.cmp(&a.calls).then_with(|| a.opcode.cmp(&b.opcode)));
     Some(ExtenderUsage {
         plugins_read: (request.plugins.len() - plugins_not_read.len()) as u64,
+        plugins_read_in_part,
         plugins_not_read,
         scripts,
         capabilities,
@@ -247,7 +336,10 @@ mod tests {
     fn calls_are_counted_for_each_command_of_an_extender_and_nothing_else_is_told() {
         let usage = usage(&folder(), "");
         assert_eq!((usage.plugins_read, usage.scripts), (2, 2));
-        assert_eq!(usage.plugins_not_read, ["Gone.esp"]);
+        let why = "it is not in the Staging tree".to_owned();
+        let plugin = "Gone.esp".to_owned();
+        assert_eq!(usage.plugins_not_read, [NotRead { plugin, why }]);
+        assert_eq!(usage.plugins_read_in_part, []);
         assert_eq!(usage.capabilities, "missing");
         let rows: Vec<_> = usage
             .commands
@@ -295,6 +387,56 @@ mod tests {
         std::fs::write(&file, "{}").unwrap();
         assert_eq!(usage(&dir, names).capabilities, "invalid");
         assert!(CommandNames::load(&dir.path().join("none")).is_err());
+    }
+
+    #[test]
+    fn a_plugin_that_ends_early_is_named_with_the_reason_and_the_place() {
+        let dir = folder();
+        let script = || ScdaBuilder::new().call(0x1401).build();
+        let plugin = PluginBuilder::new()
+            .script(script(), MARKER)
+            .script(script(), MARKER)
+            .build();
+        let whole = plugin.len();
+        write_file(dir.path(), "One.esp", &plugin[..whole - 1]);
+        let usage = usage(&dir, "");
+        // The group with the scripts says that it is larger than the file, so none of it is read.
+        assert_eq!((usage.plugins_read, usage.scripts), (2, 1));
+        let [part] = usage.plugins_read_in_part.as_slice() else {
+            panic!("{:?}", usage.plugins_read_in_part);
+        };
+        assert_eq!(part.plugin, "One.esp");
+        let end = part.ended_early.as_ref().unwrap();
+        assert!(end.at > 0 && end.at < whole as u64);
+        let text = part.to_string();
+        let expected = format!("One.esp: the reading ended early, at byte {}: ", end.at);
+        assert!(text.starts_with(&expected), "{text}");
+        assert!(!serde_json::to_string(&usage).unwrap().contains(MARKER));
+    }
+
+    #[test]
+    fn records_that_could_not_be_read_are_counted_with_the_first_place() {
+        let place = |at| Place {
+            at,
+            why: "made up".to_owned(),
+        };
+        let mut part = ReadInPart {
+            plugin: "Made.esp".to_owned(),
+            records_not_read: 1,
+            first_not_read: Some(place(80)),
+            ended_early: None,
+        };
+        assert_eq!(
+            part.to_string(),
+            "Made.esp: a record could not be read, at byte 80: made up"
+        );
+        part.records_not_read = 3;
+        part.ended_early = Some(place(912));
+        assert_eq!(
+            part.to_string(),
+            "Made.esp: 3 records could not be read, the first at byte 80: made up; the reading ended early, at byte \
+             912: made up"
+        );
     }
 
     #[test]

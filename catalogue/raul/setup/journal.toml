@@ -4,7 +4,6 @@
 id = "setup.journal"
 title = "The setup journal"
 origin = "ours"
-reach = "old programs"
 
 [[item]]
 id = "written_each_step"

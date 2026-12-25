@@ -16,6 +16,7 @@ use raul_job::{
 };
 use raul_jobs::Env;
 use raul_mcp::ServeError;
+use raul_testkit::{covers, ids};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -131,6 +132,7 @@ fn waiting_job(saw_cancel: Arc<AtomicBool>) -> Arc<dyn Job> {
 
 #[tokio::test]
 async fn the_server_lists_the_player_tool_and_runs_it_with_progress() {
+    covers(&[ids::cli::assistant::TOOLS, ids::cli::assistant::PROGRESS]);
     let temp = tempfile::tempdir().unwrap();
     let game = nvplay_testkit::InstallTree::new(temp.path().join("game")).write();
     let env = Env {
@@ -191,6 +193,7 @@ async fn the_server_lists_the_player_tool_and_runs_it_with_progress() {
 
 #[tokio::test]
 async fn doctor_without_an_instance_is_a_tool_error_that_says_what_to_do() {
+    covers(&[ids::cli::assistant::REASONS]);
     let mut wire = Wire::start(raul_jobs::registry(&Env::default()).unwrap());
     wire.initialize().await;
     wire.call(2, "doctor", &json!({}), None).await;
@@ -206,6 +209,7 @@ async fn doctor_without_an_instance_is_a_tool_error_that_says_what_to_do() {
 
 #[tokio::test]
 async fn a_path_cannot_be_passed_and_a_missing_folder_is_a_tool_error() {
+    covers(&[ids::cli::assistant::NO_PATHS, ids::cli::assistant::REASONS]);
     let mut wire = Wire::start(raul_jobs::registry(&Env::default()).unwrap());
     wire.initialize().await;
     wire.call(2, "game_find", &json!({"path": ["/made/up/folder"]}), None)
@@ -236,6 +240,7 @@ async fn a_path_cannot_be_passed_and_a_missing_folder_is_a_tool_error() {
 
 #[tokio::test]
 async fn the_clients_cancel_reaches_the_running_job() {
+    covers(&[ids::cli::assistant::PROGRESS]);
     let saw_cancel = Arc::new(AtomicBool::new(false));
     let mut wire = wire_with_a_running_job(&saw_cancel).await;
     wire.send(&json!({"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":5,"reason":"test"}})).await;
@@ -295,6 +300,7 @@ struct MoveReq {
 
 #[tokio::test]
 async fn a_job_that_changes_things_is_reached_by_its_plan_only_and_nothing_is_applied() {
+    covers(&[ids::cli::assistant::READ_ONLY]);
     let applied = Arc::new(AtomicBool::new(false));
     let flag = Arc::clone(&applied);
     let spec =

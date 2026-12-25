@@ -18,8 +18,8 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
-use super::{CancelToken, Event, Outcome, Planned, Request, SkipReason, Step};
-use crate::journal::{self, Journal};
+use super::{CancelToken, Event, Outcome, Planned, Request, SkipReason, Step, start};
+use crate::journal;
 
 /// The exit code of a run that did what it was asked.
 pub const OK: u8 = 0;
@@ -158,76 +158,12 @@ fn refuse(events: &mut Events, why: &str) -> Ended {
     stop(events, REFUSED, "refused", why, &json!({}))
 }
 
-/// Everything that can be checked before anything is written; the reason for a refusal. `done` names the steps a
-/// resume will skip, whose inputs are not needed again.
-fn preflight(request: &Request, done: &[String], fresh: bool) -> Result<(), String> {
-    let instance = &request.instance;
-    if fresh
-        && instance.exists()
-        && (!instance.is_dir() || std::fs::read_dir(instance).is_ok_and(|mut d| d.next().is_some()))
-    {
-        let hint = if Journal::file(instance).is_file() {
-            "; it holds an unfinished setup: continue it with --resume or remove it with --restart --yes"
-        } else {
-            ""
-        };
-        return Err(format!(
-            "{} already exists and is not an empty folder; setup only starts from a path that holds nothing{hint}",
-            instance.display()
-        ));
-    }
-    if fresh {
-        check_base(&request.base)?;
-    }
-    let need = |path: &Path, what: &str, dir: bool| {
-        if (dir && path.is_dir()) || (!dir && path.is_file()) {
-            Ok(())
-        } else {
-            Err(format!("{what} {} does not exist", path.display()))
-        }
-    };
-    let finished = |name: &str| done.iter().any(|d| d == name);
-    need(&request.masterlist, "the masterlist", false)?;
-    for archive in &request.mods {
-        if !finished(&Step::Mod(archive.clone()).id()) && !archive.exists() {
-            return Err(format!("the archive {} does not exist", archive.display()));
-        }
-    }
-    if let Some(ttw) = &request.ttw
-        && !finished("ttw")
-    {
-        need(&ttw.fallout3, "the Fallout 3 folder", true)?;
-    }
-    if let Some(mo2) = &request.import_mo2
-        && !finished("import-mo2")
-    {
-        need(mo2, "the MO2 instance folder", true)?;
+/// This command fetches no masterlist, so one has to be named.
+fn masterlist_named(request: &Request) -> Result<(), String> {
+    if request.masterlist.as_os_str().is_empty() {
+        return Err("the masterlist  does not exist".to_owned());
     }
     Ok(())
-}
-
-/// The Doctor's check of the base copy: a base copy that is not supported, or does not verify, is refused before
-/// anything is planned or written.
-fn check_base(base: &Path) -> Result<(), String> {
-    use nvmod_api::doctor::{CheckRequest, Severity, Target, check};
-    let request = CheckRequest {
-        target: Target::Base {
-            folder: base.to_owned(),
-        },
-        fail_on: Severity::Error,
-    };
-    match check(
-        &request,
-        &mut |_: &nvmod_api::Event| {},
-        &CancelToken::new(),
-    ) {
-        Ok(nvmod_api::Outcome::Done(out)) if out.found => Err(format!(
-            "the base copy does not verify:\n{}",
-            out.report.to_text().trim_end()
-        )),
-        Ok(_) => Ok(()),
-        Err(e) => Err(e.summary),
-    }
 }
 
 fn plan_event(
@@ -264,7 +200,7 @@ fn fresh(
     events: &mut Events,
     cancel: &CancelToken,
 ) -> Ended {
-    if let Err(why) = preflight(request, &[], true) {
+    if let Err(why) = start::fresh(request).and_then(|()| masterlist_named(request)) {
         return refuse(events, &why);
     }
     if dry_run {
@@ -292,75 +228,22 @@ fn fresh(
 }
 
 fn resume(instance: &Path, events: &mut Events, cancel: &CancelToken) -> Ended {
-    let journal = match Journal::open(instance) {
-        Ok(j) => j,
-        Err(e) => return refuse(events, &e.summary),
-    };
-    if !Journal::file(instance).is_file() {
-        return refuse(
-            events,
-            &format!(
-                "{} holds no unfinished setup (there is no setup journal)",
-                instance.display()
-            ),
-        );
+    let going_on = start::journal(instance).and_then(|journal| {
+        let request = start::resumable(instance, &journal)?;
+        start::inputs(&request, journal.finished())?;
+        masterlist_named(&request)?;
+        journal.check_plan(&request).map_err(|e| e.summary)?;
+        Ok(request)
+    });
+    match going_on {
+        Ok(request) => run_steps(&request, true, true, events, cancel),
+        Err(why) => refuse(events, &why),
     }
-    let request = match journal.request() {
-        Ok(Some(r)) => r,
-        Ok(None) => {
-            return refuse(
-                events,
-                "the journal holds no setup request to continue from; start again with --restart --yes",
-            );
-        }
-        Err(e) => return refuse(events, &e.summary),
-    };
-    if !same_path(&request.instance, instance) {
-        return refuse(
-            events,
-            &format!(
-                "the setup was started for {}, not {}",
-                request.instance.display(),
-                instance.display()
-            ),
-        );
-    }
-    if let Err(why) = preflight(&request, journal.finished(), false) {
-        return refuse(events, &why);
-    }
-    if let Err(e) = journal.check_plan(&request) {
-        return refuse(events, &e.summary);
-    }
-    run_steps(&request, true, true, events, cancel)
-}
-
-fn same_path(a: &Path, b: &Path) -> bool {
-    let canon = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_owned());
-    a == b || canon(a) == canon(b)
 }
 
 fn restart(instance: &Path, confirmed: bool, events: &mut Events) -> Ended {
-    let journal = match Journal::open(instance) {
-        Ok(j) => j,
-        Err(e) => return refuse(events, &e.summary),
-    };
-    if !Journal::file(instance).is_file() {
-        return refuse(
-            events,
-            &format!(
-                "{} holds no unfinished setup (there is no setup journal)",
-                instance.display()
-            ),
-        );
-    }
-    if journal.doc().complete {
-        return refuse(
-            events,
-            &format!(
-                "{} is a finished Instance, not a partial one; setup will not remove it",
-                instance.display()
-            ),
-        );
+    if let Err(why) = start::unfinished(instance) {
+        return refuse(events, &why);
     }
     if !confirmed {
         return refuse(
@@ -371,13 +254,12 @@ fn restart(instance: &Path, confirmed: bool, events: &mut Events) -> Ended {
             ),
         );
     }
-    // Not while a job, a command or the game is using the Instance; the lock is let go before the folder goes (it
-    // is a file in it).
-    match crate::instance_lock::InstanceGuard::acquire(instance, "setup") {
-        Ok(guard) => drop(guard),
+    // Not while a job, a command or the game is using the Instance. The lock file goes with the folder.
+    let _held = match crate::instance_lock::InstanceGuard::acquire(instance, "setup") {
+        Ok(guard) => guard,
         Err(e) => return refuse(events, &e.to_string()),
-    }
-    if std::fs::remove_dir_all(instance).is_err() && instance.exists() {
+    };
+    if start::remove(instance).is_err() && instance.exists() {
         return stop(
             events,
             FAILED,
@@ -481,7 +363,7 @@ impl ProgressSink<Event> for Reporter<'_, '_> {
                     "",
                 );
             }
-            Event::Detail { .. } => {}
+            Event::Detail { .. } | Event::Checked { .. } => {}
             Event::Note { step, text } => {
                 self.events.put(
                     json!({"event": "note", "step": step.id(), "text": text}),

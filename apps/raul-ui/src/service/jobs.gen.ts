@@ -457,11 +457,66 @@ export interface DoctorOutcome {
   target: string
 }
 
+/** Which releases an update of nv-rs takes. */
+export type EngineChannelRequestEngineChannel = 'stable' | 'rolling'
+
+/** What `engine channel` is asked. */
+export interface EngineChannelRequest {
+  /** Which releases an update takes: `stable`, those this Raul was tested with, or `rolling`, the newest one. */
+  channel: EngineChannelRequestEngineChannel
+}
+
+/** Which releases an update of nv-rs takes. */
+export type EngineChannelOutcomeEngineChannel = 'stable' | 'rolling'
+
+/** The channel, before and after. */
+export interface EngineChannelOutcome {
+  /** What it takes now. */
+  new: EngineChannelOutcomeEngineChannel
+  /** What an update took. */
+  old: EngineChannelOutcomeEngineChannel
+}
+
+/** What `engine remove` is asked. */
+export interface EngineRemoveRequest {
+  /** The version to remove, such as 0.27.0. */
+  release: string
+}
+
+/** What `engine remove` did. */
+export interface EngineRemoveOutcome {
+  /** The versions that are still here, the newest first. */
+  installed: string[]
+  /** The version that is gone. */
+  version: string
+}
+
+/** What `engine rollback` is asked: nothing. */
+export type EngineRollbackRequest = Record<string, never>
+
+/** What `engine rollback` did. */
+export interface EngineRollbackOutcome {
+  /** The version that ran before. The next rollback goes back to it. */
+  from?: string | null
+  /** The Instances that are played with nv-rs, by name. */
+  players: string[]
+  /** The version that runs now. */
+  to: string
+}
+
 /** What `engine status` is asked. */
 export interface EngineStatusRequest {
+  /** Look on the release page of nv-rs which version `raul engine update` would get, and what is new in it. */
+  check?: boolean
   /** The name of the Instance. Without it, the current Instance. */
   instance?: string | null
 }
+
+/** What a release is. */
+export type EngineStatusOutcomeEngineBuild = 'release' | 'dev' | 'preview'
+
+/** Which releases an update of nv-rs takes. */
+export type EngineStatusOutcomeEngineChannel = 'stable' | 'rolling'
 
 /** What is known of one engine. */
 export interface EngineStatusOutcomeEngineLine {
@@ -484,6 +539,30 @@ export interface EngineStatusOutcomeEngineLine {
 /** An engine, by the name a person types. */
 export type EngineStatusOutcomeEngineName = 'nvengine' | 'nv-rs' | 'original'
 
+/** A release that `engine update` gets. */
+export interface EngineStatusOutcomeEngineOffer {
+  /** What it is. */
+  build: EngineStatusOutcomeEngineBuild
+  /** What is new in it, one line for each change. */
+  notes: string[]
+  /** Its version. */
+  version: string
+}
+
+/** The versions of nv-rs on this machine. */
+export interface EngineStatusOutcomeEngineVersions {
+  /** The version that runs. None when there is none. */
+  active?: string | null
+  /** Which releases an update takes. */
+  channel: EngineStatusOutcomeEngineChannel
+  /** Every version that is here, the newest first. */
+  installed: string[]
+  /** The release that `engine update` gets, when it was looked up and the channel has one. */
+  offered?: EngineStatusOutcomeEngineOffer | null
+  /** The version that `engine rollback` goes back to. */
+  previous?: string | null
+}
+
 /** The engine of an Instance, and what is known of each. */
 export interface EngineStatusOutcome {
   /** The engine that plays it. */
@@ -492,8 +571,32 @@ export interface EngineStatusOutcome {
   engines: EngineStatusOutcomeEngineLine[]
   /** The name of the Instance. */
   instance: string
+  /** The versions of nv-rs on this machine. None when the machine has no place for them, or they cannot be read. */
+  nv_rs?: EngineStatusOutcomeEngineVersions | null
+  /** Why no version of nv-rs is offered, when that was looked up. */
+  nv_rs_note?: string | null
   /** How many plugins are active in its Profile, when one can be chosen. */
   plugins?: number | null
+}
+
+/** What `engine update` is asked. */
+export interface EngineUpdateRequest {
+  /** The name of the Instance that the new version checks before it runs. Without it, the current Instance. */
+  instance?: string | null
+  /** The version to get, such as 0.27.0. Without it, the newest one of the channel. */
+  to?: string | null
+}
+
+/** What `engine update` did. */
+export interface EngineUpdateOutcome {
+  /** The version that ran before, which is kept to go back to. */
+  before?: string | null
+  /** Whether it was downloaded. It was not when it was here already. */
+  downloaded: boolean
+  /** The Instances that are played with nv-rs, by name. */
+  players: string[]
+  /** The version that runs now. */
+  version: string
 }
 
 /** An engine, by the name a person types. */
@@ -694,6 +797,36 @@ export interface GameFindOutcome {
   looked_at: number
 }
 
+/** What `game space` is asked. */
+export interface GameSpaceRequest {
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+}
+
+/** The room that one folder has. */
+export interface GameSpaceOutcomeFolderSpace {
+  /** The folder. It need not exist yet. */
+  folder: string
+  /** Bytes that a new file can use there. None when that is not known. */
+  free_bytes?: number | null
+  /** Why the free space is not known. */
+  problem?: string | null
+  /** The size of the storage in bytes. */
+  total_bytes?: number | null
+}
+
+/** The room that the folders of an Instance have. */
+export interface GameSpaceOutcome {
+  /** The folder of its downloads, which can be on another storage. */
+  downloads: GameSpaceOutcomeFolderSpace
+  /** The folder of the Instance itself, with its Mods, its Profiles and its Staging trees. */
+  folder: GameSpaceOutcomeFolderSpace
+  /** The name of the Instance. */
+  instance: string
+  /** Whether both are on the same storage, so that they share the free space. None when that is not known. */
+  shared?: boolean | null
+}
+
 /** What `inspect catalog` is asked. */
 export interface InspectCatalogRequest {
   /** The name of the Instance whose installed nv-rs is looked at. Without it, the current Instance, if there is one. */
@@ -766,16 +899,46 @@ export interface InspectNvseUsageOutcomeCommandUse {
   plugins: string[]
 }
 
+/** A plugin that could not be read at all. */
+export interface InspectNvseUsageOutcomeNotRead {
+  /** Its name. */
+  plugin: string
+  /** Why not. */
+  why: string
+}
+
+/** A place in a plugin that could not be read. */
+export interface InspectNvseUsageOutcomePlace {
+  /** The offset in the file, in bytes. */
+  at: number
+  /** What is wrong there. It never repeats what the file says. */
+  why: string
+}
+
+/** A plugin that was read only in part, so that it can call more than was counted. */
+export interface InspectNvseUsageOutcomeReadInPart {
+  /** Where the reading ended before the end of the file, or of the group of records around that place. */
+  ended_early?: InspectNvseUsageOutcomePlace | null
+  /** The first of them. */
+  first_not_read?: InspectNvseUsageOutcomePlace | null
+  /** Its name. */
+  plugin: string
+  /** How many of its records could not be read. The reading went on after each. */
+  records_not_read: number
+}
+
 /** The commands of the script extenders that a Profile uses. */
 export interface InspectNvseUsageOutcome {
   /** What came of the file of the installed nv-rs: `used`, `missing` or `invalid`. */
   capabilities: string
   /** The commands, the one with the most calls first. */
   commands: InspectNvseUsageOutcomeCommandUse[]
-  /** The plugins that could not be read. */
-  plugins_not_read: string[]
-  /** How many plugins were read. */
+  /** The plugins that could not be read at all. */
+  plugins_not_read: InspectNvseUsageOutcomeNotRead[]
+  /** How many plugins were read, those that were read in part among them. */
   plugins_read: number
+  /** The plugins that were read in part. The counts are too low by what is in the rest of them. */
+  plugins_read_in_part: InspectNvseUsageOutcomeReadInPart[]
   /** The Profile. */
   profile: string
   /** How many compiled scripts they have. */
@@ -6089,6 +6252,88 @@ export interface SettingsGameShowOutcome {
   profile: string
 }
 
+/** An engine, by the name a person types. */
+export type SetupRequestEngineName = 'nvengine' | 'nv-rs' | 'original'
+
+/** What `setup` is asked. */
+export interface SetupRequest {
+  /** A JSON file with the answers to the questions of the installers. */
+  answers?: string | null
+  /** A catalogue file of script extender plugins for the check at the end, instead of the built-in one. */
+  catalog?: string | null
+  /** Copy every file instead of making hard links. */
+  copy?: boolean
+  /** The engine that plays the Instance: `nv-rs`, or `original`, the game's own. Without it, `nv-rs`. */
+  engine?: SetupRequestEngineName | null
+  /** The Fallout 3 folder for the package. Without it, the one copy that this machine has. */
+  fallout3?: string | null
+  /** The folder of the copy of the game that the Instance is for. It is only read. A new setup needs it. */
+  game?: string | null
+  /** The name of the Instance to set up, as the settings list it. Without it, the current Instance. */
+  instance?: string | null
+  /** A masterlist file to sort and to check with. Without it, the one that this Raul pins, fetched when it is not here yet. */
+  masterlist?: string | null
+  /** The folder of a Mod Organizer 2 instance to import, instead of making an empty Instance. It is only read. */
+  mo2?: string | null
+  /** An archive or a folder to install as a Mod. Give it once for each Mod, in the order of the installs: a later one goes above an earlier one. */
+  mod?: string[]
+  /** The package of Tale of Two Wastelands to install: the `.mpi` file, or the download that holds it. */
+  package?: string | null
+  /** The name of the Profile to make, or of the Profile of Mod Organizer 2 to import. Without it, `Default`, or the Profile that is selected there. */
+  profile?: string | null
+  /** Remove what a setup that stopped has made, the whole Instance, to start again. */
+  restart?: boolean
+  /** Go on with the setup of this Instance that stopped, with the step that is next. */
+  resume?: boolean
+  /** Sort the Load order of an imported Instance too. Without it, the order of Mod Organizer 2 stays. */
+  sort?: boolean
+}
+
+/** Something that the check of the finished Instance found. */
+export interface SetupOutcomeSetupFinding {
+  /** The stable identifier of the finding. */
+  code: string
+  /** What was found. */
+  message: string
+  /** How serious it is: `info`, `warning` or `error`. */
+  severity: string
+  /** What it is about: a file, a Mod or a plugin. */
+  subject: string
+}
+
+/** A step of the setup. */
+export interface SetupOutcomeStepEnded {
+  /** How it ended. */
+  state: SetupOutcomeStepState
+  /** The step: `init`, `import-mo2`, `profile`, `target`, `ttw`, `mod:<file name>`, `stage`, `sort`, `stamp` or `verify`. */
+  step: string
+  /** What it does. */
+  what: string
+}
+
+/** How a step ended. */
+export type SetupOutcomeStepState = 'done' | 'done-before' | 'not-needed' | 'failed'
+
+/** What `setup` did. */
+export interface SetupOutcome {
+  /** What the check found. */
+  findings: SetupOutcomeSetupFinding[]
+  /** Its folder. */
+  folder: string
+  /** The Instance. */
+  instance: string
+  /** What the steps did beside their own work, such as an add-on of Raul that was added. */
+  notes: string[]
+  /** Its Profile. None when the Instance was removed. */
+  profile?: string | null
+  /** Whether the Instance was removed, for a setup to start again. */
+  removed: boolean
+  /** The steps, in their order. Empty when the Instance was removed. */
+  steps: SetupOutcomeStepEnded[]
+  /** Whether the finished Instance passes the check. None when the Instance was removed. */
+  verified?: boolean | null
+}
+
 /** How `sort` orders the plugins. */
 export type SortRequestMode = 'full' | 'minimal' | 'keep'
 
@@ -6912,7 +7157,11 @@ export interface JobTypes {
   config_set: { request: ConfigSetRequest; outcome: ConfigSetOutcome }
   config_unset: { request: ConfigUnsetRequest; outcome: ConfigUnsetOutcome }
   doctor: { request: DoctorRequest; outcome: DoctorOutcome }
+  engine_channel: { request: EngineChannelRequest; outcome: EngineChannelOutcome }
+  engine_remove: { request: EngineRemoveRequest; outcome: EngineRemoveOutcome }
+  engine_rollback: { request: EngineRollbackRequest; outcome: EngineRollbackOutcome }
   engine_status: { request: EngineStatusRequest; outcome: EngineStatusOutcome }
+  engine_update: { request: EngineUpdateRequest; outcome: EngineUpdateOutcome }
   engine_use: { request: EngineUseRequest; outcome: EngineUseOutcome }
   exec_add: { request: ExecAddRequest; outcome: ExecAddOutcome }
   exec_edit: { request: ExecEditRequest; outcome: ExecEditOutcome }
@@ -6920,6 +7169,7 @@ export interface JobTypes {
   exec_list: { request: ExecListRequest; outcome: ExecListOutcome }
   exec_remove: { request: ExecRemoveRequest; outcome: ExecRemoveOutcome }
   game_find: { request: GameFindRequest; outcome: GameFindOutcome }
+  game_space: { request: GameSpaceRequest; outcome: GameSpaceOutcome }
   inspect_catalog: { request: InspectCatalogRequest; outcome: InspectCatalogOutcome }
   inspect_nvse_usage: { request: InspectNvseUsageRequest; outcome: InspectNvseUsageOutcome }
   inspect_pe: { request: InspectPeRequest; outcome: InspectPeOutcome }
@@ -7038,6 +7288,7 @@ export interface JobTypes {
   settings_display_show: { request: SettingsDisplayShowRequest; outcome: SettingsDisplayShowOutcome }
   settings_game_set: { request: SettingsGameSetRequest; outcome: SettingsGameSetOutcome }
   settings_game_show: { request: SettingsGameShowRequest; outcome: SettingsGameShowOutcome }
+  setup: { request: SetupRequest; outcome: SetupOutcome }
   sort: { request: SortRequest; outcome: SortOutcome }
   sort_check: { request: SortCheckRequest; outcome: SortCheckOutcome }
   sort_files: { request: SortFilesRequest; outcome: SortFilesOutcome }

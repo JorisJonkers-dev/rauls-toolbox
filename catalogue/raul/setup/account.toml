@@ -4,7 +4,6 @@
 id = "setup.account"
 title = "Sign in to Nexus"
 origin = "ours"
-reach = "old programs"
 
 [[item]]
 id = "keyring"
@@ -21,3 +20,5 @@ status = "implemented"
 id = "rate_limit"
 title = "Read the Nexus rate limit from the response and report it"
 status = "implemented"
+reach = "old programs"
+notes = "`raul` sees no headers of an answer, so it does not know the limit."

@@ -24,7 +24,7 @@ use crate::on_instance::{NamesInstance, on_instance};
 /// What `ttw install` is asked.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub(super) struct InstallRequest {
+pub(crate) struct InstallRequest {
     /// The package: the `.mpi` file, or the download that holds it.
     pub package: PathBuf,
     /// The name of the Instance to install into. Without it, the current Instance.
@@ -160,6 +160,27 @@ fn plan(
     };
     let run = driver_request(env, instance, request, fallout3, request.new_vegas.clone());
     let checked = check(&run).map_err(|(_, why)| Failure::refused(why))?;
+    let stopped = unfinished(&instance.name, &instance.folder);
+    Ok(Planned {
+        changes: lines(request, &checked, stopped.as_ref())?,
+        data: InstallPlan {
+            profile: checked.profile,
+            fallout3: checked.fallout3,
+            new_vegas: checked.newvegas,
+            package_bytes: checked.package_bytes,
+        },
+    })
+}
+
+/// What the install of the package in `checked` would do, one line each.
+///
+/// # Errors
+/// A refusal of a package that Raul does not install.
+pub(crate) fn lines(
+    request: &InstallRequest,
+    checked: &Checked,
+    stopped: Option<&Unfinished>,
+) -> Result<Vec<String>, Failure> {
     // A download is not unpacked for the plan; the install checks what is in it before it writes a file of the Mod.
     let title = match &checked.package {
         Package::Archive { .. } => MOD_NAME.to_owned(),
@@ -175,16 +196,7 @@ fn plan(
             words.into_iter().flatten().collect::<Vec<_>>().join(" ")
         }
     };
-    let stopped = unfinished(&instance.name, &instance.folder);
-    Ok(Planned {
-        changes: changes(request, &title, &checked, stopped.as_ref()),
-        data: InstallPlan {
-            profile: checked.profile,
-            fallout3: checked.fallout3,
-            new_vegas: checked.newvegas,
-            package_bytes: checked.package_bytes,
-        },
-    })
+    Ok(changes(request, &title, checked, stopped))
 }
 
 /// The words for a phase of the driver.

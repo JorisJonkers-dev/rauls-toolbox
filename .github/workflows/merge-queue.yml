@@ -55,7 +55,8 @@ jobs:
           cache-key: ${{ matrix.workspace }}
       - name: Clippy for Linux
         working-directory: ${{ env.DIR }}
-        run: cargo clippy --workspace --all-targets --profile ci -- -D warnings
+        # With the development lab, which no other step compiles. The next step reads the player's build.
+        run: cargo clippy --workspace --all-targets --profile ci ${{ matrix.workspace == 'root' && '--features raul/lab' || '' }} -- -D warnings
       - name: Clippy for Windows and macOS
         working-directory: ${{ env.DIR }}
         run: bash "$GITHUB_WORKSPACE/.github/scripts/clippy-other-systems.sh"

@@ -37,13 +37,36 @@ impl std::fmt::Display for SpaceError {
 
 impl std::error::Error for SpaceError {}
 
+/// The storage that a folder is on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Storage {
+    /// Where the system has it (`/`, `D:\`, `/Volumes/USB`). Two folders with the same place share its free space.
+    pub mount: PathBuf,
+    /// Bytes a new file can use on it.
+    pub free_bytes: u64,
+    /// Its size in bytes.
+    pub total_bytes: u64,
+}
+
 /// The free space on the storage of `folder`. A folder that does not exist yet is looked up by its nearest existing
 /// parent, because that is the storage it will be made on.
 ///
 /// # Errors
+/// As [`storage_of`].
+pub fn free_space(folder: &Path) -> Result<Space, SpaceError> {
+    storage_of(folder).map(|storage| Space {
+        folder: folder.to_path_buf(),
+        free_bytes: storage.free_bytes,
+        total_bytes: storage.total_bytes,
+    })
+}
+
+/// The storage that `folder` is on, or would be made on.
+///
+/// # Errors
 /// [`SpaceError::NoFolder`] when nothing on the way up exists, [`SpaceError::Unknown`] when the system lists no
 /// storage that holds it.
-pub fn free_space(folder: &Path) -> Result<Space, SpaceError> {
+pub fn storage_of(folder: &Path) -> Result<Storage, SpaceError> {
     let existing = folder
         .ancestors()
         .find(|p| !p.as_os_str().is_empty() && p.exists())
@@ -55,8 +78,8 @@ pub fn free_space(folder: &Path) -> Result<Space, SpaceError> {
         .filter(|d| real.starts_with(d.mount_point()))
         .max_by_key(|d| d.mount_point().components().count())
         .ok_or(SpaceError::Unknown)?;
-    Ok(Space {
-        folder: folder.to_path_buf(),
+    Ok(Storage {
+        mount: best.mount_point().to_path_buf(),
         free_bytes: best.available_space(),
         total_bytes: best.total_space(),
     })
@@ -125,6 +148,14 @@ mod tests {
         let s = free_space(&dir).unwrap();
         assert_eq!(s.folder, dir);
         assert!(s.total_bytes > 0);
+    }
+
+    #[test]
+    fn two_folders_next_to_each_other_are_on_the_same_storage() {
+        let dir = std::env::temp_dir();
+        let one = storage_of(&dir.join("raul-space-one")).unwrap();
+        let two = storage_of(&dir.join("raul-space-two")).unwrap();
+        assert_eq!((one.mount, one.total_bytes), (two.mount, two.total_bytes));
     }
 
     #[test]

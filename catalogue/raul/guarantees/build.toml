@@ -4,7 +4,6 @@
 id = "guarantees.build"
 title = "How raul is built"
 origin = "ours"
-reach = "old programs"
 
 [[item]]
 id = "only_runner_starts_processes"
@@ -36,6 +35,8 @@ reason = "a rule of the code, not something a player can do"
 id = "no_command_text"
 title = "Show no command line on any page"
 status = "implemented"
+reach = "old programs"
+notes = "It is about the pages of the window, which works only with its demo."
 
 [[item]]
 id = "no_shell"
@@ -51,6 +52,8 @@ status = "implemented"
 id = "timeout_kills"
 title = "Stop a program that runs too long"
 status = "implemented"
+reach = "old programs"
+notes = "`raul play` and `raul tools run` have no time limit, because a game and a tool may run for hours; Ctrl-C stops them."
 
 [[item]]
 id = "output_cap"
@@ -73,4 +76,3 @@ notes = "A stop ends the whole process group politely."
 id = "game_folder_untouched"
 title = "Never change the game folder"
 status = "implemented"
-reach = "this program"

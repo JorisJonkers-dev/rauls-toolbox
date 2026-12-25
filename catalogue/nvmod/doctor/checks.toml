@@ -15,12 +15,14 @@ id = "bad_plugin_files"
 title = "See each bad plugin file by name"
 status = "implemented"
 reach = "old programs"
+notes = "A check of a Mod Organizer 2 folder. `raul doctor` does not have it for an Instance."
 
 [[item]]
 id = "shadowed_dll"
 title = "See that two mods bring the same DLL"
 status = "implemented"
 reach = "old programs"
+notes = "A check of a Mod Organizer 2 folder. `raul doctor` does not have it for an Instance."
 
 [[item]]
 id = "catalogue_rules"
@@ -45,6 +47,7 @@ id = "profile_problems"
 title = "See the problems of a Profile"
 status = "implemented"
 reach = "old programs"
+notes = "A check of a Mod Organizer 2 folder. `raul doctor` does not have it for an Instance."
 
 [[item]]
 id = "ttw_ini_values"

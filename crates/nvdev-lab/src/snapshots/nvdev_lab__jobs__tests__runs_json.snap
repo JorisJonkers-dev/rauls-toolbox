@@ -1,18 +1,18 @@
 ---
-source: crates/nvdev-lab-cli/src/lib.rs
-expression: "output(&lab, &[\"lab\", \"runs\", \"list\", \"--json\"])"
+source: crates/nvdev-lab/src/jobs.rs
+expression: "output(\"lab_runs_list\", json!({}))"
 ---
 {
   "runs": [
     {
-      "run_id": "20261213-00000-00",
       "kind": "fixture_generate",
+      "run_id": "20261213-00000-00",
       "started_at": 1797120000,
       "verdict": "pass"
     },
     {
-      "run_id": "20261213-00000-01",
       "kind": "engine_check",
+      "run_id": "20261213-00000-01",
       "started_at": 1797120000,
       "verdict": "unavailable"
     }

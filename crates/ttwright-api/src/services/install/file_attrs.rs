@@ -5,7 +5,7 @@
 
 use anyhow::{Context, Result};
 
-use super::post_commands::{post_command_path, redirect_record};
+use super::post_commands::{in_destination, post_command_path, redirect_record};
 use crate::services::find_file_case_insensitive;
 use crate::services::runtime::Containment;
 use ttwright_contract::RedirectedFile;
@@ -39,7 +39,7 @@ pub fn redirected_attr_targets(attrs: &[FileAttr], destination: &str) -> Vec<Red
         .iter()
         .filter_map(|attr| {
             let raw = attr.value.as_deref().unwrap_or_default();
-            let path = raw.replace("%DESTINATION%", destination).replace('\\', "/");
+            let path = in_destination(raw, destination);
             redirect_record(&post_command_path(destination, &path).ok()?, destination)
         })
         .collect()
@@ -62,7 +62,7 @@ fn apply_one(attr: &FileAttr, destination: &str) -> Result<()> {
     let when = attr.last_modified.as_deref().unwrap_or_default();
     let instant = time::OffsetDateTime::parse(when, &time::format_description::well_known::Rfc3339)
         .with_context(|| format!("{raw}: the time {when:?} is not an RFC 3339 date"))?;
-    let path = raw.replace("%DESTINATION%", destination).replace('\\', "/");
+    let path = in_destination(raw, destination);
     let path = post_command_path(destination, &path)?.path;
     let guard = Containment::new(std::path::Path::new(destination));
     guard.check(&path)?;
@@ -127,7 +127,9 @@ mod tests {
         ]);
         let dir = TempDir::new("attrs");
         write(&dir.join("Synthetic - Main.bsa"), b"a");
-        let dest = dir.path().to_string_lossy().into_owned();
+        // On Windows this path starts with `\\?\`, and `/` is no separator in it.
+        let dest = dir.path().canonicalize().unwrap();
+        let dest = dest.to_string_lossy().into_owned();
         let attrs = [
             attr(
                 "%DESTINATION%\\synthetic - main.BSA",

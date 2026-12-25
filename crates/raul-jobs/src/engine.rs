@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! The engine that plays an Instance: `raul engine`. The choice is in the file of the Instance; what an engine can do
-//! is what its description says, in the contract of the launch plan.
+//! is what its description says, in the contract of the launch plan. The versions of nv-rs on this machine are in
+//! `versions`.
 
 mod known;
+mod versions;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -21,6 +23,7 @@ use crate::instance::{clean, names_instance};
 use crate::nvmod::carry;
 use crate::on_instance::on_instance;
 pub(crate) use known::{EngineName, ask, cannot_play, program_of};
+use versions::{EngineVersions, PERSON, Releases};
 
 const PAGE: &str = "launch-and-run";
 
@@ -30,6 +33,8 @@ const PAGE: &str = "launch-and-run";
 pub struct EngineStatusRequest {
     /// The name of the Instance. Without it, the current Instance.
     pub instance: Option<String>,
+    /// Look on the release page of nv-rs which version `raul engine update` would get, and what is new in it.
+    pub check: bool,
 }
 
 /// What `engine use` is asked.
@@ -75,6 +80,10 @@ pub struct EngineState {
     pub plugins: Option<u64>,
     /// Every engine Raul knows.
     pub engines: Vec<EngineLine>,
+    /// The versions of nv-rs on this machine. None when the machine has no place for them, or they cannot be read.
+    pub nv_rs: Option<EngineVersions>,
+    /// Why no version of nv-rs is offered, when that was looked up.
+    pub nv_rs_note: Option<String>,
 }
 
 /// What `engine use` did.
@@ -209,6 +218,8 @@ fn state_text(state: &EngineState) -> String {
             .map_or_else(String::new, |n| format!("; {n} plugin(s) are active"))
     )];
     lines.extend(state.engines.iter().map(line_text));
+    lines.extend(state.nv_rs.iter().flat_map(EngineVersions::lines));
+    lines.extend(state.nv_rs_note.clone());
     lines.push("choose another one with `raul engine use`".to_owned());
     lines.join("\n")
 }
@@ -223,17 +234,19 @@ fn state_verdict(state: &EngineState) -> Verdict {
 }
 
 /// `engine status`.
-fn status(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
+fn status(env: &Env, releases: &Releases) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<EngineStatusRequest, EngineState>(
         &["engine", "status"],
         "Show the engine that plays an Instance, and what each engine can do.",
         "Shows which engine plays the Instance and what is known of each: whether it can start the game on this \
          machine, its version, and how many plugins it takes. An engine that is a program of its own is asked for \
-         that. Ends as a problem when the chosen engine cannot start the game. It reads only.",
+         that. It also shows which versions of nv-rs are on this machine, and with --check which one `raul engine \
+         update` would get. Ends as a problem when the chosen engine cannot start the game. It reads only.",
         PAGE,
     )
+    .param_faces("check", PERSON)
     .finish()?;
-    let env = env.clone();
+    let (env, releases) = (env.clone(), releases.clone());
     Ok(Arc::new(Entry::new(
         spec,
         move |request: EngineStatusRequest,
@@ -243,6 +256,15 @@ fn status(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
                 Ok(instance) => instance,
                 Err(failure) => return Outcome::Failed(failure),
             };
+            let _scope = cancel.scope();
+            let (nv_rs, nv_rs_note) =
+                match versions::versions(&env, request.check.then_some(&releases)) {
+                    Ok((versions, note)) => (Some(versions), note),
+                    Err(_) if cancel.is_cancelled() => return Outcome::Cancelled,
+                    Err(failure) if request.check => return Outcome::Failed(failure),
+                    // The line of the engine says why it cannot be used.
+                    Err(_) => (None, None),
+                };
             chosen(instance, progress, cancel).map(|engine| EngineState {
                 instance: instance.name.clone(),
                 engine,
@@ -258,6 +280,8 @@ fn status(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
                         }
                     })
                     .collect(),
+                nv_rs,
+                nv_rs_note,
             })
         },
         state_text,
@@ -351,16 +375,23 @@ fn choose(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     )
 }
 
-/// The jobs and the groups of this family.
-pub(crate) fn family(env: &Env) -> Result<Family, SpecError> {
-    Ok(Family::new()
+/// The jobs and the groups of this family, with the versions of nv-rs from `releases`.
+fn jobs(env: &Env, releases: &Releases) -> Result<Family, SpecError> {
+    Ok(versions::jobs(env, releases)?
         .group(
             &["engine"],
-            "Show and choose the engine that plays an Instance.",
+            "Show, choose and update the engine that plays an Instance.",
         )
-        .job(status(env)?)
+        .job(status(env, releases)?)
         .job(choose(env)?))
+}
+
+/// The jobs and the groups of this family.
+pub(crate) fn family(env: &Env) -> Result<Family, SpecError> {
+    jobs(env, &Releases::of_this_program())
 }
 
 #[cfg(test)]
 pub(crate) mod tests;
+#[cfg(test)]
+mod versions_tests;

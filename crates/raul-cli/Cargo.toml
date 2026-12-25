@@ -24,6 +24,7 @@ schemars.workspace = true
 serde.workspace = true
 nvplay-testkit = { path = "../nvplay-testkit" }
 proptest.workspace = true
+raul-testkit = { path = "../raul-testkit" }
 tempfile.workspace = true
 
 [lints]

@@ -11,17 +11,20 @@ version.workspace = true
 role = "support"
 
 [dependencies]
+nvbase-jobs = { path = "../nvbase-jobs" }
 nvbase-paths = { path = "../nvbase-paths" }
 nvbase-process = { path = "../nvbase-process" }
 nvdata-esm = { path = "../nvdata-esm" }
 nvdata-testkit = { path = "../nvdata-testkit" }
 nvplay-contract = { path = "../nvplay-contract" }
+raul-job = { path = "../raul-job" }
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 
 [dev-dependencies]
+insta.workspace = true
 tempfile.workspace = true
 
 [lints]
