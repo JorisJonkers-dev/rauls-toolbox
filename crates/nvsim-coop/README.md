@@ -21,7 +21,7 @@ A machine sends a command at once, with the number that its player gave it. The 
 
 Every command that was sent has one answer: what the simulation said, `Dropped` when its player had too many waiting, or `Lost` when the session was over before its tick.
 
-A peer without a batch waits and does not guess. When more batches wait than the host keeps ahead, the peer is behind, and makes several ticks in one call. The host does not wait for anybody. A machine that stays too far behind for too long is dropped, and its character leaves with a command in a batch, in the same tick for all.
+A peer without a batch waits and does not guess. When more batches wait than the host keeps ahead, the peer is behind, and makes several ticks in one call. The host does not wait for anybody.
 
 ## Joining
 
@@ -32,6 +32,12 @@ A peer without a batch waits and does not guess. When more batches wait than the
 5. With that answer the player plays: the host brings in the character with a command, so it comes in the same tick for all.
 
 Joining costs nobody else anything: the host goes on, and it does not wait for a machine that is getting the state. That machine has a time and a number of copies until it has to be done. Nothing else puts a player into a session.
+
+## Leaving
+
+A player leaves, or the host goes on without them: `Host::send_away`, a link that is gone, a machine that says nothing for as long as the rules allow, one that stays too far behind for that time, or one that sends what makes no sense. Each side tells the other why. A machine that stands still, because it waits for a batch or a part of the state, says that it is there all the same.
+
+The character leaves with a command in a batch, so it goes in the same tick for all, also when it was only on its way into the world. Commands that are in no batch yet are not done any more. Who comes back joins like anybody else, on a new link and with a new number. Which character belongs to whom is up to `Characters`.
 
 ## Comparing and repairing
 

@@ -200,7 +200,8 @@ impl Table {
         table
     }
 
-    fn sit(&mut self, session: Session, link: ChaosTransport) {
+    /// Puts a machine at the table. Returns the seat.
+    pub fn sit(&mut self, session: Session, link: ChaosTransport) -> usize {
         // Frames from 5 to 25 milliseconds, so that no two machines run alike.
         let frame = Duration::from_micros((5000 + self.rng.below(20_000)).into());
         self.seats.push(Seat {
@@ -212,6 +213,7 @@ impl Table {
             gone: false,
             agrees: true,
         });
+        self.seats.len() - 1
     }
 
     pub fn host(&mut self) -> &mut Host {
@@ -242,8 +244,7 @@ impl Table {
             numbers: self.host().numbers().clone(),
             ..JoinSetup::default()
         };
-        self.sit(Session::join(game, back, setup), link);
-        self.seats.len() - 1
+        self.sit(Session::join(game, back, setup), link)
     }
 
     /// A player who joins with this game, and who plays when this returns. Returns the seat.

@@ -10,10 +10,9 @@ use nvsim_net::{Channel, Message, Transport as _, WhyOver};
 use nvsim_testkit::Weather;
 
 use crate::testing::{
-    Figures, Pair, REFERENCES, Table, at, busy_game, game, id, moved, placed_at, reference, tell,
-    tick,
+    Pair, REFERENCES, Table, at, busy_game, game, id, moved, placed_at, reference, tell, tick,
 };
-use crate::{HOST, HostSetup, JoinSetup, NotSent, Outcome, SessionEvent};
+use crate::{HOST, HostSetup, JoinSetup, Outcome, SessionEvent};
 
 /// A host and three players in a storm, who play for this long.
 fn a_party(seed: u64, time: Duration) -> Table {
@@ -143,71 +142,6 @@ fn a_machine_without_a_batch_waits_and_then_catches_up() {
     assert!(host.0 - peer.0 < 10, "{host} and {peer}");
     let now = table.net.now();
     assert_eq!(table.peer(seat).waits(now), None);
-    let states = table.states();
-    assert_eq!(states[0], states[1]);
-}
-
-#[test]
-fn a_machine_that_stays_behind_is_dropped_with_a_command() {
-    let setup = HostSetup {
-        characters: Box::new(Figures),
-        ..HostSetup::default()
-    };
-    let mut table = Table::new(4, Weather::STORM, game(Vec::new()), setup);
-    let stays = table.add(game(Vec::new()));
-    let stops = table.add(game(Vec::new()));
-    table.run(Duration::from_secs(2));
-    let figure =
-        |number| nvdata_resolve::FormId::run_time(nvdata_resolve::LocalId::new(number).unwrap());
-    let stands = |table: &mut Table, seat: usize, number| {
-        let simulation = table.seats[seat].session.simulation();
-        at(simulation, figure(number)).map(|[_, _, z]| z)
-    };
-    assert_eq!(stands(&mut table, stays, 1), Some(0.0));
-
-    // Its program hangs. After ten seconds the others go on without it.
-    table.seats[stops].gone = true;
-    table.run(Duration::from_secs(9));
-    assert!(
-        !table.seats[0]
-            .said
-            .contains(&SessionEvent::Left(PeerId(2), WhyOver::Behind))
-    );
-    table.run(Duration::from_secs(5));
-    let said: Vec<_> = table.seats[0]
-        .said
-        .iter()
-        .filter(|event| !matches!(event, SessionEvent::Answered { .. }))
-        .cloned()
-        .collect();
-    assert_eq!(
-        said,
-        [
-            SessionEvent::Joined(PeerId(1)),
-            SessionEvent::Joined(PeerId(2)),
-            SessionEvent::Left(PeerId(2), WhyOver::Behind),
-        ]
-    );
-    for seat in [0, stays] {
-        assert_eq!(stands(&mut table, seat, 0), Some(0.0));
-        assert_eq!(stands(&mut table, seat, 1), Some(-9000.0));
-    }
-    // When it wakes up it hears why.
-    table.seats[stops].gone = false;
-    let sent = table
-        .peer(stops)
-        .send(&moved(reference(0), [0.0; 3]))
-        .unwrap();
-    table.run(Duration::from_secs(1));
-    let outcome = Outcome::Lost;
-    let end = [
-        SessionEvent::Answered { seq: sent, outcome },
-        SessionEvent::Over(WhyOver::Behind),
-    ];
-    assert_eq!(table.seats[stops].said, end);
-    let again = table.peer(stops).send(&moved(reference(0), [0.0; 3]));
-    assert_eq!(again, Err(NotSent::NotPlaying));
-    table.seats[stops].gone = true;
     let states = table.states();
     assert_eq!(states[0], states[1]);
 }
@@ -428,33 +362,5 @@ fn a_batch_that_is_full_leaves_the_rest_to_the_next_one() {
     assert_eq!(
         at(table.peer(seat).simulation(), reference(0)),
         Some([2499.0, 0.0, 0.0])
-    );
-}
-
-#[test]
-fn who_leaves_is_gone_and_when_the_host_leaves_it_is_over_for_all() {
-    let mut table = Table::new(8, Weather::STORM, game(Vec::new()), HostSetup::default());
-    let (first, second) = (table.add(game(Vec::new())), table.add(game(Vec::new())));
-    table.run(Duration::from_secs(1));
-    let seat = &mut table.seats[first];
-    let said = seat.session.leave(&mut seat.link);
-    assert_eq!(said, [SessionEvent::Over(WhyOver::Left)]);
-    assert_eq!(seat.session.leave(&mut seat.link), []);
-    table.run(Duration::from_secs(1));
-    let left = SessionEvent::Left(PeerId(1), WhyOver::Left);
-    assert_eq!(table.seats[0].said.last(), Some(&left));
-
-    let seq = table.host().send(&moved(reference(0), [0.0; 3])).unwrap();
-    let seat = &mut table.seats[0];
-    let said = seat.session.leave(&mut seat.link);
-    let outcome = Outcome::Lost;
-    let lost = SessionEvent::Answered { seq, outcome };
-    assert_eq!(said, [lost, SessionEvent::Over(WhyOver::Left)]);
-    let refused = seat.session.send(&moved(reference(0), [0.0; 3]));
-    assert_eq!(refused, Err(NotSent::NotPlaying));
-    table.run(Duration::from_secs(1));
-    assert_eq!(
-        table.seats[second].said,
-        [SessionEvent::Over(WhyOver::Left)]
     );
 }

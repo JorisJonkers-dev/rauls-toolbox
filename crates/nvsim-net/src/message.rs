@@ -265,6 +265,8 @@ pub enum WhyOver {
     Broken,
     /// No state was compared for too long, so nothing is known to be right.
     Unconfirmed,
+    /// The player at the host sent this one away.
+    SentAway,
 }
 
 impl fmt::Display for WhyOver {
@@ -277,6 +279,7 @@ impl fmt::Display for WhyOver {
             Self::LinkGone => "the link was closed",
             Self::Broken => "a message made no sense",
             Self::Unconfirmed => "the game was not compared with the host's for too long",
+            Self::SentAway => "the host sent the player away",
         })
     }
 }
@@ -753,7 +756,7 @@ impl RepairRequest {
 
 impl WhyOver {
     /// Every reason. Its place, counted from 1, is its number in a message.
-    const ALL: [Self; 7] = [
+    const ALL: [Self; 8] = [
         Self::Left,
         Self::Behind,
         Self::TooSlow,
@@ -761,6 +764,7 @@ impl WhyOver {
         Self::LinkGone,
         Self::Broken,
         Self::Unconfirmed,
+        Self::SentAway,
     ];
 
     fn number(self) -> u8 {

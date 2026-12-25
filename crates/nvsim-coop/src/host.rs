@@ -108,6 +108,8 @@ struct Guest {
     seq: u64,
     /// The last tick that their machine said it has made.
     made: Tick,
+    /// When the last message came.
+    heard: Duration,
     /// Since when the machine is behind.
     behind: Option<Duration>,
     character: Character,
@@ -332,6 +334,19 @@ impl Host {
         std::mem::take(&mut self.events)
     }
 
+    /// Goes on without this player, who is told that they were sent away and can ask to join again. Says whether the
+    /// player was in the session. The next [`Session::poll`](crate::Session::poll) says that they [left](SessionEvent::Left).
+    ///
+    /// It keeps nobody out: who may knock at all is up to whoever hands the links to the session.
+    pub fn send_away(&mut self, peer: PeerId, link: &mut dyn Transport) -> bool {
+        let guest = self.guests.iter().find(|(_, guest)| guest.peer == peer);
+        let Some(from) = guest.map(|(from, _)| *from) else {
+            return false;
+        };
+        self.lose(from, WhyOver::SentAway, link);
+        true
+    }
+
     /// Puts a command among those that wait, unless its player has too many there.
     fn take_in(&mut self, command: Open) {
         let of_player = self.open.iter().filter(|open| open.peer == command.peer);
@@ -370,9 +385,10 @@ impl Host {
     /// Reads a message. Whoever sends one that makes no sense is out.
     fn hear(&mut self, from: LinkId, bytes: &[u8], now: Duration, link: &mut dyn Transport) {
         let message = Message::read(bytes);
-        let Some(guest) = self.guests.get(&from) else {
+        let Some(guest) = self.guests.get_mut(&from) else {
             return self.hear_newcomer(from, message, now, link);
         };
+        guest.heard = now;
         let understood = match message {
             Ok(Message::Arrived(arrived)) => self.take_arrived(from, arrived, link),
             Ok(Message::Commands(commands)) if guest.arriving.is_none() => {
@@ -465,6 +481,7 @@ impl Host {
             arriving: Some(now),
             seq: 0,
             made: tick,
+            heard: now,
             behind: None,
             character: Character::None,
             asked: Some(Asked::everything(tick)),
@@ -497,6 +514,8 @@ impl Host {
         }
         guest.arriving = None;
         guest.made = arrived.tick;
+        // It says nothing more before it has the answer.
+        guest.heard += self.rules.drop_after;
         let peer = guest.peer;
         send(link, from, Channel::Ordered, &Message::Arrived(arrived));
         self.events.push(SessionEvent::Joined(peer));
@@ -783,19 +802,21 @@ impl Host {
         }
     }
 
-    /// Goes on without the newcomers that take too long.
+    /// Goes on without the machines that say nothing for too long, and without the newcomers that take too long.
     fn lose_the_slow(&mut self, now: Duration, link: &mut dyn Transport) {
         for from in self.door.late(now, self.numbers.knocking) {
             self.lose(from, WhyOver::Silent, link);
         }
-        let most = self.numbers.arriving_at_most;
-        let slow = self.guests.iter().filter(|(_, guest)| {
-            let since = guest.arriving;
-            since.is_some_and(|since| now.saturating_sub(since) > most)
+        let slow = self.guests.iter().filter_map(|(from, guest)| {
+            // A machine that is getting the state has nothing to say meanwhile.
+            let (since, most, why) = match guest.arriving {
+                Some(since) => (since, self.numbers.arriving_at_most, WhyOver::TooSlow),
+                None => (guest.heard, self.rules.drop_after, WhyOver::Silent),
+            };
+            (now.saturating_sub(since) > most).then_some((*from, why))
         });
-        let slow: Vec<_> = slow.map(|(from, _)| *from).collect();
-        for from in slow {
-            self.lose(from, WhyOver::TooSlow, link);
+        for (from, why) in slow.collect::<Vec<_>>() {
+            self.lose(from, why, link);
         }
     }
 

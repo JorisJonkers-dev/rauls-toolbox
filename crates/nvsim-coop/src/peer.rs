@@ -55,8 +55,9 @@ pub struct Peer {
     unanswered: BTreeSet<u64>,
     /// The commands that were not sent yet.
     unsent: Vec<Numbered>,
-    /// The last tick that the host was told.
+    /// The last tick that the host was told, and when.
     reported: Tick,
+    spoke: Duration,
     /// Since when a tick is due that cannot be made.
     waits: Option<Duration>,
     over: bool,
@@ -102,6 +103,7 @@ impl Peer {
             compare: Compare::new(rules.hash_every, &numbers, Tick(0)),
             mend,
             reported: Tick(0),
+            spoke: Duration::ZERO,
             simulation,
             numbers,
             host,
@@ -168,7 +170,9 @@ impl Peer {
         }
         if !self.over {
             self.forget_batches();
-            let heard = *self.heard.get_or_insert(awake);
+            // The first message can come only when the host has heard that the player agrees.
+            let first = awake + self.rules.drop_after;
+            let heard = *self.heard.get_or_insert(first);
             if awake.saturating_sub(heard) > self.rules.drop_after {
                 self.give_up(WhyOver::Silent, link);
             } else if self.journal.len() > self.numbers.batches_kept {
@@ -184,7 +188,7 @@ impl Peer {
             } else if self.arrival.is_some() {
                 self.tell(link);
             } else {
-                self.report(link);
+                self.report(awake, link);
             }
         }
         std::mem::take(&mut self.events)
@@ -467,15 +471,19 @@ impl Peer {
         }
     }
 
-    /// Sends the new commands at once, and every few ticks how far this machine is.
-    fn report(&mut self, link: &mut dyn Transport) {
+    /// Sends the new commands at once, and every few ticks how far this machine is. It says that also while it makes no
+    /// tick, so that the host does not take it for gone.
+    fn report(&mut self, now: Duration, link: &mut dyn Transport) {
         // After a repair of the whole state this machine makes some ticks again.
         let made = self.tick().max(self.reported);
         let unsent = std::mem::take(&mut self.unsent);
-        if unsent.is_empty() && made.0 < self.reported.0 + self.numbers.report_every {
+        let more = made.0 >= self.reported.0 + self.numbers.report_every;
+        let long_ago = now.saturating_sub(self.spoke) >= self.rules.drop_after / 4;
+        if unsent.is_empty() && !more && !long_ago {
             return;
         }
         self.reported = made;
+        self.spoke = now;
         let mut unsent = unsent.into_iter().peekable();
         loop {
             let some = unsent.by_ref().take(limits::COMMANDS_PER_MESSAGE);
