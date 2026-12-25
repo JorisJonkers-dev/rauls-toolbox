@@ -12,6 +12,7 @@ An engine is a program. A launcher drives it with a small set of verbs and versi
 | `events` | The progress stream: one JSON object per line on standard output |
 | `describe` | What `describe --json` prints: capabilities and the engine's settings schema |
 | `plan` | The LaunchPlan: everything an engine needs to start, and a digest of it |
+| `game` | The two games, and the names of their files. `Game` is the word of the whole project for one of them. |
 | `digest` | The digest used by the plan |
 
 ## Schemas

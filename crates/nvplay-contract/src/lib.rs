@@ -11,6 +11,7 @@ pub mod describe;
 pub mod digest;
 pub mod document;
 pub mod events;
+pub mod game;
 pub mod invoke;
 pub mod plan;
 pub mod protocol;

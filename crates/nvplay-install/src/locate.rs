@@ -7,69 +7,9 @@
 
 use std::path::{Path, PathBuf};
 
+pub use nvplay_contract::game::Game;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-
-/// Which game an install is.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
-)]
-#[serde(rename_all = "kebab-case")]
-pub enum Game {
-    /// Fallout: New Vegas.
-    NewVegas,
-    /// Fallout 3.
-    Fallout3,
-}
-
-/// The executable of each game, in the order they are looked for. A folder that holds both is
-/// taken as the first.
-const EXECUTABLES: [(Game, &str); 2] = [
-    (Game::NewVegas, "FalloutNV.exe"),
-    (Game::Fallout3, "Fallout3.exe"),
-];
-
-/// The main file of each DLC of New Vegas.
-const NEW_VEGAS_DLC: [&str; 9] = [
-    "DeadMoney.esm",
-    "HonestHearts.esm",
-    "OldWorldBlues.esm",
-    "LonesomeRoad.esm",
-    "GunRunnersArsenal.esm",
-    "CaravanPack.esm",
-    "ClassicPack.esm",
-    "MercenaryPack.esm",
-    "TribalPack.esm",
-];
-
-/// The main file of each DLC of Fallout 3.
-const FALLOUT3_DLC: [&str; 5] = [
-    "Anchorage.esm",
-    "ThePitt.esm",
-    "BrokenSteel.esm",
-    "PointLookout.esm",
-    "Zeta.esm",
-];
-
-impl Game {
-    /// The main files of this game's DLC.
-    #[must_use]
-    pub fn dlc(self) -> &'static [&'static str] {
-        match self {
-            Self::NewVegas => &NEW_VEGAS_DLC,
-            Self::Fallout3 => &FALLOUT3_DLC,
-        }
-    }
-
-    /// The file name of this game's executable.
-    #[must_use]
-    pub fn executable_name(self) -> &'static str {
-        EXECUTABLES
-            .iter()
-            .find(|(game, _)| *game == self)
-            .map_or("", |(_, name)| name)
-    }
-}
 
 /// Where an install came from.
 #[derive(
@@ -133,15 +73,15 @@ pub fn data_folder_of(root: &Path) -> Option<PathBuf> {
 /// case. Which game it is follows from the name.
 #[must_use]
 pub fn executable_of(root: &Path) -> Option<(Game, PathBuf)> {
-    EXECUTABLES.iter().find_map(|(game, name)| {
+    Game::ALL.into_iter().find_map(|game| {
         nvbase_files::find_ci(
             &nvbase_files::OsFs,
             root,
-            name,
+            game.executable_name(),
             nvbase_files::Want::File,
             nvbase_files::CaseFold::Ascii,
         )
-        .map(|path| (*game, path))
+        .map(|path| (game, path))
     })
 }
 

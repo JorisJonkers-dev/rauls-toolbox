@@ -4,6 +4,7 @@ Finding and verifying installs of the game.
 
 | Item | Purpose |
 | --- | --- |
+| `Game` | Which game an install is. It is `nvplay_contract::game::Game`, whose crate also has the names of its files. |
 | `Install` | One install: the store it came from, its root folder and its data folder |
 | `InstallLocator` | The interface of everything that can find installs |
 | `FolderLocator` | Looks only at folders it is given. Store discovery (Steam libraries, GOG) arrives as further locators. |
