@@ -1213,16 +1213,28 @@ export type LodGenerateRequestPart = 'land-textures' | 'water' | 'objects' | 'tr
 export interface LodGenerateRequest {
   /** Write also when the output folder is inside a git working tree. */
   allow_in_repo?: boolean
+  /** Print a line for each block as it is done. With `--json` each is a JSON value on a line of its own, before the result. */
+  blocks?: boolean
   /** For files: the `Data` folder with the plugins and their files. */
   data?: string | null
+  /** For files: how far such a copy may stray from its model, as a share of its size. Without it, 0.05. */
+  far_shape_error?: number | null
+  /** For files: the share of the triangles that such a copy keeps, up to 1. Without it, 0.25. */
+  far_shape_keep?: number | null
+  /** For files: draw objects that have no far model with a simplified copy of their full model. */
+  far_shapes?: boolean
+  /** For files: also draw the objects from far that match this rule, such as `lights/*.nif|plugin=Lamps.esp|far-shape`. `raul lod settings show` explains `inclusion.include_rules`. */
+  include?: string[]
   /** The name of the Instance. Without it, the current Instance. */
   instance?: string | null
-  /** For files: a part to leave out. A Profile says it in its LOD settings. */
+  /** For files: a part to leave out. A Profile says it in its LOD settings, like the next ones. */
   leave_out?: LodGenerateRequestPart[]
   /** For files: the folder that the LOD is written to. */
   out?: string | null
   /** For files: write also into a folder that holds other files. They stay, but for those with the name of a file of the LOD. */
   overwrite?: boolean
+  /** For files: the name of a plugin in `data`, after those of `plugins` or without a file at all. The masters come first. */
+  plugin?: string[]
   /** For files: the `plugins.txt` that gives the Load order. */
   plugins?: string | null
   /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
@@ -1235,8 +1247,48 @@ export interface LodGenerateRequest {
   world?: string[]
 }
 
+/** Terrain blocks built and kept. */
+export interface LodGenerateOutcomeBlockCounts {
+  /** Blocks built in this run. */
+  generated: number
+  /** Blocks whose files were kept from the earlier run. */
+  up_to_date: number
+}
+
+/** Where a run spent its time and memory: one entry per step, and per world where the step runs once for each. */
+export interface LodGenerateOutcomeStepProfile {
+  /** Bytes the step wrote. */
+  bytes: number
+  /** CPU time of the whole process during the step in milliseconds, all threads together; omitted where the platform cannot say. More than `wall_ms` when the step used several threads. */
+  cpu_ms?: number | null
+  /** Files the step wrote. */
+  files: number
+  /** Peak resident memory of the process during the step in MiB; omitted where the platform cannot say. */
+  peak_memory_mib?: number | null
+  /** The step: `read_plugins`, `terrain`, `objects`, `trees`, `pack` or `manifest` (a finer phase of a step is named `<step>.<phase>`, for example `objects.models`). */
+  step: string
+  /** Wall clock time in milliseconds. */
+  wall_ms: number
+  /** The world the step ran for; omitted for a step of the whole run. */
+  world?: string | null
+}
+
+/** What was written for one world and kind. */
+export interface LodGenerateOutcomeWritten {
+  /** Bytes written. */
+  bytes: number
+  /** Files written. */
+  files: number
+  /** `terrain_mesh`, `terrain_texture`, `settings`, `object_lod` or `tree_lod`. */
+  kind: string
+  /** World editor id. */
+  world: string
+}
+
 /** What `lod generate` did. */
 export interface LodGenerateOutcome {
+  /** How many files of each kind the run built, for each world. None when nothing was built. LOD that is packed holds them in its archive. */
+  built: LodGenerateOutcomeWritten[]
   /** Whether something was written. */
   changed: boolean
   /** The files of the LOD. */
@@ -1245,8 +1297,14 @@ export interface LodGenerateOutcome {
   folder?: string | null
   /** The Mod that holds the LOD. None for files. */
   mod_name?: string | null
+  /** The most memory that the run used, in MiB. None where the system does not say it. */
+  peak_memory_mib?: number | null
   /** The Profile. None for files. */
   profile?: string | null
+  /** How long each step took, what it wrote and how much memory it used, in the order of the run. */
+  steps: LodGenerateOutcomeStepProfile[]
+  /** How many blocks of terrain were built, and how many were kept from the run before. None without terrain. */
+  terrain_blocks?: LodGenerateOutcomeBlockCounts | null
   /** The LOD was already there for the same plugins and settings, so nothing was built. */
   up_to_date: boolean
   /** What was left out or did not go as planned. */
@@ -1267,6 +1325,8 @@ export interface LodHeightmapRequest {
   level?: number | null
   /** The file to write, a PGM image. It must not be there yet. */
   out: string
+  /** The name of a plugin in `data`, after those of `plugins` or without a file at all. The masters come first. */
+  plugin?: string[]
   /** The `plugins.txt` that gives the Load order, together with `data`. */
   plugins?: string | null
   /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
@@ -1305,6 +1365,8 @@ export interface LodLandmarksRequest {
   list: string
   /** The folder with the LOD. Without it, the one of the Profile. */
   lod?: string | null
+  /** The name of a plugin in `data`, after those of `plugins` or without a file at all. The masters come first. */
+  plugin?: string[]
   /** The `plugins.txt` that gives the Load order, together with `data`. */
   plugins?: string | null
   /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
@@ -1495,6 +1557,8 @@ export interface LodPlanRequest {
   data?: string | null
   /** The name of the Instance. Without it, the current Instance. */
   instance?: string | null
+  /** The name of a plugin in `data`, after those of `plugins` or without a file at all. The masters come first. */
+  plugin?: string[]
   /** The `plugins.txt` that gives the Load order, together with `data`. */
   plugins?: string | null
   /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
@@ -1917,10 +1981,14 @@ export type LodSettingsResetOutcomeKind = 'switch' | 'count' | 'number' | 'textu
 export interface LodSettingsResetOutcomeOptionState {
   /** The value it takes when the file does not set it; `null` when the generator decides. */
   default: unknown
+  /** What it does, in plain words. */
+  help?: string
   /** Its key. */
   key: string
   /** What kind of value it holds. */
   kind: LodSettingsResetOutcomeKind
+  /** Its name. */
+  label?: string
   /** The largest value it takes, for numbers. */
   max?: number | null
   /** The smallest value it takes, for numbers. */
@@ -2035,10 +2103,14 @@ export type LodSettingsSetOutcomeKind = 'switch' | 'count' | 'number' | 'texture
 export interface LodSettingsSetOutcomeOptionState {
   /** The value it takes when the file does not set it; `null` when the generator decides. */
   default: unknown
+  /** What it does, in plain words. */
+  help?: string
   /** Its key. */
   key: string
   /** What kind of value it holds. */
   kind: LodSettingsSetOutcomeKind
+  /** Its name. */
+  label?: string
   /** The largest value it takes, for numbers. */
   max?: number | null
   /** The smallest value it takes, for numbers. */
@@ -2149,10 +2221,14 @@ export type LodSettingsShowOutcomeKind = 'switch' | 'count' | 'number' | 'textur
 export interface LodSettingsShowOutcomeOptionState {
   /** The value it takes when the file does not set it; `null` when the generator decides. */
   default: unknown
+  /** What it does, in plain words. */
+  help?: string
   /** Its key. */
   key: string
   /** What kind of value it holds. */
   kind: LodSettingsShowOutcomeKind
+  /** Its name. */
+  label?: string
   /** The largest value it takes, for numbers. */
   max?: number | null
   /** The smallest value it takes, for numbers. */
@@ -2263,10 +2339,14 @@ export type LodSettingsUndoOutcomeKind = 'switch' | 'count' | 'number' | 'textur
 export interface LodSettingsUndoOutcomeOptionState {
   /** The value it takes when the file does not set it; `null` when the generator decides. */
   default: unknown
+  /** What it does, in plain words. */
+  help?: string
   /** Its key. */
   key: string
   /** What kind of value it holds. */
   kind: LodSettingsUndoOutcomeKind
+  /** Its name. */
+  label?: string
   /** The largest value it takes, for numbers. */
   max?: number | null
   /** The smallest value it takes, for numbers. */
@@ -2379,10 +2459,14 @@ export type LodSettingsUnsetOutcomeKind = 'switch' | 'count' | 'number' | 'textu
 export interface LodSettingsUnsetOutcomeOptionState {
   /** The value it takes when the file does not set it; `null` when the generator decides. */
   default: unknown
+  /** What it does, in plain words. */
+  help?: string
   /** Its key. */
   key: string
   /** What kind of value it holds. */
   kind: LodSettingsUnsetOutcomeKind
+  /** Its name. */
+  label?: string
   /** The largest value it takes, for numbers. */
   max?: number | null
   /** The smallest value it takes, for numbers. */
@@ -3051,6 +3135,8 @@ export interface ModlistExportOutcome {
   id: string
   /** How many Mods it names. */
   mods: number
+  /** How many picks it has: a group of files, and the Mod of the list that wins it. */
+  picks: number
   /** The Profile. */
   profile: string
   /** The list, as the file holds it. */
@@ -3153,13 +3239,15 @@ export interface ModlistFillRequest {
   list?: string | null
   /** A masterlist file to sort with. Without it, the one that this Raul pins, fetched when it is not here yet. */
   masterlist?: string | null
+  /** Put the list into a Profile of its own, with the name of the list or the one of `profile`. It is made when it is not there. */
+  new_profile?: boolean
   /** Leave the Load order as it is. */
   no_sort?: boolean
   /** Only this Mod of the list, by its id. */
   only?: string | null
   /** Open the pages of the files that you get yourself in the browser. */
   open?: boolean
-  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. An Instance without a Profile gets one with this name, or with the name of the list. */
   profile?: string | null
 }
 
@@ -3235,20 +3323,32 @@ export interface ModlistFillOutcomeInstalled {
   list: string
   /** The Mods without an archive. */
   missing: ModlistFillOutcomeNotGot[]
+  /** What became of the picks of the list. None when nothing was due. */
+  picks?: ModlistFillOutcomeLaidPicks | null
   /** How many Mods of the list the Profile had already. */
   present: number
   /** The Profile. */
   profile: string
-  /** What a person has to know about the groups or the sort, such as why one of them did not come. */
+  /** What a person has to know about the groups, the sort or the picks, such as why one of them did not come. */
   remarks: string[]
   /** Whether the Load order was sorted. */
   sorted: boolean
-  /** Whether the groups or the sort did not come. The next run tries them again. */
+  /** Whether the groups, the sort or the picks did not come. The next run tries them again. */
   unfinished: boolean
   /** The Mods whose installer asks something that nobody answered. */
   waiting: ModlistFillOutcomeNotGot[]
   /** The Mods that went in, in this order. */
   went_in: ModlistFillOutcomeWentIn[]
+}
+
+/** What became of the picks of a list in a Profile. */
+export interface ModlistFillOutcomeLaidPicks {
+  /** The groups in which the person picked a Mod that the list does not pick. They stay as they are. */
+  kept: string[]
+  /** The picks that do nothing, as `group: Mod`: the Mod is not switched on in the Profile, or the Instance has no such group. */
+  out: string[]
+  /** The groups whose picks are now those of the list. */
+  set: string[]
 }
 
 /** A file that did not come. */
@@ -3297,11 +3397,13 @@ export interface ModlistInstallRequest {
   list?: string | null
   /** A masterlist file to sort with. Without it, the one that this Raul pins, fetched when it is not here yet. */
   masterlist?: string | null
+  /** Put the list into a Profile of its own, with the name of the list or the one of `profile`. It is made when it is not there. */
+  new_profile?: boolean
   /** Leave the Load order as it is. */
   no_sort?: boolean
   /** Only this Mod of the list, by its id. */
   only?: string | null
-  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. An Instance without a Profile gets one with this name, or with the name of the list. */
   profile?: string | null
 }
 
@@ -3311,6 +3413,16 @@ export interface ModlistInstallOutcomeGrouped {
   made: number
   /** How many Mods got a place in one. */
   moved: number
+}
+
+/** What became of the picks of a list in a Profile. */
+export interface ModlistInstallOutcomeLaidPicks {
+  /** The groups in which the person picked a Mod that the list does not pick. They stay as they are. */
+  kept: string[]
+  /** The picks that do nothing, as `group: Mod`: the Mod is not switched on in the Profile, or the Instance has no such group. */
+  out: string[]
+  /** The groups whose picks are now those of the list. */
+  set: string[]
 }
 
 /** A file that did not come. */
@@ -3355,15 +3467,17 @@ export interface ModlistInstallOutcome {
   list: string
   /** The Mods without an archive. */
   missing: ModlistInstallOutcomeNotGot[]
+  /** What became of the picks of the list. None when nothing was due. */
+  picks?: ModlistInstallOutcomeLaidPicks | null
   /** How many Mods of the list the Profile had already. */
   present: number
   /** The Profile. */
   profile: string
-  /** What a person has to know about the groups or the sort, such as why one of them did not come. */
+  /** What a person has to know about the groups, the sort or the picks, such as why one of them did not come. */
   remarks: string[]
   /** Whether the Load order was sorted. */
   sorted: boolean
-  /** Whether the groups or the sort did not come. The next run tries them again. */
+  /** Whether the groups, the sort or the picks did not come. The next run tries them again. */
   unfinished: boolean
   /** The Mods whose installer asks something that nobody answered. */
   waiting: ModlistInstallOutcomeNotGot[]
@@ -4803,6 +4917,18 @@ export interface ModsTreeRequest {
   profile?: string | null
   /** Only the files under this folder of the tree: `textures/armor`. */
   under?: string | null
+  /** Show what changes without this enabled Mod. Give it once for each Mod. */
+  without?: string[]
+}
+
+/** A file that another source gives, or none, without the Mods that are left out. */
+export interface ModsTreeOutcomeTreeChange {
+  /** The Mod it comes from now. */
+  from: string
+  /** The file, as the tree has it. */
+  path: string
+  /** Where it comes from then: another Mod or the game. None when it is gone. */
+  to?: string | null
 }
 
 /** One file of the tree the game will see. */
@@ -4817,12 +4943,16 @@ export interface ModsTreeOutcomeTreeLine {
 
 /** The files the game will see for a Profile. */
 export interface ModsTreeOutcome {
+  /** What changes without them, sorted. `files` is the tree that is left then. */
+  changes: ModsTreeOutcomeTreeChange[]
   /** The files, sorted. */
   files: ModsTreeOutcomeTreeLine[]
   /** The Profile. */
   profile: string
   /** The folder of the tree that the list was limited to, when it was. */
   under?: string | null
+  /** The Mods that are left out, when some are. */
+  without: string[]
 }
 
 /** What `mods hide` and `mods unhide` are asked. */
@@ -6369,25 +6499,49 @@ export interface SortOutcomePlaced {
   plugin: string
 }
 
+/** A page about a plugin, as the masterlist names it. */
+export interface SortOutcomePluginLink {
+  /** The name of the page. */
+  name?: string | null
+  /** The address, `http` or `https`. */
+  url: string
+}
+
 /** What the rules say about one plugin. */
 export interface SortOutcomePluginSays {
+  /** The pages about the plugin. */
+  links: SortOutcomePluginLink[]
   /** The plugin. */
   plugin: string
   /** The messages and the problems. */
   says: SortOutcomeSaid[]
   /** The Bash Tags to add. */
   tags_added: string[]
+  /** The Bash Tags that the description of the plugin lists. */
+  tags_in_description: string[]
   /** The Bash Tags to remove. */
   tags_removed: string[]
 }
 
+/** Which masterlist the rules are from. */
+export interface SortOutcomeRulesFrom {
+  /** The git blob id of the file: what `git hash-object` prints, and what LOOT keeps of its own masterlist. */
+  digest: string
+  /** When LOOT updated the file. None when LOOT did not write it. */
+  updated?: string | null
+  /** The version, when it is the masterlist that this Raul pins. */
+  version?: string | null
+}
+
 /** What the rules say about a Load order. */
 export interface SortOutcomeRulesSay {
+  /** Which masterlist they are from. */
+  from: SortOutcomeRulesFrom
   /** What they say about no plugin in particular. */
   general: SortOutcomeSaid[]
   /** The plugins of the Load order that are not in the `Data` folder. */
   not_installed: string[]
-  /** The plugins that they say something about, in Load order. */
+  /** The plugins that they say something about, or that have a page or Bash Tags to look up, in Load order. */
   plugins: SortOutcomePluginSays[]
   /** How many rules are broken. */
   problems: number
@@ -6449,25 +6603,49 @@ export interface SortCheckRequest {
   userlist?: string | null
 }
 
+/** A page about a plugin, as the masterlist names it. */
+export interface SortCheckOutcomePluginLink {
+  /** The name of the page. */
+  name?: string | null
+  /** The address, `http` or `https`. */
+  url: string
+}
+
 /** What the rules say about one plugin. */
 export interface SortCheckOutcomePluginSays {
+  /** The pages about the plugin. */
+  links: SortCheckOutcomePluginLink[]
   /** The plugin. */
   plugin: string
   /** The messages and the problems. */
   says: SortCheckOutcomeSaid[]
   /** The Bash Tags to add. */
   tags_added: string[]
+  /** The Bash Tags that the description of the plugin lists. */
+  tags_in_description: string[]
   /** The Bash Tags to remove. */
   tags_removed: string[]
 }
 
+/** Which masterlist the rules are from. */
+export interface SortCheckOutcomeRulesFrom {
+  /** The git blob id of the file: what `git hash-object` prints, and what LOOT keeps of its own masterlist. */
+  digest: string
+  /** When LOOT updated the file. None when LOOT did not write it. */
+  updated?: string | null
+  /** The version, when it is the masterlist that this Raul pins. */
+  version?: string | null
+}
+
 /** What the rules say about a Load order. */
 export interface SortCheckOutcomeRulesSay {
+  /** Which masterlist they are from. */
+  from: SortCheckOutcomeRulesFrom
   /** What they say about no plugin in particular. */
   general: SortCheckOutcomeSaid[]
   /** The plugins of the Load order that are not in the `Data` folder. */
   not_installed: string[]
-  /** The plugins that they say something about, in Load order. */
+  /** The plugins that they say something about, or that have a page or Bash Tags to look up, in Load order. */
   plugins: SortCheckOutcomePluginSays[]
   /** How many rules are broken. */
   problems: number
@@ -6540,25 +6718,49 @@ export interface SortFilesOutcomePlaced {
   plugin: string
 }
 
+/** A page about a plugin, as the masterlist names it. */
+export interface SortFilesOutcomePluginLink {
+  /** The name of the page. */
+  name?: string | null
+  /** The address, `http` or `https`. */
+  url: string
+}
+
 /** What the rules say about one plugin. */
 export interface SortFilesOutcomePluginSays {
+  /** The pages about the plugin. */
+  links: SortFilesOutcomePluginLink[]
   /** The plugin. */
   plugin: string
   /** The messages and the problems. */
   says: SortFilesOutcomeSaid[]
   /** The Bash Tags to add. */
   tags_added: string[]
+  /** The Bash Tags that the description of the plugin lists. */
+  tags_in_description: string[]
   /** The Bash Tags to remove. */
   tags_removed: string[]
 }
 
+/** Which masterlist the rules are from. */
+export interface SortFilesOutcomeRulesFrom {
+  /** The git blob id of the file: what `git hash-object` prints, and what LOOT keeps of its own masterlist. */
+  digest: string
+  /** When LOOT updated the file. None when LOOT did not write it. */
+  updated?: string | null
+  /** The version, when it is the masterlist that this Raul pins. */
+  version?: string | null
+}
+
 /** What the rules say about a Load order. */
 export interface SortFilesOutcomeRulesSay {
+  /** Which masterlist they are from. */
+  from: SortFilesOutcomeRulesFrom
   /** What they say about no plugin in particular. */
   general: SortFilesOutcomeSaid[]
   /** The plugins of the Load order that are not in the `Data` folder. */
   not_installed: string[]
-  /** The plugins that they say something about, in Load order. */
+  /** The plugins that they say something about, or that have a page or Bash Tags to look up, in Load order. */
   plugins: SortFilesOutcomePluginSays[]
   /** How many rules are broken. */
   problems: number
@@ -6576,6 +6778,8 @@ export interface SortFilesOutcomeSaid {
 
 /** What `sort files` found. */
 export interface SortFilesOutcome {
+  /** The masterlist file that it was sorted with. */
+  masterlist: string
   /** The plugins that have another place than in the file: the fewest that make the new order of the old one. */
   moved: SortFilesOutcomeMovedPlugin[]
   /** The sorted Load order. A plugin that is not in the `Data` folder stays behind the plugin that it followed. */
@@ -6589,6 +6793,8 @@ export type SortRulesStatusRequest = Record<string, never>
 
 /** Which rules this machine has. */
 export interface SortRulesStatusOutcome {
+  /** The Bash Tags that the pinned masterlist knows. Empty when it is not on this machine or cannot be read. */
+  bash_tags: string[]
   /** How many messages the rules held at the last update. */
   messages: number
   /** How many of them were new. */
@@ -6608,6 +6814,8 @@ export type SortRulesUpdateRequest = Record<string, never>
 
 /** Which rules this machine has. */
 export interface SortRulesUpdateOutcome {
+  /** The Bash Tags that the pinned masterlist knows. Empty when it is not on this machine or cannot be read. */
+  bash_tags: string[]
   /** How many messages the rules held at the last update. */
   messages: number
   /** How many of them were new. */

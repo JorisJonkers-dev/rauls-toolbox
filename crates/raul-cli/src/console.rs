@@ -2,6 +2,7 @@
 
 //! What a command line talks to: its two streams, the person in front of it, and the token that stops it.
 
+use std::borrow::Cow;
 use std::io::{IsTerminal, Write};
 use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::time::Duration;
@@ -74,13 +75,24 @@ pub(crate) struct AtTerminal<'a> {
     stop: CancelToken,
 }
 
+/// `text` for the screen of a terminal: without control characters except for the end of a line and a tab. Names out of
+/// Mods, lists and files are in it, and none of them may move the cursor or change what stands there already.
+pub(crate) fn on_screen(text: &str) -> Cow<'_, str> {
+    let controls = |c: char| c.is_control() && !matches!(c, '\n' | '\t');
+    if text.contains(controls) {
+        text.replace(controls, "").into()
+    } else {
+        text.into()
+    }
+}
+
 impl Person for AtTerminal<'_> {
     fn tell(&mut self, text: &str) {
-        let _ = writeln!(self.err, "{text}");
+        let _ = writeln!(self.err, "{}", on_screen(text));
     }
 
     fn answer(&mut self, question: &str) -> Option<String> {
-        let _ = write!(self.err, "{question}");
+        let _ = write!(self.err, "{}", on_screen(question));
         let _ = self.err.flush();
         let line = line(self.answer, &self.stop);
         if line.is_none() {

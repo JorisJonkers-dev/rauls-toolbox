@@ -564,12 +564,13 @@ impl Todo {
         })
     }
 
-    /// How a Mod whose folder is there becomes one of the Profile.
+    /// How a Mod whose folder is there becomes one of the Profile. Its name is not in the command: a shell could run a part
+    /// of a name that somebody else chose.
     fn taken_over(&self, left: &NotGot) -> String {
         format!(
-            "`raul mods adopt \"{}\"` lists it, and `raul modlist install {} --only {} --again` puts the one of the list \
-             in its place",
-            left.name, self.called, left.id
+            "`raul mods adopt` with its name lists it, and `raul modlist install {} --only {} --again` puts the one of the \
+             list in its place",
+            self.called, left.id
         )
     }
 }

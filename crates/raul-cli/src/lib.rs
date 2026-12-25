@@ -197,8 +197,9 @@ fn run_job(
         outcome
     };
     let rendered = render(spec, &outcome, format);
-    put(console.out, &rendered.stdout);
-    put(console.err, &rendered.stderr);
+    // JSON has no control characters in it, and the line ends of its layout stay.
+    put(console.out, &console::on_screen(&rendered.stdout));
+    put(console.err, &console::on_screen(&rendered.stderr));
     rendered.code.code()
 }
 
@@ -914,6 +915,47 @@ mod tests {
             let mut err = Vec::new();
             let code = run_to(args, &endless(), Console::new(&mut out, &mut err));
             assert_eq!((code, out.text.as_str()), (4, printed));
+        }
+    }
+
+    /// The name of a Mod or a list is a stranger's text, and it is in most of what a job says.
+    #[test]
+    fn no_text_of_a_job_controls_the_terminal() {
+        const NAME: &str = "Ro\u{1b}[2Jads\r\u{7}\u{9b}1A\tA\nB";
+        const SHOWN: &str = "Ro[2Jads1A\tA\n";
+        let spec = |word| {
+            let spec = JobSpec::of::<Req, Out>(&[word], "S.", "H.", "p");
+            spec.finish().unwrap()
+        };
+        let ends: Arc<dyn Job> = Arc::new(Entry::new(
+            spec("end"),
+            |_request: Req, progress, _cancel| {
+                progress.part(Part {
+                    text: NAME,
+                    json: "{}",
+                });
+                nvbase_jobs::Outcome::<Out, nvbase_jobs::Failure>::Completed(Out { n: 0 })
+            },
+            |_| NAME.to_owned(),
+            |_| Verdict::Clean,
+        ));
+        let fails: Arc<dyn Job> = Arc::new(Entry::new(
+            spec("fail"),
+            |_request: Req, _progress, _cancel| {
+                nvbase_jobs::Outcome::<Out, _>::Failed(nvbase_jobs::Failure::refused(NAME))
+            },
+            |_| String::new(),
+            |_| Verdict::Clean,
+        ));
+        let registry = Registry::new(vec![ends, fails], vec![]).unwrap();
+        for (word, code, printed) in [("end", 0, 2), ("fail", 2, 1)] {
+            let (mut out, mut err) = (Vec::new(), Vec::new());
+            let console = Console::new(&mut out, &mut err);
+            assert_eq!(run_to(["raul", word], &registry, console), code);
+            let said = String::from_utf8([out, err].concat()).unwrap();
+            assert_eq!(said.matches(SHOWN).count(), printed, "{said:?}");
+            let controls = |c: char| c.is_control() && !matches!(c, '\n' | '\t');
+            assert!(!said.contains(controls), "{said:?}");
         }
     }
 

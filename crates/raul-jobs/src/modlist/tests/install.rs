@@ -784,7 +784,7 @@ fn a_folder_that_the_profile_does_not_list_is_left_as_it_is() {
         .iter()
         .find(|line| line.starts_with("`Roads` is left as it is"));
     let note = note.unwrap();
-    assert!(note.contains("raul mods adopt \"Roads\""), "{note}");
+    assert!(note.contains("`raul mods adopt` with its name"), "{note}");
     assert!(
         note.contains("raul modlist install made-up --only roads --again"),
         "{note}"
