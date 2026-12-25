@@ -2804,6 +2804,7 @@ dependencies = [
  "nvbase-digest",
  "nvbase-discover",
  "nvdata-land",
+ "nvdata-nif",
  "nvdata-resolve",
  "nvdata-testkit",
  "nvsim-core",

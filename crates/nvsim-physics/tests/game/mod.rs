@@ -98,12 +98,12 @@ impl World {
                 let (at, [low, high]) = (*at, self.door);
                 let turn = [0.0, 0.0, 0.0, 1.0];
                 #[rustfmt::skip]
-                let door = Thing { id, at, turn, low, high };
+                let door = Thing { id, at, turn, low, high, shapes: None };
                 door
             })
             .collect();
         if !doors.is_empty() {
-            contents.things = contents.things.iter().copied().chain(doors).collect();
+            contents.things = contents.things.iter().cloned().chain(doors).collect();
         }
         contents
     }
@@ -300,6 +300,7 @@ pub fn block(number: u32, low: [f32; 3], high: [f32; 3]) -> Thing {
         turn: [0.0, 0.0, 0.0, 1.0],
         low,
         high,
+        shapes: None,
     }
 }
 

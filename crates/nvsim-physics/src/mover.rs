@@ -159,7 +159,7 @@ fn near<'a>(
     go: f32,
     rules: &'a Rules,
     seconds: f32,
-    solids: &[Arc<Solids>],
+    solids: &'a [Arc<Solids>],
 ) -> Near<'a> {
     let [x, y, z] = (speed.abs() * seconds).to_array();
     let side = rules.radius + go + x + y + 2.0 * FAR_PUSH;
@@ -173,7 +173,7 @@ fn near<'a>(
 }
 
 /// Every piece in an area, seen from `eye`.
-fn around<'a>(eye: [f32; 3], area: &Aabb, rules: &'a Rules, solids: &[Arc<Solids>]) -> Near<'a> {
+fn around<'a>(eye: [f32; 3], area: &Aabb, rules: &'a Rules, solids: &'a [Arc<Solids>]) -> Near<'a> {
     let mut pieces = Vec::new();
     for solids in solids {
         solids.near(eye, area, &mut pieces);
@@ -394,12 +394,12 @@ fn lifted(way: Vector, floor: Vector) -> Vector {
     way.with_z(-(floor.x * way.x + floor.y * way.y) / floor.z)
 }
 
-/// The side of a piece that a point is on. On an edge it is the one that faces upwards most.
-fn side(piece: &Piece, touch: &Touch) -> Vector {
-    let sides = piece.sides().into_iter();
-    let has_it = sides.filter(|side| piece.behind(*side, touch.on) <= CLOSE);
-    let highest = has_it.max_by(|one, other| one.z.total_cmp(&other.z));
-    highest.unwrap_or(touch.out)
+/// The side of a piece that a point is on. On an edge it is the one that faces upwards most, and that is wide enough.
+fn side(piece: &Piece<'_>, touch: &Touch) -> Vector {
+    let sides = piece.sides().filter(|side| piece.is_wide(*side));
+    let has_it = sides.filter(|side| piece.behind(*side, touch.under) <= CLOSE);
+    let highest = has_it.max_by(|one, other| one.out.z.total_cmp(&other.out.z));
+    highest.map_or(touch.out, |side| side.out)
 }
 
 /// The walls that a body met on one way.
@@ -472,5 +472,7 @@ impl Walls {
     }
 }
 
+#[cfg(test)]
+mod among_shapes;
 #[cfg(test)]
 mod tests;
