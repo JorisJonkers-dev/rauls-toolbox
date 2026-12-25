@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 
 use nvbase_fetch::Fetcher;
 use nvbase_jobs::{CancelToken, Failure, Outcome};
+use raul_engine::EngineAdapter;
 
 /// Something that is held until it is dropped.
 pub trait Held {}
@@ -32,6 +33,13 @@ pub trait InstanceLocks: Debug + Send + Sync {
 pub trait Fetches: Fetcher + Debug + Send + Sync {}
 
 impl<T: Fetcher + Debug + Send + Sync> Fetches for T {}
+
+/// The engines that are programs of their own and speak `nvplay-contract`.
+pub trait Engines: Debug + Send + Sync {
+    /// The engine at `program`. Its launch plans go into the folder `work`. Nothing is started and nothing is written
+    /// before a verb of it is called.
+    fn at(&self, program: &Path, work: &Path) -> Box<dyn EngineAdapter>;
+}
 
 /// A program to start.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

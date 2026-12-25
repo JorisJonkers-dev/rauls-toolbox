@@ -15,8 +15,6 @@ edge = ["src/config_file.rs"]
 # file and of the lock file. The ticket next to each brings the use and takes the line out.
 [package.metadata.cargo-machete]
 ignored = [
-    "nvplay-contract",    # #10
-    "raul-engine",        # #10
     "ttwright-api",       # #9
     "ttwright-contract",  # #9
     "ttwright-testkit",   # #9

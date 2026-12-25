@@ -6,6 +6,23 @@ Summary: start the game, nv-rs or a registered tool through the Staging tree of 
 the program and locks the Instance while it runs. `nvmod exec` keeps the registry of tools it can start by title. The
 launch plan it prints is a description: `--dry-run` shows it and writes nothing.
 
+## Choose the engine
+
+```sh
+raul engine status            # the engine of the current Instance, and what each engine can do
+raul engine use nvengine      # or nv-rs, or original
+```
+
+Each Instance has its own engine: `original`, the game's own; `nvengine`, the engine of this project; or `nv-rs`. A new
+Instance has `original`. The choice is in `nvmod-instance.json` (`target`, where the original engine is called `vanilla`).
+The old commands of this version read all three. A program from before `nvengine` refuses a file that names it, says which
+name it does not know, and leaves the file as it is; `raul engine use original` makes the file readable for it again.
+
+`raul engine status` asks each engine that is a program of its own what it can do, in the contract of
+[`nvplay-contract`](../../crates/nvplay-contract/). It ends with exit code 1 when the chosen engine cannot start the game.
+Neither of the two has a release yet. A build of your own of nvengine goes to `engines/nvengine/` in the data folder of
+Raul, and `engine status` names the place. Installing and updating an engine comes with its first release.
+
 ## State
 
 Built, with a gap. The program starts with the staged Data folder named in its environment (`NVMOD_DATA_DIR`), but the

@@ -394,6 +394,8 @@ pub(crate) fn check(
             None
         }
         Target::NvRs => Some(nv_rs(instance, catalog, dlls, mods, findings)),
+        // Nothing is said about what this engine has built in, so nothing is reported and nothing is promised.
+        Target::NvEngine => None,
     }
 }
 

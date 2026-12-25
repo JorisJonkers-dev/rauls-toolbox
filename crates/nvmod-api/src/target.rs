@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: nvmod-rs/nvmod-api
-//! Choosing what an Instance runs on: the vanilla engine with xNVSE's DLLs, or nv-rs with them built in. The
-//! Doctor reads the choice.
+//! Choosing what an Instance runs on: the vanilla engine with xNVSE's DLLs, nv-rs with them built in, or nvengine. The
+//! Doctor reads the choice, and `raul play` starts it.
 
 use crate::{CancelToken, ErrorKind, Event, JobError, Outcome, Progress};
 pub use nvmod_core::Target;
@@ -9,7 +9,15 @@ use nvmod_instance::InstanceError;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
+const GET: &str = "target.get";
 const SET: &str = "target.set";
+
+/// What [`get`] needs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GetRequest {
+    /// The Instance folder.
+    pub instance: PathBuf,
+}
 
 /// What [`set`] needs.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -27,6 +35,23 @@ pub struct SetOutput {
     pub instance: PathBuf,
     /// What the Instance now runs on.
     pub target: Target,
+}
+
+/// What the Instance at `request.instance` runs on. Reads only.
+///
+/// # Errors
+/// [`ErrorKind::Refused`] when the folder is not an Instance or its file is newer than this nvmod reads.
+pub fn get(
+    request: &GetRequest,
+    progress: &mut dyn Progress,
+    cancel: &CancelToken,
+) -> Result<Outcome<Target>, JobError> {
+    let _scope = cancel.scope();
+    if cancel.is_cancelled() {
+        return Ok(Outcome::Cancelled);
+    }
+    progress.report(&Event::step("get-target", "target.get.reading"));
+    crate::open(&request.instance, false, GET).map(|i| Outcome::Done(i.config.target))
 }
 
 /// Set what the Instance at `request.instance` runs on and write `nvmod-instance.json` (to a temporary file, then
