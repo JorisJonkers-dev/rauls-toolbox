@@ -152,7 +152,11 @@ fn a_file_comes_from_its_address_and_the_page_of_every_other_one_is_named() {
     assert!(text.contains("raul modlist watch made-up"), "{text}");
 
     // A list in a file has no name that the next command knows.
-    let file = world.root().join("config/collections/made-up.toml");
+    let file = world
+        .root()
+        .join("config")
+        .join("collections")
+        .join("made-up.toml");
     let of_file = world.ok(&FETCH, json!({"file": file}));
     let next = format!("raul modlist watch --file \"{}\"", file.display());
     assert!(of_file.text.contains(&next), "{}", of_file.text);
