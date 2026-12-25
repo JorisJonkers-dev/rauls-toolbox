@@ -17,4 +17,4 @@ The `Transform` stands between the last two places of the reference, as far as t
 
 - **Which way X and Y point is a `[hypothesis]`**: claim C5 of [placed-reference.md](../../../specs/records/placed-reference.md) has X grow to the east and Y to the north. The request [placed-axes-from-map-bounds](../../../specs/observations/placed-axes-from-map-bounds.md) settles it. When it says something else, one table in `src/axes.rs` changes.
 - **A reference does not turn.** Its rotation is not read yet, because the order in which its angles apply is an open question on the same page.
-- **There is nothing to see.** An entity has a place and no mesh.
+- **An entity has a place and no mesh.** What is seen of it is in the scene of [nvengine-render](../nvengine-render), which a backend draws.

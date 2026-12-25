@@ -62,15 +62,18 @@ impl SceneBuilder<'_, '_> {
                 self.rows.previous(reference.id),
                 self.rows.current(reference.id),
             ];
-            let [previous, current] = states.map(|row| {
+            let states = states.map(|row| {
                 let row = row.expect("the mirror keeps the rows of what it shows");
-                let place = to_bevy(row.position.xyz());
-                MeshState {
-                    base: row.base,
-                    place,
-                }
+                Some(MeshState {
+                    model: row.model.clone()?,
+                    place: to_bevy(row.position.xyz()),
+                })
             });
             let id = InstanceId(reference.id);
+            let [Some(previous), Some(current)] = states else {
+                scene.meshes.remove(id);
+                continue;
+            };
             self.shown.insert(entity, id);
             scene.meshes.set(id, previous, current);
         }

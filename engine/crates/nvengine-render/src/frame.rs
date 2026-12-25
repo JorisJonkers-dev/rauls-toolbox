@@ -3,6 +3,7 @@
 //! What is drawn in one frame.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use bevy::ecs::resource::Resource;
 use bevy::math::{Quat, Vec3};
@@ -19,7 +20,7 @@ pub struct SceneFrame {
     pub fraction: f32,
     /// Where the scene is seen from.
     pub camera: CameraState,
-    /// Every mesh.
+    /// Every thing that has a model. One without a model is seen as nothing, so it is not here.
     pub meshes: Tracked<InstanceId, MeshState>,
 }
 
@@ -40,10 +41,11 @@ impl SceneFrame {
 pub struct InstanceId(pub FormId);
 
 /// How a mesh is drawn after one tick.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct MeshState {
-    /// The base object, which says what the thing looks like. No crate gives a mesh for it yet.
-    pub base: FormId,
+    /// The file with its model, by its path in the game. A backend reads it with the
+    /// `AssetLoader` of `nvengine-assets`.
+    pub model: Arc<str>,
     /// Where it stands, with the axes and the unit of `nvengine_world::axes`.
     pub place: Vec3,
 }

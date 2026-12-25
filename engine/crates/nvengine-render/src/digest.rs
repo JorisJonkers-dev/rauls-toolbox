@@ -74,7 +74,7 @@ impl RenderBackend for DigestBackend {
     /// old state from then on.
     fn submit(&mut self, frame: &SceneFrame) {
         let meshes = &frame.meshes;
-        let states = |id| Some([*meshes.previous(id)?, *meshes.current(id)?]);
+        let states = |id| Some([meshes.previous(id)?.clone(), meshes.current(id)?.clone()]);
         for id in meshes.changed() {
             match states(id) {
                 Some(new) => self.scene.insert(id, new),
@@ -106,7 +106,7 @@ fn digest(
     for (id, states) in meshes {
         hash.put(&id.0);
         for state in states {
-            hash.put(&state.base);
+            hash.put(&*state.model);
             vector(&mut hash, state.place, PLACE);
         }
     }
@@ -131,7 +131,7 @@ mod tests {
 
     fn mesh(x: f32) -> MeshState {
         MeshState {
-            base: id(7),
+            model: "meshes\\made\\up.nif".into(),
             place: Vec3::new(x, 2.0, -3.25),
         }
     }
@@ -161,7 +161,7 @@ mod tests {
     /// change, and then write the new one down.
     #[test]
     fn a_scene_has_the_same_digest_on_every_machine() {
-        let expected = "8f4255918d3b0a37a5474acb02dba5dca0a2f1b10fa6852affb669a09c18039d";
+        let expected = "8d217737326b5e3abc9949f427ee35d92a44a1d014c1cb21253d424bc4f22ef8";
         assert_eq!(of(&scene()).to_hex(), expected);
     }
 
@@ -181,10 +181,10 @@ mod tests {
             |frame| frame.meshes.set(InstanceId(id(2)), mesh(1.25), mesh(1.5)),
             |frame| {
                 let other = MeshState {
-                    base: id(8),
+                    model: "meshes\\made\\other.nif".into(),
                     ..mesh(-8.0)
                 };
-                frame.meshes.set(InstanceId(id(1)), other, other);
+                frame.meshes.set(InstanceId(id(1)), other.clone(), other);
             },
         ];
         let mut seen = vec![of(&scene())];

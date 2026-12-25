@@ -14,7 +14,7 @@ use nvsim_save::{
     Damage, Part, SaveError, SaveFile, SaveSection, Section, SectionId, SectionReader,
     SectionWriter, SessionKeys,
 };
-use nvsim_testkit::{Plugin, Plugins, id, object};
+use nvsim_testkit::{Plugin, Plugins, id};
 
 use crate::testing::setup;
 use crate::{Event, LoadReport, Parts, Simulation};
@@ -32,7 +32,7 @@ const fn stone(size: u32) -> Stone {
 }
 
 impl Form for Stone {
-    const KIND: FormKind = FormKind::new(*b"STAT");
+    const KIND: FormKind = FormKind::new(*b"DEBR");
 
     fn from_record(record: &FormRecord<'_>) -> Result<Self, FormError> {
         let name = record.value(*b"EDID")?;
@@ -66,7 +66,7 @@ impl ChangeableForm for Stone {
 /// The record of a stone of this size.
 fn record(form_id: u32, size: usize) -> RecordSpec {
     let name = format!("{}\0", "x".repeat(size));
-    object(form_id).sub(b"EDID", name.as_bytes())
+    RecordSpec::new(&Stone::KIND.signature(), form_id).sub(b"EDID", name.as_bytes())
 }
 
 /// The sizes with which the game started. No section of a save has them.
@@ -236,7 +236,7 @@ fn changes_that_nobody_can_read_are_kept_and_told() {
     // This game has no stones.
     let mut other = crate::testing::simulation(&Plugins::new(&base));
     let report = other.load(save.clone()).unwrap();
-    let told = "no part of this program can read what play changed of the STAT forms, which is kept as it is";
+    let told = "no part of this program can read what play changed of the DEBR forms, which is kept as it is";
     assert_eq!(report.lines().collect::<Vec<_>>(), [told]);
     let kept = other.save().unwrap();
     assert_eq!(kept.section(&CHANGED), save.section(&CHANGED));
