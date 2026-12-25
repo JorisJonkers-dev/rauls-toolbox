@@ -11,11 +11,10 @@ version.workspace = true
 role = "adapter"
 
 [dependencies]
+nvbase-files = { path = "../../../crates/nvbase-files" }
 nvbase-schema = { path = "../../../crates/nvbase-schema" }
 nvplay-contract = { path = "../../../crates/nvplay-contract" }
 serde.workspace = true
-
-[dev-dependencies]
 toml.workspace = true
 
 [lints]

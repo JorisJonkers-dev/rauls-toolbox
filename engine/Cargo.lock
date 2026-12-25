@@ -2946,6 +2946,7 @@ dependencies = [
 name = "nvengine-settings"
 version = "0.0.0"
 dependencies = [
+ "nvbase-files",
  "nvbase-schema",
  "nvplay-contract",
  "serde",

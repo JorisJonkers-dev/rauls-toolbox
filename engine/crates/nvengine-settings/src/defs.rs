@@ -167,20 +167,8 @@ mod tests {
     use toml::Table;
 
     use super::*;
-    use crate::{Owner, SettingKey, TakesEffect};
-
-    const LAMPS: SettingKey<bool> = SettingKey::new("test.lamps");
-    const PACE: SettingKey<i64> = SettingKey::new("test.pace");
-    const MIST: SettingKey<String> = SettingKey::new("test.mist");
-
-    fn pace() -> SettingDef {
-        SettingDef::number(PACE, "Pace", "How fast it goes.", 1..=9, 4)
-    }
-
-    fn mist(default: &str) -> SettingDef {
-        let options = ["off", "thin", "thick"];
-        SettingDef::choice(MIST, "Mist", "Mist over water.", &options, default).graphics_addition()
-    }
+    use crate::testing::{LAMPS, mist, pace};
+    use crate::{Owner, TakesEffect};
 
     fn even(text: &str) -> Result<(), String> {
         let is_even = text.len().is_multiple_of(2);
@@ -282,7 +270,7 @@ mod tests {
     #[test]
     fn the_document_has_everything_about_every_setting_in_the_order_of_the_names() {
         let mut defs = SettingDefs::default();
-        let pace = pace().takes_effect(TakesEffect::NextLoad).of_the_game();
+        let pace = pace().of_the_game();
         for def in [pace, mist("off")] {
             defs.add(def).unwrap();
         }
@@ -296,7 +284,7 @@ mod tests {
             options = ["off", "thin", "thick"]
             default = "off"
             about = "Mist over water."
-            takes_effect = "at_once"
+            takes_effect = "next_start"
             owner = "player"
             graphics_addition = true
             [[settings]]
