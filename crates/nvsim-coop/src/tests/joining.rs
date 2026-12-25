@@ -210,6 +210,24 @@ fn a_newcomer_has_a_time_of_its_own() {
     }
 }
 
+/// A message is at most as late as a silent machine may be, so no older state is compared with.
+#[test]
+fn a_host_forgets_the_digests_that_no_newcomer_can_answer_any_more() {
+    let mut table = a_large_game(Numbers {
+        arriving_at_most: Duration::from_secs(60),
+        ..Numbers::default()
+    });
+    table.net.set_weather(Weather {
+        bulk_per_second: 8000,
+        ..Weather::FINE
+    });
+    table.knock(game(Vec::new()));
+    table.run(Duration::from_millis(12_500));
+    let held = table.host().digest_span().expect("a newcomer is arriving");
+    // `drop_after` is 10 s of 60 ticks, and every 15th tick is compared.
+    assert_eq!(held, 600);
+}
+
 #[test]
 fn a_machine_that_makes_other_ticks_gets_new_copies_and_then_no_more() {
     let mut table = Table::new(26, Weather::FINE, game(Vec::new()), HostSetup::default());

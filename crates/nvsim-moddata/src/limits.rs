@@ -62,3 +62,15 @@ impl DataLimits {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_mod_keeps_16384_values_when_nobody_states_another_limit() {
+        let held = |values| DataLimits::DEFAULT.hold(Used { values, bytes: 0 });
+        assert_eq!(held(16_384), Ok(()));
+        assert_eq!(held(16_385), Err(DataProblem::TooMany(16_384)));
+    }
+}

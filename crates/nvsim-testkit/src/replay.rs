@@ -239,6 +239,11 @@ mod tests {
         assert!(applied > 40, "{applied}");
         assert!(created > 8, "{created}");
         assert!(refused.len() > 2, "{refused:?}");
+        // A reference that no plugin has, in a plugin that is there and in one that is not.
+        for missing in [id(0, 0x99), id(7, 0x10)] {
+            let asked = |reason: &String| reason.ends_with(&format!("the id {missing}"));
+            assert!(refused.iter().any(asked), "{missing}: {refused:?}");
+        }
     }
 
     #[test]

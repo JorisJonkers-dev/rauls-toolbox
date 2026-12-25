@@ -61,15 +61,17 @@ impl Phase {
                 Self::LastQuarter
             }
         } else {
-            let from_new = turned(ahead) / (2.0 * FRAC_PI_4);
-            if from_new < 1.0 {
-                Self::WaxingCrescent
-            } else if from_new < 2.0 {
-                Self::WaxingGibbous
-            } else if from_new < 3.0 {
-                Self::WaningGibbous
-            } else {
-                Self::WaningCrescent
+            // The quarter of the month since the new moon. At the ends of the four, the branch above has answered.
+            #[allow(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "the number is from 0 to less than 4"
+            )]
+            match (turned(ahead) / (2.0 * FRAC_PI_4)) as u8 {
+                0 => Self::WaxingCrescent,
+                1 => Self::WaxingGibbous,
+                2 => Self::WaningGibbous,
+                _ => Self::WaningCrescent,
             }
         }
     }
