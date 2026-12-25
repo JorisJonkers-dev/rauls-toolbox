@@ -2,15 +2,19 @@
 
 //! What the tests of this crate share, and those that need more than one of its files.
 
+mod files;
+mod made;
+mod output;
 mod voices;
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::Arc;
 use std::time::Duration;
 
 use bevy::math::Vec3;
+use kira::Frame;
 use nvdata_resolve::FormId;
 
+use crate::file::Content;
 use crate::recording::{RecordingBackend, Told};
 use crate::{
     Answer, Ear, Falloff, Group, Place, STRAIGHT, SoundFile, SoundFiles, SoundRequest, Sounds,
@@ -19,6 +23,12 @@ use crate::{
 
 pub fn form(local: u32) -> FormId {
     FormId::from_parts(0, local).unwrap()
+}
+
+/// A sound that was decoded.
+fn short(rate: u32, samples: Vec<Frame>) -> SoundFile {
+    let samples = samples.into();
+    SoundFile(Content::Short { rate, samples })
 }
 
 /// Files that are all there, but for those that a test names.
@@ -35,10 +45,7 @@ impl SoundFiles for Files {
         } else if self.missing.contains(path) {
             Answer::Nothing
         } else {
-            Answer::Ready(SoundFile {
-                rate: 8000,
-                samples: Arc::from([[0.5; 2]]),
-            })
+            Answer::Ready(short(8000, vec![Frame::from_mono(0.5)]))
         }
     }
 }

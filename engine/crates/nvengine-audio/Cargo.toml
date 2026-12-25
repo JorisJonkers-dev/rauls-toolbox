@@ -1,6 +1,6 @@
 [package]
 name = "nvengine-audio"
-description = "What is heard, as plain data that a test can read, and the seam to what plays it"
+description = "What is heard, as plain data that a test can read, and kira behind the seam to what plays it"
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
@@ -11,10 +11,31 @@ version.workspace = true
 role = "adapter"
 
 [dependencies]
-bevy.workspace = true
+bevy = { workspace = true, features = ["bevy_asset"] }
+# No other crate names it (docs/adr/0029-kira-for-engine-audio.md). Its default features would link the audio library of
+# the system.
+kira = { version = "0.12", default-features = false, features = ["mp3", "ogg", "pcm", "vorbis", "wav"] }
 nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
+nvengine-assets = { path = "../nvengine-assets" }
+nvengine-loop = { path = "../nvengine-loop" }
 nvengine-settings = { path = "../nvengine-settings" }
+# What kira decodes with, in the same version and with the same features. Raise the two together.
+symphonia = { version = "0.6", default-features = false, features = ["mp3", "ogg", "pcm", "vorbis", "wav"] }
 tracing.workspace = true
+
+[dev-dependencies]
+mp3lame-encoder = "0.3"
+nvdata-testkit = { path = "../../../crates/nvdata-testkit" }
+vorbis_rs = "0.5"
+
+[features]
+# The sound device of the machine. It needs the audio library of the system to build (ALSA on Linux), so it is off unless
+# the program that starts a game asks for it.
+device = ["kira/cpal"]
+
+[[example]]
+name = "beep"
+required-features = ["device"]
 
 [lints]
 workspace = true

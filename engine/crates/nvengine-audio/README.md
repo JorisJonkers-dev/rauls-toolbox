@@ -1,6 +1,6 @@
 # nvengine-audio
 
-What is heard, as plain data that a test can read, and the seam to what plays it. Nothing is played yet: no backend is there, and no crate asks for a sound.
+What is heard, as plain data that a test can read, and kira behind the seam to what plays it. No crate asks for a sound yet.
 
 Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-side.md#audio-and-video).
 
@@ -16,6 +16,7 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | `VOLUME`, `GROUP_VOLUMES` | The volumes as settings, in percent |
 | `SoundBackend`, `Speaker` | The seam to what plays the sounds, and the resource with the one that is switched on. There is none at first. |
 | `SoundFiles` | The seam to the files, so that choosing the voices needs none |
+| `SoundFile`, `SoundConverter` | A sound that was read, and what reads it for the loader of [nvengine-assets](../nvengine-assets) |
 
 ## Which sounds are heard
 
@@ -46,10 +47,45 @@ All of these are choices of this engine and say nothing about a game.
 
 Set `repeats` in the request. It plays until `Sounds::stop` gets the `VoiceId` that `Sounds::play` gave, until its place is gone, or until the game ends. It costs no voice while it is out of earshot.
 
+## Files
+
+The files come from `nvengine-assets`, so the winning mod decides, and they are read on another thread. WAV with plain samples, Ogg Vorbis and MP3 are read, with one or two channels. The content decides how a file is read, because a name can be wrong.
+
+- **A short sound** is decoded once and kept while there is room. **A long one** stays as it is in the file and is decoded while it plays, on a thread of its own.
+- **A damaged file** is heard as far as it goes, with silence in the place of what cannot be read. What was not a sound at all, has nothing to hear in it or is over a limit costs that sound. The `AssetReport` and the run log name each such file once.
+- **What a file states about its own length counts for nothing.** The length is counted when the file is read, and a sound never lasts longer.
+
+| Limit | Is |
+| --- | --- |
+| Short sound | 524,288 samples, about 11 seconds at 48 kHz and 4 MiB |
+| One file | 256 MiB and four hours |
+| Samples per second | 1,000 to 192,000 |
+| Files that nobody hears at the moment | 64 MiB and 2048 files. What was not asked for in the longest time goes first. |
+
+No real file has tested these numbers.
+
+## The sound device
+
+kira is in `src/output.rs`, `src/stream.rs` and `src/device.rs`, and no other crate names it ([ADR 0029](../../../docs/adr/0029-kira-for-engine-audio.md)). It mixes, changes the rate of a file to that of the device, and puts a sound to the left or the right. How loud a sound is comes from `Sounds`, so the distances of kira are off.
+
+The device is behind the feature `device`, which is off: it needs the audio library of the system, on Linux ALSA with its headers and `pkg-config`. With it, `AudioPlugins` opens the device when the engine starts. A machine without one plays nothing, and the run log says so.
+
+```text
+cargo run -p nvengine-audio --features device --example beep
+```
+
+plays a quiet tone for two seconds. No check of CI builds with the feature.
+
+## One more file format
+
+1. Add its features to `kira` and `symphonia` in `Cargo.toml`. The two have to have the same.
+2. Add its extension to `EXTENSIONS` in `src/file.rs`, and a line to `SoundFilesPlugin`.
+3. Add it to `formats` in `src/tests/files.rs`, which tries short, long, cut and damaged files. The format has to count time in samples, because the length of a sound is counted without decoding it.
+
 ## One more group
 
 Add it to `Group` and `Group::ALL`, at the place that says who goes first when there are too many sounds. Then the compiler asks for its line in `Group::rules` and its volume in `src/settings.rs`.
 
 ## Tests
 
-`src/recording.rs` holds `RecordingBackend`, which keeps what it is told in the place of playing it. It is compiled for the tests of this crate only.
+`src/recording.rs` holds `RecordingBackend`, which keeps what it is told in the place of playing it. It is compiled for the tests of this crate only. What kira makes of a sound is read from a device that is made up, and every file is a tone that code makes.
