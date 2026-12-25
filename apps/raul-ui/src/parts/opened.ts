@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /* The Instance and the Profile that are open: the current Instance of the settings, and its active Profile. Every page reads and
    changes this one, and names both in each request, so that a plan is for what the player saw. */
-import type { JobName, OutcomeOf, RequestOf, RunState } from '../service'
+import type { First, JobName, OutcomeOf, RequestOf, RunState } from '../service'
 import type { Ask } from './change'
 import type { Read } from './reads'
 import { changes } from './change'
@@ -18,7 +18,14 @@ export interface Opened {
   readonly wait: Waiting | null
 }
 /** Why a page has nothing to show. */
-export interface Waiting { loading: boolean; text: string; detail: string; again?: () => void }
+export interface Waiting {
+  loading: boolean
+  text: string
+  detail: string
+  again?: () => void
+  /** The job that makes the answer possible. */
+  first?: First | null | undefined
+}
 
 export function useOpened(): Opened {
   const config = useRead('config_list', () => ({}))
@@ -74,9 +81,10 @@ export function waitOf(read: Read<unknown>): Waiting {
   return read.error && !read.busy
     ? {
         loading: false,
-        text: 'This could not be read',
+        text: read.first ? 'Something else comes first' : 'This could not be read',
         detail: read.error,
         again: read.again,
+        first: read.first,
       }
     : { loading: true, text: 'Reading', detail: '' }
 }

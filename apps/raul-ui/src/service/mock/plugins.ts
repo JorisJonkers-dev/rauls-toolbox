@@ -4,7 +4,7 @@ import type { PluginsListOutcomePluginRow, SortCheckOutcomeRulesSay, SortRulesSt
 import type { Changes, Scripts } from './script'
 import type { Instance, PluginEntry, Profile, World } from './world'
 import { refused } from './script'
-import { BASE, instanceOf, isRefusal, onInstance, onProfile, profileOf } from './world'
+import { BASE, instanceOf, isRefusal, notStaged, onInstance, onProfile, profileOf } from './world'
 
 type Refusal = ReturnType<typeof refused>
 /* the made-up rules: what loads after what, in the order that a sort wants. A master is always first. */
@@ -173,6 +173,8 @@ export function pluginReads(world: World): Scripts {
       if (isRefusal(at)) return at
       const lists = profileOf(at, request)
       if (isRefusal(lists)) return lists
+      const no = notStaged(at, lists)
+      if (no) return no
       const says = saysOf(at, lists)
       return {
         value: { masterlist: LIST, says },
@@ -273,6 +275,8 @@ export function pluginChanges(world: World): Changes {
       const change = onInstance(world, (at) => {
         const lists = profileOf(at, request)
         if (isRefusal(lists)) return lists
+        const no = notStaged(at, lists)
+        if (no) return no
         const next = sorted(lists.plugins)
         moved = movesOf(lists.plugins, next)
         lists.plugins = next
@@ -301,6 +305,32 @@ export function pluginChanges(world: World): Changes {
         looks: ['Reading the plugins', 'Sorting them'],
       })
       return change(request)
+    },
+    profile_stage: (request) => {
+      let files = 0
+      return onInstance(world, (at) => {
+        const lists = profileOf(at, request)
+        if (isRefusal(lists)) return lists
+        files = 12 + lists.mods.filter((one) => one.on).flatMap((one) => at.installed[one.name]?.files ?? []).length
+        const changes = lists.unstaged
+          ? [`build the Staging tree of the Profile \`${lists.name}\` with ${files} files`]
+          : []
+        delete lists.unstaged
+        return changes
+      }, (at) => ({
+        profile: request.profile ?? at.selected ?? '',
+        tree: `${at.folder}/staging/${request.profile ?? at.selected ?? ''}/data`,
+        files,
+        linked: files,
+        copied: 0,
+        overridden: 0,
+        mode: 'full',
+        operations: files,
+        report: null,
+      }), {
+        undo: false,
+        steps: ['Linking the files'],
+      })(request)
     },
     sort_rules_update: () => ({
       changes: world.rules

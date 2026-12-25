@@ -430,3 +430,48 @@ it('the settings of Raul are changed after the yes, and the looks at once', asyn
   await browser.click(`${DIALOG} button`, 'Change')
   await browser.shows('Rolling: the newest engine', '.ui-row')
 })
+
+/* makes a profile and opens it; its files were never put together */
+async function openNew(name: string): Promise<void> {
+  const chip = '[data-tour="profile-menu"]'
+  await browser.click(chip)
+  await browser.click('[role="menu"] button', 'New profile')
+  await browser.type(name)
+  await browser.type(ENTER)
+  await browser.shows(`make the empty Profile ${name}`, DIALOG)
+  await browser.type(`${TAB}${TAB}${TAB}${ENTER}`)
+  await noDialog()
+  await browser.click(chip)
+  await browser.click('[role="menu"] button', name)
+  await browser.click(`${DIALOG} button`, 'Open')
+  await noDialog()
+}
+
+it('a sort that needs something first offers it, and goes on after the yes', async () => {
+  await openNew('Winter')
+  await openPage('load')
+  await browser.click('button', 'Sort…')
+  await browser.shows('the Profile Winter has no Staging tree', DIALOG)
+  await browser.keep('first')
+  await browser.click(`${DIALOG} button`, 'Build the Staging tree of a Profile')
+  await browser.shows('After it you are asked: Sort the load order?', DIALOG)
+  await browser.shows('build the Staging tree of the Profile Winter', DIALOG)
+  await browser.click(`${DIALOG} button`, 'Go on')
+  await browser.shows('Nothing to change: it is like this already.', DIALOG)
+  await browser.shows('Sort the load order?', DIALOG)
+})
+
+it('a page that needs something first says so in place of its own state', async () => {
+  await openNew('Winter')
+  await openPage('load')
+  await browser.click('button', 'Get the rules')
+  await browser.click(`${DIALOG} button`, 'Get them')
+  await browser.shows('Something else comes first', '.ui-empty')
+  await openPage('far')
+  await browser.shows('the Profile Winter has no Staging tree', '.ui-empty')
+  await browser.click('[data-tour="do-first"]')
+  await browser.shows('build the Staging tree of the Profile Winter', DIALOG)
+  await browser.click(`${DIALOG} button`, 'Go on')
+  await browser.shows('Not built')
+  await browser.shows('Build LOD…', '[data-tour="lod-build"]')
+})

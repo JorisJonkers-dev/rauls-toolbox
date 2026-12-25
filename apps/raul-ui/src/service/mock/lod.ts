@@ -4,7 +4,7 @@ import type { LodSettingsShowOutcome, LodSettingsShowOutcomeOptionState } from '
 import type { Change, Changes, Scripts } from './script'
 import type { Of, Profile, World } from './world'
 import { refused } from './script'
-import { instanceOf, isRefusal, onInstance, profileOf } from './world'
+import { instanceOf, isRefusal, notStaged, onInstance, profileOf } from './world'
 
 type Refusal = ReturnType<typeof refused>
 type Kind = LodSettingsShowOutcomeOptionState['kind']
@@ -119,6 +119,12 @@ export function lodReads(world: World): Scripts {
       ? at
       : profileOf(at, of)
   }
+  const unstaged = (of: Of, lists: Profile): Refusal | null => {
+    const at = instanceOf(world, of)
+    return isRefusal(at)
+      ? at
+      : notStaged(at, lists)
+  }
   return {
     * lod_settings_show(request) {
       const value = shownSettings(world, request)
@@ -133,6 +139,8 @@ export function lodReads(world: World): Scripts {
     * lod_estimate(request) {
       const lists = listsOf(request)
       if (isRefusal(lists)) return lists
+      const no = unstaged(request, lists)
+      if (no) return no
       const estimate = {
         basis: 'first_estimate' as const,
         covers: ['all'],
@@ -188,6 +196,8 @@ export function lodReads(world: World): Scripts {
     * lod_masters(request) {
       const lists = listsOf(request)
       if (isRefusal(lists)) return lists
+      const no = unstaged(request, lists)
+      if (no) return no
       const at = instanceOf(world, request)
       const there = new Set(lists.plugins.map((one) => one.name))
       const left_out = lists.mods.filter((one) => one.on && !isRefusal(at)).flatMap((one) => {
@@ -251,6 +261,8 @@ export function lodChanges(world: World): Changes {
       return onInstance(world, (at) => {
         const lists = profileOf(at, request)
         if (isRefusal(lists)) return lists
+        const no = notStaged(at, lists)
+        if (no) return no
         made = nameOf(lists)
         current = lists.lod.built === madeFrom(lists) && made in at.installed
         const there = made in at.installed

@@ -3,7 +3,7 @@
    it has the same one, and going back to a page shows it at once. After a change it is asked again for the pages that show it;
    nothing is asked at a fixed time. The old answer stays until the new one is there. */
 import type { ShallowRef } from 'vue'
-import type { JobName, OutcomeOf, Pages, RequestOf, Run } from '../service'
+import type { First, JobName, OutcomeOf, Pages, RequestOf, Run } from '../service'
 import { computed, shallowRef, watch } from 'vue'
 import { newRun, plainText, useChanges } from '../service'
 
@@ -13,6 +13,8 @@ export interface Read<T> {
   readonly value: T | null
   /** Why there is no answer, in the words of the job. */
   readonly error: string
+  /** What to do first so that there is one, when the job knows it. */
+  readonly first?: First | null
   /** Whether it is being asked now. */
   readonly busy: boolean
   /** Asks again. */
@@ -21,6 +23,7 @@ export interface Read<T> {
 interface Kept {
   value: ShallowRef<unknown>
   error: ShallowRef<string>
+  first: ShallowRef<First | null>
   run: ShallowRef<Run<string> | null>
   /* how many changes there were when it was asked; -1 before the first time */
   at: number
@@ -35,6 +38,7 @@ export function readsOver({ newRun, changes }: Pick<Pages, 'newRun' | 'changes'>
     const kept: Kept = {
       value: shallowRef(null),
       error: shallowRef(''),
+      first: shallowRef(null),
       run: shallowRef(null),
       at: -1,
     }
@@ -55,6 +59,7 @@ export function readsOver({ newRun, changes }: Pick<Pages, 'newRun' | 'changes'>
     kept.error.value = state.phase === 'completed'
       ? ''
       : plainText(state.failure?.summary ?? 'Raul did not finish reading this')
+    kept.first.value = state.failure?.first ?? null
   }
   return <N extends JobName>(job: N, request: () => RequestOf<N> | null): Read<OutcomeOf<N>> => {
     /* the request as text, so that the same request is the same question */
@@ -74,6 +79,9 @@ export function readsOver({ newRun, changes }: Pick<Pages, 'newRun' | 'changes'>
       },
       get error() {
         return kept.value.error.value
+      },
+      get first() {
+        return kept.value.first.value
       },
       get busy() {
         return !!kept.value.run.value

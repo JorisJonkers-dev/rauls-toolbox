@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /* The one way a page changes something. ask() plans the job, which changes nothing, and opens the one dialog for it
    (dialogs/PlanDialog.vue). There the player sees what would change, answers what the job wants to know, and goes on or not. A yes
-   is for exactly the plan that was shown: when something changed since, the job refuses it, and the new plan is shown. */
+   is for exactly the plan that was shown: when something changed since, the job refuses it, and the new plan is shown. When the job
+   says that another one comes first, the dialog offers that one: it is planned and asked like any change, and then the wished one
+   is planned again. */
 import type { ShallowRef } from 'vue'
-import type { JobName, OutcomeOf, Pages, Plan, RequestOf, Run, RunState } from '../service'
+import type { First, JobName, JobSpec, OutcomeOf, Pages, Plan, RequestOf, Run, RunState } from '../service'
 import { shallowRef } from 'vue'
-import { isBusy, newRun, plainText, useRun } from '../service'
+import { isBusy, newRun, plainText, useJobs, useRun } from '../service'
 import { tell } from './toasts'
 
 /** Something the job can be told, with what the page tells it when the player says nothing. Each answer makes a new plan. */
@@ -47,6 +49,10 @@ export interface Change {
   readonly plan: Plan | null
   /** Why the change was not made after a yes, when the plan that is shown is a new one. */
   readonly again: string
+  /** The job to do first, when the window can offer it and it was not done for this change before. */
+  readonly first: First | null
+  /** The title of the change that this one was offered for, which is planned after it. */
+  readonly next: string
   /** The run that plans it or makes it. */
   readonly run: Run<string>
 }
@@ -60,6 +66,12 @@ export interface Changes {
   /** Makes the plan again. */
   retry: () => Promise<void>
   goOn: () => Promise<void>
+  /** Plans what comes first in place of the change that is open, which is planned again after it. */
+  doFirst: () => Promise<void>
+  /** Plans what comes first for a page, which reads again by itself when it is done. */
+  askFirst: (first: First) => Promise<void>
+  /** What a job that comes first does, for the button that offers it; null when the window does not have it. */
+  titleOf: (first: First | null | undefined) => string | null
   /** Closes the dialog. A plan is thrown away; a change that is being made goes on. */
   close: () => void
 }
@@ -82,11 +94,22 @@ function told(state: RunState<unknown>): Told {
   }
 }
 
-export function changesOver(pages: Pick<Pages, 'newRun' | 'useRun'>, tell: (note: Told & { bad: boolean }) => void): Changes {
+/* what is asked for, and where the dialog goes from there */
+interface Wish {
+  ask: Ask
+  request: Record<string, unknown>
+  /* the jobs that were done first on the way here: none is offered twice, or two jobs could send the player round in a circle */
+  tried: string[]
+  /* the change that this one comes before */
+  then: Wish | null
+}
+const keyOf = (first: First): string => JSON.stringify([first.job, first.request])
+
+export function changesOver(pages: Pick<Pages, 'newRun' | 'useRun' | 'useJobs'>, tell: (note: Told & { bad: boolean }) => void): Changes {
   const open = shallowRef<Change | null>(null)
   /* whether the dialog is about this run: the player may have closed it, or asked for something else since */
   const isAbout = (run: Run<string>): boolean => open.value?.run === run
-  let asked: Ask | null = null
+  let asked: Wish | null = null
   const set = (more: Partial<Change>): void => {
     if (open.value) {
       open.value = {
@@ -96,11 +119,28 @@ export function changesOver(pages: Pick<Pages, 'newRun' | 'useRun'>, tell: (note
     }
   }
 
-  async function plan(ask: Ask, request: Record<string, unknown>, again = ''): Promise<void> {
+  const jobOf = (first: First): JobSpec | undefined => pages.useJobs().value?.jobs.find((one) => one.name === first.job && one.changes)
+  function titleOf(first: First | null | undefined): string | null {
+    return first
+      ? jobOf(first)?.summary.replace(/\.$/, '') ?? null
+      : null
+  }
+  function refuse(wish: Wish, state: RunState<unknown>): void {
+    const first = state.failure?.first ?? null
+    set({
+      step: 'refused',
+      first: first && !wish.tried.includes(keyOf(first))
+        ? first
+        : null,
+    })
+  }
+
+  async function plan(wish: Wish, again = ''): Promise<void> {
+    const { ask, request } = wish
     const old = open.value
     if (old?.step === 'planning') void old.run.cancel()
     const run = pages.newRun(ask.job)
-    asked = ask
+    asked = wish
     open.value = {
       title: ask.title,
       ok: ask.ok ?? 'Go on',
@@ -110,6 +150,8 @@ export function changesOver(pages: Pick<Pages, 'newRun' | 'useRun'>, tell: (note
       questions: ask.questions ?? [],
       plan: null,
       again,
+      first: null,
+      next: wish.then?.ask.title ?? '',
       run,
     }
     void run.plan(request)
@@ -117,7 +159,7 @@ export function changesOver(pages: Pick<Pages, 'newRun' | 'useRun'>, tell: (note
     if (!isAbout(run)) return
     if (state.phase === 'planned') set({ step: 'asking', plan: state.plan })
     else if (state.phase === 'cancelled') close()
-    else set({ step: 'refused' })
+    else refuse(wish, state)
   }
   function close(): void {
     const change = open.value
@@ -126,8 +168,9 @@ export function changesOver(pages: Pick<Pages, 'newRun' | 'useRun'>, tell: (note
   }
   async function goOn(): Promise<void> {
     const change = open.value
-    const ask = asked
-    if (!ask || change?.step !== 'asking') return
+    const wish = asked
+    if (!wish || change?.step !== 'asking') return
+    const { ask } = wish
     const run = pages.useRun(ask.job)
     if (isBusy(run.value.phase)) {
       set({ again: BUSY })
@@ -144,9 +187,9 @@ export function changesOver(pages: Pick<Pages, 'newRun' | 'useRun'>, tell: (note
       const why = state.failure?.summary ?? ''
       /* a refusal has changed nothing, so the plan can be made again: the new one shows what is different now, or says why not */
       if (state.failure?.kind === 'refused' && change.plan && (here || !open.value)) {
-        await plan(ask, change.request, why)
+        await plan(wish, why)
       } else if (here) {
-        set({ step: 'refused' })
+        refuse(wish, state)
       } else {
         tell({
           text: plainText(why),
@@ -156,6 +199,8 @@ export function changesOver(pages: Pick<Pages, 'newRun' | 'useRun'>, tell: (note
       }
       return
     }
+    /* the player may have hidden the dialog meanwhile: the change that was wished for is still asked, unless another one is open */
+    const goesOn = here || !open.value
     if (here) open.value = null
     if (state.phase === 'completed') {
       const { instance } = change.request
@@ -165,21 +210,53 @@ export function changesOver(pages: Pick<Pages, 'newRun' | 'useRun'>, tell: (note
         ...typeof instance === 'string' && { instance },
       })
       ask.done?.(state.value)
+      if (wish.then && goesOn) await plan(wish.then)
     } else {
       tell({ text: 'Cancelled', undo: false, bad: false })
     }
   }
   const askAny = (ask: Ask): Promise<void> => open.value?.step === 'doing'
     ? Promise.resolve()
-    : plan(ask, ask.request)
+    : plan({
+        ask,
+        request: ask.request,
+        tried: [],
+        then: null,
+      })
   function again(more: Record<string, unknown>): Promise<void> {
     const change = open.value
     return asked && change && change.step !== 'doing'
-      ? plan(asked, {
-          ...change.request,
-          ...more,
+      ? plan({
+          ...asked,
+          request: {
+            ...asked.request,
+            ...more,
+          },
         })
       : Promise.resolve()
+  }
+  function askOf(first: First): Ask {
+    return {
+      job: first.job,
+      request: first.request,
+      title: `${titleOf(first) ?? first.job}?`,
+    }
+  }
+  async function doFirst(): Promise<void> {
+    const wish = asked
+    const first = open.value?.first
+    if (!wish || !first) return
+    const ask = askOf(first)
+    const tried = [
+      ...wish.tried,
+      keyOf(first),
+    ]
+    await plan({
+      ask,
+      request: ask.request,
+      tried,
+      then: { ...wish, tried },
+    })
   }
   return {
     open,
@@ -189,6 +266,9 @@ export function changesOver(pages: Pick<Pages, 'newRun' | 'useRun'>, tell: (note
     answer: (param, value) => again({ [param]: value }),
     retry: () => again({}),
     goOn,
+    doFirst,
+    askFirst: (first) => askAny(askOf(first)),
+    titleOf,
     close,
   }
 }
@@ -197,6 +277,7 @@ export function changesOver(pages: Pick<Pages, 'newRun' | 'useRun'>, tell: (note
 export const changes = changesOver({
   newRun: (job) => newRun(job),
   useRun: (job) => useRun(job),
+  useJobs: () => useJobs(),
 }, tell)
 /* takes back the last change to an Instance, after its plan like every change */
 export function undo(instance: string): void {

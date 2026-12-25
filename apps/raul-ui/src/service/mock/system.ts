@@ -370,7 +370,7 @@ export function systemChanges(world: World): Changes {
           `install version ${raul.ready} in the place of ${raul.version}, which is kept to go back to`,
           'start the new version once to see that it works, and go back when it does not',
         ])
-      : refused('no update is downloaded, so there is nothing to install. Get one with `raul update download`'),
+      : refused('no update is downloaded, so there is nothing to install'),
     update_rollback: () => raul.previous
       ? move(raul.previous, null, [`put version ${raul.previous} back in the place of ${raul.version}`])
       : refused('there is no earlier version to go back to'),

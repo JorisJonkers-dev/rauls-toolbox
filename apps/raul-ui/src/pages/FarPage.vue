@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-<!-- LOD, built only from the shared components. Build: the picture of the LOD with its state and its one action, and the check of what
-     a build made. Settings: what is built, with an explanation for each setting. Plugins: what is left out. History: the builds that the
-     profile has as mods. A build goes on while the player looks at another page. -->
+<!-- LOD, built only from the shared components. Build: the picture of the LOD with its state and its one action, or what has to
+     come before a first build, and the check of what a build made. Settings: what is built, with an explanation for each setting.
+     Plugins: what is left out. History: the builds that the profile has as mods. A build goes on while the player looks at another
+     page. -->
 <script setup lang="ts">
 import type { RequestOf } from '../service'
 import type { RowParts } from '../ui'
@@ -215,8 +216,9 @@ function change<N extends Setting>(job: N, more: Omit<RequestOf<N>, 'instance' |
 
     <PageWait v-if="wait" :wait="wait" />
     <template v-else-if="tab === 'b'">
+      <PageWait v-if="!busy && !own && estimate.first" :wait="waitOf(estimate)" />
       <UiLodHero
-        :st="state.st" q="balanced" :head="busy ? 'Building distant land' : 'Distant land'" :sub="busy ? undefined : state.why || undefined"
+        v-else :st="state.st" q="balanced" :head="busy ? 'Building distant land' : 'Distant land'" :sub="busy ? undefined : state.why || undefined"
         :facts="busy ? undefined : facts"
       >
         <template v-if="!busy" #chip><UiStatus :kind="state.kind" :label="state.label" /></template>

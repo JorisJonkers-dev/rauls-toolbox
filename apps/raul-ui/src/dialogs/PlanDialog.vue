@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!-- The one dialog for every change (parts/change.ts): what would change, one line each, what the job wants to know, and the
      button that does it. While Raul makes the plan, and while it makes the change, a bar shows how far it is. A plan that was out
-     of date is shown again with the reason. Closing it while the change is made lets the change go on. -->
+     of date is shown again with the reason. When the job says that another one comes first, the button is for that one. Closing it
+     while the change is made lets the change go on. -->
 <script setup lang="ts">
 import type { Question } from '../parts/change'
 import { computed } from 'vue'
@@ -30,6 +31,7 @@ const v = computed(() => {
     end: change.step === 'refused'
       ? endOf(run)
       : null,
+    first: changes.titleOf(change.first),
     again: plainText(change.again),
     questions: change.step === 'doing'
       ? []
@@ -51,6 +53,7 @@ function chosen(q: Question): string {
     <UiNotice v-if="v.unanswered" kind="warn" inline :text="UNANSWERED.text" :details="UNANSWERED.details" />
     <UiNotice v-if="v.end" :kind="v.end.kind" inline :text="v.end.title" :details="v.end.why" />
     <UiText v-if="v.nothing" spacing="block" text="Nothing to change: it is like this already." />
+    <UiText v-if="c.next && !v.doing" spacing="block" :text="`This comes first. After it you are asked: ${c.next}`" />
     <UiNotice
       v-if="v.blind" kind="warn" inline text="This changes something on your computer."
       details="Raul cannot say beforehand what: that is up to the command."
@@ -75,9 +78,10 @@ function chosen(q: Question): string {
         <UiButton kind="ghost" label="Cancel" :dis="v.stopping && !v.unanswered" @click="c.run.cancel()" />
         <UiButton label="Hide" title="It goes on, and you are told when it is done" @click="changes.close()" />
       </template>
-      <template v-else-if="v.nothing || v.end">
+      <template v-else-if="(v.nothing && !c.next) || v.end">
         <UiButton v-if="v.end" kind="ghost" label="Try again" @click="changes.retry()" />
-        <UiButton kind="primary" label="Close" @click="changes.close()" />
+        <UiButton :kind="v.first ? 'ghost' : 'primary'" label="Close" @click="changes.close()" />
+        <UiButton v-if="v.first" kind="primary" :label="`${v.first}…`" data-tour="do-first" @click="changes.doFirst()" />
       </template>
       <template v-else>
         <UiButton kind="ghost" label="Cancel" @click="changes.close()" />

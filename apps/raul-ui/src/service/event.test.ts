@@ -34,6 +34,14 @@ it('an event of a run is taken as it is', () => {
       },
     },
     failed({ kind: 'refused', summary: 'no' }),
+    failed({
+      kind: 'refused',
+      summary: 'no',
+      first: {
+        job: 'profile_stage',
+        request: { profile: 'A' },
+      },
+    }),
   ]
   for (const event of events) assert.deepEqual(readEvent(event), event)
 })
@@ -69,6 +77,24 @@ it('an end that cannot be read still ends the run, as a fault of Raul', () => {
     assert.ok(event?.event === 'finished' && event.result.status === 'failed')
     assert.equal(event.result.failure.kind, 'internal')
     assert.match(event.result.failure.summary, /cannot read/)
+  }
+})
+
+it('a failure whose first job cannot be read stands without it', () => {
+  for (const first of [
+    null,
+    'profile_stage',
+    { job: 'profile_stage' },
+    { job: 1, request: {} },
+    { job: 'profile_stage', request: 'A' },
+    {
+      job: 'profile_stage',
+      request: {
+        profile: { name: 'A' },
+      },
+    },
+  ]) {
+    assert.deepEqual(readEvent(failed({ kind: 'refused', summary: 'no', first })), failed({ kind: 'refused', summary: 'no' }))
   }
 })
 

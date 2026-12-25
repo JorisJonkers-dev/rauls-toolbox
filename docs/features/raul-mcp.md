@@ -37,7 +37,10 @@ It first asks the jobs that still run to stop at a safe point and waits for them
   assistant stops the job.
 - A job that finishes with a problem (for example, no install found) is a tool result with the outcome, not a protocol error.
   A request the job cannot read is a protocol error (`invalid params`); a refusal, a failure or a cancel is a tool error with
-  one line of text.
+  its text.
+- When another job has to come first, the error says so. A job of the player's set that changes nothing is named as a tool with its
+  arguments; any other one is given as the command that the player runs in a terminal. A path in it
+  is not told, only that the command needs one.
 - A call for a tool that does not exist, belongs to another set or changes something is refused and nothing runs.
 
 ## Limits and known faults

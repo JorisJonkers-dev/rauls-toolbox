@@ -2,7 +2,7 @@
 /* Reads one event of a run as it comes from the wire. It is checked here because no type covers it: the program may be newer than
    the front end. Each table has an entry for every event, every end and every kind of failure of jobs.gen.ts, so the compiler asks
    for a new one. What the outcome of a completed job holds is not checked: jobs.gen.ts says what it is. */
-import type { Failure, JobEvent, RunResult } from './types'
+import type { Failure, First, JobEvent, RunResult } from './types'
 
 type Fields = Record<string, unknown>
 type Result = RunResult<unknown>
@@ -25,6 +25,11 @@ const KINDS: Record<Failure['kind'], true> = {
   corrupt: true,
   failed: true,
   internal: true,
+}
+/* a request as a person can give it: every value is one that a form or a command line has */
+function isRequest(x: unknown): x is First['request'] {
+  return isFields(x)
+    && Object.values(x).every((value) => value === null || isText(value) || isTexts(value) || ['boolean', 'number'].includes(typeof value))
 }
 const RESULTS: { [S in Result['status']]: (x: Fields, exit_code: number) => Result | null } = {
   completed: ({ text, value }, exit_code) => isText(text)
@@ -52,7 +57,7 @@ const RESULTS: { [S in Result['status']]: (x: Fields, exit_code: number) => Resu
       }
     : null,
   cancelled: (_, exit_code) => ({ status: 'cancelled', exit_code }),
-  /* a kind of failure that this build does not know still has its summary */
+  /* a kind of failure that this build does not know still has its summary, and so has one whose first job cannot be read */
   failed: ({ failure }, exit_code) => isFields(failure) && isText(failure.summary)
     ? {
         status: 'failed',
@@ -61,6 +66,9 @@ const RESULTS: { [S in Result['status']]: (x: Fields, exit_code: number) => Resu
             ? failure.kind
             : 'internal',
           summary: failure.summary,
+          ...isFields(failure.first) && isText(failure.first.job) && isRequest(failure.first.request) && {
+            first: { job: failure.first.job, request: failure.first.request },
+          },
         },
         exit_code,
       }
