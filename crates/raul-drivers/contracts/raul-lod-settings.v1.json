@@ -115,6 +115,11 @@
         "default": {
           "description": "The value it takes when the file does not set it; `null` when the generator decides."
         },
+        "help": {
+          "default": "",
+          "description": "What it does, in plain words.",
+          "type": "string"
+        },
         "key": {
           "description": "Its key.",
           "type": "string"
@@ -122,6 +127,11 @@
         "kind": {
           "$ref": "#/$defs/Kind",
           "description": "What kind of value it holds."
+        },
+        "label": {
+          "default": "",
+          "description": "Its name.",
+          "type": "string"
         },
         "max": {
           "description": "The largest value it takes, for numbers.",
@@ -160,8 +170,10 @@
       },
       "required": [
         "default",
+        "help",
         "key",
         "kind",
+        "label",
         "max",
         "min",
         "overridden",

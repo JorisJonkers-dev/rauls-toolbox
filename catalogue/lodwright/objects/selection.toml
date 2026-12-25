@@ -65,8 +65,7 @@ evidence = ["crates/lodwright-gen/src/filter.rs"]
 id = "include_rules"
 title = "Draw objects that nothing marks as visible from far, by your own rules"
 status = "implemented"
-reach = "old programs"
-notes = "inclusion.include_rules takes objects nothing marks visible from far into object LOD, by model pattern, plugin and record type. `raul` has only the rules that come with it."
+notes = "inclusion.include_rules takes objects nothing marks visible from far into object LOD, by model pattern, plugin and record type. In `raul`: the setting of the same name, or `lod generate --include` for files."
 origin = "ours"
 evidence = ["docs/components/lodwright/contracts/options/far-view-include-rules.md"]
 
@@ -82,8 +81,7 @@ evidence = ["docs/components/lodwright/decisions/2026-11-24-far-view-draws-what-
 id = "rule_generate_option"
 title = "Make far shapes only for the objects of one rule"
 status = "implemented"
-reach = "old programs"
-notes = "An include rule's generate option gives far shapes to its objects only. `raul` has only the rules that come with it."
+notes = "An include rule's generate option gives far shapes to its objects only. In `raul`: `far-shape` in the rule."
 origin = "ours"
 evidence = ["docs/components/lodwright/decisions/2026-11-24-a-generate-option-on-each-include-rule.md"]
 

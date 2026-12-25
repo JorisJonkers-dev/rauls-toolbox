@@ -59,8 +59,7 @@ notes = "schema <name> prints the published schema of a contract; a missing or u
 id = "options_parsing"
 title = "Give options in any order, and combine a load order with single plugins"
 status = "implemented"
-reach = "old programs"
-notes = "Options are read in any place; --data is required where a command needs it; a load order file combines with --plugin. `raul lod generate` takes a load order file and no single plugins."
+notes = "Options are read in any place; --data is required where a command needs it; a load order file combines with --plugin."
 evidence = ["crates/lodwright-cli/src/options.rs"]
 
 [[item]]

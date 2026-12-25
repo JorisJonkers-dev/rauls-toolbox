@@ -10,7 +10,7 @@ use std::time::Duration;
 use lodwright_api::terrain_plan;
 use lodwright_api::{GenerateOutcome, GenerateRequest};
 use lodwright_contract::{
-    BlockCounts, Event as BlockLine, Request, ResultDoc, StepProfile, Written,
+    BlockCounts, Event as BlockLine, FullModelShapes, Request, ResultDoc, StepProfile, Written,
 };
 use nvbase_jobs::{CancelToken, Event, Failure, Outcome, ProgressSink};
 use raul_drivers::Stop;
@@ -53,8 +53,12 @@ pub enum Part {
 }
 
 /// What `lod generate` is asked.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each is one flag of the command"
+)]
 pub struct LodGenerateIn {
     /// The name of the Instance. Without it, the current Instance.
     pub instance: Option<String>,
@@ -75,10 +79,22 @@ pub struct LodGenerateIn {
     pub data: Option<PathBuf>,
     /// For files: the `plugins.txt` that gives the Load order.
     pub plugins: Option<PathBuf>,
+    /// For files: the name of a plugin in `data`, after those of `plugins` or without a file at all. The masters come
+    /// first.
+    pub plugin: Vec<String>,
     /// For files: the folder that the LOD is written to.
     pub out: Option<PathBuf>,
-    /// For files: a part to leave out. A Profile says it in its LOD settings.
+    /// For files: a part to leave out. A Profile says it in its LOD settings, like the next ones.
     pub leave_out: Vec<Part>,
+    /// For files: draw objects that have no far model with a simplified copy of their full model.
+    pub far_shapes: bool,
+    /// For files: the share of the triangles that such a copy keeps, up to 1. Without it, 0.25.
+    pub far_shape_keep: Option<f32>,
+    /// For files: how far such a copy may stray from its model, as a share of its size. Without it, 0.05.
+    pub far_shape_error: Option<f32>,
+    /// For files: also draw the objects from far that match this rule, such as
+    /// `lights/*.nif|plugin=Lamps.esp|far-shape`. `raul lod settings show` explains `inclusion.include_rules`.
+    pub include: Vec<String>,
     /// For files: how many blocks to build at the same time. Without it, one for each core.
     pub threads: Option<u32>,
     /// For files: write also into a folder that holds other files. They stay, but for those with the name of a file of
@@ -93,20 +109,39 @@ impl NamesInstance for LodGenerateIn {
 }
 
 /// The parameters that only a run for files has.
-const FILES_ONLY: [&str; 6] = [
+const FILES_ONLY: [&str; 11] = [
     "data",
     "plugins",
+    "plugin",
     "out",
     "leave_out",
+    "far_shapes",
+    "far_shape_keep",
+    "far_shape_error",
+    "include",
     "threads",
     "overwrite",
 ];
 
-/// Whether `request` is for files: it names one of the three.
+/// Whether `request` is for files: it names one of the four.
 fn is_for_files(request: &Value) -> bool {
-    ["data", "plugins", "out"]
-        .iter()
-        .any(|name| request.get(name).is_some_and(|value| !value.is_null()))
+    let named = |name: &&str| match request.get(name) {
+        None | Some(Value::Null) => false,
+        Some(Value::Array(names)) => !names.is_empty(),
+        Some(_) => true,
+    };
+    ["data", "plugins", "plugin", "out"].iter().any(named)
+}
+
+/// Whether `request` says something that a Profile says in its LOD settings.
+fn says_a_setting(request: &LodGenerateIn) -> bool {
+    !request.leave_out.is_empty()
+        || request.far_shapes
+        || request.far_shape_keep.is_some()
+        || request.far_shape_error.is_some()
+        || !request.include.is_empty()
+        || request.threads.is_some()
+        || request.overwrite
 }
 
 /// What `lod generate` did.
@@ -247,10 +282,10 @@ fn plan_profile(
     instance: &KnownInstance,
     request: &LodGenerateIn,
 ) -> Result<Planned<ProfilePlan>, Failure> {
-    if !request.leave_out.is_empty() || request.threads.is_some() || request.overwrite {
+    if says_a_setting(request) {
         return Err(Failure::invalid(
-            "`--leave-out`, `--threads` and `--overwrite` go with `--data`; a Profile says it in its LOD settings \
-             (`raul lod settings`)",
+            "`--leave-out`, `--far-shapes` and its limits, `--include`, `--threads` and `--overwrite` go with \
+             `--data`; a Profile says it in its LOD settings (`raul lod settings`)",
         ));
     }
     timeout_of(request)?;
@@ -396,16 +431,40 @@ impl FilesPlan {
     }
 }
 
+/// The limits of the far shapes from full models. None when nobody asks for them.
+fn far_shapes(asked: &LodGenerateIn) -> Result<Option<FullModelShapes>, Failure> {
+    if !asked.far_shapes {
+        if asked.far_shape_keep.is_some() || asked.far_shape_error.is_some() {
+            return Err(Failure::invalid(
+                "`--far-shape-keep` and `--far-shape-error` go with `--far-shapes`",
+            ));
+        }
+        return Ok(None);
+    }
+    let usual = FullModelShapes::default();
+    let limits = FullModelShapes {
+        keep: asked.far_shape_keep.unwrap_or(usual.keep),
+        max_error: asked.far_shape_error.unwrap_or(usual.max_error),
+    };
+    if !limits.is_valid() {
+        return Err(Failure::invalid(
+            "`--far-shape-keep` takes a number above 0 and at most 1, and `--far-shape-error` one from 0 to 1",
+        ));
+    }
+    Ok(Some(limits))
+}
+
 fn files_request(asked: &LodGenerateIn) -> Result<FilesPlan, Failure> {
     let names = Names {
         instance: asked.instance.as_deref(),
         profile: asked.profile.as_deref(),
         data: asked.data.as_deref(),
         plugins: asked.plugins.as_deref(),
+        plugin: &asked.plugin,
     };
     let (Some(plugins), Some(out)) = (names.named_files()?, &asked.out) else {
         return Err(Failure::invalid(
-            "a run for files takes `--data`, `--plugins` and `--out`",
+            "a run for files takes `--data`, `--plugins` or `--plugin`, and `--out`",
         ));
     };
     timeout_of(asked)?;
@@ -421,6 +480,11 @@ fn files_request(asked: &LodGenerateIn) -> Result<FilesPlan, Failure> {
     request.objects.enabled = !asked.leave_out.contains(&Part::Objects);
     request.trees.enabled = !asked.leave_out.contains(&Part::Trees);
     request.limits.threads = asked.threads;
+    request.objects.shapes_from_full_models = far_shapes(asked)?;
+    let rules = asked.include.iter().map(|rule| lod::include_rule(rule));
+    request.inclusion.include_rules = rules
+        .collect::<Result<_, _>>()
+        .map_err(|why| Failure::invalid(format!("`--include`: {why}")))?;
     Ok(FilesPlan {
         request,
         overwrite: asked.overwrite,
@@ -591,9 +655,9 @@ impl Job for Generate {
 
 const HELP: &str = "Builds the distant land, water, objects and trees. For a Profile it reads the active plugins and \
 the Staging tree, builds what the LOD settings say (`raul lod settings`) and keeps the result as one Mod, `Generated \
-LOD (<Profile>)`, which takes the place of the one before. For files it reads the plugins of --plugins from --data and \
-writes to --out; no Instance is touched. It first shows what it will build and how much room that takes, and refuses \
-when there is not enough. A run can take long. It can be stopped, and then the Mod stays as it was and the next run \
+LOD (<Profile>)`, which takes the place of the one before. For files it reads the plugins of --plugins and --plugin \
+from --data and writes to --out; no Instance is touched. It first shows what it will build and how much room that \
+takes, and refuses when there is not enough. A run can take long. It can be stopped, and then the Mod stays as it was and the next run \
 goes on with the blocks that are done. A second run with the same plugins and settings builds nothing.";
 
 /// `lod generate`.

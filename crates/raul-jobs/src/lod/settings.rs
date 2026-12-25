@@ -170,6 +170,8 @@ fn text(document: &SettingsDoc) -> String {
         Some(_) => text.push_str("nothing to change\n"),
         None => {
             let _ = writeln!(text, "Profile `{}`:", document.profile);
+            // The same setting of another terrain level has the same explanation, which is there once.
+            let mut explained: Vec<&str> = Vec::new();
             for option in &document.options {
                 let _ = writeln!(
                     text,
@@ -179,6 +181,10 @@ fn text(document: &SettingsDoc) -> String {
                     shown(&option.key, &option.value),
                     shown(&option.key, &option.default)
                 );
+                if !explained.contains(&option.help.as_str()) {
+                    explained.push(&option.help);
+                    let _ = writeln!(text, "      {}. {}", option.label, option.help);
+                }
             }
             text.push_str("  * is set in the file of the Profile\n");
             if document.restore_point.is_some() {
@@ -295,8 +301,8 @@ fn show(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<LodIn, SettingsDoc>(
         &["lod", "settings", "show"],
         "Show the LOD settings of a Profile.",
-        "Lists every LOD setting of a Profile with its value and its default. A star marks what the file of the Profile \
-         sets. It also names what the settings would quietly build nothing for, such as a world that no plugin has.",
+        "Lists every LOD setting of a Profile with its value, its default and what it does. A star marks what the \
+         file of the Profile sets. It also names what the settings would quietly build nothing for, such as a world that no plugin has.",
         PAGE,
     )
     .finish()?;

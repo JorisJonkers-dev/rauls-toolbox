@@ -9,6 +9,8 @@
 //! rotation about x, y, z in radians and a scale, separated by commas. Blank lines and lines starting with `#` are
 //! skipped.
 
+mod rules;
+
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 
@@ -22,6 +24,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Error;
 use crate::load::{load_plugins_with, read_text, select_worlds};
+use rules::Rules;
 
 /// The contract name of the report document.
 pub const LANDMARKS_CONTRACT: &str = "lodwright-landmarks";
@@ -373,7 +376,8 @@ fn instance_for(model: &str, placement: Placement) -> Instance {
 }
 
 /// Look every landmark up in `output`: the plugins and models come from the request's data folder and load order,
-/// the blocks from `output`.
+/// the blocks from `output`. A reference that a rule of the request leaves out says so, and one that a rule takes in is
+/// looked up although nothing marks it visible from far.
 ///
 /// # Errors
 /// An [`Error`] when the plugins or archives cannot be read, a world is not in the load order, or a world has no
@@ -430,8 +434,9 @@ pub fn check_landmarks(
             )
             .with_detail(e)
         })?;
+        let rules = Rules::new(request, &loaded.plugins, world.form_id(), &assets)?;
         for l in mine {
-            let report = evaluate(l, &candidates, &mut written, &assets);
+            let report = evaluate(l, &candidates, &rules, &mut written, &assets)?;
             results.insert(l.name.clone(), report);
         }
     }
@@ -451,26 +456,35 @@ pub fn check_landmarks(
 fn evaluate(
     l: &Landmark,
     candidates: &HashMap<u32, Candidate>,
+    rules: &Rules<'_>,
     written: &mut WrittenWorld,
     assets: &FolderAssets,
-) -> LandmarkReport {
-    let (instance, excluded) = match resolve(l, candidates) {
-        Err(Unresolved(l, reason)) => return blank(l, Status::Unresolved, reason),
+) -> Result<LandmarkReport, Error> {
+    let (instance, found) = match resolve(l, candidates) {
+        Err(Unresolved(l, reason)) => return Ok(blank(l, Status::Unresolved, reason)),
         Ok(found) => found,
+    };
+    let excluded = match found {
+        Some(found) => rules.left_out_because(found)?,
+        None => None,
     };
     let mut r = blank(l, Status::Written, String::new());
     r.model.clone_from(&instance.model);
     r.position = Some(instance.placement.pos);
     if let Some(why) = excluded {
         r.status = Status::Excluded;
-        why.clone_into(&mut r.reason);
-        return r;
+        r.reason = why;
+        return Ok(r);
     }
     let expected = match expected_geometry(&instance, assets) {
         Err(why) => {
             r.status = Status::NoFarModel;
-            r.reason = why;
-            return r;
+            r.reason = if rules.makes_a_shape(&instance) {
+                format!("{why}; the run makes one from the full model, which is not looked up")
+            } else {
+                why
+            };
+            return Ok(r);
         }
         Ok(expected) => expected,
     };
@@ -498,13 +512,13 @@ fn evaluate(
             presence.matched_vertices, presence.expected_vertices
         );
     }
-    r
+    Ok(r)
 }
 
-fn resolve<'a>(
+fn resolve<'a, 'c>(
     l: &'a Landmark,
-    candidates: &HashMap<u32, Candidate>,
-) -> Result<(Instance, Option<&'static str>), Unresolved<'a>> {
+    candidates: &'c HashMap<u32, Candidate>,
+) -> Result<(Instance, Option<&'c Candidate>), Unresolved<'a>> {
     match l.place {
         Place::Position(p) => Ok((instance_for(&l.model, p), None)),
         Place::Reference(id) => {
@@ -524,7 +538,7 @@ fn resolve<'a>(
                     ),
                 ));
             }
-            Ok((c.instance.clone(), c.left_out_because()))
+            Ok((c.instance.clone(), Some(c)))
         }
     }
 }

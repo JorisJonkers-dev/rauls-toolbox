@@ -37,6 +37,8 @@ pub struct LodPlanIn {
     pub data: Option<PathBuf>,
     /// The `plugins.txt` that gives the Load order, together with `data`.
     pub plugins: Option<PathBuf>,
+    /// The name of a plugin in `data`, after those of `plugins` or without a file at all. The masters come first.
+    pub plugin: Vec<String>,
     /// The editor id of the only world to plan. Without it, every world with terrain.
     pub world: Option<String>,
     /// List every block too.
@@ -51,6 +53,7 @@ fn plan_terrain(env: &Env, asked: LodPlanIn) -> Result<TerrainPlan, Failure> {
         profile: asked.profile.as_deref(),
         data: asked.data.as_deref(),
         plugins: asked.plugins.as_deref(),
+        plugin: &asked.plugin,
     }
     .read(env)?;
     terrain_plan::plan(&terrain_plan::PlanRequest {
@@ -59,7 +62,9 @@ fn plan_terrain(env: &Env, asked: LodPlanIn) -> Result<TerrainPlan, Failure> {
         world: asked.world,
         blocks: asked.blocks,
         threads: asked.threads,
-        levels: plugins.levels,
+        levels: plugins
+            .request
+            .map_or_default(|request| request.terrain.levels),
     })
     .map_err(|e| failure(&e))
 }
@@ -80,6 +85,7 @@ fn plan_job(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     .path_param("plugins")
     .param_faces("data", files_faces())
     .param_faces("plugins", files_faces())
+    .param_faces("plugin", files_faces())
     .finish()?;
     let env = env.clone();
     Ok(Arc::new(Entry::new(
@@ -114,6 +120,9 @@ pub struct HeightmapIn {
     /// The `plugins.txt` that gives the Load order, together with `data`.
     #[serde(default)]
     pub plugins: Option<PathBuf>,
+    /// The name of a plugin in `data`, after those of `plugins` or without a file at all. The masters come first.
+    #[serde(default)]
+    pub plugin: Vec<String>,
     /// The editor id of the world. It may be left out when the plugins define one world.
     #[serde(default)]
     pub world: Option<String>,
@@ -170,6 +179,7 @@ fn write_heightmap(env: &Env, asked: HeightmapIn) -> Result<HeightmapOut, Failur
         profile: asked.profile.as_deref(),
         data: asked.data.as_deref(),
         plugins: asked.plugins.as_deref(),
+        plugin: &asked.plugin,
     }
     .read(env)?;
     // The folder decides, with its links followed: the file is not there yet.
@@ -446,6 +456,9 @@ pub struct LandmarksIn {
     /// The `plugins.txt` that gives the Load order, together with `data`.
     #[serde(default)]
     pub plugins: Option<PathBuf>,
+    /// The name of a plugin in `data`, after those of `plugins` or without a file at all. The masters come first.
+    #[serde(default)]
+    pub plugin: Vec<String>,
     /// The folder with the LOD. Without it, the one of the Profile.
     #[serde(default)]
     pub lod: Option<PathBuf>,
@@ -496,19 +509,23 @@ fn find_landmarks(env: &Env, asked: &LandmarksIn) -> Result<LandmarksOut, Failur
         profile: asked.profile.as_deref(),
         data: asked.data.as_deref(),
         plugins: asked.plugins.as_deref(),
+        plugin: &asked.plugin,
     }
     .read(env)?;
-    let Some(output) = asked.lod.clone().or(plugins.output) else {
+    let Some(output) = asked.lod.clone().or(plugins.output.clone()) else {
         return Err(Failure::invalid(
             "with `--data` the folder with the LOD is needed too: `--lod`",
         ));
     };
-    let names: Vec<&str> = plugins.names.iter().map(String::as_str).collect();
-    let request = Request::new(
-        &plugins.data.to_string_lossy(),
-        &names,
-        &output.to_string_lossy(),
-    );
+    // What a rule of the Profile takes in or leaves out is what the answer has to go by.
+    let request = plugins.request.unwrap_or_else(|| {
+        let names: Vec<&str> = plugins.names.iter().map(String::as_str).collect();
+        Request::new(
+            &plugins.data.to_string_lossy(),
+            &names,
+            &output.to_string_lossy(),
+        )
+    });
     let report = landmarks::check_landmarks(&request, &output, &list).map_err(|e| failure(&e))?;
     Ok(LandmarksOut {
         comparison: baseline.map(|before| landmarks::compare(&before, &report, allowed_drop)),
@@ -517,8 +534,8 @@ fn find_landmarks(env: &Env, asked: &LandmarksIn) -> Result<LandmarksOut, Failur
 }
 
 const LANDMARKS_HELP: &str = "Looks up named landmarks in generated LOD: whether each is there, and in which block and \
-shape. The landmarks are the lines of a file that you write. With --baseline it compares with an earlier answer, saved \
-with --json, and ends with exit code 1 when a landmark that was there is gone or lost too many triangles. It reads the \
+shape, and else why not. For a Profile it goes by the LOD settings, so a landmark that a setting leaves out says so. \
+The landmarks are the lines of a file that you write. With --baseline it compares with an earlier answer, saved with --json, and ends with exit code 1 when a landmark that was there is gone or lost too many triangles. It reads the \
 blocks of objects as loose files, so it does not find them in LOD that is packed into an archive.";
 
 fn landmarks_job(env: &Env) -> Result<Arc<dyn Job>, SpecError> {

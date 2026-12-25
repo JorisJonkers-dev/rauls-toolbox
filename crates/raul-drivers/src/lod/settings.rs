@@ -21,7 +21,9 @@ mod preview;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
-use lodwright_contract::Request as LodwrightRequest;
+use lodwright_contract::{
+    FULL_MODEL_ERROR_RANGE, FULL_MODEL_KEEP_RANGE, FullModelShapes, Request as LodwrightRequest,
+};
 use nvmod_instance::NvmodInstance;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -210,6 +212,22 @@ pub mod catalogue {
     pub const FAR_GLOW: &str = "Lit windows and signs glow from far";
     /// Far glow, explained.
     pub const FAR_GLOW_HELP: &str = "On by default. Distant buildings keep the glow of their lit windows, signs and lamps, so a city and the Strip casinos light up at night from far away. The LOD gets one more texture per atlas. Off builds distant objects without glow, as the game's own far view has them.";
+    /// Far shapes from full models.
+    pub const FAR_SHAPES: &str = "Make far shapes for objects without one";
+    /// Far shapes from full models, explained.
+    pub const FAR_SHAPES_HELP: &str = "Off by default. Objects that are marked as visible from far but have no far model are left out of the far view; on draws them with a simplified copy of their full model. A far model that a Mod brings is always used instead. The LOD gets larger and takes longer to build.";
+    /// The share of the triangles of a far shape.
+    pub const FAR_SHAPE_KEEP: &str = "How much of a model its far shape keeps";
+    /// The share of the triangles, explained.
+    pub const FAR_SHAPE_KEEP_HELP: &str = "The share of the triangles that a far shape made from a full model keeps, up to 1. Simplifying stops here or at the largest error, whichever comes first.";
+    /// The error of a far shape.
+    pub const FAR_SHAPE_ERROR: &str = "How far a far shape may stray from its model";
+    /// The error of a far shape, explained.
+    pub const FAR_SHAPE_ERROR_HELP: &str = "The largest error of a far shape made from a full model, as a share of the size of the model, from 0 to 1. A higher number gives simpler shapes.";
+    /// Rules for what is drawn from far.
+    pub const INCLUDE_RULES: &str = "Also draw these from far";
+    /// Rules for what is drawn from far, explained.
+    pub const INCLUDE_RULES_HELP: &str = "Objects that nothing marks as visible from far are drawn from far when they match one of these rules. A rule is a path under meshes, where a star matches any run of characters, and after it, each behind a bar: plugin= for the objects of one plugin, type= for one type of record such as STAT, and far-shape to give the objects a simplified copy of their full model when they have no far model. keep= and max-error= set the limits of that copy. Like this: lights/*.nif|plugin=Lamps.esp|far-shape. What is left out by another setting stays out.";
 }
 
 /// What kind of value an option holds.
@@ -278,6 +296,16 @@ const QUALITY: (Option<f64>, Option<f64>) = (Some(0.0), None);
 const VERTICES: (Option<f64>, Option<f64>) = (Some(3.0), Some(32767.0));
 const SIZE: (Option<f64>, Option<f64>) = (Some(4.0), Some(4096.0));
 
+/// The range of a share of a far shape, as the numbers that a person writes.
+const fn share(range: (f32, f32)) -> (Option<f64>, Option<f64>) {
+    // Whole thousandths, so that 0.001 is not the nearest `f64` of its `f32` value.
+    #[allow(clippy::cast_possible_truncation)]
+    const fn thousandths(n: f32) -> f64 {
+        (n * 1000.0 + 0.5) as i32 as f64 / 1000.0
+    }
+    (Some(thousandths(range.0)), Some(thousandths(range.1)))
+}
+
 macro_rules! level_rows {
     ($($l:literal),*) => {
         [$(
@@ -293,7 +321,7 @@ macro_rules! level_rows {
 
 const LEVEL_ROWS: [Descriptor; 24] = level_rows!("4", "8", "16", "32");
 
-const BASE_ROWS: [Descriptor; 23] = [
+const BASE_ROWS: [Descriptor; 27] = [
     row(
         "worlds",
         1,
@@ -383,6 +411,14 @@ const BASE_ROWS: [Descriptor; 23] = [
         catalogue::EXCLUDE_MODELS_HELP,
     ),
     row(
+        "inclusion.include_rules",
+        3,
+        Kind::Names,
+        NONE,
+        catalogue::INCLUDE_RULES,
+        catalogue::INCLUDE_RULES_HELP,
+    ),
+    row(
         "threads",
         1,
         Kind::Count,
@@ -432,6 +468,30 @@ const BASE_ROWS: [Descriptor; 23] = [
         NONE,
         catalogue::FAR_GLOW,
         catalogue::FAR_GLOW_HELP,
+    ),
+    row(
+        "objects.far_shapes",
+        3,
+        Kind::Switch,
+        NONE,
+        catalogue::FAR_SHAPES,
+        catalogue::FAR_SHAPES_HELP,
+    ),
+    row(
+        "objects.far_shape_keep",
+        3,
+        Kind::Number,
+        share(FULL_MODEL_KEEP_RANGE),
+        catalogue::FAR_SHAPE_KEEP,
+        catalogue::FAR_SHAPE_KEEP_HELP,
+    ),
+    row(
+        "objects.far_shape_error",
+        3,
+        Kind::Number,
+        share(FULL_MODEL_ERROR_RANGE),
+        catalogue::FAR_SHAPE_ERROR,
+        catalogue::FAR_SHAPE_ERROR_HELP,
     ),
     row(
         "terrain.drop_under_water",
@@ -484,8 +544,8 @@ const BASE_ROWS: [Descriptor; 23] = [
 ];
 
 /// Every option, in the order a view lists them: tier 1, then the advanced ones.
-pub const OPTIONS: [Descriptor; 47] = {
-    let mut all = [BASE_ROWS[0]; 47];
+pub const OPTIONS: [Descriptor; 51] = {
+    let mut all = [BASE_ROWS[0]; 51];
     let mut i = 0;
     while i < BASE_ROWS.len() {
         all[i] = BASE_ROWS[i];
@@ -544,11 +604,25 @@ fn generator_key(key: &str) -> Option<String> {
     })
 }
 
+/// The default of an option that is not in the generator's table: the leave to write in a git folder, and what the
+/// request leaves out unless it is asked for.
+fn own_default(key: &str) -> Option<Value> {
+    let limits = FullModelShapes::default();
+    let of = |limit: f32| serde_json::from_str(&limit.to_string()).ok();
+    match key {
+        "allow_in_repo" | "objects.far_shapes" => Some(json!(false)),
+        "objects.far_shape_keep" => of(limits.keep),
+        "objects.far_shape_error" => of(limits.max_error),
+        "inclusion.include_rules" => Some(json!([])),
+        _ => None,
+    }
+}
+
 /// Whether the generator's table lists `d`. An option the pinned generator does not list is absent from every view
 /// and cannot be set.
 #[must_use]
 pub fn listed_in(table: &lodwright_contract::Defaults, d: &Descriptor) -> bool {
-    d.key == "allow_in_repo" || generator_key(d.key).is_some_and(|k| table.option(&k).is_some())
+    own_default(d.key).is_some() || generator_key(d.key).is_some_and(|k| table.option(&k).is_some())
 }
 
 /// The release of the LOD generator whose defaults [`default_value`] reads.
@@ -561,13 +635,13 @@ pub fn generator_version() -> &'static str {
 /// none (memory budget).
 ///
 /// This is the generator's own answer (`request_defaults`), so a better default reaches every Profile that did not
-/// change it with the next bump of the generator; the Toolbox holds no copy. The one setting the generator does not
-/// know, `allow_in_repo`, is off.
+/// change it with the next bump of the generator; the Toolbox holds no copy. What its table does not have is off or
+/// empty, with the limits of the contract for a far shape.
 #[must_use]
 pub fn default_value(key: &str) -> Option<Value> {
     let d = descriptor(key)?;
-    if key == "allow_in_repo" {
-        return Some(json!(false));
+    if let Some(own) = own_default(key) {
+        return Some(own);
     }
     // raul's own defaults: the generator leaves packing and far glow off, raul packs and lets far objects glow.
     if key == "output.pack" || key == "objects.far_glow" {
@@ -737,6 +811,10 @@ pub fn warnings(
         reason: reason.map(str::to_owned),
     };
     let same = |a: &String, b: &String| a.eq_ignore_ascii_case(b);
+    let own = settings.inclusion.include_rules.iter();
+    let named_in_rules: Vec<String> = own
+        .filter_map(|rule| super::include_rule(rule).ok()?.plugin)
+        .collect();
     let mut out = Vec::new();
     if !settings.worlds.is_empty() {
         match worlds {
@@ -760,6 +838,7 @@ pub fn warnings(
         for (key, list) in [
             ("inclusion.exclude_plugins", &i.exclude_plugins),
             ("inclusion.only_plugins", &i.only_plugins),
+            ("inclusion.include_rules", &named_in_rules),
         ] {
             for p in list.iter().filter(|p| !active.iter().any(|a| same(a, p))) {
                 out.push(warn(WarningCode::PluginNotActive, key, Some(p), None));
@@ -790,6 +869,12 @@ pub struct OptionState {
     pub tier: u8,
     /// What kind of value it holds.
     pub kind: Kind,
+    /// Its name.
+    #[serde(default)]
+    pub label: String,
+    /// What it does, in plain words.
+    #[serde(default)]
+    pub help: String,
     /// The value it takes: the file's when the file sets it, else the default.
     pub value: Value,
     /// The value it takes when the file does not set it; `null` when the generator decides.
@@ -1084,6 +1169,15 @@ pub fn check_table(table: &Table) -> Result<Settings, Refusal> {
     let settings: Settings = table.clone().try_into().map_err(|e: toml::de::Error| {
         Refusal::new(RefusalCode::WrongType, None, Some(one_line(&e.to_string())))
     })?;
+    for rule in &settings.inclusion.include_rules {
+        super::include_rule(rule).map_err(|why| {
+            Refusal::new(
+                RefusalCode::Rejected,
+                Some("inclusion.include_rules"),
+                Some(why),
+            )
+        })?;
+    }
     let mut request = LodwrightRequest::new("data", &["check.esm"], "out");
     let parts = super::request_parts(&settings);
     request.worlds.clone_from(&settings.worlds);
@@ -1216,6 +1310,8 @@ fn states(table: &Table) -> Vec<OptionState> {
                 key: d.key.to_owned(),
                 tier: d.tier,
                 kind: d.kind,
+                label: d.label.to_owned(),
+                help: d.help.to_owned(),
                 value: set.map_or_else(|| default.clone(), to_json),
                 default,
                 overridden: set.is_some(),
@@ -1528,7 +1624,7 @@ mod tests {
     #[test]
     fn every_option_is_in_the_generators_table_with_its_range() {
         for d in &OPTIONS {
-            if d.key == "allow_in_repo" {
+            if own_default(d.key).is_some() {
                 continue;
             }
             let key = generator_key(d.key).unwrap();

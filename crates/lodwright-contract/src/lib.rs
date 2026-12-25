@@ -30,10 +30,11 @@ pub use plan::{
     round_error,
 };
 pub use request::{
-    DROP_UNDER_WATER_RANGE, FarViewRequest, FullModelShapes, IncludeRule, Inclusion, LevelRequest,
-    Limits, MAX_VERTICES_RANGE, ObjectsRequest, OutputRequest, QUALITY_MIN, Request,
-    ShippedShapeRule, TERRAIN_LEVELS, TEXTURE_SCALE_RANGE, TEXTURE_SIZE_RANGE, THREADS_MIN,
-    TerrainRequest, TreesRequest, VIEW_DISTANCE_RANGE,
+    DROP_UNDER_WATER_RANGE, FULL_MODEL_ERROR_RANGE, FULL_MODEL_KEEP_RANGE, FarViewRequest,
+    FullModelShapes, IncludeRule, Inclusion, LevelRequest, Limits, MAX_VERTICES_RANGE,
+    ObjectsRequest, OutputRequest, QUALITY_MIN, Request, ShippedShapeRule, TERRAIN_LEVELS,
+    TEXTURE_SCALE_RANGE, TEXTURE_SIZE_RANGE, THREADS_MIN, TerrainRequest, TreesRequest,
+    VIEW_DISTANCE_RANGE,
 };
 pub use result::{
     BlockCounts, ContractInfo, DroppedFaces, Handshake, ResultDoc, Status, StepProfile,

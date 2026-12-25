@@ -508,9 +508,24 @@ fn a_run_names_a_profile_or_files_and_never_half_of_both() {
     for (request, words) in [
         (
             json!({"out": "/x"}),
-            "takes `--data`, `--plugins` and `--out`",
+            "takes `--data`, `--plugins` or `--plugin`, and `--out`",
         ),
-        (json!({"data": "/x", "out": "/x"}), "go together"),
+        (json!({"data": "/x", "out": "/x"}), "goes together"),
+        (json!({"plugin": ["A.esm"], "out": "/x"}), "goes together"),
+        (json!({"include": ["a*"]}), "go with `--data`"),
+        (json!({"far_shapes": true}), "go with `--data`"),
+        (
+            s.files_request(&json!({"far_shape_keep": 0.5})),
+            "go with `--far-shapes`",
+        ),
+        (
+            s.files_request(&json!({"far_shapes": true, "far_shape_keep": 0.0})),
+            "above 0",
+        ),
+        (
+            s.files_request(&json!({"include": ["a|colour=red"]})),
+            "`colour=red`",
+        ),
         (s.files_request(&json!({"instance": "one"})), "not both"),
         (json!({"overwrite": true}), "go with `--data`"),
         (json!({"threads": 2}), "go with `--data`"),
@@ -722,6 +737,118 @@ fn the_settings_are_shown_with_what_is_set_and_what_builds_nothing() {
         "{shown}"
     );
     assert!(shown.contains("warning: worlds `Atlantis`: "), "{shown}");
+    // `lod.settings.defaults`: each setting is explained, and the four levels of the terrain together once.
+    assert!(
+        shown.contains("      Trees. Build distant trees.\n"),
+        "{shown}"
+    );
+    assert_eq!(shown.matches("      Vertex cap. ").count(), 1, "{shown}");
+    let document = done(run(&s.job(&["lod", "settings", "show"]), json!({}))).value;
+    for option in document["options"].as_array().unwrap() {
+        assert!(option["help"].as_str().unwrap().ends_with('.'), "{option}");
+    }
+}
+
+/// `cli.commands.options_parsing`: a file, single plugins, or both.
+#[test]
+fn a_run_for_files_takes_single_plugins_beside_or_instead_of_a_load_order() {
+    let s = Scratch::new();
+    let patch = PluginBuilder::new().master("FalloutNV.esm").build();
+    write(&s.path("game/Data"), "Patch.esp", &patch);
+    let plugins = |more: &Value| {
+        let mut request = s.files_request(more);
+        if more["plugins"] == json!(false) {
+            request.as_object_mut().unwrap().remove("plugins");
+        }
+        plan(&s.generate(), request).data["request"]["plugins"].clone()
+    };
+    assert_eq!(plugins(&json!({})), json!(["FalloutNV.esm"]));
+    assert_eq!(
+        plugins(&json!({"plugin": ["falloutnv.esm", "Patch.esp"]})),
+        json!(["FalloutNV.esm", "Patch.esp"]),
+        "a plugin of the file keeps its place and is there once"
+    );
+    let alone = json!({"plugins": false, "plugin": ["FalloutNV.esm"]});
+    assert_eq!(plugins(&alone), json!(["FalloutNV.esm"]));
+    let terrain = |request: Value| s.printed(&["lod", "plan"], request).stdout;
+    assert_eq!(
+        terrain(json!({"data": s.path("game/Data"), "plugin": ["FalloutNV.esm"], "threads": 1})),
+        terrain(
+            json!({"data": s.path("game/Data"), "plugins": s.path("plugins.txt"), "threads": 1})
+        ),
+    );
+}
+
+/// `objects.far_shapes` and `objects.selection.include_rules`: what a person sets is what the generator is asked, and
+/// without a setting it is asked what it was before.
+#[test]
+fn far_shapes_and_rules_of_your_own_reach_the_generator() {
+    let s = Scratch::new();
+    let request = || done(run(&s.job(&["lod", "request"]), json!({}))).value["request"].clone();
+    s.settings("");
+    let before = request();
+    assert_eq!(before["objects"]["shapes_from_full_models"], Value::Null);
+    let shipped = before["inclusion"]["include_rules"]
+        .as_array()
+        .unwrap()
+        .len();
+    let set = |key: &str, value: &[&str]| {
+        done(run(
+            &s.job(&["lod", "settings", "set"]),
+            json!({"key": key, "value": value}),
+        ));
+    };
+    set("objects.far_shapes", &["true"]);
+    set("objects.far_shape_keep", &["0.5"]);
+    set("objects.far_shape_error", &["0.125"]);
+    set(
+        "inclusion.include_rules",
+        &[
+            "lights/*.nif|type=stat|max-error=0.125",
+            "signs/*|plugin=Gone.esp",
+        ],
+    );
+    let after = request();
+    assert_eq!(
+        after["objects"]["shapes_from_full_models"],
+        json!({"keep": 0.5, "max_error": 0.125})
+    );
+    let rules = after["inclusion"]["include_rules"].as_array().unwrap();
+    assert_eq!(
+        rules[0],
+        json!({"models": "lights/*.nif", "record_type": "STAT", "generate": {"keep": 0.25, "max_error": 0.125}}),
+        "a rule of a person comes first"
+    );
+    assert_eq!(
+        rules.len(),
+        shipped + 1,
+        "a rule for a plugin that is not there would stop the run"
+    );
+    let shown = s.printed(&["lod", "settings", "show"], json!({})).stdout;
+    assert!(
+        shown.contains("warning: inclusion.include_rules `Gone.esp`: "),
+        "{shown}"
+    );
+    let why = refusal(run(
+        &s.job(&["lod", "settings", "set"]),
+        json!({"key": "inclusion.include_rules", "value": ["signs/*|keep=2"]}),
+    ));
+    assert!(why.summary.contains("`signs/*|keep=2`"), "{why}");
+    done(run(&s.job(&["lod", "settings", "reset"]), json!({})));
+    assert_eq!(request(), before);
+
+    let asked = plan(
+        &s.generate(),
+        s.files_request(
+            &json!({"far_shapes": true, "far_shape_error": 0.5, "include": ["lights/*|far-shape"]}),
+        ),
+    );
+    let asked = &asked.data["request"];
+    assert_eq!(
+        asked["objects"]["shapes_from_full_models"],
+        json!({"keep": 0.25, "max_error": 0.5})
+    );
+    assert_eq!(asked["inclusion"]["include_rules"][0]["models"], "lights/*");
 }
 
 #[test]
@@ -930,4 +1057,24 @@ fn a_landmark_that_is_gone_since_the_baseline_is_a_problem() {
     assert!(shown.stdout.ends_with("LOST: Tower\n"), "{}", shown.stdout);
     let share = refusal(run(&job, request(&json!({"allowed_drop": 2.0}))));
     assert_eq!(share.kind, FailureKind::Invalid);
+    let alone = json!({"plugins": null, "plugin": ["FalloutNV.esm"]});
+    let alone = done(run(&job, request(&alone)));
+    assert_eq!(alone.value["summary"]["total"], 1);
+}
+
+/// A run writes what it is asked, so the same digest is the same LOD. It changes with the rules in
+/// `crates/raul-drivers/data/`, and with nothing that a person has to turn on.
+#[test]
+fn without_a_new_setting_the_generator_is_asked_what_it_always_was() {
+    let s = Scratch::new();
+    s.settings("");
+    let value = done(run(&s.job(&["lod", "request"]), json!({}))).value;
+    let mut request: lodwright_contract::Request =
+        serde_json::from_value(value["request"].clone()).unwrap();
+    "/data".clone_into(&mut request.data_folder);
+    "/out".clone_into(&mut request.output_dir);
+    assert_eq!(
+        request.digest(),
+        "sha256:7064a02e730946cda302314a7a72ef5fa9714eba8fc98b2e2d6a5ee91bbfedbd"
+    );
 }
