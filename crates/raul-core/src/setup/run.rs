@@ -6,7 +6,7 @@ use std::path::Path;
 
 use raul_drivers::events::Event as TtwEvent;
 use raul_drivers::events::Status;
-use raul_drivers::ttw::{self, TtwRequest};
+use raul_drivers::ttw::{self, Target, TtwRequest};
 
 use super::{CancelToken, Error, ErrorKind, Event, Outcome, Output, Progress, Request, Step, plan};
 
@@ -343,10 +343,15 @@ fn run_ttw(
         return Ok(true);
     };
     let request = TtwRequest {
-        instance: req.instance.clone(),
-        profile: req.profile.clone(),
+        target: Target::Instance {
+            folder: req.instance.clone(),
+            profile: req.profile.clone(),
+        },
         fallout3: Some(choice.fallout3.clone()),
         newvegas: choice.newvegas.clone(),
+        oblivion: None,
+        locations: Vec::new(),
+        allow_unsupported_version: false,
         package: choice.package.clone(),
         dry_run: false,
         resume: choice.resume,

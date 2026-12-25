@@ -12,7 +12,7 @@ use raul_core::config::{Config, Key};
 use raul_drivers::events::Event;
 
 use crate::printer::Printer;
-use raul_drivers::ttw::{self, TtwErrorCode, TtwRequest};
+use raul_drivers::ttw::{self, Target, TtwErrorCode, TtwRequest};
 
 /// The longest `--timeout-secs` taken: a week.
 const MAX_TIMEOUT_SECS: u64 = 7 * 24 * 60 * 60;
@@ -33,17 +33,22 @@ struct Flags {
 
 fn parse(args: &[String]) -> Result<Flags, String> {
     let mut req = TtwRequest {
-        instance: PathBuf::new(),
-        profile: None,
+        target: Target::Instance {
+            folder: PathBuf::new(),
+            profile: None,
+        },
         fallout3: None,
         newvegas: None,
+        oblivion: None,
+        locations: Vec::new(),
+        allow_unsupported_version: false,
         package: None,
         dry_run: false,
         resume: false,
         timeout: ttw::DEFAULT_TIMEOUT,
         free_space: Some(raul_core::space::free_bytes),
     };
-    let (mut instance, mut json) = (None, false);
+    let (mut instance, mut named, mut json) = (None, None, false);
     let mut rest = args.iter();
     while let Some(a) = rest.next() {
         match a.as_str() {
@@ -51,7 +56,7 @@ fn parse(args: &[String]) -> Result<Flags, String> {
             "--dry-run" => req.dry_run = true,
             "--resume" => req.resume = true,
             "--instance" => instance = Some(PathBuf::from(value(&mut rest, a)?)),
-            "--profile" => req.profile = Some(value(&mut rest, a)?.to_owned()),
+            "--profile" => named = Some(value(&mut rest, a)?.to_owned()),
             "--fallout3" => req.fallout3 = Some(PathBuf::from(value(&mut rest, a)?)),
             "--newvegas" => req.newvegas = Some(PathBuf::from(value(&mut rest, a)?)),
             "--package" => req.package = Some(PathBuf::from(value(&mut rest, a)?)),
@@ -70,6 +75,10 @@ fn parse(args: &[String]) -> Result<Flags, String> {
             other => return Err(format!("unknown option {other}")),
         }
     }
+    req.target = Target::Instance {
+        folder: PathBuf::new(),
+        profile: named,
+    };
     Ok(Flags {
         req,
         instance,
@@ -130,12 +139,31 @@ impl TtwJob {
             seq: 0,
             last_percent: None,
         };
-        let outcome = match instance {
-            Some(dir) => {
-                request.instance = dir;
+        let missing = |what: &str, flag: &str, key: &str| {
+            format!("no {what}: pass {flag} or run `raul config set {key} <path>`")
+        };
+        let lacks = if !instance.as_ref().is_some_and(|dir| dir.is_dir()) {
+            None
+        } else if request.fallout3.is_none() {
+            Some(missing(
+                "Fallout 3 folder",
+                "--fallout3 <dir>",
+                "game.fallout3",
+            ))
+        } else if request.package.is_none() {
+            Some(missing("TTW package", "--package <file>", "ttw.package"))
+        } else {
+            None
+        };
+        let outcome = match (instance, lacks) {
+            (Some(_), Some(why)) => ttw::refused(&request, TtwErrorCode::MissingInput, &why),
+            (Some(dir), None) => {
+                if let Target::Instance { folder, .. } = &mut request.target {
+                    *folder = dir;
+                }
                 ttw::install_with_stop(&request, stop, &mut |e| printer.emit(e))
             }
-            None => ttw::refused(
+            (None, _) => ttw::refused(
                 &request,
                 TtwErrorCode::InstanceInvalid,
                 "no Instance: pass --instance <dir> or run `raul config set storage.root <dir>`",

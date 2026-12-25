@@ -55,22 +55,21 @@ pub struct Inspected {
     pub needs: Result<ManifestNeeds, InstallError>,
 }
 
-/// What the package at `path` says about itself; see [`load_manifest`] for what `path` can be. `media` says which
-/// sound formats and settings the install can make.
+/// What the package at `path` says about itself; see [`load_manifest`] for what `path` can be. `bindings` are the
+/// folders and archives given for what it asks for by name. `media` says which sound formats and settings the install
+/// can make.
 ///
 /// # Errors
 /// Those of [`load_manifest`], and `manifest_invalid` for assets that cannot be read.
-pub fn inspect(path: &Path, media: &dyn AssetMedia) -> Result<Inspected> {
+pub fn inspect(
+    path: &Path,
+    bindings: &LocationBindings,
+    media: &dyn AssetMedia,
+) -> Result<Inspected> {
     let manifest = load_manifest(path)?;
     let assets = ManifestLoader::parse_assets(&manifest)?;
     let profile = ManifestLoader::select_best_profile(&manifest);
-    let needs = inspect_manifest(
-        &manifest,
-        &assets,
-        profile,
-        &LocationBindings::default(),
-        media,
-    );
+    let needs = inspect_manifest(&manifest, &assets, profile, bindings, media);
     let (title, version, author) = manifest.package.map_or((None, None, None), |package| {
         (package.title, package.version, package.author)
     });

@@ -250,6 +250,83 @@ where
     }))
 }
 
+/// A job that works on an Instance or without one, as its request says.
+struct OrPlain {
+    on_instance: Arc<dyn Job>,
+    plain: Box<dyn Job>,
+    is_plain: fn(&Value) -> bool,
+}
+
+impl OrPlain {
+    fn of(&self, request: &Value) -> &dyn Job {
+        if (self.is_plain)(request) {
+            self.plain.as_ref()
+        } else {
+            self.on_instance.as_ref()
+        }
+    }
+}
+
+impl Job for OrPlain {
+    fn spec(&self) -> &JobSpec {
+        self.on_instance.spec()
+    }
+
+    fn plans(&self) -> bool {
+        true
+    }
+
+    fn plan(
+        &self,
+        request: Value,
+        progress: &mut dyn ProgressSink,
+        cancel: &CancelToken,
+    ) -> Outcome<Plan, Failure> {
+        self.of(&request).plan(request, progress, cancel)
+    }
+
+    fn preview(
+        &self,
+        request: Value,
+        progress: &mut dyn ProgressSink,
+        cancel: &CancelToken,
+    ) -> Outcome<Plan, Failure> {
+        self.of(&request).preview(request, progress, cancel)
+    }
+
+    fn apply(
+        &self,
+        plan: Plan,
+        progress: &mut dyn ProgressSink,
+        cancel: &CancelToken,
+    ) -> Outcome<Done, Failure> {
+        self.of(&plan.request).apply(plan, progress, cancel)
+    }
+
+    fn run(
+        &self,
+        request: Value,
+        progress: &mut dyn ProgressSink,
+        cancel: &CancelToken,
+    ) -> Outcome<Done, Failure> {
+        self.of(&request).run(request, progress, cancel)
+    }
+}
+
+/// Two entries of one command as one job: `on_instance` holds the lock of its Instance, and `plain` works on folders
+/// that no Instance knows. `is_plain` tells which of them a request is for. Both have the same spec.
+pub(crate) fn or_plain(
+    on_instance: Arc<dyn Job>,
+    plain: impl Job + 'static,
+    is_plain: fn(&Value) -> bool,
+) -> Arc<dyn Job> {
+    Arc::new(OrPlain {
+        on_instance,
+        plain: Box::new(plain),
+        is_plain,
+    })
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use std::path::{Path, PathBuf};

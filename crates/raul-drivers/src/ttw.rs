@@ -11,8 +11,8 @@ pub mod package;
 use std::path::PathBuf;
 
 pub use driver::{
-    Checked, DEFAULT_TIMEOUT, Outcome, TTWRIGHT, TTWRIGHT_EVENTS_VERSION, TtwRequest, WORK_DIR,
-    base_of, check, exit_code, install, install_with_stop, refused, unfinished,
+    Checked, DEFAULT_TIMEOUT, Outcome, TTWRIGHT, TTWRIGHT_EVENTS_VERSION, Target, TtwRequest,
+    WORK_DIR, base_of, check, exit_code, install, install_with_stop, refused, unfinished,
 };
 pub use inspect::inspect;
 

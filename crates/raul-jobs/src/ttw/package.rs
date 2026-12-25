@@ -134,6 +134,7 @@ pub(super) fn inspect() -> Result<Arc<dyn Job>, SpecError> {
         spec,
         |request: InspectRequest, _: &mut dyn ProgressSink, _: &CancelToken| match inspected(
             &request.package,
+            &[],
         ) {
             Ok(package) => Outcome::Completed(InspectOutcome::of(package)),
             Err(failure) => Outcome::Failed(failure),

@@ -18,7 +18,7 @@ use raul_drivers::events::{Event as RunEvent, Status};
 use raul_drivers::lod::masters::LeftOut;
 use raul_drivers::lod::on_folder::ProfileLod;
 use raul_drivers::lod::{self, LodEstimate, LodRequest, StaleState};
-use raul_job::{ChangingEntry, Done, Job, JobSpec, Plan, Planned, SpecError, Verdict};
+use raul_job::{ChangingEntry, Job, JobSpec, Planned, SpecError, Verdict};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -27,7 +27,7 @@ use super::about::{estimate_text, worlds_text};
 use super::input::{Names, absolute};
 use super::{PAGE, failure, files_faces, mib, says};
 use crate::env::{Env, KnownInstance};
-use crate::on_instance::{NamesInstance, on_instance};
+use crate::on_instance::{NamesInstance, on_instance, or_plain};
 
 /// How long a run may take when the request does not say it.
 const DEFAULT_TIMEOUT: Duration = Duration::from_hours(2);
@@ -600,68 +600,6 @@ fn apply_files(
     )
 }
 
-/// The two entries as one job.
-struct Generate {
-    profile: Arc<dyn Job>,
-    files: Box<dyn Job>,
-}
-
-impl Generate {
-    fn of(&self, request: &Value) -> &dyn Job {
-        if is_for_files(request) {
-            self.files.as_ref()
-        } else {
-            self.profile.as_ref()
-        }
-    }
-}
-
-impl Job for Generate {
-    fn spec(&self) -> &JobSpec {
-        self.profile.spec()
-    }
-
-    fn plans(&self) -> bool {
-        true
-    }
-
-    fn plan(
-        &self,
-        request: Value,
-        progress: &mut dyn ProgressSink,
-        cancel: &CancelToken,
-    ) -> Outcome<Plan, Failure> {
-        self.of(&request).plan(request, progress, cancel)
-    }
-
-    fn preview(
-        &self,
-        request: Value,
-        progress: &mut dyn ProgressSink,
-        cancel: &CancelToken,
-    ) -> Outcome<Plan, Failure> {
-        self.of(&request).preview(request, progress, cancel)
-    }
-
-    fn apply(
-        &self,
-        plan: Plan,
-        progress: &mut dyn ProgressSink,
-        cancel: &CancelToken,
-    ) -> Outcome<Done, Failure> {
-        self.of(&plan.request).apply(plan, progress, cancel)
-    }
-
-    fn run(
-        &self,
-        request: Value,
-        progress: &mut dyn ProgressSink,
-        cancel: &CancelToken,
-    ) -> Outcome<Done, Failure> {
-        self.of(&request).run(request, progress, cancel)
-    }
-}
-
 const HELP: &str = "Builds the distant land, water, objects and trees. For a Profile it reads the active plugins and \
 the Staging tree, builds what the LOD settings say (`raul lod settings`) and keeps the result as one Mod, `Generated \
 LOD (<Profile>)`, which takes the place of the one before. For files it reads the plugins of --plugins and --plugin \
@@ -712,8 +650,5 @@ pub(super) fn job(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         Generated::text,
         |_: &Generated| Verdict::Clean,
     );
-    Ok(Arc::new(Generate {
-        profile,
-        files: Box::new(files),
-    }))
+    Ok(or_plain(profile, files, is_for_files))
 }

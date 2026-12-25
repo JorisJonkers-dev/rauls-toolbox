@@ -7065,12 +7065,20 @@ export interface TtwInspectOutcome {
 
 /** What `ttw install` is asked. */
 export interface TtwInstallRequest {
-  /** The Fallout 3 folder. Without it, the one copy that this machine has. */
+  /** Install a version of Tale of Two Wastelands that Raul was not tried with. */
+  allow_unsupported_version?: boolean
+  /** The Fallout 3 folder. Without it, the copy that the settings name, or the only one of this machine. */
   fallout3?: string | null
+  /** Install into this folder instead of an Instance. It gets the files as they are, and no Mod is made. The folder is new or empty. */
+  folder?: string | null
   /** The name of the Instance to install into. Without it, the current Instance. */
   instance?: string | null
-  /** The Fallout: New Vegas folder. Without it, the game of the Instance. */
+  /** `NAME=PATH`: a folder or an archive that the package asks for by name. `raul ttw inspect` lists the names. */
+  location?: string[]
+  /** The Fallout: New Vegas folder. Without it, the game of the Instance; for a folder as for Fallout 3. */
   new_vegas?: string | null
+  /** The Oblivion folder, for a package that needs it. */
+  oblivion?: string | null
   /** The package: the `.mpi` file, or the download that holds it. */
   package: string
   /** The name of the Profile to enable the Mod in. Without it, the active Profile of the Instance, or the only one it has. */
@@ -7081,16 +7089,20 @@ export interface TtwInstallRequest {
 
 /** What `ttw install` did. */
 export interface TtwInstallOutcome {
-  /** How many files the Mod has. */
+  /** How many files were made. */
   files: number
-  /** The Instance. */
-  instance: string
-  /** The Mod. */
-  mod_name: string
+  /** The folder that has the files. None for an install into an Instance. */
+  folder?: string | null
+  /** The Instance. None for an install into a folder. */
+  instance?: string | null
+  /** The Mod. None for an install into a folder. */
+  mod_name?: string | null
   /** The plugins that were enabled, in their Load order. */
   plugins: string[]
   /** The Profile that the Mod is enabled in. None when it is in no Profile yet. */
   profile?: string | null
+  /** The title of the package. */
+  title: string
   /** The version of the package. */
   version?: string | null
   /** What did not go as planned and did not stop the install. */
@@ -7099,11 +7111,13 @@ export interface TtwInstallOutcome {
 
 /** What `ttw verify` is asked. */
 export interface TtwVerifyRequest {
-  /** The Fallout 3 folder. Without it, the one copy that this machine has. */
+  /** The Fallout 3 folder. Without it, the copy that the settings name, or the only one of this machine. */
   fallout3?: string | null
+  /** Look for an install that stopped in this folder, instead of in an Instance. */
+  folder?: string | null
   /** The name of the Instance to look at. Without it, the current Instance, if there is one. */
   instance?: string | null
-  /** The Fallout: New Vegas folder. Without it, the game of the Instance, or the one copy that this machine has. */
+  /** The Fallout: New Vegas folder. Without it, the game of the Instance, or else as for Fallout 3. */
   new_vegas?: string | null
 }
 
@@ -7123,8 +7137,10 @@ export interface TtwVerifyOutcomeUnfinished {
   archives: number
   /** How many files it made. */
   files: number
-  /** The Instance it is in. */
-  instance: string
+  /** The folder it is in. None for an install into an Instance. */
+  folder?: string | null
+  /** The Instance it is in. None for an install into a folder. */
+  instance?: string | null
   /** Why it stopped, when it could still say so. */
   reason: string[]
 }
