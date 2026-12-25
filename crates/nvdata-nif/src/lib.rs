@@ -10,8 +10,8 @@
 //! profile for the New Vegas LOD meshes here: which blocks a terrain or object block mesh holds is a later,
 //! separately recorded step.
 //!
-//! [`model`] gives the static geometry of any model of the game as plain data, and [`figure`] the nodes and the skins of
-//! one that moves.
+//! [`model`] gives the static geometry of any model of the game as plain data, [`figure`] the nodes and the skins of one
+//! that moves, and [`motion`] the animations of a file.
 //!
 //! Layout facts come from the rows in `provenance/sources.toml` named in the `source:` comments.
 
@@ -24,6 +24,7 @@ mod file;
 mod io;
 mod links;
 pub mod model;
+pub mod motion;
 mod object;
 mod terrain;
 

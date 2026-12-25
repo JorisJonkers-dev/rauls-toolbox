@@ -3,7 +3,7 @@
 
 use crate::block::triangles;
 use crate::io::Reader;
-use crate::links::{Links, Result, Wrong, wrong};
+use crate::links::{Links, Result, Wrong, ended, wrong};
 use crate::model::Transform;
 
 /// What a partition and a bone take in memory besides their lists, in bytes and rounded up.
@@ -168,15 +168,6 @@ struct Instance {
 }
 
 type Read<T> = std::result::Result<T, Wrong>;
-
-/// A block of a known type has no bytes behind its fields.
-fn ended(r: &Reader<'_>) -> Read<()> {
-    if r.remaining() == 0 {
-        Ok(())
-    } else {
-        Err(Wrong("has more bytes than the fields of its type"))
-    }
-}
 
 fn finite(numbers: &[f32]) -> Read<()> {
     if numbers.iter().all(|number| number.is_finite()) {

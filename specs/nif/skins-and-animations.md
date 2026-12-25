@@ -199,7 +199,7 @@ Nothing is quoted from them. The first is a data file with the fields of each bl
 
 ### C15
 
-- claim: A sequence has: its name, the number of its targets as 32 bits, one more 32-bit number about how that list grows, the targets, a weight, a link to its text keys, the kind of repeat as 32 bits, a frequency, a start and a stop time, a link to the manager and the name of the accumulation root. Then come links to notes: none when the second user version is below 24, one link from 24 to 28, and above that a 16-bit number and that many links.
+- claim: A sequence has: its name, the number of its targets as 32 bits, one more 32-bit number about how that list grows, the targets, a weight, a link to its text keys, the kind of repeat as 32 bits, a frequency, a start and a stop time, a link to the manager and the name of the accumulation root, which is the node that takes the movement that adds up. Then come links to notes: none when the second user version is below 24, one link from 24 to 28, and above that a 16-bit number and that many links.
 - tag: documented
 - source: https://github.com/niftools/nifxml/blob/292bb9403cbf4052c58d66e80906b6bde1700779/nif.xml
 - method: read, 2026-12-25
@@ -211,7 +211,7 @@ Nothing is quoted from them. The first is a data file with the fields of each bl
 
 ### C16
 
-- claim: A target has a link to an interpolator, a link to a controller, one byte of priority, and five names: of the node, of the type of a property, of the type of the controller, of the controller and of the interpolator. Names are numbers in the string table of the file, or -1. The byte is there in files of these games only.
+- claim: A target has a link to an interpolator, a link to a controller, one byte of priority, and five names: of the node, of the type of a property, of the type of the controller, of the controller and of the interpolator. Names are numbers in the string table of the file, or -1. The byte is there in files of these games only. It is low for standing about and high for the parts of an animation that matter.
 - tag: documented
 - source: https://github.com/niftools/nifxml/blob/292bb9403cbf4052c58d66e80906b6bde1700779/nif.xml
 - method: read, 2026-12-25
@@ -249,7 +249,7 @@ Nothing is quoted from them. The first is a data file with the fields of each bl
 
 ### C19
 
-- claim: What moves a target is its interpolator. `NiTransformInterpolator` has a move, a turn and a scale and a link to keys, `NiTransformData`. `NiFloatInterpolator`, `NiPoint3Interpolator`, `NiColorInterpolator` and `NiBoolInterpolator` have one value and a link to its keys, in `NiFloatData`, `NiPosData`, `NiColorData` and `NiBoolData`. `NiBoolTimelineInterpolator` has the fields of `NiBoolInterpolator`. The value counts where there are no keys.
+- claim: What moves a target is its interpolator. `NiTransformInterpolator` has a move, a turn and a scale and a link to keys, `NiTransformData`; `BSRotAccumTransfInterpolator` has the same fields. `NiFloatInterpolator`, `NiPoint3Interpolator`, `NiColorInterpolator` and `NiBoolInterpolator` have one value and a link to its keys, in `NiFloatData`, `NiPosData`, `NiColorData` and `NiBoolData`. `NiBoolTimelineInterpolator` has the fields of `NiBoolInterpolator`. The value counts where there are no keys.
 - tag: documented
 - source: https://github.com/niftools/nifxml/blob/292bb9403cbf4052c58d66e80906b6bde1700779/nif.xml
 - method: read, 2026-12-25
@@ -487,4 +487,4 @@ Nothing is quoted from them. The first is a data file with the fields of each bl
 - How a turn runs between two keys: `nif-turn-between-keys`.
 - The order of the three angles, and the sense of the four numbers: `nif-angle-order`.
 - The degree of a compressed spline: `nif-spline-degree`.
-- What the notes of a sequence do in the game. No request yet: nothing here needs them.
+- What the notes of a sequence do in the game, and what sets `BSRotAccumTransfInterpolator` apart. No request yet: nothing here needs them.

@@ -59,7 +59,8 @@ pub struct Model {
 /// One shape of a model.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ModelPart {
-    /// From the space of the part to that of the model.
+    /// From the space of the part to that of the model, or to that of its node in a
+    /// [`Figure`](crate::figure::Figure).
     pub transform: Transform,
     /// The places of the vertices, in units of the game.
     pub positions: Vec<[f32; 3]>,

@@ -7,6 +7,7 @@ use std::collections::HashSet;
 use crate::block::{Body, Profile};
 use crate::error::NifError;
 use crate::file::NifFile;
+use crate::io::Reader;
 use crate::model::{LeftOut, ModelError, Why};
 
 /// The longest name of a block type that [`LeftOut::kind`] repeats, in bytes.
@@ -29,6 +30,15 @@ pub(crate) struct Wrong(pub &'static str);
 impl From<NifError> for Wrong {
     fn from(_: NifError) -> Self {
         Self("does not have the fields of its type")
+    }
+}
+
+/// A block of a known type has no bytes behind its fields.
+pub(crate) fn ended(r: &Reader<'_>) -> std::result::Result<(), Wrong> {
+    if r.remaining() == 0 {
+        Ok(())
+    } else {
+        Err(Wrong("has more bytes than the fields of its type"))
     }
 }
 
@@ -96,19 +106,22 @@ impl<'a> Links<'a> {
 
     /// The content of a block of a type that the container does not know.
     pub(crate) fn bytes(&mut self, block: usize) -> Result<&'a [u8]> {
-        let Body::Opaque(bytes) = self.body(block) else {
-            return Err(wrong(block, "is of another type than its place asks for"));
-        };
+        let bytes = self.look_at(block, self.kind(block))?;
         self.spend(block, bytes.len())?;
         Ok(bytes)
     }
 
     /// The same, when its type is this one.
     pub(crate) fn bytes_of(&mut self, block: usize, kind: &[u8]) -> Result<&'a [u8]> {
-        if self.kind(block) == kind {
-            self.bytes(block)
-        } else {
-            Err(wrong(block, "is of another type than its place asks for"))
+        self.look_at(block, kind)?;
+        self.bytes(block)
+    }
+
+    /// The same, for one who takes only a part of it and counts that part.
+    pub(crate) fn look_at(&self, block: usize, kind: &[u8]) -> Result<&'a [u8]> {
+        match self.body(block) {
+            Body::Opaque(bytes) if self.kind(block) == kind => Ok(bytes),
+            _ => Err(wrong(block, "is of another type than its place asks for")),
         }
     }
 
