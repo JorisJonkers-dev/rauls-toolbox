@@ -2943,6 +2943,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvengine-settings"
+version = "0.0.0"
+dependencies = [
+ "nvbase-schema",
+ "nvplay-contract",
+ "serde",
+ "toml",
+]
+
+[[package]]
 name = "nvengine-systest"
 version = "0.0.0"
 dependencies = [

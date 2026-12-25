@@ -1,0 +1,22 @@
+[package]
+name = "nvengine-settings"
+description = "The settings of the engine: each declared where it is used, and the file with what the player chose"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[package.metadata.raul]
+role = "adapter"
+
+[dependencies]
+nvbase-schema = { path = "../../../crates/nvbase-schema" }
+nvplay-contract = { path = "../../../crates/nvplay-contract" }
+serde.workspace = true
+
+[dev-dependencies]
+toml.workspace = true
+
+[lints]
+workspace = true
