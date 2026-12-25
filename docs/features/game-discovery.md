@@ -10,13 +10,14 @@ set of folders in one configuration file. Nothing here writes into a game copy.
 Built. `raul game find`, `raul game space` and `raul config` are in the new `raul` program; `detect`, an older `space` and an older `config` are in
 `raul-legacy`, the old Toolbox command line, until the two merge. Both read and write the same settings file.
 `raul game find` looks at the folders it is given with `--path` or, without it, at the game folders of the settings and
-the usual places (Steam libraries, GOG, Heroic, Epic manifests), and needs the game's executable. `raul game get` and `raul game verify` are not built. See [raul-commands.md](raul-commands.md).
+the usual places (Steam libraries, GOG, Heroic, Epic manifests, the Wine and Proton prefixes), and needs the game's executable. `raul game get` and `raul game verify` are not built. See [raul-commands.md](raul-commands.md).
 
 ## How to use it
 
 ```sh
 raul game find                           # the settings and the usual places
-raul game find --path /path/to/nv-copy   # only this folder: one line per install: folder, game, version
+raul game find --path /path/to/nv-copy   # only this folder: one line per install: folder, game, version, missing DLC
+raul game find --path ~/.wine            # a game that was installed in a Wine or Proton prefix
 raul game space                          # the free space for the current Instance and its downloads
 raul config list                         # the settings of Raul, and the Instances
 raul config set game.newvegas /path/to/nv-copy
@@ -28,8 +29,9 @@ raul-legacy space --folder ~/raul-data  # free bytes on the storage the folder i
 raul-legacy config list                 # set <key> <value>, get <key>, unset <key>, and --json on every form
 ```
 
-The keys of `raul config` are `game.newvegas` and `game.fallout3`, the folders of your copies of the games, and
-`instance`, the name of the current Instance.
+The keys of `raul config` are `game.newvegas` and `game.fallout3`, the folders of your copies of the games;
+`instance`, the name of the current Instance; and `backup.automatic`, `on` or `off`, whether Raul makes a backup by itself
+([Backups of a profile](backups.md)).
 
 | `raul-legacy config` | `raul config` |
 | --- | --- |
@@ -65,15 +67,20 @@ The keys of `raul config` are `game.newvegas` and `game.fallout3`, the folders o
   a path it looks at the game folders of the settings, then at the usual places, one function in `nvplay-install` that reads
   `libraryfolders.vdf` and the Epic manifests. Through the tool server it never takes a path. A folder is an install only when the game's
   executable (`FalloutNV.exe` for New Vegas, `Fallout3.exe` for Fallout 3, any case) is next to the `Data` folder. A `Data`
-  folder alone is not an install. The version is read from the executable as data and printed with the game. With `--json`
-  the output is `{"installs":[{"root","game","executable","version"}],"looked_at":N}`. Exit 0 when an install is found,
+  folder alone is not an install. The version is read from the executable as data and printed with the game, and so is the DLC
+  that the copy lacks, by its main file. With `--json`
+  the output is `{"installs":[{"root","game","executable","version","missing_dlc"}],"looked_at":N}`. Exit 0 when an install is found,
   1 when none is (the message is on standard error), 2 when no folder was given and the places are off (a test), 5 for a command line it does not
   understand. The same job is the MCP tool `game_find` for an assistant, which cannot name a folder; see [raul-mcp.md](raul-mcp.md).
+
+- In a Wine or Proton prefix it looks only in the folders where Steam and GOG put the game, below `drive_c`, and reads nothing
+  else: a prefix also holds the settings and the saves. The usual prefixes are the one that Steam makes for the game in each
+  library and `~/.wine`; `--path` takes another one, as the folder that Proton is given or as the prefix itself.
 
 ## Limits and known faults
 
 - `raul game find` and `raul-legacy detect` agree on the executable rule and look in the same kinds of places, but `detect`
-  also reports the DLC masters that are missing and accepts an executable without a `Data` folder. Two other finders remain
+  looks in no prefix and accepts an executable without a `Data` folder. Two other finders remain
   (`raul-core` `detect`, `ttwright-api`), to merge when the area moves.
 - Only one New Vegas version is marked supported. Fallout 3 copies are never marked.
 - No store sign-in and no download of the game exist yet.

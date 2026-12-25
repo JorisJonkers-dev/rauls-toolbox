@@ -43,6 +43,8 @@ pub struct Env {
     pub instances: Vec<KnownInstance>,
     /// The name of the current Instance, which a job uses when it is not told one.
     pub current_instance: Option<String>,
+    /// Whether a job makes a backup by itself before it changes the lists of a Profile, when the last one is too old.
+    pub automatic_backup: bool,
     /// The folder of the run logs, which `logs` reads. None in a program that must not look.
     pub logs: Option<PathBuf>,
     /// The folder where Raul keeps its own data, such as the engines. None when the machine has no place for it.
@@ -145,6 +147,17 @@ impl Env {
         self.programs
             .as_deref()
             .ok_or_else(|| Failure::refused("this program starts no other programs"))
+    }
+
+    /// The locks of the Instances.
+    ///
+    /// # Errors
+    ///
+    /// A refusal when this program has none.
+    pub fn locks(&self) -> Result<&dyn InstanceLocks, Failure> {
+        self.locks
+            .as_deref()
+            .ok_or_else(|| Failure::refused("this program cannot lock an Instance"))
     }
 
     /// What starts the engines that are programs of their own.

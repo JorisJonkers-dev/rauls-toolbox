@@ -214,13 +214,28 @@ const next = computed(() => first('fail') ?? first('warn') ?? first('info'))
 const game = useRun('play')
 const playing = computed(() => isBusy(game.value.phase))
 const stop = computed(() => playButton(opened))
+/* the engine and the time of the last game */
+const played = computed(() => {
+  const { engine, seconds } = game.value.value ?? {}
+  return [
+    engine,
+    seconds === undefined || seconds === null
+      ? null
+      : lasted(seconds),
+  ].filter((one) => typeof one === 'string')
+})
+/* how many saves the last game wrote */
+const saved = computed(() => game.value.value?.saves?.length ?? 0)
 /* what the last start had to say, when it was not only good */
 const ended = computed((): { text: string; why: string } | null => {
   const last = game.value.value
   if (last?.ended === 'failed') {
     return {
       text: 'The game ended with a problem',
-      why: plainText([last.why, ...last.engine_says].filter(Boolean).join('\n')),
+      why: plainText([
+        last.why,
+        ...last.engine_says ?? [],
+      ].filter(Boolean).join('\n')),
     }
   }
   const end = endOf(game.value)
@@ -273,12 +288,12 @@ function lasted(seconds: number): string {
         </UiRows>
       </UiSection>
 
-      <UiSection v-if="game.value.value" title="Last played">
+      <UiSection v-if="game.value.value?.profile" title="Last played">
         <UiRows>
           <UiRow
             :parts="SESSIONS" :name="game.value.value.profile"
-            :meta="[game.value.value.engine, lasted(game.value.value.seconds)]"
-            :sub="game.value.value.saves.length ? `${plural(game.value.value.saves.length, 'save')} new or changed` : undefined"
+            :meta="played"
+            :sub="saved ? `${plural(saved, 'save')} new or changed` : undefined"
           />
         </UiRows>
       </UiSection>

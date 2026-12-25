@@ -26,7 +26,10 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
-pub use change::{Held, LineChange, Named, RunChange, held_in_run, plan_run, run_folders};
+pub(crate) use change::{FileChange, bytes_of, read_bytes, stays_inside, text_of};
+pub use change::{
+    Held, LineChange, Named, RunChange, held_in_run, plan_run, run_folders, value_words,
+};
 
 /// The display an option of the Display card names when the page has no other.
 pub const PRIMARY_DISPLAY: &str = "Primary display";

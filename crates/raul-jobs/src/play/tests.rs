@@ -3,6 +3,8 @@
 //! Playing and running on a made-up Instance. No program is started: what would be is written down, and what it would
 //! do is done by the test.
 
+mod needs;
+
 #[cfg(test)]
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -16,7 +18,7 @@ use serde_json::{Value, json};
 
 use crate::engine::tests::{MadeUp, with_nvengine};
 use crate::instance::tests::World;
-use crate::seams::{Program, Programs};
+use crate::seams::{Exit, Program, Programs};
 
 const PLAY: &[&str] = &["play"];
 const RUN: &[&str] = &["run"];
@@ -44,6 +46,18 @@ impl Programs for Pretend {
         }
         self.asked.lock().unwrap().push(program.clone());
         self.ends.clone()
+    }
+
+    fn run_to_exit(
+        &self,
+        program: &Program,
+        line: &mut dyn FnMut(&str),
+        cancel: &CancelToken,
+    ) -> Outcome<Exit, Failure> {
+        self.run(program, line, cancel).map(|code| Exit {
+            code,
+            first_error: Some("a made-up complaint".to_owned()),
+        })
     }
 }
 

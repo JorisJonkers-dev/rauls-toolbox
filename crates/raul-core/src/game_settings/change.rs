@@ -104,28 +104,42 @@ pub struct LineChange {
 
 impl std::fmt::Display for LineChange {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let old = self.old.as_deref().unwrap_or("(not set)");
         write!(
             f,
-            "{} [{}] {}: {old} -> {}",
-            self.file, self.section, self.key, self.new
+            "{} [{}] {}: {} -> {}",
+            self.file,
+            self.section,
+            self.key,
+            value_words(self.old.as_deref()),
+            value_words(Some(&self.new))
         )
+    }
+}
+
+/// The text of a value for a person, who does not see an empty one.
+#[must_use]
+pub fn value_words(value: Option<&str>) -> &str {
+    match value {
+        None => "(not set)",
+        Some("") => "(empty)",
+        Some(value) => value,
     }
 }
 
 /// A file as it was read and as it will be.
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct FileChange {
-    path: PathBuf,
-    before: Option<Vec<u8>>,
-    after: Vec<u8>,
+pub(crate) struct FileChange {
+    pub(crate) path: PathBuf,
+    pub(crate) before: Option<Vec<u8>>,
+    pub(crate) after: Vec<u8>,
 }
 
-/// A change to the INI files of one run folder: worked out by [`plan_run`], written by [`RunChange::write`].
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// A change to the INI files of a Profile: worked out by [`plan_run`] or [`crate::game_ini::ttw::plan`], written by
+/// [`RunChange::write`].
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RunChange {
-    lines: Vec<LineChange>,
-    files: Vec<FileChange>,
+    pub(crate) lines: Vec<LineChange>,
+    pub(crate) files: Vec<FileChange>,
 }
 
 /// Whether both texts say the same to a reader of numbers: `75.0000` is `75`.
@@ -136,17 +150,17 @@ fn same_value(one: &str, other: &str) -> bool {
 
 /// The bytes of a file as text in which every byte is one character, so that an edit gives every other byte back. The
 /// game writes these files in the code page of the system, and a name of a graphics card or a folder may be in them.
-fn text_of(bytes: &[u8]) -> String {
+pub(crate) fn text_of(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| char::from(*byte)).collect()
 }
 
-fn bytes_of(text: &str) -> Vec<u8> {
+pub(crate) fn bytes_of(text: &str) -> Vec<u8> {
     text.chars()
         .map(|letter| u8::try_from(letter).unwrap_or(b'?'))
         .collect()
 }
 
-fn read_bytes(path: &Path) -> Result<Option<Vec<u8>>, Refusal> {
+pub(crate) fn read_bytes(path: &Path) -> Result<Option<Vec<u8>>, Refusal> {
     match std::fs::read(path) {
         // A file with zero bytes is not one the lines can be found in, such as one in UTF-16.
         Ok(bytes) if bytes.contains(&0) => Err(Refusal::Invalid(format!(
@@ -161,7 +175,7 @@ fn read_bytes(path: &Path) -> Result<Option<Vec<u8>>, Refusal> {
 
 /// Refuses a path that leaves `run_dir` through a link: the file at its end is not the Profile's own, it may be the one
 /// that the game or a mod manager outside of Raul uses.
-fn stays_inside(run_dir: &Path, path: &Path) -> Result<(), Refusal> {
+pub(crate) fn stays_inside(run_dir: &Path, path: &Path) -> Result<(), Refusal> {
     let own = path.strip_prefix(run_dir).unwrap_or(path);
     let mut at = run_dir.to_owned();
     for part in own.components() {
@@ -257,7 +271,14 @@ impl RunChange {
             }
         }
         for (at, file) in self.files.iter().enumerate() {
-            let Err(error) = Atomic::new().write(&OsFs, &file.path, &file.after) else {
+            // A file that is new may be the first one in its folder.
+            let folder = file.path.parent().filter(|_| file.before.is_none());
+            let made = folder.map_or(Ok(()), std::fs::create_dir_all);
+            let written = made.map_err(|error| error.to_string()).and_then(|()| {
+                let written = Atomic::new().write(&OsFs, &file.path, &file.after);
+                written.map(|_| ()).map_err(|error| error.to_string())
+            });
+            let Err(error) = written else {
                 continue;
             };
             let mut why = format!("{error}. Nothing was changed");

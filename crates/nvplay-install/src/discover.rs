@@ -4,10 +4,12 @@
 //! decisions of where to look are in `places.rs`.
 
 use std::collections::BTreeSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::locate::{Install, inspect_folder};
-use crate::places::{Candidate, Places, Platform, parse_epic_location, parse_library_folders};
+use crate::places::{
+    Candidate, Places, Platform, candidates_in_prefix, parse_epic_location, parse_library_folders,
+};
 
 impl Places {
     /// The places of the machine this runs on, from the environment (`HOME` or `USERPROFILE`, `ProgramFiles(x86)`
@@ -33,7 +35,7 @@ impl Places {
 }
 
 /// The folders to look at in `places`, with the library folders of each Steam root and the locations of Epic's
-/// manifests read from disk.
+/// manifests read from disk, and last the folders of the stores in the Wine prefixes.
 fn candidates(places: &Places) -> Vec<Candidate> {
     let libraries: Vec<PathBuf> = places
         .steam_roots()
@@ -52,7 +54,14 @@ fn candidates(places: &Places) -> Vec<Candidate> {
         .filter_map(|path| std::fs::read_to_string(path).ok())
         .filter_map(|text| parse_epic_location(&text))
         .collect();
-    places.candidates(&libraries, &epic)
+    let mut folders = places.candidates(&libraries, &epic);
+    folders.extend(
+        places
+            .prefixes(&libraries)
+            .iter()
+            .flat_map(|prefix| candidates_in_prefix(prefix)),
+    );
+    folders
 }
 
 /// Every install in the usual places of `places`, each folder once, in the order of [`Places::candidates`]. Only
@@ -60,8 +69,20 @@ fn candidates(places: &Places) -> Vec<Candidate> {
 /// next to its `Data` folder; the store is the one whose place it was found in.
 #[must_use]
 pub fn discover(places: &Places) -> Vec<Install> {
+    installs_in(candidates(places))
+}
+
+/// Every install in the Wine prefix `prefix`, where the stores put a game ([`candidates_in_prefix`]). Nothing else of the
+/// prefix is read. A folder that is no prefix has none.
+#[must_use]
+pub fn in_prefix(prefix: &Path) -> Vec<Install> {
+    installs_in(candidates_in_prefix(prefix))
+}
+
+/// The installs among `candidates`, each folder once, also when two lead to it.
+fn installs_in(candidates: Vec<Candidate>) -> Vec<Install> {
     let mut seen = BTreeSet::new();
-    candidates(places)
+    candidates
         .into_iter()
         .filter_map(|candidate| {
             let key = std::fs::canonicalize(&candidate.folder).ok()?;
@@ -79,7 +100,6 @@ pub fn discover(places: &Places) -> Vec<Install> {
 #[cfg(test)]
 mod tests {
     use std::fs;
-    use std::path::Path;
 
     use nvdata_testkit::PeBuilder;
 
@@ -190,5 +210,36 @@ mod tests {
         );
         let places = Places::from_environment();
         assert_eq!(places.extra, Vec::<PathBuf>::new());
+    }
+
+    #[test]
+    fn a_game_in_a_prefix_of_steam_or_of_wine_is_found_and_one_that_two_folders_lead_to_once() {
+        let temp = tempfile::tempdir().unwrap();
+        let home = temp.path();
+        let steam = home.join(".local").join("share").join("Steam");
+        let app = steam.join("steamapps").join("compatdata").join("22380");
+        let gog = Path::new("drive_c")
+            .join("GOG Games")
+            .join("Fallout New Vegas");
+        let in_steam = app.join("pfx").join(&gog);
+        let in_wine = home.join(".wine").join(&gog);
+        install_at(&in_steam, "FalloutNV.exe", [1, 4, 0, 525]);
+        install_at(&in_wine, "FalloutNV.exe", [1, 4, 0, 525]);
+        // A program that is somewhere else in a prefix is not looked for.
+        let elsewhere = home.join(".wine").join("drive_c").join("Fallout New Vegas");
+        install_at(&elsewhere, "FalloutNV.exe", [1, 4, 0, 525]);
+        let found = discover(&Places::new(Platform::Linux, home));
+        let roots: Vec<_> = found.iter().map(|one| (&one.root, one.store)).collect();
+        assert_eq!(
+            roots,
+            [(&in_steam, StoreKind::Gog), (&in_wine, StoreKind::Gog)]
+        );
+        // The folder that Proton is given, and the prefix in it, are the same prefix.
+        for prefix in [app.clone(), app.join("pfx")] {
+            let found = in_prefix(&prefix);
+            assert_eq!(found.len(), 1);
+            assert_eq!(found[0].root, in_steam);
+        }
+        assert_eq!(in_prefix(&in_steam), vec![]);
     }
 }

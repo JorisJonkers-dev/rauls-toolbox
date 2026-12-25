@@ -6,7 +6,7 @@ use crate::{CancelToken, ErrorKind, Event, JobError, Outcome, Progress};
 use nvmod_backup::clock;
 use nvmod_profile::Target;
 pub use nvmod_saves::{
-    BackupReport, CheckReport, RestoreReport, SaveCheck, SaveInfo, TransferReport,
+    BackupReport, CheckReport, DeleteReport, RestoreReport, SaveCheck, SaveInfo, TransferReport,
 };
 use nvmod_saves::{Error, Location};
 use serde::{Deserialize, Serialize};
@@ -19,6 +19,7 @@ const CHECKSUM: &str = "saves.checksum";
 const BACKUP: &str = "saves.backup";
 const RESTORE: &str = "saves.restore";
 const TRANSFER: &str = "saves.transfer";
+const DELETE: &str = "saves.delete";
 
 /// What [`list`] needs.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -425,6 +426,87 @@ pub fn backup(
         bytes: report.bytes,
         skipped_links: report.skipped_links,
         backup: report,
+    }))
+}
+
+/// What [`delete`] needs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeleteRequest {
+    /// The Instance folder.
+    pub instance: PathBuf,
+    /// The profile, `None` for the only one there is.
+    pub profile: Option<String>,
+    /// The Wine prefix whose `My Games` holds the saves of a profile without local saves; `None` for the
+    /// Instance's `compatdata`.
+    #[serde(default)]
+    pub prefix: Option<PathBuf>,
+    /// The saves, by the names of their files.
+    pub saves: Vec<String>,
+    /// Only say which files would go, and write nothing.
+    #[serde(default)]
+    pub dry_run: bool,
+}
+
+/// The result of [`delete`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct DeleteOutput {
+    /// The profile.
+    pub profile: String,
+    /// The save folder.
+    pub dir: PathBuf,
+    /// The files that went, or would go: each save, and its co-save after it.
+    pub files: Vec<String>,
+    /// The folder in the trash that holds them now (`None` in a dry run).
+    pub trashed_to: Option<PathBuf>,
+}
+
+/// Move saves of a profile to the trash of the Instance, each with its co-save.
+///
+/// # Errors
+/// [`ErrorKind::Refused`] when the folder is not an Instance, the profile cannot be chosen, its saves are in a prefix
+/// that was not found, a name is no save of the folder, or the game is running; [`ErrorKind::Failed`] when a move
+/// fails (what was moved is put back).
+pub fn delete(
+    request: &DeleteRequest,
+    progress: &mut dyn Progress,
+    cancel: &CancelToken,
+) -> Result<Outcome<DeleteOutput>, JobError> {
+    let _scope = cancel.scope();
+    if cancel.is_cancelled() {
+        return Ok(Outcome::Cancelled);
+    }
+    let instance = crate::open(&request.instance, !request.dry_run, DELETE)?;
+    let profile = crate::profile(&instance, request.profile.as_deref(), DELETE)?;
+    let prefix = request
+        .prefix
+        .clone()
+        .unwrap_or_else(|| instance.root.join("compatdata"));
+    let target = Target::from_prefix(&prefix);
+    let location = nvmod_saves::locate(&instance, &profile, target.as_ref().ok()).map_err(|e| {
+        match (e, &target) {
+            (Error::Refused(why), Err(no_prefix)) => {
+                JobError::new(ErrorKind::Refused, DELETE, format!("{why}; {no_prefix}"))
+            }
+            (e, _) => unread(DELETE, e),
+        }
+    })?;
+    progress.report(&Event::step("delete-saves", "saves.delete.moving"));
+    if cancel.is_cancelled() {
+        return Ok(Outcome::Cancelled);
+    }
+    let (files, trashed_to) = if request.dry_run {
+        let files = nvmod_saves::chosen(&location, &request.saves);
+        (files.map_err(|e| unread(DELETE, e))?, None)
+    } else {
+        let done = nvmod_saves::delete(&instance, &location, &request.saves)
+            .map_err(|e| unread(DELETE, e))?;
+        (done.files, Some(done.trashed_to))
+    };
+    Ok(Outcome::Done(DeleteOutput {
+        profile,
+        dir: location.dir,
+        files,
+        trashed_to,
     }))
 }
 

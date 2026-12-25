@@ -14,10 +14,14 @@ findings of each run (see "What happens" and the limits).
 ## How to use it
 
 ```sh
+raul doctor --mo2 ~/mo2/fnv --game ~/games/fnv                                    # first see what is wrong in it
 raul instance import-mo2 --mo2 ~/mo2/fnv --game ~/games/fnv --profile Default   # --copy never links, --json
 nvmod exec import --mo2 ~/mo2/fnv --instance ~/fnv                                # the custom executables
 raul profile stage                                                                # build the Staging tree
 ```
+
+`raul doctor --mo2` finds more than the import refuses: damaged plugin files, one DLL in two Mods, missing requirements and
+conflicts of extender plugins ([The Doctor](doctor.md)). They are easier to put right in Mod Organizer 2, before the import.
 
 The new Instance goes to the folder that the settings of Raul give for its name: the current Instance, or the one that
 `--instance <name>` names ([Instances and profiles](profiles.md)). The command reads the Profile, shows what it would bring

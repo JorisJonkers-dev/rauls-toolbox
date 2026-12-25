@@ -482,7 +482,8 @@ Instance goes to the folder the settings give for the name (--instance, or the c
 exist yet and must not lie inside the Mod Organizer 2 instance. Files become hard links where the disk allows it, and \
 copies otherwise or with --copy. The command first reads the Profile and shows what it would bring over and what not, \
 and asks; --yes does not ask and --dry-run only shows. Exit code 2 when the files of the Profile contradict each other, \
-which the command names before it asks, or when the folders do not allow it; nothing was written in both cases.";
+which the command names before it asks, or when the folders do not allow it; nothing was written in both cases. \
+`raul doctor --mo2` looks at the folder first, and finds more.";
 
 fn import_request(instance: &KnownInstance, request: &ImportMo2Request) -> ImportRequest {
     ImportRequest {

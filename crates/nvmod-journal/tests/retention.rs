@@ -363,6 +363,26 @@ fn a_forgotten_download_older_than_the_window_is_removed() {
 }
 
 #[test]
+fn deleted_saves_follow_the_same_age_and_go_when_the_trash_is_emptied() {
+    let s = Scratch::new();
+    let folder = |age: u64| format!("saves/{:016}-77", NOW - age * DAY);
+    for age in [15, 13] {
+        write_file(&s.trash(&folder(age)), "Save 1.fos", b"made up");
+    }
+
+    let report = pass(&s.instance, keep(20, 14), NOW, false);
+
+    assert_eq!(report.removed.len(), 1);
+    assert_eq!(report.removed[0].what, What::Save);
+    assert!(!s.trash(&folder(15)).exists());
+    assert!(s.trash(&folder(13)).join("Save 1.fos").is_file());
+
+    let _ = pass(&s.instance, Mode::Empty, NOW, false);
+
+    assert!(!s.trash(&folder(13)).exists());
+}
+
+#[test]
 fn a_forgotten_download_younger_than_the_window_is_kept() {
     covers(&[ids::safety::retention::DOWNLOADS_BY_AGE]);
     let s = Scratch::new();

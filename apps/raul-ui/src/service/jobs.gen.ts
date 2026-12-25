@@ -301,16 +301,16 @@ export interface BackupUnpinOutcome {
 }
 
 /** A setting of Raul. */
-export type ConfigGetRequestSetting = 'game.newvegas' | 'game.fallout3' | 'instance'
+export type ConfigGetRequestSetting = 'game.newvegas' | 'game.fallout3' | 'instance' | 'backup.automatic'
 
 /** What `config get` and `config unset` are asked. */
 export interface ConfigGetRequest {
-  /** The setting: `game.newvegas`, `game.fallout3` or `instance`. */
+  /** The setting: `game.newvegas`, `game.fallout3`, `instance` or `backup.automatic`. */
   key: ConfigGetRequestSetting
 }
 
 /** A setting of Raul. */
-export type ConfigGetOutcomeSetting = 'game.newvegas' | 'game.fallout3' | 'instance'
+export type ConfigGetOutcomeSetting = 'game.newvegas' | 'game.fallout3' | 'instance' | 'backup.automatic'
 
 /** One setting and its value. */
 export interface ConfigGetOutcome {
@@ -342,7 +342,7 @@ export interface ConfigListOutcomeConfigValue {
 }
 
 /** A setting of Raul. */
-export type ConfigListOutcomeSetting = 'game.newvegas' | 'game.fallout3' | 'instance'
+export type ConfigListOutcomeSetting = 'game.newvegas' | 'game.fallout3' | 'instance' | 'backup.automatic'
 
 /** The settings of Raul. */
 export interface ConfigListOutcome {
@@ -355,18 +355,18 @@ export interface ConfigListOutcome {
 }
 
 /** A setting of Raul. */
-export type ConfigSetRequestSetting = 'game.newvegas' | 'game.fallout3' | 'instance'
+export type ConfigSetRequestSetting = 'game.newvegas' | 'game.fallout3' | 'instance' | 'backup.automatic'
 
 /** What `config set` is asked. */
 export interface ConfigSetRequest {
-  /** The setting: `game.newvegas`, `game.fallout3` or `instance`. */
+  /** The setting: `game.newvegas`, `game.fallout3`, `instance` or `backup.automatic`. */
   key: ConfigSetRequestSetting
-  /** The folder of the game, or the name of the Instance. */
+  /** The folder of the game, the name of the Instance, or `on` or `off`. */
   value: string
 }
 
 /** A setting of Raul. */
-export type ConfigSetOutcomeSetting = 'game.newvegas' | 'game.fallout3' | 'instance'
+export type ConfigSetOutcomeSetting = 'game.newvegas' | 'game.fallout3' | 'instance' | 'backup.automatic'
 
 /** A change to one setting. It is the plan of the change and also its outcome. */
 export interface ConfigSetOutcome {
@@ -379,16 +379,16 @@ export interface ConfigSetOutcome {
 }
 
 /** A setting of Raul. */
-export type ConfigUnsetRequestSetting = 'game.newvegas' | 'game.fallout3' | 'instance'
+export type ConfigUnsetRequestSetting = 'game.newvegas' | 'game.fallout3' | 'instance' | 'backup.automatic'
 
 /** What `config get` and `config unset` are asked. */
 export interface ConfigUnsetRequest {
-  /** The setting: `game.newvegas`, `game.fallout3` or `instance`. */
+  /** The setting: `game.newvegas`, `game.fallout3`, `instance` or `backup.automatic`. */
   key: ConfigUnsetRequestSetting
 }
 
 /** A setting of Raul. */
-export type ConfigUnsetOutcomeSetting = 'game.newvegas' | 'game.fallout3' | 'instance'
+export type ConfigUnsetOutcomeSetting = 'game.newvegas' | 'game.fallout3' | 'instance' | 'backup.automatic'
 
 /** A change to one setting. It is the plan of the change and also its outcome. */
 export interface ConfigUnsetOutcome {
@@ -409,13 +409,30 @@ export interface DoctorRequest {
   base?: string | null
   /** The severity at or above which a finding counts as a problem and the exit code says so. */
   fail_on?: DoctorRequestFailOn
+  /** The folder of the copy of the game that the Mod Organizer 2 instance is for. Without it, the one that the instance names. */
+  game?: string | null
   /** The name of the Instance to check. Without it, the current Instance. */
   instance?: string | null
   /** A masterlist file to compare the Load order with. Without it, only the plugin headers are checked. */
   masterlist?: string | null
-  /** The name of the Profile to check. Without it, the active Profile of the Instance, or the only one it has. */
+  /** The folder of a Mod Organizer 2 instance to check, instead of an Instance: what is wrong in it, before it is imported. It is only read. */
+  mo2?: string | null
+  /** The name of the Profile to check. Without it, the active Profile of the Instance, or the only one it has; in a Mod Organizer 2 folder, the one that is selected there. */
   profile?: string | null
 }
+
+/** One command, and what it can do on this Instance. */
+export interface DoctorOutcomeCommandReady {
+  /** The command, as a person types it. */
+  command: string
+  /** What it would work with, or why it cannot. */
+  says: string
+  /** Whether it can do its work. */
+  state: DoctorOutcomeCommandState
+}
+
+/** Whether a command can do its work. */
+export type DoctorOutcomeCommandState = 'ready' | 'refused' | 'not-checked'
 
 /** One finding of the Doctor. */
 export interface DoctorOutcomeFindingOut {
@@ -443,8 +460,10 @@ export interface DoctorOutcomeFindings {
   worst?: string | null
 }
 
-/** What the Doctor says of a folder. */
+/** What the Doctor says of a folder, and of what can be done with an Instance. */
 export interface DoctorOutcome {
+  /** What the commands that need more than the lists can do on the Instance. Empty for a folder that is none. */
+  commands: DoctorOutcomeCommandReady[]
   /** The severity at or above which a finding counts as a problem. */
   fail_on: string
   /** Whether a finding is at or above `fail_on`. */
@@ -763,7 +782,7 @@ export interface ExecRemoveOutcome {
 
 /** What to look at. */
 export interface GameFindRequest {
-  /** A folder to look at. Repeat it for more folders. Without it, the folders of the settings and the usual places of the machine are looked at. */
+  /** A folder to look at. Repeat it for more folders. A Wine or Proton prefix is searched for a game in it. Without it, the folders of the settings and the usual places of the machine are looked at. */
   path?: string[]
 }
 
@@ -775,6 +794,8 @@ export interface GameFindOutcomeFoundInstall {
   executable: string
   /** Which game it is. */
   game: GameFindOutcomeGame
+  /** The DLC that the copy lacks, by main file. */
+  missing_dlc?: string[]
   /** The folder that holds the game. */
   root: string
   /** Where it came from. */
@@ -5196,6 +5217,8 @@ export interface PlayRequest {
   proton?: string | null
   /** Build the Staging tree again even when it is current. */
   restage?: boolean
+  /** Start nothing, and end the game that runs: that of --instance, or every one that Raul started. */
+  stop?: boolean
 }
 
 /** An engine, by the name a person types. */
@@ -5216,30 +5239,42 @@ export interface PlayOutcomeSaveChange {
   name: string
 }
 
-/** What came of a game. */
+/** A game that was asked to stop. */
+export interface PlayOutcomeStoppedGame {
+  /** Whether it has ended. A game that takes longer to save ends later. */
+  ended: boolean
+  /** The Instance that is played. */
+  instance: string
+}
+
+/** What came of `play`: of the game that was started, or with `stop` of those that ran. */
 export interface PlayOutcome {
   /** The backup of the saves that was made before the start, by its id. */
   backup?: string | null
+  /** What the Profile needed before the start: the add-ons that were made or turned off, and the game settings that were changed for Tale of Two Wastelands. */
+  changed?: string[]
   /** How many files of the Profile the program changed in the Wine prefix. They are in the Profile now. */
-  collected: number
+  collected?: number
   /** How the game ended. */
-  ended: PlayOutcomeGameEnd
+  ended?: PlayOutcomeGameEnd
   /** The engine. */
-  engine: PlayOutcomeEngineName
+  engine?: PlayOutcomeEngineName
   /** The warnings and errors that the engine gave, the first 20. */
-  engine_says: string[]
+  engine_says?: string[]
   /** What was left out, and why. */
-  notes: string[]
+  notes?: string[]
   /** The Profile. */
-  profile: string
+  profile?: string
   /** The save files that are new, changed or gone. */
-  saves: PlayOutcomeSaveChange[]
+  saves?: PlayOutcomeSaveChange[]
   /** How long the program ran, in seconds. */
-  seconds: number
+  seconds?: number
   /** How many files the Staging tree has, when it was built. */
   staged?: number | null
+  /** With `stop`: the games that ran. */
+  stopped?: PlayOutcomeStoppedGame[] | null
   /** What to look at. */
-  warnings: string[]
+  warnings?: string[]
   /** Why it failed. */
   why?: string | null
 }
@@ -6079,6 +6114,30 @@ export interface SavesChecksumOutcome {
   profile: string
 }
 
+/** What `saves delete` is asked. */
+export interface SavesDeleteRequest {
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The Wine prefix that holds the saves of a Profile without saves of its own. Without it, the prefix of the Instance. */
+  prefix?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+  /** The saves, by the names of their files that `saves list` shows. */
+  saves: string[]
+}
+
+/** The saves that are in the trash now. */
+export interface SavesDeleteOutcome {
+  /** The files that were moved: each save, and its co-save after it. */
+  files: string[]
+  /** The folder of the saves. */
+  folder: string
+  /** The Profile. */
+  profile: string
+  /** The folder in the trash that holds them. */
+  trashed_to: string
+}
+
 /** What a job on the saves of one Profile is asked: `saves list`, `check`, `checksum` and `backup`. */
 export interface SavesListRequest {
   /** The name of the Instance. Without it, the current Instance. */
@@ -6890,6 +6949,8 @@ export interface ToolsRunRequest {
   instance?: string | null
   /** Another lock file than the one of Raul. It is trusted as written. */
   lock?: string | null
+  /** How many seconds the tool may run. After that it is made to stop, which is a failure. Without it, there is no limit. */
+  time_limit?: number | null
   /** The name of the tool. */
   tool: string
 }
@@ -6898,6 +6959,8 @@ export interface ToolsRunRequest {
 export interface ToolsRunOutcome {
   /** Its exit code. */
   exit_code: number
+  /** The first line that it wrote to its standard error, when it did not end well. */
+  first_error?: string | null
   /** The name of the tool. */
   tool: string
 }
@@ -7266,6 +7329,19 @@ export interface VerifyOutcome {
   verified: boolean
 }
 
+/** What `version` is asked: nothing. */
+export type VersionRequest = Record<string, never>
+
+/** What this build is, for a program that reads it: the document of `raul version --json`. */
+export interface VersionOutcome {
+  /** The commit that it was built from, shortened, or `unknown`. */
+  commit: string
+  /** Whether it is a local development build, which has no updates. */
+  development: boolean
+  /** The plain version of Raul. */
+  raul: string
+}
+
 /** A failed job: its kind and one line a person can read. */
 export interface RunEventFailure {
   /** What kind of failure. */
@@ -7489,6 +7565,7 @@ export interface JobTypes {
   saves_backup: { request: SavesBackupRequest; outcome: SavesBackupOutcome }
   saves_check: { request: SavesCheckRequest; outcome: SavesCheckOutcome }
   saves_checksum: { request: SavesChecksumRequest; outcome: SavesChecksumOutcome }
+  saves_delete: { request: SavesDeleteRequest; outcome: SavesDeleteOutcome }
   saves_list: { request: SavesListRequest; outcome: SavesListOutcome }
   saves_restore: { request: SavesRestoreRequest; outcome: SavesRestoreOutcome }
   saves_transfer: { request: SavesTransferRequest; outcome: SavesTransferOutcome }
@@ -7519,4 +7596,5 @@ export interface JobTypes {
   update_self_check: { request: UpdateSelfCheckRequest; outcome: UpdateSelfCheckOutcome }
   update_status: { request: UpdateStatusRequest; outcome: UpdateStatusOutcome }
   verify: { request: VerifyRequest; outcome: VerifyOutcome }
+  version: { request: VersionRequest; outcome: VersionOutcome }
 }

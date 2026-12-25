@@ -3223,6 +3223,7 @@ dependencies = [
  "nvmod-plan",
  "nvmod-testkit",
  "nvplay-contract",
+ "nvplay-install",
  "raul-drivers",
  "raul-modlist",
  "raul-runner",

@@ -25,10 +25,13 @@ raul tools fetch loot-masterlist-falloutnv        # show what is fetched, ask, f
 raul tools trust my-helper 1.2.0                  # say which SHA-256 the download has; nothing is recorded
 raul tools trust my-helper 1.2.0 --sha256 <hex>   # record it for the Instance, once you compared the value
 raul tools run my-helper -- --version             # run the stored file with these arguments
+raul tools run my-helper --time-limit 600 -- in out   # stop it when it still runs after 600 seconds
 ```
 
 `--instance <name>` says whose confirmed checksums count, else the current Instance. `--lock <file>` takes another lock file,
-which is trusted as written. `raul tools run` ends with exit code 1 when the tool does not end with 0. The tool server for models can
+which is trusted as written. `raul tools run` ends with exit code 1 when the tool does not end with 0, and says the first line
+of what the tool wrote to its error output. A tool has no time limit unless you give one, because it may work for hours. One
+that reaches the limit is stopped with the programs that it started, and that is a failure. The tool server for models can
 list, check and plan a fetch by name, but gets no `--lock` and runs no tool.
 
 The older commands:
@@ -88,7 +91,7 @@ same.
 
 ## Limits and known faults
 
-- `raul play` does not bring the add-ons up to date by itself; `raul-legacy run` does.
+- `raul play` brings the add-ons up to date before the game starts; `raul addons apply` does it without playing.
 - The `gh` program must be installed and logged in for tools that pin an attestation.
 - `raul tools run` and `nvmod tools run` have no program to run in the shipped lock.
 - Known gap: one test that compares the lock's `loot-rs` tag with `Cargo.toml` is ignored, because here `loot-rs` is a path

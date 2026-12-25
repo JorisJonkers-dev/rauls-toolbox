@@ -62,7 +62,7 @@ Instance (`--instance <dir>`) and do not ask.
 - Retention: after every journaled change a pass removes the journal entries, with their trash, that are older than 14
   days and not among the newest 20 of their Profile. The entries of a Profile that no longer exists follow the age alone.
   Folders in `.nvmod/trash` with no journal entry go too, and so do forgotten downloads older than 14 days
-  (`.nvmod/trash/downloads/`). An entry that is in progress or cannot be read is never touched. The pass skips the walk while
+  (`.nvmod/trash/downloads/`) and deleted saves of that age (`.nvmod/trash/saves/`, [Saves](saves.md)). An entry that is in progress or cannot be read is never touched. The pass skips the walk while
   the last one found that nothing can be due yet (never less than an hour) and the policy is the same.
 - Change the numbers in `.nvmod/retention.json`: `{"keep_entries": 20, "keep_days": 14}`. Without the file the defaults
   count. While the file cannot be read, nothing is removed: `trash` and `trash clean` are refused (exit 2) and name it.

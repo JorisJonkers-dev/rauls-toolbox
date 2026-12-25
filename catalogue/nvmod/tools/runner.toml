@@ -19,15 +19,12 @@ status = "implemented"
 id = "time_and_output_limits"
 title = "Stop a tool that runs too long or writes too much"
 status = "implemented"
-reach = "old programs"
-notes = "`raul tools run` stops a tool that writes too much. It has no time limit, because a tool may work for hours; Ctrl-C stops it."
+notes = "`raul tools run` stops a tool that writes too much, and one that runs longer than `--time-limit`. Without that there is no limit, because a tool may work for hours."
 
 [[item]]
 id = "failure_reported"
 title = "See the first line of a tool's error when it fails"
 status = "implemented"
-reach = "old programs"
-notes = "`raul tools run` says the exit code, and not what the tool wrote to its error output."
 
 [[item]]
 id = "only_runner_spawns"

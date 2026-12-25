@@ -67,24 +67,6 @@ const NV_EXE: &str = "FalloutNV.exe";
 const FO3_EXE: &str = "Fallout3.exe";
 /// The only New Vegas executable version supported (the current Steam and GOG release).
 const NV_SUPPORTED: &str = "1.4.0.525";
-const NV_DLC: [&str; 9] = [
-    "DeadMoney.esm",
-    "HonestHearts.esm",
-    "OldWorldBlues.esm",
-    "LonesomeRoad.esm",
-    "GunRunnersArsenal.esm",
-    "CaravanPack.esm",
-    "ClassicPack.esm",
-    "MercenaryPack.esm",
-    "TribalPack.esm",
-];
-const FO3_DLC: [&str; 5] = [
-    "Anchorage.esm",
-    "ThePitt.esm",
-    "BrokenSteel.esm",
-    "PointLookout.esm",
-    "Zeta.esm",
-];
 const STEAM_FOLDERS: [&str; 3] = ["Fallout New Vegas", "Fallout 3 goty", "Fallout 3"];
 const GOG_FOLDERS: [&str; 3] = ["Fallout New Vegas", "Fallout 3 GOTY", "Fallout 3"];
 
@@ -202,9 +184,9 @@ pub fn detect(roots: &SearchRoots) -> Vec<GameCopy> {
 /// The game copy in `dir`, when `dir` holds a game executable.
 #[must_use]
 pub fn inspect(dir: &Path) -> Option<GameCopy> {
-    let (game, exe, dlc) = match find_ci(dir, NV_EXE) {
-        Some(exe) => (Game::NewVegas, exe, &NV_DLC[..]),
-        None => (Game::Fallout3, find_ci(dir, FO3_EXE)?, &FO3_DLC[..]),
+    let (game, exe) = match find_ci(dir, NV_EXE) {
+        Some(exe) => (Game::NewVegas, exe),
+        None => (Game::Fallout3, find_ci(dir, FO3_EXE)?),
     };
     let version = nvdata_pe::inspect_file(&exe)
         .ok()
@@ -215,11 +197,11 @@ pub fn inspect(dir: &Path) -> Option<GameCopy> {
         Game::Fallout3 => None,
     };
     let data = find_ci(dir, "Data");
-    let missing_dlc = dlc
-        .iter()
-        .filter(|f| data.as_deref().and_then(|d| find_ci(d, f)).is_none())
-        .map(|f| (*f).to_string())
-        .collect();
+    let of = match game {
+        Game::NewVegas => nvplay_install::Game::NewVegas,
+        Game::Fallout3 => nvplay_install::Game::Fallout3,
+    };
+    let missing_dlc = nvplay_install::missing_dlc(of, data.as_deref());
     Some(GameCopy {
         game,
         path: dir.to_path_buf(),

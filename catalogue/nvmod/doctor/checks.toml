@@ -14,22 +14,19 @@ status = "implemented"
 id = "bad_plugin_files"
 title = "See each bad plugin file by name"
 status = "implemented"
-reach = "old programs"
-notes = "A check of a Mod Organizer 2 folder. `raul doctor` does not have it for an Instance."
+notes = "In a Mod Organizer 2 folder, with `raul doctor --mo2`."
 
 [[item]]
 id = "shadowed_dll"
 title = "See that two mods bring the same DLL"
 status = "implemented"
-reach = "old programs"
-notes = "A check of a Mod Organizer 2 folder. `raul doctor` does not have it for an Instance."
+notes = "In a Mod Organizer 2 folder, with `raul doctor --mo2`."
 
 [[item]]
 id = "catalogue_rules"
 title = "See a plugin's missing requirements, conflicts, replacements and settings"
 status = "implemented"
-reach = "old programs"
-notes = "Catalogue rules: requirements, conflicts, replacements and ini settings. On an Instance `raul doctor` checks only the version that a plugin needs."
+notes = "Catalogue rules: requirements, conflicts, replacements and ini settings, in a Mod Organizer 2 folder with `raul doctor --mo2`. On an Instance only the version that a plugin needs is checked."
 
 [[item]]
 id = "missing_master_wrong_order"
@@ -46,8 +43,7 @@ status = "implemented"
 id = "profile_problems"
 title = "See the problems of a Profile"
 status = "implemented"
-reach = "old programs"
-notes = "A check of a Mod Organizer 2 folder. `raul doctor` does not have it for an Instance."
+notes = "In a Mod Organizer 2 folder, with `raul doctor --mo2`."
 
 [[item]]
 id = "ttw_ini_values"

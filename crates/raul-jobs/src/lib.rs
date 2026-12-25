@@ -44,6 +44,7 @@ mod tools;
 mod ttw;
 mod update;
 mod verify;
+mod version;
 
 use raul_job::{Registry, RegistryError, SpecError};
 
@@ -53,13 +54,13 @@ pub use config_file::{
     FILE_NAME, FOLDER_ENV, INSTANCE_NAME, NewInstance, Settings, config_folder, env_from, load_env,
     parse,
 };
-pub use doctor::{DoctorRequest, FailOn, check_request};
+pub use doctor::{Checked, CommandReady, CommandState, DoctorRequest, FailOn, check_request};
 pub use env::{Env, KnownInstance};
 pub use nvplay_install::{Places, Platform};
 pub use on_instance::{NamesInstance, on_instance};
 pub use raul_job::Plan;
 pub use runner::{RunEvent, RunHandle, RunResult, Runner, StartError, run_event_schema};
-pub use seams::{Engines, Fetches, Held, InstanceLocks, NexusKeys, Program, Programs};
+pub use seams::{Engines, Exit, Fetches, Held, InstanceLocks, NexusKeys, Program, Programs};
 pub use verify::{VerifyRequestIn, verify_request};
 
 /// Why the registry cannot be built. A test of this crate shows that it can.
@@ -110,6 +111,7 @@ fn families(env: &Env) -> Result<Vec<Family>, SpecError> {
         ttw::family(env)?,
         update::family(env)?,
         verify::family(env)?,
+        version::family()?,
     ])
 }
 

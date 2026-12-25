@@ -7,9 +7,11 @@ use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fmt::Debug;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use nvbase_fetch::Fetcher;
 use nvbase_jobs::{CancelToken, Failure, Outcome};
+use raul_core::instance_lock::stop::Holding;
 use raul_core::nexus::{KeySource, Secret};
 use raul_engine::EngineAdapter;
 
@@ -27,6 +29,34 @@ pub trait InstanceLocks: Debug + Send + Sync {
     ///
     /// A refusal when someone else holds the lock, such as the running game, and a failure when it cannot be taken.
     fn lock(&self, folder: &Path, command: &str) -> Result<Box<dyn Held>, Failure>;
+
+    // Locks that no other program sees have nobody to ask, which is what the rest says by default.
+
+    /// Who holds the lock of the Instance in `folder`, or None when nobody does.
+    ///
+    /// # Errors
+    ///
+    /// A failure when somebody seems to, and nobody can say whether that is still the process that took it.
+    fn holding(&self, _folder: &Path) -> Result<Option<Holding>, Failure> {
+        Ok(None)
+    }
+
+    /// Asks `holding`, which holds the Instance in `folder`, to stop the program that it waits for.
+    ///
+    /// # Errors
+    ///
+    /// A failure when it cannot be asked.
+    fn ask_to_stop(&self, _folder: &Path, _holding: &Holding) -> Result<(), Failure> {
+        Ok(())
+    }
+
+    /// Whether this program holds the Instance in `folder` and was asked to stop.
+    fn stop_asked(&self, _folder: &Path) -> bool {
+        false
+    }
+
+    /// Takes back what `ask_to_stop` left for `holding`.
+    fn forget_stop(&self, _folder: &Path, _holding: &Holding) {}
 }
 
 /// Fetches files, for every job at once. Each [`Fetcher`] that can be shared between threads is one: the real one, and
@@ -85,6 +115,19 @@ pub struct Program {
     pub whole_env: bool,
     /// The SHA-256 that the file must have, for a tool with a pinned version. None starts it unchecked.
     pub sha256: Option<String>,
+    /// Whether what it prints also goes into the log of this run, line by line.
+    pub logged: bool,
+    /// How long it may run before it is made to stop, which is a failure. None is as long as it takes.
+    pub time_limit: Option<Duration>,
+}
+
+/// How a program ended.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Exit {
+    /// Its exit code.
+    pub code: i32,
+    /// The first line of its standard error, when it wrote one.
+    pub first_error: Option<String>,
 }
 
 /// Starts programs.
@@ -99,4 +142,17 @@ pub trait Programs: Debug + Send + Sync {
         line: &mut dyn FnMut(&str),
         cancel: &CancelToken,
     ) -> Outcome<i32, Failure>;
+
+    /// As [`Programs::run`], and says what the program complained about first.
+    fn run_to_exit(
+        &self,
+        program: &Program,
+        line: &mut dyn FnMut(&str),
+        cancel: &CancelToken,
+    ) -> Outcome<Exit, Failure> {
+        self.run(program, line, cancel).map(|code| Exit {
+            code,
+            first_error: None,
+        })
+    }
 }

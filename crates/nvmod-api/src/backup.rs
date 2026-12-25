@@ -2,6 +2,8 @@
 // Ported-From: nvmod-rs/nvmod-api
 //! Snapshots of a profile's lists and INIs: create, list, pin, unpin, prune and restore.
 
+pub mod automatic;
+
 use crate::{CancelToken, ErrorKind, Event, JobError, Outcome, Progress};
 pub use nvmod_backup::{Config, Manifest, PruneReport, RestoreReport, Snapshot};
 use nvmod_backup::{Error as BackupError, clock};
@@ -151,14 +153,18 @@ pub fn create(
         return Ok(Outcome::Cancelled);
     }
     let now = request.now.unwrap_or_else(clock::now);
-    let snapshot = nvmod_backup::create(&instance, &profile, now, request.with_saves).map_err(
-        |e| match e {
-            BackupError::Refused(why) => JobError::new(ErrorKind::Refused, CREATE, why),
-            BackupError::Corrupt(why) => JobError::new(ErrorKind::Corrupt, CREATE, why),
-            BackupError::Failed(why) => JobError::new(ErrorKind::Failed, CREATE, why),
-        },
-    )?;
+    let snapshot = nvmod_backup::create(&instance, &profile, now, request.with_saves)
+        .map_err(|error| from_backup(error, CREATE))?;
     Ok(Outcome::Done(CreateOutput { profile, snapshot }))
+}
+
+fn from_backup(error: BackupError, job: &'static str) -> JobError {
+    let (kind, why) = match error {
+        BackupError::Refused(why) => (ErrorKind::Refused, why),
+        BackupError::Corrupt(why) => (ErrorKind::Corrupt, why),
+        BackupError::Failed(why) => (ErrorKind::Failed, why),
+    };
+    JobError::new(kind, job, why)
 }
 
 /// The snapshots of `profile`, newest first.
@@ -204,11 +210,7 @@ pub fn prune(
         return Ok(Outcome::Cancelled);
     }
     progress.report(&Event::step("prune-snapshots", "backup.prune.pruning"));
-    let failed = |e: BackupError| match e {
-        BackupError::Refused(why) => JobError::new(ErrorKind::Refused, PRUNE, why),
-        BackupError::Corrupt(why) => JobError::new(ErrorKind::Corrupt, PRUNE, why),
-        BackupError::Failed(why) => JobError::new(ErrorKind::Failed, PRUNE, why),
-    };
+    let failed = |error| from_backup(error, PRUNE);
     let mut config = nvmod_backup::load_config(&instance).map_err(failed)?;
     if let Some(n) = request.keep {
         config.keep_newest = n;
@@ -263,12 +265,8 @@ pub fn restore(
         return Ok(Outcome::Cancelled);
     }
     let now = request.now.unwrap_or_else(clock::now);
-    let report =
-        nvmod_backup::restore(&instance, &profile, &request.id, now).map_err(|e| match e {
-            BackupError::Refused(why) => JobError::new(ErrorKind::Refused, RESTORE, why),
-            BackupError::Corrupt(why) => JobError::new(ErrorKind::Corrupt, RESTORE, why),
-            BackupError::Failed(why) => JobError::new(ErrorKind::Failed, RESTORE, why),
-        })?;
+    let report = nvmod_backup::restore(&instance, &profile, &request.id, now)
+        .map_err(|error| from_backup(error, RESTORE))?;
     Ok(Outcome::Done(RestoreOutput {
         profile,
         restored: report.restored.clone(),
@@ -302,14 +300,6 @@ pub struct PinOutput {
     pub pinned: bool,
 }
 
-fn pin_error(e: BackupError, job: &'static str) -> JobError {
-    match e {
-        BackupError::Refused(why) => JobError::new(ErrorKind::Refused, job, why),
-        BackupError::Corrupt(why) => JobError::new(ErrorKind::Corrupt, job, why),
-        BackupError::Failed(why) => JobError::new(ErrorKind::Failed, job, why),
-    }
-}
-
 /// Pin the snapshot `id` of `profile`, so `prune` never removes it. Pinning twice is fine.
 ///
 /// # Errors
@@ -330,7 +320,7 @@ pub fn pin(
     if cancel.is_cancelled() {
         return Ok(Outcome::Cancelled);
     }
-    nvmod_backup::pin(&instance, &profile, &request.id).map_err(|e| pin_error(e, PIN))?;
+    nvmod_backup::pin(&instance, &profile, &request.id).map_err(|e| from_backup(e, PIN))?;
     Ok(Outcome::Done(PinOutput {
         profile,
         id: request.id.clone(),
@@ -359,7 +349,7 @@ pub fn unpin(
     if cancel.is_cancelled() {
         return Ok(Outcome::Cancelled);
     }
-    nvmod_backup::unpin(&instance, &profile, &request.id).map_err(|e| pin_error(e, UNPIN))?;
+    nvmod_backup::unpin(&instance, &profile, &request.id).map_err(|e| from_backup(e, UNPIN))?;
     Ok(Outcome::Done(PinOutput {
         profile,
         id: request.id.clone(),

@@ -6,7 +6,7 @@
 use crate::verify::{default_fail_on, severity};
 use crate::{CancelToken, ErrorKind, Event, JobError, Outcome, Progress};
 use nvmod_catalog::Catalog;
-pub use nvmod_core::Severity;
+pub use nvmod_core::{Finding, Severity};
 use nvmod_doctor::BaseReport;
 use nvmod_instance::{CatalogOverlayDir as _, InstanceError, NvmodInstance};
 use nvmod_mo2::Mo2Instance;
@@ -81,6 +81,14 @@ pub enum Report {
 }
 
 impl Report {
+    /// Puts the findings of a check that the caller made behind the others.
+    pub fn add(&mut self, findings: Vec<Finding>) {
+        match self {
+            Self::Base(report) | Self::Instance(report) => report.add(findings),
+            Self::Mo2(report) => report.add(findings),
+        }
+    }
+
     /// The most serious finding, `None` when there is none.
     #[must_use]
     pub fn worst(&self) -> Option<Severity> {

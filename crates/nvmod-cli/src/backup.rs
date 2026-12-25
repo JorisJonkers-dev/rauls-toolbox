@@ -255,39 +255,17 @@ pub(crate) fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> 
     }
 }
 
-/// Whether `args` is a command that changes a list of a profile: `install`, `mods enable|disable|reorder`,
-/// `plugins enable|disable|move|lock|unlock` and `sort --apply`, none of them as a dry run.
+/// Whether `args` is a command that changes a list of a profile, and not a dry run of one. `sort` changes one only with
+/// `--apply` or `--keep-order`.
 fn changes_lists(args: &[String]) -> bool {
-    if args.iter().any(|a| a == "--dry-run") {
+    let words: Vec<&str> = args.iter().map(String::as_str).collect();
+    let has = |option: &str| words.contains(&option);
+    if has("--dry-run")
+        || (words.first() == Some(&"sort") && !has("--apply") && !has("--keep-order"))
+    {
         return false;
     }
-    match args.first().map(String::as_str) {
-        Some("install") => true,
-        Some("mods") => matches!(
-            args.get(1).map(String::as_str),
-            Some(
-                "enable"
-                    | "disable"
-                    | "reorder"
-                    | "remove"
-                    | "rename"
-                    | "create"
-                    | "clone"
-                    | "hide"
-                    | "unhide"
-                    | "note"
-                    | "separator"
-                    | "category"
-            )
-        ),
-        Some("plugins") => matches!(
-            args.get(1).map(String::as_str),
-            Some("enable" | "disable" | "move" | "lock" | "unlock")
-        ),
-        Some("sort") => args.iter().any(|a| a == "--apply" || a == "--keep-order"),
-        Some("profile") => matches!(args.get(1).map(String::as_str), Some("apply" | "set")),
-        _ => false,
-    }
+    nvmod_api::backup::automatic::changes_lists(&words)
 }
 
 fn value_of<'a>(args: &'a [String], name: &str) -> Option<&'a str> {

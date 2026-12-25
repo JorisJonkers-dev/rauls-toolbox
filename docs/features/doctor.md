@@ -1,6 +1,6 @@
 # The Doctor
 
-Summary: check a base copy or an Instance for what is wrong, read only, and say it as findings with a severity and an id (`raul doctor`, also `nvmod doctor`).
+Summary: check a base copy, an Instance or a Mod Organizer 2 folder for what is wrong, read only, and say it as findings with a severity and an id (`raul doctor`, also `nvmod doctor`).
 
 `raul doctor` and `nvmod doctor` look at a base copy of the game, or at an Instance (its Staging tree, Load order, extender plugins and
 Profile lists), and reports findings. It never writes and never runs anything. Each finding has a severity (`info`,
@@ -10,7 +10,8 @@ Profile lists), and reports findings. It never writes and never runs anything. E
 
 Built. `raul doctor` is a job of the registry over the same check as `nvmod doctor` (the job of `nvmod-api`), and is also the
 read-only tool `doctor` of `raul mcp`. `nvmod doctor` and `raul-legacy doctor` still work and print what they printed; they are
-duplicates that go when the area moves. Two targets exist: a base copy (`--base`) and an Instance (`--instance`). The extender checks read a catalogue
+duplicates that go when the area moves. Three targets exist: a base copy (`--base`), an Instance (`--instance`) and a folder of
+Mod Organizer 2 (`--mo2`). The extender checks read a catalogue
 of NVSE plugins (`nvmod catalog` lists it). Several facts the checks rest on are not verified: see Limits.
 
 ## How to use it
@@ -20,6 +21,7 @@ raul doctor                                         # the current Instance and P
 raul doctor --instance default --profile Main       # an Instance and a Profile, by name
 raul doctor --base ~/fnv-base --json                # a base copy by itself, the report as JSON
 raul doctor --fail-on warning                       # exit 1 on a warning as well
+raul doctor --mo2 ~/mo2/fnv --game ~/games/fnv      # a Mod Organizer 2 folder, before you import it
 nvmod doctor --base ~/fnv-base                          # the base copy only
 nvmod doctor --instance ~/fnv --profile Default               # --json prints the report as JSON
 nvmod doctor --instance ~/fnv --masterlist masterlist.yaml    # also compare the Load order with what the sort would give
@@ -78,13 +80,32 @@ findings: 1 error(s), 0 warning(s), 1 info
 - `nvmod doctor --instance` also takes a folder of Mod Organizer 2. The checks of the lists, the libraries and the refused
   paths are the same ones there, and their sentences say what Mod Organizer 2 does. Only there it also names a library that
   the catalogue does not know (`catalog.unknown-plugin`) and says whether anything starts the extender (`launch.*`).
+- For an Instance, `raul doctor` also looks at its disk: less than 20 GiB free is a warning (`disk.low-space`), because an
+  install or a LOD run may fill it. Free space that the system does not say is no finding. `raul game space` shows the figures.
+- After the findings it says for `raul play`, `raul sort` and `raul lod generate` whether they can do their work on this
+  Instance, and why not, such as a Staging tree that is not built. Each is asked for its plan as the command makes it,
+  without anything written or started. This does not change the exit code. An engine that is a program of its own
+  (`nvengine`, `nv-rs`) is not asked, because the Doctor starts nothing; `raul play --dry-run` does.
+
+  ```
+  commands on this Instance:
+    raul play: ready: the game with `original` and the Profile `Main`
+    raul sort: ready: 143 plugin(s)
+    raul lod generate: ready: 143 plugin(s)
+  ```
+- `--mo2` looks at a folder of Mod Organizer 2 as it is, for what to put right there before
+  [`raul instance import-mo2`](mo2-import.md) brings it over: plugin files that are damaged or not for this game (`pe.*`), one
+  DLL in two Mods (`plugin.shadowed`), what the catalogue knows about a plugin (a missing requirement, a conflict, a
+  replacement, missing settings: `plugin.*`), and the problems of the Profile (`profile.*`, such as a Mod with no folder).
+  `--profile` names the Profile, else it is the one that is selected there. `--game` names the copy of the game, for a folder
+  that says another one or none. Nothing in the folder is written.
 - A field the catalogue does not record is reported as unknown; nothing is guessed.
 - On an Instance whose target is nv-rs, the report ends with a readiness block (`nv_rs.readiness` in the JSON): how many
   of the extender plugins in the Staging tree are built into nv-rs, partly built in, external or absent
   (see the [readiness note](../components/nvmod/doctor-readiness.md)).
 - `raul doctor` names an Instance and a Profile, never a folder: `--instance` takes the name the settings give (today `default`,
   the Instance under the storage root), `--profile` a Profile of it. Without them it uses the current ones, or the only
-  Instance. `--base` and `--masterlist` take paths and are for the command line and the window only. Through the tool server
+  Instance. `--base`, `--masterlist`, `--mo2` and `--game` take paths and are for the command line and the window only. Through the tool server
   `doctor` takes `instance`, `profile` and `fail_on`, never a path. The report is printed on standard output also when it has
   findings. With `--json` the output is the report with its counts and each finding.
 - Exit codes: 0 when no finding is at or above `--fail-on` (default `error`; `info`, `warning` or `warn`, `error` are the

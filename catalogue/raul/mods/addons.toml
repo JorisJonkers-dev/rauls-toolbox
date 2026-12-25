@@ -41,8 +41,7 @@ status = "implemented"
 id = "check_never_stops_start"
 title = "Start the game also when the check of the add-ons fails"
 status = "implemented"
-reach = "old programs"
-notes = "`raul play` does not check the add-ons; `raul addons apply` does."
+notes = "`raul play` brings the add-ons of the Profile up to date first. One that does not work is a warning, and the game starts."
 
 [[item]]
 id = "added_by_setup"

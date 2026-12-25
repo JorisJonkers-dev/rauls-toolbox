@@ -7,7 +7,7 @@
 //! Profile that no longer exists (it was deleted or renamed) are kept by their age alone: nothing new will ever
 //! push them out, and a deleted Profile is the largest thing the trash holds. A kept entry keeps its
 //! trash, so its rollback still restores byte for byte. Trash folders without a journal entry go too, and the
-//! folders of `.nvmod/trash/downloads/` follow the same age rule.
+//! folders of `.nvmod/trash/downloads/` and `.nvmod/trash/saves/` follow the same age rule.
 //!
 //! The pass never touches an entry that is still `in-progress` or one it cannot read, and it removes nothing
 //! outside `.nvmod/journal` and `.nvmod/trash`. [`crate::complete`] runs it after every journaled change through
@@ -22,7 +22,7 @@ use std::path::{Component, Path, PathBuf};
 
 /// How many of the newest journal entries of a Profile are kept whatever their age.
 pub const DEFAULT_KEEP_ENTRIES: usize = 20;
-/// How many days a journal entry, its trash and a forgotten download are kept.
+/// How many days a journal entry, its trash, a forgotten download and a deleted save are kept.
 pub const DEFAULT_KEEP_DAYS: u32 = 14;
 
 const DAY_MS: u64 = 86_400_000;
@@ -30,7 +30,8 @@ const DAY_MS: u64 = 86_400_000;
 const MIN_INTERVAL_MS: u64 = 3_600_000;
 const POLICY_FILE: &str = "retention.json";
 const STATE_FILE: &str = "retention-state.json";
-const DOWNLOADS: &str = "downloads";
+/// The folders of the trash that no journal entry stands for: what is in them goes by its age.
+const BY_AGE: [(&str, What); 2] = [("downloads", What::Download), ("saves", What::Save)];
 
 /// What is kept. Read from `.nvmod/retention.json`; a missing key takes its default.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -80,9 +81,10 @@ pub fn load_policy(instance: &NvmodInstance) -> Result<Policy, String> {
 /// What a pass removes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
-    /// What the policy does not keep, trash folders without a journal entry and old forgotten downloads.
+    /// What the policy does not keep, trash folders without a journal entry, old forgotten downloads and old
+    /// deleted saves.
     Retain(Policy),
-    /// The whole trash: every trash folder and every forgotten download. Of each Profile the journal entries up
+    /// The whole trash: every trash folder, every forgotten download and every deleted save. Of each Profile the journal entries up
     /// to the newest one that has files in the trash go with it, because an older entry cannot be rolled back
     /// across one whose files are gone; newer entries stay.
     Empty,
@@ -98,6 +100,8 @@ pub enum What {
     Orphan,
     /// A folder of `.nvmod/trash/downloads/`.
     Download,
+    /// A folder of `.nvmod/trash/saves/`.
+    Save,
 }
 
 /// One thing a pass removed, or would remove in a dry run.
@@ -142,7 +146,7 @@ pub struct Report {
     pub journal_entries: usize,
     /// The entries that are still in progress or cannot be read: never touched, and neither is their trash.
     pub untouched: Vec<String>,
-    /// What was removed, or would be in a dry run: entries newest first, then orphans, then downloads.
+    /// What was removed, or would be in a dry run: entries newest first, then orphans, then downloads and saves.
     pub removed: Vec<Removed>,
     /// The bytes of `removed`.
     pub freed_bytes: u64,
@@ -213,9 +217,9 @@ fn remove(root: &Path, name: &str) -> Result<(), String> {
     removed.map_err(|e| format!("{}: {e}", path.display()))
 }
 
-/// When the folder `name` of the downloads trash was made: the milliseconds its name starts with, else the time
+/// When the folder `name` of a folder of [`BY_AGE`] was made: the milliseconds its name starts with, else the time
 /// the folder was last changed, else 0.
-fn download_at_ms(dir: &Path, name: &str) -> u64 {
+fn made_at_ms(dir: &Path, name: &str) -> u64 {
     let from_name = at_ms_from_id(name);
     if from_name > 0 {
         return from_name;
@@ -356,9 +360,8 @@ fn run(
     }
 
     // The trash: a folder of a journal entry goes with its entry, one without an entry goes now.
-    let downloads = trash.join(DOWNLOADS);
     for name in names(&trash) {
-        if name == DOWNLOADS {
+        if BY_AGE.iter().any(|(folder, _)| *folder == name) {
             continue;
         }
         let size = match measured.get(&name) {
@@ -379,9 +382,16 @@ fn run(
             });
         }
     }
-    for name in names(&downloads) {
-        let at = download_at_ms(&downloads, &name);
-        let size = size_of(&downloads.join(&name));
+    let by_age = BY_AGE.iter().flat_map(|&(folder, what)| {
+        let folder = trash.join(folder);
+        let names = names(&folder);
+        names
+            .into_iter()
+            .map(move |name| (what, folder.clone(), name))
+    });
+    for (what, folder, name) in by_age {
+        let at = made_at_ms(&folder, &name);
+        let size = size_of(&folder.join(&name));
         report.trash_bytes += size.0;
         report.trash_files += size.1;
         let due = match mode {
@@ -390,7 +400,7 @@ fn run(
         };
         if due {
             report.removed.push(Removed {
-                what: What::Download,
+                what,
                 id: name,
                 profile: String::new(),
                 kind: String::new(),
@@ -411,7 +421,8 @@ fn run(
             let done = match item.what {
                 What::Entry => remove(&journal, &item.id).and_then(|()| remove(&trash, &item.id)),
                 What::Orphan => remove(&trash, &item.id),
-                What::Download => remove(&downloads, &item.id),
+                What::Download => remove(&trash.join("downloads"), &item.id),
+                What::Save => remove(&trash.join("saves"), &item.id),
             };
             match done {
                 Ok(()) => report.removed.push(item),

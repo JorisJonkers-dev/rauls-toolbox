@@ -89,7 +89,7 @@ fn ini_findings(ini: &Ini) -> Vec<Finding> {
             Severity::Warning,
             "Fallout.ini",
             format!(
-                "this Profile has Tale of Two Wastelands, but its Fallout.ini {now} under [{}]; it must be {wanted}, or {}; raul sets it when the game starts",
+                "this Profile has Tale of Two Wastelands, but its Fallout.ini {now} under [{}]; it must be {wanted}, or {}; raul sets it when the game starts, unless the value is your own",
                 need.section, need.effect
             ),
         ));

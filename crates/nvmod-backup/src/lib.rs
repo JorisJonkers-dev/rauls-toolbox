@@ -344,19 +344,50 @@ pub fn auto(
     now: i64,
     config: &Config,
 ) -> Result<Option<Manifest>, Error> {
+    if due(instance, profile, now, config)? {
+        create(instance, profile, now, false).map(Some)
+    } else {
+        Ok(None)
+    }
+}
+
+/// Whether [`auto`] would take a snapshot at `now`: the newest of nvmod's own is at least `config.interval_secs` old, or
+/// there is none.
+///
+/// # Errors
+/// `Refused` when a restore did not finish ([`nvmod_instance::restore_note`]).
+pub fn due(
+    instance: &NvmodInstance,
+    profile: &str,
+    now: i64,
+    config: &Config,
+) -> Result<bool, Error> {
     nvmod_instance::restore_note::check_finished(instance, profile).map_err(Error::Refused)?;
     let newest = list(instance, profile)
         .into_iter()
         .find(|s| s.source == "nvmod" && s.problem.is_none())
         .map(|s| s.created_unix);
-    let due = newest.is_none_or(|t| {
+    Ok(newest.is_none_or(|t| {
         now.saturating_sub(t) >= i64::try_from(config.interval_secs).unwrap_or(i64::MAX)
-    });
-    if due {
-        create(instance, profile, now, false).map(Some)
-    } else {
-        Ok(None)
-    }
+    }))
+}
+
+/// Whether the tracked files of the profile are the ones that `snapshot` holds. False when one cannot be read.
+#[must_use]
+pub fn is_as_now(instance: &NvmodInstance, snapshot: &Manifest) -> bool {
+    let folder = instance.profile_dir(&snapshot.profile);
+    let Ok(now) = files::collect(&OsFs, &folder, snapshot.with_saves) else {
+        return false;
+    };
+    now.len() == snapshot.files.len()
+        && now.iter().all(|(path, source)| {
+            files::hash(source).is_ok_and(|(size, sha256)| {
+                snapshot
+                    .files
+                    .iter()
+                    .any(|held| held.path == *path && held.size == size && held.sha256 == sha256)
+            })
+        })
 }
 
 /// Which of the folders a snapshot lives in existed before an automatic snapshot was taken.

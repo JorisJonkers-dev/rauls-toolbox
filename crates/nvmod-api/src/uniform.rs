@@ -12,7 +12,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::doctor::{CheckRequest, Report, Target};
+use crate::doctor::{CheckRequest, Finding, Report, Target};
 use crate::verify::{VerifyOutput, VerifyRequest};
 use crate::{CancelToken, ErrorKind, Event, JobError, Outcome, Progress};
 
@@ -130,6 +130,16 @@ pub fn doctor(
     progress: &mut dyn ProgressSink,
     cancel: &CancelToken,
 ) -> nvbase_jobs::Outcome<DoctorOutcome, Failure> {
+    doctor_with(request, Vec::new(), progress, cancel)
+}
+
+/// [`doctor`] with `more`, the findings of the caller's own checks, which count like the others.
+pub fn doctor_with(
+    request: &CheckRequest,
+    more: Vec<Finding>,
+    progress: &mut dyn ProgressSink,
+    cancel: &CancelToken,
+) -> nvbase_jobs::Outcome<DoctorOutcome, Failure> {
     let target = match &request.target {
         Target::Base { .. } => "base",
         Target::Instance { .. } => "instance",
@@ -138,16 +148,22 @@ pub fn doctor(
         progress,
         cancel,
         |progress, token| crate::doctor::check(request, progress, token),
-        |done| DoctorOutcome {
-            target: match (&done.report, target) {
-                (Report::Mo2(_), _) => "mod-organizer-2".to_owned(),
-                (_, target) => target.to_owned(),
-            },
-            fail_on: request.fail_on.as_str().to_owned(),
-            found: done.found,
-            summary: findings_of(&done.report),
-            report: serde_json::to_value(&done.report).unwrap_or(Value::Null),
-            text: done.report.to_text(),
+        |mut done| {
+            done.report.add(more);
+            DoctorOutcome {
+                target: match (&done.report, target) {
+                    (Report::Mo2(_), _) => "mod-organizer-2".to_owned(),
+                    (_, target) => target.to_owned(),
+                },
+                fail_on: request.fail_on.as_str().to_owned(),
+                found: done
+                    .report
+                    .worst()
+                    .is_some_and(|worst| worst >= request.fail_on),
+                summary: findings_of(&done.report),
+                report: serde_json::to_value(&done.report).unwrap_or(Value::Null),
+                text: done.report.to_text(),
+            }
         },
     )
 }

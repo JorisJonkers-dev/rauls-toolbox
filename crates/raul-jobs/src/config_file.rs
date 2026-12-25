@@ -4,7 +4,8 @@
 //! is decided by pure functions ([`parse`], [`config_folder`], [`env_from`]) that the tests call with text.
 //!
 //! The file is `config.toml` in Raul's configuration folder, the one `raul-legacy config` writes. Only the keys that
-//! a job reads are read here: `game.newvegas`, `game.fallout3`, `storage.root` and the list of Instances:
+//! a job reads are read here: `game.newvegas`, `game.fallout3`, `storage.root`, `backup.automatic` (true without the
+//! key) and the list of Instances:
 //!
 //! ```toml
 //! [instances]
@@ -14,7 +15,7 @@
 //! modded = "/games/modded"
 //! ```
 //!
-//! Both keys are optional and came after version 1 of the file, which stays version 1: a build that does not know them
+//! The keys of `[instances]` and `[backup]` are optional and came after version 1 of the file, which stays version 1: a build that does not know them
 //! leaves them alone. The Instance in `storage.root` is always in the list, by the name `default`, and is the current
 //! one as long as `current` does not name another. Which Profile is active is not here but in the Instance's own file.
 //!
@@ -63,6 +64,8 @@ pub struct Settings {
     pub instances: BTreeMap<String, PathBuf>,
     /// `instances.current`: the name of the current Instance.
     pub current_instance: Option<String>,
+    /// `backup.automatic`: whether a backup is made by itself before a change of the lists of a Profile.
+    pub automatic_backup: Option<bool>,
 }
 
 /// Reads the keys of a settings file from its text.
@@ -70,7 +73,7 @@ pub struct Settings {
 /// # Errors
 ///
 /// A sentence when the text is not TOML, has a `schema_version` that is not one this build reads, holds a key that is
-/// not a path, or has a list of Instances with a name that cannot be typed or a folder that is not absolute.
+/// not a path or a switch, or has a list of Instances with a name that cannot be typed or a folder that is not absolute.
 pub fn parse(text: &str) -> Result<Settings, String> {
     let table: toml::Table = text.parse().map_err(|error| format!("{error}"))?;
     match table.get("schema_version") {
@@ -100,6 +103,15 @@ pub fn parse(text: &str) -> Result<Settings, String> {
             Some(_) => Err(format!("{section}.{field} is not a path")),
         }
     };
+    let automatic_backup = match table.get("backup").map(toml::Value::as_table) {
+        None => None,
+        Some(None) => return Err("[backup] is not a table".to_owned()),
+        Some(Some(section)) => match section.get("automatic") {
+            None => None,
+            Some(toml::Value::Boolean(on)) => Some(*on),
+            Some(_) => return Err("backup.automatic is neither true nor false".to_owned()),
+        },
+    };
     let (instances, current_instance) = instances(&table)?;
     Ok(Settings {
         new_vegas: key("game", "newvegas")?,
@@ -107,6 +119,7 @@ pub fn parse(text: &str) -> Result<Settings, String> {
         storage_root: key("storage", "root")?,
         instances,
         current_instance,
+        automatic_backup,
     })
 }
 
@@ -193,6 +206,7 @@ pub fn env_from(
             .cloned()
             .collect(),
         places,
+        automatic_backup: settings.automatic_backup.unwrap_or(true),
         ..Env::default()
     };
     let mut instances = settings.instances.clone();
@@ -516,6 +530,10 @@ mod tests {
             "game.newvegas is not a path"
         );
         assert_eq!(parse("game = 3").unwrap_err(), "[game] is not a table");
+        assert_eq!(
+            parse("[backup]\nautomatic = \"off\"").unwrap_err(),
+            "backup.automatic is neither true nor false"
+        );
         assert!(parse("this is not toml").is_err());
     }
 

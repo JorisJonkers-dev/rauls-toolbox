@@ -14,6 +14,13 @@ use serde::{Deserialize, Serialize};
 
 /// Free space below which the Toolbox storage check warns (the demo's 20 GB).
 pub const LOW_STORAGE_BYTES: u64 = 20 * 1024 * 1024 * 1024;
+
+/// Whether `free` bytes are so few that an install or a LOD run may fill the disk.
+#[must_use]
+pub const fn is_low_on_space(free: u64) -> bool {
+    free < LOW_STORAGE_BYTES
+}
+
 /// One gibibyte, the unit the storage check reads in.
 const GIB: u64 = 1024 * 1024 * 1024;
 /// What the game files check says while there is no game folder to check.
@@ -313,7 +320,7 @@ impl SetupState {
         self
     }
 
-    /// Fill the TTW fact: whether the profile uses it (see [`crate::game_ini::lists_ttw`]) and whether the master is
+    /// Fill the TTW fact: whether the profile uses it (see [`crate::game_ini::ttw::listed`]) and whether the master is
     /// in the staged `Data`.
     #[must_use]
     pub fn with_ttw(mut self, uses: bool, added: bool) -> Self {
@@ -462,7 +469,7 @@ pub fn checks(state: &SetupState) -> Vec<Check> {
 
     out.push(match state.storage_free_bytes {
         Some(b) => {
-            let level = if b < LOW_STORAGE_BYTES {
+            let level = if is_low_on_space(b) {
                 Level::Warn
             } else {
                 Level::Ok
@@ -846,6 +853,7 @@ pub fn doctor_groups(checks: &[Check]) -> Vec<(&'static str, Vec<&Check>)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use raul_testkit::{covers, ids};
 
     fn get(l: &[Check], id: CheckId) -> &Check {
         l.iter().find(|c| c.id == id).unwrap()
@@ -895,6 +903,8 @@ mod tests {
 
     #[test]
     fn storage_cases() {
+        covers(&[ids::diagnose::doctor::DISK_SPACE]);
+        assert!(is_low_on_space(LOW_STORAGE_BYTES - 1) && !is_low_on_space(LOW_STORAGE_BYTES));
         let low = with(|s| s.storage_free_bytes = Some(LOW_STORAGE_BYTES - 1));
         assert_eq!(get(&low, CheckId::Storage).level, Level::Warn);
         let ok = with(|s| s.storage_free_bytes = Some(LOW_STORAGE_BYTES));

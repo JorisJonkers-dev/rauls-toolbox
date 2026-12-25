@@ -10,21 +10,9 @@ use nvdata_testkit::{PeBuilder, TempDir, write_file};
 use nvmod_testkit::BaseBuilder;
 use raul_core::detect::{Game, Platform, SearchRoots, detect, inspect};
 
-const NV_DLC: [&str; 9] = [
-    "DeadMoney.esm",
-    "HonestHearts.esm",
-    "OldWorldBlues.esm",
-    "LonesomeRoad.esm",
-    "GunRunnersArsenal.esm",
-    "CaravanPack.esm",
-    "ClassicPack.esm",
-    "MercenaryPack.esm",
-    "TribalPack.esm",
-];
-
 fn new_vegas(dir: &Path, builder: BaseBuilder) {
     builder.exe_version([1, 4, 0, 525]).write(dir);
-    for dlc in NV_DLC {
+    for dlc in nvplay_install::Game::NewVegas.dlc() {
         write_file(dir, &format!("Data/{dlc}"), b"synthetic");
     }
 }
@@ -95,6 +83,22 @@ fn missing_dlc_are_listed() {
     let copy = inspect(dir.path()).unwrap();
     assert!(copy.missing_dlc.contains(&"HonestHearts.esm".to_string()));
     assert!(!copy.missing_dlc.contains(&"DeadMoney.esm".to_string()));
+}
+
+#[test]
+fn a_game_in_a_proton_prefix_is_found_and_nothing_else_there_counts() {
+    covers(&[ids::detect::games::PROTON_PREFIX_READ]);
+    let dir = TempDir::new("raul-prefix");
+    let drive = dir.path().join("pfx").join("drive_c");
+    let game = drive.join("GOG Games").join("Fallout New Vegas");
+    new_vegas(&game, BaseBuilder::gog());
+    // The settings and the saves of the player are in a prefix too, and here even something that looks like a game.
+    new_vegas(&drive.join("users"), BaseBuilder::gog());
+    let found: Vec<_> = nvplay_install::in_prefix(dir.path())
+        .into_iter()
+        .map(|install| install.root)
+        .collect();
+    assert_eq!(found, [game]);
 }
 
 #[test]

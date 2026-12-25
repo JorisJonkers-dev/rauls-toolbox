@@ -13,13 +13,14 @@ use nvbase_jobs::{CancelToken, Failure, Outcome, ProgressSink};
 use nvplay_contract::describe::Description;
 use nvplay_contract::events::Event;
 use nvplay_contract::plan::LaunchPlan;
+use raul_core::instance_lock::stop::{self, Holding};
 use raul_core::instance_lock::{InstanceGuard, LockRefused};
 use raul_core::nexus::key::Places;
 use raul_core::nexus::{KeyError, KeySource, Secret};
 use raul_engine::{Ended, EngineAdapter, EngineError};
 use raul_engine_nvengine::ProgramEngine;
-use raul_jobs::{Engines, Env, Held, InstanceLocks, NexusKeys, Program, Programs};
-use raul_runner::{Call, Runner, STOP_GRACE, StopHandle, ToolError};
+use raul_jobs::{Engines, Env, Exit, Held, InstanceLocks, NexusKeys, Program, Programs};
+use raul_runner::{Call, Runner, STOP_GRACE, StopHandle, ToolError, first_line};
 
 /// The lock file of each Instance.
 #[derive(Debug)]
@@ -32,6 +33,22 @@ impl InstanceLocks for LockFiles {
             Err(refused @ LockRefused::InUse(_)) => Err(Failure::refused(refused.to_string())),
             Err(refused @ LockRefused::Io(_)) => Err(Failure::failed(refused.to_string())),
         }
+    }
+
+    fn holding(&self, folder: &Path) -> Result<Option<Holding>, Failure> {
+        stop::holding(folder).map_err(Failure::failed)
+    }
+
+    fn ask_to_stop(&self, folder: &Path, holding: &Holding) -> Result<(), Failure> {
+        stop::ask(folder, holding).map_err(Failure::failed)
+    }
+
+    fn stop_asked(&self, folder: &Path) -> bool {
+        stop::asked(folder)
+    }
+
+    fn forget_stop(&self, folder: &Path, holding: &Holding) {
+        stop::forget(folder, holding);
     }
 }
 
@@ -66,6 +83,9 @@ pub fn programs_ended(limit: Duration) -> bool {
     *running == 0
 }
 
+/// The module that the log names for a line that a program printed.
+const OUTPUT: &str = "output";
+
 /// Starts programs with the runner of the Toolbox.
 #[derive(Debug)]
 struct Started;
@@ -77,12 +97,22 @@ impl Programs for Started {
         line: &mut dyn FnMut(&str),
         cancel: &CancelToken,
     ) -> Outcome<i32, Failure> {
+        self.run_to_exit(program, line, cancel)
+            .map(|exit| exit.code)
+    }
+
+    fn run_to_exit(
+        &self,
+        program: &Program,
+        line: &mut dyn FnMut(&str),
+        cancel: &CancelToken,
+    ) -> Outcome<Exit, Failure> {
         // The runner obeys the token of the run that this thread works for.
         let _scope = cancel.scope();
         let _counted = Counted::new();
         let mut runner = Runner {
             // A tool may work for hours, and the game runs as long as somebody plays.
-            timeout: Duration::MAX,
+            timeout: program.time_limit.unwrap_or(Duration::MAX),
             // A game may print for hours, and that is no reason to end it. A tool that never stops is one.
             max_output: if program.whole_env {
                 usize::MAX
@@ -100,10 +130,21 @@ impl Programs for Started {
             expected_sha256: program.sha256.as_deref(),
             ..Call::new(&program.name, &program.file, &program.args)
         };
-        match runner.run_streaming(&call, &StopHandle::new(), STOP_GRACE, line) {
+        let mut line = |text: &str| {
+            if program.logged {
+                // The runner says which program it is.
+                tracing::info!(target: OUTPUT, "{text}");
+            }
+            line(text);
+        };
+        match runner.run_streaming(&call, &StopHandle::new(), STOP_GRACE, &mut line) {
             Ok(ended) if ended.stopped => Outcome::Cancelled,
             Ok(ended) => match ended.exit_code {
-                Some(code) => Outcome::Completed(code),
+                Some(code) => Outcome::Completed(Exit {
+                    code,
+                    first_error: Some(first_line(&ended.stderr).to_owned())
+                        .filter(|line| !line.is_empty()),
+                }),
                 None => Outcome::Failed(Failure::failed(format!(
                     "{} was ended by the system",
                     program.name
@@ -329,5 +370,30 @@ mod tests {
             "{ended:?}"
         );
         assert!(lines.is_empty(), "it was not started");
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn a_program_past_its_time_limit_is_ended_and_its_first_error_is_said() {
+        let mut slow = shell("echo no room left >&2; sleep 600");
+        slow.time_limit = Some(Duration::from_secs(1));
+        let (ended, _) = run(&slow, &CancelToken::new());
+        let Outcome::Failed(failure) = ended else {
+            panic!("not ended: {ended:?}");
+        };
+        assert!(failure.summary.contains("it was stopped"), "{failure}");
+        assert!(failure.summary.contains("no room left"), "{failure}");
+        let broken = shell("echo first line >&2; echo second >&2; exit 4");
+        let env = fill(Env::default());
+        let exit = env.programs().unwrap().run_to_exit(
+            &broken,
+            &mut |_| panic!("the standard error is no output"),
+            &CancelToken::new(),
+        );
+        let wanted = Exit {
+            code: 4,
+            first_error: Some("first line".to_owned()),
+        };
+        assert_eq!(exit, Outcome::Completed(wanted));
     }
 }

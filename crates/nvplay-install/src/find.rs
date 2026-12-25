@@ -11,16 +11,16 @@ use nvbase_jobs::{CancelToken, Event, Failure, Outcome, ProgressSink};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::discover::discover;
-use crate::locate::{Game, Install, StoreKind, inspect_folder};
+use crate::discover::{discover, in_prefix};
+use crate::locate::{Game, Install, StoreKind, inspect_folder, missing_dlc};
 use crate::places::Places;
 
 /// What to look at.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct FindRequest {
-    /// A folder to look at. Repeat it for more folders. Without it, the folders of the settings and the usual places
-    /// of the machine are looked at.
+    /// A folder to look at. Repeat it for more folders. A Wine or Proton prefix is searched for a game in it. Without
+    /// it, the folders of the settings and the usual places of the machine are looked at.
     pub path: Vec<PathBuf>,
 }
 
@@ -39,11 +39,15 @@ pub struct FoundInstall {
     pub executable: PathBuf,
     /// The file version of the executable, as `a.b.c.d`, or none when it has no version resource.
     pub version: Option<String>,
+    /// The DLC that the copy lacks, by main file.
+    #[serde(default)]
+    pub missing_dlc: Vec<String>,
 }
 
 impl From<Install> for FoundInstall {
     fn from(install: Install) -> Self {
         Self {
+            missing_dlc: missing_dlc(install.game, Some(&install.data_folder)),
             game: install.game,
             store: install.store,
             root: install.root,
@@ -65,7 +69,7 @@ pub struct FindOutput {
 
 /// Looks at `request.path`. Without one, it looks at `known` (the folders the program knows from its settings) and
 /// then, when `places` is given, in the usual places of the machine ([`discover`]). A folder that is named is the
-/// only one looked at.
+/// only one looked at. A folder that is a Wine prefix is searched where a store puts a game ([`in_prefix`]).
 ///
 /// Stops at the next folder when `cancel` is cancelled. Refuses when there is nothing to look at: no folder given,
 /// none known and no places.
@@ -100,9 +104,15 @@ pub fn find_installs(
         if output.installs.iter().any(|found| found.root == *folder) {
             continue;
         }
-        output
-            .installs
-            .extend(inspect_folder(folder).map(FoundInstall::from));
+        let found = match inspect_folder(folder) {
+            Some(install) => vec![install],
+            None => in_prefix(folder),
+        };
+        for install in found.into_iter().map(FoundInstall::from) {
+            if !output.installs.iter().any(|one| one.root == install.root) {
+                output.installs.push(install);
+            }
+        }
     }
     if let Some(places) = places {
         if cancel.is_cancelled() {
@@ -168,6 +178,34 @@ mod tests {
         assert_eq!(output.installs[0].root, game);
         assert_eq!(output.installs[0].game, Game::NewVegas);
         assert_eq!(output.installs[0].version.as_deref(), Some("1.4.0.525"));
+    }
+
+    #[test]
+    fn a_named_prefix_is_searched_and_the_missing_dlc_are_said() {
+        let temp = tempfile::tempdir().unwrap();
+        let folder = ["drive_c", "GOG Games", "Fallout New Vegas"];
+        let game = folder
+            .iter()
+            .fold(temp.path().join("pfx"), |at, part| at.join(part));
+        install(&game, [1, 4, 0, 525]);
+        for dlc in Game::NewVegas.dlc().iter().skip(1) {
+            fs::write(game.join("Data").join(dlc), b"made up").unwrap();
+        }
+        let outcome = find_installs(
+            &request(&[temp.path(), &temp.path().join("pfx")]),
+            &[],
+            None,
+            &mut NoProgress,
+            &CancelToken::new(),
+        );
+        let Outcome::Completed(output) = outcome else {
+            panic!("{outcome:?}");
+        };
+        // Two folders lead to it, by one path.
+        assert_eq!(output.installs.len(), 1);
+        assert_eq!(output.installs[0].root, game);
+        assert_eq!(output.installs[0].store, StoreKind::Gog);
+        assert_eq!(output.installs[0].missing_dlc, ["DeadMoney.esm"]);
     }
 
     #[test]
