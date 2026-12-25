@@ -12,7 +12,7 @@ use proptest::prelude::*;
 
 use super::*;
 use crate::command::CommandSource;
-use crate::form::testing::{Chest, Lid, Plugins, chest, id, kinds, lid, plugin};
+use crate::form::testing::{Chest, Lid, Plugins, Weight, chest, id, kinds, lid, plugin};
 use crate::form::{FormKinds, Forms};
 use crate::ids::Tick;
 use crate::stores::Stores;
@@ -144,6 +144,28 @@ fn a_changed_form_is_read_first_and_is_state_until_it_is_as_its_plugin_has_it() 
         assert!(!stores.change(nowhere, holding(1), Tick(2), &PLAYER));
     }
     assert_eq!(digest(&stores), before);
+}
+
+#[test]
+fn what_play_makes_or_changes_is_one_form_and_not_that_of_another_domain() {
+    let mut kinds = kinds();
+    kinds.add::<Weight>();
+    let game = Game::with(&kinds, &[("Base.esm", &[], &[chest(0x12, 3)])]);
+    let mut stores = game.changed(&[(id(0, 0x12), holding(7))]);
+    let own = FormId::from_parts(255, 1).unwrap();
+    stores.put_back(own, holding(2));
+    let forms = stores.forms();
+    assert_eq!(forms.get::<Chest>(id(0, 0x12)), Some(&holding(7)));
+    assert_eq!(forms.get::<Weight>(id(0, 0x12)), Some(&Weight(30)));
+    assert_eq!(forms.get::<Chest>(own), Some(&holding(2)));
+    assert_eq!(forms.get::<Weight>(own), None);
+    assert_eq!(forms.kind(own), Some(Chest::KIND));
+    assert_eq!(forms.ids_of::<Chest>().count(), 2);
+    assert_eq!(forms.ids_of::<Weight>().count(), 1);
+    // The other domain has added its form as one that never changes.
+    let change = || stores.change(id(0, 0x12), Weight(1), Tick(1), &PLAYER);
+    let refused = std::panic::catch_unwind(std::panic::AssertUnwindSafe(change));
+    assert!(refused.is_err());
 }
 
 #[test]

@@ -14,8 +14,8 @@ mod table;
 #[cfg(test)]
 pub(crate) mod testing;
 
+use std::any::TypeId;
 use std::collections::BTreeMap;
-use std::collections::btree_map::Entry;
 use std::fmt;
 
 use nvdata_resolve::{FormId, LocalId, RecordKind};
@@ -32,13 +32,16 @@ use table::{Converter, converter};
 /// The kind of a form: the type of the records it is made from, such as `WEAP`.
 pub type FormKind = RecordKind;
 
-/// What one type of record becomes: a struct with the values that the simulation needs.
+/// What one type of record becomes: a struct with the values that a domain of the simulation needs.
+///
+/// Several domains can each have a form for one type of record. A record is read once and gives a form to each, and a
+/// domain asks for its own. Nobody sees the form of another domain unless that domain shows it.
 ///
 /// A kind is one file in the crate of its domain, with the struct, this trait and their tests. The file has a
 /// function `register`, which hands the kind to [`FormKinds::add`]. The build finds the files and calls each of
 /// them, so nobody keeps a list.
 pub trait Form: Send + Sync + Sized + 'static {
-    /// The type of the records that become this form. No other form of the program has it.
+    /// The type of the records that become this form.
     const KIND: FormKind;
 
     /// Reads the form from its record.
@@ -53,21 +56,26 @@ pub trait Form: Send + Sync + Sized + 'static {
 /// The kinds of form that a table is built with. Every crate of a domain adds its own.
 #[derive(Default)]
 pub struct FormKinds {
-    by_kind: BTreeMap<FormKind, KnownKind>,
-    /// The first record type that two kinds want. [`FormTable::build`] refuses it.
+    /// The forms of each type of record, in the order in which they were added.
+    by_kind: BTreeMap<FormKind, Vec<KnownForm>>,
+    /// The first two that cannot be together. [`FormTable::build`] refuses them.
     twice: Option<KindTwice>,
 }
 
-struct KnownKind {
+struct KnownForm {
+    type_id: TypeId,
     name: &'static str,
     converter: fn() -> Box<dyn Converter>,
-    /// For a kind that play can change.
+    /// For a form that play can change.
     codec: Option<Codec>,
 }
 
 impl fmt::Debug for FormKinds {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let kinds = self.by_kind.iter().map(|(kind, known)| (kind, known.name));
+        let kinds = self.by_kind.iter().flat_map(|(kind, forms)| {
+            let names = forms.iter().map(|known| known.name);
+            names.map(move |name| (kind, name))
+        });
         f.debug_map().entries(kinds).finish()
     }
 }
@@ -79,40 +87,42 @@ impl FormKinds {
         Self::default()
     }
 
-    /// Adds a kind. A record gives one form, so two kinds for one record type are a fault in the code;
-    /// [`FormTable::build`] finds it before it reads anything.
+    /// Adds a form. Another domain can have added one for the same type of record. The same form twice is a fault in the
+    /// code, which [`FormTable::build`] finds before it reads anything.
     pub fn add<F: Form>(&mut self) {
         self.insert::<F>(None);
     }
 
-    /// Adds a kind like [`FormKinds::add`], of which play can change a form with
-    /// [`Change::change_form`](crate::Change::change_form).
+    /// Adds a form like [`FormKinds::add`], which play can change with
+    /// [`Change::change_form`](crate::Change::change_form). A change is kept once for each id, so one type of record has
+    /// at most one such form.
     pub fn add_changeable<F: ChangeableForm>(&mut self) {
         self.insert::<F>(Some(Codec::of::<F>()));
     }
 
     fn insert<F: Form>(&mut self, codec: Option<Codec>) {
-        let name = std::any::type_name::<F>();
-        match self.by_kind.entry(F::KIND) {
-            Entry::Vacant(place) => {
-                place.insert(KnownKind {
-                    name,
-                    converter: converter::<F>,
-                    codec,
-                });
-            }
-            Entry::Occupied(first) => {
-                self.twice.get_or_insert(KindTwice {
-                    kind: F::KIND,
-                    first: first.get().name,
-                    second: name,
-                });
-            }
+        let added = KnownForm {
+            type_id: TypeId::of::<F>(),
+            name: std::any::type_name::<F>(),
+            converter: converter::<F>,
+            codec,
+        };
+        let forms = self.by_kind.entry(F::KIND).or_default();
+        let clashes = |known: &&KnownForm| {
+            known.type_id == added.type_id || (known.codec.is_some() && added.codec.is_some())
+        };
+        if let Some(first) = forms.iter().find(clashes) {
+            self.twice.get_or_insert(KindTwice {
+                kind: F::KIND,
+                first: first.name,
+                second: added.name,
+            });
         }
+        forms.push(added);
     }
 }
 
-/// Two kinds of form for one type of record.
+/// Two forms for one type of record that cannot be together: one that was added twice, or two that play can change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct KindTwice {
     /// The type of record.
@@ -125,11 +135,19 @@ pub struct KindTwice {
 
 impl fmt::Display for KindTwice {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "both `{}` and `{}` are made from {} records",
-            self.first, self.second, self.kind
-        )
+        let Self {
+            kind,
+            first,
+            second,
+        } = self;
+        if first == second {
+            write!(f, "`{first}` is added twice for {kind} records")
+        } else {
+            write!(
+                f,
+                "both `{first}` and `{second}` are made from {kind} records, and play can change only one of them"
+            )
+        }
     }
 }
 
@@ -185,7 +203,8 @@ impl<'a> Forms<'a> {
     }
 
     /// The form with this id, or nothing when there is none or it is of another kind. A form that play changed is as
-    /// play left it.
+    /// play left it. What play makes or changes is one form: another form for the same type of record is not there for a
+    /// record that was made in play, and says what the plugin says for one that was changed.
     ///
     /// # Panics
     ///
@@ -227,13 +246,17 @@ impl<'a> Forms<'a> {
         self.made.creator(id)
     }
 
-    /// The ids of all forms of a kind, in the order of the ids.
-    pub fn ids_of(self, kind: FormKind) -> impl Iterator<Item = FormId> + use<'a> {
+    /// The ids of all of these forms, in the order of the ids.
+    ///
+    /// # Panics
+    ///
+    /// Panics like [`FormTable::get`].
+    pub fn ids_of<F: Form>(self) -> impl Iterator<Item = FormId> + use<'a, F> {
         // The ids of the forms made in play stand between those of the first 255 plugins and those of the rest.
-        let (before, after) = self.table.ids_around(kind, FormId::run_time(LocalId::MAX));
+        let (before, after) = self.table.ids_around::<F>(FormId::run_time(LocalId::MAX));
         let plugins = |ids: &'a [FormId]| ids.iter().copied();
         plugins(before)
-            .chain(self.made.ids_of(kind))
+            .chain(self.made.ids_of::<F>())
             .chain(plugins(after))
     }
 }
@@ -252,7 +275,7 @@ mod tests {
         assert_eq!(forms.get::<Lid>(id(0, 0x12)), None);
         assert_eq!(forms.kind(id(0, 0x12)), Some(Chest::KIND));
         assert_eq!(forms.kind(id(0, 0x13)), None);
-        let ids: Vec<FormId> = forms.ids_of(Chest::KIND).collect();
+        let ids: Vec<FormId> = forms.ids_of::<Chest>().collect();
         assert_eq!(ids, [id(0, 0x11), id(0, 0x12)]);
     }
 
@@ -284,7 +307,7 @@ mod tests {
         );
         assert_eq!(forms.record_kind(own), Some(Chest::KIND));
         // The plugin at position 255 has the place after that of the forms made in play.
-        let ids: Vec<FormId> = forms.ids_of(Chest::KIND).collect();
+        let ids: Vec<FormId> = forms.ids_of::<Chest>().collect();
         assert_eq!(ids, [id(0, 0x12), own, id(256, 0x12)]);
         assert!(ids.is_sorted());
 

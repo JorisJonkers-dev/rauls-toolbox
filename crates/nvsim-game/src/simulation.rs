@@ -205,9 +205,8 @@ mod tests {
     use nvdata_resolve::FormId;
     use nvdata_testkit::plugin_file::RecordSpec;
     use nvsim_core::{
-        Access, Answer, Answered, Change, CommandEnvelope, CommandSource, EventSeq, Form,
-        FormError, FormKind, FormRecord, Level, Origin, Permission, Refusal, StoreId, StoreKey,
-        SystemId, Tick,
+        Access, Answer, Answered, Change, CommandEnvelope, CommandSource, EventSeq, Form, Level,
+        Origin, Permission, Refusal, StoreId, StoreKey, SystemId, Tick,
     };
     use nvsim_save::SaveSection;
     use nvsim_testkit::{Plugins, id, placed};
@@ -380,17 +379,6 @@ mod tests {
         fn run(&self, _: &mut Change<'_, Event>) {}
     }
 
-    /// A second form for the records of a placed reference.
-    struct Another;
-
-    impl Form for Another {
-        const KIND: FormKind = ReferenceForm::KIND;
-
-        fn from_record(_: &FormRecord<'_>) -> Result<Self, FormError> {
-            Ok(Self)
-        }
-    }
-
     /// The error of a start with one part that does not fit.
     fn refused(spoil: impl FnOnce(&mut Parts)) -> StartError {
         let plugins = two_places();
@@ -403,7 +391,7 @@ mod tests {
     #[test]
     fn parts_that_do_not_fit_together_are_found_at_the_start() {
         let nowhere = StoreKey::new("test.nowhere");
-        let kind = refused(|parts| parts.kinds.add::<Another>());
+        let kind = refused(|parts| parts.kinds.add::<ReferenceForm>());
         assert!(matches!(kind, StartError::Kind(twice) if twice.kind == ReferenceForm::KIND));
         let store = refused(|parts| parts.stores.push(nvsim_world::stores::register));
         assert_eq!(store, StartError::Store(StoreTwice(POSITIONS.id())));

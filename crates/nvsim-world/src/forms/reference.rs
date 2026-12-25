@@ -146,7 +146,7 @@ mod tests {
             let start = format!("Base.esm: REFR Base.esm:{local} is left out: {why}");
             assert!(problem.starts_with(&start), "{problem}");
         }
-        let left: Vec<_> = game.table.ids_of(ReferenceForm::KIND).collect();
+        let left: Vec<_> = game.table.ids_of::<ReferenceForm>().collect();
         assert_eq!(left, [id(0, 6)]);
     }
 

@@ -6,7 +6,7 @@ mod section;
 #[cfg(test)]
 mod tests;
 
-use std::any::Any;
+use std::any::{Any, TypeId};
 use std::fmt;
 use std::sync::Arc;
 
@@ -96,6 +96,8 @@ type Read = Opened<Arc<dyn Changed>>;
 /// What the core does with a kind of form that play can change, without knowing its type.
 #[derive(Clone, Copy)]
 pub(super) struct Codec {
+    /// The form that it is for.
+    type_id: TypeId,
     /// What the plugins say.
     of_plugin: for<'a> fn(&'a FormTable, FormId) -> Option<&'a dyn Changed>,
     /// Opens the bytes of a save.
@@ -105,6 +107,7 @@ pub(super) struct Codec {
 impl Codec {
     pub(super) fn of<F: ChangeableForm>() -> Self {
         Self {
+            type_id: TypeId::of::<F>(),
             of_plugin: |table, id| table.get::<F>(id).map(|form| form as &dyn Changed),
             open: |packed, keys| {
                 packed.open(OverridesSection::ID, F::UPGRADES, keys, |input| {
@@ -112,6 +115,11 @@ impl Codec {
                 })
             },
         }
+    }
+
+    /// Whether it is for this form.
+    pub(super) fn is_for<F: Form>(&self) -> bool {
+        self.type_id == TypeId::of::<F>()
     }
 }
 
@@ -146,15 +154,8 @@ impl Overrides {
     }
 
     pub(super) fn get<F: Form>(&self, id: FormId) -> Option<&F> {
-        let form = self.forms.get(id).filter(|form| form.kind() == F::KIND)?;
-        let form: &dyn Any = &**form;
-        Some(form.downcast_ref().unwrap_or_else(|| {
-            let name = std::any::type_name::<F>();
-            panic!(
-                "a form of the kind {} was changed and is not `{name}`",
-                F::KIND
-            )
-        }))
+        let form: &dyn Any = &**self.forms.get(id)?;
+        form.downcast_ref()
     }
 
     /// Changes a form of `table`. It is gone from here when that makes it what its plugin says. Returns whether there is

@@ -109,6 +109,41 @@ impl Form for Lid {
     }
 }
 
+/// What another domain makes of the records of a [`Chest`]: ten for each thing in it. An empty one has none.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Weight(pub(crate) u32);
+
+impl HashState for Weight {
+    fn hash_state(&self, hash: &mut StateHash) {
+        hash.put(&self.0);
+    }
+}
+
+impl Form for Weight {
+    const KIND: FormKind = Chest::KIND;
+
+    fn from_record(record: &FormRecord<'_>) -> Result<Self, FormError> {
+        match Chest::from_record(record)?.count {
+            0 => Err(FormError::Value {
+                subrecord: *b"DATA",
+                reason: "weighs nothing".to_owned(),
+            }),
+            count => Ok(Self(count * 10)),
+        }
+    }
+}
+
+impl ChangeableForm for Weight {
+    fn write(&self, _: &SessionKeys<'_>, out: &mut SectionWriter) -> Result<(), SaveError> {
+        out.u32(self.0);
+        Ok(())
+    }
+
+    fn read(input: &mut SectionReader<'_>, _: &SessionKeys<'_>) -> Result<Self, SaveError> {
+        Ok(Self(input.u32()?))
+    }
+}
+
 /// The layouts of the two kinds.
 pub(crate) fn schema() -> Schema {
     let layout = |record: &str, subrecords: &[(&str, &str)]| {
