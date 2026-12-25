@@ -8,22 +8,26 @@
 )]
 
 use std::collections::BTreeMap;
+use std::fmt;
 
 use bevy::ecs::resource::Resource;
 use bevy::ecs::system::{Res, ResMut};
 use bevy::math::Vec3;
 use nvdata_resolve::FormId;
-use nvengine_loop::{Deltas, Frame, TICKS_PER_SECOND};
+use nvengine_input::{Acts, send};
+use nvengine_loop::{Deltas, Frame, RunningGame, TICKS_PER_SECOND};
 use nvengine_render::CameraState;
 use nvengine_settings::Settings;
 use nvengine_world::axes::{direction_to_bevy, to_bevy};
 use nvsim_actors::rows::person::PersonRow;
 use nvsim_actors::{FIRST, Look};
-use nvsim_core::{PeerId, ProjectionDelta};
+use nvsim_core::{PeerId, ProjectionDelta, Tick};
+use nvsim_game::Command;
 
 use crate::eyes::Eyes;
-use crate::settings::{FIELD_OF_VIEW, HEIGHT_OF_EYES};
+use crate::settings::{FIELD_OF_VIEW, HEIGHT_OF_EYES, Speeds};
 use crate::view::View;
+use crate::wish::{Steering, Wish};
 
 /// The number of the player whose picture this is. It is that of a player who is alone, which is also that of a host. A
 /// machine that joins a session sets it to the number that it got there.
@@ -37,16 +41,44 @@ impl Default for Me {
     }
 }
 
+/// How a [`Wish`] becomes a command of the simulation.
+///
+/// It exists because `nvsim-game` has no command for it yet. Until it has one, the default gives nothing and nobody is
+/// steered. The README says which line that changes.
+#[derive(Resource, Clone, Copy)]
+// state: presentation
+pub struct WishCommand(pub fn(Wish) -> Option<Command>);
+
+impl fmt::Debug for WishCommand {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("WishCommand")
+    }
+}
+
+impl Default for WishCommand {
+    fn default() -> Self {
+        Self(|_| None)
+    }
+}
+
+/// What the player wants in each tick of this frame. It is written before the ticks are made and holds for the rest of the
+/// frame. A frame without a tick has none, and neither has a player without a body.
+#[derive(Resource, Debug, Clone, Default, PartialEq, Eq)]
+// state: presentation
+pub struct Wishes(pub Vec<(Tick, Wish)>);
+
 /// The player's own body in this picture, and where they look.
 #[derive(Resource, Debug, Clone, Default)]
 // state: presentation
 pub struct OwnBody {
-    /// Where the player looks.
-    view: View,
+    /// Where the player looks. It is known before the simulation knows it.
+    steering: Steering,
     /// The body that the last delivery had, and its eyes.
     body: Option<(FormId, Eyes)>,
     /// The row of everybody whom a player plays, whichever player that is.
     played: BTreeMap<FormId, PersonRow>,
+    /// The tick of the last delivery.
+    seen: Tick,
 }
 
 impl OwnBody {
@@ -56,14 +88,15 @@ impl OwnBody {
         self.body.as_ref().map(|(id, _)| *id)
     }
 
-    /// Where the player looks.
+    /// Where the player looks, as the next wish would say it.
     #[must_use]
     pub fn look(&self) -> Look {
-        self.view.look()
+        self.steering.view().look()
     }
 
     /// Takes in what one tick changed, or what is there when a reader starts anew.
     fn follow(&mut self, me: PeerId, delta: &ProjectionDelta<PersonRow>, seconds: f32) {
+        self.seen = delta.tick;
         if delta.full {
             self.forget();
         }
@@ -99,7 +132,7 @@ impl OwnBody {
         self.body = mine.map(|(id, row)| (*id, Eyes::new(row)));
         if let Some((_, eyes)) = &self.body {
             // The body may have been away for long, so the player looks where it looks.
-            self.view = View::of(eyes.row().look);
+            self.steering = Steering::at_rest(eyes.row().look);
         }
     }
 
@@ -112,7 +145,42 @@ impl OwnBody {
     /// Where the feet are for the eyes and where the player looks, this far after the last tick.
     fn shown(&self, fraction: f32, seconds: f32) -> Option<(Vec3, View)> {
         let (_, eyes) = self.body.as_ref()?;
-        Some((eyes.feet(fraction, seconds), self.view))
+        Some((eyes.feet(fraction, seconds), self.steering.shown(fraction)))
+    }
+}
+
+/// Makes one wish for each tick that this frame will make, between the stages `Input` and `Step`.
+pub fn steer(
+    acts: Res<'_, Acts>,
+    me: Res<'_, Me>,
+    settings: Res<'_, Settings>,
+    command: Res<'_, WishCommand>,
+    game: Option<ResMut<'_, RunningGame>>,
+    mut own: ResMut<'_, OwnBody>,
+    mut wishes: ResMut<'_, Wishes>,
+) {
+    wishes.0.clear();
+    let next = game.as_ref().map(|game| game.next_tick());
+    if next.is_some_and(|next| next != own.seen.next()) {
+        // Another game goes on since the last picture, such as after a load.
+        own.forget();
+    }
+    // The player can get another number without a tick.
+    own.choose(me.0);
+    if own.body.is_none() {
+        return;
+    }
+    let speeds = Speeds::of(&settings);
+    let heard = acts.0.iter();
+    let made = heard.filter_map(|act| own.steering.hear(act, speeds));
+    wishes.0.extend(made);
+    let Some(mut game) = game else {
+        return;
+    };
+    for (tick, wish) in &wishes.0 {
+        if let Some(command) = (command.0)(*wish) {
+            send(&mut game, *tick, command);
+        }
     }
 }
 
@@ -130,8 +198,6 @@ pub fn see(
     for delta in deltas.start.iter().chain(&deltas.ticks) {
         own.follow(me.0, delta, seconds);
     }
-    // The player can get another number without a tick.
-    own.choose(me.0);
     let Some((feet, view)) = own.shown(frame.fraction, seconds) else {
         return;
     };

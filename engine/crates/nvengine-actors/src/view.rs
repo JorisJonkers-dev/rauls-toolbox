@@ -29,6 +29,11 @@ pub struct View {
     up: i32,
 }
 
+/// How many parts so many thousandths of a degree are.
+pub const fn parts(thousandths: i64) -> i64 {
+    thousandths * TURN / 360_000
+}
+
 impl View {
     /// Exactly this look.
     pub fn of(look: Look) -> Self {
@@ -215,5 +220,6 @@ mod tests {
         assert_eq!(whole(-1.5, 256.0), -384);
         assert_eq!(part_of([100, -100], f32::NAN), [0, 0]);
         assert_eq!(part_of([100, -100], 0.5), [50, -50]);
+        assert_eq!(parts(360_000), TURN);
     }
 }

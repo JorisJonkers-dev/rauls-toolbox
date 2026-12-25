@@ -4,8 +4,9 @@
 //!
 //! - Every person of the simulation has an entity with a [`Person`], which stands and looks between their last two rows.
 //!   As long as nobody has a skin, a [`Figure`] stands there.
-//! - The picture is seen from the eyes of the player's [`OwnBody`]. Where the
+//! - The picture is seen from the eyes of the player's [`OwnBody`]. Where the player looks is known at once; where the
 //!   body is comes from the simulation.
+//! - The actions to walk, run, look and jump become one [`Wish`] for each tick, and only that goes to the simulation.
 //!
 //! [`ActorPlugins`] is this crate's one plugin group.
 
@@ -19,12 +20,14 @@ mod settings;
 #[cfg(test)]
 mod tests;
 mod view;
+mod wish;
 
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, Update};
 use bevy::ecs::entity::Entity;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, Query, Res};
 use bevy::transform::components::Transform;
+use nvengine_input::declare_actions;
 use nvengine_loop::{Stage, follow};
 use nvengine_mirror::MirrorPlugin;
 use nvengine_render::CameraState;
@@ -32,9 +35,10 @@ use nvengine_settings::declare;
 use nvsim_actors::rows::person::PersonRow;
 
 pub use figure::{Figure, FigureShapes, Shape};
-pub use own::{Me, OwnBody};
+pub use own::{Me, OwnBody, WishCommand, Wishes};
 pub use person::{LooksUp, Person, PersonMirror, PlayedBy};
-pub use settings::{FIELD_OF_VIEW, HEIGHT_OF_EYES};
+pub use settings::{FIELD_OF_VIEW, HEIGHT_OF_EYES, INVERTED, MOUSE_SPEED, STICK_SPEED};
+pub use wish::Wish;
 
 /// Gives everybody a [`Figure`] but the player whose picture this is, and puts it where the person is.
 #[derive(Debug, Clone, Copy, Default)]
@@ -70,18 +74,27 @@ fn stand(
     }
 }
 
-/// Shows the world through the eyes of the player's own body.
+/// Shows the world through the eyes of the player's own body, and turns what the player does into wishes.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct OwnBodyPlugin;
 
 impl Plugin for OwnBodyPlugin {
     fn build(&self, app: &mut App) {
         declare(app, settings::defs());
+        declare_actions(app, wish::actions());
         follow::<PersonRow>(app);
         app.init_resource::<Me>()
             .init_resource::<CameraState>()
             .init_resource::<OwnBody>()
-            .add_systems(Update, own::see.after(Stage::Mirror).before(Stage::Present));
+            .init_resource::<WishCommand>()
+            .init_resource::<Wishes>()
+            .add_systems(
+                Update,
+                (
+                    own::steer.after(Stage::Input).before(Stage::Step),
+                    own::see.after(Stage::Mirror).before(Stage::Present),
+                ),
+            );
     }
 }
 

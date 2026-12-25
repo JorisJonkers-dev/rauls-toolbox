@@ -5,7 +5,19 @@
 //! All defaults are choices of this engine. Two of them stand in for a number of the original game that nobody has
 //! measured yet, and say so.
 
-use nvengine_settings::{SettingDef, SettingKey};
+use nvengine_loop::TICKS_PER_SECOND;
+use nvengine_settings::{SettingDef, SettingKey, Settings};
+
+use crate::view::parts;
+
+/// How far the view turns for one step that the mouse counts, in thousandths of a degree.
+pub const MOUSE_SPEED: SettingKey<i64> = SettingKey::new("view.mouse-speed");
+
+/// How far the view turns in a second when the stick is all the way out, in degrees.
+pub const STICK_SPEED: SettingKey<i64> = SettingKey::new("view.stick-speed");
+
+/// Whether the view goes down when the mouse goes away from the player and when the stick goes up.
+pub const INVERTED: SettingKey<bool> = SettingKey::new("view.inverted");
 
 /// The angle between the lower and the upper edge of the picture, in degrees.
 ///
@@ -20,8 +32,29 @@ pub const FIELD_OF_VIEW: SettingKey<i64> = SettingKey::new("view.field-of-view")
 pub const HEIGHT_OF_EYES: SettingKey<i64> = SettingKey::new("view.height-of-eyes");
 
 /// The settings of this crate.
-pub fn defs() -> [SettingDef; 2] {
+pub fn defs() -> [SettingDef; 5] {
     [
+        SettingDef::number(
+            MOUSE_SPEED,
+            "Mouse speed",
+            "How far you turn when you move the mouse. The number is in thousandths of a degree for each step that \
+             the mouse counts, so a mouse that counts finer needs a lower one.",
+            1..=1000,
+            60,
+        ),
+        SettingDef::number(
+            STICK_SPEED,
+            "Stick speed",
+            "How fast you turn when the stick of the controller is all the way out, in degrees per second.",
+            30..=720,
+            180,
+        ),
+        SettingDef::switch(
+            INVERTED,
+            "Up is down",
+            "Whether you look down when you move the mouse away from you or push the stick up.",
+            false,
+        ),
         SettingDef::number(
             FIELD_OF_VIEW,
             "Field of view",
@@ -38,4 +71,26 @@ pub fn defs() -> [SettingDef; 2] {
             165,
         ),
     ]
+}
+
+/// What the settings make of a way of the mouse and of a stick, in whole numbers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Speeds {
+    /// How many parts of a [`View`](crate::view::View) one step of the mouse turns.
+    pub mouse: i64,
+    /// How many parts a stick that is all the way out turns in one tick.
+    pub stick: i64,
+    /// 1, or -1 when up is down.
+    pub up: i64,
+}
+
+impl Speeds {
+    /// The speeds that count now.
+    pub fn of(settings: &Settings) -> Self {
+        Self {
+            mouse: parts(settings.get(MOUSE_SPEED)),
+            stick: parts(settings.get(STICK_SPEED) * 1000) / settings.get(TICKS_PER_SECOND).max(1),
+            up: if settings.get(INVERTED) { -1 } else { 1 },
+        }
+    }
 }
