@@ -21,10 +21,11 @@ function or a code mod ([ADR 0042](docs/adr/0042-no-windows-plugin-loading-in-th
 There is no release yet. **Raul**, the mod manager, works from the command line when you build it from
 source; its window is being built. **The engine** cannot play the game yet: its parts are being built.
 
-[Try the demo of Raul](https://jorisjonkers-dev.github.io/rauls-toolbox/demo/) in your browser, with
-made-up mods. [The site](https://jorisjonkers-dev.github.io/rauls-toolbox/) has the guide and every
-feature with its state. The two bars count the features of Raul, and of the libraries that Raul and
-the engine share. The list for the engine is still being made.
+[Look around in the window](https://jorisjonkers-dev.github.io/rauls-toolbox/demo/) in your browser:
+a preview with made-up mods that changes nothing on your computer.
+[The site](https://jorisjonkers-dev.github.io/rauls-toolbox/) has the guide, and the state of every
+feature of Raul and of the foundations, the libraries that Raul and the engine share. The list for
+the engine is still being made.
 
 [<picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://jorisjonkers-dev.github.io/rauls-toolbox/progress/raul-dark.svg">
