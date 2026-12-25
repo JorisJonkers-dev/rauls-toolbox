@@ -15,7 +15,8 @@ pub fn register(table: &mut FunctionTable) {
 /// <https://geckwiki.com/index.php?title=GetDistance2D> one that leaves the height out.
 ///
 /// Between two that are not in one worldspace or one inner cell, and for one that is not in the world, it is the largest
-/// number of 32 bits. The first page says that of its function, and that this one can end the game then.
+/// number of 32 bits. The first page says that of its function, and that this one can end the game then. That a script
+/// gets the same number from this one is a `[hypothesis]`: request `script-quest-functions`, case 9.
 ///
 /// For the player it is the distance to the one who acted, or else to the one who is nearest. So a script that asks
 /// whether the player is near finds out that one of them is.

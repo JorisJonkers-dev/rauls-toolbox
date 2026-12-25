@@ -35,8 +35,8 @@ pub trait Around: Send + Sync + 'static {
     /// The bridge to the world for a script that writes through this change.
     fn world(script: &RefCell<Change<'_, Self::Event>>) -> impl World;
 
-    /// Who plays, for the scripts that this crate runs. Nobody caused those: they are the ones of references that run in
-    /// every tick. Who runs another script, such as that of a stage, says himself who plays.
+    /// Who plays, in the order of the ids, for the scripts that this crate runs. Nobody caused those: they are the ones of
+    /// references that run in every tick. Who runs another script, such as that of a stage, says himself who plays.
     #[must_use]
     fn players(_: &Change<'_, Self::Event>) -> Players {
         Players::default()
