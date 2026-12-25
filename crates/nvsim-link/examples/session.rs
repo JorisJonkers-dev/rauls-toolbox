@@ -16,7 +16,7 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use nvdata_testkit::rng::Rng;
-use nvsim_coop::{Host, HostSetup, JoinSetup, Numbers, Session, SessionEvent};
+use nvsim_coop::{CharacterId, Host, HostSetup, JoinSetup, Numbers, Session, SessionEvent};
 use nvsim_core::{Precision, Tick};
 use nvsim_game::Command;
 use nvsim_link::{Code, UdpTransport};
@@ -55,7 +55,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             let mut text = String::new();
             std::io::stdin().read_line(&mut text)?;
             let link = UdpTransport::join(&Code::read(&text)?)?;
-            let session = Session::join(game, UdpTransport::HOST, JoinSetup::default());
+            let session = Session::join(game, UdpTransport::HOST, JoinSetup::new(CharacterId(1)));
             (session, link)
         }
         _ => return Err("say `host [--port 4000] [address]...` or `join`".into()),

@@ -37,5 +37,6 @@ pub use host::{Host, HostSetup};
 pub use joining::{JoinSetup, Joining};
 pub use mend::{Repair, Repaired};
 pub use numbers::Numbers;
+pub use nvsim_actors::CharacterId;
 pub use peer::Peer;
 pub use session::Session;

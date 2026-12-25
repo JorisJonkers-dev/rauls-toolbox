@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use nvbase_digest::Sha256;
 use nvdata_testkit::rng::Rng;
-use nvsim_coop::{Host, HostSetup, JoinSetup, Numbers, Session, SessionEvent};
+use nvsim_coop::{CharacterId, Host, HostSetup, JoinSetup, Numbers, Session, SessionEvent};
 use nvsim_core::{PeerId, Precision, Tick};
 use nvsim_game::{Command, Simulation};
 use nvsim_net::WhyOver;
@@ -123,7 +123,7 @@ impl Table {
 
     fn knock(&mut self) {
         let link = self.net.guest(&self.code);
-        let session = Session::join(game(), HOST, JoinSetup::default());
+        let session = Session::join(game(), HOST, JoinSetup::new(CharacterId(1)));
         self.seats.push(Seat::new(session, link));
     }
 
