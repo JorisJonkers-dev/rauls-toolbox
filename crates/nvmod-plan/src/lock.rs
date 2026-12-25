@@ -139,6 +139,11 @@ pub struct InstanceLock {
     pub took_over: Option<Holder>,
 }
 
+/// Whether the file is not there: its holder let go a moment ago.
+fn is_gone(error: &std::io::Error) -> bool {
+    error.kind() == std::io::ErrorKind::NotFound
+}
+
 fn write_new(path: &Path, holder: &Holder) -> std::io::Result<()> {
     let text = serde_json::to_string(holder).unwrap_or_default();
     let mut file = fs::OpenOptions::new()
@@ -194,12 +199,18 @@ impl InstanceLock {
         let io = |e: std::io::Error| LockError::Io(format!("{}: {e}", path.display()));
         let dir = path.parent().unwrap_or(root);
         let made_dir = !dir.exists();
-        fs::create_dir_all(dir).map_err(io)?;
         let me = Holder::new(std::process::id(), command, source);
         // One program at a time judges a lock and takes it: of two that find the same dead lock, the second would remove
-        // the one that the first has just taken.
+        // the one that the first has just taken. A holder that lets go removes the folder, as long as this is not in it.
         let turn = path.with_extension("turn");
-        let turn = SystemLock::take_within(&turn, PATIENCE).map_err(io)?;
+        let mut tries = 0..100;
+        let turn = loop {
+            fs::create_dir_all(dir).map_err(io)?;
+            match SystemLock::take_within(&turn, PATIENCE) {
+                Err(e) if is_gone(&e) && tries.next().is_some() => {}
+                turn => break turn.map_err(io)?,
+            }
+        };
         if turn.is_none() {
             return Err(LockError::Io(format!(
                 "another program is taking {} for {} seconds now; try again",
@@ -219,7 +230,10 @@ impl InstanceLock {
                     });
                 }
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
-                    let text = fs::read_to_string(&path).map_err(io)?;
+                    let text = match fs::read_to_string(&path) {
+                        Err(e) if is_gone(&e) => continue,
+                        text => text.map_err(io)?,
+                    };
                     let Ok(holder) = serde_json::from_str::<Holder>(&text) else {
                         return Err(LockError::Io(format!(
                             "{} is not a lock nvmod wrote; remove it if no program is running",
@@ -229,7 +243,10 @@ impl InstanceLock {
                     if let Some((holder, _)) = InstanceLock::holder(root, source) {
                         return Err(LockError::Held(holder));
                     }
-                    fs::remove_file(&path).map_err(io)?;
+                    match fs::remove_file(&path) {
+                        Err(e) if is_gone(&e) => continue,
+                        removed => removed.map_err(io)?,
+                    }
                     took_over = Some(holder);
                 }
                 Err(e) => return Err(io(e)),
@@ -479,6 +496,32 @@ mod tests {
         let source = Meanwhile(dir.path(), false.into());
         let _lock = InstanceLock::acquire_with(dir.path(), "stage", &source).unwrap();
         assert!(source.1.get(), "the second one cannot take its turn");
+    }
+
+    #[test]
+    fn a_holder_that_lets_go_at_that_moment_is_no_error() {
+        /// Lets the holder let go whenever something is asked: its file goes, and the folder that it made.
+        struct LetsGo<'a>(&'a Path);
+        impl ProcessSource for LetsGo<'_> {
+            fn snapshot(&self) -> Option<Vec<nvbase_process::ProcessEntry>> {
+                let file = self.0.join(LOCK_FILE);
+                let _ = fs::remove_file(&file);
+                let _ = fs::remove_dir(file.parent().unwrap());
+                Some(Vec::new())
+            }
+
+            fn started(&self, _: u32) -> Option<nvbase_process::Started> {
+                self.snapshot().and(None)
+            }
+        }
+        let dir = TempDir::new("lock-let-go");
+        // The folder goes before this one takes its turn, and then the lock file while it asks about the holder.
+        let lock = InstanceLock::acquire_with(dir.path(), "stage", &LetsGo(dir.path())).unwrap();
+        drop(lock);
+        write_lock(&dir, 4242);
+        let mine = InstanceLock::acquire_with(dir.path(), "stage", &LetsGo(dir.path())).unwrap();
+        assert_eq!(mine.took_over, None);
+        assert_eq!(InstanceLock::read(dir.path()).unwrap().command, "stage");
     }
 
     // The system cannot say whether the holder runs: the lock is kept rather than taken over by guesswork.
