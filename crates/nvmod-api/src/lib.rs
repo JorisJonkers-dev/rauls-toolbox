@@ -47,11 +47,14 @@
 //! | [`install::reinstall`] | [`install::ReinstallRequest`] | [`install::InstallOutput`] |
 //! | [`install::reconfigure`] | [`install::ReinstallRequest`] | [`install::InstallOutput`] |
 //! | [`fomod::next`] | [`fomod::NextRequest`] | [`fomod::FomodEvent`] |
+//! | [`install::next_undo`] | [`install::RollbackRequest`] | [`install::NextUndo`] |
 //! | [`install::rollback`] | [`install::RollbackRequest`] | [`install::RollbackReport`] |
 //! | [`downloads::list`] | [`downloads::ListRequest`] | [`downloads::ListOutput`] |
 //! | [`downloads::show`] | [`downloads::ShowRequest`] | [`downloads::ShowOutput`] |
 //! | [`downloads::install`] | [`downloads::InstallRequest`] | [`downloads::InstallOutput`] |
 //! | [`downloads::change`] | [`downloads::ChangeRequest`] | [`downloads::ChangeOutput`] |
+//! | [`overwrite::list`] | [`overwrite::ListRequest`] | [`overwrite::OverwriteList`] |
+//! | [`overwrite::change`] | [`overwrite::ChangeRequest`] | [`overwrite::Report`] |
 //! | [`stage::stage`] | [`stage::StageRequest`] | [`stage::StageOutput`] |
 //! | [`profile::create`] | [`profile::CreateRequest`] | [`profile::CreateOutput`] |
 //! | [`profile_ops::list`] | [`profile_ops::ListRequest`] | [`profile_ops::ListReport`] |
@@ -80,6 +83,7 @@ pub mod install;
 pub mod job;
 pub mod loadorder;
 pub mod mods;
+pub mod overwrite;
 pub mod picks;
 pub mod plugins;
 pub mod profile;

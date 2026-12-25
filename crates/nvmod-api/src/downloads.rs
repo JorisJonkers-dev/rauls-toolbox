@@ -14,6 +14,7 @@ pub use nvmod_downloads::{
 use nvmod_downloads::{Error, ListOptions, MetaChange};
 use nvmod_instance::NvmodInstance;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 const LIST: &str = "downloads.list";
@@ -91,6 +92,17 @@ pub struct InstallRequest {
     pub extract_limits: crate::install::LimitOverrides,
 }
 
+/// How a Mod goes into the Instance, for [`install_with`]: what [`InstallRequest`] has no field for.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InstallChoices {
+    /// Answers given in memory; see [`crate::install::InstallRequest::fomod_answers`].
+    #[serde(default)]
+    pub fomod_answers: Option<BTreeMap<String, Vec<String>>>,
+    /// What to do when a Mod folder of that name exists: refuse (the default), replace, merge or rename.
+    #[serde(default)]
+    pub on_conflict: crate::install::OnConflict,
+}
+
 /// What [`install`] did to the archive's `.meta`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct MetaUpdate {
@@ -147,7 +159,7 @@ pub struct ChangeOutput {
     pub action: Action,
     /// The archive's file name.
     pub archive: String,
-    /// Whether anything changed (false when the archive was already hidden, or not hidden).
+    /// Whether anything changed, or would with `dry_run` (false when the archive was already hidden, or not hidden).
     pub changed: bool,
     /// True when nothing was written because of `dry_run`.
     pub dry_run: bool,
@@ -315,6 +327,19 @@ pub fn install(
     progress: &mut dyn Progress,
     cancel: &CancelToken,
 ) -> Result<Outcome<InstallOutput>, JobError> {
+    install_with(request, &InstallChoices::default(), progress, cancel)
+}
+
+/// [`install`] with answers given in memory and a choice for a Mod of the same name.
+///
+/// # Errors
+/// As [`install`].
+pub fn install_with(
+    request: &InstallRequest,
+    choices: &InstallChoices,
+    progress: &mut dyn Progress,
+    cancel: &CancelToken,
+) -> Result<Outcome<InstallOutput>, JobError> {
     if cancel.is_cancelled() {
         return Ok(Outcome::Cancelled);
     }
@@ -351,8 +376,8 @@ pub fn install(
         name: request.name.clone(),
         dry_run: request.dry_run,
         answers: request.answers.clone(),
-        fomod_answers: None,
-        on_conflict: crate::install::OnConflict::Refuse,
+        fomod_answers: choices.fomod_answers.clone(),
+        on_conflict: choices.on_conflict,
         placement: request.placement.clone(),
         max_extract_bytes: request.max_extract_bytes,
         extract_limits: request.extract_limits,
@@ -434,7 +459,27 @@ pub fn change(
         trashed_to,
     };
     if request.dry_run {
-        return Ok(Outcome::Done(out(request.action == Action::Forget, None)));
+        let shown = nvmod_downloads::show(
+            &ctx.dir,
+            name,
+            &ctx.mods,
+            false,
+            None,
+            &|| cancel.is_cancelled(),
+            &mut |_, _, _| {},
+        );
+        return match shown {
+            Ok(shown) => {
+                let hidden = shown.archive.state == State::Hidden;
+                let changed = match request.action {
+                    Action::Hide => !hidden,
+                    Action::Unhide => hidden,
+                    Action::Forget => true,
+                };
+                Ok(Outcome::Done(out(changed, None)))
+            }
+            Err(e) => stop(e, CHANGE),
+        };
     }
     let result = match request.action {
         Action::Hide => nvmod_downloads::change_meta(&ctx.dir, name, MetaChange::Hide)

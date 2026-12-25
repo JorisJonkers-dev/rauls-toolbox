@@ -234,7 +234,7 @@ fn a_sort_writes_the_order_it_showed_and_one_rollback_takes_it_back() {
       [warn] Read the made-up notes
     general
       [say] Made-up rules
-    undo with `nvmod rollback`
+    undo with `raul instance undo`
     ");
     let undo = nvmod_api::install::RollbackRequest {
         instance: s.instance(),

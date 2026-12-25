@@ -45,7 +45,7 @@ A program that links `loot-api` sorts with `api::sort`. It can pass a lower limi
   shifts because another one passed it is not listed. A yes writes exactly the order that was shown. When something changed
   the order in between, nothing is written and it says so.
 - The write is `plugins.txt`, `loadorder.txt` and the file times of the plugins in the Staging tree, as one entry in the
-  journal of the Instance: `nvmod rollback` takes it back. A sorted order is left alone.
+  journal of the Instance: `raul instance undo` takes it back. A sorted order is left alone.
 - The rules are the masterlist version that Raul pins. A sort fetches it when it is not on this machine and checks its
   checksum. When the fetch fails, a sort uses an older one that is here, and a line says so. A preview may fetch the
   rules; it writes nothing in the Instance.

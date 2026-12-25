@@ -34,7 +34,7 @@ pub(crate) fn json<T: Serialize>(report: &T) -> Value {
 }
 
 /// The command that takes back the last change to an Instance.
-pub(crate) const UNDO: &str = "nvmod rollback";
+pub(crate) const UNDO: &str = "raul instance undo";
 
 /// What a report of a change says to a person: which Profile it was for, what changed (or would) one line each,
 /// and whether one undo takes it back.
@@ -511,7 +511,7 @@ pub(crate) fn family(env: &Env) -> Result<Family, SpecError> {
     Ok(Family::new()
         .group(
             &["instance"],
-            "Make an Instance, or import one from Mod Organizer 2.",
+            "Make or import an Instance, and undo changes to it.",
         )
         .job(init(env)?)
         .job(import_mo2(env)?))

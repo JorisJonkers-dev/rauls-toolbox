@@ -5,7 +5,7 @@ Summary: list the Mods of a Profile, turn them on and off, move them, group them
 The Mods of a Profile are the lines of its `modlist.txt`. Their order is their priority: position 1 is the highest and
 wins a file conflict. `raul mods` lists them, enables, disables and moves them, and also creates, renames, clones,
 removes, hides files of and annotates them, and keeps separators that group them. `raul plugins` does the same for the
-plugins of the Profile and their Load order. Every change is journaled, so `nvmod rollback` takes it back.
+plugins of the Profile and their Load order. Every change is journaled, so `raul instance undo` takes it back.
 
 ## State
 
@@ -86,12 +86,11 @@ Instance (`--instance <dir>`) and do not ask; `nvmod mods category set <mod> <id
 ## Limits and known faults
 
 - `raul mods category set` does not exist yet: no job reads the categories that the Instance knows.
-- The undo of a change is still `nvmod rollback`; `raul` names it after every change.
 - The commands work on one Profile at a time (`--profile`, else the only one there is); only separators have
   `--all-profiles`.
 - Priority is by Mod. Choosing one mod's files for one kind of thing in the world, whatever the priority, is
   [Asset groups and picks](asset-groups-and-picks.md), partly built.
-- A removed Mod comes back with `nvmod rollback` only within the retention of [Undo and trash](undo-and-trash.md).
+- A removed Mod comes back with `raul instance undo` only within the retention of [Undo and trash](undo-and-trash.md).
 
 ## Where it lives
 
