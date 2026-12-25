@@ -1,0 +1,15 @@
+# Fuzzing nvdata-nif
+
+The directory is its own Cargo workspace, so `libfuzzer-sys` stays out of the shipped crates. Pull requests type-check the targets (`cargo xtask fuzz check`) and replay the seeds (`cargo xtask fuzz replay`). Locally, with a nightly toolchain:
+
+```sh
+cargo +nightly fuzz run --fuzz-dir crates/nvdata-nif/fuzz model -- -max_total_time=60 -rss_limit_mb=2048
+```
+
+| Target | Calls | Beyond "does not panic" |
+| --- | --- | --- |
+| `model` | `Model::read`, on a sound file with the words that the input names changed, or on the input as it is | A model that reads is within the limits, every triangle has its vertices, every number is finite, and its parts come back the same from a file of their own |
+
+The container itself and the reader of LOD blocks have their targets in `fuzz/lodwright`.
+
+`seeds/model/` is made by the test `the_committed_fuzz_seeds_are_the_generated_ones` of `nvdata-nif`. `UPDATE_GOLDEN=1` writes the files anew.

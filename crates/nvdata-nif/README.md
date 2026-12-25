@@ -12,6 +12,29 @@ cargo add nvdata-nif
 
 The documentation, the contracts and the licensing map are in the repository. GPL-3.0-only.
 
+## The static geometry of a model
+
+`model::Model::read` gives what can be drawn of a model without knowing how it moves: its parts, each with its place in the model, its vertices and triangles, the paths of its textures, and what its alpha does. `Model::to_file` makes a file from parts that were made in code, for tests and examples.
+
+What the reader does not know is never guessed. It is left out and named in `Model::left_out` with its block and the reason: shapes that a skeleton moves, particles and every other type of block that is not known, hidden parts, movement, the bodies of the physics, and properties. A part whose movement or property is left out is there without it.
+
+A file can come from any mod, so nothing about it is trusted. Refused are links to blocks that are not there or of another type, a tree that has a block twice (it could be a circle), numbers that are not finite, triangles without their vertices, and more than 8,192 parts, 2,097,152 vertices or 4,194,304 triangles in one model.
+
+What it reads that way rests on these claims. The rows are those of [notices/lodwright-rs/provenance](../../notices/lodwright-rs/provenance).
+
+| Claim | Says | Tag and source |
+| --- | --- | --- |
+| M1 | Bit 0 of the flags of a node or a shape hides it with all that is below it. | `[hypothesis]` |
+| M2 | `BSFadeNode`, `BSMultiBoundNode`, `BSOrderedNode` and `BSValueNode` are kinds of `NiNode`, so they begin with its fields. | `[documented]`: [PyFFI, NiNode](https://pyffi.sourceforge.net/apidocs/pyffi.formats.nif.NifFormat.NiNode-class.html), read 2026-12-25. That they do nothing but group is a `[hypothesis]`. |
+| M3 | `BSSegmentedTriShape` is a kind of `NiTriShape`. | `[documented]`: [PyFFI, BSSegmentedTriShape](https://pyffi.sourceforge.net/apidocs/pyffi.formats.nif.NifFormat.BSSegmentedTriShape-class.html), read 2026-12-25 |
+| M4 | The nine numbers of a rotation are three rows, and a turned coordinate is a row times the vector. | `[observed]` for the shapes of LOD models: row `game-object-shape-offset`. That the places of the nodes above a shape count too is a `[hypothesis]`. |
+| M5 | A set of textures has six slots: the colours, the directions with the gloss, the glow, the height, the environment and its mask. `Lighting30ShaderProperty` is a kind of `BSShaderPPLightingProperty`. | `[documented]`: [PyFFI, BSShaderTextureSet](https://pyffi.sourceforge.net/apidocs/pyffi.formats.nif.NifFormat.BSShaderTextureSet-class.html) and [BSShaderPPLightingProperty](https://pyffi.sourceforge.net/apidocs/pyffi.formats.nif.NifFormat.BSShaderPPLightingProperty-class.html), read 2026-12-25. Where the set is named: row `game-lod-object-block-nif`. |
+| M6 | Bit 5 of the second shader flags stands for the colours of the vertices. | `[documented]`: row `nif-no-lighting-property-layout`. That they do not count without it is a `[hypothesis]`. |
+| M7 | The front of a triangle is where its corners go round counter-clockwise. Bits 10 and 11 of the flags of `NiStencilProperty` say which sides are drawn, and 3 means both. | `[documented]` for the library: [PyFFI, NiStencilProperty](https://pyffi.sourceforge.net/apidocs/pyffi.formats.nif.NifFormat.NiStencilProperty-class.html) and [MWSE, niStencilProperty](https://mwse.github.io/MWSE/types/niStencilProperty/), read 2026-12-25. For this game it is a `[hypothesis]`. |
+| M8 | Bit 0 of the flags of `NiAlphaProperty` mixes a part with what is behind it, bit 9 tests its alpha, and bits 10 to 12 say how: from 0 on always, less, equal, less or equal, greater, not equal, greater or equal, never. | `[documented]`: row `nif-alpha-flags` for the bits; [PyFFI, NiAlphaProperty](https://pyffi.sourceforge.net/apidocs/pyffi.formats.nif.NifFormat.NiAlphaProperty-class.html), read 2026-12-25, for the comparisons |
+
+[fuzz](fuzz/README.md) holds the fuzz target of this reader.
+
 ## Role
 
-`domain`. It reads and writes the container from and to bytes; no input or output.
+`domain`. It reads and writes the container and the geometry of a model from and to bytes; no input or output.
