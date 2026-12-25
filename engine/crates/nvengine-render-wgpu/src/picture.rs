@@ -22,6 +22,7 @@ use bevy::render::renderer::{RenderDevice, RenderQueue};
 use bevy::render::texture::GpuImage;
 
 use crate::draw::Eye;
+use crate::figures;
 
 /// What was drawn into memory.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -34,25 +35,45 @@ impl Picture {
     /// Draws what the app shows now, and waits for the picture. It is of a frame that began after this
     /// call, however slow the graphics card is.
     ///
-    /// The app takes one update for it, and more when the frame needs a shader that is not there yet.
-    /// What the app has not loaded is not in the picture.
+    /// The app takes one update for it, and more when the frame needs a shader that is not there yet or somebody is seen in
+    /// a skin for the first time. What the app has not loaded is not in the picture.
     ///
     /// # Panics
     /// When the pictures of the app do not go to [`Target::Memory`](crate::Target::Memory), when it
     /// draws in another thread (`PipelinedRenderingPlugin`), and when the graphics card stops.
     #[must_use]
     pub fn of(app: &mut App) -> Self {
-        app.world_mut().resource_mut::<Paper>().wanted = true;
-        let mut before = shaders(app);
-        loop {
-            app.update();
-            let after = shaders(app);
-            // In a frame that asked for a shader, what needs it may be missing.
-            if after.is_some() && after == before {
-                break;
+        Self::after(app, |app| {
+            let mut before = shaders(app);
+            loop {
+                app.update();
+                let after = shaders(app);
+                // In a frame that asked for a shader, what needs it may be missing.
+                if after.is_some() && after == before {
+                    break;
+                }
+                before = after;
             }
-            before = after;
-        }
+            if figures::is_both(app.world()) {
+                app.update();
+            }
+        })
+    }
+
+    /// Draws one frame as a window shows it: the app takes one update, and what needs a shader that is not there yet is
+    /// missing.
+    ///
+    /// # Panics
+    /// Like [`Picture::of`].
+    #[must_use]
+    pub fn at_once(app: &mut App) -> Self {
+        Self::after(app, App::update)
+    }
+
+    /// The picture that the last of these updates draws.
+    fn after(app: &mut App, updates: impl FnOnce(&mut App)) -> Self {
+        app.world_mut().resource_mut::<Paper>().wanted = true;
+        updates(app);
         let mut paper = app.world_mut().resource_mut::<Paper>();
         paper.wanted = false;
         let image = paper.image.clone();

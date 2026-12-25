@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use nvengine_render::{
-    CameraState, CellId, GroundState, InstanceId, MaterialModel, MeshState, RenderBackend,
-    RenderCaps, SceneFrame, SkyState,
+    CameraState, CellId, FigureState, GroundState, InstanceId, MaterialModel, MeshState,
+    RenderBackend, RenderCaps, SceneFrame, SkyState,
 };
 
 /// Draws with Bevy's renderer. [`WgpuPlugins`](crate::WgpuPlugins) switches it on.
@@ -30,6 +30,8 @@ pub struct News {
     pub camera: Option<CameraState>,
     /// The states of what is new or other, and nothing for what is gone.
     pub changes: BTreeMap<InstanceId, Option<[MeshState; 2]>>,
+    /// The same for the figures, which have one state.
+    pub figures: BTreeMap<InstanceId, Option<FigureState>>,
     /// The same for the ground of the cells.
     pub ground: BTreeMap<CellId, Option<Arc<GroundState>>>,
     /// The sky of the last frame.
@@ -69,6 +71,11 @@ impl RenderBackend for WgpuBackend {
             news.sky.clone_from(&frame.sky);
             let changes = meshes.changed().map(|id| (id, states(id)));
             news.changes.extend(changes);
+            let figures = &frame.figures;
+            let changes = figures
+                .changed()
+                .map(|id| (id, figures.current(id).cloned()));
+            news.figures.extend(changes);
             let ground = &frame.ground;
             let changes = ground.changed().map(|id| (id, ground.current(id).cloned()));
             news.ground.extend(changes);
