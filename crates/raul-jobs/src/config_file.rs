@@ -24,8 +24,9 @@
 use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
-use nvbase_files::{Atomic, OsFs};
+use nvbase_files::{Atomic, OsFs, SystemLock};
 use nvbase_jobs::Failure;
 use nvplay_install::{Places, Platform};
 
@@ -45,6 +46,9 @@ const INSTANCE_FOLDER: &str = "instance";
 
 /// The newest version of the file this build reads.
 const SCHEMA_VERSION: i64 = 1;
+
+/// How long a change of the file waits for another program that changes it. That takes a moment only.
+const PATIENCE: Duration = Duration::from_secs(5);
 
 /// The keys of the file that jobs read.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -391,30 +395,54 @@ impl NewInstance {
     ///
     /// # Errors
     ///
-    /// A refusal when the file has changed since the plan, and a failure when it cannot be written.
+    /// A refusal when the file has changed since the plan or another program is changing it, and a failure when it
+    /// cannot be written.
     pub fn write(&self) -> Result<(), Failure> {
-        self.replace(self.before.as_deref(), Some(&self.after))
+        self.replace(self.before.as_deref(), Some(&self.after), PATIENCE, || ())
     }
 
     /// Puts the settings file back as it was before [`NewInstance::write`].
     ///
     /// # Errors
     ///
-    /// A refusal when the file has changed since it was written, and a failure when it cannot be written.
+    /// A refusal when the file has changed since it was written or another program is changing it, and a failure when
+    /// it cannot be written.
     pub fn undo(&self) -> Result<(), Failure> {
-        self.replace(Some(&self.after), self.before.as_deref())
+        self.replace(Some(&self.after), self.before.as_deref(), PATIENCE, || ())
     }
 
-    fn replace(&self, from: Option<&str>, to: Option<&str>) -> Result<(), Failure> {
+    /// Replaces the text `from` by `to`. Between the look at the file and the change no other program changes it: they
+    /// take the same lock, for which this waits up to `limit`. A test acts as another program in `meanwhile`.
+    fn replace(
+        &self,
+        from: Option<&str>,
+        to: Option<&str>,
+        limit: Duration,
+        meanwhile: impl FnOnce(),
+    ) -> Result<(), Failure> {
+        let failed = |error: String| Failure::failed(format!("{}: {error}", self.file.display()));
+        if let Some(folder) = self.file.parent() {
+            std::fs::create_dir_all(folder).map_err(|error| failed(error.to_string()))?;
+        }
+        let lock = self.file.with_file_name(format!(".{FILE_NAME}.lock"));
+        let taken = SystemLock::take_within(&lock, limit)
+            .map_err(|error| Failure::failed(format!("{}: {error}", lock.display())))?;
+        let Some(_alone) = taken else {
+            return Err(Failure::refused(format!(
+                "{} is being changed by another program, so it was left as it is; try again",
+                self.file.display()
+            )));
+        };
         if text_of(&self.file)?.as_deref() != from {
             return Err(Failure::refused(format!(
                 "{} was changed in the meantime, so it was left as it is",
                 self.file.display()
             )));
         }
-        let failed = |error: String| Failure::failed(format!("{}: {error}", self.file.display()));
+        meanwhile();
         match to {
             Some(text) => Atomic::new()
+                .sync_dir()
                 .write(&OsFs, &self.file, text.as_bytes())
                 .map(|_| ())
                 .map_err(|error| failed(error.io().to_string())),
@@ -752,6 +780,35 @@ mod tests {
 
         let nowhere = NewInstance::plan(&Env::default(), "one", temp.path()).unwrap_err();
         assert!(nowhere.summary.contains("no place"), "{nowhere}");
+    }
+
+    #[test]
+    fn two_programs_that_add_an_instance_at_the_same_moment_keep_both() {
+        let temp = tempfile::tempdir().unwrap();
+        let file = temp.path().join(FILE_NAME);
+        let env = Env {
+            settings_file: Some(file.clone()),
+            ..Env::default()
+        };
+        let folder = |name: &str| temp.path().join(name);
+        let plan = |name: &str| NewInstance::plan(&env, name, &folder(name)).unwrap();
+        let (one, two) = (plan("one"), plan("two"));
+        // The second one comes when the first has looked at the file and has not changed it yet.
+        let mut met = None;
+        one.replace(None, Some(&one.after), Duration::ZERO, || {
+            met = Some(two.replace(None, Some(&two.after), Duration::ZERO, || ()));
+        })
+        .unwrap();
+        let refused = met.unwrap().unwrap_err();
+        assert!(refused.summary.contains("another program"), "{refused}");
+        plan("two").write().unwrap();
+        let (listed, _) = known(&read(&file).unwrap());
+        assert_eq!(
+            listed,
+            ["one", "two"].map(|name| (name.to_owned(), folder(name)))
+        );
+        let left = std::fs::read_dir(temp.path()).unwrap().count();
+        assert_eq!(left, 1, "the lock is gone");
     }
 
     #[test]
