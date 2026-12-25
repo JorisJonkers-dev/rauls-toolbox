@@ -417,7 +417,7 @@ pub(crate) fn present_mods(
     if needs && !dry_run && find_ci(&root.join("mods"), raul_drivers::ttw::MOD_NAME).is_none() {
         return Err(NEEDS_TTW.to_owned());
     }
-    let (profile, exists) = target_profile(root, named, &list.name, dry_run)?;
+    let (profile, exists) = target_profile(root, named, &list.profile_name(), dry_run)?;
     if !exists {
         return Ok((profile, Vec::new()));
     }

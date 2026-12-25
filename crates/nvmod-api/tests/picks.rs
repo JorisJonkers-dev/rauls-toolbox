@@ -3,7 +3,9 @@
 
 use nvdata_testkit::{BsaBuilder, TempDir, write_file};
 use nvmod_api::conflicts::{ReportRequest, report};
-use nvmod_api::picks::{ClearRequest, GroupsRequest, SetRequest, Target, clear, groups, list, set};
+use nvmod_api::picks::{
+    ClearRequest, GroupsRequest, Now, SetRequest, Target, clear, groups, list, now, replace, set,
+};
 use nvmod_api::{CancelToken, ErrorKind, NoProgress};
 use nvmod_assets::GroupsReport;
 use nvmod_deploy::Options;
@@ -128,6 +130,31 @@ fn setting_a_pick_creates_the_record_and_lists_it_and_clearing_removes_it() {
         .done()
         .unwrap();
     assert_eq!(listed.picks.len(), 0);
+}
+
+/// What a Mod list does with its picks: all of them at once.
+#[test]
+fn many_picks_are_stored_at_once_and_the_same_ones_write_nothing() {
+    covers(&[ids::staging::asset_groups::PICKS_AS_RULES]);
+    let lab = lab();
+    let found = now(&lab.target()).unwrap();
+    assert_eq!(found.picks.picks(), []);
+    assert_eq!(
+        found.mods,
+        ["Weathered", "Crisp"],
+        "one that is off is not picked"
+    );
+    replace(&lab.target(), &found.picks).unwrap();
+    assert_eq!(lab.record(), "", "no pick makes no record");
+    run_set(&lab, "roads", "Weathered", false).unwrap();
+    let stored = now(&lab.target()).unwrap().picks;
+    let record = lab.record();
+    replace(&lab.target(), &stored).unwrap();
+    assert_eq!(lab.record(), record);
+    replace(&lab.target(), &found.picks).unwrap();
+    assert_eq!(now(&lab.target()).unwrap().picks.picks(), []);
+    let new = Now::of_new_profile(&lab.instance.root);
+    assert_eq!((new.picks.picks().len(), new.mods.len()), (0, 0));
 }
 
 #[test]

@@ -71,5 +71,4 @@ notes = "raul modlist export writes a Profile as a Mod list file and writes noth
 id = "picks_in_list"
 title = "Share the picks of asset groups in a mod list, never a file"
 status = "implemented"
-reach = "old programs"
-notes = "A Mod list carries the picks of asset groups as a group and a Mod of the list, never a file; a pick of a Mod the list lacks is an error. `raul modlist export` writes none yet, and `raul modlist install` names them and sets none."
+notes = "A Mod list carries the picks of asset groups as a group and a Mod of the list, never a file; a pick of a Mod the list lacks is an error. `raul modlist export` writes them, and `raul modlist install` and `fill` set them, except in a group where the person picked another Mod."

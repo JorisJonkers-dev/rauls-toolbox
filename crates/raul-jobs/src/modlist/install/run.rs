@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The install of a list: what a stopped run left, then each Mod in the order of the list, then the groups and the sort.
+//! The install of a list: what a stopped run left, then each Mod in the order of the list, then the groups,
+//! the sort and the picks.
 //! Before a step begins, what it does is on the disk, so that the next run knows it after a stop at any point.
 
 use std::path::{Path, PathBuf};
@@ -11,9 +12,12 @@ use nvmod_api::install::{
     InstallOutput, LimitOverrides, OnConflict, Placement, RollbackRequest, rollback,
 };
 use nvmod_api::mods::{self, AdoptRequest, Change};
+use nvmod_api::profile::{self, CreateRequest};
+use nvmod_instance::NvmodInstance;
 use raul_drivers::ttw::MOD_NAME as TTW;
 use raul_modlist::archives::check;
 use raul_modlist::fomod::Answers;
+use raul_modlist::picks::LaidPicks;
 use raul_modlist::progress::{Doing, Progress};
 use raul_modlist::watch::want_of;
 use schemars::JsonSchema;
@@ -24,7 +28,7 @@ use super::super::get::NotGot;
 use super::super::scope::{NamesScope, Scope};
 use super::after::{Grouped, change, groups, sort};
 use super::installers::{Answer, Installers};
-use super::todo::{How, Step, Todo, cut_off, look, put_back};
+use super::todo::{How, Step, Todo, cut_off, lay, look, put_back};
 use crate::env::Env;
 use crate::nvmod::carry;
 
@@ -70,9 +74,11 @@ pub struct Installed {
     pub groups: Option<Grouped>,
     /// Whether the Load order was sorted.
     pub sorted: bool,
-    /// What a person has to know about the groups or the sort, such as why one of them did not come.
+    /// What became of the picks of the list. None when nothing was due.
+    pub picks: Option<LaidPicks>,
+    /// What a person has to know about the groups, the sort or the picks, such as why one of them did not come.
     pub remarks: Vec<String>,
-    /// Whether the groups or the sort did not come. The next run tries them again.
+    /// Whether the groups, the sort or the picks did not come. The next run tries them again.
     pub unfinished: bool,
     /// What the list asks for and Raul does not do here, one sentence each.
     pub by_hand: Vec<String>,
@@ -152,6 +158,28 @@ fn all(
         completed!(carry(progress, cancel, back, |_| ()));
         done.first.push(put_back(undo));
         // What is there now is known only when it is looked at again.
+        (scope, todo) = completed!(look(progress));
+    }
+    if todo.new_profile && todo.changes() {
+        let make = CreateRequest {
+            instance: scope.root.clone(),
+            name: Some(scope.profile.clone()),
+        };
+        let run = |progress: &mut dyn nvmod_api::Progress, cancel: &CancelToken| {
+            profile::create(&make, progress, cancel)
+        };
+        completed!(carry(progress, cancel, run, |_| ()));
+        let name = &scope.profile;
+        let active = NvmodInstance::open_read_only(&scope.root)
+            .is_ok_and(|instance| instance.active_profile().as_ref() == Some(name));
+        // The name comes from the list, so it is in no command that a person may copy into a shell.
+        let select = if active {
+            ""
+        } else {
+            "; `raul profile select` makes it the active one"
+        };
+        done.first
+            .push(format!("the Profile `{name}` is made{select}"));
         (scope, todo) = completed!(look(progress));
     }
     let known = match Progress::load(&scope.root, &scope.list.id, &scope.profile) {
@@ -383,7 +411,8 @@ impl Run<'_> {
         carry(progress, cancel, run, |done| done.install)
     }
 
-    /// The groups and the sort, when something went in since they were done.
+    /// The groups, the sort and the picks, when something went in since they were done. The picks come last, because the
+    /// first pick of a Profile records its Load order.
     fn last(
         &mut self,
         todo: &Todo,
@@ -426,6 +455,21 @@ impl Run<'_> {
                         done.remarks
                             .push(format!("the Load order is not sorted: {}", why.summary));
                     }
+                }
+            }
+        }
+        if unfinished.due && !self.scope.list.picks.is_empty() {
+            if cancel.is_cancelled() {
+                return Outcome::Cancelled;
+            }
+            match lay(&self.scope, &[], true) {
+                Ok(picks) => done.picks = Some(picks),
+                Err(why) => {
+                    done.unfinished = true;
+                    done.remarks.push(format!(
+                        "the picks of the list are not set: {}",
+                        why.summary
+                    ));
                 }
             }
         }

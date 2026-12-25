@@ -10,7 +10,9 @@ use raul_job::Verdict;
 
 use super::choices::paint;
 use super::get::{account, files_of_fog, link};
-use super::install::{INSTALL, Stop, empty_profile, five, stopped_at_each_point, with_plugin};
+use super::install::{
+    INSTALL, Stop, empty_profile, five, no_profile, stopped_at_each_point, with_plugin,
+};
 use super::nexus::{KEY, key_in_a_header};
 use super::*;
 
@@ -67,6 +69,20 @@ fn what_is_missing_is_got_and_then_all_of_it_goes_in() {
     world.write("downloads/Poster.zip", &with_plugin("Poster"));
     let done = world.ok(&FILL, world.wants(&json!({})));
     assert_eq!(done.value["installed"]["went_in"][0]["id"], "poster");
+}
+
+#[test]
+fn a_fill_makes_the_profile_when_something_came_and_its_plan_says_so() {
+    let mut world = no_profile(&five());
+    world.online([Step::file(with_plugin("Roads"))]);
+    let plan = world.plan(&FILL, world.wants(&json!({})));
+    assert_eq!(plan.changes[0], "make the Profile `Made up` for the list");
+    let Outcome::Completed(done) = world.apply(&FILL, plan) else {
+        panic!("not applied");
+    };
+    assert_eq!(done.value["installed"]["profile"], "Made up");
+    let list = world.text("profiles/Made up/modlist.txt");
+    assert!(list.contains("+Roads"), "{list}");
 }
 
 /// The same, and a server that gives the file as often as it is asked: again when it did not come whole.

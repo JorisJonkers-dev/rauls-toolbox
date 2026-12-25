@@ -9,6 +9,7 @@ use nvbase_jobs::{CancelToken, Failure, FailureKind, ProgressSink};
 use nvmod_api::downloads::downloads_dir;
 use nvmod_api::install::LimitOverrides;
 use nvmod_api::mods::CategorisedRow;
+use nvmod_api::profile::{self, CreateRequest};
 use nvmod_api::{ErrorKind, JobError, Outcome, Progress};
 use nvmod_install::{FomodEvent, GroupKind, Limits, Session, StepEvent};
 use nvmod_instance::NvmodInstance;
@@ -20,6 +21,7 @@ use raul_modlist::fomod::{
 use raul_modlist::installed::own_choices;
 use raul_modlist::matcher::NoLookup;
 use raul_modlist::overrides::Overrides;
+use raul_modlist::profile::IntoProfile;
 use raul_modlist::{ModEntry, ModList};
 
 use super::{NamesList, called, done, list_of, mods_of, present, refused};
@@ -31,6 +33,10 @@ use crate::nvmod::carry;
 pub(super) trait NamesScope: NamesList {
     /// The Profile and the downloads folder.
     fn place(&self) -> (Option<&str>, Option<&Path>);
+
+    /// Whether the command makes a Profile for the list: None when it never does, false when it does so in an Instance
+    /// without one, true when a new one was asked for.
+    fn makes_a_profile(&self) -> Option<bool>;
 }
 
 /// What a command of a list works on.
@@ -39,6 +45,8 @@ pub(super) struct Scope {
     pub root: PathBuf,
     /// The Profile.
     pub profile: String,
+    /// Whether that Profile is not there yet. The run makes it.
+    pub new_profile: bool,
     /// The downloads folder.
     pub downloads: PathBuf,
     /// The words that name the list in another command.
@@ -66,16 +74,40 @@ impl Scope {
     ) -> Ran<Self> {
         let list = list_of(env, request)?;
         let (profile, downloads) = request.place();
-        let rows = done!(mods_of(folder, profile, progress, cancel)?);
+        let into = match request.makes_a_profile() {
+            None => IntoProfile::There(profile.map(str::to_owned)),
+            Some(own) => {
+                let there = NvmodInstance::open_read_only(folder)
+                    .and_then(|instance| instance.profile_names())
+                    .map_err(|error| refused(error.to_string()))?;
+                list.into_profile(&there, profile, own)
+            }
+        };
+        let (rows, new_profile) = match into {
+            IntoProfile::There(profile) => {
+                let found = done!(mods_of(folder, profile.as_deref(), progress, cancel)?);
+                ((found.profile, found.mods), false)
+            }
+            IntoProfile::Made(name) => {
+                let made = CreateRequest {
+                    instance: folder.to_owned(),
+                    name: Some(name),
+                };
+                let made = done!(profile::plan(&made, progress, cancel)?);
+                ((made.profile, Vec::new()), true)
+            }
+        };
+        let (profile, rows) = rows;
         let (downloads, _) = downloads_dir(folder, downloads);
         let staged = staged(folder, &downloads, &list, &NoLookup, false)
             .map_err(|error| refused(format!("{}: {error}", downloads.display())))?;
         Ok(Outcome::Done(Self {
-            own: own_choices(folder, &rows.profile, &list.id).map_err(refused)?,
+            own: own_choices(folder, &profile, &list.id).map_err(refused)?,
             root: folder.to_owned(),
-            present: present(&rows.mods),
-            rows: rows.mods,
-            profile: rows.profile,
+            present: present(&rows),
+            rows,
+            profile,
+            new_profile,
             called: called(request),
             downloads,
             list,

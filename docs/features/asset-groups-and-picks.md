@@ -32,8 +32,7 @@ What works:
 
 **Not built yet:** no window offers the groups or the picks; nothing reads the use table from
 plugins and meshes, so a texture in an odd folder lands in `other` instead of with the object
-that uses it; LOD is not marked stale when a changed group feeds it; `raul` does not apply the picks of a list it installs
-(the list carries them, and `raul picks set` applies them by hand); the engine does not take the
+that uses it; LOD is not marked stale when a changed group feeds it; the engine does not take the
 picks from the launch plan yet.
 
 ## How to use it
@@ -69,9 +68,10 @@ read), 4 when the answer to the question was no, 5 usage.
 The older commands `nvmod picks` and `nvmod groups` still exist and follow the same rules. They
 take the folder of the Instance (`--instance <dir>`) and do not ask.
 
-To share a Profile, export the mod list: it carries each pick as a group and the id of the mod
-in the list. Whoever rebuilds the list downloads the mods with their own account and gets the
-same winners. No file of a mod is copied into the list.
+To share a Profile, export the mod list with `raul modlist export`: it carries each pick as a group
+and the id of the mod in the list. Whoever rebuilds the list with `raul modlist install` or `fill`
+downloads the mods with their own account and gets the same winners. No file of a mod is copied
+into the list. A pick of a mod that the Profile no longer has stops the export; clear it first.
 
 ### Worked example on the synthetic `picks-demo`
 

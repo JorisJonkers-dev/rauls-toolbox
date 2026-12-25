@@ -14,8 +14,7 @@ status = "implemented"
 id = "new_profile"
 title = "Put a collection on a new Profile named after it, when the Instance has none"
 status = "implemented"
-reach = "old programs"
-notes = "`raul modlist install` works on a Profile that is there; `raul profile create` makes one."
+notes = "`raul modlist install` and `fill` make it, and their plan names it. `--new-profile` makes one next to others."
 
 [[item]]
 id = "ttw_refused"
