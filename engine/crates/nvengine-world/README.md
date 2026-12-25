@@ -9,7 +9,7 @@ Role: `adapter`. The design is in [engine-extension.md](../../../docs/design/eng
 | `WorldPlugins` | The one plugin group of this crate |
 | `PlacedReference` | Component: which reference an entity shows, and its base object |
 | `ReferenceMirror` | The mirror. It writes `PlacedReference` and Bevy's `Transform`. |
-| `axes` | `to_bevy` and `to_plugin`: from the axes and the unit of a plugin file to those of Bevy, and back |
+| `axes` | `to_bevy`, `direction_to_bevy` and `to_plugin`: from the axes and the unit of a plugin file to those of Bevy, and back |
 
 The `Transform` stands between the last two places of the reference, as far as the frame is between the last two ticks. In Bevy X points to the right, Y up and Z towards the viewer. One unit is one metre here.
 

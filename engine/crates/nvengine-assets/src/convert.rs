@@ -4,22 +4,31 @@
 //! `nvdata` crate; a converter only turns its result into the asset. One file per format.
 
 mod dds;
+mod nif;
 
 use std::fmt::Debug;
 use std::hash::Hash;
 
 use bevy::asset::Asset;
+use bevy::ecs::system::{SystemParam, SystemParamItem};
 
 pub use dds::DdsConverter;
+pub use nif::NifConverter;
 
 /// An engine asset that is made from files of the game.
 pub trait EngineAsset: Asset {
     /// What the asset is used for, as far as that changes how a file is read or what stands in for
     /// it. One file may be loaded for two uses, and is then two assets.
     type Kind: Copy + Debug + Eq + Hash + Send + Sync;
+    /// What [`EngineAsset::complete`] writes to, or `()`.
+    type Needs: SystemParam + 'static;
 
     /// What is shown when the file is missing or refused. It is made here, never read from a file.
     fn placeholder(kind: Self::Kind) -> Self;
+
+    /// Makes what a converter cannot, because it has no access to the app: assets within the asset.
+    /// It runs once for each asset, also for a placeholder, before anybody sees it.
+    fn complete(&mut self, _needs: &mut SystemParamItem<'_, '_, Self::Needs>) {}
 }
 
 /// What a converter knows besides the bytes.
