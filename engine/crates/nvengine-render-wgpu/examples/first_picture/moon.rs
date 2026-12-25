@@ -42,6 +42,7 @@ pub fn alone(moon: &Moon, sky: &SkyState) -> SkyState {
             from_map: turn * from_map.as_mat3(),
             lit: Vec3::splat(1.2),
             dark: Vec3::ZERO,
+            glow: Vec3::ZERO,
             map: sky.moon.map,
         },
         stars: Arc::new([]),

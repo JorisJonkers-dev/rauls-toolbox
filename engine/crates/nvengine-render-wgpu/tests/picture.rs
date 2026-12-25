@@ -34,8 +34,10 @@ use bevy::time::TimeUpdateStrategy;
 use nvdata_testkit::TempDir;
 use nvengine_assets::{AssetReport, Loads, Model};
 use nvengine_loop::RunningGame;
-use nvengine_render::{CameraState, RenderBackend, RenderCaps, Renderer, SceneFrame};
+use nvengine_render::{CameraState, RenderBackend, RenderCaps, Renderer, SceneFrame, Sky};
 use nvengine_render_wgpu::{Picture, Target, adapter};
+use nvengine_settings::Settings;
+use nvengine_sky::REAL;
 use nvsim_core::CommandSource;
 use nvsim_testkit::id;
 use nvsim_world::WorldCommand;
@@ -52,6 +54,10 @@ fn all_steps() {
     let mut step = |name: &str, step: fn(&mut Shown)| {
         println!("{name}");
         step(&mut shown);
+        shown.app.update();
+        let world = shown.app.world();
+        assert_eq!(world.resource::<Sky>().0, None, "the sky is plain again");
+        assert!(!world.resource::<Settings>().get(REAL));
     };
     step("each thing is where the plugin puts it", each_thing);
     step("a thing that moved is somewhere else", what_moved);
@@ -117,10 +123,13 @@ impl Shown {
         app.cleanup();
         let info = app.world().resource::<RenderAdapterInfo>();
         println!("drawn with {} ({})", info.name, info.backend);
-        Self {
+        let mut shown = Self {
             app,
             _folder: folder,
-        }
+        };
+        // The first steps compare with the plain sky. The real one is on for a player.
+        shown.real_sky(false);
+        shown
     }
 
     /// One frame that takes this long. All others take no time, so the game stands still in them.

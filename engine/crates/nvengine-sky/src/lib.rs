@@ -24,9 +24,11 @@ use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Local, Res, ResMut};
 use nvengine_loop::Stage;
-use nvengine_render::{CameraState, Sky, StarState};
+use nvengine_render::{CameraState, Sky, SkyState, StarState};
 use nvengine_settings::{SettingDef, SettingKey, Settings, declare};
 pub use nvsim_almanac::{Civil, Place};
+
+use crate::look::Taste;
 
 /// NASA's map of the moon, byte for byte as NASA publishes it: a JPEG file of 2048 by 1024 pixels.
 ///
@@ -37,8 +39,9 @@ pub const MOON_MAP: &[u8] = include_bytes!("../assets/lroc_color_2k.jpg");
 /// Whom the map is from, for a program that shows it.
 pub const MOON_CREDIT: &str = "Map of the moon: NASA's Scientific Visualization Studio";
 
-/// Whether the sky is the real one. It starts off, like every addition to the picture. Then the sky is
-/// the plain one.
+/// Whether the sky is the real one. It starts on: the owner chose that, against the rule that an addition to
+/// the picture starts off (ADR 0059). Off, the sky is the plain one, and that is how everything has to run
+/// that compares a picture with the original game or with an earlier picture.
 pub const REAL: SettingKey<bool> = SettingKey::new("sky.real");
 
 /// From where the sky is seen.
@@ -50,6 +53,13 @@ pub const PLACES: [(&str, Place); 2] = [
     ("washington", Place::WASHINGTON),
 ];
 
+/// How many times its real size the sun is drawn.
+pub const SUN_SIZE: SettingKey<i64> = SettingKey::new("sky.sun-size");
+/// How many times its real size the moon is drawn.
+pub const MOON_SIZE: SettingKey<i64> = SettingKey::new("sky.moon-size");
+/// How strong the stars are, in percent. 100 draws all of them equally wide, and with more the bright ones
+/// get larger.
+pub const STARS: SettingKey<i64> = SettingKey::new("sky.stars");
 /// The date and the time that the sky shows. The program sets it.
 ///
 /// Without one there is nothing to work out, and the sky is the plain one.
@@ -67,6 +77,9 @@ const TURN: f64 = std::f64::consts::TAU / 86_164.0;
 #[derive(Default)]
 struct Known {
     now: Option<(Civil, Place)>,
+    taste: Option<Taste>,
+    /// The sky that this wrote.
+    shown: Option<Arc<SkyState>>,
     /// The stars of one year.
     stars: Option<(i32, Arc<[StarState]>)>,
 }
@@ -85,10 +98,11 @@ fn follow(
 ) {
     let real: bool = settings.get(REAL);
     let Some(civil) = time.0.filter(|_| real) else {
-        // Only what this made: a program can show a sky of its own while the real one is off.
-        if known.now.is_some() {
-            sky.0 = None;
-            *known = Known::default();
+        if let Some(own) = std::mem::take(&mut *known).shown {
+            // Only what this made: a program can show a sky of its own while the real one is off.
+            if sky.0.as_ref().is_some_and(|sky| Arc::ptr_eq(sky, &own)) {
+                sky.0 = None;
+            }
         }
         return;
     };
@@ -96,9 +110,11 @@ fn follow(
     let place = PLACES.iter().find(|place| place.0 == name);
     let place = place.expect("the setting takes only these").1;
     let step = f64::from(camera.field_of_view / STEPS) / TURN;
-    if known
-        .now
-        .is_some_and(|now| still(now, (civil, place), step))
+    let taste = taste(&settings);
+    if known.taste == Some(taste)
+        && known
+            .now
+            .is_some_and(|now| still(now, (civil, place), step))
     {
         return;
     }
@@ -108,7 +124,21 @@ fn follow(
     };
     known.stars = Some((civil.year(), Arc::clone(&stars)));
     known.now = Some((civil, place));
-    sky.0 = Some(Arc::new(state::sky(civil, place, stars)));
+    known.taste = Some(taste);
+    let made = Arc::new(state::sky(civil, place, stars, taste));
+    known.shown = Some(Arc::clone(&made));
+    sky.0 = Some(made);
+}
+
+/// What the player chose.
+#[allow(clippy::cast_precision_loss, reason = "the numbers are small")]
+fn taste(settings: &Settings) -> Taste {
+    let number = |key| settings.get::<i64>(key) as f32;
+    Taste {
+        sun_size: number(SUN_SIZE),
+        moon_size: number(MOON_SIZE),
+        stars: number(STARS) / 100.0,
+    }
 }
 
 /// Whether the sky of the two looks the same: the same place, and less than so many seconds between them.
@@ -124,12 +154,11 @@ pub struct RealSkyPlugin;
 
 impl Plugin for RealSkyPlugin {
     fn build(&self, app: &mut App) {
-        let real = SettingDef::switch(
-            REAL,
-            "Real sky",
-            "Whether the sun, the moon and the stars are where they really are at the date and the place of the game.",
-            false,
+        // A player reads here whose pictures the sky is made of.
+        let about = format!(
+            "Whether the sun, the moon and the stars are where they really are at the date and the place of the game. Off, the sky is the plain one. {MOON_CREDIT}."
         );
+        let real = SettingDef::switch(REAL, "Real sky", &about, true);
         let place = SettingDef::choice(
             PLACE,
             "Place of the sky",
@@ -137,7 +166,25 @@ impl Plugin for RealSkyPlugin {
             &PLACES.map(|place| place.0),
             PLACES[0].0,
         );
-        declare(app, [real.graphics_addition(), place]);
+        let size = |key, label, about| SettingDef::number(key, label, about, 1..=10, 5);
+        let sun = size(
+            SUN_SIZE,
+            "Size of the sun",
+            "How many times its real size the sun is drawn. 1 is the real size.",
+        );
+        let moon = size(
+            MOON_SIZE,
+            "Size of the moon",
+            "How many times its real size the moon is drawn. 1 is the real size.",
+        );
+        let stars = SettingDef::number(
+            STARS,
+            "Strength of the stars",
+            "How strong the stars of the real sky are, in percent. With 100 all are equally wide, and with more the bright ones get larger.",
+            0..=400,
+            200,
+        );
+        declare(app, [real, place, sun, moon, stars]);
         let system = follow.after(Stage::Mirror).before(Stage::Present);
         app.init_resource::<SkyTime>()
             .init_resource::<Sky>()

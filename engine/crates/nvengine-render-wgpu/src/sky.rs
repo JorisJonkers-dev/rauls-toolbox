@@ -60,6 +60,7 @@ struct AirNumbers {
     to_sun: Vec4,
     lit: Vec4,
     dark: Vec4,
+    moon_glow: Vec4,
     /// From a direction of the world to a point of the map of the moon.
     to_map: Mat3,
 }
@@ -109,7 +110,7 @@ struct StarNumbers {
     from_stars: Mat3,
     /// The direction, and half of the width.
     moon: Vec4,
-    /// The faintest that is seen, the contrast and the strength.
+    /// The faintest that is seen, the contrast, the strength and the growth.
     light: Vec4,
     /// The direction and the magnitude of each planet.
     planets: [Vec4; PLANETS],
@@ -318,6 +319,7 @@ fn air_numbers(sky: &SkyState) -> AirNumbers {
         to_sun: moon.to_sun.extend(0.0),
         lit: moon.lit.extend(0.0),
         dark: moon.dark.extend(0.0),
+        moon_glow: moon.glow.extend(0.0),
         // It only turns, so the way back is the transposed one.
         to_map: moon.from_map.transpose(),
     }
@@ -328,7 +330,7 @@ fn star_numbers(sky: &SkyState) -> StarNumbers {
     StarNumbers {
         from_stars: sky.from_stars,
         moon: sky.moon.direction.extend(sky.moon.radius),
-        light: Vec4::new(light.faintest, light.contrast, light.strength, 0.0),
+        light: Vec4::new(light.faintest, light.contrast, light.strength, light.growth),
         planets: sky
             .planets
             .map(|planet| planet.direction.extend(planet.magnitude)),

@@ -6,7 +6,7 @@ use bevy::app::App;
 use bevy::math::Vec3;
 use nvbase_digest::Sha256;
 use nvengine_loop::LoopPlugins;
-use nvengine_render::SkyState;
+use nvengine_render::{LightState, SkyState};
 use nvengine_settings::SettingsPlugins;
 use nvplay_contract::describe::SettingValue;
 use nvsim_almanac::{altitude, refracted, turn};
@@ -39,8 +39,15 @@ fn sky(app: &mut App) -> Option<Arc<SkyState>> {
 fn real(seconds: f64) -> App {
     let mut app = app();
     app.insert_resource(at(seconds));
-    switch(&mut app, true);
     app
+}
+
+/// The sky with this number for a setting.
+fn with(app: &mut App, key: SettingKey<i64>, number: i64) -> SkyState {
+    let mut settings = app.world_mut().resource_mut::<Settings>();
+    let number = SettingValue::Integer(number);
+    settings.set(key.name(), number).unwrap();
+    SkyState::clone(&sky(app).unwrap())
 }
 
 #[test]
@@ -51,12 +58,10 @@ fn the_map_of_the_moon_is_the_file_that_nasa_publishes() {
 }
 
 #[test]
-fn the_sky_is_plain_until_it_is_switched_on_and_there_is_a_date() {
+fn the_sky_is_the_real_one_as_soon_as_there_is_a_date_and_until_it_is_switched_off() {
     let mut app = app();
     assert_eq!(sky(&mut app), None);
     app.insert_resource(at(0.0));
-    assert_eq!(sky(&mut app), None);
-    switch(&mut app, true);
     assert!(sky(&mut app).is_some());
     app.insert_resource(SkyTime(None));
     assert_eq!(sky(&mut app), None);
@@ -70,12 +75,27 @@ fn the_sky_is_plain_until_it_is_switched_on_and_there_is_a_date() {
 fn a_sky_that_a_program_made_itself_stays_while_the_real_one_is_off() {
     let own = sky(&mut real(0.0));
     let mut app = app();
+    switch(&mut app, false);
     app.insert_resource(Sky(own.clone()));
     assert_eq!(sky(&mut app), own);
     // The real one takes its place.
     app.insert_resource(at(40_000.0));
     switch(&mut app, true);
     assert_ne!(sky(&mut app), own);
+    // One that the program shows in the frame in which the real one goes off stays too.
+    app.insert_resource(Sky(own.clone()));
+    switch(&mut app, false);
+    assert_eq!(sky(&mut app), own);
+    assert_eq!(sky(&mut app), own);
+}
+
+#[test]
+fn a_player_reads_in_the_settings_whose_pictures_these_are() {
+    let app = app();
+    let settings = app.world().resource::<Settings>();
+    let about = &settings.defs().get(REAL.name()).unwrap().about;
+    assert!(about.contains(MOON_CREDIT));
+    assert!(MOON_CREDIT.contains("NASA's Scientific Visualization Studio"));
 }
 
 #[test]
@@ -152,10 +172,79 @@ fn everything_is_where_the_almanac_says_as_the_air_shows_it() {
     assert!(middle.dot(Vec3::X) > 0.98, "{middle}");
 }
 
+#[test]
+fn a_larger_sun_or_moon_is_only_drawn_larger() {
+    let civil = at(63_000.0).0.unwrap();
+    let almanac = nvsim_almanac::Sky::at(civil, Place::LAS_VEGAS);
+    let mut app = real_at(civil);
+    let before = with(&mut app, SUN_SIZE, 1);
+    let real = with(&mut app, MOON_SIZE, 1);
+    #[allow(clippy::cast_possible_truncation, reason = "it is a small angle")]
+    let radius = |of: f64, is: f32| (is - of as f32).abs() < 1e-7;
+    assert!(radius(almanac.sun.angular_radius, real.sun.radius));
+    assert!(radius(almanac.moon.body.angular_radius, real.moon.radius));
+    // What starts is larger, and the two have a setting each.
+    assert!(before.moon.radius > 2.0 * real.moon.radius);
+    let sun = with(&mut app, SUN_SIZE, 7);
+    let moon = with(&mut app, MOON_SIZE, 3);
+    assert!((sun.sun.radius / real.sun.radius - 7.0).abs() < 1e-4);
+    assert!((moon.moon.radius / real.moon.radius - 3.0).abs() < 1e-4);
+    // Nothing else is another one: not the light on the ground, nor the phase and the side that is seen.
+    let mut same = moon;
+    (same.sun.radius, same.moon.radius) = (real.sun.radius, real.moon.radius);
+    assert_eq!(same, real);
+}
+
+#[test]
+fn stronger_stars_make_the_bright_ones_larger_and_nothing_else() {
+    let mut app = real(0.0);
+    let [points, strong] = [100, 250].map(|percent| with(&mut app, STARS, percent));
+    assert_eq!(points.starlight.growth, 0.0);
+    assert!(strong.starlight.growth > 0.0);
+    assert!(strong.starlight.strength > points.starlight.strength);
+    assert_eq!(strong.starlight.faintest, points.starlight.faintest);
+    assert_eq!(with(&mut app, STARS, 0).starlight.strength, 0.0);
+    let same = SkyState {
+        starlight: points.starlight,
+        ..strong
+    };
+    assert_eq!(same, points);
+}
+
 fn real_at(civil: Civil) -> App {
     let mut app = real(0.0);
     app.insert_resource(SkyTime(Some(civil)));
     app
+}
+
+/// The sky over Las Vegas for a player who changed no setting.
+fn without_stars(civil: Civil) -> SkyState {
+    let settings = app();
+    let taste = taste(settings.world().resource::<Settings>());
+    state::sky(civil, Place::LAS_VEGAS, Arc::new([]), taste)
+}
+
+#[test]
+fn the_light_goes_out_before_it_comes_from_somewhere_else() {
+    let mut before: Option<LightState> = None;
+    let mut changes = 0;
+    // Two weeks around a full moon, every four minutes.
+    for step in 0..14 * 24 * 15_u32 {
+        let (day, second) = (20 + step / 360, step % 360 * 240);
+        // The month has 31 days.
+        let (month, day) = if day > 31 { (11, day - 31) } else { (10, day) };
+        let day = u8::try_from(day).unwrap();
+        let civil = Civil::new(2281, month, day, f64::from(second)).unwrap();
+        let light = without_stars(civil).light;
+        if let Some(before) = before.filter(|before| light.from.distance(before.from) > 0.1) {
+            changes += 1;
+            let most = light.direct.max(before.direct).max_element();
+            // A hundredth of that at noon.
+            assert!(most < 20.0, "{civil:?}: {most}");
+        }
+        before = Some(light);
+    }
+    assert!(changes >= 14, "{changes}");
 }
 
 #[test]
@@ -164,7 +253,7 @@ fn the_light_on_the_ground_comes_from_the_sun_by_day_and_from_the_moon_at_night(
     for hour in 0..24 * 30_u32 {
         let day = u8::try_from(1 + hour / 24).unwrap();
         let civil = Civil::new(2281, 10, day, f64::from(hour % 24) * 3600.0).unwrap();
-        let sky = state::sky(civil, Place::LAS_VEGAS, Arc::new([]));
+        let sky = without_stars(civil);
         let light = sky.light;
         let up = |direction: Vec3| altitude(direction.as_dvec3().to_array()) > -0.02;
         if light.direct == Vec3::ZERO {

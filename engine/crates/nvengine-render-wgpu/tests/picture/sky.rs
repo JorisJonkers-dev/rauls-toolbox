@@ -12,8 +12,8 @@ use bevy::math::{DVec3, Vec2, Vec3};
 use bevy::transform::components::Transform;
 use nvengine_render::{CameraState, Sky, SkyState, StarState};
 use nvengine_render_wgpu::Picture;
-use nvengine_settings::Settings;
-use nvengine_sky::{Civil, MOON_MAP, PLACE, PLACES, REAL, SkyTime};
+use nvengine_settings::{SettingKey, Settings};
+use nvengine_sky::{Civil, MOON_MAP, MOON_SIZE, PLACE, PLACES, REAL, SUN_SIZE, SkyTime};
 use nvplay_contract::describe::SettingValue;
 use nvsim_almanac::{Moment, Moon, refracted, turn};
 
@@ -25,7 +25,7 @@ impl Shown {
         settings.set(name, value).unwrap();
     }
 
-    fn real_sky(&mut self, on: bool) {
+    pub fn real_sky(&mut self, on: bool) {
         self.set(REAL.name(), SettingValue::Bool(on));
     }
 
@@ -36,6 +36,15 @@ impl Shown {
         self.app.insert_resource(SkyTime(Some(civil)));
         self.real_sky(true);
         nvsim_almanac::Sky::at(civil, place)
+    }
+
+    /// The radius of the sun or the moon as it is drawn, from the real one.
+    #[allow(clippy::cast_possible_truncation, reason = "it is a small angle")]
+    #[allow(clippy::cast_precision_loss, reason = "it is at most 10")]
+    fn drawn(&self, radius: f64, size: SettingKey<i64>) -> f32 {
+        let times: i64 = self.app.world().resource::<Settings>().get(size);
+        assert!(times > 1, "it is drawn larger");
+        radius as f32 * times as f32
     }
 
     /// The real sky as the scene has it. Then it is off, and a step can show a sky of its own.
@@ -125,12 +134,14 @@ pub fn bodies(shown: &mut Shown) {
         let sun = up(real.sun.direction);
         assert_eq!(sun.is_some(), there.contains(&Sun), "{time:?}");
         if let Some(sun) = sun {
-            find_sun(shown, sun, real.sun.angular_radius);
+            let radius = shown.drawn(real.sun.angular_radius, SUN_SIZE);
+            find_sun(shown, sun, radius);
         }
         let moon = up(real.moon.body.direction);
         assert_eq!(moon.is_some(), there.contains(&Moon), "{time:?}");
         if let Some(direction) = moon {
-            find_moon(shown, direction, &real.moon);
+            let radius = shown.drawn(real.moon.body.angular_radius, MOON_SIZE);
+            find_moon(shown, direction, radius, &real.moon);
         }
         let stars = nvsim_almanac::stars(time.year());
         let stars = stars.filter_map(|star| {
@@ -146,10 +157,8 @@ pub fn bodies(shown: &mut Shown) {
 }
 
 /// The white disc is as wide as the sun and around its middle.
-#[allow(clippy::cast_possible_truncation, reason = "it is a small angle")]
-#[allow(clippy::cast_precision_loss, reason = "a picture has few pixels")]
-fn find_sun(shown: &mut Shown, direction: Vec3, radius: f64) {
-    let camera = beside(direction, 0.04);
+fn find_sun(shown: &mut Shown, direction: Vec3, radius: f32) {
+    let camera = beside(direction, 9.0 * radius);
     shown.app.insert_resource(camera);
     let light = light(&shown.picture());
     let disc = light.iter().filter(|(_, light)| *light > 0.99);
@@ -159,25 +168,33 @@ fn find_sun(shown: &mut Shown, direction: Vec3, radius: f64) {
     let (middle, at) = (sum / count, seen(&camera, camera.place + direction));
     assert!(middle.distance(at) < 1.0, "{middle} {at}");
     let wide = (count / std::f32::consts::PI).sqrt();
-    let right = radius as f32 * pixels_per_radian(&camera);
+    let right = radius * pixels_per_radian(&camera);
     assert!((wide - right).abs() < 1.0, "{wide} {right}");
 }
 
-/// All that is brighter than the air is in the disc of the moon, and it is as large a part of the disc as
-/// the almanac says. Next to the dark side it is too faint to be told from the air of the day.
+/// What is brighter than the air next to the moon is as large a part of its disc as the almanac says.
 #[allow(clippy::cast_possible_truncation, reason = "it is a small angle")]
 #[allow(clippy::cast_precision_loss, reason = "a picture has few pixels")]
-fn find_moon(shown: &mut Shown, direction: Vec3, real: &Moon) {
-    let camera = beside(direction, 0.02);
+fn find_moon(shown: &mut Shown, direction: Vec3, radius: f32, real: &Moon) {
+    let camera = beside(direction, 4.5 * radius);
     shown.app.insert_resource(camera);
     let light = light(&shown.picture());
     let at = seen(&camera, camera.place + direction);
-    let radius = real.body.angular_radius as f32 * pixels_per_radian(&camera);
-    let outside = light
+    let radius = radius * pixels_per_radian(&camera);
+    // Close to it, where the air is the same. A star is a few pixels of many.
+    let beside = light.iter().filter(|(place, _)| {
+        let far = place.distance(at);
+        far > radius + 1.0 && far < 1.3 * radius
+    });
+    let mut beside: Vec<f32> = beside.map(|(_, light)| *light).collect();
+    beside.sort_unstable_by(f32::total_cmp);
+    let air = beside[beside.len() * 19 / 20];
+    let light = light
         .iter()
-        .filter(|(place, _)| place.distance(at) > radius + 1.0);
-    let air = outside.map(|(_, light)| *light).fold(0.0, f32::max);
-    let brighter = light.iter().filter(|(_, light)| *light > air + 0.01);
+        .filter(|(place, _)| place.distance(at) < radius + 1.0);
+    // By day the moon is pale, and at night its dark side has a faint light.
+    let more = if air > 0.1 { 0.01 } else { 0.02 };
+    let brighter = light.filter(|(_, light)| *light > air + more);
     let part = brighter.count() as f32 / (radius * radius * std::f32::consts::PI);
     let lit = real.lit as f32;
     assert!(part > lit - 0.1 && part < lit + 0.03, "{part} {lit}");
@@ -221,7 +238,7 @@ pub fn hidden(shown: &mut Shown) {
         rotation: Transform::default()
             .looking_to(moon.direction, Vec3::Y)
             .rotation,
-        field_of_view: 0.02,
+        field_of_view: 4.5 * moon.radius,
     };
     shown.app.insert_resource(camera);
     let mut show = |planet: StarState| {
@@ -229,6 +246,8 @@ pub fn hidden(shown: &mut Shown) {
         planets[0] = planet;
         let sky = SkyState {
             planets,
+            // No other one, which could be close to the moon by chance.
+            stars: [].into(),
             ..SkyState::clone(&night)
         };
         shown.app.insert_resource(Sky(Some(Arc::new(sky))));

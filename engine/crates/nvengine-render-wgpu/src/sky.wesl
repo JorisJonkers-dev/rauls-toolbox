@@ -17,6 +17,8 @@ struct Air {
     to_sun: vec4<f32>,
     lit: vec4<f32>,
     dark: vec4<f32>,
+    /// What the air at the edge of the moon adds.
+    moon_glow: vec4<f32>,
     to_map: mat3x3<f32>,
 }
 
@@ -28,6 +30,8 @@ const PI: f32 = 3.14159265;
 /// The moon is looked at in so many places of a pixel, along each side of it, because its edge and the edge
 /// of its shadow are often thinner than one.
 const LOOKS: i32 = 3;
+/// Half of the width of the real sun, in radians.
+const REAL_SUN: f32 = 0.00465;
 
 struct Corner {
     @builtin(position) position: vec4<f32>,
@@ -67,7 +71,12 @@ fn colour_of_air(to: vec3<f32>) -> vec3<f32> {
     colour = mix(colour, air.glow.rgb, air.glow.a * pow(near, 5.0) * exp(-up * 13.0));
     // The air close to the sun is brighter.
     let far = length(to - air.sun.xyz);
-    colour += air.halo.rgb * (0.5 * exp(-far * 5.0) + 1.2 * exp(-far * 28.0));
+    // Around a larger sun it is wider.
+    let wide = sqrt(air.sun.w / REAL_SUN);
+    colour += air.halo.rgb * (0.4 * exp(-far * 5.0) + 0.7 * exp(-far * 28.0 / wide));
+    // So is that around the moon, from its edge outwards.
+    let beside = max(length(to - air.moon.xyz) - air.moon.w, 0.0);
+    colour += air.moon_glow.rgb * (0.35 * exp(-beside * 7.0) + 0.65 * exp(-beside * 40.0));
     // Below the horizon there is ground that nobody has made yet.
     let below = smoothstep(0.0, 0.25, -to.y);
     return colour * (1.0 - 0.55 * below);

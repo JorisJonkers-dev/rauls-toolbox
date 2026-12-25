@@ -9,15 +9,15 @@ use nvengine_render::{AirState, LightState, MoonState, SkyState, StarState, SunS
 use nvsim_almanac::{Body, Civil, Place, Sky, refracted};
 
 use crate::MOON_MAP;
-use crate::look::{look, planet_colour, star_colour};
+use crate::look::{Taste, look, planet_colour, star_colour};
 
 /// The sky at this time in this place. `stars` are those of the year.
-pub fn sky(civil: Civil, place: Place, stars: Arc<[StarState]>) -> SkyState {
+pub fn sky(civil: Civil, place: Place, stars: Arc<[StarState]>, taste: Taste) -> SkyState {
     let sky = Sky::at(civil, place);
     let sun = seen(sky.sun.direction);
     let moon = seen(sky.moon.body.direction);
     #[allow(clippy::cast_possible_truncation, reason = "a part from 0 to 1")]
-    let look = look(height(sun), height(moon), sky.moon.lit as f32);
+    let look = look(height(sun), height(moon), sky.moon.lit as f32, taste);
     let by_moon = look.moon_light.max_element() > look.sun_light.max_element();
     SkyState {
         air: AirState {
@@ -30,16 +30,17 @@ pub fn sky(civil: Civil, place: Place, stars: Arc<[StarState]>) -> SkyState {
         },
         sun: SunState {
             direction: sun,
-            radius: radius(&sky.sun),
+            radius: radius(&sky.sun) * taste.sun_size,
             colour: look.sun_disc,
         },
         moon: MoonState {
             direction: moon,
-            radius: radius(&sky.moon.body),
+            radius: radius(&sky.moon.body) * taste.moon_size,
             to_sun: single(sky.moon.to_sun),
             from_map: turn(sky.moon.from_map),
             lit: look.moon_lit,
             dark: look.moon_dark,
+            glow: look.moon_glow,
             map: MOON_MAP,
         },
         stars,

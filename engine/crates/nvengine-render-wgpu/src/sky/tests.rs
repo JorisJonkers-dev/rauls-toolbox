@@ -9,7 +9,7 @@ use nvengine_assets::AssetPlugins;
 use nvengine_loop::LoopPlugins;
 use nvengine_render::{CameraState, RenderBackend, SceneFrame};
 use nvengine_settings::{Settings, SettingsPlugins};
-use nvengine_sky::{Civil, MOON_MAP, PLACE, PLACES, REAL, SkyPlugins, SkyTime};
+use nvengine_sky::{Civil, MOON_MAP, PLACE, PLACES, SkyPlugins, SkyTime};
 use nvplay_contract::describe::SettingValue;
 
 use super::*;
@@ -74,7 +74,6 @@ fn skies() -> [Arc<SkyState>; 2] {
     app.add_plugins((SettingsPlugins, LoopPlugins, SkyPlugins))
         .init_resource::<CameraState>();
     let mut settings = app.world_mut().resource_mut::<Settings>();
-    settings.set(REAL.name(), SettingValue::Bool(true)).unwrap();
     let place = SettingValue::Text(PLACES[0].0.to_owned());
     settings.set(PLACE.name(), place).unwrap();
     [43_200.0, 0.0].map(|seconds| {
