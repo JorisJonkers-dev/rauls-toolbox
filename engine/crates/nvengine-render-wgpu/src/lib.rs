@@ -19,7 +19,7 @@ mod backend;
 mod draw;
 mod picture;
 
-use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, TaskPoolPlugin};
+use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, TaskPoolOptions, TaskPoolPlugin};
 use bevy::camera::CameraPlugin;
 use bevy::core_pipeline::CorePipelinePlugin;
 use bevy::diagnostic::FrameCountPlugin;
@@ -40,8 +40,8 @@ pub enum Target {
     /// To a window that opens when the app starts. What opens it is `WinitPlugin` of Bevy, which the
     /// program adds before this group.
     Window(Box<Window>),
-    /// To the resource [`Picture`], and there is no window. That is for checks: every picture is
-    /// copied, which takes time.
+    /// To memory, and there is no window. That is for checks: nothing is drawn until
+    /// [`Picture::of`] asks for it.
     Memory {
         /// Pixels from left to right.
         width: u32,
@@ -63,13 +63,17 @@ impl PluginGroup for WgpuPlugins {
             Target::Window(window) => (Some((**window).clone()), ExitCondition::OnAllClosed),
             Target::Memory { .. } => (None, ExitCondition::DontExit),
         };
-        let render = RenderPlugin {
-            // A check gets a whole picture, and not one without the things whose shader is not ready.
-            synchronous_pipeline_compilation: window.is_none(),
-            ..RenderPlugin::default()
-        };
+        let mut tasks = TaskPoolOptions::default();
+        if window.is_none() {
+            // A check waits for the shaders, and with some drivers that is most of its time. So every
+            // core compiles them.
+            tasks.async_compute.max_threads = usize::MAX;
+            tasks.async_compute.percent = 1.0;
+        }
         PluginGroupBuilder::start::<Self>()
-            .add(TaskPoolPlugin::default())
+            .add(TaskPoolPlugin {
+                task_pool_options: tasks,
+            })
             .add(FrameCountPlugin)
             .add(TransformPlugin)
             .add(WindowPlugin {
@@ -77,7 +81,7 @@ impl PluginGroup for WgpuPlugins {
                 exit_condition,
                 ..WindowPlugin::default()
             })
-            .add(render)
+            .add(RenderPlugin::default())
             .add(CameraPlugin)
             .add(LightPlugin)
             .add(CorePipelinePlugin)
