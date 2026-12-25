@@ -41,7 +41,7 @@ While that file is there and cannot be read, `prune` is refused (exit 2), names 
 
 ## What happens
 
-- A `raul` command that changes something holds the lock of the Instance while it plans and while it applies. The plans
+- A `raul` command that changes something holds the lock of the Instance while it applies. Its plan only reads. The plans
   of `restore`, `pin` and `unpin` hold the list of the snapshots, and the plan of `prune` names the snapshots that go.
   When a snapshot was made or removed between the plan and the yes, the command refuses with "the plan is out of date"
   and changes nothing; run it again. So `restore latest` restores the snapshot that was the latest when it was shown.

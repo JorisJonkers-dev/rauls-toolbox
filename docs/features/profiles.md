@@ -43,7 +43,7 @@ has.
 
 ## What happens
 
-- A `raul` command that changes an Instance holds the lock of the Instance while it plans and while it applies. While
+- A `raul` command that changes an Instance holds the lock of the Instance while it applies; its plan only reads. While
   another command or the game holds it, the command is refused (exit 2). Between the plan and the yes, something else
   may change the Instance. The command then refuses with "the plan is out of date" and changes nothing; run it again.
 - `instance init` makes the Instance in the folder of `--folder`, adds its name and the folder to the settings and makes it the

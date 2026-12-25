@@ -56,8 +56,9 @@ A job that changes anything is a `ChangingEntry` (in `raul-job`) and has two fun
 
 A job that changes something and has no plan says why in its spec (`.no_plan(reason)`); without that the registry refuses it.
 
-`on_instance(env, spec, plan, apply, text, verdict)` makes such a job for an Instance, which the parameter `instance` names. Each phase takes
-the lock of the Instance and lets it go after, so nobody waits while the question stands. Before the apply it plans again and refuses when the answer is another one, so the lines and the
+`on_instance(env, spec, plan, apply, text, verdict)` makes such a job for an Instance, which the parameter `instance` names. The apply takes
+the lock of the Instance. The plan only reads and takes none, so it is never in the way of another command; it is refused when somebody has the Instance before it or after it.
+Before the apply it plans again under the lock and refuses when the answer is another one, which also catches a plan that had read half of a change. So the lines and the
 data of a plan say everything it depends on and nothing that differs by itself, such as the time.
 
 The command line shows the plan, asks, and applies it. `--yes` does not ask, and `--dry-run` prints the plan and stops. The command

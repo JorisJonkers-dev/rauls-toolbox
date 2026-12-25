@@ -31,8 +31,8 @@ An assistant that uses Raul's tool server cannot give a prefix.
 
 ## What happens
 
-- `raul saves backup`, `restore`, `transfer` and `delete` hold the lock of the Instance while they plan and while they apply.
-  Their plans hold the list of the saves. When a save was written or removed between the plan and the yes, the command
+- `raul saves backup`, `restore`, `transfer` and `delete` hold the lock of the Instance while they apply. Their plans
+  only read, and hold the list of the saves. When a save was written or removed between the plan and the yes, the command
   refuses with "the plan is out of date" and changes nothing; run it again. A backup id that does not exist is refused
   after the yes, and nothing is written.
 - Instances that keep their saves in the same Wine prefix share one save folder. While one of them backs up, restores,

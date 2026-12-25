@@ -77,9 +77,11 @@ raul-legacy bench --quick                 # time a sort, the reading of plugins 
   command refuses (exit 2) and names these two options.
 - Before a command changes the lists of a Profile, Raul makes a backup of them when the last one is too old, and the plan says
   so ([backups.md](backups.md)). `raul config set backup.automatic off` turns that off.
-- Such a command holds the lock of the Instance, the same one that the running game takes. When something else changed
-  the Instance between the plan and the answer, nothing is done and it says so.
-- `--dry-run` takes no lock, so it works while the game runs.
+- Such a command holds the lock of the Instance while it changes something, the same one that the running game takes.
+  When something else changed the Instance between the plan and the answer, or while the plan was made, nothing is done
+  and it says so.
+- A plan takes no lock, so it is never in the way of another command. A command that is to change something is refused before
+  the question when the Instance is in use; `--dry-run` is not, so it works while the game runs.
 - When standard error is a terminal, one line there shows how far the work is. It is never part of standard output, and it
   stays away when `--log-level` shows the log in the same place.
 - Ctrl-C asks the command to stop at its next safe point (exit 4). On Linux and macOS, SIGTERM and SIGHUP do the same. A second

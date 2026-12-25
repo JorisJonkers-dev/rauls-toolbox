@@ -52,7 +52,7 @@ name, `(separator)` or `(folder missing)` where it applies, and the categories i
 
 ## What happens
 
-- A `raul` command that changes something holds the lock of the Instance while it plans and while it applies. Its plan
+- A `raul` command that changes something holds the lock of the Instance while it applies. Its plan only reads, and
   is a dry run of the same change. When something else changed the Mod list or the Load order between the plan and the
   yes, the command refuses with "the plan is out of date" and changes nothing; run it again.
 - `--dry-run` takes no lock, so you can look at a change while the game runs. The change itself is refused then.
