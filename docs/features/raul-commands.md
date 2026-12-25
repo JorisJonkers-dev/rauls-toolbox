@@ -16,9 +16,9 @@ Partly built. The new `raul` is built from a registry of jobs ([ADR 0056](../adr
 | `raul backup` | [backups.md](backups.md) |
 | `raul config` | [game-discovery.md](game-discovery.md) |
 | `raul doctor` | [doctor.md](doctor.md) |
-| `raul engine` | [launch-and-run.md](launch-and-run.md) |
+| `raul engine` | [launch-and-run.md](launch-and-run.md), [engines-and-versions.md](engines-and-versions.md) |
 | `raul exec` | [launch-and-run.md](launch-and-run.md) |
-| `raul game find` | [game-discovery.md](game-discovery.md) |
+| `raul game` | [game-discovery.md](game-discovery.md) |
 | `raul inspect` | [nvdata-inspector.md](nvdata-inspector.md) |
 | `raul instance` | [mo2-import.md](mo2-import.md), [undo-and-trash.md](undo-and-trash.md) |
 | `raul lod` | [lod-generation.md](lod-generation.md), [lod-inspection.md](lod-inspection.md) |
@@ -42,9 +42,9 @@ Partly built. The new `raul` is built from a registry of jobs ([ADR 0056](../adr
 
 `raul schema` prints the JSON Schemas of the jobs, and `raul mcp` serves them to an assistant, except those that
 are for the person only, such as `logs`, `account` and `update` ([raul-mcp.md](raul-mcp.md)). Of the commands planned in
-section 8.5 of [PLAN.md](../PLAN.md), `game get`, `game verify` and `compat` are not in the new program, and `engine` only
-shows and chooses an engine.
-The old command line is complete for what it covers; the two are not merged.
+section 8.5 of [PLAN.md](../PLAN.md), `game get`, `game verify` and `compat` are not in the new program.
+Of the old command line, two things are not there yet: stopping a game from another terminal (`raul-legacy run --stop`) and the
+version as JSON (`raul-legacy version --json`). The old programs are there until they are deleted.
 
 ## How to use it
 

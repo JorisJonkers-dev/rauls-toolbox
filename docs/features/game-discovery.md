@@ -1,13 +1,13 @@
 # Finding the game and the Toolbox settings
 
-Summary: find the game copies on this machine, check the free space, and keep the folders Raul needs (`raul game find`, `raul config`, `raul-legacy detect`, `raul-legacy space`).
+Summary: find the game copies on this machine, check the free space, and keep the folders Raul needs (`raul game find`, `raul game space`, `raul config`, `raul-legacy detect`).
 
 Raul finds the player's own copies of Fallout: New Vegas and Fallout 3 (a copy of the original game) and keeps a small
 set of folders in one configuration file. Nothing here writes into a game copy.
 
 ## State
 
-Built. `raul game find` and `raul config` are in the new `raul` program; `detect`, `space` and an older `config` are in
+Built. `raul game find`, `raul game space` and `raul config` are in the new `raul` program; `detect`, an older `space` and an older `config` are in
 `raul-legacy`, the old Toolbox command line, until the two merge. Both read and write the same settings file.
 `raul game find` looks at the folders it is given with `--path` or, without it, at the game folders of the settings and
 the usual places (Steam libraries, GOG, Heroic, Epic manifests), and needs the game's executable. `raul game get` and `raul game verify` are not built. See [raul-commands.md](raul-commands.md).
@@ -17,6 +17,7 @@ the usual places (Steam libraries, GOG, Heroic, Epic manifests), and needs the g
 ```sh
 raul game find                           # the settings and the usual places
 raul game find --path /path/to/nv-copy   # only this folder: one line per install: folder, game, version
+raul game space                          # the free space for the current Instance and its downloads
 raul config list                         # the settings of Raul, and the Instances
 raul config set game.newvegas /path/to/nv-copy
 raul config set instance modded          # the Instance that commands work on
@@ -55,8 +56,11 @@ The keys of `raul config` are `game.newvegas` and `game.fallout3`, the folders o
   the old file. A game key must point at a folder `detect` accepts for that game; `ttw.package` must be an installer
   package (or the archive that holds it); `storage.root` must not be a file. A refused value exits 2 and changes nothing.
   `RAUL_CONFIG_DIR` names another configuration folder.
-- `space` looks up the nearest folder that exists, so a folder that is not made yet works. It fails when no part of the path
-  exists or the storage is not in the system's list.
+- `raul game space` shows how much is free of how much where the folder of the Instance is and where its downloads are.
+  The downloads can be on another storage, through a link; when both are on the same one, it says that they share the free
+  space. `--instance <name>` names another Instance, and `--json` gives the bytes. A folder that is not made yet is looked up
+  by the nearest one above it. Exit 1 when the free space is not known, because the storage is not in the system's list.
+- `raul-legacy space` does the same for one folder that you name.
 - `raul game find` takes one or more `--path` folders (repeat the option). Giving a path looks at that folder only. Without
   a path it looks at the game folders of the settings, then at the usual places, one function in `nvplay-install` that reads
   `libraryfolders.vdf` and the Epic manifests. Through the tool server it never takes a path. A folder is an install only when the game's

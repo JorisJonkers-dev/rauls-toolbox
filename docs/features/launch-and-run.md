@@ -87,7 +87,8 @@ name it does not know, and leaves the file as it is; `raul engine use original` 
 `raul engine status` asks each engine that is a program of its own what it can do, in the contract of
 [`nvplay-contract`](../../crates/nvplay-contract/). It ends with exit code 1 when the chosen engine cannot start the game.
 Neither of the two has a release yet. A build of your own of nvengine goes to `engines/nvengine/` in the data folder of
-Raul, and `engine status` names the place. Installing and updating an engine comes with its first release.
+Raul, and `engine status` names the place. `raul engine update` gets a version of nv-rs
+([engines-and-versions.md](engines-and-versions.md)).
 
 ## The older command: `nvmod run`
 

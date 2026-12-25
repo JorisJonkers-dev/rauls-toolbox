@@ -45,7 +45,8 @@ Three rules hold for every reader:
 
 ## Limits and known faults
 
-- `nvmod nvse-usage` does not show yet which plugins could not be read whole; its counts are then too low (#298).
+- The older `nvmod nvse-usage` does not show which plugins could not be read whole; its counts are then too low. `raul
+  inspect nvse-usage` names each of them.
 - The plugin sorter keeps the words of LOOT for a plugin header it cannot read. They show the first four characters of
   the file, and do not tell a header over the limit from one that is cut off.
 - A limit can refuse a sound file that is larger than any file seen so far. The message then names the limit, so that
