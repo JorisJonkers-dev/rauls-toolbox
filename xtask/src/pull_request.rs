@@ -94,15 +94,34 @@ fn has_manifest(lock: &str, changed: &[String]) -> bool {
         .any(is_member_manifest)
 }
 
+/// The list of the feature pages, which `cargo xtask features` writes from the pages beside it.
+const PAGE_INDEX: &str = "docs/features/INDEX.md";
+
+/// Whether a change also touches a page that the list of the feature pages is written from.
+fn has_page(changed: &[String]) -> bool {
+    changed
+        .iter()
+        .filter(|path| *path != PAGE_INDEX)
+        .any(|path| {
+            path.strip_prefix("docs/features/")
+                .is_some_and(|page| page.strip_suffix(".md").is_some())
+        })
+}
+
 /// The changed paths that count for the scope of a change. The lock file of a workspace follows from its
 /// manifests, so it does not count when one of them changed too: otherwise every Task that adds a
-/// crate would need the lock file in its Paths, and no two of them could be claimed at once.
+/// crate would need the lock file in its Paths, and no two of them could be claimed at once. The list of
+/// the feature pages follows from the pages in the same way.
 /// `.github/scripts/claims.js` follows the same rule.
 #[must_use]
 pub fn without_explained_locks(changed: &[String]) -> Vec<String> {
     changed
         .iter()
-        .filter(|path| !WORKSPACE_LOCKS.contains(&path.as_str()) || !has_manifest(path, changed))
+        .filter(|path| match path.as_str() {
+            PAGE_INDEX => !has_page(changed),
+            lock if WORKSPACE_LOCKS.contains(&lock) => !has_manifest(lock, changed),
+            _ => true,
+        })
         .cloned()
         .collect()
 }
@@ -215,5 +234,25 @@ mod tests {
             ];
             assert!(check_locks(&own, false).is_ok(), "{manifest}");
         }
+    }
+
+    #[test]
+    fn the_page_index_counts_only_without_a_page() {
+        let count = |list: &[&str]| {
+            let changed: Vec<String> = list.iter().map(|path| (*path).to_owned()).collect();
+            without_explained_locks(&changed)
+        };
+        assert_eq!(
+            count(&[PAGE_INDEX, "docs/features/a.md"]),
+            ["docs/features/a.md"]
+        );
+        for other in [
+            "docs/a.md",
+            "docs/features/a.png",
+            "crates/a/docs/features/a.md",
+        ] {
+            assert_eq!(count(&[PAGE_INDEX, other]), [PAGE_INDEX, other]);
+        }
+        assert_eq!(count(&[PAGE_INDEX]), [PAGE_INDEX]);
     }
 }

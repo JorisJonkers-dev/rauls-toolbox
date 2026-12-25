@@ -94,9 +94,7 @@ pub fn check_target(root: &Path, out: &Path) -> Result<()> {
     let out = &normalise(out);
     if inside(root, out) {
         let probe = out.join("probe");
-        let ignored = Command::new("git")
-            .arg("-C")
-            .arg(root)
+        let ignored = tally::check::git_in(root)
             .args(["check-ignore", "-q", "--"])
             .arg(&probe)
             .status()
@@ -167,7 +165,6 @@ pub fn run(args: &SynthArgs) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;
-    use std::process::Command;
 
     use super::{DEFAULT_FOLDER, check_target, target};
 
@@ -176,9 +173,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         assert!(
-            Command::new("git")
-                .arg("-C")
-                .arg(&dir)
+            tally::check::git_in(&dir)
                 .args(["init", "-q"])
                 .status()
                 .unwrap()

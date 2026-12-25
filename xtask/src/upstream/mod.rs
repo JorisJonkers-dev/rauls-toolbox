@@ -10,7 +10,6 @@ pub mod sources;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use anyhow::{Context, Result, bail};
 use clap::{Args, Subcommand};
@@ -70,11 +69,9 @@ struct ScanArgs {
     list: Option<ScanResult>,
 }
 
-/// Runs `git` with fixed arguments and returns its trimmed output.
+/// Runs `git` in the repository of `dir` with fixed arguments and returns its trimmed output.
 pub fn git_in(dir: &Path, args: &[&str]) -> Result<String> {
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(dir)
+    let output = tally::check::git_in(dir)
         .args(args)
         .output()
         .context("cannot run git")?;

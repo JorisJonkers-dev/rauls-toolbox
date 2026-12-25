@@ -70,7 +70,8 @@ impl Areas {
             .map(|(area, _)| area)
     }
 
-    /// The areas a change touches. A lock file that follows from a changed manifest counts for none.
+    /// The areas a change touches. A lock file that follows from a changed manifest counts for
+    /// none, nor does the page index when a page changed.
     #[must_use]
     pub fn touched(&self, changed: &[String]) -> BTreeSet<&str> {
         without_explained_locks(changed)
