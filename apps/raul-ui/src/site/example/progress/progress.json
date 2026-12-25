@@ -1,0 +1,292 @@
+{
+  "schema": "tally-progress.v1",
+  "tool": "tally 0.0.0",
+  "date": "2026-01-31",
+  "results": true,
+  "tracks": [
+    {
+      "id": "raul",
+      "title": "Raul",
+      "summary": "The mod manager: set up the game, manage its mods and play.",
+      "counts": {
+        "total": 11,
+        "not_built": 4,
+        "built": 2,
+        "tested": 2,
+        "proven": 3,
+        "usable": 7,
+        "works_another_way": 2,
+        "needs_game": 1
+      },
+      "catalogues": [],
+      "empty_catalogues": [],
+      "capabilities": [
+        {
+          "id": "mods",
+          "title": "Manage mods",
+          "summary": "Install, order and remove mods.",
+          "counts": {
+            "total": 7,
+            "not_built": 2,
+            "built": 1,
+            "tested": 1,
+            "proven": 3,
+            "usable": 5,
+            "works_another_way": 0,
+            "needs_game": 0
+          },
+          "feature_sets": [
+            {
+              "id": "mods.install",
+              "catalogue": "demo",
+              "title": "Installing",
+              "counts": {
+                "total": 4,
+                "not_built": 1,
+                "built": 0,
+                "tested": 1,
+                "proven": 2,
+                "usable": 3,
+                "works_another_way": 0,
+                "needs_game": 0
+              },
+              "features": [
+                {
+                  "id": "mods.install.zip",
+                  "title": "Install a mod from a zip file",
+                  "stage": "proven"
+                },
+                {
+                  "id": "mods.install.wizard",
+                  "title": "Answer the questions of an installer",
+                  "stage": "tested"
+                },
+                {
+                  "id": "mods.install.many",
+                  "title": "Install several mods at once",
+                  "stage": "not_built"
+                },
+                {
+                  "id": "mods.install.undo",
+                  "title": "Undo the last install with `raul instance undo`",
+                  "stage": "proven"
+                }
+              ]
+            },
+            {
+              "id": "mods.list",
+              "catalogue": "demo",
+              "title": "The list",
+              "counts": {
+                "total": 3,
+                "not_built": 1,
+                "built": 1,
+                "tested": 0,
+                "proven": 1,
+                "usable": 2,
+                "works_another_way": 0,
+                "needs_game": 0
+              },
+              "features": [
+                {
+                  "id": "mods.list.order",
+                  "title": "Move a mod up or down",
+                  "stage": "proven"
+                },
+                {
+                  "id": "mods.list.groups",
+                  "title": "Group mods under a heading of your own that may be as long as you like, without losing the order in it",
+                  "stage": "built"
+                },
+                {
+                  "id": "mods.list.notes",
+                  "title": "Write a note at a mod",
+                  "stage": "not_built",
+                  "later": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "play",
+          "title": "Play",
+          "summary": "Start the game with your mods.",
+          "counts": {
+            "total": 3,
+            "not_built": 2,
+            "built": 1,
+            "tested": 0,
+            "proven": 0,
+            "usable": 1,
+            "works_another_way": 2,
+            "needs_game": 1
+          },
+          "feature_sets": [
+            {
+              "id": "play.launch",
+              "catalogue": "demo",
+              "title": "Starting the game",
+              "counts": {
+                "total": 3,
+                "not_built": 2,
+                "built": 1,
+                "tested": 0,
+                "proven": 0,
+                "usable": 1,
+                "works_another_way": 2,
+                "needs_game": 1
+              },
+              "features": [
+                {
+                  "id": "play.launch.start",
+                  "title": "Start the game",
+                  "stage": "built",
+                  "needs_game": true
+                },
+                {
+                  "id": "play.launch.shortcut",
+                  "title": "Make a shortcut",
+                  "stage": "not_built",
+                  "works_another_way": true,
+                  "reach": "old programs"
+                },
+                {
+                  "id": "play.launch.resume",
+                  "title": "Go on from the last save",
+                  "stage": "not_built",
+                  "works_another_way": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "update",
+          "title": "Update Raul",
+          "counts": {
+            "total": 1,
+            "not_built": 0,
+            "built": 0,
+            "tested": 1,
+            "proven": 0,
+            "usable": 1,
+            "works_another_way": 0,
+            "needs_game": 0
+          },
+          "feature_sets": [
+            {
+              "id": "update.look",
+              "catalogue": "demo",
+              "title": "Looking for a new version",
+              "counts": {
+                "total": 1,
+                "not_built": 0,
+                "built": 0,
+                "tested": 1,
+                "proven": 0,
+                "usable": 1,
+                "works_another_way": 0,
+                "needs_game": 0
+              },
+              "features": [
+                {
+                  "id": "update.look.check",
+                  "title": "See whether there is a newer version",
+                  "stage": "tested"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "engine",
+      "title": "Engine",
+      "summary": "A new engine that runs the game from your own copy of its files.",
+      "counts": {
+        "total": 0,
+        "not_built": 0,
+        "built": 0,
+        "tested": 0,
+        "proven": 0,
+        "usable": 0,
+        "works_another_way": 0,
+        "needs_game": 0
+      },
+      "catalogues": [],
+      "empty_catalogues": [],
+      "capabilities": []
+    },
+    {
+      "id": "foundations",
+      "title": "Foundations",
+      "summary": "What reads the files of the game and its mods.",
+      "counts": {
+        "total": 3,
+        "not_built": 1,
+        "built": 0,
+        "tested": 0,
+        "proven": 2,
+        "usable": 2,
+        "works_another_way": 0,
+        "needs_game": 0
+      },
+      "catalogues": [],
+      "empty_catalogues": [],
+      "capabilities": [
+        {
+          "id": "meshes",
+          "title": "Meshes",
+          "counts": {
+            "total": 3,
+            "not_built": 1,
+            "built": 0,
+            "tested": 0,
+            "proven": 2,
+            "usable": 2,
+            "works_another_way": 0,
+            "needs_game": 0
+          },
+          "feature_sets": [
+            {
+              "id": "mesh.read",
+              "catalogue": "shapes",
+              "title": "Reading",
+              "counts": {
+                "total": 3,
+                "not_built": 1,
+                "built": 0,
+                "tested": 0,
+                "proven": 2,
+                "usable": 2,
+                "works_another_way": 0,
+                "needs_game": 0
+              },
+              "features": [
+                {
+                  "id": "mesh.read.header",
+                  "title": "Read the head of a mesh",
+                  "stage": "proven"
+                },
+                {
+                  "id": "mesh.read.parts",
+                  "title": "List the parts of a mesh",
+                  "stage": "proven"
+                },
+                {
+                  "id": "mesh.read.write",
+                  "title": "Write a mesh again",
+                  "stage": "not_built"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "tooling": [],
+  "without_track": []
+}

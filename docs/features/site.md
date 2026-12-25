@@ -6,10 +6,23 @@ The site is for players and mod authors. It shows numbers and text of this proje
 
 ## State
 
-Partly built. The progress of every track is drawn by `tally site` ([feature catalogues](feature-catalogues.md)), and
-`cargo xtask site-data` writes the data of the roadmap and of the releases. The pages that show them come next.
+Partly built. The pages Progress, Roadmap and Download exist, and so do the commands that write their data. They are not
+published yet.
 
 ## How to use it
+
+| Page | Shows |
+| --- | --- |
+| Progress | A bar for each track and a card for each of its parts, with "n of m". A card opens to its groups and all its features, those that are not built first. A track has a page of its own with its progress over time |
+| Roadmap | The next version of Raul and of the Engine with its features and its work, later versions in a line, and how many features are not planned yet |
+| Download | The releases with their files, the size and the hash of each, and their notes |
+
+To see it with made-up data, run `pnpm dev:site` in `apps/raul-ui`. To build it with the real data, write the data first and
+then the pages:
+
+```sh
+cd apps/raul-ui && SITE_DATA=../../target/site pnpm build:site     # into dist/site/, for a web server
+```
 
 The two files are written next to the progress, so `tally site` runs first:
 
@@ -25,6 +38,14 @@ more; a token that may read is enough. `--repo <owner>/<name>` reads another rep
 
 ## What happens
 
+- **The browser of a visitor asks nobody for anything**: no font, no script and no number comes from another host. The data is
+  written into the page when the site is built. `pnpm build:site` reads the finished files and fails when one of them would ask
+  another host, and the page tells the browser to refuse it. A link to GitHub is only followed by a click.
+- Without a release the Download page says so and offers nothing. Without a version, a feature or test results the other pages
+  say so too.
+- The site follows the light or dark setting of the system.
+- Titles of issues and the notes of a release are shown as text. HTML in them is not drawn.
+- The real site is never built from the made-up data: without `SITE_DATA` its build stops. With made-up data every page says so.
 - **A version is a milestone.** Its name is the product and the number, such as `Raul 0.1` or `Engine 0.2.1`. The text
   of the milestone stands above the version. A closed milestone is a finished version. Any other milestone is left out.
 - **An issue belongs to the version of its milestone.** One that was closed as not planned or as a duplicate counts
@@ -64,5 +85,7 @@ with `name`, `bytes`, `url` and `digest`.
 
 ## Where it lives
 
+- The pages: `apps/raul-ui/src/site/` ([raul-ui](../components/raul-ui.md)); the build and its check are
+  `apps/raul-ui/scripts/site.ts` and `check-site.ts`.
 - `xtask/src/site_data.rs` and the folder `xtask/src/site_data/`, with the tests, which need no net.
 - Decision: [ADR 0058](../adr/0058-one-site-on-two-hosts-with-roadmap-and-releases.md).

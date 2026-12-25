@@ -167,6 +167,31 @@ export default antfu(
     },
   },
   {
+    /* the site shows titles and notes that strangers wrote, so they are text and never HTML; and it asks nobody for anything */
+    files: ['src/site/**/*.{ts,vue}'],
+    rules: {
+      'vue/no-v-html': 'error',
+      'no-restricted-properties': [
+        'error',
+        ...[
+          'innerHTML',
+          'outerHTML',
+          'insertAdjacentHTML',
+          'write',
+        ].map((property) => ({ property, message: 'Show it as text.' })),
+      ],
+      'no-restricted-globals': [
+        'error',
+        ...[
+          'fetch',
+          'XMLHttpRequest',
+          'WebSocket',
+          'EventSource',
+        ].map((name) => ({ name, message: 'The data is in the page.' })),
+      ],
+    },
+  },
+  {
     files: PAGES.map((folder) => `${folder}/**/*.vue`),
     rules: {
       'vue/no-restricted-html-elements': [

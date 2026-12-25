@@ -1,0 +1,499 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* The look of the site: the colours and shapes of Raul's own window (src/ui/tokens.css), on pages that are read and scrolled.
+   The window is dark only; the site follows the system of its visitor, so the light values stand here. */
+
+/* the stages have the colours of the pictures of tally (crates/tally/src/palette.rs) */
+/* stylelint-disable color-no-hex, function-disallowed-list -- the literal values of the site stand here and nowhere else */
+:root {
+  --fs: 16px;
+  --s-width: 1080px;
+  --s-not-built: #6A717C;
+  --s-built: #4B91EA;
+  --s-tested: #92C1FA;
+  --s-proven: #E4F0FF;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #F5F6F8;
+    --raise: #FFF;
+    --raise2: #E9ECF1;
+    --sel: #DCE2EA;
+    --hover: #E1E6ED;
+    --line: #CFD6DF;
+    --ctl: #69737E;
+    --text: #1A1E24;
+    --muted: #535D69;
+    --accent: #0A726A;
+    --on-accent: #FFF;
+    --brand: #A85508;
+    --ok: #157347;
+    --warn: #9A4700;
+    --err: #B3261E;
+    --info: #56616D;
+    --sunk: #FFF;
+    --ui-focus: rgb(10 114 106 / 80%);
+    --ui-mark: rgb(10 114 106 / 20%);
+    --ui-tint-ok: rgb(21 115 71 / 12%);
+    --ui-tint-warn: rgb(154 71 0 / 12%);
+    --ui-tint-err: rgb(179 38 30 / 12%);
+    --ui-tint-acc: rgb(10 114 106 / 12%);
+    --ui-accent-hover: #085A54;
+    --ui-underline: rgb(0 0 0 / 22%);
+    --s-not-built: #878F99;
+    --s-built: #2A72C6;
+    --s-tested: #154A8E;
+    --s-proven: #071F42;
+
+    color-scheme: light;
+  }
+}
+/* stylelint-enable color-no-hex, function-disallowed-list */
+
+html,
+body {
+  height: auto;
+  overflow: visible;
+}
+
+html {
+  scroll-padding-top: 72px;
+}
+
+body {
+  background: var(--bg);
+  line-height: 1.55;
+  cursor: auto;
+  user-select: text;
+  overflow-wrap: break-word;
+}
+
+.s-site {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 2em 0 0.5em;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+h1 {
+  margin-top: 0;
+  font-size: 2rem;
+}
+
+h2 {
+  font-size: 1.4rem;
+}
+
+h3 {
+  font-size: 1.1rem;
+}
+
+h4 {
+  margin-top: 1.4em;
+  font-size: 1rem;
+}
+
+p {
+  margin: 0.6em 0;
+}
+
+a {
+  color: var(--accent);
+  text-underline-offset: 3px;
+}
+
+h2 a,
+h3 a {
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+code {
+  padding: 0.1em 0.35em;
+  border-radius: var(--ui-r-thumb);
+  background: var(--raise2);
+  font-family: var(--mono);
+  font-size: 0.875em;
+}
+
+summary {
+  width: fit-content;
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+}
+
+/* the frame */
+.s-head {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  border-bottom: 1px solid var(--line);
+  background: var(--raise);
+}
+
+.s-head-in,
+.s-main,
+.s-foot-in {
+  width: 100%;
+  max-width: var(--s-width);
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+.s-head-in {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+  align-items: center;
+
+  > nav {
+    display: flex;
+    gap: 4px;
+    margin-left: auto;
+    overflow-x: auto;
+  }
+
+  > nav > a {
+    padding: 14px 10px;
+    border-bottom: 2px solid transparent;
+    color: var(--muted);
+    text-decoration: none;
+    white-space: nowrap;
+
+    &:hover {
+      color: var(--text);
+    }
+
+    &:focus-visible {
+      outline-offset: -2px;
+    }
+
+    &[aria-current] {
+      border-bottom-color: var(--accent);
+      color: var(--text);
+    }
+  }
+}
+
+.s-brand {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  padding: 12px 0;
+  color: var(--text);
+  font-weight: 700;
+  text-decoration: none;
+
+  > svg {
+    color: var(--brand);
+  }
+}
+
+.s-skip {
+  position: absolute;
+  z-index: 6;
+  padding: 8px 14px;
+  background: var(--raise);
+  transform: translateY(-200%);
+
+  &:focus {
+    transform: none;
+  }
+}
+
+.s-main {
+  flex: 1;
+  padding-top: 32px;
+  padding-bottom: 64px;
+
+  &:focus-visible {
+    outline: none;
+  }
+}
+
+.s-foot {
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.875rem;
+
+  p:first-child {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 24px;
+  }
+}
+
+.s-foot-in {
+  padding-top: 16px;
+  padding-bottom: 24px;
+}
+
+/* words */
+.s-lead {
+  max-width: 44em;
+  color: var(--muted);
+  font-size: 1.1rem;
+}
+
+.s-quiet,
+.s-small,
+.s-crumbs {
+  color: var(--muted);
+}
+
+.s-small,
+.s-crumbs {
+  font-size: 0.875rem;
+}
+
+.s-crumbs {
+  margin-bottom: 8px;
+}
+
+.s-count {
+  margin: 0.4em 0 0;
+}
+
+.s-num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.s-kicker {
+  margin: 0;
+  color: var(--accent);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+/* blocks */
+.s-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+  gap: 16px;
+  margin: 20px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.s-card {
+  /* the bars of a row of cards stand on one line, however long the text above and below them is */
+  position: relative;
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  row-gap: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--ui-r-card);
+  background: var(--raise);
+
+  &:hover {
+    border-color: var(--accent);
+  }
+
+  h3 {
+    margin: 0;
+  }
+
+  /* the whole card is the link */
+  h3 > a::after {
+    position: absolute;
+    inset: 0;
+    content: "";
+  }
+
+  p {
+    margin: 0.3em 0 0;
+  }
+
+  .s-bar {
+    margin-top: 10px;
+  }
+}
+
+/* room around a component of the window, which brings none of its own */
+.s-gap {
+  margin: 16px 0;
+}
+
+.s-panel {
+  margin: 16px 0;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--ui-r-card);
+  background: var(--raise);
+
+  h2,
+  h3 {
+    margin-top: 0;
+  }
+}
+
+.s-list,
+.s-rows,
+.s-sets,
+.s-files {
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+
+  > li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    justify-content: space-between;
+    padding: 8px 0;
+    border-top: 1px solid var(--line);
+  }
+}
+
+.s-rows > li {
+  justify-content: start;
+
+  > b {
+    flex: 0 0 9em;
+  }
+
+  > span {
+    flex: 1 1 18em;
+  }
+}
+
+.s-sets > li {
+  display: grid;
+  grid-template-columns: minmax(0, 16em) minmax(0, 1fr) 6em;
+  align-items: center;
+
+  > .s-num {
+    text-align: right;
+  }
+}
+
+.s-files > li {
+  justify-content: start;
+
+  > p {
+    flex-basis: 100%;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.s-stages {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr));
+  gap: 16px 32px;
+
+  dt {
+    font-weight: 600;
+  }
+
+  dd {
+    margin: 0 0 0 18px;
+    color: var(--muted);
+  }
+}
+
+.s-table {
+  width: 100%;
+  border-collapse: collapse;
+
+  th,
+  td {
+    padding: 8px 16px 8px 0;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  tbody th {
+    font-weight: 400;
+  }
+
+  thead th {
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+
+  small {
+    display: block;
+    color: var(--muted);
+  }
+}
+
+.s-release > summary {
+  width: auto;
+
+  > h2 {
+    display: inline;
+    margin-right: 12px;
+  }
+
+  > span {
+    margin-right: 12px;
+  }
+}
+
+.s-notes {
+  white-space: pre-wrap;
+}
+
+/* a column or a line that is there in a wide window, or in a narrow one, only */
+.s-table .s-narrow {
+  display: none;
+}
+
+@media (width <= 640px) {
+  .s-head-in > nav {
+    margin: 0 -10px;
+  }
+
+  .s-table .s-wide {
+    display: none;
+  }
+
+  .s-table .s-narrow {
+    display: block;
+  }
+
+  .s-sets > li {
+    grid-template-columns: 1fr auto;
+
+    > .s-bar {
+      grid-row: 2;
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+/* the colour of a stage, for a bar and for a mark */
+.s-is-not_built {
+  --s-stage: var(--s-not-built);
+}
+
+.s-is-built {
+  --s-stage: var(--s-built);
+}
+
+.s-is-tested {
+  --s-stage: var(--s-tested);
+}
+
+.s-is-proven {
+  --s-stage: var(--s-proven);
+}
