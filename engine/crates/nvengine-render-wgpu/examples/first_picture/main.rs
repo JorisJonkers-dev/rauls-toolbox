@@ -25,13 +25,24 @@ use bevy::math::Vec3;
 use bevy::window::Window;
 use bevy::winit::WinitPlugin;
 use clock::Clock;
-use file::{Ahead, View};
+use file::{Ahead, From, View};
 use nvengine_loop::{RunningGame, Stage};
 use nvengine_render_wgpu::{Target, adapter};
 use nvengine_settings::Settings;
 use nvengine_sky::{Civil, PLACES};
 use nvsim_core::CommandSource;
-use world::BOX;
+use world::{BOX, Made, hills};
+
+/// The world as this program shows it.
+fn made() -> Made {
+    Made {
+        worldspace: hills::WORLD,
+        street: street::street(),
+        around: 8,
+        pixels: 512,
+        after: None,
+    }
+}
 
 const HELP: &str = "\
 Without words: a window.
@@ -41,7 +52,8 @@ moons   <file.png> [<year>]                               the moon on each day o
 A place is las-vegas or washington, a date is 2281-10-19, a time is 13:00 (the standard time of the
 place), and ahead is sun, moon, or degrees from north over the east. More are any of these, with other
 numbers: up=20 (degrees), wide=50 (degrees from the lower edge to the upper one), sun=5 and moon=5 (times
-the real size), stars=200 and milky-way=100 (percent), lens=1 (the moon through a lens, in a corner).";
+the real size), stars=200 and milky-way=100 (percent), lens=1 (the moon through a lens, in a corner),
+from=room, and from=80,-60 (a place on the hills, metres to the east and to the north of the street).";
 
 fn main() -> ExitCode {
     let Some(adapter) = adapter() else {
@@ -95,6 +107,13 @@ fn to_file(words: &[String]) -> Option<std::io::Result<()>> {
             let mut view = View::new(ahead);
             for word in &more {
                 let (name, number) = word.split_once('=')?;
+                if name == "from" {
+                    view.from = match number {
+                        "room" => From::Room,
+                        metres => From::Hills(two(metres)?.into()),
+                    };
+                    continue;
+                }
                 view.set(name, number.parse().ok()?)?;
             }
             Some(file::picture(file, clock, &view))
@@ -102,6 +121,12 @@ fn to_file(words: &[String]) -> Option<std::io::Result<()>> {
         "map" => Some(file::map(file, clock)),
         _ => None,
     }
+}
+
+/// Two numbers with a comma between them. The second one is 0 when it is not there.
+fn two(word: &str) -> Option<[f32; 2]> {
+    let (one, other) = word.split_once(',').unwrap_or((word, "0"));
+    Some([one.parse().ok()?, other.parse().ok()?])
 }
 
 fn civil(date: &str, time: &str) -> Option<Civil> {
@@ -119,14 +144,14 @@ fn window() -> ExitCode {
     println!(
         "W, A, S, D, Q and E fly, Shift flies faster, the right mouse button turns, Escape closes."
     );
-    println!("{}", clock::KEYS);
+    println!("{}\nI goes into the room and out again.", clock::KEYS);
     let window = Window {
         title: "A made-up world".to_owned(),
         ..Window::default()
     };
     let mut app = App::new();
     app.add_plugins((AccessibilityPlugin, WinitPlugin::default()));
-    let _folder = world::show(&mut app, Target::Window(Box::new(window)), street::street());
+    let _folder = world::show(&mut app, Target::Window(Box::new(window)), made());
     label::add(&mut app);
     clock::real(&mut app.world_mut().resource_mut::<Settings>(), true);
     let start = Clock {
@@ -135,7 +160,9 @@ fn window() -> ExitCode {
     };
     app.insert_resource(start).add_systems(
         Update,
-        (fly::fly, clock::run, push).chain().in_set(Stage::Input),
+        (fly::fly, fly::go_in, clock::run, push)
+            .chain()
+            .in_set(Stage::Input),
     );
     match app.run() {
         AppExit::Success => ExitCode::SUCCESS,

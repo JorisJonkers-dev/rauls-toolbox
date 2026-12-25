@@ -20,6 +20,7 @@ wgpu.workspace = true
 [dev-dependencies]
 # The window of the example. No program of the engine gets it from here.
 bevy = { workspace = true, features = ["bevy_winit", "x11"] }
+nvdata-land = { path = "../../../crates/nvdata-land", features = ["writer"] }
 nvdata-nif = { path = "../../../crates/nvdata-nif" }
 nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
 nvdata-testkit = { path = "../../../crates/nvdata-testkit" }

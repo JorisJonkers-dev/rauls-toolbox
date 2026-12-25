@@ -8,13 +8,16 @@ use bevy::ecs::system::{Local, Res, ResMut};
 use bevy::input::ButtonInput;
 use bevy::input::keyboard::KeyCode;
 use bevy::input::mouse::{AccumulatedMouseMotion, MouseButton};
-use bevy::math::{EulerRot, Quat, Vec2, Vec3};
+use bevy::math::{EulerRot, Quat, Vec3};
 use bevy::time::{Real, Time};
 use nvengine_render::CameraState;
+use nvengine_world::CameraSpace;
+
+use crate::world::{room, space};
 
 /// Metres in a second, and how much faster it is with the shift key.
 const SPEED: f32 = 3.0;
-const FAST: f32 = 4.0;
+const FAST: f32 = 12.0;
 /// Radians for each step of the mouse.
 const TURN: f32 = 0.003;
 /// It never looks quite straight up or down, because there is no left and right there.
@@ -39,7 +42,6 @@ pub fn fly(
     buttons: Res<'_, ButtonInput<MouseButton>>,
     mouse: Res<'_, AccumulatedMouseMotion>,
     time: Res<'_, Time<Real>>,
-    mut turned: Local<'_, Vec2>,
     mut camera: ResMut<'_, CameraState>,
     mut exit: MessageWriter<'_, AppExit>,
 ) {
@@ -47,9 +49,10 @@ pub fn fly(
         exit.write(AppExit::Success);
     }
     if buttons.pressed(MouseButton::Right) {
-        *turned -= mouse.delta * TURN;
-        turned.y = turned.y.clamp(-STEEPEST, STEEPEST);
-        camera.rotation = Quat::from_euler(EulerRot::YXZ, turned.x, turned.y, 0.0);
+        let (side, up, _) = camera.rotation.to_euler(EulerRot::YXZ);
+        let side = side - mouse.delta.x * TURN;
+        let up = (up - mouse.delta.y * TURN).clamp(-STEEPEST, STEEPEST);
+        camera.rotation = Quat::from_euler(EulerRot::YXZ, side, up, 0.0);
     }
     let pressed = KEYS.iter().filter(|(key, _)| keys.pressed(*key));
     let way: Vec3 = pressed.map(|(_, way)| *way).sum();
@@ -57,4 +60,27 @@ pub fn fly(
     let speed = if fast { SPEED * FAST } else { SPEED };
     let step = camera.rotation * way.normalize_or_zero() * speed * time.delta_secs();
     camera.place += step;
+}
+
+/// The I key goes into the room, and back to where the camera was outside and to what it saw there.
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Bevy hands a system its parameters by value"
+)]
+pub fn go_in(
+    keys: Res<'_, ButtonInput<KeyCode>>,
+    mut outside: Local<'_, Option<CameraState>>,
+    mut camera: ResMut<'_, CameraState>,
+    mut inside: ResMut<'_, CameraSpace>,
+) {
+    if keys.just_pressed(KeyCode::KeyI) {
+        *inside = space(outside.is_none());
+        if let Some(back) = outside.take() {
+            *camera = back;
+        } else {
+            *outside = Some(*camera);
+            camera.place = room::EYE;
+            camera.rotation = Quat::from_euler(EulerRot::YXZ, room::TO_THE_WINDOW, -0.1, 0.0);
+        }
+    }
 }
