@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! What turns the bytes of a file into an engine asset. Reading a format is the work of an
-//! `nvdata` crate; a converter only turns its result into the asset. One file per format.
+//! `nvdata` crate; a converter only turns its result into the asset. One file per format, or per asset
+//! where a format gives several.
 
 mod dds;
+mod kf;
 mod nif;
+mod skeleton;
+mod skin;
 
 use std::fmt::Debug;
 use std::hash::Hash;
@@ -13,7 +17,10 @@ use bevy::asset::Asset;
 use bevy::ecs::system::{SystemParam, SystemParamItem};
 
 pub use dds::DdsConverter;
+pub use kf::KfConverter;
 pub use nif::NifConverter;
+pub use skeleton::SkeletonConverter;
+pub use skin::SkinConverter;
 
 /// An engine asset that is made from files of the game.
 pub trait EngineAsset: Asset {

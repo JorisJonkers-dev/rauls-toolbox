@@ -16,6 +16,7 @@
 #![forbid(unsafe_code)]
 
 mod convert;
+mod figure;
 mod loader;
 mod model;
 mod report;
@@ -27,10 +28,18 @@ use bevy::asset::{AssetMetaCheck, AssetPlugin};
 use bevy::image::ImagePlugin;
 use bevy::mesh::MeshPlugin;
 
-pub use convert::{ConvertCtx, Converter, DdsConverter, EngineAsset, NifConverter};
+pub use convert::{
+    ConvertCtx, Converter, DdsConverter, EngineAsset, KfConverter, NifConverter, SkeletonConverter,
+    SkinConverter,
+};
+pub use figure::{
+    Animation, Bone, Doubts, Filed, Fit, Found, MAX_BONES, Matcher, Moves, PartFit, Place, Pose,
+    Skeleton, SkinnedModel,
+};
 pub use loader::{AssetLoader, ConverterPlugin, GameFiles, Loads};
 pub use model::{AlphaUse, Look, Model, ModelParts, Part};
-pub use report::{AssetReport, LOG_LIMIT};
+pub use nvdata_nif::motion::{Repeat, TextKey};
+pub use report::{AssetNote, AssetReport, LOG_LIMIT};
 pub use source::{AssetError, AssetProblem, AssetSource, Layers, MAX_FILE, SourceName};
 pub use texture::TextureKind;
 
@@ -65,5 +74,8 @@ impl PluginGroup for AssetPlugins {
             // One line for each file format.
             .add(ConverterPlugin::<DdsConverter>::default())
             .add(ConverterPlugin::<NifConverter>::default())
+            .add(ConverterPlugin::<SkeletonConverter>::default())
+            .add(ConverterPlugin::<SkinConverter>::default())
+            .add(ConverterPlugin::<KfConverter>::default())
     }
 }

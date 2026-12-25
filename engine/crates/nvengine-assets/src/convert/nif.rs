@@ -6,15 +6,17 @@ use bevy::asset::RenderAssetUsages;
 use bevy::color::{ColorToComponents, LinearRgba, Srgba};
 use bevy::math::Vec3;
 use bevy::mesh::{Indices, Mesh, PrimitiveTopology};
-use nvdata_nif::model::{self, Alpha, COLOUR_SLOT, ModelPart, Transform};
+use nvdata_nif::NifFile;
+use nvdata_nif::model::{self, Alpha, COLOUR_SLOT, ModelError, ModelPart, Transform, Why};
 use nvengine_world::axes::{direction_to_bevy, to_bevy};
 
-use super::{ConvertCtx, Converter};
+use super::{ConvertCtx, Converter, skin};
 use crate::model::{AlphaUse, Draft, Look, Model};
 
 /// Reads `.nif` files.
 ///
-/// The place of each part is worked into its vertices, because nothing moves within a model yet.
+/// The place of each part is worked into its vertices, because nothing moves within a model. A part with
+/// a skin comes after the others, in the pose of the file.
 #[derive(Debug, Clone, Copy)]
 pub struct NifConverter;
 
@@ -23,13 +25,25 @@ impl Converter for NifConverter {
     type Out = Model;
 
     fn convert(bytes: &[u8], _: &ConvertCtx<()>) -> Result<Model, String> {
-        let model = model::Model::read(bytes).map_err(|error| error.to_string())?;
-        let drafts = model.parts.iter().map(draft);
-        drafts.collect::<Result<_, _>>().map(Model::of)
+        let read = || {
+            let file = NifFile::read_ignoring_trailing_bytes(bytes)?;
+            let model = model::Model::of(&file)?;
+            Ok((file, model))
+        };
+        let (file, model) = read().map_err(|error: ModelError| error.to_string())?;
+        let mut drafts = model
+            .parts
+            .iter()
+            .map(draft)
+            .collect::<Result<Vec<_>, _>>()?;
+        if model.left_out.iter().any(|one| one.why == Why::Skin) {
+            drafts.extend(skin::standing(&file)?);
+        }
+        Ok(Model::of(drafts))
     }
 }
 
-fn draft(part: &ModelPart) -> Result<Draft, String> {
+pub(super) fn draft(part: &ModelPart) -> Result<Draft, String> {
     let transform = &part.transform;
     let place = |v: &[f32; 3]| to_bevy(transform.point(*v));
     let places: Vec<Vec3> = part.positions.iter().map(place).collect();
@@ -83,7 +97,7 @@ fn draft(part: &ModelPart) -> Result<Draft, String> {
 }
 
 /// Whether left and right change places.
-fn is_mirrored(transform: &Transform) -> bool {
+pub(super) fn is_mirrored(transform: &Transform) -> bool {
     let [a, b, c] = transform.rotation.map(Vec3::from_array);
     a.cross(b).dot(c) * transform.scale < 0.0
 }
