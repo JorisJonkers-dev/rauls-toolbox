@@ -132,12 +132,33 @@ impl Env {
     ///
     /// A refusal when this program has no locks, and what [`InstanceLocks::lock`] says otherwise.
     pub fn lock(&self, folder: &Path, command: &str) -> Result<Box<dyn Held>, Failure> {
-        let Some(locks) = &self.locks else {
-            return Err(Failure::refused(
-                "this program cannot lock an Instance, so it changes none",
-            ));
+        self.locks_to_change()?.lock(folder, command)
+    }
+
+    fn locks_to_change(&self) -> Result<&dyn InstanceLocks, Failure> {
+        self.locks.as_deref().ok_or_else(|| {
+            Failure::refused("this program cannot lock an Instance, so it changes none")
+        })
+    }
+
+    /// Asks whether nobody works on the Instance in `folder`, and takes no lock. This is for what only reads, such as a
+    /// plan: it says early that a change has to wait, and is never in the way of another command itself.
+    ///
+    /// # Errors
+    ///
+    /// A refusal when somebody holds the Instance, when nobody can say whether somebody does, and when this program has
+    /// no locks.
+    pub fn is_free(&self, folder: &Path) -> Result<(), Failure> {
+        let why = match self.locks_to_change()?.holding(folder) {
+            Ok(None) => return Ok(()),
+            // What it does is not said: that may be the name of a tool of the player.
+            Ok(Some(holding)) => format!(
+                "the Instance is in use by another job (process {}); wait for it to end",
+                holding.pid
+            ),
+            Err(doubt) => format!("the Instance seems to be in use: {}", doubt.summary),
         };
-        locks.lock(folder, command)
+        Err(Failure::refused(why))
     }
 
     /// What starts programs.
@@ -199,9 +220,11 @@ impl Env {
 #[cfg(test)]
 mod tests {
     use nvbase_fetch::{FetchRequest, ScriptedFetcher, Step, TempFile};
-    use nvbase_jobs::{CancelToken, NoProgress};
+    use nvbase_jobs::{CancelToken, FailureKind, NoProgress};
+    use raul_core::instance_lock::stop::Holding;
 
     use super::*;
+    use crate::instance::tests::held_by;
 
     fn instance(name: &str) -> KnownInstance {
         KnownInstance {
@@ -294,6 +317,8 @@ mod tests {
         let env = Env::default();
         let failure = env.lock(Path::new("/i"), "x").err().unwrap();
         assert!(failure.summary.contains("cannot lock an Instance"));
+        let failure = env.is_free(Path::new("/i")).unwrap_err();
+        assert!(failure.summary.contains("cannot lock an Instance"));
         let failure = env.programs().err().unwrap();
         assert!(failure.summary.contains("starts no other programs"));
         let failure = env.engines().err().unwrap();
@@ -302,6 +327,46 @@ mod tests {
         assert!(failure.summary.contains("fetches no files"));
         let failure = env.nexus_keys().err().unwrap();
         assert!(failure.summary.contains("no place for a Nexus API key"));
+    }
+
+    /// Locks that say who holds an Instance by the name of its folder, and that nobody may take.
+    #[derive(Debug)]
+    struct Told;
+
+    impl InstanceLocks for Told {
+        fn lock(&self, _: &Path, _: &str) -> Result<Box<dyn Held>, Failure> {
+            panic!("a question takes no lock")
+        }
+
+        fn holding(&self, folder: &Path) -> Result<Option<Holding>, Failure> {
+            match folder.to_str() {
+                Some("other") => Ok(Some(held_by(0, "run Some Tool"))),
+                Some("doubt") => Err(Failure::failed("made-up doubt")),
+                _ => Ok(None),
+            }
+        }
+    }
+
+    #[test]
+    fn whether_an_instance_is_free_is_asked_without_its_lock() {
+        let env = Env {
+            locks: Some(Arc::new(Told)),
+            ..Env::default()
+        };
+        let why = |folder: &str| {
+            let failure = env.is_free(Path::new(folder)).unwrap_err();
+            assert_eq!(failure.kind, FailureKind::Refused);
+            failure.summary
+        };
+        assert_eq!(env.is_free(Path::new("free")), Ok(()));
+        assert_eq!(
+            why("other"),
+            "the Instance is in use by another job (process 0); wait for it to end"
+        );
+        assert_eq!(
+            why("doubt"),
+            "the Instance seems to be in use: made-up doubt"
+        );
     }
 
     #[test]

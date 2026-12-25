@@ -6,8 +6,8 @@ The jobs of Raul and the runner API of the window.
 returns its jobs and its groups, and `src/lib.rs` has one line for it. The families of the plan are all there; one without a job shows
 nowhere. A new command is an entry in the file of its family.
 
-A job that changes an Instance is made with `on_instance`: it plans and applies under the lock of the Instance, and refuses a plan that is
-out of date. A job of `nvmod-api` becomes one of these with `carry` in `src/nvmod.rs`, which brings its progress, its cancel, its error and
+A job that changes an Instance is made with `on_instance`. Its plan only reads and takes no lock, and is refused while another command has the
+Instance. Its apply takes the lock, plans again, and refuses a plan that is out of date, also one that had read half of another change. A job of `nvmod-api` becomes one of these with `carry` in `src/nvmod.rs`, which brings its progress, its cancel, its error and
 its result over.
 
 `Env` holds what a job needs of the machine. `load_env` reads the known Instances and the current one from Raul's settings file. The program

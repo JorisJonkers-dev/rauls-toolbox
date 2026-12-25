@@ -447,11 +447,6 @@ fn a_program_goes_on_when_the_window_is_closed_once_and_is_stopped_when_it_is_cl
     let mut second = CommandLine::new(env!("CARGO_BIN_EXE_raul-desktop")).to_command();
     second.env("NVMOD_STATE_DIR", window.file("state"));
     assert!(second.status().unwrap().success());
-    // A window that opens asks whether a setup stopped halfway, and an Instance is of one command at a time.
-    let asked = |line: &str| line.contains("run ended") && line.contains("\"job\":\"setup\"");
-    wait("the end of its own question", || {
-        window.log().lines().any(asked).then_some(())
-    });
 
     let script = format!(
         "cd '{}'; trap 'echo > ended; exit' TERM; echo > begun; while :; do sleep 0.1; done",

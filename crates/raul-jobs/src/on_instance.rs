@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! Jobs that change an Instance. Both phases run under the lock of the Instance; only a preview, which nobody applies,
-//! runs without it, so that a running game does not stop someone who looks. A plan is applied only when it is
-//! still what the job would plan now: between a plan and a yes another program may have changed the Instance. Before a
-//! change of the lists of a Profile the `backup` module here makes a backup of them.
+//! Jobs that change an Instance. The change runs under the lock of the Instance. A plan only reads and takes no lock, so
+//! that a question of the window is never in the way of a command that starts meanwhile. It is refused while somebody else
+//! holds the Instance, before anybody agrees to it; a preview, which nobody applies, is not, so that a running game does
+//! not stop someone who looks.
+//!
+//! A plan without a lock may have read half of a change that another command was making. The apply notices it: it makes the
+//! plan again under the lock, and refuses one that is not what the job would plan now. Before a change of the lists of a
+//! Profile the `backup` module here makes a backup of them.
 
 mod backup;
 pub(crate) mod new;
@@ -136,14 +140,30 @@ impl Job for OnInstance {
         progress: &mut dyn ProgressSink,
         cancel: &CancelToken,
     ) -> Outcome<Plan, Failure> {
-        match self.lock(request) {
-            Ok((request, _held)) => self.planned(request, progress, cancel),
-            Err(failure) => Outcome::Failed(failure),
+        let (request, instance) = match self.named(request) {
+            Ok(named) => named,
+            Err(failure) => return Outcome::Failed(failure),
+        };
+        let is_beside = (self.beside)(&instance, &request);
+        let is_free = || {
+            if is_beside {
+                Ok(())
+            } else {
+                self.env.is_free(&instance.folder)
+            }
+        };
+        if let Err(in_use) = is_free() {
+            return Outcome::Failed(in_use);
+        }
+        match (self.planned(request, progress, cancel), is_free()) {
+            (Outcome::Cancelled, _) => Outcome::Cancelled,
+            // Somebody began meanwhile, so what was read may be half of a change, and so may be a reason to refuse.
+            (_, Err(in_use)) => Outcome::Failed(in_use),
+            (ended, Ok(())) => ended,
         }
     }
 
-    /// Reads without the lock, so a running game is no reason to refuse it. The apply takes the lock and makes the plan
-    /// again before it does anything.
+    /// Reads whoever holds the Instance, so a running game is no reason to refuse it.
     fn preview(
         &self,
         request: Value,
@@ -209,12 +229,12 @@ impl Job for OnInstance {
 }
 
 /// A job that changes an Instance. `plan` and `apply` are the two phases of [`ChangingEntry`], and get the Instance as
-/// well. Each runs under the lock of the Instance, which `env` takes; a run without a pause between the two holds it
-/// once for both.
+/// well. `apply` runs under the lock of the Instance, which `env` takes. `plan` changes nothing and runs without it, but
+/// for a run without a pause between the two, which holds it once for both.
 ///
-/// Before `apply`, `plan` runs again, and the plan is refused when the answer is another one. So the lines and the
-/// data of a plan say everything it depends on, such as the order it found, and nothing that differs by itself, such
-/// as the time.
+/// Before `apply`, `plan` runs again under the lock, and the plan is refused when the answer is another one. So the
+/// lines and the data of a plan say everything it depends on, such as the order it found, and nothing that differs by
+/// itself, such as the time.
 ///
 /// # Errors
 ///
@@ -427,12 +447,16 @@ pub(crate) mod tests {
     use std::sync::Mutex;
 
     use nvbase_jobs::NoProgress;
+    use raul_core::instance_lock::stop::Holding;
     use schemars::JsonSchema;
     use serde::Deserialize;
     use serde_json::json;
 
     use super::*;
+    use crate::instance::tests::held_by;
     use crate::seams::InstanceLocks;
+
+    const IN_USE: &str = "the Instance is in use by another job (process 0); wait for it to end";
 
     /// Made-up Instances in memory: the lines that each folder holds, and what happened to its lock.
     #[derive(Debug, Default)]
@@ -440,6 +464,8 @@ pub(crate) mod tests {
         lines: Mutex<Vec<(PathBuf, String)>>,
         held: Mutex<Vec<PathBuf>>,
         taken: Mutex<Vec<String>>,
+        /// For each plan that was made, whether the lock was held.
+        planned: Mutex<Vec<bool>>,
     }
 
     #[derive(Debug)]
@@ -454,6 +480,11 @@ pub(crate) mod tests {
     }
 
     impl InstanceLocks for Locks {
+        fn holding(&self, folder: &Path) -> Result<Option<Holding>, Failure> {
+            let held = self.0.is_held(folder);
+            Ok(held.then(|| held_by(0, "test")))
+        }
+
         fn lock(&self, folder: &Path, command: &str) -> Result<Box<dyn Held>, Failure> {
             let mut held = self.0.held.lock().unwrap();
             if held.iter().any(|other| other == folder) {
@@ -530,7 +561,12 @@ pub(crate) mod tests {
             spec(),
             move |instance, request: &Add, _progress, _cancel| {
                 let held = planning.is_held(&instance.folder);
-                assert!(held || request.line == "look", "planned under the lock");
+                planning.planned.lock().unwrap().push(held);
+                if request.line == "meanwhile" {
+                    // Another command begins while this one reads.
+                    let mut held = planning.held.lock().unwrap();
+                    held.push(instance.folder.clone());
+                }
                 Outcome::Completed(Planned {
                     changes: vec![format!("add {} to {}", request.line, instance.name)],
                     data: planning.of(&instance.folder),
@@ -568,7 +604,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_plan_and_its_apply_each_take_the_lock_and_let_it_go() {
+    fn a_plan_takes_no_lock_and_its_apply_makes_it_again_under_the_lock() {
         let world = Arc::new(World::default());
         let job = add(&env(&world, "one"), &world);
         let made = plan(job.as_ref(), json!({"line": "a"}));
@@ -581,10 +617,20 @@ pub(crate) mod tests {
         assert_eq!(done.text, "1 lines");
         assert_eq!(world.of(Path::new("one")), 1);
         assert!(!world.is_held(Path::new("one")));
-        assert_eq!(
-            *world.taken.lock().unwrap(),
-            ["one lines add", "one lines add"]
-        );
+        assert_eq!(*world.taken.lock().unwrap(), ["one lines add"]);
+        assert_eq!(*world.planned.lock().unwrap(), [false, true]);
+    }
+
+    #[test]
+    fn a_plan_that_somebody_began_to_change_the_instance_under_is_refused() {
+        let world = Arc::new(World::default());
+        let job = add(&env(&world, "one"), &world);
+        let request = json!({"line": "meanwhile"});
+        let ended = job.plan(request.clone(), &mut NoProgress, &CancelToken::new());
+        assert_eq!(ended, Outcome::Failed(Failure::refused(IN_USE)));
+        // Who only looks sees it, and is refused nothing.
+        let seen = job.preview(request, &mut NoProgress, &CancelToken::new());
+        assert!(matches!(seen, Outcome::Completed(_)), "{seen:?}");
     }
 
     #[test]
@@ -596,6 +642,7 @@ pub(crate) mod tests {
         assert!(matches!(ran, Outcome::Completed(_)), "{ran:?}");
         assert_eq!(world.of(Path::new("two")), 1);
         assert_eq!(*world.taken.lock().unwrap(), ["two lines add"]);
+        assert_eq!(*world.planned.lock().unwrap(), [true]);
     }
 
     #[test]
@@ -635,7 +682,7 @@ pub(crate) mod tests {
         assert!(refused(apply(job.as_ref(), edited)).contains("changed after it was made"));
         let other = Plan::new("x", made.request, made.changes, made.data);
         assert!(refused(apply(job.as_ref(), other)).contains("the plan is for `x`"));
-        assert_eq!(world.taken.lock().unwrap().len(), 1, "the plan's own");
+        assert!(world.taken.lock().unwrap().is_empty());
     }
 
     #[test]
@@ -679,7 +726,7 @@ pub(crate) mod tests {
         assert_eq!(refused(see(raul_job::Phase::Run)), "in use");
         assert_eq!(
             job.plan(request.clone(), &mut NoProgress, &CancelToken::new()),
-            Outcome::Failed(Failure::refused("in use")),
+            Outcome::Failed(Failure::refused(IN_USE)),
             "a plan that is meant to be applied is refused before anybody agrees to it"
         );
         let shown: Plan = serde_json::from_value(seen.value).unwrap();

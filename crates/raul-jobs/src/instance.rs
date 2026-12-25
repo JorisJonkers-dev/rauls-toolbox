@@ -605,6 +605,7 @@ pub(crate) mod tests {
 
     use nvbase_jobs::{CancelToken, Failure, FailureKind, NoProgress, Outcome};
     use nvmod_testkit::{BaseBuilder, Mo2Builder, ModSpec, snapshot};
+    use raul_core::instance_lock::stop::Holding;
     use raul_job::{Done, ExitCode, Job, Plan, Verdict};
     use serde_json::{Value, json};
 
@@ -631,6 +632,21 @@ pub(crate) mod tests {
             }
             held.push(folder.to_owned());
             Ok(Box::new(Guard(Arc::clone(&self.0), folder.to_owned())))
+        }
+
+        fn holding(&self, folder: &Path) -> Result<Option<Holding>, Failure> {
+            let is_held = self.0.lock().unwrap().iter().any(|held| held == folder);
+            Ok(is_held.then(|| held_by(0, "test")))
+        }
+    }
+
+    /// The holder that made-up locks tell of.
+    pub(crate) fn held_by(pid: u32, command: &str) -> Holding {
+        Holding {
+            pid,
+            mark: "early".to_owned(),
+            command: command.to_owned(),
+            since: 1,
         }
     }
 

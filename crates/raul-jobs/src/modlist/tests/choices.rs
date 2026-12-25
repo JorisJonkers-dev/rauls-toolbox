@@ -80,6 +80,23 @@ fn world(option: &str) -> World {
 }
 
 #[test]
+fn the_questions_are_answered_while_the_game_runs_and_no_answer_is_kept() {
+    let world = world("Red");
+    let _game = world.env.lock(&world.folder(), "play").unwrap();
+    let looked = world.ok(&CHOICES, json!({"list": "made-up", "mod": "paint"}));
+    assert!(looked.text.contains("Look/Style"), "{}", looked.text);
+    for more in [
+        json!({"choose": ["Look/Style=Blue"]}),
+        json!({"clear": true}),
+    ] {
+        let mut request = json!({"list": "made-up", "mod": "paint"});
+        let fields = request.as_object_mut().unwrap();
+        fields.extend(more.as_object().unwrap().clone());
+        assert_eq!(world.refused(&CHOICES, request), "the Instance is in use");
+    }
+}
+
+#[test]
 fn the_mods_whose_installer_asks_are_shown_with_who_answers() {
     let done = world("Red").ok(&CHOICES, json!({"list": "made-up"}));
     assert_eq!(done.verdict, Verdict::Clean);
