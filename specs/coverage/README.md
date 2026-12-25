@@ -2,7 +2,7 @@
 
 What the saved public documentation holds, what the spec files already say, and in which order the rest should be written. This is an inventory: counts, names, titles and addresses only. It records no behaviour; what a page says is for the spec session that writes the claim ([specs/README.md](../README.md)).
 
-**Refreshed 2026-12-24. The spec side (spec files, claims per tag, observation files) is counted in the tree that this file is committed with; when a later commit changes `specs/`, those counts are old.** The page side is explained under "How the counts are made".
+**Refreshed 2026-12-25. The spec side (spec files, claims per tag, observation files) is counted in the tree that this file is committed with; when a later commit changes `specs/`, those counts are old.** The page side is explained under "How the counts are made".
 
 First written 2026-12-14 from the owner's source folder (see [docs/source-archive.md](../../docs/source-archive.md)) and the spec files of this repository. Rebuilding it needs the folder and a script; the method is below, so it can be redone after the next batch of pages or the next spec.
 
@@ -17,7 +17,8 @@ First written 2026-12-14 from the owner's source folder (see [docs/source-archiv
 - **The lists** under `specs/coverage/` are the to-do lists: one table per row that is not complete, sorted by family and name, each item with the saved date and the address the manifest records. Names and titles only.
 - **Spec files and claims**: a spec file is a Markdown file of a system folder of `specs/` that holds at least one claim (a heading `### C<n>` with a `tag` line); `README.md` files, `_templates/`, `coverage/`, `observations/`, `analysis-requests/` and `rebuilds/` are not spec files. A claim is counted once under the tag on its own `tag` line. No claim carries the tag `refuted`: the four tags of [specs/README.md](../README.md) have no such tag, so that column is 0 by definition; an observation that finds a source wrong says so in its result and the claim keeps one of the four tags.
 - **Observation files**: the files of `specs/observations/` other than its README, counted by the `status` line of their front matter (`open`, `done`).
-- **163 or 172 spec files**: 163 was the number in the middle of December, by the rule above. 172 was an over-count: it added the nine rebuild files of `specs/rebuilds/`, which are written in the same form and hold no claim, so they are not spec files. (The map before this one counted ten there, because it took the README of that folder along.) The number now is 171. It is made of the same 163 and eight new files: the six of the first systems, [records/placed-reference.md](../records/placed-reference.md) and [records/record-winner.md](../records/record-winner.md). That 171 is close to 172 is chance.
+- **163 or 172 spec files**: 163 was the number in the middle of December, by the rule above. 172 was an over-count: it added the nine rebuild files of `specs/rebuilds/`, which are written in the same form and hold no claim, so they are not spec files. (The map before this one counted ten there, because it took the README of that folder along.) On 24 December it was 171: the same 163 and eight new files, the six of the first systems, [records/placed-reference.md](../records/placed-reference.md) and [records/record-winner.md](../records/record-winner.md). That 171 is close to 172 is chance. The number now is 180, with nine new files: four on how people decide ([tasks-of-a-person](../actors/tasks-of-a-person.md), [factions](../actors/factions.md), [noticing](../actors/noticing.md), [ground-for-paths](../world/ground-for-paths.md)), [inventory/stacks.md](../inventory/stacks.md), [records/sound.md](../records/sound.md), [nif/skins-and-animations.md](../nif/skins-and-animations.md), [script/function-rows.md](../script/function-rows.md) and [records/cell-world-land.md](../records/cell-world-land.md).
+- **The refresh of 2026-12-25**: recounted are the spec files and claims, the observation files, the hypotheses, the open questions, and which listed page a claim cites. The pages saved were not looked at again and are carried. Five of the new spec files came between the two refreshes without a count here; they are in it now, but only those of the systems above have a list with their pages.
 - **The refresh of 2026-12-24**: recounted are the spec files and claims, the observation files, the hypotheses, the open questions, and which listed page a claim cites. The fuller folder was not opened. Its pages were recounted from the list of its files that the older archive keeps (`manifests/SNAPSHOT.tsv`, made before the batch of 2026-12-14): 3427 files in the site folders, less nine names that differ in case or in a space, less four lists in `tools-docs/`, plus the 21 Nexus pages and the one GECK Wiki page of that batch that were new, give 3436, the number of the map. A page saved after 2026-12-14 is not seen. Function pages of an extender that a spec cites for a fact about the original game stay on the list of their group, by the rule for names.
 - **The refresh of 2026-12-15**: the fuller folder was not named in the brief of this refresh, so the pages saved per group, the names in a register and the table of the older archive against the source folder are carried from the map of 2026-12-14. What is recounted: the items cited by a claim (the address of each listed item against the `source` and `method` lines of every non-register spec file), the spec files and claims per group and tag, the observation files per status, the older archive by file name (listing only), and the groups of the new specs. Rows whose spec files did not change since the map of 2026-12-14 keep their counts; `git diff` of `specs/` between the two commits shows no change in them.
 - The script that builds all of this reads the manifests (`*-SAVED.txt`, `TOFETCH-DOCS-SAVED.txt`, `tools-docs/TOOLS-DOCS-SAVED.txt`, `nexus-collections/COLLECTIONS-SAVED.txt`), the file names of the site folders and the spec files. It opens no saved page. It is not kept in the repository: `xtask` is not touched by this change, and `docs/` has no place for tooling of this kind.
@@ -29,7 +30,7 @@ First written 2026-12-14 from the owner's source folder (see [docs/source-archiv
 | Group | Unit counted | Pages saved | Names in a register | With a claim | Without any spec | Spec files | State | To do |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
 | Base game script functions (GECK Wiki, no extender) | function pages | 4 | - | 0 | 4 | 0 | not started | [list](base-game-functions.md) |
-| Script language, tutorials and modding techniques (GECK Wiki) | page titles | 84 | - | 38 | 46 | 18 | partial | [list](script-language.md), [specs](script-language-specs.md), [first systems](simulation-specs.md) |
+| Script language, tutorials and modding techniques (GECK Wiki) | page titles | 84 | - | 46 | 38 | 22 | partial | [list](script-language.md), [specs](script-language-specs.md), [first systems](simulation-specs.md) |
 | Engine reference tables (GECK Wiki, differences from Fallout 3) | page titles | 6 | - | 3 | 3 | 3 | partial | [list](engine-reference.md), [first systems](simulation-specs.md) |
 | Events (GECK Wiki, no plugin family of their own) | event pages | 94 | - | 38 | 56 | 2 | partial | [list](events.md) |
 | GECK Wiki hub and redirect pages | page titles | 15 | - | 6 | 9 | 6 | partial | [list](hub-pages.md) |
@@ -96,7 +97,7 @@ First written 2026-12-14 from the owner's source folder (see [docs/source-archiv
 
 | Pages saved | Of them never opened | Items counted | With a claim | Without any spec |
 | ---: | ---: | ---: | ---: | ---: |
-| 3436 | 24 | 4037 | 2971 | **1066** |
+| 3436 | 24 | 4037 | 2979 | **1058** |
 
 Pages saved are the files of the source folder (14 folders); items are the names and page titles to specify. The two differ by the pages never opened, by the register names with no file (1, see below) and by the INI keys of the Tweaks register (624), which are names without a page.
 
@@ -115,19 +116,21 @@ Spec files and claims per system folder of `specs/`, counted by the rule above. 
 
 | System | Spec files before | Spec files now | Claims before | Claims now | documented | observed | analysed | hypothesis | refuted | Lists |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| Actor values (actors) | 0 | 1 | 0 | 44 | 40 | 0 | 0 | 4 | 0 | [specs](simulation-specs.md) |
+| Actor values, tasks, factions, noticing (actors) | 0 | 4 | 0 | 129 | 109 | 0 | 0 | 20 | 0 | [specs](simulation-specs.md) |
 | Hit damage (combat) | 0 | 1 | 0 | 46 | 37 | 0 | 0 | 9 | 0 | [specs](simulation-specs.md) |
 | Quests (quests) | 0 | 1 | 0 | 28 | 26 | 0 | 0 | 2 | 0 | [specs](simulation-specs.md) |
 | Conditions and dialogue (dialogue) | 0 | 1 | 0 | 35 | 28 | 0 | 0 | 7 | 0 | [specs](simulation-specs.md) |
-| Leveled lists and zones (inventory) | 0 | 1 | 0 | 23 | 15 | 0 | 0 | 8 | 0 | [specs](simulation-specs.md) |
-| Time, cell reset, ownership (world) | 0 | 1 | 0 | 31 | 27 | 0 | 0 | 4 | 0 | [specs](simulation-specs.md) |
-| Plugin container and records (esm, records) | 8 | 10 | 103 | 126 | 92 | 15 | 0 | 19 | 0 | [specs](plugin-container-and-records.md) |
+| Leveled lists, zones and stacks (inventory) | 0 | 2 | 0 | 32 | 21 | 0 | 0 | 11 | 0 | [specs](simulation-specs.md) |
+| Time, cell reset, ownership, ground for paths (world) | 0 | 2 | 0 | 63 | 51 | 0 | 0 | 12 | 0 | [specs](simulation-specs.md) |
+| Plugin container and records (esm, records) | 8 | 12 | 103 | 167 | 120 | 16 | 0 | 31 | 0 | [specs](plugin-container-and-records.md) |
 | Compressed data (inflate) | 1 | 1 | 8 | 8 | 5 | 2 | 0 | 1 | 0 | [specs](plugin-container-and-records.md) |
 | Archives (bsa) | 1 | 1 | 23 | 28 | 24 | 4 | 0 | 0 | 0 | [specs](archives.md) |
 | Textures (dds) | 1 | 1 | 9 | 13 | 9 | 2 | 0 | 2 | 0 | [specs](textures.md) |
+| Skins and animations (nif) | 0 | 1 | 0 | 37 | 26 | 0 | 0 | 11 | 0 | - |
 | LOD settings (lod) | 1 | 1 | 3 | 4 | 3 | 1 | 0 | 0 | 0 | [specs](lod-settings.md) |
 | Script language (script/language-*) | 3 | 3 | 65 | 65 | 64 | 1 | 0 | 0 | 0 | [specs](script-language-specs.md) |
 | Script bytecode (script/bytecode) | 1 | 1 | 12 | 12 | 0 | 0 | 0 | 12 | 0 | - |
+| Rows of script functions (script/function-*) | 0 | 1 | 0 | 7 | 0 | 0 | 0 | 7 | 0 | - |
 | Registers (script/register-*) | 8 | 8 | 248 | 248 | 248 | 0 | 0 | 0 | 0 | - |
 | xNVSE (script/xnvse-*) | 33 | 33 | 1033 | 1033 | 1033 | 0 | 0 | 0 | 0 | [list](xnvse.md) |
 | JIP LN NVSE (script/jip-*) | 41 | 41 | 761 | 761 | 761 | 0 | 0 | 0 | 0 | [list](jip-ln.md) |
@@ -137,16 +140,16 @@ Spec files and claims per system folder of `specs/`, counted by the rule above. 
 | Mod Configuration Menu (mcm) | 4 | 4 | 126 | 126 | 124 | 0 | 0 | 2 | 0 | [list](mcm.md) |
 | lStewieAl's Tweaks (tweaks) | 27 | 27 | 958 | 958 | 958 | 0 | 0 | 0 | 0 | [list](tweaks.md) |
 | Faults of the original program (original-faults) | 11 | 11 | 273 | 273 | 272 | 0 | 0 | 1 | 0 | [list](engine-fixes.md) |
-| **Total** | 163 | 171 | 4106 | 4346 | 4250 | 25 | 0 | 71 | 0 | |
+| **Total** | 163 | 180 | 4106 | 4557 | 4403 | 26 | 0 | 128 | 0 | |
 
 ## Observation requests
 
-The 65 files of [specs/observations/](../observations/README.md), by status. Nine are `done` (all nine were run on 2026-12-14 against the data files of the owner's roots); 56 are `open`, not run yet; none is refuted. Each is cited by the claims of its spec file.
+The 96 files of [specs/observations/](../observations/README.md), by status. Nine are `done` (all nine were run on 2026-12-14 against the data files of the owner's roots); 87 are `open`, not run yet; none is refuted. Each is cited by the claims of its spec file.
 
 | Status | Files |
 | --- | ---: |
 | done | 9 |
-| open | 56 |
+| open | 87 |
 | refuted | 0 |
 
 ### Done
@@ -165,7 +168,7 @@ The 65 files of [specs/observations/](../observations/README.md), by status. Nin
 
 ### Open: questions left for the running game
 
-The requests of 24 December stand in the lists of their groups: [the first systems of the simulation](simulation-specs.md#observation-files) (22), [records and form ids](plugin-container-and-records.md#observation-files) (10), [archives](archives.md#observation-files) (3), [LOD settings](lod-settings.md#observation-files) (2) and [the script language](script-language-specs.md#observation-files) (3). The other 16 are these.
+The requests of 24 and 25 December stand in the lists of their groups: [the first systems of the simulation](simulation-specs.md#observation-files) (37), [records and form ids](plugin-container-and-records.md#observation-files) (15), [archives](archives.md#observation-files) (3), [LOD settings](lod-settings.md#observation-files) (2) and [the script language](script-language-specs.md#observation-files) (3). The other 27 are these.
 
 | Observation | Spec file | Question |
 | --- | --- | --- |
@@ -179,6 +182,17 @@ The requests of 24 December stand in the lists of their groups: [the first syste
 | [knvse-override-precedence](../observations/knvse-override-precedence.md) | [knvse/animation-folders](../knvse/animation-folders.md) | When a form folder, a plugin-wide folder, a JSON entry for the form, a global JSON entry and a script override all give a file for the same anim group of the same weapon, in what order are they preferred? |
 | [mcm-command-opcodes](../observations/mcm-command-opcodes.md) | [mcm/commands](../mcm/commands.md) | Which of the opcodes ... (quoted in full in the file) |
 | [mcm-ini-number-format](../observations/mcm-ini-number-format.md) | [mcm/ini-storage](../mcm/ini-storage.md) | In what text form does the original plugin store a number, and what does a read return for a missing file, a missing key, and a key that holds text? |
+| [nif-angle-order](../observations/nif-angle-order.md) | [nif/skins-and-animations](../nif/skins-and-animations.md) | In which order does the game apply the three angles of kind 4, and which way do the four numbers of a turn go? |
+| [nif-key-curve-ends](../observations/nif-key-curve-ends.md) | [nif/skins-and-animations](../nif/skins-and-animations.md) | How does the game correct the tangents of keys of kind 3 for uneven times, and what are they at the first and the last key? |
+| [nif-key-tangents](../observations/nif-key-tangents.md) | [nif/skins-and-animations](../nif/skins-and-animations.md) | Is the first stored tangent of a key of kind 2 the one of the piece after the key, and is it a change over the whole piece? |
+| [nif-skin-partition-numbers](../observations/nif-skin-partition-numbers.md) | [nif/skins-and-animations](../nif/skins-and-animations.md) | Do the corners of a partition count its own vertices, and does the list of body parts have one entry for each partition, in the same order? |
+| [nif-skin-vertex-place](../observations/nif-skin-vertex-place.md) | [nif/skins-and-animations](../nif/skins-and-animations.md) | Does a skinned vertex go through the transform of each of its bones and then through the place of that bone, with the results added by weight? |
+| [nif-spline-degree](../observations/nif-spline-degree.md) | [nif/skins-and-animations](../nif/skins-and-animations.md) | Is the degree of the B-splines in animation files 3? |
+| [nif-track-without-value](../observations/nif-track-without-value.md) | [nif/skins-and-animations](../nif/skins-and-animations.md) | Where does a node go before the first key, after the last key, and when its track has neither keys nor a value for the move? |
+| [nif-turn-between-keys](../observations/nif-turn-between-keys.md) | [nif/skins-and-animations](../nif/skins-and-animations.md) | Does a turn between two keys go the shorter way at an even speed, for kinds 1 and 2 alike, and does kind 3 run on the curve of that kind (spec C30)? |
+| [script-arithmetic-edges](../observations/script-arithmetic-edges.md) | [script/language-expressions-and-calls](../script/language-expressions-and-calls.md) | What does a script of the original store for calculations whose result no page states: with a zero, with a fraction where a whole number is expected, below zero, and with a form? |
+| [script-block-codes](../observations/script-block-codes.md) | [script/language-script-types-and-blocks](../script/language-script-types-and-blocks.md) | Which 16-bit code does the `Begin` statement of each block type carry in the compiled scripts of the game, and is it 0 for GameMode? |
+| [script-order-in-a-frame](../observations/script-order-in-a-frame.md) | [script/language-script-types-and-blocks](../script/language-script-types-and-blocks.md) | In which order do the scripts of several references run within one frame, and does a run that ends early, by a `return` or by a statement that fails, end the block, the script for this frame, or the script for good? |
 | [tweaks-command-opcode-and-version-checks](../observations/tweaks-command-opcode-and-version-checks.md) | [tweaks/identity-and-settings-model](../tweaks/identity-and-settings-model.md) | Which opcode in ... (quoted in full in the file) |
 | [tweaks-fresh-settings-file](../observations/tweaks-fresh-settings-file.md) | [tweaks/identity-and-settings-model](../tweaks/identity-and-settings-model.md) | When the original plugin starts with no settings file, which sections and keys does it write, with which values, and in which order? |
 | [tweaks-local-map-cell-colours](../observations/tweaks-local-map-cell-colours.md) | [tweaks/settings-hud-1](../tweaks/settings-hud-1.md) | With bLocalMapRespawnedCellIndicator on, does the local map colour the cells white that the player has visited, or those the player has not? |
@@ -225,22 +239,24 @@ Taken from the files and from `git log` (commit `86f6d4f`, "tag the claims the o
 | C15 | [records/layouts.md](../records/layouts.md) | none (new claim) | observed | [script-variables-and-layout-sets](../observations/script-variables-and-layout-sets.md) |
 | C19 | [script/language-variables-and-values.md](../script/language-variables-and-values.md) | none (new claim) | observed | [script-variables-and-layout-sets](../observations/script-variables-and-layout-sets.md) |
 
-8 raised and 17 added make the 25 observed claims now in the specs (25).
+8 raised and 17 added made the 25 observed claims of that day. One came later, in [records/cell-world-land.md](../records/cell-world-land.md), so there are 26 now.
 
 ## Still hypothesis
 
-Claims tagged hypothesis, per group (31 at the refresh of 2026-12-15, 71 now). The ids are the claim ids of the file.
+Claims tagged hypothesis, per group (31 at the refresh of 2026-12-15, 71 at that of 2026-12-24, 128 now). The ids are the claim ids of the file.
 
 | Group | Hypothesis | Spec file: claim ids |
 | --- | ---: | --- |
-| First systems of the simulation | 34 | [actors/actor-values.md](../actors/actor-values.md): C17, C21, C34, C38; [combat/hit-damage.md](../combat/hit-damage.md): C9, C12, C21, C26, C28, C34, C36, C42, C46; [quests/stages-and-objectives.md](../quests/stages-and-objectives.md): C19, C24; [dialogue/conditions-and-topics.md](../dialogue/conditions-and-topics.md): C4, C11, C12, C21, C24, C27, C28; [inventory/leveled-lists.md](../inventory/leveled-lists.md): C8, C10, C11, C12, C13, C14, C18, C20; [world/time-and-cell-reset.md](../world/time-and-cell-reset.md): C16, C20, C25, C28 |
-| Plugin container and records | 19 | [esm/container.md](../esm/container.md): C2, C3; [records/layouts.md](../records/layouts.md): C1, C2, C3, C4, C5, C6, C7, C8, C9, C10, C11, C12; [records/placed-reference.md](../records/placed-reference.md): C5, C9, C10, C11, C12 |
+| First systems of the simulation | 61 | [actors/actor-values.md](../actors/actor-values.md): C17, C21, C34, C38; [actors/factions.md](../actors/factions.md): C9, C10, C13, C15, C29; [actors/noticing.md](../actors/noticing.md): C6, C17, C18, C24; [actors/tasks-of-a-person.md](../actors/tasks-of-a-person.md): C3, C4, C5, C9, C21, C22, C30; [combat/hit-damage.md](../combat/hit-damage.md): C9, C12, C21, C26, C28, C34, C36, C42, C46; [dialogue/conditions-and-topics.md](../dialogue/conditions-and-topics.md): C4, C11, C12, C21, C24, C27, C28; [inventory/leveled-lists.md](../inventory/leveled-lists.md): C8, C10, C11, C12, C13, C14, C18, C20; [inventory/stacks.md](../inventory/stacks.md): C3, C6, C7; [quests/stages-and-objectives.md](../quests/stages-and-objectives.md): C19, C24; [world/ground-for-paths.md](../world/ground-for-paths.md): C4, C5, C15, C19, C26, C28; [world/time-and-cell-reset.md](../world/time-and-cell-reset.md): C16, C20, C25, C28, C32, C33 |
+| Plugin container and records | 31 | [esm/container.md](../esm/container.md): C2, C3; [records/cell-world-land.md](../records/cell-world-land.md): C3, C6, C21, C26, C27; [records/layouts.md](../records/layouts.md): C1, C2, C3, C4, C5, C6, C7, C8, C9, C10, C11, C12, C20; [records/placed-reference.md](../records/placed-reference.md): C5, C12, C9, C10, C11; [records/sound.md](../records/sound.md): C2, C4, C5, C7, C8, C9 |
 | Textures | 2 | [dds/texture-formats.md](../dds/texture-formats.md): C12, C13 |
+| Skins and animations | 11 | [nif/skins-and-animations.md](../nif/skins-and-animations.md): C6, C9, C12, C21, C25, C27, C29, C30, C31, C32, C37 |
 | Compressed data (inflate) | 1 | [inflate/zlib-streams.md](../inflate/zlib-streams.md): C8 |
 | Mod Configuration Menu | 2 | [mcm/commands.md](../mcm/commands.md): C19, C20 |
 | Faults of the original program | 1 | [original-faults/actorcause-save-growth.md](../original-faults/actorcause-save-growth.md): C15 |
 | Script bytecode | 12 | [script/bytecode.md](../script/bytecode.md): C1, C2, C3, C4, C5, C6, C7, C8, C9, C10, C11, C12 |
-| **Total** | 71 | |
+| Rows of script functions | 7 | [script/function-rows.md](../script/function-rows.md): C1, C2, C3, C4, C5, C6, C7 |
+| **Total** | 128 | |
 
 Groups with none: archives, LOD settings, script language, xNVSE, JIP LN NVSE, JohnnyGuitar NVSE, ShowOff xNVSE, kNVSE, Tweaks.
 
@@ -255,13 +271,13 @@ Two statements that a spec file keeps side by side and does not settle, by file 
 | Script language | [script/language-expressions-and-calls.md](../script/language-expressions-and-calls.md) Q1 ("One page says an int is usually ..."); [script/language-script-types-and-blocks.md](../script/language-script-types-and-blocks.md) Q2 ("One page says an object script runs ..."); [script/language-variables-and-values.md](../script/language-variables-and-values.md) Q2 ("The page on ref variables compares references ...") |
 | xNVSE | [script/xnvse-events-1.md](../script/xnvse-events-1.md) C40 (inside the claim) |
 | Tweaks | [tweaks/settings-hud-1.md](../tweaks/settings-hud-1.md) C43 (inside the claim, as [the rebuild file](../rebuilds/tweaks.md) says) |
-| First systems of the simulation | Pairs of claims, named in [their list](simulation-specs.md#open-contradictions): the lowest value of Charisma, the load that is too much, the condition of a weapon, the numbers of the parts of the body, the last stage of a quest (two), and the start of the three days of a cell |
+| First systems of the simulation | Pairs of claims, named in [their list](simulation-specs.md#open-contradictions): the lowest value of Charisma, the load that is too much, the condition of a weapon, the numbers of the parts of the body, the last stage of a quest (two), the start of the three days of a cell, and a mark of a task |
 
 Settled by documentation on 2026-12-24: [esm/form-ids.md](../esm/form-ids.md) Q2 by claim C19, [script/xnvse-scripts-and-variables.md](../script/xnvse-scripts-and-variables.md) C32 and [tweaks/settings-combat-2.md](../tweaks/settings-combat-2.md) C27.
 
 Settled by observation and no longer open: [records/cell-world-land-oblivion.md](../records/cell-world-land-oblivion.md) Q1 ("The land page calls the form ids ..."), by claim C19 and [plugin-form-id-byte-order](../observations/plugin-form-id-byte-order.md).
 
-Open questions in all spec files: 621 bullets. Per group: first systems of the simulation 59, plugin container and records and compressed data 36, archives 9, textures 4, LOD settings 3, script language 21.
+Open questions in all spec files: 686 bullets. Per group: first systems of the simulation 98, plugin container and records and compressed data 46, archives 9, textures 4, skins and animations 9, LOD settings 3, script language 22, rows of script functions 6.
 
 ## The register recount
 
@@ -338,14 +354,19 @@ Pages that the specs of the first systems ask for. All of them are linked from s
 | 9 | Derived Skill Settings and the pages of the single settings | https://geckwiki.com/index.php?title=Derived_Skill_Settings | The formulas in [actors/actor-values](../actors/actor-values.md) |
 | 10 | Actor Value Codes | https://geckwiki.com/index.php?title=Actor_Value_Codes | The numbers of the actor values |
 | 11 | Perk Entry Point | https://geckwiki.com/index.php?title=Perk_Entry_Point | The order of two perks at one entry point |
-| 12 | AI Package, Package and the pages of the kinds of package | https://geckwiki.com/index.php?title=AI_Package | Which package an actor follows; without it no spec of the schedule can be written |
+| 12 | AI Package, Package and the pages of the kinds of package | https://geckwiki.com/index.php?title=AI_Package | Which package an actor follows: the hypotheses of [actors/tasks-of-a-person](../actors/tasks-of-a-person.md) |
+| 13 | Category:NavMesh and Finalize Cell NavMeshes | https://geckwiki.com/index.php?title=Category:NavMesh | What the parts of a mesh count, in [world/ground-for-paths](../world/ground-for-paths.md) |
+| 14 | AI Data Tab, GetShouldAttack and GetFactionRelation | https://geckwiki.com/index.php?title=AI_Data_Tab | Who attacks whom, in [actors/factions](../actors/factions.md) |
+| 15 | Category:Detection, GetDetectionLevel and FDetectionViewCone | https://geckwiki.com/index.php?title=Category:Detection | What the detection value is made of, in [actors/noticing](../actors/noticing.md) |
+| 16 | Faction, Reputation and GetReputationThreshold | https://geckwiki.com/index.php?title=Reputation | The steps of fame and infamy, in [actors/factions](../actors/factions.md) |
 
-Pages that claims rest on and that are not saved in the older archive; the fuller folder was not opened. They were read from the live site on 2026-12-24 and not saved, so a claim that cites one can be checked only as long as the page stays as it is. They are wanted as saved copies; nothing was downloaded for this list.
+Pages that claims rest on and that are not saved in the older archive; the fuller folder was not opened. They were read from the live site on 2026-12-24 and 2026-12-25 and not saved, so a claim that cites one can be checked only as long as the page stays as it is. They are wanted as saved copies; nothing was downloaded for this list.
 
 | Wanted copy | Pages | Cited by |
 | --- | --- | --- |
-| fopdoc, records of New Vegas (20 pages under https://tes5edit.github.io/fopdoc/FalloutNV/Records/) | ACBS, AMEF, CELL, CLMT, COED, CONT, CTDA, DEHY, DIAL, ECZN, FACT, INFO, LVLC, LVLI, LVLN, MGEF, NPC_, PERK, QUST, REFR | The [first systems](simulation-specs.md#pages-cited) |
+| fopdoc, records of New Vegas (34 pages under https://tes5edit.github.io/fopdoc/FalloutNV/Records/) | ACBS, ACHR, AIDT, AMEF, CELL, CLMT, COED, CONT, CREA, CTDA, DEHY, DIAL, ECZN, FACT, IDLM, INFO, Item, LIGH, LVLC, LVLI, LVLN, MGEF, NAVI, NAVM, NPC_, PACK, PERK, QUST, RACE, REFR, REPU, SNAM (CREA, NPC_), WEAP, XNAM (FACT, RACE) | The [first systems](simulation-specs.md#pages-cited) |
 | fopdoc, the other pages (6) | [Conventions](https://tes5edit.github.io/fopdoc/Conventions.html), [DATA of ACHR and ACRE](https://tes5edit.github.io/fopdoc/Fallout3/Records/Subrecords/DATA%20(ACHR,%20ACRE).html), [REFR](https://tes5edit.github.io/fopdoc/Fallout3/Records/REFR.html), [WRLD](https://tes5edit.github.io/fopdoc/Fallout3/Records/WRLD.html), [Records](https://tes5edit.github.io/fopdoc/Fallout3/Records.html), [TES4](https://tes5edit.github.io/fopdoc/Fallout3/Records/TES4.html) | [Records and form ids](plugin-container-and-records.md#pages-cited) |
+| The manual of the publisher (PDF, pages 16 to 18) | [the manual](https://store.steampowered.com/manual/22380) | [actors/factions](../actors/factions.md) and [actors/noticing](../actors/noticing.md) |
 | Tome of xEdit (4 chapters) | [chapter 10, FAQ](https://tes5edit.github.io/docs/10-fo3edit-faq.html), [chapter 2, overview](https://tes5edit.github.io/docs/2-overview.html), [chapter 5, conflicts](https://tes5edit.github.io/docs/5-conflict-detection-and-resolution.html), [chapter 7, cleaning](https://tes5edit.github.io/docs/7-mod-cleaning-and-error-checking.html) | [Records and form ids](plugin-container-and-records.md#pages-cited); [records/record-winner.md](../records/record-winner.md) rests on them |
 
 Two pages of the GECK Wiki are saved, but cited without the number of their revision: String Formatting and ReadArrayFromFile (saved 2026-11-21, cited by [esm/form-ids.md](../esm/form-ids.md) and by files of the extenders). The saved copies name it: 37983 and 33803.
@@ -418,8 +439,8 @@ The remaining groups, by what the engine and the toolbox need first. Sources of 
 | # | Group | Size | Why here |
 | ---: | --- | --- | --- |
 | 1 | File formats and the plugin container | 14 pages saved, 13 cited by a claim now, 1 left (the GRUP page of UESP) | Kernel formats and resolution come before simulation (port-map section 3, ports 2, 3, 6 and 11; plan section 8.6 for the VFS and the archive order). The container spec exists; the UESP record and archive pages feed the record families, the DDS size limit and the archive precedence cases. |
-| 2 | Script language, base game functions and events | 84 language pages, 38 cited by a claim now, 4 base-game function pages saved (the category pages that would list the rest are not saved), 94 event pages | The script VM (port-map section 3, ports 4, 7 and 8; plan section 8.8 "Scripting") runs vanilla quests and dialogue and needs the language rules and the base function table before any extender row; the stopgap scoreboard rows "Script bytecode and catalogue", "Script compiler" and "Script VM" are all open. |
-| 3 | The other systems of the simulation: AI packages, detection, factions and reputation, barter, repair, hardcore needs | no count: their pages are function pages in the extender rows | The first six systems have a spec each ([list](simulation-specs.md)). For the package schedule no saved page says which package an actor follows, so it waits for page 12 of the wanted list; the others are described in parts by saved function pages. |
+| 2 | Script language, base game functions and events | 84 language pages, 46 cited by a claim now, 4 base-game function pages saved (the category pages that would list the rest are not saved), 94 event pages | The script VM (port-map section 3, ports 4, 7 and 8; plan section 8.8 "Scripting") runs vanilla quests and dialogue and needs the language rules and the base function table before any extender row; the stopgap scoreboard rows "Script bytecode and catalogue", "Script compiler" and "Script VM" are all open. |
+| 3 | The other systems of the simulation: barter, repair, hardcore needs, how somebody fights | no count: their pages are function pages in the extender rows | The first systems have a spec each ([list](simulation-specs.md)), and so have the tasks of people, the ground for paths, factions and noticing. No saved page says which task of his list a person takes, so page 12 of the wanted list is still wanted, and the request [actor-task-choice](../observations/actor-task-choice.md) asks the game. |
 | 4 | UI and menu XML | 247 function and tutorial pages across the extender rows (112 without a spec); no page of the menu XML format itself is saved | Port-map section 3, port 10 (`nvdata-menu`) needs a menu spec first, and the Mod Configuration Menu rebuild builds its pages from tiles and traits; the stopgap scoreboard row "Menu XML" is open. |
 | 5 | xNVSE, remaining names | 24 items without a claim of 656 | Its register has no name left; what remains is pages that are not functions (the NVSE language and tutorial pages, GitHub wiki pages). Finishing it closes the extender base that the other rows call (plan section 8.8, decision 17). |
 | 6 | Mod Configuration Menu, kNVSE and Tweaks, remaining names | 50 items without a claim | Small and nearly done; these three are the rebuilds the owner ships first (specs/rebuilds), and their last gaps are named in their to-do lists. |
@@ -431,7 +452,7 @@ The remaining groups, by what the engine and the toolbox need first. Sources of 
 ## To-do lists
 
 - [Base game script functions (GECK Wiki, no extender)](base-game-functions.md): 4
-- [Script language, tutorials and modding techniques (GECK Wiki)](script-language.md): 46
+- [Script language, tutorials and modding techniques (GECK Wiki)](script-language.md): 38
 - [Engine reference tables (GECK Wiki, differences from Fallout 3)](engine-reference.md): 3
 - [Events (GECK Wiki, no plugin family of their own)](events.md): 56
 - [xNVSE](xnvse.md): 24
