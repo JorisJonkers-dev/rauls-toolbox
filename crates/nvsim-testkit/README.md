@@ -7,6 +7,7 @@ Role: `testkit`. Only tests depend on it. The unit tests of `nvsim-world`, `nvsi
 | Item | Is |
 | --- | --- |
 | `Plugins` | Generated plugins in a load order, with their record table: what a game starts from |
+| `CellSpec`, `worldspace`, `inner_cells`, `cell`, `land_texture` | A cell with what is in it, in the groups in which a plugin has them, and the records of a cell and of what covers its ground. `Plugins::from_files` takes the plugin that holds them. |
 | `placed`, `object` | The record of a reference that a plugin puts at a place, and that of an object which references stand for |
 | `Replay` | A game from a seed: its plugins, and the commands that players, mods and tools send to it. `start` starts it and `run` makes ticks and gives the hash after each. A game that was loaded from a save goes on with the same `run` |
 | `systems` | Two made-up systems that move every reference in every tick. On request one number is wrong in one tick, which a test that compares hashes has to see |
