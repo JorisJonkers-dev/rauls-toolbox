@@ -15,7 +15,8 @@ This crate holds everything that does not depend on the sandbox technology.
 | `Limits`, `Usage` | What a mod may cost in one call and in one tick, and what it did cost |
 | `LoadedMod`, `Note` | How a mod fares, and what there is to say about it in the run log |
 | `ModRuntime`, `ModInstance`, `HostCalls` | The seam: the one trait a sandbox technology implements |
-| `EngineRows` | What stands behind the rows of the engine when a mod calls one |
+| `EngineRows`, `Caller` | What stands behind the rows of the engine when a mod calls one, and which mod that is |
+| `data_rows`, `read_data`, `change_data` | The rows through which a mod reads and changes what it keeps, and what stands behind them |
 | `News`, `Delivery` | What a tick brought, and what of it one mod is told |
 | `CodeModHost` | Loads mods through a runtime and calls them inside their grants and their limits |
 
@@ -31,11 +32,16 @@ version = "1.0.0"
 license = "GPL-3.0-or-later"
 runtime = "component"                      # or "luau"
 program = "made_up.wasm"                   # a file next to this one
-permissions = ["world.read", "log.write"]  # <capability>.<read|write|show|run>
+permissions = [                            # <capability>.<read|write|show|run>
+    "world.read",
+    "log.write",
+    "mod_data.read",
+    "mod_data.write",
+]
 hooks = []
 
 [requires]                                 # the interface the program was built for
-"nvengine:mod" = "0.2"
+"nvengine:mod" = "0.3"
 
 [depends]                                  # other mods; 1.2 means 1.2 or newer, below 2.0
 made-up-library = "1.2"
@@ -53,6 +59,13 @@ summary = "Twice a number."
 returns = "int"
 params = [{ name = "number", type = "int" }]
 
+[data]                                     # what lasts; the mod remembers nothing else
+schema = 1                                 # one more with every change below
+
+[data.values]
+visits = { kind = "int" }                  # or "float" or "text": one value for the game
+mood = { kind = "text", each = "form" }    # one for each form that the mod gives one
+
 [budget]                                   # less than the host gives, never more
 steps = 100000
 ```
@@ -60,6 +73,7 @@ steps = 100000
 - The capabilities are the words that the rows of the function table name in `needs`. There is no
   permission for files, and none for the network or the clock of the computer.
 - An event, a projection and a hook need a permission too. It has to be in `permissions`.
+- `[data]` needs the permission `mod_data.write`, and a permission for `mod_data` needs `[data]`.
 - A manifest of the format before this one is refused, with what its author has to change.
 
 ## Around a tick
@@ -72,6 +86,32 @@ steps = 100000
 
 After a load `go_on_from` takes the numbers of the last commands from the save, so that no command of
 a mod is taken for one from before.
+
+## Data that lasts
+
+What a mod declares in `[data]` is kept in the simulation ([`nvsim-moddata`](../../../crates/nvsim-moddata/README.md)), so it is in the save. The mod reaches it with `call`, through the rows of [src/data/rows.toml](src/data/rows.toml): `ModDataInt("visits")` reads, `SetModDataInt("visits", 3)` changes it with the next tick, and a last argument names a form. A value that is not there yet reads as 0 or as an empty text, and `HasModData` tells the difference.
+
+Whoever starts the host does three things:
+
+1. It puts `data_rows()` among the rows of the `Offer`.
+2. Its `EngineRows` asks `read_data` and `change_data` first. The host names the mod that calls, and no row takes a mod as an argument.
+3. After `CodeModHost::start` and after every `go_on_from`, before the first tick, it calls `open_data` with what the game keeps and queues the commands that it gives. Commands of the last tick can wait in a save, and `ModData::after` says what the game keeps with them. A mod whose data is as it wants it sends nothing, so a game that was loaded goes on like one that was not.
+
+What `open_data` does depends on the data that is there:
+
+| The data in the game | The mod |
+| --- | --- |
+| None | Starts with none |
+| Has the schema of the mod | Goes on with it |
+| Has an older schema, one behind or more | `migrate` makes the new data from a copy, once. When it fails, or gives what cannot be kept, the mod is disabled and the data stays as it is |
+| Has a newer schema, or other names under the same version | Is disabled |
+| Is of a mod with the same id from somewhere else (`ModFiles::came_from`) | Is among the questions of `open_data`, which name both. A second call with its id says yes, and then the rows above count |
+
+A mod whose data nobody opened is disabled in the first tick. The data that it does not get waits as it is for the mod that it fits.
+
+What a mod left behind goes away for good only when the player asks for it. `CodeModHost::clean_up` gives a text that says how much there is and how many forms of this game it is about, and the command to send when the player agrees. It refuses for a mod that uses its data. A player who wants a mod that is among the questions of `open_data`, but not with the data of the other one, removes that data first: the mod starts with none when `open_data` is called again. Without a yes and without a clean-up nothing is lost, and the mod does not run.
+
+`migrate` gets every value with its name and a number that says which values are about the same form, also when that form is not there now. What it does not give is gone. It has limits of its own (`Limits::migrate`), can send nothing, does not see its data through the rows before it is done, and calls no function of another mod: that one may not have its data yet.
 
 ## Promises of the host
 
@@ -93,7 +133,11 @@ a mod is taken for one from before.
 - A call that fails or goes over a limit loses its commands. The memory of the mod is cleared and the mod goes on; its next delivery says that something is missing. The cost that a runtime reports is checked again by the host.
 - A call only starts when all the steps and calls to the host that it may use are left for the tick. Otherwise the mod is not called again before the next one. A command over the limit of the tick gets the answer that it was dropped. Both are no failure, and neither is a line over the limit of the log.
 - A mod that fails too often within a short time is disabled for the session, and so are those that need it. A function that fails when another mod calls it does not count, so no mod can have another one disabled.
-- A mod remembers nothing from one tick to the next, on every machine.
+- A mod remembers nothing from one tick to the next, on every machine, but what it keeps as its data.
+- A mod reads and changes its own data and no other, also when another mod calls its function. A call that failed changed nothing of it, and the mod goes on from what is kept.
+- A mod brings its data to a new schema once, on a copy, before the first tick. When it fails the game has the old data.
+- Another mod with the same id gets the data only after somebody agreed.
+- A mod whose data does not fit it is disabled with the reason, and the data stays as it is. `Limits::data` holds how much a mod can keep.
 - The same calls give the same commands, answers and costs. The host asks for no clock and depends on no order of a hash map, no address and no thread.
 - A text of a mod is cut and cleaned before anybody sees it.
 
@@ -101,7 +145,7 @@ a mod is taken for one from before.
 
 ## Not here
 
-- The data of a mod that lasts, and `migrate`. Without it a mod cannot remember from one tick to the next what a ticket was for. They come with the mod data store of the simulation, as one more function of `HostCalls` and one of `ModInstance`.
+- The settings of a mod that only shows something. They are kept for each player outside the game.
 - Menus of mods, and which mods count in a session.
 - Where the grants of the player are kept, and the question to the player: whoever starts the host brings the grants and keeps the renewed ones.
 

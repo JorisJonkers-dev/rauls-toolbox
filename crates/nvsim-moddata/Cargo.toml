@@ -1,0 +1,30 @@
+[package]
+name = "nvsim-moddata"
+description = "What code mods keep in the simulation: declared values for each mod, changed by commands only, with limits and a part of the save for each mod"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+build = "build.rs"
+
+[package.metadata.raul]
+role = "domain"
+
+[dependencies]
+nvbase-digest = { path = "../nvbase-digest" }
+nvdata-resolve = { path = "../nvdata-resolve" }
+nvsim-core = { path = "../nvsim-core" }
+nvsim-save = { path = "../nvsim-save" }
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[build-dependencies]
+nvbase-discover = { path = "../nvbase-discover" }
+
+[dev-dependencies]
+nvdata-testkit = { path = "../nvdata-testkit" }
+nvsim-testkit = { path = "../nvsim-testkit" }
+
+[lints]
+workspace = true

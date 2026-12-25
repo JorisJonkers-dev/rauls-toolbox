@@ -10,10 +10,11 @@ use nvsim_script::{CallError, Value};
 
 use crate::border::{check_args, cross, cross_all, cross_as, empty};
 use crate::budget::{Budget, Cost, Limits, Usage};
-use crate::call::{Call, EngineRows, Frame, Owner, Row, checked};
+use crate::call::{Call, EngineRows, Frame, May, Owner, Row, checked};
 use crate::loaded::{Disabled, LoadedMod};
 use crate::news::{News, Ticket};
 use crate::note::{Note, Notes, What};
+use crate::open::DataState;
 use crate::runtime::{FunctionId, HookId, HostCalls, ModInstance, Ran, Trap};
 
 /// What a hook made of a value.
@@ -40,7 +41,8 @@ pub struct Turn<C> {
 ///
 /// Around a tick it is used like this: [`CodeModHost::begin`] before the simulation makes the tick,
 /// [`CodeModHost::run_hook`] and [`CodeModHost::call_function`] while it does, and
-/// [`CodeModHost::deliver`] after it.
+/// [`CodeModHost::deliver`] after it. A mod that keeps data gets it with
+/// [`CodeModHost::open_data`] before the first tick.
 pub struct CodeModHost<C> {
     /// In the order in which they run.
     pub(crate) mods: Vec<LoadedMod>,
@@ -121,8 +123,17 @@ impl<C> CodeModHost<C> {
     pub fn begin(&mut self, tick: Tick) {
         self.now = tick;
         self.notes.begin(tick);
-        for loaded in &mut self.mods {
-            loaded.begin(tick, &self.limits);
+        for at in 0..self.mods.len() {
+            if self.mods[at].waits_for_data() {
+                let why = match self.mods[at].data {
+                    DataState::Asks => {
+                        "it is of another mod with this id, and nobody agreed that this one gets it"
+                    }
+                    _ => "nobody opened it before the first tick",
+                };
+                self.disable(at, Disabled::Data(why.to_owned()));
+            }
+            self.mods[at].begin(tick, &self.limits);
         }
     }
 
@@ -152,7 +163,7 @@ impl<C> CodeModHost<C> {
                 continue;
             };
             let ty = value.ty();
-            let changed = self.enter(engine, at, false, &call, budget, |instance, host| {
+            let changed = self.enter(engine, at, May::Read, &call, budget, |instance, host| {
                 let ran = instance.on_hook(hook, &value, host, budget);
                 ran.and_then(|value| cross_as(ty, value).map_err(Trap::BadValue))
             });
@@ -201,7 +212,7 @@ impl<C> CodeModHost<C> {
             self.notes.push_some(id, || What::NotRunning(name.clone()));
             return Ok(empty(ty));
         };
-        let value = self.enter(engine, at, true, name, budget, |instance, host| {
+        let value = self.enter(engine, at, May::Write, name, budget, |instance, host| {
             let ran = instance.call_function(function, &args, host, budget);
             ran.and_then(|value| cross_as(ty, value).map_err(Trap::BadValue))
         });
@@ -215,11 +226,16 @@ impl<C> CodeModHost<C> {
     pub fn deliver(&mut self, engine: &mut dyn EngineRows<C>, news: &News<'_>) -> Turn<C> {
         let most = self.limits.delivery;
         for at in 0..self.mods.len() {
+            let opening = self.mods[at].data;
+            self.data_opened(at, news.answers);
             let loaded = &mut self.mods[at];
             if loaded.instance.is_none() {
                 continue;
             }
             loaded.mail.put(&loaded.source(), news, most);
+            if let DataState::Sent(seq) = opening {
+                loaded.mail.forget_answer(Ticket(seq));
+            }
             if !loaded.mail.has_some() {
                 continue;
             }
@@ -231,7 +247,7 @@ impl<C> CodeModHost<C> {
                 continue;
             };
             let call = "the events";
-            self.enter(engine, at, true, call, budget, |instance, host| {
+            self.enter(engine, at, May::Write, call, budget, |instance, host| {
                 instance.on_events(&delivery, host, budget)
             });
         }
@@ -255,11 +271,11 @@ impl<C> CodeModHost<C> {
 
     /// Runs one call into a mod with this budget. What it sent goes into the outbox, and a call that
     /// failed gives `None`.
-    fn enter<T>(
+    pub(crate) fn enter<T>(
         &mut self,
         engine: &mut dyn EngineRows<C>,
         at: usize,
-        may_write: bool,
+        may: May,
         call: &str,
         budget: Budget,
         run: impl FnOnce(&mut dyn ModInstance, &mut dyn HostCalls) -> Ran<T>,
@@ -272,7 +288,7 @@ impl<C> CodeModHost<C> {
             notes: &mut self.notes,
             nesting: self.limits.nesting,
             budget,
-            may_write,
+            may,
             frames: vec![Frame { at, steps: 0 }],
             done: 0,
             calls: 0,
@@ -348,7 +364,8 @@ impl<C> CodeModHost<C> {
         }
     }
 
-    fn disable(&mut self, at: usize, why: Disabled) {
+    /// Disables a mod, and those that need it.
+    pub(crate) fn disable(&mut self, at: usize, why: Disabled) {
         let mut disabled = Vec::new();
         let mut next = Some((at, why));
         while let Some((at, why)) = next {

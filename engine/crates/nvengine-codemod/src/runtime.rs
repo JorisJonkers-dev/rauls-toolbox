@@ -84,6 +84,9 @@ pub enum Refused {
     NotRunning,
     /// Too many functions of mods stand inside each other.
     TooDeep,
+    /// The function belongs to another mod, and none of them can run here: they may not have their
+    /// data yet.
+    Alone,
     /// The function of the other mod failed.
     Failed,
     /// The mod went over its budget with this. The whole call has failed, whatever it still does,
@@ -101,6 +104,7 @@ impl fmt::Display for Refused {
             Self::Call(error) => error.fmt(f),
             Self::RunsAlready => f.write_str("the mod of this function is running already"),
             Self::NotRunning => f.write_str("the mod of this function does not run"),
+            Self::Alone => f.write_str("a function of another mod cannot run here"),
             Self::TooDeep => f.write_str("too many functions of mods call each other"),
             Self::Failed => f.write_str("the function of the other mod failed"),
             Self::Stopped(over) => over.fmt(f),
@@ -168,6 +172,18 @@ impl<T> Ran<T> {
     }
 }
 
+/// A value that a mod keeps, as `migrate` gets and gives it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct KeptValue {
+    /// The name under which it is kept.
+    pub name: String,
+    /// What it is about: nothing for the game, or a form. The number counts for one call, and the
+    /// same one stands for the same form.
+    pub about: Option<u32>,
+    /// The value.
+    pub value: Value,
+}
+
 /// One loaded mod.
 ///
 /// The runtime stops a call that goes over the budget and gives [`Trap::OverBudget`]. The host
@@ -203,6 +219,16 @@ pub trait ModInstance {
         host: &mut dyn HostCalls,
         budget: Budget,
     ) -> Ran<Value>;
+
+    /// Lets the mod make its data for the schema of its manifest from what it kept under the older
+    /// schema `from`.
+    fn migrate(
+        &mut self,
+        from: u32,
+        old: &[KeptValue],
+        host: &mut dyn HostCalls,
+        budget: Budget,
+    ) -> Ran<Vec<KeptValue>>;
 }
 
 /// A sandbox technology: it turns a mod's program into an instance.

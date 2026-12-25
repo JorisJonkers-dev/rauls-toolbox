@@ -4,6 +4,8 @@
 
 #[path = "host/calls.rs"]
 mod calls;
+#[path = "host/data.rs"]
+mod data;
 #[path = "host/failing.rs"]
 mod failing;
 #[path = "host/limits.rs"]
@@ -12,6 +14,8 @@ mod limits;
 mod loading;
 #[path = "host/made_up.rs"]
 mod made_up;
+#[path = "host/migrating.rs"]
+mod migrating;
 #[path = "host/nested.rs"]
 mod nested;
 #[path = "host/simulation.rs"]

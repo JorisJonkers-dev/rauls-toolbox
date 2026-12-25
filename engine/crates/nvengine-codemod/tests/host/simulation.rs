@@ -5,7 +5,7 @@
 
 use nvdata_resolve::FormId;
 use nvdata_script::Function;
-use nvengine_codemod::{CodeModHost, EngineRows, EventKind, Happened, News, RowKind};
+use nvengine_codemod::{Caller, CodeModHost, EngineRows, EventKind, Happened, News, RowKind};
 use nvsim_core::{
     Change, EventRecord, EventSeq, Forms, Grants, Projection, Refusal, Schedule, SimLoop, SimWorld,
     StoreKey, Stores, TickClock,
@@ -55,13 +55,18 @@ impl Projection for Counts {
 struct World<'a>(&'a SimWorld<SetCount, Counted>);
 
 impl EngineRows<SetCount> for World<'_> {
-    fn read(&mut self, _: &Function, args: &[Value]) -> Result<Value, CallError> {
+    fn read(&mut self, _: Caller<'_>, _: &Function, args: &[Value]) -> Result<Value, CallError> {
         let which = args[0].as_int().unwrap();
         let count = self.0.stores().get(COUNTS).get(form(which));
         Ok(int(count.copied().unwrap_or(0)))
     }
 
-    fn command(&mut self, _: &Function, args: &[Value]) -> Result<SetCount, CallError> {
+    fn command(
+        &mut self,
+        _: Caller<'_>,
+        _: &Function,
+        args: &[Value],
+    ) -> Result<SetCount, CallError> {
         set_count(args)
     }
 }

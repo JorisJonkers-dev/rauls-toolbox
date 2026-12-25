@@ -1,0 +1,86 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# The rows through which a mod reads and changes the data that it declares in its manifest. No row
+# takes a mod: the host knows which one asks. A form is the number of it in this session.
+
+origin = "nvengine"
+
+[[function]]
+name = "HasModData"
+returns = "int"
+source = "synthetic"
+summary = "1 when the mod keeps a value under the name, and 0 when there is none yet."
+needs = ["mod_data"]
+effect = "reads"
+built = true
+params = [{ name = "name", type = "text" }, { name = "form", type = "int", optional = true }]
+
+[[function]]
+name = "ModDataInt"
+returns = "int"
+source = "synthetic"
+summary = "The whole number under the name, or 0 when there is none yet."
+needs = ["mod_data"]
+effect = "reads"
+built = true
+params = [{ name = "name", type = "text" }, { name = "form", type = "int", optional = true }]
+
+[[function]]
+name = "ModDataFloat"
+returns = "float"
+source = "synthetic"
+summary = "The number under the name, or 0 when there is none yet."
+needs = ["mod_data"]
+effect = "reads"
+built = true
+params = [{ name = "name", type = "text" }, { name = "form", type = "int", optional = true }]
+
+[[function]]
+name = "ModDataText"
+returns = "text"
+source = "synthetic"
+summary = "The text under the name, or an empty one when there is none yet."
+needs = ["mod_data"]
+effect = "reads"
+built = true
+params = [{ name = "name", type = "text" }, { name = "form", type = "int", optional = true }]
+
+[[function]]
+name = "SetModDataInt"
+returns = "nothing"
+source = "synthetic"
+summary = "Keeps the whole number under the name, for the game or for the form."
+needs = ["mod_data"]
+effect = "writes"
+built = true
+params = [{ name = "name", type = "text" }, { name = "value", type = "int" }, { name = "form", type = "int", optional = true }]
+
+[[function]]
+name = "SetModDataFloat"
+returns = "nothing"
+source = "synthetic"
+summary = "Keeps the number under the name, for the game or for the form."
+needs = ["mod_data"]
+effect = "writes"
+built = true
+params = [{ name = "name", type = "text" }, { name = "value", type = "float" }, { name = "form", type = "int", optional = true }]
+
+[[function]]
+name = "SetModDataText"
+returns = "nothing"
+source = "synthetic"
+summary = "Keeps the text under the name, for the game or for the form."
+needs = ["mod_data"]
+effect = "writes"
+built = true
+params = [{ name = "name", type = "text" }, { name = "value", type = "text" }, { name = "form", type = "int", optional = true }]
+
+[[function]]
+name = "RemoveModData"
+returns = "nothing"
+source = "synthetic"
+summary = "Keeps nothing under the name any more, for the game or for the form."
+needs = ["mod_data"]
+effect = "writes"
+built = true
+params = [{ name = "name", type = "text" }, { name = "form", type = "int", optional = true }]

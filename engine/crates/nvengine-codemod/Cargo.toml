@@ -16,11 +16,17 @@ nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
 nvdata-script = { path = "../../../crates/nvdata-script" }
 nvengine-modsdk = { path = "../nvengine-modsdk" }
 nvsim-core = { path = "../../../crates/nvsim-core" }
+nvsim-moddata = { path = "../../../crates/nvsim-moddata" }
 nvsim-script = { path = "../../../crates/nvsim-script" }
 # The version that the root workspace has.
 semver = "=1.0.28"
 serde.workspace = true
 toml.workspace = true
+
+[dev-dependencies]
+nvsim-game = { path = "../../../crates/nvsim-game" }
+nvsim-save = { path = "../../../crates/nvsim-save" }
+nvsim-testkit = { path = "../../../crates/nvsim-testkit" }
 
 [lints]
 workspace = true

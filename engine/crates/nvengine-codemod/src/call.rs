@@ -2,12 +2,14 @@
 
 //! One call into a mod, and what the mod may call while it runs.
 
-use nvdata_script::{Effect, Function};
+use nvdata_script::{Capability, Effect, Function};
 use nvsim_core::{ModId, Permission};
+use nvsim_moddata::Schema;
 use nvsim_script::{CallError, Value};
 
 use crate::border::{check_args, cross_all, cross_as};
 use crate::budget::{Budget, Cost, Over, Usage};
+use crate::data::NO_DATA;
 use crate::loaded::LoadedMod;
 use crate::news::Ticket;
 use crate::note::{Notes, What};
@@ -18,14 +20,22 @@ use crate::text::shown;
 /// What stands behind the rows of the engine when a mod calls one.
 ///
 /// It exists so that the host knows neither the state of the game nor its commands. `C` is the
-/// command of the game. The host has checked the arguments and the permissions of the row before.
+/// command of the game. The host has checked the arguments and the permissions of the row before,
+/// and `caller` is the mod whose program calls. What a mod sees of its own data depends on that and
+/// never on an argument: ask [`read_data`](crate::read_data) and
+/// [`change_data`](crate::change_data) first.
 pub trait EngineRows<C> {
     /// The value of a row that reads, as the game is now.
     ///
     /// # Errors
     ///
     /// Returns what the mod gets to know when there is no value.
-    fn read(&mut self, row: &Function, args: &[Value]) -> Result<Value, CallError>;
+    fn read(
+        &mut self,
+        caller: Caller<'_>,
+        row: &Function,
+        args: &[Value],
+    ) -> Result<Value, CallError>;
 
     /// The command for a row that writes. Nothing is changed yet: the simulation applies it at the
     /// start of the next tick, behind its gate. The command is lost when the call of the mod fails
@@ -34,7 +44,21 @@ pub trait EngineRows<C> {
     /// # Errors
     ///
     /// Returns what the mod gets to know when the arguments make no command.
-    fn command(&mut self, row: &Function, args: &[Value]) -> Result<C, CallError>;
+    fn command(
+        &mut self,
+        caller: Caller<'_>,
+        row: &Function,
+        args: &[Value],
+    ) -> Result<C, CallError>;
+}
+
+/// The mod whose program calls a row of the engine. The host says it, and the mod has no part in it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Caller<'a> {
+    /// Its id.
+    pub id: &'a ModId,
+    /// What it declares to keep.
+    pub data: Option<&'a Schema>,
 }
 
 /// Whose body a row of the function table has.
@@ -69,6 +93,17 @@ pub struct Frame {
     pub steps: u64,
 }
 
+/// How far one call of the host into a mod goes, whatever the permissions of the mod are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum May {
+    /// It may call every row.
+    Write,
+    /// It may call the rows that read.
+    Read,
+    /// It may call the rows of the engine that read. Functions of other mods cannot run now.
+    ReadAlone,
+}
+
 /// One call into a mod while it runs, with the calls from there into other mods.
 pub struct Call<'a, C> {
     pub mods: &'a mut [LoadedMod],
@@ -79,8 +114,8 @@ pub struct Call<'a, C> {
     pub nesting: usize,
     /// What the whole call may cost.
     pub budget: Budget,
-    /// Whether the mod may call a row that writes.
-    pub may_write: bool,
+    /// Which rows the mod may call.
+    pub may: May,
     /// The mod that was called, then the ones whose functions run inside each other.
     pub frames: Vec<Frame>,
     /// The steps of the functions of other mods that are done.
@@ -152,20 +187,30 @@ impl<C> Call<'_, C> {
             Effect::Writes if !permissions.is_empty() => true,
             Effect::Writes | Effect::Both | Effect::Unsorted => return Err(Refused::NotForMods),
         };
-        if writes && !self.may_write {
+        if writes && self.may != May::Write {
             return Err(Refused::OnlyReads);
         }
         self.needs(permissions)?;
         check_args(row, args).map_err(Refused::Call)?;
+        let at = self.running();
+        let loaded = &self.mods[at];
+        if row.needs.contains(&Capability::ModData) && !loaded.has_data() {
+            return Err(Refused::Call(CallError::Failed(NO_DATA.to_owned())));
+        }
+        let caller = Caller {
+            id: &loaded.manifest.id,
+            data: loaded.manifest.data.as_ref(),
+        };
         if writes {
-            let command = self.engine.command(row, args).map_err(Refused::Call)?;
-            let at = self.running();
+            let command = self.engine.command(caller, row, args);
+            let command = command.map_err(Refused::Call)?;
             let seq = self.mods[at].next_seq();
             self.commands.push((seq, command));
             self.check()?;
             return Ok(Reply::Ticket(Ticket(seq)));
         }
-        let value = self.engine.read(row, args).map_err(Refused::Call)?;
+        let value = self.engine.read(caller, row, args);
+        let value = value.map_err(Refused::Call)?;
         let value = cross_as(row.returns, value).map_err(Refused::BadValue)?;
         Ok(Reply::Value(value))
     }
@@ -189,6 +234,9 @@ impl<C> Call<'_, C> {
         if !caller.depends.contains_key(&self.mods[at].manifest().id) {
             return Err(Refused::NotForMods);
         }
+        if self.may == May::ReadAlone {
+            return Err(Refused::Alone);
+        }
         self.needs(&self.mods[at].knows)?;
         if self.frames.len() > self.nesting {
             return Err(Refused::TooDeep);
@@ -203,11 +251,11 @@ impl<C> Call<'_, C> {
             commands: 0,
             calls: self.budget.calls.saturating_sub(self.calls),
         };
-        let may_write = std::mem::replace(&mut self.may_write, false);
+        let may = std::mem::replace(&mut self.may, May::Read);
         self.frames.push(Frame { at, steps: 0 });
         let ran = instance.call_function(id, args, self, budget);
         self.frames.pop();
-        self.may_write = may_write;
+        self.may = may;
         self.done = self.done.saturating_add(ran.cost.steps);
         let loaded = &mut self.mods[at];
         loaded.instance = Some(instance);
