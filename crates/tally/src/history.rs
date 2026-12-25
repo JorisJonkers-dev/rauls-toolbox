@@ -159,6 +159,7 @@ pub(crate) mod tests {
             tool: "tally test".into(),
             date: None,
             results,
+            sources: Vec::new(),
             tooling: Vec::new(),
             tracks: vec![TrackRow {
                 id: "raul".into(),

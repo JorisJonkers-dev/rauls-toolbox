@@ -18,3 +18,8 @@ status = "implemented"
 id = "capability"
 title = "Every feature in the total has a capability its track lists, and every mapped prefix fits an id"
 status = "implemented"
+
+[[item]]
+id = "source"
+title = "A feature that says its code came from a project nobody listed is an error"
+status = "implemented"

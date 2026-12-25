@@ -107,7 +107,8 @@ what a small test repository gives; a test compares them.
                   "id": "play.launch.start",
                   "title": "Start the game",
                   "stage": "built",
-                  "needs_game": true
+                  "needs_game": true,
+                  "ported_from": "old-launcher"
                 },
                 {
                   "id": "play.launch.shortcut",
@@ -144,6 +145,36 @@ what a small test repository gives; a test compares them.
       "catalogues": [],
       "empty_catalogues": [],
       "capabilities": []
+    }
+  ],
+  "sources": [
+    {
+      "id": "old-launcher",
+      "name": "old-launcher",
+      "license": "MIT",
+      "counts": {
+        "total": 1,
+        "not_built": 0,
+        "built": 1,
+        "tested": 0,
+        "proven": 0,
+        "usable": 1,
+        "works_another_way": 0,
+        "needs_game": 1
+      }
+    },
+    {
+      "name": "Own work",
+      "counts": {
+        "total": 2,
+        "not_built": 2,
+        "built": 0,
+        "tested": 0,
+        "proven": 0,
+        "usable": 0,
+        "works_another_way": 1,
+        "needs_game": 0
+      }
     }
   ],
   "tooling": [
@@ -201,6 +232,8 @@ what a small test repository gives; a test compares them.
 | `catalogues[]`, `empty_catalogues[]` | Which catalogues give the counts, and which name the track without a feature in the total. `name` is optional |
 | `feature_sets[]` | `id` is unique together with `catalogue` |
 | `features[]` | `stage` is `not_built`, `built`, `tested` or `proven`. `later`, `works_another_way` and `needs_game` are there only when true. `reach` is there only for a feature that works in the old programs only, and is then `old programs` |
+| `sources[]` | Where the code of the features of the tracks came from: `id` and `name` are the id of the source in `ports/sources.toml`, `license` is its licence there, and `counts` follow the stages and the rule of totals of the tracks. The project's own work is the last row, with the name `Own work` and no `id` and `license`. A source without a feature in a total has no row; the others come with the most features first |
+| `features[].ported_from` | The source the code came from ([the catalogue format](FORMAT.md)); absent for the project's own work |
 | `tooling[]` | The catalogues of the project's own tools: `id`, `name`, `counts`, `feature_sets[]` |
 | `without_track[]` | Catalogues that are in no count of the document |
 | `broken[]` | Those of `without_track` that have a mistake. Left out when there is none |
@@ -240,6 +273,8 @@ Schema `tally-history.v1`: one entry per day, the oldest first. It holds counts,
 A later run of the same day replaces its entry. A day before the last one is refused. To draw a trend, divide the counts
 of every day by the total of today, so a feature that is added lowers the whole line evenly. A day without results has
 no proven features, because nobody knows them.
+
+`tally site` writes no plain page for the sources. The Vue site has one, made from `sources[]` and the features.
 
 ## What a page shows
 

@@ -32,6 +32,7 @@ reference = "libloot"            # optional: a source of sources.toml
 items_from = "ref/fns.tsv"       # optional: every row of this list is an item (key = local id)
 items_from_status = "missing"    # optional: the status of those rows that have no [[item]] of their own
 reach = "old programs"           # optional: where the items work: "this program" (default) or "old programs"
+ported_from = "loot-rs"          # optional: the source of ports/sources.toml that the code of the items came from
 notes = "..."                    # optional
 item_column = "Item"             # optional headings for `tally doc` tables (Feature, Status, Notes)
 status_column = "Status"
@@ -51,10 +52,23 @@ reach = "this program"           # optional: overrides the group's
 aliases = ["conditions.functions.old_name"]
 retired = "why"                  # optional
 origin = "ours"                  # optional: overrides the group's
+ported_from = "nvmod-rs"         # optional: overrides the group's
 ```
 
 Write `id`, `retired`, `aliases` and `items_from` on one line each, as plain double-quoted strings: build.rs reads
 those lines without a TOML parser, and `tally check` fails when the two readers disagree.
+
+## Where the code came from
+
+`ported_from = "<source id>"` says that the code of a feature came from another project: the id is one of
+`ports/sources.toml`, the file that lists every source with its licence, next to the folder that holds the catalogues
+(the one with `tracks.toml`). Set it on a group for all of its items, or on an item, which goes before its group. An item
+without it, in a group without it, is the project's own work. An item cannot take a group's source away, so a group with
+a `ported_from` holds only what came from there.
+
+`tally check` refuses an id that the file does not have, and a file that cannot be read, when something names a source.
+`tally report --tracks` and `tally site` stop for the same in a catalogue of a track
+([the progress site](SITE.md)). The key changes no count of the progress, no state and no typed id.
 
 ## States
 

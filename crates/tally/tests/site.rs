@@ -473,9 +473,13 @@ fn example() -> Repo {
         ),
     );
     r.write(
+        "ports/sources.toml",
+        "[sources.old-launcher]\nlicense = \"MIT\"\n",
+    );
+    r.write(
         "catalogue/app/play/launch.toml",
         &format!(
-            "{LAUNCH}gated = \"needs the game\"\n\n[[item]]\nid = \"shortcut\"\ntitle = \"Make a shortcut\"\nstatus = \"implemented\"\nreach = \"old programs\"\n\n[[item]]\nid = \"resume\"\ntitle = \"Go on from the last save\"\nstatus = \"deferred\"\nreason = \"after the first release\"\n"
+            "{LAUNCH}gated = \"needs the game\"\nported_from = \"old-launcher\"\n\n[[item]]\nid = \"shortcut\"\ntitle = \"Make a shortcut\"\nstatus = \"implemented\"\nreach = \"old programs\"\n\n[[item]]\nid = \"resume\"\ntitle = \"Go on from the last save\"\nstatus = \"deferred\"\nreason = \"after the first release\"\n"
         ),
     );
     r.write(

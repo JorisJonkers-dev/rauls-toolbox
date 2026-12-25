@@ -20,7 +20,7 @@ add it to a repository, and how to work on it.
   reference names a row; implementation evidence agrees with the catalogue; tags name live ids, inside tests, with
   full paths; covers-map rows (`[[map]]`, tests in files the repository does not edit) name existing tests; no more than ten ids per test without a `covers-table:` reason; with `--base`, no id disappears
   without `retired` or an alias and a retired id stays retired; with `--ratchet`, the covered and tagged counts do
-  not drop (unless `--allow-drop`). The track and capabilities a catalogue names exist. Warnings: tags in ignored tests, new implemented items without a tag, titles that are not fit for a reader (an error with `strict_titles`).
+  not drop (unless `--allow-drop`). The track and capabilities a catalogue names exist, and so does a source named with `ported_from`. Warnings: tags in ignored tests, new implemented items without a tag, titles that are not fit for a reader (an error with `strict_titles`).
 - **Reports**: `--depth 1` areas, `2` groups, `3` items with their tests; `term`, `md`, `json`
   (`tally-report.v1`) or `svg` (one stacked bar per area and for the headline, in plain words: tested on all OSes (covered), tested on some OSes (passing), has a test (tagged), built (implemented) and not built yet (missing or deferred), with the count of each; the JSON keeps the state names); `--missing`, `--origin original|ours`;
   `--tracks` writes every catalogue by track and capability in four stages, as JSON (`tally-progress.v1`);
