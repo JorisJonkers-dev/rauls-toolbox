@@ -131,8 +131,8 @@ impl UiHost {
     /// Does what an owner asks for.
     ///
     /// A new menu comes on top. That of a mod comes below those of the engine, and below the menu in
-    /// which the player is writing, so nothing takes the place of what the player is doing there. A
-    /// menu for another player is checked and not opened.
+    /// which the player is writing. One of the engine is never hidden: it ends the writing, and the
+    /// field has the text that it had before. A menu for another player is checked and not opened.
     ///
     /// # Errors
     ///
@@ -152,8 +152,13 @@ impl UiHost {
                     return Err(UiProblem::TooManyMenus(most));
                 }
                 self.number += 1;
+                let mut writing = None;
                 if let Some(before) = before {
+                    if before + 1 == self.open.len() {
+                        writing = self.writing.take();
+                    }
                     let before = self.remove(before);
+                    let focus = before.focused().cloned();
                     // It is the same menu for the player, so the focus stays where it was.
                     let (model, tree) = (new.model.clone(), new.tree.clone());
                     new = Open {
@@ -161,16 +166,20 @@ impl UiHost {
                         ..before
                     };
                     new.becomes(model, tree);
+                    writing = writing.filter(|_| new.writes_on(focus.as_ref()));
                 }
-                let above = |open: &Open| open.owner == Owner::Engine && *from != Owner::Engine;
-                let above = self
-                    .open
-                    .iter()
-                    .rev()
-                    .take_while(|open| above(open))
-                    .count();
-                let above = above.max(usize::from(self.writing.is_some()));
+                let of_engine = |open: &&Open| open.owner == Owner::Engine;
+                let above = if *from == Owner::Engine {
+                    0
+                } else {
+                    let of_engine = self.open.iter().rev().take_while(of_engine).count();
+                    of_engine.max(usize::from(self.writing.is_some()))
+                };
                 self.open.insert(self.open.len() - above, new);
+                if above == 0 {
+                    self.writing = writing;
+                    self.held = None;
+                }
             }
             UiRequest::Update(menu, patch) => {
                 let at = at(&menu).ok_or(UiProblem::NotOpen(menu))?;
@@ -191,13 +200,14 @@ impl UiHost {
                 let focus = open.focused().cloned();
                 open.becomes(model, tree);
                 let same = open.focused() == focus.as_ref();
-                let kind = open.focus.map(|part| &open.tree.parts()[part].kind);
-                let writes_on = same && matches!(kind, Some(Kind::Field { .. }));
-                if at + 1 == self.open.len() && !writes_on {
-                    self.writing = None;
+                let writes_on = open.writes_on(focus.as_ref());
+                if at + 1 == self.open.len() {
+                    if !writes_on {
+                        self.writing = None;
+                    }
+                    // It stays in view, unless the player scrolled away from it.
+                    self.reveal |= !same || is_seen;
                 }
-                // It stays in view, unless the player scrolled away from it.
-                self.reveal |= !same || is_seen;
                 self.changed = true;
                 return Ok(());
             }

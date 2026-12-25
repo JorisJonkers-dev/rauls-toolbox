@@ -48,6 +48,12 @@ impl Open {
         self.focus.map(|part| &self.tree.parts()[part].id)
     }
 
+    /// Whether the part with the focus is still this one and a field, so that the player goes on writing.
+    pub fn writes_on(&self, before: Option<&NodeId>) -> bool {
+        let kind = self.focus.map(|part| &self.tree.parts()[part].kind);
+        self.focused() == before && matches!(kind, Some(Kind::Field { .. }))
+    }
+
     /// The parts in this one that can have the focus. The names of pages are left out as long as there
     /// is something else.
     fn inside(&self, outer: usize) -> Vec<usize> {

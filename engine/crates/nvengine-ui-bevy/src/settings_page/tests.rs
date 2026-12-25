@@ -214,5 +214,8 @@ fn what_somebody_declares_or_writes_never_takes_the_page_away() {
     let texts: Vec<_> = tree.parts().iter().map(|part| part.kind.text()).collect();
     assert!(texts.contains(&"Only: 7"), "{texts:?}");
     let is_long = |part: &&Part| matches!(&part.kind, Kind::Field { value, .. } if value.len() == usize::from(LETTERS));
-    assert_eq!(tree.parts().iter().filter(is_long).count(), 1);
+    let cut: Vec<_> = tree.parts().iter().filter(is_long).collect();
+    // It is a setting of the player and open, but whoever kept it would lose the rest of the text.
+    assert_eq!(cut.len(), 1);
+    assert!(!cut[0].is_used());
 }

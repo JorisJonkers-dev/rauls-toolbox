@@ -692,3 +692,78 @@ fn nobody_uses_a_part_that_is_scrolled_out_of_view() {
     seen.host.navigate(Right);
     assert_eq!(seen.told(), told("loud", 6));
 }
+
+#[test]
+fn a_menu_of_the_engine_is_never_below_the_one_in_which_the_player_writes() {
+    let mut seen = Seen::of(column(
+        "all",
+        [field("name", "Name", "Bo").does(act("name"))],
+    ));
+    seen.host.use_device(Device::Keyboard);
+    seen.confirm();
+    seen.host.write("b");
+    let pause = UiModel::new("pause", column("all", [press("go-on")]));
+    let open = UiRequest::Open(ME, pause);
+    seen.host.handle(&Owner::Engine, open).unwrap();
+    assert_eq!(seen.text(), "> [go-on]");
+    assert!(!seen.host.takes_letters());
+    seen.host.back();
+    seen.host.answers();
+    // The field has what it had before, and the mod heard of nothing.
+    assert_eq!(seen.text(), "> Name: Bo");
+}
+
+#[test]
+fn a_menu_that_its_owner_opens_again_goes_on_with_what_the_player_does() {
+    let menu = |more| {
+        let name = field("name", "Name", "Bo").does(act("name"));
+        column("all", [name, press(more)])
+    };
+    let mut seen = Seen::of(menu("a"));
+    seen.host.use_device(Device::Mouse);
+    seen.confirm();
+    seen.host.write("b");
+    seen.open("menu", menu("c")).unwrap();
+    assert_eq!(seen.text(), "> Name: Bob|\n  [c]");
+    // A press in the field itself changes nothing, and tells the mod nothing.
+    seen.host.press([3.0, 0.0]);
+    assert_eq!(seen.told(), []);
+    assert!(seen.host.takes_letters());
+    // Without the field there is nothing left to write in.
+    seen.open("menu", press("c")).unwrap();
+    assert!(!seen.host.takes_letters());
+    assert_eq!(seen.told(), []);
+}
+
+#[test]
+fn a_menu_below_changes_nothing_of_the_one_on_top() {
+    let mut seen = Seen::new(3);
+    seen.host.use_device(Device::Mouse);
+    seen.open("menu", column("all", [press("a"), press("b")]))
+        .unwrap();
+    let names = ["c", "d", "e", "f", "g", "h"];
+    seen.open("top", list("all", names.map(press))).unwrap();
+    seen.text();
+    seen.host.wheel([3.0, 1.0], 3.0);
+    let before = seen.text().to_owned();
+    assert!(!before.contains("[c]"), "{before}");
+    // The part with the focus goes from the menu below.
+    seen.update(UiPatch::put(column("all", [press("b")])))
+        .unwrap();
+    assert_eq!(seen.text(), before);
+}
+
+#[test]
+fn the_mouse_lets_go_of_a_slider_when_another_menu_comes_on_top() {
+    let loud = || slider("loud", "Loud", 0, [0, 10, 5]).does(act("loud"));
+    let mut seen = Seen::of(loud());
+    seen.host.use_device(Device::Mouse);
+    seen.text();
+    seen.host.press([9.0, 0.0]);
+    assert!(seen.host.is_held());
+    seen.told();
+    seen.open("other", loud()).unwrap();
+    seen.text();
+    seen.host.point([99.0, 0.0]);
+    assert_eq!(seen.told(), []);
+}

@@ -23,6 +23,7 @@ pub struct Texts {
     pub next_load: &'static str,
     pub next_start: &'static str,
     pub of_a_saved_game: &'static str,
+    pub too_long: &'static str,
     pub does_not_fit: &'static str,
     // The keyboard on the screen.
     pub shift: &'static str,
@@ -61,6 +62,7 @@ pub const ENGLISH: Texts = Texts {
     next_load: "Counts from the next load of a game.",
     next_start: "Counts from the next start.",
     of_a_saved_game: "It belongs to a saved game.",
+    too_long: "It is too long to be changed here.",
     does_not_fit: "This does not fit",
     shift: "Shift",
     space: "Space",

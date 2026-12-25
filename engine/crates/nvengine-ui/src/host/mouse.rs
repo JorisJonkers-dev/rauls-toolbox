@@ -2,6 +2,7 @@
 
 //! What the mouse does.
 
+use super::open::Open;
 use super::{UiHost, at_step};
 use crate::parts::Kind;
 use crate::places::Rect;
@@ -26,9 +27,14 @@ impl UiHost {
         self.places = places;
     }
 
-    /// The button of the mouse goes down at this point. Writing ends with it, and the text stays.
+    /// The button of the mouse goes down at this point. Beside the field in which the player writes it
+    /// ends the writing, and the text stays.
     pub fn press(&mut self, at: [f32; 2]) {
         if self.takes_letters() {
+            let hit = |open: &Open| self.places.at(&open.tree, at) == open.focus;
+            if self.front().is_some_and(hit) {
+                return;
+            }
             self.keep();
         }
         self.point(at);

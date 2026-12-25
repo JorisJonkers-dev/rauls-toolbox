@@ -142,6 +142,14 @@ fn setting(
     if !is_open {
         add(texts.of_a_saved_game);
     }
+    // Whoever keeps a text that is cut here would lose the rest of it.
+    let is_whole = match value {
+        SettingValue::Text(written) => written.chars().count() <= LETTERS.into(),
+        _ => true,
+    };
+    if !is_whole {
+        add(texts.too_long);
+    }
     match def.takes_effect {
         TakesEffect::AtOnce => {}
         TakesEffect::NextLoad => add(texts.next_load),
@@ -150,7 +158,11 @@ fn setting(
     let part = part
         .about(&short_text(&about))
         .does(UiAction::new(SET).with(NAME, name));
-    let part = if is_open { part } else { part.off() };
+    let part = if is_open && is_whole {
+        part
+    } else {
+        part.off()
+    };
     let refused = refused.filter(|refused| refused.name == name);
     let why = refused.map(|Refused { why, .. }| {
         let why = format!("{}: {why}.", texts.does_not_fit);
