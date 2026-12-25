@@ -7,6 +7,7 @@ One line per page, sorted by title.
 - [Asset groups and picks](asset-groups-and-picks.md): choose parts of mods per Profile (partly built).
 - [Backups of a profile](backups.md): snapshots of a Profile's lists and INIs, with restore and prune.
 - [Bug report bundle](bug-report.md): write one zip with the versions, system, folders, Mod and plugin lists, Doctor report and recent logs for a bug report, and see where to report it (`raul report bundle`, `raul report bug`).
+- [Checking a launch plan with the engine](engine-check.md): ask the engine whether it can start a game from a launch plan, and which plugins or records it would leave out, with `nvengine check`.
 - [Checking generated LOD](lod-inspection.md): check a generated LOD folder against the game's formats and inspect single files with `raul lod verify`, `probe`, `landmarks`, `bands` and `heightmap`.
 - [Contributor checks](contributor-checks.md): the `cargo xtask` commands that check a change to this repository before and in a pull request.
 - [Damaged files](damaged-files.md): what the readers of game files, plugins, saves, textures, meshes and lists do with a file that is damaged, cut off or made to do harm.
@@ -34,6 +35,7 @@ One line per page, sorted by title.
 - [Run the game or a tool](launch-and-run.md): start the game or a tool on a Profile with `raul play` and `raul run`, choose the engine of an Instance, and see how the program ended and which saves changed; `nvmod run` is the older command.
 - [Saves: list, back up, restore, transfer, check](saves.md): list the saves of a Profile, back them up with hashes, restore, copy them to another Profile, and check their Plugins.
 - [Setting up an Instance in one run](setup-pipeline.md): make an Instance that is ready to play with `raul setup`, and go on after a stop or start again.
+- [Settings and keys of the engine](engine-settings.md): change what the new engine lets you choose, and which key does what; it keeps your choices in `engine-settings.toml`.
 - [Staging a profile](staging.md): build the merged `Data` folder of a Profile with `raul profile stage`.
 - [Synthetic worlds](synthetic-worlds.md): write a made-up game install, mod archives and an installer package to try the programs on by hand.
 - [The clickable design demo](front-end-demo.md): the Vue front end of Raul, built as a clickable demo with mock data: every page and dialog of the design is shown, and the sidebar, the dialogs and the gallery work, but the actions only partly do what the real app does.
