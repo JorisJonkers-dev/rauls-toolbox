@@ -4,6 +4,8 @@
 
 #[path = "host/calls.rs"]
 mod calls;
+#[path = "host/data.rs"]
+mod data;
 #[path = "host/failing.rs"]
 mod failing;
 #[path = "host/limits.rs"]

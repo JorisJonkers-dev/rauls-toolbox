@@ -29,7 +29,7 @@ fn problems(text: &str) -> Vec<String> {
 fn a_manifest_reads_with_everything_it_can_say() {
     let manifest = parse_manifest(&with(
         r#"
-permissions = ["world.read", "actors.write"]
+permissions = ["world.read", "mod_data.write"]
 hooks = ["weight"]
 
 [depends]
@@ -52,6 +52,13 @@ summary = "Twice a number."
 returns = "int"
 params = [{ name = "number", type = "int" }]
 
+[data]
+schema = 3
+
+[data.values]
+visits = { kind = "int" }
+mood = { kind = "text", each = "form" }
+
 [budget]
 steps = 1000
 "#,
@@ -60,7 +67,7 @@ steps = 1000
     assert_eq!(manifest.id.as_str(), "made-up-mod");
     assert_eq!(manifest.version, Version::new(1, 0, 0));
     assert_eq!(manifest.runtime, RuntimeKind::Component);
-    assert_eq!(list(&manifest.permissions), "actors.write and world.read");
+    assert_eq!(list(&manifest.permissions), "mod_data.write and world.read");
     let form = Scope::Form("Made Up.esp:801".parse().unwrap());
     assert_eq!(form.to_string(), "Made Up.esp:000801");
     let interest = |kind: &str, scope| Interest {
@@ -85,6 +92,12 @@ steps = 1000
         (double.required_params(), double.returns),
         (1, ValueType::Int)
     );
+    let field = |kind, each| Field { kind, each };
+    let fields = [
+        ("mood".to_owned(), field(Kind::Text, Each::Form)),
+        ("visits".to_owned(), field(Kind::Int, Each::Game)),
+    ];
+    assert_eq!(manifest.data, Some(Schema::new(3, fields).unwrap()));
     let asked = AskedBudget {
         steps: Some(1000),
         ..AskedBudget::default()
@@ -252,6 +265,34 @@ params = [{ name = "slot", type = "mod_index" }]
     }
     let words = problems(&with("requires = {}\n"));
     assert!(words[0].contains("for which interface"), "{words:?}");
+}
+
+#[test]
+fn data_and_the_permission_for_it_come_together() {
+    let keeps = "permissions = [\"mod_data.write\"]\n[data]\nschema = ";
+    for (more, words) in [
+        (
+            "[data]\nschema = 1\n".to_owned(),
+            "`[data]` needs the permission `mod_data.write`, which `permissions` does not list",
+        ),
+        (
+            "permissions = [\"mod_data.read\"]\n".to_owned(),
+            "the permission `mod_data.read` is for the data of the mod, and the manifest has no `[data]`",
+        ),
+        (
+            format!("{keeps}0\n"),
+            "`[data]` cannot be used: the version of the data counts from 1",
+        ),
+        (
+            format!("{keeps}1\n[data.values]\n\"2nd\" = {{ kind = \"int\" }}\n"),
+            "`[data]` cannot be used: `2nd` is not a name for data: it has 1 to 64 lower case letters, digits and \
+             `_`, and starts with a letter",
+        ),
+    ] {
+        assert_eq!(problems(&with(&more)), [words]);
+    }
+    let manifest = parse_manifest(&with(&format!("{keeps}1\n"))).unwrap();
+    assert_eq!(manifest.data, Some(Schema::new(1, []).unwrap()));
 }
 
 #[test]

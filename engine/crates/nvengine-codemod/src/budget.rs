@@ -7,6 +7,7 @@
 
 use std::fmt;
 
+use nvsim_moddata::DataLimits;
 use serde::Deserialize;
 
 /// The most that something may cost: one call into a mod, or all of them in one tick.
@@ -45,6 +46,9 @@ pub struct Limits {
     pub failures: usize,
     /// ... when they come within so many ticks.
     pub failures_within: u64,
+    /// The most that a mod can keep. It is part of the state of the game, so the simulation refuses
+    /// what goes over it.
+    pub data: DataLimits,
 }
 
 impl Limits {
@@ -76,6 +80,7 @@ impl Limits {
         // over and over is gone before it is a nuisance.
         failures: 5,
         failures_within: 600,
+        data: DataLimits::DEFAULT,
     };
 }
 

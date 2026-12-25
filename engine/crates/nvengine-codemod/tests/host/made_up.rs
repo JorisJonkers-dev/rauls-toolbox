@@ -32,6 +32,7 @@ use nvengine_codemod::{
     Offered, Ran, Refused, Reply, Setup, Started, Trap, Turn, parse_manifest,
 };
 use nvsim_core::{Answer, Guarded, Level, ModId, Permission, Tick};
+use nvsim_moddata::DataLimits;
 use nvsim_script::{CallError, Value};
 
 /// What the mods of a runtime saw, one line each, with the mod in front.
@@ -357,7 +358,7 @@ pub fn set_count(args: &[Value]) -> Result<SetCount, CallError> {
 }
 
 impl EngineRows<SetCount> for Doubles {
-    fn read(&mut self, row: &Function, args: &[Value]) -> Result<Value, CallError> {
+    fn read(&mut self, _: &ModId, row: &Function, args: &[Value]) -> Result<Value, CallError> {
         match (&*row.name, args) {
             ("CountOf", [Value::Int(which)]) => Ok(Value::Int(2 * which)),
             ("Broken", _) => Ok(Value::Float(f64::NAN)),
@@ -365,7 +366,12 @@ impl EngineRows<SetCount> for Doubles {
         }
     }
 
-    fn command(&mut self, row: &Function, args: &[Value]) -> Result<SetCount, CallError> {
+    fn command(
+        &mut self,
+        _: &ModId,
+        row: &Function,
+        args: &[Value],
+    ) -> Result<SetCount, CallError> {
         assert_eq!(row.name, "SetCount");
         set_count(args)
     }
@@ -428,6 +434,10 @@ pub const SMALL: Limits = Limits {
     lines: 4,
     failures: 3,
     failures_within: 10,
+    data: DataLimits {
+        values: 3,
+        bytes: 60,
+    },
 };
 
 /// One mod of a Profile: a manifest and a program.
@@ -448,12 +458,27 @@ pub fn start(
     granted: &BTreeMap<ModId, GrantSet>,
     profile: &[Files<'_>],
 ) -> Started<SetCount> {
+    start_with(runtime, offer(), granted, profile, "a page")
+}
+
+/// Starts a host for any game, with mods that all came from the same place.
+pub fn start_with<C>(
+    runtime: &mut MadeUpRuntime,
+    offer: Offer,
+    granted: &BTreeMap<ModId, GrantSet>,
+    profile: &[Files<'_>],
+    came_from: &str,
+) -> Started<C> {
     let files = profile.iter();
     let profile: Vec<ModFiles<'_>> = files
-        .map(|(manifest, program)| ModFiles { manifest, program })
+        .map(|(manifest, program)| ModFiles {
+            manifest,
+            program,
+            came_from,
+        })
         .collect();
     let setup = Setup {
-        offer: offer(),
+        offer,
         plugins: &LoadOrder::from_names(["Made Up.esm"]).unwrap(),
         granted,
         limits: SMALL,

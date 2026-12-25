@@ -13,11 +13,12 @@ use std::str::FromStr;
 use nvdata_resolve::FormKey;
 use nvdata_script::{Effect, Function, Param, Source, ValueType};
 use nvsim_core::{ModId, Permission};
+use nvsim_moddata::{Each, Field, Kind, Schema};
 use semver::{Op, Version, VersionReq};
 use serde::Deserialize;
 
 use crate::budget::AskedBudget;
-use crate::permission::{changes_the_game, parse_permission};
+use crate::permission::{about_data, changes_the_game, parse_permission};
 use crate::text::MOST_SHOWN;
 
 pub use problem::ManifestProblem;
@@ -114,6 +115,8 @@ pub struct Manifest {
     /// The functions of the mod that scripts and other mods may call, as rows of the function
     /// table. Such a row is named `<mod>:<function>`.
     pub functions: Vec<Function>,
+    /// What of the mod lasts, in the save and through an update. Without it nothing does.
+    pub data: Option<Schema>,
     /// The budget the mod asks for. The host never gives more than its own limits.
     pub budget: AskedBudget,
 }
@@ -154,8 +157,42 @@ struct Written {
     hooks: Vec<String>,
     #[serde(default, rename = "function")]
     functions: Vec<WrittenFunction>,
+    data: Option<WrittenData>,
     #[serde(default)]
     budget: AskedBudget,
+}
+
+/// What the mod keeps: `visits = { kind = "int" }`, or `each = "form"` for a value of each form.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WrittenData {
+    schema: u32,
+    #[serde(default)]
+    values: BTreeMap<String, WrittenValue>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WrittenValue {
+    kind: WrittenKind,
+    #[serde(default)]
+    each: WrittenEach,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+enum WrittenKind {
+    Int,
+    Float,
+    Text,
+}
+
+#[derive(Clone, Copy, Default, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+enum WrittenEach {
+    #[default]
+    Game,
+    Form,
 }
 
 #[derive(Deserialize)]
@@ -327,6 +364,7 @@ fn check(written: Written) -> Result<Manifest, Vec<ManifestProblem>> {
         }
     }
     let functions = functions(&written.id, written.functions, &mut problems);
+    let data = data(written.data, &permissions, &mut problems);
     match (id, version) {
         (Some(id), Some(version)) if problems.is_empty() => Ok(Manifest {
             id,
@@ -342,6 +380,7 @@ fn check(written: Written) -> Result<Manifest, Vec<ManifestProblem>> {
             projections,
             hooks: written.hooks,
             functions,
+            data,
             budget: written.budget,
         }),
         _ => Err(problems),
@@ -391,6 +430,41 @@ fn interests(
         }
     }
     interests
+}
+
+/// What the mod keeps, with a permission for it. Neither is there without the other: a mod with the
+/// permission and no schema could reach what another mod with its id left behind.
+fn data(
+    written: Option<WrittenData>,
+    permissions: &BTreeSet<Permission>,
+    problems: &mut Vec<ManifestProblem>,
+) -> Option<Schema> {
+    let Some(written) = written else {
+        let mut asked = permissions.iter().copied();
+        if let Some(asked) = asked.find(|asked| about_data(*asked)) {
+            problems.push(ManifestProblem::NoData(asked));
+        }
+        return None;
+    };
+    if !permissions.contains(&nvsim_moddata::WRITE) {
+        problems.push(ManifestProblem::DataNotAllowed);
+    }
+    let fields = written.values.into_iter().map(|(name, value)| {
+        let kind = match value.kind {
+            WrittenKind::Int => Kind::Int,
+            WrittenKind::Float => Kind::Float,
+            WrittenKind::Text => Kind::Text,
+        };
+        let each = match value.each {
+            WrittenEach::Game => Each::Game,
+            WrittenEach::Form => Each::Form,
+        };
+        (name, Field { kind, each })
+    });
+    let schema = Schema::new(written.schema, fields);
+    schema
+        .map_err(|problem| problems.push(ManifestProblem::BadData(problem)))
+        .ok()
 }
 
 /// The functions of the mod `id` as rows of the function table.

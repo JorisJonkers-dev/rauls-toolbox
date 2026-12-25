@@ -2,7 +2,7 @@
 
 //! One call into a mod, and what the mod may call while it runs.
 
-use nvdata_script::{Effect, Function};
+use nvdata_script::{Capability, Effect, Function};
 use nvsim_core::{ModId, Permission};
 use nvsim_script::{CallError, Value};
 
@@ -18,14 +18,17 @@ use crate::text::shown;
 /// What stands behind the rows of the engine when a mod calls one.
 ///
 /// It exists so that the host knows neither the state of the game nor its commands. `C` is the
-/// command of the game. The host has checked the arguments and the permissions of the row before.
+/// command of the game. The host has checked the arguments and the permissions of the row before,
+/// and `caller` is the mod whose program calls. What a mod sees of its own data depends on that and
+/// never on an argument: ask [`read_data`](crate::read_data) and
+/// [`change_data`](crate::change_data) first.
 pub trait EngineRows<C> {
     /// The value of a row that reads, as the game is now.
     ///
     /// # Errors
     ///
     /// Returns what the mod gets to know when there is no value.
-    fn read(&mut self, row: &Function, args: &[Value]) -> Result<Value, CallError>;
+    fn read(&mut self, caller: &ModId, row: &Function, args: &[Value]) -> Result<Value, CallError>;
 
     /// The command for a row that writes. Nothing is changed yet: the simulation applies it at the
     /// start of the next tick, behind its gate. The command is lost when the call of the mod fails
@@ -34,7 +37,7 @@ pub trait EngineRows<C> {
     /// # Errors
     ///
     /// Returns what the mod gets to know when the arguments make no command.
-    fn command(&mut self, row: &Function, args: &[Value]) -> Result<C, CallError>;
+    fn command(&mut self, caller: &ModId, row: &Function, args: &[Value]) -> Result<C, CallError>;
 }
 
 /// Whose body a row of the function table has.
@@ -157,15 +160,23 @@ impl<C> Call<'_, C> {
         }
         self.needs(permissions)?;
         check_args(row, args).map_err(Refused::Call)?;
+        let at = self.running();
+        let loaded = &self.mods[at];
+        if row.needs.contains(&Capability::ModData) && !loaded.has_data() {
+            let why = "the mod has no data now".to_owned();
+            return Err(Refused::Call(CallError::Failed(why)));
+        }
+        let caller = &loaded.manifest.id;
         if writes {
-            let command = self.engine.command(row, args).map_err(Refused::Call)?;
-            let at = self.running();
+            let command = self.engine.command(caller, row, args);
+            let command = command.map_err(Refused::Call)?;
             let seq = self.mods[at].next_seq();
             self.commands.push((seq, command));
             self.check()?;
             return Ok(Reply::Ticket(Ticket(seq)));
         }
-        let value = self.engine.read(row, args).map_err(Refused::Call)?;
+        let value = self.engine.read(caller, row, args);
+        let value = value.map_err(Refused::Call)?;
         let value = cross_as(row.returns, value).map_err(Refused::BadValue)?;
         Ok(Reply::Value(value))
     }

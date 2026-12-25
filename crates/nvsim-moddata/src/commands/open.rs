@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use nvbase_digest::Sha256;
-use nvsim_core::{CommandSource, Forms, Guarded, Permission, SaveCommand};
+use nvsim_core::{CommandSource, Forms, Guarded, ModId, Permission, SaveCommand};
 use nvsim_save::{SaveError, SectionReader, SectionWriter, SessionKeys};
 
 use crate::bytes::{
@@ -46,6 +46,16 @@ pub struct Instead {
 }
 
 impl Command {
+    /// Whether the command would be applied for the mod `id` in a game that keeps this. Nothing is
+    /// changed, so whoever runs the mods knows it before the mod is started.
+    ///
+    /// # Errors
+    ///
+    /// Returns the [`DataProblem`] for which it would be refused.
+    pub fn check(&self, id: &ModId, kept: &ModData) -> Result<(), DataProblem> {
+        self.opened(id, kept).map(drop)
+    }
+
     pub(crate) fn step(
         &self,
         by: &CommandSource,
@@ -53,13 +63,23 @@ impl Command {
         _forms: Forms<'_>,
     ) -> Result<Step, DataProblem> {
         let id = code_mod(by)?;
+        let data = self.opened(id, mods)?;
+        Ok(if mods.of(id) == Some(&data) {
+            Step::Nothing
+        } else {
+            Step::Open(id.clone(), Arc::new(data))
+        })
+    }
+
+    /// The data that the mod has with this command.
+    fn opened(&self, id: &ModId, mods: &ModData) -> Result<Data, DataProblem> {
         let (came_from, limits) = (self.came_from.clone(), self.limits);
         let new = |values| Data::new(self.schema.clone(), came_from.clone(), limits, values);
-        let data = match (mods.of(id), &self.instead) {
-            (None, None) => new(Values::new())?,
+        match (mods.of(id), &self.instead) {
+            (None, None) => new(Values::new()),
             (Some(before), None) => {
                 before.fits_mod(&self.schema, &came_from)?;
-                before.stated(came_from, limits)?
+                before.stated(came_from, limits)
             }
             (before, Some(instead)) => {
                 let before = before.filter(|before| before.digest() == instead.of);
@@ -71,14 +91,9 @@ impl Command {
                 }
                 let data = new(instead.values.clone())?;
                 data.within_limits(before.used())?;
-                data
+                Ok(data)
             }
-        };
-        Ok(if mods.of(id) == Some(&data) {
-            Step::Nothing
-        } else {
-            Step::Open(id.clone(), Arc::new(data))
-        })
+        }
     }
 }
 

@@ -65,6 +65,11 @@ pub(crate) fn reads(permission: Permission) -> bool {
     matches!(parts(permission), Some((_, Level::Read)))
 }
 
+/// Whether this is a permission for the data that a mod keeps.
+pub(crate) fn about_data(permission: Permission) -> bool {
+    matches!(parts(permission), Some((Capability::ModData, _)))
+}
+
 /// Whether somebody with this permission can change the game. Reading, showing and logging cannot.
 pub(crate) fn changes_the_game(permission: Permission) -> bool {
     !matches!(

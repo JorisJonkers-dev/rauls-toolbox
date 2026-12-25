@@ -42,6 +42,9 @@ pub struct ModFiles<'a> {
     pub manifest: &'a str,
     /// The bytes of its program.
     pub program: &'a [u8],
+    /// Where the mod came from, such as a page of a site. The data that it keeps in a game is for a
+    /// mod with its id from there.
+    pub came_from: &'a str,
 }
 
 /// What a start of the host gave.
@@ -155,7 +158,7 @@ impl<C> CodeModHost<C> {
             .collect();
         for at in found.mods {
             let (place, manifest) = &read[at];
-            match host.load(runtime, setup, manifest, profile[*place].program) {
+            match host.load(runtime, setup, manifest, profile[*place]) {
                 Ok(None) => {}
                 Ok(Some(renewal)) => renewed.push((manifest.id.clone(), renewal)),
                 Err(why) => refused.push((at, why)),
@@ -184,8 +187,9 @@ impl<C> CodeModHost<C> {
         runtime: &mut dyn ModRuntime,
         setup: &Setup<'_>,
         manifest: &Manifest,
-        program: &[u8],
+        files: ModFiles<'_>,
     ) -> Result<Option<GrantSet>, LoadError> {
+        let program = files.program;
         let offer = &setup.offer;
         let misfits = offer.misfits(manifest);
         if !misfits.is_empty() {
@@ -247,7 +251,7 @@ impl<C> CodeModHost<C> {
             self.notes.push_some(id, || What::NoPlugin(scope));
         }
         let loaded = LoadedMod::new(
-            manifest.clone(),
+            (manifest.clone(), files.came_from.to_owned()),
             budget,
             instance,
             self.knows(offer, manifest),

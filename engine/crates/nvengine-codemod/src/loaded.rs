@@ -10,6 +10,7 @@ use nvsim_core::{CommandSource, ModId, Permission, Tick};
 use crate::budget::{Budget, Limits, Usage};
 use crate::manifest::Manifest;
 use crate::news::Mailbox;
+use crate::open::DataState;
 use crate::runtime::{HookId, ModInstance, Trap};
 
 /// How a mod fares.
@@ -35,6 +36,9 @@ pub enum Disabled {
     Failures(Trap),
     /// It needs a mod that is disabled.
     Needs(ModId),
+    /// It cannot have the data that it declares, for this reason. What is kept in the game stays as
+    /// it is.
+    Data(String),
 }
 
 impl fmt::Display for Disabled {
@@ -42,13 +46,24 @@ impl fmt::Display for Disabled {
         match self {
             Self::Failures(last) => write!(f, "it failed too often, the last time because {last}"),
             Self::Needs(needs) => write!(f, "it needs `{needs}`, which is disabled"),
+            Self::Data(why) => write!(f, "it cannot use its data: {why}"),
         }
+    }
+}
+
+/// Where a mod stands with its data before anybody opened it.
+fn data_at_first(manifest: &Manifest) -> DataState {
+    match manifest.data {
+        Some(_) => DataState::Waits,
+        None => DataState::None,
     }
 }
 
 /// A mod the host holds.
 pub struct LoadedMod {
     pub(crate) manifest: Manifest,
+    /// Where the mod came from.
+    pub(crate) came_from: String,
     /// What one call may cost.
     pub(crate) budget: Budget,
     /// `None` while it runs, and when it is disabled.
@@ -60,6 +75,8 @@ pub struct LoadedMod {
     pub(crate) hooks: BTreeMap<HookId, String>,
     /// The number of the last command it sent.
     pub(crate) seq: u64,
+    /// Whether it has its data.
+    pub(crate) data: DataState,
     /// What it did cost in this tick.
     pub(crate) spent: Usage,
     /// Whether its memory can hold something of this tick.
@@ -75,21 +92,24 @@ pub struct LoadedMod {
 
 impl LoadedMod {
     pub(crate) fn new(
-        manifest: Manifest,
+        (manifest, came_from): (Manifest, String),
         budget: Budget,
         instance: Box<dyn ModInstance>,
         knows: BTreeSet<Permission>,
         mail: Mailbox,
         hooks: BTreeMap<HookId, String>,
     ) -> Self {
+        let data = data_at_first(&manifest);
         Self {
             manifest,
+            came_from,
             budget,
             instance: Some(instance),
             knows,
             mail,
             hooks,
             seq: 0,
+            data,
             spent: Usage::default(),
             dirty: false,
             rests: false,
@@ -175,6 +195,17 @@ impl LoadedMod {
         self.mail.start_again();
         // Their ticks are of the other game too.
         self.failures.clear();
+        self.data = data_at_first(&self.manifest);
+    }
+
+    /// Whether the mod runs and somebody has to open its data before it is called.
+    pub(crate) fn waits_for_data(&self) -> bool {
+        self.instance.is_some() && self.data == DataState::Waits
+    }
+
+    /// Whether the mod can use its data now.
+    pub(crate) fn has_data(&self) -> bool {
+        matches!(self.data, DataState::Sent(_) | DataState::Open)
     }
 
     /// Whether the mod runs, and has enough left in this tick for one more call.

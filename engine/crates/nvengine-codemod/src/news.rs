@@ -290,6 +290,11 @@ impl Mailbox {
         self.answers.push((ticket, answer));
     }
 
+    /// Takes the answer to this ticket out, because the mod did not send the command.
+    pub fn forget_answer(&mut self, ticket: Ticket) {
+        self.answers.retain(|(waiting, _)| *waiting != ticket);
+    }
+
     /// Everything before this is over: what waited is dropped, and the mod is told that it was.
     pub fn start_again(&mut self) {
         self.answers.clear();

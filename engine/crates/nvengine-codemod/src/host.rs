@@ -14,6 +14,7 @@ use crate::call::{Call, EngineRows, Frame, Owner, Row, checked};
 use crate::loaded::{Disabled, LoadedMod};
 use crate::news::{News, Ticket};
 use crate::note::{Note, Notes, What};
+use crate::open::DataState;
 use crate::runtime::{FunctionId, HookId, HostCalls, ModInstance, Ran, Trap};
 
 /// What a hook made of a value.
@@ -40,7 +41,8 @@ pub struct Turn<C> {
 ///
 /// Around a tick it is used like this: [`CodeModHost::begin`] before the simulation makes the tick,
 /// [`CodeModHost::run_hook`] and [`CodeModHost::call_function`] while it does, and
-/// [`CodeModHost::deliver`] after it.
+/// [`CodeModHost::deliver`] after it. A mod that keeps data gets it with
+/// [`CodeModHost::open_data`] before the first tick.
 pub struct CodeModHost<C> {
     /// In the order in which they run.
     pub(crate) mods: Vec<LoadedMod>,
@@ -121,8 +123,12 @@ impl<C> CodeModHost<C> {
     pub fn begin(&mut self, tick: Tick) {
         self.now = tick;
         self.notes.begin(tick);
-        for loaded in &mut self.mods {
-            loaded.begin(tick, &self.limits);
+        for at in 0..self.mods.len() {
+            if self.mods[at].waits_for_data() {
+                let why = "nobody opened it before the first tick".to_owned();
+                self.disable(at, Disabled::Data(why));
+            }
+            self.mods[at].begin(tick, &self.limits);
         }
     }
 
@@ -215,11 +221,16 @@ impl<C> CodeModHost<C> {
     pub fn deliver(&mut self, engine: &mut dyn EngineRows<C>, news: &News<'_>) -> Turn<C> {
         let most = self.limits.delivery;
         for at in 0..self.mods.len() {
+            let opening = self.mods[at].data;
+            self.data_opened(at, news.answers);
             let loaded = &mut self.mods[at];
             if loaded.instance.is_none() {
                 continue;
             }
             loaded.mail.put(&loaded.source(), news, most);
+            if let DataState::Sent(seq) = opening {
+                loaded.mail.forget_answer(Ticket(seq));
+            }
             if !loaded.mail.has_some() {
                 continue;
             }
@@ -348,7 +359,8 @@ impl<C> CodeModHost<C> {
         }
     }
 
-    fn disable(&mut self, at: usize, why: Disabled) {
+    /// Disables a mod, and those that need it.
+    pub(crate) fn disable(&mut self, at: usize, why: Disabled) {
         let mut disabled = Vec::new();
         let mut next = Some((at, why));
         while let Some((at, why)) = next {

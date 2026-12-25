@@ -1,0 +1,177 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! The rows through which a mod reads and changes what it keeps.
+//!
+//! They are plain rows of the function table. Whoever starts the host puts [`data_rows`] into the
+//! [`Offer`](crate::Offer), and its [`EngineRows`](crate::EngineRows) asks [`read_data`] and
+//! [`change_data`] first.
+
+use nvdata_resolve::FormId;
+use nvdata_script::{Function, parse_group};
+use nvsim_core::ModId;
+use nvsim_moddata::commands::{remove, set};
+use nvsim_moddata::{DataProblem, DataValue, Kind, ModData, ModDataCommand};
+use nvsim_script::{CallError, Value};
+
+use crate::border::empty;
+
+/// The rows for the data of a mod.
+///
+/// # Panics
+///
+/// Panics when the file with the rows is wrong, which a test would have found.
+#[must_use]
+pub fn data_rows() -> Vec<Function> {
+    let group = parse_group("mod_data", include_str!("data/rows.toml"));
+    group.expect("the rows for the data of a mod").functions
+}
+
+/// What a row that reads gives the mod `caller`, or `None` when the row is not one for its data.
+///
+/// # Errors
+///
+/// Returns what the mod gets to know when it declared no such value.
+#[must_use]
+pub fn read_data(
+    kept: &ModData,
+    caller: &ModId,
+    row: &Function,
+    args: &[Value],
+) -> Option<Result<Value, CallError>> {
+    let asked = match &*row.name {
+        "HasModData" => None,
+        "ModDataInt" => Some(Kind::Int),
+        "ModDataFloat" => Some(Kind::Float),
+        "ModDataText" => Some(Kind::Text),
+        _ => return None,
+    };
+    let (name, form) = match args {
+        [Value::Text(name)] => (name, None),
+        [Value::Text(name), form] => (name, Some(form)),
+        _ => return Some(Err(misfit(row))),
+    };
+    let read = form.map(form_of).transpose().and_then(|form| {
+        let value = kept
+            .get(caller, form, name)
+            .map_err(|problem| said(&problem))?;
+        let Some(given) = asked else {
+            return Ok(Value::Int(value.is_some().into()));
+        };
+        // Also without a value the mod hears that it asked for the wrong kind.
+        let fields = kept.of(caller).map(|data| data.schema().fields());
+        let declared = fields.and_then(|fields| fields.get(name)).map(|it| it.kind);
+        match declared.filter(|declared| *declared != given) {
+            Some(declared) => Err(said(&DataProblem::WrongKind {
+                name: name.clone(),
+                declared,
+                given,
+            })),
+            None => Ok(value.map_or_else(|| empty(row.returns), value_of)),
+        }
+    });
+    Some(read)
+}
+
+/// The command for a row that writes, or `None` when the row is not one for the data of a mod. The
+/// mod that calls the row is the source of the command, and nothing in it names a mod.
+///
+/// # Errors
+///
+/// Returns what the mod gets to know when the arguments make no command. Whether it declared the
+/// value like that is known when the command is applied.
+#[must_use]
+pub fn change_data(row: &Function, args: &[Value]) -> Option<Result<ModDataCommand, CallError>> {
+    let sets = match &*row.name {
+        "SetModDataInt" | "SetModDataFloat" | "SetModDataText" => true,
+        "RemoveModData" => false,
+        _ => return None,
+    };
+    let command = match args {
+        [Value::Text(name), value, form @ ..] if sets => {
+            let form = form.first().map(form_of).transpose();
+            form.and_then(|form| {
+                let value = data_value(value).ok_or_else(|| misfit(row))?;
+                let name = name.clone();
+                Ok(set::Command { form, name, value }.into())
+            })
+        }
+        [Value::Text(name), form @ ..] if !sets => {
+            let form = form.first().map(form_of).transpose();
+            form.map(|form| {
+                let name = name.clone();
+                remove::Command { form, name }.into()
+            })
+        }
+        _ => Err(misfit(row)),
+    };
+    Some(command)
+}
+
+fn form_of(number: &Value) -> Result<FormId, CallError> {
+    let form = number.as_int().and_then(|number| {
+        let number = u64::try_from(number).ok()?;
+        FormId::from_u64(number).ok()
+    });
+    form.ok_or_else(|| CallError::Failed("this number is of no form".to_owned()))
+}
+
+/// The value as a mod gets it.
+pub(crate) fn value_of(value: &DataValue) -> Value {
+    match value {
+        DataValue::Int(number) => Value::Int(*number),
+        DataValue::Float(number) => Value::Float(*number),
+        DataValue::Text(text) => Value::Text(text.clone()),
+    }
+}
+
+/// The value as it is kept, when there is one.
+pub(crate) fn data_value(value: &Value) -> Option<DataValue> {
+    match value {
+        Value::Int(number) => Some(DataValue::Int(*number)),
+        Value::Float(number) => Some(DataValue::Float(*number)),
+        Value::Text(text) => Some(DataValue::Text(text.clone())),
+        Value::Nothing => None,
+    }
+}
+
+fn said(problem: &DataProblem) -> CallError {
+    CallError::Failed(problem.to_string())
+}
+
+/// The host has checked the arguments before, so this is a fault of whoever calls without it.
+fn misfit(row: &Function) -> CallError {
+    CallError::Failed(format!("the arguments do not fit `{}`", row.name))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use nvdata_script::{Capability, Effect};
+
+    #[test]
+    fn every_row_says_what_it_needs_and_is_known_to_one_of_the_two() {
+        let kept = ModData::default();
+        let mod_ = "made-up".parse().unwrap();
+        for row in data_rows() {
+            assert_eq!(row.needs, [Capability::ModData], "{}", row.name);
+            let read = read_data(&kept, &mod_, &row, &[]).is_some();
+            let written = change_data(&row, &[]).is_some();
+            assert_eq!(read, row.effect == Effect::Reads, "{}", row.name);
+            assert_eq!(written, row.effect == Effect::Writes, "{}", row.name);
+        }
+        let mut other = data_rows().remove(0);
+        other.name = "Other".to_owned();
+        assert!(read_data(&kept, &mod_, &other, &[]).is_none());
+        assert!(change_data(&other, &[]).is_none());
+    }
+
+    #[test]
+    fn a_number_that_no_form_can_have_is_refused() {
+        let row = data_rows().pop().unwrap();
+        for number in [-1, i64::MAX, 1 << 53] {
+            let args = [Value::Text("mood".to_owned()), Value::Int(number)];
+            let refused = change_data(&row, &args).unwrap().unwrap_err();
+            assert_eq!(refused.to_string(), "this number is of no form");
+        }
+    }
+}

@@ -14,6 +14,8 @@
 //! - the [`ModRuntime`] seam: the one trait a sandbox technology implements;
 //! - the [`CodeModHost`], which loads mods through a runtime and calls them;
 //! - the [`EngineRows`], which stand behind the rows of the function table when a mod calls one;
+//! - the [`data_rows`], through which a mod reads and changes what it keeps in the game, and
+//!   [`CodeModHost::open_data`], which gives it that before the first tick;
 //! - the [`News`] of a tick, of which a mod gets a [`Delivery`] with what it wants to know.
 //!
 //! The host is headless: it links no Bevy and needs no game. It asks for no time and no chance, and
@@ -26,6 +28,7 @@
 mod border;
 mod budget;
 mod call;
+mod data;
 mod grant;
 mod host;
 mod load;
@@ -34,6 +37,7 @@ mod manifest;
 mod news;
 mod note;
 mod offer;
+mod open;
 mod order;
 mod permission;
 mod runtime;
@@ -42,6 +46,7 @@ mod text;
 pub use border::{BadValue, MOST_TEXT_BYTES};
 pub use budget::{AskedBudget, Budget, Cost, Limit, Limits, Over, Usage};
 pub use call::EngineRows;
+pub use data::{change_data, data_rows, read_data};
 pub use grant::{GrantSet, PermissionGroup, Standing, groups};
 pub use host::{CodeModHost, HookResult, Turn};
 pub use load::{LoadError, ModFiles, NotLoaded, Setup, Started};

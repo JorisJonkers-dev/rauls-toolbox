@@ -5,6 +5,8 @@
 use std::fmt;
 
 use nvdata_script::ValueType;
+use nvsim_core::Permission;
+use nvsim_moddata::DataProblem;
 
 use super::{MOST_MANIFEST_BYTES, MOST_NAME, SCHEMA_VERSION};
 use crate::text::{MOST_SHOWN, list, shown};
@@ -72,6 +74,12 @@ pub enum ManifestProblem {
         /// The type.
         ty: ValueType,
     },
+    /// The data that the mod declares breaks a rule.
+    BadData(DataProblem),
+    /// The mod declares data and does not ask for the permission to keep it.
+    DataNotAllowed,
+    /// The mod asks for this permission for its data and declares none.
+    NoData(Permission),
 }
 
 impl ManifestProblem {
@@ -157,6 +165,17 @@ impl fmt::Display for ManifestProblem {
                 f,
                 "the function `{}` has a value of the type {ty:?}, which no mod can have yet",
                 shown(function)
+            ),
+            Self::BadData(problem) => write!(f, "`[data]` cannot be used: {problem}"),
+            Self::DataNotAllowed => write!(
+                f,
+                "`[data]` needs the permission `{}`, which `permissions` does not list",
+                nvsim_moddata::WRITE
+            ),
+            Self::NoData(permission) => write!(
+                f,
+                "the permission `{permission}` is for the data of the mod, and the manifest has no \
+                 `[data]`"
             ),
         }
     }
