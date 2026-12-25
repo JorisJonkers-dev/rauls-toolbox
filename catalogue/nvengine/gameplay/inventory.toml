@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "gameplay.inventory"
+title = "Carrying and wearing"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-actors-and-gameplay-2026-12-24.md, section gameplay.inventory. How to test it without game files: made-up items with known weight; commands move them between a character and a box, and the sums stay the same whatever the order."
+
+[[item]]
+id = "carry"
+title = "Pick up, carry and drop items"
+status = "missing"
+notes = "First version. [documented] official manual page 9."
+
+[[item]]
+id = "weight"
+title = "Slow the player down when the load is too heavy"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'Stats List'; specs/tweaks/settings-movement.md C4, C7; specs/tweaks/settings-world-1.md C22."
+
+[[item]]
+id = "equip"
+title = "Wear one thing at each place of the body"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/armo.json BMDT; specs/original-faults/engine-bugs-open.md C36."
+
+[[item]]
+id = "condition_stacks"
+title = "Keep items of different condition apart"
+status = "missing"
+notes = "First version. [documented] specs/script/jip-inventory.md C18."
+
+[[item]]
+id = "containers"
+title = "Take from and put into containers"
+status = "missing"
+notes = "First version. [documented] official manual page 20."
+
+[[item]]
+id = "random_contents"
+title = "Fill containers from lists by level"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/lvli.json LVLD, LVLF, LVLO, LVLG."
+
+[[item]]
+id = "refill"
+title = "Refill containers after some days"
+status = "missing"
+notes = "Later. [documented] specs/tweaks/settings-hud-1.md C42; GECK wiki 'OnReset'."
+
+[[item]]
+id = "number_keys"
+title = "Put items on the number keys"
+status = "missing"
+notes = "First version. [documented] official manual page 9. [documented] specs/original-faults/engine-bugs-jip-jg-ttw.md C2."
+
+[[item]]
+id = "quest_items"
+title = "Keep quest items from being lost"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'Quest and Dialogue Tutorial' (a page on Fallout 3). [documented] specs/original-faults/unofficial-patch-nvse.md C6."
+
+[[item]]
+id = "loose_things"
+title = "Pick up and carry things by hand"
+status = "missing"
+notes = "Later. [documented] official manual page 2; specs/tweaks/settings-world-1.md C27. [documented] specs/tweaks/settings-movement.md C22."
+
+[[item]]
+id = "take_away_all"
+title = "Take everything from a character and stop its effects"
+status = "missing"
+notes = "First version. [documented] specs/original-faults/engine-bugs-open.md C2, C3."

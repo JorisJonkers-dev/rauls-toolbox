@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "gameplay.trade"
+title = "Buying and selling"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-actors-and-gameplay-2026-12-24.md, section gameplay.trade. How to test it without game files: a made-up merchant with a price list worked out by hand; no trade makes or loses money or items."
+
+[[item]]
+id = "deal"
+title = "Trade things for money and things"
+status = "missing"
+notes = "First version. [documented] official manual page 20."
+
+[[item]]
+id = "prices"
+title = "Set prices by skill and condition"
+status = "missing"
+notes = "First version. [documented] official manual pages 13, 20; GECK wiki 'Settings'; specs/tweaks/settings-menus-1.md C17. [hypothesis] The sum and where it rounds."
+
+[[item]]
+id = "stock"
+title = "Refill a merchant's goods and money"
+status = "missing"
+notes = "First version. [documented] specs/tweaks/settings-world-2.md C11; specs/original-faults/unofficial-patch-nvse.md C7."
+
+[[item]]
+id = "services"
+title = "Pay for healing, cures and lessons"
+status = "missing"
+notes = "First version. [documented] official manual page 16; crates/nvdata-records/layouts/fnv/npc_.json AIDT."
+
+[[item]]
+id = "other_money"
+title = "Use the money of other groups"
+status = "missing"
+notes = "Later. [documented] crates/nvdata-records/layouts/fnv/cmny.json DATA; official manual page 21; specs/original-faults/engine-bugs-tweaks-menus.md C1."
+
+[[item]]
+id = "what_they_buy"
+title = "Let a merchant refuse kinds of goods"
+status = "missing"
+notes = "Later. [documented] specs/tweaks/settings-menus-1.md C32; crates/nvdata-records/layouts/fnv/npc_.json AIDT."

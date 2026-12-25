@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "gameplay.crafting"
+title = "Making and repairing things"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-actors-and-gameplay-2026-12-24.md, section gameplay.crafting. How to test it without game files: made-up recipes; tests count what goes in and what comes out, and refuse a recipe with one part missing."
+
+[[item]]
+id = "recipes"
+title = "Make things from a recipe"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/rcpe.json DATA, RCIL, RCQY, RCOD."
+
+[[item]]
+id = "benches"
+title = "Use campfires, workbenches and reloading benches"
+status = "missing"
+notes = "First version. [documented] specs/tweaks/settings-world-1.md C37; GECK wiki 'MenuMode'; specs/original-faults/engine-bugs-tweaks-gameplay.md C35. [hypothesis] The bench names the category it shows."
+
+[[item]]
+id = "scripts_of_products"
+title = "Treat a new thing like one that was picked up"
+status = "missing"
+notes = "First version. [documented] specs/original-faults/engine-bugs-open.md C4; specs/original-faults/engine-bugs-jip-jg-ttw.md C3."
+
+[[item]]
+id = "repair"
+title = "Repair a thing with another of its kind"
+status = "missing"
+notes = "First version. [documented] official manual page 13. [hypothesis] How far the skill lets a repair go."
+
+[[item]]
+id = "repair_for_money"
+title = "Pay somebody to repair"
+status = "missing"
+notes = "First version. [documented] specs/tweaks/settings-world-2.md C11, C25; GECK wiki 'MenuMode'."
+
+[[item]]
+id = "new_condition"
+title = "Give new things a condition"
+status = "missing"
+notes = "Later. [documented] specs/tweaks/settings-world-1.md C9."

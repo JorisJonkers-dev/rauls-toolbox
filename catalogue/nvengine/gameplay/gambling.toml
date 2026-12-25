@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "gameplay.gambling"
+title = "Casino games"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-actors-and-gameplay-2026-12-24.md, section gameplay.gambling. How to test it without game files: each game is a set of rules without a screen; with a fixed deck or seed a test plays a whole round by commands, and no round makes money out of nothing."
+
+[[item]]
+id = "blackjack"
+title = "Play blackjack"
+status = "missing"
+notes = "First version. [documented] official manual page 21; crates/nvdata-records/layouts/fnv/csno.json DATA."
+
+[[item]]
+id = "slots"
+title = "Play a slot machine"
+status = "missing"
+notes = "Later. [documented] official manual page 21; crates/nvdata-records/layouts/fnv/csno.json DATA."
+
+[[item]]
+id = "roulette"
+title = "Play roulette"
+status = "missing"
+notes = "Later. [documented] official manual page 22."
+
+[[item]]
+id = "caravan"
+title = "Play Caravan with an own deck"
+status = "missing"
+notes = "Later. [documented] official manual pages 22, 23; crates/nvdata-records/layouts/fnv/cdck.json CARD. [documented] specs/original-faults/engine-bugs-tweaks-gameplay.md C27."
+
+[[item]]
+id = "luck"
+title = "Let luck change the odds"
+status = "missing"
+notes = "Later. [documented] specs/tweaks/settings-world-1.md C24. [hypothesis] What luck changes in each game."
+
+[[item]]
+id = "house_limits"
+title = "Stop a player who won too much"
+status = "missing"
+notes = "Later. [documented] crates/nvdata-records/layouts/fnv/csno.json DATA; specs/tweaks/settings-world-1.md C6, C39."

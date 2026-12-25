@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "gameplay.weapons"
+title = "Weapons"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-actors-and-gameplay-2026-12-24.md, section gameplay.weapons. How to test it without game files: made-up weapons with round numbers; a fixed seed and a wall at a known distance give hits, misses and spread, and a count of rounds."
+
+[[item]]
+id = "shots"
+title = "Fire shots that hit at once and ones that fly"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/proj.json DATA."
+
+[[item]]
+id = "magazine"
+title = "Load, fire and reload a magazine"
+status = "missing"
+notes = "First version. [documented] official manual page 12; specs/tweaks/settings-combat-1.md C2. [documented] specs/original-faults/engine-bugs-tweaks-gameplay.md C4, C9."
+
+[[item]]
+id = "spread"
+title = "Let shots stray by weapon, skill, arms and movement"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'Settings'. [hypothesis] How they are joined."
+
+[[item]]
+id = "needs"
+title = "Make a weapon worse for hands that are too weak or unskilled"
+status = "missing"
+notes = "First version. [documented] specs/tweaks/settings-combat-1.md C23; crates/nvdata-records/layouts/fnv/weap.json DNAM. [hypothesis] Spread grows with each missing point of strength and skill."
+
+[[item]]
+id = "wear"
+title = "Wear a weapon down with use"
+status = "missing"
+notes = "First version. [documented] specs/tweaks/settings-combat-1.md C6; official manual page 12; specs/tweaks/settings-combat-3.md C12."
+
+[[item]]
+id = "melee"
+title = "Strike, block and strike hard"
+status = "missing"
+notes = "First version. [documented] official manual page 12."
+
+[[item]]
+id = "thrown"
+title = "Throw grenades and lay mines"
+status = "missing"
+notes = "First version. [documented] specs/tweaks/settings-combat-2.md C7; GECK wiki 'Bethsoft Tutorial Non-NPC population' (a page on Fallout 3)."
+
+[[item]]
+id = "ammunition"
+title = "Change the kind of ammunition"
+status = "missing"
+notes = "Later. [documented] crates/nvdata-records/layouts/fnv/amef.json DATA; crates/nvdata-records/layouts/fnv/ammo.json RCIL; official manual page 9."
+
+[[item]]
+id = "parts"
+title = "Attach up to three parts to a weapon"
+status = "missing"
+notes = "Later. [documented] official manual page 12; crates/nvdata-records/layouts/fnv/weap.json WMI1, WMI2, WMI3."
+
+[[item]]
+id = "scopes"
+title = "Look through a scope or over the sights"
+status = "missing"
+notes = "Later. [documented] specs/tweaks/settings-combat-1.md C8, C18; crates/nvdata-records/layouts/fnv/weap.json DNAM, EFSD."
+
+[[item]]
+id = "special_moves"
+title = "Use special moves with fists and blades"
+status = "missing"
+notes = "Later. [documented] official manual page 12; crates/nvdata-records/layouts/fnv/weap.json VATS."
+
+[[item]]
+id = "casings"
+title = "Give the player spent cases for reloading"
+status = "missing"
+notes = "Later. [documented] specs/tweaks/settings-combat-1.md C4; specs/tweaks/settings-combat-2.md C28; crates/nvdata-records/layouts/fnv/ammo.json DAT2."

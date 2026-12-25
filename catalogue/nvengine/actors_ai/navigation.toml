@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "actors_ai.navigation"
+title = "Finding the way"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-actors-and-gameplay-2026-12-24.md, section actors_ai.navigation. How to test it without game files: made-up surfaces of a few triangles with doors and floors above each other; tests ask for the path, its length and that no step leaves the surface."
+
+[[item]]
+id = "walkable_ground"
+title = "Walk only where the data allows it"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'Bethsoft Tutorial Navmesh' (a page on Fallout 3); crates/nvdata-records/layouts/fnv/navm.json."
+
+[[item]]
+id = "paths"
+title = "Find a way between two places, also through doors"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/navm.json; crates/nvdata-records/layouts/fnv/navi.json."
+
+[[item]]
+id = "floors"
+title = "Tell floors above each other apart"
+status = "missing"
+notes = "First version. [documented] specs/original-faults/engine-bugs-jip-jg-ttw.md C27."
+
+[[item]]
+id = "avoidance"
+title = "Walk round others and things that moved"
+status = "missing"
+notes = "First version. [hypothesis] Characters step aside for each other and for loose objects, and push small ones."
+
+[[item]]
+id = "blocked"
+title = "Go on with the next task when the way is blocked"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'OnPackageDone'; crates/nvdata-records/layouts/fnv/pack.json PKDT."
+
+[[item]]
+id = "doors"
+title = "Open, lock and unlock doors on the way"
+status = "missing"
+notes = "Later. [documented] crates/nvdata-records/layouts/fnv/pack.json PKDT; specs/original-faults/engine-bugs-open.md C12."
+
+[[item]]
+id = "water_and_drops"
+title = "Swim or drop down where the task allows it"
+status = "missing"
+notes = "Later. [documented] crates/nvdata-records/layouts/fnv/pack.json PKDT."
+
+[[item]]
+id = "far_travel"
+title = "Travel through places that are not loaded"
+status = "missing"
+notes = "Later. [hypothesis] A traveller far from the player moves along links between cells by its speed and is where it should be when the player arrives."
+
+[[item]]
+id = "changing_ground"
+title = "Switch walkable ground on and off while playing"
+status = "missing"
+notes = "Later. [documented] specs/script/jip-miscellaneous-1.md C26."

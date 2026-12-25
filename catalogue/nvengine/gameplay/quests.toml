@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "gameplay.quests"
+title = "Quests"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-actors-and-gameplay-2026-12-24.md, section gameplay.quests. How to test it without game files: a made-up quest of a few stages; tests set stages in every order and read objectives, targets and results."
+
+[[item]]
+id = "stages"
+title = "Move a quest forward by stages"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'Quest and Dialogue Tutorial' (a page on Fallout 3); crates/nvdata-records/layouts/fnv/qust.json INDX, QSDT, DATA."
+
+[[item]]
+id = "objectives"
+title = "Show objectives and point to their targets"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'Quest and Dialogue Tutorial' (a page on Fallout 3); crates/nvdata-records/layouts/fnv/qust.json QOBJ, QSTA."
+
+[[item]]
+id = "start_and_stop"
+title = "Start and stop quests"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'Quest scripts'; GECK wiki 'Quest and Dialogue Tutorial' (a page on Fallout 3). [hypothesis] Finishing a quest does not stop its script."
+
+[[item]]
+id = "quest_values"
+title = "Keep the values of a quest after it stops"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'Quest scripts'; specs/script/language-script-types-and-blocks.md C18."
+
+[[item]]
+id = "conditions"
+title = "Ask conditions before a quest, line or task counts"
+status = "missing"
+notes = "First version. [documented] specs/original-faults/engine-bugs-open.md C7."
+
+[[item]]
+id = "followed_quest"
+title = "Follow one quest on the compass and the map"
+status = "missing"
+notes = "First version. [documented] specs/tweaks/settings-dialogue-quests.md C4, C9."
+
+[[item]]
+id = "rewards"
+title = "Give experience, money and items for a quest"
+status = "missing"
+notes = "First version. [documented] specs/tweaks/settings-hud-1.md C5."
+
+[[item]]
+id = "endings"
+title = "Tell the end of the story by what the player did"
+status = "missing"
+notes = "Later. [hypothesis] Pictures with a voice are chosen by the state of quests, and the game stops after them."

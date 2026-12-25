@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "gameplay.travel"
+title = "Finding places and travelling"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-actors-and-gameplay-2026-12-24.md, section gameplay.travel. How to test it without game files: three made-up places on a flat map; tests check what is known after a walk, and time and needs after a jump."
+
+[[item]]
+id = "discover"
+title = "Discover a place by coming near"
+status = "missing"
+notes = "First version. [documented] official manual page 5. [documented] specs/tweaks/settings-hud-1.md C5, C9."
+
+[[item]]
+id = "fast_travel"
+title = "Travel at once to a known place"
+status = "missing"
+notes = "First version. [documented] official manual page 10; specs/tweaks/settings-world-1.md C1, C19, C21, C22."
+
+[[item]]
+id = "travel_time"
+title = "Let time and needs pass on the way"
+status = "missing"
+notes = "First version. [documented] specs/tweaks/settings-world-1.md C32. [hypothesis] The time follows the distance and the pace of the game clock."
+
+[[item]]
+id = "own_mark"
+title = "Put a mark on the map"
+status = "missing"
+notes = "Later. [documented] official manual pages 5, 10."
+
+[[item]]
+id = "border"
+title = "Keep the player inside the edge of the world"
+status = "missing"
+notes = "Later. [documented] specs/tweaks/settings-world-1.md C44."

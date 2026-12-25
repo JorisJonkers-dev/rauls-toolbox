@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "animation.bodies"
+title = "Bodies, clothes and faces"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-actors-and-gameplay-2026-12-24.md, section animation.bodies. How to test it without game files: a generated skeleton of a few bones and a skinned box; tests compare the place of every corner in a pose, and the list of models that a set of clothes gives."
+
+[[item]]
+id = "skeleton"
+title = "Move a body with its skeleton"
+status = "missing"
+notes = "First version. [documented] specs/knvse/animation-folders.md C8."
+
+[[item]]
+id = "clothes"
+title = "Show worn clothes and armour on the body"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/armo.json BMDT; crates/nvdata-records/layouts/fnv/arma.json BMDT. [documented] specs/original-faults/engine-bugs-open.md C36."
+
+[[item]]
+id = "weapon_in_hand"
+title = "Show the weapon in the hand or on the back"
+status = "missing"
+notes = "First version. [documented] specs/original-faults/engine-bugs-jip-jg-ttw.md C1, C36, C37."
+
+[[item]]
+id = "faces"
+title = "Shape each face from its data"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/npc_.json FGGS, FGGA, FGTS; crates/nvdata-records/layouts/fnv/race.json PNAM, UNAM. [documented] specs/original-faults/engine-bugs-open.md C25; GECK wiki 'TRI Files'."
+
+[[item]]
+id = "hair_and_eyes"
+title = "Give people hair, eyes and extra head parts"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/npc_.json HNAM, HCLR, LNAM, ENAM, PNAM."
+
+[[item]]
+id = "body_size"
+title = "Make bodies taller, shorter, thinner or heavier"
+status = "missing"
+notes = "Later. [documented] crates/nvdata-records/layouts/fnv/race.json DATA; crates/nvdata-records/layouts/fnv/npc_.json NAM6, NAM7. [hypothesis] Weight changes the width of the body."
+
+[[item]]
+id = "lost_limbs"
+title = "Take limbs off a body"
+status = "missing"
+notes = "Later. [documented] crates/nvdata-records/layouts/fnv/bptd.json BPND, NAM1, NAM4; specs/tweaks/settings-combat-2.md C20."
+
+[[item]]
+id = "weapon_parts"
+title = "Show attached parts on a weapon"
+status = "missing"
+notes = "Later. [documented] crates/nvdata-records/layouts/fnv/weap.json MWD1, MWD7, WNM1, WNM7; specs/original-faults/engine-bugs-jip-jg-ttw.md C4."
