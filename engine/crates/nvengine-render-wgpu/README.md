@@ -9,7 +9,7 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | `WgpuPlugins` | The one plugin group of this crate, with the parts of Bevy that draw. It switches the backend on. |
 | `Target` | Where the pictures go: to a window, or to memory |
 | `WgpuBackend` | The `RenderBackend`. It writes down what a frame changes. |
-| `Picture` | Resource: the last picture that went to memory, to count its pixels |
+| `Picture` | A picture in memory, to count its pixels. `Picture::of` draws one frame and waits for it. |
 | `adapter` | The name of what there is to draw with, or nothing. Bevy stops the program when there is nothing, so a program asks here first. |
 
 [A first picture](../../../docs/features/engine-first-picture.md) says how to see it.
@@ -25,6 +25,12 @@ Bevy draws entities. The systems of this crate run after the stage `Present` and
 
 When another backend takes its place, everything that it drew goes.
 
+## A picture in memory
+
+With `Target::Memory` nothing is drawn until `Picture::of` asks for it. It lets the app draw, copies that frame and waits for the copy. So a picture is always of a frame that began after the call, however far the graphics card is behind. A frame that asked for a shader which was not there yet does not count, and the next one is drawn.
+
+With some drivers the shaders are most of the time of a check: Bevy compiles 45 of them for a simple scene, most of them for effects that this crate does not use, and has no switch for that. So a check compiles them on every core.
+
 ## What it can do
 
 `RenderCaps` says it: one material model, `Plain`, and no ray tracing. The plain material has the texture with the colours, the colours of the vertices and light that comes back in every direction alike.
@@ -35,7 +41,7 @@ There is one sun and one light from the whole sky. Their direction, their streng
 
 The unit tests read the entities and need no graphics card.
 
-`tests/picture.rs` draws the made-up world of the example into memory and looks at the numbers: where the pixels of one colour are, and whether that is where the camera has to see the thing. Drivers round differently, so the edges have room for two pixels and no test compares one pixel with a number. It runs with a driver that draws without a graphics card too, such as llvmpipe of Mesa. Where there is no driver at all, this program has one test in place of the others, and its name says so: `all_left_out_because_there_is_no_graphics_driver`.
+`tests/picture.rs` draws the made-up world of the example into memory and looks at the numbers: where the pixels of one colour are, and whether that is where the camera has to see the thing. Drivers round differently, so the edges have room for two pixels and no test compares one pixel with a number. It runs with a driver that draws without a graphics card too, such as llvmpipe of Mesa. It is one test with several steps on one app, because each app compiles its shaders anew. Where there is no driver at all, this program has another test in its place, and the name says so: `all_left_out_because_there_is_no_graphics_driver`.
 
 `WGPU_ADAPTER_NAME=llvmpipe` picks a driver by a part of its name. That is a variable of Bevy.
 

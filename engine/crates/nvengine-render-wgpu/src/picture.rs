@@ -2,34 +2,61 @@
 
 //! Pictures that go to memory, for checks that need no window.
 
-use bevy::app::{App, PostStartup};
-use bevy::asset::{Assets, RenderAssetUsages};
-use bevy::camera::RenderTarget;
+use bevy::app::{App, First, PostStartup};
+use bevy::asset::{Assets, Handle, RenderAssetUsages};
+use bevy::camera::{Camera, RenderTarget};
 use bevy::ecs::entity::Entity;
-use bevy::ecs::observer::On;
 use bevy::ecs::query::With;
 use bevy::ecs::resource::Resource;
-use bevy::ecs::system::{Commands, Query, Res, ResMut};
+use bevy::ecs::system::{Commands, Res, Single};
+use bevy::ecs::world::World;
 use bevy::image::Image;
-use bevy::render::gpu_readback::{Readback, ReadbackComplete};
-use bevy::render::render_resource::{TextureFormat, TextureUsages};
+use bevy::render::RenderApp;
+use bevy::render::render_asset::RenderAssets;
+use bevy::render::render_resource::{
+    BufferDescriptor, BufferUsages, CachedRenderPipelineId, CommandEncoderDescriptor, MapMode,
+    PipelineCache, PollType, TexelCopyBufferInfo, TexelCopyBufferLayout, TextureFormat,
+    TextureUsages,
+};
+use bevy::render::renderer::{RenderDevice, RenderQueue};
+use bevy::render::texture::GpuImage;
 
 use crate::draw::Eye;
 
-/// The last picture that was drawn into memory. It is there some frames after it was drawn.
-#[derive(Resource, Debug, Clone, Default, PartialEq, Eq)]
-// state: presentation
+/// What was drawn into memory.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Picture {
-    number: u64,
     width: u32,
     pixels: Vec<[u8; 4]>,
 }
 
 impl Picture {
-    /// How many pictures have come. Before the first one it is 0, and there is no pixel.
+    /// Draws what the app shows now, and waits for the picture. It is of a frame that began after this
+    /// call, however slow the graphics card is.
+    ///
+    /// The app takes one update for it, and more when the frame needs a shader that is not there yet.
+    /// What the app has not loaded is not in the picture.
+    ///
+    /// # Panics
+    /// When the pictures of the app do not go to [`Target::Memory`](crate::Target::Memory), when it
+    /// draws in another thread (`PipelinedRenderingPlugin`), and when the graphics card stops.
     #[must_use]
-    pub const fn number(&self) -> u64 {
-        self.number
+    pub fn of(app: &mut App) -> Self {
+        app.world_mut().resource_mut::<Paper>().wanted = true;
+        let mut before = shaders(app);
+        loop {
+            app.update();
+            let after = shaders(app);
+            // In a frame that asked for a shader, what needs it may be missing.
+            if after.is_some() && after == before {
+                break;
+            }
+            before = after;
+        }
+        let mut paper = app.world_mut().resource_mut::<Paper>();
+        paper.wanted = false;
+        let image = paper.image.clone();
+        copy(app.sub_app(RenderApp).world(), &image)
     }
 
     /// Every pixel with its place from the left and from the top: red, green, blue and alpha, as a
@@ -40,23 +67,28 @@ impl Picture {
     }
 }
 
-/// How large the pictures are.
-#[derive(Resource, Clone, Copy)]
+/// What the camera draws on.
+#[derive(Resource)]
 // state: presentation
-struct Size {
-    width: u32,
-    height: u32,
+struct Paper {
+    image: Handle<Image>,
+    /// Whether the camera draws.
+    wanted: bool,
 }
 
-/// The rows of a texture that was copied begin at multiples of this many bytes.
-const ROW: usize = 256;
+const FORMAT: TextureFormat = TextureFormat::Rgba8UnormSrgb;
 const PIXEL: usize = 4;
 
-/// Turns the camera to a picture in memory.
+/// Turns the camera to a picture in memory. It draws only when a picture is asked for.
 pub fn add(app: &mut App, width: u32, height: u32) {
-    app.init_resource::<Picture>()
-        .insert_resource(Size { width, height })
-        .add_systems(PostStartup, turn);
+    let mut image = Image::new_target_texture(width, height, FORMAT, None);
+    image.texture_descriptor.usage |= TextureUsages::COPY_SRC;
+    image.asset_usage = RenderAssetUsages::RENDER_WORLD;
+    let image = app.world_mut().resource_mut::<Assets<Image>>().add(image);
+    let wanted = false;
+    app.insert_resource(Paper { image, wanted })
+        .add_systems(PostStartup, turn)
+        .add_systems(First, look);
 }
 
 #[allow(
@@ -65,31 +97,69 @@ pub fn add(app: &mut App, width: u32, height: u32) {
 )]
 fn turn(
     mut commands: Commands<'_, '_>,
-    mut images: ResMut<'_, Assets<Image>>,
-    size: Res<'_, Size>,
-    eye: Query<'_, '_, Entity, With<Eye>>,
+    paper: Res<'_, Paper>,
+    eye: Single<'_, '_, Entity, With<Eye>>,
 ) {
-    let format = TextureFormat::Rgba8UnormSrgb;
-    let mut image = Image::new_target_texture(size.width, size.height, format, None);
-    image.texture_descriptor.usage |= TextureUsages::COPY_SRC;
-    image.asset_usage = RenderAssetUsages::RENDER_WORLD;
-    let image = images.add(image);
-    for eye in &eye {
-        let target = RenderTarget::Image(image.clone().into());
-        commands.entity(eye).insert(target);
-    }
-    commands.spawn(Readback::texture(image)).observe(take);
+    let target = RenderTarget::Image(paper.image.clone().into());
+    commands.entity(*eye).insert(target);
 }
 
 #[allow(
     clippy::needless_pass_by_value,
     reason = "Bevy hands a system its parameters by value"
 )]
-fn take(copy: On<'_, '_, ReadbackComplete>, size: Res<'_, Size>, mut picture: ResMut<'_, Picture>) {
+fn look(paper: Res<'_, Paper>, mut eye: Single<'_, '_, &mut Camera, With<Eye>>) {
+    eye.is_active = paper.wanted;
+}
+
+/// Waits for the shaders that are being compiled. Gives the number of all shaders that were asked for, or
+/// nothing when one of them has yet to be loaded or was not looked at.
+fn shaders(app: &mut App) -> Option<usize> {
+    let world = app.sub_app_mut(RenderApp).world_mut();
+    let mut cache = world.resource_mut::<PipelineCache>();
+    let waiting: Vec<_> = cache.waiting_pipelines().collect();
+    for id in &waiting {
+        // It waits for any kind. Bevy has this function under the name of one kind only.
+        cache.block_on_render_pipeline(CachedRenderPipelineId::new(*id));
+    }
+    waiting.is_empty().then(|| cache.pipelines().count())
+}
+
+/// Copies the picture that the last update drew.
+fn copy(world: &World, image: &Handle<Image>) -> Picture {
+    let images = world.resource::<RenderAssets<GpuImage>>();
+    let image = images.get(image).expect("the last update drew on it");
+    let size = image.texture_descriptor.size;
     let row = size.width as usize * PIXEL;
-    let rows = copy.data.chunks(row.next_multiple_of(ROW));
+    let whole_row = RenderDevice::align_copy_bytes_per_row(row);
+    let device = world.resource::<RenderDevice>();
+    let buffer = device.create_buffer(&BufferDescriptor {
+        label: Some("picture"),
+        size: whole_row as u64 * u64::from(size.height),
+        usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
+        mapped_at_creation: false,
+    });
+    let mut encoder = device.create_command_encoder(&CommandEncoderDescriptor::default());
+    let to = TexelCopyBufferInfo {
+        buffer: &buffer,
+        layout: TexelCopyBufferLayout {
+            bytes_per_row: u32::try_from(whole_row).ok(),
+            ..TexelCopyBufferLayout::default()
+        },
+    };
+    encoder.copy_texture_to_buffer(image.texture.as_image_copy(), to, size);
+    // The graphics card does this after all that it was given before, so after the frame.
+    world.resource::<RenderQueue>().submit([encoder.finish()]);
+    let bytes = buffer.slice(..);
+    bytes.map_async(MapMode::Read, |copied| copied.expect("the copy is made"));
+    device
+        .poll(PollType::wait_indefinitely())
+        .expect("the graphics card finishes its work");
+    let bytes = bytes.get_mapped_range().expect("the copy is there");
+    let rows = bytes.chunks(whole_row);
     let pixels = rows.flat_map(|bytes| bytes[..row].as_chunks::<PIXEL>().0);
-    picture.pixels = pixels.copied().collect();
-    picture.width = size.width;
-    picture.number += 1;
+    Picture {
+        width: size.width,
+        pixels: pixels.copied().collect(),
+    }
 }

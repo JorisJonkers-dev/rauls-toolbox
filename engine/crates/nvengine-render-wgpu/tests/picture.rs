@@ -10,8 +10,11 @@
 //! Drivers round differently, so nothing here compares one pixel with a number: a thing is known by
 //! its colour, and its edges have room for a pixel or two.
 //!
-//! A machine without a graphics driver has nothing to draw with. This program then has one test, whose
-//! name says that the others are left out.
+//! It is one test with steps on one app, because most of its time goes to the shaders: some drivers
+//! compile them for every program anew, and take long. A step finds the world as the one before it left it.
+//!
+//! A machine without a graphics driver has nothing to draw with. This program then has another test,
+//! whose name says that everything is left out.
 
 #[path = "../examples/first_picture/world.rs"]
 mod world;
@@ -37,30 +40,21 @@ use world::{BOARD, BOX, LOST, POST};
 
 type Test = (&'static str, fn());
 
-const TESTS: &[Test] = &[
-    (
-        "each_thing_is_where_the_plugin_puts_it",
-        each_thing_is_where_the_plugin_puts_it,
-    ),
-    (
-        "a_thing_that_moved_is_somewhere_else",
-        a_thing_that_moved_is_somewhere_else,
-    ),
-    (
-        "the_picture_is_seen_from_the_camera",
-        the_picture_is_seen_from_the_camera,
-    ),
-    (
-        "a_model_that_is_missing_is_a_magenta_cube",
-        a_model_that_is_missing_is_a_magenta_cube,
-    ),
-    (
-        "another_backend_leaves_nothing_in_the_picture",
-        another_backend_leaves_nothing_in_the_picture,
-    ),
-];
+const DRAWN: Test = ("the_made_up_world_is_in_the_picture", all_steps);
+const LEFT_OUT: Test = ("all_left_out_because_there_is_no_graphics_driver", say_why);
 
-const LEFT_OUT: &[Test] = &[("all_left_out_because_there_is_no_graphics_driver", say_why)];
+fn all_steps() {
+    let mut shown = Shown::new();
+    let mut step = |name: &str, step: fn(&mut Shown)| {
+        println!("{name}");
+        step(&mut shown);
+    };
+    step("each thing is where the plugin puts it", each_thing);
+    step("a thing that moved is somewhere else", what_moved);
+    step("the picture is seen from the camera", another_camera);
+    step("a model that is missing is a magenta cube", missing_model);
+    step("another backend leaves nothing", another_backend);
+}
 
 fn say_why() {
     println!("no graphics driver was found, so nothing was drawn and nothing was checked");
@@ -68,21 +62,21 @@ fn say_why() {
 
 /// The part of the interface of Rust's test programs that a test runner uses.
 fn main() -> ExitCode {
-    let tests = if adapter().is_some() { TESTS } else { LEFT_OUT };
+    let (name, test) = adapter().map_or(LEFT_OUT, |_| DRAWN);
     let words: Vec<String> = std::env::args().skip(1).collect();
     let has = |word: &str| words.iter().any(|one| one == word);
     if has("--list") {
-        // No test here is one that has to be asked for.
-        for (name, _) in tests.iter().filter(|_| !has("--ignored")) {
+        // It is not one that has to be asked for.
+        if !has("--ignored") {
             println!("{name}: test");
         }
         return ExitCode::SUCCESS;
     }
-    let names: Vec<&String> = words.iter().filter(|word| !word.starts_with('-')).collect();
-    let asked =
-        |name: &str| names.is_empty() || names.iter().any(|one| name.contains(one.as_str()));
-    for (name, test) in tests.iter().filter(|(name, _)| asked(name)) {
-        println!("{name}");
+    let mut names = words
+        .iter()
+        .filter(|word| !word.starts_with('-'))
+        .peekable();
+    if names.peek().is_none() || names.any(|one| name.contains(one.as_str())) {
         test();
     }
     ExitCode::SUCCESS
@@ -134,7 +128,6 @@ impl Shown {
 
     /// The picture of the game as it is now, with everything that it needs loaded.
     fn picture(&mut self) -> Picture {
-        let number = |app: &App| app.world().resource::<Picture>().number();
         // The first frame asks for the models.
         self.app.update();
         let loading = |app: &App| {
@@ -144,13 +137,7 @@ impl Shown {
         while loading(&self.app) > 0 {
             self.app.update();
         }
-        // A picture comes some frames after it was drawn, and what was loaded last goes to the
-        // graphics card in the frame after that.
-        let enough = number(&self.app) + 6;
-        while number(&self.app) < enough {
-            self.app.update();
-        }
-        self.app.world().resource::<Picture>().clone()
+        Picture::of(&mut self.app)
     }
 }
 
@@ -238,8 +225,7 @@ fn is_block(area: &Area, camera: &CameraState, middle: Vec3, sides: Vec3) -> boo
     area.from.distance(from) < ROOM && area.to.distance(to) < ROOM
 }
 
-fn each_thing_is_where_the_plugin_puts_it() {
-    let mut shown = Shown::new();
+fn each_thing(shown: &mut Shown) {
     let picture = shown.picture();
     let camera = *shown.app.world().resource::<CameraState>();
     let there = |colour| area(&picture, colour).unwrap();
@@ -264,31 +250,31 @@ fn each_thing_is_where_the_plugin_puts_it() {
     assert_eq!(report.problems().count(), 0);
 }
 
-fn a_thing_that_moved_is_somewhere_else() {
-    let mut shown = Shown::new();
+fn what_moved(shown: &mut Shown) {
     let camera = *shown.app.world().resource::<CameraState>();
-    let red_box = |shown: &mut Shown, at: Vec3| {
-        let area = area(&shown.picture(), red).unwrap();
+    let is_red_box = |picture: &Picture, at: Vec3| {
+        let area = area(picture, red).unwrap();
         assert!(is_block(&area, &camera, at, Vec3::ONE), "{area:?} {at}");
         area.middle()
     };
     let to = BOX.1 + Vec3::new(1.0, 1.0, 0.0);
-    let first = red_box(&mut shown, BOX.1);
+    let first = is_red_box(&shown.picture(), BOX.1);
     shown.send(BOX.moved_to(to));
     // A tick and a half: the box is on its way, half between its two places.
     shown.pass(Duration::from_millis(25));
-    let between = red_box(&mut shown, BOX.1.midpoint(to));
+    let between = is_red_box(&shown.picture(), BOX.1.midpoint(to));
     shown.pass(Duration::from_millis(25));
-    let last = red_box(&mut shown, to);
+    let picture = shown.picture();
+    let last = is_red_box(&picture, to);
     assert!(first.x + 10.0 < between.x && between.x + 10.0 < last.x);
     assert!(first.y > between.y + 10.0 && between.y > last.y + 10.0);
     // Nothing else moved.
-    let post = area(&shown.picture(), blue).unwrap();
+    let post = area(&picture, blue).unwrap();
     assert!(is_block(&post, &camera, POST.1, Vec3::new(0.4, 2.0, 0.4)));
 }
 
-fn the_picture_is_seen_from_the_camera() {
-    let mut shown = Shown::new();
+fn another_camera(shown: &mut Shown) {
+    let before = *shown.app.world().resource::<CameraState>();
     let camera = CameraState {
         place: Vec3::new(4.5, 1.0, 0.0),
         rotation: bevy::math::Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
@@ -298,10 +284,10 @@ fn the_picture_is_seen_from_the_camera() {
     let post = area(&shown.picture(), blue).unwrap();
     let sides = Vec3::new(0.4, 2.0, 0.4);
     assert!(is_block(&post, &camera, POST.1, sides), "{post:?}");
+    shown.app.insert_resource(before);
 }
 
-fn a_model_that_is_missing_is_a_magenta_cube() {
-    let mut shown = Shown::new();
+fn missing_model(shown: &mut Shown) {
     assert!(area(&shown.picture(), magenta).is_none());
     let place = Vec3::new(0.0, 0.5, 1.0);
     let (base, at) = (id(0, LOST), nvengine_world::axes::to_plugin(place));
@@ -325,8 +311,7 @@ impl RenderBackend for Blind {
     fn submit(&mut self, _: &SceneFrame) {}
 }
 
-fn another_backend_leaves_nothing_in_the_picture() {
-    let mut shown = Shown::new();
+fn another_backend(shown: &mut Shown) {
     assert!(area(&shown.picture(), green).is_some());
     let mut renderer = shown.app.world_mut().resource_mut::<Renderer>();
     renderer.switch_to(Blind);
