@@ -326,9 +326,10 @@ fn stop_refuses_what_it_cannot_be_sure_of_and_options_of_a_start() {
     assert!(why.contains("--stop goes with --instance only"), "{why}");
 }
 
-/// A game that runs until it is cancelled.
+/// A game that runs until it is cancelled. Somebody asks it to stop as soon as it runs: earlier, the whole job would
+/// be cancelled on a machine that needs long to prepare the game.
 #[derive(Debug)]
-struct Endless;
+struct Endless(Arc<Games>);
 
 impl Programs for Endless {
     fn run(
@@ -337,6 +338,7 @@ impl Programs for Endless {
         _: &mut dyn FnMut(&str),
         cancel: &CancelToken,
     ) -> Outcome<i32, Failure> {
+        self.0.me.store(true, Ordering::SeqCst);
         while !cancel.is_cancelled() {
             std::thread::sleep(Duration::from_millis(5));
         }
@@ -347,11 +349,9 @@ impl Programs for Endless {
 #[test]
 fn the_raul_that_waits_for_a_game_hears_that_it_has_to_stop() {
     let mut world = world();
-    world.env.programs = Some(Arc::new(Endless));
-    world.env.locks = Some(Arc::new(Games {
-        me: AtomicBool::new(true),
-        ..Games::default()
-    }));
+    let games = Arc::new(Games::default());
+    world.env.programs = Some(Arc::new(Endless(games.clone())));
+    world.env.locks = Some(games);
     let done = world.ok(PLAY, json!({}));
     assert_eq!(done.value["ended"], "stopped");
     assert_eq!(done.verdict, Verdict::Clean, "{}", done.text);
