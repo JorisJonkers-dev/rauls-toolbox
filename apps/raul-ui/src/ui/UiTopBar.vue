@@ -13,7 +13,7 @@ defineProps<{
   profileOpen?: boolean | undefined
 }>()
 /* profile: the chip was pressed; its menu goes next to it */
-const emit = defineEmits<{ profile: [chip: HTMLElement] }>()
+const emit = defineEmits<{ profile: [chip: HTMLElement]; search: [] }>()
 function chip(ev: MouseEvent): void {
   if (ev.currentTarget instanceof HTMLElement) emit('profile', ev.currentTarget)
 }
@@ -38,8 +38,8 @@ function chip(ev: MouseEvent): void {
     <span class="ui-top-sp" />
     <template v-if="!setup">
       <!-- the search: a field in the middle of the bar; a click or Ctrl K opens the palette -->
-      <button type="button" class="ui-top-search" data-act="palette" data-arg="" data-k="palette:" aria-label="Search (Ctrl K)">
-        <UiIcon name="search" :size="16" /><span class="ui-top-search-l">Search pages, mods and settings</span><kbd class="ui-top-kbd">Ctrl K</kbd>
+      <button type="button" class="ui-top-search" aria-label="Search (Ctrl K)" @click="emit('search')">
+        <UiIcon name="search" :size="16" /><span class="ui-top-search-l">Search pages, mods and commands</span><kbd class="ui-top-kbd">Ctrl K</kbd>
       </button>
       <span class="ui-top-sp" />
       <span class="ui-top-play"><slot name="play" /></span>

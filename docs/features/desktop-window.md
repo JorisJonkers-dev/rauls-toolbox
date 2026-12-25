@@ -11,15 +11,19 @@ Partly built. It has the pages that work on the jobs:
 
 - **Home** says whether the open Profile is ready to play, and what is in the way. **Play** in the bar at the top shows what a start does, and then starts the game.
 - **Installed** has the mods of the Profile: install, switch on and off, order, and which files of one another replaces.
+- **Collections** gets and installs lists of mods: those that Raul carries, a collection of Nexus Mods, or a list from a file.
 - **Load order** has the plugins, and sorts them.
+- **Versions** saves the Profile under a name and opens a version again.
 - **Game settings** has the settings of the game that Raul knows, for this Profile.
 - **Distant land** builds the [LOD](lod-generation.md) and shows what of it is there.
 - **Doctor** runs the checks of [`raul doctor`](doctor.md) and shows what they found.
 - **Commands** lists everything that Raul can do from a window, with a form for the options of each command.
+- **System** has the engines, the updates of Raul, the trash, the run logs, and the file for a bug report.
 - **Settings** has the folders of the game, the free space, and the account of Nexus Mods.
 
-The other pages of [the design demo](front-end-demo.md) still show invented data, so the window leaves them out until they run on the jobs: Collections, Versions,
-Side by side, Benchmarks, Stability, System, and the first setup.
+On a computer without an Instance the window opens the first setup. Its folder has to be in the settings of Raul first; the step says how.
+
+Three pages of [the design demo](front-end-demo.md) have no job yet and show invented data, so the window leaves them out: Side by side, Benchmarks and Stability.
 
 There is no download. The window can only be built from source, it has no installer and no package, and it does not update itself. It was tried on
 Linux. For Windows and macOS only a compiler check was made.

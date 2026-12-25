@@ -17,7 +17,11 @@ withDefaults(defineProps<{
   hold?: boolean | undefined
   holdTitle?: string | undefined
   alt?: string | undefined
-}>(), { back: true })
+}>(), {
+  back: true,
+  /* a switch that is not given counts as off; this one must be told from off */
+  hold: undefined,
+})
 const emit = defineEmits<{ back: []; skip: []; next: []; blocked: []; alt: [] }>()
 </script>
 

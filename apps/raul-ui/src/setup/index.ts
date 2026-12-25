@@ -1,22 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-only
-/* The Setup steps that are Vue already, by step number. A step here renders its own Back and Next (UiWizNav). */
+/* The steps of the setup. Each has its own Back and Next (UiStepNav). */
 import type { Component } from 'vue'
-import StepDone from './StepDone.vue'
+import type { Step } from '../parts/setup/setup'
 import StepEngine from './StepEngine.vue'
 import StepGame from './StepGame.vue'
-import StepLod from './StepLod.vue'
 import StepMods from './StepMods.vue'
-import StepProfile from './StepProfile.vue'
-import StepStorage from './StepStorage.vue'
+import StepPlace from './StepPlace.vue'
+import StepRun from './StepRun.vue'
 import StepTtw from './StepTtw.vue'
+import StepWelcome from './StepWelcome.vue'
 
-export const STEPS_VUE: Record<number, Component> = {
-  1: StepGame,
-  2: StepStorage,
-  3: StepEngine,
-  4: StepTtw,
-  5: StepProfile,
-  6: StepMods,
-  7: StepLod,
-  8: StepDone,
+export const SETUP: Record<Step, Component> = {
+  welcome: StepWelcome,
+  game: StepGame,
+  place: StepPlace,
+  mods: StepMods,
+  engine: StepEngine,
+  ttw: StepTtw,
+  run: StepRun,
 }

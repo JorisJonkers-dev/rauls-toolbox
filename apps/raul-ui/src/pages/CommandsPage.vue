@@ -6,7 +6,8 @@
 <script setup lang="ts">
 import type { FormValues, JobSpec, Wrong } from '../service'
 import type { RowParts } from '../ui'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useWanted } from '../dialogs/palette'
 import { changes } from '../parts/change'
 import JobForm from '../parts/JobForm.vue'
 import JobResult from '../parts/JobResult.vue'
@@ -51,6 +52,17 @@ function open(job: JobSpec): void {
   spec.value = job
   change(blankForm(job))
 }
+/* a command that was found in the search of the top bar, as soon as the commands are there */
+const wanted = ref('')
+useWanted('commands', (name) => {
+  wanted.value = name
+})
+watch([wanted, jobs], () => {
+  const job = jobs.value?.jobs.find((one) => one.name === wanted.value)
+  if (!job) return
+  wanted.value = ''
+  open(job)
+}, { immediate: true })
 async function start(): Promise<void> {
   if (!spec.value || !run.value) return
   const read = requestOf(spec.value, values.value)

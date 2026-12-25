@@ -59,7 +59,7 @@ export function useOpened(): Opened {
         return {
           loading: false,
           text: 'There is no Instance yet',
-          detail: 'An Instance is your mods and profiles for one copy of the game. Make one on the Commands page with raul instance init.',
+          detail: 'An Instance is your mods and profiles for one copy of the game. Search for Set up an instance at the top of the window.',
         }
       }
       if (!list.value) return waitOf(list)

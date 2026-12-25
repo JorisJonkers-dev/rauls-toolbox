@@ -43,6 +43,8 @@ export interface Instance {
   folder: string
   installed: Record<string, Installed>
   downloads: Download[]
+  /* the engine that plays it */
+  engine: 'nv-rs' | 'original' | 'nvengine'
   /* what changes took away, the newest last */
   trash: { about: string; bytes: number }[]
   profiles: Profile[]
@@ -51,16 +53,45 @@ export interface Instance {
   /* the Instance as it was before each change that can be taken back, the newest last */
   history: { about: string; before: Instance }[]
 }
+/* the lists of a Profile under a name */
+export interface SavedVersion { id: string; name: string; at: number; holds: { mods: ModEntry[]; plugins: PluginEntry[]; game: Record<string, string> } }
+/* a Profile as it ran well: when, which Mods and plugins were on, and how many changes its Instance had then */
+export interface StablePoint { at: number; setup: string; changes: number }
+export interface SetupRequest { game?: string | null; mo2?: string | null; profile?: string | null; package?: string | null; engine?: string | null }
 export interface World {
   instances: Instance[]
+  /* the versions of each Profile, the oldest first, and the one it is on; and its stable point (keyOf) */
+  versions: Record<string, { all: SavedVersion[]; current: string | null }>
+  stable: Record<string, StablePoint>
+  /* how many versions were ever saved */
+  saved: number
   /* the name of the current Instance */
   current: string
   /* whether an install of Tale of Two Wastelands stopped halfway */
   halfway: boolean
   /* whether the masterlist is on this machine */
   rules: boolean
-  /* the settings of Raul itself, and whether it has a key of Nexus Mods */
-  raul: { folders: Record<'game.newvegas' | 'game.fallout3', string | null>; channel: 'stable' | 'rolling'; atStart: boolean; key: boolean }
+  /* the files that were written beside the Instances */
+  written: string[]
+  /* the collections of Nexus Mods that were saved as a Mod list, and the answers of the player for the installers of a list's Mods */
+  collections: string[]
+  answers: Record<string, string[]>
+  /* a setup that stopped: what it was asked, and how many of its steps are done */
+  setup: { instance: string; request: SetupRequest; done: number } | null
+  raul: Raul
+}
+
+/* Raul itself: its settings, whether it has a key of Nexus Mods, its version with the one that is ready and the one before, and the
+   versions of nv-rs, the newest first */
+export interface Raul {
+  folders: Record<'game.newvegas' | 'game.fallout3', string | null>
+  channel: 'stable' | 'rolling'
+  atStart: boolean
+  key: boolean
+  version: string
+  ready: string | null
+  previous: string | null
+  engines: { active: string; previous: string | null; installed: string[] }
 }
 
 export const BASE = 'Demo Base.esm'
@@ -179,6 +210,7 @@ function demo(): Instance {
   return {
     name: 'Demo',
     folder: '/games/instances/Demo',
+    engine: 'nv-rs',
     installed: structuredClone(INSTALLED),
     downloads: structuredClone(DOWNLOADS),
     trash: [],
@@ -222,6 +254,7 @@ function spare(): Instance {
   return {
     name: 'Spare',
     folder: '/games/instances/Spare',
+    engine: 'original',
     installed: {},
     downloads: [],
     trash: [],
@@ -242,15 +275,76 @@ export function emptyProfile(name: string): Profile {
     ],
   }
 }
-export function newWorld(): World {
+/* one version of the demo Profile, from when it had a Mod more */
+function firstVersion(): Pick<World, 'versions' | 'stable' | 'saved'> {
+  const id = 'v1'
   return {
-    instances: [
-      demo(),
-      spare(),
-    ],
-    current: 'Demo',
+    versions: {
+      'Demo/Demo profile': {
+        current: null,
+        all: [
+          {
+            id,
+            name: 'Before the weather',
+            at: 1_764_500_000,
+            holds: {
+              mods: [
+                on('Better Doors'),
+                on('Old Rain'),
+                on('Paper Maps'),
+              ],
+              plugins: [
+                { name: BASE, on: true },
+                { name: 'Better Doors.esp', on: true },
+                { name: 'Paper Maps.esp', on: true },
+              ],
+              game: {},
+            },
+          },
+        ],
+      },
+    },
+    stable: {},
+    saved: 1,
+  }
+}
+/* an Instance that the settings name and that nobody has made yet */
+function unmade(): Instance {
+  return {
+    ...spare(),
+    name: 'default',
+    folder: '/games/instances/default',
+    profiles: [],
+    selected: null,
+  }
+}
+/* `#first` after the address is a computer on which Raul runs for the first time */
+export function newWorld(first = globalThis.location?.hash === '#first'): World {
+  return {
+    instances: first
+      ? [
+          unmade(),
+        ]
+      : [
+          demo(),
+          spare(),
+        ],
+    current: first ? 'default' : 'Demo',
+    setup: null,
+    ...firstVersion(),
     rules: false,
+    written: [],
+    collections: [],
+    answers: {},
     raul: {
+      version: '0.4.0',
+      ready: null,
+      previous: null,
+      engines: {
+        active: '1.2.0',
+        previous: '1.1.0',
+        installed: ['1.2.0', '1.1.0', '1.0.0'],
+      },
       folders: { 'game.newvegas': '/games/New Vegas', 'game.fallout3': null },
       channel: 'stable',
       atStart: true,
@@ -263,6 +357,8 @@ export function newWorld(): World {
 interface Refusal { failure: Failure }
 export const isRefusal = (x: object): x is Refusal => 'failure' in x
 const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase()
+
+export const keyOf = (at: Instance, lists: Profile): string => `${at.name}/${lists.name}`
 
 /* what most requests start with; without a name the current Instance and the active Profile are meant */
 export interface Of { instance?: string | null; profile?: string | null }

@@ -4,7 +4,7 @@ import type { ProfileListOutcomeProfileRow } from '../jobs.gen'
 import type { Changes, Scripts } from './script'
 import type { Instance, World } from './world'
 import { refused } from './script'
-import { changing, emptyProfile, instanceOf, isRefusal, onInstance, profileNamed, profileOf } from './world'
+import { changing, emptyProfile, instanceOf, isRefusal, onInstance, profileNamed } from './world'
 
 const IN_NO_NAME = /[\\/:*?"<>|]/
 /* why a Profile cannot get this name; null when it can */
@@ -38,26 +38,6 @@ export function profileReads(world: World): Scripts {
           : ' '} ${one.name}  ${one.folder}`).join('\n'),
         exit: 0,
       }
-    },
-    /* no test has been run in this world */
-    * profile_stable_show(request) {
-      const at = instanceOf(world, request)
-      const lists = isRefusal(at)
-        ? at
-        : profileOf(at, request)
-      return isRefusal(lists)
-        ? lists
-        : {
-            value: {
-              profile: lists.name,
-              recorded_at: null,
-              same_setup: null,
-              since: [],
-              problem: null,
-            },
-            text: `\`${lists.name}\` was never recorded as stable`,
-            exit: 0,
-          }
     },
     * profile_list(request) {
       const at = instanceOf(world, request)
