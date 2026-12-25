@@ -14,6 +14,21 @@ Role: `domain`. It holds rules over plain values and knows no Bevy, no device an
 | `UiRenderer`, `Shown`, `Places` | The seam for what draws. It says where the parts are, and the focus moves by that. |
 | `PlainText`, `spoken` | A menu as lines of text, and the sentence for the part with the focus |
 | `Theme`, `Texts` | Sizes and colours, and the engine's own texts, a table for each language |
+| `screens` | The screens of the engine, one file each in `src/screens/` |
+
+## The screens
+
+A screen is a pure function: what the simulation says and what the player chose go in, a menu comes out. What the player does with it comes back as a wish, which the screen reads from the `UiAnswer`. It holds no state of the game, draws nothing and reads no file.
+
+| File | Shows | Its owner gives it |
+| --- | --- | --- |
+| `in_front.rs` | What the player can use: one line, or nothing. It is no menu and stands beside the world | The thing in front of the player, and what the line was about in the frame before |
+
+**Its owner calls it in every frame** and keeps the last answer. When the new menu is another one, it gives the `UiHost` an `Update` with all of its parts, and only at first an `Open`: that one puts a menu on top of others, such as the pause. A part keeps its name as long as it means the same, so the focus stays where the player put it.
+
+**The picture is a table** at the top of each file, `PICTURE`: for each part where it stands and how it looks. What a screen has and the order of it follow the menus of the original, as far as its manual and our specs say; the rest is marked `[hypothesis]`. What this engine adds, such as who leads and the votes, stands below that. The words are our own.
+
+**A new one** is a file in that folder, which the build finds, and its words in `src/texts.rs`. No list changes. Its tests, in `src/screens/<name>/tests.rs`, read it as plain text. `cargo fmt` does not find these files, so format them with `rustfmt --edition 2024 <file>`.
 
 ## The parts
 
@@ -29,6 +44,8 @@ Role: `domain`. It holds rules over plain values and knows no Bevy, no device an
 | `choice` | `text`, `options`, `chosen` | Left and right take the next one, and confirm goes round. Up and down are as with a slider. |
 | `field` | `text`, `value`, `most` letters | Confirm shows a keyboard on the screen. With a real keyboard one writes into the field itself. |
 | `bar` | `text`, `value`, `most` | |
+
+The first part can have `across` and `down`: whether the menu stands at the `start`, in the `middle` or at the `end` of the screen, from left to right and from top to bottom. Nothing draws that yet: every menu is in the middle.
 
 Every part can have `about`, a sentence that is shown while it has the focus, and `off`, when it cannot be used now, with all that is in it. Without `text` the fallback text counts. A value that nobody knows is no fault.
 

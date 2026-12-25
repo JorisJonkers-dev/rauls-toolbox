@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! What the player can use: one line with what he does to the thing in front of him, and its name.
+//!
+//! It is no menu. Nothing in it can have the focus, and the player plays on, so it is not for the
+//! [`UiHost`](crate::UiHost): whatever draws it shows it beside the world, as long as no menu is open and the
+//! world does not rest.
+//!
+//! The original names the thing under the crosshair, in red when it belongs to somebody else: `[documented]`, pages 5
+//! and 20 of its manual (`docs/research/engine-map-interface-and-mods-2026-12-24.md`, `ui_menus.hud`). That the action
+//! comes first and both are in one line is a `[hypothesis]`.
+
+use nvdata_resolve::FormId;
+
+use crate::model::UiModel;
+use crate::parts::{Look, text};
+use crate::picture::{Is, Picture};
+use crate::texts::{Texts, filled, short};
+
+/// Where it stands and how it looks. That it is below the middle of the screen is a `[hypothesis]`.
+const PICTURE: &Picture = &[
+    (
+        "line",
+        &[("across", Is::Word("middle")), ("down", Is::Word("end"))],
+    ),
+    (
+        "owned",
+        &[
+            ("across", Is::Word("middle")),
+            ("down", Is::Word("end")),
+            ("look", Is::Word("warning")),
+        ],
+    ),
+];
+
+/// How much of the reach a thing has to be within before the line comes. It goes only at the end of the reach.
+/// So it does not flicker for a player who stands at the border, and what it says can always be done.
+const COMES_WITHIN: f32 = 0.9;
+
+/// What a player does to a thing when he uses it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Using {
+    /// Talks to somebody.
+    Talk,
+    /// Takes something that lies there.
+    Take,
+    /// Opens something: a door or a box.
+    Open,
+    /// Anything else.
+    Use,
+}
+
+/// The thing at which the player looks.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct InFront<'a> {
+    /// Which one it is.
+    pub thing: FormId,
+    /// Its name. It can be empty.
+    pub name: &'a str,
+    /// What using it does.
+    pub using: Using,
+    /// Whether it belongs to somebody else, so that using it is a crime.
+    pub is_owned: bool,
+    /// How far away it is.
+    pub distance: f32,
+    /// How far away it can be used, in the same unit.
+    pub reach: f32,
+}
+
+/// The line about the thing in front of the player, or nothing when nothing there can be used. `before` is the
+/// thing that the line was about in the frame before.
+#[must_use]
+pub fn menu(
+    texts: &Texts,
+    in_front: Option<&InFront<'_>>,
+    before: Option<FormId>,
+) -> Option<UiModel> {
+    let thing = in_front?;
+    let within = if before == Some(thing.thing) {
+        thing.reach
+    } else {
+        thing.reach * COMES_WITHIN
+    };
+    // A distance that is no number is not within anything.
+    let can_be_used = thing.distance <= within;
+    if !can_be_used {
+        return None;
+    }
+    let does = match thing.using {
+        Using::Talk => texts.use_talk,
+        Using::Take => texts.use_take,
+        Using::Open => texts.use_open,
+        Using::Use => texts.use_it,
+    };
+    let name = short(thing.name);
+    let line = if name.is_empty() {
+        does.to_owned()
+    } else {
+        filled(texts.use_it_on, &[("does", does), ("name", &name)])
+    };
+    let id = if thing.is_owned { "owned" } else { "line" };
+    let line = text(id, Look::Plain, &line);
+    Some(UiModel::new("in front", line).drawn_by(PICTURE))
+}
+
+#[cfg(test)]
+#[path = "in_front/tests.rs"]
+mod tests;

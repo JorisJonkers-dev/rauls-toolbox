@@ -4444,7 +4444,10 @@ dependencies = [
 name = "nvengine-ui"
 version = "0.0.0"
 dependencies = [
+ "nvbase-discover",
+ "nvdata-resolve",
  "nvsim-core",
+ "nvsim-testkit",
 ]
 
 [[package]]
