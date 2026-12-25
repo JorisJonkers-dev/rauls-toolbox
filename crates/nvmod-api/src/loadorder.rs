@@ -85,7 +85,7 @@ fn failure(error: Error) -> JobError {
 }
 
 /// Sort the Load order of a profile with loot-rs from its Staging tree, and with `apply` write it (journaled, so
-/// `nvmod rollback` undoes it). Locked plugins keep their position. The sort's own stages are reported as
+/// `raul instance undo` undoes it). Locked plugins keep their position. The sort's own stages are reported as
 /// progress, and the token stops the sort between files; once the write has started it runs to its end.
 ///
 /// # Errors

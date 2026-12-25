@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: nvmod-rs/nvmod-modinstall
-//! Copying, renaming and deleting a Profile (`nvmod profile copy|rename|delete`).
+//! Copying, renaming and deleting a Profile (`raul profile copy`, `rename` and `delete`).
 //!
-//! Each change is journaled as kind `profile` under `.nvmod/journal/<id>/`, so `nvmod rollback` undoes it: a copy
+//! Each change is journaled as kind `profile` under `.nvmod/journal/<id>/`, so `raul instance undo` undoes it: a copy
 //! is removed again, a renamed Profile gets its old name back, and a deleted Profile (its folder moves to
 //! `.nvmod/trash/<id>/profiles/`, where the retention of the journal keeps it for a limited time) comes back with
 //! every file. The Mods are never touched, and
@@ -66,7 +66,7 @@ pub struct Report {
     pub trashed_to: Option<String>,
     /// Files in the Staging tree after a rename that had one.
     pub staged_files: Option<usize>,
-    /// The journal id, for `nvmod rollback` (absent for a dry run).
+    /// The journal id, for `raul instance undo` (absent for a dry run).
     pub journal: Option<String>,
 }
 
@@ -389,7 +389,7 @@ pub fn apply(
                 "{why}; the change was rolled back"
             ))),
             Err(undo) => Err(ModsError::Failed(format!(
-                "{why}; the rollback failed too ({undo}); run `nvmod rollback`"
+                "{why}; the rollback failed too ({undo}); run `raul instance undo`"
             ))),
         },
     }

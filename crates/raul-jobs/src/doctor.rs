@@ -432,7 +432,7 @@ pub(crate) mod tests {
         let rendered = run(&job, json!({"base": dir.path()}));
         assert_eq!(rendered.code, ExitCode::Ok, "{rendered:?}");
         assert!(
-            rendered.stdout.starts_with("nvmod doctor: base copy"),
+            rendered.stdout.starts_with("raul doctor: base copy"),
             "{}",
             rendered.stdout
         );
@@ -466,7 +466,7 @@ pub(crate) mod tests {
             }
         );
         assert!(
-            rendered.stdout.contains("nvmod doctor"),
+            rendered.stdout.contains("raul doctor"),
             "{}",
             rendered.stdout
         );

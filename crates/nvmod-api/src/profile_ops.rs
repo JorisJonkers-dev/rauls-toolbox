@@ -56,7 +56,7 @@ pub struct ProfileRow {
     pub archive_invalidation: bool,
 }
 
-/// `nvmod profile list --json`.
+/// `raul profile list --json`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct ListReport {
     /// The version of this layout; see [`LIST_SCHEMA_VERSION`].
@@ -139,7 +139,7 @@ pub fn list(
 }
 
 /// Refuse while the game or Mod Organizer 2 runs, or another process holds the Instance lock (the game started
-/// through `nvmod run` holds it for as long as it runs). The lock this process holds itself does not count.
+/// through `raul play` holds it for as long as it runs). The lock this process holds itself does not count.
 fn refuse_when_in_use(instance: &NvmodInstance, job: &'static str) -> Result<(), JobError> {
     let refused = |why: String| Err(JobError::new(ErrorKind::Refused, job, why));
     if let Some(busy) = nvmod_backup::in_use(&instance.root) {
@@ -184,7 +184,7 @@ pub struct ChangeRequest {
 }
 
 /// Copy, rename or delete a Profile. Rename and delete refuse the selected Profile and one that a running program
-/// uses; both are journaled, so `nvmod rollback` undoes them (a deleted Profile comes back from the trash). The
+/// uses; both are journaled, so `raul instance undo` undoes them (a deleted Profile comes back from the trash). The
 /// token is checked before the change starts; once the journaled change has begun it runs to its end.
 ///
 /// # Errors

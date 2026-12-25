@@ -10,9 +10,9 @@
 //! is refused and left as it is. Every write goes to a temporary file that is renamed over the real one, so an
 //! interrupted write leaves the old file whole.
 //!
-//! An Instance that holds an unfinished `nvmod setup` (`.nvmod/setup.json`) and no journal is taken over once: the
-//! steps that setup finished become the journal's, a copy of its file is kept in `.raul/`, and `nvmod`'s own file
-//! is not touched. The copy also marks the takeover as done, so removing the journal does not take it over again.
+//! An Instance that holds an unfinished setup of the old `nvmod` (`.nvmod/setup.json`) and no journal is taken over
+//! once: the steps that setup finished become the journal's, a copy of its file is kept in `.raul/`, and `nvmod`'s own
+//! file is not touched. The copy also marks the takeover as done, so removing the journal does not take it over again.
 //!
 //! A step that finished is written after it ended, so a crash in between repeats that step on a resume. A write
 //! that fails stops the run through the caller's cancel token, which stays cancelled.
@@ -47,7 +47,7 @@ pub const FILE_NAME: &str = "setup-journal.json";
 /// The copy of `nvmod`'s setup state a takeover keeps in [`FOLDER`].
 pub const NVMOD_COPY: &str = "nvmod-setup.json.bak";
 
-/// What an `nvmod setup` run left, as `nvmod` names it: the file `.nvmod/setup.json` inside the Instance.
+/// What a setup of the old `nvmod` left: the file `.nvmod/setup.json` inside the Instance.
 const NVMOD_STATE: [&str; 2] = [".nvmod", "setup.json"];
 
 /// The name of the setup state a journal was taken over from.
@@ -73,7 +73,7 @@ pub struct JournalDoc {
     pub contract: String,
     /// The version of `raul` that last wrote the file.
     pub raul_version: String,
-    /// Set when the journal was made from an unfinished `nvmod setup` and not by `raul` itself.
+    /// Set when the journal was made from an unfinished setup of the old `nvmod` and not by `raul` itself.
     #[serde(default)]
     pub taken_over: Option<TakenOver>,
     /// The ids of the steps of the setup, in order, as the plan named them when the run began (see `Step::id`).
@@ -85,7 +85,7 @@ pub struct JournalDoc {
     #[serde(default)]
     pub complete: bool,
     /// The setup request the run was started with, as `raul-core` writes it (its `done` list left out), so a
-    /// resume needs the Instance and nothing else. `null` until a run has started, and when an `nvmod setup` state
+    /// resume needs the Instance and nothing else. `null` until a run has started, and when a state of the old `nvmod`
     /// was taken over whose command line could not be read.
     #[serde(default)]
     pub request: Option<serde_json::Value>,
@@ -115,7 +115,7 @@ pub enum ErrorKind {
     Unreadable,
     /// The file or a copy could not be written; the old file is as it was.
     WriteFailed,
-    /// The state of an unfinished `nvmod setup` cannot be taken over; it was left as it is.
+    /// The state of an unfinished setup of the old `nvmod` cannot be taken over; it was left as it is.
     TakeoverRefused,
     /// The request is not the setup the journal holds: it names a step twice, or leaves out a finished one.
     PlanMismatch,
@@ -206,8 +206,8 @@ impl Journal {
         }
     }
 
-    /// Open the journal of the Instance at `instance`. A file of an older version is migrated, after a copy of it
-    /// is kept next to it. With no file, an unfinished `nvmod setup` in the Instance is taken over (once); with
+    /// Open the journal of the Instance at `instance`. A file of an older version is migrated, after a copy of it is
+    /// kept next to it. With no file, an unfinished setup of the old `nvmod` in the Instance is taken over (once); with
     /// neither, the journal is new and empty and is written when the first step finishes.
     ///
     /// # Errors
@@ -239,7 +239,7 @@ impl Journal {
     }
 
     /// The journal that [`Journal::open`] would open, and nothing is written: a file of an older version is migrated in
-    /// memory only, and so is an unfinished `nvmod setup` taken over. `None` when the Instance has neither.
+    /// memory only, and so is an unfinished setup of the old `nvmod` taken over. `None` when the Instance has neither.
     ///
     /// # Errors
     /// As [`Journal::open`], without the writes.
@@ -282,8 +282,8 @@ impl Journal {
         Ok(journal)
     }
 
-    /// The journal that an unfinished `nvmod setup` in `instance` becomes, and the text of its state. `None` when there
-    /// is none, or it was taken over before.
+    /// The journal that an unfinished setup of the old `nvmod` in `instance` becomes, and the text of its state. `None`
+    /// when there is none, or it was taken over before.
     fn of_nvmod(instance: &Path) -> Result<Option<(Self, String)>, Error> {
         if instance.join(FOLDER).join(NVMOD_COPY).exists() {
             return Ok(None);
@@ -587,7 +587,8 @@ struct NvmodState {
     finished: Vec<String>,
 }
 
-/// The steps an unfinished `nvmod setup` state holds, or `None` when that setup finished (nothing to resume).
+/// The steps the state of an unfinished setup of the old `nvmod` holds, or `None` when that setup finished (nothing to
+/// resume).
 fn nvmod_state(file: &Path, text: &str) -> Result<Option<NvmodState>, Error> {
     #[derive(Deserialize)]
     struct Entry {
@@ -750,7 +751,7 @@ impl ProgressSink<Event> for Recording<'_> {
 
 /// [`setup::run`] with the Instance's journal: the steps the journal lists as finished are skipped, each step that
 /// finishes is recorded before the next one starts, and a run that ends done marks the journal complete. An
-/// unfinished `nvmod setup` in the Instance is taken over first (see the module).
+/// unfinished setup of the old `nvmod` in the Instance is taken over first (see the module).
 ///
 /// # Errors
 /// [`RunError::Journal`] when the journal cannot be opened or a write to it fails (the run stops before the next

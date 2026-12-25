@@ -80,7 +80,7 @@ pub struct GroupsRequest {
     pub group: Option<String>,
 }
 
-/// The picks of a Profile, as `nvmod picks list --json` prints them.
+/// The picks of a Profile, as `raul picks list --json` prints them.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ListOutput {
     /// The version of this layout; see [`SCHEMA_VERSION`].

@@ -124,7 +124,7 @@ fn loot_finding(
         severity,
         profile,
         format!(
-            "loot-rs, using {basis}, would sort this Load order differently: position {} would hold {} instead of {}; `nvmod sort` shows the whole proposal",
+            "loot-rs, using {basis}, would sort this Load order differently: position {} would hold {} instead of {}; `raul sort --dry-run` shows the whole proposal",
             first + 1,
             wanted.name,
             now.name
@@ -143,7 +143,7 @@ fn times_finding(timed: &[(&str, SystemTime)], profile: &str) -> Option<Finding>
                 Severity::Warning,
                 profile,
                 format!(
-                    "the file time of {name} is not later than that of {before}, so nv-rs would not load it after {before}; run `nvmod sort --apply`"
+                    "the file time of {name} is not later than that of {before}, so nv-rs would not load it after {before}; run `raul sort`"
                 ),
             )
         })
@@ -287,9 +287,8 @@ fn base_masters_finding(profile: &str, missing: &[&str]) -> Option<Finding> {
         Severity::Warning,
         profile,
         format!(
-            "the base copy has {} that this profile's plugins.txt does not list; the game loads {it}, but sort, LOD planning and save checks do not see {it}. List {it}: `nvmod plugins enable {} --instance <dir> --profile {profile}` (each goes to its place among the base masters; nothing else changes), then `nvmod stage` if the Staging tree is stale",
+            "the base copy has {} that this profile's plugins.txt does not list; the game loads {it}, but sort, LOD planning and save checks do not see {it}. List {it} with `raul plugins enable`: each goes to its place among the base masters, and nothing else changes",
             missing.join(", "),
-            missing.join(" "),
         ),
     ))
 }
@@ -503,7 +502,7 @@ mod tests {
             f.message
                 .contains("file time of C is not later than that of B")
         );
-        assert!(f.message.contains("nvmod sort --apply"));
+        assert!(f.message.contains("run `raul sort`"));
     }
 
     #[test]
@@ -600,10 +599,7 @@ mod tests {
             ("loadorder.base-master-unlisted", Severity::Warning, "P")
         );
         assert!(f.message.starts_with("the base copy has Old.esm that this profile's plugins.txt does not list; the game loads it,"));
-        assert!(
-            f.message
-                .contains("`nvmod plugins enable Old.esm --instance <dir> --profile P`")
-        );
+        assert!(f.message.contains("List it with `raul plugins enable`:"));
         assert!(!f.message.contains("them"));
     }
 
@@ -613,11 +609,8 @@ mod tests {
         assert!(f.message.starts_with("the base copy has A.esm, B.esm that"));
         assert!(
             f.message.contains("the game loads them,")
-                && f.message.contains("do not see them. List them:")
-        );
-        assert!(
-            f.message
-                .contains("`nvmod plugins enable A.esm B.esm --instance")
+                && f.message
+                    .contains("do not see them. List them with `raul plugins enable`:")
         );
     }
 }

@@ -102,7 +102,7 @@ pub fn list(
         .map_err(|e| error(LIST, e))
 }
 
-/// Change what is in Overwrite. One journal entry per change, so one `nvmod rollback` takes it back; a sweep has an
+/// Change what is in Overwrite. One journal entry per change, so one `raul instance undo` takes it back; a sweep has an
 /// entry that a rollback passes over. The token is checked before the change starts.
 ///
 /// # Errors

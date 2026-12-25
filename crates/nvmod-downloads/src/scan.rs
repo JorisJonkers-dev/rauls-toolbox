@@ -106,7 +106,7 @@ pub struct ModWithoutArchive {
     pub nexus_mod_id: Option<u64>,
 }
 
-/// `nvmod downloads list --json`.
+/// `raul mods downloads list --json`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct ListReport {
     /// The version of this layout.
@@ -121,7 +121,7 @@ pub struct ListReport {
     pub mods_without_archive: Vec<ModWithoutArchive>,
 }
 
-/// `nvmod downloads show --json`.
+/// `raul mods downloads show --json`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct ShowReport {
     /// The version of this layout.

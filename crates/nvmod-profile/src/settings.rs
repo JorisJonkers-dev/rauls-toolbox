@@ -27,7 +27,7 @@ fn truthy(value: Option<&str>) -> bool {
     })
 }
 
-/// The keys of `[General]` that `nvmod profile set` edits, with the spelling MO2 uses.
+/// The keys of `[General]` that `raul profile set` edits, with the spelling MO2 uses.
 pub const KEYS: [&str; 3] = [
     "LocalSaves",
     "LocalSettings",

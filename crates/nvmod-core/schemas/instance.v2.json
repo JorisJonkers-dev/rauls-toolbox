@@ -9,7 +9,7 @@
       "type": "string"
     },
     "executables": {
-      "description": "The programs `nvmod run` starts through the staged view (MO2's `customExecutables`). Absent when empty.",
+      "description": "The programs `raul run` starts through the staged view (MO2's `customExecutables`). Absent when empty.",
       "type": "array",
       "items": {
         "$ref": "#/$defs/Executable"
@@ -22,7 +22,7 @@
       "minimum": 0
     },
     "selected_profile": {
-      "description": "The Profile that is active (`nvmod profile select`). Absent until one is chosen: the only Profile there is\nis then the active one.",
+      "description": "The Profile that is active (`raul profile select`). Absent until one is chosen: the only Profile there is\nis then the active one.",
       "type": [
         "string",
         "null"
@@ -71,7 +71,7 @@
           "minimum": 0
         },
         "title": {
-          "description": "The name `nvmod run` takes; unique in the Instance, compared without regard to case.",
+          "description": "The name `raul run` takes; unique in the Instance, compared without regard to case.",
           "type": "string"
         },
         "working_directory": {

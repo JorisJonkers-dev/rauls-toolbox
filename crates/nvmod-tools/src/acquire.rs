@@ -5,7 +5,7 @@
 //! repository and workflow, and stores the file by content hash. A failed check installs nothing.
 //!
 //! A third-party tool whose lock entry pins no checksum is refused unless the Instance holds a confirmation made
-//! with `nvmod tools trust` for exactly that version.
+//! with `raul tools trust` for exactly that version.
 
 use crate::fetch::fetch_file;
 use crate::lock::{Asset, Kind, ToolEntry, platform};
@@ -53,7 +53,7 @@ impl From<VerifyError> for AcquireError {
 pub enum Pin<'a> {
     /// Pinned in `tools.lock.toml`.
     Lock(&'a str),
-    /// Confirmed by the owner with `nvmod tools trust`, recorded in the Instance.
+    /// Confirmed by the owner with `raul tools trust`, recorded in the Instance.
     Trusted(&'a str),
     /// Neither: the tool must not be run.
     None,
@@ -74,7 +74,7 @@ impl<'a> Pin<'a> {
     pub fn source(self) -> &'static str {
         match self {
             Pin::Lock(_) => "tools.lock.toml",
-            Pin::Trusted(_) => "the owner's `nvmod tools trust` confirmation",
+            Pin::Trusted(_) => "the owner's `raul tools trust` confirmation",
             Pin::None => "nothing",
         }
     }
@@ -170,7 +170,7 @@ impl Acquire<'_> {
         let Some(expected) = pin.sha256() else {
             return Err(AcquireError::Refused(format!(
                 "{} {} has no pinned checksum and no confirmation: check the download yourself, then run \
-                 `nvmod tools trust {} {} --instance <dir>`",
+                 `raul tools trust {} {}`",
                 entry.name, entry.version, entry.name, entry.version
             )));
         };

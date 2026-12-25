@@ -213,7 +213,7 @@ pub fn extract(archive: &Path, dest: &Path, limits: Limits) -> Result<(), String
 /// A format without an in-process reader is refused; nothing is written.
 fn refuse_unsupported(archive: &Path) -> Result<(), String> {
     Err(format!(
-        "{} is not an archive nvmod can read. It reads zip, 7z, rar (RAR4 and RAR5), tar, tar.gz, tar.xz, tar.bz2 and tar.zst; other formats are not supported. Unpack it yourself and install the folder (`nvmod install <folder>`), or use a zip, 7z, rar or tar release of the mod.",
+        "{} is not an archive that Raul can read. It reads zip, 7z, rar (RAR4 and RAR5), tar, tar.gz, tar.xz, tar.bz2 and tar.zst; other formats are not supported. Unpack it yourself and install the folder with `raul mods install <folder>`, or use a zip, 7z, rar or tar release of the mod.",
         archive.display()
     ))
 }

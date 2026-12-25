@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: nvmod-rs/nvmod-stage
-//! Globs over `/` separated paths, ignoring case, as `nvmod overwrite` and the protected paths of the sweep use them.
+//! Globs over `/` separated paths, ignoring case, as `raul mods overwrite` and the protected paths of the sweep use
+//! them.
 
 /// A glob over `/` separated paths, ignoring case: `*` and `?` stay inside one name, `**` crosses folders.
 #[must_use]

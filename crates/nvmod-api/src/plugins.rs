@@ -158,7 +158,7 @@ pub fn list(
 
 /// Enable, disable, move, lock or unlock plugins of a profile. `plugins.txt`, `loadorder.txt` (and
 /// `lockedorder.txt` for a lock) change together; the profile is staged again when it was staged, and
-/// `nvmod rollback` undoes the change. The token is checked before the change starts; once the journaled write
+/// `raul instance undo` undoes the change. The token is checked before the change starts; once the journaled write
 /// has begun it runs to its end, so the profile is never left half changed.
 ///
 /// # Errors

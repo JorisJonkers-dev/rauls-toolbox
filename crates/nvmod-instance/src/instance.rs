@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 pub const INSTANCE_FILE: &str = "nvmod-instance.json";
 /// The file in a profile folder that holds the Profile record (see `nvmod_core::Profile`).
 pub const PROFILE_FILE: &str = "profile.json";
-/// The kind of journal that a schema migration writes: `nvmod rollback` restores the old Instance file from it.
+/// The kind of journal that a schema migration writes: `raul instance undo` restores the old Instance file from it.
 pub const KIND_MIGRATE: &str = "migrate";
 
 /// Why an Instance could not be made or opened.
@@ -279,7 +279,7 @@ impl NvmodInstance {
     }
 
     /// The profile a command works on: `wanted` when given and present, else the active Profile (the one
-    /// `nvmod profile select` recorded, or the only profile there is).
+    /// `raul profile select` recorded, or the only profile there is).
     ///
     /// # Errors
     /// `Refused` when `wanted` names no profile, when there is none, when there are several and none is named, or when the
@@ -311,7 +311,7 @@ impl NvmodInstance {
     }
 
     /// Open the Instance at `root`, migrating an older file forward on disk: the old file is backed up under
-    /// `.nvmod/journal/` first, so `nvmod rollback` restores it byte for byte.
+    /// `.nvmod/journal/` first, so `raul instance undo` restores it byte for byte.
     ///
     /// # Errors
     /// `Invalid` when the Instance file is missing, unreadable or malformed; `Refused` when its schema is newer

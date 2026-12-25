@@ -141,7 +141,7 @@ pub struct Report {
     pub conflict: Option<&'static str>,
     /// Files in the Staging tree afterwards (`None` for a dry run).
     pub staged_files: Option<usize>,
-    /// The journal entry `nvmod rollback` uses (`None` for a dry run).
+    /// The journal entry `raul instance undo` uses (`None` for a dry run).
     pub journal: Option<String>,
 }
 
@@ -766,7 +766,7 @@ pub fn install(request: &Request) -> Result<Report, InstallError> {
                 "{why}; the install was rolled back"
             ))),
             Err(undo) => Err(InstallError::Failed(format!(
-                "{why}; the rollback failed too ({undo}); run `nvmod rollback`"
+                "{why}; the rollback failed too ({undo}); run `raul instance undo`"
             ))),
         },
     }

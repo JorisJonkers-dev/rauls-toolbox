@@ -64,7 +64,7 @@ fn a_base_copy_is_reported_with_its_target_counts_and_the_text_of_nvmod() {
     assert_eq!(total, done.summary.findings.len() as u64);
     assert_eq!(done.summary.worst.is_some(), total > 0);
     assert!(
-        done.text.starts_with("nvmod doctor: base copy"),
+        done.text.starts_with("raul doctor: base copy"),
         "{}",
         done.text
     );
@@ -235,7 +235,7 @@ fn a_clean_instance_is_verified_with_findings_nv_rs_and_the_launch_plan() {
     assert_eq!(done.launch_plan["path"], "vanilla+xnvse");
     assert_eq!(done.report["schema_version"], 1);
     assert!(
-        done.text.ends_with("nvmod verify: verified\n"),
+        done.text.ends_with("raul verify: verified\n"),
         "{}",
         done.text
     );
@@ -286,7 +286,7 @@ fn a_verification_that_fails_is_a_result_that_says_so_and_a_folder_that_is_no_in
     assert!(!done.verified);
     assert!(done.nv_rs.installed && !done.nv_rs.verified);
     assert!(
-        done.text.ends_with("nvmod verify: verification failed\n"),
+        done.text.ends_with("raul verify: verification failed\n"),
         "{}",
         done.text
     );

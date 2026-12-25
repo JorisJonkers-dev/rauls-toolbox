@@ -59,7 +59,7 @@ pub fn stage(
             ErrorKind::Refused,
             STAGE,
             format!(
-                "{} is not an nvmod Instance (made by `nvmod init`)",
+                "{} is no Instance; `raul instance init` makes one",
                 request.instance.display()
             ),
         ));

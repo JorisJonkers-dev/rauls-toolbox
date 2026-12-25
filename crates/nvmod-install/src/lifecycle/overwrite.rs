@@ -3,7 +3,7 @@
 //! Overwrite: what programs wrote that no Mod owns. List it, make a Mod of it, move files into a Mod, delete files
 //! (to the trash, reversible) and sync the files a Mod provides back into that Mod. The Overwrite folder is
 //! `<instance>/overwrite/`; paths are `/` separated and relative to it. Every change goes through the lifecycle
-//! journal, so `nvmod rollback` takes it back, and the Staging tree (which shows Overwrite) is built again.
+//! journal, so `raul instance undo` takes it back, and the Staging tree (which shows Overwrite) is built again.
 
 use super::{Ctx, Plan, Step, insert_index, refuse, rel_mod, valid_mod_name};
 use crate::lists;
@@ -28,7 +28,7 @@ pub struct OverwriteFile {
     pub providers: Vec<String>,
 }
 
-/// What `nvmod overwrite list` shows.
+/// What `raul mods overwrite list` shows.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct OverwriteList {
     /// The profile whose Mods are looked at for providers.

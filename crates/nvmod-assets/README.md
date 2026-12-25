@@ -37,8 +37,8 @@ removing a pick restores plain winners; fall-through); `tests/agree_with_vfs.rs`
 
 The wiring slice is built: the Profile stores picks (`profile.json`, schema 2), staging
 (`nvmod-deploy`), the conflict view and the tree (`nvmod-conflicts`) take their winners from
-`PickOrder` (as ranks of `nvdata-vfs`), the launch plan digest covers picks (`nvplay-contract`), `nvmod picks` and
-`nvmod groups` run as jobs of `nvmod-api`, and a mod list carries picks (`raul-modlist`). `edit.rs` holds the two edits of the picks,
+`PickOrder` (as ranks of `nvdata-vfs`), the launch plan digest covers picks (`nvplay-contract`), `raul picks` and
+`raul picks groups` run as jobs of `nvmod-api`, and a mod list carries picks (`raul-modlist`). `edit.rs` holds the two edits of the picks,
 `order.rs` the picks as the override ranks every site gives `nvdata-vfs` (it orders nothing itself), `report.rs` the groups view data.
 
 ## Follow-up

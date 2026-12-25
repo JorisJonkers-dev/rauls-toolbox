@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: nvmod-rs/nvmod-api
-//! The Doctor: the checks of `nvmod doctor` on a base copy, on an nvmod Instance or on a Mod Organizer 2 instance,
+//! The Doctor: the checks of `raul doctor` on a base copy, on an nvmod Instance or on a Mod Organizer 2 instance,
 //! run in process. Read only: nothing is written.
 
 use crate::verify::{default_fail_on, severity};
@@ -89,7 +89,7 @@ impl Report {
         }
     }
 
-    /// The report as plain text, the way `nvmod doctor` prints it.
+    /// The report as plain text, the way `raul doctor` prints it.
     #[must_use]
     pub fn to_text(&self) -> String {
         match self {

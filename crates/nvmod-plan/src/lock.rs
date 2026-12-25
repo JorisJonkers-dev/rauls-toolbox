@@ -8,7 +8,7 @@
 //! process has. A lock of an older version has no mark: there a process that started well after the lock was written is
 //! another one. Where the system does not say when a process started, the lock stays, and the message says what to do.
 //!
-//! `nvmod run` hands the lock to the program it started: the file then names the program's pid and stays until
+//! `raul run` hands the lock to the program it started: the file then names the program's pid and stays until
 //! that process ends, which is how a detached run keeps the tree safe after `nvmod` itself has exited.
 
 use nvbase_files::SystemLock;

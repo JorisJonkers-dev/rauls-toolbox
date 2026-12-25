@@ -103,7 +103,7 @@ fn source_of(
     let dir = backups_dir(instance, profile).join(id);
     if !dir.is_dir() {
         return Err(Error::Refused(format!(
-            "the profile has no snapshot `{id}` (see `nvmod backup list`)"
+            "the profile has no snapshot `{id}` (see `raul backup list`)"
         )));
     }
     let manifest = verify(instance, profile, id)?;

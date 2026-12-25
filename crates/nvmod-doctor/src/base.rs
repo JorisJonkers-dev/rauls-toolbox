@@ -85,7 +85,7 @@ impl BaseReport {
     #[must_use]
     pub fn to_text(&self) -> String {
         let mut lines = vec![format!(
-            "nvmod doctor: base copy {} ({})",
+            "raul doctor: base copy {} ({})",
             self.base, self.storefront
         )];
         if let Some(exe) = &self.exe {
@@ -538,7 +538,7 @@ mod tests {
         )]);
         assert_eq!(
             r.to_text(),
-            "nvmod doctor: base copy /base (Steam)\nfindings: 1 error(s), 0 warning(s), 0 info\n  [error] Data: no Data (base.data-missing)\n"
+            "raul doctor: base copy /base (Steam)\nfindings: 1 error(s), 0 warning(s), 0 info\n  [error] Data: no Data (base.data-missing)\n"
         );
     }
 

@@ -5,7 +5,7 @@
 //! The tree is made of hard links, so a program that writes in place changes the Mod's own file, and one that
 //! replaces a file (write a temporary, rename over it) breaks the link and leaves new content in the tree. This
 //! module only looks: it classifies every path ([`scan`]); the files that matter are moved to Overwrite by
-//! `nvmod sweep` (in `nvmod-install`), and building the tree again puts every provider's file back.
+//! `raul mods overwrite sweep` (in `nvmod-install`), and building the tree again puts every provider's file back.
 
 use crate::records::{Record, Stat};
 use crate::{NvmodInstance, read_manifest};
@@ -137,17 +137,17 @@ pub fn scan(instance: &NvmodInstance, profile: &str) -> Result<Vec<Change>, Stri
     let manifest = read_manifest(instance, profile)
         .filter(|m| !m.records.is_empty() || m.files == 0)
         .ok_or_else(|| {
-            format!("profile `{profile}` has no Staging tree with a record of its files; run `nvmod stage`")
+            format!("profile `{profile}` has no Staging tree with a record of its files; run `raul profile stage`")
         })?;
     if crate::incremental::journal_path(instance, profile).is_file() {
         return Err(format!(
-            "the last staging run of profile `{profile}` did not finish; run `nvmod stage` first"
+            "the last staging run of profile `{profile}` did not finish; run `raul profile stage` first"
         ));
     }
     let data = instance.staging_dir(profile).join("data");
     if !data.is_dir() {
         return Err(format!(
-            "profile `{profile}` has no Staging tree; run `nvmod stage`"
+            "profile `{profile}` has no Staging tree; run `raul profile stage`"
         ));
     }
     let spellings = folder_spellings(&manifest.records);
@@ -393,7 +393,7 @@ mod tests {
     fn a_profile_that_was_never_staged_has_nothing_to_scan() {
         let s = scratch();
         let why = scan(&s.instance, "Default").expect_err("no tree");
-        assert!(why.contains("run `nvmod stage`"), "{why}");
+        assert!(why.contains("run `raul profile stage`"), "{why}");
     }
 
     #[test]

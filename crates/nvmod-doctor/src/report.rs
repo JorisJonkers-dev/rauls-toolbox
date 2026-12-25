@@ -121,7 +121,7 @@ impl Report {
     #[must_use]
     pub fn to_text(&self) -> String {
         let mut lines = vec![format!(
-            "nvmod doctor: profile `{}` of {}",
+            "raul doctor: profile `{}` of {}",
             self.profile, self.instance
         )];
         if let Some(exe) = &self.game.exe {
@@ -265,7 +265,7 @@ mod tests {
     fn the_text_of_an_empty_report_names_the_profile_and_counts_nothing() {
         assert_eq!(
             report(vec![], vec![]).to_text(),
-            "nvmod doctor: profile `P` of /inst\nplugins (0, 0 in the catalogue):\nfindings: 0 error(s), 0 warning(s), 0 info\n"
+            "raul doctor: profile `P` of /inst\nplugins (0, 0 in the catalogue):\nfindings: 0 error(s), 0 warning(s), 0 info\n"
         );
     }
 

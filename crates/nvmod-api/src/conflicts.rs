@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: nvmod-rs/nvmod-api
-//! The conflicts job: the file-level conflicts of a profile, and of its archives, as `nvmod conflicts` shows them,
+//! The conflicts job: the file-level conflicts of a profile, and of its archives, as `raul mods conflicts` shows them,
 //! run in process. Read only: nothing is written.
 //!
 //! Cancellation is honoured before the scan starts. The scan and, when asked for, the archive axes run as one

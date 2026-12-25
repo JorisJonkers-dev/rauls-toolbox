@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: rauls-trusty-toolbox/raul-core
-//! The setup journal on synthetic fixtures: the testkit's base copy and archives, and a hand-built `nvmod setup`
-//! state in the documented shape. No game data is used.
+//! The setup journal on synthetic fixtures: the testkit's base copy and archives, and a hand-built state of a setup of
+//! the old `nvmod` in the documented shape. No game data is used.
 
 use raul_testkit::{covers, ids};
 use std::fs;

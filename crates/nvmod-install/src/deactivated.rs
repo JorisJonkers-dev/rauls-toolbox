@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: nvmod-rs/nvmod-modinstall
-//! The plugins that `nvmod mods disable` took out of `plugins.txt`, kept in the Profile's `deactivated.txt` so
-//! `nvmod mods enable` can put each back on its own line, in its own place, active as it was. Every other byte of
+//! The plugins that `raul mods disable` took out of `plugins.txt`, kept in the Profile's `deactivated.txt` so
+//! `raul mods enable` can put each back on its own line, in its own place, active as it was. Every other byte of
 //! `plugins.txt` is left alone by both steps, so a disable followed by an enable is the identity on the file.
 
 use nvdata_text::{decode, encode_windows_1252};
@@ -10,7 +10,8 @@ use std::fmt::Write as _;
 /// The file in the Profile folder. The journal of a Mods change saves and restores it with `plugins.txt`.
 pub const FILE: &str = "deactivated.txt";
 
-const HEADER: &str = "# plugins taken out of plugins.txt by `nvmod mods disable`; `nvmod mods enable` puts them back.";
+const HEADER: &str =
+    "# plugins taken out of plugins.txt by `raul mods disable`; `raul mods enable` puts them back.";
 
 /// One line taken out of `plugins.txt`.
 #[derive(Debug, Clone, PartialEq, Eq)]

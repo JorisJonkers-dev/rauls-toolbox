@@ -18,7 +18,7 @@ pub const ANSWERS_PATH: &str = ".nvmod/fomod-answers.json";
 /// The version of the answers file this nvmod writes and reads.
 pub const ANSWERS_SCHEMA_VERSION: u32 = 1;
 
-/// The content of `.nvmod/fomod-answers.json`. `nvmod install --answers` reads the same file (it only looks at
+/// The content of `.nvmod/fomod-answers.json`. `raul mods install --answers` reads the same file (it only looks at
 /// `answers`), so a saved file can be edited and given back.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct AnswersFile {
@@ -26,7 +26,7 @@ pub struct AnswersFile {
     pub schema_version: u32,
     /// The FOMOD's `moduleName` (empty when it has none).
     pub module: String,
-    /// The archive (or folder) the Mod was installed from, as an absolute path. `nvmod mods reinstall` reads
+    /// The archive (or folder) the Mod was installed from, as an absolute path. `raul mods reinstall` reads
     /// it again from there unless it is given another.
     pub archive: String,
     /// Question id (`step name/group name`) to the names of the options chosen. Only the groups that were

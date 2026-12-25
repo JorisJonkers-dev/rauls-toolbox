@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: rauls-trusty-toolbox/raul-core
-//! The words of `raul setup` as a typed [`Request`]: the options `nvmod setup` took, read the same way, so a command
-//! line an old setup recorded (and a script) still reads. The words are the one place a command line is parsed; the
-//! job itself only ever sees the [`Request`].
+//! The words of `raul setup` as a typed [`Request`]: the options that the setup of the old `nvmod` took, read the same
+//! way, so a command line an old setup recorded (and a script) still reads. The words are the one place a command line
+//! is parsed; the job itself only ever sees the [`Request`].
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;

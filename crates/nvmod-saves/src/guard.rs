@@ -3,8 +3,8 @@
 //! The check around a run. [`Guard::take`] takes the checksums of every save folder that matters, and
 //! [`Guard::compare`] compares them afterwards: a change in the folder the profile saves to is expected (new and
 //! overwritten saves), a removed save there is not, and any change in another folder (the shared `Saves` folder while
-//! the profile saves locally, or another profile's `saves/`) is not. Nothing calls the guard yet: `nvmod run` does not
-//! take or compare the checksums, and only `nvmod saves checksum` prints them.
+//! the profile saves locally, or another profile's `saves/`) is not. Nothing calls the guard yet: `raul play` does not
+//! take or compare the checksums, and only `raul saves checksum` prints them.
 
 use crate::{Error, entries_of, hash_file};
 use nvbase_files::{FileSystem, Kind};

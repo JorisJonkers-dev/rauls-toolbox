@@ -331,7 +331,7 @@ fn a_profile_without_a_staging_tree_is_refused_with_the_stage_command() {
     let error =
         sort(&s.sort_request(false), &mut NoProgress, &CancelToken::new()).expect_err("refused");
     assert_eq!(error.kind, ErrorKind::Refused);
-    assert!(error.summary.contains("nvmod stage"), "{error}");
+    assert!(error.summary.contains("raul profile stage"), "{error}");
 }
 
 #[test]
@@ -408,7 +408,7 @@ fn a_keep_order_without_a_staging_tree_is_refused() {
     let error = keep_order(&request, &mut NoProgress, &CancelToken::new()).expect_err("refused");
     assert_eq!(error.kind, ErrorKind::Refused);
     assert_eq!(error.job, "sort.keep_order");
-    assert!(error.summary.contains("nvmod stage"), "{error}");
+    assert!(error.summary.contains("raul profile stage"), "{error}");
     assert_eq!(
         fs::read(s.root().join("profiles/Default/loadorder.txt")).unwrap(),
         before
@@ -1766,7 +1766,7 @@ fn a_stage_of_a_folder_that_is_not_an_instance_is_a_refusal() {
     let error = nvmod_api::stage::stage(&request, &mut NoProgress, &CancelToken::new())
         .expect_err("refused");
     assert_eq!(error.kind, ErrorKind::Refused);
-    assert!(error.summary.contains("not an nvmod Instance"), "{error}");
+    assert!(error.summary.contains("is no Instance"), "{error}");
 }
 
 #[test]

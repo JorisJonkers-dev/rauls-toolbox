@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: nvmod-rs/nvmod-modinstall
 //! The Mods of a profile as `modlist.txt` holds them: list them, enable or disable some, move one in the
-//! priority order. A change writes a journal and a backup first (kind `mods`, undone by `nvmod rollback`), edits
+//! priority order. A change writes a journal and a backup first (kind `mods`, undone by `raul instance undo`), edits
 //! only `modlist.txt` (every other line, comment and the CRLF line ends are kept) and stages the profile again
 //! when it had a Staging tree. A dry run computes the same result and writes nothing.
 
@@ -96,7 +96,7 @@ pub struct Report {
     pub plugins_reactivated: Vec<String>,
     /// Files in the Staging tree after the change; `None` when the profile has no Staging tree or nothing was written.
     pub staged_files: Option<usize>,
-    /// The journal `nvmod rollback` uses; `None` for a dry run or when nothing changed.
+    /// The journal `raul instance undo` uses; `None` for a dry run or when nothing changed.
     pub journal: Option<String>,
 }
 
@@ -480,7 +480,7 @@ pub fn apply(
                 "{why}; the change was rolled back"
             ))),
             Err(undo) => Err(ModsError::Failed(format!(
-                "{why}; the rollback failed too ({undo}); run `nvmod rollback`"
+                "{why}; the rollback failed too ({undo}); run `raul instance undo`"
             ))),
         },
     }

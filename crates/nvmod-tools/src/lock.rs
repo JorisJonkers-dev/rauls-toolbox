@@ -19,7 +19,7 @@ pub enum Kind {
     #[default]
     Download,
     /// Fetched from the pinned URL, but built by someone else: the attestation may be missing, and the checksum
-    /// may be left to `nvmod tools trust`.
+    /// may be left to `raul tools trust`.
     ThirdParty,
     /// Linked into nvmod, not fetched; the entry records the version and git tag for the compatibility matrix.
     Linked,
@@ -178,7 +178,7 @@ impl ToolEntry {
                         }
                         (None, Kind::Download) => {
                             return bad(&format!(
-                                "the {platform} asset has no sha256 (only a third-party tool may leave it to `nvmod tools trust`)"
+                                "the {platform} asset has no sha256 (only a third-party tool may leave it to `raul tools trust`)"
                             ));
                         }
                         _ => {}
