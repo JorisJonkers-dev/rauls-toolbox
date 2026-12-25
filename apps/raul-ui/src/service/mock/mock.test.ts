@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import type { JobEvent, JobSpec } from '../types'
+import type { JobEvent, JobSpec, Plan } from '../types'
 import assert from 'node:assert/strict'
 import { it } from 'node:test'
 import { mockWire } from '.'
@@ -9,7 +9,8 @@ import { blankForm, requestOf } from '../form'
 import document from '../jobs.json' with { type: 'json' }
 import { serviceOver } from '../runs'
 import { StartError } from '../types'
-import { JOBS } from './jobs'
+import { readsOf } from './jobs'
+import { newWorld } from './world'
 
 /* plays a run to its end; stop cancels it after that many steps */
 async function play(job: string, request: Record<string, unknown>, stop = Infinity): Promise<JobEvent<unknown>[]> {
@@ -64,19 +65,21 @@ it('a run is started, makes progress and ends with the outcome', async () => {
   assert.deepEqual(endOf(events), ['completed', 1])
 })
 
+/* the questions are about an archive or a Mod, and a check of the LOD needs a build: neither is there with a blank form */
+const UNREADY = new Set(['mods_questions', 'lod_verify'])
 it('every job that the demo plays ends well with the request of its blank form', async () => {
   const specs: JobSpec[] = readJobs(await mockWire().describe()).jobs
-  for (const spec of specs.filter((s) => Object.hasOwn(JOBS, s.name) || s.name === 'my_helper_clean')) {
+  for (const spec of specs.filter((s) => Object.hasOwn(readsOf(newWorld()), s.name) || s.name === 'my_helper_clean')) {
     const { request, wrong } = requestOf(spec, blankForm(spec))
-    if (Object.keys(wrong).length) continue
+    if (Object.keys(wrong).length || UNREADY.has(spec.name)) continue
     assert.match(JSON.stringify(endOf(await play(spec.name, request))), /completed/, spec.name)
   }
 })
 
 it('a job that the demo does not play is described, and its run says so', async () => {
-  const events = await play('mods_list', {})
+  const events = await play('modlist_list', {})
   assert.deepEqual(endOf(events), ['failed', 'refused', 2])
-  assert.match(JSON.stringify(events), /no made-up answer for `raul mods list`/)
+  assert.match(JSON.stringify(events), /no made-up answer for `raul modlist list`/)
 })
 
 it('a refusal, a failure and a wrong request end the run with their kind and exit code', async () => {
@@ -96,6 +99,38 @@ it('a followed log gives parts until it is cancelled', async () => {
     'finished',
   ])
   assert.deepEqual(endOf(events), ['cancelled', 4])
+})
+
+it('a job that changes something is planned, does what the plan says, and refuses the same plan again', async () => {
+  const wire = mockWire({
+    pause: async () => {},
+  })
+  const end = (begin: (on: (event: unknown) => void) => Promise<string | null>): Promise<JobEvent<unknown>> => new Promise((done, fail) => {
+    begin((raw) => {
+      const event = readEvent(raw)
+      if (event?.event === 'finished') done(event)
+    }).catch(fail)
+  })
+  const request = { name: 'Testing', to: 'Trials' }
+  await assert.rejects(wire.start('profile_rename', request, () => {}), /plan it, then apply/)
+  const planned = await end((on) => wire.plan('profile_rename', request, on))
+  assert.ok(planned.event === 'finished' && planned.result.status === 'planned')
+  const plan: Plan = planned.result.plan
+  assert.deepEqual(plan.changes, ['rename the Profile `Testing` to `Trials`'])
+  assert.deepEqual(endOf([await end((on) => wire.apply(plan, on))]), ['completed', 0])
+  assert.match(JSON.stringify(await end((on) => wire.start('profile_list', {}, on))), /"name":"Trials"/)
+  assert.deepEqual(endOf([await end((on) => wire.apply(plan, on))]), ['failed', 'refused', 2])
+  const undo = await end((on) => wire.plan('instance_undo', {}, on))
+  assert.ok(undo.event === 'finished' && undo.result.status === 'planned')
+  const back: Plan = undo.result.plan
+  await end((on) => wire.apply(back, on))
+  assert.match(JSON.stringify(await end((on) => wire.start('profile_list', {}, on))), /"name":"Testing"/)
+})
+
+it('a job that has no plan says so, and is started', async () => {
+  const wire = mockWire()
+  assert.equal(await wire.plan('my_helper_clean', { plugin: 'One.esp' }, () => {}), null)
+  assert.equal(await wire.plan('doctor', {}, () => {}), null)
 })
 
 it('an unknown job, an unknown parameter and a missing one do not start', async () => {

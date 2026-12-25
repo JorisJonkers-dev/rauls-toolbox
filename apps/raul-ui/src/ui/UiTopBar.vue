@@ -12,6 +12,11 @@ defineProps<{
   canFwd?: boolean | undefined
   profileOpen?: boolean | undefined
 }>()
+/* profile: the chip was pressed; its menu goes next to it */
+const emit = defineEmits<{ profile: [chip: HTMLElement] }>()
+function chip(ev: MouseEvent): void {
+  if (ev.currentTarget instanceof HTMLElement) emit('profile', ev.currentTarget)
+}
 </script>
 
 <template>
@@ -24,8 +29,8 @@ defineProps<{
         <UiButton kind="ghost" place="nav" icon="chev" act="histFwd" title="Forward (Alt+Right)" :dis="!canFwd" />
       </span>
       <button
-        type="button" class="ui-top-chip" data-act="profMenu" data-arg="top" data-k="profMenu:top" data-tour="profile-menu" aria-haspopup="menu"
-        :aria-expanded="!!profileOpen"
+        type="button" class="ui-top-chip" data-k="profMenu:top" data-tour="profile-menu" aria-haspopup="menu"
+        :aria-expanded="!!profileOpen" @click="chip"
       >
         <UiIcon name="user" :size="16" />Profile <b>{{ profile }}</b><UiIcon name="chevd" :size="14" />
       </button>

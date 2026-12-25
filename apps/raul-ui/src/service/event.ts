@@ -12,6 +12,7 @@ export function isFields(x: unknown): x is Fields {
   return typeof x === 'object' && x !== null && !Array.isArray(x)
 }
 const isText = (x: unknown): x is string => typeof x === 'string'
+const isTexts = (x: unknown): x is string[] => Array.isArray(x) && x.every(isText)
 const isNumber = (x: unknown): x is number => typeof x === 'number'
 /* whether a text is one of the words of a table */
 function isIn<T extends object>(table: T, word: unknown): word is keyof T {
@@ -30,6 +31,22 @@ const RESULTS: { [S in Result['status']]: (x: Fields, exit_code: number) => Resu
     ? {
         status: 'completed',
         value,
+        text,
+        exit_code,
+      }
+    : null,
+  /* the plan keeps every field that it came with, for it goes back to the job as it is */
+  planned: ({ text, plan }, exit_code) => isText(text) && isFields(plan) && isText(plan.job) && isText(plan.token) && isTexts(plan.changes)
+    ? {
+        status: 'planned',
+        plan: {
+          ...plan,
+          job: plan.job,
+          token: plan.token,
+          changes: plan.changes,
+          request: plan.request,
+          data: plan.data,
+        },
         text,
         exit_code,
       }

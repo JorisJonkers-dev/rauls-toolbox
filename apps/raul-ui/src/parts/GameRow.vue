@@ -2,11 +2,27 @@
 <!-- One game option as a settings row: its label and the control its type asks for (a switch, a slider or a choice). The
      page holds the value; a change goes up as set (a slider or a choice) or toggle (a switch). dis shows it as it is. -->
 <script setup lang="ts">
-import type { GsField } from '../legacy'
 import { UiButton, UiSelect, UiSetRow, UiSlider, UiSwitch } from '../ui'
 
+/* what the row needs to know of an option */
+export interface GameField {
+  id: string
+  label: string
+  type: 'select' | 'seg' | 'sw' | 'range' | 'sel'
+  help?: string | undefined
+  locked?: boolean | undefined
+  pending?: boolean | undefined
+  test?: boolean | undefined
+  min?: number | undefined
+  max?: number | undefined
+  step?: number | undefined
+  unit?: string | undefined
+  names?: string[] | undefined
+}
 export interface GameOpt {
-  f: GsField
+  f: GameField
+  /* note: a muted word after the label (Not applied yet) */
+  note?: string | undefined
   value: string | number | boolean
   opts: string[]
 }
@@ -17,7 +33,7 @@ const NOTE = 'Needs engine support'
 
 <template>
   <UiSetRow
-    :label="row.f.label" :help="row.f.help" :need="row.f.pending ? NOTE : undefined"
+    :label="row.f.label" :help="row.f.help" :need="row.note ?? (row.f.pending ? NOTE : undefined)"
     :state="row.f.type === 'sw' ? (row.value ? 'On' : 'Off') : undefined"
   >
     <template v-if="row.f.test" #before>

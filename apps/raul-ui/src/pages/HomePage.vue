@@ -1,308 +1,287 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-<!-- Home, built only from the shared components. The state of the profile with the next thing to do, the check before
-     play (progress, the check that stopped it, or the warnings), the checks as a list with the fix of each, and the last
-     sessions of the game. -->
+<!-- Home, built only from the shared components. The state of the profile with the next thing to do, the game while it runs, the checks
+     as a list with the page that fixes each, and the last time the game was played since the window opened. -->
 <script setup lang="ts">
-import type { HomeCheck } from '../legacy'
-import type { RowParts, TimeBar } from '../ui'
+import type { RowParts } from '../ui'
 import { computed } from 'vue'
-import { act, G, tick } from '../made-up'
-import { runProf } from '../parts/runs'
-import {
-  UiButton,
-  UiJobCard,
-  UiNotice,
-  UiPage,
-  UiPageBar,
-  UiRow,
-  UiRows,
-  UiSection,
-  UiStateHero,
-  UiStatus,
-  UiText,
-  UiToast,
-} from '../ui'
+import { barOf, endOf } from '../parts/jobRun'
+import { useOfProfile, useOpened, waitOf } from '../parts/opened'
+import PageWait from '../parts/PageWait.vue'
+import { playButton } from '../parts/play'
+import { useRead } from '../parts/reads'
+import { plural, sizeOf } from '../parts/words'
+import { isBusy, plainText, useRun } from '../service'
+import { UiButton, UiJobCard, UiNotice, UiPage, UiPageBar, UiRow, UiRows, UiSection, UiStateHero, UiStatus } from '../ui'
 
+type Kind = 'fail' | 'warn' | 'ok' | 'run' | 'info'
+interface Check {
+  id: string
+  name: string
+  sub?: string | undefined
+  kind: Kind
+  text: string
+  fix?: [label: string, page: string]
+}
 /* the checks: the name, the status and the fix */
 const CHECKS: RowParts = {
   meta: ['200px'],
   acts: '110px',
 }
-/* the checks that stopped or warned before play: the name, why and the fixes; a click opens the page of the check */
-const STOPS: RowParts = {
-  meta: ['300px'],
-  acts: 'max-content',
-}
-/* the sessions: the profile, the day and the time played */
+/* the last time: the profile, the engine and the time played */
 const SESSIONS: RowParts = {
-  meta: ['110px', '90px'],
+  meta: ['110px', '110px'],
 }
-const ORD: Record<string, number | undefined> = { fail: 0, warn: 1 }
-const HERO_ICON: Record<string, string> = {
-  ok: 'ok',
-  warn: 'warn',
-  fail: 'err',
-  run: 'refresh',
-}
-const HERO_TONE = {
-  ok: 'ok',
-  warn: 'warn',
-  fail: 'err',
-  run: 'off',
+const HERO = {
+  fail: ['err', 'err', 'Needs attention'],
+  warn: ['warn', 'warn', 'Ready, with warnings'],
+  ok: ['ok', 'ok', 'Ready to play'],
+  run: ['refresh', 'off', 'Checking this profile'],
 } as const
-
-interface Fix { label: string; kind: 'sec'; act: string; arg: string; icon?: string }
-
-/* the button of a check: Fix or Review for a check that failed or warns, Add for TTW that is not installed */
-function fixOf(c: HomeCheck): Fix | null {
-  if (c.st === 'fail' || c.st === 'warn') {
-    return {
-      label: c.st === 'fail'
-        ? 'Fix'
-        : 'Review',
-      kind: 'sec',
-      act: 'nav',
-      arg: c.go ?? G.ROWNAV[c.id] ?? '',
-    }
-  }
-  return c.id === 'ttw' && (c.st !== 'ok' || c.t === 'Not installed')
-    ? {
-        label: 'Add',
-        kind: 'sec',
-        act: 'nav',
-        arg: 'mods',
-        icon: 'plus',
-      }
-    : null
+/* the page that a finding of the Doctor is about, by the first word of its code */
+const WHERE: Record<string, string | undefined> = {
+  loadorder: 'load',
+  mod: 'mods',
+  profile: 'mods',
+  meta: 'mods',
 }
+const FEW = 5
 
-const v = computed(() => {
-  tick()
-  const { S, U } = G
-  const p = G.P()
-  const rp = runProf()
-  if (!p || !rp) return null
-  const pl = U.play
-  /* what the check before play shows */
-  const base = G.homeRows(p)
-  let rows = base
-  let kind = 'ok'
-  let status = 'Ready to play'
-  let job: TimeBar | null = null
-  let stop: { head: string; rows: HomeCheck[]; revert: boolean } | null = null
-  if (pl?.state === 'checking' && pl.list) {
-    const at = pl.i ?? 0
-    const n = pl.list.length
-    rows = pl.list.map((c, i): HomeCheck => i < at
-      ? G.shortRow(c, p)
-      : i === at
-        ? { ...c, st: 'run', t: 'Checking…' }
-        : { ...c, st: 'wait', t: 'Waiting' })
-    kind = 'run'
-    status = 'Checking this profile'
-    job = {
-      label: `Check ${Math.min(at + 1, n)} of ${n}`,
-      segs: [
-        ['ok', at],
-      ],
-      total: n,
-    }
-  } else if (pl?.state === 'failed' && pl.list) {
-    const bad = pl.list.filter((c) => c.st === 'fail')
-    rows = pl.list.map((c, i): HomeCheck => i <= (pl.stopAt ?? 0)
-      ? G.shortRow(c, p)
-      : { ...c, st: 'wait', t: 'Not checked' })
-    kind = 'fail'
-    status = 'Play stopped'
-    stop = { head: `Play stopped: ${G.plural(bad.length, 'check')} failed`, rows: bad, revert: false }
-  } else if (pl?.state === 'warned' && pl.list) {
-    const warn = pl.list.filter((c) => c.st === 'warn')
-    rows = pl.list.map((c) => G.shortRow(c, p))
-    kind = 'warn'
-    status = 'Ready, with warnings'
-    stop = { head: `Before you play: ${G.plural(warn.length, 'warning')}`, rows: warn, revert: !!G.lastStable(p) }
-  } else if (U.run) {
-    kind = 'ok'
-    status = 'Playing'
-  } else if (pl?.state === 'starting') {
-    kind = 'run'
-    status = 'Starting the game'
-  } else {
-    const L = G.homeChecks(p)
-    kind = L.some((c) => c.st === 'fail')
-      ? 'fail'
-      : L.some((c) => c.st === 'warn')
-        ? 'warn'
-        : 'ok'
-    status = kind === 'fail'
-      ? 'Needs attention'
-      : kind === 'warn'
-        ? 'Ready, with warnings'
-        : 'Ready to play'
-  }
-  /* the next thing to do: a failed or warned check first, then an update, then an unbuilt LOD */
-  const all = G.homeChecks(p).filter((c) => c.id !== 'stab')
-  const bad = all.find((c) => c.st === 'fail') ?? all.find((c) => c.st === 'warn')
-  const farRow = all.find((c) => c.id === 'far' && c.st !== 'ok')
-  const upd = G.updAvail()
-  const next = bad
-    ? {
-        aside: `${bad.n}: ${bad.t}`,
-        label: bad.st === 'fail'
-          ? 'Fix'
-          : 'Review',
-        go: bad.go ?? G.ROWNAV[bad.id] ?? '',
-      }
-    : upd
-      ? { aside: `Raul's Toolbox ${G.TB().nw}: Update available`, label: 'Update', go: 'system' }
-      : farRow
-        ? { aside: `LOD: ${farRow.t}`, label: 'Build', go: 'far' }
-        : null
-  const ver = rp.versions.find((x) => x.id === rp.cur) ?? rp.versions[0]
-  const tested = rp.mods.some((m) => m.on)
-    ? G.stableNow(p)
-      ? ' · Tested stable'
-      : ' · Not tested yet'
-    : ''
-  /* the checks, failed and warned first */
-  const list = rows.slice().sort((a, b) => (ORD[a.st] ?? 2) - (ORD[b.st] ?? 2)).map((c) => ({
-    id: c.id,
-    n: c.n,
-    st: c.st,
-    t: c.st === 'ok'
-      ? 'OK'
-      : c.t,
-    fix: fixOf(c),
-  }))
-  /* the snack: this version has no stability test yet, and no test is running */
-  const snack = !G.stableNow(p) && !p.dismissed.includes(G.sig(p)) && !G.J[`stab:${p.id}`]
-  const sessions = S.g.sessions.slice(-4).reverse().map((s) => ({
-    key: `${s.t}`,
-    name: G.prof(s.pid).name,
-    day: G.dayLabel(s.t),
-    time: G.hm(s.mins),
-  }))
-  return {
-    kind,
-    status,
-    job,
-    stop: stop
-      ? {
-          head: stop.head,
-          warn: kind === 'warn',
-          revert: stop.revert,
-          rows: stop.rows.map((c) => ({
-            id: c.id,
-            n: c.n,
-            why: c.why ?? '',
-            fix: c.fix ?? null,
-            go: G.ROWNAV[c.id] ?? '',
-            stab: c.id === 'stab',
-          })),
-        }
-      : null,
-    next,
-    sub: `${p.name}${ver
-      ? ` · ${G.vName(ver)}`
-      : ''}${tested}`,
-    list,
-    upd: upd
-      ? `${G.TB().nw} available`
-      : '',
-    snack,
-    sessions,
-    total: G.hm(S.g.sessions.reduce((a, s) => a + s.mins, 0)),
-  }
+const opened = useOpened()
+const doctor = useOfProfile(opened, 'doctor', () => ({}))
+const lod = useOfProfile(opened, 'lod_mods', () => ({}))
+function ofInstance(): { instance: string } | null {
+  return opened.instance === null
+    ? null
+    : { instance: opened.instance }
+}
+const engine = useRead('engine_status', ofInstance)
+const space = useRead('game_space', ofInstance)
+const update = useRead('update_status', () => ({}))
+const wait = computed(() => opened.wait ?? (doctor.value || doctor.busy
+  ? null
+  : waitOf(doctor)))
+
+const findings = computed((): Check[] => {
+  const all = (doctor.value?.summary.findings ?? []).flatMap((one, i): Check[] => one.severity === 'error' || one.severity === 'warning'
+    ? [
+        {
+          id: `found-${i}`,
+          name: one.subject,
+          sub: plainText(one.message),
+          kind: one.severity === 'error'
+            ? 'fail'
+            : 'warn',
+          text: one.severity === 'error'
+            ? 'Problem'
+            : 'Warning',
+          fix: ['Review', WHERE[one.code.split('.')[0] ?? ''] ?? 'doctor'],
+        },
+      ]
+    : [])
+  const sorted = [
+    ...all.filter((one) => one.kind === 'fail'),
+    ...all.filter((one) => one.kind === 'warn'),
+  ]
+  return sorted.length > FEW + 1
+    ? [
+        ...sorted.slice(0, FEW),
+        {
+          id: 'more',
+          name: `${sorted.length - FEW} more`,
+          kind: sorted[FEW]?.kind ?? 'warn',
+          text: 'In the Doctor',
+          fix: ['Review', 'doctor'],
+        },
+      ]
+    : sorted
 })
-/* the fix of the first check that stopped the play */
-const first = computed(() => v.value?.stop?.rows[0]?.fix ?? null)
+/* a check whose answer is not there says so: silence would look like a pass */
+function unread(id: string, name: string, read: { value: unknown; error: string; busy: boolean }): Check[] {
+  return read.value === null && read.error && !read.busy
+    ? [
+        {
+          id,
+          name,
+          sub: read.error,
+          kind: 'warn',
+          text: 'Could not be checked',
+        },
+      ]
+    : []
+}
+function engineCheck(): Check[] {
+  const line = engine.value?.engines.find((one) => one.chosen)
+  if (!line) return unread('engine', 'Engine', engine)
+  const about = {
+    id: 'engine',
+    name: `Engine: ${line.engine}`,
+    sub: line.note
+      ? plainText(line.note)
+      : undefined,
+  }
+  return [
+    line.ready
+      ? { ...about, kind: 'ok', text: 'Ready' }
+      : {
+          ...about,
+          kind: 'fail',
+          text: 'Not ready',
+          fix: ['Review', 'system'],
+        },
+  ]
+}
+function lodCheck(): Check[] {
+  if (!lod.value) return unread('far', 'LOD', lod)
+  const own = lod.value.mods.find((one) => one.own)
+  if (own?.stale?.state === 'current') {
+    return [
+      {
+        id: 'far',
+        name: 'LOD',
+        kind: 'ok',
+        text: 'Up to date',
+      },
+    ]
+  }
+  return [
+    {
+      id: 'far',
+      name: 'LOD',
+      kind: 'warn',
+      text: own ? 'May be out of date' : 'Not built',
+      fix: ['Build', 'far'],
+    },
+  ]
+}
+function spaceCheck(): Check[] {
+  const at = space.value?.folder
+  if (!at) return unread('space', 'Free space', space)
+  const free = at.free_bytes ?? null
+  if (free === null) {
+    return [
+      {
+        id: 'space',
+        name: 'Free space',
+        sub: at.problem ?? undefined,
+        kind: 'warn',
+        text: 'Not known',
+      },
+    ]
+  }
+  return [
+    {
+      id: 'space',
+      name: 'Free space',
+      kind: free > 0
+        ? 'ok'
+        : 'fail',
+      text: `${sizeOf(free)} free`,
+    },
+  ]
+}
+function updateCheck(): Check[] {
+  const ready = update.value?.ready
+  return ready
+    ? [
+        {
+          id: 'update',
+          name: 'Raul\'s Toolbox',
+          kind: 'info',
+          text: `${ready} is ready to install`,
+          fix: ['Update', 'system'],
+        },
+      ]
+    : unread('update', 'Raul\'s Toolbox', update)
+}
+const list = computed(() => [
+  ...findings.value,
+  ...engineCheck(),
+  ...lodCheck(),
+  ...spaceCheck(),
+  ...updateCheck(),
+])
+const first = (kind: Kind): Check | undefined => list.value.find((one) => one.kind === kind)
+const kind = computed(() => {
+  if (!doctor.value) return 'run'
+  if (first('fail')) return 'fail'
+  return first('warn')
+    ? 'warn'
+    : 'ok'
+})
+/* the next thing to do: a problem first, then a warning, then what is only new */
+const next = computed(() => first('fail') ?? first('warn') ?? first('info'))
+
+const game = useRun('play')
+const playing = computed(() => isBusy(game.value.phase))
+const stop = computed(() => playButton(opened))
+/* what the last start had to say, when it was not only good */
+const ended = computed((): { text: string; why: string } | null => {
+  const last = game.value.value
+  if (last?.ended === 'failed') {
+    return {
+      text: 'The game ended with a problem',
+      why: plainText([last.why, ...last.engine_says].filter(Boolean).join('\n')),
+    }
+  }
+  const end = endOf(game.value)
+  return end?.kind === 'err'
+    ? { text: end.title, why: end.why }
+    : null
+})
+function lasted(seconds: number): string {
+  return seconds < 60
+    ? plural(seconds, 'second')
+    : plural(Math.round(seconds / 60), 'minute')
+}
 </script>
 
 <template>
-  <UiPage v-if="v" id="home">
+  <UiPage id="home">
     <template #bar>
       <UiPageBar icon="home" title="Home" />
     </template>
 
-    <UiJobCard v-if="v.job" kind="play" title="Checking before play" :bar="v.job">
-      <template #action><UiButton kind="ghost" label="Cancel" act="playCancel" /></template>
-    </UiJobCard>
-
-    <template v-if="v.stop">
-      <UiNotice inline :kind="v.stop.warn ? 'warn' : 'err'" :text="v.stop.head">
-        <template #action>
-          <template v-if="v.stop.warn">
-            <UiButton kind="ghost" label="Cancel" act="playCancel" />
-          </template>
-          <template v-else>
-            <UiButton kind="ghost" icon="copy" label="Copy details" act="copyDetails" arg="play" />
-            <UiButton kind="ghost" icon="term" label="Open log" act="openLog" />
-            <UiButton
-              v-if="first" kind="primary" :label="first[0]" :act="first[1]" :arg="first[2]"
-            />
-          </template>
-        </template>
+    <PageWait v-if="wait" :wait="wait" />
+    <template v-else>
+      <UiJobCard v-if="playing" kind="play" title="Playing" :bar="barOf(game.value)">
+        <template #action><UiButton kind="ghost" :label="stop.label" :dis="stop.dis" @click="stop.run" /></template>
+      </UiJobCard>
+      <UiNotice v-if="ended" kind="err" :text="ended.text" :details="ended.why">
+        <template #action><UiButton kind="ghost" label="Open the Doctor" act="nav" arg="doctor" /></template>
       </UiNotice>
-      <UiRows>
-        <UiRow
-          v-for="c in v.stop.rows" :key="c.id" :parts="STOPS" :name="c.n" :meta="[c.why]" click
-          @open="act('nav', c.go)"
-        >
-          <template #meta0><UiStatus :kind="v.stop.warn ? 'warn' : 'err'" :label="c.why" /></template>
-          <template #acts>
-            <UiButton
-              v-if="v.stop.warn && c.stab && v.stop.revert" kind="sec" sm icon="undo"
-              label="Revert to last stable version" act="vRevertStable"
-            />
-            <UiButton v-if="v.stop.warn && c.fix" kind="sec" sm :label="c.fix[0]" :act="c.fix[1]" :arg="c.fix[2]" />
-          </template>
-        </UiRow>
-      </UiRows>
+      <UiNotice v-for="text in game.value.value?.warnings ?? []" :key="text" kind="warn" :text="plainText(text)" />
+
+      <UiStateHero
+        :icon="HERO[kind][0]" :tone="HERO[kind][1]" :title="playing ? 'Playing' : HERO[kind][2]" :sub="opened.of?.profile"
+        :aside="next && `${next.name}: ${next.text}`"
+      >
+        <template v-if="next?.fix" #action>
+          <UiButton kind="primary" :label="next.fix[0]" act="nav" :arg="next.fix[1]" k="hnext" />
+        </template>
+      </UiStateHero>
+
+      <UiSection title="Checks">
+        <UiRows>
+          <UiRow
+            v-for="one in list" :key="one.id" :parts="CHECKS" :name="one.name" :sub="one.sub" :meta="[one.text]"
+          >
+            <template #meta0><UiStatus :kind="one.kind" :label="one.text" /></template>
+            <template #acts>
+              <UiButton v-if="one.fix" kind="sec" sm :label="one.fix[0]" act="nav" :arg="one.fix[1]" />
+            </template>
+          </UiRow>
+        </UiRows>
+      </UiSection>
+
+      <UiSection v-if="game.value.value" title="Last played">
+        <UiRows>
+          <UiRow
+            :parts="SESSIONS" :name="game.value.value.profile"
+            :meta="[game.value.value.engine, lasted(game.value.value.seconds)]"
+            :sub="game.value.value.saves.length ? `${plural(game.value.value.saves.length, 'save')} new or changed` : undefined"
+          />
+        </UiRows>
+      </UiSection>
     </template>
-
-    <UiToast
-      v-if="v.snack" snack icon="flask" text="Not tested yet" @close="act('recDismiss', 'home')"
-    >
-      <template #actions>
-        <UiButton kind="ghost" sm label="Not now" act="recDismiss" arg="home" />
-        <UiButton
-          kind="primary" sm icon="play" label="Run stability test" act="stabGo" arg="home"
-          title="A 20-minute test checks these mods in this order."
-        />
-      </template>
-    </UiToast>
-
-    <UiStateHero
-      :icon="HERO_ICON[v.kind] ?? 'ok'" :tone="HERO_TONE[v.kind as keyof typeof HERO_TONE] ?? 'ok'" :title="v.status"
-      :sub="v.sub" :aside="v.next?.aside"
-    >
-      <template v-if="v.next" #action>
-        <UiButton kind="primary" :label="v.next.label" act="nav" :arg="v.next.go" k="hnext" />
-      </template>
-    </UiStateHero>
-
-    <UiSection title="Checks">
-      <UiRows>
-        <UiRow v-for="c in v.list" :key="c.id" :parts="CHECKS" :name="c.n" :meta="[c.t]">
-          <template #meta0><UiStatus :kind="c.st" :label="c.t" /></template>
-          <template #acts>
-            <UiButton
-              v-if="c.fix" kind="sec" sm :icon="c.fix.icon" :label="c.fix.label" :act="c.fix.act" :arg="c.fix.arg"
-            />
-          </template>
-        </UiRow>
-        <UiRow v-if="v.upd" :parts="CHECKS" name="Raul's Toolbox" :meta="[v.upd]">
-          <template #meta0><UiStatus kind="warn" :label="v.upd" /></template>
-          <template #acts><UiButton kind="sec" sm label="Update" act="nav" arg="system" /></template>
-        </UiRow>
-      </UiRows>
-    </UiSection>
-
-    <UiSection v-if="v.sessions.length" title="Last played">
-      <UiRows>
-        <UiRow v-for="s in v.sessions" :key="s.key" :parts="SESSIONS" :name="s.name" :meta="[s.day, s.time]" />
-      </UiRows>
-      <UiText spacing="note" :text="`${v.total} in all`" />
-    </UiSection>
   </UiPage>
 </template>

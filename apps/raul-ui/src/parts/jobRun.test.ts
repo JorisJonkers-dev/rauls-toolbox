@@ -6,6 +6,7 @@ import { barOf, endOf } from './jobRun'
 
 const RUNNING: RunState<unknown> = {
   phase: 'running',
+  request: null,
   unanswered: false,
   progress: null,
   parts: [],
@@ -14,6 +15,7 @@ const RUNNING: RunState<unknown> = {
   text: '',
   exitCode: null,
   failure: null,
+  plan: null,
   endedAt: null,
 }
 
@@ -60,6 +62,11 @@ test('the end of a run is told by its result and its exit code', () => {
       phase: 'failed',
       failure: { kind: 'refused', summary: 'no such Instance' },
     }),
-    { kind: 'err', text: 'Refused, nothing was changed: no such Instance' },
+    {
+      kind: 'err',
+      title: 'Refused, nothing was changed',
+      why: 'no such Instance',
+      text: 'Refused, nothing was changed: no such Instance',
+    },
   )
 })

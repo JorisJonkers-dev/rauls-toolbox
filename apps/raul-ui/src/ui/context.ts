@@ -30,4 +30,7 @@ export function providePlace(place: MaybeRefOrGetter<Place | undefined>): void {
 export function useArea(): Area | undefined {
   return inject(AREA, undefined)
 }
+/* the dialogs that are open, the one on top last: only that one hears the keyboard. back: what gets the focus when it closes. */
+export interface OpenDialog { id: string; back: Element | null }
+export const OPEN_DIALOGS: OpenDialog[] = []
 export { toValue }

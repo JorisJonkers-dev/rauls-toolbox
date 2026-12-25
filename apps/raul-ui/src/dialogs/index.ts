@@ -12,11 +12,9 @@ import DesignNotesDialog from './DesignNotesDialog.vue'
 import ExportDialog from './ExportDialog.vue'
 import FolderPicker from './FolderPicker.vue'
 import ImportDialog from './ImportDialog.vue'
-import InstallDialog from './InstallDialog.vue'
 import InstallListDialog from './InstallListDialog.vue'
 import ManualDialog from './ManualDialog.vue'
 import Mo2Dialog from './Mo2Dialog.vue'
-import NameDialog from './NameDialog.vue'
 import NexusDownloadKeyDialog from './NexusDownloadKeyDialog.vue'
 import NexusKeyDialog from './NexusKeyDialog.vue'
 import NexusLinkDialog from './NexusLinkDialog.vue'
@@ -28,7 +26,6 @@ import TechDialog from './TechDialog.vue'
 export const DIALOGS: Record<string, Component> = {
   'folder': FolderPicker,
   'confirm': ConfirmDialog,
-  'name': NameDialog,
   'shortcuts': ShortcutsDialog,
   'collOn': CollOnDialog,
   'tech': TechDialog,
@@ -36,7 +33,6 @@ export const DIALOGS: Record<string, Component> = {
   'changes': ChangesDialog,
   'notice': NoticeDialog,
   'mdw': ManualDialog,
-  'install': InstallDialog,
   'ml:ask': AskDialog,
   'ml:catalog': CatalogDialog,
   'ml:remove': RemoveCollectionDialog,

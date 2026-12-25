@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /* The service in a browser without Raul: the demo, the gallery and the site. It describes the real jobs (jobs.json, as
    `raul schema` prints them) and one job of a made-up tool, checks a request as the real runner does, and plays made-up runs.
-   The window says all the time that its data is made up (`madeUp`). */
-import type { Failure, JobEvent, JobName, JobSpec, OutcomeOf, RequestOf, Wire } from '../types'
-import type { End, Script, Step } from './script'
+   Each wire has a small made-up world of its own (world.ts), so what a run changes is there for the next one. The window says all
+   the time that its data is made up (`madeUp`). */
+import type { Failure, JobEvent, JobSpec, Plan, Wire } from '../types'
+import type { Change, End, Script, Step } from './script'
 import { readJobs } from '../document'
 import document from '../jobs.json'
 import { StartError } from '../types'
-import { JOBS } from './jobs'
-import { refused } from './script'
+import { changesOf, readsOf } from './jobs'
+import { refused, stepsOf } from './script'
 import { clean, TOOL } from './tool'
+import { newWorld } from './world'
 
 /* the exit code of each kind of failure (crates/raul-job/src/exit.rs) */
 const EXIT: Record<Failure['kind'], number> = {
@@ -20,30 +22,59 @@ const EXIT: Record<Failure['kind'], number> = {
   internal: 4,
 }
 const CANCELLED = 4
+const OLD = 'the plan is out of date: something changed since it was made. Nothing was done; make the plan again'
+/* the jobs that change something and say so without a plan */
+const UNPLANNED = new Set([TOOL.name, 'lod_heightmap', 'tools_run'])
 
-function check(spec: JobSpec, request: Record<string, unknown>): void {
+type Request = Record<string, unknown>
+type Look = (request: Request) => Change<unknown> | { failure: Failure }
+type Steps = Generator<Step, End<unknown> | { plan: Plan }, void>
+
+function check(spec: JobSpec, request: Request): void {
   const unknown = Object.keys(request).find((name) => !spec.params.some((p) => p.name === name))
   if (unknown !== undefined) throw new StartError(`the request is wrong: \`${unknown}\` is not a parameter of this job`)
   const missing = spec.params.find((p) => p.required && (request[p.name] ?? null) === null)
   if (missing) throw new StartError(`the request is wrong: \`${missing.name}\` is required`)
 }
 
-const isKnown = (job: string): job is JobName => Object.hasOwn(JOBS, job)
-/* the real runner checks only the names of the parameters too, so the request is taken at its word here */
-function play<N extends JobName>(job: N, request: Record<string, unknown>): Generator<Step, End<OutcomeOf<N>>, void> | null {
-  const script: Script<RequestOf<N>, OutcomeOf<N>> | undefined = JOBS[job]
-  // eslint-disable-next-line ts/consistent-type-assertions
-  return script?.(request as RequestOf<N>) ?? null
-}
-
 function* unanswered(spec: JobSpec): Generator<Step, End<never>, void> {
   return refused(`this demo has no made-up answer for \`raul ${spec.path.join(' ')}\`; the program itself runs it`)
 }
-function stepsFor(spec: JobSpec, request: Record<string, unknown>): Generator<Step, End<unknown>, void> {
-  if (spec.name === TOOL.name) return clean(request)
-  return (isKnown(spec.name)
-    ? play(spec.name, request)
-    : null) ?? unanswered(spec)
+/* the token is no digest here: nobody has to be kept from writing one */
+function planOf(job: string, request: Request, changes: string[]): Plan {
+  return {
+    job,
+    request,
+    changes,
+    data: null,
+    token: JSON.stringify([job, request, changes]),
+  }
+}
+function* planning(job: string, request: Request, look: Look): Steps {
+  const change = look(request)
+  if ('failure' in change) return change
+  yield* stepsOf(change.looks ?? [])
+  return {
+    plan: planOf(job, request, change.changes),
+  }
+}
+function* applying(plan: Plan, request: Request, look: Look): Steps {
+  const before = look(request)
+  if ('failure' in before) return before
+  let stopped = true
+  try {
+    yield* stepsOf(before.steps ?? [])
+    stopped = false
+  } finally {
+    if (stopped) before.stopped?.()
+  }
+  const change = look(request)
+  if ('failure' in change) return change
+  if (planOf(plan.job, request, change.changes).token !== plan.token) return refused(OLD)
+  return {
+    exit: 0,
+    ...change.make(),
+  }
 }
 
 export interface MockOptions {
@@ -60,28 +91,45 @@ export function mockWire(options: MockOptions = {}): Wire {
     jobs: [...document.jobs, TOOL],
   }
   const specs = new Map(readJobs(described).jobs.map((spec) => [spec.name, spec]))
+  const world = newWorld()
+  /* The real runner checks only the names of the parameters too, so a request is taken at its word here, and so is the script of a
+     job by its name. */
+  // eslint-disable-next-line ts/consistent-type-assertions
+  const reads = readsOf(world) as Record<string, Script<Request, unknown> | undefined>
+  // eslint-disable-next-line ts/consistent-type-assertions
+  const changes = changesOf(world) as Record<string, Look | undefined>
   const live = new Set<string>()
   let count = 0
 
-  async function run(id: string, spec: JobSpec, request: Record<string, unknown>, on: (event: JobEvent<unknown>) => void): Promise<void> {
+  function specOf(job: string, request?: Request): JobSpec {
+    const spec = specs.get(job)
+    if (!spec) throw new StartError(`no job \`${job}\` for the window`)
+    if (request) check(spec, request)
+    return spec
+  }
+  async function run(id: string, spec: JobSpec, steps: Steps, on: (event: JobEvent<unknown>) => void): Promise<void> {
     on({ event: 'started', job: spec.name, changes: spec.changes })
-    const steps = stepsFor(spec, request)
     for (;;) {
       const step = steps.next()
       if (step.done) {
         live.delete(id)
         const end = step.value
-        on({
-          event: 'finished',
-          result: 'failure' in end
-            ? { status: 'failed', failure: end.failure, exit_code: EXIT[end.failure.kind] }
+        const result = 'failure' in end
+          ? { status: 'failed' as const, failure: end.failure, exit_code: EXIT[end.failure.kind] }
+          : 'plan' in end
+            ? {
+                status: 'planned' as const,
+                plan: end.plan,
+                text: end.plan.changes.join('\n'),
+                exit_code: 0,
+              }
             : {
-                status: 'completed',
+                status: 'completed' as const,
                 value: end.value,
                 text: end.text,
                 exit_code: end.exit,
-              },
-        })
+              }
+        on({ event: 'finished', result })
         return
       }
       on('label' in step.value
@@ -89,6 +137,7 @@ export function mockWire(options: MockOptions = {}): Wire {
         : { event: 'part', ...step.value })
       await pause()
       if (!live.has(id)) {
+        steps.return({ value: null, text: '', exit: 0 })
         on({
           event: 'finished',
           result: { status: 'cancelled', exit_code: CANCELLED },
@@ -97,18 +146,40 @@ export function mockWire(options: MockOptions = {}): Wire {
       }
     }
   }
+  function begin(spec: JobSpec, steps: Steps, on: (event: JobEvent<unknown>) => void): string {
+    const id = `run-${++count}`
+    live.add(id)
+    void run(id, spec, steps, on)
+    return id
+  }
 
   return {
     madeUp: true,
     describe: async () => described,
     start: async (job, request, on) => {
-      const spec = specs.get(job)
-      if (!spec) throw new StartError(`no job \`${job}\` for the window`)
-      check(spec, request)
-      const id = `run-${++count}`
-      live.add(id)
-      void run(id, spec, request, on)
-      return id
+      const spec = specOf(job, request)
+      if (spec.changes && !UNPLANNED.has(job)) throw new StartError(`\`${job}\` changes something: plan it, then apply`)
+      return begin(spec, job === TOOL.name
+        ? clean(request)
+        : reads[job]?.(request) ?? unanswered(spec), on)
+    },
+    plan: async (job, request, on) => {
+      const spec = specOf(job, request)
+      if (!spec.changes || UNPLANNED.has(job)) return null
+      const look = changes[job]
+      return begin(spec, look
+        ? planning(job, request, look)
+        : unanswered(spec), on)
+    },
+    apply: async (plan, on) => {
+      const spec = specOf(plan.job)
+      const look = changes[plan.job]
+      const request: Request = typeof plan.request === 'object'
+        ? { ...plan.request }
+        : {}
+      return begin(spec, look
+        ? applying(plan, request, look)
+        : unanswered(spec), on)
     },
     cancel: async (id) => {
       live.delete(id)

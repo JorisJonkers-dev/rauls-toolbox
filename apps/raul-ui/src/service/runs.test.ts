@@ -17,6 +17,14 @@ function fake(over: Partial<Wire> = {}): Pages & { emit: (event: unknown, run?: 
       calls.push(['start', job, request])
       return `r${listeners.push(listen)}`
     },
+    plan: async (job, request, listen) => {
+      calls.push(['plan', job, request])
+      return `r${listeners.push(listen)}`
+    },
+    apply: async (plan, listen) => {
+      calls.push(['apply', plan])
+      return `r${listeners.push(listen)}`
+    },
     cancel: async (id) => {
       calls.push(['cancel', id])
     },
@@ -78,6 +86,59 @@ it('a run goes from idle to completed and shows progress on the way', async () =
   assert.equal(run.value.exitCode, 1)
   assert.equal(run.value.progress, null)
   assert.ok(run.value.endedAt)
+})
+
+const PLAN = {
+  job: 'profile_delete',
+  request: { name: 'Old' },
+  changes: ['move the Profile `Old` to the trash'],
+  data: { kept: 14 },
+  token: 'f00',
+}
+const PLANNED = {
+  event: 'finished',
+  result: {
+    status: 'planned',
+    plan: PLAN,
+    text: 'one change',
+    exit_code: 0,
+  },
+}
+it('a plan comes back as it was given, and only a run that changes something makes what was read old', async () => {
+  const { emit, calls, changes, newRun, useRun } = fake()
+  const planning = newRun('profile_delete')
+  assert.notEqual(planning, newRun('profile_delete'))
+  await planning.plan({ name: 'Old' })
+  emit({ event: 'started', job: 'profile_delete', changes: true })
+  const ended = planning.ended()
+  emit(PLANNED)
+  const { phase, plan } = await ended
+  assert.equal(phase, 'planned')
+  assert.deepEqual(plan, PLAN)
+  assert.equal(changes.value, 0)
+  const run = useRun('profile_delete')
+  assert.ok(plan)
+  await run.apply(plan)
+  assert.deepEqual(calls.at(-1), ['apply', PLAN])
+  emit({ event: 'started', job: 'profile_delete', changes: true })
+  emit(COMPLETED)
+  assert.equal((await run.ended()).phase, 'completed')
+  assert.equal(changes.value, 1)
+  const reading = newRun('doctor')
+  await reading.start({})
+  emit({ event: 'started', job: 'doctor', changes: false })
+  emit(COMPLETED)
+  assert.equal(changes.value, 1)
+})
+
+it('a job without a plan is planned at once, with nothing to show', async () => {
+  const { newRun } = fake({
+    plan: async () => null,
+  })
+  const run = newRun('tools_run')
+  await run.plan({ tool: 'one' })
+  const { phase, plan } = await run.ended()
+  assert.deepEqual([phase, plan], ['planned', null])
 })
 
 it('every page gets the same run of a job', () => {
@@ -351,6 +412,8 @@ it('a wire is connected once, before the first page', () => {
     madeUp: false,
     describe: async () => null,
     start: async () => '',
+    plan: async () => null,
+    apply: async () => '',
     cancel: async () => {},
   }
   assert.throws(() => useRun('doctor'), /no service/)

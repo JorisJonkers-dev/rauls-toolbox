@@ -1,0 +1,355 @@
+// SPDX-License-Identifier: GPL-3.0-only
+/* The made-up world that the jobs of the mock read and change: two Instances with their Profiles. All names are invented. A change is
+   tried on a copy of the Instance: what it says is the plan, and the copy takes the place of the Instance when the plan is applied. */
+import type { InstanceUndoOutcome } from '../jobs.gen'
+import type { Failure } from '../types'
+import type { Change } from './script'
+import { refused } from './script'
+
+/* a line of a Mod list, the highest priority first. A separator closes a group: the lines above it belong to it. */
+export interface ModEntry { name: string; on: boolean; separator?: boolean }
+/* a line of a Load order */
+export interface PluginEntry { name: string; on: boolean; locked?: number }
+export interface Profile {
+  name: string
+  mods: ModEntry[]
+  plugins: PluginEntry[]
+  lod: Lod
+  /* the game settings that are not as in a new Profile */
+  game?: Record<string, string>
+}
+/* the LOD settings that differ from the default, those before the last change, and what the last build was made from */
+export interface Lod { set: Record<string, unknown>; before: Record<string, unknown> | null; built: string | null }
+/* what a Mod folder holds. `needs` are the masters of its plugin. */
+export interface Installed { files: string[]; plugin?: string; needs?: string[]; categories: number[]; generated?: boolean }
+/* an archive in the downloads folder: the Mod in it, and the questions of its installer */
+export interface Download {
+  file: string
+  size: number
+  version: string
+  from: string | null
+  hidden?: boolean
+  holds: Installed
+  asks?: Question[]
+}
+export interface Question {
+  step: string
+  group: string
+  one: boolean
+  options: { name: string; description: string; files: string[]; recommended?: boolean }[]
+}
+export interface Instance {
+  name: string
+  folder: string
+  installed: Record<string, Installed>
+  downloads: Download[]
+  /* what changes took away, the newest last */
+  trash: { about: string; bytes: number }[]
+  profiles: Profile[]
+  /* the active Profile */
+  selected: string | null
+  /* the Instance as it was before each change that can be taken back, the newest last */
+  history: { about: string; before: Instance }[]
+}
+export interface World {
+  instances: Instance[]
+  /* the name of the current Instance */
+  current: string
+  /* whether an install of Tale of Two Wastelands stopped halfway */
+  halfway: boolean
+  /* whether the masterlist is on this machine */
+  rules: boolean
+  /* the settings of Raul itself, and whether it has a key of Nexus Mods */
+  raul: { folders: Record<'game.newvegas' | 'game.fallout3', string | null>; channel: 'stable' | 'rolling'; atStart: boolean; key: boolean }
+}
+
+export const BASE = 'Demo Base.esm'
+const INSTALLED: Record<string, Installed> = {
+  'Better Doors': {
+    files: ['meshes/doors/porch.nif', 'textures/doors/wood.dds', 'Better Doors.esp'],
+    plugin: 'Better Doors.esp',
+    needs: [BASE],
+    categories: [2],
+  },
+  'Soft Weather': {
+    files: ['textures/sky/clouds.dds', 'textures/doors/wood.dds'],
+    categories: [1],
+  },
+  'Paper Maps': {
+    files: ['textures/maps/paper.dds', 'Paper Maps.esp'],
+    plugin: 'Paper Maps.esp',
+    needs: [BASE],
+    categories: [3],
+  },
+  'Lantern Patch': {
+    files: ['Lantern Patch.esp'],
+    plugin: 'Lantern Patch.esp',
+    needs: [BASE, 'Lantern Core.esm'],
+    categories: [],
+  },
+  'Quiet Hills': {
+    files: ['textures/sky/clouds.dds', 'Quiet Hills.esp'],
+    plugin: 'Quiet Hills.esp',
+    needs: [BASE],
+    categories: [1],
+  },
+}
+const DOWNLOADS: Download[] = [
+  {
+    file: 'Better Doors 1-4.7z',
+    size: 5_400_000,
+    version: '1.4',
+    from: 'Better Doors',
+    holds: { files: [], categories: [] },
+  },
+  {
+    file: 'Lantern Core 2-0.7z',
+    size: 18_200_000,
+    version: '2.0',
+    from: null,
+    holds: {
+      files: ['Lantern Core.esm', 'meshes/lantern/base.nif'],
+      plugin: 'Lantern Core.esm',
+      needs: [BASE],
+      categories: [2],
+    },
+  },
+  {
+    file: 'Rainy Season 0-9.7z',
+    size: 64_000_000,
+    version: '0.9',
+    from: null,
+    holds: {
+      files: ['Rainy Season.esp'],
+      plugin: 'Rainy Season.esp',
+      needs: [BASE],
+      categories: [1],
+    },
+    asks: [
+      {
+        step: 'Rain',
+        group: 'How much',
+        one: true,
+        options: [
+          {
+            name: 'Light',
+            description: 'A shower now and then.',
+            files: ['textures/rain/light.dds'],
+            recommended: true,
+          },
+          {
+            name: 'Heavy',
+            description: 'It hardly stops.',
+            files: ['textures/rain/heavy.dds'],
+          },
+        ],
+      },
+      {
+        step: 'Extras',
+        group: 'Also install',
+        one: false,
+        options: [
+          {
+            name: 'Puddles',
+            description: 'Water stays on the ground.',
+            files: ['meshes/rain/puddle.nif'],
+          },
+          {
+            name: 'Grey sky',
+            description: 'Darker clouds. Soft Weather has these too.',
+            files: ['textures/sky/clouds.dds'],
+          },
+        ],
+      },
+    ],
+  },
+]
+/* what the Instance knows as categories */
+export const CATEGORIES: Record<number, string> = {
+  1: 'Weather',
+  2: 'Objects',
+  3: 'Interface',
+}
+const on = (name: string): ModEntry => ({ name, on: true })
+const off = (name: string): ModEntry => ({ name, on: false })
+const separator = (label: string): ModEntry => ({ name: `${label}_separator`, on: false, separator: true })
+
+const noLod = (): Lod => ({ set: {}, before: null, built: null })
+function demo(): Instance {
+  return {
+    name: 'Demo',
+    folder: '/games/instances/Demo',
+    installed: structuredClone(INSTALLED),
+    downloads: structuredClone(DOWNLOADS),
+    trash: [],
+    profiles: [
+      {
+        name: 'Demo profile',
+        mods: [
+          on('Better Doors'),
+          on('Soft Weather'),
+          separator('Looks'),
+          on('Paper Maps'),
+          separator('Interface'),
+          on('Lantern Patch'),
+          off('Quiet Hills'),
+        ],
+        plugins: [
+          { name: BASE, on: true },
+          { name: 'Lantern Patch.esp', on: true },
+          { name: 'Better Doors.esp', on: true, locked: 3 },
+          { name: 'Paper Maps.esp', on: true },
+        ],
+        lod: noLod(),
+      },
+      {
+        name: 'Testing',
+        mods: [
+          off('Soft Weather'),
+          off('Paper Maps'),
+        ],
+        plugins: [
+          { name: BASE, on: true },
+        ],
+        lod: noLod(),
+      },
+    ],
+    selected: 'Demo profile',
+    history: [],
+  }
+}
+function spare(): Instance {
+  return {
+    name: 'Spare',
+    folder: '/games/instances/Spare',
+    installed: {},
+    downloads: [],
+    trash: [],
+    profiles: [
+      emptyProfile('Empty profile'),
+    ],
+    selected: 'Empty profile',
+    history: [],
+  }
+}
+export function emptyProfile(name: string): Profile {
+  return {
+    name,
+    mods: [],
+    lod: noLod(),
+    plugins: [
+      { name: BASE, on: true },
+    ],
+  }
+}
+export function newWorld(): World {
+  return {
+    instances: [
+      demo(),
+      spare(),
+    ],
+    current: 'Demo',
+    rules: false,
+    raul: {
+      folders: { 'game.newvegas': '/games/New Vegas', 'game.fallout3': null },
+      channel: 'stable',
+      atStart: true,
+      key: true,
+    },
+    halfway: false,
+  }
+}
+
+interface Refusal { failure: Failure }
+export const isRefusal = (x: object): x is Refusal => 'failure' in x
+const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase()
+
+/* what most requests start with; without a name the current Instance and the active Profile are meant */
+export interface Of { instance?: string | null; profile?: string | null }
+export function instanceOf(world: World, of: Of): Instance | Refusal {
+  const name = of.instance ?? world.current
+  return world.instances.find((one) => same(one.name, name))
+    ?? refused(`there is no Instance \`${name}\` in the settings; this demo has ${world.instances.map((one) => `\`${one.name}\``).join(' and ')}`)
+}
+export function profileNamed(at: Instance, name: string): Profile | Refusal {
+  return at.profiles.find((one) => same(one.name, name)) ?? refused(`the Instance \`${at.name}\` has no Profile \`${name}\``)
+}
+/* the lists of the Profile that a request means */
+export function profileOf(at: Instance, of: Of): Profile | Refusal {
+  const name = of.profile ?? at.selected
+  return name === null
+    ? refused(`the Instance \`${at.name}\` has several Profiles and none is active: choose one`)
+    : profileNamed(at, name)
+}
+
+export type Changed = InstanceUndoOutcome
+export function doneText(changes: string[], undo: boolean): string {
+  if (!changes.length) return 'nothing to change'
+  return [
+    `done: ${changes.join('\n  ')}`,
+    ...(undo
+      ? ['undo with `raul instance undo`']
+      : []),
+  ].join('\n')
+}
+
+/* A change to an Instance: `edit` changes the copy and says what it did, one line each, or why it does not. */
+export function onInstance<R extends Of, T>(
+  world: World,
+  edit: (at: Instance, request: R) => string[] | Refusal,
+  outcome: (at: Instance, changes: string[], undo: boolean) => T,
+  how: { undo?: boolean; looks?: string[]; steps?: string[] } = {},
+): (request: R) => Change<T> | Refusal {
+  return (request) => {
+    const found = instanceOf(world, request)
+    if (isRefusal(found)) return found
+    const copy = structuredClone(found)
+    const changes = edit(copy, request)
+    if (!Array.isArray(changes)) return changes
+    const undo = how.undo !== false && changes.length > 0
+    return {
+      ...how,
+      changes,
+      make: () => {
+        if (undo) {
+          copy.history.push({
+            about: changes[0] ?? '',
+            before: { ...found, history: [] },
+          })
+        }
+        world.instances = world.instances.map((one) => one === found
+          ? copy
+          : one)
+        return {
+          value: outcome(copy, changes, undo),
+          text: doneText(changes, undo),
+        }
+      },
+    }
+  }
+}
+/* the same for the many jobs that only say what they changed */
+export function changing<R extends Of>(
+  world: World,
+  edit: (at: Instance, request: R) => string[] | Refusal,
+  how: { undo?: boolean; looks?: string[]; steps?: string[] } = {},
+): (request: R) => Change<Changed> | Refusal {
+  return onInstance(world, edit, (at, changes, undo) => ({
+    changes,
+    profile: at.selected,
+    report: null,
+    undo,
+  }), how)
+}
+/* the same for a change to one Profile */
+export function onProfile<R extends Of>(
+  world: World,
+  edit: (lists: Profile, request: R, at: Instance) => string[] | Refusal,
+): (request: R) => Change<Changed> | Refusal {
+  return changing<R>(world, (at, request) => {
+    const lists = profileOf(at, request)
+    return isRefusal(lists)
+      ? lists
+      : edit(lists, request, at)
+  })
+}

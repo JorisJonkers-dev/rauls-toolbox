@@ -1,23 +1,18 @@
-import type { RunItem } from './ui/UiDownloadRun.vue'
 // SPDX-License-Identifier: GPL-3.0-only
 /* The state the components read: the shapes of the state and the models of the demo, typed here. The mock of mock.ts provides
    them. A screen whose jobs exist reads the generated types of src/service instead. Only what is used is typed here. */
+import type { RunItem } from './ui/UiDownloadRun.vue'
+
 export interface MenuItem { title?: string | undefined; head?: string; label?: string; note?: string; icon?: string; act?: string; arg?: string; dis?: boolean | number; cur?: boolean; danger?: number; sep?: number }
 /* the open menu: what it is for, the data-k of its trigger, which edge it lines up with, and its items */
 interface MenuModel { id: string; anchor: string; alignLeft: boolean; scroll: boolean; label: string; items: MenuItem[] }
 interface GameSettings {
-  lodUnderstood?: boolean
-  hc?: boolean
-  motion?: boolean
-  big?: boolean
   gamePath?: string
   gameOk?: boolean
   fo3Path?: string
   storePath?: string
   storeFree?: number
   ttwInstalled?: boolean
-  autoCheck?: boolean
-  engChan?: string
   scen: { game?: boolean; fo3?: boolean; disk?: boolean; ttwFile?: boolean; dev?: boolean; docSample?: boolean; runSample?: boolean }
   ttwFile?: string
   ttwVer?: string
@@ -28,10 +23,8 @@ interface GameSettings {
   tbPrev?: string | null
   mlNew?: boolean
   mlAt: number
-  sessions: Session[]
   /* the game window of a benchmark: head, min or full */
   benchWin?: string
-  ttwUpdate?: boolean
 }
 /* a finding of the Mod Organizer 2 import: how bad, what it is about, what it says, and its code */
 export interface Mo2Find { sev: string; name: string; text: string; code: string }
@@ -95,24 +88,14 @@ interface UiState {
   scen?: boolean
   run?: { start: number; pid: string } | null
   play?: { state: string; i?: number; list?: HomeCheck[]; why?: string; stopAt?: number } | null
-  gsDraft?: unknown
   vbarGone?: string | null
-  pactItems?: MenuItem[]
   updErr?: boolean
   engErr?: boolean
   justUpdated?: boolean
   vopen?: string | null
   doc?: unknown
-  gadv?: boolean
-  lq?: string
-  lfilt?: string
   sortPrev?: SortPreview | null
-  drag?: Drag | null
-  undo: Record<string, { label: string }[] | undefined>
-  iniFile?: string
-  iniQ?: string
   hl?: string | null
-  ttwFlow?: { step: number } | null
   stabPick?: string | null
   stabSuite?: string
   logQ?: string
@@ -132,8 +115,6 @@ interface UiState {
 /* one check of the Home page and of the check before play: st is ok, warn, fail, info, off, run or wait; fix is a button
    (label, action, argument); go the page a failed check opens when it is not the usual one */
 export interface HomeCheck { id: string; n: string; st: string; t: string; why?: string; fix?: [label: string, act: string, arg: string]; chip?: string; go?: string }
-/* one session of the game: when it began, how long it lasted, and its profile */
-interface Session { t: number; mins: number; pid: string }
 /* one part of the System page: the Toolbox or the engine, with the releases it knows */
 export interface Part { id: string; n: string; role: string; icon: string; cur: string; nw: string; v: [version: string, date: string, lines: [kind: 'feat' | 'fix', text: string][]][] }
 /* a running legacy job: progress 0 to 1, its start, the estimate of its total length */
@@ -264,40 +245,14 @@ export interface Profile {
 /* a mod of a profile: its group, when it was installed and the options it was installed with */
 export interface Mod { id: string; on: boolean; g: string; at: number; ver?: string; opts?: string[] }
 export interface Group { id: string; name: string; open?: boolean }
-/* a mod of the catalogue: its plugins are [file, rank, masters, note] */
-interface CatMod {
-  name: string
-  ver?: string
-  kind?: string
-  size?: number
-  plugins?: [file: string, rank: number, masters: string[], note: string][]
-  what?: string
-  addon?: boolean
-}
 /* the LOD of a profile: its quality, the fine-tune values, what was built, the advanced settings and the restore point */
 export interface FarFine { tex: number; dist: number; trees: string; plants: boolean }
 interface FarBuilt { t: number; size: number; q: string; n: number }
 interface FarState { genOff?: boolean; q: string; fine: FarFine | null; built: FarBuilt | null; adv?: Record<string, string | boolean | undefined>; rp?: unknown }
-/* an advanced LOD setting: id, label, help, kind, default and a default text */
-export type AdvSetting = [id: string, label: string, help: string, kind: 'sw' | 'num' | 'names', def?: boolean | null, defText?: string]
-/* one kind of LOD in the build: how many of it are made, and what is missing */
-interface LodType { k: string; n: string; sub: string; tot: number; unit: string; done: number; state: 'none' | 'run' | 'queued' | 'done' | 'part'; miss: [number, string, string, string[]] | null; p: number }
 /* a saved version of a profile: its snapshot of the mods */
 export interface Version { id: string; t: number; name?: string; snap: { mods: { id: string; on: boolean }[] } }
 /* the sorting preview of Load order: the files in the order Sort would put them, and what moves (positive: up) */
 interface SortPreview { pid: string; sorted: string[]; moves: [file: string, by: number][] }
-/* the drag of a row in progress */
-export interface Drag {
-  kind: string
-  id: string
-  x: number
-  y: number
-  moved: boolean
-  to?: number | null
-  /* a mod: the group it would land in and its place there */
-  toG?: string
-  toI?: number
-}
 /* Game settings: one option with its control and the INI keys it writes */
 export interface GsField {
   id: string
@@ -317,8 +272,6 @@ export interface GsField {
   names?: string[]
   keys: [file: string, section: string, key: string][]
 }
-/* a line of an INI file: set by an option (ui), edited as text (ini), a line with no option (raw), or a mod's (mod) */
-export interface GsLine { sec: string; key: string; val: string; own: 'ui' | 'ini' | 'raw' | 'mod'; f?: GsField | undefined; id?: string }
 /* a location of a stability test: its load time (s), its hitches, and whether the log warns about it */
 interface StabPlace { n: string; reg: string; s: number; h: number; issue: boolean }
 /* a line of the stability log: k is info, warn or err */
@@ -343,10 +296,8 @@ export interface Legacy {
   histTrack: () => void
   P: () => Profile | undefined
   hm: (mins: number) => string
-  sinceMins: (t: number) => number
   wizSteps: () => [string, number][]
   render: () => void
-  placeBars: () => void
   pageTitle: () => string
   palModel: () => { q: string; i: number; items: { icon: string; label: string; kind: string }[] }
   menuModel: () => MenuModel
@@ -441,19 +392,6 @@ export interface Legacy {
   mlInstallModel: (d: Dialog) => { title: string; cur: string; kv: [string, string][]; opts: [string, string, string][] | null }
   scenModel: () => { id: string; title: string; desc: string; on: boolean }[]
   mlRemoveModel: (d: Dialog) => { title: string; list: string }
-  installModel: (d: Dialog) => {
-    step: string
-    sel?: number | null
-    items?: { id: string; title: string; sub: string; meta: string; dis: boolean }[]
-    fomod?: FomodModel
-    title?: string
-    group?: string
-    groups?: { id: string; name: string }[]
-    kv?: [string, string | string[], number?][]
-    warn?: { text: string; details: string } | null
-    job?: boolean
-    file?: string
-  }
   mlAskModel: (d: Dialog) => {
     step: string
     fomod?: FomodModel
@@ -468,15 +406,9 @@ export interface Legacy {
   techModel: () => [label: string, value: string, mono: number][]
   CHANGED: [title: string, text: string, go: () => void][]
   SHORTCUTS: [keys: string, what: string][]
-  /* the toasts as data: the jobs running on other pages (key, label, icon, the button's text, its page, the text) and the notes */
-  toastModel: () => {
-    jobs: { key: string; label: string; icon: string; go: string; page: string; text: string }[]
-    toasts: { id: string; text: string; undo: boolean; bad: boolean }[]
-  }
   gameOk: () => boolean
   SEED: { id: string; name: string; blurb: string; on: string[]; ttw: boolean; stable: boolean }[]
   mlBeautiful: () => { mods: { on: boolean }[] }
-  storeLow: () => boolean
   nxState: () => NexusState
   /* the Mods step: the list the profile installs, the profile it goes into, and where each mod stands */
   wizListOf: (w: WizState) => ModList | null
@@ -539,13 +471,7 @@ export interface Legacy {
   bsDesc: (set: unknown) => string
   bsChanges: (runs: unknown[]) => (string | null)[]
   /* Home: the checks shown, one check made short, the page each check opens, a day's name, a profile by id */
-  homeChecks: (p: unknown) => HomeCheck[]
-  homeRows: (p: unknown) => HomeCheck[]
-  shortRow: (c: HomeCheck, p: unknown) => HomeCheck
-  ROWNAV: Record<string, string | undefined>
-  dayLabel: (t: number) => string
   prof: (id: string) => { name: string }
-  ttwFileOk: () => boolean
   /* System */
   isDev: () => boolean
   updAvail: () => boolean
@@ -561,44 +487,17 @@ export interface Legacy {
   DEV_WHY: string
   jobEta: (j: Job) => { el: number; left: number | null }
   /* Load order */
-  BASE: string[]
-  CAT: Record<string, CatMod | undefined>
-  pinfo: (f: string) => { f: string; mod: string | null; rank: number; masters: string[]; note: string }
-  visPlugins: (p: Profile) => Plugin[]
-  allActiveFiles: (p: Profile) => string[]
-  missingMasters: (p: Profile) => [file: string, master: string][]
-  outOfOrder: (p: Profile) => number
-  sortMoves: (p: Profile) => { moves: [string, number][]; sorted: string[] }
   ttwActive: (p: Profile) => boolean
-  ttwFiles: (p: Profile) => string[]
   stableNow: (p: { id: string }) => boolean
   lastStable: (p: Profile) => unknown
   sig: (p: Profile) => string
-  gx: (x: number) => number
-  gy: (y: number) => number
   /* Game settings */
   GS_FIELDS: GsField[]
-  GS_FILES: string[]
-  GS_GROUPS: Record<string, [string, string[]][] | undefined>
-  GS_GAMES: [id: string, name: string, deg: number][]
-  GS_MODINIS: [id: string, file: string, lines: [section: string, key: string, value: string][]][]
   gsVal: (p: unknown, f: { id: string; def: string | number | boolean; type?: string }) => string | number | boolean
   /* the saved game settings by option id */
   gsSaved: () => Record<string, string | number | boolean | undefined>
-  gsRaw: (p: unknown, f: GsField) => string[] | undefined
-  gsPreset: (p: unknown) => string
   gsSizes: () => string[]
-  gsSens: () => { game: string; sens: string; dpi: string; applied: string | null }
-  gsMatch: () => { cm: number; val: number; clamped: boolean } | null
-  gsFile: (p: unknown, file: string) => GsLine[]
-  gsModFiles: (p: unknown) => Legacy['GS_MODINIS']
   /* Installed: the mods in group order, the search and filter, and what a mod needs */
-  modsInOrder: (p: Profile) => Mod[]
-  modMatches: (m: Mod, q: string, filt: string, p: Profile) => boolean
-  modAttention: (m: Mod, p: Profile) => string
-  BUILTIN: [name: string, kind: string, ver: string][]
-  CONFLICTS: [a: string, b: string, files: number][]
-  genState: (p: Profile) => 'ok' | 'must' | 'may' | null
   ftime: (t: number) => string
   /* Versions */
   GB: (x: number) => string
@@ -608,16 +507,6 @@ export interface Legacy {
   vSize: (p: Profile, v: Version) => number
   vShare: (p: Profile, v: Version) => string
   /* LOD */
-  farState: (p: Profile) => string
-  lodTypes: (p: Profile, j: Job | null) => LodType[]
-  lodSrc: (p: Profile) => string
-  lodLeftOut: (p: Profile) => [file: string, master: string][]
-  lodRestorable: (p: Profile) => string[]
-  lodWarnText: (p: Profile, s: AdvSetting) => string
-  ADV_FREE: AdvSetting[]
-  ADV_LOCKED: AdvSetting[]
-  advVal: (p: Profile, s: AdvSetting) => string | boolean
-  advChanged: (p: Profile, s: AdvSetting) => boolean
   /* Side by side: a place is [id, name, world]; A and B are a profile with one of its versions */
   testParts: (p: Profile) => {
     A: { pr: Profile; v: Version }

@@ -1,38 +1,26 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-<!-- A name to type: a new profile or group, a rename, a copy. The legacy state holds the text and checks it (a name that
-     exists is refused with its message under the field); Enter does what the main button does. -->
+<!-- A name to type: a new profile or group, a rename, a copy. Enter does what the main button does. Whether the name can be used is
+     for the job to say. -->
 <script setup lang="ts">
-import { computed } from 'vue'
-import { act, G, inp, tick } from '../made-up'
+import { ref } from 'vue'
 import { UiButton, UiDialog, UiField, UiText } from '../ui'
 
-/* a copy: the legacy state is a plain object, so a change inside it is seen only when the copy differs */
-const d = computed(() => {
-  tick()
-  const x = G.U.dlg
-  return x
-    ? {
-        title: x.title ?? '',
-        label: x.label ?? 'Name',
-        v: x.v ?? '',
-        err: x.err ?? '',
-        ok: x.ok ?? 'OK',
-        extra: x.extra ?? '',
-      }
-    : null
-})
+const p = defineProps<{ title: string; name?: string | undefined; ok: string; hint?: string | undefined }>()
+const emit = defineEmits<{ name: [name: string]; close: [] }>()
+const typed = ref(p.name ?? '')
+function done(): void {
+  const name = typed.value.trim()
+  if (name) emit('name', name)
+}
 </script>
 
 <template>
-  <UiDialog v-if="d" :title="d.title" @close="act('dlgClose')">
-    <UiField
-      id="nameIn" k="nameIn" :label="d.label" :model-value="d.v" :error="d.err" :max="40"
-      @update:model-value="inp('dlgName', $event ?? '')"
-    />
-    <UiText v-if="d.extra" spacing="block" :text="d.extra" />
+  <UiDialog :title="title" @close="emit('close')">
+    <UiField id="nameIn" v-model="typed" label="Name" :max="80" @enter="done" />
+    <UiText v-if="hint" spacing="block" :text="hint" />
     <template #actions>
-      <UiButton kind="ghost" label="Cancel" act="dlgClose" />
-      <UiButton kind="primary" :label="d.ok" act="nameOk" :dis="!d.v.trim()" data-tour="name-ok" />
+      <UiButton kind="ghost" label="Cancel" @click="emit('close')" />
+      <UiButton kind="primary" :label="ok" :dis="!typed.trim()" data-tour="name-ok" @click="done" />
     </template>
   </UiDialog>
 </template>
