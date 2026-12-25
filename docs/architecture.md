@@ -138,7 +138,7 @@ crates.
 | Simulation | `nvsim-*`: every game system, with host traits as seams | | | |
 | Mod management | `nvmod-core`, `nvmod-assets`, `nvmod-catalog` | `nvmod-api` and the job crates, such as `nvmod-deploy` and `nvmod-downloads` | | |
 | Raul | `raul-job`, `raul-engine` | `raul-jobs`, `raul-modlist` | `raul-engine-nvengine` | `raul-cli`, `raul-mcp`; `raul`, and the window `raul-desktop` in `apps/` ([ADR 0052](adr/0052-raul-desktop-app-with-a-shared-web-front-end.md)) |
-| Engine | `nvengine-modsdk` | `nvengine-codemod` | every Bevy-facing crate: `nvengine-render`, `-extenders`, `-input`, `-settings`; `nvengine-codemod-wasm` | `nvengine-app`, `nvengine` |
+| Engine | `nvengine-modsdk`, `nvengine-ui` | `nvengine-codemod` | every Bevy-facing crate: `nvengine-render`, `-extenders`, `-input`, `-settings`, `-ui-bevy`; `nvengine-codemod-wasm` | `nvengine-app`, `nvengine` |
 
 Two notes on the engine. The simulation is the engine's domain, and it never links Bevy
 (plan 8.2, rule 3). Inside the Bevy crates the unit of structure is the plugin group and the

@@ -10,6 +10,8 @@
 //! The [`InputBridge`] is the one place where that becomes a command for the simulation or a
 //! [`MenuStep`].
 //!
+//! What a menu and a field need beside that is in [`Hands`]: what is written, and what the mouse does there.
+//!
 //! In the app the [`Controls`] are a resource. [`InputPlugins`] is this crate's one plugin group.
 
 #![forbid(unsafe_code)]
@@ -18,6 +20,7 @@ mod action;
 mod bridge;
 mod control;
 mod devices;
+mod hands;
 mod held;
 mod map;
 mod menu;
@@ -29,6 +32,7 @@ pub use control::{
     ActionKind, Binding, Control, Device, NotABinding, RawInput, Side, read_bindings,
     write_bindings,
 };
+pub use hands::{Hands, HandsPlugin, Pointed, Typed};
 pub use held::{ActionChange, InputChange};
 pub use map::{Conflict, InputMap, NotBound};
 pub use menu::menu_actions;

@@ -1,0 +1,414 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! The parts that this engine knows.
+//!
+//! For each there is a function that makes it, an entry in [`Kind`] and the lines in `read` that find its
+//! values. What draws parts and what moves the focus go by [`Kind`], so the compiler names every place
+//! that a new part needs.
+//!
+//! The text on a part is its fallback text too, so an older engine shows the same words.
+
+use crate::model::{Branch, Node, UiAction};
+use crate::value::{Value, Values};
+
+/// The value of any part with the sentence that says what it is for.
+pub const ABOUT: &str = "about";
+/// The value of any part that says that it cannot be used now.
+pub const OFF: &str = "off";
+
+/// How a text looks.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Look {
+    /// The name of the menu.
+    Title,
+    /// The name of a group.
+    Heading,
+    /// Like most of it.
+    #[default]
+    Plain,
+    /// Something beside the point.
+    Quiet,
+    /// Something is wrong.
+    Warning,
+}
+
+/// The names of the looks, as they are in the values.
+const LOOKS: [(&str, Look); 5] = [
+    ("title", Look::Title),
+    ("heading", Look::Heading),
+    ("plain", Look::Plain),
+    ("quiet", Look::Quiet),
+    ("warning", Look::Warning),
+];
+
+/// The most letters of a field that names no number.
+const LETTERS: i64 = 200;
+/// The most letters of any field. A text of them is never longer than a text can be.
+const MOST_LETTERS: i64 = 900;
+
+/// A part that was checked, with its values.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Kind {
+    /// The parts in it stand below each other.
+    Column {
+        /// A menu whose first part is a wide column takes more of the screen.
+        wide: bool,
+    },
+    /// The parts in it stand beside each other.
+    Row {
+        /// Whether all of them are equally wide.
+        even: bool,
+    },
+    /// Like a column, and it scrolls when there is more in it than fits.
+    List {
+        /// As that of a column.
+        wide: bool,
+    },
+    /// Pages of which one is shown, each with its name above.
+    Tabs {
+        /// Which of the parts in it is shown.
+        shown: usize,
+    },
+    /// One page of tabs.
+    Page {
+        /// Its name.
+        title: String,
+    },
+    /// Text to read.
+    Text {
+        /// The text.
+        text: String,
+        /// How it looks.
+        look: Look,
+    },
+    /// Something to press.
+    Button {
+        /// What is on it.
+        text: String,
+    },
+    /// Something that is on or off.
+    Switch {
+        /// What it is called.
+        text: String,
+        /// Whether it is on.
+        on: bool,
+    },
+    /// A whole number in a range.
+    Slider {
+        /// What it is called.
+        text: String,
+        /// The number.
+        value: i64,
+        /// The least that it can be.
+        least: i64,
+        /// The most that it can be.
+        most: i64,
+        /// How far one step goes.
+        step: i64,
+    },
+    /// One of several words.
+    Choice {
+        /// What it is called.
+        text: String,
+        /// The words.
+        options: Vec<String>,
+        /// Which of them is chosen.
+        chosen: usize,
+    },
+    /// A text that the player writes.
+    Field {
+        /// What it is called.
+        text: String,
+        /// What is written.
+        value: String,
+        /// How many letters fit.
+        most: usize,
+    },
+    /// How much there is of something. It is only to look at.
+    Bar {
+        /// What it is called.
+        text: String,
+        /// How much there is.
+        value: i64,
+        /// How much there can be.
+        most: i64,
+    },
+    /// A part that this engine does not know. It shows the fallback text with the parts in it below, and
+    /// it is a button when something happens with it.
+    Unknown {
+        /// The fallback text.
+        text: String,
+    },
+}
+
+impl Kind {
+    /// The text that belongs to it.
+    #[must_use]
+    pub fn text(&self) -> &str {
+        match self {
+            Self::Column { .. } | Self::Row { .. } | Self::List { .. } | Self::Tabs { .. } => "",
+            Self::Page { title: text }
+            | Self::Text { text, .. }
+            | Self::Button { text }
+            | Self::Switch { text, .. }
+            | Self::Slider { text, .. }
+            | Self::Choice { text, .. }
+            | Self::Field { text, .. }
+            | Self::Bar { text, .. }
+            | Self::Unknown { text } => text,
+        }
+    }
+
+    /// The name and the value that keep what the player did with it, for a part that has such a value.
+    #[must_use]
+    pub fn state(&self) -> Option<(&'static str, Value)> {
+        match self {
+            Self::Switch { on, .. } => Some(("on", (*on).into())),
+            Self::Slider { value, .. } => Some(("value", (*value).into())),
+            Self::Choice {
+                options, chosen, ..
+            } => Some(("chosen", options[*chosen].clone().into())),
+            Self::Field { value, .. } => Some(("value", value.clone().into())),
+            _ => None,
+        }
+    }
+
+    /// Reads what a part is. A kind that is not known is none of these faults.
+    ///
+    /// # Errors
+    ///
+    /// Says which value is missing or wrong.
+    pub(crate) fn read(node: &Node) -> Result<Self, String> {
+        let values = Read(&node.kind.values);
+        let text = || values.text_or("text", &node.fallback).map(clean);
+        Ok(match node.kind.name.as_str() {
+            "column" => Self::Column {
+                wide: values.bool("wide")?,
+            },
+            "row" => Self::Row {
+                even: values.bool("even")?,
+            },
+            "list" => Self::List {
+                wide: values.bool("wide")?,
+            },
+            "tabs" => {
+                let shown = values.text_or("shown", "")?;
+                let at = node.children.iter().position(|id| id.as_str() == shown);
+                Self::Tabs {
+                    shown: at.unwrap_or_default(),
+                }
+            }
+            "page" => Self::Page { title: text()? },
+            "text" => Self::Text {
+                text: text()?,
+                look: {
+                    let name = values.text_or("look", "plain")?;
+                    let look = LOOKS.iter().find(|(look, _)| *look == name);
+                    // A look that is not known is no reason to show nothing.
+                    look.map_or_default(|(_, look)| *look)
+                },
+            },
+            "button" => Self::Button { text: text()? },
+            "switch" => Self::Switch {
+                text: text()?,
+                on: values.bool("on")?,
+            },
+            "slider" => {
+                let (least, most) = (values.int_or("least", 0)?, values.int("most")?);
+                if least >= most {
+                    return Err(format!("`least` is {least} and `most` is {most}"));
+                }
+                Self::Slider {
+                    text: text()?,
+                    value: values.int("value")?.clamp(least, most),
+                    least,
+                    most,
+                    step: values.int_or("step", 1)?.max(1),
+                }
+            }
+            "choice" => {
+                let options: Vec<_> = values.texts("options")?.iter().map(clean).collect();
+                if options.is_empty() {
+                    return Err("`options` is empty".to_owned());
+                }
+                let chosen = values.text_or("chosen", "").map(clean)?;
+                let chosen = options.iter().position(|option| *option == chosen);
+                Self::Choice {
+                    text: text()?,
+                    chosen: chosen.unwrap_or_default(),
+                    options,
+                }
+            }
+            "field" => {
+                let most = values.int_or("most", LETTERS)?.clamp(1, MOST_LETTERS);
+                let most = usize::try_from(most).unwrap_or(usize::MAX);
+                let value = clean(values.text_or("value", "")?).replace('\n', " ");
+                Self::Field {
+                    text: text()?,
+                    value: value.chars().take(most).collect(),
+                    most,
+                }
+            }
+            "bar" => {
+                let most = values.int("most")?.max(1);
+                Self::Bar {
+                    text: text()?,
+                    value: values.int("value")?.clamp(0, most),
+                    most,
+                }
+            }
+            _ => Self::Unknown {
+                text: clean(&node.fallback),
+            },
+        })
+    }
+}
+
+/// A text without the letters that are none, such as the bell or the end of a line of another system.
+pub(crate) fn clean(text: impl AsRef<str>) -> String {
+    let shown = |letter: char| match letter {
+        '\n' => '\n',
+        letter if letter.is_control() => ' ',
+        letter => letter,
+    };
+    text.as_ref().chars().map(shown).collect()
+}
+
+/// Finds values and says what is wrong with them.
+struct Read<'a>(&'a Values);
+
+impl<'a> Read<'a> {
+    fn find<T>(
+        &self,
+        name: &str,
+        what: &str,
+        of: impl Fn(&'a Value) -> Option<T>,
+    ) -> Result<Option<T>, String> {
+        let Some(value) = self.0.get(name) else {
+            return Ok(None);
+        };
+        let wrong = || format!("`{name}` is not {what}");
+        of(value).map(Some).ok_or_else(wrong)
+    }
+
+    fn bool(&self, name: &str) -> Result<bool, String> {
+        let of = |value: &Value| match value {
+            Value::Bool(on) => Some(*on),
+            _ => None,
+        };
+        Ok(self.find(name, "yes or no", of)?.unwrap_or_default())
+    }
+
+    fn whole(&self, name: &str) -> Result<Option<i64>, String> {
+        self.find(name, "a whole number", |value| match value {
+            Value::Int(number) => Some(*number),
+            _ => None,
+        })
+    }
+
+    fn int(&self, name: &str) -> Result<i64, String> {
+        self.whole(name)?
+            .ok_or_else(|| format!("`{name}` is missing"))
+    }
+
+    fn int_or(&self, name: &str, otherwise: i64) -> Result<i64, String> {
+        Ok(self.whole(name)?.unwrap_or(otherwise))
+    }
+
+    fn text_or(&self, name: &str, otherwise: &'a str) -> Result<&'a str, String> {
+        let text = self.find(name, "a text", |value| match value {
+            Value::Text(text) => Some(text.as_str()),
+            _ => None,
+        })?;
+        Ok(text.unwrap_or(otherwise))
+    }
+
+    fn texts(&self, name: &str) -> Result<&'a [String], String> {
+        let texts = self.find(name, "a list of texts", |value| match value {
+            Value::Texts(texts) => Some(texts.as_slice()),
+            _ => None,
+        })?;
+        texts.ok_or_else(|| format!("`{name}` is missing"))
+    }
+}
+
+/// Parts below each other.
+#[must_use]
+pub fn column(id: &str, parts: impl IntoIterator<Item = Branch>) -> Branch {
+    Branch::new(id, "column", "").holds(parts)
+}
+
+/// Parts beside each other.
+#[must_use]
+pub fn row(id: &str, parts: impl IntoIterator<Item = Branch>) -> Branch {
+    Branch::new(id, "row", "").holds(parts)
+}
+
+/// Parts below each other, which scroll when there are more than fit.
+#[must_use]
+pub fn list(id: &str, parts: impl IntoIterator<Item = Branch>) -> Branch {
+    Branch::new(id, "list", "").holds(parts)
+}
+
+/// Pages, each made with [`page`]. The first one is shown.
+#[must_use]
+pub fn tabs(id: &str, pages: impl IntoIterator<Item = Branch>) -> Branch {
+    Branch::new(id, "tabs", "").holds(pages)
+}
+
+/// A page of [`tabs`] with its name.
+#[must_use]
+pub fn page(id: &str, title: &str, parts: impl IntoIterator<Item = Branch>) -> Branch {
+    Branch::new(id, "page", title).holds(parts)
+}
+
+/// A text.
+#[must_use]
+pub fn text(id: &str, look: Look, text: &str) -> Branch {
+    let name = LOOKS.iter().find(|(_, one)| *one == look);
+    Branch::new(id, "text", text).with("look", name.map_or("plain", |(name, _)| *name))
+}
+
+/// A button that does this.
+#[must_use]
+pub fn button(id: &str, text: &str, action: UiAction) -> Branch {
+    Branch::new(id, "button", text).does(action)
+}
+
+/// Something that is on or off.
+#[must_use]
+pub fn switch(id: &str, text: &str, on: bool) -> Branch {
+    Branch::new(id, "switch", text).with("on", on)
+}
+
+/// A whole number from the least to the most, and how far one step goes.
+#[must_use]
+pub fn slider(id: &str, text: &str, value: i64, [least, most, step]: [i64; 3]) -> Branch {
+    Branch::new(id, "slider", text)
+        .with("value", value)
+        .with("least", least)
+        .with("most", most)
+        .with("step", step)
+}
+
+/// One of these words.
+#[must_use]
+pub fn choice(id: &str, text: &str, options: &[String], chosen: &str) -> Branch {
+    Branch::new(id, "choice", text)
+        .with("options", options.to_vec())
+        .with("chosen", chosen)
+}
+
+/// A text of one line that the player writes.
+#[must_use]
+pub fn field(id: &str, text: &str, value: &str) -> Branch {
+    Branch::new(id, "field", text).with("value", value)
+}
+
+/// How much there is of something, from nothing to the most.
+#[must_use]
+pub fn bar(id: &str, text: &str, value: i64, most: i64) -> Branch {
+    Branch::new(id, "bar", text)
+        .with("value", value)
+        .with("most", most)
+}

@@ -1,0 +1,8 @@
+InterVariable.ttf is the font Inter 4.1, as it came. LICENSE.txt is its licence and notice, as it came: the SIL Open
+Font License 1.1, which allows a program to bring the font along. Copyright 2016 The Inter Project Authors.
+
+From https://github.com/rsms/inter/releases/tag/v4.1, the file InterVariable.ttf in Inter-4.1.zip
+sha256 of Inter-4.1.zip:       9883fdd4a49d4fb66bd8177ba6625ef9a64aa45899767dde3d36aa425756b11e
+sha256 of InterVariable.ttf:   4989b125924991b90d05b2d16e0e388c48f7d5bb8b30539bbf9c755278d0ccaf
+
+It is a font and no code, so it has no entry in ports/ledger/.

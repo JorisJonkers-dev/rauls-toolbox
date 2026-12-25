@@ -1,0 +1,363 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! Where Bevy puts the parts. Bevy measures the letters and lays out the boxes without a graphics card,
+//! so this runs everywhere.
+
+use bevy::app::TaskPoolPlugin;
+use bevy::asset::AssetPlugin;
+use bevy::camera::{Camera2d, CameraPlugin, ComputedCameraValues, RenderTargetInfo};
+use bevy::image::ImagePlugin;
+use bevy::math::UVec2;
+use bevy::mesh::MeshPlugin;
+use bevy::sprite::SpritePlugin;
+use bevy::text::TextPlugin;
+use bevy::transform::TransformPlugin;
+use bevy::ui::{IsDefaultUiCamera, UiPlugin};
+use bevy::window::{ExitCondition, WindowPlugin};
+use nvengine_input::InputPlugins;
+use nvengine_loop::LoopPlugins;
+use nvengine_settings::{SettingValue, Settings, SettingsPlugins};
+use nvengine_ui::parts::{
+    bar, button, choice, column, field, list, page, row, slider, switch, tabs, text,
+};
+use nvengine_ui::{
+    Branch, Device, Direction, Look, NodeId, Owner, PlayerId, UiAction, UiModel, UiRequest,
+};
+
+use super::*;
+use crate::DrawMenusPlugin;
+use crate::menus::MenusPlugin;
+use crate::settings::SIZE;
+
+const PLAYER: PlayerId = PlayerId(0);
+
+struct Laid {
+    app: App,
+}
+
+impl Laid {
+    /// This menu on a screen of this size.
+    fn new([width, height]: [u32; 2], menu: Branch) -> Self {
+        let mut app = App::new();
+        app.add_plugins((SettingsPlugins, LoopPlugins, InputPlugins))
+            .add_plugins((
+                TaskPoolPlugin::default(),
+                TransformPlugin,
+                WindowPlugin {
+                    primary_window: None,
+                    exit_condition: ExitCondition::DontExit,
+                    ..WindowPlugin::default()
+                },
+                AssetPlugin::default(),
+                ImagePlugin::default(),
+                // What asks how large a thing is wants to know of models too.
+                MeshPlugin,
+                CameraPlugin,
+                SpritePlugin,
+                TextPlugin,
+                UiPlugin,
+            ))
+            .add_plugins((MenusPlugin { player: PLAYER }, DrawMenusPlugin));
+        app.finish();
+        app.cleanup();
+        // The renderer tells a camera how large its picture is, and there is none here.
+        let target_info = Some(RenderTargetInfo {
+            physical_size: UVec2::new(width, height),
+            scale_factor: 1.0,
+        });
+        let computed = ComputedCameraValues {
+            target_info,
+            ..ComputedCameraValues::default()
+        };
+        let camera = Camera {
+            computed,
+            ..Camera::default()
+        };
+        app.world_mut().spawn((Camera2d, camera, IsDefaultUiCamera));
+        let mut laid = Self { app };
+        let open = UiRequest::Open(PLAYER, UiModel::new("menu", menu));
+        laid.menus().handle(&Owner::Engine, open).unwrap();
+        laid.menus().use_device(Device::Pad);
+        laid.settle();
+        laid
+    }
+
+    fn menus(&mut self) -> &mut nvengine_ui::UiHost {
+        &mut self.app.world_mut().resource_mut::<Menus>().into_inner().0
+    }
+
+    /// The frames until everything is where it has to be: the size of the screen is known after the first
+    /// one, the places after the next, and the lists have scrolled in the one after that.
+    fn settle(&mut self) {
+        for _ in 0..5 {
+            self.app.update();
+        }
+    }
+
+    fn go(&mut self, way: &[Direction]) -> String {
+        for direction in way {
+            self.menus().navigate(*direction);
+            self.app.update();
+        }
+        self.settle();
+        self.menus().focus().map_or_default(ToString::to_string)
+    }
+
+    /// Where a part is, in the unit of the theme.
+    fn place(&mut self, id: &str) -> Rect {
+        let world = self.app.world_mut();
+        let mut all = world.query::<(&Where, &ComputedNode, &UiGlobalTransform)>();
+        let id = NodeId::from(id);
+        let mut all = all
+            .iter(world)
+            .filter(|(Where(spot), ..)| *spot == Spot::Part(id.clone()));
+        let (_, node, transform) = all.next().expect("the part is there");
+        place(node, transform)
+    }
+
+    /// How large the screen is, in the unit of the theme.
+    fn screen(&self, [width, height]: [f32; 2]) -> Rect {
+        let scale = self.app.world().resource::<UiScale>().0;
+        Rect {
+            width: width / scale,
+            height: height / scale,
+            ..Rect::default()
+        }
+    }
+}
+
+fn act(name: &str) -> UiAction {
+    UiAction::new(name)
+}
+
+fn press(id: &str) -> Branch {
+    button(id, id, act(id))
+}
+
+fn is_in(outer: &Rect, inner: &Rect) -> bool {
+    // Bevy puts everything on a whole pixel, and the largest one here is 1.25 of the theme.
+    let room = 1.3;
+    inner.left >= outer.left - room
+        && inner.top >= outer.top - room
+        && inner.right() <= outer.right() + room
+        && inner.bottom() <= outer.bottom() + room
+}
+
+/// One of every kind of part.
+fn every_kind() -> Branch {
+    let options = ["Thin", "Thick"].map(str::to_owned);
+    let of_page = [
+        text("text", Look::Plain, "Words"),
+        press("button"),
+        switch("switch", "Switch", true),
+        slider("slider", "Slider", 3, [0, 9, 1]),
+        choice("choice", "Choice", &options, "Thin"),
+        field("field", "Field", "Ada"),
+        bar("bar", "Bar", 3, 9),
+        Branch::new("unknown", "dial", "A dial").does(act("turn")),
+    ];
+    let pages = [
+        page("one", "One", [list("list", of_page)]),
+        page("two", "Two", [press("other")]),
+    ];
+    let last = row("row", [press("left"), press("right")]).with("even", true);
+    column(
+        "all",
+        [text("title", Look::Title, "All"), tabs("tabs", pages), last],
+    )
+    .with("wide", true)
+}
+
+#[test]
+fn every_kind_of_part_has_its_place_and_a_controller_reaches_it() {
+    let size = [1600, 900];
+    let mut laid = Laid::new(size, every_kind());
+    let screen = laid.screen([1600.0, 900.0]);
+    assert!((screen.height - Theme::SCREEN).abs() < 0.1, "{screen:?}");
+    let menu = laid.place("all");
+    assert!((menu.width - Theme::CALM.wide).abs() < 100.0, "{menu:?}");
+    let ids = [
+        "title", "one", "two", "text", "button", "switch", "slider", "choice", "field", "bar",
+        "unknown", "left", "right",
+    ];
+    for id in ids {
+        let place = laid.place(id);
+        assert!(place.width > 20.0 && place.height > 15.0, "{id}: {place:?}");
+        assert!(is_in(&screen, &place), "{id}: {place:?}");
+        assert!(is_in(&menu, &place), "{id}: {place:?}");
+    }
+    // Two in an even row are equally wide.
+    let [left, right] = ["left", "right"].map(|id| laid.place(id));
+    assert!((left.width - right.width).abs() < 1.0, "{left:?} {right:?}");
+    // Down through all of them. What is only to look at is left out.
+    let mut way = vec![laid.go(&[])];
+    for _ in 0..6 {
+        way.push(laid.go(&[Direction::Down]));
+    }
+    let all = [
+        "button", "switch", "slider", "choice", "field", "unknown", "left",
+    ];
+    assert_eq!(way, all);
+    assert_eq!(laid.go(&[Direction::Right]), "right");
+}
+
+#[test]
+fn what_is_below_the_pages_stays_in_its_place() {
+    let long = (0..30).map(|at| press(&at.to_string()));
+    let pages = [
+        page("short", "Short", [press("a")]),
+        page("long", "Long", [list("list", long)]),
+    ];
+    let menu = column("all", [tabs("tabs", pages), row("last", [press("back")])]);
+    let mut laid = Laid::new([1600, 900], menu);
+    let back = laid.place("back");
+    let above = laid.place("a").bottom();
+    assert!(back.top > above + 200.0, "{back:?} below {above}");
+    laid.menus().turn(true);
+    laid.settle();
+    assert_eq!(laid.place("back"), back);
+    let list = laid.place("list").bottom();
+    assert!(
+        back.top > list + 2.0 * Theme::CALM.gap,
+        "{back:?} below {list}"
+    );
+}
+
+#[test]
+fn a_button_in_a_row_is_as_wide_as_its_text_and_a_long_word_ends_with_the_menu() {
+    let short = button("short", "Ring the bell", act("ring"));
+    let long = button("long", &"o".repeat(400), act("long"));
+    let mut laid = Laid::new([1600, 900], column("all", [row("row", [short]), long]));
+    let short = laid.place("short");
+    let one_line = laid.place("row").height;
+    assert!((one_line - Theme::CALM.row).abs() < 1.0, "{short:?}");
+    assert!(short.width < 250.0, "{short:?}");
+    let all = laid.place("all");
+    assert!(is_in(&all, &laid.place("long")), "{all:?}");
+}
+
+#[test]
+fn a_menu_stays_on_the_screen_however_large_it_is_and_scrolls_to_the_focus() {
+    let size = [1280, 720];
+    let many = (0..40).map(|at| press(&at.to_string()));
+    let mut laid = Laid::new(
+        size,
+        column(
+            "all",
+            [
+                text("title", Look::Title, "Many"),
+                list("list", many),
+                press("last"),
+            ],
+        ),
+    );
+    for percent in [100, 200] {
+        let mut settings = laid.app.world_mut().resource_mut::<Settings>();
+        let percent = SettingValue::Integer(percent);
+        settings.set(SIZE.name(), percent).unwrap();
+        laid.settle();
+        let screen = laid.screen([1280.0, 720.0]);
+        for id in ["title", "list", "last"] {
+            let place = laid.place(id);
+            assert!(is_in(&screen, &place), "{id}: {place:?} in {screen:?}");
+        }
+        for (steps, direction) in [(39, Direction::Down), (39, Direction::Up)] {
+            for _ in 0..steps {
+                let focus = laid.go(&[direction]);
+                let [list, place] = ["list", focus.as_str()].map(|id| laid.place(id));
+                assert!(is_in(&list, &place), "{focus}: {place:?} in {list:?}");
+            }
+        }
+        assert_eq!(laid.go(&[]), "0");
+    }
+}
+
+#[test]
+fn a_long_list_shows_the_focus_also_when_its_mark_makes_it_longer() {
+    // The mark at the side takes some room, so some of these need a line more once it is there.
+    let parts = (0..16).map(|at| field(&at.to_string(), "Field", &"a ".repeat(18 + at)));
+    let many = UiModel::new("many", column("all", [list("list", parts)]));
+    for steps in [9, 12, 15] {
+        let mut laid = Laid::new([1600, 900], press("first"));
+        let open = UiRequest::Open(PLAYER, many.clone());
+        laid.menus().handle(&Owner::Engine, open).unwrap();
+        // The player is faster than the picture.
+        for _ in 0..steps {
+            laid.menus().navigate(Direction::Down);
+        }
+        let focus = laid.go(&[]);
+        assert_eq!(focus, steps.to_string());
+        let [list, place] = ["list", &focus].map(|id| laid.place(id));
+        assert!(is_in(&list, &place), "{focus}: {place:?} in {list:?}");
+    }
+}
+
+#[test]
+fn a_menu_without_a_list_scrolls_and_the_mouse_uses_what_is_seen() {
+    let many = (0..40).map(|at| press(&at.to_string()));
+    let mut laid = Laid::new([1600, 900], column("all", many));
+    let all = laid.place("all");
+    let last = laid.place("39");
+    assert!(last.top > all.bottom(), "{last:?}");
+    let middle = |place: Rect| {
+        [
+            place.left + place.width / 2.0,
+            place.top + place.height / 2.0,
+        ]
+    };
+    // Nothing is where the last one would be without the end of the menu.
+    laid.menus().press(middle(last));
+    assert_eq!(laid.menus().answers(), []);
+    laid.menus().wheel(middle(all), 100_000.0);
+    laid.settle();
+    let last = laid.place("39");
+    assert!(is_in(&all, &last), "{last:?} in {all:?}");
+    laid.menus().press(middle(last));
+    assert_eq!(laid.menus().answers().len(), 1);
+}
+
+#[test]
+fn a_menu_that_looks_like_the_one_before_hears_where_its_parts_are() {
+    let mut laid = Laid::new([1600, 900], column("all", [press("a")]));
+    let same = UiModel::new("menu", column("all", [press("a")]));
+    for request in [
+        UiRequest::Close("menu".into()),
+        UiRequest::Open(PLAYER, same),
+    ] {
+        laid.menus().handle(&Owner::Engine, request).unwrap();
+    }
+    laid.settle();
+    let place = laid.place("a");
+    let middle = [
+        place.left + place.width / 2.0,
+        place.top + place.height / 2.0,
+    ];
+    laid.menus().press(middle);
+    assert_eq!(laid.menus().answers().len(), 1);
+}
+
+#[test]
+fn only_what_is_other_than_before_is_touched() {
+    let mut laid = Laid::new([1600, 900], every_kind());
+    let entities = |laid: &Laid| {
+        let drawing = laid.app.world().resource::<Drawing>();
+        drawing
+            .there
+            .iter()
+            .map(|(entity, _)| *entity)
+            .collect::<Vec<_>>()
+    };
+    let before = entities(&laid);
+    laid.go(&[Direction::Down, Direction::Down, Direction::Right]);
+    assert_eq!(entities(&laid), before);
+    // Another page has other parts.
+    laid.menus().turn(true);
+    laid.settle();
+    assert_ne!(entities(&laid), before);
+    laid.menus().back();
+    laid.settle();
+    assert_eq!(entities(&laid), []);
+    let world = laid.app.world_mut();
+    let left = world.query::<&BackgroundColor>().iter(world).count();
+    assert_eq!(left, 0);
+}

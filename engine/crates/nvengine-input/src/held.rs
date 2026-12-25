@@ -11,7 +11,7 @@ use crate::map::InputMap;
 
 /// How far a stick has to go to press something, and how far back it may come before it lets go. The
 /// two differ, so that a stick that trembles between them does not press again and again.
-const PRESSES: f32 = 0.5;
+pub const PRESSES: f32 = 0.5;
 const HOLDS: f32 = 0.4;
 /// A stick that is nearer to the middle is at rest.
 const RESTS: f32 = 0.1;

@@ -17,6 +17,7 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | `Acts`, `Act`, `send` | Resource: what happened in this frame to the actions that a crate reads by itself, and how that crate sends the command that it makes of them |
 | `Controls` | Resource: the bridge of the app. `enter` changes the context, and `record` and `replay` are for a recording. |
 | `MenuSteps` | Resource: the steps in a menu of this frame |
+| `Hands`, `Typed`, `Pointed` | Resource: what was written in this frame, where the mouse points, and which device the player used |
 | `declare_actions` | How a plugin declares its actions |
 
 Which default an action has is a choice of this engine. It says nothing about the original game.
@@ -102,10 +103,14 @@ When the context changes, everything that is held lets go. What was pressed is r
 
 The same happens when other keys are chosen while one is held.
 
+## What is no action
+
+A menu needs more than steps: the letters for a field, the place of the mouse with its button and its wheel, and which device the player used last. `Hands` has that for the frame, whatever the player is doing. It is written in the stage `Input`, by a system of its own.
+
+Nothing of it becomes a command. So the way of the mouse that turns a view is an action, and its place in a menu is not. `Controls::record` does not keep it either: a replay has the steps in a menu and not the letters.
+
 ## Open
 
-- **What is typed** in a field or in the console does not reach the engine yet. It comes with the first field.
-- **The wheel of the mouse** does nothing yet.
 - **A direction that is held** makes one step in a menu and does not repeat it. The first menu with a long list needs that.
 - **An event for a mod** whose action is pressed comes with the code mods.
 - **What a command keeps going**, such as a movement until the stick is at rest, has to end by itself when a save is loaded. The first such command decides how.
