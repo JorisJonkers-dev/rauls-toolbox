@@ -1,12 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! Opens a window on a made-up world. No game and no file of one is needed.
+//! Opens a window on a made-up world under the real sky. No game and no file of one is needed.
 //!
-//! Run it in `engine/`: `mise exec -- cargo run -p nvengine-render-wgpu --example first_picture`.
+//! Run it in `engine/`: `mise exec -- cargo run -p nvengine-render-wgpu --example first_picture`. With words
+//! after `--` it writes a picture to a file; [`HELP`] has them.
 
+mod clock;
+mod file;
 mod fly;
+mod label;
+mod moon;
+mod words;
 mod world;
 
+use std::path::Path;
 use std::process::ExitCode;
 
 use bevy::a11y::AccessibilityPlugin;
@@ -16,10 +23,22 @@ use bevy::ecs::system::{Local, ResMut};
 use bevy::math::Vec3;
 use bevy::window::Window;
 use bevy::winit::WinitPlugin;
+use clock::Clock;
+use file::Ahead;
 use nvengine_loop::{RunningGame, Stage};
 use nvengine_render_wgpu::{Target, adapter};
+use nvengine_settings::Settings;
+use nvengine_sky::{Civil, PLACES};
 use nvsim_core::CommandSource;
 use world::BOX;
+
+const HELP: &str = "\
+Without words: a window.
+picture <file.png> [<place> [<date> [<time> [<ahead>]]]]  the world and the sky
+map     <file.png> [<place> [<date> [<time>]]]            the whole sky
+moons   <file.png> [<year>]                               the moon on each day of a year
+A place is las-vegas or washington, a date is 2281-10-19, a time is 13:00 (the standard time of the
+place), and ahead is sun, moon, or degrees from north over the east.";
 
 fn main() -> ExitCode {
     let Some(adapter) = adapter() else {
@@ -29,9 +48,68 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     };
     println!("Drawing with {adapter}.");
+    let words: Vec<String> = std::env::args().skip(1).collect();
+    if words.is_empty() {
+        return window();
+    }
+    match to_file(&words) {
+        Some(Ok(())) => ExitCode::SUCCESS,
+        Some(Err(error)) => {
+            eprintln!("The file cannot be written: {error}");
+            ExitCode::FAILURE
+        }
+        None => {
+            eprintln!("{HELP}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// Does what the words say, or nothing when they are not understood.
+fn to_file(words: &[String]) -> Option<std::io::Result<()>> {
+    let word = |number: usize, or: &'static str| words.get(number).map_or(or, String::as_str);
+    let file = Path::new(words.get(1)?);
+    if word(0, "") == "moons" {
+        let year = word(2, "2281").parse().ok()?;
+        Civil::new(year, 1, 1, 0.0).ok()?;
+        return Some(file::moons(file, year));
+    }
+    let clock = Clock {
+        place: PLACES
+            .iter()
+            .position(|place| place.0 == word(2, PLACES[0].0))?,
+        civil: civil(word(3, "2281-10-19"), word(4, "13:00"))?,
+    };
+    match word(0, "") {
+        "picture" => {
+            let ahead = match word(5, "180") {
+                "sun" => Ahead::Sun,
+                "moon" => Ahead::Moon,
+                degrees => Ahead::Side(degrees.parse().ok()?),
+            };
+            Some(file::picture(file, clock, ahead))
+        }
+        "map" => Some(file::map(file, clock)),
+        _ => None,
+    }
+}
+
+fn civil(date: &str, time: &str) -> Option<Civil> {
+    let mut date = date.splitn(3, '-');
+    let year = date.next()?.parse().ok()?;
+    let mut number = || date.next()?.parse().ok();
+    let (month, day) = (number()?, number()?);
+    let (hours, minutes) = time.split_once(':')?;
+    let number = |word: &str| word.parse::<u8>().ok().map(f64::from);
+    let seconds = number(hours)? * 3600.0 + number(minutes)? * 60.0;
+    Civil::new(year, month, day, seconds).ok()
+}
+
+fn window() -> ExitCode {
     println!(
         "W, A, S, D, Q and E fly, Shift flies faster, the right mouse button turns, Escape closes."
     );
+    println!("{}", clock::KEYS);
     let window = Window {
         title: "A made-up world".to_owned(),
         ..Window::default()
@@ -39,7 +117,16 @@ fn main() -> ExitCode {
     let mut app = App::new();
     app.add_plugins((AccessibilityPlugin, WinitPlugin::default()));
     let _folder = world::show(&mut app, Target::Window(Box::new(window)));
-    app.add_systems(Update, (fly::fly, push).in_set(Stage::Input));
+    label::add(&mut app);
+    clock::real(&mut app.world_mut().resource_mut::<Settings>(), true);
+    let start = Clock {
+        place: 0,
+        civil: civil("2281-10-19", "13:00").expect("it is a date"),
+    };
+    app.insert_resource(start).add_systems(
+        Update,
+        (fly::fly, clock::run, push).chain().in_set(Stage::Input),
+    );
     match app.run() {
         AppExit::Success => ExitCode::SUCCESS,
         AppExit::Error(code) => ExitCode::from(code.get()),
