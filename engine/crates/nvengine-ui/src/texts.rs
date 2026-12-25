@@ -22,6 +22,25 @@ pub struct Texts {
     pub use_take: &'static str,
     pub use_open: &'static str,
     pub use_it: &'static str,
+    // The pause.
+    pub save: &'static str,
+    pub load: &'static str,
+    pub world_rests: &'static str,
+    pub others_play_on: &'static str,
+    pub leave_question: &'static str,
+    pub stay: &'static str,
+    pub all_is_saved: &'static str,
+    /// With the word `time`, which is one of the last three.
+    pub saved_until: &'static str,
+    pub never_saved: &'static str,
+    /// To the host: the others cannot go on without him.
+    pub session_ends: &'static str,
+    pub play_on_without_you: &'static str,
+    pub no_minute: &'static str,
+    /// With the word `minutes`.
+    pub minutes: &'static str,
+    /// With the words `hours` and `minutes`.
+    pub hours: &'static str,
     // A conversation.
     /// Who has no name.
     pub somebody: &'static str,
@@ -97,6 +116,20 @@ pub const ENGLISH: Texts = Texts {
     use_take: "Take",
     use_open: "Open",
     use_it: "Use",
+    save: "Save",
+    load: "Load",
+    world_rests: "The world rests.",
+    others_play_on: "The others play on.",
+    leave_question: "Leave the game?",
+    stay: "Stay",
+    all_is_saved: "All that you did is saved.",
+    saved_until: "The last save was {time} ago. What you did since then is lost.",
+    never_saved: "Nothing is saved yet. All that you did is lost.",
+    session_ends: "You are the host, so the game ends for the others too.",
+    play_on_without_you: "The others play on without you.",
+    no_minute: "less than a minute",
+    minutes: "{minutes} min",
+    hours: "{hours} h {minutes} min",
     somebody: "Somebody",
     you: "You",
     no_words: "\u{2026}",
