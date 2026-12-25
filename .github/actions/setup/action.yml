@@ -20,6 +20,8 @@ runs:
       with:
         install_args: ${{ inputs.tools }}
         cache: true
+        # As below: what a pull request saves, no other run can read, and it pushes out what main saved.
+        cache_save: ${{ github.ref == 'refs/heads/main' }}
 
     - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
 

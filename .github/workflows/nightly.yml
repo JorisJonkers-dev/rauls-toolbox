@@ -115,6 +115,21 @@ jobs:
             exit 1
           fi
 
+  # The same job as on a pull request. It runs here for the compiler cache: only a run on main may write to it, and
+  # without this one a pull request compiles every dependency of the fuzz targets again.
+  fuzz-seeds:
+    name: Fuzz targets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          cache-key: fuzz
+      - name: Every target builds, and every committed seed runs through its target without a panic
+        run: cargo xtask fuzz replay
+
   mutants:
     name: Mutation twins of the crates changed in the last day
     runs-on: ubuntu-latest
