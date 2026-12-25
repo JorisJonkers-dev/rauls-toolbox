@@ -30,7 +30,16 @@ fn own(bytes: &[u8], rules: Rules) -> Result<(bool, Option<u32>, Vec<String>), H
 }
 
 /// What `esplugin` says: the master flag and the masters.
+///
+/// It reserves as much memory as the header says before it reads, up to 4 GiB for a damaged one. So it is not asked about a
+/// record that is longer than the file by that much; it refuses every record that is longer than the file.
 fn esplugin(bytes: &[u8]) -> Result<(bool, Vec<String>), String> {
+    if let (Some(b"TES4"), Some(size)) = (bytes.get(..4), bytes.get(4..8)) {
+        let size = u32::from_le_bytes(size.try_into().expect("four bytes")) as usize;
+        if size > bytes.len() + (1 << 24) {
+            return Err("the first record is much longer than the file".to_owned());
+        }
+    }
     let mut plugin = Plugin::new(GameId::FalloutNV, Path::new("x.esp"));
     plugin
         .parse_reader(Cursor::new(bytes), ParseOptions::header_only())
@@ -165,9 +174,10 @@ proptest! {
             prop_assert_eq!(header.is_master(), *flag);
             prop_assert_eq!(&header.master_names(Encoding::Windows1252), names);
         }
-        // Where two accept, the fields they share are the same.
+        // Where two accept, the fields they share are the same. As text: a damaged version can be NaN, which is not equal
+        // to itself.
         if let (Ok(a), Ok(b)) = (&strict, &tolerant) {
-            prop_assert_eq!(a, b);
+            prop_assert_eq!(format!("{a:?}"), format!("{b:?}"));
         }
         if let (Ok(a), Ok(b)) = (&lodwright, &tolerant) {
             prop_assert_eq!(a.is_master(), b.is_master());
@@ -318,7 +328,7 @@ proptest! {
         // Whether they accept it is for the tests above; here they only have to return.
         let (strict, tolerant) = (own(&bytes, Rules::STRICT), own(&bytes, Rules::TOLERANT));
         if let (Ok(a), Ok(b)) = (&strict, &tolerant) {
-            prop_assert_eq!(a, b);
+            prop_assert_eq!(format!("{a:?}"), format!("{b:?}"));
         }
         let _ = (own(&bytes, Rules::LODWRIGHT), esplugin(&bytes));
     }
