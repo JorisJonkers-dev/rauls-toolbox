@@ -15,6 +15,9 @@
 //! 6. the [`WorldSection`] of a save holds the references that do not stand where they were put first, and those that
 //!    were made in play.
 //!
+//! What acts in the world acts near a player only. The system [`Attend`] finds the cells near the players in every tick, and
+//! [`ATTENDED`](stores::attended::ATTENDED) holds them.
+//!
 //! Cells and their land come from the plugins and never change: a [`CellForm`](forms::cell::CellForm) and a
 //! [`LandForm`](forms::land::LandForm), and a [`CellRow`](rows::cell::CellRow) for readers outside.
 //!
@@ -22,20 +25,26 @@
 
 #![forbid(unsafe_code)]
 
+mod attend;
+mod cell_place;
 mod ground;
 mod position;
 mod section;
+mod side;
 mod space;
 #[cfg(test)]
 mod testing;
 
 use nvsim_core::{Level, Permission};
 
+pub use attend::{Around, Attend, Body};
+pub use cell_place::CellPlace;
 pub use commands::WorldCommand;
 pub use events::WorldEvent;
 pub use ground::{Ground, Layer, Quarter};
 pub use position::{NotAPosition, Position};
 pub use section::WorldSection;
+pub use side::{NotASide, Side};
 pub use space::Space;
 
 /// The permission to change what is in the world, `world.write`.

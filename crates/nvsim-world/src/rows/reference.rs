@@ -51,22 +51,9 @@ impl Projection for ReferenceRow {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::WorldEvent;
     use crate::commands::{move_, place};
-    use crate::testing::{Game, id, made, object, placed};
-    use crate::{WorldCommand, WorldEvent};
-    use nvsim_core::{
-        Change, CommandEnvelope, CommandSource, Gate, Refusal, Schedule, SimLoop, SimWorld,
-        TickClock,
-    };
-
-    /// Lets everything in.
-    struct Open;
-
-    impl Gate<WorldCommand> for Open {
-        fn check(&self, _: &CommandEnvelope<WorldCommand>) -> Result<(), Refusal> {
-            Ok(())
-        }
-    }
+    use crate::testing::{Game, Hands, id, looped, made, object, placed, send};
 
     fn row(local: u32, base: u32, xyz: [f32; 3]) -> (FormId, ReferenceRow) {
         let (base, position) = (id(0, base), Position::new(xyz).unwrap());
@@ -80,18 +67,6 @@ mod tests {
         (id(0, local), row)
     }
 
-    fn send(sim: &mut SimLoop<WorldCommand, WorldEvent>, seq: u64, command: WorldCommand) {
-        let tick = sim.next_tick();
-        let source = CommandSource::Lab;
-        let envelope = CommandEnvelope {
-            source,
-            seq,
-            tick,
-            command,
-        };
-        sim.queue(envelope).unwrap();
-    }
-
     /// The whole way, through the loop that makes the ticks.
     #[test]
     fn a_reader_gets_every_reference_and_then_those_that_moved_and_the_new_one() {
@@ -102,10 +77,7 @@ mod tests {
             placed(0x11, 8, [2.0; 3]),
         ];
         let game = Game::new(&[("Base.esm", &[], &records)]);
-        let apply =
-            |command: &WorldCommand, change: &mut Change<'_, WorldEvent>| command.apply(change);
-        let world = SimWorld::new(game.stores(), Schedule::default(), apply, Open, 4).unwrap();
-        let mut sim = SimLoop::new(world, TickClock::default(), Vec::new());
+        let mut sim = looped(&game, Hands::default());
         let (mut reader, first) = sim.world().subscribe::<ReferenceRow>();
         assert!(first.full);
         assert_eq!(
@@ -141,6 +113,7 @@ mod tests {
             .map(|record| match &record.event {
                 WorldEvent::Moved(moved) => (moved.reference, moved.to.xyz()[0]),
                 WorldEvent::Placed(placed) => (placed.reference, placed.at.xyz()[0]),
+                other => panic!("{other:?}"),
             })
             .collect();
         assert_eq!(

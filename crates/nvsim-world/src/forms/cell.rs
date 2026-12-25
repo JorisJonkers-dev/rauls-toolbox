@@ -3,10 +3,12 @@
 //! A cell: a piece of a worldspace, or a place of its own.
 
 use nvdata_land::cell::CellFields;
+use nvdata_resolve::FormId;
 use nvsim_core::{Form, FormError, FormKind, FormKinds, FormRecord};
 
 use super::land::refused;
-use crate::Space;
+use crate::cell_place::grid_of;
+use crate::{CellPlace, Position, Space};
 
 /// What a plugin says about a cell. The claims are C1 to C4 of `specs/records/cell-world-land.md`.
 ///
@@ -27,20 +29,21 @@ pub fn register(kinds: &mut FormKinds) {
 }
 
 impl CellForm {
-    /// The place on the grid at which this X and Y are: claim C2. Nothing for a number that no grid has.
+    /// Its place, when it has one: the cell that stands for a whole worldspace may state none. `id` is that of the cell.
     #[must_use]
-    pub fn grid_at([x, y, _]: [f32; 3]) -> Option<[i32; 2]> {
-        // What an `i32` holds exactly in an `f32`, and far more than any world has.
-        const MOST: f32 = 16_777_216.0;
-        let number = |along: f32| {
-            let cells = (along / nvdata_land::cell::CELL_UNITS).floor();
-            #[allow(
-                clippy::cast_possible_truncation,
-                reason = "it is a whole number that fits"
-            )]
-            (cells.abs() <= MOST).then_some(cells as i32)
-        };
-        Some([number(x)?, number(y)?])
+    pub fn place(&self, id: FormId) -> Option<CellPlace> {
+        match self.space {
+            Space::World(world) => self.grid.map(|grid| CellPlace::Grid(world, grid)),
+            Space::Inside(_) => Some(CellPlace::Room(id)),
+        }
+    }
+
+    /// The place on the grid at which this X and Y are: claim C2. Nothing for a number that no grid has.
+    ///
+    /// It is the cell of [`CellPlace::at`], so a camera and a player at one place are in one cell.
+    #[must_use]
+    pub fn grid_at(xyz: [f32; 3]) -> Option<[i32; 2]> {
+        Position::new(xyz).ok().and_then(grid_of)
     }
 }
 
@@ -88,5 +91,6 @@ mod tests {
         assert_eq!(at(4096.0, -0.5), Some([1, -1]));
         assert_eq!(at(-4096.0, -4096.5), Some([-1, -2]));
         assert_eq!(at(f32::MAX, 0.0), None);
+        assert_eq!(at(0.0, f32::NAN), None);
     }
 }

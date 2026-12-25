@@ -2,20 +2,21 @@
 
 //! What the tests of this crate share: a game that starts from generated plugins.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use nvdata_resolve::{FormId, LocalId};
 use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
 use nvsim_core::{
-    Change, EventLog, EventSeq, FormKinds, FormProblem, FormTable, Origin, Start, Stores, SystemId,
-    Tick,
+    Access, Change, CommandEnvelope, CommandSource, EventLog, EventSeq, FormKinds, FormProblem,
+    FormTable, Gate, Origin, Refusal, Schedule, SimLoop, SimSystem, SimWorld, Start, Stores,
+    SystemId, Tick, TickClock,
 };
 use nvsim_save::SessionKeys;
 use nvsim_testkit::{CellSpec, Plugin, Plugins, inner_cells, schema, worldspace};
 pub use nvsim_testkit::{cell, id, land_texture, object, placed};
 
-use crate::WorldEvent;
 use crate::stores::positions::{move_reference, place_reference};
+use crate::{Around, Attend, Body, WorldCommand, WorldEvent};
 
 /// The forms of generated plugins.
 pub struct Game {
@@ -29,7 +30,7 @@ impl Game {
         Self::of(Plugins::new(plugins))
     }
 
-    fn of(plugins: Plugins) -> Self {
+    pub fn of(plugins: Plugins) -> Self {
         let mut kinds = FormKinds::new();
         crate::forms::register(&mut kinds);
         let open = |plugin: &_| plugins.open(plugin);
@@ -70,6 +71,50 @@ pub fn small_world(cells: Vec<(RecordSpec, Vec<RecordSpec>)>) -> Game {
         .group(inner_cells(vec![inner]))
         .group(worldspace(world, stand_in, cells.collect()));
     Game::of(Plugins::from_files(&[("Base.esm", file)]))
+}
+
+/// The players of a test, by hand.
+#[derive(Clone, Default)]
+pub struct Hands(pub Arc<Mutex<Vec<Body>>>);
+
+impl Around<WorldEvent> for Hands {
+    fn access(&self, access: Access) -> Access {
+        access
+    }
+
+    fn players(&self, _: &Change<'_, WorldEvent>) -> Vec<Body> {
+        self.0.lock().unwrap().clone()
+    }
+}
+
+/// Lets everything in.
+struct Open;
+
+impl Gate<WorldCommand> for Open {
+    fn check(&self, _: &CommandEnvelope<WorldCommand>) -> Result<(), Refusal> {
+        Ok(())
+    }
+}
+
+/// The loop that makes the ticks of a game with these players.
+pub fn looped(game: &Game, players: Hands) -> SimLoop<WorldCommand, WorldEvent> {
+    let stores = game.stores();
+    let system: Box<dyn SimSystem<WorldEvent>> = Box::new(Attend::new(players, stores.forms()));
+    let schedule = Schedule::new([system]).unwrap();
+    let apply = |command: &WorldCommand, change: &mut Change<'_, WorldEvent>| command.apply(change);
+    let world = SimWorld::new(stores, schedule, apply, Open, 4).unwrap();
+    SimLoop::new(world, TickClock::default(), Vec::new())
+}
+
+/// Lets the loop apply this command in its next tick.
+pub fn send(sim: &mut SimLoop<WorldCommand, WorldEvent>, seq: u64, command: WorldCommand) {
+    let envelope = CommandEnvelope {
+        source: CommandSource::Lab,
+        seq,
+        tick: sim.next_tick(),
+        command,
+    };
+    sim.queue(envelope).unwrap();
 }
 
 /// A log without an event.

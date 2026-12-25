@@ -9,7 +9,7 @@ use nvsim_core::{HashState, StateHash};
 /// The step in which two machines compare a position, in the unit of the plugin file. Up to 262,144 units from the
 /// origin the last bit of a number is worth a quarter of it at most. Much further out a difference in the last bit costs
 /// a repair that was not needed.
-const STEP: f32 = 1.0 / 16.0;
+pub(crate) const STEP: f32 = 1.0 / 16.0;
 
 /// Where something stands: X, Y and Z, with the numbers and the axes of the plugin file.
 ///
@@ -38,6 +38,15 @@ impl Position {
     #[must_use]
     pub const fn xyz(self) -> [f32; 3] {
         self.0
+    }
+
+    /// X, Y and Z in whole steps of [`STEP`]. Two machines compare the same steps, so a rule that asks nothing but these
+    /// gives the same on both when their positions count as equal.
+    pub(crate) fn steps(self) -> [i64; 3] {
+        // A step is a power of 2, so the division is exact. The cast stops at the ends of the range.
+        #[allow(clippy::cast_possible_truncation)]
+        self.0
+            .map(|number| (f64::from(number) / f64::from(STEP)).round() as i64)
     }
 }
 
@@ -93,6 +102,32 @@ mod tests {
     fn both_zeros_are_one_position() {
         let zero = Position::new([-0.0, 0.0, -0.0]).unwrap();
         assert_eq!(zero.xyz().map(f32::to_bits), [0; 3]);
+    }
+
+    #[test]
+    fn positions_with_the_same_steps_are_those_with_the_same_hash_for_two_machines() {
+        let of = |x| {
+            let position = Position::new([x, 0.0, 0.0]).unwrap();
+            let mut hash = StateHash::new(Precision::Rounded);
+            hash.put(&position);
+            (position.steps()[0], hash.finish())
+        };
+        let numbers = [
+            0.0, 0.031, 0.031_25, 0.093_74, 0.093_75, 4095.97, 4096.0, 2e5,
+        ];
+        let numbers = numbers.into_iter().chain([f32::MAX, f32::MIN_POSITIVE]);
+        let all: Vec<_> = numbers.flat_map(|x| [of(x), of(-x)]).collect();
+        for (steps, hash) in &all {
+            for (other_steps, other_hash) in &all {
+                assert_eq!(
+                    steps == other_steps,
+                    hash == other_hash,
+                    "{steps} {other_steps}"
+                );
+            }
+        }
+        assert_eq!(of(-0.031_25).0, -1);
+        assert_eq!(of(4095.97).0, 65_536);
     }
 
     #[test]
