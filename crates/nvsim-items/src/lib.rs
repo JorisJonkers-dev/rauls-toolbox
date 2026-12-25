@@ -37,7 +37,7 @@ pub use events::ItemEvent;
 pub use luck::Luck;
 pub use refill::{CellOf, Refill};
 pub use section::ItemsSection;
-pub use thing::{Condition, Details, Owner, Thing};
+pub use thing::{CARRIED, Condition, Details, Owner, Thing};
 
 /// The permission to change what somebody holds, `items.write`.
 pub const WRITE: Permission = Permission::new("items", Level::Write);
