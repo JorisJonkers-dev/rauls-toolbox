@@ -1,0 +1,121 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Fills the Cargo caches again when a merge brought many new dependencies (docs/ci.md, "Caches"). Only a run on `main` can
+# write a cache that other runs read, and the nightly run is up to a day away. Until then every run of the merge queue
+# compiles the new dependencies again, on every system.
+name: Caches
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - Cargo.lock
+      - engine/Cargo.lock
+      - apps/raul-desktop/Cargo.lock
+      - rust-toolchain.toml
+      - .cargo/config.toml
+      - .github/actions/setup/action.yml
+      - .github/workflows/caches.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: Plan
+    # Started by hand on another branch, it would build everything and save nothing.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      workspaces: ${{ steps.plan.outputs.workspaces }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # One push of the queue holds at most five commits. When the commit before it is not here, everything is filled.
+          fetch-depth: 20
+      # A few packages cost a run seconds, and the nightly run takes them in. Counted is what has to be compiled again: the
+      # packages of others that are new or changed, and those that depend on them. A change of the toolchain or of how the
+      # caches are made can give them all another name.
+      - id: plan
+        shell: python
+        env:
+          BEFORE: ${{ github.event.before }}
+          MANY: "20"
+        run: |
+          import json, os, subprocess, tomllib
+
+          LOCKS = {"root": "Cargo.lock", "engine": "engine/Cargo.lock", "window": "apps/raul-desktop/Cargo.lock"}
+          MAKING = ["rust-toolchain.toml", ".cargo/config.toml", ".github/actions/setup", ".github/workflows/caches.yml"]
+          before = os.environ["BEFORE"]
+
+
+          def git(*words):
+              return subprocess.run(["git", *words], capture_output=True, text=True)
+
+
+          def packages(revision, lock):
+              shown = git("show", f"{revision}:{lock}")
+              found = tomllib.loads(shown.stdout).get("package", []) if shown.returncode == 0 else []
+              return {(each["name"], each["version"]): each for each in found}
+
+
+          def compiled_again(lock):
+              old, new = packages(before, lock), packages("HEAD", lock)
+              if not new:
+                  raise SystemExit(f"there is no {lock}")
+              again = {key for key, each in new.items() if key not in old or each.get("source") != old[key].get("source")}
+              # A dependency is written as its name, with its version when there are several.
+              names = lambda keys: {name for name, _ in keys} | {f"{name} {version}" for name, version in keys}
+              while more := {
+                  key for key, each in new.items() if key not in again and names(again) & set(each.get("dependencies", []))
+              }:
+                  again |= more
+              return sum("source" in new[key] for key in again)
+
+
+          if not before or git("cat-file", "-e", before + "^{commit}").returncode or git("diff", "--quiet", before, "HEAD", "--", *MAKING).returncode:
+              workspaces = list(LOCKS)
+          else:
+              counted = {name: compiled_again(lock) for name, lock in LOCKS.items()}
+              print("packages of others to compile again:", counted)
+              workspaces = [name for name, count in counted.items() if count >= int(os.environ["MANY"])]
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"workspaces={json.dumps(workspaces)}", file=output)
+          print("to fill:", workspaces)
+
+  fill:
+    name: Fill (${{ matrix.workspace }}, ${{ matrix.os }})
+    needs: plan
+    if: needs.plan.outputs.workspaces != '[]'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    # A newer merge replaces a job that still waits. One that runs goes on, or a row of merges would never fill anything.
+    concurrency:
+      group: caches-${{ matrix.workspace }}-${{ matrix.os }}
+      cancel-in-progress: false
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        workspace: ${{ fromJSON(needs.plan.outputs.workspaces) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: matrix.workspace != 'window'
+        uses: ./.github/actions/setup
+        with:
+          cache-key: ${{ matrix.workspace }}
+      # The cache keeps the dependencies and none of our own crates. So these are built without optimisation, and the
+      # integration tests, which need no other dependencies, are left out.
+      - if: matrix.workspace != 'window'
+        shell: bash
+        working-directory: ${{ matrix.workspace == 'engine' && 'engine' || '.' }}
+        run: cargo test --workspace --lib --bins --no-run --locked --profile ci --config profile.ci.opt-level=0
+      - if: matrix.workspace == 'window'
+        uses: ./.github/actions/window
+        with:
+          program: "true"

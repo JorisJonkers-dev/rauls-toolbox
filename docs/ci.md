@@ -16,6 +16,7 @@ reasons are in section 11 of [PLAN.md](PLAN.md).
 | `workflows/pr.yml` | Every pull request | Plans what the change affects, runs the guards, then formats, lints and tests only the affected crates, on Linux |
 | `workflows/merge-queue.yml` | The merge queue | Every workspace in full, test levels T0 to T2, on Linux, macOS and Windows, and the front end |
 | `workflows/nightly.yml` | Nightly, or by hand | Full tests on three platforms, fuzzing, mutation testing, unused dependencies |
+| `workflows/caches.yml` | A push to `main` that changes a lock file or how caches are made, or by hand | Fills the Cargo caches again when a merge brought many new dependencies; see [Caches](#caches) |
 | `workflows/advisories.yml` | Daily, or by hand | `cargo deny check advisories` on the lock files of the three workspaces; its own workflow so that a new advisory does not hold back the Pages deploy |
 | `workflows/pages.yml` | A push to `main`, daily at 05:17 UTC, a change of a release, or by hand | Builds and deploys [the site](features/site.md); see [The site](#the-site). It does not use `workflow_run`, which zizmor refuses. |
 | `workflows/release.yml` | Weekly, or by hand | Opens one combined release pull request |
@@ -106,7 +107,7 @@ job.
 | --- | --- | --- |
 | Pull request | Clippy, and the tests of the affected crates; for the window its library | Clippy, from Linux. With the label `all-os`: the tests of the affected crates, and the window |
 | Merge queue | Clippy and every test, also in the opened window | Clippy, from Linux, every test, and the window is built |
-| Nightly | Every test, without the window | Every test, without the window |
+| Nightly | Every test, also in the opened window | Every test, and the window is built |
 
 The window is built and tested by `.github/actions/window/`. In the merge queue it builds the front end and the
 program on all three systems. On Linux it then opens the window on a virtual screen and drives its page through the
@@ -153,7 +154,7 @@ Three things followed from the first measurement:
 - **The store of the cache is small.** GitHub keeps 10 GB. Pull requests had filled 4.9 GB of it with copies of the tools
   that no other run can read, which pushed out what `main` had saved. Only a run on `main` writes now.
 - **Only a run on `main` can fill the cache of the fuzz targets**, so the nightly run has the job as well. The same holds
-  for the front end. The window has no such job: its build folders would take another 1.5 GB of the store.
+  for the front end, and for the window since #463.
 
 ### How a run sees the pull request
 
@@ -267,14 +268,45 @@ out written beside it.
 ## Caches
 
 - **Compiler cache:** sccache as `RUSTC_WRAPPER`, backed by the GitHub Actions cache.
-- **Cargo cache:** `Swatinem/rust-cache`, keyed per job and workspace, saved only from `main`
-  and the merge queue so that pull requests cannot fill it with one-off entries.
+- **Cargo cache:** `Swatinem/rust-cache`, keyed per workspace, saved only from `main`, because GitHub lets no
+  other run read what a pull request or the merge queue saves.
 - The local build cache (mr-boxington) is not installed in CI. Whether its action replaces
   sccache and rust-cache is step 6 of the rollout in section 12.6 of the plan. Never save the
   same data with two actions.
 
 The rule in `AGENTS.md` against setting `RUSTC_WRAPPER` is about a developer's shell, where it
 would switch the local cache off. CI sets it on purpose.
+
+### When dependencies change
+
+The Cargo cache keeps the built dependencies and none of our own crates. Its name holds a sum of the manifests and
+lock files. When they change, a job takes the newest cache of its workspace and system and compiles only the packages
+that are new or that depend on them. So a small change costs seconds. A large one costs every run, until a run on `main`
+has saved the result.
+
+Code mods and the renderer (#442 and #449, 25 December 2026) were such changes of the engine:
+
+| Engine tests | Packages of others compiled | Working time | Of which the tests | Run |
+| --- | --- | --- | --- | --- |
+| Windows, cache up to date | 0 | 3 min 7 s | 2 s | 51760341076 |
+| Windows, after the renderer | 229 | 27 min 55 s | 24 s | 51806970640 |
+| macOS, cache up to date | 0 | 3 min | 2 s | 51760341076 |
+| macOS, after the renderer | 238 | 17 min 20 s | 14 s | 51806687072 |
+
+The nightly run saves such a cache, but it is up to a day away. So `caches.yml` runs on every push to `main` that changes a
+lock file of the root workspace, the engine or the window. It counts the packages of others that must be compiled again: the
+new and changed ones, and those that depend on them. From 20 on it builds that workspace on all three systems and saves the
+result, which costs one macOS machine for each workspace. Of the 60 merges before #463 four were that large, among them
+#442 (132 packages) and #449 (78). A change of the toolchain or of the setup action can give every cache a new name, so
+then all three are filled. It can also be started by hand, on `main`.
+
+It does not see a feature that is switched on in a manifest without a change of the lock file. And when it fails, the caches
+stay as they were. Both last until the next night at most.
+
+### What the store holds
+
+GitHub keeps 10 GB for a repository. Above that it takes away what was not read for the longest time. So a cache that
+every run reads stays, also when the store is full, and what goes first is the cache of an earlier day.
 
 ## Tests that need game data
 
