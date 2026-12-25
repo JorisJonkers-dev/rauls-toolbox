@@ -1,6 +1,6 @@
 # Raul's window
 
-Summary: a window (`raul-desktop`) with the pages of Raul over the same jobs as the commands, to be built from source today: eight pages work on your own Instance, from the mods and the load order to LOD and playing.
+Summary: a window (`raul-desktop`) with the pages of Raul over the same jobs as the commands, to be built from source today: its pages work on your own Instance, from the first setup over the mods and the load order to LOD and playing.
 
 The window opens the front end of Raul (`apps/raul-ui/`) and runs its pages on the jobs of `raul`. Nothing in it is made up: what it shows
 is what the commands say.
