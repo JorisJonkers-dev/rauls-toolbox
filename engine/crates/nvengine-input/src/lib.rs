@@ -24,7 +24,7 @@ mod menu;
 mod plugin;
 
 pub use action::{ActionDef, ActionDefs, ActionId, InputContext, NotAnAction};
-pub use bridge::{Gives, InputBridge, MenuStep, Way};
+pub use bridge::{Act, Gives, InputBridge, MenuStep, Way};
 pub use control::{
     ActionKind, Binding, Control, Device, NotABinding, RawInput, Side, read_bindings,
     write_bindings,
@@ -32,4 +32,6 @@ pub use control::{
 pub use held::{ActionChange, InputChange};
 pub use map::{Conflict, InputMap, NotBound};
 pub use menu::menu_actions;
-pub use plugin::{Controls, ControlsPlugin, InputPlugins, MenuSteps, Recording, declare_actions};
+pub use plugin::{
+    Acts, Controls, ControlsPlugin, InputPlugins, MenuSteps, Recording, declare_actions, send,
+};

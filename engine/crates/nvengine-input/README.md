@@ -14,6 +14,7 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | `InputBridge` | The one place where actions become commands or steps in a menu. It is a plain value without a window, a device or a clock. |
 | `MenuStep`, `menu_actions` | The steps that every menu needs, and the actions for them: confirm, back, the four directions, next page and previous page |
 | `InputPlugins` | The one plugin group of this crate. It adds Bevy's `InputPlugin` too, so no other crate does. |
+| `Acts`, `Act`, `send` | Resource: what happened in this frame to the actions that a crate reads by itself, and how that crate sends the command that it makes of them |
 | `Controls` | Resource: the bridge of the app. `enter` changes the context, and `record` and `replay` are for a recording. |
 | `MenuSteps` | Resource: the steps in a menu of this frame |
 | `declare_actions` | How a plugin declares its actions |
@@ -58,6 +59,16 @@ Hand it to `declare_actions` in the plugin of that crate.
 
 The way gets nothing but the `ActionChange`: pressed, released, where an axis stands now, or how far the mouse moved it. It sees neither the world nor a clock, so the same input always gives the same commands. An action of the engine that becomes nothing is refused. An action of a mod becomes nothing yet.
 
+## Several actions, one command
+
+Some commands are made of several actions, and some actions have to be seen before the next tick, such as the way of the mouse that turns the view. The crate that declares such an action adds `told()` in the place of `commands`, and reads the resource `Acts` between the stages `Input` and `Step`. It holds, in the order in which it happened:
+
+- `Act::Change`: an action was pressed or released, or the mouse moved it so far. This comes at once, also in a frame without a tick, and every way of the mouse for itself.
+- `Act::Context`: the player does something else from now on, such as looking at a menu. Everything was let go right before it. What the crate keeps for the next tick, such as a jump, it forgets now.
+- `Act::Tick`: a tick of this frame, with where these actions stand right before it. All that stands before it counts for this tick, and what comes after it for the next one.
+
+`send` sends the command of a tick as the player. A replay fills `Acts` with the same for the same ticks.
+
 ## What a tick gets
 
 The simulation gets the commands of the player per tick and not per frame, so their number does not depend on the frame rate.
@@ -83,7 +94,7 @@ A menu works without a game. The commands of a game that is not there go nowhere
 
 `Controls::record` keeps what the player holds at that moment, and then every change with its tick. `Controls::replay` hears that instead of the devices and gives the same commands in the same ticks, whatever the frame rate is, as long as the keys are the same.
 
-No other crate of the engine reads a device or sends a command as the player. A test of `nvengine-systest` looks for that in the source.
+No other crate of the engine reads a device, and none sends a command as the player but through `send`. A test of `nvengine-systest` looks for that in the source.
 
 ## A change of the context
 

@@ -5,6 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::action::{ActionDef, ActionId, InputContext};
+use crate::bridge::Gives;
 use crate::control::{ActionKind, Binding, Control, RawInput, Side};
 use crate::map::InputMap;
 
@@ -83,13 +84,18 @@ impl Held {
                 self.put(map, control, at.clamp(-1.0, 1.0))
             }
             InputChange::Device(RawInput::Moved { control, by }) => {
+                let mut events = Events::new();
                 for (def, bindings) in self.actions(map, ActionKind::Axis) {
                     let moves = bindings.iter().any(|binding| binding.control == control);
                     if moves && by.is_finite() {
-                        *self.moved.entry(def.id.clone()).or_default() += by;
+                        if !is_told(def) {
+                            *self.moved.entry(def.id.clone()).or_default() += by;
+                        } else if by.abs() > 0.0 {
+                            events.push((def.id.clone(), ActionChange::Moved(by)));
+                        }
                     }
                 }
-                Events::new()
+                events
             }
             InputChange::Device(RawInput::Gone(device)) => {
                 let controls: Vec<_> = self.away.keys().copied().collect();
@@ -105,8 +111,7 @@ impl Held {
     pub fn for_tick(&mut self, map: &InputMap) -> Events {
         let mut events = Events::new();
         for (def, bindings) in self.actions(map, ActionKind::Axis) {
-            let at = bindings.iter().map(|binding| self.pull(*binding));
-            let at = at.sum::<f32>().clamp(-1.0, 1.0);
+            let at = self.at(bindings);
             let before = self.told.insert(def.id.clone(), at).unwrap_or_default();
             if before.to_bits() != at.to_bits() {
                 events.push((def.id.clone(), ActionChange::At(at)));
@@ -114,6 +119,19 @@ impl Held {
         }
         events.extend(self.take_moved());
         events
+    }
+
+    /// Where the actions stand that another crate reads, without those at rest.
+    pub fn standing(&self, map: &InputMap) -> BTreeMap<ActionId, f32> {
+        let axes = self.actions(map, ActionKind::Axis);
+        let axes = axes.map(|(def, bindings)| (def, self.at(bindings)));
+        let buttons = self.actions(map, ActionKind::Button);
+        let pressed = |def: &ActionDef| f32::from(u8::from(self.pressed.contains(&def.id)));
+        let buttons = buttons.map(|(def, _)| (def, pressed(def)));
+        axes.chain(buttons)
+            .filter(|(def, at)| is_told(def) && at.abs() > 0.0)
+            .map(|(def, at)| (def.id.clone(), at))
+            .collect()
     }
 
     /// Lets go of everything. What the player still holds does nothing until it was at rest.
@@ -192,6 +210,12 @@ impl Held {
         }
     }
 
+    /// Where an axis action stands that these move.
+    fn at(&self, bindings: &[Binding]) -> f32 {
+        let at = bindings.iter().map(|binding| self.pull(*binding));
+        at.sum::<f32>().clamp(-1.0, 1.0)
+    }
+
     /// How far this moves an axis action.
     fn pull(&self, binding: Binding) -> f32 {
         let at = self.stands(binding.control);
@@ -200,4 +224,9 @@ impl Held {
             Some(Side::More) | None => at,
         }
     }
+}
+
+/// Whether the crate that declared the action reads it by itself.
+fn is_told(def: &ActionDef) -> bool {
+    matches!(def.gives, Gives::Told)
 }
