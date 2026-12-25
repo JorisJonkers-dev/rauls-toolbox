@@ -325,7 +325,7 @@ export type ConfigListRequest = Record<string, never>
 
 /** An Instance that the settings know. */
 export interface ConfigListOutcomeConfigInstance {
-  /** Whether it is the current one. */
+  /** Whether it is the current one, which a command works on when it is not told another. */
   current: boolean
   /** Its folder. */
   folder: string
