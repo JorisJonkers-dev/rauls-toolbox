@@ -18,6 +18,7 @@ nvdata-resolve = { path = "../nvdata-resolve" }
 nvdata-testkit = { path = "../nvdata-testkit" }
 nvsim-core = { path = "../nvsim-core" }
 nvsim-game = { path = "../nvsim-game" }
+nvsim-net = { path = "../nvsim-net" }
 nvsim-world = { path = "../nvsim-world" }
 workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 

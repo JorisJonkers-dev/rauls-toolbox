@@ -19,6 +19,8 @@
 //!   then the systems. The [`TickClock`] says how many ticks a piece of wall time is.
 //! - A reader outside gets owned rows: a [`Projection`] says how a row is made, and a [`ProjectionDelta`] holds what
 //!   changed since the reader was last told.
+//! - A **shard** is a part of a store, such as what stands in one cell. A [`ShardMap`] gives a hash of each, takes some
+//!   out as a [`ShardSnapshot`], and [`SimLoop::repair`] puts them in the place of those of another machine.
 //!
 //! The types of commands and events are parameters. Each domain crate owns its own.
 
@@ -35,6 +37,7 @@ mod permission;
 mod project;
 mod save;
 mod schedule;
+mod shard;
 mod sim_loop;
 mod start;
 mod store;
@@ -59,6 +62,7 @@ pub use permission::{Grants, Guarded, Level, Permission};
 pub use project::{Projection, ProjectionDelta, Subscription};
 pub use save::{CoreSection, DomainSection, SaveCommand, read_named, write_named};
 pub use schedule::{Access, NoOrder, Schedule, SimSystem};
+pub use shard::{Place, RepairReport, ShardHashes, ShardId, ShardMap, ShardSnapshot, Sharding};
 pub use sim_loop::{SimLoop, Stepped};
 pub use start::Start;
 pub use store::{Changes, Mark, Store, StoreKey, StoreMut};

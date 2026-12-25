@@ -2680,6 +2680,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvsim-coop"
+version = "0.0.0"
+dependencies = [
+ "nvbase-digest",
+ "nvdata-resolve",
+ "nvdata-testkit",
+ "nvsim-core",
+ "nvsim-game",
+ "nvsim-net",
+ "nvsim-save",
+ "nvsim-testkit",
+ "nvsim-world",
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvsim-core"
 version = "0.0.0"
 dependencies = [
@@ -2706,6 +2722,17 @@ dependencies = [
  "nvsim-save",
  "nvsim-testkit",
  "nvsim-world",
+ "proptest",
+ "workspace-hack",
+]
+
+[[package]]
+name = "nvsim-net"
+version = "0.0.0"
+dependencies = [
+ "nvbase-digest",
+ "nvbase-schema",
+ "nvsim-core",
  "proptest",
  "workspace-hack",
 ]
@@ -2742,6 +2769,7 @@ dependencies = [
  "nvdata-testkit",
  "nvsim-core",
  "nvsim-game",
+ "nvsim-net",
  "nvsim-world",
  "workspace-hack",
 ]

@@ -1,0 +1,24 @@
+[package]
+name = "nvsim-net"
+description = "The seam between a session of the simulation and a link: channels, a loopback, and the messages with their version and their limits"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+
+[package.metadata.raul]
+role = "domain"
+
+[dependencies]
+nvbase-digest = { path = "../nvbase-digest" }
+nvbase-schema = { path = "../nvbase-schema" }
+nvsim-core = { path = "../nvsim-core" }
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

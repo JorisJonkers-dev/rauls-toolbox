@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use nvbase_digest::Sha256;
 use nvdata_resolve::FormId;
+use nvsim_save::{Damage, Part, SaveError, SessionKeys};
 
 use crate::change::Change;
 use crate::command::{Answer, Answered, CommandBatch, CommandSource, Gate, Refusal};
@@ -15,6 +16,7 @@ use crate::form::made::Numbers;
 use crate::hash::{Precision, StateHash};
 use crate::ids::{StoreId, SystemId, Tick};
 use crate::schedule::Schedule;
+use crate::shard::{RepairReport, ShardMap, ShardSnapshot};
 use crate::stores::Stores;
 
 /// Applies the commands of a game. The crate that joins the domains implements it once, and hands each command to
@@ -79,8 +81,8 @@ static WORLDS: AtomicU64 = AtomicU64::new(0);
 /// The whole simulation: its state, its event log, its systems, and what applies and checks its commands.
 ///
 /// It exists so that there is one thing that owns the state and one way to move it on. From outside it can only be
-/// read. A step is made by a [`SimLoop`](crate::SimLoop) and by nothing else, which the compiler holds: the function
-/// is not public. `C` is the command of the game and `E` its event; the core knows neither.
+/// read. A step and a repair are made by a [`SimLoop`](crate::SimLoop) and by nothing else, which the compiler holds: the
+/// functions are not public. `C` is the command of the game and `E` its event; the core knows neither.
 pub struct SimWorld<C, E> {
     /// Which world this is, among those of this program. It is no state: it is never hashed or saved, and only
     /// tells a reader that its place belongs to another world, such as the one before a load.
@@ -208,6 +210,28 @@ impl<C, E> SimWorld<C, E> {
         self.tick = tick;
         self.stores = stores;
         self.events = EventLog::new(self.keep, next);
+    }
+
+    /// Puts the shards of another machine in the place of these, as they were there at the end of the same tick. It
+    /// sends no event. A reader learns of it like of a change in the next tick, whether it was told of this one or not.
+    pub(crate) fn repair(
+        &mut self,
+        shards: &ShardMap,
+        snapshot: &ShardSnapshot,
+        keys: SessionKeys<'_>,
+    ) -> Result<RepairReport, SaveError> {
+        if snapshot.tick() != self.tick {
+            let problem = format!(
+                "it is of tick {}, and this is {}",
+                snapshot.tick(),
+                self.tick
+            );
+            return Err(SaveError::Damaged {
+                part: Part::Head,
+                damage: Damage::Value { at: 0, problem },
+            });
+        }
+        shards.set(&mut self.stores, self.tick.next(), snapshot, keys)
     }
 
     /// Makes one tick: every command of the batch passes the gate and is applied, in the order of the batch, and
