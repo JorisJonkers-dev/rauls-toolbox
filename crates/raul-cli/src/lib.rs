@@ -197,9 +197,16 @@ fn run_job(
         outcome
     };
     let rendered = render(spec, &outcome, format);
-    // JSON has no control characters in it, and the line ends of its layout stay.
-    put(console.out, &console::on_screen(&rendered.stdout));
-    put(console.err, &console::on_screen(&rendered.stderr));
+    for (stream, text) in [
+        (&mut *console.out, &rendered.stdout),
+        (&mut *console.err, &rendered.stderr),
+    ] {
+        match format {
+            // A program reads it, and has to get every name as it is.
+            Format::Json => put(stream, text),
+            Format::Text => put(stream, &console::on_screen(text)),
+        }
+    }
     rendered.code.code()
 }
 
@@ -957,6 +964,13 @@ mod tests {
             let controls = |c: char| c.is_control() && !matches!(c, '\n' | '\t');
             assert!(!said.contains(controls), "{said:?}");
         }
+        // A program that reads the JSON gets the name as it is.
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        let console = Console::new(&mut out, &mut err);
+        assert_eq!(run_to(["raul", "fail", "--json"], &registry, console), 2);
+        let said: Value = serde_json::from_slice(&err).unwrap();
+        let name = serde_json::to_string(NAME).unwrap();
+        assert!(said.to_string().contains(name.trim_matches('"')), "{said}");
     }
 
     #[test]

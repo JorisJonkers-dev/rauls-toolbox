@@ -67,13 +67,13 @@ pub fn tree_without(
         }
     }
     let (order, _) = stored_order(instance, profile, &layers)?;
-    let whole = tree_of_with(profile, &layers, &order);
+    let whole = tree_of_with(profile, layers.clone(), &order);
     let kept: Vec<_> = layers
         .into_iter()
         .filter(|layer| layer.kind != Kind::Mod || !left_out.contains(&layer.name))
         .collect();
     let (order, _) = stored_order(instance, profile, &kept)?;
-    let tree = tree_of_with(profile, &kept, &order);
+    let tree = tree_of_with(profile, kept, &order);
     let then: BTreeMap<&str, &str> = tree
         .entries
         .iter()
