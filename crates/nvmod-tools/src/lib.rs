@@ -37,5 +37,8 @@ pub use source::{SourceCheck, verify_source_build};
 pub use store::{Store, StoreState, exe_file};
 pub use toolbox::{ToolState, Toolbox};
 pub use trust::{Confirmed, TRUST_FILE, Trust};
-pub use usage::{CommandNames, CommandUse, ExtenderUsage, UsageRequest, extender_usage};
+pub use usage::{
+    CommandNames, CommandUse, ExtenderUsage, NotRead, Place, ReadInPart, UsageRequest,
+    extender_usage,
+};
 pub use verify::{Attestation, VerifyError, check_sha256, verify_attestation};

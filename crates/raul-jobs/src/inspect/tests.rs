@@ -90,3 +90,24 @@ fn nvse_usage_counts_the_calls_of_the_active_plugins_in_the_staging_tree() {
     let why = world.refused(USAGE, json!({"names": world.folder().join("none.tsv")}));
     assert!(why.contains("list of names"), "{why}");
 }
+
+#[test]
+fn nvse_usage_names_a_plugin_that_could_not_be_read_whole() {
+    let world = World::new();
+    let script = || ScdaBuilder::new().call(0x1401).build();
+    let plugin = PluginBuilder::new().script(script(), "made-up text");
+    let plugin = plugin.script(script(), "made-up text").build();
+    world.write("mods/Alpha/Alpha.esp", &plugin[..plugin.len() - 1]);
+    world.ok(&["profile", "stage"], json!({}));
+    let done = world.ok(USAGE, json!({}));
+    // The made-up master of the game is no whole plugin either.
+    let in_part = done.value["plugins_read_in_part"].as_array().unwrap();
+    let part = in_part.iter().find(|part| part["plugin"] == "Alpha.esp");
+    let place = &part.unwrap()["ended_early"];
+    let line = format!(
+        "not read whole, so its counts are too low: Alpha.esp: the reading ended early, at byte {}: {}\n",
+        place["at"],
+        place["why"].as_str().unwrap()
+    );
+    assert!(done.text.contains(&line), "{}", done.text);
+}

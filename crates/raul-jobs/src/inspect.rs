@@ -330,9 +330,11 @@ fn usage_text(done: &NvseUsage) -> String {
         "{} plugins of the Profile `{}` read, with {} compiled scripts",
         usage.plugins_read, done.profile, usage.scripts
     )];
-    if !usage.plugins_not_read.is_empty() {
-        lines.push(format!("not read: {}", usage.plugins_not_read.join(", ")));
+    for not_read in &usage.plugins_not_read {
+        lines.push(format!("not read: {}: {}", not_read.plugin, not_read.why));
     }
+    let in_part = usage.plugins_read_in_part.iter();
+    lines.extend(in_part.map(|part| format!("not read whole, so its counts are too low: {part}")));
     if usage.commands.is_empty() {
         lines.push("no script calls a command of an extender".to_owned());
     }
@@ -425,8 +427,9 @@ fn nvse_usage(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         "Say which commands of the script extenders the active plugins call.",
         "Counts the commands of the script extenders in the compiled scripts of the active plugins, with the plugins \
          that call them. It reads the plugins from the Staging tree of the Profile. With --names, a list that you give, \
-         a command is shown with its name, and with nv-rs in the Instance also whether that has it. It shows numbers \
-         and names only, never the text of a script.",
+         a command is shown with its name, and with nv-rs in the Instance also whether that has it. A plugin that is \
+         damaged, or that ends too early, is counted as far as it can be read, and named with the reason and the place. \
+         It shows numbers and names only, never the text of a script.",
         PAGE,
     )
     .path_param("names")
