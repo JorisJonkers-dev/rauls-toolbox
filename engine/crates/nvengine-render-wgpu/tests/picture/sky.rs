@@ -16,7 +16,8 @@ use nvengine_render::{CameraState, MilkyWayState, Sky, SkyState, StarState};
 use nvengine_render_wgpu::Picture;
 use nvengine_settings::{SettingKey, Settings};
 use nvengine_sky::{
-    Civil, GALAXY, MILKY_WAY_MAP, MOON_MAP, MOON_SIZE, PLACE, PLACES, REAL, SUN_SIZE, SkyTime,
+    Civil, GALAXY, MILKY_WAY_MAP, MOON_MAP, MOON_SIZE, PLACE, PLACES, REAL, STARS, SUN_SIZE,
+    SkyTime,
 };
 use nvplay_contract::describe::SettingValue;
 use nvsim_almanac::{Moment, Moon, refracted, turn};
@@ -221,6 +222,50 @@ fn find_star(shown: &mut Shown, direction: Vec3, is_seen: bool) {
     }
 }
 
+/// With the stars at 100 percent a bright one is about as wide as a faint one, and with more it is much wider.
+pub fn width_of_stars(shown: &mut Shown) {
+    let before = *shown.app.world().resource::<CameraState>();
+    let to = Vec3::new(0.0, 0.8, 0.6);
+    let camera = CameraState {
+        place: Vec3::Y * 500.0,
+        rotation: Transform::default().looking_to(to, Vec3::Y).rotation,
+        field_of_view: 0.2,
+    };
+    let middle = seen(&camera, camera.place + to);
+    let widths = [100, 200].map(|percent| {
+        shown.set(STARS.name(), SettingValue::Integer(percent));
+        // The moon is down.
+        shown.sky_at(0, civil(2281, 10, 31, 19.0));
+        let mut sky = SkyState::clone(&shown.take_sky());
+        shown.app.insert_resource(camera);
+        sky.stars = [].into();
+        sky.milky_way.light = Vec3::ZERO;
+        [0.0, 5.0].map(|magnitude| {
+            for (number, planet) in sky.planets.iter_mut().enumerate() {
+                *planet = StarState {
+                    direction: if number == 0 { to } else { Vec3::NEG_Y },
+                    magnitude,
+                    colour: Vec3::ONE,
+                };
+            }
+            shown.app.insert_resource(Sky(Some(Arc::new(sky.clone()))));
+            let light = light(&shown.picture());
+            let near = light.iter().filter(|(at, _)| at.distance(middle) < 20.0);
+            let near: Vec<f32> = near.map(|(_, light)| *light).collect();
+            let air = near.iter().copied().fold(1.0, f32::min);
+            let most = near.iter().copied().fold(0.0, f32::max);
+            // The pixels that one with the light of its middle all over would have.
+            near.iter().map(|light| light - air).sum::<f32>() / (most - air)
+        })
+    });
+    let [[bright, faint], [wide, still_faint]] = widths;
+    assert!(faint > 2.0 && bright < 2.0 * faint, "{widths:?}");
+    assert!(wide > 2.5 * bright, "{widths:?}");
+    assert!(still_faint < 1.6 * faint, "{widths:?}");
+    shown.app.insert_resource(Sky(None));
+    shown.app.insert_resource(before);
+}
+
 /// A star goes out where the moon is, on its dark side too, and so does the Milky Way. The dark side is a
 /// little brighter than the sky. It goes out behind a thing of the world as well.
 pub fn hidden(shown: &mut Shown) {
@@ -299,6 +344,8 @@ pub fn hidden(shown: &mut Shown) {
 /// The post throws a shadow away from the sun, and at night away from the moon. It is as long as their height
 /// says, and there is none when both are down.
 pub fn shadows(shown: &mut Shown) {
+    /// The longest shadow that the picture has room for, in metres.
+    const MOST: f32 = 6.0;
     let before = *shown.app.world().resource::<CameraState>();
     // These would hide a part of it, or throw one of their own there.
     for thing in [BOX, BOARD] {
@@ -331,7 +378,8 @@ pub fn shadows(shown: &mut Shown) {
         let sides = [Vec3::X, Vec3::Z, Vec3::NEG_X, Vec3::NEG_Z];
         let lights = sides.map(|side| ground(picture, foot + side * 1.5));
         let most = lights.into_iter().fold(0.0, f32::max);
-        // Two colours make the squares of the ground, and one is up to a third darker. A shadow is far more.
+        // Two colours make the squares of the ground. The darker one has a sixth less in the bytes of the picture,
+        // and up to a third less in a dark night. A shadow has far less.
         (
             most,
             lights.into_iter().fold(f32::MAX, f32::min) > 0.6 * most,
@@ -350,7 +398,6 @@ pub fn shadows(shown: &mut Shown) {
         let [sun, moon] = [sky.sun.direction, sky.moon.body.direction];
         let from = if sun[1] > 0.0 { sun } else { moon };
         let from = DVec3::from_array(refracted(from)).as_vec3();
-        assert!(from.y > 0.1);
         let side = Vec3::new(from.x, 0.0, from.z).normalize();
         let picture = shown.picture();
         let (light, _) = around(&picture);
@@ -360,9 +407,10 @@ pub fn shadows(shown: &mut Shown) {
         // little outside of the post it begins.
         let edge = 0.2 / side.x.abs().max(side.z.abs());
         let long = 2.0 * from.with_y(0.0).length() / from.y + edge;
+        assert!(long < MOST, "{day}, {hour}: {long} does not fit");
         assert!(!is_dark(-edge - 3.0 * pixel), "{day}, {hour}");
         let mut end = edge + 3.0 * pixel;
-        while end < 6.0 && is_dark(end) {
+        while end < MOST + 1.0 && is_dark(end) {
             end += pixel / 2.0;
         }
         let off = (end - long) / pixel;

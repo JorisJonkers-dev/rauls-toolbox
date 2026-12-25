@@ -359,9 +359,10 @@ fn the_light_goes_out_before_it_comes_from_somewhere_else() {
         let light = without_stars(civil).light;
         if let Some(before) = before.filter(|before| light.from.distance(before.from) > 0.1) {
             changes += 1;
-            let most = light.direct.max(before.direct).max_element();
-            // A hundredth of that at noon.
-            assert!(most < 20.0, "{civil:?}: {most}");
+            // Four minutes are between the two, so one is out and the other is a hundredth of that at noon.
+            let (one, other) = (before.direct.max_element(), light.direct.max_element());
+            assert!(one.min(other) == 0.0, "{civil:?}: {one} {other}");
+            assert!(one.max(other) < 20.0, "{civil:?}: {one} {other}");
         }
         before = Some(light);
     }

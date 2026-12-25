@@ -69,6 +69,10 @@ fn all_steps() {
         sky::off_again,
     );
     step("the sun, the moon and a star are in place", sky::bodies);
+    step(
+        "a bright star is wider than a faint one",
+        sky::width_of_stars,
+    );
     step("the moon hides what is behind it", sky::hidden);
     step("the Milky Way is in place", sky::milky_way);
     step("another picture is seen at once", sky::other_maps);
