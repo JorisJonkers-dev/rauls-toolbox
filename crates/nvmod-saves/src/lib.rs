@@ -56,6 +56,22 @@ pub(crate) struct Env<'a> {
     pub running: &'a dyn Fn() -> Option<String>,
     /// The real path of a folder (links resolved), when it can be found.
     pub canonical: &'a dyn Fn(&Path) -> Option<PathBuf>,
+    /// Takes a save folder for one command. Two Instances can keep their saves in one folder, and the lock of an Instance
+    /// says nothing about the other.
+    pub alone: &'a dyn Fn(&Path) -> Result<Alone, Error>,
+}
+
+/// A save folder that one command has for itself, until this is dropped (`None` in memory, where nobody else is).
+pub(crate) type Alone = Option<nvbase_files::SystemLock>;
+
+impl Env<'_> {
+    /// Takes the save folder `dir` to read from it. One that is not there needs no lock.
+    pub fn alone_if_there(&self, dir: &Path) -> Result<Alone, Error> {
+        if is_missing(self.fs, dir) {
+            return Ok(None);
+        }
+        (self.alone)(dir)
+    }
 }
 
 /// The save folder of the profile `profile`, whose folder is `profile_dir` and `exists`: its `saves/` with local
@@ -181,7 +197,7 @@ pub(crate) fn copy_atomic(
 
 #[cfg(test)]
 pub(crate) mod testing {
-    use super::{Env, Location};
+    use super::{Alone, Env, Error, Location};
     use nvbase_files::MemFs;
     use std::path::{Path, PathBuf};
 
@@ -199,12 +215,18 @@ pub(crate) mod testing {
         Some(path.to_path_buf())
     }
 
+    #[allow(clippy::unnecessary_wraps)]
+    pub fn nobody_else(_: &Path) -> Result<Alone, Error> {
+        Ok(None)
+    }
+
     pub fn env(fs: &MemFs) -> Env<'_> {
         Env {
             fs,
             step: &ok_step,
             running: &no_game,
             canonical: &same,
+            alone: &nobody_else,
         }
     }
 

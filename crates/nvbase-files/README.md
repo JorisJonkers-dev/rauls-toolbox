@@ -3,7 +3,7 @@
 Folders and files behind one trait.
 
 - `FileSystem`: the outside world, as three questions (list a folder, stat a path, stat a link). `OsFs`
-  (the one edge file) answers them from the disk; `MemFs` answers them from memory, for tests of any crate.
+  answers them from the disk; `MemFs` answers them from memory, for tests of any crate.
 - `Walk`: one recursive walk with an explicit link rule, error rule, depth and count caps, and an extension
   filter. Results are sorted by name, so they do not depend on the order the disk lists entries in.
   A walk that follows links passes over one that leads back to where it is, so it always ends.
@@ -12,6 +12,7 @@ Folders and files behind one trait.
   The new file and the backup have the permissions of the file they come from. A read-only file is refused. A link is
   replaced by a file, and what it pointed to is not touched. `over_read_only` replaces a read-only file too.
   The new content is on the disk before the backup is touched, so a full disk costs neither the file nor its backup.
+- `SystemLock`: a lock between programs that the system drops with the program that holds it, also after a crash.
 - `FileSystem::copy_new`: a copy of a file under a new name, flushed: for what an undo needs. Flush the folder too
   (`sync_dir`) before the original changes.
 - `FileSystem` also carries the write calls, and `MemFs` can fail any of them on demand, can be a full disk, and says what

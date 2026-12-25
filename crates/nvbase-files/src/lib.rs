@@ -10,6 +10,7 @@
 #![forbid(unsafe_code)]
 
 mod busy;
+mod held;
 mod lookup;
 mod memory;
 mod os;
@@ -18,6 +19,7 @@ mod tree;
 mod walk;
 mod write;
 
+pub use held::SystemLock;
 pub use lookup::{CaseFold, Want, find_ci, find_path_ci, resolve_ci};
 pub use memory::{MemFs, Op};
 pub use os::OsFs;

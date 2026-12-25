@@ -37,6 +37,8 @@ The older command `nvmod saves` still exists and follows the same rules. It take
   Their plans hold the list of the saves. When a save was written or removed between the plan and the yes, the command
   refuses with "the plan is out of date" and changes nothing; run it again. A backup id that does not exist is refused
   after the yes, and nothing is written.
+- Instances that keep their saves in the same Wine prefix share one save folder. While one of them backs up, restores or
+  transfers, the same commands of the others are refused (exit 2) and change nothing; run them again when it is done.
 - The save folder is the Profile's own `saves/` when its `LocalSaves` switch is on ([Profile switches](profile-launch.md)),
   otherwise the `Saves` folder of the Wine prefix. Without local saves and without a prefix, the command is refused (exit 2);
   give `--prefix <dir>`. Links are skipped.

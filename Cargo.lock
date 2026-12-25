@@ -1796,6 +1796,7 @@ dependencies = [
 name = "nvbase-files"
 version = "0.0.0"
 dependencies = [
+ "nvbase-process",
  "proptest",
  "tempfile",
  "workspace-hack",
