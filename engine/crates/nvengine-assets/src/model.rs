@@ -80,11 +80,39 @@ impl Model {
     }
 }
 
+impl Draft {
+    /// A magenta cube of a metre, which nobody mistakes for a model of a mod.
+    pub(crate) fn cube() -> Self {
+        let mut mesh = Mesh::from(Cuboid::from_length(SIDE));
+        let magenta = vec![[1.0, 0.0, 1.0, 1.0]; mesh.count_vertices()];
+        mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, magenta);
+        Self {
+            mesh,
+            colour: None,
+            look: Look::default(),
+        }
+    }
+}
+
 /// Where the meshes and the textures of a model go.
 #[derive(SystemParam)]
 pub struct ModelParts<'w> {
     meshes: ResMut<'w, Assets<Mesh>>,
     images: AssetLoader<'w, Image>,
+}
+
+impl ModelParts<'_> {
+    /// Makes an asset of every mesh, and asks for the textures.
+    pub(crate) fn make(&mut self, drafts: &mut Vec<Draft>) -> Vec<Part> {
+        let parts = drafts.drain(..).map(|draft| Part {
+            mesh: self.meshes.add(draft.mesh),
+            colour: draft
+                .colour
+                .map(|path| self.images.load(&path, TextureKind::Colour)),
+            look: draft.look,
+        });
+        parts.collect()
+    }
 }
 
 /// The side of the placeholder in metres.
@@ -94,28 +122,11 @@ impl EngineAsset for Model {
     type Kind = ();
     type Needs = ModelParts<'static>;
 
-    /// A magenta cube of a metre, which nobody mistakes for a model of a mod.
     fn placeholder((): ()) -> Self {
-        let mut mesh = Mesh::from(Cuboid::from_length(SIDE));
-        let magenta = vec![[1.0, 0.0, 1.0, 1.0]; mesh.count_vertices()];
-        mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, magenta);
-        Self::of(vec![Draft {
-            mesh,
-            colour: None,
-            look: Look::default(),
-        }])
+        Self::of(vec![Draft::cube()])
     }
 
-    /// Makes an asset of every mesh, and asks for the textures.
     fn complete(&mut self, needs: &mut SystemParamItem<'_, '_, Self::Needs>) {
-        let ModelParts { meshes, images } = needs;
-        let parts = self.drafts.drain(..).map(|draft| Part {
-            mesh: meshes.add(draft.mesh),
-            colour: draft
-                .colour
-                .map(|path| images.load(&path, TextureKind::Colour)),
-            look: draft.look,
-        });
-        self.parts = parts.collect();
+        self.parts = needs.make(&mut self.drafts);
     }
 }

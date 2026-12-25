@@ -95,6 +95,19 @@ impl Place {
     }
 }
 
+/// The place that a file gives as a matrix, with all of its nine numbers as they are.
+pub(crate) fn matrix(transform: &Transform) -> Affine3A {
+    let [x, y, z] = columns(transform).map(|column| (column * transform.scale).into());
+    Affine3A::from_cols(x, y, z, to_bevy(transform.translation).into())
+}
+
+/// Whether every number of a matrix is one that can be multiplied with a [`Place`] and drawn.
+pub(super) fn is_whole(matrix: &Affine3A) -> bool {
+    let numbers = matrix.to_cols_array();
+    // Something that is no number is not below another one.
+    numbers.iter().all(|number| number.abs() < FARTHEST)
+}
+
 /// Where the three axes of the engine point after the turn of a file.
 fn columns(transform: &Transform) -> [Vec3; 3] {
     Vec3::AXES.map(|axis| to_bevy(transform.direction(to_plugin(axis))))
@@ -128,6 +141,7 @@ mod tests {
                 let point = to_bevy(point);
                 assert!(near(place.point(point), expected), "{place:?}");
                 assert!(near(place.affine().transform_point3(point), expected));
+                assert!(near(matrix(&transform).transform_point3(point), expected));
             }
         }
         let place = Place::of(&Transform {

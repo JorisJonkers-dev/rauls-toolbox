@@ -9,18 +9,78 @@ use bevy::ecs::message::MessageReader;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::system::ResMut;
 
-use crate::source::{AssetError, AssetProblem};
+use crate::source::{AssetError, AssetProblem, SourceName};
 
 /// How many files get a line of their own in the run log. A mod that lost its folder would fill the
 /// log otherwise. After that the log says how many there are, once for every so many more.
 pub const LOG_LIMIT: usize = 100;
 
-/// The files that were asked for and could not be used, each once.
+/// The files that were asked for and could not be used, and those that are used and do not fit in every
+/// way. Each list has a file once.
 #[derive(Resource, Debug, Default)]
 pub struct AssetReport {
-    problems: BTreeMap<String, AssetProblem>,
+    problems: Files<AssetProblem>,
+    notes: Files<AssetNote>,
+}
+
+/// A file of the game that is used, although something in it does not fit.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AssetNote {
+    /// The path of the file, in the one spelling of `nvdata-vfs` when it is a path.
+    pub path: String,
+    /// Who provides it.
+    pub from: Option<SourceName>,
+    /// What does not fit.
+    pub text: String,
+}
+
+/// Files by their paths.
+#[derive(Debug)]
+struct Files<T> {
+    all: BTreeMap<String, T>,
     /// How many the run log knows of.
     logged: usize,
+}
+
+impl<T> Default for Files<T> {
+    fn default() -> Self {
+        Self {
+            all: BTreeMap::new(),
+            logged: 0,
+        }
+    }
+}
+
+impl<T> Files<T> {
+    /// Adds a file, unless it is known, and tells the run log: a line for the file, or how many there
+    /// are.
+    fn add(&mut self, path: String, file: T, line: fn(&T), count: fn(usize)) {
+        if self.all.contains_key(&path) {
+            return;
+        }
+        let files = self.all.len() + 1;
+        match say(files) {
+            Say::Line => {
+                line(&file);
+                self.logged = files;
+            }
+            Say::Count => {
+                count(files);
+                self.logged = files;
+            }
+            Say::Nothing => {}
+        }
+        self.all.insert(path, file);
+    }
+
+    /// Tells the run log how many there are, unless it knows.
+    fn count_the_rest(&mut self, count: fn(usize)) {
+        let files = self.all.len();
+        if files > self.logged {
+            count(files);
+            self.logged = files;
+        }
+    }
 }
 
 /// What the run log gets for one more file.
@@ -44,7 +104,13 @@ const fn say(files: usize) -> Say {
 impl AssetReport {
     /// Every file with what is wrong with it, by its path.
     pub fn problems(&self) -> impl Iterator<Item = &AssetProblem> {
-        self.problems.values()
+        self.problems.all.values()
+    }
+
+    /// The files that are used although something in them does not fit, by their paths: a model or an
+    /// animation with bones that its skeleton does not have. They are neither missing nor refused.
+    pub fn notes(&self) -> impl Iterator<Item = &AssetNote> {
+        self.notes.all.values()
     }
 
     /// The files that no mod has.
@@ -61,25 +127,35 @@ impl AssetReport {
 
     /// Adds a file, unless it is known, and tells the run log.
     pub(crate) fn add(&mut self, problem: AssetProblem) {
-        if self.problems.contains_key(&problem.path) {
-            return;
-        }
-        let files = self.problems.len() + 1;
-        match say(files) {
-            Say::Line => {
-                log(&problem);
-                self.logged = files;
-            }
-            Say::Count => self.count(files),
-            Say::Nothing => {}
-        }
-        self.problems.insert(problem.path.clone(), problem);
+        let path = problem.path.clone();
+        self.problems.add(path, problem, log, count);
     }
 
-    fn count(&mut self, files: usize) {
-        tracing::warn!(files, "more files of the game are missing or refused");
-        self.logged = files;
+    /// Adds a file that is used all the same, unless it is known, and tells the run log.
+    pub(crate) fn note(&mut self, note: AssetNote) {
+        let path = note.path.clone();
+        self.notes.add(path, note, log_note, count_notes);
     }
+}
+
+fn count(files: usize) {
+    tracing::warn!(files, "more files of the game are missing or refused");
+}
+
+fn count_notes(files: usize) {
+    tracing::warn!(files, "more files of the game do not fit in every way");
+}
+
+fn log_note(note: &AssetNote) {
+    let AssetNote { path, from, text } = note;
+    let from = from.as_ref();
+    tracing::warn!(
+        path,
+        "mod" = from.map(|from| from.mod_name.as_str()),
+        archive = from.and_then(|from| from.archive.as_deref()),
+        reason = %text,
+        "a file of the game is used and does not fit in every way"
+    );
 }
 
 fn log(problem: &AssetProblem) {
@@ -94,11 +170,11 @@ fn log(problem: &AssetProblem) {
     );
 }
 
-/// Says the last count when the engine ends, so that the log has the whole number.
+/// Says the last counts when the engine ends, so that the log has the whole numbers.
 pub(crate) fn count_the_rest(mut exits: MessageReader<AppExit>, mut report: ResMut<AssetReport>) {
-    let files = report.problems.len();
-    if exits.read().next().is_some() && files > report.logged {
-        report.count(files);
+    if exits.read().next().is_some() {
+        report.problems.count_the_rest(count);
+        report.notes.count_the_rest(count_notes);
     }
 }
 
@@ -208,6 +284,33 @@ mod tests {
         assert!(counts[0].contains("files=200;") && counts[1].contains("files=207;"));
         let report = app.world().resource::<AssetReport>();
         assert_eq!(report.missing().count(), LOG_LIMIT * 2 + 7);
+    }
+
+    #[test]
+    fn a_file_that_does_not_fit_is_a_note_with_a_line_and_no_problem() {
+        let note = |number| AssetNote {
+            path: format!("meshes/{number}.nif"),
+            from: None,
+            text: "made up".to_owned(),
+        };
+        let mut report = AssetReport::default();
+        let lines = logged(|| {
+            for number in 0..LOG_LIMIT * 2 {
+                report.note(note(number));
+                report.note(note(number));
+            }
+        });
+        assert_eq!(lines.len(), LOG_LIMIT + 1);
+        for part in [
+            "message=a file of the game is used and does not fit in every way;",
+            "path=\"meshes/0.nif\";",
+            "reason=made up;",
+        ] {
+            assert!(lines[0].contains(part), "{part} in {}", lines[0]);
+        }
+        assert!(lines[LOG_LIMIT].contains("files=200;"));
+        assert_eq!(report.notes().count(), LOG_LIMIT * 2);
+        assert_eq!(report.problems().count(), 0);
     }
 
     #[test]

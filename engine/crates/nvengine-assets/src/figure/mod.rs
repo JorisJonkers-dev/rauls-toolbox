@@ -7,13 +7,21 @@
 //! [`Skeleton::find`]. Everything here is plain data and pure functions: a [`Pose`] needs no entity
 //! for its bones, and nothing here draws.
 
+#[cfg(test)]
+pub(crate) mod made;
+mod matcher;
 mod names;
 mod place;
 mod skeleton;
+mod skinned;
 
-pub use names::Found;
+pub use matcher::{Filed, Matcher};
+pub use names::{Doubts, Found};
 pub use place::Place;
+pub(crate) use place::matrix;
 pub use skeleton::{Bone, Pose, Skeleton};
+pub use skinned::{Fit, PartFit, SkinnedModel};
+pub(crate) use skinned::{Node, SkinBone, weigh};
 
 /// The most bones of a skeleton, and the most nodes of a model with a skin. It is what one figure may
 /// cost: a pose of so many takes 32 KiB. `[hypothesis]` no skeleton of the game or of a mod comes near

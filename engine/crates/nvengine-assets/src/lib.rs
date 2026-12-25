@@ -30,11 +30,15 @@ use bevy::mesh::MeshPlugin;
 
 pub use convert::{
     ConvertCtx, Converter, DdsConverter, EngineAsset, NifConverter, SkeletonConverter,
+    SkinConverter,
 };
-pub use figure::{Bone, Found, MAX_BONES, Place, Pose, Skeleton};
+pub use figure::{
+    Bone, Doubts, Filed, Fit, Found, MAX_BONES, Matcher, PartFit, Place, Pose, Skeleton,
+    SkinnedModel,
+};
 pub use loader::{AssetLoader, ConverterPlugin, GameFiles, Loads};
 pub use model::{AlphaUse, Look, Model, ModelParts, Part};
-pub use report::{AssetReport, LOG_LIMIT};
+pub use report::{AssetNote, AssetReport, LOG_LIMIT};
 pub use source::{AssetError, AssetProblem, AssetSource, Layers, MAX_FILE, SourceName};
 pub use texture::TextureKind;
 
@@ -70,5 +74,6 @@ impl PluginGroup for AssetPlugins {
             .add(ConverterPlugin::<DdsConverter>::default())
             .add(ConverterPlugin::<NifConverter>::default())
             .add(ConverterPlugin::<SkeletonConverter>::default())
+            .add(ConverterPlugin::<SkinConverter>::default())
     }
 }

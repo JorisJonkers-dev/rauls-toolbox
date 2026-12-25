@@ -7,6 +7,7 @@
 mod dds;
 mod nif;
 mod skeleton;
+mod skin;
 
 use std::fmt::Debug;
 use std::hash::Hash;
@@ -17,6 +18,7 @@ use bevy::ecs::system::{SystemParam, SystemParamItem};
 pub use dds::DdsConverter;
 pub use nif::NifConverter;
 pub use skeleton::SkeletonConverter;
+pub use skin::SkinConverter;
 
 /// An engine asset that is made from files of the game.
 pub trait EngineAsset: Asset {
