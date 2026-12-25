@@ -31,8 +31,9 @@ pub trait SaveCommand: Sized {
     /// Returns the first error of `out`.
     fn write(&self, keys: &SessionKeys<'_>, out: &mut SectionWriter) -> Result<(), SaveError>;
 
-    /// Reads what [`SaveCommand::write`] wrote. `version` is that of the section `core`, which rises when the bytes of
-    /// a command change.
+    /// Reads what [`SaveCommand::write`] wrote. `version` is that of the section `core`, and always the present one: a
+    /// section of an older program is brought up before its commands are read. So whoever changes the bytes of a command
+    /// adds a step to `core`, which turns the old bytes into the new ones and calls neither of these two functions.
     ///
     /// # Errors
     ///
@@ -180,11 +181,7 @@ impl<C: SaveCommand> SaveSection for CoreSection<C> {
         })
     }
 
-    fn read(
-        version: u32,
-        input: &mut SectionReader<'_>,
-        keys: &SessionKeys<'_>,
-    ) -> Result<Self, SaveError> {
+    fn read(input: &mut SectionReader<'_>, keys: &SessionKeys<'_>) -> Result<Self, SaveError> {
         let tick = Tick(counted(input, "tick")?);
         let per_second = NonZeroU32::new(input.u32()?)
             .ok_or_else(|| input.wrong("a second cannot have 0 ticks"))?;
@@ -207,7 +204,7 @@ impl<C: SaveCommand> SaveSection for CoreSection<C> {
                 tick: Tick(input.u64()?),
                 source: read_source(input)?,
                 seq: input.u64()?,
-                command: C::read(version, input, keys)?,
+                command: C::read(Self::VERSION, input, keys)?,
             };
             // A command is taken before it waits, and it waits for a tick that was not made.
             let taken = highest
@@ -544,7 +541,6 @@ mod tests {
         }
 
         fn read(
-            _: u32,
             input: &mut SectionReader<'_>,
             keys: &SessionKeys<'_>,
         ) -> Result<FormId, SaveError> {

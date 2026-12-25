@@ -114,11 +114,7 @@ impl SaveSection for WorldSection {
         })
     }
 
-    fn read(
-        _version: u32,
-        input: &mut SectionReader<'_>,
-        _keys: &SessionKeys<'_>,
-    ) -> Result<Self, SaveError> {
+    fn read(input: &mut SectionReader<'_>, _keys: &SessionKeys<'_>) -> Result<Self, SaveError> {
         let mut section = Self::default();
         input.list(|input| {
             let reference = input.form()?;

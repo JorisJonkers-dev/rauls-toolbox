@@ -9,6 +9,7 @@ use nvbase_schema::{Contract, ReadPolicy};
 use nvdata_resolve::{FormKey, LocalId, PluginKey};
 
 use crate::bytes::{length, quoted};
+use crate::upgrade::brought_up;
 use crate::{
     Damage, LeftOut, Part, SaveError, SaveSection, Section, SectionId, SectionReader,
     SectionWriter, SessionKeys,
@@ -109,7 +110,8 @@ impl SaveFile {
         Ok(noted)
     }
 
-    /// Reads the section of `S`, or gives `None` when the save has none.
+    /// Reads the section of `S`, or gives `None` when the save has none. An older version goes through
+    /// [`SaveSection::UPGRADES`] first. That is done on a copy: the section in this save stays as it is.
     ///
     /// # Errors
     ///
@@ -133,18 +135,19 @@ impl SaveFile {
         keys: &SessionKeys<'_>,
         named: &mut BTreeSet<LocalId>,
     ) -> Result<Option<S::State>, SaveError> {
+        const {
+            assert!(
+                S::VERSION as usize == S::UPGRADES.len() + 1,
+                "a section has one step for every version after the first"
+            );
+        }
         let Some(section) = self.section(&S::ID) else {
             return Ok(None);
         };
-        let part = || Part::Section(S::ID);
-        ReadPolicy::AllSince(1)
-            .steps_behind(section.version(), S::VERSION)
-            .map_err(|refused| SaveError::Version {
-                part: part(),
-                refused,
-            })?;
-        let mut input = SectionReader::new(part(), section.body());
-        let state = S::read(section.version(), &mut input, keys)?;
+        let part = Part::Section(S::ID);
+        let body = brought_up(&part, section.version(), section.body(), S::UPGRADES, *keys)?;
+        let mut input = SectionReader::new(part, &body);
+        let state = S::read(&mut input, keys)?;
         input.finish()?;
         named.append(&mut input.made_in_play);
         Ok(Some(state))

@@ -222,7 +222,7 @@ fn a_section_that_is_not_there_is_none() {
 
 #[test]
 fn a_section_of_a_newer_program_is_refused_with_both_versions() {
-    for (version, accepted) in [(0, false), (3, true), (4, false)] {
+    for (version, accepted) in [(0, false), (Journey::VERSION, true), (4, false)] {
         let mut save = sample();
         let body = save.section(&Journey::ID).unwrap().body().to_vec();
         save.insert(Section::new(Journey::ID, version, body));
@@ -248,9 +248,27 @@ fn a_section_of_an_older_program_is_read_by_its_version() {
     save.put::<Journey>(&stops, &keys).unwrap();
     // Without the count of the items, which the older version did not have.
     let body = save.section(&Journey::ID).unwrap().body();
-    let body = body[..body.len() - 4].to_vec();
-    save.insert(Section::new(Journey::ID, 2, body));
+    let mut body = body[..body.len() - 4].to_vec();
+    let second = Section::new(Journey::ID, 2, body.clone());
+    save.insert(second.clone());
+    assert_eq!(save.get::<Journey>(&keys), Ok(Some(stops.clone())));
+    // Reading changes nothing in the save.
+    assert_eq!(save.section(&Journey::ID), Some(&second));
+
+    // The first version has no balance either, which stands before the two bytes of the drawing and their length.
+    body.drain(body.len() - 6 - 8..body.len() - 6);
+    save.insert(Section::new(Journey::ID, 1, body.clone()));
+    stops[0].balance = 0;
     assert_eq!(save.get::<Journey>(&keys), Ok(Some(stops)));
+
+    // A step has to read every byte, and what it cannot read is told like any other damage.
+    body.push(0);
+    save.insert(Section::new(Journey::ID, 1, body.clone()));
+    let error = damaged(section("journey"), Damage::TooMuch(1));
+    assert_eq!(save.get::<Journey>(&keys), Err(error));
+    save.insert(Section::new(Journey::ID, 1, body[..9].to_vec()));
+    let error = damaged(section("journey"), Damage::Short);
+    assert_eq!(save.get::<Journey>(&keys), Err(error));
 }
 
 #[test]
@@ -375,9 +393,12 @@ proptest! {
     }
 
     #[test]
-    fn no_body_makes_a_section_panic(body in vec(prop_oneof![0_u8..4, any::<u8>()], 0..200)) {
+    fn no_body_makes_a_section_panic(
+        version in 1..=Journey::VERSION,
+        body in vec(prop_oneof![0_u8..4, any::<u8>()], 0..200),
+    ) {
         let mut save = sample();
-        save.insert(Section::new(Journey::ID, Journey::VERSION, body));
+        save.insert(Section::new(Journey::ID, version, body));
         let _ = save.get::<Journey>(&SessionKeys::new(&order()));
     }
 }

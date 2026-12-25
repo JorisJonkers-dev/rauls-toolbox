@@ -86,7 +86,6 @@ impl SaveSection for Damaged {
     }
 
     fn read(
-        _version: u32,
         input: &mut SectionReader<'_>,
         _keys: &SessionKeys<'_>,
     ) -> Result<Vec<LeftOut>, SaveError> {

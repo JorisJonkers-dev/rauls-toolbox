@@ -8,6 +8,7 @@ Role: `domain`. No file, no clock, no process: the file itself is behind the sea
 | --- | --- |
 | `SaveFile` | The header and the sections. `to_bytes` and `read` are the whole file; `put` and `get` are the section of one part. `get_noting` also tells which forms made in play the section names, and `put_noting` which forms of plugins |
 | `SaveSection` | The trait of a part: its name, its version, whether it can start empty, and how its state is written and read |
+| `Upgrade` | One step from a version of a section to the next: a function that reads the old bytes and writes the new ones |
 | `LeftOut` | A damaged section that a load went on without, with its bytes as they were found. `SaveFile::left_out` lists them |
 | `SectionWriter`, `SectionReader` | The values of a section |
 | `StableKey`, `SessionKeys` | The name of a form in a save, and the way between it and the `FormId` of this session |
@@ -19,7 +20,8 @@ Role: `domain`. No file, no clock, no process: the file itself is behind the sea
 - **A section stands alone.** The names of the plugins of its forms are in the section and not in the header. So a section that no part of this program knows keeps its meaning when it is carried into a save with other plugins (`take_unknown`, then `insert`).
 - **Reading changes nothing.** `SaveSection::read` gives a new state. The caller replaces the old one when every section has been read.
 - **The same state gives the same bytes.** Sections are in the order of their names. A list needs an order of its own.
-- **Every version since 1.0 is read.** `read` gets the version of the section. A change of the layout is a new version of that section, and a change of the file around it is a new version of the file. `saves/version-1.hex` is a save of version 1, and a test reads it.
+- **Every version since 1.0 is read.** A change of the layout is a new version of that section, and a change of the file around it is a new version of the file. `saves/version-1.hex` is a save of version 1, and a test reads it.
+- **An older version is brought up one step at a time.** A change of a layout raises `VERSION` and adds one function to the end of `UPGRADES`; the crate does not build when the two do not fit. The steps run one after another, each on the bytes that the one before it made, and `read` gets the present version only. The section in the save stays as it is, so a step that fails has changed nothing. An older step is never changed again.
 - **A damaged section is refused by name, and its bytes are never thrown away.** `SaveFile::read_without` reads the file without the sections that the caller names, when they are damaged. Their bytes go to the section `damaged` and are in every later save until somebody takes that section out. Whether a game can go on without a section is said by its part (`CAN_START_EMPTY`) and enforced by `nvsim-game`, because this crate does not know the parts.
 - **The bytes can come from anyone.** A length is compared with the bytes that are left before memory is used for it, a file has at most 1 GiB, and there is a [fuzz workspace](fuzz/README.md).
 

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! Two made-up parts of a simulation for the tests of this crate. Each counts the ticks for one form of a plugin and
-//! keeps that in a section of its own. A game can go on without the hints, and not without the tasks.
+//! keeps that in a section of its own. A game can go on without the hints, and not without the tasks. The section is in
+//! its third version.
 
 use std::collections::BTreeMap;
 
@@ -11,6 +12,7 @@ use nvsim_core::{
 };
 use nvsim_save::{
     SaveError, SaveSection, SectionId, SectionReader, SectionWriter, SessionKeys, StableKey,
+    Upgrade,
 };
 use nvsim_testkit::{Plugins, id};
 
@@ -52,10 +54,60 @@ impl<const EMPTY: bool> DomainSection for Counts<EMPTY> {
     }
 }
 
+/// From version 1 to version 2: a count had one byte.
+fn longer_counts(
+    input: &mut SectionReader<'_>,
+    _: SessionKeys<'_>,
+    out: &mut SectionWriter,
+) -> Result<(), SaveError> {
+    input.list_into(out, |input, out| {
+        out.form(&input.form()?)?;
+        out.u32(input.u8()?.into());
+        Ok(())
+    })
+}
+
+/// From version 2 to version 3: the count comes before its form. Nothing is counted zero times.
+fn counts_first(
+    input: &mut SectionReader<'_>,
+    _: SessionKeys<'_>,
+    out: &mut SectionWriter,
+) -> Result<(), SaveError> {
+    input.list_into(out, |input, out| {
+        let (form, count) = (input.form()?, input.u32()?);
+        if count == 0 {
+            return Err(input.wrong(format!("{form} is counted zero times")));
+        }
+        out.u32(count);
+        out.form(&form)
+    })
+}
+
+/// A count of each form, each of another plugin, in the bytes of version 1 or 2.
+pub fn older(version: u32, counts: &[(&str, u32, u8)]) -> Vec<u8> {
+    let mut bytes = number(counts.len());
+    for (at, (plugin, local, count)) in counts.iter().enumerate() {
+        bytes.extend(number(at + 1));
+        bytes.extend(number(plugin.len()));
+        bytes.extend(plugin.bytes());
+        bytes.extend(local.to_le_bytes());
+        bytes.extend([*count]);
+        if version == 2 {
+            bytes.extend([0; 3]);
+        }
+    }
+    bytes
+}
+
+fn number(value: usize) -> Vec<u8> {
+    u32::try_from(value).unwrap().to_le_bytes().to_vec()
+}
+
 impl<const EMPTY: bool> SaveSection for Counts<EMPTY> {
     type State = Self;
     const ID: SectionId = SectionId::new(if EMPTY { "hints" } else { "tasks" });
-    const VERSION: u32 = 1;
+    const VERSION: u32 = 3;
+    const UPGRADES: &'static [Upgrade] = &[longer_counts, counts_first];
     const CAN_START_EMPTY: bool = EMPTY;
 
     fn write(state: &Self, _: &SessionKeys<'_>, out: &mut SectionWriter) -> Result<(), SaveError> {
@@ -65,7 +117,7 @@ impl<const EMPTY: bool> SaveSection for Counts<EMPTY> {
         })
     }
 
-    fn read(_: u32, input: &mut SectionReader<'_>, _: &SessionKeys<'_>) -> Result<Self, SaveError> {
+    fn read(input: &mut SectionReader<'_>, _: &SessionKeys<'_>) -> Result<Self, SaveError> {
         let counts = input.list(|input| {
             let count = input.u32()?;
             Ok((input.form()?, count))

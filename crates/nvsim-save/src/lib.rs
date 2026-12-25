@@ -25,6 +25,7 @@ mod file;
 mod key;
 mod section;
 mod store;
+mod upgrade;
 
 #[cfg(test)]
 mod fixtures;
@@ -36,3 +37,4 @@ pub use file::{SaveFile, SaveHeader};
 pub use key::{SessionKeys, StableKey};
 pub use section::{SaveSection, Section, SectionId};
 pub use store::{NotASaveName, SaveName, SaveStore, Step, StoreError, load, load_without, save};
+pub use upgrade::Upgrade;

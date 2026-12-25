@@ -148,6 +148,8 @@ impl Simulation {
 #[cfg(test)]
 mod damage_tests;
 #[cfg(test)]
+mod upgrade_tests;
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::testing::{made, moved, one_object, setup, simulation, two_places};

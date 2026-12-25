@@ -254,6 +254,21 @@ impl<'a> SectionReader<'a> {
         Ok(items)
     }
 
+    /// Reads a list and writes one with as many items, for an [`Upgrade`](crate::Upgrade): `each` reads an old item and
+    /// writes a new one.
+    ///
+    /// # Errors
+    ///
+    /// Like [`SectionReader::list`] and [`SectionWriter::list`].
+    pub fn list_into(
+        &mut self,
+        out: &mut SectionWriter,
+        mut each: impl FnMut(&mut Self, &mut SectionWriter) -> Result<(), SaveError>,
+    ) -> Result<(), SaveError> {
+        let count = self.length()?;
+        out.list(0..count, |out, _| each(self, out))
+    }
+
     /// Reads a form. [`SessionKeys::from_stable`](crate::SessionKeys::from_stable) gives its id in this session.
     ///
     /// # Errors

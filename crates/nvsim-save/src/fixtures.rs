@@ -13,7 +13,7 @@ use proptest::prelude::*;
 
 use crate::{
     SaveError, SaveFile, SaveHeader, SaveSection, SaveStore, Section, SectionId, SectionReader,
-    SectionWriter, SessionKeys,
+    SectionWriter, SessionKeys, Upgrade,
 };
 
 /// The plugins of the made-up game.
@@ -41,13 +41,58 @@ pub struct Stop {
     pub items: Vec<FormId>,
 }
 
-/// The made-up section. The items of a stop came with version 3.
+/// The made-up section. The balance of a stop came with version 2, and its items with version 3.
 pub struct Journey;
+
+/// Passes on what a stop has in every version before its balance.
+fn first_half(input: &mut SectionReader<'_>, out: &mut SectionWriter) -> Result<(), SaveError> {
+    out.form(&input.form()?)?;
+    for _ in 0..3 {
+        out.f32(input.f32()?);
+    }
+    out.f64(input.f64()?);
+    out.text(input.text()?)?;
+    out.bool(input.bool()?);
+    out.u8(input.u8()?);
+    out.u16(input.u16()?);
+    out.u32(input.u32()?);
+    out.u64(input.u64()?);
+    out.i32(input.i32()?);
+    Ok(())
+}
+
+/// From version 1 to version 2: nobody owed anything.
+fn add_balance(
+    input: &mut SectionReader<'_>,
+    _: SessionKeys<'_>,
+    out: &mut SectionWriter,
+) -> Result<(), SaveError> {
+    input.list_into(out, |input, out| {
+        first_half(input, out)?;
+        out.i64(0);
+        out.bytes(input.bytes()?)
+    })
+}
+
+/// From version 2 to version 3: a stop has no items yet.
+fn add_items(
+    input: &mut SectionReader<'_>,
+    _: SessionKeys<'_>,
+    out: &mut SectionWriter,
+) -> Result<(), SaveError> {
+    input.list_into(out, |input, out| {
+        first_half(input, out)?;
+        out.i64(input.i64()?);
+        out.bytes(input.bytes()?)?;
+        out.list([(); 0], |_, ()| Ok(()))
+    })
+}
 
 impl SaveSection for Journey {
     type State = Vec<Stop>;
     const ID: SectionId = SectionId::new("journey");
     const VERSION: u32 = 3;
+    const UPGRADES: &'static [Upgrade] = &[add_balance, add_items];
     const CAN_START_EMPTY: bool = true;
 
     fn write(
@@ -74,11 +119,7 @@ impl SaveSection for Journey {
         })
     }
 
-    fn read(
-        version: u32,
-        input: &mut SectionReader<'_>,
-        keys: &SessionKeys<'_>,
-    ) -> Result<Vec<Stop>, SaveError> {
+    fn read(input: &mut SectionReader<'_>, keys: &SessionKeys<'_>) -> Result<Vec<Stop>, SaveError> {
         let form = |input: &mut SectionReader<'_>| {
             let key = input.form()?;
             keys.from_stable(&key)
@@ -98,11 +139,7 @@ impl SaveSection for Journey {
                 luck: input.i32()?,
                 balance: input.i64()?,
                 drawing: input.bytes()?.to_vec(),
-                items: if version < 3 {
-                    Vec::new()
-                } else {
-                    input.list(form)?
-                },
+                items: input.list(form)?,
             })
         })
     }

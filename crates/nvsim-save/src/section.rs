@@ -5,7 +5,7 @@
 use std::borrow::Cow;
 use std::fmt;
 
-use crate::{SaveError, SectionReader, SectionWriter, SessionKeys};
+use crate::{SaveError, SectionReader, SectionWriter, SessionKeys, Upgrade};
 
 /// The name of a section, which says who owns it: up to 64 lower case letters, digits and `-`, a letter first.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -134,7 +134,6 @@ impl Section {
 ///     }
 ///
 ///     fn read(
-///         _version: u32,
 ///         input: &mut SectionReader<'_>,
 ///         keys: &SessionKeys<'_>,
 ///     ) -> Result<Vec<FormId>, SaveError> {
@@ -155,8 +154,13 @@ pub trait SaveSection {
     /// The name of the section. It never changes.
     const ID: SectionId;
 
-    /// The version that `write` writes, 1 at first. A change of the layout is a new version.
+    /// The version that `write` writes, 1 at first. A change of the layout is a new version, with one step more in
+    /// [`SaveSection::UPGRADES`]. The code does not build when the two do not fit.
     const VERSION: u32;
+
+    /// The steps from version 1 to [`SaveSection::VERSION`]: the first makes version 2 from version 1. An older section
+    /// goes through those that it needs, one after another, before `read` gets it.
+    const UPGRADES: &'static [Upgrade] = &[];
 
     /// Whether a game can go on when this section is damaged and nothing is known of it but what the plugins say. The
     /// player is asked, and the damaged bytes are kept. Say no when a game without this state is broken, and not only
@@ -174,14 +178,12 @@ pub trait SaveSection {
         out: &mut SectionWriter,
     ) -> Result<(), SaveError>;
 
-    /// Reads the state from a section of the given version, which is from 1 to [`SaveSection::VERSION`]. It has to read
-    /// every byte.
+    /// Reads the state from a section of [`SaveSection::VERSION`]. It has to read every byte.
     ///
     /// # Errors
     ///
     /// Returns the first error of `input`, and [`SectionReader::wrong`] for a value that cannot be.
     fn read(
-        version: u32,
         input: &mut SectionReader<'_>,
         keys: &SessionKeys<'_>,
     ) -> Result<Self::State, SaveError>;

@@ -214,9 +214,10 @@ classDiagram
     <<trait, one per domain>>
     +ID: SectionId
     +VERSION: u32
+    +UPGRADES: one step per version after the first
     +CAN_START_EMPTY: bool
     +write(view: &SaveView, w: &mut SectionWriter)
-    +read(version: u32, r: &mut SectionReader, keys: &SessionKeys) Result~State, SaveError~
+    +read(r: &mut SectionReader, keys: &SessionKeys) Result~State, SaveError~
   }
   class SaveView {
     <<unchanging copy of one tick>>
@@ -256,9 +257,11 @@ classDiagram
 - The bytes of a section are little-endian values, with a length before every list and every text.
   `SectionWriter` writes them, and no new dependency is needed for it (S8). The hash of the state
   is fed in the same way.
-- Every domain crate owns one section and its version (D35). `read` accepts every version since
-  1.0: each step from one version to the next is a function of its own, and they run one after
-  another on a copy. The stores change only when the whole chain has succeeded. The data of mods
+- Every domain crate owns one section and its version (D35). Every version since 1.0 is accepted:
+  each step from one version to the next is a function of its own (`Upgrade`), from the bytes of the
+  one to the bytes of the other, and they run one after another on a copy. `read` knows the present
+  version only. The stores change only when the whole chain has succeeded, and a chain that fails is
+  damage like any other, with the bytes of the old version kept. The data of mods
   migrates after that, on its own ([code-mods.md](code-mods.md#data-that-lasts-d10-d28-d30)).
 - The writer takes a `StableKey` for a form and has no way to write a `FormId`, so a section cannot
   store an id that means something else after the load order changed.
