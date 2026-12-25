@@ -90,6 +90,27 @@ pub enum Line {
     Raw(Ins),
 }
 
+/// An object that has this script. It can be placed.
+#[must_use]
+pub fn scripted(form_id: u32, script: u32) -> RecordSpec {
+    RecordSpec::new(b"ACTI", form_id).sub(b"SCRI", &script.to_le_bytes())
+}
+
+/// A global with this number. The kind is the letter of the record: `f` for a float, `s` and `l` for whole numbers.
+#[must_use]
+pub fn a_global(form_id: u32, kind: u8, number: f32) -> RecordSpec {
+    RecordSpec::new(b"GLOB", form_id)
+        .sub(b"FNAM", &[kind])
+        .sub(b"FLTV", &number.to_le_bytes())
+}
+
+/// The same global, marked as constant.
+#[must_use]
+pub fn constant(mut global: RecordSpec) -> RecordSpec {
+    global.flags |= 1 << 6;
+    global
+}
+
 /// A number, as text.
 #[must_use]
 pub const fn num(text: &'static str) -> Part {

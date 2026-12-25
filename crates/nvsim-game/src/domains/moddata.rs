@@ -21,5 +21,7 @@ pub fn register(parts: &mut Parts) {
         load: |file, stores, keys, met| {
             nvsim_moddata::load(file, stores, keys, &mut met.named, &mut met.asleep)
         },
+        comes_last: false,
+        on_load: None,
     });
 }

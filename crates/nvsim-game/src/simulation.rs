@@ -98,6 +98,7 @@ impl Simulation {
                 return Err(StartError::Section(section.id.clone()));
             }
         }
+        parts.sections.sort_by_key(|section| section.comes_last);
         parts.systems.extend(systems);
         let schedule = Schedule::new(parts.systems)?;
         let (table, problems) = FormTable::build(&parts.kinds, &order, records, schema, open)?;

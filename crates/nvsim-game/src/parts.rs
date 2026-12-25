@@ -54,6 +54,11 @@ pub struct Kept {
     pub save: fn(&mut SaveFile, &Stores, &SessionKeys<'_>) -> Result<(), SaveError>,
     /// Puts the state of a save into stores that were just filled. In the save stays what has no place now.
     pub load: fn(&mut SaveFile, &mut Stores, &SessionKeys<'_>, &mut Met) -> Result<(), SaveError>,
+    /// Whether it asks for the forms of another domain when it loads. Such a section comes after all others.
+    pub comes_last: bool,
+    /// What a load of the player changes besides. A machine that joins a session does not do it, because it goes on
+    /// where the others are.
+    pub on_load: Option<fn(&mut Stores)>,
 }
 
 impl Kept {
@@ -75,6 +80,8 @@ impl Kept {
                 // The game was saved without this domain, so it starts from the plugins.
                 None => Ok(()),
             },
+            comes_last: false,
+            on_load: None,
         }
     }
 }

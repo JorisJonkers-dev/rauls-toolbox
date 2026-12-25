@@ -2611,6 +2611,7 @@ dependencies = [
  "nvsim-core",
  "nvsim-moddata",
  "nvsim-save",
+ "nvsim-script",
  "nvsim-testkit",
  "nvsim-world",
  "proptest",
@@ -2677,9 +2678,13 @@ name = "nvsim-script"
 version = "0.0.0"
 dependencies = [
  "nvbase-discover",
+ "nvdata-esm",
+ "nvdata-records",
  "nvdata-resolve",
  "nvdata-script",
+ "nvdata-testkit",
  "nvsim-core",
+ "nvsim-save",
  "nvsim-testkit",
  "workspace-hack",
 ]

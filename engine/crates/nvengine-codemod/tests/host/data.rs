@@ -171,7 +171,7 @@ impl Game {
         let waiting = next.commands().iter();
         let waiting = waiting.filter_map(|waiting| match &waiting.command {
             Command::Moddata(command) => Some((&waiting.source, command)),
-            Command::World(_) => None,
+            Command::Script(_) | Command::World(_) => None,
         });
         let stores = sim.world().stores();
         let kept = kept(stores).after(waiting, stores.forms());
