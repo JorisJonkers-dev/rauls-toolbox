@@ -2563,6 +2563,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvsim-actors"
+version = "0.0.0"
+dependencies = [
+ "nvbase-discover",
+ "nvdata-resolve",
+ "nvsim-core",
+ "nvsim-world",
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvsim-almanac"
 version = "0.0.0"
 dependencies = [
