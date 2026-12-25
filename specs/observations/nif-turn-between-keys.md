@@ -46,7 +46,7 @@ The original with the script extender, the capture plugin of this project and JI
 
 ## Expected
 
-Kinds 1 and 2 are at 30 degrees after a quarter of a second, at 60 after half a second, at 90 after three quarters and at 135 after 2 seconds, and the fourth node does the same as the first. A turn whose speed is not even, because its four numbers go straight and are made one long afterwards, would be at 27.8 and at 92.2 degrees after one and three quarters. Kind 3 is at 31.3, 69.8, 101.9 and 141.1 degrees. All within one degree.
+Kinds 1 and 2 are at 30 degrees after a quarter of a second, at 60 after half a second, at 90 after three quarters and at 135 after 2 seconds, and the fourth node does the same as the first. A turn whose speed is not even, because its four numbers go straight and are made one long afterwards, would be at 27.8 degrees after a quarter of a second and at 92.2 after three quarters of a second. Kind 3 is at 31.3, 69.8, 101.9 and 141.1 degrees. All within one degree.
 
 ## Proved wrong by
 
