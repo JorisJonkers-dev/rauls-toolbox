@@ -2,13 +2,17 @@
 
 //! The settings of the game and of Raul: `raul settings` and `raul config`.
 
+mod config;
+
 use raul_job::SpecError;
 
 use crate::env::Env;
 use crate::family::Family;
 
-/// The jobs and the groups of this family. No command has moved here yet.
-#[allow(clippy::unnecessary_wraps, reason = "every family has this shape")]
-pub(crate) fn family(_env: &Env) -> Result<Family, SpecError> {
-    Ok(Family::new().group(&["settings"], "Show and change the settings of the game."))
+/// The jobs and the groups of this family.
+pub(crate) fn family(env: &Env) -> Result<Family, SpecError> {
+    let family = Family::new()
+        .group(&["config"], "Show and change the settings of Raul itself.")
+        .group(&["settings"], "Show and change the settings of the game.");
+    config::jobs(env, family)
 }

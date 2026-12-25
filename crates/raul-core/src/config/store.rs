@@ -331,7 +331,7 @@ impl Config {
 
 /// Check `value` for `key` and return it as an absolute path (a relative one is taken against the working folder).
 ///
-/// - `game.newvegas` and `game.fallout3`: a folder that `raul detect --folder` accepts as that game.
+/// - `game.newvegas` and `game.fallout3`: a folder that [`inspect`] finds that game in.
 /// - `ttw.package`: the TTW package by content: a `.mpi` file, or an archive that holds exactly one.
 /// - `storage.root`: not an existing file (the folder is created when something is stored in it).
 ///
@@ -357,7 +357,7 @@ pub fn check(key: Key, value: &Path) -> Result<PathBuf, String> {
                     path.display()
                 )),
                 None => Err(format!(
-                    "{} is not a {title} folder: `raul detect --folder` finds no game there",
+                    "{} is not a {title} folder: there is no game in it",
                     path.display()
                 )),
             }

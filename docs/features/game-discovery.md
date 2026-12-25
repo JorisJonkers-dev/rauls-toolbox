@@ -1,31 +1,41 @@
 # Finding the game and the Toolbox settings
 
-Summary: find the game copies on this machine, check the free space, and keep the folders Raul needs (`raul-legacy detect`, `raul-legacy space`, `raul-legacy config`, `raul game find`).
+Summary: find the game copies on this machine, check the free space, and keep the folders Raul needs (`raul game find`, `raul config`, `raul-legacy detect`, `raul-legacy space`).
 
 Raul finds the player's own copies of Fallout: New Vegas and Fallout 3 (a copy of the original game) and keeps a small
 set of folders in one configuration file. Nothing here writes into a game copy.
 
 ## State
 
-Except `raul game find`, the commands on this page are in `raul-legacy`, the old Toolbox command line, until it and `raul` merge.
-
-Built in the old Toolbox command line (`raul-legacy`): `detect`, `space` and `config`. The new `raul` program has
-only `raul game find`, which looks at the folders it is given with `--path` or, without it, at the game folders of the settings and
+Built. `raul game find` and `raul config` are in the new `raul` program; `detect`, `space` and an older `config` are in
+`raul-legacy`, the old Toolbox command line, until the two merge. Both read and write the same settings file.
+`raul game find` looks at the folders it is given with `--path` or, without it, at the game folders of the settings and
 the usual places (Steam libraries, GOG, Heroic, Epic manifests), and needs the game's executable. `raul game get` and `raul game verify` are not built. See [raul-commands.md](raul-commands.md).
 
 ## How to use it
 
 ```sh
+raul game find                           # the settings and the usual places
+raul game find --path /path/to/nv-copy   # only this folder: one line per install: folder, game, version
+raul config list                         # the settings of Raul, and the Instances
+raul config set game.newvegas /path/to/nv-copy
+raul config set instance modded          # the Instance that commands work on
+raul config get instance                 # the value and nothing else, for a script
+raul config unset game.fallout3
 raul-legacy detect                      # every copy found on this machine; --json for a list, --folder <dir> to check one
 raul-legacy space --folder ~/raul-data  # free bytes on the storage the folder is, or would be made, on
-raul-legacy config set game.newvegas /path/to/nv-copy
-raul-legacy config list                 # get <key>, unset <key>, and --json on every form
-raul game find                           # the new program: the settings and the usual places
-raul game find --path /path/to/nv-copy   # only this folder: one line per install: folder, game, version
+raul-legacy config list                 # set <key> <value>, get <key>, unset <key>, and --json on every form
 ```
 
-The keys are `game.newvegas`, `game.fallout3`, `ttw.package`, `storage.root` and `instance`. The last is
-`<storage.root>/instance` and cannot be set.
+The keys of `raul config` are `game.newvegas` and `game.fallout3`, the folders of your copies of the games, and
+`instance`, the name of the current Instance.
+
+| `raul-legacy config` | `raul config` |
+| --- | --- |
+| `game.newvegas`, `game.fallout3` | the same |
+| `ttw.package` | name the package: `raul ttw install <package>` ([ttw-install.md](ttw-install.md)) |
+| `storage.root` | no key: its Instance is listed by the name `default`, and `raul instance init` makes more |
+| `instance`, a folder that cannot be set | the name of the current Instance, which can be set |
 
 ## What happens
 
@@ -34,7 +44,14 @@ The keys are `game.newvegas`, `game.fallout3`, `ttw.package`, `storage.root` and
 - A copy is a folder that holds the game executable. The report gives the game, the file version from the executable,
   the storefront (`Steam`, `GOG`, `Epic` or `unknown`, from marker files), whether the version is the supported one and
   the DLC masters that are missing. Exit 0 when a copy is found, 1 when none is.
-- `config set` checks the value first and writes the file through a temporary file and a rename, so a failed write keeps
+- `raul config list` prints the settings file, every key with its value, and the Instances with their folders; a star marks
+  the current one. `raul config get` prints one value, and nothing when it is not set.
+- `raul config set` and `unset` show the old and the new value and ask first. A game key must point at a folder with that
+  game, and `instance` at an Instance of the list. Only the line of the key changes in the file: comments, the order and
+  keys that this version does not know stay. A file that is written in a way that a change of one line does not fit is
+  left alone (exit 2), and the message says which line to write. A change that another program made in the meantime is
+  never written over.
+- `raul-legacy config set` checks the value first and writes the file through a temporary file and a rename, so a failed write keeps
   the old file. A game key must point at a folder `detect` accepts for that game; `ttw.package` must be an installer
   package (or the archive that holds it); `storage.root` must not be a file. A refused value exits 2 and changes nothing.
   `RAUL_CONFIG_DIR` names another configuration folder.
