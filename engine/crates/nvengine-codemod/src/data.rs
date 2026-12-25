@@ -8,12 +8,12 @@
 
 use nvdata_resolve::FormId;
 use nvdata_script::{Function, parse_group};
-use nvsim_core::ModId;
 use nvsim_moddata::commands::{remove, set};
 use nvsim_moddata::{DataProblem, DataValue, Kind, ModData, ModDataCommand};
 use nvsim_script::{CallError, Value};
 
 use crate::border::empty;
+use crate::call::Caller;
 
 /// The rows for the data of a mod.
 ///
@@ -26,15 +26,21 @@ pub fn data_rows() -> Vec<Function> {
     group.expect("the rows for the data of a mod").functions
 }
 
+/// What a mod gets to know that asks for its data and does not have it.
+pub(crate) const NO_DATA: &str = "the mod has no data now";
+
 /// What a row that reads gives the mod `caller`, or `None` when the row is not one for its data.
+///
+/// A mod sees only data with its own schema. Until the first tick applied the command that opens it,
+/// the game can still have that of an older version.
 ///
 /// # Errors
 ///
-/// Returns what the mod gets to know when it declared no such value.
+/// Returns what the mod gets to know when it declared no such value, or does not have its data.
 #[must_use]
 pub fn read_data(
     kept: &ModData,
-    caller: &ModId,
+    caller: Caller<'_>,
     row: &Function,
     args: &[Value],
 ) -> Option<Result<Value, CallError>> {
@@ -51,15 +57,15 @@ pub fn read_data(
         _ => return Some(Err(misfit(row))),
     };
     let read = form.map(form_of).transpose().and_then(|form| {
-        let value = kept
-            .get(caller, form, name)
-            .map_err(|problem| said(&problem))?;
+        let data = kept.of(caller.id);
+        let data = data.filter(|data| caller.data == Some(data.schema()));
+        let data = data.ok_or_else(|| CallError::Failed(NO_DATA.to_owned()))?;
+        let value = data.get(form, name).map_err(|problem| said(&problem))?;
         let Some(given) = asked else {
             return Ok(Value::Int(value.is_some().into()));
         };
         // Also without a value the mod hears that it asked for the wrong kind.
-        let fields = kept.of(caller).map(|data| data.schema().fields());
-        let declared = fields.and_then(|fields| fields.get(name)).map(|it| it.kind);
+        let declared = data.schema().fields().get(name).map(|field| field.kind);
         match declared.filter(|declared| *declared != given) {
             Some(declared) => Err(said(&DataProblem::WrongKind {
                 name: name.clone(),
@@ -151,17 +157,21 @@ mod tests {
     #[test]
     fn every_row_says_what_it_needs_and_is_known_to_one_of_the_two() {
         let kept = ModData::default();
-        let mod_ = "made-up".parse().unwrap();
+        let id = "made-up".parse().unwrap();
+        let caller = Caller {
+            id: &id,
+            data: None,
+        };
         for row in data_rows() {
             assert_eq!(row.needs, [Capability::ModData], "{}", row.name);
-            let read = read_data(&kept, &mod_, &row, &[]).is_some();
+            let read = read_data(&kept, caller, &row, &[]).is_some();
             let written = change_data(&row, &[]).is_some();
             assert_eq!(read, row.effect == Effect::Reads, "{}", row.name);
             assert_eq!(written, row.effect == Effect::Writes, "{}", row.name);
         }
         let mut other = data_rows().remove(0);
         other.name = "Other".to_owned();
-        assert!(read_data(&kept, &mod_, &other, &[]).is_none());
+        assert!(read_data(&kept, caller, &other, &[]).is_none());
         assert!(change_data(&other, &[]).is_none());
     }
 

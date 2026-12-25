@@ -16,8 +16,8 @@ The interface has the shape that [code-mods.md](../../../docs/design/code-mods.m
 - one function `call` for every row of the function table. A new row changes the table and never the
   interface. A row that reads is answered at once, one that writes gives a ticket;
 - `log`, and functions that give the number behind a name;
-- three functions of the mod: `on-events` with what happened, `on-hook` for a value inside a rule,
-  and `call-function` for its own rows.
+- four functions of the mod: `on-events` with what happened, `on-hook` for a value inside a rule,
+  `call-function` for its own rows, and `migrate` to bring its data to a new schema.
 
 It is one sample package. It is split into one for each capability when the first real one is added.
 No runtime is linked, so no mod can be built against it yet. The typed wrappers for the rows, made

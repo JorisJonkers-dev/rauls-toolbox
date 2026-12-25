@@ -13,6 +13,8 @@
 //! | `log <words>` | Logs a line |
 //! | `remember` | Adds one to a number in the memory of the mod |
 //! | `give <value>` | Returns this value |
+//! | `take <old> <new>` | In `[migrate]`: gives everything that was kept under one name under another |
+//! | `add <number> <name> <value>` | In `[migrate]`: gives this value, for the game with the number `game` |
 //!
 //! A runtime that is `lax` counts, and never stops a mod itself.
 //!
@@ -27,9 +29,9 @@ use std::rc::Rc;
 use nvdata_resolve::LoadOrder;
 use nvdata_script::{Function, parse_group};
 use nvengine_codemod::{
-    Budget, CodeModHost, Cost, Delivery, EngineRows, FunctionId, GrantSet, HookId, HostCalls,
-    Limits, MOST_TEXT_BYTES, Manifest, ModFiles, ModInstance, ModRuntime, Names, News, Offer,
-    Offered, Ran, Refused, Reply, Setup, Started, Trap, Turn, parse_manifest,
+    Budget, Caller, CodeModHost, Cost, Delivery, EngineRows, FunctionId, GrantSet, HookId,
+    HostCalls, KeptValue, Limits, MOST_TEXT_BYTES, Manifest, ModFiles, ModInstance, ModRuntime,
+    Names, News, Offer, Offered, Ran, Refused, Reply, Setup, Started, Trap, Turn, parse_manifest,
 };
 use nvsim_core::{Answer, Guarded, Level, ModId, Permission, Tick};
 use nvsim_moddata::DataLimits;
@@ -50,6 +52,9 @@ struct MadeUpMod {
     functions: BTreeMap<String, FunctionId>,
     /// The memory of the mod.
     remembers: u64,
+    /// What it kept, and what it makes of that, while it migrates.
+    old: Vec<KeptValue>,
+    new: Vec<KeptValue>,
     lax: bool,
     journal: Journal,
 }
@@ -88,6 +93,8 @@ impl ModRuntime for MadeUpRuntime {
                 .map(|(name, id)| ((*name).to_owned(), *id))
                 .collect(),
             remembers: 0,
+            old: Vec::new(),
+            new: Vec::new(),
             lax: self.lax,
             journal: Rc::clone(&self.journal),
         };
@@ -148,6 +155,24 @@ impl MadeUpMod {
                     return Ran { cost, result };
                 }
                 ("give", _) => given = value(rest, &last),
+                ("take", _) => {
+                    let (from, to) = rest.split_once(' ').unwrap();
+                    let taken = self.old.iter().filter(|kept| kept.name == from);
+                    let taken = taken.map(|kept| KeptValue {
+                        name: to.to_owned(),
+                        ..kept.clone()
+                    });
+                    self.new.extend(taken);
+                }
+                ("add", _) => {
+                    let mut words = rest.split(' ');
+                    let mut word = || words.next().unwrap();
+                    self.new.push(KeptValue {
+                        about: word().parse().ok(),
+                        name: word().to_owned(),
+                        value: value(word(), &last),
+                    });
+                }
                 ("remember", _) => {
                     self.remembers += 1;
                     self.see(&format!("remembers {}", self.remembers));
@@ -259,6 +284,35 @@ impl ModInstance for MadeUpMod {
             budget,
         )
     }
+
+    fn migrate(
+        &mut self,
+        from: u32,
+        old: &[KeptValue],
+        host: &mut dyn HostCalls,
+        budget: Budget,
+    ) -> Ran<Vec<KeptValue>> {
+        self.see(&format!("migrates from {from}: {}", kept(old)));
+        self.old = old.to_vec();
+        self.new.clear();
+        let ran = self.run("migrate", &Value::Nothing, Some(host), budget);
+        let new = std::mem::take(&mut self.new);
+        Ran {
+            cost: ran.cost,
+            result: ran.result.map(|_| new),
+        }
+    }
+}
+
+/// What a mod kept, in one line.
+fn kept(old: &[KeptValue]) -> String {
+    let each = old.iter().map(|kept| {
+        let about = kept
+            .about
+            .map_or("game".to_owned(), |about| about.to_string());
+        format!("{about} {} {:?}", kept.name, kept.value)
+    });
+    each.collect::<Vec<_>>().join(", ")
 }
 
 /// The rows of the made-up engine: forms that hold a count, which is a number of the script.
@@ -358,7 +412,7 @@ pub fn set_count(args: &[Value]) -> Result<SetCount, CallError> {
 }
 
 impl EngineRows<SetCount> for Doubles {
-    fn read(&mut self, _: &ModId, row: &Function, args: &[Value]) -> Result<Value, CallError> {
+    fn read(&mut self, _: Caller<'_>, row: &Function, args: &[Value]) -> Result<Value, CallError> {
         match (&*row.name, args) {
             ("CountOf", [Value::Int(which)]) => Ok(Value::Int(2 * which)),
             ("Broken", _) => Ok(Value::Float(f64::NAN)),
@@ -368,7 +422,7 @@ impl EngineRows<SetCount> for Doubles {
 
     fn command(
         &mut self,
-        _: &ModId,
+        _: Caller<'_>,
         row: &Function,
         args: &[Value],
     ) -> Result<SetCount, CallError> {
@@ -428,6 +482,12 @@ pub const SMALL: Limits = Limits {
         memory_bytes: 100,
         commands: 3,
         calls: 12,
+    },
+    migrate: Budget {
+        steps: 10,
+        memory_bytes: 100,
+        commands: 0,
+        calls: 4,
     },
     nesting: 1,
     delivery: 4,

@@ -10,7 +10,7 @@ use nvsim_script::{CallError, Value};
 
 use crate::border::{check_args, cross, cross_all, cross_as, empty};
 use crate::budget::{Budget, Cost, Limits, Usage};
-use crate::call::{Call, EngineRows, Frame, Owner, Row, checked};
+use crate::call::{Call, EngineRows, Frame, May, Owner, Row, checked};
 use crate::loaded::{Disabled, LoadedMod};
 use crate::news::{News, Ticket};
 use crate::note::{Note, Notes, What};
@@ -125,8 +125,13 @@ impl<C> CodeModHost<C> {
         self.notes.begin(tick);
         for at in 0..self.mods.len() {
             if self.mods[at].waits_for_data() {
-                let why = "nobody opened it before the first tick".to_owned();
-                self.disable(at, Disabled::Data(why));
+                let why = match self.mods[at].data {
+                    DataState::Asks => {
+                        "it is of another mod with this id, and nobody agreed that this one gets it"
+                    }
+                    _ => "nobody opened it before the first tick",
+                };
+                self.disable(at, Disabled::Data(why.to_owned()));
             }
             self.mods[at].begin(tick, &self.limits);
         }
@@ -158,7 +163,7 @@ impl<C> CodeModHost<C> {
                 continue;
             };
             let ty = value.ty();
-            let changed = self.enter(engine, at, false, &call, budget, |instance, host| {
+            let changed = self.enter(engine, at, May::Read, &call, budget, |instance, host| {
                 let ran = instance.on_hook(hook, &value, host, budget);
                 ran.and_then(|value| cross_as(ty, value).map_err(Trap::BadValue))
             });
@@ -207,7 +212,7 @@ impl<C> CodeModHost<C> {
             self.notes.push_some(id, || What::NotRunning(name.clone()));
             return Ok(empty(ty));
         };
-        let value = self.enter(engine, at, true, name, budget, |instance, host| {
+        let value = self.enter(engine, at, May::Write, name, budget, |instance, host| {
             let ran = instance.call_function(function, &args, host, budget);
             ran.and_then(|value| cross_as(ty, value).map_err(Trap::BadValue))
         });
@@ -242,7 +247,7 @@ impl<C> CodeModHost<C> {
                 continue;
             };
             let call = "the events";
-            self.enter(engine, at, true, call, budget, |instance, host| {
+            self.enter(engine, at, May::Write, call, budget, |instance, host| {
                 instance.on_events(&delivery, host, budget)
             });
         }
@@ -266,11 +271,11 @@ impl<C> CodeModHost<C> {
 
     /// Runs one call into a mod with this budget. What it sent goes into the outbox, and a call that
     /// failed gives `None`.
-    fn enter<T>(
+    pub(crate) fn enter<T>(
         &mut self,
         engine: &mut dyn EngineRows<C>,
         at: usize,
-        may_write: bool,
+        may: May,
         call: &str,
         budget: Budget,
         run: impl FnOnce(&mut dyn ModInstance, &mut dyn HostCalls) -> Ran<T>,
@@ -283,7 +288,7 @@ impl<C> CodeModHost<C> {
             notes: &mut self.notes,
             nesting: self.limits.nesting,
             budget,
-            may_write,
+            may,
             frames: vec![Frame { at, steps: 0 }],
             done: 0,
             calls: 0,

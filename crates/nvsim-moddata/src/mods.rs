@@ -8,11 +8,11 @@ use std::sync::Arc;
 use nvdata_resolve::FormId;
 use nvsim_core::{CommandSource, Forms, HashState, ModId, StateHash};
 
-use crate::ModDataEvent;
 use crate::data::{CameFrom, Data, Place, Used};
 use crate::events::{changed, opened};
 use crate::problem::DataProblem;
 use crate::value::DataValue;
+use crate::{ModDataCommand, ModDataEvent};
 
 /// The data of every mod, by the id of the mod.
 ///
@@ -97,6 +97,24 @@ impl ModData {
         self.needed(id)?.get(form, name)
     }
 
+    /// What the mods keep once these commands are applied, which wait for the next tick, in the order in which that
+    /// tick applies them. A save can hold such ones, and whoever gives a mod its data has to see what they change. One
+    /// that will be refused changes nothing.
+    #[must_use]
+    pub fn after<'a>(
+        &self,
+        waiting: impl IntoIterator<Item = (&'a CommandSource, &'a ModDataCommand)>,
+        forms: Forms<'_>,
+    ) -> Self {
+        let mut after = self.clone();
+        for (source, command) in waiting {
+            if let Ok(step) = command.step(source, &after, forms) {
+                after.make(step);
+            }
+        }
+        after
+    }
+
     /// What there is of every mod, in the order of their ids. `forms_now` are all forms that the game has.
     pub fn about(&self, forms_now: Forms<'_>) -> impl Iterator<Item = About> {
         self.mods.iter().map(move |(id, data)| {
@@ -168,10 +186,12 @@ impl HashState for ModData {
 #[cfg(test)]
 mod tests {
     use crate::DataValue::{Float, Int, Text};
+    use crate::ModDataCommand;
+    use crate::commands::set;
     use crate::rows::kept::KeptRow;
     use crate::stores::kept::HOME;
-    use crate::testing::{Play, id, limits, source};
-    use nvsim_core::Projection;
+    use crate::testing::{Play, id, limits, mod_id, source};
+    use nvsim_core::{CommandSource, Projection};
 
     /// Mods that declare their data in this order, and then change it in this order.
     fn played(mods: [&str; 3]) -> Play {
@@ -198,6 +218,31 @@ mod tests {
         assert_ne!(one.digest(), other.digest());
         assert_eq!(digest_of(&one, "a"), digest_of(&other, "a"));
         assert_ne!(digest_of(&one, "b"), digest_of(&other, "b"));
+    }
+
+    #[test]
+    fn commands_that_wait_are_seen_in_their_order_and_a_refused_one_changes_nothing() {
+        let mut play = played(["a", "b", "c"]);
+        let set = |value| set::Command {
+            form: None,
+            name: "visits".to_owned(),
+            value,
+        };
+        let waiting: Vec<(CommandSource, ModDataCommand)> = vec![
+            (CommandSource::CodeMod(mod_id("a")), set(Int(1)).into()),
+            (CommandSource::CodeMod(mod_id("a")), set(Int(2)).into()),
+            (CommandSource::CodeMod(mod_id("a")), set(Float(0.5)).into()),
+            (CommandSource::Input, set(Int(3)).into()),
+        ];
+        let before = play.kept().clone();
+        let seen = waiting.iter().map(|(source, command)| (source, command));
+        let after = before.after(seen, play.stores.forms());
+        assert_eq!(play.kept(), &before);
+        for (source, command) in waiting {
+            let _ = play.from(source, command);
+        }
+        assert_eq!(&after, play.kept());
+        assert_eq!(after.get(&mod_id("a"), None, "visits"), Ok(Some(&Int(2))));
     }
 
     #[test]

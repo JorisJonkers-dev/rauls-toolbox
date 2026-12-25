@@ -200,7 +200,7 @@ impl LoadedMod {
 
     /// Whether the mod runs and somebody has to open its data before it is called.
     pub(crate) fn waits_for_data(&self) -> bool {
-        self.instance.is_some() && self.data == DataState::Waits
+        self.instance.is_some() && matches!(self.data, DataState::Waits | DataState::Asks)
     }
 
     /// Whether the mod can use its data now.

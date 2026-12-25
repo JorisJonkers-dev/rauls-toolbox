@@ -3,13 +3,17 @@
 //! What a mod keeps, in the real simulation: it declares its data, changes it with commands and reads
 //! it back, in this game and after a load.
 
+use std::rc::Rc;
+
 use nvdata_script::Function;
 use nvengine_codemod::{
-    CodeModHost, Disabled, EngineRows, ModStatus, News, Offer, change_data, data_rows, read_data,
+    Caller, CodeModHost, Disabled, EngineRows, ModStatus, News, Offer, OtherSource, change_data,
+    data_rows, read_data,
 };
-use nvsim_core::{Grants, ModId, SimWorld};
+use nvsim_core::{Grants, ModId, Precision, SimWorld};
 use nvsim_game::{Command, Event, Setup, Simulation};
-use nvsim_moddata::{DataValue, ModData, kept};
+use nvsim_moddata::{DataValue, kept};
+use nvsim_save::SaveFile;
 use nvsim_script::{CallError, Value};
 use nvsim_testkit::{Plugins, id as form, object, placed, schema};
 
@@ -19,14 +23,46 @@ use crate::made_up::{Files, Journal, MadeUpRuntime, agreed, id, manifest, notes,
 struct World<'a>(&'a SimWorld<Command, Event>);
 
 impl EngineRows<Command> for World<'_> {
-    fn read(&mut self, caller: &ModId, row: &Function, args: &[Value]) -> Result<Value, CallError> {
+    fn read(
+        &mut self,
+        caller: Caller<'_>,
+        row: &Function,
+        args: &[Value],
+    ) -> Result<Value, CallError> {
         let kept = kept(self.0.stores());
         read_data(kept, caller, row, args).expect("a row for data")
     }
 
-    fn command(&mut self, _: &ModId, row: &Function, args: &[Value]) -> Result<Command, CallError> {
+    fn command(
+        &mut self,
+        _: Caller<'_>,
+        row: &Function,
+        args: &[Value],
+    ) -> Result<Command, CallError> {
         let command = change_data(row, args).expect("a row for data");
         command.map(Command::from)
+    }
+}
+
+/// How a game starts.
+pub struct Start<'a> {
+    pub profile: &'a [Files<'a>],
+    /// Where all of these mods came from.
+    pub came_from: &'a str,
+    /// The plugins. Each has one placed reference, 0x10.
+    pub plugins: &'a [&'a str],
+    /// Whether the gate of the simulation lets the mods do what the host lets them do.
+    pub granted: bool,
+}
+
+impl<'a> Start<'a> {
+    pub fn of(profile: &'a [Files<'a>]) -> Self {
+        Self {
+            profile,
+            came_from: "a page",
+            plugins: &["Base.esm"],
+            granted: true,
+        }
     }
 }
 
@@ -40,61 +76,90 @@ pub struct Game {
 }
 
 impl Game {
-    /// A new game with these mods, which all came from `came_from`. Nobody opened their data yet.
-    pub fn of(profile: &[Files<'_>], came_from: &str) -> Self {
-        Self::behind(profile, came_from, |host| host.grants(Grants::new()))
+    /// A new game before its first tick. Nobody opened the data of the mods yet.
+    pub fn start(start: &Start<'_>) -> Self {
+        let mut runtime = MadeUpRuntime::default();
+        Self::on(&mut runtime, start)
     }
 
-    /// The same behind this gate.
-    fn behind(
-        profile: &[Files<'_>],
-        came_from: &str,
-        gate: impl FnOnce(&CodeModHost<Command>) -> Grants,
-    ) -> Self {
-        let mut runtime = MadeUpRuntime::default();
+    /// The same with this runtime.
+    pub fn on(runtime: &mut MadeUpRuntime, start: &Start<'_>) -> Self {
         let offer = Offer {
             rows: data_rows(),
             ..Offer::default()
         };
-        let granted = agreed(profile);
-        let started = start_with(&mut runtime, offer, &granted, profile, came_from);
+        let granted = agreed(start.profile);
+        let started = start_with(runtime, offer, &granted, start.profile, start.came_from);
         assert_eq!(started.not_loaded, []);
         let host = started.host;
 
         let records = [object(1), placed(0x10, 1, [0.0; 3])];
-        let plugins = Plugins::new(&[("Base.esm", &[], &records)]);
+        let plugins = start.plugins.iter();
+        let plugins: Vec<_> = plugins.map(|name| (*name, &[][..], &records[..])).collect();
+        let plugins = Plugins::new(&plugins);
+        let grants = if start.granted {
+            host.grants(Grants::new())
+        } else {
+            Grants::new()
+        };
         let setup = Setup {
             order: plugins.order().clone(),
             records: plugins.records(),
             schema: schema(),
             plan_digest: [0; 32].into(),
             mods: host.ids().cloned().collect(),
-            grants: gate(&host),
+            grants,
             systems: Vec::new(),
         };
         let started = Simulation::start(setup, |plugin| plugins.open(plugin));
         Self {
             sim: started.unwrap().0,
             host,
-            journal: runtime.journal,
+            journal: Rc::clone(&runtime.journal),
             notes: Vec::new(),
         }
     }
 
-    /// The same after its first tick, in which every mod got its data.
+    /// A game after its first tick, in which every mod got its data.
     pub fn new(profile: &[Files<'_>]) -> Self {
-        let mut game = Self::of(profile, "a page");
-        let commands = game.host.open_data(&ModData::default());
-        game.queue(commands);
+        let mut game = Self::start(&Start::of(profile));
+        assert_eq!(game.open(&[]), []);
         game.tick(&[]);
         assert_eq!((game.saw().len(), game.notes.len()), (0, 0));
         game
     }
 
-    pub fn queue(&mut self, commands: Vec<nvsim_core::CommandEnvelope<Command>>) {
-        for command in commands {
+    /// Goes on from a save. Nobody opened the data of the mods yet.
+    pub fn load(&mut self, save: &[u8]) {
+        self.sim.load(SaveFile::read(save).unwrap()).unwrap();
+        let sim = self.sim.sim();
+        self.host
+            .go_on_from(sim.world().tick(), sim.inbox().highest());
+    }
+
+    pub fn save(&self) -> Vec<u8> {
+        self.sim.save().unwrap().to_bytes().unwrap()
+    }
+
+    /// Opens the data of the mods, for a player who agreed to these, and gives the questions.
+    pub fn open(&mut self, agreed: &[&str]) -> Vec<OtherSource> {
+        let sim = self.sim.sim();
+        let mods: Vec<ModId> = self.host.ids().cloned().collect();
+        let next = sim.inbox().clone().next_batch(&mods);
+        let waiting = next.commands().iter();
+        let waiting = waiting.filter_map(|waiting| match &waiting.command {
+            Command::Moddata(command) => Some((&waiting.source, command)),
+            Command::World(_) => None,
+        });
+        let stores = sim.world().stores();
+        let kept = kept(stores).after(waiting, stores.forms());
+        let agreed = agreed.iter().map(|mod_| id(mod_)).collect();
+        let world = &mut World(sim.world());
+        let opened = self.host.open_data(world, &kept, &agreed);
+        for command in opened.commands {
             self.sim.sim_mut().queue(command).unwrap();
         }
+        opened.asks
     }
 
     /// Makes a tick in which a script calls these functions of mods, each with an input.
@@ -315,15 +380,34 @@ fn what_a_mod_did_not_declare_like_that_is_refused_with_a_reason() {
 }
 
 #[test]
+fn a_load_changes_nothing_for_a_mod_that_has_its_data() {
+    let profile = [(keeps("made-up", 1, VALUES, ""), PROGRAM)];
+    let mut game = Game::new(&profile);
+    game.tick(&[("made-up:Keep", Value::Int(5))]);
+    let mut loaded = Game::start(&Start::of(&profile));
+    loaded.load(&game.save());
+    assert_eq!(loaded.open(&[]), []);
+    for _ in 0..3 {
+        // Also in the first tick it has its data, so a hook gives the same there.
+        for game in [&mut game, &mut loaded] {
+            game.tick(&[
+                ("made-up:Read", Value::Int(0)),
+                ("made-up:Keep", Value::Int(6)),
+            ]);
+        }
+        let hash = |game: &Game| game.sim.sim().world().hash(Precision::Exact);
+        assert_eq!(hash(&loaded), hash(&game));
+        assert_eq!(loaded.save(), game.save());
+    }
+}
+
+#[test]
 fn a_mod_whose_data_nobody_opened_does_not_run() {
     let needs = "[depends]\nmade-up = \"1.0\"\n";
-    let mut game = Game::of(
-        &[
-            (keeps("made-up", 1, VALUES, ""), PROGRAM),
-            (manifest("uses", needs), b""),
-        ],
-        "a page",
-    );
+    let mut game = Game::start(&Start::of(&[
+        (keeps("made-up", 1, VALUES, ""), PROGRAM),
+        (manifest("uses", needs), b""),
+    ]));
     game.tick(&[("made-up:Keep", Value::Int(1))]);
     assert_eq!(game.saw(), [""; 0]);
     let why = "nobody opened it before the first tick".to_owned();
@@ -332,8 +416,8 @@ fn a_mod_whose_data_nobody_opened_does_not_run() {
     assert_eq!(
         game.notes[..2],
         [
-            "[made-up] the mod is disabled until the next start: it cannot use its data: nobody opened it before the \
-             first tick",
+            "[made-up] the mod is disabled until the next start: it cannot use its data: nobody \
+             opened it before the first tick",
             "[uses] the mod is disabled until the next start: it needs `made-up`, which is disabled",
         ]
     );
@@ -341,16 +425,29 @@ fn a_mod_whose_data_nobody_opened_does_not_run() {
 
 #[test]
 fn a_mod_is_disabled_when_the_simulation_refuses_to_open_its_data() {
-    let profile = [(keeps("made-up", 1, VALUES, ""), PROGRAM)];
-    let mut game = Game::behind(&profile, "a page", |_| Grants::new());
-    let commands = game.host.open_data(&ModData::default());
-    game.queue(commands);
-    game.tick(&[]);
+    let mut game = Game::start(&Start {
+        granted: false,
+        ..Start::of(&[(keeps("made-up", 1, VALUES, ""), PROGRAM)])
+    });
+    assert_eq!(game.open(&[]), []);
+    game.tick(&[
+        ("made-up:Keep", Value::Int(1)),
+        ("made-up:Read", Value::Int(0)),
+    ]);
+    assert_eq!(
+        game.saw(),
+        [
+            "made-up: SetModDataInt = ticket 2",
+            "made-up: refused: the mod has no data now",
+        ]
+    );
+    // What it sent goes with it.
+    assert_eq!(game.sim.sim().inbox().waiting().count(), 0);
     assert_eq!(
         game.notes,
         [
-            "[made-up] the mod is disabled until the next start: it cannot use its data: the permission \
-             `mod_data.write` is missing"
+            "[made-up] the mod is disabled until the next start: it cannot use its data: the \
+             permission `mod_data.write` is missing"
         ]
     );
     assert_eq!(game.saw(), [""; 0]);

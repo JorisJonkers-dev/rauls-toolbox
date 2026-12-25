@@ -8,7 +8,7 @@
 // It is one sample package. It is split into one package for each capability when the first real
 // one is added. The version below changes with every change here (see the README).
 
-package nvengine:mod@0.2.0;
+package nvengine:mod@0.3.0;
 
 /// What crosses the border.
 interface types {
@@ -64,6 +64,17 @@ interface types {
         /// Whether the row is new.
         added: bool,
         values: option<list<value>>,
+    }
+
+    /// A value that the mod keeps, for `migrate`.
+    record kept {
+        /// The name that a manifest declares.
+        name: string,
+        /// What the value is about: nothing for the game, or a form. The number is no form and
+        /// counts for this one call. It says which values belong together, also when the form is
+        /// not there now.
+        about: option<u32>,
+        value: value,
     }
 
     /// What a mod is told after a tick.
@@ -122,7 +133,7 @@ interface host {
 /// The memory of a mod is cleared before every tick, and after a call that failed. Every call has
 /// limits; one that goes over them, or traps, loses the commands it sent.
 interface guest {
-    use types.{delivery, number, value};
+    use types.{delivery, kept, number, value};
 
     /// Tells the mod what happened in a tick.
     on-events: func(news: delivery);
@@ -133,6 +144,12 @@ interface guest {
 
     /// Calls a function that the manifest names. The arguments fit its row.
     call-function: func(function: number, arguments: list<value>) -> value;
+
+    /// Makes the data that the manifest declares now from what the mod kept under an older schema,
+    /// which can be more than one behind. What it does not give is gone. It can only read here, not
+    /// its own data, and call no function of another mod. The host calls it once, before the first
+    /// tick of a game. When it fails the mod does not run, and the old data stays.
+    migrate: func(old-schema: u32, old: list<kept>) -> list<kept>;
 }
 
 world code-mod {

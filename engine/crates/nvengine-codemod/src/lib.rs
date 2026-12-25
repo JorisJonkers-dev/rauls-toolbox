@@ -45,7 +45,7 @@ mod text;
 
 pub use border::{BadValue, MOST_TEXT_BYTES};
 pub use budget::{AskedBudget, Budget, Cost, Limit, Limits, Over, Usage};
-pub use call::EngineRows;
+pub use call::{Caller, EngineRows};
 pub use data::{change_data, data_rows, read_data};
 pub use grant::{GrantSet, PermissionGroup, Standing, groups};
 pub use host::{CodeModHost, HookResult, Turn};
@@ -58,9 +58,11 @@ pub use manifest::{
 pub use news::{Changed, Delivery, EventKind, Happened, News, RowChange, RowKind, Ticket};
 pub use note::{Note, What};
 pub use offer::{Misfit, Offer, Offered};
+pub use open::{OpenedData, OtherSource};
 pub use order::{Order, OrderProblem, order};
 pub use permission::{LOG, parse_permission};
 pub use runtime::{
-    FunctionId, HookId, HostCalls, ModInstance, ModRuntime, Names, Ran, Refused, Reply, Trap,
+    FunctionId, HookId, HostCalls, KeptValue, ModInstance, ModRuntime, Names, Ran, Refused, Reply,
+    Trap,
 };
 pub use text::{MOST_SHOWN, shown};

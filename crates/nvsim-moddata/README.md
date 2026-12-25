@@ -9,7 +9,7 @@ Role: `domain`. No file, no clock, no process, and nothing of a sandbox or a man
 | `src/schema.rs` | `Schema`: the version and the names that a mod declares, each with a kind (`Int`, `Float`, `Text`) and whether there is one value for the game or one for each form |
 | `src/value.rs` | `DataValue`: one value |
 | `src/data.rs` | `Data`: everything of one mod, with where the mod came from and its limits |
-| `src/mods.rs` | `ModData`: the data of every mod by the id of the mod. `get` reads one value |
+| `src/mods.rs` | `ModData`: the data of every mod by the id of the mod. `get` reads one value, and `after` shows what is kept once the commands that wait are applied |
 | `src/limits.rs` | How much a mod can keep, and the longest name and text |
 | `src/problem.rs` | `DataProblem`: every reason for a refusal, in words |
 | `src/stores/` | `kept.rs`: the one store, with one value, and `change_data`, the only function that changes it |

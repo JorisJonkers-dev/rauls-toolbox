@@ -11,6 +11,7 @@ use crate::calls::counted;
 use crate::made_up::{
     Doubles, MadeUpRuntime, Running, SMALL, SetCount, asks_for_all, id, manifest, notes,
 };
+use crate::migrating::{failed, played};
 
 /// The ways into a mod after it was loaded. Loading has a test of its own.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -20,12 +21,21 @@ enum Entry {
     Function,
     /// A function that another mod calls.
     Nested,
+    /// The data of an older version, before the first tick. It has a test of its own, because the
+    /// mod does not go on after it.
+    Migrate,
 }
 
-const ENTRIES: [Entry; 4] = [Entry::Events, Entry::Hook, Entry::Function, Entry::Nested];
+const ENTRIES: [Entry; 5] = [
+    Entry::Events,
+    Entry::Hook,
+    Entry::Function,
+    Entry::Nested,
+    Entry::Migrate,
+];
 
-/// Ways to fail: the steps, the words for it, and the entry points where it is a failure. A hook
-/// and a nested function are refused every command, so they cannot send too many.
+/// Ways to fail: the steps, the words for it, and the entry points where it is a failure. A hook,
+/// a nested function and a migration are refused every command, so they cannot send too many.
 const FAULTS: [(&str, &str, &[Entry]); 9] = [
     (
         "fail it\tbroke\u{1b}",
@@ -35,7 +45,7 @@ const FAULTS: [(&str, &str, &[Entry]); 9] = [
     (
         "work 9",
         "the mod went over its budget: it did more than 10 steps of work",
-        &[Entry::Events, Entry::Hook, Entry::Function],
+        &[Entry::Events, Entry::Hook, Entry::Function, Entry::Migrate],
     ),
     (
         "hold 101",
@@ -45,12 +55,12 @@ const FAULTS: [(&str, &str, &[Entry]); 9] = [
     (
         "call CountOf 1\ncall CountOf 1\ncall CountOf 1\ncall CountOf 1",
         "the mod went over its budget: it called the host more than 4 times",
-        &[Entry::Events, Entry::Hook, Entry::Function],
+        &[Entry::Events, Entry::Hook, Entry::Function, Entry::Migrate],
     ),
     (
         "log 1\nlog 2\nlog 3\nlog 4",
         "the mod went over its budget: it called the host more than 4 times",
-        &[Entry::Events, Entry::Hook, Entry::Function],
+        &[Entry::Events, Entry::Hook, Entry::Function, Entry::Migrate],
     ),
     (
         "call SetCount 1 1\ncall SetCount 1 1",
@@ -128,6 +138,7 @@ fn enter(running: &mut Running, entry: Entry) -> Turn<SetCount> {
         Entry::Nested => {
             assert_eq!(running.function("caller:Half", 1.0), Ok(Value::Float(7.0)));
         }
+        Entry::Migrate => unreachable!("it has a test of its own"),
     }
     Turn {
         commands: Vec::new(),
@@ -140,6 +151,7 @@ fn a_call_that_fails_costs_its_commands_and_the_memory_and_the_mod_goes_on() {
     for (fault, words, entries) in FAULTS {
         for (entry, lax) in entries
             .iter()
+            .filter(|entry| **entry != Entry::Migrate)
             .flat_map(|entry| [(*entry, false), (*entry, true)])
         {
             let case = format!("{entry:?}, lax: {lax}, {fault}");
@@ -176,6 +188,30 @@ fn a_call_that_fails_costs_its_commands_and_the_memory_and_the_mod_goes_on() {
                 running.deliver(&News::default());
                 assert_eq!(running.saw()[0], "made-up: tick 2; missing", "{case}");
             }
+        }
+    }
+}
+
+#[test]
+fn a_migration_that_fails_in_any_way_leaves_the_data_and_the_mod_does_not_run() {
+    let save = played(&["Base.esm"]);
+    let own = (
+        "add game count nan",
+        "the mod gave a value that it cannot give: a value is not a number (NaN)",
+    );
+    let faults = FAULTS
+        .iter()
+        .filter(|fault| fault.2.contains(&Entry::Migrate));
+    let faults = faults.map(|(steps, words, _)| (*steps, *words));
+    for (steps, words) in faults.chain([own]) {
+        for lax in [false, true] {
+            // The rows for its data are closed to the mod meanwhile, and the call counts.
+            let steps = format!("take visits count\ncall HasModData visits\n{steps}");
+            let game = failed(&save, &steps, lax);
+            let notes = &game.notes;
+            assert_eq!(notes[0], format!("[made-up] `migrate`: {words}"), "{lax}");
+            let why = "it is of version 1, and the mod failed to bring it to its own";
+            assert_eq!(crate::migrating::why(&game), why, "{lax}");
         }
     }
 }

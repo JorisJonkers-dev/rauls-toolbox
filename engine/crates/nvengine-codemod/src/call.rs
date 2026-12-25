@@ -4,10 +4,12 @@
 
 use nvdata_script::{Capability, Effect, Function};
 use nvsim_core::{ModId, Permission};
+use nvsim_moddata::Schema;
 use nvsim_script::{CallError, Value};
 
 use crate::border::{check_args, cross_all, cross_as};
 use crate::budget::{Budget, Cost, Over, Usage};
+use crate::data::NO_DATA;
 use crate::loaded::LoadedMod;
 use crate::news::Ticket;
 use crate::note::{Notes, What};
@@ -28,7 +30,12 @@ pub trait EngineRows<C> {
     /// # Errors
     ///
     /// Returns what the mod gets to know when there is no value.
-    fn read(&mut self, caller: &ModId, row: &Function, args: &[Value]) -> Result<Value, CallError>;
+    fn read(
+        &mut self,
+        caller: Caller<'_>,
+        row: &Function,
+        args: &[Value],
+    ) -> Result<Value, CallError>;
 
     /// The command for a row that writes. Nothing is changed yet: the simulation applies it at the
     /// start of the next tick, behind its gate. The command is lost when the call of the mod fails
@@ -37,7 +44,21 @@ pub trait EngineRows<C> {
     /// # Errors
     ///
     /// Returns what the mod gets to know when the arguments make no command.
-    fn command(&mut self, caller: &ModId, row: &Function, args: &[Value]) -> Result<C, CallError>;
+    fn command(
+        &mut self,
+        caller: Caller<'_>,
+        row: &Function,
+        args: &[Value],
+    ) -> Result<C, CallError>;
+}
+
+/// The mod whose program calls a row of the engine. The host says it, and the mod has no part in it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Caller<'a> {
+    /// Its id.
+    pub id: &'a ModId,
+    /// What it declares to keep.
+    pub data: Option<&'a Schema>,
 }
 
 /// Whose body a row of the function table has.
@@ -72,6 +93,17 @@ pub struct Frame {
     pub steps: u64,
 }
 
+/// How far one call of the host into a mod goes, whatever the permissions of the mod are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum May {
+    /// It may call every row.
+    Write,
+    /// It may call the rows that read.
+    Read,
+    /// It may call the rows of the engine that read. Functions of other mods cannot run now.
+    ReadAlone,
+}
+
 /// One call into a mod while it runs, with the calls from there into other mods.
 pub struct Call<'a, C> {
     pub mods: &'a mut [LoadedMod],
@@ -82,8 +114,8 @@ pub struct Call<'a, C> {
     pub nesting: usize,
     /// What the whole call may cost.
     pub budget: Budget,
-    /// Whether the mod may call a row that writes.
-    pub may_write: bool,
+    /// Which rows the mod may call.
+    pub may: May,
     /// The mod that was called, then the ones whose functions run inside each other.
     pub frames: Vec<Frame>,
     /// The steps of the functions of other mods that are done.
@@ -155,7 +187,7 @@ impl<C> Call<'_, C> {
             Effect::Writes if !permissions.is_empty() => true,
             Effect::Writes | Effect::Both | Effect::Unsorted => return Err(Refused::NotForMods),
         };
-        if writes && !self.may_write {
+        if writes && self.may != May::Write {
             return Err(Refused::OnlyReads);
         }
         self.needs(permissions)?;
@@ -163,10 +195,12 @@ impl<C> Call<'_, C> {
         let at = self.running();
         let loaded = &self.mods[at];
         if row.needs.contains(&Capability::ModData) && !loaded.has_data() {
-            let why = "the mod has no data now".to_owned();
-            return Err(Refused::Call(CallError::Failed(why)));
+            return Err(Refused::Call(CallError::Failed(NO_DATA.to_owned())));
         }
-        let caller = &loaded.manifest.id;
+        let caller = Caller {
+            id: &loaded.manifest.id,
+            data: loaded.manifest.data.as_ref(),
+        };
         if writes {
             let command = self.engine.command(caller, row, args);
             let command = command.map_err(Refused::Call)?;
@@ -200,6 +234,9 @@ impl<C> Call<'_, C> {
         if !caller.depends.contains_key(&self.mods[at].manifest().id) {
             return Err(Refused::NotForMods);
         }
+        if self.may == May::ReadAlone {
+            return Err(Refused::Alone);
+        }
         self.needs(&self.mods[at].knows)?;
         if self.frames.len() > self.nesting {
             return Err(Refused::TooDeep);
@@ -214,11 +251,11 @@ impl<C> Call<'_, C> {
             commands: 0,
             calls: self.budget.calls.saturating_sub(self.calls),
         };
-        let may_write = std::mem::replace(&mut self.may_write, false);
+        let may = std::mem::replace(&mut self.may, May::Read);
         self.frames.push(Frame { at, steps: 0 });
         let ran = instance.call_function(id, args, self, budget);
         self.frames.pop();
-        self.may_write = may_write;
+        self.may = may;
         self.done = self.done.saturating_add(ran.cost.steps);
         let loaded = &mut self.mods[at];
         loaded.instance = Some(instance);

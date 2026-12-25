@@ -15,7 +15,7 @@ This crate holds everything that does not depend on the sandbox technology.
 | `Limits`, `Usage` | What a mod may cost in one call and in one tick, and what it did cost |
 | `LoadedMod`, `Note` | How a mod fares, and what there is to say about it in the run log |
 | `ModRuntime`, `ModInstance`, `HostCalls` | The seam: the one trait a sandbox technology implements |
-| `EngineRows` | What stands behind the rows of the engine when a mod calls one |
+| `EngineRows`, `Caller` | What stands behind the rows of the engine when a mod calls one, and which mod that is |
 | `data_rows`, `read_data`, `change_data` | The rows through which a mod reads and changes what it keeps, and what stands behind them |
 | `News`, `Delivery` | What a tick brought, and what of it one mod is told |
 | `CodeModHost` | Loads mods through a runtime and calls them inside their grants and their limits |
@@ -41,7 +41,7 @@ permissions = [                            # <capability>.<read|write|show|run>
 hooks = []
 
 [requires]                                 # the interface the program was built for
-"nvengine:mod" = "0.2"
+"nvengine:mod" = "0.3"
 
 [depends]                                  # other mods; 1.2 means 1.2 or newer, below 2.0
 made-up-library = "1.2"
@@ -95,7 +95,21 @@ Whoever starts the host does three things:
 
 1. It puts `data_rows()` among the rows of the `Offer`.
 2. Its `EngineRows` asks `read_data` and `change_data` first. The host names the mod that calls, and no row takes a mod as an argument.
-3. After `CodeModHost::start` and after every `go_on_from`, before the first tick, it calls `open_data` with what the game keeps and queues the commands that it gives. A mod whose data nobody opened is disabled in the first tick, because the data in the game could be that of another mod or of another version.
+3. After `CodeModHost::start` and after every `go_on_from`, before the first tick, it calls `open_data` with what the game keeps and queues the commands that it gives. Commands of the last tick can wait in a save, and `ModData::after` says what the game keeps with them. A mod whose data is as it wants it sends nothing, so a game that was loaded goes on like one that was not.
+
+What `open_data` does depends on the data that is there:
+
+| The data in the game | The mod |
+| --- | --- |
+| None | Starts with none |
+| Has the schema of the mod | Goes on with it |
+| Has an older schema, one behind or more | `migrate` makes the new data from a copy, once. When it fails, or gives what cannot be kept, the mod is disabled and the data stays as it is |
+| Has a newer schema, or other names under the same version | Is disabled |
+| Is of a mod with the same id from somewhere else (`ModFiles::came_from`) | Is among the questions of `open_data`, which name both. A second call with its id says yes, and then the rows above count |
+
+A mod whose data nobody opened is disabled in the first tick. The data that it does not get waits as it is for the mod that it fits.
+
+`migrate` gets every value with its name and a number that says which values are about the same form, also when that form is not there now. What it does not give is gone. It has limits of its own (`Limits::migrate`), can send nothing, does not see its data through the rows before it is done, and calls no function of another mod: that one may not have its data yet.
 
 ## Promises of the host
 
@@ -119,6 +133,8 @@ Whoever starts the host does three things:
 - A mod that fails too often within a short time is disabled for the session, and so are those that need it. A function that fails when another mod calls it does not count, so no mod can have another one disabled.
 - A mod remembers nothing from one tick to the next, on every machine, but what it keeps as its data.
 - A mod reads and changes its own data and no other, also when another mod calls its function. A call that failed changed nothing of it, and the mod goes on from what is kept.
+- A mod brings its data to a new schema once, on a copy, before the first tick. When it fails the game has the old data.
+- Another mod with the same id gets the data only after somebody agreed.
 - A mod whose data does not fit it is disabled with the reason, and the data stays as it is. `Limits::data` holds how much a mod can keep.
 - The same calls give the same commands, answers and costs. The host asks for no clock and depends on no order of a hash map, no address and no thread.
 - A text of a mod is cut and cleaned before anybody sees it.
@@ -127,7 +143,6 @@ Whoever starts the host does three things:
 
 ## Not here
 
-- `migrate`, with which a mod brings its data to a new schema.
 - The settings of a mod that only shows something. They are kept for each player outside the game.
 - Menus of mods, and which mods count in a session.
 - Where the grants of the player are kept, and the question to the player: whoever starts the host brings the grants and keeps the renewed ones.

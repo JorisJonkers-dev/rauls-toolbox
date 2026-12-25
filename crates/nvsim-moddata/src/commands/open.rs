@@ -46,14 +46,15 @@ pub struct Instead {
 }
 
 impl Command {
-    /// Whether the command would be applied for the mod `id` in a game that keeps this. Nothing is
-    /// changed, so whoever runs the mods knows it before the mod is started.
+    /// Whether the command would change something for the mod `id` in a game that keeps this. Nothing is changed yet,
+    /// so whoever runs the mods knows it before the mod is started. Without a change there is nothing to send.
     ///
     /// # Errors
     ///
     /// Returns the [`DataProblem`] for which it would be refused.
-    pub fn check(&self, id: &ModId, kept: &ModData) -> Result<(), DataProblem> {
-        self.opened(id, kept).map(drop)
+    pub fn check(&self, id: &ModId, kept: &ModData) -> Result<bool, DataProblem> {
+        let data = self.opened(id, kept)?;
+        Ok(kept.of(id) != Some(&data))
     }
 
     pub(crate) fn step(

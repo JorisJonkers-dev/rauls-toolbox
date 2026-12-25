@@ -35,6 +35,11 @@ pub struct Limits {
     /// are left; otherwise the mod is not called again before the next tick. So no call fails
     /// because of those before it. A command beyond its limit is dropped, and the mod is told.
     pub tick: Budget,
+    /// The most that a mod may cost while it brings its data to a new schema. That is once in a
+    /// game and before its first tick, so no frame waits for it, and the manifest cannot ask for
+    /// less. It can send nothing. Whoever lets a mod keep more in [`Limits::data`] raises this too: a
+    /// mod that cannot bring all of its data over does not run.
+    pub migrate: Budget,
     /// How many functions of mods can stand inside each other in one call.
     pub nesting: usize,
     /// The most events and changed rows in one delivery. The rest waits for the next one.
@@ -68,6 +73,13 @@ impl Limits {
             // The memory lasts for the tick, so the limit is that of a call.
             memory_bytes: 16 * 1024 * 1024,
             commands: 256,
+            calls: 16 * 1024,
+        },
+        // A second at most, for as much as a mod can keep.
+        migrate: Budget {
+            steps: 100_000_000,
+            memory_bytes: 64 * 1024 * 1024,
+            commands: 0,
             calls: 16 * 1024,
         },
         // A mod, a library, and two that the library is made of.

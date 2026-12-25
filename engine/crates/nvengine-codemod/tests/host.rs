@@ -14,6 +14,8 @@ mod limits;
 mod loading;
 #[path = "host/made_up.rs"]
 mod made_up;
+#[path = "host/migrating.rs"]
+mod migrating;
 #[path = "host/nested.rs"]
 mod nested;
 #[path = "host/simulation.rs"]
