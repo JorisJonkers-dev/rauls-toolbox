@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-/* the pages ported to Vue; every other page still renders through the legacy HTML */
+/* the pages by their id; a page that is not here is not drawn */
 import type { Component } from 'vue'
 import BenchPage from './BenchPage.vue'
 import CollsPage from './CollsPage.vue'

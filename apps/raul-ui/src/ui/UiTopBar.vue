@@ -29,7 +29,7 @@ function chip(ev: MouseEvent): void {
         <UiButton kind="ghost" place="nav" icon="chev" act="histFwd" title="Forward (Alt+Right)" :dis="!canFwd" />
       </span>
       <button
-        type="button" class="ui-top-chip" data-k="profMenu:top" data-tour="profile-menu" aria-haspopup="menu"
+        type="button" class="ui-top-chip" data-k="profMenu:top" data-test="profile-menu" aria-haspopup="menu"
         :aria-expanded="!!profileOpen" @click="chip"
       >
         <UiIcon name="user" :size="16" />Profile <b>{{ profile }}</b><UiIcon name="chevd" :size="14" />

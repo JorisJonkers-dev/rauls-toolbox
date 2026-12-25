@@ -129,7 +129,6 @@ const v = computed(() => {
       act: 'picMenu',
       arg: 'B:p',
       menuIcon: 'user',
-      tour: 'pic-profile-b',
     },
     {
       label: one

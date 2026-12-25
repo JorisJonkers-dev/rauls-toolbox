@@ -90,7 +90,7 @@ it('a job that refuses says why, and what is shown can be tried again', async ()
 })
 
 it('another profile is opened from the top bar, and a new one is made with the keyboard', async () => {
-  const chip = '[data-tour="profile-menu"]'
+  const chip = '[data-test="profile-menu"]'
   await browser.shows('Demo profile', chip)
   await browser.click(chip)
   await browser.click('[role="menu"] button', 'Testing')
@@ -110,7 +110,7 @@ it('another profile is opened from the top bar, and a new one is made with the k
 })
 
 it('a profile is copied with its saves, renamed and deleted, and the open one is not', async () => {
-  const chip = '[data-tour="profile-menu"]'
+  const chip = '[data-test="profile-menu"]'
   const from = (name: string): string => `[aria-label="${name} options"], [title="${name} options"]`
   await browser.click(chip)
   await browser.click('[role="menu"] button', 'Manage profiles')
@@ -348,7 +348,7 @@ it('Tale of Two Wastelands is looked at, stopped halfway, and goes on', async ()
 it('the LOD is built with the keyboard, and a cancel leaves it as it was', async () => {
   await openPage('far')
   await browser.shows('Not built')
-  await browser.run(() => document.querySelector<HTMLElement>('[data-tour="lod-build"]')?.focus())
+  await browser.run(() => document.querySelector<HTMLElement>('[data-test="lod-build"]')?.focus())
   await browser.type(ENTER)
   await browser.shows('Build the LOD?', DIALOG)
   await browser.type(TAB)
@@ -455,7 +455,7 @@ it('the settings of Raul are changed after the yes, and the looks at once', asyn
 
 /* makes a profile and opens it; its files were never put together */
 async function openNew(name: string): Promise<void> {
-  const chip = '[data-tour="profile-menu"]'
+  const chip = '[data-test="profile-menu"]'
   await browser.click(chip)
   await browser.click('[role="menu"] button', 'New profile')
   await browser.type(name)
@@ -491,9 +491,9 @@ it('a page that needs something first says so in place of its own state', async 
   await browser.shows('Something else comes first', '.ui-empty')
   await openPage('far')
   await browser.shows('the Profile Winter has no Staging tree', '.ui-empty')
-  await browser.click('[data-tour="do-first"]')
+  await browser.click('[data-test="do-first"]')
   await browser.shows('build the Staging tree of the Profile Winter', DIALOG)
   await browser.click(`${DIALOG} button`, 'Go on')
   await browser.shows('Not built')
-  await browser.shows('Build LOD…', '[data-tour="lod-build"]')
+  await browser.shows('Build LOD…', '[data-test="lod-build"]')
 })

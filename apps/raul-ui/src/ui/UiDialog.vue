@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!-- The gallery's dialog: the scrim, then the box with its title, its body (#default) and its buttons (#actions),
      right-aligned. size: '' (small: confirm, name, key), 'wide' (a list), 'xl' (the catalog). A click on the scrim and
-     Escape emit close; focus moves into the dialog when it opens, stays in it with Tab, and goes back when it closes. -->
+     Escape emit close; focus moves into the dialog when it opens, stays in it with Tab, and goes back when it closes. It is not
+     drawn inside the page that opens it: that moves in when it opens, and would move the dialog along. -->
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, onUpdated, ref, useId } from 'vue'
 import { OPEN_DIALOGS, providePlace } from './context'
@@ -21,10 +22,6 @@ const emit = defineEmits<{ close: [] }>()
 providePlace('dialog')
 const id = useId()
 const box = ref<HTMLElement | null>(null)
-/* A dialog that a page opens is not inside the page: that moves in when it opens, and would move the dialog along. */
-const host = document.getElementById('win')?.offsetWidth
-  ? '#win'
-  : 'body'
 const me = { id, back: document.activeElement }
 function key(ev: KeyboardEvent): void {
   if (OPEN_DIALOGS.at(-1) !== me) return
@@ -85,10 +82,10 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <Teleport :to="host">
+  <Teleport to="body">
     <div class="ui-scrim" v-bind="$attrs" @click.self="emit('close')">
       <div
-        ref="box" class="dlg ui-dlg" :class="{ 'ui-wide': size === 'wide' || size === 'xl', 'ui-xl': size === 'xl' }" role="dialog"
+        ref="box" class="ui-dlg" :class="{ 'ui-wide': size === 'wide' || size === 'xl', 'ui-xl': size === 'xl' }" role="dialog"
         aria-modal="true" :aria-labelledby="id" tabindex="-1"
       >
         <div v-if="chip || closable" class="ui-dlgh">
@@ -97,14 +94,14 @@ onBeforeUnmount(() => {
         </div>
         <h2 v-else :id="id">{{ title }}</h2>
         <slot />
-        <div v-if="$slots.actions" class="cca ui-cca"><slot name="actions" /></div>
+        <div v-if="$slots.actions" class="ui-cca"><slot name="actions" /></div>
       </div>
     </div>
   </Teleport>
 </template>
 
 <style>
-/* the dialog: the scrim over the window, the box in its middle. The legacy script finds the box and its buttons by dlg and cca. */
+/* the dialog: the scrim over the window, the box in its middle. */
 .ui-scrim {
   position: fixed;
   inset: 0;

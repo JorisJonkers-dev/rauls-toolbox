@@ -284,7 +284,7 @@ async function firstTime(): Promise<void> {
   await browser.shows('get New Vegas ready')
 }
 async function next(label = 'Next'): Promise<void> {
-  await browser.click('[data-tour="setup-next"]', label)
+  await browser.click('[data-test="setup-next"]', label)
 }
 /* the step with the instance, whose folder is the one that Raul offers */
 async function offered(folder: string): Promise<void> {

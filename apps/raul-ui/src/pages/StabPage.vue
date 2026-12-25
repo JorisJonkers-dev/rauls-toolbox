@@ -316,7 +316,7 @@ const v = computed(() => {
         <template #actions>
           <RunAct
             :job="`stab:${v.id}`" :running="v.running" :items="v.suiteItems" :title="`Run the ${v.suiteName} test`"
-            menu-title="Choose Rapid or Extended" data-tour="stab-run" @run="act('stabRun', v.suite)"
+            menu-title="Choose Rapid or Extended" @run="act('stabRun', v.suite)"
           />
         </template>
       </UiPageBar>

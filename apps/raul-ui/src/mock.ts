@@ -78,7 +78,6 @@ export function createMock(): Legacy {
     NAV,
     U: {
       page: 'home',
-      focus: null,
       pan: { x: 0, y: 0 },
       zoom: 1,
     },

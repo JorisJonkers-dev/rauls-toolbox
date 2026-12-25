@@ -6,10 +6,8 @@ import { G } from './made-up'
 import { connect } from './service'
 import { desktopWire } from './service/desktop'
 import { mockWire } from './service/mock'
-import { installTour } from './tour'
 import './ui/tokens.css'
 import './ui/base.css'
-import './app.css'
 
 /* The pages that run on the jobs. A page joins them when it imports nothing from made-up.ts any more. */
 const REAL = [
@@ -43,7 +41,6 @@ function onlyReal(): void {
    connect its own wire here; it stops when it does not, for made-up results must never look like what Raul found. */
 if (import.meta.env.MODE === 'demo') {
   connect(mockWire())
-  installTour()
 } else if (import.meta.env.MODE === 'desktop') {
   connect(desktopWire())
   onlyReal()

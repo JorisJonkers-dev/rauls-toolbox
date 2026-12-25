@@ -71,7 +71,7 @@ const q = defineModel<string>('q', { default: '' })
         <div class="ui-ini-sec">[{{ s.name }}]</div>
         <UiSetRow v-for="l in s.lines" :key="l.id" :label="l.key" :for-id="`ini-${l.id}`" mono :dim="!l.edit" :hl="l.hl">
           <UiField
-            v-if="l.edit" :id="`ini-${l.id}`" :model-value="l.value" :label="l.key" :k="l.k" mono compact data-tour="ini-field"
+            v-if="l.edit" :id="`ini-${l.id}`" :model-value="l.value" :label="l.key" :k="l.k" mono compact
             @update:model-value="emit('edit', l.id, $event ?? '')"
           />
           <span v-else class="ui-ini-v">{{ l.value }}</span>

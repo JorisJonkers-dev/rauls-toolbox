@@ -24,8 +24,6 @@ const p = withDefaults(defineProps<{
   /* lifted: this group is the one being dragged; drop: a dragged mod would land in this (folded) group */
   lifted?: boolean | undefined
   drop?: boolean | undefined
-  /* tour: the data-tour of the header's fold button (the guided tour points at it) */
-  tour?: string | undefined
 }>(), { foldable: true, grip: false })
 
 const open = defineModel<boolean | undefined>('open', { default: true })
@@ -62,8 +60,7 @@ function one(c: number | undefined): { gridColumn: string } | undefined {
 function fold(): void {
   if (p.foldable) open.value = !open.value
 }
-/* a click on the header folds the group, except on its own controls: those do what they do, and a legacy action on
-   them (a menu) still gets the click */
+/* a click on the header folds the group, except on its own controls: those do what they do */
 function head(ev: MouseEvent): void {
   if (ev.target instanceof Element && ev.target.closest('.ui-gmid, .ui-gctl')) return
   fold()
@@ -79,7 +76,7 @@ function head(ev: MouseEvent): void {
         :data-grip="grip === true ? reorder?.kind : undefined" :data-id="reorder?.id"
       ><UiIcon name="grip" :size="16" /></span>
       <button
-        v-if="foldable" type="button" class="ui-gt" :style="span(nameFrom, nameTo)" :aria-expanded="open" :data-tour="tour"
+        v-if="foldable" type="button" class="ui-gt" :style="span(nameFrom, nameTo)" :aria-expanded="open"
         :data-move="reorder?.kind" :data-id="reorder?.id" :data-k="reorder?.k" @click.stop="fold"
       >
         {{ title }}
@@ -99,7 +96,7 @@ function head(ev: MouseEvent): void {
         </button>
       </span>
     </div>
-    <div v-if="open" class="rows ui-gbody"><slot /></div>
+    <div v-if="open" class="ui-gbody"><slot /></div>
   </section>
 </template>
 

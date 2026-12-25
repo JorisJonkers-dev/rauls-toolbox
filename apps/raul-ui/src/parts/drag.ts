@@ -53,14 +53,8 @@ export function useDrag(land: (kind: string, id: string, to: string, end: boolea
     if (!drag.kind && Math.hypot(ev.clientX - from.x, ev.clientY - from.y) < FAR) return
     drag.kind = from.kind
     drag.id = from.id
-    /* the window of the app may be drawn smaller than it is (the site) */
-    const win = document.getElementById('win')
-    const box = win?.getBoundingClientRect()
-    const scale = win && box?.width
-      ? box.width / win.offsetWidth
-      : 1
-    drag.x = (ev.clientX - (box?.left ?? 0)) / scale
-    drag.y = (ev.clientY - (box?.top ?? 0)) / scale
+    drag.x = ev.clientX
+    drag.y = ev.clientY
     let near = Infinity
     for (const el of document.querySelectorAll<HTMLElement>(`[data-drop-kind="${CSS.escape(from.kind)}"]`)) {
       const { top, bottom } = el.getBoundingClientRect()

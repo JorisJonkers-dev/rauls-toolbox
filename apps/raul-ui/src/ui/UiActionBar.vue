@@ -9,7 +9,6 @@ const props = defineProps<{
   label: string
   note?: string | undefined
   noteIcon?: string | undefined
-  version?: boolean | undefined
   /* above: set when another bar sits at the bottom, so this one rides above it; false puts it at the edge */
   above?: boolean | undefined
 }>()
@@ -19,7 +18,7 @@ providePlace('bar')
 
 <template>
   <div
-    class="abar ui-abar" :class="{ 'vbar': version, 'ui-abar-above': props.above === true, 'ui-abar-below': props.above === false }"
+    class="ui-abar" :class="{ 'ui-abar-above': props.above === true, 'ui-abar-below': props.above === false }"
     role="toolbar" :aria-label="label"
   >
     <span v-if="note" class="ui-abar-note"><UiIcon :name="noteIcon ?? 'edit'" :size="16" /><span>{{ note }}</span></span>
@@ -29,7 +28,7 @@ providePlace('bar')
 </template>
 
 <style>
-/* the bar floats at the bottom right of the page; the legacy script finds it by abar, and by vbar for the changes bar */
+/* the bar floats at the bottom right of the page */
 .ui-abar {
   position: absolute;
   right: 20px;

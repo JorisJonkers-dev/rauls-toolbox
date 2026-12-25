@@ -57,7 +57,7 @@ function pick(v: string): void {
     <button
       v-for="[v, t, x] in opts" :key="v" type="button" class="ui-copt" :class="{ 'ui-lock': marks?.[v]?.lock }"
       :role="multi ? 'checkbox' : 'radio'" :aria-checked="on(v)" :aria-disabled="marks?.[v]?.lock || undefined"
-      :data-k="`${keys ?? 'opt'}:${v}`" :data-tour="keys && `${keys}-${v}`" @click="pick(v)"
+      :data-k="`${keys ?? 'opt'}:${v}`" @click="pick(v)"
     >
       <span v-if="multi" class="ui-copt-cb" aria-hidden="true"><UiIcon v-if="on(v)" name="check" :size="14" /></span>
       <span v-else class="ui-copt-rd" aria-hidden="true" />

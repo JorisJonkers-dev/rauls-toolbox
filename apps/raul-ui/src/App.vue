@@ -75,7 +75,7 @@ function goStep(i: number): void {
   <template v-if="view.mode === 'setup'">
     <UiTopBar setup />
     <main id="main" class="main ui-main ui-main-setup" aria-label="Setup">
-      <UiSetupLayout :welcome="view.at === 'welcome'" :page-key="view.at">
+      <UiSetupLayout :welcome="view.at === 'welcome'">
         <template v-if="view.at !== 'welcome'" #stepper>
           <UiStepper :steps="STEPS.map(([, label]) => label)" :cur="view.cur" @go="goStep" />
         </template>
@@ -105,9 +105,9 @@ function goStep(i: number): void {
         <UiNotice v-if="view.design" kind="info" :text="DESIGN" />
         <component :is="view.page" v-if="view.page" :key="view.key" />
       </div>
-      <UiActionBar v-if="view.cur === 'game' && game.dirty" label="Unsaved settings" note="Unsaved settings" version>
+      <UiActionBar v-if="view.cur === 'game' && game.dirty" label="Unsaved settings" note="Unsaved settings">
         <UiButton kind="ghost" label="Revert" @click="game.revert" />
-        <UiButton kind="primary" icon="check" label="Apply" data-tour="game-apply" @click="game.apply" />
+        <UiButton kind="primary" icon="check" label="Apply" @click="game.apply" />
       </UiActionBar>
       <UiActionBar v-else-if="settingUp" label="Setup" :note="`Setting up · ${setup.value.progress?.label ?? 'Starting'}`">
         <UiButton kind="primary" label="Show" @click="step = 'run'" />

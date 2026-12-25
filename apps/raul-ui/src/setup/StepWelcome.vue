@@ -41,7 +41,7 @@ function startOver(instance: string): void {
     <template #mark><UiWelcomeMark /></template>
     <template #action>
       <UiButton kind="ghost" lg label="Not now" @click="leaveSetup" />
-      <UiButton kind="primary" lg label="Start" trail="chev" data-tour="setup-next" @click="move(1)" />
+      <UiButton kind="primary" lg label="Start" trail="chev" data-test="setup-next" @click="move(1)" />
     </template>
   </UiHero>
 </template>

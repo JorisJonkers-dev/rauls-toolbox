@@ -1,8 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!-- The gallery's toast: an icon, the text, its actions (#actions) and the dismiss button, which emits close. bad: the
      error look; snack: the larger note with its own actions (Not tested yet); job: a running job (its name in label), with
-     the button to its page in #actions and no dismiss button. Toasts stack in UiToasts at the bottom of the window.
-     tid: the toast's identity; the demo pauses the timer of the toast under the pointer by it. -->
+     the button to its page in #actions and no dismiss button. Toasts stack in UiToasts at the bottom of the window. -->
 <script setup lang="ts">
 import { providePlace } from './context'
 import UiButton from './UiButton.vue'
@@ -15,7 +14,6 @@ withDefaults(defineProps<{
   snack?: boolean | undefined
   job?: boolean | undefined
   label?: string | undefined
-  tid?: string | undefined
 }>(), { icon: 'info' })
 
 const emit = defineEmits<{ close: [] }>()
@@ -25,8 +23,8 @@ providePlace('toast')
 
 <template>
   <div
-    class="toast ui-toast" :class="{ 'ui-snack': snack, 'ui-job': job }" :role="job ? 'group' : snack ? 'note' : 'status'"
-    :aria-live="job ? 'off' : undefined" :aria-label="job ? `Running: ${label ?? text}` : undefined" :data-key="tid"
+    class="ui-toast" :class="{ 'ui-snack': snack, 'ui-job': job }" :role="job ? 'group' : snack ? 'note' : 'status'"
+    :aria-live="job ? 'off' : undefined" :aria-label="job ? `Running: ${label ?? text}` : undefined"
   >
     <span class="ui-ti" :class="{ 'ui-bad': bad }"><UiIcon :name="bad ? 'err' : icon" :size="16" /></span>
     <span class="ui-tt">{{ text }}</span>
@@ -37,7 +35,7 @@ providePlace('toast')
 </template>
 
 <style>
-/* the toast: an icon, the text, its buttons; the demo finds it by toast and its data-key */
+/* the toast: an icon, the text, its buttons */
 .ui-toast {
   display: flex;
   align-items: center;

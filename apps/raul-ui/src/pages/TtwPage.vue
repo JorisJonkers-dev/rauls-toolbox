@@ -103,7 +103,7 @@ function install(resume: boolean): void {
           />
           <template v-else>
             <UiButton kind="ghost" icon="x" label="Close" act="nav" arg="mods" />
-            <UiButton :kind="halfway ? 'sec' : 'primary'" icon="dl" label="Install…" :dis="!ready" data-tour="ttw-install" @click="install(false)" />
+            <UiButton :kind="halfway ? 'sec' : 'primary'" icon="dl" label="Install…" :dis="!ready" @click="install(false)" />
             <UiButton v-if="halfway" kind="primary" icon="play" label="Go on with it…" :dis="!ready" @click="install(true)" />
           </template>
         </template>

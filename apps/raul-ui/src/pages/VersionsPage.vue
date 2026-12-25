@@ -155,7 +155,6 @@ function menuOf(one: Version): MenuItem[] {
       title: one.current
         ? 'The profile is on this version. Open another one first.'
         : undefined,
-      tour: 'version-delete',
       run: () => changeProfile(opened, 'profile_versions_delete', { name: one.id }, `Delete ${one.name}?`, { ok: 'Delete', danger: true }),
     },
   ]
@@ -238,7 +237,7 @@ function menuOf(one: Version): MenuItem[] {
           <template #acts>
             <UiButton v-if="!one.current" kind="sec" sm icon="undo" label="Open again…" @click="openAgain(one)" />
           </template>
-          <template #menu><UiMore :items="menuOf(one)" :title="`${one.name} options`" tour="version-more" /></template>
+          <template #menu><UiMore :items="menuOf(one)" :title="`${one.name} options`" /></template>
         </UiRow>
         <UiEmpty v-if="!versions.value?.versions.length" text="No saved version yet" detail="A version keeps the mods that are on, their order, the load order and the game settings under a name." />
         <UiEmpty v-else-if="!rows.length" text="No version has this in its name." />

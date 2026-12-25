@@ -43,7 +43,7 @@ function sort(id: string): void {
   <div class="ui-cols" role="row" :style="{ '--rc': g.template }">
     <template v-for="c in cells" :key="c.col">
       <span v-if="c.sort" class="ui-col" role="columnheader" :aria-sort="ARIA[dir(c)]" :style="{ gridColumn: String(c.col) }">
-        <button type="button" class="ui-sort" :data-tour="`sort-${c.sort}`" @click="sort(c.sort)">
+        <button type="button" class="ui-sort" @click="sort(c.sort)">
           {{ c.label }}<span class="ui-arr" :data-d="dir(c)" aria-hidden="true"><UiIcon name="chevu" :size="10" /><UiIcon name="chevd" :size="10" /></span>
         </button>
       </span>

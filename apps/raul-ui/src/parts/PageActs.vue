@@ -18,8 +18,6 @@ export interface ActBtn {
   /* in the ⋮ menu: its icon, and a separator above it */
   menuIcon?: string | undefined
   sep?: boolean | undefined
-  /* tour: the data-tour of its menu item, or of the main button (the guided tour points at it) */
-  tour?: string | undefined
 }
 const p = defineProps<{ buttons: ActBtn[] }>()
 const v = computed(() => {
@@ -38,7 +36,6 @@ const v = computed(() => {
       arg: b.arg ?? '',
       dis: !!b.dis,
       title: b.title,
-      tour: b.tour,
     },
   ])
   return { main, items }
@@ -48,7 +45,7 @@ const v = computed(() => {
 <template>
   <UiButton
     v-if="v.main" kind="primary" :icon="v.main.icon" :label="v.main.label" :act="v.main.act" :arg="v.main.arg"
-    :dis="v.main.dis" :title="v.main.title" :data-tour="v.main.tour"
+    :dis="v.main.dis" :title="v.main.title"
   />
-  <UiMore v-if="v.items.length" :items="v.items" title="More actions" k="pmenu:x" tour="page-more" />
+  <UiMore v-if="v.items.length" :items="v.items" title="More actions" k="pmenu:x" />
 </template>

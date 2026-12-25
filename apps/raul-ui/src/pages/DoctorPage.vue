@@ -85,7 +85,7 @@ function start(): void {
         <template #actions>
           <UiButton v-if="v.busy" kind="ghost" label="Cancel" @click="run.cancel()" />
           <UiButton v-else-if="v.ran" icon="refresh" label="Run again" @click="start" />
-          <UiButton v-else kind="primary" icon="refresh" label="Run all checks" data-tour="doctor-run" @click="start" />
+          <UiButton v-else kind="primary" icon="refresh" label="Run all checks" data-test="doctor-run" @click="start" />
         </template>
       </UiPageBar>
     </template>

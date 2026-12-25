@@ -70,8 +70,7 @@ function toggle(option: string): void {
       <UiPageBar icon="sliders" title="Game settings">
         <template #actions>
           <UiButton
-            kind="ghost" sm :icon="advanced ? 'check' : 'sliders'" label="Show advanced settings" :pressed="advanced"
-            data-tour="game-advanced" @click="advanced = !advanced"
+            kind="ghost" sm :icon="advanced ? 'check' : 'sliders'" label="Show advanced settings" :pressed="advanced" @click="advanced = !advanced"
           />
         </template>
       </UiPageBar>

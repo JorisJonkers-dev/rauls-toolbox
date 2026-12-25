@@ -35,7 +35,7 @@ watch(() => [cur.value, p.items.length], () => nextTick(() => {
     <UiButton kind="ghost" sm icon="chev" title="Earlier items" class="ui-strip-l" @click="go(-1)" />
     <div ref="strip" class="ui-strip-items" role="tablist" :aria-label="label" @wheel="wheel">
       <button
-        v-for="[id, t] in items" :key="id" type="button" role="tab" class="ui-strip-chip" :aria-selected="id === cur" :data-tour="`strip-${id}`"
+        v-for="[id, t] in items" :key="id" type="button" role="tab" class="ui-strip-chip" :aria-selected="id === cur"
         @click="cur = id"
       >
         {{ t }}

@@ -8,7 +8,7 @@ import { PLACE, providePlace, toValue } from './context'
 import UiButton from './UiButton.vue'
 import UiMenu from './UiMenu.vue'
 
-withDefaults(defineProps<{ items: MenuItem[]; title: string; icon?: string | undefined; k?: string | undefined; tour?: string | undefined }>(), { icon: 'more' })
+withDefaults(defineProps<{ items: MenuItem[]; title: string; icon?: string | undefined; k?: string | undefined }>(), { icon: 'more' })
 const emit = defineEmits<{ pick: [item: MenuItem] }>()
 /* the ⋮ is wrapped, so the page bar's "direct child" rule (it keeps its size) does not reach it; every other scope does */
 const outer = inject(PLACE, undefined)
@@ -30,7 +30,7 @@ function close(why: string): void {
 
 <template>
   <span ref="root" class="ui-more">
-    <UiButton kind="ghost" :icon="icon" :k="k" :data-tour="tour" pop="menu" :exp="open" :title="title" @click="open = !open" />
+    <UiButton kind="ghost" :icon="icon" :k="k" pop="menu" :exp="open" :title="title" @click="open = !open" />
     <UiMenu v-if="open" :label="title" :items="items" :anchor="root" @pick="pick" @close="close" />
   </span>
 </template>

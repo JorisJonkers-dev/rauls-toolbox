@@ -13,8 +13,6 @@ const p = defineProps<{
   opts: (string | SelectOpt)[]
   label: string
   dis?: boolean | undefined
-  /* tour: the data-tour of the drop-down; its options get it with the option text after a dash */
-  tour?: string | undefined
 }>()
 const value = defineModel<string>({ required: true })
 const list = computed((): SelectOpt[] => p.opts.map((o) => typeof o === 'string'
@@ -33,7 +31,6 @@ const items = computed((): MenuItem[] => list.value.flatMap((o, n) => [
     sub: o.d,
     chip: o.chip,
     cur: n === cur.value,
-    tour: p.tour && `${p.tour}-option-${o.t.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
   },
 ]))
 /* a select in a filter bar or a settings page sizes and draws itself the way that place needs (see context.ts) */
@@ -78,7 +75,7 @@ function key(ev: KeyboardEvent): void {
 
 <template>
   <span
-    ref="root" class="ui-sel" :data-tour="tour" :class="[{ 'ui-open': open }, toValue(where) && `ui-sel-in-${toValue(where)}`]" :tabindex="dis ? undefined : 0" :role="dis ? undefined : 'combobox'"
+    ref="root" class="ui-sel" :class="[{ 'ui-open': open }, toValue(where) && `ui-sel-in-${toValue(where)}`]" :tabindex="dis ? undefined : 0" :role="dis ? undefined : 'combobox'"
     :aria-disabled="dis ? 'true' : undefined" aria-haspopup="listbox" :aria-expanded="open" :aria-label="label"
     @click="toggle" @keydown="key"
   >

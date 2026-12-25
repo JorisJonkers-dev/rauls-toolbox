@@ -81,12 +81,12 @@ function chosen(q: Question): string {
       <template v-else-if="(v.nothing && !c.next) || v.end">
         <UiButton v-if="v.end" kind="ghost" label="Try again" @click="changes.retry()" />
         <UiButton :kind="v.first ? 'ghost' : 'primary'" label="Close" @click="changes.close()" />
-        <UiButton v-if="v.first" kind="primary" :label="`${v.first}…`" data-tour="do-first" @click="changes.doFirst()" />
+        <UiButton v-if="v.first" kind="primary" :label="`${v.first}…`" data-test="do-first" @click="changes.doFirst()" />
       </template>
       <template v-else>
         <UiButton kind="ghost" label="Cancel" @click="changes.close()" />
         <UiButton
-          kind="primary" :danger="c.danger" :label="v.blind ? 'Start anyway' : c.ok" :dis="!v.asking" data-tour="plan-ok"
+          kind="primary" :danger="c.danger" :label="v.blind ? 'Start anyway' : c.ok" :dis="!v.asking"
           @click="changes.goOn()"
         />
       </template>

@@ -252,7 +252,7 @@ impl Window {
     }
 
     fn click(&self, name: &str) {
-        let script = "document.querySelector(`[data-tour=\"${arguments[0]}\"]`).click(); done()";
+        let script = "document.querySelector(`[data-test=\"${arguments[0]}\"]`).click(); done()";
         self.script(script, &json!([name]));
     }
 
@@ -532,7 +532,7 @@ fn a_page_asks_for_a_choice_of_several_instances_and_the_settings_file_keeps_wha
     }
     let settings = || std::fs::read_to_string(window.file("config/config.toml")).unwrap();
     let before = settings();
-    window.press("[data-tour=profile-menu]", "");
+    window.press("[data-test=profile-menu]", "");
     window.press("[role=menu] button", "two");
     window.sees("[role=dialog]", "Open the instance two?");
     window.press("[role=dialog] button", "Open");
@@ -579,7 +579,7 @@ fn the_first_setup_goes_from_no_settings_to_an_instance_that_plays() {
     let settings = window.file("config").join("config.toml");
     assert!(!settings.exists());
     let folder = window.file("Games").join("raul-main");
-    let next = "[data-tour=setup-next]";
+    let next = "[data-test=setup-next]";
     window.press(next, "Start");
     window.sees("[role=radio][aria-checked=true]", "Fallout New Vegas");
     window.press(next, "Next");
@@ -789,10 +789,10 @@ fn a_profile_that_was_never_put_together_is_sorted_and_gets_lod_by_clicks_alone(
     wait("the sorted Load order", || sorted().then_some(()));
 
     window.page("far", "Not built");
-    window.press("[data-tour=lod-build]", "Build LOD");
+    window.press("[data-test=lod-build]", "Build LOD");
     window.sees("[role=dialog]", "Build the LOD?");
     window.press("[role=dialog] button", "Build");
-    window.sees("[data-tour=lod-build]", "Rebuild");
+    window.sees("[data-test=lod-build]", "Rebuild");
     window.press("button", "Check now");
     window.sees(".ui-row", "Terrain");
 }

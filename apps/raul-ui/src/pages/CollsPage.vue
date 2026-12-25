@@ -241,7 +241,7 @@ function page(mod: string): void {
         <template #actions>
           <UiButton kind="ghost" icon="up" label="Export the profile…" :dis="!opened.of" @click="exporting = true" />
           <UiButton kind="ghost" icon="folder" label="From a file…" @click="typing = 'file'" />
-          <UiButton kind="primary" icon="plus" label="From Nexus Mods…" data-tour="nexus-open" @click="typing = 'nexus'" />
+          <UiButton kind="primary" icon="plus" label="From Nexus Mods…" @click="typing = 'nexus'" />
         </template>
       </UiPageBar>
     </template>

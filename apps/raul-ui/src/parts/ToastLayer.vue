@@ -18,7 +18,7 @@ function takeBack(toast: Toast): void {
 <template>
   <UiToasts>
     <UiToast
-      v-for="t in toasts" :key="t.id" :tid="String(t.id)" :icon="t.undo ? 'ok' : 'info'" :text="t.text" :bad="t.bad" @close="dismiss(t.id)"
+      v-for="t in toasts" :key="t.id" :icon="t.undo ? 'ok' : 'info'" :text="t.text" :bad="t.bad" @close="dismiss(t.id)"
     >
       <template v-if="t.undo" #actions><UiButton kind="ghost" icon="undo" label="Undo" @click="takeBack(t)" /></template>
     </UiToast>

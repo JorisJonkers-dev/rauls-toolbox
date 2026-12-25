@@ -25,12 +25,6 @@ const root = ref<HTMLElement | null>(null)
 const field = ref<HTMLInputElement | null>(null)
 const q = ref('')
 const pos = ref<CSSProperties>({ left: '0', top: '0', visibility: 'hidden' })
-/* the window of the app, when it shows (the gallery has none): the menu floats inside it, in its own pixels */
-const win = document.getElementById('win')?.offsetWidth
-  ? document.getElementById('win')
-  : null
-const host = win ?? 'body'
-
 const shown = computed(() => {
   const w = q.value.trim().toLowerCase()
   return w
@@ -39,31 +33,11 @@ const shown = computed(() => {
 })
 const empty = computed(() => !shown.value.some((it) => !it.head && !it.sep))
 
-/* the window the app lives in is scaled and the menu is placed inside it: measure in its own pixels */
 function place(): void {
   const el = root.value
   const a = p.anchor
   if (!el || !a) return
-  const win = document.getElementById('win')
-  const wr = win?.getBoundingClientRect()
-  const scale = win && wr && win.offsetWidth > 0
-    ? wr.width / win.offsetWidth
-    : 1
-  const [ox, oy, W, H] = win && wr && win.offsetWidth > 0
-    ? [
-        wr.left,
-        wr.top,
-        win.offsetWidth,
-        win.offsetHeight,
-      ]
-    : [0, 0, innerWidth, innerHeight]
-  const b = a.getBoundingClientRect()
-  const r = {
-    left: (b.left - ox) / scale,
-    right: (b.right - ox) / scale,
-    top: (b.top - oy) / scale,
-    bottom: (b.bottom - oy) / scale,
-  }
+  const r = a.getBoundingClientRect()
   const wide = p.listbox
     ? Math.round(r.right - r.left)
     : 0
@@ -74,9 +48,9 @@ function place(): void {
   const mh = el.offsetHeight
   const left = Math.max(8, Math.min(p.align === 'left'
     ? r.left
-    : r.right - mw, W - mw - 8))
+    : r.right - mw, innerWidth - mw - 8))
   let top = r.bottom + 6
-  if (top + mh > H - 8) top = Math.max(8, r.top - mh - 6)
+  if (top + mh > innerHeight - 8) top = Math.max(8, r.top - mh - 6)
   pos.value = { left: `${left}px`, top: `${top}px` }
 }
 function buttons(): HTMLElement[] {
@@ -139,7 +113,7 @@ watch(() => [p.items, q.value, p.anchor], () => nextTick(place))
 </script>
 
 <template>
-  <Teleport :to="host" :disabled="!anchor">
+  <Teleport to="body" :disabled="!anchor">
     <div
       ref="root" class="ui-menu" :class="{ 'ui-float': !!anchor, 'ui-list': listbox }" :role="listbox ? 'listbox' : 'menu'"
       :aria-label="label" :style="anchor ? pos : undefined" @keydown="key"
@@ -156,7 +130,7 @@ watch(() => [p.items, q.value, p.anchor], () => nextTick(place))
           :role="listbox ? 'option' : it.cur === undefined ? 'menuitem' : 'menuitemradio'"
           :aria-selected="listbox ? !!it.cur : undefined"
           :aria-checked="!listbox && it.cur !== undefined ? !!it.cur : undefined"
-          :data-act="it.act" :data-arg="it.act ? it.arg ?? '' : undefined" :data-tour="it.tour" :disabled="it.dis" :title="it.title"
+          :data-act="it.act" :data-arg="it.act ? it.arg ?? '' : undefined" :disabled="it.dis" :title="it.title"
           @click="emit('pick', it)"
         >
           <UiIcon v-if="it.icon" :name="it.icon" :size="16" />
