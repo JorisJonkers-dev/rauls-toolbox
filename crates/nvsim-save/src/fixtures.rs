@@ -48,6 +48,7 @@ impl SaveSection for Journey {
     type State = Vec<Stop>;
     const ID: SectionId = SectionId::new("journey");
     const VERSION: u32 = 3;
+    const CAN_START_EMPTY: bool = true;
 
     fn write(
         stops: &Vec<Stop>,
@@ -144,6 +145,18 @@ pub fn sample() -> SaveFile {
 /// The fuzz seeds, by target and name. The first byte of a seed picks what the target does with the rest.
 pub fn seeds() -> Vec<(&'static str, Vec<u8>)> {
     let save = sample().to_bytes().unwrap();
+    // The last byte of the last section is another one, and then that section is left out.
+    let mut damaged = save.clone();
+    *damaged.last_mut().unwrap() ^= 1;
+    let without = SaveFile::read_without(&damaged, &[SectionId::new("weather-of-a-mod")]);
+    let without = without.unwrap().to_bytes().unwrap();
+    // The same once more, in the list of what was left out.
+    let mut twice = without.clone();
+    let at = without
+        .windows(8)
+        .rposition(|text| text == b"weather-")
+        .unwrap();
+    twice[at] ^= 0x80;
     // The length of the head is in the four bytes before it, and its digest after it.
     let head_length = usize::from(save[12]) + (usize::from(save[13]) << 8);
     let (head, bodies) = (&save[16..16 + head_length], &save[16 + head_length + 32..]);
@@ -193,6 +206,9 @@ pub fn seeds() -> Vec<(&'static str, Vec<u8>)> {
         ("save_file/03", [&[0], &save[..save.len() / 2]].concat()),
         ("save_file/04", framed(head, bodies)),
         ("save_file/05", framed(&many_plugins, &[])),
+        ("save_file/06", [&[0], &damaged[..]].concat()),
+        ("save_file/07", [&[0], &without[..]].concat()),
+        ("save_file/08", [&[0], &twice[..]].concat()),
         ("section/00", Vec::new()),
         ("section/01", values.clone()),
         ("section/02", values[..values.len() - 3].to_vec()),

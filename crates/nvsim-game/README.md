@@ -9,7 +9,7 @@ Role: `domain`. No file, no clock, no process. The crate holds registrations and
 | `Command`, `Event` | One enum of the commands of every domain, and one of the events. The build joins them from the files in `src/domains/` |
 | `Setup` | What a simulation starts from: the load order, the records of its plugins and their layouts, the order of the code mods, and the `Grants` of every source of commands. Without a grant nobody may do anything, not even the player |
 | `Simulation` | The simulation of a game. `start` gives it with the list of the records that gave no form. `sim` and `sim_mut` give the `SimLoop`, which takes commands, makes ticks and shows the world. `save` gives a `SaveFile`, and `load` goes on from one |
-| `LoadReport` | What a load says: the plugins that are missing with the number of their forms that sleep, the sections that no part of this program knows, and the version that a section was brought up from |
+| `LoadReport` | What a load says: the sections that were damaged and left out, the plugins that are missing with the number of their forms that sleep, the sections that no part of this program knows, and the version that a section was brought up from |
 
 ## Saving
 
@@ -19,7 +19,9 @@ A load reads every section into a new state and puts it in place last. When one 
 
 The `LoadReport` names what did not fit, for the load screen, and `lines` gives it as text for a log. A form of a missing plugin counts when something that sleeps names it: a reference of that plugin that was moved, or the object of one that was made in play. So a plugin with the number 0 is missing and the save needs nothing of it.
 
-An id of a form that was made in play is free again after a load when nothing in the save names it. A save with a section that no domain here owns frees none, because that section could name any of them.
+A save with a damaged section is refused by the name of the section. `load_without` then goes on without it, when its part can start empty; `can_load_without` tells that beforehand. The part starts from what the plugins say, and the damaged bytes are in every later save. A part that cannot start empty refuses the save, whatever the caller allows, and so does the section `core`. A section that no domain here owns can be left out, and the program that has its domain asks again.
+
+An id of a form that was made in play is free again after a load when nothing in the save names it. A save with a section that no domain here owns, or with one that was left out, frees none, because that section could name any of them.
 
 ## The same on every machine
 

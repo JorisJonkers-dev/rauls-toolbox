@@ -92,6 +92,9 @@ impl SaveSection for WorldSection {
     type State = Self;
     const ID: SectionId = SectionId::new("world");
     const VERSION: u32 = 1;
+    // Yes would mean: when this section is damaged, the player may go on, and every reference stands where its plugin
+    // puts it and those that were made in play are gone, until the section is repaired.
+    const CAN_START_EMPTY: bool = false;
 
     fn write(
         state: &Self,

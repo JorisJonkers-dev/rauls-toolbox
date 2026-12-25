@@ -11,6 +11,8 @@
 
 #![forbid(unsafe_code)]
 
+#[cfg(test)]
+mod made_up;
 mod parts;
 mod report;
 mod save;

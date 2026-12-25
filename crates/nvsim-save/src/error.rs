@@ -37,6 +37,8 @@ pub enum Damage {
     Digest,
     /// It is not there, and no game can go on without it.
     Missing,
+    /// A load before this one could not read it and went on without it. Its bytes are those that were written.
+    LeftOut,
     /// It ends before something that has to be in it.
     Short,
     /// This many bytes follow the last value.
@@ -55,6 +57,9 @@ impl fmt::Display for Damage {
         match self {
             Self::Digest => f.write_str("its bytes were changed after it was written"),
             Self::Missing => f.write_str("it is not there"),
+            Self::LeftOut => {
+                f.write_str("an earlier load could not read it and went on without it")
+            }
             Self::Short => f.write_str("it ends too early"),
             Self::TooMuch(bytes) => write!(f, "it has {bytes} bytes too many"),
             Self::Value { at, problem } => write!(f, "{problem} (before byte {at})"),

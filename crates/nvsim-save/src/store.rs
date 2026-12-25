@@ -6,7 +6,7 @@ use std::fmt;
 use std::io;
 use std::str::FromStr;
 
-use crate::{SaveError, SaveFile};
+use crate::{SaveError, SaveFile, SectionId};
 
 /// The place where saves are kept, as this crate needs it. The engine implements it on a folder; a test implements it
 /// on a map and lets every step fail. A name is the name of a file in that place, never a path.
@@ -205,6 +205,20 @@ pub fn save(store: &mut dyn SaveStore, name: &SaveName, save: &SaveFile) -> Resu
 ///
 /// [`StoreError`]. The file stays as it is.
 pub fn load(store: &dyn SaveStore, name: &SaveName) -> Result<SaveFile, StoreError> {
+    load_without(store, name, &[])
+}
+
+/// Loads the save with this name, also when some of the sections `without` are damaged
+/// ([`SaveFile::read_without`]).
+///
+/// # Errors
+///
+/// [`StoreError`]. The file stays as it is.
+pub fn load_without(
+    store: &dyn SaveStore,
+    name: &SaveName,
+    without: &[SectionId],
+) -> Result<SaveFile, StoreError> {
     let file = name.file();
     let bytes = store
         .read(&file, SaveFile::MAX_BYTES)
@@ -213,7 +227,7 @@ pub fn load(store: &dyn SaveStore, name: &SaveName) -> Result<SaveFile, StoreErr
             file,
             error,
         })?;
-    Ok(SaveFile::read(&bytes)?)
+    Ok(SaveFile::read_without(&bytes, without)?)
 }
 
 #[cfg(test)]

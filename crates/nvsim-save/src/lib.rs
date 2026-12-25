@@ -7,6 +7,8 @@
 //!   carried along as it is.
 //! - A form is stored as a [`StableKey`], because a [`FormId`](nvdata_resolve::FormId) means another form as soon as the
 //!   load order changes. [`SessionKeys`] turns one into the other.
+//! - A file with a damaged section is refused by the name of the section. [`SaveFile::read_without`] reads it all the
+//!   same, and [`LeftOut`] holds the damaged bytes, which stay in every later save.
 //! - [`save`] and [`load`] move a file through a [`SaveStore`]: first to a new name, then over the old file.
 //!
 //! The bytes can come from anyone, so reading never panics, reserves no memory on the word of the file, and refuses a
@@ -17,6 +19,7 @@
 #![forbid(unsafe_code)]
 
 mod bytes;
+mod damaged;
 mod error;
 mod file;
 mod key;
@@ -27,8 +30,9 @@ mod store;
 mod fixtures;
 
 pub use bytes::{SectionReader, SectionWriter};
+pub use damaged::LeftOut;
 pub use error::{Damage, Part, SaveError};
 pub use file::{SaveFile, SaveHeader};
 pub use key::{SessionKeys, StableKey};
 pub use section::{SaveSection, Section, SectionId};
-pub use store::{NotASaveName, SaveName, SaveStore, Step, StoreError, load, save};
+pub use store::{NotASaveName, SaveName, SaveStore, Step, StoreError, load, load_without, save};

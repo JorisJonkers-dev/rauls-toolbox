@@ -8,7 +8,7 @@ use std::time::Duration;
 use bevy::ecs::resource::Resource;
 use nvsim_core::{Answer, Answered, CommandEnvelope, CommandSource, EventSeq};
 use nvsim_game::{Command, LoadReport, Simulation};
-use nvsim_save::{SaveError, SaveFile};
+use nvsim_save::{SaveError, SaveFile, SectionId};
 
 use crate::deltas::Moment;
 use crate::{Frame, GameWorld};
@@ -116,10 +116,31 @@ impl RunningGame {
     ///
     /// Returns a [`SaveError`] like [`Simulation::load`]. The game is as it was then.
     pub fn load(&mut self, save: SaveFile) -> Result<LoadReport, SaveError> {
-        let report = self.simulation.load(save)?;
+        self.load_without(save, &[])
+    }
+
+    /// Goes on from a save like [`RunningGame::load`], also when some of the sections `without` are
+    /// damaged and their parts can start empty. See [`Simulation::load_without`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SaveError`] like [`Simulation::load_without`]. The game is as it was then.
+    pub fn load_without(
+        &mut self,
+        save: SaveFile,
+        without: &[SectionId],
+    ) -> Result<LoadReport, SaveError> {
+        let report = self.simulation.load_without(save, without)?;
         self.next_event = self.world().events().end();
         log_report(&report);
         Ok(report)
+    }
+
+    /// Whether a load can go on without this section when it is damaged. See
+    /// [`Simulation::can_load_without`].
+    #[must_use]
+    pub fn can_load_without(&self, section: &SectionId) -> bool {
+        self.simulation.can_load_without(section)
     }
 
     /// Makes the ticks that are due after this much wall time. `tell` gets the world before the
@@ -177,7 +198,7 @@ fn log(answered: &Answered, refused: &mut u64) {
 #[cfg(test)]
 mod tests {
     use nvsim_core::{Refusal, Tick};
-    use nvsim_save::{Section, SectionId};
+    use nvsim_save::Section;
     use nvsim_testkit::id;
 
     use super::*;

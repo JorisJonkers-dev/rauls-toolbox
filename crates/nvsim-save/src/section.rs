@@ -16,6 +16,12 @@ impl SectionId {
     /// commands that wait. That crate says what is in it.
     pub const CORE: Self = Self::new("core");
 
+    /// The section of this crate: the damaged sections that a load went on without ([`SaveFile::left_out`]). It is there
+    /// only when there are some.
+    ///
+    /// [`SaveFile::left_out`]: crate::SaveFile::left_out
+    pub const DAMAGED: Self = Self::new("damaged");
+
     /// The name of a section, for the constant [`SaveSection::ID`].
     ///
     /// # Panics
@@ -116,6 +122,8 @@ impl Section {
 ///     type State = Vec<FormId>;
 ///     const ID: SectionId = SectionId::new("open-doors");
 ///     const VERSION: u32 = 1;
+///     // Then every door is as its plugin has it.
+///     const CAN_START_EMPTY: bool = true;
 ///
 ///     fn write(
 ///         doors: &Vec<FormId>,
@@ -149,6 +157,11 @@ pub trait SaveSection {
 
     /// The version that `write` writes, 1 at first. A change of the layout is a new version.
     const VERSION: u32;
+
+    /// Whether a game can go on when this section is damaged and nothing is known of it but what the plugins say. The
+    /// player is asked, and the damaged bytes are kept. Say no when a game without this state is broken, and not only
+    /// poorer: then the whole save is refused.
+    const CAN_START_EMPTY: bool;
 
     /// Writes the state.
     ///

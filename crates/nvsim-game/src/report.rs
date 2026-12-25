@@ -7,8 +7,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use nvdata_resolve::{FormKey, LoadOrder, PluginKey};
 use nvsim_save::{SaveFile, SectionId};
 
-/// What did not fit when a save was loaded, for the load screen and the run log. Nothing that it names is lost: all of
-/// it is in every later save.
+/// What was not as the save was left when it was loaded, for the load screen and the run log. Nothing that it names is
+/// lost: all of it is in every later save.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct LoadReport {
     /// The plugins that the save was made with and that are not there now, each with the number of its forms that the
@@ -18,12 +18,14 @@ pub struct LoadReport {
     pub missing: BTreeMap<PluginKey, usize>,
     /// The sections that no part of this program knows.
     pub unknown: Vec<SectionId>,
+    /// The sections that were damaged and that this load went on without. Their parts start from what the plugins say.
+    pub left_out: Vec<SectionId>,
     /// The sections that an older program wrote, each with the version that it had.
     pub brought_up: BTreeMap<SectionId, u32>,
 }
 
 impl LoadReport {
-    /// Whether the save fitted in everything.
+    /// Whether everything was as the save was left.
     #[must_use]
     pub fn is_empty(&self) -> bool {
         *self == Self::default()
@@ -43,7 +45,13 @@ impl LoadReport {
         let brought_up = self.brought_up.iter().map(|(id, version)| {
             format!("the section `{id}` was brought up from version {version}")
         });
-        missing.chain(unknown).chain(brought_up)
+        let left_out = self.left_out.iter().map(|id| {
+            format!(
+                "the section `{id}` is damaged: the game goes on without it, and its bytes are kept"
+            )
+        });
+        let lines = left_out.chain(missing).chain(unknown);
+        lines.chain(brought_up)
     }
 
     /// Notes the plugins that are missing: those that the save names, and those of the forms in `asleep`.

@@ -48,6 +48,8 @@ pub struct Kept {
     pub id: SectionId,
     /// The version that this program writes.
     pub version: u32,
+    /// Whether a load can go on without it when it is damaged.
+    pub can_start_empty: bool,
     /// Puts the state into a save. The section that is there holds what sleeps.
     pub save: fn(&mut SaveFile, &Stores, &SessionKeys<'_>) -> Result<(), SaveError>,
     /// Puts the state of a save into stores that were just filled. In the save stays what has no place now.
@@ -60,6 +62,7 @@ impl Kept {
         Self {
             id: S::ID,
             version: S::VERSION,
+            can_start_empty: S::CAN_START_EMPTY,
             save: |file, stores, keys| {
                 let asleep = file.get::<S>(keys)?.unwrap_or_default();
                 file.put::<S>(&S::of(stores, keys, asleep)?, keys)

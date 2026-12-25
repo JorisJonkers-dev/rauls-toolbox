@@ -46,17 +46,52 @@ impl Simulation {
     ///
     /// Returns a [`SaveError`] with the part that is damaged, newer than this program or missing. Then this simulation
     /// is as it was.
-    pub fn load(&mut self, mut save: SaveFile) -> Result<LoadReport, SaveError> {
+    pub fn load(&mut self, save: SaveFile) -> Result<LoadReport, SaveError> {
+        self.load_without(save, &[])
+    }
+
+    /// Goes on from a save like [`Simulation::load`], also when some of the sections `without` are damaged. Their parts
+    /// start from what the plugins say. Their bytes are in every later save, until somebody cleans up
+    /// ([`SaveFile::left_out`]).
+    ///
+    /// Read the file with the same sections ([`SaveFile::read_without`]). One that can be read is loaded, and one
+    /// whose part cannot start empty ([`Simulation::can_load_without`]) is refused by its name all the same.
+    ///
+    /// # Errors
+    ///
+    /// Like [`Simulation::load`].
+    pub fn load_without(
+        &mut self,
+        mut save: SaveFile,
+        without: &[SectionId],
+    ) -> Result<LoadReport, SaveError> {
         let keys = SessionKeys::new(&self.order);
+        let may_lack = |id: &SectionId| without.contains(id) && self.can_load_without(id);
         let mut report = LoadReport::default();
+        // What was left out when the file was read, or by a program that did not know the part, and that was not played
+        // since.
+        for damaged in save.left_out()? {
+            let id = damaged.owner();
+            if save.section(id).is_some() || report.left_out.contains(id) {
+                continue;
+            }
+            if may_lack(id) {
+                report.left_out.push(id.clone());
+            } else if self.version_of(id).is_some() {
+                return Err(SaveError::Damaged {
+                    part: Part::Section(id.clone()),
+                    damage: damaged.damage(),
+                });
+            }
+        }
         for section in save.sections() {
             let (id, version) = (section.owner(), section.version());
             match self.version_of(id) {
                 Some(current) if version < current => {
                     report.brought_up.insert(id.clone(), version);
                 }
-                Some(_) => {}
-                None => report.unknown.push(id.clone()),
+                None if *id != SectionId::DAMAGED => report.unknown.push(id.clone()),
+                _ => {}
             }
         }
         let mut met = Met::default();
@@ -67,10 +102,17 @@ impl Simulation {
         })?;
         let mut stores = self.first_stores();
         for section in &self.sections {
-            (section.load)(&mut save, &mut stores, &keys, &mut met)?;
+            match (section.load)(&mut save, &mut stores, &keys, &mut met) {
+                Err(SaveError::Damaged { .. }) if may_lack(&section.id) => {
+                    save.leave_out(&section.id)?;
+                    report.brought_up.remove(&section.id);
+                    report.left_out.push(section.id.clone());
+                }
+                loaded => loaded?,
+            }
         }
         // A section that nobody here can read could name any form, so none is freed then.
-        if report.unknown.is_empty() {
+        if report.unknown.is_empty() && save.section(&SectionId::DAMAGED).is_none() {
             core.free_all_but(&met.named);
         }
         report.note_missing(&save, &met.asleep, &self.order);
@@ -79,6 +121,14 @@ impl Simulation {
         self.asleep = save;
         self.sim.load(core, stores);
         Ok(report)
+    }
+
+    /// Whether a load can go on without this section when it is damaged: its part can start from what the plugins say,
+    /// or no part of this program owns it. Without the section [`SectionId::CORE`] none can.
+    #[must_use]
+    pub fn can_load_without(&self, id: &SectionId) -> bool {
+        let mut owned = self.sections.iter().filter(|section| section.id == *id);
+        *id != Core::ID && owned.all(|section| section.can_start_empty)
     }
 
     /// The version of the section that this program writes, when a part of it owns the section.
@@ -95,6 +145,8 @@ impl Simulation {
     }
 }
 
+#[cfg(test)]
+mod damage_tests;
 #[cfg(test)]
 mod tests {
     use super::*;

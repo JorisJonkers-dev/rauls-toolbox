@@ -77,7 +77,8 @@ impl Simulation {
         Self::of(Parts::of_every_domain(), setup, open)
     }
 
-    fn of<R: Read + Seek>(
+    /// The simulation of these parts.
+    pub(crate) fn of<R: Read + Seek>(
         mut parts: Parts,
         setup: Setup<'_>,
         open: impl FnMut(&PluginKey) -> io::Result<R>,
@@ -91,7 +92,7 @@ impl Simulation {
             grants,
             systems,
         } = setup;
-        let mut names = BTreeSet::from([SectionId::CORE]);
+        let mut names = BTreeSet::from([SectionId::CORE, SectionId::DAMAGED]);
         for section in &parts.sections {
             if !names.insert(section.id.clone()) {
                 return Err(StartError::Section(section.id.clone()));
@@ -407,8 +408,10 @@ mod tests {
         assert_eq!(store, StartError::Store(StoreTwice(POSITIONS.id())));
         let section = refused(|parts| parts.sections.push(Kept::of::<WorldSection>()));
         assert_eq!(section, StartError::Section(WorldSection::ID));
-        let core = refused(|parts| parts.sections[0].id = SectionId::CORE);
-        assert_eq!(core, StartError::Section(SectionId::CORE));
+        for taken in [SectionId::CORE, SectionId::DAMAGED] {
+            let of_the_core = refused(|parts| parts.sections[0].id = taken.clone());
+            assert_eq!(of_the_core, StartError::Section(taken));
+        }
         let order = refused(|parts| {
             parts.systems.push(Box::new(Writes("one", nowhere)));
             parts.systems.push(Box::new(Writes("two", nowhere)));

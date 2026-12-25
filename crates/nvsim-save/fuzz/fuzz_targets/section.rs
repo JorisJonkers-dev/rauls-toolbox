@@ -111,6 +111,7 @@ impl SaveSection for Anything {
     type State = Vec<Value>;
     const ID: SectionId = SectionId::new("anything");
     const VERSION: u32 = 1;
+    const CAN_START_EMPTY: bool = true;
 
     fn write(
         values: &Vec<Value>,

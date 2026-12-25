@@ -136,6 +136,8 @@ impl<C: SaveCommand> SaveSection for CoreSection<C> {
     type State = Self;
     const ID: SectionId = SectionId::CORE;
     const VERSION: u32 = 1;
+    /// Without it nobody knows which tick comes next.
+    const CAN_START_EMPTY: bool = false;
 
     fn write(
         state: &Self,
@@ -531,6 +533,7 @@ mod tests {
         type State = FormId;
         const ID: SectionId = SectionId::new("named");
         const VERSION: u32 = 1;
+        const CAN_START_EMPTY: bool = true;
 
         fn write(
             id: &FormId,

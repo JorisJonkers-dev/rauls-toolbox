@@ -214,6 +214,7 @@ classDiagram
     <<trait, one per domain>>
     +ID: SectionId
     +VERSION: u32
+    +CAN_START_EMPTY: bool
     +write(view: &SaveView, w: &mut SectionWriter)
     +read(version: u32, r: &mut SectionReader, keys: &SessionKeys) Result~State, SaveError~
   }
@@ -227,6 +228,7 @@ classDiagram
   }
   class LoadReport {
     <<today, one per load, in nvsim-game>>
+    +left_out: Vec~SectionId~
     +missing: Map~PluginKey, number of forms that sleep~
     +unknown: Vec~SectionId~
     +brought_up: Map~SectionId, version it had~
@@ -264,11 +266,14 @@ classDiagram
   synthetic data, so that an old version stays readable.
 - A section whose owner is unknown is carried along byte for byte. That is how a save survives an
   engine without a certain mod or part (D30).
-- A section with a wrong digest is refused by name. The player may then load the save without it
-  when that domain says it can start empty; the state of quests cannot, and then the save is
-  refused (P7) and its file stays as it is, for an older save or a later repair. When the save was
-  loaded without the section, the damaged bytes are carried along until the player cleans up, so
-  nothing is lost by saving again.
+- A section with a wrong digest, or one that its domain cannot read, is refused by name. The player
+  may then load the save without it when that domain says it can start empty (`CAN_START_EMPTY`,
+  which every section states); the state of quests cannot, and then the save is refused (P7) and its
+  file stays as it is, for an older save or a later repair. The section `core` can never be left out.
+- When the save was loaded without the section, the damaged bytes are carried along in a section
+  `damaged` until the player cleans up, so nothing is lost by saving again. The section of the domain
+  itself holds what was played since. A damaged section of a domain that this program does not have
+  can be left out too; the program that has the domain then asks again.
 - Forms of a plugin that is missing are treated like those of a missing mod: asleep, counted on the
   load screen under the name of the plugin, and back when the plugin is.
 - A load answers with one `LoadReport`. The engine writes it to the run log, and a load screen shows
