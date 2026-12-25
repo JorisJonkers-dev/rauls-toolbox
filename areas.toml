@@ -130,7 +130,7 @@ paths = [
 
 [[area]]
 name = "engine-modding"
-paths = ["engine/crates/nvengine-codemod/", "engine/crates/nvengine-dllhost/", "engine/crates/nvengine-dllhost-proto/", "engine/crates/nvengine-extenders/", "engine/crates/nvengine-modsdk/"]
+paths = ["engine/crates/nvengine-codemod/", "engine/crates/nvengine-codemod-wasm/", "engine/crates/nvengine-dllhost/", "engine/crates/nvengine-dllhost-proto/", "engine/crates/nvengine-extenders/", "engine/crates/nvengine-modsdk/"]
 
 [[area]]
 name = "engine-net"

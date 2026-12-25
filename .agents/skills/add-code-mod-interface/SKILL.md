@@ -31,8 +31,8 @@ Only what fits neither changes the interface.
 4. For a host function: add the method to `HostCalls` in `nvengine-codemod/src/runtime.rs` and implement it in `src/call.rs`. It counts the call (`count`), then checks the permission, and only then does something. A call that is refused gives a reason (`Refused`), which is no failure of the mod.
 5. For a function of the mod: add the method to `ModInstance`, and call it from `src/host.rs` through `enter`, which holds the limits and what happens after a failure. Every value it gives goes through `src/border.rs`.
 6. A permission is a capability of the function table and a level, such as `world.read`. Add a word to `Capability` in `nvdata-script` only if none fits.
-7. Teach the made-up runtime in `nvengine-codemod/tests/host/made_up.rs` to use the function. Test the granted case, the refused case, and for a function of the mod every way to fail: add it to the table in `tests/host/failing.rs`.
-8. In `engine/`: `mise exec -- cargo nextest run -p nvengine-modsdk -p nvengine-codemod`, then `cargo clippy --workspace --all-targets`.
+7. Teach both runtimes to use the function: `nvengine-codemod-wasm`, whose tests compare it with `mod.wit`, and the made-up one in `nvengine-codemod/tests/host/interpreter.rs`. Add it to `guest.rs` and `export_mod.txt` of `nvengine-modsdk`. Test the granted case, the refused case, and for a function of the mod every way to fail: add it to the table in `tests/host/failing.rs`.
+8. In `engine/`: `mise exec -- cargo nextest run -p nvengine-modsdk -p nvengine-codemod -p nvengine-codemod-wasm`, then `cargo clippy --workspace --all-targets`.
 
 ## Rules
 
@@ -50,4 +50,4 @@ Only what fits neither changes the interface.
 
 ## Not available yet
 
-- Not available yet: no real runtime is linked, so no mod runs in the engine. The host's rules are tested with a made-up runtime.
+- Not available yet: `nvengine` starts no mods. The host's rules are tested with a made-up runtime and with the real one.
