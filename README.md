@@ -18,14 +18,30 @@ function or a code mod ([ADR 0042](docs/adr/0042-no-windows-plugin-loading-in-th
 
 ## Status
 
-Early setup. The repository holds the rules, the structure and the tooling that the code will
-land in. Nothing here is playable yet. [docs/bootstrap-status.md](docs/bootstrap-status.md)
-shows which setup steps are done.
+There is no release yet. **Raul**, the mod manager, works from the command line when you build it from
+source; its window is being built. **The engine** cannot play the game yet: its parts are being built.
+
+[Look around in the window](https://jorisjonkers-dev.github.io/rauls-toolbox/demo/) in your browser:
+a preview with made-up mods that changes nothing on your computer.
+[The site](https://jorisjonkers-dev.github.io/rauls-toolbox/) has the guide, and the state of every
+feature of Raul and of the foundations, the libraries that Raul and the engine share. The list for
+the engine is still being made.
+
+[<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://jorisjonkers-dev.github.io/rauls-toolbox/progress/raul-dark.svg">
+  <img alt="Progress bar of Raul: how many of its features are built" src="https://jorisjonkers-dev.github.io/rauls-toolbox/progress/raul-light.svg">
+</picture>](https://jorisjonkers-dev.github.io/rauls-toolbox/progress/raul/)
+
+[<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://jorisjonkers-dev.github.io/rauls-toolbox/progress/foundations-dark.svg">
+  <img alt="Progress bar of the foundations: how many of their features are built" src="https://jorisjonkers-dev.github.io/rauls-toolbox/progress/foundations-light.svg">
+</picture>](https://jorisjonkers-dev.github.io/rauls-toolbox/progress/foundations/)
 
 ## Where to start
 
 | You want to | Read |
 | --- | --- |
+| See what Raul can do and how | [docs/features/INDEX.md](docs/features/INDEX.md) |
 | Help out | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | Know what may and may not go into this repository | [LEGAL.md](LEGAL.md) |
 | Find where the old repositories' code will live | [docs/where-things-go.md](docs/where-things-go.md) |
