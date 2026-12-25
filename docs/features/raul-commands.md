@@ -33,6 +33,7 @@ Partly built. The new `raul` is built from a registry of jobs ([ADR 0056](../adr
 | `raul run` | [launch-and-run.md](launch-and-run.md) |
 | `raul saves` | [saves.md](saves.md) |
 | `raul settings` | [game-settings.md](game-settings.md) |
+| `raul setup` | [setup-pipeline.md](setup-pipeline.md) |
 | `raul sort` | [load-order-sorting.md](load-order-sorting.md) |
 | `raul tools` | [pinned-tools.md](pinned-tools.md) |
 | `raul ttw` | [ttw-install.md](ttw-install.md) |

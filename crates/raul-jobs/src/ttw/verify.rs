@@ -40,7 +40,7 @@ pub(super) struct GameCopy {
 
 /// An install that stopped before its end.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
-pub(super) struct Unfinished {
+pub(crate) struct Unfinished {
     /// The Instance it is in.
     pub instance: String,
     /// How many files it made.
@@ -83,7 +83,7 @@ fn copy(game: Game, folder: Result<PathBuf, Failure>) -> GameCopy {
 }
 
 /// The install that stopped in the Instance `name` in `folder`.
-pub(super) fn unfinished(name: &str, folder: &Path) -> Option<Unfinished> {
+pub(crate) fn unfinished(name: &str, folder: &Path) -> Option<Unfinished> {
     raul_drivers::ttw::unfinished(folder).map(|found| Unfinished {
         instance: name.to_owned(),
         files: found.assets.done,

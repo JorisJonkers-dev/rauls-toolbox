@@ -6089,6 +6089,88 @@ export interface SettingsGameShowOutcome {
   profile: string
 }
 
+/** An engine, by the name a person types. */
+export type SetupRequestEngineName = 'nvengine' | 'nv-rs' | 'original'
+
+/** What `setup` is asked. */
+export interface SetupRequest {
+  /** A JSON file with the answers to the questions of the installers. */
+  answers?: string | null
+  /** A catalogue file of script extender plugins for the check at the end, instead of the built-in one. */
+  catalog?: string | null
+  /** Copy every file instead of making hard links. */
+  copy?: boolean
+  /** The engine that plays the Instance: `nv-rs`, or `original`, the game's own. Without it, `nv-rs`. */
+  engine?: SetupRequestEngineName | null
+  /** The Fallout 3 folder for the package. Without it, the one copy that this machine has. */
+  fallout3?: string | null
+  /** The folder of the copy of the game that the Instance is for. It is only read. A new setup needs it. */
+  game?: string | null
+  /** The name of the Instance to set up, as the settings list it. Without it, the current Instance. */
+  instance?: string | null
+  /** A masterlist file to sort and to check with. Without it, the one that this Raul pins, fetched when it is not here yet. */
+  masterlist?: string | null
+  /** The folder of a Mod Organizer 2 instance to import, instead of making an empty Instance. It is only read. */
+  mo2?: string | null
+  /** An archive or a folder to install as a Mod. Give it once for each Mod, in the order of the installs: a later one goes above an earlier one. */
+  mod?: string[]
+  /** The package of Tale of Two Wastelands to install: the `.mpi` file, or the download that holds it. */
+  package?: string | null
+  /** The name of the Profile to make, or of the Profile of Mod Organizer 2 to import. Without it, `Default`, or the Profile that is selected there. */
+  profile?: string | null
+  /** Remove what a setup that stopped has made, the whole Instance, to start again. */
+  restart?: boolean
+  /** Go on with the setup of this Instance that stopped, with the step that is next. */
+  resume?: boolean
+  /** Sort the Load order of an imported Instance too. Without it, the order of Mod Organizer 2 stays. */
+  sort?: boolean
+}
+
+/** Something that the check of the finished Instance found. */
+export interface SetupOutcomeSetupFinding {
+  /** The stable identifier of the finding. */
+  code: string
+  /** What was found. */
+  message: string
+  /** How serious it is: `info`, `warning` or `error`. */
+  severity: string
+  /** What it is about: a file, a Mod or a plugin. */
+  subject: string
+}
+
+/** A step of the setup. */
+export interface SetupOutcomeStepEnded {
+  /** How it ended. */
+  state: SetupOutcomeStepState
+  /** The step: `init`, `import-mo2`, `profile`, `target`, `ttw`, `mod:<file name>`, `stage`, `sort`, `stamp` or `verify`. */
+  step: string
+  /** What it does. */
+  what: string
+}
+
+/** How a step ended. */
+export type SetupOutcomeStepState = 'done' | 'done-before' | 'not-needed' | 'failed'
+
+/** What `setup` did. */
+export interface SetupOutcome {
+  /** What the check found. */
+  findings: SetupOutcomeSetupFinding[]
+  /** Its folder. */
+  folder: string
+  /** The Instance. */
+  instance: string
+  /** What the steps did beside their own work, such as an add-on of Raul that was added. */
+  notes: string[]
+  /** Its Profile. None when the Instance was removed. */
+  profile?: string | null
+  /** Whether the Instance was removed, for a setup to start again. */
+  removed: boolean
+  /** The steps, in their order. Empty when the Instance was removed. */
+  steps: SetupOutcomeStepEnded[]
+  /** Whether the finished Instance passes the check. None when the Instance was removed. */
+  verified?: boolean | null
+}
+
 /** How `sort` orders the plugins. */
 export type SortRequestMode = 'full' | 'minimal' | 'keep'
 
@@ -7038,6 +7120,7 @@ export interface JobTypes {
   settings_display_show: { request: SettingsDisplayShowRequest; outcome: SettingsDisplayShowOutcome }
   settings_game_set: { request: SettingsGameSetRequest; outcome: SettingsGameSetOutcome }
   settings_game_show: { request: SettingsGameShowRequest; outcome: SettingsGameShowOutcome }
+  setup: { request: SetupRequest; outcome: SetupOutcome }
   sort: { request: SortRequest; outcome: SortOutcome }
   sort_check: { request: SortCheckRequest; outcome: SortCheckOutcome }
   sort_files: { request: SortFilesRequest; outcome: SortFilesOutcome }

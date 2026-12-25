@@ -2,9 +2,9 @@
 
 //! Tale of Two Wastelands: `raul ttw`.
 
-mod install;
+pub(crate) mod install;
 mod package;
-mod verify;
+pub(crate) mod verify;
 
 use std::path::{Path, PathBuf};
 
@@ -34,7 +34,7 @@ pub(crate) fn family(env: &Env) -> Result<Family, SpecError> {
 ///
 /// # Errors
 /// A refusal when there is none, or more than one: the job does not choose.
-fn only_copy(env: &Env, game: Game, option: &str) -> Result<PathBuf, Failure> {
+pub(crate) fn only_copy(env: &Env, game: Game, option: &str) -> Result<PathBuf, Failure> {
     let name = game_name(game);
     let found = match find_installs(
         &FindRequest::default(),

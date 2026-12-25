@@ -272,12 +272,24 @@ fn is_inside(inner: &Path, outer: &Path) -> bool {
 /// that exists or lies inside the MO2 instance, or an unusable base copy. `Disagree` when the profile files
 /// contradict each other. `Failed` when writing fails; the new folder is removed again.
 pub fn import(request: &Request<'_>) -> Result<Report, ImportError> {
+    import_with(request, &mut |_, _| {})
+}
+
+/// [`import`], which tells `count` how many Mod folders are brought over, out of how many. The first call, with none
+/// done, comes as soon as the new Instance is there.
+///
+/// # Errors
+/// As [`import`].
+pub fn import_with(
+    request: &Request<'_>,
+    count: &mut dyn FnMut(usize, usize),
+) -> Result<Report, ImportError> {
     let reading = plan::read(request)?;
     let instance = NvmodInstance::create(request.instance, request.base).map_err(|e| match e {
         NvmodError::Refused(why) => ImportError::Refused(why),
         other => ImportError::Failed(other.to_string()),
     })?;
-    build(&reading, &instance, request.copy_only).map_err(|why| {
+    build(&reading, &instance, request.copy_only, count).map_err(|why| {
         let _ = fs::remove_dir_all(&instance.root);
         ImportError::Failed(why)
     })
@@ -312,8 +324,10 @@ fn build(
     reading: &plan::Reading,
     instance: &NvmodInstance,
     copy_only: bool,
+    count: &mut dyn FnMut(usize, usize),
 ) -> Result<Report, String> {
     let plan::Reading { mo2, profile, .. } = reading;
+    count(0, reading.folders.len());
     let dest = instance.profile_dir(&profile.name);
     fs::create_dir_all(&dest).map_err(|e| io(&dest, &e))?;
     for file in plan::LISTS {
@@ -328,10 +342,11 @@ fn build(
             .map_err(|e| io(&categories, &e))?;
     }
     let mut counts = (0, 0);
-    for name in &reading.folders {
+    for (done, name) in (1..).zip(&reading.folders) {
         nvmod_instance::cancel::step_point("import-mod")?;
         let to = instance.mod_dir(name);
         mirror(&mo2.mod_dir(name), &to, copy_only, &mut counts).map_err(|e| io(&to, &e))?;
+        count(done, reading.folders.len());
     }
     let mut unmapped = reading.left_out.clone();
     if counts.1 > 0 && !copy_only {
