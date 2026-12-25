@@ -316,7 +316,7 @@ Further rules:
 
 1. Nothing shipped depends on `raul-*` or `nvdev-*`. One exception: `nvengine-testctl` links `nvdev-testctl-proto` (serde types only) behind the `testctl` feature.
 2. Raul never links the engine. It drives engines as programs through `nvplay-contract`.
-3. A test fails when a crate outside `nvengine-*` resolves `bevy`. The same test covers `wgpu`. There is no exemption: the one for `raul-gui` went with the egui app (ADR 0052).
+3. A test fails when a crate outside `nvengine-*` resolves `bevy`. The same test covers `wgpu`. No crate needs an exemption: `raul-gui` went with the egui app (ADR 0052), and its line in the check goes with #259.
 4. Each component uses the layer words `-core`, `-api` (in-process jobs: request, progress, cancel, outcome), `-contract` (versioned documents), `-cli`, `-testkit`. A layer crate is created only when a caller exists. Consumers use only `-api` and `-contract`; the old facade bypass (`raul-core` linking nine `nvmod-*` crates directly) is not repeated.
 5. No crate without a caller. The lists in 8.3 reserve names. A crate is created by the pull request that brings its first caller or seed.
 6. Features are additive only. No `test-support` features; one testkit crate per family instead.
@@ -356,7 +356,7 @@ Formats not yet placed (fonts, audio, video, lip, SpeedTree, FaceGen) get a crat
 
 **`nvmod-`** (seed: nvmod-rs, 25 crates): `-core`, `-api`, `-contract`, `-instance`, `-profile`, `-install` (FOMOD), `-downloads`, `-deploy` (writes the VFS view to disk, only for engines that need placed files), `-conflicts` (file and record view), `-sort` (the job that sorts a profile: loot-rs, journal, file times), `-saves`, `-backup`, `-journal`, `-mo2`, `-modlist`, `-compat` (verdicts), `-plan` (profile to LaunchPlan), `-catalog`, `-doctor`, `-testkit`. No `nvmod-vortex`: no Vortex code exists.
 
-**`raul-`**: `raul` (binary), `-cli`, the crate of the desktop shell (its name and folder come from the spike of ADR 0052; the front end itself is `apps/raul-ui/`, not a crate), `-ui-model` (toolkit-free view model), `-ui-service` (service seam with a fake; every GUI action is a CLI command), `-jobs` (orchestration through `-api` crates), `-setup`, `-bench`, `-update`, `-contract`, `-systest`, `-store-steam` (steamroom, SteamCMD), `-store-gog` (lgogdownloader, innoextract), and one crate per engine adapter so the adapters do not become a hotspot: `-engine-nvengine`, `-engine-nvrs` (nv-rs releases), `-engine-original` (the original game, optionally with New Vegas RTX).
+**`raul-`**: `raul` (binary), `-cli`, `-desktop` (the window: `apps/raul-desktop/`, a workspace of its own around the front end `apps/raul-ui/`; every GUI action is a CLI command), `-jobs` (orchestration through `-api` crates), `-setup`, `-bench`, `-update`, `-contract`, `-systest`, `-store-steam` (steamroom, SteamCMD), `-store-gog` (lgogdownloader, innoextract), and one crate per engine adapter so the adapters do not become a hotspot: `-engine-nvengine`, `-engine-nvrs` (nv-rs releases), `-engine-original` (the original game, optionally with New Vegas RTX).
 
 **`nvengine-`**
 
@@ -673,7 +673,7 @@ Rules for every agent, stated in `AGENTS.md`: always run `mise exec -- cargo …
 
 ### 12.4 Worktrees: `cargo xtask agent`
 
-Worktrees live outside the repository, next to the clone: `<parent>/worktrees/<clone>/<name>/` for a clone at `<parent>/<clone>` (changed 2026-12-24; first `.claude/worktrees/` inside the clone). `--worktrees <folder>` names another folder. The branch name comes from the claim (section 16): `<type>/<issue>-<slug>`.
+Worktrees live outside the repository, next to the clone: `<parent>/worktrees/<clone>/<name>/` for a clone at `<parent>/<clone>` (changed 2026-12-24; first `.claude/worktrees/` inside the clone). `--worktrees <folder>` names another folder. The command does this from #96 on; until then it still makes them in `.claude/worktrees/`. The branch name comes from the claim (section 16): `<type>/<issue>-<slug>`.
 
 `cargo xtask agent new <name> [--base <ref>]`:
 
@@ -891,9 +891,9 @@ What a reader sees ([ADR 0057](adr/0057-progress-tracks-capabilities-and-stages.
 - **History** is a JSON series of counts per stage, kept with the site and extended on each deploy. The trend picture is drawn from it and is on the site only.
 - **Later, on pages of their own:** progress per source project, commits behind each source, and the lab's numbers (parity scores, corpus gates, mod lists).
 
-**Nothing is committed.** `pages.yml` draws the pictures and pages on `main` and deploys them; no bot pushes and no pull request edits a progress picture. The site is one build of the front end package, GitHub Pages first (ADR 0058), and the README embeds the three track bars by address.
+**Nothing is committed.** `pages.yml` draws the pictures and pages on `main` and deploys them; no bot pushes and no pull request edits a progress picture. The site is one build of the front end package, GitHub Pages first (ADR 0058), and the README embeds the bars of the tracks by address.
 
-What exists: the catalogues, the typed ids, the checks, the counts per track, capability and stage in tally, and a workflow that draws one combined picture per catalogue for GitHub Pages. Still to come: the new pictures, the history and the static pages (#84 to #86), their deployment (#90), and the mark for features that only the old programs have (#253).
+What exists: the catalogues, the typed ids, the checks, the counts per track, capability and stage in tally, the pictures, the history and the static pages (`cargo xtask tally site`), their deployment to GitHub Pages, and the mark for features that only the old program `raul-legacy` has (`reach`). The Engine has no bar in the README yet.
 
 ## 16. Ticketing, claims and communication
 
