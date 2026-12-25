@@ -65,7 +65,10 @@ flowchart TB
   GAME --> CMD
   SIM --> CMD
   COOP -- ordered commands, repairs --> CMD
-  SAVE --> CMD
+  CMD --> SAVE
+  SIM --> SAVE
+  GAME --> SAVE
+  SAVE --> DATA
   SIM --> FT
   SIM --> DATA
   BR -- reads events + projections --> CMD
@@ -162,7 +165,7 @@ classDiagram
   }
   class Gate {
     <<trait>>
-    +check(env: &CommandEnvelope, grants: &Grants) Result~(), Refusal~
+    +check(env: &CommandEnvelope) Result~(), Refusal~
   }
   class Grants {
     +of(source: CommandSource) GrantSet
@@ -240,7 +243,7 @@ classDiagram
   CommandEnvelope --> Command
   CommandEnvelope --> CommandSource
   SimWorld ..> Gate : checks every envelope
-  Gate ..> Grants
+  Gate <|.. Grants
   EventRecord --> Origin
   SimWorld --> EventLog : writes
   EventLog o-- EventRecord
@@ -267,7 +270,7 @@ Notes:
 - `Access` lets the `nvsim` schedule, not Bevy's, order systems deterministically. A system that
   may run a script or a hook runs alone, because nobody can say beforehand what that touches. (L11)
 - `Gate` is the one place where permission is checked, whatever the source. `Permission` and
-  `Grants` live in `nvsim-core`. A refusal goes to the sender and to the run log, not to the event
+  `Grants` live in `nvsim-core`. The grants are the gate of a game, so nobody can ask without them. A refusal goes to the sender and to the run log, not to the event
   log, where other mods could read it. (D8)
 - Every command gets exactly one answer (S10): `Applied { tick, created }`, with the tick in which
   it was applied and the id of the form it made, when it made one; `Refused`, with the reason; or
