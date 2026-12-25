@@ -151,6 +151,9 @@ jobs:
     outputs:
       tried: ${{ steps.lists.outputs.tried }}
     env:
+      # A mutant can take memory without end, and that ends the runner, with everything that was found by then. So a test
+      # gets 3 GiB, more than any needs, and is stopped there, which counts as having noticed the mutant.
+      CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: prlimit --data=3221225472 --
       # Green when mutants went unnoticed (2) or their tests did not end (3), and when the time was up (124): the job
       # below writes those down. Anything else is a fault: the command line, the tests without a mutant, the diff, the
       # tool. 137 is a tool that had to be killed.
