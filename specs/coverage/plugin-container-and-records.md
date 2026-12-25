@@ -8,7 +8,7 @@ status: draft
 
 ## Scope
 
-The spec files of this group, counted by the rule of [the map](README.md#how-the-counts-are-made): 11 spec files, 134 claims (97 documented, 17 observed, 0 analysed, 20 hypothesis, 0 refuted). Counts, names, ids and the files' own question sentences only; what a claim says is in its spec file. Open questions are quoted from the spec files and the observation files; none is answered here.
+The spec files of this group, counted by the rule of [the map](README.md#how-the-counts-are-made): 12 spec files, 161 claims (118 documented, 18 observed, 0 analysed, 25 hypothesis, 0 refuted). Counts, names, ids and the files' own question sentences only; what a claim says is in its spec file. Open questions are quoted from the spec files and the observation files; none is answered here.
 
 ## Spec files
 
@@ -21,11 +21,12 @@ The spec files of this group, counted by the rule of [the map](README.md#how-the
 | [esm/group-hierarchy.md](../esm/group-hierarchy.md) | 13 | 12 | 1 | 0 | 0 | 0 | 4 |
 | [esm/header-record.md](../esm/header-record.md) | 8 | 7 | 1 | 0 | 0 | 0 | 5 |
 | [inflate/zlib-streams.md](../inflate/zlib-streams.md) | 8 | 5 | 2 | 0 | 1 | 0 | 1 |
+| [records/cell-world-land.md](../records/cell-world-land.md) | 27 | 21 | 1 | 0 | 5 | 0 | 6 |
 | [records/cell-world-land-oblivion.md](../records/cell-world-land-oblivion.md) | 19 | 18 | 1 | 0 | 0 | 0 | 6 |
 | [records/layouts.md](../records/layouts.md) | 15 | 0 | 3 | 0 | 12 | 0 | 0 |
 | [records/placed-reference.md](../records/placed-reference.md) | 12 | 7 | 0 | 0 | 5 | 0 | 4 |
 | [records/record-winner.md](../records/record-winner.md) | 9 | 9 | 0 | 0 | 0 | 0 | 4 |
-| **Total** | 134 | 97 | 17 | 0 | 20 | 0 | 36 |
+| **Total** | 161 | 118 | 18 | 0 | 25 | 0 | 42 |
 
 ## Pages cited
 
@@ -33,7 +34,7 @@ Pages the spec files of this group name in their Sources tables; the saved date 
 
 | Page | Address | Saved | Cited by |
 | --- | --- | --- | --- |
-| UESP, Oblivion Mod:Mod File Format | https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format | 2026-11-21 | container-oblivion-page, group-hierarchy |
+| UESP, Oblivion Mod:Mod File Format | https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format | 2026-11-21 | container-oblivion-page, group-hierarchy, cell-world-land |
 | GECK Wiki, Active File | https://geckwiki.com/index.php?title=Active_File&oldid=34963 | 2026-11-21 | editor-active-file |
 | GECK Wiki, Data | https://geckwiki.com/index.php?title=Data&oldid=1224 | 2026-11-21 | editor-active-file |
 | UESP, Oblivion Mod:Formid | https://en.uesp.net/wiki/Oblivion_Mod:Formid | 2026-11-21 | form-ids |
@@ -43,13 +44,13 @@ Pages the spec files of this group name in their Sources tables; the saved date 
 | GECK Wiki, ReadArrayFromFile | https://geckwiki.com/index.php?title=ReadArrayFromFile | 2026-11-21 | form-ids |
 | fopdoc, Conventions (documentation of the plugin formats of Fallout 3 and New Vegas) | https://tes5edit.github.io/fopdoc/Conventions.html | read 2026-12-24 | form-ids |
 | Tome of xEdit, chapter 10, FAQ | https://tes5edit.github.io/docs/10-fo3edit-faq.html | read 2026-12-24 | form-ids, record-winner |
-| UESP, Oblivion Mod:Mod File Format/CELL | https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format/CELL | 2026-11-21 | group-hierarchy, cell-world-land-oblivion |
+| UESP, Oblivion Mod:Mod File Format/CELL | https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format/CELL | 2026-11-21 | group-hierarchy, cell-world-land-oblivion, cell-world-land |
 | UESP, Oblivion Mod:Mod File Format/WRLD | https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format/WRLD | 2026-11-21 | cell-world-land-oblivion |
-| UESP, Oblivion Mod:Mod File Format/LAND | https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format/LAND | 2026-11-21 | cell-world-land-oblivion |
+| UESP, Oblivion Mod:Mod File Format/LAND | https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format/LAND | 2026-11-21 | cell-world-land-oblivion, cell-world-land |
 | fopdoc, DATA of ACHR and ACRE | https://tes5edit.github.io/fopdoc/Fallout3/Records/Subrecords/DATA%20(ACHR,%20ACRE).html | read 2026-12-24 | placed-reference |
 | fopdoc, REFR | https://tes5edit.github.io/fopdoc/Fallout3/Records/REFR.html | read 2026-12-24 | placed-reference |
 | fopdoc, WRLD | https://tes5edit.github.io/fopdoc/Fallout3/Records/WRLD.html | read 2026-12-24 | placed-reference |
-| GECK Wiki, GetExteriorCellState | https://geckwiki.com/index.php?title=GetExteriorCellState&oldid=41302 | 2026-11-21 | placed-reference |
+| GECK Wiki, GetExteriorCellState | https://geckwiki.com/index.php?title=GetExteriorCellState&oldid=41302 | 2026-11-21 | placed-reference, cell-world-land |
 | GECK Wiki, GetLinearVelocityAlt | https://geckwiki.com/index.php?title=GetLinearVelocityAlt&oldid=34875 | 2026-11-21 | placed-reference |
 | GECK Wiki, GetDistanceToGround | https://geckwiki.com/index.php?title=GetDistanceToGround&oldid=40067 | 2026-11-21 | placed-reference |
 | GECK Wiki, Bethsoft Tutorial Layout | https://geckwiki.com/index.php?title=Bethsoft_Tutorial_Layout&oldid=35652 | 2026-11-21 | placed-reference |
@@ -66,11 +67,18 @@ Pages the spec files of this group name in their Sources tables; the saved date 
 | LOOT, masterlist for New Vegas | https://github.com/loot/falloutnv | 2026-11-21 | record-winner |
 | fopdoc, Records | https://tes5edit.github.io/fopdoc/Fallout3/Records.html | read 2026-12-24 | record-winner |
 | fopdoc, TES4 | https://tes5edit.github.io/fopdoc/Fallout3/Records/TES4.html | read 2026-12-24 | record-winner |
+| fopdoc, CELL of Fallout: New Vegas | https://tes5edit.github.io/fopdoc/FalloutNV/Records/CELL.html | read 2026-12-25 | cell-world-land |
+| fopdoc, WRLD of Fallout: New Vegas | https://tes5edit.github.io/fopdoc/FalloutNV/Records/WRLD.html | read 2026-12-25 | cell-world-land |
+| fopdoc, LAND of Fallout: New Vegas | https://tes5edit.github.io/fopdoc/FalloutNV/Records/LAND.html | read 2026-12-25 | cell-world-land |
 
 ## Observation files
 
 | Observation | Status | Date | Question | First sentence of the result |
 | --- | --- | --- | --- | --- |
+| [land-hidden-quadrants](../observations/land-hidden-quadrants.md) | open | 2026-12-25 | Which quarter of the land is not drawn for each of the bits 0x1, 0x2, 0x4 and 0x8 of the flags of XCLC? | Not run yet. |
+| [land-neighbour-edges](../observations/land-neighbour-edges.md) | open | 2026-12-25 | Read as claims C9 to C12 of the spec say, do the heights of two neighbouring cells of New Vegas agree along their shared edge? | Not run yet. |
+| [land-normal-encoding](../observations/land-normal-encoding.md) | open | 2026-12-25 | Is a byte of VNML a signed number, or an unsigned one whose middle means zero? | Not run yet. |
+| [land-quadrant-without-texture](../observations/land-quadrant-without-texture.md) | open | 2026-12-25 | With which texture is a quarter drawn that has no BTXT, and one whose BTXT names no texture? | Not run yet. |
 | [placed-axes-from-map-bounds](../observations/placed-axes-from-map-bounds.md) | open | 2026-12-24 | Does the X of a cell grow to the east and its Y to the north? | Not run yet. |
 | [placed-rotation-order](../observations/placed-rotation-order.md) | open | 2026-12-24 | In which order, about which axes and in which direction does the game apply the three angles of a placed object? | Not run yet. |
 | [placed-rotation-unit](../observations/placed-rotation-unit.md) | open | 2026-12-24 | Are the three rotation values in the DATA subrecord of a placed object radians? | Not run yet. |
@@ -86,6 +94,7 @@ Pages the spec files of this group name in their Sources tables; the saved date 
 | [record-master-flag-override-list](../observations/record-master-flag-override-list.md) | open | 2026-12-24 | When a plugin with the master flag changes a placed object of its master, does the game use the change only if the ONAM list in the header names the object? | Not run yet. |
 | [record-winner-last-plugin](../observations/record-winner-last-plugin.md) | open | 2026-12-24 | When three plugins hold the same record, does the game use the version of the last one alone, for every field? | Not run yet. |
 | [script-variables-and-layout-sets](../observations/script-variables-and-layout-sets.md) | done | 2026-12-14 | Which type values do script variables and globals hold in the data, do the layouts of the two games differ in the record types the layouts page names, and does every fully decoded record encode back to its bytes? | Supported for the parts counted. |
+| [wrld-parent-land-data](../observations/wrld-parent-land-data.md) | open | 2026-12-25 | Has a worldspace whose PNAM has the bit 0x01 land of its own in its cells, and default heights of its own? | Not run yet. |
 
 ## Open contradictions
 
@@ -131,6 +140,12 @@ Every bullet under "Open questions" in the spec files, by file and number, as th
 | [esm/header-record.md](../esm/header-record.md) | 4 | Does New Vegas have header subrecords the page does not list, such as the ONAM of the lead-based spec? |
 | [esm/header-record.md](../esm/header-record.md) | 5 | Is the 512-byte limit of author and description a limit of the editor only, or does the game also cut or refuse longer text? |
 | [inflate/zlib-streams.md](../inflate/zlib-streams.md) | 1 | "Which of C6 to C8 the player's ..." |
+| [records/cell-world-land.md](../records/cell-world-land.md) | 1 | How does a byte of VNML stand for a part of a normal: as a signed number, or as an unsigned one with the middle of its range meaning zero? |
+| [records/cell-world-land.md](../records/cell-world-land.md) | 2 | Do the heights, the sign of their bytes and the direction of the grid of New Vegas follow C9 to C12? |
+| [records/cell-world-land.md](../records/cell-world-land.md) | 3 | Which way do X and Y grow? |
+| [records/cell-world-land.md](../records/cell-world-land.md) | 4 | What does a child worldspace take from its parent with the land data bit? |
+| [records/cell-world-land.md](../records/cell-world-land.md) | 5 | Which quarter does each of the four hide bits of XCLC hide? |
+| [records/cell-world-land.md](../records/cell-world-land.md) | 6 | With which texture is a quarter drawn that names none? |
 | [records/cell-world-land-oblivion.md](../records/cell-world-land-oblivion.md) | 1 | "The land page calls the form ids ..." |
 | [records/cell-world-land-oblivion.md](../records/cell-world-land-oblivion.md) | 2 | Which subrecords do the CELL, WRLD and LAND records of New Vegas have, and which of the above changed size or meaning? |
 | [records/cell-world-land-oblivion.md](../records/cell-world-land-oblivion.md) | 3 | What are the fields of the lighting structure XCLL? |
@@ -148,11 +163,12 @@ Every bullet under "Open questions" in the spec files, by file and number, as th
 
 ## Still hypothesis
 
-20 claims of this group are tagged hypothesis.
+25 claims of this group are tagged hypothesis.
 
 | Spec file | Claim ids |
 | --- | --- |
 | [esm/container.md](../esm/container.md) | C2, C3 |
 | [inflate/zlib-streams.md](../inflate/zlib-streams.md) | C8 |
 | [records/layouts.md](../records/layouts.md) | C1, C2, C3, C4, C5, C6, C7, C8, C9, C10, C11, C12 |
+| [records/cell-world-land.md](../records/cell-world-land.md) | C3, C6, C21, C26, C27 |
 | [records/placed-reference.md](../records/placed-reference.md) | C5, C12, C9, C10, C11 |
