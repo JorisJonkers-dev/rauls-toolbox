@@ -177,6 +177,7 @@ fn everything() -> Motion {
 
 #[test]
 fn the_animations_come_back_from_their_file_with_all_that_they_had() {
+    covers(&[ids::formats::meshes_and_images::NIF_ANIMATIONS]);
     let made = everything();
     let file = made.to_file().unwrap();
     let read = Motion::read(&file.write().unwrap()).unwrap();
@@ -229,6 +230,7 @@ fn sequence_bytes(interpolator: i32, priority: &[u8], text_keys: i32) -> Vec<u8>
 /// The bytes of files that this crate did not write, by the claims C15 to C35 of the spec.
 #[test]
 fn a_sequence_is_read_from_the_fields_that_the_spec_gives() {
+    covers(&[ids::formats::meshes_and_images::NIF_ANIMATIONS]);
     let unset = f32::MIN;
     let sequence = [sequence_bytes(1, &[50], 4), vec![1, 0], int(5)].concat();
     // The place, the turn and the scale, and the keys. Then the numbers: first those that are whole, then the packed
@@ -311,6 +313,7 @@ fn a_sequence_is_read_from_the_fields_that_the_spec_gives() {
 
 #[test]
 fn an_older_stream_has_other_fields_at_the_end_of_a_sequence() {
+    covers(&[ids::formats::meshes_and_images::NIF_ANIMATIONS]);
     let interpolator = ("NiFloatInterpolator", [floats(&[6.0]), int(-1)].concat());
     for (stream, priority, notes) in [
         (0, &[][..], vec![]),
@@ -341,6 +344,7 @@ fn said(kind: &str, bytes: Vec<u8>, more: &[(&str, Vec<u8>)]) -> String {
 
 #[test]
 fn keys_that_cannot_be_are_refused_with_the_reason() {
+    covers(&[ids::formats::meshes_and_images::NIF_MOTION_HOSTILE_INPUT]);
     let number = [floats(&[0.0]), int(2)].concat();
     let keys = |kind: i32, count: i32, all: &[f32]| [int(count), int(kind), floats(all)].concat();
     let cases = [
@@ -412,6 +416,7 @@ fn keys_that_cannot_be_are_refused_with_the_reason() {
 
 #[test]
 fn a_spline_that_is_not_there_is_refused_with_the_reason() {
+    covers(&[ids::formats::meshes_and_images::NIF_MOTION_HOSTILE_INPUT]);
     let spline = |times: [f32; 2], links: [i32; 2], handle: i32, range: [f32; 2]| {
         let links = links.map(int).concat();
         [
@@ -484,6 +489,7 @@ fn a_spline_that_is_not_there_is_refused_with_the_reason() {
 
 #[test]
 fn a_kind_that_is_not_known_leaves_its_track_without_a_movement() {
+    covers(&[ids::formats::meshes_and_images::NIF_ANIMATIONS]);
     let sequence = [sequence_bytes(1, &[0], -1), vec![0, 0]].concat();
     let blocks = [
         ("NiControllerSequence", sequence),
@@ -549,6 +555,7 @@ fn tracks_that_do_not_fit_a_file_are_refused() {
 
 #[test]
 fn many_tracks_with_one_long_list_do_not_take_any_amount_of_memory() {
+    covers(&[ids::formats::meshes_and_images::NIF_MOTION_HOSTILE_INPUT]);
     let long = vec![key(0.0, [1.0]); 200_000];
     let channel = Channel {
         rest: None,
@@ -576,6 +583,7 @@ fn many_tracks_with_one_long_list_do_not_take_any_amount_of_memory() {
 
 #[test]
 fn a_damaged_file_never_stops_the_program_and_every_value_is_a_number() {
+    covers(&[ids::formats::meshes_and_images::NIF_MOTION_HOSTILE_INPUT]);
     let whole = everything().to_file().unwrap().write().unwrap();
     // One bit of each byte, another one from byte to byte.
     for place in 0..whole.len() {

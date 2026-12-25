@@ -27,3 +27,17 @@ path = "fuzz_targets/model.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "figure"
+path = "fuzz_targets/figure.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "motion"
+path = "fuzz_targets/motion.rs"
+test = false
+doc = false
+bench = false

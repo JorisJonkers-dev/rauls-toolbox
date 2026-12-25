@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Animations that are made here, with made-up names. The numbers that a curve has to give are worked out by hand.
 
+use nvdata_testkit::{covers, ids};
+
 use super::*;
 
 mod files;

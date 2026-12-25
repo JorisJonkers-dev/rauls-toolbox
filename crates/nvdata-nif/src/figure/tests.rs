@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Figures that are made here, with made-up names.
 
+use nvdata_testkit::{covers, ids};
+
 use super::*;
 use crate::MAX_BYTES;
 use crate::block::Body;
@@ -140,6 +142,7 @@ fn said_of(of: &[u8], place: usize, new: &[u8]) -> String {
 
 #[test]
 fn a_figure_comes_back_from_its_file_with_all_that_it_had() {
+    covers(&[ids::formats::meshes_and_images::NIF_SKELETON_AND_SKIN]);
     let made = figure();
     let file = made.to_file().unwrap();
     let read = Figure::read(&file.write().unwrap()).unwrap();
@@ -173,6 +176,7 @@ fn a_skeleton_is_a_figure_without_parts_and_the_order_is_that_of_the_tree() {
 
 #[test]
 fn the_place_of_a_node_is_that_of_all_above_it_and_its_own() {
+    covers(&[ids::formats::meshes_and_images::NIF_SKELETON_AND_SKIN]);
     let figure = figure();
     let rest = figure.places(|_, node| node.transform);
     // The arm turns X to Y and doubles, so the hand is 6 along Y from it.
@@ -189,6 +193,7 @@ fn the_place_of_a_node_is_that_of_all_above_it_and_its_own() {
 
 #[test]
 fn the_bones_of_a_vertex_come_from_the_bones_or_else_from_the_partitions() {
+    covers(&[ids::formats::meshes_and_images::NIF_SKELETON_AND_SKIN]);
     let mut skin = skin();
     let expected = [
         vec![(0, 1.0)],
@@ -212,6 +217,7 @@ fn the_bones_of_a_vertex_come_from_the_bones_or_else_from_the_partitions() {
 /// The bytes of a file that this crate did not write, by the claims C2, C3, C7 and C11 of the spec.
 #[test]
 fn a_skin_is_read_from_the_fields_that_the_spec_gives() {
+    covers(&[ids::formats::meshes_and_images::NIF_SKELETON_AND_SKIN]);
     let int = |n: i32| n.to_le_bytes().to_vec();
     let short = |n: u16| n.to_le_bytes().to_vec();
     let floats = |all: &[f32]| all.iter().flat_map(|n| n.to_le_bytes()).collect::<Vec<_>>();
@@ -302,6 +308,7 @@ fn a_skin_is_read_from_the_fields_that_the_spec_gives() {
 
 #[test]
 fn a_skin_that_names_what_is_not_there_is_refused() {
+    covers(&[ids::formats::meshes_and_images::NIF_MOTION_HOSTILE_INPUT]);
     let short = |n: u16| n.to_le_bytes();
     let int = |n: i32| n.to_le_bytes();
     let nan = f32::NAN.to_le_bytes();
@@ -404,6 +411,7 @@ fn a_skin_that_names_what_is_not_there_is_refused() {
 
 #[test]
 fn a_node_that_contains_itself_is_refused() {
+    covers(&[ids::formats::meshes_and_images::NIF_MOTION_HOSTILE_INPUT]);
     let mut file = figure().to_file().unwrap();
     let Body::Node(hand) = &mut file.blocks[2].body else {
         panic!("a node")
@@ -478,6 +486,7 @@ fn a_figure_that_does_not_fit_a_file_is_refused() {
 
 #[test]
 fn many_shapes_with_one_large_skin_do_not_take_any_amount_of_memory() {
+    covers(&[ids::formats::meshes_and_images::NIF_MOTION_HOSTILE_INPUT]);
     let mut made = figure();
     let skin = made.parts[0].skin.as_mut().unwrap();
     skin.bones[0].weights = vec![(0, 1.0); 60_000];
@@ -497,6 +506,7 @@ fn many_shapes_with_one_large_skin_do_not_take_any_amount_of_memory() {
 /// Lists that are much shorter in the file than in memory.
 #[test]
 fn what_a_partition_leaves_to_the_reader_counts_too() {
+    covers(&[ids::formats::meshes_and_images::NIF_MOTION_HOSTILE_INPUT]);
     let mut made = figure();
     made.parts[0].part.positions = vec![[0.0; 3]; 65_535];
     let whole = made.to_file().unwrap();
@@ -522,6 +532,7 @@ fn what_a_partition_leaves_to_the_reader_counts_too() {
 
 #[test]
 fn a_damaged_file_never_stops_the_program_and_gives_only_what_is_there() {
+    covers(&[ids::formats::meshes_and_images::NIF_MOTION_HOSTILE_INPUT]);
     let mut made = figure();
     made.parts.truncate(1);
     let whole = made.to_file().unwrap().write().unwrap();

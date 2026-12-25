@@ -50,6 +50,7 @@ fn spline<const N: usize>(points: Points<N>) -> Spline<N> {
 
 #[test]
 fn a_straight_track_goes_from_key_to_key_and_stays_at_its_ends() {
+    covers(&[ids::formats::meshes_and_images::NIF_TRACK_VALUES]);
     let value = number(Curve::Linear(vec![
         key(1.0, [10.0]),
         key(3.0, [20.0]),
@@ -71,6 +72,7 @@ fn a_straight_track_goes_from_key_to_key_and_stays_at_its_ends() {
 
 #[test]
 fn a_track_in_steps_keeps_each_value_until_the_next_key() {
+    covers(&[ids::formats::meshes_and_images::NIF_TRACK_VALUES]);
     let value = number(Curve::Step(vec![key(1.0, [10.0]), key(3.0, [20.0])]));
     check(
         value,
@@ -104,6 +106,7 @@ fn of_two_keys_at_one_time_the_second_counts_from_there_on() {
 
 #[test]
 fn a_track_with_tangents_is_a_curve_of_hermite() {
+    covers(&[ids::formats::meshes_and_images::NIF_TRACK_VALUES]);
     let key = |time, value, forward, backward| TangentKey {
         time,
         value: [value],
@@ -131,6 +134,7 @@ fn a_track_with_tangents_is_a_curve_of_hermite() {
 
 #[test]
 fn a_track_with_tension_bias_and_continuity_is_a_curve_of_kochanek_and_bartels() {
+    covers(&[ids::formats::meshes_and_images::NIF_TRACK_VALUES]);
     let keys = |middle: [f32; 3]| {
         let ends = [0.0; 3];
         Curve::Tbc(vec![
@@ -175,6 +179,7 @@ fn an_even_speed_stays_even_when_the_keys_stand_at_uneven_times() {
 
 #[test]
 fn a_turn_goes_the_shorter_way_at_an_even_speed() {
+    covers(&[ids::formats::meshes_and_images::NIF_TRACK_VALUES]);
     let quarter = about_z(90.0);
     let keys = vec![
         key(1.0, [2.0, 0.0, 0.0, 0.0]),
@@ -215,6 +220,7 @@ fn a_turn_goes_the_shorter_way_at_an_even_speed() {
 
 #[test]
 fn a_turn_with_tension_bias_and_continuity_goes_through_its_keys() {
+    covers(&[ids::formats::meshes_and_images::NIF_TRACK_VALUES]);
     let none = [0.0; 3];
     let two = vec![
         tbc_key(0.0, about_z(0.0), none),
@@ -238,6 +244,7 @@ fn a_turn_with_tension_bias_and_continuity_goes_through_its_keys() {
 
 #[test]
 fn three_angles_turn_about_x_then_y_then_z() {
+    covers(&[ids::formats::meshes_and_images::NIF_TRACK_VALUES]);
     let axis = |degrees: f32| {
         let keys = vec![key(0.0, [0.0]), key(1.0, [degrees.to_radians()])];
         Some(Curve::Linear(keys))
@@ -274,6 +281,7 @@ fn three_angles_turn_about_x_then_y_then_z() {
 
 #[test]
 fn a_spline_begins_at_its_first_point_and_ends_at_its_last() {
+    covers(&[ids::formats::meshes_and_images::NIF_TRACK_VALUES]);
     let whole = |points: &[f32]| {
         let points = points.iter().map(|point| [*point]).collect();
         number(Curve::Spline(spline(Points::Whole(points))))
@@ -304,6 +312,7 @@ fn a_spline_begins_at_its_first_point_and_ends_at_its_last() {
 
 #[test]
 fn a_packed_number_stands_for_a_part_of_a_range() {
+    covers(&[ids::formats::meshes_and_images::NIF_TRACK_VALUES]);
     let points = Points::Packed {
         offset: 10.0,
         half_range: 5.0,
@@ -392,6 +401,7 @@ fn what_a_track_does_not_say_stays_as_the_node_has_it() {
 
 #[test]
 fn the_same_track_gives_these_bits_on_every_system() {
+    covers(&[ids::formats::meshes_and_images::NIF_TRACK_VALUES]);
     let angles = [0.4_f32, -1.1, 2.3].map(|end| {
         Some(Curve::Tbc(vec![
             tbc_key(0.0, [0.1], [0.2, 0.3, -0.4]),
@@ -480,6 +490,7 @@ fn the_largest_numbers_of_a_track_give_a_value_that_is_a_number() {
 /// The numbers that the observation request `nif-turn-between-keys` expects.
 #[test]
 fn a_turn_of_the_third_kind_bends_at_a_key_where_its_speed_changes() {
+    covers(&[ids::formats::meshes_and_images::NIF_TRACK_VALUES]);
     let keys = [(0.0, 0.0), (1.0, 60.0), (3.0, 90.0)];
     let keys = keys.map(|(time, degrees)| tbc_key(time, about_z(degrees), [0.0; 3]));
     let at = turn(Turning::Tbc(keys.to_vec()));
