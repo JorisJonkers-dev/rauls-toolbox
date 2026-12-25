@@ -9,6 +9,7 @@ use nvsim_core::{Forms, Projection, StoreId, StoreKey, Stores};
 
 use crate::forms::object;
 use crate::forms::reference::find;
+use crate::stores::disabled::{DISABLED, is_enabled};
 use crate::stores::positions::POSITIONS;
 use crate::stores::turns::{TURNS, turn_of};
 use crate::{Position, Space, Turn};
@@ -18,7 +19,8 @@ use crate::{Position, Space, Turn};
 pub struct ReferenceRow {
     /// The base object: what kind of thing it is.
     pub base: FormId,
-    /// The file with the model of the base object, by its path in the game. A reference without one is seen as nothing.
+    /// The file with the model of the base object, by its path in the game. A reference without one is seen as nothing, so
+    /// one that is switched off has none, and whoever shows models needs no other rule for it.
     /// That the game does the same is a `[hypothesis]`. A person and a creature have none here: they are put together from
     /// parts, which this domain does not read.
     pub model: Option<Arc<str>>,
@@ -29,15 +31,17 @@ pub struct ReferenceRow {
     /// What its position counts in. Nothing for one of which nobody says it: see
     /// [`ReferenceForm::space`](crate::forms::reference::ReferenceForm::space).
     pub space: Option<Space>,
+    /// Whether it is switched off: see [`DISABLED`].
+    pub is_disabled: bool,
 }
 
 impl Projection for ReferenceRow {
     type Value = Position;
     type Row = Self;
     const STORE: StoreKey<Position> = POSITIONS;
-    const BESIDE: &'static [StoreId] = &[TURNS.id()];
+    const BESIDE: &'static [StoreId] = &[TURNS.id(), DISABLED.id()];
 
-    /// The row of a reference of which play changed nothing but the place.
+    /// The row of a reference that is switched on and of which play changed nothing but the place.
     ///
     /// # Panics
     ///
@@ -52,14 +56,19 @@ impl Projection for ReferenceRow {
             model: object::model(forms, base),
             position: *position,
             turn: form.turn,
+            is_disabled: false,
         }
     }
 
     fn row_beside(id: FormId, position: &Position, stores: &Stores) -> Self {
         let forms = stores.forms();
+        let row = Self::row(id, position, forms);
+        let is_disabled = !is_enabled(stores.get(DISABLED), id);
         Self {
+            model: row.model.filter(|_| !is_disabled),
             turn: turn_of(forms, stores.get(TURNS), id),
-            ..Self::row(id, position, forms)
+            is_disabled,
+            ..row
         }
     }
 }
@@ -68,8 +77,11 @@ impl Projection for ReferenceRow {
 mod tests {
     use super::*;
     use crate::WorldEvent;
-    use crate::commands::{move_, place, turn};
-    use crate::testing::{Game, Hands, cell, id, looped, made, object, placed, send, standing};
+    use crate::commands::{enable, move_, place, turn};
+    use crate::testing::{
+        Game, Hands, cell, id, looped, made, object, placed, send, standing, switched_off,
+        with_parent,
+    };
     use nvdata_testkit::plugin_file::RecordSpec;
 
     fn row(local: u32, base: u32, xyz: [f32; 3]) -> (FormId, ReferenceRow) {
@@ -82,6 +94,7 @@ mod tests {
             // The angles that `placed` gives every reference.
             turn: Turn::new([0.5, 0.25, 0.125]).unwrap(),
             space: None,
+            is_disabled: false,
         };
         (id(0, local), row)
     }
@@ -172,6 +185,37 @@ mod tests {
         sim.run(1, |_| ());
         let next = sim.world().project(&mut reader);
         assert_eq!(next.changed, [expected(0x10, to)]);
+    }
+
+    #[test]
+    fn a_reader_is_told_of_what_is_switched_off_and_gets_no_model_of_it() {
+        let there = |local| placed(local, 7, [1.0; 3]);
+        let lamp = object(7).sub(b"MODL", b"made\\up.nif\0");
+        let follows = with_parent(there(0x11), 0x10, false);
+        let records = [lamp, there(0x10), follows, switched_off(there(0x12))];
+        let game = Game::new(&[("Base.esm", &[], &records)]);
+        let mut sim = looped(&game, Hands::default());
+        let (mut reader, first) = sim.world().subscribe::<ReferenceRow>();
+        let on = |local| row(local, 7, [1.0; 3]);
+        let off = |local| {
+            let (id, row) = on(local);
+            let (model, is_disabled) = (None, true);
+            let row = ReferenceRow {
+                model,
+                is_disabled,
+                ..row
+            };
+            (id, row)
+        };
+        assert_eq!(first.added, [on(0x10), on(0x11), off(0x12)]);
+        for (seq, local, on) in [(1, 0x10, false), (2, 0x12, true)] {
+            let reference = id(0, local);
+            send(&mut sim, seq, enable::Command { reference, on }.into());
+        }
+        sim.run(1, |_| ());
+        let next = sim.world().project(&mut reader);
+        assert_eq!(next.changed, [off(0x10), off(0x11), on(0x12)]);
+        assert!(next.added.is_empty() && next.removed.is_empty());
     }
 
     #[test]

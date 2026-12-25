@@ -11,6 +11,14 @@ use crate::{Position, Space, Turn};
 
 const BASE: [u8; 4] = *b"NAME";
 const POSITION: [u8; 4] = *b"DATA";
+const PARENT: [u8; 4] = *b"XESP";
+
+/// The flag of a record that is switched off when the game starts: `[documented]`, claim C6 of
+/// `specs/script/jip-references-2.md`.
+const IS_DISABLED: u32 = 0x800;
+
+/// The flag of an enable parent whose child is on when it is off. The layout of `XESP` in `nvdata-records` names it so.
+const IS_OPPOSITE: u64 = 1;
 
 /// What a plugin says about a placed reference, or whoever placed it in play. A reference is one thing at one place,
 /// and its base object is what kind of thing it is, which many references share. `[documented]` for Oblivion: claim
@@ -35,9 +43,42 @@ pub struct ReferenceForm {
     /// of a worldspace are in the one cell that stands for the whole of it (`[documented]` for Oblivion: claim C9 of
     /// `specs/esm/group-hierarchy.md`).
     pub space: Option<Space>,
+    /// Whether it is switched off when the game starts. With a parent that is there this does not count.
+    pub is_disabled: bool,
+    /// Who decides whether it is switched on, when somebody does.
+    pub parent: Option<EnableParent>,
 }
 
-/// A reference that was made in play is state.
+/// The enable parent of a reference: a reference that is on or off for both. That there is such a thing is `[documented]`:
+/// claim C12 of `specs/script/jip-references-1.md` and claim C28 of `specs/script/showoff-misc.md`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EnableParent {
+    /// Which one. It is not checked that there is one.
+    pub reference: FormId,
+    /// Whether the child is on when the parent is off, and the other way round.
+    pub is_opposite: bool,
+}
+
+impl ReferenceForm {
+    /// A reference that is made in play: it is switched on, and nobody decides for it.
+    pub(crate) const fn made(
+        base: FormId,
+        position: Position,
+        turn: Turn,
+        space: Option<Space>,
+    ) -> Self {
+        Self {
+            base,
+            position,
+            turn,
+            space,
+            is_disabled: false,
+            parent: None,
+        }
+    }
+}
+
+/// A reference that was made in play is state. What only a plugin can say of one is not.
 impl HashState for ReferenceForm {
     fn hash_state(&self, hash: &mut StateHash) {
         let Self {
@@ -45,6 +86,8 @@ impl HashState for ReferenceForm {
             position,
             turn,
             space,
+            is_disabled: _,
+            parent: _,
         } = self;
         hash.put(base);
         hash.put(position);
@@ -102,12 +145,29 @@ impl ReferenceForm {
         };
         let (position, turn) = stands(&place).map_err(|reason| wrong(POSITION, reason))?;
         Ok(Some(Self {
-            base,
-            position,
-            turn,
-            space: Space::of_record(record),
+            is_disabled: record.flags() & IS_DISABLED != 0,
+            parent: parent(record)?,
+            ..Self::made(base, position, turn, Space::of_record(record))
         }))
     }
+}
+
+/// The enable parent in a record. One with the id 0 is none.
+fn parent(record: &FormRecord<'_>) -> Result<Option<EnableParent>, FormError> {
+    let Some(value) = record.value(PARENT)? else {
+        return Ok(None);
+    };
+    let (Some(reference), Some(Value::Flags { value: flags, .. })) =
+        (value.field("reference"), value.field("flags"))
+    else {
+        return Err(wrong(PARENT, "has no reference and flags in its layout"));
+    };
+    let reference = record.form_id(PARENT, reference)?;
+    let is_opposite = flags & IS_OPPOSITE != 0;
+    Ok(reference.map(|reference| EnableParent {
+        reference,
+        is_opposite,
+    }))
 }
 
 /// The position and the turn in a value that has both, or what is wrong with it.
@@ -137,7 +197,7 @@ fn wrong(subrecord: [u8; 4], reason: impl Into<String>) -> FormError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{Game, cell, id, placed, small_world};
+    use crate::testing::{Game, cell, id, placed, small_world, switched_off, with_parent};
     use nvdata_testkit::plugin_file::RecordSpec;
 
     #[test]
@@ -159,12 +219,7 @@ mod tests {
         let reference = |id| game.table.get::<ReferenceForm>(id).cloned();
         // The angles that `placed` gives every reference.
         let turn = Turn::new([0.5, 0.25, 0.125]).unwrap();
-        let form = |base, xyz| ReferenceForm {
-            base,
-            position: Position::new(xyz).unwrap(),
-            turn,
-            space: None,
-        };
+        let form = |base, xyz| ReferenceForm::made(base, Position::new(xyz).unwrap(), turn, None);
         assert_eq!(
             reference(id(2, 0x10)),
             Some(form(id(1, 0x7), [1.5, -2.25, 4096.0]))
@@ -211,6 +266,44 @@ mod tests {
         }
         let left: Vec<_> = game.table.ids_of::<ReferenceForm>().collect();
         assert_eq!(left, [id(0, 6)]);
+    }
+
+    #[test]
+    fn a_reference_knows_whether_it_starts_switched_off_and_who_decides_for_it() {
+        let there = |id| placed(id, 7, [0.0; 3]);
+        let short = there(0x15).sub(b"XESP", &[0x11, 0, 0]);
+        let records = [
+            there(0x10),
+            switched_off(there(0x11)),
+            with_parent(there(0x12), 0x11, false),
+            with_parent(there(0x13), 0x11, true),
+            // No parent is meant.
+            with_parent(there(0x14), 0, true),
+            short,
+        ];
+        let game = Game::new(&[("Base.esm", &[], &records)]);
+        let said = |local| {
+            let form = game.table.get::<ReferenceForm>(id(0, local)).unwrap();
+            let parent = form
+                .parent
+                .map(|parent| (parent.reference, parent.is_opposite));
+            (form.is_disabled, parent)
+        };
+        let lamp = id(0, 0x11);
+        assert_eq!(
+            [0x10, 0x11, 0x12, 0x13, 0x14].map(said),
+            [
+                (false, None),
+                (true, None),
+                (false, Some((lamp, false))),
+                (false, Some((lamp, true))),
+                (false, None)
+            ]
+        );
+        let [problem] = &game.problems[..] else {
+            panic!("{:?}", game.problems)
+        };
+        assert!(problem.to_string().contains("XESP does not fit its layout"));
     }
 
     #[test]

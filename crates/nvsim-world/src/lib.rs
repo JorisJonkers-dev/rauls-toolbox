@@ -10,6 +10,7 @@
 //! 3. [`move_reference`](stores::positions::move_reference) is the only function that moves one, and
 //!    [`place_reference`](stores::positions::place_reference) the only one that makes a new one in play. A
 //!    [`WorldCommand`] calls them, and so does a script;
+//!    [`enable_reference`](stores::disabled::enable_reference) switches one on or off, with its children;
 //! 4. a [`WorldEvent`] says that it happened;
 //! 5. a [`ReferenceRow`](rows::reference::ReferenceRow) shows it to readers outside the simulation;
 //! 6. the [`WorldSection`] of a save holds the references that do not stand where they were put first, those that were
@@ -27,6 +28,7 @@
 
 mod attend;
 mod cell_place;
+mod family;
 mod ground;
 mod position;
 mod section;
@@ -44,6 +46,7 @@ pub use attend::{Around, Attend, Body};
 pub use cell_place::CellPlace;
 pub use commands::WorldCommand;
 pub use events::WorldEvent;
+pub use family::{Family, rings};
 pub use ground::{Ground, Layer, Quarter};
 pub use position::{NotAPosition, Position};
 pub use section::WorldSection;

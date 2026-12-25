@@ -15,6 +15,7 @@ use crate::forms::cell::CellForm;
 use crate::forms::reference::{ReferenceForm, find, is_object};
 use crate::space::SpaceKey;
 use crate::stores::attended::{ATTENDED, CENTRES, HOME, SIDE, side};
+use crate::stores::disabled::{put_back, switched};
 use crate::stores::positions::POSITIONS;
 use crate::stores::turns::{TURNS, turn_of};
 use crate::{CellPlace, Position, Side, Turn};
@@ -39,6 +40,8 @@ pub struct WorldSection {
     attended: BTreeSet<FormId>,
     /// The references that are turned otherwise than they were put first.
     turned: BTreeMap<StableKey, Turn>,
+    /// The references that were switched on or off, and whether each is on. What follows its enable parent is not here.
+    switched: BTreeMap<StableKey, bool>,
 }
 
 /// A reference that was made in play.
@@ -82,6 +85,9 @@ impl DomainSection for WorldSection {
         for (id, turn) in stores.get(TURNS).iter() {
             section.turned.insert(keys.to_stable(id)?, *turn);
         }
+        for (id, on) in switched(stores) {
+            section.switched.insert(keys.to_stable(id)?, on);
+        }
         section.side = side(stores.get(SIDE));
         let centres = stores.get(CENTRES).iter();
         section.centres = centres.map(|(body, centre)| (body, *centre)).collect();
@@ -92,6 +98,9 @@ impl DomainSection for WorldSection {
     /// A reference of the save stands where it was, and is turned as it was, also when its plugin has put it elsewhere
     /// since. One that is not in the save stands where its plugin puts it today. One that was made in play is there again when the plugins have its
     /// object and its space.
+    ///
+    /// A reference that was switched is on or off as it was, with those that follow it today. When its plugin has given it
+    /// an enable parent since, that one decides, and the entry sleeps.
     ///
     /// The cells that were near a player are so again. Of what no plugin has any more nothing is kept: when it is back, a
     /// player reaches it anew.
@@ -132,6 +141,10 @@ impl DomainSection for WorldSection {
             }
             false
         });
+        self.switched.retain(|key, on| {
+            let id = keys.from_stable(key);
+            !id.is_some_and(|id| put_back(stores, id, *on))
+        });
         let mut sides = stores.get_mut(SIDE).at(Tick(0), &Start::ORIGIN);
         sides.insert(HOME, self.side);
         let mut centres = stores.get_mut(CENTRES).at(Tick(0), &Start::ORIGIN);
@@ -149,6 +162,7 @@ impl DomainSection for WorldSection {
             moved: self.moved,
             placed: self.placed,
             turned: self.turned,
+            switched: self.switched,
             ..Self::default()
         }
     }
@@ -173,12 +187,7 @@ impl Placed {
             }
             None => None,
         };
-        let form = ReferenceForm {
-            base,
-            position: self.position,
-            turn: self.turn,
-            space,
-        };
+        let form = ReferenceForm::made(base, self.position, self.turn, space);
         is_object(forms, base).then_some((id, form))
     }
 }
@@ -186,7 +195,7 @@ impl Placed {
 /// The byte in the place of a space that nobody knows.
 const NOWHERE: u8 = 0;
 
-/// Version 3 is two lists, the side of the square of cells around a player as `u8`, and three more lists.
+/// Version 3 is two lists, the side of the square of cells around a player as `u8`, and four more lists.
 ///
 /// 1. The references that were moved: which one, and where it stands: X, Y and Z as `f32`.
 /// 2. The references that were made in play: which one, its object, its space, where it was put first, and how it was turned
@@ -195,13 +204,14 @@ const NOWHERE: u8 = 0;
 ///    `i32`, or 2 and a cell.
 /// 4. The cells that are near a player.
 /// 5. The references that were turned: which one, and its angles.
+/// 6. The references that were switched on or off: which one, and whether it is on.
 ///
 /// Version 2 has no turn in the second list and ends after the fourth. Version 1 is the first two lists, without a space.
 impl SaveSection for WorldSection {
     type State = Self;
     const ID: SectionId = SectionId::new("world");
     const VERSION: u32 = 3;
-    const UPGRADES: &'static [Upgrade] = &[nobody_knows_the_space, nothing_is_turned];
+    const UPGRADES: &'static [Upgrade] = &[nobody_knows_the_space, nothing_is_turned_or_switched];
     // Yes would mean: when this section is damaged, the player may go on, and every reference stands where its plugin
     // puts it and those that were made in play are gone, until the section is repaired.
     const CAN_START_EMPTY: bool = false;
@@ -241,6 +251,11 @@ impl SaveSection for WorldSection {
         out.list(&state.turned, |out, (reference, turn)| {
             out.form(reference)?;
             turn.write(out);
+            Ok(())
+        })?;
+        out.list(&state.switched, |out, (reference, on)| {
+            out.form(reference)?;
+            out.bool(*on);
             Ok(())
         })
     }
@@ -304,6 +319,15 @@ impl SaveSection for WorldSection {
             section.turned.insert(reference, turn);
             Ok(())
         })?;
+        input.list(|input| {
+            let reference = input.form()?;
+            let on = input.bool()?;
+            if section.switched.contains_key(&reference) {
+                return Err(input.wrong(format!("{reference} was switched twice")));
+            }
+            section.switched.insert(reference, on);
+            Ok(())
+        })?;
         Ok(section)
     }
 }
@@ -331,8 +355,9 @@ fn nobody_knows_the_space(
     Ok(())
 }
 
-/// From version 2 to 3: what was made in play is not turned, and a reference of a plugin is turned as the plugin has it.
-fn nothing_is_turned(
+/// From version 2 to 3: what was made in play is not turned, and a reference of a plugin is turned as the plugin has it, and
+/// on or off as the plugins have it.
+fn nothing_is_turned_or_switched(
     input: &mut SectionReader<'_>,
     _: SessionKeys<'_>,
     out: &mut SectionWriter,
@@ -368,6 +393,8 @@ fn nothing_is_turned(
         Ok(())
     })?;
     input.list_into(out, copy_form)?;
+    // Two lists with nothing in them.
+    out.u32(0);
     out.u32(0);
     Ok(())
 }
@@ -397,7 +424,11 @@ fn read_position(input: &mut SectionReader<'_>) -> Result<Position, SaveError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{Game, cell, id, made, move_to, object, place, placed, standing, turn_to};
+    use crate::stores::disabled::{DISABLED, is_enabled};
+    use crate::testing::{
+        Game, cell, enable, id, made, move_to, object, place, placed, standing, switched_off,
+        turn_to, with_parent,
+    };
     use crate::{Space, Stand};
     use nvdata_testkit::plugin_file::RecordSpec;
     use nvsim_core::Precision;
@@ -411,13 +442,14 @@ mod tests {
         centres: BTreeMap::new(),
         attended: BTreeSet::new(),
         turned: BTreeMap::new(),
+        switched: BTreeMap::new(),
     };
 
     /// How a section ended before version 3 in which nobody attends anything.
     const NO_PLAYER: &[u8] = &[5, 0, 0, 0, 0, 0, 0, 0, 0];
 
-    /// How a section ends in which nobody attends anything and nothing is turned.
-    const NO_MORE: &[u8] = &[5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    /// How a section ends in which nobody attends anything, and nothing is turned or switched.
+    const NO_MORE: &[u8] = &[5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 
     /// The cell in which references are placed.
     const ROOM: u32 = 3;
@@ -678,6 +710,18 @@ mod tests {
             let error = read(&game, &[&[0; 8], NO_PLAYER, &list(&turned)].concat()).unwrap_err();
             assert!(error.to_string().contains(told), "{error}");
         }
+        let switched = |on: u8| [NINE, &[on]].concat();
+        for (switched, told) in [
+            (
+                vec![switched(1), switched(0)],
+                "made in play:000009 was switched twice",
+            ),
+            (vec![switched(2)], "2 is neither yes nor no"),
+        ] {
+            let bytes = [&[0; 8], NO_PLAYER, &[0; 4], &list(&switched)].concat();
+            let error = read(&game, &bytes).unwrap_err();
+            assert!(error.to_string().contains(told), "{error}");
+        }
         let of_a_kind = |kind: u8| [NINE, base, &[kind]].concat();
         let in_room = [NINE, &[2], base].concat();
         for (rest, told) in [
@@ -897,6 +941,77 @@ mod tests {
     }
 
     #[test]
+    fn what_was_switched_is_so_after_a_load_with_its_children_and_sleeps_without_its_plugin() {
+        let there = |local| placed(local, 7, [1.0; 3]);
+        // The lamp 0x10 is on and the lamp 0x11 is off. A reference of another plugin follows each.
+        let base = [
+            object(7),
+            cell(ROOM, None),
+            there(0x10),
+            switched_off(there(0x11)),
+        ];
+        let base = ("Base.esm", &[][..], &base[..]);
+        let follow = [
+            with_parent(there(0x0100_0020), 0x10, false),
+            with_parent(there(0x0100_0021), 0x11, true),
+            there(0x0100_0022),
+        ];
+        let follow = ("Follow.esp", &["Base.esm"][..], &follow[..]);
+        let whole = Game::new(&[base, follow]);
+        let mut stores = whole.stores();
+        let ids = [(0, 0x10), (0, 0x11), (1, 0x20), (1, 0x21), (1, 0x22)];
+        let ids = ids.map(|(plugin, local)| id(plugin, local));
+        let on = |stores: &Stores| ids.map(|id| is_enabled(stores.get(DISABLED), id));
+        assert_eq!(on(&stores), [true, false, true, true, true]);
+        let digest = |stores: &Stores| stores.get(DISABLED).digest(Precision::Exact);
+        assert_eq!(saved(&whole, &stores, NONE), [&[0; 8], NO_MORE].concat());
+
+        enable(&mut stores, ids[0], false);
+        enable(&mut stores, ids[1], true);
+        enable(&mut stores, ids[4], false);
+        let room = Space::Inside(id(0, ROOM));
+        let own = place(&mut stores, id(0, 7), room, [2.0; 3]);
+        enable(&mut stores, own, false);
+        let switched = [false, true, false, false, false];
+        assert_eq!(on(&stores), switched);
+        let bytes = saved(&whole, &stores, NONE);
+        let (again, asleep) = loaded(&whole, &bytes);
+        assert_eq!((on(&again), digest(&again)), (switched, digest(&stores)));
+        assert!(!is_enabled(again.get(DISABLED), own));
+        // The children are not in the save: four entries of 1 byte and a form.
+        assert_eq!(
+            asleep.switched.len() + read(&whole, &bytes).unwrap().switched.len(),
+            4
+        );
+
+        // Without the other plugin its own reference sleeps, and what follows is switched when it is back.
+        let without = Game::new(&[base]);
+        let (stores, asleep) = loaded(&without, &bytes);
+        assert_eq!(asleep.switched.len(), 1);
+        let (back, asleep) = loaded(&whole, &saved(&without, &stores, &asleep));
+        assert_eq!((on(&back), &asleep), (switched, NONE));
+
+        // A new version of the plugin that says the same has nothing to keep, and one that gives a parent decides.
+        let version = |record| Game::new(&[base, ("Follow.esp", &["Base.esm"], &[record])]);
+        let last = there(0x0100_0022);
+        let (stores, asleep) = loaded(&version(switched_off(last.clone())), &bytes);
+        assert!(!is_enabled(stores.get(DISABLED), ids[4]));
+        assert_eq!(
+            (switched_of(&stores).contains(&ids[4]), &asleep),
+            (false, NONE)
+        );
+        let decided = version(with_parent(last, 0x11, false));
+        let (stores, asleep) = loaded(&decided, &bytes);
+        assert!(is_enabled(stores.get(DISABLED), ids[4]));
+        assert_eq!(saved(&decided, &stores, &asleep), bytes);
+    }
+
+    /// The references that a save would name as switched.
+    fn switched_of(stores: &Stores) -> Vec<FormId> {
+        switched(stores).map(|(id, _)| id).collect()
+    }
+
+    #[test]
     fn a_person_stands_after_a_load_where_play_put_them_also_when_their_plugin_was_gone() {
         let base = ("Base.esm", &[][..], &[object(7)][..]);
         let people = [
@@ -907,7 +1022,9 @@ mod tests {
         let ids = [0x10, 0x11].map(|local| id(1, local));
         let mut stores = whole.stores();
         let there = Stand::turned([2.0; 3], [0.0, 0.0, 3.0]);
-        ids.map(|person| move_to(&mut stores, person, there));
+        for person in ids {
+            move_to(&mut stores, person, there);
+        }
         let bytes = saved(&whole, &stores, NONE);
         let without = Game::new(&[base]);
         let (gone, asleep) = loaded(&without, &bytes);

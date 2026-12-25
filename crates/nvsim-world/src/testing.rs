@@ -15,6 +15,7 @@ use nvsim_save::SessionKeys;
 use nvsim_testkit::{CellSpec, Plugin, Plugins, inner_cells, schema, worldspace};
 pub use nvsim_testkit::{cell, id, land_texture, object, placed};
 
+use crate::stores::disabled::enable_reference;
 use crate::stores::positions::{move_reference, place_reference, turn_reference};
 use crate::{Around, Attend, Body, Space, Stand, WorldCommand, WorldEvent};
 
@@ -81,6 +82,18 @@ pub fn standing(kind: &[u8; 4], form_id: u32, base: u32, at: impl Into<Stand>) -
     RecordSpec::new(kind, form_id)
         .sub(b"NAME", &base.to_le_bytes())
         .sub(b"DATA", &place.concat())
+}
+
+/// The record of a reference that is switched off when the game starts.
+pub fn switched_off(record: RecordSpec) -> RecordSpec {
+    let flags = 0x800;
+    RecordSpec { flags, ..record }
+}
+
+/// The record of a reference that has this one as its enable parent.
+pub fn with_parent(record: RecordSpec, parent: u32, is_opposite: bool) -> RecordSpec {
+    let [a, b, c, d] = parent.to_le_bytes();
+    record.sub(b"XESP", &[a, b, c, d, is_opposite.into(), 0, 0, 0])
 }
 
 /// The players of a test, by hand.
@@ -150,6 +163,11 @@ pub fn move_to(stores: &mut Stores, reference: FormId, to: impl Into<Stand>) {
 /// Turns a reference that is there.
 pub fn turn_to(stores: &mut Stores, reference: FormId, radians: [f32; 3]) {
     by_a_rule(stores, |change| turn_reference(change, reference, radians));
+}
+
+/// Switches a reference that is there.
+pub fn enable(stores: &mut Stores, reference: FormId, on: bool) {
+    by_a_rule(stores, |change| enable_reference(change, reference, on));
 }
 
 /// Places a reference to an object that is there in a space that is there, and returns its id.

@@ -47,13 +47,7 @@ pub fn place_reference<E: From<WorldEvent>>(
     space.is_there(change.forms()).map_err(impossible)?;
     let (at, turn) = at.into().checked().map_err(impossible)?;
     let turn = turn.unwrap_or(Turn::NONE);
-    let form = ReferenceForm {
-        base,
-        position: at,
-        turn,
-        space: Some(space),
-    };
-    let reference = change.make(form)?;
+    let reference = change.make(ReferenceForm::made(base, at, turn, Some(space)))?;
     change.write(POSITIONS).insert(reference, at);
     let placed = placed::Event {
         reference,
@@ -111,11 +105,19 @@ pub fn turn_reference<E: From<WorldEvent>>(
 }
 
 /// Where a reference stands, or why nothing can be done with it.
-fn position_of<E>(change: &Change<'_, E>, reference: FormId) -> Result<Position, Refusal> {
+pub(crate) fn position_of<E>(
+    change: &Change<'_, E>,
+    reference: FormId,
+) -> Result<Position, Refusal> {
     let position = change.read(POSITIONS).get(reference).copied();
-    position.ok_or_else(|| Refusal::Impossible {
+    position.ok_or_else(|| not_there(reference))
+}
+
+/// Why nothing can be done with an id that is no placed reference, or one that is not in the world.
+pub(crate) fn not_there(reference: FormId) -> Refusal {
+    Refusal::Impossible {
         reason: format!("there is no placed reference with the id {reference}"),
-    })
+    }
 }
 
 /// Writes what differs and says it.

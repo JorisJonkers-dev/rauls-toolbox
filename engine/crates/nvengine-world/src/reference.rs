@@ -100,6 +100,7 @@ mod tests {
                 position,
                 turn: Turn::new(radians).unwrap(),
                 space: None,
+                is_disabled: false,
             },
         )
     }
