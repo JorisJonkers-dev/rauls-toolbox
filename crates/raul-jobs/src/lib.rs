@@ -256,4 +256,10 @@ mod tests {
             "the registry is wrong: two jobs are named `n`"
         );
     }
+
+    #[test]
+    fn a_group_at_the_path_of_a_job_with_nothing_below_it_is_left_out() {
+        let family = made_up(&["toys"]).group(&["toys"], "Made-up toys.");
+        assert_eq!(build(vec![family]).unwrap().groups(), []);
+    }
 }

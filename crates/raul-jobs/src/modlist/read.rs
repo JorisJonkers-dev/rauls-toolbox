@@ -605,3 +605,18 @@ pub(super) fn masters(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         },
     )))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_that_comes_from_a_link_keeps_its_name() {
+        let get = Get::from(Acquire::Link {
+            url: "https://example.invalid/roads".to_owned(),
+            file_name: Some("Roads.zip".to_owned()),
+            note: None,
+        });
+        assert_eq!(get.file_name.as_deref(), Some("Roads.zip"));
+    }
+}

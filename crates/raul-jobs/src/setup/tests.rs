@@ -450,6 +450,34 @@ fn an_install_that_a_crash_left_out_of_the_journal_is_named_with_its_undo() {
 }
 
 #[test]
+fn a_stop_after_the_last_look_of_the_check_does_not_hide_what_it_found() {
+    // The check looks for a stop between its looks, so this one comes with the last event that it reports.
+    let checked = |stop_at: usize| {
+        let world = machine();
+        let orphan = world.root().join("Orphan.zip");
+        let plugin = PluginBuilder::new().requires("Missing.esm").build();
+        ZipBuilder::new().file("Orphan.esp", &plugin).write(&orphan);
+        let request = with(&world, &json!({"mod": [orphan]}));
+        let seen = Mutex::new(0);
+        stop_when(&world, request, |event| {
+            let mut seen = seen.lock().unwrap();
+            *seen += usize::from(event.label.starts_with("step 7 of 7: "));
+            *seen == stop_at
+        })
+    };
+    let (_, labels) = checked(usize::MAX);
+    let events = labels
+        .iter()
+        .filter(|label| label.starts_with("step 7 of 7: "))
+        .count();
+    let (ended, _) = checked(events);
+    let Outcome::Completed(done) = ended else {
+        panic!("the run did not end as done: {ended:?}");
+    };
+    assert_eq!(done.verdict, Verdict::Unverified);
+}
+
+#[test]
 fn an_instance_that_does_not_pass_is_kept_with_what_was_found() {
     let world = machine();
     let orphan = world.root().join("Orphan.zip");

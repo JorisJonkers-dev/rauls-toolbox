@@ -64,6 +64,22 @@ fn a_file_that_holds_no_list_is_named() {
 }
 
 #[test]
+fn a_file_of_16_mib_is_read_and_one_byte_more_is_no_list() {
+    const MOST: usize = 16 * 1024 * 1024;
+    let temp = tempfile::tempdir().unwrap();
+    let file = temp.path().join("list.toml");
+    // A list with a long comment after it.
+    let mut text = format!("{}#", list("made-up").to_text());
+    text.push_str(&"x".repeat(MOST - text.len()));
+    std::fs::write(&file, &text).unwrap();
+    assert_eq!(read_list(&file).unwrap().id, "made-up");
+    text.push('x');
+    std::fs::write(&file, &text).unwrap();
+    let why = read_list(&file).unwrap_err().to_string();
+    assert!(why.contains("larger than 16777216 bytes"), "{why}");
+}
+
+#[test]
 fn a_saved_list_is_deleted_and_put_back() {
     let temp = tempfile::tempdir().unwrap();
     let folder = temp.path().join("lists");

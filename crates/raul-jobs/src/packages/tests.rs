@@ -733,6 +733,12 @@ fn the_files_of_overwrite_go_to_a_new_mod_to_a_mod_that_is_there_or_to_the_trash
 
     let done = world.ok(&path("delete"), json!({"files": ["loose.txt"]}));
     assert!(
+        done.text
+            .starts_with("done: move 1 file(s) of Overwrite to the trash"),
+        "{}",
+        done.text
+    );
+    assert!(
         done.text.ends_with(&format!("undo with `{UNDO}`")),
         "{}",
         done.text

@@ -562,6 +562,11 @@ impl NewInstance {
 #[must_use]
 pub fn load_env() -> Env {
     let file = config_folder(|name| std::env::var_os(name), platform()).map(|f| f.join(FILE_NAME));
+    load(file)
+}
+
+/// The environment of the player's programs, with the settings of `file`.
+fn load(file: Option<PathBuf>) -> Env {
     let (settings, problem) = match file.as_deref().map(read) {
         Some(Ok(settings)) => (settings, None),
         Some(Err(problem)) => (Settings::default(), Some(problem)),
@@ -1047,5 +1052,12 @@ mod tests {
             read(temp.path()).is_err(),
             "a folder is not a settings file"
         );
+    }
+
+    #[test]
+    fn a_program_of_the_player_reads_the_run_logs_from_their_folder() {
+        let temp = tempfile::tempdir().unwrap();
+        let env = load(Some(temp.path().join(FILE_NAME)));
+        assert_eq!(env.logs, Some(nvdiag_api::default_folder()));
     }
 }
