@@ -1,6 +1,6 @@
 # raul-ui
 
-The Vue front end of Raul ([ADR 0052](../adr/0052-raul-desktop-app-with-a-shared-web-front-end.md), decision 68 of [PLAN.md](../PLAN.md)). It is one Vite package in `apps/raul-ui/`, not a crate. It has four builds: the clickable demo with mock data, the judge page, the component gallery and [the site](../features/site.md). The desktop shell comes later (Task #65).
+The Vue front end of Raul ([ADR 0052](../adr/0052-raul-desktop-app-with-a-shared-web-front-end.md), decision 68 of [PLAN.md](../PLAN.md)). It is one Vite package in `apps/raul-ui/`, not a crate. It has five builds: the page of [Raul's window](../features/desktop-window.md), the clickable demo with mock data, the judge page, the component gallery and [the site](../features/site.md). The shell around that page is `apps/raul-desktop/`.
 
 ## What is in the package
 
@@ -15,6 +15,7 @@ The Vue front end of Raul ([ADR 0052](../adr/0052-raul-desktop-app-with-a-shared
 | `src/gallery/`, `src/judge/` | The gallery and the judge page; each has its own entry HTML file |
 | `src/service/` | The one interface to Raul's jobs, and what a page needs of it: `useJobs()`, `useRun(job)` and the form of a job |
 | `src/service/jobs.json`, `jobs.gen.ts` | What `raul schema` prints, and the types made from it. Both are generated and committed |
+| `src/service/desktop.ts` | The jobs behind the window: the only file that knows the desktop shell |
 | `src/service/mock/` | The jobs in a browser without Raul: made-up runs, each written against the generated types |
 | `src/made-up.ts` | What the screens without a job read and run. A file that imports it shows something that is not real |
 | `src/site/` | The site: its frame, its pages and parts, its look (`site.css`), and made-up data for the checks (`example/`) |
@@ -40,7 +41,7 @@ The Vue front end of Raul ([ADR 0052](../adr/0052-raul-desktop-app-with-a-shared
 | `apply` | Does what a plan says. Raul refuses a plan that is out of date |
 | `cancel` | Asks a run to stop. Its last event then says how it ended |
 
-What carries it is a `Wire`: the mock today, the desktop shell later. The entry file connects one with `connect()`, once and before the first page is drawn. Only the build with `--mode demo` may connect the mock; `main.ts` stops in any other. A wire says whether its jobs are made up (`madeUp`), and then the footer says so on every screen.
+What carries it is a `Wire`: the mock, or the desktop shell in the window. The entry file connects one with `connect()`, once and before the first page is drawn. Only the build with `--mode demo` may connect the mock, and the one with `--mode desktop` connects the window; `main.ts` stops in any other. A wire says whether its jobs are made up (`madeUp`), and then the footer says so on every screen.
 
 What a wire gives has no type, so the service checks it:
 
@@ -107,6 +108,7 @@ In `apps/raul-ui/`, with pnpm (the lock file is `pnpm-lock.yaml`). `mise.toml` i
 pnpm install --frozen-lockfile
 pnpm dev          # the demo on a local server, drawn again after each change
 pnpm build        # vue-tsc, then the demo, judge and gallery builds and the site with made-up data into dist/
+pnpm build:desktop   # the page of the window into dist/desktop/, which apps/raul-desktop needs to be built
 pnpm dev:site     # the site with made-up data on a local server
 SITE_DATA=<folder> pnpm build:site   # the real site into dist/site/, from what tally and `cargo xtask site-data` wrote
 pnpm check        # the component rules, and that the types fit the job descriptions
@@ -116,7 +118,7 @@ pnpm flows        # the flows in a browser, after pnpm build
 pnpm lint         # eslint; pnpm lint:css for the styles; pnpm verify runs them all
 ```
 
-`pnpm build` writes `dist/index.html` (the demo), `dist/judge/judge.html` and `dist/gallery/gallery.html`, each one file, and the folder `dist/site-example/`, which needs a web server. For one of them, run `pnpm exec vite build --mode demo`, `judge`, `gallery` or `site-example`; without a mode nothing is built.
+`pnpm build` writes `dist/index.html` (the demo), `dist/judge/judge.html` and `dist/gallery/gallery.html`, each one file, the folder `dist/site-example/`, which needs a web server, and the folder `dist/desktop/`, which runs only in the window. For one of them, run `pnpm exec vite build --mode demo`, `judge`, `gallery`, `site-example` or `desktop`; without a mode nothing is built.
 
 ## Known limits
 

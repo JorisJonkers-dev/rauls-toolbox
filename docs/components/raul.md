@@ -1,13 +1,13 @@
 # raul
 
-The Raul app: the program and its command line. The GUI, jobs, store sign-in and engine adapters arrive with their first callers; the names in section 8.3 of [docs/PLAN.md](../PLAN.md) are reserved, not created. Raul may depend on every component below it; `cargo xtask deps` checks it.
+The Raul app: the program with its command line and tool server, the jobs behind them, and the engines that it can start. The window over the same jobs is `apps/raul-desktop/` ([its page](../features/desktop-window.md)), with the front end [raul-ui](raul-ui.md). A crate comes with its first caller; the other names in section 8.3 of [docs/PLAN.md](../PLAN.md) are reserved, not created. Raul may depend on every component below it; `cargo xtask deps` checks it.
 
 ## Commands
 
-`raul` (crate `raul-cli`) builds its command tree from the job registry (`raul-jobs`); `doctor`, `game find` and `verify` are the jobs so far. `raul schema`
-and `raul mcp` are commands of their own, and `play` parses and answers "not available yet". `game get`, `game
-verify`, `account login|status` and `engine list|install|use` are planned, not present. The commands of the old Toolbox
-are in `raul-legacy`. See [docs/PLAN.md](../PLAN.md) section 8.5 and [ADR 0056](../adr/0056-one-interface-raul.md).
+`raul` (crate `raul-cli`) builds its command tree from the job registry (`raul-jobs`). [All commands](../features/raul-commands.md) are
+on one page. `raul schema` and `raul mcp` are commands of their own and no jobs. The old program `raul-legacy` is left for what only it can do, which is
+to play and to measure the engine nv-rs. See [docs/PLAN.md](../PLAN.md) section 8.5 and
+[ADR 0056](../adr/0056-one-interface-raul.md).
 
 ## The registry and how to add a job
 
@@ -64,8 +64,8 @@ The command line shows the plan, asks, and applies it. `--yes` does not ask, and
 tree adds both to every job that has a plan; a request type may not have a parameter with one of these names. The runner of the
 window plans with one call and applies with another. In the player's set the tool server lists only the plan of such a job, as the
 read-only tool `<name>_plan` (`plan_tool_name`), and refuses the job itself; the set of the lab offers both. `spec.report(true)` marks a job whose text is a
-report: it is printed on standard output also when the verdict is a problem or unverified. No registered job changes
-anything yet; the fake job in the tests of `raul-job`, `raul-cli` and `raul-mcp` shows the shape.
+report: it is printed on standard output also when the verdict is a problem or unverified. The
+smallest one to read is the fake job in the tests of `raul-job`.
 
 ## The run log and a stop
 

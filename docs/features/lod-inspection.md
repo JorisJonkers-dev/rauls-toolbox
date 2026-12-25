@@ -53,7 +53,7 @@ raul lod bands run1.json run2.json run3.json         # the smallest and largest 
   size and leading integers). A file of another kind exits 3. `heightmap` writes the height raster of a world as a 16-bit
   PGM, north up, to a new file; it refuses one that is there already, and one inside the data folder.
 - A folder inside a git working tree is refused unless `--allow-in-repo` is given for that run.
-- `raul schema "lod verify"` prints the JSON Schema of an answer, and so for every other command.
+- `raul schema lod_verify` prints the JSON Schema of an answer, and so for every other command.
 
 ## Limits and known faults
 

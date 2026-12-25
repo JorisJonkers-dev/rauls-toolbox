@@ -81,7 +81,8 @@ starts the workflow again on `main`. When a run fails, the site stays as it was,
    file without the scripts of the packages, `pnpm verify` (lint, components, types, tests and the
    builds), `pnpm flows` (the demo in the Firefox that the runner has already, without a window), and
    `cargo xtask ui-schema --check`, which fails when the front end's copy of the job schema is not what
-   `raul schema` prints. `apps/raul-ui/mise.toml` pins node and pnpm.
+   `raul schema` prints, or when a text in the program names a command or an option that `raul` does not have.
+   `apps/raul-ui/mise.toml` pins node and pnpm.
 7. **Window.** Only when `window` is true: a file of `apps/raul-desktop/` changed, or a crate that the window is built
    from is affected. That folder is a workspace with a lock file of its own, so no other job sees that a change breaks it.
    The job runs format, Clippy and the tests of its library with `--locked`, on Linux. They need no screen and no web view,

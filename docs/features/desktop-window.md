@@ -118,3 +118,7 @@ needs the shell above with `xvfb-run` added. Outside of Nix, `WebKitWebDriver` i
 cargo nextest run
 xvfb-run -a cargo nextest run --features window --test window --run-ignored only
 ```
+
+`cargo xtask check raul-desktop` runs the first line with format and Clippy, and `cargo xtask check --changed` does it when a change
+reaches the window. [The CI](../ci.md#which-systems-run-where) runs the first line for a pull request, on Linux. The merge
+queue runs both lines and builds the window for Linux, macOS and Windows.

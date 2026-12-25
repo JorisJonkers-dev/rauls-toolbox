@@ -36,6 +36,8 @@ Status of each row:
 - `unchecked`: it could not be judged, because `capabilities.json` is missing or invalid (the field `capabilities` says
   which) or does not know the extender, or because the list does not name the opcode.
 
+It also names each plugin that could not be read whole, with the reason and the byte.
+
 The count is a lower bound. Commands are found as statements, in `Set`, `If` and `ElseIf` expressions, and in
 expression arguments of a command; lambda bodies and arguments of other shapes are not followed.
 
