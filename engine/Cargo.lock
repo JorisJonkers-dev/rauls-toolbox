@@ -3984,6 +3984,7 @@ dependencies = [
  "nvbase-discover",
  "nvdata-resolve",
  "nvsim-core",
+ "nvsim-save",
  "nvsim-world",
  "workspace-hack",
 ]
