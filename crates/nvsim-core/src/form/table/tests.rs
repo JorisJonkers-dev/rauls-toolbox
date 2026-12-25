@@ -146,20 +146,20 @@ fn the_ids_of_a_kind_come_in_their_order_and_not_in_that_of_the_files() {
     );
 }
 
-/// The cell and the worldspace of a chest.
+/// The cell, the worldspace and the topic that a chest is in.
 #[derive(Debug, PartialEq)]
-struct Home(Option<FormId>, Option<FormId>);
+struct Home(Option<FormId>, Option<FormId>, Option<FormId>);
 
 impl Form for Home {
     const KIND: FormKind = CHST;
 
     fn from_record(record: &FormRecord<'_>) -> Result<Self, FormError> {
-        Ok(Self(record.cell(), record.world()))
+        Ok(Self(record.cell(), record.world(), record.topic()))
     }
 }
 
 #[test]
-fn a_converter_gets_the_cell_and_the_worldspace_that_the_record_is_in() {
+fn a_converter_gets_the_cell_the_worldspace_and_the_topic_that_the_record_is_in() {
     let children = |kind, of: u32| GroupSpec::new(kind, of.to_le_bytes());
     let cell = |id| RecordSpec::new(b"CELL", id);
     let group = GroupSpec::top(b"WRLD")
@@ -170,13 +170,18 @@ fn a_converter_gets_the_cell_and_the_worldspace_that_the_record_is_in() {
                 .group(children(6, 2).record(chest(0x10, 1))),
         )
         .record(chest(0x11, 1));
-    let files = Plugins::new(vec![("Base.esm", PluginFile::new().group(group).build())]);
+    let topic = GroupSpec::top(b"DIAL")
+        .record(RecordSpec::new(b"DIAL", 3))
+        .group(children(7, 3).record(chest(0x12, 1)));
+    let file = PluginFile::new().group(group).group(topic).build();
+    let files = Plugins::new(vec![("Base.esm", file)]);
     let mut kinds = FormKinds::new();
     kinds.add::<Home>();
     let table = files.forms(&kinds).table;
     let home = |local| table.get::<Home>(id(0, local)).unwrap();
-    assert_eq!(*home(0x10), Home(Some(id(0, 2)), Some(id(0, 1))));
-    assert_eq!(*home(0x11), Home(None, None));
+    assert_eq!(*home(0x10), Home(Some(id(0, 2)), Some(id(0, 1)), None));
+    assert_eq!(*home(0x11), Home(None, None, None));
+    assert_eq!(*home(0x12), Home(None, None, Some(id(0, 3))));
 }
 
 #[test]

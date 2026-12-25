@@ -114,8 +114,8 @@ pub enum Fault {
         /// The first of them; it names the master.
         first: FormKey,
     },
-    /// Groups with the children of a cell or a worldspace name one that is no such record in the load order. What they
-    /// hold is in the table, and nothing says in which cell or worldspace it is.
+    /// Groups with the children of a cell, a worldspace or a topic name one that is no such record in the load order. What
+    /// they hold is in the table, and nothing says to which one it belongs.
     LostGroups {
         /// How many groups.
         groups: usize,
@@ -205,7 +205,7 @@ impl fmt::Display for Fault {
             ),
             Self::LostGroups { groups, offset } => write!(
                 f,
-                "groups that belong to a cell or a worldspace that is not there: {groups}, the first at 0x{offset:x}; what they hold has no place"
+                "groups that belong to a cell, a worldspace or a topic that is not there: {groups}, the first at 0x{offset:x}; what they hold is loaded alone"
             ),
             Self::More { count } => write!(f, "{count} more problems"),
         }

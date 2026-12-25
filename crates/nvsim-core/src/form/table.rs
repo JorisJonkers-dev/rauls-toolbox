@@ -314,6 +314,7 @@ impl Building<'_> {
         let parents = Parents {
             cell: self.loaded.cell_of(version),
             world: self.loaded.world_of(version),
+            topic: self.loaded.topic_of(version),
         };
         let record = match FormRecord::new(version.id, &body, self.schema, masters, parents) {
             Ok(record) => record,

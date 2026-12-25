@@ -31,6 +31,7 @@ pub struct FormRecord<'a> {
 pub(super) struct Parents {
     pub(super) cell: Option<FormId>,
     pub(super) world: Option<FormId>,
+    pub(super) topic: Option<FormId>,
 }
 
 impl<'a> FormRecord<'a> {
@@ -81,6 +82,12 @@ impl<'a> FormRecord<'a> {
     #[must_use]
     pub const fn world(&self) -> Option<FormId> {
         self.parents.world
+    }
+
+    /// The topic whose child the record is, for a line of dialogue.
+    #[must_use]
+    pub const fn topic(&self) -> Option<FormId> {
+        self.parents.topic
     }
 
     /// All subrecords in the order of the file, for a form whose subrecords belong together in groups.
@@ -188,6 +195,7 @@ mod tests {
         let parents = Parents {
             cell: Some(id(1, 0x30)),
             world: None,
+            topic: None,
         };
         check(FormRecord::new(id(2, 0x10), record, &schema(), &masters, parents).unwrap())
     }

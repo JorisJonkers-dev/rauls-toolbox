@@ -267,6 +267,27 @@ fn the_plugin_of_the_version_says_which_cell_it_is() {
 }
 
 #[test]
+fn a_line_of_dialogue_is_the_child_of_the_topic_around_it() {
+    let line = |form_id| RecordSpec::new(b"INFO", form_id);
+    let topic = |form_id| RecordSpec::new(b"DIAL", form_id);
+    let group = GroupSpec::top(b"DIAL")
+        .record(topic(0x30))
+        .group(children(7, 0x30).record(line(0x31)).record(line(0x32)))
+        .record(topic(0x33))
+        // It names a line and no topic.
+        .group(children(7, 0x31).record(line(0x34)));
+    let bytes = PluginFile::new().group(group).build();
+    let loaded = load(&[("Base.esm", bytes)]);
+    let of = |local| loaded.topic_of(loaded.table.winner(id(0, local)).unwrap());
+    let first = Some(id(0, 0x30));
+    assert_eq!([of(0x30), of(0x31), of(0x32)], [None, first, first]);
+    assert_eq!([of(0x33), of(0x34)], [None; 2]);
+    let [("Base.esm", Fault::LostGroups { groups: 1, .. })] = faults(&loaded)[..] else {
+        panic!("{:?}", loaded.problems)
+    };
+}
+
+#[test]
 fn a_group_of_something_that_is_no_cell_is_counted_and_passed_over() {
     let within = |of, held| children(6, of).record(reference(held));
     let group = GroupSpec::top(b"CELL")

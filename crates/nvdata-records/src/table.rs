@@ -71,14 +71,14 @@ pub struct RecordPlace {
     pub offset: u64,
 }
 
-/// Where in a plugin the children of one cell or one worldspace are.
+/// Where in a plugin the children of one cell, one worldspace or one topic are.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct ChildGroup {
     /// The offset of the group.
     offset: u64,
     /// The offset behind its last child.
     end: u64,
-    /// The cell or the worldspace.
+    /// The cell, the worldspace or the topic.
     of: FormId,
 }
 
@@ -87,6 +87,7 @@ struct ChildGroup {
 struct Children {
     cells: Vec<ChildGroup>,
     worlds: Vec<ChildGroup>,
+    topics: Vec<ChildGroup>,
 }
 
 /// The parent of what is at this offset. Such groups do not lie in one another, so it is the last one that begins before
@@ -167,11 +168,8 @@ impl<'o> TableLoader<'o> {
                 .order
                 .slot_of(key)
                 .and_then(|slot| self.plugins.remove(&slot));
-            children.push(scanned.as_mut().map_or_else(Children::default, |plugin| {
-                let (cells, worlds) = (&mut plugin.cells, &mut plugin.worlds);
-                let [cells, worlds] = [cells, worlds].map(std::mem::take);
-                Children { cells, worlds }
-            }));
+            let groups = scanned.as_mut().map(|plugin| &mut plugin.children);
+            children.push(groups.map_or_else(Children::default, std::mem::take));
             let (map, faults) = match scanned {
                 Some(plugin) => plugin.finish(self.limits.max_versions),
                 None => (None, vec![Fault::NotRead]),
@@ -191,7 +189,7 @@ impl<'o> TableLoader<'o> {
         }
     }
 
-    /// Lets go of the groups whose cell or worldspace is no such record, and counts them.
+    /// Lets go of the groups whose cell, worldspace or topic is no such record, and counts them.
     fn check_parents(&mut self, table: &RecordTable<RecordPlace>) {
         let is = |id, kind: &[u8; 4]| {
             let version = table.winner(id);
@@ -199,7 +197,12 @@ impl<'o> TableLoader<'o> {
         };
         for plugin in self.plugins.values_mut() {
             let mut lost = Vec::new();
-            for (groups, kind) in [(&mut plugin.cells, b"CELL"), (&mut plugin.worlds, b"WRLD")] {
+            let Children {
+                cells,
+                worlds,
+                topics,
+            } = &mut plugin.children;
+            for (groups, kind) in [(cells, b"CELL"), (worlds, b"WRLD"), (topics, b"DIAL")] {
                 groups.retain(|group| {
                     let there = is(group.of, kind);
                     if !there {
@@ -319,6 +322,13 @@ impl LoadedTable {
     #[must_use]
     pub fn world_of(&self, version: &RecordVersion<RecordPlace>) -> Option<FormId> {
         parent(&self.children_in(version)?.worlds, version.handle.offset)
+    }
+
+    /// The topic whose child this version of a line of dialogue is, like [`LoadedTable::cell_of`]. `[documented]` for
+    /// Oblivion: claim C3 of `specs/esm/group-hierarchy.md`.
+    #[must_use]
+    pub fn topic_of(&self, version: &RecordVersion<RecordPlace>) -> Option<FormId> {
+        parent(&self.children_in(version)?.topics, version.handle.offset)
     }
 
     fn children_in(&self, version: &RecordVersion<RecordPlace>) -> Option<&Children> {
