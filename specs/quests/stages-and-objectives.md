@@ -380,14 +380,52 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 - confidence: medium
 - falsified-by: A target that is added to an objective that is not shown and is there later.
 
+**What no page says**
+
+### C29
+
+- claim: The conditions of an item of a stage and of a target of an objective run on the player when they name the subject. There is no target of the function.
+- tag: hypothesis
+- source: none
+- method: not measured yet, and the request is not written yet: give an item of a stage a condition on the level of the subject, and raise the level of the player between two runs
+- tried: rung 1: the description of the record shows the conditions and not on whom they run; in a conversation the subject is the one who speaks (C7 of [conditions-and-topics](../dialogue/conditions-and-topics.md))
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: An item with a condition on the level of the subject that runs whatever the level of the player is.
+
+### C30
+
+- claim: When the result script of an item sets another stage, the items of that stage run after the last item of the first one.
+- tag: hypothesis
+- source: none
+- method: not measured yet, and the request is not written yet: a stage with two items, of which the first sets a second stage; each script writes its number to a list
+- tried: rung 1: a script can set another stage (C20); no page says whether its items run before the script goes on
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A script of the second stage that has run before the second item of the first one.
+
+### C31
+
+- claim: An objective that is completed or hidden has no markers any more.
+- tag: hypothesis
+- source: none
+- method: not measured yet, and the request is not written yet: complete an objective of the active quest whose quest goes on, and look at the compass and the map
+- tried: rung 1: the targets of the active quest are shown (C27); no page says it for a completed objective
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A marker on the map for the target of a completed objective.
+
 ## Open questions
 
 - Whether the result script of a stage with the mark Complete Quest runs (C16 and C17), and whether the quest runs on (C7 and C8). Request: [quest-complete-stage](../observations/quest-complete-stage.md).
 - Which items of a stage run, and in which order the marks and the script are applied. Request: [quest-stage-items](../observations/quest-stage-items.md).
 - What becomes of an objective that is completed and was never shown, or that is hidden after it was completed. Request: [quest-objective-states](../observations/quest-objective-states.md).
-- Whether the result script of a stage has finished when the next line of the script that set the stage runs. No saved page says it.
+- Whether the result script of a stage has finished when the next line of the script that set the stage runs (C30). No saved page says it.
 - Whether setting a stage starts a quest that was stopped when that stage was already set before, and what GetStage returns before any stage was set.
-- Whether the targets of an objective that is completed are still shown on the compass.
+- Whether the targets of an objective that is completed are still shown on the compass (C31).
 - The name of the INI setting behind the 5 seconds, and which file holds it. No saved page gives it.
 - When the script of a quest runs for the first time after the quest was started, and what becomes of the rest of the delay when it is changed. No saved page says it.
 - What the next quest of an item does. The record names it, and no saved page explains it.

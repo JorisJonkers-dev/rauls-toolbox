@@ -2766,6 +2766,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvsim-quests"
+version = "0.0.0"
+dependencies = [
+ "nvbase-digest",
+ "nvbase-discover",
+ "nvdata-records",
+ "nvdata-resolve",
+ "nvdata-script",
+ "nvdata-testkit",
+ "nvsim-conditions",
+ "nvsim-core",
+ "nvsim-save",
+ "nvsim-testkit",
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvsim-save"
 version = "0.0.0"
 dependencies = [
