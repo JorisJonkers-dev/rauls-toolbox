@@ -11,7 +11,7 @@ id = "land_heights"
 title = "Read the heights of the land exactly"
 status = "implemented"
 notes = "A land record's VHGT decodes to 33 by 33 heights, exactly for heights on the grid."
-evidence = ["crates/lodwright-core/src/land.rs"]
+evidence = ["crates/nvdata-land/src/heights.rs"]
 
 [[item]]
 id = "height_raster"
