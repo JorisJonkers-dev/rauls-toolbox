@@ -55,10 +55,12 @@ What each engine does today:
 | `nvengine` | Refuses. The engine does not check yet that you own the game ([ADR 0006](../adr/0006-the-engine-starts-only-after-an-ownership-check.md)), and starts no game without that. Raul passes on the reasons of the engine and says what works. |
 | `nv-rs` | Refuses while its program does not speak the contract of Raul. `raul-legacy run` starts it until then, [below](#play-on-nv-rs-raul-legacy-run). |
 
-An engine that is a program of its own gets a launch plan: the folders of the Mods, the archives, the plugins, the INIs and the
-picks, each list in order of priority. It reads the Mods where they are, so no Staging tree is built for it. A plugin that is
-active and that no enabled Mod has is left out, and the plan names it. A Profile without saves of its own needs a Wine prefix;
-without one, `raul profile set local-saves on` is the way.
+An engine that is a program of its own gets a launch plan: the folders of the Mods, the archives, the plugins, the INIs and
+the picks, each list in order of priority, and which game is played. The program in the copy of the game says whether that is
+New Vegas or Fallout 3, and an active `TaleOfTwoWastelands.esm` that it is both in one. Raul refuses to play a copy without
+either program with such an engine, and guesses nothing. The engine reads the Mods where they are, so no Staging tree is
+built for it. A plugin that is active and that no enabled Mod has is left out, and the plan names it. A Profile without saves
+of its own needs a Wine prefix; without one, `raul profile set local-saves on` is the way.
 
 A load order with more plugins than the engine takes is refused before anything starts.
 

@@ -9,12 +9,14 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use nvbase_jobs::{CancelToken, Failure, Outcome};
+use nvplay_contract::game::Game;
 use raul_core::instance_lock::stop::Holding;
 use raul_drivers::addons::{Addon, known, plugin::synthetic_plugin};
 use raul_job::Verdict;
 use serde_json::json;
 
 use super::with_programs;
+use crate::engine::tests::{MadeUp, with_nvengine};
 use crate::instance::tests::World;
 use crate::seams::{Held, InstanceLocks, Program, Programs};
 
@@ -113,6 +115,35 @@ fn a_profile_with_ttw_gets_its_settings_and_the_players_own_stay() {
             .text(own)
             .contains("SCharGenQuest=00102037\nuGridsToLoad=7\n")
     );
+}
+
+#[test]
+fn an_engine_is_told_which_game_it_plays() {
+    let (world, engine) = with_nvengine(world(), MadeUp::new("nvengine"));
+    let played = || {
+        world.ok(PLAY, json!({"engine": "nvengine"}));
+        let (_, launch) = engine.asked.lock().unwrap().pop().unwrap();
+        assert_eq!(launch.problems(), []);
+        launch.games
+    };
+    assert_eq!(played(), [Game::NewVegas]);
+    plugin(&world, "TaleOfTwoWastelands.esm", b"made up");
+    assert_eq!(played(), [Game::NewVegas, Game::Fallout3]);
+    world.ok(&["mods", "disable"], json!({"mods": ["Alpha"]}));
+    assert_eq!(played(), [Game::NewVegas], "its Mod is off");
+
+    let program = |game: Game| world.game().join(game.executable_name());
+    std::fs::rename(program(Game::NewVegas), program(Game::Fallout3)).unwrap();
+    assert_eq!(played(), [Game::Fallout3]);
+
+    // Without a program nobody guesses, and the engine is not asked.
+    std::fs::remove_file(program(Game::Fallout3)).unwrap();
+    let Outcome::Failed(failure) = world.run(PLAY, json!({"engine": "nvengine"})) else {
+        panic!("the game was played")
+    };
+    let why = "the copy of the game has no FalloutNV.exe and no Fallout3.exe, so Raul cannot tell which game it is";
+    assert!(failure.summary.contains(why), "{}", failure.summary);
+    assert_eq!(engine.asked.lock().unwrap().len(), 0);
 }
 
 /// Makes `addon` one that the Profile needs.

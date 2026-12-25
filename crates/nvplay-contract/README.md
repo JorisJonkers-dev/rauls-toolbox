@@ -12,8 +12,12 @@ An engine is a program. A launcher drives it with a small set of verbs and versi
 | `events` | The progress stream: one JSON object per line on standard output |
 | `describe` | What `describe --json` prints: capabilities and the engine's settings schema |
 | `plan` | The LaunchPlan: everything an engine needs to start, and a digest of it |
-| `game` | The two games, and the names of their files. `Game` is the word of the whole project for one of them. |
+| `game` | Which game is played, New Vegas, Fallout 3 or both in one, and the names of its files |
 | `digest` | The digest used by the plan |
+
+## The game
+
+`Game` is the word of the whole project for one of the two games. `LaunchPlan::games` lists the games of a plan, and `LaunchPlan::played` gives the row of the table for them: its name and the names of its files. A plan that does not list any is from before and is New Vegas, with the digest that it always had. A plan for another game has the list in its digest, so an engine from before the list refuses it as changed, and does not play it as New Vegas.
 
 ## Schemas
 

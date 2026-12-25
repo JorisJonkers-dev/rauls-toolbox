@@ -55,6 +55,16 @@ The answer is one JSON object on each line of standard output. The first is `sta
 
 Rename the folder and run it again, and the message is `game is not there any more`, with exit code 4.
 
+A plan says with `games` which game it is for. Without it the plan is for New Vegas, as every plan from before is:
+
+| `games` | What is played |
+| --- | --- |
+| left out, or `["new-vegas"]` | Fallout: New Vegas |
+| `["fallout3"]` | Fallout 3 |
+| `["new-vegas", "fallout3"]` | Tale of Two Wastelands |
+
+Any other list is refused with exit code 2.
+
 ## What happens
 
 The check stops at the first of these steps that fails, and names everything that is wrong in that step:
