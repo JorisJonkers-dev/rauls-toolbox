@@ -2048,32 +2048,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "nvdev-lab-cli"
-version = "0.0.0"
-dependencies = [
- "anyhow",
- "clap",
- "insta",
- "nvdev-lab",
- "serde_json",
- "tempfile",
- "workspace-hack",
-]
-
-[[package]]
-name = "nvdev-mcp"
-version = "0.0.0"
-dependencies = [
- "anyhow",
- "clap",
- "nvdev-lab",
- "rmcp",
- "tempfile",
- "tokio",
- "workspace-hack",
-]
-
-[[package]]
 name = "nvdev-synth"
 version = "0.0.0"
 dependencies = [

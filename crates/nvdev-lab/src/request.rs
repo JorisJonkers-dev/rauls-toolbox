@@ -2,9 +2,9 @@
 
 //! The requests the lab answers and the results it gives.
 //!
-//! Every front end uses these types unchanged: the command line prints them as JSON and the
-//! MCP server publishes their schemas. A request added here must be added to
-//! [`RequestKind::ALL`], and the front ends' tests then fail until each has its twin.
+//! The command line prints the results as JSON and the tool server publishes their schemas. A
+//! request added here must be added to [`RequestKind::ALL`]; a test of [`crate::jobs`] then fails
+//! until it is a job.
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -54,7 +54,7 @@ pub enum RequestKind {
 }
 
 impl RequestKind {
-    /// Every kind of request. Each front end offers exactly these.
+    /// Every kind of request. [`crate::jobs`] offers exactly these.
     pub const ALL: [Self; 4] = [
         Self::Status,
         Self::RunsList,
@@ -62,7 +62,7 @@ impl RequestKind {
         Self::EngineCheck,
     ];
 
-    /// The name of the request, as a tool name and as the kind of a stored run.
+    /// The name of the request, as the kind of a stored run and, after `lab_`, as the name of a job.
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
@@ -90,20 +90,16 @@ impl RequestKind {
 }
 
 /// The parameters of [`Request::FixtureGenerate`].
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct FixtureGenerate {
     /// The name of the fixture: lower-case letters, digits, `-` and `_`, at most 40
     /// characters. It is an id, not a path.
     pub name: String,
     /// Made-up master file names, in order. Each ends in `.esm` or `.esp`.
-    #[serde(default)]
     pub masters: Vec<String>,
     /// Whether the plugin carries the flag that marks a master file.
-    #[serde(default)]
     pub master_flag: bool,
     /// The record count the header claims.
-    #[serde(default)]
     pub record_count: u32,
 }
 
@@ -318,10 +314,5 @@ mod tests {
             fixture("a", &many).validate(),
             Err(InvalidRequest::TooManyMasters)
         );
-    }
-
-    #[test]
-    fn unknown_parameters_are_refused() {
-        assert!(serde_json::from_str::<FixtureGenerate>(r#"{"name":"a","path":"/x"}"#).is_err());
     }
 }
