@@ -12,14 +12,49 @@ mod stop;
 use std::ffi::OsString;
 use std::process::ExitCode;
 
+use raul_core::selfupdate::install::Startup;
+use raul_core::selfupdate::{Running, swap};
+
+/// Settles an update that was installed before this start, and gives what the person has to know. It never stops the
+/// command.
+fn settled(args: &[OsString]) -> Option<String> {
+    // The commands of `raul update` judge the update themselves, and the new version must not confirm itself while the
+    // old one still asks whether it works. For any other command with this word, the next start settles it.
+    if args.iter().skip(1).any(|word| word == "update") {
+        return None;
+    }
+    told(Running::this_program(env!("CARGO_PKG_VERSION")).settle())
+}
+
+fn told(settled: Result<Startup, swap::Error>) -> Option<String> {
+    match settled {
+        // Another program that holds the lock settles the same update.
+        Ok(Startup::Nothing | Startup::Confirmed) | Err(swap::Error::Locked) => None,
+        Ok(Startup::Recovered) => Some(
+            "an update that was interrupted is undone, and the version before it is back. The next start of raul uses it"
+                .to_owned(),
+        ),
+        Ok(Startup::RolledBack(why)) => Some(format!(
+            "the update did not work, and the version before it is back. The next start of raul uses it. {why}"
+        )),
+        Err(error) => Some(format!(
+            "an update that was installed could not be settled: {error}"
+        )),
+    }
+}
+
 /// Runs the command line `args` from its run log to its exit code.
 fn run(args: &[OsString]) -> u8 {
+    let update = settled(args);
     let env = seams::fill(raul_jobs::load_env());
     let Ok(registry) = raul_jobs::registry(&env) else {
         // `raul-cli` builds it again and says what is wrong.
         return raul_cli::run_with(args, &env);
     };
     let session = log::start(args, &registry, &env);
+    if let Some(update) = update {
+        tracing::warn!("{update}");
+    }
     if let Err(error) = stop::install() {
         tracing::warn!("Ctrl-C ends the program without a safe point: {error}");
     }
@@ -35,6 +70,23 @@ fn main() -> ExitCode {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    #[test]
+    fn an_update_that_needs_nothing_is_silent_and_a_fault_is_only_told() {
+        for quiet in [
+            Ok(Startup::Nothing),
+            Ok(Startup::Confirmed),
+            Err(swap::Error::Locked),
+        ] {
+            assert_eq!(told(quiet), None);
+        }
+        let why = "A file is changed.".to_owned();
+        assert!(told(Ok(Startup::RolledBack(why.clone()))).is_some_and(|text| text.contains(&why)));
+        assert!(told(Ok(Startup::Recovered)).is_some());
+        assert!(told(Err(swap::Error::Io(why))).is_some());
+    }
+
     #[test]
     fn help_exits_cleanly() {
         assert_eq!(super::run(&["raul".into(), "--help".into()]), 0);

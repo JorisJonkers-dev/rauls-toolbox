@@ -14,9 +14,11 @@ use nvplay_contract::describe::Description;
 use nvplay_contract::events::Event;
 use nvplay_contract::plan::LaunchPlan;
 use raul_core::instance_lock::{InstanceGuard, LockRefused};
+use raul_core::nexus::key::Places;
+use raul_core::nexus::{KeyError, KeySource, Secret};
 use raul_engine::{Ended, EngineAdapter, EngineError};
 use raul_engine_nvengine::ProgramEngine;
-use raul_jobs::{Engines, Env, Held, InstanceLocks, Program, Programs};
+use raul_jobs::{Engines, Env, Held, InstanceLocks, NexusKeys, Program, Programs};
 use raul_runner::{Call, Runner, STOP_GRACE, StopHandle, ToolError};
 
 /// The lock file of each Instance.
@@ -166,9 +168,34 @@ fn steam_client() -> Option<PathBuf> {
     said.into_iter().chain(usual).find(|folder| folder.is_dir())
 }
 
+/// The places of the Nexus API key: the environment, the keyring of the system, and a file beside the settings.
+#[derive(Debug)]
+struct Keys(Places);
+
+fn no_key(error: &KeyError) -> Failure {
+    Failure::refused(error.to_string())
+}
+
+impl NexusKeys for Keys {
+    fn find(&self) -> Result<Option<(Secret, KeySource)>, Failure> {
+        self.0.find().map_err(|error| no_key(&error))
+    }
+
+    fn set(&self, key: Secret) -> Result<(), Failure> {
+        self.0.set(&key).map(|_| ()).map_err(|error| no_key(&error))
+    }
+
+    fn clear(&self) -> Result<bool, Failure> {
+        self.0.clear().map_err(|error| no_key(&error))
+    }
+}
+
 /// `env` with the seams filled in, and the folders that `raul-core` knows.
 pub fn fill(env: Env) -> Env {
+    let settings = env.settings_file.as_deref().and_then(Path::parent);
+    let keys = Places::of_machine(settings);
     Env {
+        nexus_keys: Some(Arc::new(Keys(keys))),
         data: raul_core::data::folder(),
         tools: Some(raul_core::pinned::Store::default_location()),
         locks: Some(Arc::new(LockFiles)),
@@ -211,6 +238,27 @@ mod tests {
         assert!(fetcher.contains("curl"), "{fetcher}");
         assert_eq!(env.data, raul_core::data::folder());
         assert!(env.tools.is_some());
+    }
+
+    #[test]
+    fn a_nexus_key_is_kept_beside_the_settings_and_no_failure_repeats_it() {
+        let temp = tempfile::tempdir().unwrap();
+        let env = fill(Env {
+            settings_file: Some(temp.path().join("config.toml")),
+            ..Env::default()
+        });
+        let keys = env.nexus_keys().unwrap();
+        // A test is a debug build, which leaves the keyring closed, so the key goes to the file.
+        keys.set(Secret::new("made-up-key").unwrap()).unwrap();
+        assert!(temp.path().join("nexus-api-key").is_file());
+        assert!(keys.clear().unwrap() && !keys.clear().unwrap());
+        assert!(!format!("{env:?}").contains("made-up-key"));
+        std::fs::write(temp.path().join("nexus-api-key"), "no key").unwrap();
+        if std::env::var_os("NEXUS_API_KEY").is_none() {
+            let failure = keys.find().unwrap_err();
+            assert_eq!(failure.kind, FailureKind::Refused);
+            assert!(!failure.summary.contains("no key"), "{failure}");
+        }
     }
 
     #[test]

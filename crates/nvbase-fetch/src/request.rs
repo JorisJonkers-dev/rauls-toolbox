@@ -195,6 +195,73 @@ impl ResumePoint {
     }
 }
 
+/// What a request says to the server beside its address and headers, such as a question to an interface that answers
+/// questions. It can hold a key or what a person typed, so only its length is ever shown.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Body {
+    text: String,
+    repeatable: bool,
+}
+
+/// A body that cannot be sent. It does not repeat the text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BadBody;
+
+impl fmt::Display for BadBody {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("the body of the request holds a character that cannot be sent")
+    }
+}
+
+impl std::error::Error for BadBody {}
+
+impl Body {
+    /// A body that is sent once. What kind of text it is, a `Content-Type` header says.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`BadBody`] when the text has a control character other than a tab and a line end.
+    pub fn new(text: impl Into<String>) -> Result<Self, BadBody> {
+        let text = text.into();
+        let fits = |c: char| !c.is_control() || matches!(c, '\t' | '\n' | '\r');
+        if text.chars().all(fits) {
+            Ok(Self {
+                text,
+                repeatable: false,
+            })
+        } else {
+            Err(BadBody)
+        }
+    }
+
+    /// The same body, which may be sent again when the first try fails: the server only answers, and changes nothing.
+    #[must_use]
+    pub fn repeatable(self) -> Self {
+        Self {
+            repeatable: true,
+            ..self
+        }
+    }
+
+    /// Whether it may be sent again when the first try fails.
+    #[must_use]
+    pub const fn is_repeatable(&self) -> bool {
+        self.repeatable
+    }
+
+    /// The text, for the adapter.
+    #[must_use]
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+}
+
+impl fmt::Debug for Body {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "Body([redacted], {} bytes)", self.text.len())
+    }
+}
+
 /// What is asked for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FetchRequest {
@@ -206,6 +273,9 @@ pub struct FetchRequest {
     pub resume: Option<ResumePoint>,
     /// What else goes to the server.
     pub headers: Vec<Header>,
+    /// What is said to the server. With it the request is a POST, which follows no redirect and does not go on from a
+    /// point.
+    pub body: Option<Body>,
 }
 
 impl FetchRequest {
@@ -217,6 +287,7 @@ impl FetchRequest {
             max_bytes,
             resume: None,
             headers: Vec::new(),
+            body: None,
         }
     }
 }
@@ -261,10 +332,11 @@ mod tests {
     }
 
     #[test]
-    fn neither_a_key_in_an_address_nor_one_in_a_header_is_shown() {
+    fn a_key_in_an_address_a_header_or_a_body_is_not_shown() {
         let url: Url = "https://cdn.example.test/f.zip?key=s3cret".parse().unwrap();
         let mut request = FetchRequest::new(url, 1);
         request.headers = vec![Header::new("apikey", "s3cret").unwrap()];
+        request.body = Some(Body::new("{\"key\": \"s3cret\"}").unwrap());
         let shown = format!("{request:?} {}", request.url);
         assert!(
             !shown.contains("s3cret") && shown.contains("cdn.example.test"),
@@ -281,6 +353,16 @@ mod tests {
             assert!(Header::new(own, "a").is_err());
         }
         assert!(Header::new("Accept", "\"a\", b/c").is_ok());
+    }
+
+    #[test]
+    fn a_body_is_text_that_is_sent_once_unless_the_caller_says_otherwise() {
+        let body = Body::new("{\n\t\"a\": \"é\"\r\n}").unwrap();
+        assert!(!body.is_repeatable());
+        assert!(body.repeatable().is_repeatable());
+        for bad in ["a\0b", "\u{1b}[0m"] {
+            assert_eq!(Body::new(bad), Err(BadBody));
+        }
     }
 
     #[test]

@@ -107,6 +107,41 @@ pub fn read_handoff(input: &mut dyn std::io::BufRead) -> Result<Option<Secret>, 
     Secret::new(&line).map(Some)
 }
 
+/// The most of standard input that is read for a key, in bytes. No key is that long.
+const MOST_TYPED: u64 = 64 * 1024;
+
+/// Reads the key that a person types or pipes in: the first line of standard input. At a terminal it asks for it on
+/// standard error.
+///
+/// # Errors
+/// [`KeyError::Unavailable`] when standard input cannot be read, [`KeyError::Invalid`] when its first line is not a key.
+/// Neither repeats what was read.
+pub fn typed() -> Result<Secret, KeyError> {
+    use std::io::{IsTerminal, Write};
+    let input = std::io::stdin();
+    if input.is_terminal() {
+        let mut asked = std::io::stderr();
+        let _ = write!(
+            asked,
+            "Paste your Nexus API key and press Enter (it is shown as you type): "
+        );
+        let _ = asked.flush();
+    }
+    first_line(&mut input.lock())
+}
+
+fn first_line(input: &mut dyn std::io::BufRead) -> Result<Secret, KeyError> {
+    use std::io::{BufRead, Read};
+    let mut line = String::new();
+    input
+        .take(MOST_TYPED)
+        .read_line(&mut line)
+        .map_err(|error| {
+            KeyError::Unavailable(format!("standard input cannot be read: {error}"))
+        })?;
+    Secret::new(&line)
+}
+
 impl KeyringStore {
     fn slot() -> &'static std::sync::OnceLock<CachedStore<OsKeyring>> {
         static CACHE: std::sync::OnceLock<CachedStore<OsKeyring>> = std::sync::OnceLock::new();
@@ -272,10 +307,114 @@ pub fn resolve(
         .get()
 }
 
+/// The places of the key on this machine: the environment variable, the keyring when this run may open one, and the key
+/// file. A key that is saved goes to one of them only, so that no older key is found by accident.
+pub struct Places {
+    variable: fn() -> Option<String>,
+    keyring: Option<Box<dyn KeyStore + Send + Sync>>,
+    file: Option<FileStore>,
+}
+
+/// Whether this build knows a keyring of the system it runs on.
+const HAS_KEYRING: bool = cfg!(any(target_os = "macos", target_os = "windows"));
+
+impl std::fmt::Debug for Places {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Places")
+            .field("keyring", &self.keyring.is_some())
+            .field("file", &self.file.as_ref().map(FileStore::path))
+            .finish_non_exhaustive()
+    }
+}
+
+impl Places {
+    /// The places of this machine, with the key file in the configuration folder `folder`. Nothing is read yet.
+    #[must_use]
+    pub fn of_machine(folder: Option<&Path>) -> Places {
+        Places {
+            variable: || std::env::var(ENV_VAR).ok(),
+            keyring: (HAS_KEYRING && !keyring_switched_off())
+                .then(|| Box::new(KeyringStore) as Box<dyn KeyStore + Send + Sync>),
+            file: folder.map(FileStore::in_folder),
+        }
+    }
+
+    /// The key to use and where it is, in the order of [`resolve`].
+    ///
+    /// # Errors
+    /// As [`resolve`].
+    pub fn find(&self) -> Result<Option<(Secret, KeySource)>, KeyError> {
+        let env = EnvStore::new(ENV_VAR, (self.variable)().as_deref());
+        let mut chain = Chain::new().then(KeySource::Env, &env, OnError::Fail);
+        if let Some(keyring) = &self.keyring {
+            chain = chain.then(KeySource::Keyring, keyring.as_ref(), OnError::Skip);
+        }
+        if let Some(file) = &self.file {
+            chain = chain.then(KeySource::File, file, OnError::Fail);
+        }
+        chain.get()
+    }
+
+    /// Saves `secret` in the keyring, or in the key file when this run opens no keyring, and says where it is now. A key
+    /// in the file goes when the keyring has taken the new one; a keyring that this run does not open is left alone. One
+    /// that does not take the key is an error and never a reason to write the key into the file: that is for the person
+    /// to decide.
+    ///
+    /// # Errors
+    /// [`KeyError::Unavailable`] when it cannot be saved. The text says what to do instead.
+    pub fn set(&self, secret: &Secret) -> Result<KeySource, KeyError> {
+        if let Some(keyring) = &self.keyring {
+            keyring.set(secret).map_err(|error| {
+                KeyError::Unavailable(format!(
+                    "{error}. Set {ENV_VAR} in the environment instead, or set {NO_KEYRING_VAR}=1 for every raul command \
+                     to keep the key in a file that only you can read"
+                ))
+            })?;
+            if let Some(file) = &self.file {
+                file.clear().map_err(|error| {
+                    KeyError::Unavailable(format!(
+                        "the key is saved in {}, but the older one in the file is still there: {error}",
+                        KeySource::Keyring.describe()
+                    ))
+                })?;
+            }
+            return Ok(KeySource::Keyring);
+        }
+        let file = self.file.as_ref().ok_or_else(|| {
+            KeyError::Unavailable(format!(
+                "this machine has no configuration folder to keep the key in; set {ENV_VAR} in the environment instead"
+            ))
+        })?;
+        file.set(secret)?;
+        Ok(KeySource::File)
+    }
+
+    /// Removes the saved key from every place that raul writes to, and says whether there was one. The environment
+    /// variable is not raul's to change.
+    ///
+    /// # Errors
+    /// [`KeyError::Unavailable`] when a place cannot be cleared. The others are cleared all the same.
+    pub fn clear(&self) -> Result<bool, KeyError> {
+        let (mut found, mut failed) = (false, None);
+        let keyring = self.keyring.as_deref().map(|store| store as &dyn KeyStore);
+        let file = self.file.as_ref().map(|store| store as &dyn KeyStore);
+        for store in [keyring, file].into_iter().flatten() {
+            // What is there and is no key goes as well.
+            let holds = !matches!(store.get(), Ok(None));
+            match store.clear() {
+                Ok(()) => found |= holds,
+                Err(error) => failed = failed.or(Some(error)),
+            }
+        }
+        failed.map_or(Ok(found), Err)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use nvbase_keys::MemoryStore;
+    use nvdata_testkit::TempDir;
 
     fn secret(text: &str) -> Secret {
         Secret::new(text).unwrap()
@@ -393,6 +532,102 @@ mod tests {
         store.clear().unwrap();
         assert_eq!(store.get().unwrap(), None);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Made-up places: `keyring` when there is one, and a key file in `folder`.
+    fn places(
+        variable: fn() -> Option<String>,
+        keyring: Option<MemoryStore>,
+        folder: &Path,
+    ) -> Places {
+        Places {
+            variable,
+            keyring: keyring.map(|store| Box::new(store) as Box<dyn KeyStore + Send + Sync>),
+            file: Some(FileStore::in_folder(folder)),
+        }
+    }
+
+    #[test]
+    fn a_typed_key_is_the_first_line_and_is_not_repeated_when_it_is_none() {
+        let read = |mut text: &[u8]| first_line(&mut text);
+        assert_eq!(read(b"  typed-key \r\nmore").unwrap().expose(), "typed-key");
+        for wrong in [
+            &b""[..],
+            b"\n",
+            b"two words\n",
+            b"\xff\xfe\n",
+            &vec![b'x'; 100_000],
+        ] {
+            let why = read(wrong).unwrap_err().to_string();
+            assert!(!why.contains("two words") && !why.contains("xxx"), "{why}");
+        }
+    }
+
+    #[test]
+    fn a_saved_key_is_in_one_place_and_a_removal_says_whether_there_was_one() {
+        let dir = TempDir::new("key-places");
+        let file = FileStore::in_folder(dir.path());
+        file.set(&secret("old")).unwrap();
+        let both = places(|| None, Some(MemoryStore::new()), dir.path());
+        assert_eq!(both.set(&secret("new")).unwrap(), KeySource::Keyring);
+        assert_eq!(file.get().unwrap(), None, "the older key is gone");
+        let (found, source) = both.find().unwrap().unwrap();
+        assert_eq!((found.expose(), source), ("new", KeySource::Keyring));
+        assert!(both.clear().unwrap());
+        assert!(!both.clear().unwrap(), "nothing is left");
+        assert_eq!(both.find().unwrap(), None);
+        let only_file = places(|| None, None, dir.path());
+        assert_eq!(only_file.set(&secret("new")).unwrap(), KeySource::File);
+        assert_eq!(only_file.find().unwrap().unwrap().1, KeySource::File);
+    }
+
+    #[test]
+    fn a_keyring_that_does_not_take_the_key_never_makes_a_file_of_it() {
+        let dir = TempDir::new("key-refused");
+        let broken = places(|| None, Some(MemoryStore::broken()), dir.path());
+        let why = broken.set(&secret("precious")).unwrap_err().to_string();
+        assert!(
+            why.contains(ENV_VAR) && why.contains(NO_KEYRING_VAR),
+            "{why}"
+        );
+        assert!(!why.contains("precious"), "{why}");
+        assert_eq!(FileStore::in_folder(dir.path()).get().unwrap(), None);
+        FileStore::in_folder(dir.path()).set(&secret("k")).unwrap();
+        assert!(broken.clear().is_err(), "the keyring was not cleared");
+        assert_eq!(FileStore::in_folder(dir.path()).get().unwrap(), None);
+    }
+
+    #[test]
+    fn the_variable_is_found_first_and_without_a_configuration_folder_nothing_can_be_saved() {
+        let dir = TempDir::new("key-variable");
+        let set = places(|| Some("fromenv".to_owned()), None, dir.path());
+        set.set(&secret("saved")).unwrap();
+        assert_eq!(set.find().unwrap().unwrap().1, KeySource::Env);
+        assert!(set.clear().unwrap());
+        assert_eq!(set.find().unwrap().unwrap().1, KeySource::Env);
+        let nowhere = Places {
+            file: None,
+            ..places(|| None, None, dir.path())
+        };
+        assert_eq!(nowhere.find().unwrap(), None);
+        let why = nowhere.set(&secret("saved")).unwrap_err().to_string();
+        assert!(why.contains("no configuration folder"), "{why}");
+        assert!(!nowhere.clear().unwrap());
+    }
+
+    #[test]
+    fn the_places_never_print_a_key() {
+        let dir = TempDir::new("key-debug");
+        let places = places(
+            || Some("fromenv".to_owned()),
+            Some(MemoryStore::holding("fromkeyring")),
+            dir.path(),
+        );
+        let shown = format!("{places:?}");
+        assert!(
+            !shown.contains("fromenv") && !shown.contains("fromkeyring"),
+            "{shown}"
+        );
     }
 
     /// Without a secret store in the build, the keyring is an unavailable store that says why, which the lookup already

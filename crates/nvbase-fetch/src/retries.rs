@@ -23,7 +23,8 @@ pub struct Retries {
 
 impl Retries {
     /// Fetches what `request` names, and tries again when the failure can pass. A download that was cut off goes on
-    /// where it ended, and one whose file changed on the server starts again.
+    /// where it ended, and one whose file changed on the server starts again. A request with a body is sent once, unless
+    /// the body says that it may be sent again; its answer always starts anew.
     ///
     /// # Errors
     ///
@@ -36,7 +37,10 @@ impl Retries {
         progress: &mut dyn ProgressSink,
         cancel: &CancelToken,
     ) -> Result<FetchDone, FetchError> {
-        let mut left = self.times;
+        let mut left = match &request.body {
+            Some(body) if !body.is_repeatable() => 0,
+            _ => self.times,
+        };
         loop {
             let error = match fetcher.fetch(&request, into, progress, cancel) {
                 Ok(done) => return Ok(done),
@@ -49,6 +53,7 @@ impl Retries {
             left -= 1;
             request.resume = match error {
                 FetchError::Changed => None,
+                _ if request.body.is_some() => None,
                 _ => into.point(),
             };
             wait(self.delay, cancel)?;

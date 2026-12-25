@@ -6,7 +6,7 @@ One line per page, sorted by title.
 
 - [Asset groups and picks](asset-groups-and-picks.md): choose parts of mods per Profile (partly built).
 - [Backups of a profile](backups.md): snapshots of a Profile's lists and INIs, with restore and prune.
-- [Bug report bundle](bug-report.md): write one zip with the versions, system, folders, Mod and plugin lists, Doctor report and recent logs for a bug report (`raul-legacy support-bundle`, `raul-legacy report bug`).
+- [Bug report bundle](bug-report.md): write one zip with the versions, system, folders, Mod and plugin lists, Doctor report and recent logs for a bug report, and see where to report it (`raul report bundle`, `raul report bug`).
 - [Checking generated LOD](lod-inspection.md): check a generated LOD folder against the game's formats and inspect single files with `raul lod verify`, `probe`, `landmarks`, `bands` and `heightmap`.
 - [Contributor checks](contributor-checks.md): the `cargo xtask` commands that check a change to this repository before and in a pull request.
 - [Damaged files](damaged-files.md): what the readers of game files, plugins, saves, textures, meshes and lists do with a file that is damaged, cut off or made to do harm.
@@ -14,8 +14,8 @@ One line per page, sorted by title.
 - [Editing the Plugin list by hand](plugin-order.md): list the Plugins of a Profile, turn them on and off, move one, or hold one at a place in the Load order.
 - [Engines, saved versions and stable points](engines-and-versions.md): choose and update the engine program, save and restore versions of a Profile, mark a stable point, update the LOOT rules, and keep Raul's add-ons (`raul-legacy engine`, `versions`, `stable`, `loot rules`, `addons`).
 - [Feature catalogues](feature-catalogues.md): list what each program must do, tag the tests that prove it, and count how far each product is.
-- [Finding the game and the Toolbox settings](game-discovery.md): find the game copies on this machine, check the free space, and keep the folders Raul needs (`raul-legacy detect`, `raul-legacy space`, `raul-legacy config`, `raul game find`).
-- [Game display and options settings](game-settings.md): show and change a Profile's display settings and game options in the INI files the game reads (`raul-legacy display`, `raul-legacy game show|set`).
+- [Finding the game and the Toolbox settings](game-discovery.md): find the game copies on this machine, check the free space, and keep the folders Raul needs (`raul game find`, `raul config`, `raul-legacy detect`, `raul-legacy space`).
+- [Game display and options settings](game-settings.md): show and change a Profile's display settings and game options in the INI files the game reads (`raul settings display`, `raul settings game`).
 - [Generating LOD](lod-generation.md): build the distant view (terrain, water, objects, trees) for a Profile, or for plugins in a folder, with `raul lod`.
 - [Import from Mod Organizer 2](mo2-import.md): build a new Instance from one Mod Organizer 2 profile, and bring over its custom executables, without writing to the MO2 instance.
 - [Installer packages](installer-packages.md): install an MPI package with `ttwright`, in a safe order, with a check before the first write and a marker for an unfinished install.
@@ -24,7 +24,7 @@ One line per page, sorted by title.
 - [Instances and profiles](profiles.md): make an Instance from a game copy, then make, list, copy, rename, delete and select its Profiles, and choose what it runs on.
 - [Ledger of ported pieces](ledger.md): record every piece taken from another project, and check the record against the repository.
 - [Load order sorting](load-order-sorting.md): sort the plugins of a Profile by the masterlist, with no limit on their number.
-- [Mod lists and Nexus collections](mod-lists-and-collections.md): read, plan, export, fetch and install a Mod list, and read a Nexus collection as one (`raul-legacy modlist`, `raul-legacy nexus key`).
+- [Mod lists and Nexus collections](mod-lists-and-collections.md): read, plan and export a Mod list or a Nexus collection and get its archives with `raul modlist`, and install one with the old `raul-legacy modlist`.
 - [Names in an archive](archive-names.md): one rule spells the path of every file of a BSA archive, in every reader of `nvdata-bsa`, and `get_bsa_file_sizes` reads through the same reader.
 - [Overwrite and sweep](overwrite-folder.md): take what a program wrote into the Staging tree into the Overwrite folder, then keep it, give it to a Mod or delete it.
 - [Pinned tools](pinned-tools.md): list, fetch, verify, trust and run the external tools and data files that `tools.lock.toml` pins, each checked by SHA-256, with `raul tools`; make the small add-on Mods of Raul with `raul addons`.
@@ -41,11 +41,12 @@ One line per page, sorted by title.
 - [The Doctor](doctor.md): check a base copy or an Instance for what is wrong, read only, and say it as findings with a severity and an id (`raul doctor`, also `nvmod doctor`).
 - [The downloads library](downloads.md): list the archives in the downloads folder with their Mod Organizer 2 state, match them to Mods, install and tidy them.
 - [The Mod list and its priority](mod-list-and-priority.md): list the Mods of a Profile, turn them on and off, move them, group them with separators, and manage their folders.
+- [The Nexus Mods key](nexus-key.md): save, check and remove the API key with which Raul asks Nexus Mods (`raul account nexus-key set`, `status`, `clear`).
 - [The nvdata inspector](nvdata-inspector.md): look inside programs, DLLs and scripts with `raul inspect`; dump and verify plugin, archive and mesh files for mod authors (planned).
 - [The Raul program and its commands](raul-commands.md): what the new `raul` program does today, what only the old Toolbox command line (`raul-legacy`) still does, and what is a stub.
 - [The Raul tool server](raul-mcp.md): `raul mcp` serves the jobs of the registry to an assistant over the Model Context Protocol, read and plan only, never a file path.
 - [The real-file lane](game-data-lane.md): run every reader of game files on your own game install, and get counts and no content.
 - [Undo and the trash](undo-and-trash.md): undo the last change to an Instance with `raul instance undo`, and see or empty the trash that makes undo possible.
-- [Updating Raul](self-update.md): look for a newer Raul release, download and verify it, install it with a check and a way back (`raul-legacy update`).
+- [Updating Raul](self-update.md): look for a newer Raul release, download and verify it, install it with a check and a way back (`raul update`).
 - [Upstream scan](upstream-scan.md): fetch a source project into a cache outside the repository, and sort its files into clear, review or excluded.
 - [Verify an install](verify-install.md): confirm that an Instance is sound with `raul verify` (or `nvmod verify`), and look at one program file, the plugin catalogue and extender use with `pe`, `catalog` and `nvse-usage`.

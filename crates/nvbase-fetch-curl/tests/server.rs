@@ -2,14 +2,16 @@
 
 //! The real curl against a small server on this machine.
 
-use std::io::{BufRead as _, BufReader, Write as _};
+use std::io::{BufRead as _, BufReader, Read as _, Write as _};
 use std::net::{TcpListener, TcpStream};
 use std::sync::mpsc::{Receiver, channel};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use nvbase_digest::Sha256;
-use nvbase_fetch::{FetchDone, FetchError, FetchRequest, Fetcher, Header, ResumePoint, TempFile};
+use nvbase_fetch::{
+    Body, FetchDone, FetchError, FetchRequest, Fetcher, Header, ResumePoint, TempFile,
+};
 use nvbase_fetch_curl::CurlFetcher;
 use nvbase_jobs::{CancelToken, NoProgress};
 
@@ -31,14 +33,22 @@ fn serve(replies: Vec<Reply>) -> (String, Receiver<String>) {
         for reply in replies {
             let (mut stream, _) = listener.accept().unwrap();
             let mut request = String::new();
-            for line in BufReader::new(&stream).lines() {
+            let mut length = 0;
+            let mut input = BufReader::new(&stream);
+            for line in input.by_ref().lines() {
                 let line = line.unwrap();
                 if line.is_empty() {
                     break;
                 }
+                if let Some(said) = line.strip_prefix("Content-Length: ") {
+                    length = said.parse().unwrap();
+                }
                 request.push_str(&line);
                 request.push('\n');
             }
+            let mut body = vec![0; length];
+            input.read_exact(&mut body).unwrap();
+            request.push_str(&String::from_utf8(body).unwrap());
             let _ = asked.send(request);
             match reply {
                 Reply::Sends(text) => {
@@ -154,6 +164,46 @@ fn a_redirect_is_followed_and_headers_stay_with_the_first_server() {
         asked.starts_with("GET /c ") && !asked.contains("s3cret"),
         "{asked}"
     );
+}
+
+#[test]
+fn a_body_goes_to_the_server_as_it_is_and_to_no_other_one() {
+    let (host, requests) = serve(vec![
+        sends("200 OK\r\nContent-Length: 2\r\nETag: \"one\"", "o"),
+        sends("200 OK\r\nContent-Length: 2\r\nETag: \"one\"", "ok"),
+        sends("307 Temporary Redirect\r\nLocation: /b", ""),
+        sends("503 Service Unavailable", ""),
+    ]);
+    let text = "@{\"key\": \"s3cret\",\r\n\t\"é\": \"a\\b\"}";
+    let mut request = request(&host, "/a");
+    request.headers = vec![Header::new("Content-Type", "application/json").unwrap()];
+    request.body = Some(Body::new(text).unwrap().repeatable());
+    let (_dir, mut into) = temp();
+    let error = fetch(&request, &mut into).unwrap_err();
+    let FetchError::CutOff(point) = error else {
+        panic!("{error}");
+    };
+    requests.recv().unwrap();
+    // There is no rest of an answer: the whole question is asked again.
+    request.resume = Some(point);
+    let done = fetch(&request, &mut into).unwrap();
+    assert_eq!(done.sha256, Sha256::of(b"ok"));
+    let asked = requests.recv().unwrap();
+    assert!(asked.starts_with("POST /a HTTP/1.1\n"), "{asked}");
+    assert!(
+        asked.contains("\nContent-Type: application/json\n"),
+        "{asked}"
+    );
+    assert!(!asked.contains("Range"), "{asked}");
+    request.resume = None;
+    assert!(asked.ends_with(&format!("\n{text}")), "{asked}");
+
+    // The next answer sends it on, and the one after it is never asked for.
+    let error = fetch(&request, &mut into).unwrap_err();
+    assert!(matches!(error, FetchError::Io(_)), "{error}");
+    assert!(!format!("{error} {error:?} {request:?}").contains("s3cret"));
+    assert!(requests.recv().unwrap().starts_with("POST /a "));
+    assert!(requests.try_recv().is_err());
 }
 
 #[test]

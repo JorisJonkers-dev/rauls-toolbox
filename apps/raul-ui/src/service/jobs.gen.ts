@@ -1,6 +1,55 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /* Generated from jobs.json by `pnpm types`. Do not edit. */
 
+/** What the commands of `account nexus-key` are asked: nothing. The key itself is no parameter. */
+export type AccountNexusKeyClearRequest = Record<string, never>
+
+/** What `account nexus-key clear` did. */
+export interface AccountNexusKeyClearOutcome {
+  /** Whether there was a saved key. */
+  removed: boolean
+  /** Whether Raul still has a key, because one is in the environment. */
+  still_in_environment: boolean
+}
+
+/** What the commands of `account nexus-key` are asked: nothing. The key itself is no parameter. */
+export type AccountNexusKeySetRequest = Record<string, never>
+
+/** Where a key is. */
+export type AccountNexusKeySetOutcomeKeyPlace = 'environment' | 'keyring' | 'file'
+
+/** What `account nexus-key set` did. */
+export interface AccountNexusKeySetOutcome {
+  /** Where the key is that Raul uses now. It is the environment when a variable is set there, which comes before the key that was saved. */
+  used: AccountNexusKeySetOutcomeKeyPlace
+}
+
+/** What the commands of `account nexus-key` are asked: nothing. The key itself is no parameter. */
+export type AccountNexusKeyStatusRequest = Record<string, never>
+
+/** Where a key is. */
+export type AccountNexusKeyStatusOutcomeKeyPlace = 'environment' | 'keyring' | 'file'
+
+/** An account of Nexus Mods. */
+export interface AccountNexusKeyStatusOutcomeNexusAccount {
+  /** Its name. */
+  name: string
+  /** Whether it is a Premium account, for which Raul can download files. */
+  premium: boolean
+  /** Whether it is a Supporter account. */
+  supporter: boolean
+}
+
+/** What Nexus Mods says to the key. */
+export interface AccountNexusKeyStatusOutcome {
+  /** Whether Nexus Mods takes the key. */
+  accepted: boolean
+  /** The account that the key belongs to. */
+  account?: AccountNexusKeyStatusOutcomeNexusAccount | null
+  /** Where the key is. None when there is none. */
+  place?: AccountNexusKeyStatusOutcomeKeyPlace | null
+}
+
 /** What `addons list` and `addons apply` are asked. */
 export interface AddonsApplyRequest {
   /** The name of the Instance. Without it, the current Instance. */
@@ -249,6 +298,106 @@ export interface BackupUnpinOutcome {
   pinned: boolean
   /** The Profile. */
   profile: string
+}
+
+/** A setting of Raul. */
+export type ConfigGetRequestSetting = 'game.newvegas' | 'game.fallout3' | 'instance'
+
+/** What `config get` and `config unset` are asked. */
+export interface ConfigGetRequest {
+  /** The setting: `game.newvegas`, `game.fallout3` or `instance`. */
+  key: ConfigGetRequestSetting
+}
+
+/** A setting of Raul. */
+export type ConfigGetOutcomeSetting = 'game.newvegas' | 'game.fallout3' | 'instance'
+
+/** One setting and its value. */
+export interface ConfigGetOutcome {
+  /** The setting. */
+  key: ConfigGetOutcomeSetting
+  /** Its value. None when it is not set. */
+  value?: string | null
+}
+
+/** What `config list` is asked: nothing. */
+export type ConfigListRequest = Record<string, never>
+
+/** An Instance that the settings know. */
+export interface ConfigListOutcomeConfigInstance {
+  /** Whether it is the current one. */
+  current: boolean
+  /** Its folder. */
+  folder: string
+  /** Its name, as `--instance` takes it. */
+  name: string
+}
+
+/** One setting and its value. */
+export interface ConfigListOutcomeConfigValue {
+  /** The setting. */
+  key: ConfigListOutcomeSetting
+  /** Its value. None when it is not set. */
+  value?: string | null
+}
+
+/** A setting of Raul. */
+export type ConfigListOutcomeSetting = 'game.newvegas' | 'game.fallout3' | 'instance'
+
+/** The settings of Raul. */
+export interface ConfigListOutcome {
+  /** The settings file. It need not be there yet. */
+  file: string
+  /** The Instances, by name. */
+  instances: ConfigListOutcomeConfigInstance[]
+  /** Every setting. */
+  settings: ConfigListOutcomeConfigValue[]
+}
+
+/** A setting of Raul. */
+export type ConfigSetRequestSetting = 'game.newvegas' | 'game.fallout3' | 'instance'
+
+/** What `config set` is asked. */
+export interface ConfigSetRequest {
+  /** The setting: `game.newvegas`, `game.fallout3` or `instance`. */
+  key: ConfigSetRequestSetting
+  /** The folder of the game, or the name of the Instance. */
+  value: string
+}
+
+/** A setting of Raul. */
+export type ConfigSetOutcomeSetting = 'game.newvegas' | 'game.fallout3' | 'instance'
+
+/** A change to one setting. It is the plan of the change and also its outcome. */
+export interface ConfigSetOutcome {
+  /** The setting. */
+  key: ConfigSetOutcomeSetting
+  /** The value now. None when it is not set. */
+  new?: string | null
+  /** The value before. None when it was not set. */
+  old?: string | null
+}
+
+/** A setting of Raul. */
+export type ConfigUnsetRequestSetting = 'game.newvegas' | 'game.fallout3' | 'instance'
+
+/** What `config get` and `config unset` are asked. */
+export interface ConfigUnsetRequest {
+  /** The setting: `game.newvegas`, `game.fallout3` or `instance`. */
+  key: ConfigUnsetRequestSetting
+}
+
+/** A setting of Raul. */
+export type ConfigUnsetOutcomeSetting = 'game.newvegas' | 'game.fallout3' | 'instance'
+
+/** A change to one setting. It is the plan of the change and also its outcome. */
+export interface ConfigUnsetOutcome {
+  /** The setting. */
+  key: ConfigUnsetOutcomeSetting
+  /** The value now. None when it is not set. */
+  new?: string | null
+  /** The value before. None when it was not set. */
+  old?: string | null
 }
 
 /** The severity at or above which a finding counts as a problem. */
@@ -2556,6 +2705,585 @@ export interface LogsOutcome {
   unreadable: LogsOutcomeUnreadable[]
 }
 
+/** What `modlist choices` is asked. */
+export interface ModlistChoicesRequest {
+  /** A file with your answers for the Mod, as an install keeps them. */
+  answers?: string | null
+  /** Compare the answers with the installers in the archives that are there. */
+  check?: boolean
+  /** Your answer for the Mod: `Step/Group=Option`. Give it once for each option that you choose. */
+  choose?: string[]
+  /** Drop your answers for the Mod, so those of the list count again. */
+  clear?: boolean
+  /** Another downloads folder than `downloads` of the Instance. */
+  downloads?: string | null
+  /** A file with the list, in the place of its name. */
+  file?: string | null
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the list, as `raul modlist list` shows it. */
+  list?: string | null
+  /** One Mod of the list, by its id: shows its questions, its options and what is chosen. */
+  mod?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** Who answers the installer of a Mod. */
+export type ModlistChoicesOutcomeAnsweredBy = 'list' | 'person' | 'installed' | 'nobody'
+
+/** One group of an explored step. */
+export interface ModlistChoicesOutcomeExploredGroup {
+  /** Settled by the installer itself. */
+  decided: boolean
+  /** The question id. */
+  id: string
+  /** The options the list names that the installer lacks (for [`Source::Stale`]). */
+  missing?: string[]
+  /** The group's name. */
+  name: string
+  /** At most one option. */
+  one: boolean
+  /** The options, in the installer's order. */
+  options: ModlistChoicesOutcomeExploredOption[]
+  /** Where the chosen options come from. */
+  source: ModlistChoicesOutcomeSource
+}
+
+/** One option of an explored group. */
+export interface ModlistChoicesOutcomeExploredOption {
+  /** Whether it is chosen on this path. */
+  chosen: boolean
+  /** The author's description. */
+  description: string
+  /** The option's picture inside the archive. */
+  image?: string | null
+  /** Locked by the list (chosen and kept), or ruled out by a locked option; with the reason. */
+  lock?: ModlistChoicesOutcomeLock | null
+  /** The option's name, as the installer spells it. */
+  name: string
+  /** Whether it can be chosen. */
+  usable: boolean
+  /** The list's word on it, when the list names it. */
+  why?: string | null
+}
+
+/** One step of an explored installer. */
+export interface ModlistChoicesOutcomeExploredStep {
+  /** Its groups. */
+  groups: ModlistChoicesOutcomeExploredGroup[]
+  /** The step's name. */
+  step: string
+}
+
+/** An option the list locks, or one that a locked option rules out, with the reason. */
+export interface ModlistChoicesOutcomeLock {
+  /** `false` for the locked option itself (shown chosen), `true` for one it rules out (shown not chosen). */
+  conflict: boolean
+  /** The option, as the installer spells it. */
+  option: string
+  /** Why. */
+  reason: string
+}
+
+/** A Mod whose installer asks something. */
+export interface ModlistChoicesOutcomeModChoices {
+  /** Who answers its installer. */
+  answered_by: ModlistChoicesOutcomeAnsweredBy
+  /** Its archive in the downloads folder. */
+  archive?: string | null
+  /** Its name in the list, which the commands take. */
+  id: string
+  /** Whether the Instance has the Mod. */
+  installed: boolean
+  /** What the list says about the answers. */
+  message?: string | null
+  /** The name of its folder in an Instance. */
+  name: string
+  /** What is wrong with the answers. Only a check looks for it. */
+  problems: ModlistChoicesOutcomeProblem[]
+}
+
+/** One thing that is wrong with the answers for an installer. */
+export interface ModlistChoicesOutcomeProblem {
+  /** What to tell a person. */
+  detail: string
+  /** What it is. */
+  kind: ModlistChoicesOutcomeProblemKind
+  /** The question that it is about. */
+  question?: string | null
+}
+
+/** What is wrong with the answers for an installer. */
+export type ModlistChoicesOutcomeProblemKind = 'missing-option' | 'unanswered' | 'refused' | 'unreadable'
+
+/** Where the chosen options of an explored group come from. */
+export type ModlistChoicesOutcomeSource = 'baked' | 'default' | 'stale'
+
+/** The answers for the installers of a list. */
+export interface ModlistChoicesOutcome {
+  /** What changed. */
+  changed?: string | null
+  /** The name of the list. */
+  list: string
+  /** The Mods whose installer asks something, or the one Mod that was asked for. */
+  mods: ModlistChoicesOutcomeModChoices[]
+  /** The Profile. */
+  profile: string
+  /** The questions of the one Mod, as they follow from the answers. */
+  steps: ModlistChoicesOutcomeExploredStep[]
+}
+
+/** What `modlist export` is asked. */
+export interface ModlistExportRequest {
+  /** The name that the commands take: small letters, digits and `-`. Without it, it is made from the name of the Profile. */
+  id?: string | null
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name for a person. Without it, the name of the Profile. */
+  name?: string | null
+  /** The name of a list that the Profile was installed from. The new list keeps what it says about the choices of installers. */
+  notes?: string | null
+  /** The file to write. Without it, the command prints the list. */
+  output?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** A Profile as a list. */
+export interface ModlistExportOutcome {
+  /** The Mods that a person has to find, because nothing in the Instance says where they came from. */
+  by_hand: string[]
+  /** The Mods whose installer was answered and whose answers cannot be read. The list has no answers for them. */
+  damaged: string[]
+  /** The name of the list. */
+  id: string
+  /** How many Mods it names. */
+  mods: number
+  /** The Profile. */
+  profile: string
+  /** The list, as the file holds it. */
+  text: string
+  /** The file that was written. */
+  written?: string | null
+}
+
+/** What `modlist fetch` is asked. */
+export interface ModlistFetchRequest {
+  /** Another downloads folder than `downloads` of the Instance. */
+  downloads?: string | null
+  /** A file with the list, in the place of its name. */
+  file?: string | null
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** How many pages to open at once. Without it, 10. */
+  limit?: number | null
+  /** The name of the list, as `raul modlist list` shows it. */
+  list?: string | null
+  /** Only the archive of this Mod of the list, by its id. */
+  only?: string | null
+  /** Open the pages of the files that you get yourself in the browser. */
+  open?: boolean
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** A file that a person gets. */
+export interface ModlistFetchOutcomeByHand {
+  /** The name of the file there. */
+  file?: string | null
+  /** What the list says about getting it. */
+  how?: string | null
+  /** The name of the Mod in the list. */
+  id: string
+  /** The name of its folder in an Instance. */
+  name: string
+  /** The page to open. */
+  page?: string | null
+  /** Why Raul does not download it. */
+  why: string
+}
+
+/** A file that Raul downloaded. */
+export interface ModlistFetchOutcomeGot {
+  /** The name of the file in the downloads folder. */
+  file: string
+  /** The name of the Mod in the list. */
+  id: string
+  /** The name of its folder in an Instance. */
+  name: string
+}
+
+/** A file that did not come. */
+export interface ModlistFetchOutcomeNotGot {
+  /** The name of the Mod in the list. */
+  id: string
+  /** The name of its folder in an Instance. */
+  name: string
+  /** Why it did not. */
+  why: string
+}
+
+/** The archives of a list, and what is still missing. */
+export interface ModlistFetchOutcome {
+  /** What a person gets. */
+  by_hand: ModlistFetchOutcomeByHand[]
+  /** The downloads folder. */
+  downloads: string
+  /** What did not come. */
+  failed: ModlistFetchOutcomeNotGot[]
+  /** What Raul downloaded. Each file was checked before it got its name. */
+  got: ModlistFetchOutcomeGot[]
+  /** The name of the list. */
+  list: string
+  /** How many pages were opened in the browser. */
+  opened: number
+  /** Why the rest was left for a later run, when it was. */
+  paused?: string | null
+  /** The Profile. */
+  profile: string
+  /** The Mods of the list that the Profile lacks and whose archive was there already. */
+  there: string[]
+}
+
+/** What `modlist list` is asked: nothing. */
+export type ModlistListRequest = Record<string, never>
+
+/** A list that this machine has. */
+export interface ModlistListOutcomeListLine {
+  /** Whether Raul carries it. The others were saved on this machine. */
+  bundled: boolean
+  /** The name that the commands take. */
+  id: string
+  /** How many Mods it names. */
+  mods: number
+  /** The name for a person. */
+  name?: string | null
+  /** Why the list cannot be read, when it cannot. */
+  problem?: string | null
+}
+
+/** The lists that this machine has. */
+export interface ModlistListOutcome {
+  /** The lists, those that Raul carries first. */
+  lists: ModlistListOutcomeListLine[]
+}
+
+/** What `modlist plan` and `modlist masters` are asked. */
+export interface ModlistMastersRequest {
+  /** A file with the list, in the place of its name. */
+  file?: string | null
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the list, as `raul modlist list` shows it. */
+  list?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** A master that is not there. */
+export interface ModlistMastersOutcomeMissingMaster {
+  /** The Mod of the list that brings it. */
+  brought_by?: string | null
+  /** The plugin that is not there, or is not active. */
+  master: string
+  /** The active plugins that need it. */
+  plugins: string[]
+}
+
+/** A plugin and what it needs. */
+export interface ModlistMastersOutcomePluginNeeds {
+  /** The Mod that it is from. */
+  from?: string | null
+  /** The plugins that must load before it. */
+  masters: string[]
+  /** The plugin. */
+  plugin: string
+}
+
+/** What the plugins of a Profile need. */
+export interface ModlistMastersOutcome {
+  /** What is not there. */
+  missing: ModlistMastersOutcomeMissingMaster[]
+  /** The plugins that need others, in the Load order. */
+  plugins: ModlistMastersOutcomePluginNeeds[]
+  /** The Profile. */
+  profile: string
+}
+
+/** What `modlist nexus` is asked. */
+export interface ModlistNexusRequest {
+  /** Switch on the Mods that the collection calls optional too, as a list beside the other one. */
+  all_enabled?: boolean
+  /** The address of the collection: `https://www.nexusmods.com/newvegas/collections/<name>`, with `/revisions/<n>` for one revision. */
+  link: string
+  /** Save it as a Mod list, so the other commands take its name. */
+  save?: boolean
+}
+
+/** A file of a collection. */
+export interface ModlistNexusOutcomeNexusFile {
+  /** The number of the file, as text. */
+  file_id: string
+  /** The name of the Mod. */
+  mod: string
+  /** The number of the Mod on Nexus Mods, as text. */
+  mod_id: string
+  /** The name of the archive. */
+  name: string
+  /** Whether the collection calls it optional. An optional Mod is switched off in the list. */
+  optional: boolean
+  /** Its size in bytes. */
+  size: number
+  /** Its version. */
+  version: string
+}
+
+/** A collection of Nexus Mods. */
+export interface ModlistNexusOutcome {
+  /** Its files, in the order in which they go in. */
+  files: ModlistNexusOutcomeNexusFile[]
+  /** The name that it has as a Mod list. */
+  id: string
+  /** The name for a person. */
+  name: string
+  /** The revision. */
+  revision: number
+  /** Whether it is saved as a list. */
+  saved: boolean
+  /** How large its files are together, in bytes. */
+  total_size: number
+  /** Whether it needs Tale of Two Wastelands. */
+  ttw: boolean
+}
+
+/** What `modlist plan` and `modlist masters` are asked. */
+export interface ModlistPlanRequest {
+  /** A file with the list, in the place of its name. */
+  file?: string | null
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the list, as `raul modlist list` shows it. */
+  list?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** How many Mods are in each state. */
+export interface ModlistPlanOutcomeCounts {
+  /** Missing. */
+  missing: number
+  /** Present in the Instance. */
+  present: number
+  /** Switched off by the list. */
+  skipped: number
+}
+
+/** Where a Mod comes from. */
+export interface ModlistPlanOutcomeGet {
+  /** The number of the file at Nexus Mods, as text. */
+  file_id?: string | null
+  /** The name of the archive. */
+  file_name?: string | null
+  /** Which way it is got. */
+  how: ModlistPlanOutcomeGetKind
+  /** The Component or the add-on that makes it. */
+  maker?: string | null
+  /** What to know before. */
+  note?: string | null
+  /** The page or the address to open. */
+  page?: string | null
+  /** Its size in bytes. */
+  size?: number | null
+}
+
+/** Which way a Mod is got. */
+export type ModlistPlanOutcomeGetKind = 'nexus' | 'link' | 'manual' | 'tool' | 'generated' | 'addon'
+
+/** A Mod of a list, and whether the Profile has it. */
+export interface ModlistPlanOutcomePlannedMod {
+  /** Whether the list answers the questions of its installer. */
+  choices: boolean
+  /** Whether the list wants it. One that it does not want is listed with the reason. */
+  enabled: boolean
+  /** Where it comes from. */
+  get: ModlistPlanOutcomeGet
+  /** The heading that it stands under. */
+  group?: string | null
+  /** What a person does to get it, in the words of the list. */
+  how?: string | null
+  /** Its name in the list, which the commands take. */
+  id: string
+  /** The name of its folder in an Instance. */
+  name: string
+  /** Its place in the list. 1 goes in first and loses every file conflict. */
+  position: number
+  /** Whether the Profile has it. */
+  state: ModlistPlanOutcomeState
+  /** Its version. */
+  version?: string | null
+  /** Why the list does not want it. */
+  why_off?: string | null
+}
+
+/** Where one Mod stands. */
+export type ModlistPlanOutcomeState = 'present' | 'missing' | 'skipped'
+
+/** What a Profile has and lacks of a list. */
+export interface ModlistPlanOutcome {
+  /** How many Mods are in each state. */
+  counts: ModlistPlanOutcomeCounts
+  /** The name of the list. */
+  list: string
+  /** The Mods, in the order in which they go in. */
+  mods: ModlistPlanOutcomePlannedMod[]
+  /** The Profile. */
+  profile: string
+}
+
+/** What `modlist show` is asked. */
+export interface ModlistShowRequest {
+  /** A file with the list, in the place of its name. */
+  file?: string | null
+  /** The name of the list, as `raul modlist list` shows it. */
+  list?: string | null
+}
+
+/** Where a Mod comes from. */
+export interface ModlistShowOutcomeGet {
+  /** The number of the file at Nexus Mods, as text. */
+  file_id?: string | null
+  /** The name of the archive. */
+  file_name?: string | null
+  /** Which way it is got. */
+  how: ModlistShowOutcomeGetKind
+  /** The Component or the add-on that makes it. */
+  maker?: string | null
+  /** What to know before. */
+  note?: string | null
+  /** The page or the address to open. */
+  page?: string | null
+  /** Its size in bytes. */
+  size?: number | null
+}
+
+/** Which way a Mod is got. */
+export type ModlistShowOutcomeGetKind = 'nexus' | 'link' | 'manual' | 'tool' | 'generated' | 'addon'
+
+/** A Mod of a list. */
+export interface ModlistShowOutcomeListedMod {
+  /** Whether the list answers the questions of its installer. */
+  choices: boolean
+  /** Whether the list wants it. One that it does not want is listed with the reason. */
+  enabled: boolean
+  /** Where it comes from. */
+  get: ModlistShowOutcomeGet
+  /** The heading that it stands under. */
+  group?: string | null
+  /** What a person does to get it, in the words of the list. */
+  how?: string | null
+  /** Its name in the list, which the commands take. */
+  id: string
+  /** The name of its folder in an Instance. */
+  name: string
+  /** Its place in the list. 1 goes in first and loses every file conflict. */
+  position: number
+  /** Its version. */
+  version?: string | null
+  /** Why the list does not want it. */
+  why_off?: string | null
+}
+
+/** A list of Mods. */
+export interface ModlistShowOutcome {
+  /** What the list is. */
+  description?: string | null
+  /** The name that the commands take. */
+  id: string
+  /** The Mods, in the order in which they go in. */
+  mods: ModlistShowOutcomeListedMod[]
+  /** The name for a person. */
+  name: string
+  /** The games that a person must own: `fnv` and `fo3`. */
+  requires: string[]
+  /** Whether the list needs Tale of Two Wastelands. */
+  ttw: boolean
+}
+
+/** What `modlist watch` is asked. */
+export interface ModlistWatchRequest {
+  /** Look in this folder too, besides those of your browser. */
+  also?: string[]
+  /** Another downloads folder than `downloads` of the Instance. The archives are copied into it. */
+  downloads?: string | null
+  /** A file with the list, in the place of its name. */
+  file?: string | null
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the list, as `raul modlist list` shows it. */
+  list?: string | null
+  /** Take what is there now, and stop. */
+  once?: boolean
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+  /** Take what is there already too, not only what comes from now on. */
+  scan_existing?: boolean
+}
+
+/** A file that a person gets. */
+export interface ModlistWatchOutcomeByHand {
+  /** The name of the file there. */
+  file?: string | null
+  /** What the list says about getting it. */
+  how?: string | null
+  /** The name of the Mod in the list. */
+  id: string
+  /** The name of its folder in an Instance. */
+  name: string
+  /** The page to open. */
+  page?: string | null
+  /** Why Raul does not download it. */
+  why: string
+}
+
+/** A file that Raul downloaded. */
+export interface ModlistWatchOutcomeGot {
+  /** The name of the file in the downloads folder. */
+  file: string
+  /** The name of the Mod in the list. */
+  id: string
+  /** The name of its folder in an Instance. */
+  name: string
+}
+
+/** A file that did not come. */
+export interface ModlistWatchOutcomeNotGot {
+  /** The name of the Mod in the list. */
+  id: string
+  /** The name of its folder in an Instance. */
+  name: string
+  /** Why it did not. */
+  why: string
+}
+
+/** The archives that were taken over, and what is still missing. */
+export interface ModlistWatchOutcome {
+  /** The downloads folder that the archives were copied into. */
+  downloads: string
+  /** The folders that were watched. */
+  folders: string[]
+  /** The archives that were taken over. */
+  got: ModlistWatchOutcomeGot[]
+  /** The name of the list. */
+  list: string
+  /** The Profile. */
+  profile: string
+  /** Files that look like an archive of the list and were not taken, and why. */
+  refused: ModlistWatchOutcomeNotGot[]
+  /** What is still missing. */
+  waiting: ModlistWatchOutcomeByHand[]
+}
+
 /** What `mods adopt` is asked. */
 export interface ModsAdoptRequest {
   /** Put it just below this entry of the list. */
@@ -4321,6 +5049,53 @@ export interface ProfileStageOutcome {
   tree: string
 }
 
+/** What `report bug` is asked: nothing. */
+export type ReportBugRequest = Record<string, never>
+
+/** How to report a bug. */
+export interface ReportBugOutcome {
+  /** The address of the form. */
+  address: string
+  /** What to do, one step each. */
+  steps: string[]
+  /** The system, which the form asks for. */
+  system: string
+  /** The version of this program, which the form asks for. */
+  version: string
+}
+
+/** What `report bundle` is asked. */
+export interface ReportBundleRequest {
+  /** Write a stable word in the place of every Mod and plugin name. */
+  hide_names?: boolean
+  /** The name of the Instance the report is about. Without it, the current Instance, when there is one. */
+  instance?: string | null
+  /** The file to write. Without it, `raul-report.zip` in the current folder. */
+  out?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** One file of the bundle. */
+export interface ReportBundleOutcomeBundleItem {
+  /** Its size in bytes, before it is packed. */
+  bytes: number
+  /** Its name in the zip. */
+  name: string
+  /** What it is. */
+  what: string
+}
+
+/** A bundle: what goes in and where it goes. It is the plan and also the outcome. */
+export interface ReportBundleOutcome {
+  /** The zip. */
+  file: string
+  /** Whether the names of Mods and plugins are replaced. */
+  hide_names: boolean
+  /** The files in it. */
+  items: ReportBundleOutcomeBundleItem[]
+}
+
 /** What `run` is asked. */
 export interface RunRequest {
   /** The arguments of the program, after its own from the list. Put `--` before one that starts with a hyphen. */
@@ -4555,6 +5330,217 @@ export interface SavesTransferOutcome {
   copied: string[]
   /** The saves that were copied without a co-save. */
   without_cosave: string[]
+}
+
+/** On or off. */
+export type SettingsDisplaySetRequestOnOff = 'on' | 'off'
+
+/** How the game is shown. */
+export type SettingsDisplaySetRequestWindowMode = 'fullscreen' | 'windowed'
+
+/** What `settings display set` is asked. */
+export interface SettingsDisplaySetRequest {
+  /** Change every Profile of the Instance. */
+  all_profiles?: boolean
+  /** Frames a second at most, up to 1000. 0 is no limit. */
+  frame_rate?: number | null
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+  /** The size of the picture, such as `1920x1080`. A side has 320 to 16384 pixels. */
+  resolution?: string | null
+  /** Whether the picture waits for the display: `on` or `off`. */
+  vsync?: SettingsDisplaySetRequestOnOff | null
+  /** `fullscreen` or `windowed`. */
+  window?: SettingsDisplaySetRequestWindowMode | null
+}
+
+/** One line of an INI file that a change writes. */
+export interface SettingsDisplaySetOutcomeLineChange {
+  /** The name of the file. */
+  file: string
+  /** The key. */
+  key: string
+  /** The text of the value after. */
+  new: string
+  /** The text of the value before. None when the file had no such line. */
+  old?: string | null
+  /** The section, without brackets. */
+  section: string
+}
+
+/** The lines that change in the files of one Profile. */
+export interface SettingsDisplaySetOutcomeProfileChange {
+  /** Why nothing is changed in this Profile, when it is left alone. */
+  left_alone?: string | null
+  /** The lines. None when the options have these values already. */
+  lines: SettingsDisplaySetOutcomeLineChange[]
+  /** The Profile. */
+  profile: string
+}
+
+/** What `set` changed. */
+export interface SettingsDisplaySetOutcome {
+  /** Each Profile that was asked for. */
+  profiles: SettingsDisplaySetOutcomeProfileChange[]
+}
+
+/** What `settings display show` and `settings game show` are asked. */
+export interface SettingsDisplayShowRequest {
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** One line of an INI file. */
+export interface SettingsDisplayShowOutcomeIniLine {
+  /** The name of the file. */
+  file: string
+  /** The key. */
+  key: string
+  /** The section, without brackets. */
+  section: string
+  /** The text of the value. None when the file has no such line. */
+  value?: string | null
+}
+
+/** One option of the game. */
+export interface SettingsDisplayShowOutcomeOptionShown {
+  /** The lines of the files that hold it. */
+  lines: SettingsDisplayShowOutcomeIniLine[]
+  /** Its name, as `set` takes it. */
+  option: string
+  /** Its value in the words that `set` takes. None when the files do not say it, or in words of their own. */
+  value?: string | null
+}
+
+/** The options of the game in a Profile. */
+export interface SettingsDisplayShowOutcome {
+  /** The options. */
+  options: SettingsDisplayShowOutcomeOptionShown[]
+  /** The Profile. */
+  profile: string
+}
+
+/** The look of the picture. */
+export type SettingsGameSetRequestLookPreset = 'original' | 'modern'
+
+/** On or off. */
+export type SettingsGameSetRequestOnOff = 'on' | 'off'
+
+/** How the game is shown. */
+export type SettingsGameSetRequestWindowMode = 'fullscreen' | 'windowed'
+
+/** What `settings game set` is asked. */
+export interface SettingsGameSetRequest {
+  /** Change every Profile of the Instance. */
+  all_profiles?: boolean
+  /** The filtering of textures: 1 for off, 4, 8 or 16. */
+  anisotropy?: number | null
+  /** The field of view, 60 to 110 degrees. */
+  fov?: number | null
+  /** Frames a second at most, up to 1000. 0 is no limit. */
+  frame_rate?: number | null
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** Whether up and down are swapped for the mouse: `on` or `off`. */
+  invert_y?: SettingsGameSetRequestOnOff | null
+  /** The look of the picture: `original` or `modern`. */
+  look?: SettingsGameSetRequestLookPreset | null
+  /** Whether the mouse accelerates: `on` or `off`. */
+  mouse_acceleration?: SettingsGameSetRequestOnOff | null
+  /** Whether music plays: `on` or `off`. */
+  music?: SettingsGameSetRequestOnOff | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+  /** The size of the picture, such as `1920x1080`. A side has 320 to 16384 pixels. */
+  resolution?: string | null
+  /** The sensitivity of the mouse, 1 to 10 in steps of 0.1. */
+  sensitivity?: number | null
+  /** How far shadows are drawn, from 1, near, to 5, very far. */
+  shadow?: number | null
+  /** Whether subtitles are shown: `on` or `off`. */
+  subtitles?: SettingsGameSetRequestOnOff | null
+  /** Whether the picture is made larger from a smaller one: `on` or `off`. */
+  upscaling?: SettingsGameSetRequestOnOff | null
+  /** Whether the mouse is as fast up and down as it is sideways: `on` or `off`. */
+  vertical_match?: SettingsGameSetRequestOnOff | null
+  /** The volume of everything, 0 to 100. */
+  volume?: number | null
+  /** Whether the picture waits for the display: `on` or `off`. */
+  vsync?: SettingsGameSetRequestOnOff | null
+  /** `fullscreen` or `windowed`. */
+  window?: SettingsGameSetRequestWindowMode | null
+}
+
+/** One line of an INI file that a change writes. */
+export interface SettingsGameSetOutcomeLineChange {
+  /** The name of the file. */
+  file: string
+  /** The key. */
+  key: string
+  /** The text of the value after. */
+  new: string
+  /** The text of the value before. None when the file had no such line. */
+  old?: string | null
+  /** The section, without brackets. */
+  section: string
+}
+
+/** The lines that change in the files of one Profile. */
+export interface SettingsGameSetOutcomeProfileChange {
+  /** Why nothing is changed in this Profile, when it is left alone. */
+  left_alone?: string | null
+  /** The lines. None when the options have these values already. */
+  lines: SettingsGameSetOutcomeLineChange[]
+  /** The Profile. */
+  profile: string
+}
+
+/** What `set` changed. */
+export interface SettingsGameSetOutcome {
+  /** Each Profile that was asked for. */
+  profiles: SettingsGameSetOutcomeProfileChange[]
+}
+
+/** What `settings display show` and `settings game show` are asked. */
+export interface SettingsGameShowRequest {
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** One line of an INI file. */
+export interface SettingsGameShowOutcomeIniLine {
+  /** The name of the file. */
+  file: string
+  /** The key. */
+  key: string
+  /** The section, without brackets. */
+  section: string
+  /** The text of the value. None when the file has no such line. */
+  value?: string | null
+}
+
+/** One option of the game. */
+export interface SettingsGameShowOutcomeOptionShown {
+  /** The lines of the files that hold it. */
+  lines: SettingsGameShowOutcomeIniLine[]
+  /** Its name, as `set` takes it. */
+  option: string
+  /** Its value in the words that `set` takes. None when the files do not say it, or in words of their own. */
+  value?: string | null
+}
+
+/** The options of the game in a Profile. */
+export interface SettingsGameShowOutcome {
+  /** The options. */
+  options: SettingsGameShowOutcomeOptionShown[]
+  /** The Profile. */
+  profile: string
 }
 
 /** How `sort` orders the plugins. */
@@ -5089,6 +6075,129 @@ export interface TtwVerifyOutcome {
   unfinished?: TtwVerifyOutcomeUnfinished | null
 }
 
+/** On or off. */
+export type UpdateAutoRequestAtStart = 'on' | 'off'
+
+/** What `update auto` is asked. */
+export interface UpdateAutoRequest {
+  /** Whether the window looks for a newer release when it starts: on or off. */
+  at_start: UpdateAutoRequestAtStart
+}
+
+/** The setting that `update auto` changes, before and after. */
+export interface UpdateAutoOutcome {
+  /** Whether it does now. */
+  new: boolean
+  /** Whether the window looked for a newer release when it started. */
+  old: boolean
+}
+
+/** What a command without options is asked. */
+export type UpdateCheckRequest = Record<string, never>
+
+/** A release that is newer than this program. */
+export interface UpdateCheckOutcomeNewRelease {
+  /** What is new in it, for each part of the program. */
+  notes: UpdateCheckOutcomeReleaseNotes[]
+  /** The day it came out, as year, month and day. Empty when the release page does not say. */
+  published: string
+  /** Its page. */
+  url: string
+  /** Its version. */
+  version: string
+}
+
+/** What is new in one part of the program. */
+export interface UpdateCheckOutcomeReleaseNotes {
+  /** One line for each change. */
+  lines: string[]
+  /** The name of the part. */
+  part: string
+}
+
+/** What `update check` found. */
+export interface UpdateCheckOutcome {
+  /** Whether it was compared with the releases. A build from a checkout is not. */
+  compared: boolean
+  /** The version of this program. */
+  current: string
+  /** Every release that is newer, the newest first. */
+  newer: UpdateCheckOutcomeNewRelease[]
+}
+
+/** Which release `update download` gets. */
+export interface UpdateDownloadRequest {
+  /** Get the release of --tag also when it is older than the version you have. */
+  allow_older?: boolean
+  /** The release to get, such as v0.6.0. Without it, the newest one. */
+  tag?: string | null
+}
+
+/** What `update download` did. */
+export interface UpdateDownloadOutcome {
+  /** The version of this program. */
+  current: string
+  /** The version that is ready to install. None when there is no newer one. */
+  ready?: string | null
+}
+
+/** What a command without options is asked. */
+export type UpdateInstallRequest = Record<string, never>
+
+/** What `update install` and `update rollback` did. */
+export interface UpdateInstallOutcome {
+  /** The version that was installed before. */
+  from: string
+  /** The version that is installed now. */
+  to: string
+}
+
+/** What a command without options is asked. */
+export type UpdateRollbackRequest = Record<string, never>
+
+/** What `update install` and `update rollback` did. */
+export interface UpdateRollbackOutcome {
+  /** The version that was installed before. */
+  from: string
+  /** The version that is installed now. */
+  to: string
+}
+
+/** What `update self-check` is asked. */
+export interface UpdateSelfCheckRequest {
+  /** The version that this program should be. */
+  expect?: string | null
+}
+
+/** What `update self-check` found. An older version reads this answer after an update, so its fields do not change. */
+export interface UpdateSelfCheckOutcome {
+  /** Whether it works. */
+  ok: boolean
+  /** What does not. */
+  problems: string[]
+  /** The version of this program. */
+  version: string
+}
+
+/** What a command without options is asked. */
+export type UpdateStatusRequest = Record<string, never>
+
+/** The update state of this program. */
+export interface UpdateStatusOutcome {
+  /** Whether the window looks for a newer release when it starts. */
+  check_at_start: boolean
+  /** The version of this program. */
+  current: string
+  /** The version before the last update, which is kept to go back to. */
+  previous?: string | null
+  /** The version that is downloaded and ready to install. */
+  ready?: string | null
+  /** Why not, when it cannot. */
+  reason?: string | null
+  /** Whether this copy can be updated by itself. */
+  updatable: boolean
+}
+
 /** The severity at or above which a finding counts as a problem. */
 export type VerifyRequestFailOn = 'info' | 'warning' | 'error'
 
@@ -5241,6 +6350,9 @@ export type RunEvent = {
 
 /** The request and the outcome of each job that this build knows, by the name of the job. */
 export interface JobTypes {
+  account_nexus_key_clear: { request: AccountNexusKeyClearRequest; outcome: AccountNexusKeyClearOutcome }
+  account_nexus_key_set: { request: AccountNexusKeySetRequest; outcome: AccountNexusKeySetOutcome }
+  account_nexus_key_status: { request: AccountNexusKeyStatusRequest; outcome: AccountNexusKeyStatusOutcome }
   addons_apply: { request: AddonsApplyRequest; outcome: AddonsApplyOutcome }
   addons_list: { request: AddonsListRequest; outcome: AddonsListOutcome }
   backup_create: { request: BackupCreateRequest; outcome: BackupCreateOutcome }
@@ -5249,6 +6361,10 @@ export interface JobTypes {
   backup_prune: { request: BackupPruneRequest; outcome: BackupPruneOutcome }
   backup_restore: { request: BackupRestoreRequest; outcome: BackupRestoreOutcome }
   backup_unpin: { request: BackupUnpinRequest; outcome: BackupUnpinOutcome }
+  config_get: { request: ConfigGetRequest; outcome: ConfigGetOutcome }
+  config_list: { request: ConfigListRequest; outcome: ConfigListOutcome }
+  config_set: { request: ConfigSetRequest; outcome: ConfigSetOutcome }
+  config_unset: { request: ConfigUnsetRequest; outcome: ConfigUnsetOutcome }
   doctor: { request: DoctorRequest; outcome: DoctorOutcome }
   engine_status: { request: EngineStatusRequest; outcome: EngineStatusOutcome }
   engine_use: { request: EngineUseRequest; outcome: EngineUseOutcome }
@@ -5284,6 +6400,15 @@ export interface JobTypes {
   lod_settings_unset: { request: LodSettingsUnsetRequest; outcome: LodSettingsUnsetOutcome }
   lod_verify: { request: LodVerifyRequest; outcome: LodVerifyOutcome }
   logs: { request: LogsRequest; outcome: LogsOutcome }
+  modlist_choices: { request: ModlistChoicesRequest; outcome: ModlistChoicesOutcome }
+  modlist_export: { request: ModlistExportRequest; outcome: ModlistExportOutcome }
+  modlist_fetch: { request: ModlistFetchRequest; outcome: ModlistFetchOutcome }
+  modlist_list: { request: ModlistListRequest; outcome: ModlistListOutcome }
+  modlist_masters: { request: ModlistMastersRequest; outcome: ModlistMastersOutcome }
+  modlist_nexus: { request: ModlistNexusRequest; outcome: ModlistNexusOutcome }
+  modlist_plan: { request: ModlistPlanRequest; outcome: ModlistPlanOutcome }
+  modlist_show: { request: ModlistShowRequest; outcome: ModlistShowOutcome }
+  modlist_watch: { request: ModlistWatchRequest; outcome: ModlistWatchOutcome }
   mods_adopt: { request: ModsAdoptRequest; outcome: ModsAdoptOutcome }
   mods_clone: { request: ModsCloneRequest; outcome: ModsCloneOutcome }
   mods_conflicts: { request: ModsConflictsRequest; outcome: ModsConflictsOutcome }
@@ -5339,6 +6464,8 @@ export interface JobTypes {
   profile_select: { request: ProfileSelectRequest; outcome: ProfileSelectOutcome }
   profile_set: { request: ProfileSetRequest; outcome: ProfileSetOutcome }
   profile_stage: { request: ProfileStageRequest; outcome: ProfileStageOutcome }
+  report_bug: { request: ReportBugRequest; outcome: ReportBugOutcome }
+  report_bundle: { request: ReportBundleRequest; outcome: ReportBundleOutcome }
   run: { request: RunRequest; outcome: RunOutcome }
   saves_backup: { request: SavesBackupRequest; outcome: SavesBackupOutcome }
   saves_check: { request: SavesCheckRequest; outcome: SavesCheckOutcome }
@@ -5346,6 +6473,10 @@ export interface JobTypes {
   saves_list: { request: SavesListRequest; outcome: SavesListOutcome }
   saves_restore: { request: SavesRestoreRequest; outcome: SavesRestoreOutcome }
   saves_transfer: { request: SavesTransferRequest; outcome: SavesTransferOutcome }
+  settings_display_set: { request: SettingsDisplaySetRequest; outcome: SettingsDisplaySetOutcome }
+  settings_display_show: { request: SettingsDisplayShowRequest; outcome: SettingsDisplayShowOutcome }
+  settings_game_set: { request: SettingsGameSetRequest; outcome: SettingsGameSetOutcome }
+  settings_game_show: { request: SettingsGameShowRequest; outcome: SettingsGameShowOutcome }
   sort: { request: SortRequest; outcome: SortOutcome }
   sort_check: { request: SortCheckRequest; outcome: SortCheckOutcome }
   sort_files: { request: SortFilesRequest; outcome: SortFilesOutcome }
@@ -5360,5 +6491,12 @@ export interface JobTypes {
   ttw_inspect: { request: TtwInspectRequest; outcome: TtwInspectOutcome }
   ttw_install: { request: TtwInstallRequest; outcome: TtwInstallOutcome }
   ttw_verify: { request: TtwVerifyRequest; outcome: TtwVerifyOutcome }
+  update_auto: { request: UpdateAutoRequest; outcome: UpdateAutoOutcome }
+  update_check: { request: UpdateCheckRequest; outcome: UpdateCheckOutcome }
+  update_download: { request: UpdateDownloadRequest; outcome: UpdateDownloadOutcome }
+  update_install: { request: UpdateInstallRequest; outcome: UpdateInstallOutcome }
+  update_rollback: { request: UpdateRollbackRequest; outcome: UpdateRollbackOutcome }
+  update_self_check: { request: UpdateSelfCheckRequest; outcome: UpdateSelfCheckOutcome }
+  update_status: { request: UpdateStatusRequest; outcome: UpdateStatusOutcome }
   verify: { request: VerifyRequest; outcome: VerifyOutcome }
 }

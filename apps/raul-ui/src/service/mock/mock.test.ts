@@ -46,7 +46,7 @@ function endOf(events: JobEvent<unknown>[]): unknown {
 it('it describes the real jobs and one of a tool that this build has no types for', async () => {
   const names = (await serviceOver(mockWire()).describe()).jobs.map((j) => j.name)
   assert.deepEqual(names, [
-    ...document.jobs.map((j) => j.name),
+    ...document.jobs.filter((j) => j.faces.includes('window')).map((j) => j.name),
     'my_helper_clean',
   ])
 })

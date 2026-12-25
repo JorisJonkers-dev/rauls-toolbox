@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 
 use nvbase_fetch::Fetcher;
 use nvbase_jobs::{CancelToken, Failure, Outcome};
+use raul_core::nexus::{KeySource, Secret};
 use raul_engine::EngineAdapter;
 
 /// Something that is held until it is dropped.
@@ -33,6 +34,31 @@ pub trait InstanceLocks: Debug + Send + Sync {
 pub trait Fetches: Fetcher + Debug + Send + Sync {}
 
 impl<T: Fetcher + Debug + Send + Sync> Fetches for T {}
+
+/// The API key of Nexus Mods: where it is found, and where one is saved. A [`Secret`] never prints itself, and no
+/// failure repeats the key.
+pub trait NexusKeys: Debug + Send + Sync {
+    /// The key to use and where it was found, or None when there is none.
+    ///
+    /// # Errors
+    ///
+    /// A refusal when a place that may hold the key cannot be read, or holds something that is no key.
+    fn find(&self) -> Result<Option<(Secret, KeySource)>, Failure>;
+
+    /// Saves `key` in place of an earlier one.
+    ///
+    /// # Errors
+    ///
+    /// A refusal that says what to do instead when it cannot be saved.
+    fn set(&self, key: Secret) -> Result<(), Failure>;
+
+    /// Removes the saved key, and says whether there was one. A key in the environment stays.
+    ///
+    /// # Errors
+    ///
+    /// A refusal when a place cannot be cleared.
+    fn clear(&self) -> Result<bool, Failure>;
+}
 
 /// The engines that are programs of their own and speak `nvplay-contract`.
 pub trait Engines: Debug + Send + Sync {

@@ -212,6 +212,20 @@ pub fn unstamped(version: &str) -> bool {
     parse(version).is_some_and(|v| v.major == 0 && v.minor == 0 && v.patch == 0)
 }
 
+/// The tag of the release that a person names, who may leave out the `v`. `None` when it is no version.
+#[must_use]
+pub fn tag_of(asked: &str) -> Option<String> {
+    parse(asked).map(|version| format!("v{version}"))
+}
+
+/// Whether the release `tag` is newer than `running`. A name that is no version is not.
+#[must_use]
+pub fn is_newer(tag: &str, running: &str) -> bool {
+    parse(tag)
+        .zip(parse(running))
+        .is_some_and(|(tag, running)| tag.cmp_precedence(&running).is_gt())
+}
+
 /// Every published release in `releases_json` (the GitHub Releases API list) that is newer than `current`, newest
 /// first, so the person sees what each release between the running one and the newest one changed.
 ///
@@ -315,6 +329,17 @@ mod release_notes_tests {
             None,
             "the newest of the list is not newer than itself"
         );
+    }
+
+    #[test]
+    fn a_release_is_named_with_or_without_the_v() {
+        assert_eq!(tag_of("0.6.0").as_deref(), Some("v0.6.0"));
+        assert_eq!(tag_of("v0.6.0").as_deref(), Some("v0.6.0"));
+        for wrong in ["", "latest", "v1", "../v0.6.0", "0.6.0/x"] {
+            assert_eq!(tag_of(wrong), None, "{wrong}");
+        }
+        assert!(is_newer("v0.10.0", "0.9.0"));
+        assert!(!is_newer("v0.9.0", "0.9.0") && !is_newer("latest", "0.9.0"));
     }
 
     #[test]

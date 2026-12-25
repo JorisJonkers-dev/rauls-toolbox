@@ -3306,6 +3306,7 @@ dependencies = [
  "nvdiag-api",
  "nvmod-api",
  "nvmod-catalog",
+ "nvmod-install",
  "nvmod-instance",
  "nvmod-testkit",
  "nvmod-tools",
@@ -3316,6 +3317,7 @@ dependencies = [
  "raul-drivers",
  "raul-engine",
  "raul-job",
+ "raul-modlist",
  "schemars",
  "serde",
  "serde_json",
@@ -3349,11 +3351,14 @@ name = "raul-modlist"
 version = "0.0.0"
 dependencies = [
  "md-5",
+ "nvbase-digest",
  "nvbase-files",
  "nvmod-assets",
  "raul-testkit",
+ "schemars",
  "serde",
  "serde_json",
+ "tempfile",
  "toml",
  "workspace-hack",
 ]

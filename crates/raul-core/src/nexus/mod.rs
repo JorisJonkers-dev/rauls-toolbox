@@ -8,6 +8,7 @@
 //!   implementation over a [`Transport`], so tests use a fake transport and no network.
 //! * [`collection`]: Nexus collections, read through the GraphQL endpoint (ADR-0027) into a Mod list.
 //! * [`curl`]: the real [`Transport`]: `curl` through the Runner, with the key handed over on standard input.
+//! * [`fetched`]: a [`Transport`] over the fetcher that the program hands in, for requests without a body.
 //! * [`redact`]: removes the key and `apikey` headers from any text before it is shown or logged.
 //!
 //! The key is never written to `settings.toml` ([`identity`] stores only the name and premium flag), never put on a
@@ -17,6 +18,7 @@ pub mod client;
 pub mod collection;
 pub mod curl;
 pub mod download;
+pub mod fetched;
 pub mod identity;
 pub mod key;
 pub mod redact;

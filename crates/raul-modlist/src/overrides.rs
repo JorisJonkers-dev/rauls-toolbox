@@ -10,6 +10,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::ModList;
@@ -93,6 +94,38 @@ impl Overrides {
     }
 }
 
+/// Who answers the installer of a Mod.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum AnsweredBy {
+    /// The list does.
+    List,
+    /// The person did, for this list and Profile.
+    Person,
+    /// The Mod is there, installed with other answers than those of the list.
+    Installed,
+    /// Nobody did: the installer asks when the Mod goes in.
+    Nobody,
+}
+
+/// Who answers the installer of a Mod: `own` says whether the person did, `listed` are the answers of the list, and
+/// `installed` are those that the Mod in the Instance got. `asks` opens the archive, and is called only when nobody
+/// answered. None for a Mod that asks nothing.
+pub fn answered_by(
+    own: bool,
+    listed: Option<&Choices>,
+    installed: Option<&Answers>,
+    asks: impl FnOnce() -> bool,
+) -> Option<AnsweredBy> {
+    match (own, listed, installed) {
+        (true, ..) => Some(AnsweredBy::Person),
+        (_, Some(listed), Some(got)) if listed.is_custom(got) => Some(AnsweredBy::Installed),
+        (_, Some(_), _) => Some(AnsweredBy::List),
+        (_, None, Some(got)) if !got.is_empty() => Some(AnsweredBy::Installed),
+        _ => asks().then_some(AnsweredBy::Nobody),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -152,6 +185,35 @@ mod tests {
         assert!(
             path(Path::new("/i"), "Beautiful", "beautiful")
                 .ends_with(".raul/choices/Beautiful/beautiful.toml")
+        );
+    }
+
+    #[test]
+    fn who_answers_is_the_person_then_what_is_installed_then_the_list_then_nobody() {
+        let answers =
+            |option: &str| Answers::from([("Look/Style".to_owned(), vec![option.to_owned()])]);
+        let (red, blue) = (answers("Red"), answers("Blue"));
+        let listed = Choices::from_answers(&red, None);
+        let who = |own, listed, installed| answered_by(own, listed, installed, || true);
+        assert_eq!(
+            who(true, Some(&listed), Some(&blue)),
+            Some(AnsweredBy::Person)
+        );
+        assert_eq!(
+            who(false, Some(&listed), Some(&blue)),
+            Some(AnsweredBy::Installed)
+        );
+        assert_eq!(
+            who(false, Some(&listed), Some(&red)),
+            Some(AnsweredBy::List)
+        );
+        assert_eq!(who(false, Some(&listed), None), Some(AnsweredBy::List));
+        assert_eq!(who(false, None, Some(&red)), Some(AnsweredBy::Installed));
+        assert_eq!(who(false, None, None), Some(AnsweredBy::Nobody));
+        // Nothing asks, so there is nothing to answer.
+        assert_eq!(
+            answered_by(false, None, Some(&Answers::new()), || false),
+            None
         );
     }
 }

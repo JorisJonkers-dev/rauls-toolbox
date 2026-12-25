@@ -2,8 +2,9 @@
 
 //! Fetches files with the `curl` program.
 //!
-//! The address and the headers go to curl on its standard input, never on its command line, which other users of the
-//! machine can read. Redirects are followed here and not by curl, because curl sends headers on to the next server.
+//! The address, the headers and the body go to curl on its standard input, never on its command line, which other users
+//! of the machine can read. Redirects are followed here and not by curl, because curl sends headers on to the next server.
+//! A request with a body follows none, so what it says stays with the server it was meant for.
 
 #![forbid(unsafe_code)]
 
@@ -66,13 +67,21 @@ impl CurlFetcher {
         receiver: &mut Receiver<'_>,
         cancel: &CancelToken,
     ) -> Result<Step, FetchError> {
-        let config = run::config(url, headers, request.resume.as_ref());
+        let body = request.body.as_ref();
+        let resume = request.resume.as_ref().filter(|_| body.is_none());
+        let config = run::config(url, headers, resume, body);
         let length_known = Cell::new(false);
         let (began, ended) = run::curl(&self.program, &config, cancel, |output| {
             let Some(head) = Head::read(output)? else {
                 return Ok(None);
             };
             if let Some(next) = head.redirect() {
+                if body.is_some() {
+                    return Err(FetchError::Io(io::Error::new(
+                        io::ErrorKind::Unsupported,
+                        "the server names another address, and a request with a body is not sent on",
+                    )));
+                }
                 return next_url(url, next).map(|url| Some(Step::Redirect(url)));
             }
             let answer = head.answer()?;
