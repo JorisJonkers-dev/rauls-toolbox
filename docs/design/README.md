@@ -24,6 +24,7 @@ the owner confirms a page, the decisions on it that pass the test in
 | [first-playable.md](first-playable.md) | The way from the first picture to a stretch of game that somebody can play: moving and colliding, people, cells that come and go, starting a game, and the Tasks |
 | [menus-like-the-original.md](menus-like-the-original.md) | Menus that look and work like those of New Vegas and Fallout 3: from the player's own menu files, and as stand-ins of ours; loading screens, films, fonts and free pictures; the groups of work |
 | [sign-in.md](sign-in.md) | Signing in to Steam or GOG: what a player does, what is kept, what goes wrong, and the choices for the owner |
+| [existing-mods.md](existing-mods.md) | The mods for graphics, HUD and menus that people already use: by which means each works, what of that the engine does, what "AIO" means, how a HUD mod stands beside our own display, what Raul says of mods that cannot work, and the packages of work |
 
 Lessons from the structure of other projects are in
 [research/upstream-structure-2026-12-22.md](../research/upstream-structure-2026-12-22.md).
