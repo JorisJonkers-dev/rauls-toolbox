@@ -8,7 +8,7 @@ use nvsim_save::{SaveError, SectionReader, SectionWriter, SessionKeys};
 
 use crate::stores::cells::leave_cell;
 
-/// A player who was in this cell is not in it from now on. Whoever moves the player sends it.
+/// A player who was in this cell is not in it from now on. A test or a tool sends it: in a game [`only_in`](crate::stores::cells::only_in) says so.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Command {
     /// Which one.

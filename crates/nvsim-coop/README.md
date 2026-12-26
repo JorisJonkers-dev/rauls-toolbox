@@ -12,7 +12,7 @@ Role: `domain`. No socket, no file, no clock: the time and a `Transport` of [nvs
 | `Peer` | A machine that follows the host. `waits` says how long it stands still for want of a batch, and `confirmed` to which tick it can go back |
 | `SessionEvent`, `Outcome` | What the program has to know: the rules that a host offers or why it refuses, the answer to each command, who joins and leaves, that the session is over |
 | `Repair`, `Repaired` | A repair of this machine, as one line for the run log |
-| `Characters` | Which commands bring the character of a player into the world and take it out again. `()` gives nobody one |
+| `Characters` | Which commands bring the character of a player into the world and take it out again. `()` gives nobody one, and `Bodies` gives everybody a body that walks about |
 | `Numbers` | Everything that a session is tuned with. All of it is a first guess |
 
 ## One order
@@ -26,10 +26,10 @@ A peer without a batch waits and does not guess. When more batches wait than the
 ## Joining
 
 1. The newcomer says which launch plan and which mods it has. The host answers with its rules, or with what differs, and that ends it. A host of another version of the protocol is named with its version.
-2. The player reads the rules and agrees, or leaves. That can take some minutes. Only so many newcomers can read at the same time.
+2. The player reads the rules and agrees, or leaves. Who agrees says which character they play: a number that their program has made once (`JoinSetup::character`). That can take some minutes. Only so many newcomers can read at the same time.
 3. The host gives the machine a number, and sends a copy of the state after its last tick and every batch after that tick. A copy that is too old before all of it is sent gives way to a newer one.
 4. The newcomer puts the copy in the place of its own state and makes the ticks after it. When it has caught up and its hashes are those of the host, it says for which tick. The host looks up whether it had the same, and answers with the same message, or with a newer copy.
-5. With that answer the player plays: the host brings in the character with a command, so it comes in the same tick for all.
+5. With that answer the player plays: the host brings in the character with a command, so it comes in the same tick for all. No other machine can send that command.
 
 Joining costs nobody else anything: the host goes on, and it does not wait for a machine that is getting the state. That machine has a time and a number of copies until it has to be done. Nothing else puts a player into a session.
 
@@ -38,6 +38,10 @@ Joining costs nobody else anything: the host goes on, and it does not wait for a
 A player leaves, or the host goes on without them: `Host::send_away`, a link that is gone, a machine that says nothing for as long as the rules allow, one that stays too far behind for that time, or one that sends what makes no sense. Each side tells the other why. A machine that stands still, because it waits for a batch or a part of the state, says that it is there all the same.
 
 The character leaves with a command in a batch, so it goes in the same tick for all, also when it was only on its way into the world. Commands that are in no batch yet are not done any more. Who comes back joins like anybody else, on a new link and with a new number. Which character belongs to whom is up to `Characters`.
+
+Two cannot play one character. The host refuses a newcomer who brings the one of somebody in the session, also of somebody who is still on the way into it, with "somebody in the session plays this character", and nothing changes for the others. With `Bodies` a character whose player has left belongs to whoever brings its number, and stands where it was left. Whoever loses the link and comes back at once can hear that refusal too, until the host has noticed that the old link is dead (`drop_after`), and then tries again.
+
+**The number is no proof of who somebody is.** It is in the save, and every machine of the session has the state, so another player could bring it when its player is not there and get that character with everything it holds. That is a choice to make: the number can be tied to the key of the machine later.
 
 ## Going on without the host
 

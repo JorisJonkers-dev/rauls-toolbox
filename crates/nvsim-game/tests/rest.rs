@@ -1,0 +1,269 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! The world rests while somebody talks to the players, and while a player who is alone has the pause menu open.
+//!
+//! It takes the clock, the scripts, the quests and the conversations at once, so no lower level can show it.
+
+mod place;
+
+use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
+use nvsim_core::PeerId;
+use nvsim_dialogue::DialogueCommand;
+use nvsim_dialogue::commands::{over, start, stop};
+use nvsim_dialogue::stores::talks::TALKS;
+use nvsim_dialogue::{Now, rests};
+use nvsim_items::commands::add;
+use nvsim_items::{ItemCommand, Thing};
+use nvsim_quests::commands::{mark_objective, mark_quest, player, set_stage};
+use nvsim_quests::{Mark, ObjectiveMark, QuestCommand, Seat};
+use nvsim_script::vm::rules::GAME_MODE;
+use nvsim_testkit::script::{Script, a_global, global, num, op, scripted, set_global};
+use nvsim_testkit::{Plugins, placed};
+use nvsim_time::TimeCommand;
+use nvsim_time::commands::{pause, set_hour};
+
+use nvsim_testkit::records::{
+    Topic, Whom, asks, choices, holder, line, objective, quest, stage, topics,
+};
+use place::{Played, of};
+
+const QUEST: u32 = 0x40;
+const COIN: u32 = 0x41;
+const SMITH: u32 = 0x60;
+/// Four characters of players.
+const CHARACTERS: [u32; 4] = [0x61, 0x62, 0x63, 0x64];
+/// Turns once in every tick, with a script.
+const MILL: u32 = 0x65;
+const TURNS: u32 = 0x30;
+const GREETING: u32 = 0x100;
+const WORK: u32 = 0x200;
+
+/// The numbers of the functions that conditions ask here, from the same list as those of the game.
+const HOUR: u32 = 18;
+const ITEM_COUNT: u32 = 47;
+const RUNS: u32 = 56;
+const STAGE: u32 = 58;
+const STAGE_DONE: u32 = 59;
+const OBJECTIVE_COMPLETED: u32 = 420;
+const OBJECTIVE_DISPLAYED: u32 = 421;
+const QUEST_COMPLETED: u32 = 546;
+
+/// The greeting has one line for each thing that can be so, the last thing first.
+fn plugins() -> Plugins {
+    let speaker = |function, parameters, least| asks(Whom::Speaker, function, parameters, least);
+    let conditions = [
+        vec![speaker(HOUR, [0; 2], 20.0)],
+        vec![speaker(QUEST_COMPLETED, [QUEST, 0], 1.0)],
+        vec![speaker(OBJECTIVE_COMPLETED, [QUEST, 1], 1.0)],
+        vec![speaker(OBJECTIVE_DISPLAYED, [QUEST, 1], 1.0)],
+        vec![
+            speaker(STAGE, [QUEST, 0], 10.0),
+            speaker(STAGE_DONE, [QUEST, 10], 1.0),
+        ],
+        vec![asks(Whom::Player, ITEM_COUNT, [COIN, 0], 3.0)],
+        vec![speaker(RUNS, [QUEST, 0], 1.0)],
+        vec![],
+    ];
+    // A line is said only while its quest runs, so these belong to another one.
+    let greets = (GREETING + 1..).zip(conditions);
+    let greets = greets.map(|(local, all)| choices(line(local, QUEST + 8, 0, &all), &[WORK]));
+    let topics = topics([
+        Topic::new(GREETING, "GREETING", greets),
+        Topic::new(WORK, "madeUpWork", [line(WORK + 1, QUEST + 8, 0, &[])]),
+    ]);
+    let one_more = [global(TURNS), num("1"), op("+")];
+    let turns = Script::new().block(GAME_MODE, [set_global(TURNS, one_more)]);
+    let made_up = objective(stage(quest(QUEST, false), 10), 1);
+    let mut records = vec![
+        made_up,
+        quest(QUEST + 8, true),
+        RecordSpec::new(b"MISC", COIN),
+        a_global(TURNS, b'f', 0.0),
+        turns.record(0x20),
+        scripted(7, 0x20),
+        placed(MILL, 7, [0.0; 3]),
+        holder(*b"CONT", 8, COIN, 1),
+        placed(SMITH, 8, [1.0; 3]),
+    ];
+    records.extend(CHARACTERS.map(|local| placed(local, 8, [2.0; 3])));
+    let records = records.into_iter();
+    let others = records.fold(GroupSpec::top(b"CELL"), GroupSpec::record);
+    let file = PluginFile::new().group(others).group(topics);
+    Plugins::from_files(&[("Base.esm", file)])
+}
+
+/// The game after a tick in which these players came, the first of them in this seat.
+fn game(first: Seat, players: u16) -> Played {
+    let mut game = Played::start(&plugins(), nvsim_script::built_in());
+    let seats = [first]
+        .into_iter()
+        .chain((1..).map(|peer| Seat::Peer(PeerId(peer))));
+    for (character, seat) in CHARACTERS.into_iter().zip(seats).take(players.into()) {
+        plays(&mut game, character, Some(seat));
+    }
+    game
+}
+
+fn plays(game: &mut Played, character: u32, seat: Option<Seat>) {
+    let character = of(character);
+    game.lab(QuestCommand::from(player::Command { character, seat }));
+}
+
+fn begins() -> DialogueCommand {
+    let (speaker, player, topic) = (of(SMITH), Some(of(CHARACTERS[0])), None);
+    let command = start::Command {
+        speaker,
+        player,
+        topic,
+    };
+    command.into()
+}
+
+fn ends() -> DialogueCommand {
+    let (speaker, player) = (of(SMITH), Some(of(CHARACTERS[0])));
+    stop::Command { speaker, player }.into()
+}
+
+/// The line that is being said.
+fn said(game: &Played) -> Option<u32> {
+    let stores = game.stores();
+    let talk = stores.get(TALKS).get(of(SMITH))?;
+    let Now::Saying { line, .. } = talk.now else {
+        return None;
+    };
+    Some(line.local().get())
+}
+
+/// Makes 100 ticks in which nothing at all changes, and then one in which the world goes on.
+fn rests_and_goes_on(game: &mut Played, goes_on: impl FnOnce(&mut Played)) {
+    let still = game.digests();
+    for _ in 0..100 {
+        assert_eq!(game.tick(), Vec::<String>::new());
+        assert_eq!(game.digests(), still, "at {:?}", game.now());
+    }
+    goes_on(game);
+    game.ticks(1);
+    let now = game.digests();
+    let changed = still
+        .iter()
+        .filter(|(store, digest)| now[*store] != **digest);
+    let changed: Vec<_> = changed.map(|(store, _)| *store).collect();
+    for store in ["script.globals", "time.clock"] {
+        assert!(changed.contains(&store), "{store} is not in {changed:?}");
+    }
+}
+
+#[test]
+fn nothing_happens_while_somebody_talks_whether_one_plays_or_four() {
+    for (first, players) in [(Seat::Here, 1), (Seat::Peer(PeerId(0)), 4)] {
+        let mut game = game(first, players);
+        let before = game.digests();
+        game.lab(begins());
+        let after = game.digests();
+        // It counts in the tick in which the conversation begins.
+        for store in ["script.globals", "time.clock"] {
+            assert_eq!(after[store], before[store], "{store}");
+        }
+        rests_and_goes_on(&mut game, |game| {
+            // What is said and what is answered goes on meanwhile.
+            let (speaker, player, turn) = (of(SMITH), Some(of(CHARACTERS[0])), 1);
+            let turn = game
+                .game
+                .sim()
+                .world()
+                .stores()
+                .get(TALKS)
+                .get(speaker)
+                .map_or(turn, |talk| talk.turn);
+            let heard = over::Command {
+                speaker,
+                player,
+                turn,
+            };
+            game.lab(DialogueCommand::from(heard));
+            assert_eq!(said(game), None, "he waits for an answer");
+            game.lab(ends());
+            assert!(!rests(game.stores().get(TALKS)));
+        });
+    }
+}
+
+#[test]
+fn a_pause_stops_the_world_of_a_player_who_is_alone_and_of_nobody_else() {
+    let pause = |on| TimeCommand::from(pause::Command { on });
+    let mut game = game(Seat::Here, 1);
+    game.lab(pause(true));
+    rests_and_goes_on(&mut game, |game| {
+        // The menu is still open when somebody joins, and it stops nobody.
+        plays(game, CHARACTERS[1], Some(Seat::Peer(PeerId(1))));
+    });
+    plays(&mut game, CHARACTERS[1], None);
+    rests_and_goes_on(&mut game, |game| {
+        // A machine that takes the place of this one rests too. Whoever loads has no menu.
+        let save = game.game.save().unwrap();
+        let mut joined = Played::start(&plugins(), nvsim_script::built_in());
+        joined.game.join(save.clone()).unwrap();
+        joined.ticks(1);
+        assert_eq!(joined.digests(), game.digests());
+        game.game.load(save).unwrap();
+    });
+    game.lab(pause(true));
+    rests_and_goes_on(&mut game, |game| {
+        game.send(nvsim_core::CommandSource::Lab, pause(false));
+    });
+}
+
+#[test]
+fn a_condition_gets_its_answer_from_the_quests_the_things_and_the_clock() {
+    let mut game = game(Seat::Here, 1);
+    let last = GREETING + 8;
+    let quest = of(QUEST);
+    let marked = |mark| {
+        QuestCommand::from(mark_quest::Command {
+            quest,
+            mark,
+            on: true,
+        })
+    };
+    let objective = |mark| {
+        QuestCommand::from(mark_objective::Command {
+            quest,
+            objective: 1,
+            mark,
+            on: true,
+        })
+    };
+    let gives = add::Command {
+        holder: of(CHARACTERS[0]),
+        thing: Thing::plain(of(COIN)),
+        count: 2,
+    };
+    let steps: [Option<nvsim_game::Command>; 8] = [
+        None,
+        Some(marked(Mark::Running).into()),
+        // The character had one of its own.
+        Some(ItemCommand::from(gives).into()),
+        Some(
+            QuestCommand::from(set_stage::Command {
+                quest,
+                stage: 10,
+                acting: None,
+            })
+            .into(),
+        ),
+        Some(objective(ObjectiveMark::Shown).into()),
+        Some(objective(ObjectiveMark::Completed).into()),
+        Some(marked(Mark::Completed).into()),
+        Some(TimeCommand::from(set_hour::Command { hour: 20.0 }).into()),
+    ];
+    for (expected, step) in (GREETING + 1..=last).rev().zip(steps) {
+        if let Some(command) = step {
+            game.lab(command);
+        }
+        game.lab(begins());
+        assert_eq!(said(&game), Some(expected));
+        game.lab(ends());
+        // His line is over when he is stopped, and that needs a tick.
+        game.ticks(1);
+    }
+}

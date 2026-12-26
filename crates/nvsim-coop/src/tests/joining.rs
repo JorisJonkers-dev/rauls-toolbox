@@ -13,8 +13,8 @@ use nvsim_net::{
 use nvsim_testkit::Weather;
 
 use crate::testing::{
-    Figures, Pair, REFERENCES, Table, Wrong, at, busy_game, game, id, made, moved, placed_at,
-    reference, state, tell, tick,
+    CHARACTER, Figures, Pair, REFERENCES, Table, Wrong, at, busy_game, game, id, made, moved,
+    placed_at, reference, state, tell, tick,
 };
 use crate::{Host, HostSetup, JoinSetup, NotSent, Numbers, Session, SessionEvent};
 
@@ -249,13 +249,13 @@ fn a_machine_that_makes_other_ticks_gets_new_copies_and_then_no_more() {
 /// The versions differ, so neither machine can read the other. Each of them says it to its player all the same.
 #[test]
 fn who_has_another_version_is_told_so() {
-    let mut pair = Pair::new(HostSetup::default(), JoinSetup::default());
-    let mut old = 1_u32.to_le_bytes().to_vec();
+    let mut pair = Pair::new(HostSetup::default(), JoinSetup::new(CHARACTER));
+    let mut old = 2_u32.to_le_bytes().to_vec();
     old.extend([9, 9, 9]);
     pair.there.send(Loopback::LINK, Channel::Ordered, old);
     assert_eq!(pair.host.poll(pair.now, &mut pair.here), []);
     let heard = pair.there.poll();
-    let refuse = Message::Refuse(vec![Refusal::Version(2)])
+    let refuse = Message::Refuse(vec![Refusal::Version(3)])
         .to_bytes()
         .unwrap();
     assert!(
@@ -263,7 +263,7 @@ fn who_has_another_version_is_told_so() {
     );
 
     let (mut here, mut there) = loopback();
-    let mut newcomer = Session::join(game(vec![]), Loopback::LINK, JoinSetup::default());
+    let mut newcomer = Session::join(game(vec![]), Loopback::LINK, JoinSetup::new(CHARACTER));
     let mut new = 7_u32.to_le_bytes().to_vec();
     new.push(4);
     here.send(Loopback::LINK, Channel::Ordered, new);
@@ -291,7 +291,7 @@ fn a_newcomer_with_other_mods_is_told_which() {
     let joins = JoinSetup {
         gameplay_mods: vec![pin("doors", 2)],
         display_mods: vec!["clock".parse().unwrap()],
-        ..JoinSetup::default()
+        ..JoinSetup::new(CHARACTER)
     };
     let mut pair = Pair::new(host, joins);
     pair.frame();
@@ -318,7 +318,7 @@ fn hello() -> Message {
 
 /// A host and a stranger, whose messages the test makes up. The host has answered these.
 fn a_stranger(messages: &[Message]) -> Pair {
-    let mut pair = Pair::new(HostSetup::default(), JoinSetup::default());
+    let mut pair = Pair::new(HostSetup::default(), JoinSetup::new(CHARACTER));
     for message in messages {
         let said = pair.tell_host(message);
         assert_eq!(said, [], "nobody plays yet");
@@ -348,19 +348,23 @@ fn nonsense_at_the_door_costs_only_its_sender() {
     let (after, wanted) = (Tick(100), Wanted::Whole);
     let repair = Message::Repair(RepairRequest { after, wanted });
     let cases = [
-        vec![Message::Accept],
+        vec![Message::Accept(CHARACTER.0)],
         vec![commands.clone()],
         vec![arrived(15)],
         vec![hello(), hello()],
         vec![hello(), commands.clone()],
         // From here on it gets the state.
-        vec![hello(), Message::Accept, hello()],
-        vec![hello(), Message::Accept, Message::Accept],
-        vec![hello(), Message::Accept, commands],
-        vec![hello(), Message::Accept, repair],
-        vec![hello(), Message::Accept, arrived(0)],
-        vec![hello(), Message::Accept, arrived(16)],
-        vec![hello(), Message::Accept, arrived(3000)],
+        vec![hello(), Message::Accept(CHARACTER.0), hello()],
+        vec![
+            hello(),
+            Message::Accept(CHARACTER.0),
+            Message::Accept(CHARACTER.0),
+        ],
+        vec![hello(), Message::Accept(CHARACTER.0), commands],
+        vec![hello(), Message::Accept(CHARACTER.0), repair],
+        vec![hello(), Message::Accept(CHARACTER.0), arrived(0)],
+        vec![hello(), Message::Accept(CHARACTER.0), arrived(16)],
+        vec![hello(), Message::Accept(CHARACTER.0), arrived(3000)],
     ];
     for messages in cases {
         let mut pair = a_stranger(&messages);
@@ -374,7 +378,11 @@ fn nonsense_at_the_door_costs_only_its_sender() {
     }
     // Everything in one call of the host.
     let mut pair = a_stranger(&[]);
-    for message in [Message::Accept, hello(), Message::Accept] {
+    for message in [
+        Message::Accept(CHARACTER.0),
+        hello(),
+        Message::Accept(CHARACTER.0),
+    ] {
         tell(&mut pair.there, &message);
     }
     assert_eq!(pair.frame().0, []);
@@ -383,7 +391,7 @@ fn nonsense_at_the_door_costs_only_its_sender() {
 
 #[test]
 fn who_says_a_wrong_digest_again_and_again_is_out() {
-    let mut pair = a_stranger(&[hello(), Message::Accept]);
+    let mut pair = a_stranger(&[hello(), Message::Accept(CHARACTER.0)]);
     let mut copies = 0;
     let end = loop {
         pair.now += Duration::from_millis(20);
@@ -499,7 +507,7 @@ fn a_host_that_says_nothing_or_nonsense_to_a_newcomer_ends_the_joining() {
         ],
     ];
     for messages in cases {
-        let mut pair = Pair::new(HostSetup::default(), JoinSetup::default());
+        let mut pair = Pair::new(HostSetup::default(), JoinSetup::new(CHARACTER));
         let mut said = Vec::new();
         for message in &messages {
             pair.now += Duration::from_millis(100);
@@ -512,7 +520,7 @@ fn a_host_that_says_nothing_or_nonsense_to_a_newcomer_ends_the_joining() {
 
     // Nobody is at the other end.
     let (_here, mut there) = loopback();
-    let mut newcomer = Session::join(game(vec![]), Loopback::LINK, JoinSetup::default());
+    let mut newcomer = Session::join(game(vec![]), Loopback::LINK, JoinSetup::new(CHARACTER));
     let mut poll = |seconds| newcomer.poll(Duration::from_secs(seconds), &mut there);
     let silent = (0..=11).flat_map(&mut poll).collect::<Vec<_>>();
     assert_eq!(silent, [SessionEvent::Over(WhyOver::Silent)]);
@@ -523,7 +531,7 @@ fn a_host_that_says_nothing_or_nonsense_to_a_newcomer_ends_the_joining() {
 #[test]
 fn a_copy_that_overtakes_the_admission_is_kept() {
     let mut host = Host::new(game(vec![]), HostSetup::default());
-    let mut newcomer = Session::join(game(vec![]), Loopback::LINK, JoinSetup::default());
+    let mut newcomer = Session::join(game(vec![]), Loopback::LINK, JoinSetup::new(CHARACTER));
     let ((mut here, mut near), (mut far, mut there)) = (loopback(), loopback());
     let (mut said, mut held, mut states) = (Vec::new(), Vec::new(), BTreeMap::new());
     for frame in 0..400_u32 {

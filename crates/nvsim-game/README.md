@@ -17,6 +17,8 @@ A save is a copy of the state at the end of a tick, so the game can go on while 
 
 A load reads every section into a new state and puts it in place last. When one section cannot be read, the error names it and the game is as it was. The plugins can have another order than in the save. What has no place now is kept as it is and goes into every later save: the state of a form whose plugin is missing, and a section that no domain of this program owns.
 
+A save from before a part was joined loads: a section that it does not have starts as in a new game, and one with an older layout is brought up. `tests/old_save.rs` has one of an older program, which is never written again.
+
 The `LoadReport` names what did not fit, for the load screen, and `lines` gives it as text for a log. A form of a missing plugin counts when something that sleeps names it: a reference of that plugin that was moved, or the object of one that was made in play. So a plugin with the number 0 is missing and the save needs nothing of it.
 
 A save with a damaged section is refused by the name of the section. `load_without` then goes on without it, when its part can start empty; `can_load_without` tells that beforehand. The part starts from what the plugins say, and the damaged bytes are in every later save. A part that cannot start empty refuses the save, whatever the caller allows, and so does the section `core`. A section that no domain here owns can be left out, and the program that has its domain asks again.
@@ -29,23 +31,99 @@ An id of a form that was made in play is free again after a load when nothing in
 
 ## The same on every machine
 
-`tests/replay.rs` plays games that a seed decides and compares the hash after every tick with [tests/golden/replay.txt](tests/golden/replay.txt). The merge queue does that on Linux, macOS and Windows. A tick that depends on anything but its commands, such as the order of a hash map or a function of the system's library, fails there. `tests/scripts.rs` does the same for a game with scripts and [tests/golden/scripts.txt](tests/golden/scripts.txt). After a change that is meant to change the hashes, write the files again:
+`tests/replay.rs` plays games that a seed decides, `tests/scripts.rs` one with scripts, and each scenario has a file in `tests/golden/` with one line for each store. A line has the digest of what the store was after every tick up to 10, 20, and so on, so a difference names its store and has a tick near it. The line `core.forms` is what is in no store: the forms that were made in play and those that play changed.
+
+The merge queue compares the files on Linux, macOS and Windows. A tick that depends on anything but its commands, such as the order of a hash map or a function of the system's library, fails there.
+
+A domain that joins the game adds lines and changes none. When a line changes that was there before, the change says why: every machine of a session needs the new program then. After such a change, write the files again:
 
 ```sh
 UPDATE_GOLDEN=1 mise exec -- cargo nextest run -p nvsim-game the_committed_hashes
 ```
 
-## The scripts of a tick
+## One tick
 
-When a plugin has a script, the system `GameMode` of [`nvsim-script`](../nvsim-script/README.md) runs before every other system. A script can write to every store, so the order has to be stated, and `Simulation` states it for all: no system names the scripts itself. A game without a script has no such system.
+Commands apply first, in the order of their players and numbers. Then the systems run, by the `Phase` in which their domain hands them over in `src/parts.rs`. A script can write to every store, so the order has to be stated, and it is stated there and nowhere else: no system names another one.
 
-`src/domains/script.rs` joins the scripts and the world. It says which object a reference stands for, and it lets a script move a reference with the function of the command.
+| Phase | Runs in it | While the world rests |
+| --- | --- | --- |
+| `Players` | Who plays, as the commands have left it | goes on, because somebody who joins or leaves can end a rest |
+| `Time` | The clock | stands still |
+| `Near` | Which cells are near a player, and which of them are reset | stands still |
+| `Scripts` | The blocks `GameMode` of the references. A game without a script has no such system | stands still |
+| `Moves` | Bodies move | stands still |
+| `Quests` | What the stages of quests start, and the conversations | goes on |
+| `Refill` | Containers that are filled again | goes on. It does only what `Near` has begun in the same tick, so it does nothing in a tick that rests from its start |
+| `End` | What shows the state after all others, such as the rows of the people and the globals of the time | goes on |
+
+The systems in `Setup`, which only a test has, run last and do not rest. `tests/tick.rs` has the names of all systems in their order, once.
+
+How long a whole tick takes, from two runs of `cargo bench -p nvsim-game --bench tick` on a desktop with an 8-core x86-64 processor that did other work as well. The land is five cells with 400 things in each, and a script on every twentieth. The aim is 6 ms for 99 of 100 ticks.
+
+| Who is there | In the middle | 99 of 100 below |
+| --- | --- | --- |
+| Nobody | 0.05 ms | 0.07 ms |
+| One player who runs | 0.06 ms | 0.08 ms |
+| Four players who run | 0.10 ms | 0.14 ms |
+| 50 players who run | 0.6 ms | 0.9 and 1.8 ms |
+| 50 players who stand | 0.6 ms | 1.5 and 2.3 ms |
+
+A player who stands costs as much here as one who runs, and the design wants a body at rest to cost nothing. In `nvsim-physics` alone standing takes a third of the time of walking; where the rest goes was not looked into. Things hold nobody yet, so a mover that meets shapes will take longer. The crates of the domains measure their own systems; nothing measures yet how a joined tick is split between them.
+
+## The world at rest
+
+While somebody talks to the players, nothing of the world happens: the clock stands, no script of the world runs, nobody moves and nothing is filled again. The ticks go on, so commands are taken, a choice is answered, and what a line changes in the quests is done. That is so for everybody in a session (P21 in [the decisions](../../docs/design/README.md)). The same holds while a player who is alone has the pause menu open. With others the menu stops nothing.
+
+`src/rest.rs` has the one question about it, and `Phase::rests` says who obeys. The question is asked for a whole phase, so a system that joins later cannot forget it. It counts from the moment in a tick in which the conversation begins. The answer follows from the state: from the store of the conversations, and from the store `time.pause` with the number of players. So a save has it, and so has a machine that joins. A load by the player closes the menu, because he does not see it any more.
+
+Everybody stands still from the tick in which it begins: the wish to walk or to jump is taken back, also one that comes during the rest. So nobody walks on afterwards with a wish from before. Players can look about. A script can begin a conversation in the middle of a tick, and then what ran before it in that tick has happened. Whoever is in the air stays there and falls on after it.
+
+A conversation goes on for as long as the leader does not answer, and a player who leads and leaves ends it.
+
+## Who plays, and what is near them
+
+Whoever runs the session sends `Join` and `Leave` of [`nvsim-actors`](../nvsim-actors/README.md), and nothing else. All other domains take from the characters who plays:
+
+- `src/domains/actors.rs` tells the quests, so a reward goes to everybody who is here, and lets somebody look into what a new player has.
+- `src/domains/world.rs` tells which cells are near a player, and `src/domains/time.rs` that somebody is in them. So a cell can expire only while nobody is near it, and it is reset in the tick in which somebody comes near it again.
+- `src/domains/physics.rs` moves the bodies that are near a player over the land. Whoever is far from every player stands still. Things hold nobody yet: `nvsim-physics` can hold a body by the shapes inside their models, and nobody hands them over here yet.
+
+A body is moved by a sixtieth of a second in every tick, also when the rate of the save is another one: `nvsim-physics` does not ask for the rate yet.
+
+## What a player can use
+
+`Use` of [`nvsim-actors`](../nvsim-actors/README.md) names a thing in the world, and the simulation checks that it is in reach of the player's body. `Parts::used_as` then says what happens, by the kind of the object. Every domain adds the kinds that it knows in its own file:
+
+| Kind | What happens | Where |
+| --- | --- | --- |
+| A person, `NPC_` | The player talks to them and leads the conversation. One who is dead or who talks already is refused, and so is the body of a player | `src/domains/dialogue.rs` |
+| A thing that can be carried | The player takes it. The first who does has it, and the next is refused | `src/domains/items.rs` |
+
+Anything else is refused with "there is nothing to do with it". While the world rests nobody uses anything.
+
+The simulation does not read placed people (`ACHR`) yet. Until then a reference (`REFR`) with a person as its object stands for one, and that is how the tests place them.
+
+Nobody acts for another. `Use` and `Steer` name no body: `in_reach` in `nvsim-actors/src/reach.rs` and `src/stores/wishes.rs` there take the one of the sender, whom the host knows from the link. The commands of a conversation can name a player, for the console and code mods. `commands::by` in `nvsim-dialogue/src/lib.rs` does not look at that name when a player sends one, and takes the sender.
+
+`plays` is what a player may do: steer the own body, use a thing, and choose, go on and end in a conversation. Who comes and goes, what moves the world, and the command that begins a conversation from anywhere are for the host alone.
+
+## What a condition asks
+
+`Parts::answer` adds the functions that a condition of a quest or a line can ask, each with its name and its number. Every domain adds those about itself in its own file: the hour, how many of a thing somebody holds, and how far a quest and its objectives are. A function that nobody has added gives no answer, and the quest or the conversation says so in an event. How many things somebody holds is known before anybody has looked, unless it takes luck: a question changes nothing and draws no random number, so there is no answer until the first look then. A person whom a player talks to is looked into before the greeting is chosen. One who begins to talk by a command or a script is not, yet.
+
+## The scripts
+
+`src/domains/script.rs` joins the scripts of [`nvsim-script`](../nvsim-script/README.md) and the other domains. It says which object a reference stands for and who plays, and it lets a script change the world, the things and the quests with the functions of the commands.
+
+`src/domains/quests.rs` runs the script of a stage and of a line when the quest or the conversation comes to it, with the same functions. Such a script means everyone who is here when it gives something to the player, and the one who acted when it takes something (P9).
+
+A script that sets a stage puts the script of that stage behind itself, in the same tick. That goes 100 deep; then the stage is refused, and the script stops there. So stages that set each other end, and they end at the same place on every machine. Each of these scripts has the 50,000 steps of any script, and none of them counts towards the 100,000 that the scripts of the world share in a tick. A chain of long ones therefore makes one long tick.
 
 ## The time in the globals
 
 `src/domains/time.rs` joins the clock of [`nvsim-time`](../nvsim-time/README.md) and the globals of the scripts, so a script that reads `GameHour` reads the clock. The system `time.globals` runs after the clock has moved. A number that a script or a command wrote into such a global in this tick goes to the clock first, and then every one of them shows the clock. So a script sees the time as it was at the end of the tick before, and what it writes itself at once. A game whose plugins have no such global has no such system.
 
-`src/domains/items.rs` joins what containers and people hold. No container is filled again yet, because `nvsim-world` cannot say in which cell a reference stands.
+`src/domains/items.rs` joins what containers and people hold. A container is filled again when its cell is reset.
 
 ## A new domain
 

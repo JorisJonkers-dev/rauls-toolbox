@@ -19,6 +19,10 @@ use crate::stores::Stores;
 /// to them after a load never overflows.
 const LAST: u64 = u64::MAX / 2;
 
+/// The most ticks in a second that a save can have, a limit of this engine. No machine makes more, and a second that is
+/// cut finer is no longer a second when each piece is a number of 32 bits.
+const MOST_PER_SECOND: u32 = 1000;
+
 /// A command that can wait in a save.
 ///
 /// Each command is one file in the crate of its domain and says there how it is written. The enum of a domain writes
@@ -118,6 +122,19 @@ impl<C> CoreSection<C> {
         Tick(self.inbox.next_tick().0 - 1)
     }
 
+    /// How many ticks a second has from the load on. Whoever loads tells it to a domain that counts in seconds.
+    #[must_use]
+    pub const fn per_second(&self) -> NonZeroU32 {
+        self.per_second
+    }
+
+    /// The same section with another number of ticks in a second. Whoever takes the place of another machine goes on at
+    /// the one at which that machine counts now, and not at the one that was chosen there for the next load.
+    #[must_use]
+    pub fn with_per_second(self, per_second: NonZeroU32) -> Self {
+        Self { per_second, ..self }
+    }
+
     /// Frees the numbers of the forms made in play that are not in `named`, which is what the sections of the save
     /// name, this one included ([`SaveFile::get_noting`](nvsim_save::SaveFile::get_noting)). Do not call it when the
     /// save has a section that nobody here can read, because that one could name any of them.
@@ -183,8 +200,10 @@ impl<C: SaveCommand> SaveSection for CoreSection<C> {
 
     fn read(input: &mut SectionReader<'_>, keys: &SessionKeys<'_>) -> Result<Self, SaveError> {
         let tick = Tick(counted(input, "tick")?);
-        let per_second = NonZeroU32::new(input.u32()?)
-            .ok_or_else(|| input.wrong("a second cannot have 0 ticks"))?;
+        let rate = input.u32()?;
+        let per_second = NonZeroU32::new(rate).filter(|rate| rate.get() <= MOST_PER_SECOND);
+        let per_second =
+            per_second.ok_or_else(|| input.wrong(format!("a second cannot have {rate} ticks")))?;
         let next_event = EventSeq(counted(input, "event")?);
         let mut highest: BTreeMap<CommandSource, u64> = BTreeMap::new();
         input.list(|input| {
@@ -475,6 +494,10 @@ mod tests {
             (
                 changed(&[60, 0, 0, 0], &[0; 4]),
                 "a second cannot have 0 ticks",
+            ),
+            (
+                changed(&[60, 0, 0, 0], &1001_u32.to_le_bytes()),
+                "a second cannot have 1001 ticks",
             ),
             (changed(b"b-2", b"B-2"), "a text is not the id of a mod"),
             // The editor becomes something else, then the console once more.

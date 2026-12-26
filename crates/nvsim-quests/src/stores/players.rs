@@ -23,6 +23,16 @@ pub enum Seat {
 }
 
 impl Seat {
+    /// The number of the player. Whoever is alone has the number that the host of a session has, so nothing about them
+    /// changes when a game becomes a session.
+    #[must_use]
+    pub const fn player(self) -> PeerId {
+        match self {
+            Self::Here => PeerId(0),
+            Self::Peer(peer) => peer,
+        }
+    }
+
     /// The seat of whoever sent a command, when it was a player.
     const fn of(source: &CommandSource) -> Option<Self> {
         match source {
@@ -61,7 +71,14 @@ pub fn set_player<E: From<QuestEvent>>(
     character: FormId,
     seat: Option<Seat>,
 ) -> Result<(), Refusal> {
-    if change.read(PLAYERS).get(character).copied() == seat {
+    let player = seat.map(Seat::player);
+    if change
+        .read(PLAYERS)
+        .get(character)
+        .copied()
+        .map(Seat::player)
+        == player
+    {
         return Ok(());
     }
     let mut leaves = Vec::new();
@@ -70,7 +87,8 @@ pub fn set_player<E: From<QuestEvent>>(
             return Err(impossible(format!("there is no character {character}")));
         }
         let players = change.read(PLAYERS).iter();
-        let had_it = players.filter(|(other, taken)| **taken == seat && *other != character);
+        let had_it =
+            players.filter(|(other, taken)| taken.player() == seat.player() && *other != character);
         leaves.extend(had_it.map(|(other, _)| other));
         change.write(PLAYERS).insert(character, seat);
     } else {
@@ -101,12 +119,48 @@ pub fn sender<E>(change: &Change<'_, E>) -> Option<FormId> {
     let Origin::Command { source, .. } = change.origin() else {
         return None;
     };
-    let seat = Seat::of(source)?;
+    let player = Seat::of(source)?.player();
     let mut players = change.read(PLAYERS).iter();
-    players.find(|(_, taken)| **taken == seat).map(|(id, _)| id)
+    let sent = players.find(|(_, taken)| taken.player() == player);
+    sent.map(|(character, _)| character)
 }
 
 /// The same player, when he is still here. One who has left counts as nobody (P17 in `docs/design/README.md`).
 pub(crate) fn if_here<E>(change: &Change<'_, E>, player: Option<FormId>) -> Option<FormId> {
     player.filter(|player| change.read(PLAYERS).get(*player).is_some())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::{ANN, BOB, Game, of};
+    use nvsim_core::{EventLog, EventSeq, Tick};
+
+    #[test]
+    fn the_player_who_is_alone_is_the_one_at_the_host_of_a_session() {
+        let mut stores = Game::of(&[]).first_stores();
+        let mut events = EventLog::<QuestEvent>::new(4, EventSeq(0));
+        let host = || CommandSource::Peer(PeerId(0));
+        let mut plays = |character, seat| {
+            let origin = |source| Origin::Command { source, seq: 1 };
+            let mut change = Change::new(&mut stores, &mut events, Tick(1), origin(host()));
+            set_player(&mut change, of(character), Some(seat)).unwrap();
+            assert_eq!(everyone(change.read(PLAYERS)), [of(character)]);
+            let said = change.events().end();
+            let guest = CommandSource::Peer(PeerId(1));
+            let senders = [CommandSource::Input, host(), guest, CommandSource::Lab];
+            let senders = senders.map(|source| {
+                let change = Change::new(&mut stores, &mut events, Tick(1), origin(source));
+                sender(&change)
+            });
+            (senders, said)
+        };
+        let is = |character| [Some(of(character)), Some(of(character)), None, None];
+        assert_eq!(plays(ANN, Seat::Here).0, is(ANN));
+        // They have the same seat, and nobody plays two characters.
+        let (senders, said) = plays(BOB, Seat::Peer(PeerId(0)));
+        assert_eq!(senders, is(BOB));
+        // Another name for the same seat is no news.
+        assert_eq!(plays(BOB, Seat::Here), (is(BOB), said));
+    }
 }

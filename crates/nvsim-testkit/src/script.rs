@@ -204,6 +204,25 @@ impl Script {
     #[must_use]
     pub fn block(mut self, event: u16, lines: impl IntoIterator<Item = Line>) -> Self {
         self.statements.push(Ins::Begin(event, None));
+        self.push(lines);
+        self.statements.push(Ins::End);
+        self
+    }
+
+    /// The same as a result script, such as a stage of a quest or a line of dialogue has: these lines in no block, and
+    /// nothing else.
+    ///
+    /// # Panics
+    ///
+    /// Panics like [`Script::block`].
+    #[must_use]
+    pub fn result(mut self, lines: impl IntoIterator<Item = Line>) -> Self {
+        self.statements.clear();
+        self.push(lines);
+        self
+    }
+
+    fn push(&mut self, lines: impl IntoIterator<Item = Line>) {
         for line in lines {
             let statement = match line {
                 Line::Set(to, value) => Ins::Set(self.var(to), self.parts(&value)),
@@ -220,8 +239,6 @@ impl Script {
             };
             self.statements.push(statement);
         }
-        self.statements.push(Ins::End);
-        self
     }
 
     /// The compiled bytes.
@@ -249,6 +266,16 @@ impl Script {
     /// Panics when there are more bytes, variables or references than a record can count.
     #[must_use]
     pub fn record_with(&self, form_id: u32, bytes: Option<&[u8]>) -> RecordSpec {
+        self.add_with(RecordSpec::new(b"SCPT", form_id), bytes)
+    }
+
+    /// The same record with this script at its end, as one of a quest or of a line of dialogue has it.
+    #[must_use]
+    pub fn add_to(&self, record: RecordSpec) -> RecordSpec {
+        self.add_with(record, Some(&self.bytes()))
+    }
+
+    fn add_with(&self, record: RecordSpec, bytes: Option<&[u8]>) -> RecordSpec {
         let size = |len: usize| u32::try_from(len).expect("a small script");
         let header = script_header(
             size(self.entries.len()),
@@ -257,7 +284,7 @@ impl Script {
             0,
             1,
         );
-        let mut record = RecordSpec::new(b"SCPT", form_id).sub(b"SCHR", &header);
+        let mut record = record.sub(b"SCHR", &header);
         if let Some(bytes) = bytes {
             record = record.sub(b"SCDA", bytes);
         }

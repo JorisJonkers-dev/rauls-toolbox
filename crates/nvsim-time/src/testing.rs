@@ -14,6 +14,7 @@ use nvsim_save::{SaveFile, SaveHeader, SessionKeys};
 use nvsim_testkit::{Plugin, Plugins, schema};
 
 use crate::stores::clock::clock_in;
+use crate::stores::rate::take_rate;
 use crate::{Clock, TimeCommand, TimeEvent, TimeGlobal, TimeSection};
 
 /// A game that starts from generated plugins.
@@ -41,7 +42,7 @@ impl Game {
         let table = Arc::new(table);
         let apply =
             |command: &TimeCommand, change: &mut Change<'_, TimeEvent>| command.apply(change);
-        let gate = Grants::new().with(CommandSource::Lab, crate::WRITE);
+        let gate = Grants::new().with_everything(CommandSource::Lab);
         let systems = Schedule::new(crate::systems()).unwrap();
         let world = SimWorld::new(stores(&table), systems, apply, gate, 4).unwrap();
         Self {
@@ -99,6 +100,11 @@ impl Game {
         Ok(())
     }
 
+    /// The stores with which this game started.
+    pub fn first_stores(&self) -> Stores {
+        stores(&self.table)
+    }
+
     pub fn clock(&self) -> Clock {
         clock_in(self.sim.world().stores())
     }
@@ -131,6 +137,7 @@ impl Game {
         let section = save.get::<TimeSection>(&keys).unwrap().unwrap();
         let mut stores = stores(&self.table);
         self.asleep = section.restore(&mut stores, &keys);
+        take_rate(&mut stores, core.per_second());
         self.sim.load(core, stores);
         self.sent = 1000;
     }

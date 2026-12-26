@@ -10,7 +10,7 @@ Role: `domain`. No file, no clock of the machine, no process. The rules are in [
 | `src/clock.rs` | `Clock`: the moment and the `Scale`, and how one tick moves it |
 | `src/advance.rs` | The system `time.advance`, which does that in every tick |
 | `src/stores/clock.rs` | The clock in play, with `pass`, `set_hour` and `set_scale` |
-| `src/stores/cells.rs` | The cells that somebody was in, with `enter_cell`, `leave_cell` and `expire_cell` |
+| `src/stores/cells.rs` | The cells that somebody was in, with `enter_cell`, `leave_cell`, `only_in` and `expire_cell` |
 | `src/forms/cell.rs` | What a cell and its encounter zone say about the reset |
 | `src/forms/global.rs` | Which globals of the plugins show the time, and the clock with which a game starts |
 | `src/globals.rs` | `TimeGlobal`: which global of the game shows what |
@@ -29,7 +29,7 @@ Role: `domain`. No file, no clock of the machine, no process. The rules are in [
 
 A cell expires 72 whole hours after the last player has left it (C7, C8), or when somebody marks it (C12). Nothing happens then. When a player enters it the next time it is reset, in that tick (C13): an event says so, and `Visit::reset_in` names the tick. Every other domain resets what is its own by that. A cell that nobody was in cannot expire (C10), and neither can one whose encounter zone never resets (C11).
 
-- **Whoever moves a player sends `enter` and `leave`.** Nobody does so yet, because `nvsim-world` does not know in which cell a player is. How many players are in a cell is part of the save, so nobody enters again after a load.
+- **Whoever knows where the players are calls `only_in` in every tick**, with every cell that has one near it. [`nvsim-game`](../nvsim-game/README.md) does. It compares that with the store, so nobody enters again after a load, and somebody whose cell was missing for a while has left it. The commands `enter` and `leave` say the same of one cell, for a test or a tool.
 - **A year costs nothing here.** Only a cell that somebody was in has an entry, and it is looked at when somebody enters it.
 - **The zone of a worldspace is not read**, so such a cell is reset although it should not be. Nothing says yet in which worldspace a cell is.
 - **The setting is a constant.** A plugin can change the 72 hours, and the settings of the game are not read yet.
@@ -51,4 +51,6 @@ Each stands in one place, so a measurement changes one line.
 | The hours of a cell run from the moment of leaving and not of entering: the pages say both (C8, C9) | `leave_cell` in `src/stores/cells.rs` | The request `cell-expiry-start` |
 | Setting the hour to exactly 24 gives the next midnight, and an hour below 0 is refused (C4 is silent) | `set_hour` in `src/stores/clock.rs` | The same |
 
-The clock counts with 60 ticks in a second, the rate with which every game starts. A system is not told the rate of a save, so a game with another one has a clock that is wrong by that much.
+The clock counts at the rate of the save. The loop keeps that rate and tells no system, so the store `time.rate` has it too: whoever loads a save for a player calls `stores::rate::take_rate`, and a system that counts in seconds reads `stores::rate::rate`. A game starts with 60 ticks in a second.
+
+`pause` keeps in the state whether the pause menu is open, because a choice in it can need a tick. This crate does nothing with it: whoever joins the domains knows whether the player is alone, and lets the world rest.

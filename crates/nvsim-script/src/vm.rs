@@ -21,5 +21,5 @@ mod why;
 pub use held::Held;
 pub use host::Host;
 pub use plan::Plan;
-pub use run::{Limits, Ran, Stop, run};
+pub use run::{Limits, Ran, Stop, run, run_result};
 pub use why::{NoProgram, Why};

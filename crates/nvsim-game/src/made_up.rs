@@ -16,7 +16,7 @@ use nvsim_save::{
 };
 use nvsim_testkit::{Plugins, id};
 
-use crate::parts::{Kept, Parts};
+use crate::parts::{Kept, Parts, Phase};
 use crate::testing::setup;
 use crate::{Event, Simulation};
 
@@ -155,7 +155,8 @@ fn add<const EMPTY: bool>(parts: &mut Parts) {
     parts
         .stores
         .push(|start| start.store(Counts::<EMPTY>::STORE, []));
-    parts.systems.push(Box::new(Count::<EMPTY>));
+    let count = Box::new(Count::<EMPTY>);
+    parts.systems.push((Phase::End, count));
     parts.sections.push(Kept::of::<Counts<EMPTY>>());
 }
 

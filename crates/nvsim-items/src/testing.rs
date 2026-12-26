@@ -9,9 +9,9 @@ use nvbase_digest::Sha256;
 use nvdata_resolve::{FormId, LocalId};
 use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
 use nvsim_core::{
-    Answer, Change, CommandEnvelope, CommandSource, CoreSection, DomainSection, EventSeq,
-    FormKinds, FormProblem, FormTable, Forms, Grants, Guarded, PeerId, Permission, Precision,
-    Refusal, SaveCommand, Schedule, SimLoop, SimSystem, SimWorld, Start, Stores, TickClock,
+    Access, Answer, Change, CommandEnvelope, CommandSource, CoreSection, DomainSection, EventSeq,
+    FormKinds, FormProblem, FormTable, Grants, Guarded, PeerId, Permission, Precision, Refusal,
+    SaveCommand, Schedule, SimLoop, SimSystem, SimWorld, Start, Stores, TickClock,
 };
 use nvsim_save::{
     SaveError, SaveFile, SaveHeader, SaveSection as _, Section, SectionReader, SectionWriter,
@@ -382,11 +382,11 @@ fn restore<S: DomainSection>(save: &mut SaveFile, stores: &mut Stores, keys: Ses
 }
 
 fn systems() -> Vec<Box<dyn SimSystem<Event>>> {
-    // The reference `BOX` is in the first cell, and every other in the second. No domain knows it yet.
+    // The reference `BOX` is in the first cell, and every other in the second.
     let cell_of =
-        |_: Forms<'_>, id: FormId| Some(of(if id == of(BOX) { CELL } else { OTHER_CELL }));
+        |_: &Change<'_, Event>, id: FormId| Some(of(if id == of(BOX) { CELL } else { OTHER_CELL }));
     let mut systems = nvsim_time::systems();
-    systems.extend(crate::systems(cell_of));
+    systems.extend(crate::systems(Access::new(), cell_of));
     systems
 }
 

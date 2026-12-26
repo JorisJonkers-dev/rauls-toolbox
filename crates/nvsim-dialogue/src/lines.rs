@@ -12,8 +12,7 @@ use nvsim_quests::forms::quest::Quest;
 use crate::forms::line::Line;
 use crate::forms::topic::{Role, Topic};
 
-/// To which topic a line belongs, when it is known. Only the group around the record in its plugin says it (claim C11 of
-/// `specs/esm/group-hierarchy.md`), and a form cannot ask for that yet, so the game hands it over.
+/// To which topic a line belongs, when it is known. In a game that is [`Line::topic`]; a test can have another answer.
 pub type TopicOf = fn(Forms<'_>, FormId) -> Option<FormId>;
 
 /// The lines of every topic. They follow from the plugins and never change in play.

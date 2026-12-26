@@ -11,6 +11,7 @@
 
 #![forbid(unsafe_code)]
 
+mod bodies;
 mod compare;
 mod confirmed;
 mod copy;
@@ -30,10 +31,12 @@ mod testing;
 #[cfg(test)]
 mod tests;
 
+pub use bodies::Bodies;
 pub use event::{Characters, HOST, NotSent, Outcome, SessionEvent};
 pub use host::{Host, HostSetup};
 pub use joining::{JoinSetup, Joining};
 pub use mend::{Repair, Repaired};
 pub use numbers::Numbers;
+pub use nvsim_actors::CharacterId;
 pub use peer::Peer;
 pub use session::Session;

@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use nvdata_testkit::plugin_file::RecordSpec;
 use nvsim_core::{
-    Answer, Change, CommandEnvelope, CommandSource, FormKinds, FormTable, Grants, Guarded,
+    Access, Answer, Change, CommandEnvelope, CommandSource, FormKinds, FormTable, Grants, Guarded,
     Permission, Schedule, SimLoop, SimWorld, Start, TickClock,
 };
 use nvsim_items::commands::{look, move_};
@@ -108,7 +108,9 @@ impl Game {
         let stores = start.finish().expect("no store is there twice");
 
         let mut systems = nvsim_time::systems();
-        systems.extend(nvsim_items::systems(|_, _| Some(id(0, CELL))));
+        systems.extend(nvsim_items::systems(Access::new(), |_, _| {
+            Some(id(0, CELL))
+        }));
         let schedule = Schedule::new(systems).expect("the systems have an order");
         let apply = |command: &Command, change: &mut Change<'_, Event>| match command {
             Command::Items(command) => command.apply(change),

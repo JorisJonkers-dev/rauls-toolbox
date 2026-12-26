@@ -236,6 +236,7 @@ provisional until a bench has run.
 | Order | Part | Owner | Aim |
 | --- | --- | --- | --- |
 | 1 | Commands apply: `Join`, `Steer`, `Use`, an answer in a conversation | each domain | |
+| | `game.players`: who plays, for the quests and the things, before anything of the world | `nvsim-game` | |
 | 2 | `time.advance` | #440 | |
 | 3 | `world.attend`: after the commands, so that a player who joined counts | `nvsim-world` | below 0.05 ms |
 | 4 | `ai.decide`: tasks and routes become wishes; a set number of routes per tick, the rest waits | `nvsim-ai` | 0.5 ms |

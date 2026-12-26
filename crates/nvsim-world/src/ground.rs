@@ -2,6 +2,8 @@
 
 //! [`Ground`]: the surface of a cell.
 
+use std::sync::Arc;
+
 use nvdata_land::heights::{CellHeights, SIDE};
 use nvdata_land::layers::{AlphaLayer, VertexGrid};
 use nvdata_resolve::FormId;
@@ -13,7 +15,7 @@ use nvdata_resolve::FormId;
 /// `specs/records/cell-world-land.md`; what that page says of Oblivion only is a `[hypothesis]` here (claim C27).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Ground {
-    heights: CellHeights,
+    heights: Arc<CellHeights>,
     normals: Option<VertexGrid>,
     colours: Option<VertexGrid>,
     quarters: [Quarter; 4],
@@ -58,11 +60,17 @@ impl Ground {
         quarters: [Quarter; 4],
     ) -> Self {
         Self {
-            heights,
+            heights: heights.into(),
             normals,
             colours,
             quarters,
         }
+    }
+
+    /// The heights of all points, for whoever needs them as a whole. They are shared and not copied.
+    #[must_use]
+    pub const fn heights(&self) -> &Arc<CellHeights> {
+        &self.heights
     }
 
     /// The height of a point, counted from the west and from the south.
@@ -136,5 +144,18 @@ impl Layer {
         let byte = |opacity: &f32| (opacity.clamp(0.0, 1.0) * 255.0).round() as u8;
         let opacity = layer.opacity_grid().iter().map(byte).collect();
         Self { texture, opacity }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn whoever_needs_all_heights_gets_those_that_the_ground_has() {
+        let ground = Ground::new(CellHeights::flat(7.0), None, None, Default::default());
+        let heights = Arc::clone(ground.heights());
+        assert_eq!(heights.get(32, 32), ground.height(32, 32));
+        assert_eq!(Arc::strong_count(ground.heights()), 2, "nothing was copied");
     }
 }

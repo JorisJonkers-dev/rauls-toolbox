@@ -7,6 +7,7 @@ use std::time::Duration;
 use nvbase_digest::Sha256;
 use nvdata_resolve::{FormId, LoadOrder, LocalId};
 use nvdata_testkit::rng::Rng;
+use nvsim_actors::CharacterId;
 use nvsim_core::{
     Access, Change, CommandSource, Grants, PeerId, Precision, SimSystem, SystemId, Tick,
 };
@@ -135,8 +136,11 @@ pub fn at(simulation: &Simulation, reference: FormId) -> Option<[f32; 3]> {
 /// away when they leave.
 pub struct Figures;
 
+/// The character of a machine when it does not matter which.
+pub const CHARACTER: CharacterId = CharacterId(7);
+
 impl Characters for Figures {
-    fn enter(&mut self, peer: PeerId) -> Option<Command> {
+    fn enter(&mut self, peer: PeerId, _: CharacterId) -> Option<Command> {
         Some(placed_at(id(0, 2), [f32::from(peer.0), 0.0, 0.0]))
     }
 
@@ -243,19 +247,36 @@ impl Table {
         (there, back, link)
     }
 
+    /// A character that nobody at the table has.
+    fn stranger(&self) -> CharacterId {
+        CharacterId(1000 + self.seats.len() as u64)
+    }
+
     /// A machine with this game that asks the host whether it may join. Returns the seat.
     pub fn knock(&mut self, game: Simulation) -> usize {
+        let character = self.stranger();
+        self.knock_as(game, character)
+    }
+
+    /// The same with the character of its player.
+    pub fn knock_as(&mut self, game: Simulation, character: CharacterId) -> usize {
         let (_, back, link) = self.connect();
         let setup = JoinSetup {
             numbers: self.host().numbers().clone(),
-            ..JoinSetup::default()
+            ..JoinSetup::new(character)
         };
         self.sit(Session::join(game, back, setup), link)
     }
 
     /// A player who joins with this game, and who plays when this returns. Returns the seat.
     pub fn add(&mut self, game: Simulation) -> usize {
-        let seat = self.knock(game);
+        let character = self.stranger();
+        self.add_as(game, character)
+    }
+
+    /// The same with the character of the player.
+    pub fn add_as(&mut self, game: Simulation, character: CharacterId) -> usize {
+        let seat = self.knock_as(game, character);
         let end = self.net.now() + Duration::from_secs(30);
         while !self.seats[seat].plays() {
             assert!(self.net.now() < end, "{:?}", self.seats[seat].said);

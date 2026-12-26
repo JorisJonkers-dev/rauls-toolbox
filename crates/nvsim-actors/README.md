@@ -24,6 +24,7 @@ Role: `domain`. No file, no clock of the machine, no process. The plan is in [co
 | `src/show.rs` | `Show`, the system that writes the rows, and `Motion`, what it asks the mover |
 | `src/look.rs` | `Look`: how a body is turned and where it looks, in whole steps |
 | `src/velocity.rs` | `Velocity`: how fast a body moves |
+| `src/reach.rs` | What a player can reach, for `Use` |
 | `src/player.rs` | Which player sends a command, and the number of the one who is alone |
 
 ## Players and their bodies
@@ -35,7 +36,7 @@ A **player** is a number that says who plays now: the one that the host has give
 - **Only the host may do that.** Both commands need the permission `actors.run`. In a session the players do not get it, and the host does: `Grants` can name `PeerId(0)` alone. Whoever has `world.write` can move every reference, so also every body. A player does not get that either.
 - **Two players on one machine** are two machines in a session, each with a number. One player plays one character at a time.
 - **A player who joins twice** is in the world once. With the same character nothing happens and nothing is said. With another one, the first leaves.
-- **Two players cannot play one character.** The one who comes later has it, such as after a link was lost and is back, and the other has no body until the next `Join`.
+- **Two players cannot play one character.** The one of the later `Join` has it, and the other has no body until the next one. The host of a session sends no such `Join`: it refuses a newcomer who brings the character of somebody who is there.
 - **A session after the last one.** When another player goes on as host, or alone, the characters of the last session still have the numbers of then. Whoever starts sends a `Leave` for every number that is in the store `PLAYERS`, and then a `Join` for each player who is there. Without the first part somebody who is not there would stand in the world, and a newcomer could get the number of somebody else.
 
 ## What a person wants
@@ -61,6 +62,12 @@ A player and the game move a person in the same way: both say what it wants, and
 - **While the world rests**, such as during a conversation, the mover does not run. Whoever brings the world to rest calls `halt` in the same tick, so that nobody walks on afterwards with a wish from before. A wish that comes during the rest is kept and moves nobody, and the newest one counts when the world goes on, as long as it holds. A player who joins during a rest gets a body like any other.
 
 `Wish::over_ground` gives the mover the walk along X and Y of the world, with the same bits on every system. `bodies` gives every body in the world with its place and its wish of this tick, in the order of the ids.
+
+## Using a thing
+
+`Use` names a reference and no body: the body of the sender uses it, so no player acts for another. It needs the permission `actors.write`, which every player has. The simulation checks from its own state that the thing is in the world, in the same space, and at most 200 units from the feet of the body (`REACH`, a choice of this engine), so a program of a player cannot say that it is nearer.
+
+What happens then depends on the kind of the thing, and this crate knows none. Whoever joins the domains asks the command what is in reach (`used`) and hands that on. A thing with which one does nothing is refused, and that is no fault. The row of a person does not show yet that they used something.
 
 ## Health, attributes and skills
 
@@ -160,7 +167,7 @@ The section `actors` holds every character, and for one that is played the place
 - What a person wears and carries, effects and perks, levels, and death.
 - What scripts call to read and change a value. The functions for it are `People` and `change_value`.
 - People who act by themselves. They will write wishes with `ask` like a player.
-- Who brings a character number to the host. `nvsim-coop` asks the program at the host for the `Join` of a new player and gives it the number of the player, but not yet which character their machine brings.
+- Proof of who somebody is. The machine of a player brings the number of a character, and `nvsim-coop` believes it when nobody plays that one.
 - How a person sits, sneaks or aims.
 
 ## The row of the values

@@ -42,6 +42,9 @@ pub enum LineMark {
 pub struct Line {
     /// The quest that it belongs to: claim C17.
     pub quest: FormId,
+    /// The topic that it answers. Its record is a child of it: claim C11 of
+    /// `specs/esm/group-hierarchy.md`.
+    pub topic: Option<FormId>,
     /// The line before it in its topic, when its plugin names one.
     pub previous: Option<FormId>,
     marks: u16,
@@ -111,6 +114,7 @@ impl Form for Line {
         let previous = previous.map(|value| form(PREVIOUS, &value)).transpose()?;
         Ok(Self {
             quest: quest.ok_or_else(|| wrong(QUEST, "names no quest"))?,
+            topic: record.topic(),
             previous: previous.flatten(),
             marks: flags("flags1") | flags("flags2") << 8,
             conditions: Condition::all(record)?,
@@ -146,7 +150,9 @@ pub fn register(kinds: &mut FormKinds) {
 mod tests {
     use super::*;
     use crate::testing::{Acts, GREETING, Game, line, of, scripts, topic};
-    use nvdata_testkit::plugin_file::RecordSpec;
+    use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
+    use nvsim_core::{FormTable, Forms};
+    use nvsim_testkit::{Plugins, schema};
 
     fn response(line: RecordSpec, number: u8, text: &str) -> RecordSpec {
         let mut data = [0; 20];
@@ -183,6 +189,25 @@ mod tests {
         );
         assert_eq!(form(2).responses[0].as_str().len(), Text::LONGEST);
         assert!(form(2).responses[0].is_cut());
+    }
+
+    #[test]
+    fn a_line_has_the_topic_whose_child_its_record_is() {
+        let children = GroupSpec::new(7, GREETING.to_le_bytes());
+        let topics = GroupSpec::top(b"DIAL").record(topic(GREETING, false, 0.0));
+        let topics = topics.group(children.record(line(GREETING + 1, 0)));
+        let nowhere = GroupSpec::top(b"INFO").record(line(GREETING + 2, 0));
+        let file = PluginFile::new().group(topics).group(nowhere);
+        let plugins = Plugins::from_files(&[("Base.esm", file)]);
+        let mut kinds = FormKinds::new();
+        crate::forms::register(&mut kinds);
+        let (order, records) = (plugins.order(), plugins.records());
+        let open = |plugin: &_| plugins.open(plugin);
+        let table = FormTable::build(&kinds, order, records, schema(), open);
+        let (table, _) = table.unwrap();
+        let topic = |local| Forms::new(&table).get::<Line>(of(local)).unwrap().topic;
+        let found = [1, 2].map(|place| topic(GREETING + place));
+        assert_eq!(found, [Some(of(GREETING)), None]);
     }
 
     #[test]

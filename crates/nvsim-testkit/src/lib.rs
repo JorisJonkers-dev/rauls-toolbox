@@ -6,16 +6,19 @@
 //! [`CellSpec`] is a cell with what is in it, for a plugin with a [`worldspace`] or with [`inner_cells`]. A
 //! [`Replay`] is a whole game from a seed: its plugins and every command that is sent to it. The [`systems()`] move
 //! everything about in every tick. A [`Script`](script::Script) is a compiled script that code makes. A [`ChaosNet`] is
-//! a bad link between the machines of one test, which a seed decides.
+//! a bad link between the machines of one test, which a seed decides. The [`village`] is a made-up place that players play
+//! from the start to the end, and [`records`] is what such a place is made of.
 
 #![forbid(unsafe_code)]
 
 mod cells;
 mod chaos;
 mod plugins;
+pub mod records;
 mod replay;
 pub mod script;
 mod systems;
+pub mod village;
 
 pub use cells::{CellSpec, cell, inner_cells, land_texture, worldspace};
 pub use chaos::{ChaosNet, ChaosTransport, Weather};

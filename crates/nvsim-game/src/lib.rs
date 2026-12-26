@@ -15,15 +15,26 @@
 mod made_up;
 mod parts;
 mod report;
+mod rest;
 mod save;
 mod simulation;
 #[cfg(test)]
 mod testing;
 
 pub use domains::{Command, Event};
+use nvsim_core::{CommandSource, Grants};
 use parts::Parts;
 pub use report::LoadReport;
 pub use simulation::{Setup, Simulation, StartError};
+
+/// Lets a player play: steer their own body, use what is in reach, and take part in conversations. Whoever starts the game
+/// gives that to everybody, and more only to the one who runs it.
+#[must_use]
+pub fn plays(grants: Grants, player: &CommandSource) -> Grants {
+    let own = [nvsim_actors::WRITE, nvsim_dialogue::WRITE];
+    let give = |grants: Grants, permission| grants.with(player.clone(), permission);
+    own.into_iter().fold(grants, give)
+}
 
 /// One module per file of `src/domains/`, and what the build joins from them.
 mod domains {

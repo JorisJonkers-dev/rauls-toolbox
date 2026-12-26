@@ -28,16 +28,17 @@ mod section;
 mod testing;
 mod thing;
 
-use nvsim_core::{Level, Permission, SimSystem};
+use nvsim_core::{Access, Level, Permission, SimSystem};
 
 pub use bridge::ScriptInventory;
 pub use commands::ItemCommand;
 pub use contents::Contents;
 pub use events::ItemEvent;
+pub use holder::count_of;
 pub use luck::Luck;
 pub use refill::{CellOf, Refill};
 pub use section::ItemsSection;
-pub use thing::{Condition, Details, Owner, Thing};
+pub use thing::{CARRIED, Condition, Details, Owner, Thing};
 
 /// The permission to change what somebody holds, `items.write`.
 pub const WRITE: Permission = Permission::new("items", Level::Write);
@@ -45,11 +46,14 @@ pub const WRITE: Permission = Permission::new("items", Level::Write);
 /// The permission to decide what everybody finds, `items.run`. Only whoever starts the game has it.
 pub const RUN: Permission = Permission::new("items", Level::Run);
 
-/// The systems that a game needs for this domain. `cell_of` knows in which cell a reference stands. Without the domain of
-/// time they cannot run.
+/// The systems that a game needs for this domain. `cell_of` knows in which cell a reference stands, and `known` states the
+/// stores that it reads for that. Without the domain of time they cannot run.
 #[must_use]
-pub fn systems<E: From<ItemEvent>>(cell_of: CellOf) -> Vec<Box<dyn SimSystem<E>>> {
-    vec![Box::new(Refill::new(cell_of))]
+pub fn systems<E: From<ItemEvent> + 'static>(
+    known: Access,
+    cell_of: CellOf<E>,
+) -> Vec<Box<dyn SimSystem<E>>> {
+    vec![Box::new(Refill::new(known, cell_of))]
 }
 
 /// What the records of the plugins become: one module per file of `src/forms/`.

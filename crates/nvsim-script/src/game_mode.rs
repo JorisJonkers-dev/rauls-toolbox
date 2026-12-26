@@ -7,16 +7,14 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 
 use nvdata_resolve::FormId;
-use nvsim_core::{Access, Change, Forms, Origin, SimSystem, SystemId};
+use nvsim_core::{Access, Change, Forms, SimSystem, SystemId};
 
-use crate::capabilities::{EventSound, EventUi, NullLog};
 use crate::forms::script::{Script, ScriptForm};
-use crate::stores::globals::{GLOBALS, set_global};
+use crate::in_play::{InPlay, Own};
 use crate::stores::next::{begin_at, next};
 use crate::stores::stops::note;
-use crate::stores::variables::{set_variable, variable};
-use crate::vm::{Held, Host, Limits, Stop, Why, rules, run};
-use crate::{Around, BodyCtx, CallError, FunctionTable, Players, Value, script_of};
+use crate::vm::{Limits, Stop, Why, rules, run};
+use crate::{Around, FunctionTable, Players, script_of};
 
 /// How many steps the scripts of one tick may take together before the rest of them waits for the next tick. The last
 /// one that began ends all the same, so a tick can take the steps of one script more. The README has what that costs.
@@ -34,7 +32,7 @@ pub const STEPS_OF_A_TICK: u32 = 100_000;
 /// - **How much.** When the scripts have taken [`STEPS_OF_A_TICK`], the rest waits, and the next tick begins with it. So
 ///   a tick ends, and every script gets its turn. The game has no such rule; it takes a longer frame.
 pub struct GameMode<A> {
-    functions: FunctionTable,
+    functions: Arc<FunctionTable>,
     /// The references of the plugins that have something to run, in the order of their ids. It follows from the plugins
     /// and never changes.
     placed: Vec<Scripted>,
@@ -76,11 +74,11 @@ impl<A: Around> GameMode<A> {
     /// The system for the scripts among these forms, which are those of the plugins. There is none when they have no
     /// script, because then nothing can ever run.
     #[must_use]
-    pub fn new(functions: FunctionTable, forms: Forms<'_>) -> Option<Self> {
+    pub fn new(functions: impl Into<Arc<FunctionTable>>, forms: Forms<'_>) -> Option<Self> {
         forms.ids_of::<ScriptForm>().next()?;
         let placed = A::references(forms).filter_map(|id| Scripted::of::<A>(forms, id));
         Some(Self {
-            functions,
+            functions: functions.into(),
             placed: placed.collect(),
             limits: Limits::DEFAULT,
             steps: STEPS_OF_A_TICK,
@@ -103,7 +101,12 @@ impl<A: Around> GameMode<A> {
                     origin,
                     functions: &self.functions,
                     players,
-                    it,
+                    on: Some(it.reference),
+                    form: &it.form,
+                    own: Own::Kept {
+                        reference: it.reference,
+                        script: it.script,
+                    },
                 };
                 let references = &it.form.references;
                 let ran = run(plan, references, rules::GAME_MODE, self.limits, &mut host);
@@ -155,102 +158,14 @@ impl<A: Around> SimSystem<A::Event> for GameMode<A> {
     }
 }
 
-/// The state of the simulation, for one script. What the script does carries its reference as the origin.
-struct InPlay<'c, 'w, A: Around> {
-    change: RefCell<Change<'w, A::Event>>,
-    origin: Origin,
-    functions: &'c FunctionTable,
-    players: &'c Players,
-    it: &'c Scripted,
-}
-
-impl<A: Around> InPlay<'_, '_, A> {
-    /// The reference and the script of which a variable is asked, and whether they are the ones that run.
-    fn whose(&self, of: Option<FormId>) -> Result<(FormId, FormId), Why> {
-        let Some(of) = of else {
-            return Ok((self.it.reference, self.it.script));
-        };
-        let script = script_of::<A>(self.change.borrow().forms(), of);
-        Ok((of, script.ok_or(Why::NoScript(of))?))
-    }
-}
-
-impl<A: Around> Host for InPlay<'_, '_, A> {
-    fn variable(&self, of: Option<FormId>, index: u32) -> Result<Held, Why> {
-        let (reference, script) = self.whose(of)?;
-        let change = self.change.borrow();
-        let declared = if of.is_none() {
-            self.it.form.variable(index)
-        } else {
-            let form = change.forms().get::<ScriptForm>(script);
-            form.and_then(|form| form.script().variable(index))
-        };
-        declared.ok_or(Why::NoVariable { of, index })?;
-        Ok(variable(&change, reference, script, index))
-    }
-
-    fn set_variable(&mut self, of: Option<FormId>, index: u32, value: Held) -> Result<(), Why> {
-        let (reference, script) = self.whose(of)?;
-        let done = set_variable(self.change.get_mut(), reference, script, index, value);
-        done.map_err(|why| match why {
-            Why::NoVariable { index, .. } => Why::NoVariable { of, index },
-            why => why,
-        })
-    }
-
-    fn global(&self, global: FormId) -> Result<f32, Why> {
-        let change = self.change.borrow();
-        let number = change.read(GLOBALS).get(global).copied();
-        number.ok_or(Why::NoGlobal(global))
-    }
-
-    fn set_global(&mut self, global: FormId, number: f64) -> Result<(), Why> {
-        set_global(self.change.get_mut(), global, number)
-    }
-
-    fn is_there(&self, form: FormId) -> bool {
-        self.change.borrow().forms().record_kind(form).is_some()
-    }
-
-    fn functions(&self) -> &FunctionTable {
-        self.functions
-    }
-
-    fn call(
-        &mut self,
-        on: Option<FormId>,
-        opcode: u32,
-        args: &[Value],
-    ) -> Result<Value, CallError> {
-        let (mut ui, mut sound) = (EventUi::new(&self.change), EventSound::new(&self.change));
-        let mut world = A::world(&self.change);
-        let mut inventory = A::inventory(&self.change);
-        let mut quests = A::quests(&self.change);
-        // Nobody reads the lines for the developer yet.
-        let mut log = NullLog;
-        let mut ctx = BodyCtx::new(&mut log, &self.origin)
-            .on(on.unwrap_or(self.it.reference))
-            .with_players(self.players)
-            .with_ui(&mut ui)
-            .with_sound(&mut sound)
-            .with_world(&mut world);
-        if let Some(inventory) = &mut inventory {
-            ctx = ctx.with_inventory(inventory);
-        }
-        if let Some(quests) = &mut quests {
-            ctx = ctx.with_quests(quests);
-        }
-        self.functions.call_opcode(&mut ctx, opcode, args)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ScriptEvent;
     use crate::capabilities::SoundPlayed;
     use crate::stores::variables::VARIABLES;
     use crate::testing::{Game, Places, change};
+    use crate::vm::Held;
+    use crate::{ScriptEvent, Value};
     use nvsim_core::Stores;
     use nvsim_testkit::script::{Arg, Line, On, Part, Script, Var, count, num, scripted, set};
     use nvsim_testkit::{id, placed};

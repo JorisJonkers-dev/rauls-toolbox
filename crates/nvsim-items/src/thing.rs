@@ -167,8 +167,8 @@ impl HashState for Thing {
 }
 
 /// The types of record that can be carried. `[documented]`: an entry of a container names one of these, a list, or one
-/// of [`FIXED`] (claim C2 of `specs/inventory/stacks.md`).
-const CARRIED: [[u8; 4]; 12] = [
+/// of the three that stand fast (claim C2 of `specs/inventory/stacks.md`).
+pub const CARRIED: [[u8; 4]; 12] = [
     *b"ALCH", *b"AMMO", *b"ARMO", *b"BOOK", *b"CCRD", *b"CHIP", *b"CMNY", *b"IMOD", *b"KEYM",
     *b"MISC", *b"NOTE", *b"WEAP",
 ];

@@ -5,6 +5,7 @@
 use std::fmt;
 use std::time::Duration;
 
+use nvsim_actors::CharacterId;
 use nvsim_core::ModId;
 use nvsim_game::Simulation;
 use nvsim_net::{
@@ -17,14 +18,30 @@ use crate::pace::Awake;
 use crate::{Numbers, Peer, SessionEvent};
 
 /// What a machine brings into a session of another one.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct JoinSetup {
+    /// The character that the player plays. The program of the player makes the number once and keeps it, so in the next
+    /// session of this game the player has the same character again.
+    pub character: CharacterId,
     /// The mods that change the game, in their order. The host needs the same.
     pub gameplay_mods: Vec<ModPin>,
     /// The mods that only show something.
     pub display_mods: Vec<ModId>,
     /// The numbers of this machine. Where the rules of the host say something else, they count.
     pub numbers: Numbers,
+}
+
+impl JoinSetup {
+    /// A machine without mods, whose player plays this character.
+    #[must_use]
+    pub fn new(character: CharacterId) -> Self {
+        Self {
+            character,
+            gameplay_mods: Vec::new(),
+            display_mods: Vec::new(),
+            numbers: Numbers::default(),
+        }
+    }
 }
 
 /// A machine that is not in the session yet: it says what it has, and its player reads the rules of the host.
@@ -116,7 +133,8 @@ impl Joining {
     pub(crate) fn accept(&mut self, link: &mut dyn Transport) -> Option<Peer> {
         let rules = self.offer.take()?;
         let simulation = self.simulation.take()?;
-        send(link, self.host, Channel::Ordered, &Message::Accept);
+        let accept = Message::Accept(self.setup.character.0);
+        send(link, self.host, Channel::Ordered, &accept);
         let numbers = self.setup.numbers.clone();
         Some(Peer::new(simulation, self.host, rules, numbers))
     }

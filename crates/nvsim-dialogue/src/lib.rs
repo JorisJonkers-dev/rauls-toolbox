@@ -39,8 +39,12 @@ pub use system::{ID, Talks};
 pub use talk::{Answer, Now, Speech, Talk};
 pub use votes::Votes;
 
-/// The permission to talk, `dialogue.write`.
+/// The permission to talk, `dialogue.write`: to choose, to go on and to end. Every player has it.
 pub const WRITE: Permission = Permission::new("dialogue", Level::Write);
+
+/// The permission to let anybody begin to talk, wherever they are: `dialogue.run`. Whoever starts the game has it. A player
+/// uses the person instead, and the simulation checks that they are near.
+pub const RUN: Permission = Permission::new("dialogue", Level::Run);
 
 /// What conversations ask of the game around them, beside what quests ask.
 pub trait Talking: Around<Event: From<DialogueEvent>> {
@@ -105,7 +109,10 @@ pub mod commands {
 
     impl Guarded for DialogueCommand {
         fn permission(&self) -> Permission {
-            crate::WRITE
+            match self {
+                Self::Start(_) => crate::RUN,
+                _ => crate::WRITE,
+            }
         }
     }
 

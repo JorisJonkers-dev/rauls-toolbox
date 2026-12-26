@@ -11,6 +11,8 @@ use nvdata_script::ir::{Block, Call, Expr, Marker, Program, Stmt, VarRef};
 /// the number of the statement that it comes from.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Plan {
+    /// The steps outside every block.
+    pub(super) outside: std::ops::Range<usize>,
     /// The event of every block and its steps, in the order of the script.
     pub(super) blocks: Vec<(u16, std::ops::Range<usize>)>,
     pub(super) steps: Vec<Step>,
@@ -47,13 +49,14 @@ pub(super) enum Does {
 }
 
 impl Plan {
-    /// The steps of a program. Statements outside every block belong to no event and are left out: only a result script
-    /// has them.
+    /// The steps of a program. Statements outside every block belong to no event: only a result script has them, and that
+    /// has nothing else.
     #[must_use]
     pub fn new(program: Program) -> Self {
         let mut plan = Self::default();
         let mut place = u32::from(program.script_name);
-        count(&program.top, &mut place);
+        plan.block(program.top, &mut place, 1);
+        plan.outside = 0..plan.steps.len();
         for Block { event, body, .. } in program.blocks {
             let from = plan.steps.len();
             place = place.saturating_add(1);

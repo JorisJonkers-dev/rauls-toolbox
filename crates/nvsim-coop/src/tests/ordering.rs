@@ -10,7 +10,8 @@ use nvsim_net::{Channel, Message, Transport as _, WhyOver};
 use nvsim_testkit::Weather;
 
 use crate::testing::{
-    Pair, REFERENCES, Table, at, busy_game, game, id, moved, placed_at, reference, tell, tick,
+    CHARACTER, Pair, REFERENCES, Table, at, busy_game, game, id, moved, placed_at, reference, tell,
+    tick,
 };
 use crate::{HOST, HostSetup, JoinSetup, Outcome, SessionEvent};
 
@@ -76,7 +77,7 @@ fn a_seed_gives_the_same_session_again() {
 
 #[test]
 fn a_command_applies_in_one_tick_for_all_and_its_player_gets_the_answer() {
-    let mut pair = Pair::playing(HostSetup::default(), JoinSetup::default());
+    let mut pair = Pair::playing(HostSetup::default(), JoinSetup::new(CHARACTER));
     assert_eq!(pair.host.send(&moved(reference(0), [1.0; 3])), Ok(1));
     assert_eq!(pair.other.send(&moved(reference(0), [2.0; 3])), Ok(1));
     assert_eq!(pair.other.send(&placed_at(id(0, 1), [3.0; 3])), Ok(2));
@@ -221,7 +222,7 @@ fn a_machine_does_not_keep_batches_without_end() {
             batches_kept: 100,
             ..crate::Numbers::default()
         },
-        ..JoinSetup::default()
+        ..JoinSetup::new(CHARACTER)
     };
     let mut pair = Pair::playing(HostSetup::default(), joins);
     // The host goes on and nobody calls the other machine.
@@ -239,7 +240,7 @@ fn a_machine_does_not_keep_batches_without_end() {
 
 #[test]
 fn what_a_player_who_is_gone_still_wanted_is_not_done() {
-    let mut pair = Pair::playing(HostSetup::default(), JoinSetup::default());
+    let mut pair = Pair::playing(HostSetup::default(), JoinSetup::new(CHARACTER));
     let command = moved(reference(0), [7.0; 3]);
     let command = crate::journal::written(&command, pair.host.simulation().keys()).unwrap();
     let commands = vec![nvsim_net::Numbered { seq: 1, command }];
@@ -276,7 +277,7 @@ fn a_host_believes_no_number() {
         seq: 1,
         command: vec![7; 9],
     };
-    let playing = Pair::playing(HostSetup::default(), JoinSetup::default());
+    let playing = Pair::playing(HostSetup::default(), JoinSetup::new(CHARACTER));
     let made = tick(playing.other.simulation()).0;
     let unreadable = Message::Commands(nvsim_net::Commands {
         made: Tick(made),
@@ -288,11 +289,11 @@ fn a_host_believes_no_number() {
         commands(4000, &[]),
         commands(1, &[]),
         unreadable,
-        Message::Accept,
+        Message::Accept(CHARACTER.0),
         Message::Admit(HOST),
     ];
     for message in cases {
-        let mut pair = Pair::playing(HostSetup::default(), JoinSetup::default());
+        let mut pair = Pair::playing(HostSetup::default(), JoinSetup::new(CHARACTER));
         let said = pair.tell_host(&message);
         let left = SessionEvent::Left(PeerId(1), WhyOver::Broken);
         assert_eq!(said, [left], "{message:?}");
