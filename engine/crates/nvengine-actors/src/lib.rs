@@ -18,6 +18,7 @@ mod figure;
 mod own;
 mod person;
 mod pose;
+mod predict;
 mod settings;
 #[cfg(test)]
 mod tests;
@@ -105,7 +106,10 @@ impl Plugin for OwnBodyPlugin {
                 Update,
                 (
                     own::steer.after(Stage::Input).before(Stage::Step),
-                    own::see.after(Stage::Mirror).before(Stage::Present),
+                    (own::hear_back, own::see)
+                        .chain()
+                        .after(Stage::Mirror)
+                        .before(Stage::Present),
                 ),
             );
     }

@@ -86,11 +86,6 @@ impl Eyes {
         }
     }
 
-    /// The row after the last tick.
-    pub const fn row(&self) -> &PersonRow {
-        &self.now
-    }
-
     /// A tick of so many seconds went by. It gives the row when that is another one. Without one the body is at rest.
     pub fn tick(&mut self, changed: Option<&PersonRow>, seconds: f32) {
         self.soft = self.soft.after(seconds);
