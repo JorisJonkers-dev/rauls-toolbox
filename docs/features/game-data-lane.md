@@ -55,8 +55,11 @@ its folder. The same text is in the window.
   that only other menus put in counts once with each of them and not as a menu. The menus of the games are not in play yet. The
   tiles are worked out here by the code that will do it there; in which folders a file that is put in is looked for is a guess
   that these counts test.
+- **The far land** of each worldspace that has files of it: how many blocks of land, things and trees are read, and what they
+  take in memory. The worldspaces have numbers, because their names are words of the game.
 - **The start of the game** from its own plugins: how many things stand in the world and how many of them have a model that
-  the engine makes, the ground of the cells, the time and the memory. Then for each type of record how many of them the
+  the engine makes, the ground of the cells, the time and the memory. It says how many worldspaces have no file of far land,
+  which `raul lod generate` can make. Then for each type of record how many of them the
   game uses, and what is wrong with the plugins.
 
 It holds numbers, and words that stand in this program. The extension of a file and the type of a block can be made up by

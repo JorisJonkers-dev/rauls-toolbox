@@ -119,8 +119,9 @@ This draws it into memory and compares where each thing is with where it has to 
 - It needs Vulkan on Linux, DirectX 12 or Vulkan on Windows, or Metal on macOS.
 - On Linux the window goes through X11, also in a Wayland session. Without a display the program stops with a message of
   the window library.
-- The ground ends behind the last cell that is shown. There is no far view yet, and nobody stands on the ground: the camera
-  flies through it.
+- The ground ends behind the last cell that is shown. The engine reads the far land of a game and knows which of its blocks
+  belong in the picture, but nothing of it is drawn yet. The made-up world has no such files. Nobody stands on the ground: the
+  camera flies through it.
 - One light from the sun or the moon, one from the whole sky, and lamps. No smooth edges and no water.
 - How the light of a lamp gets less on its way, how a lamp flickers and pulses, how a fog grows and from where the light of a
   room comes is not known for the game. What is seen are the best guesses, and each is a `[hypothesis]` in the text of [rooms
@@ -149,6 +150,9 @@ This draws it into memory and compares where each thing is with where it has to 
 - Design: [docs/design/engine-side.md](../design/engine-side.md), section Rendering.
 - The cells and which of them are near: [`nvsim-world`](../../crates/nvsim-world/) and
   [`nvengine-world`](../../engine/crates/nvengine-world/).
+- The far land: [`nvdata-lod`](../../crates/nvdata-lod/) reads its files, [`nvsim-scenery`](../../crates/nvsim-scenery/) says
+  whose far land a worldspace shows, and [`nvengine-places`](../../engine/crates/nvengine-places/README.md#the-far-land)
+  follows the camera through it.
 - The lamps and the light of rooms: [`nvsim-light`](../../crates/nvsim-light/) and
   [`nvengine-places`](../../engine/crates/nvengine-places/).
 - Tests: `engine/crates/nvengine-render-wgpu/tests/picture.rs` and `engine/crates/nvengine-systest/tests/ground.rs`.

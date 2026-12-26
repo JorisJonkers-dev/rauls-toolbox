@@ -4620,6 +4620,7 @@ version = "0.0.0"
 dependencies = [
  "bevy",
  "nvdata-land",
+ "nvdata-lod",
  "nvdata-menu",
  "nvdata-nif",
  "nvdata-records",
@@ -4641,6 +4642,7 @@ dependencies = [
  "nvsim-game",
  "nvsim-menu",
  "nvsim-save",
+ "nvsim-scenery",
  "nvsim-script",
  "nvsim-testkit",
  "nvsim-world",

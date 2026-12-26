@@ -11,6 +11,7 @@
 //! piece of a sound as silence and tells nobody.
 
 mod convert;
+mod far_land;
 mod menus;
 mod start;
 
@@ -27,6 +28,7 @@ pub const MADE_ROWS: &str = "engine";
 pub const UNUSED_ROWS: &str = "engine left out";
 pub const REFUSED_ROWS: &str = "engine refused";
 pub const PART_ROWS: &str = "parts";
+pub const FAR_ROWS: &str = "far land";
 pub const START_ROWS: &str = "start";
 pub const RECORD_ROWS: &str = "start records";
 pub const PROBLEM_ROWS: &str = "start problems";
@@ -168,6 +170,16 @@ pub fn everything(parts: &[Part], done: impl Fn(u64) + Sync, sofar: impl Fn(&Tab
             sofar(&seen.table);
         }
         placed.push(models);
+        let folder = Source {
+            root: part.root,
+            path: part.folder.clone(),
+        };
+        let mut far = Table::default();
+        guarded(&mut seen.findings, "engine_far_land", &folder, |_| {
+            far_land::blocks(part, &mut far);
+        });
+        seen.table.merge(far);
+        sofar(&seen.table);
     }
     let contexts = Contexts::get();
     let files: Vec<_> = parts.iter().map(Part::files).collect();

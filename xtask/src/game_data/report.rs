@@ -33,12 +33,16 @@ struct Section {
     about: &'static str,
     /// The titles of the words. An empty one is not shown.
     words: [&'static str; 3],
-    /// The titles of the numbers. The rows with the largest first number come first, but for [`START`].
+    /// The titles of the numbers. The rows with the largest first number come first, but for [`BY_WORDS`].
     numbers: &'static [(&'static str, Cell)],
 }
 
-/// The section whose numbers count different things, so its rows are in the order of their words.
+/// The section whose numbers count different things.
 const START: &str = "start";
+/// The section with a number for each worldspace.
+const FAR_LAND: &str = "far land";
+/// The sections whose rows are in the order of their words.
+const BY_WORDS: [&str; 2] = [START, FAR_LAND];
 
 /// The tables, in their order.
 const SECTIONS: &[Section] = &[
@@ -131,6 +135,21 @@ const SECTIONS: &[Section] = &[
         about: "",
         words: ["What", "Why", ""],
         numbers: &[("Files", Cell::Count("files"))],
+    },
+    Section {
+        id: FAR_LAND,
+        title: "The far land",
+        about: "What is seen behind the cells near the player, for each worldspace that has files of it: the one with the most \
+                blocks is 01. The table of the start says how many worldspaces have none. The memory is that of the \
+                graphics card for all of a worldspace, meshes and pictures, and each picture counts once. While playing \
+                only what is seen from one place is there. A block without a picture names one that no file has.",
+        words: ["Worldspace", "What", ""],
+        numbers: &[
+            ("Read", Cell::Count("read")),
+            ("Refused", Cell::Count("refused")),
+            ("Without a picture", Cell::Count("without")),
+            ("Memory", Cell::Size("bytes")),
+        ],
     },
     Section {
         id: START,
@@ -333,7 +352,7 @@ fn table(out: &mut String, section: &Section, rows: &BTreeMap<[String; 3], Numbe
     );
 
     let mut rows: Vec<_> = rows.iter().collect();
-    if section.id != START {
+    if !BY_WORDS.contains(&section.id) {
         rows.sort_by_key(|(_, numbers)| std::cmp::Reverse(first(section, numbers)));
     }
     for (texts, numbers) in rows {
@@ -489,6 +508,17 @@ mod tests {
         let text =
             report(&(row("things placed", 5) + &row("cells", 1) + &row("cells with land", 9)));
         let lines = "| cells | 1 |\n| cells with land | 9 |\n| things placed | 5 |\n";
+        assert!(text.contains(lines), "{text}");
+    }
+
+    #[test]
+    fn the_worldspaces_with_far_land_are_in_their_order() {
+        let row = |world, what, read| {
+            format!("game\tfar land\t{world}\t{what}\t\tread\t{read}\n")
+                + &format!("game\tfar land\t{world}\t{what}\t\tbytes\t2500000\n")
+        };
+        let text = report(&(row("02", "land", 9) + &row("01", "trees", 1) + &row("01", "land", 5)));
+        let lines = "| 01 | land | 5 |  |  | 2.5 MB |\n| 01 | trees | 1 |  |  | 2.5 MB |\n| 02 | land | 9 |";
         assert!(text.contains(lines), "{text}");
     }
 
