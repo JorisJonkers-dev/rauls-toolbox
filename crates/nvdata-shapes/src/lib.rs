@@ -4,6 +4,7 @@
 //! A plant is often a few flat cards with a picture on them. This crate makes corners and triangles of such a picture, so
 //! that the plant has a side and a back too:
 //!
+//! * [`tuft()`]: a tuft of grass becomes ribbons that are bent and lean to all sides.
 //!
 //! The colours stay those of the picture: every [`Corner`] says where it is in it, and also what the wind needs. A picture
 //! that does not fit is refused with a [`Reason`], and its plant keeps the cards that it has.
@@ -21,7 +22,9 @@ mod blades;
 mod chance;
 mod mask;
 pub mod picture;
+mod ribbon;
 pub mod shape;
+pub mod tuft;
 mod vector;
 mod web;
 
@@ -30,3 +33,4 @@ mod tests;
 
 pub use picture::{Picture, Reason, WHOLE};
 pub use shape::{Corner, Shape};
+pub use tuft::{Tuft, tuft};
