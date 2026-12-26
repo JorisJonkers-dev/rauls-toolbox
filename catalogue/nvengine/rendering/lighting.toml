@@ -96,6 +96,7 @@ notes = "Bevy: has it in screen space [documented] Bevy documentation. Needs: re
 [[item]]
 id = "light_shafts"
 title = "Shows shafts of light in dust and fog"
-status = "missing"
+status = "partial"
 origin = "ours"
-notes = "Bevy: has fog that catches light, for the sun, lamps and boxes of fog [documented] Bevy 0.14 and 0.15 notes. Needs: rendering.shadows.sun_shadows, rendering.sky.distance_fog."
+notes = "Bevy: has fog that catches light, for the sun, lamps and boxes of fog [documented] Bevy 0.14 and 0.15 notes. Ours: a pass of its own for the sun and the moon, in the boxes of rendering.air.fog_banks. Missing: the light of lamps. Needs: rendering.shadows.sun_shadows, rendering.sky.distance_fog."
+evidence = ["engine/crates/nvengine-wgpu-screen/src/air/drawn.rs#fn light_in_fog_ends_where_a_shadow_begins"]
