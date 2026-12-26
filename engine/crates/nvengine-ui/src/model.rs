@@ -147,6 +147,15 @@ impl UiModel {
         }
     }
 
+    /// Puts this into a part, after everything that is in it. When there is no such part it goes into the first one.
+    pub(crate) fn put_in(&mut self, part: Option<&NodeId>, branch: Branch) {
+        let at = self.nodes.iter().position(|node| Some(&node.id) == part);
+        if let (Some(outer), Some(new)) = (self.nodes.get_mut(at.unwrap_or(0)), branch.0.first()) {
+            outer.children.push(new.id.clone());
+            self.nodes.extend(branch.0);
+        }
+    }
+
     /// The value of a part.
     pub(crate) fn value(&self, part: &NodeId, name: &str) -> Option<&Value> {
         let node = self.nodes.iter().find(|node| node.id == *part)?;

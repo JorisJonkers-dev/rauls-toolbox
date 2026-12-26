@@ -1,0 +1,367 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! The menus of the engine out of the menu files of a game, as the game or a mod made them.
+//!
+//! A menu of the engine has two faces: our own, and that of its file. [`WhichFace`] says which one is shown: by itself the
+//! file only when a mod brings it, because then somebody wanted the menu to look and work like that.
+//!
+//! [`FileMenus`] is a [`Faces`] that knows both. For a menu that has a [binding](crate::bindings) it reads the menu file
+//! that wins, makes its tiles, gives them the values of the parts of ours, and says where everything stands. Each bound tile
+//! is the place of its part, and every other tile that is seen is decoration. So the ways of a controller, what a screen
+//! reader says and what follows from a press are those of every menu.
+//!
+//! What a mod adds is a tile that can be clicked and that no part is bound to. [`FileMenus::with_added`] makes a button of the
+//! menu for each, and [`FileMenus::press`] tells the tile that it was clicked.
+//!
+//! When the file is not there, is damaged, or lacks what the menu needs, the menu has our own face, and [`FileMenus::notes`]
+//! says so once.
+
+mod art;
+mod atlas;
+mod colours;
+mod face;
+mod find;
+mod letters;
+mod read;
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use nvplay_contract::game::Game;
+
+use crate::arrange::{Arrangement, Asked, Faces, Placed};
+use crate::bindings::{Binding, Bindings};
+use crate::model::{MenuId, NodeId, Owner, UiAction, UiModel};
+use crate::parts::button;
+use crate::places::Rect;
+
+use face::{Face, TILE};
+
+pub(crate) use art::{Art, Known};
+pub(crate) use face::{Face as FaceOfMenu, Placing, units};
+pub(crate) use read::{menu as read_menu, pieces};
+
+pub use atlas::{Atlas, InAtlas};
+pub use colours::palette;
+pub use read::{MenuFiles, NoFile, Refused};
+
+/// Which face the menus of the engine have.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum WhichFace {
+    /// Our own, and that of the file for a menu that a mod brings or adds something to.
+    #[default]
+    Auto,
+    /// Our own, whatever a mod brings.
+    Ours,
+    /// That of the file, also when it is the one of the game itself.
+    Files,
+}
+
+/// Why a menu does not have the face of its file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Why {
+    /// So many of the parts that it needs have no tile in the binding, because nobody knows yet which they are.
+    NotBuilt(usize),
+    /// The menu file gives no menu.
+    File(Refused),
+    /// The file has more than a menu can have, or it holds no menu.
+    Tiles(&'static str),
+    /// The file has no tile for this part, although the binding names one. A mod can have taken it out.
+    Lacks(String),
+    /// There is no room for what the file does not have.
+    NoRoom,
+}
+
+impl fmt::Display for Why {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NotBuilt(parts) => write!(
+                f,
+                "not built yet: nobody knows which tiles {parts} of its parts are"
+            ),
+            Self::File(Refused::NoFile(NoFile::Missing)) => f.write_str("file missing"),
+            Self::File(Refused::NoFile(NoFile::Unreadable)) => {
+                f.write_str("the file is there and cannot be read")
+            }
+            Self::File(Refused::Damaged(kind, line)) => {
+                write!(f, "the file is damaged: {kind}, line {line}")
+            }
+            Self::Tiles(kind) => write!(f, "the file cannot be used: {kind}"),
+            Self::Lacks(part) => write!(f, "the file has no tile for the part `{part}`"),
+            Self::NoRoom => f.write_str("the file leaves no room for the parts that it lacks"),
+        }
+    }
+}
+
+/// A line for the run log. It says nothing that a file says.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Note {
+    /// The menu.
+    pub menu: MenuId,
+    /// Its file, in the data folder.
+    pub file: String,
+    /// Why it has our own face, or nothing when it has that of the file.
+    pub why: Option<Why>,
+}
+
+impl fmt::Display for Note {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self { menu, file, why } = self;
+        match why {
+            Some(why) => write!(f, "the menu `{menu}` is our own and not {file}: {why}"),
+            None => write!(f, "the menu `{menu}` comes from {file}"),
+        }
+    }
+}
+
+/// The problem that a tree of tiles has, as a fixed word.
+pub(crate) const fn tree_problem(problem: nvsim_menu::TreeProblem) -> &'static str {
+    match problem {
+        nvsim_menu::TreeProblem::NoMenu => "it holds no menu",
+        nvsim_menu::TreeProblem::TooDeep => "its tiles lie too deep in each other",
+        _ => "it has too many tiles",
+    }
+}
+
+/// What is known of the menus.
+#[derive(Debug, Default)]
+struct State {
+    which: WhichFace,
+    /// The menu files that were read, by their path. A menu that opens again is not read again.
+    read: BTreeMap<String, read::Read>,
+    known: Known,
+    /// The menus that are open or were.
+    faces: BTreeMap<MenuId, Face>,
+    /// Why the file of a menu that is open is not used, and on which screen that was.
+    refused: BTreeMap<MenuId, (Why, [f32; 2])>,
+    /// The last line for each menu.
+    said: BTreeMap<MenuId, Option<Why>>,
+    notes: Vec<Note>,
+    /// The menus whose added buttons are others than those that they have.
+    other_buttons: BTreeSet<MenuId>,
+}
+
+impl State {
+    /// Keeps why a menu does not come from its file, and says it once.
+    fn say(&mut self, asked: &Asked<'_>, file: &str, why: Option<&Why>) {
+        let menu = asked.menu;
+        if let Some(why) = why {
+            let refused = (why.clone(), asked.screen);
+            self.refused.insert(menu.clone(), refused);
+        }
+        let why = why.cloned();
+        if self.said.get(menu) != Some(&why) {
+            self.said.insert(menu.clone(), why.clone());
+            self.notes.push(Note {
+                menu: menu.clone(),
+                file: file.to_owned(),
+                why,
+            });
+        }
+    }
+}
+
+/// The menus of the engine out of the menu files of a game, beside our own.
+///
+/// It keeps what it read for as long as it is there. Whoever mounts the files of another game makes a new one.
+#[derive(Debug)]
+pub struct FileMenus {
+    game: Game,
+    files: Arc<dyn MenuFiles>,
+    bindings: Bindings,
+    /// Our own face of every menu.
+    ours: Arc<dyn Faces>,
+    state: Mutex<State>,
+}
+
+impl FileMenus {
+    /// The menus of this game out of these files, and those of `ours` where no file is shown.
+    #[must_use]
+    pub fn new(
+        game: Game,
+        files: Arc<dyn MenuFiles>,
+        bindings: Bindings,
+        ours: Arc<dyn Faces>,
+    ) -> Self {
+        Self {
+            game,
+            files,
+            bindings,
+            ours,
+            state: Mutex::default(),
+        }
+    }
+
+    fn state(&self) -> MutexGuard<'_, State> {
+        // What a panic left is still a state: each menu can be made anew from its file.
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The game that they are of.
+    #[must_use]
+    pub const fn game(&self) -> Game {
+        self.game
+    }
+
+    /// Says which face the menus have from now on, and whether that is another one than before. The host has to ask anew then.
+    pub fn choose(&self, which: WhichFace) -> bool {
+        let mut state = self.state();
+        let is_other = std::mem::replace(&mut state.which, which) != which;
+        if is_other {
+            state.refused.clear();
+        }
+        is_other
+    }
+
+    /// A menu opens. Its tiles begin as its file has them.
+    pub fn opens(&self, menu: &MenuId) {
+        let mut state = self.state();
+        state.faces.remove(menu);
+        state.refused.remove(menu);
+    }
+
+    /// The menu with a button for each tile that can be clicked and that no part of ours is bound to. They are known once
+    /// the menu was shown.
+    #[must_use]
+    pub fn with_added(&self, mut menu: UiModel) -> UiModel {
+        let mut state = self.state();
+        state.other_buttons.remove(&menu.id);
+        let added = state.faces.get(&menu.id).map(Face::added);
+        for added in added.unwrap_or_default() {
+            let button = button(added.node.as_str(), &added.text, UiAction::new(TILE.trim()));
+            menu.put_in(added.list.as_ref(), button);
+        }
+        menu
+    }
+
+    /// The menus whose buttons for added tiles are others now. Give each [`with_added`](Self::with_added) to the host.
+    #[must_use]
+    pub fn has_other_buttons(&self, menu: &MenuId) -> bool {
+        self.state().other_buttons.contains(menu)
+    }
+
+    /// The player used a part of a menu: its tile hears that it was clicked. Says whether that is all that follows, because
+    /// the part is a tile of the file and none of ours.
+    pub fn press(&self, menu: &MenuId, part: &NodeId) -> bool {
+        if let Some(face) = self.state().faces.get_mut(menu) {
+            face.press(part);
+        }
+        part.as_str().starts_with(TILE)
+    }
+
+    /// Begins a frame, and says whether a menu has to be arranged again without anything of ours having changed. A tile knows
+    /// that it was clicked for one frame.
+    pub fn tick(&self) -> bool {
+        let mut again = false;
+        for face in self.state().faces.values_mut() {
+            again |= face.tick();
+        }
+        again
+    }
+
+    /// The lines for the run log since the last call.
+    #[must_use]
+    pub fn notes(&self) -> Vec<Note> {
+        std::mem::take(&mut self.state().notes)
+    }
+
+    /// Whether this menu is to have the face of its file.
+    fn wants_the_file(&self, binding: &Binding, state: &mut State) -> bool {
+        match state.which {
+            WhichFace::Ours => false,
+            WhichFace::Files => true,
+            WhichFace::Auto => {
+                // What a file puts in is only known when it was read. One whose tiles nobody knows is read too: whoever
+                // wonders where the mod is finds the reason in the log.
+                self.read(&binding.file, &mut state.read).is_of_a_mod
+            }
+        }
+    }
+
+    fn read<'s>(&self, file: &str, all: &'s mut BTreeMap<String, read::Read>) -> &'s read::Read {
+        let read = all.entry(file.to_owned());
+        read.or_insert_with_key(|file| read::menu(self.files.as_ref(), file))
+    }
+
+    /// The arrangement out of the file.
+    fn out_of_the_file(&self, asked: &Asked<'_>, state: &mut State) -> Result<Arrangement, Why> {
+        let binding = self.bindings.get(asked.menu).ok_or(Why::NotBuilt(0))?;
+        let unknown = binding.unknown();
+        if unknown > 0 {
+            return Err(Why::NotBuilt(unknown));
+        }
+        if !state.faces.contains_key(asked.menu) {
+            let read = self.read(&binding.file, &mut state.read);
+            let doc = read.doc.as_ref().map_err(|why| Why::File(*why))?;
+            let face = Face::new(doc, Arc::clone(binding));
+            let face = face.map_err(|problem| Why::Tiles(tree_problem(problem)))?;
+            state.faces.insert(asked.menu.clone(), face);
+        }
+        let face = state.faces.get_mut(asked.menu).ok_or(Why::NotBuilt(0))?;
+        let mut art = Art {
+            files: self.files.as_ref(),
+            known: &mut state.known,
+        };
+        let filled = face.fill(binding, asked, &mut art);
+        if let Some((part, _)) = filled.missing.iter().find(|(_, needed)| *needed) {
+            return Err(Why::Lacks(part.clone()));
+        }
+        let (arrangement, _) = face.draw(asked, &filled, &mut art);
+        let parts = asked.tree.parts().iter().map(|part| &part.id);
+        let has: BTreeSet<_> = parts
+            .filter(|part| part.as_str().starts_with(TILE))
+            .collect();
+        let is_the_same = has == face.added().iter().map(|added| &added.node).collect();
+        if !is_the_same {
+            state.other_buttons.insert(asked.menu.clone());
+        }
+        arrangement.ok_or(Why::NoRoom)
+    }
+}
+
+impl Faces for FileMenus {
+    fn arrange(&self, asked: &Asked<'_>) -> Option<Arrangement> {
+        let is_ours = *asked.owner == Owner::Engine;
+        let binding = self.bindings.get(asked.menu).filter(|_| is_ours);
+        if let Some(binding) = binding {
+            let mut state = self.state();
+            if self.wants_the_file(binding, &mut state) {
+                // It would be refused again, until it opens again. But on another screen there can be room.
+                let refused = state.refused.get(asked.menu);
+                let refused = refused.filter(|(why, screen)| {
+                    *why != Why::NoRoom
+                        || screen.map(f32::to_bits) == asked.screen.map(f32::to_bits)
+                });
+                let from_the_file = match refused {
+                    Some((why, _)) => Err(why.clone()),
+                    None => self.out_of_the_file(asked, &mut state),
+                };
+                state.say(asked, &binding.file, from_the_file.as_ref().err());
+                if let Ok(arrangement) = from_the_file {
+                    return Some(arrangement);
+                }
+            }
+            // What can be clicked in the file is not seen in our own face, so nothing of it is a button any more.
+            state.faces.remove(asked.menu);
+            let is_added = |part: &crate::Part| part.id.as_str().starts_with(TILE);
+            if asked.tree.parts().iter().any(is_added) {
+                state.other_buttons.insert(asked.menu.clone());
+            }
+        }
+        let mut ours = self.ours.arrange(asked)?;
+        // Those buttons are nowhere until the menu has them no more.
+        let gone: Vec<_> = ours.lacks(asked.tree).cloned().collect();
+        for part in gone
+            .into_iter()
+            .filter(|part| part.as_str().starts_with(TILE))
+        {
+            ours.placed
+                .insert(part, Placed::shown_by_decor(Rect::default()));
+        }
+        Some(ours)
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod tests;

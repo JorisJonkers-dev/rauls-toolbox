@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: GPL-3.0-only
+
+# The settings of Fallout 3.
+#
+# A public function opens the pause at the settings (specs/menus/list-of-menus.md, C9), so they are taken to be in its file:
+# [hypothesis]. Which tiles the pages and the options are, and from which template a row is made, is in no public page.
+# Request menu-bound-traits asks for them.
+file = "menus/options/start_menu.xml"
+
+[[part]]
+part = "title"
+needed = false
+
+[[part]]
+part = "back"
+
+[[list]]
+part = "pages"
+
+[[list]]
+part = "list *"

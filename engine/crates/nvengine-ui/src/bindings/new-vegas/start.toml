@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: GPL-3.0-only
+
+# The first screen of Fallout: New Vegas.
+#
+# The path of the file is [documented], and the menu in it is both the first screen and the pause (specs/mcm/menu-
+# protocol.md, C11; specs/menus/list-of-menus.md, C7). Which tile an entry is, is in no public page, so every part
+# here is still without one. Request menu-bound-traits asks for them.
+file = "menus/options/start_menu.xml"
+
+[[part]]
+part = "title"
+needed = false
+
+[[part]]
+part = "go-on"
+
+[[part]]
+part = "new-game"
+
+[[part]]
+part = "load"
+
+[[part]]
+part = "settings"
+
+[[part]]
+part = "credits"
+
+[[part]]
+part = "added-content"
+needed = false
+
+[[part]]
+part = "end"
