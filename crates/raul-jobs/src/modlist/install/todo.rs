@@ -48,6 +48,8 @@ pub struct Step {
     pub id: String,
     /// The name of its folder.
     pub name: String,
+    /// The list below that brings it, when that is another one than the list itself.
+    pub from: Option<String>,
     /// Its archive in the downloads folder.
     pub archive: String,
     /// The Mod that it goes right below in the Mod list. None for the top.
@@ -329,6 +331,7 @@ pub fn look(
             todo.steps.push(Step {
                 id: step.id.clone(),
                 name: step.name.clone(),
+                from: scope.from.get(&step.id).cloned(),
                 archive: step.archive.clone(),
                 below: match &step.place {
                     Place::Top => None,
@@ -416,7 +419,7 @@ pub fn makes_profile(name: &str) -> String {
 }
 
 fn by_hand(scope: &Scope) -> Vec<String> {
-    let mut says = Vec::new();
+    let mut says = scope.notes.clone();
     let hides = scope
         .list
         .mods
@@ -434,6 +437,31 @@ fn by_hand(scope: &Scope) -> Vec<String> {
 }
 
 impl Todo {
+    /// How many of the new Mods each list below brings, in one line. None for a list on no other one.
+    fn lists_below(&self) -> Option<String> {
+        let new = self
+            .steps
+            .iter()
+            .filter(|step| step.goes() && !step.replaces);
+        let mut lists: Vec<(&str, usize)> = Vec::new();
+        for from in new.filter_map(|step| step.from.as_deref()) {
+            match lists.iter_mut().find(|(list, _)| *list == from) {
+                Some((_, count)) => *count += 1,
+                None => lists.push((from, 1)),
+            }
+        }
+        let counted: Vec<String> = lists
+            .iter()
+            .map(|(list, count)| format!("{count} from `{list}`"))
+            .collect();
+        (!counted.is_empty()).then(|| {
+            format!(
+                "of them, the lists that this one is based on bring {}",
+                counted.join(", ")
+            )
+        })
+    }
+
     /// Whether there is anything to change.
     pub fn changes(&self) -> bool {
         self.undo.is_some() || self.adopt || self.after.due || self.steps.iter().any(Step::goes)
@@ -472,6 +500,7 @@ impl Todo {
                 self.profile,
                 some_of(&new)
             ));
+            lines.extend(self.lists_below());
         }
         for step in self
             .steps

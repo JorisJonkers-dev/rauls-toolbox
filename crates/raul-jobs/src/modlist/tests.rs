@@ -17,6 +17,7 @@ mod choices;
 mod fill;
 mod get;
 mod install;
+mod layers;
 mod nexus;
 mod shelf;
 

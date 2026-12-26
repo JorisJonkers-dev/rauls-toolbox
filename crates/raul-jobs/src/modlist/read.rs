@@ -11,13 +11,14 @@ use nvmod_api::{Outcome, plugins};
 use raul_job::{Entry, Job, JobSpec, SpecError, Verdict};
 use raul_modlist::library::Origin;
 use raul_modlist::plan::{self as rules, Acquire, Counts, NoResolver, State};
-use raul_modlist::{Game, ModEntry, ModList, Target, masters as waits};
+use raul_modlist::stack::{LayerInfo, Stack};
+use raul_modlist::{Game, ModEntry, Target, masters as waits};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::{
-    PAGE, done, fits_the_game, library, list_for, list_of, maybe_list, mods_of, names_list,
-    present, with_list,
+    PAGE, done, fits_the_game, library, maybe_stack, mods_of, names_list, present, stack_for,
+    stack_of, with_list,
 };
 use crate::env::Env;
 use crate::instance::clean;
@@ -65,6 +66,9 @@ pub struct ListLine {
     pub mods: usize,
     /// Whether Raul carries it. The others were saved on this machine.
     pub bundled: bool,
+    /// The names of the lists that it is based on. Their Mods are in its number.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub based_on: Vec<String>,
     /// Why the list cannot be read, when it cannot.
     pub problem: Option<String>,
 }
@@ -97,8 +101,13 @@ pub(super) fn list(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
             let lists = library.lists().into_iter().map(|shelf| ListLine {
                 id: shelf.id,
                 bundled: shelf.origin == Origin::Bundled,
-                name: shelf.list.as_ref().ok().map(|list| list.name.clone()),
-                mods: shelf.list.as_ref().map_or(0, |list| list.mods.len()),
+                name: shelf
+                    .list
+                    .as_ref()
+                    .ok()
+                    .map(|stack| stack.list.name.clone()),
+                mods: shelf.list.as_ref().map_or(0, |stack| stack.list.mods.len()),
+                based_on: shelf.list.as_ref().map_or_default(based_on),
                 problem: shelf.list.err(),
             });
             Ended::<_, Failure>::Completed(Lists {
@@ -108,7 +117,13 @@ pub(super) fn list(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         },
         |found: &Lists| {
             let line = |list: &ListLine| match (&list.name, &list.problem) {
-                (Some(name), _) => format!("{}: {name}, {} Mods", list.id, list.mods),
+                (Some(name), _) => {
+                    let on = match &list.based_on[..] {
+                        [] => String::new(),
+                        lists => format!(", based on {}", lists.join(" and ")),
+                    };
+                    format!("{}: {name}, {} Mods{on}", list.id, list.mods)
+                }
                 (None, why) => format!(
                     "{}: cannot be read: {}",
                     list.id,
@@ -128,6 +143,12 @@ pub(super) fn list(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     )))
 }
 
+/// The names of the lists that the list on top of `stack` is based on.
+fn based_on(stack: &Stack) -> Vec<String> {
+    let top = stack.layers.last();
+    top.map_or_default(|layer| layer.based_on.clone())
+}
+
 /// A Mod of a list.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct ListedMod {
@@ -139,6 +160,12 @@ pub struct ListedMod {
     pub name: String,
     /// The heading that it stands under.
     pub group: Option<String>,
+    /// The list that brings it, when that is one that this list is based on.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
+    /// The lists that say something else of it than the one that brings it, the lowest first.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub changed_by: Vec<String>,
     /// Whether the list wants it. One that it does not want is listed with the reason.
     pub enabled: bool,
     /// Why the list does not want it.
@@ -154,8 +181,9 @@ pub struct ListedMod {
 }
 
 impl ListedMod {
-    fn of(list: &ModList, position: usize, entry: &ModEntry) -> Self {
-        let group = list
+    fn of(stack: &Stack, position: usize, entry: &ModEntry) -> Self {
+        let group = stack
+            .list
             .groups
             .iter()
             .find(|group| Some(&group.id) == entry.group.as_ref());
@@ -164,6 +192,11 @@ impl ListedMod {
             id: entry.id.clone(),
             name: entry.name.clone(),
             group: group.map(|group| group.title.clone()),
+            from: stack.from_below(&entry.id).map(str::to_owned),
+            changed_by: stack
+                .from
+                .get(&entry.id)
+                .map_or_default(|trail| trail.changed_by().to_owned()),
             enabled: entry.enabled,
             why_off: entry.why_off.clone(),
             version: entry.version.clone(),
@@ -171,6 +204,14 @@ impl ListedMod {
             how: entry.how.clone(),
             choices: entry.fomod.is_some(),
         }
+    }
+}
+
+impl ListedMod {
+    /// The list below that brings it, for a person. Empty when the list itself does.
+    fn whence(&self) -> String {
+        let from = self.from.as_ref();
+        from.map_or_else(String::new, |list| format!(" (from `{list}`)"))
     }
 }
 
@@ -284,6 +325,73 @@ impl Get {
     }
 }
 
+/// A Mod that a list takes out.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct ListTakesOut {
+    /// Its name in the list below.
+    pub id: String,
+    /// The name of its folder in an Instance.
+    pub name: String,
+    /// Why it is out.
+    pub why: String,
+}
+
+/// What one of the lists does that a list is made of.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct ListLayer {
+    /// The name that the commands take.
+    pub id: String,
+    /// The name for a person.
+    pub name: String,
+    /// The lists that it is based on.
+    pub based_on: Vec<String>,
+    /// How many Mods it adds.
+    pub adds: usize,
+    /// The Mods of the lists below that it says something else of, by their ids.
+    pub changes: Vec<String>,
+    /// How many Mods of the lists below it only gives another place.
+    pub moves: usize,
+    /// The Mods of the lists below that it takes out.
+    pub removes: Vec<ListTakesOut>,
+}
+
+impl From<LayerInfo> for ListLayer {
+    fn from(layer: LayerInfo) -> Self {
+        let removes = layer.removes.into_iter().map(|out| ListTakesOut {
+            id: out.id,
+            name: out.name,
+            why: out.why,
+        });
+        Self {
+            removes: removes.collect(),
+            id: layer.id,
+            name: layer.name,
+            based_on: layer.based_on,
+            adds: layer.adds,
+            changes: layer.changes,
+            moves: layer.moves,
+        }
+    }
+}
+
+impl ListLayer {
+    /// What it does, for a person.
+    fn lines(&self) -> Vec<String> {
+        let mut does = vec![format!("adds {} Mods", self.adds)];
+        if !self.changes.is_empty() {
+            does.push(format!("changes {}", self.changes.join(", ")));
+        }
+        if self.moves > 0 {
+            does.push(format!("puts {} in another place", self.moves));
+        }
+        let head = format!("  {} ({}): {}", self.name, self.id, does.join(", "));
+        let out = self.removes.iter();
+        std::iter::once(head)
+            .chain(out.map(|out| format!("    without {}: {}", out.name, out.why)))
+            .collect()
+    }
+}
+
 /// A list of Mods.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct ListShown {
@@ -297,6 +405,11 @@ pub struct ListShown {
     pub ttw: bool,
     /// The games that a person must own: `fnv` and `fo3`.
     pub requires: Vec<String>,
+    /// The lists that it is made of, the lowest first and the list itself last. Only the list itself when it is based on no
+    /// other one.
+    pub layers: Vec<ListLayer>,
+    /// What the list says of Mods that the lists below it do not have any more, and where two of those differ.
+    pub notes: Vec<String>,
     /// The Mods, in the order in which they go in.
     pub mods: Vec<ListedMod>,
 }
@@ -323,6 +436,11 @@ fn list_text(list: &ListShown) -> String {
         };
         lines.push(format!("needs {games}{ttw}"));
     }
+    if let [.., _, _] = &list.layers[..] {
+        lines.push("the lists that it is made of, the lowest first:".to_owned());
+        lines.extend(list.layers.iter().flat_map(ListLayer::lines));
+    }
+    lines.extend(list.notes.iter().cloned());
     for entry in &list.mods {
         let version = entry
             .version
@@ -333,8 +451,10 @@ fn list_text(list: &ListShown) -> String {
             _ => String::new(),
         };
         lines.push(format!(
-            "{:>4}. {}{version}{off}",
-            entry.position, entry.name
+            "{:>4}. {}{version}{}{off}",
+            entry.position,
+            entry.name,
+            entry.whence()
         ));
     }
     lines.join("\n")
@@ -354,17 +474,30 @@ pub(super) fn show(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     Ok(Arc::new(Entry::new(
         spec,
         move |request: ShowRequest, _: &mut dyn ProgressSink, _: &CancelToken| {
-            let shown = list_of(&env, &request).map(|list| ListShown {
-                mods: mods_in(&list),
-                ttw: list.target == Target::Ttw,
-                id: list.id,
-                name: list.name,
-                description: list.description,
-                requires: match list.game {
-                    Game::Fo3 if list.requires.is_empty() => vec![list.game.word().to_owned()],
-                    _ => list.requires,
+            let shown = stack_of(&env, &request).map(|stack| (mods_in(&stack), stack));
+            let shown = shown.map(
+                |(
+                    mods,
+                    Stack {
+                        list,
+                        layers,
+                        notes,
+                        ..
+                    },
+                )| ListShown {
+                    mods,
+                    layers: layers.into_iter().map(ListLayer::from).collect(),
+                    notes,
+                    ttw: list.target == Target::Ttw,
+                    id: list.id,
+                    name: list.name,
+                    description: list.description,
+                    requires: match list.game {
+                        Game::Fo3 if list.requires.is_empty() => vec![list.game.word().to_owned()],
+                        _ => list.requires,
+                    },
                 },
-            });
+            );
             Ended::from_result(shown.map_err(|error| failure_of(&error)))
         },
         list_text,
@@ -372,10 +505,10 @@ pub(super) fn show(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     )))
 }
 
-fn mods_in(list: &ModList) -> Vec<ListedMod> {
-    let entries = list.mods.iter().enumerate();
+fn mods_in(stack: &Stack) -> Vec<ListedMod> {
+    let entries = stack.list.mods.iter().enumerate();
     entries
-        .map(|(at, entry)| ListedMod::of(list, at + 1, entry))
+        .map(|(at, entry)| ListedMod::of(stack, at + 1, entry))
         .collect()
 }
 
@@ -398,6 +531,8 @@ pub struct ListPlan {
     pub profile: String,
     /// How many Mods are in each state.
     pub counts: Counts,
+    /// What the list says of Mods that the lists below it do not have any more, and where two of those differ.
+    pub notes: Vec<String>,
     /// The Mods, in the order in which they go in.
     pub mods: Vec<PlannedMod>,
 }
@@ -412,6 +547,7 @@ fn plan_text(plan: &ListPlan) -> String {
         "the Profile `{}` has {present} of the Mods of `{}` and lacks {missing}; the list switches {skipped} off",
         plan.profile, plan.list
     )];
+    lines.extend(plan.notes.iter().cloned());
     let missing = plan.mods.iter().filter(|row| row.state == State::Missing);
     for row in missing {
         let ListedMod {
@@ -421,7 +557,8 @@ fn plan_text(plan: &ListPlan) -> String {
             how,
             ..
         } = &row.entry;
-        lines.push(format!("{position:>4}. {name}: {}", get.text()));
+        let whence = row.entry.whence();
+        lines.push(format!("{position:>4}. {name}{whence}: {}", get.text()));
         lines.extend(how.iter().map(|how| format!("      {how}")));
     }
     lines.join("\n")
@@ -451,22 +588,23 @@ pub(super) fn plan(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
                 progress,
                 cancel,
                 |progress, cancel| {
-                    let list = list_for(&env, &request, folder)?;
+                    let stack = stack_for(&env, &request, folder)?;
                     let rows = done!(mods_of(
                         folder,
                         request.profile.as_deref(),
                         progress,
                         cancel
                     )?);
-                    let plan = rules::plan(&list, &present(&rows.mods), &NoResolver);
+                    let plan = rules::plan(&stack.list, &present(&rows.mods), &NoResolver);
                     let states = plan.items.iter().map(|item| item.state);
                     Ok(Outcome::Done(ListPlan {
                         counts: plan.counts(),
                         mods: states
-                            .zip(mods_in(&list))
+                            .zip(mods_in(&stack))
                             .map(|(state, entry)| PlannedMod { state, entry })
                             .collect(),
-                        list: list.id,
+                        notes: stack.notes,
+                        list: stack.list.id,
                         profile: rows.profile,
                     }))
                 },
@@ -561,7 +699,7 @@ pub(super) fn masters(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
                 progress,
                 cancel,
                 |progress, cancel| {
-                    let list = maybe_list(&env, &request)?;
+                    let list = maybe_stack(&env, &request)?.map(|stack| stack.list);
                     if let Some(list) = &list {
                         fits_the_game(list, folder)?;
                     }

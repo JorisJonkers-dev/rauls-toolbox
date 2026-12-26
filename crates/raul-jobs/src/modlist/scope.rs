@@ -3,6 +3,7 @@
 //! What a command of a list works on: the list, a Profile of an Instance, what the person chose there, and the archives
 //! in the downloads folder.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use nvbase_jobs::{CancelToken, Failure, FailureKind, ProgressSink};
@@ -22,9 +23,10 @@ use raul_modlist::installed::own_choices;
 use raul_modlist::matcher::NoLookup;
 use raul_modlist::overrides::Overrides;
 use raul_modlist::profile::IntoProfile;
+use raul_modlist::stack::Stack;
 use raul_modlist::{ModEntry, ModList};
 
-use super::{NamesList, called, done, list_for, mods_of, present, refused};
+use super::{NamesList, called, done, mods_of, present, refused, stack_for};
 use crate::env::Env;
 use crate::instance::Ran;
 use crate::nvmod::carry;
@@ -51,8 +53,12 @@ pub(super) struct Scope {
     pub downloads: PathBuf,
     /// The words that name the list in another command.
     pub called: String,
-    /// The list, as it is written.
+    /// The whole list.
     pub list: ModList,
+    /// The list that brings each Mod, by the id of the Mod, for those that come from a list below it.
+    pub from: BTreeMap<String, String>,
+    /// What the list says of Mods that the lists below it do not have any more.
+    pub notes: Vec<String>,
     /// The answers that the person chose for its Mods.
     pub own: Overrides,
     /// The lines of the Mod list of the Profile.
@@ -61,6 +67,13 @@ pub(super) struct Scope {
     pub present: Vec<String>,
     /// The archives of the list in the downloads folder.
     pub staged: Staged,
+}
+
+/// The list that brings each Mod of `stack`, by the id of the Mod, for those that come from a list below it.
+fn below(stack: &Stack) -> BTreeMap<String, String> {
+    let mods = stack.list.mods.iter();
+    mods.filter_map(|entry| Some((entry.id.clone(), stack.from_below(&entry.id)?.to_owned())))
+        .collect()
 }
 
 impl Scope {
@@ -72,7 +85,9 @@ impl Scope {
         progress: &mut dyn Progress,
         cancel: &CancelToken,
     ) -> Ran<Self> {
-        let list = list_for(env, request, folder)?;
+        let stack = stack_for(env, request, folder)?;
+        let from = below(&stack);
+        let Stack { list, notes, .. } = stack;
         let (profile, downloads) = request.place();
         let into = match request.makes_a_profile() {
             None => IntoProfile::There(profile.map(str::to_owned)),
@@ -111,6 +126,8 @@ impl Scope {
             called: called(request),
             downloads,
             list,
+            from,
+            notes,
             staged,
         }))
     }

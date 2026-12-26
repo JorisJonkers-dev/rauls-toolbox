@@ -34,6 +34,23 @@ status = "implemented"
 notes = "Essentials, Vanilla+, Beautiful Lite and Beautiful have every group, Mod, answer and note of the first Raul, in the same order."
 
 [[item]]
+id = "layers"
+title = "Build a mod list on others: add, change and take out mods, and keep the rest"
+status = "implemented"
+notes = "A list names the lists that it is based on. The whole list is made of them by fixed rules, and says from which list each Mod is."
+
+[[item]]
+id = "layer_from_profile"
+title = "Write what a Profile has otherwise than a mod list as a list on top of it"
+status = "implemented"
+notes = "raul modlist export --based-on names the list. That list itself does not change."
+
+[[item]]
+id = "layers_refused"
+title = "Refuse lists that build on each other in a circle, or on one that is not there"
+status = "implemented"
+
+[[item]]
 id = "plan_present_missing"
 title = "See which mods of a list you have, which you lack and which are off"
 status = "implemented"

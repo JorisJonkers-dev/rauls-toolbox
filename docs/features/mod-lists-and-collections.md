@@ -3,8 +3,9 @@
 Summary: read, plan, export, get and install a Mod list or a Nexus collection with `raul modlist`.
 
 A Mod list is a file (`raul-modlist/1`) that names Mods in the order they go in, where to get each one and, for a Mod
-with an installer, the choices to answer. It is for one game: `game = "fnv"` for New Vegas, `"fo3"` for Fallout 3. Raul carries four lists and reads others from a file. It says what a Profile has
-and lacks, and writes a Profile as a list. A list holds names, numbers and pages, and never a file of a Mod.
+with an installer, the choices to answer. It is for one game: `game = "fnv"` for New Vegas, `"fo3"` for Fallout 3. Raul carries four lists and reads others from a file. A list can be
+based on other lists and then holds only what it adds, changes or takes out. Raul says what a Profile has and lacks, and
+writes a Profile as a list. A list holds names, numbers and pages, and never a file of a Mod.
 
 ## State
 
@@ -20,6 +21,7 @@ raul modlist plan essentials                         # what the active Profile h
 raul modlist masters essentials                      # plugins that wait for one that is not there; exit 1 when there are any
 raul modlist export --output my-list.toml            # write the active Profile as a list; without --output it is printed
 raul modlist export --output my-list.toml --id my-list --name "My list" --notes essentials
+raul modlist export --output mine.toml --id mine --based-on beautiful   # only what the Profile has otherwise than Beautiful
 raul modlist nexus https://www.nexusmods.com/newvegas/collections/made-up-slug --save   # a collection as a list; no download
 raul modlist delete made-up-slug                      # delete a list that --save saved; the Mods from it stay
 raul modlist restore made-up-slug                     # bring it back
@@ -44,17 +46,63 @@ assistant that uses Raul's tool server cannot name a file of your machine, so it
 They are the four lists of the first Raul, for Tale of Two Wastelands in New Vegas. All that was in them is here: every
 Mod, group, answer of an installer and note, in the same order. A test keeps it so.
 
-| List | What it is | Mods | Groups | Mods with answers for their installer | Missing |
-| --- | --- | --- | --- | --- | --- |
-| Essentials (`essentials`) | fixes, tools that other Mods need, and speed | 48 | 3 | 2 | nothing |
-| Vanilla+ (`vanilla-plus`) | that, and menus and conveniences | 98 | 7 | 4 | nothing |
-| Beautiful Lite (`beautiful-lite`) | Essentials with light, weather and finer pictures, without the large texture packs | 76 | 7 | 3 | nothing |
-| Beautiful (`beautiful`) | all of them, and the whole look | 332 | 39 | 19 | nothing |
+| List | What it is | Based on | Adds | Mods | Groups | Mods with answers for their installer | Missing |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Essentials (`essentials`) | fixes, tools that other Mods need, and speed | | 48 | 48 | 3 | 2 | nothing |
+| Vanilla+ (`vanilla-plus`) | that, and menus and conveniences | Essentials | 50 | 98 | 7 | 4 | nothing |
+| Beautiful Lite (`beautiful-lite`) | Essentials with light, weather and finer pictures, without the large texture packs | Essentials | 28 | 76 | 7 | 3 | nothing |
+| Beautiful (`beautiful`) | all of them, and the whole look | Vanilla+ and Beautiful Lite | 206 | 332 | 39 | 19 | nothing |
+
+Beautiful changes nothing that the lists below it say, and puts eight Mods of Vanilla+ in another place.
 
 The first Raul itself took five Mods out of its lists on 13 December 2026, and they stay out: NVAC, because it hides a
 crash for want of memory from the crash logger, and four that a newer Mod replaces (Windows Ambient Light at Night by WALaNE,
 Wasted Mojave by Curated Rock LOD, Contrasted LOD Noise by Special Series LODN, and Clean Companion Wheel by Companion
 Wheel Extender with Reinvented the (Companion) Wheel).
+
+## A list on top of others
+
+Your own list can be based on one that Raul carries, or on one that you saved. It holds only what you want otherwise, and the
+list below stays as it is:
+
+```toml
+schema = "raul-modlist/1"
+id = "mine"
+name = "My Beautiful"
+based_on = ["beautiful"]           # one or more lists, by their names
+
+[[removes]]                        # a Mod that you do not want, and why
+mod = "conelrad-640"
+why = "I like the radio as it was"
+
+[[overrides]]                      # a Mod that you want otherwise: name only what changes
+mod = "gear-checklist"
+enabled = false
+why_off = "not in this game"
+
+[[mods]]                           # a Mod that you add, as in every list
+id = "my-lamps"
+name = "My lamps"
+after = "raul-small-lamp-glow"     # right behind this Mod; without it, behind all others
+source = { type = "manual", url = "https://example.org/lamps" }
+```
+
+`raul modlist export --based-on beautiful` writes such a list from a Profile. Every command works on the whole list: the lists
+below, with yours on top. `show` names what each list adds, and `show`, `plan` and `install` say from which list a Mod is.
+
+- **Order.** A Mod that goes in later wins a file conflict. What a list adds goes behind everything below, or right behind the
+  Mod that `after` names; an empty `after` puts it first. An `after` in `[[overrides]]` moves a Mod.
+- **Two lists below.** A Mod that both have is there once. When one of them changed it or took it out and the other did not,
+  that counts. When both say something of their own, such as two different files, the later one in `based_on` counts and Raul
+  says so. At the same place, the Mods of the later one go behind those of the earlier one.
+- **The same folder name.** A Mod of your list with the `id` or the folder name of a Mod below takes its place.
+- **Answers for an installer** in `[[overrides]]` replace all answers that the lists below have for that Mod.
+- **What is gone.** When a newer Raul no longer has a Mod that your list changes or takes out, the rest of your list still
+  counts, and `show`, `plan` and `install` name what does nothing any more.
+- **Refused** are a list that is based on one that is not here, lists that are based on each other in a circle, and lists for
+  different games.
+- **An older Raul** (before 26 December 2026) refuses a list with `based_on`. It says that it does not know that field, and
+  installs nothing. A list without the new fields is as before for every Raul.
 
 ## What happens
 
@@ -72,14 +120,16 @@ Wheel Extender with Reinvented the (Companion) Wheel).
   saved answers of a Mod cannot be read, the list has none for it and the command names the Mod. A Profile with Tale of Two
   Wastelands gives a list that needs it. The [picks](asset-groups-and-picks.md) of the Profile go along, each as a group of
   files and the Mod of the list that wins it, never as a file; a pick of a Mod that the Profile no longer has stops the export.
-  The Instance is only read. When the output file is there already, the plan says so.
+  With `--based-on <list>` the new list holds only what the Profile has otherwise than that one, and the plan names the Mods
+  that it takes out. The Instance is only read. When the output file is there already, the plan says so.
 - `nexus` asks Nexus Mods what a New Vegas collection holds and shows it. With `--save` it becomes a list on this machine; the
   plan says so when a list of that name is replaced. A Mod that the collection calls optional is switched off in the list;
   `--all-enabled` makes a second list, `<name>-all`, with every Mod on. No file of a Mod is downloaded. An API key is not
   needed. One that you saved is sent along in a header, and is in no message, no `--json` and no file.
 - `delete` deletes a list that was saved on this machine, after its plan. Raul keeps the file aside and `restore` brings it back; of
   each name only the list that was deleted last is kept, and the plan says so when an earlier one goes for good. `list` names the
-  deleted lists. A list that Raul carries is not deleted (exit 2). `restore` is refused while a list has the name again, and both
+  deleted lists. When other saved lists are based on it, the plan names them: they cannot be used until it is back. A list that
+  Raul carries is not deleted (exit 2). `restore` is refused while a list has the name again, and both
   stay. The Mods and the archives stay in both cases. `raul instance undo` does not know of it, because a list lies beside the
   settings of Raul and not in an Instance.
 - `choices` shows each Mod whose installer asks something, and who answers it: the list, you, an install with other answers, or

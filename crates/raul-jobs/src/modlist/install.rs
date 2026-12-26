@@ -141,7 +141,9 @@ pub(super) fn said(done: &Installed, called: &str) -> String {
             } else {
                 ""
             };
-            format!("  {}{off}", went.name)
+            let from = went.from.as_ref();
+            let from = from.map_or_else(String::new, |list| format!(" (from `{list}`)"));
+            format!("  {}{from}{off}", went.name)
         }));
     }
     if done.present > 0 {

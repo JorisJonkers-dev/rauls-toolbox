@@ -106,13 +106,22 @@ pub(super) fn delete(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
             let shelves = library.lists();
             let list = shelves.iter().find(|shelf| shelf.id == name);
             let size = match list.map(|shelf| &shelf.list) {
-                Some(Ok(list)) => format!(" (`{}`, {} Mods)", list.name, list.mods.len()),
+                Some(Ok(stack)) => {
+                    format!(" (`{}`, {} Mods)", stack.list.name, stack.list.mods.len())
+                }
                 _ => String::new(),
             };
             let mut changes = vec![format!("delete the saved list `{name}`{size}")];
             if there.replaces.is_some() {
                 changes.push(format!(
                     "the list `{name}` that was deleted before this one is then gone for good"
+                ));
+            }
+            let on_it = library.built_on(name);
+            if !on_it.is_empty() {
+                changes.push(format!(
+                    "these lists are based on it and cannot be used until it is back: {}",
+                    on_it.join(", ")
                 ));
             }
             changes

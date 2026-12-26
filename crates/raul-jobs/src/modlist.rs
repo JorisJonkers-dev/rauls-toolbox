@@ -13,7 +13,8 @@ use nvmod_api::{ErrorKind, JobError, Progress};
 use nvmod_instance::NvmodInstance;
 use raul_job::{SpecDraft, SpecError};
 use raul_modlist::ModList;
-use raul_modlist::library::{Library, read_list};
+use raul_modlist::library::Library;
+use raul_modlist::stack::Stack;
 
 use crate::env::Env;
 use crate::family::Family;
@@ -125,17 +126,18 @@ fn called(request: &impl NamesList) -> String {
     }
 }
 
-/// The list that `request` names, or None when it names none.
-fn maybe_list(env: &Env, request: &impl NamesList) -> Result<Option<ModList>, JobError> {
+/// The whole list that `request` names, with the lists that it builds on, or None when it names none.
+fn maybe_stack(env: &Env, request: &impl NamesList) -> Result<Option<Stack>, JobError> {
     match request.named() {
         (None, None) => Ok(None),
         (Some(_), Some(_)) => Err(refused(
             "give the name of a list or a file with one, not both",
         )),
-        (None, Some(file)) => read_list(file)
+        (None, Some(file)) => library(env)
+            .stack_in(file)
             .map(Some)
             .map_err(|error| refused(error.to_string())),
-        (Some(name), None) => library(env).get(name).map(Some).map_err(|error| {
+        (Some(name), None) => library(env).stack(name).map(Some).map_err(|error| {
             // The old command line took a file in this place.
             let hint = if name.contains(['/', '\\', '.']) {
                 ". For a list in a file, use --file"
@@ -147,9 +149,9 @@ fn maybe_list(env: &Env, request: &impl NamesList) -> Result<Option<ModList>, Jo
     }
 }
 
-/// The list that `request` names.
-fn list_of(env: &Env, request: &impl NamesList) -> Result<ModList, JobError> {
-    maybe_list(env, request)?.ok_or_else(|| {
+/// The whole list that `request` names, with the lists that it builds on.
+fn stack_of(env: &Env, request: &impl NamesList) -> Result<Stack, JobError> {
+    maybe_stack(env, request)?.ok_or_else(|| {
         refused("say which list: its name, as `raul modlist list` shows it, or --file with a file")
     })
 }
@@ -171,11 +173,16 @@ fn fits_the_game(list: &ModList, folder: &Path) -> Result<(), JobError> {
     )))
 }
 
-/// The list that `request` names, for the Instance in `folder`.
+/// The whole list that `request` names, for the Instance in `folder`.
+fn stack_for(env: &Env, request: &impl NamesList, folder: &Path) -> Result<Stack, JobError> {
+    let stack = stack_of(env, request)?;
+    fits_the_game(&stack.list, folder)?;
+    Ok(stack)
+}
+
+/// The Mods of the list that `request` names, for the Instance in `folder`.
 fn list_for(env: &Env, request: &impl NamesList, folder: &Path) -> Result<ModList, JobError> {
-    let list = list_of(env, request)?;
-    fits_the_game(&list, folder)?;
-    Ok(list)
+    stack_for(env, request, folder).map(|stack| stack.list)
 }
 
 /// The Mods of a Profile, with its name.

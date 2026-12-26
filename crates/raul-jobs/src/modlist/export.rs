@@ -11,10 +11,13 @@ use nvmod_api::{ErrorKind, JobError, Outcome};
 use nvmod_instance::is_new_vegas;
 use raul_drivers::ttw::MOD_NAME;
 use raul_job::{Job, JobSpec, Planned, SpecError};
+use raul_modlist::difference::on_top_of;
 use raul_modlist::installed::add_choices;
+use raul_modlist::layer::Layer;
 use raul_modlist::library::write_text;
 use raul_modlist::picks::export_picks;
-use raul_modlist::{ExportOptions, Game, Target as BaseGame, export_modlist};
+use raul_modlist::stack::Stack;
+use raul_modlist::{ExportOptions, Game, ModEntry, Source, Target as BaseGame, export_modlist};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -23,6 +26,7 @@ use crate::env::{Env, KnownInstance};
 use crate::instance::{Ran, WITH_PATHS, clean, game_of_instance, names_instance};
 use crate::nvmod::carry;
 use crate::on_instance::on_instance;
+use crate::packages::some_of;
 
 /// What `modlist export` is asked.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -38,6 +42,9 @@ pub struct ExportRequest {
     /// The name of a list that the Profile was installed from. The new list keeps what it says about the choices of
     /// installers.
     pub notes: Option<String>,
+    /// The name of a list that the new one is based on. The new list then only holds what the Profile has otherwise: the Mods
+    /// that it adds, those that it does not have, and what is changed.
+    pub based_on: Option<String>,
     /// The name of the Instance. Without it, the current Instance.
     pub instance: Option<String>,
     /// The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.
@@ -53,7 +60,13 @@ pub struct Exported {
     pub profile: String,
     /// The name of the list.
     pub id: String,
-    /// How many Mods it names.
+    /// The list that it is based on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub based_on: Option<String>,
+    /// The Mods of that list that the new one takes out, because the Profile does not have them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub takes_out: Vec<String>,
+    /// How many Mods it names. In a list that is based on another one, those that it adds or changes.
     pub mods: usize,
     /// How many picks it has: a group of files, and the Mod of the list that wins it.
     pub picks: usize,
@@ -74,14 +87,20 @@ fn exported(
     progress: &mut dyn nvmod_api::Progress,
     cancel: &nvbase_jobs::CancelToken,
 ) -> Ran<Exported> {
-    let notes = request.notes.as_deref().map(|name| library(env).get(name));
-    let notes = notes
-        .transpose()
-        .map_err(|error| refused(error.to_string()))?;
     let folder = &instance.folder;
-    if let Some(notes) = &notes {
-        fits_the_game(notes, folder)?;
-    }
+    let named = |name: &Option<String>| {
+        let stack = name.as_deref().map(|name| library(env).stack(name));
+        let stack = stack
+            .transpose()
+            .map_err(|error| refused(error.to_string()))?;
+        if let Some(stack) = &stack {
+            fits_the_game(&stack.list, folder)?;
+        }
+        Ok::<_, JobError>(stack)
+    };
+    let base = named(&request.based_on)?;
+    // The answers of a list that it is based on keep what that one says of them.
+    let notes = named(&request.notes)?.or_else(|| base.clone());
     let rows = done!(mods_of(
         folder,
         request.profile.as_deref(),
@@ -107,7 +126,7 @@ fn exported(
         },
     };
     let mut list = export_modlist(folder, &options).map_err(|error| refused(error.to_string()))?;
-    let damaged = add_choices(&mut list, folder, notes.as_ref());
+    let damaged = add_choices(&mut list, folder, notes.as_ref().map(|notes| &notes.list));
     let picks = picks::now(&Target {
         instance: folder.clone(),
         profile: Some(rows.profile.clone()),
@@ -118,32 +137,75 @@ fn exported(
              takes one away"
         ))
     })?;
-    let by_hand = list
-        .mods
-        .iter()
-        .filter(|entry| matches!(entry.source, raul_modlist::Source::Manual { .. }));
+    let whole = list.to_toml();
+    let list = match &base {
+        Some(base) => {
+            let why = format!("the Profile `{}` does not have it", rows.profile);
+            on_top_of(base, list, &why)
+        }
+        None => Layer::from(list),
+    };
+    if let Some(base) = &base {
+        // The list has to work together with the one that it is based on.
+        library(env).whole(&list).map_err(|error| {
+            refused(format!(
+                "this Profile does not go on `{}`: {error}",
+                base.list.id
+            ))
+        })?;
+    }
+    let by_hand = list.mods.iter().map(|entry| &entry.item);
+    let by_hand = by_hand.filter(|entry| matches!(entry.source, Source::Manual { .. }));
     Ok(Outcome::Done(Exported {
         profile: rows.profile,
         by_hand: by_hand.map(|entry| entry.name.clone()).collect(),
         damaged,
         written: request.output.clone(),
-        text: list
-            .to_toml()
-            .map_err(|why| JobError::new(ErrorKind::Internal, "modlist.export", why))?,
-        mods: list.mods.len(),
+        text: match &base {
+            Some(_) => list.to_toml(),
+            None => whole,
+        }
+        .map_err(|why| JobError::new(ErrorKind::Internal, "modlist.export", why))?,
+        takes_out: takes_out(base.as_ref(), &list),
+        based_on: request.based_on.clone(),
+        mods: list.mods.len() + list.overrides.len(),
         picks: list.picks.len(),
         id: list.id,
     }))
 }
 
+/// The names of the Mods of `base` that `list` takes out.
+fn takes_out(base: Option<&Stack>, list: &Layer) -> Vec<String> {
+    let mods = base.map_or(&[][..], |base| &base.list.mods);
+    let is_out = |entry: &&ModEntry| list.removes.iter().any(|out| out.mod_id == entry.id);
+    let out = mods.iter().filter(is_out);
+    out.map(|entry| entry.name.clone()).collect()
+}
+
 impl Exported {
     /// What the list holds, in a few words.
     fn holds(&self) -> String {
+        let mods = match &self.based_on {
+            Some(base) => format!("{} Mods that `{base}` has not or has otherwise", self.mods),
+            None => format!("{} Mods", self.mods),
+        };
         match self.picks {
-            0 => format!("{} Mods", self.mods),
-            picks => format!("{} Mods and {picks} pick(s) of a group of files", self.mods),
+            0 => mods,
+            picks => format!("{mods} and {picks} pick(s) of a group of files"),
         }
     }
+}
+
+/// What a person has to know when the list takes Mods out.
+fn out_note(data: &Exported) -> Option<String> {
+    let base = data.based_on.as_ref()?;
+    (!data.takes_out.is_empty()).then(|| {
+        format!(
+            "it takes out {} Mod(s) of `{base}` that the Profile does not have: {}",
+            data.takes_out.len(),
+            some_of(&data.takes_out)
+        )
+    })
 }
 
 /// What a person has to know when the answers of some Mods cannot be read.
@@ -173,6 +235,7 @@ fn text(done: &Exported) -> String {
             done.by_hand.join(", ")
         ));
     }
+    lines.extend(out_note(done));
     lines.extend(damaged_note(&done.damaged));
     lines.join("\n")
 }
@@ -184,7 +247,8 @@ pub(super) fn export(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         "Write a Profile as a Mod list.",
         "Writes the Mods of a Profile as a list that another person can install: their order, whether they are on, where \
          each one came from, what its installer was answered, and which of them is picked to win a group of files. The \
-         list holds names, numbers and pages, and no file of a Mod. Without --output it prints the list. The Instance is only read. When the file is there already, the \
+         list holds names, numbers and pages, and no file of a Mod. With --based-on it holds only what the Profile has \
+         otherwise than that list, which stays as it is. Without --output it prints the list. The Instance is only read. When the file is there already, the \
          command says so and asks first; --yes does not ask and --dry-run only shows.",
         PAGE,
     )
@@ -205,13 +269,13 @@ pub(super) fn export(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
                     changes: data
                         .written
                         .iter()
-                        .map(|file| {
+                        .flat_map(|file| {
                             let there = if file.exists() {
                                 ", in the place of the file that is there"
                             } else {
                                 ""
                             };
-                            format!(
+                            let write = format!(
                                 "write the Profile `{}` as the list `{}` with {} to {}{there}{}",
                                 data.profile,
                                 data.id,
@@ -219,7 +283,8 @@ pub(super) fn export(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
                                 file.display(),
                                 damaged_note(&data.damaged)
                                     .map_or_else(String::new, |note| format!("; {note}"))
-                            )
+                            );
+                            std::iter::once(write).chain(out_note(&data))
                         })
                         .collect(),
                     data,

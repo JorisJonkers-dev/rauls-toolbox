@@ -73,11 +73,17 @@ impl ModList {
     /// # Errors
     /// The message of the serializer, which only fails for a value TOML cannot hold.
     pub fn to_toml(&self) -> Result<String, String> {
-        let body = toml::to_string(self).map_err(|e| e.to_string())?;
-        Ok(format!(
-            "# SPDX-License-Identifier: CC0-1.0\n# A Mod list (schema {SCHEMA}, docs/adr/0023): references only, no mod file is in it.\n{body}"
-        ))
+        toml::to_string(self)
+            .map(|body| with_head(&body))
+            .map_err(|e| e.to_string())
     }
+}
+
+/// `body`, the text of a list, below the lines that say what it is.
+pub(crate) fn with_head(body: &str) -> String {
+    format!(
+        "# SPDX-License-Identifier: CC0-1.0\n# A Mod list (schema {SCHEMA}, docs/adr/0023): references only, no mod file is in it.\n{body}"
+    )
 }
 
 /// Export the Profile of the Instance at `instance` as a Mod list.
@@ -409,7 +415,7 @@ fn slug(text: &str, fallback: &str) -> String {
     }
 }
 
-fn unique(base: &str, used: &mut BTreeSet<String>) -> String {
+pub(crate) fn unique(base: &str, used: &mut BTreeSet<String>) -> String {
     let mut id = base.to_string();
     let mut n = 2;
     while !used.insert(id.clone()) {

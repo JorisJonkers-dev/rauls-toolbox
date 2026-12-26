@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: CC0-1.0
-# The Essentials mod list (a subset of Beautiful) (schema raul-modlist/1, docs/adr/0023). References only: Nexus ids, file ids, names and sizes. No mod file is here.
+# The Essentials mod list (schema raul-modlist/1, docs/adr/0023). The other lists build on it. References only: Nexus ids, file ids, names and sizes. No mod file is here.
 schema = "raul-modlist/1"
 id = "essentials"
 name = "Essentials"

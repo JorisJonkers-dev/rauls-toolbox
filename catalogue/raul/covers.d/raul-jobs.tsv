@@ -40,6 +40,10 @@ crates/raul-jobs/src/modlist/tests/install.rs::a_list_goes_in_after_a_plan_that_
 crates/raul-jobs/src/modlist/tests/install.rs::a_list_with_tale_of_two_wastelands_is_refused_without_it_and_lists_it_when_it_is_there	mods.collections.ttw_enabled, mods.collections.ttw_refused
 crates/raul-jobs/src/modlist/tests/install.rs::a_mod_that_waited_goes_in_when_the_person_answered	mods.fomod.edit
 crates/raul-jobs/src/modlist/tests/install.rs::an_answer_of_the_list_that_is_gone_waits_for_the_person_and_the_rest_goes_in	mods.fomod.stale
+crates/raul-jobs/src/modlist/tests/layers.rs::a_list_on_another_one_is_shown_whole_with_the_list_that_each_mod_is_from	mods.modlist.layers
+crates/raul-jobs/src/modlist/tests/layers.rs::a_player_puts_a_layer_on_a_list_that_raul_carries	mods.modlist.layers, mods.modlist.layers_refused
+crates/raul-jobs/src/modlist/tests/layers.rs::a_profile_is_written_as_a_layer_on_the_list_that_it_came_from	mods.modlist.layer_from_profile
+crates/raul-jobs/src/modlist/tests/layers.rs::an_install_puts_the_mods_of_all_layers_in_and_says_where_each_is_from	mods.modlist.layers
 crates/raul-jobs/src/mods/tests.rs::the_text_of_the_conflicts_has_the_archives_with_their_files_and_who_wins	mods.conflicts.view
 crates/raul-jobs/src/on_instance.rs::an_instance_in_use_an_unknown_one_and_a_program_without_locks_are_refusals	backup.snapshot.held
 crates/raul-jobs/src/on_instance/backup.rs::a_change_of_the_lists_makes_a_backup_first_when_the_last_one_is_too_old	backup.snapshot.automatic
