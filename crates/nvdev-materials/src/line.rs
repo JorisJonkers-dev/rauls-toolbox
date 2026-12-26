@@ -19,6 +19,8 @@ pub(crate) struct Way {
     pub(crate) back: f32,
     /// How wide it is where it begins, in metres.
     pub(crate) width: f32,
+    /// How far it jumps to a side on the way, as a part of a piece: a third in stone, and nothing in wood or glass.
+    pub(crate) jag: f32,
     /// How often a piece has a branch, from 0 to 1.
     pub(crate) branch: f32,
 }
@@ -92,7 +94,7 @@ impl Lines {
             let next = [at[0] + heading[0] * step, at[1] + heading[1] * step];
             let end = way.width * (1.0 - part * part) * dice.between(0.6, 1.25);
             // It breaks to one side and back on the way, for it goes from grain to grain.
-            let out = 0.34 * step * dice.between(-1.0, 1.0);
+            let out = way.jag * step * dice.between(-1.0, 1.0);
             let half = [
                 0.5 * (at[0] + next[0]) - out * heading[1],
                 0.5 * (at[1] + next[1]) + out * heading[0],
@@ -155,6 +157,7 @@ mod tests {
             bend: 0.3,
             back: 0.2,
             width: 0.01,
+            jag: 0.3,
             branch: 0.1,
         };
         let draw = || {

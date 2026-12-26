@@ -141,6 +141,7 @@ fn cracks(tile: Tile, count: f32, width: f32, seed: u32) -> Grid<f32> {
             bend: 0.55,
             back: 0.12,
             width: width * dice.between(0.5, 1.3),
+            jag: 0.34,
             branch: 0.045,
         };
         lines.crack(from, towards, &way, &mut dice);

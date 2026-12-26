@@ -5,7 +5,9 @@
 use crate::Order;
 mod boards;
 mod ground;
+mod metal;
 mod roofs;
+mod things;
 mod tiles;
 mod walls;
 
@@ -46,7 +48,8 @@ pub(crate) fn surface(order: &Order) -> Surface {
         },
         wear: order.wear,
         colour: rgb(order.colour[0], order.colour[1], order.colour[2]),
-        seed: order.seed,
+        // Two materials beside each other do not have their stains at the same places.
+        seed: order.seed.wrapping_mul(61).wrapping_add(order.kind as u32),
     };
     match order.kind {
         Kind::PaintedBoards => boards::painted(&task),
@@ -70,6 +73,17 @@ pub(crate) fn surface(order: &Order) -> Surface {
         Kind::Sand => ground::sand(&task),
         Kind::DoubleLine => ground::lines(&task, &[5.0 * INCH, 13.0 * INCH]),
         Kind::SingleLine => ground::lines(&task, &[9.0 * INCH]),
+        Kind::CarPaint => metal::painted(&task, true),
+        Kind::PaintedMetal => metal::painted(&task, false),
+        Kind::Rust => metal::rusted(&task),
+        Kind::Steel => metal::steel(&task),
+        Kind::Galvanised => metal::galvanised(&task),
+        Kind::PoleWood => things::pole(&task),
+        Kind::Glass => things::glass(&task),
+        Kind::Rubber => things::rubber(&task),
+        Kind::FootDirt => things::foot_dirt(&task),
+        Kind::RustRuns => things::from_above(&task, true),
+        Kind::WaterRuns => things::from_above(&task, false),
         kind => plain(&task, kind),
     }
 }

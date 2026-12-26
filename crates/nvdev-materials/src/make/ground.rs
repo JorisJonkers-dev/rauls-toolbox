@@ -83,6 +83,7 @@ fn broken(task: &Task) -> Broken {
         bend: 0.50,
         back: 0.24,
         width,
+        jag: 0.34,
         branch,
     };
     let mut lines = Lines::new(tile, 0.05);
@@ -309,6 +310,7 @@ pub(crate) fn lines(task: &Task, middles: &[f32]) -> Surface {
             bend: 0.7,
             back: 0.12,
             width: dice.between(0.002, 0.006),
+            jag: 0.34,
             branch: 0.06,
         };
         splits.crack(from, [1.0, dice.between(-0.5, 0.5)], &way, &mut dice);
@@ -420,6 +422,7 @@ fn splits(tile: Tile, count: u32, width: f32, seed: u32) -> Grid<f32> {
             bend: 0.55,
             back: 0.10,
             width: width * dice.between(0.6, 1.4),
+            jag: 0.34,
             branch: 0.05,
         };
         lines.crack(from, towards, &way, &mut dice);
