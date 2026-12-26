@@ -122,7 +122,9 @@ impl Cap {
         });
     }
 
-    /// Refuses the run when one of its parts does not fit with one thread, with the least that the run needs.
+    /// Refuses the run when one of its parts does not fit with one thread, with the least that the run needs. The number
+    /// that is said to be enough has the margin once more: the next try can begin in a program that holds more than this
+    /// one does now, if only what this try leaves behind.
     ///
     /// # Errors
     /// `memory_limit`.
@@ -138,7 +140,7 @@ impl Cap {
         }
         Err(refusal(
             &format!("this run needs {} MiB of memory", told(need)),
-            Some(told(need)),
+            Some(told(with_margin(need))),
             limit,
             format!(
                 "the most is held for {} of {}",
@@ -258,11 +260,17 @@ mod tests {
         let need = refused.memory.unwrap();
         assert_eq!(need.limit, "limits.memory_cap_mib");
         let enough = need.enough_mib.unwrap();
-        assert!(
-            refused
-                .summary
-                .contains(&format!("needs {enough} MiB of memory"))
-        );
+        let least = refused.summary.split(' ').find_map(|w| w.parse().ok());
+        let least: u64 = least.expect("a number");
+        assert_eq!(enough, super::told(with_margin(least * MIB)));
+        // a program that holds more by the time of the next try, by less than the margin, is not refused again
+        let mut next = Cap::new(Some(enough));
+        next.expect("Big", Part::Objects, Needs::of(4000 * MIB, 500 * MIB));
+        assert!(next.check().is_ok());
+        next.expect("Big", Part::Objects, Needs::of(4200 * MIB, 500 * MIB));
+        assert!(next.check().is_ok());
+        next.expect("Big", Part::Objects, Needs::of(4600 * MIB, 500 * MIB));
+        assert!(next.check().is_err());
         // nothing is known of what comes after the plugins, so no number is called enough
         let early = cap.room_for(4000 * MIB, "the plugins").unwrap_err();
         assert_eq!(early.memory.unwrap().enough_mib, None);

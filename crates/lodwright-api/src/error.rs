@@ -28,8 +28,11 @@ pub struct Error {
 pub struct MemoryNeed {
     /// The number of the request that is too small: `limits.memory_cap_mib` or `limits.memory_mib`.
     pub limit: &'static str,
-    /// The number in MiB that is enough. `None` when the run was not counted to its end: the plugins or the worlds alone
-    /// were too much, or a step held more than was foreseen. Then more is needed than the summary says.
+    /// The number in MiB with which the run is not refused at its start. For `limits.memory_mib` that is what the plugins
+    /// need, because it refuses a run for nothing else. For `limits.memory_cap_mib` it is what the whole run needs, with
+    /// room for a program that holds a little more by the next try. It is `None` when that was not counted to its end:
+    /// the plugins or the worlds alone were too much, or a step held more than was foreseen. Then more is needed than
+    /// the summary says.
     pub enough_mib: Option<u64>,
 }
 
