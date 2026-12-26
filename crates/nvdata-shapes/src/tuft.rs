@@ -745,6 +745,41 @@ mod tests {
     }
 
     #[test]
+    fn a_picture_that_does_not_fit_keeps_its_cards_and_says_why() {
+        let why = |sheet: &Sheet| tuft(&sheet.picture(), SIZE).unwrap_err();
+        assert_eq!(
+            why(&Sheet::from(64, 64, |_, _| true)),
+            Reason::NothingSeeThrough
+        );
+        assert_eq!(why(&Sheet::empty(64, 64)), Reason::NothingToSee);
+        // A sign, a hedge with a rough upper edge, and a ball.
+        let sign = Sheet::from(256, 256, |x, y| (40..200).contains(&x) && y > 100);
+        let hedge = Sheet::from(256, 256, |x, y| {
+            x > 20 && x < 230 && y > 100 + (x / 4 * 7) % 12
+        });
+        let ball = Sheet::from(256, 256, |x, y| {
+            x.abs_diff(128).pow(2) + y.abs_diff(150).pow(2) < 9_000
+        });
+        for sheet in [&sign, &hedge, &ball] {
+            assert_eq!(why(sheet), Reason::OneBlock);
+        }
+        let comb = Sheet::from(512, 512, |x, _| x % 10 < 5);
+        assert_eq!(why(&comb), Reason::TooManyBlades);
+        let dots = Sheet::from(512, 512, |x, y| y > 500 || (x % 40 < 20 && y % 40 < 20));
+        assert_eq!(why(&dots), Reason::TooManyBlades);
+        assert_eq!(why(&made::maze(256)), Reason::TooManyBlades);
+        let short = Sheet {
+            rgba: Vec::new(),
+            ..Sheet::empty(8, 8)
+        };
+        assert_eq!(why(&short), Reason::BrokenPicture);
+        assert_eq!(
+            tuft(&comb.picture(), [0.0, 1.0]).unwrap_err(),
+            Reason::BrokenSize
+        );
+    }
+
+    #[test]
     fn a_ribbon_does_not_show_much_of_other_blades() {
         // Here one blade in the middle of many had a piece of all of them around its end.
         for (blades, seed) in [(30, 2), (30, 4), (40, 21)] {
@@ -760,6 +795,29 @@ mod tests {
             });
             let widest = rungs.map(width).fold(0.0, f32::max);
             assert!(widest < SIZE[0] * 0.4, "{blades} {seed}: {widest}");
+        }
+    }
+
+    #[test]
+    fn a_blade_that_winds_too_much_keeps_the_card() {
+        let ways = [[0.0, 1.0], [1.0, 0.0], [0.0, -1.0], [-1.0, 0.0]];
+        let point = |quarter: usize| {
+            let far = 125.0 - 7.0 * number(quarter);
+            plus([128.0; 2], times(ways[quarter % 4], far))
+        };
+        // One line that goes inwards, and no ribbon of five steps does that. The longer one is not even tried.
+        for quarters in [6, 14] {
+            let mut spiral = Sheet::empty(256, 256);
+            for quarter in 0..quarters {
+                let (from, to) = (point(quarter), point(quarter + 1));
+                let over = minus(plus(from, to), [128.0; 2]);
+                spiral.stroke([from, over, to], |_| 4.0, [0.5; 3]);
+            }
+            assert_eq!(
+                tuft(&spiral.picture(), SIZE).unwrap_err(),
+                Reason::OutlineLost,
+                "{quarters}"
+            );
         }
     }
 

@@ -970,6 +970,40 @@ mod tests {
     }
 
     #[test]
+    fn a_picture_that_makes_no_tree_keeps_its_cards_and_says_why() {
+        let leaf = made::leaves(128, 9);
+        let why = |whole: &Sheet, leaf: Option<&Sheet>| {
+            let leaf = leaf.map(Sheet::picture);
+            tree(&whole.picture(), leaf.as_ref(), SIZE).unwrap_err()
+        };
+        let whole = made::tree(256, 5);
+        assert_eq!(why(&whole, None), Reason::NoLeaves);
+        assert_eq!(why(&whole, Some(&Sheet::empty(32, 32))), Reason::NoLeaves);
+        let cut = Sheet {
+            rgba: vec![0; 5],
+            ..Sheet::empty(32, 32)
+        };
+        assert_eq!(why(&whole, Some(&cut)), Reason::BrokenPicture);
+        let sign = Sheet::from(256, 256, |x, y| (40..200).contains(&x) && y > 30);
+        assert_eq!(why(&sign, Some(&leaf)), Reason::OneBlock);
+        assert_eq!(
+            why(&Sheet::empty(256, 256), Some(&leaf)),
+            Reason::NothingToSee
+        );
+        // A bare tree with more twigs than there may be branches.
+        let mut twigs = Sheet::empty(512, 512);
+        for twig in 0..40 {
+            let x = 6.0 + 12.5 * f64::from(twig);
+            twigs.stroke(
+                [[256.0, 512.0], [x, 300.0], [x, 5.0]],
+                |_| 2.0,
+                [0.4, 0.3, 0.2],
+            );
+        }
+        assert_eq!(why(&twigs, None), Reason::TooManyBlades);
+    }
+
+    #[test]
     fn the_same_pictures_give_the_same_tree_on_every_machine() {
         let (_, _, made) = leafy();
         assert_eq!(print(&made.wood), 6_051_236_242_289_604_901);
