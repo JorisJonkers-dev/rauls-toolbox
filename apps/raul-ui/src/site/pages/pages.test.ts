@@ -59,6 +59,28 @@ it('the progress page has a card with its numbers for every track and part, and 
   const empty = example.progress?.tracks.find((track) => !track.counts.total)
   assert.ok(empty)
   assert.doesNotMatch(await draw(ProgressPage, example, { only: empty.id }), /What the stages mean|s-bar/)
+  /* a part without a feature says so too, on its card and on its page */
+  const [raul, ...others] = example.progress?.tracks ?? []
+  const [first, ...parts] = raul?.capabilities ?? []
+  assert.ok(example.progress && raul && first)
+  const none = { ...first, counts: empty.counts, feature_sets: [] }
+  const bare = {
+    ...example,
+    progress: {
+      ...example.progress,
+      tracks: [
+        {
+          ...raul,
+          capabilities: [none, ...parts],
+        },
+        ...others,
+      ],
+    },
+  }
+  assert.doesNotMatch(await draw(ProgressPage, bare), /0 of 0/)
+  const alone = await draw(CapabilityPage, bare, { track: raul.id, part: first.id })
+  assert.match(alone, /The list of features is being made/)
+  assert.doesNotMatch(alone, /0 of 0|<h2>Features|s-bar/)
   /* on the first page the cards stand under a heading */
   assert.match(await draw(HomePage, example), /<h2>How far it is<\/h2>[\s\S]*<h3 class="s-name">/)
   assert.ok(example.progress)

@@ -4,7 +4,7 @@
 <script setup lang="ts">
 import type { Track } from '../data'
 import { to } from '../route'
-import { notes } from '../words'
+import { NO_LIST, notes } from '../words'
 import StageBar from './StageBar.vue'
 import StageShare from './StageShare.vue'
 
@@ -19,10 +19,13 @@ defineProps<{ track: Track }>()
           <h3><a :href="to('progress', track.id, part.id)">{{ part.title }}</a></h3>
           <p v-if="part.summary">{{ part.summary }}</p>
         </div>
-        <StageShare :counts="part.counts" />
+        <StageShare v-if="part.counts.total" :counts="part.counts" />
       </div>
-      <StageBar :counts="part.counts" :of="part.title" thin />
-      <p v-if="notes(part.counts).length" class="s-note">{{ notes(part.counts).join(', ') }}</p>
+      <p v-if="!part.counts.total" class="s-none">{{ NO_LIST }}</p>
+      <template v-else>
+        <StageBar :counts="part.counts" :of="part.title" thin />
+        <p v-if="notes(part.counts).length" class="s-note">{{ notes(part.counts).join(', ') }}</p>
+      </template>
     </li>
   </ul>
 </template>

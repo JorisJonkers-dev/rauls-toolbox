@@ -252,10 +252,18 @@ fn part_card(c: &CapabilityRow) -> String {
         .summary
         .as_deref()
         .map_or_else(String::new, |s| format!("<p>{}</p>", escape(s)));
-    format!(
-        "<li class=\"card\">\n<div class=\"head\"><div><h3><a href=\"{}/\">{}</a></h3>{about}</div><p class=\"share\">{}</p></div>\n{}<div>{}</div>\n</li>\n",
+    let head = format!(
+        "<div><h3><a href=\"{}/\">{}</a></h3>{about}</div>",
         c.id,
-        escape(&c.title),
+        escape(&c.title)
+    );
+    if c.counts.total == 0 {
+        return format!(
+            "<li class=\"card\">\n<div class=\"head\">{head}</div>\n<p class=\"none\">{NO_LIST}</p>\n</li>\n"
+        );
+    }
+    format!(
+        "<li class=\"card\">\n<div class=\"head\">{head}<p class=\"share\">{}</p></div>\n{}<div>{}</div>\n</li>\n",
         share(&c.counts),
         bar(&c.title, &c.counts, true),
         notes(&c.counts)
@@ -769,10 +777,15 @@ mod tests {
         );
         let page = track(&p, &p.tracks[0], true);
         assert!(page.contains("<img src=\"trend-light.svg\""), "{page}");
-        // A note is there when there is one, and a track without a feature says why it has no numbers.
+        // A note is there when there is one, and a track or a part without a feature says why it has no numbers.
         let raul = &mut p.tracks[0];
         raul.counts.works_another_way = 1;
         assert!(track_card(raul).contains("<p class=\"note\">1 works another way</p>"));
+        raul.capabilities[0].counts = StageCounts::default();
+        let part = part_card(&raul.capabilities[0]);
+        assert!(
+            part.contains(NO_LIST) && !part.contains("class=\"bar") && !part.contains("0 of 0")
+        );
         raul.counts = StageCounts::default();
         raul.capabilities.clear();
         for page in [index(&p), track(&p, &p.tracks[0], false)] {

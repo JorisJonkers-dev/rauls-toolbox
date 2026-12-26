@@ -43,7 +43,7 @@ const groups = computed(() => (part.value?.feature_sets ?? []).map((set) => ({
         </li>
       </ul>
     </template>
-    <h2>Features</h2>
+    <h2 v-if="groups.length">Features</h2>
     <FeatureTable v-if="groups.length === 1" :id="groups[0]?.id" :rows="groups[0]?.rows ?? []" />
     <FeatureTable v-for="group in groups" v-else :id="group.id" :key="group.id" class="s-group" :rows="group.rows">
       <div class="s-card-head">
