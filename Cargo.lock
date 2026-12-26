@@ -2299,6 +2299,7 @@ name = "nvmod-core"
 version = "0.0.0"
 dependencies = [
  "nvmod-testkit",
+ "nvplay-contract",
  "proptest",
  "schemars",
  "serde",
@@ -2548,6 +2549,7 @@ name = "nvmod-testkit"
 version = "0.0.0"
 dependencies = [
  "nvdata-testkit",
+ "nvplay-contract",
  "rars",
  "winapi-util",
  "workspace-hack",

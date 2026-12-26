@@ -356,6 +356,17 @@ impl Catalog {
         Catalog::parse(BUILTIN).expect("the shipped catalogue is valid (tested)")
     }
 
+    /// A catalogue without an entry. The shipped one is of the plugins of xNVSE, so it says nothing about another game than
+    /// New Vegas.
+    #[must_use]
+    pub const fn empty() -> Catalog {
+        Catalog {
+            plugins: Vec::new(),
+            mods: Vec::new(),
+            notes: Vec::new(),
+        }
+    }
+
     /// Parse and validate a catalogue.
     ///
     /// # Errors

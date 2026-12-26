@@ -13,6 +13,7 @@ role = "testkit"
 
 [dependencies]
 nvdata-testkit = { path = "../nvdata-testkit" }
+nvplay-contract = { path = "../nvplay-contract" }
 # The writer half of the pure-Rust rar crate, to build synthetic rar archives (no rar tool, no committed fixture).
 rars = { workspace = true, features = ["write"] }
 workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
