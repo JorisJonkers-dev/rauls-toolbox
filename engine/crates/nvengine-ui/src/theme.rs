@@ -2,6 +2,9 @@
 
 //! How the menus look: sizes and colours, the same for the engine and for every mod.
 
+use crate::arrange::{Font, Letters, Paint, Side, Tint};
+use crate::looks::GameLook;
+
 /// A colour: red, green, blue and how solid it is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Colour(pub [u8; 4]);
@@ -20,11 +23,88 @@ impl Colour {
         let [red, green, blue, _] = self.0;
         Self([red, green, blue, solid])
     }
+
+    /// The same colour with so many percent of its brightness.
+    #[must_use]
+    pub fn dimmed(self, percent: u8) -> Self {
+        self.towards(0, 100 - percent.min(100))
+    }
+
+    /// The same colour, so many percent of the way to white.
+    #[must_use]
+    pub fn lighter(self, percent: u8) -> Self {
+        self.towards(255, percent.min(100))
+    }
+
+    fn towards(self, end: u8, percent: u8) -> Self {
+        let [red, green, blue, solid] = self.0;
+        let part = |from: u8| {
+            let (from, end, percent) = (u32::from(from), u32::from(end), u32::from(percent));
+            let mixed = (from * (100 - percent) + end * percent + 50) / 100;
+            u8::try_from(mixed).expect("it is between two of them")
+        };
+        Self([part(red), part(green), part(blue), solid])
+    }
+}
+
+/// The five colours of the interface.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Palette {
+    /// That of the display while playing, and of most menus.
+    pub main: Colour,
+    /// The second one of the display.
+    pub second: Colour,
+    /// That of computers.
+    pub computer: Colour,
+    /// That of the wrist computer.
+    pub wrist: Colour,
+    /// That of the first screen and of the pause.
+    pub first_screen: Colour,
+}
+
+impl Palette {
+    /// The same colour for everything.
+    #[must_use]
+    pub const fn of_one(colour: Colour) -> Self {
+        Self {
+            main: colour,
+            second: colour,
+            computer: colour,
+            wrist: colour,
+            first_screen: colour,
+        }
+    }
+
+    /// The colour of a tint.
+    #[must_use]
+    pub const fn colour(&self, tint: Tint) -> Colour {
+        match tint {
+            Tint::Main => self.main,
+            Tint::Second => self.second,
+            Tint::Computer => self.computer,
+            Tint::Wrist => self.wrist,
+            Tint::FirstScreen => self.first_screen,
+            Tint::Own(colour) => colour,
+        }
+    }
+
+    /// The colour of a paint.
+    #[must_use]
+    pub fn paint(&self, paint: Paint) -> Colour {
+        let solid = |colour: Colour| {
+            let solid = u16::from(colour.0[3]) * u16::from(paint.solid) / 255;
+            u8::try_from(solid).unwrap_or(u8::MAX)
+        };
+        let colour = self.colour(paint.tint);
+        colour.dimmed(paint.light).at(solid(colour))
+    }
 }
 
 /// How the menus look. All sizes are for a screen that is [`Theme::SCREEN`] high, and grow with it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Theme {
+    /// The look that it is of. The stand-ins of this engine follow it.
+    pub look: GameLook,
     /// How large everything is, in percent. The player chooses it.
     pub percent: u16,
     /// The size of the letters in the name of the menu.
@@ -63,6 +143,29 @@ pub struct Theme {
     pub quiet_letters: Colour,
     /// The letters that say that something is wrong.
     pub warning: Colour,
+    /// The letters of the part that has the focus.
+    pub bright: Colour,
+    /// The letters of what cannot be used now.
+    pub faint: Colour,
+    /// The colours that an arrangement names.
+    pub palette: Palette,
+    /// How bright the letters beside the point are and those of what cannot be used, in percent of the others. It counts
+    /// where an arrangement gives a part its letters.
+    pub levels: [u8; 2],
+    /// Whether a part that can be used is a line of text, and not a box.
+    pub bare: bool,
+    /// Whether the part that has the focus has a line around it.
+    pub framed: bool,
+    /// Most letters.
+    pub font: Font,
+    /// Those of names of menus and of groups.
+    pub title_font: Font,
+    /// At which side of its place a line of text stands.
+    pub set: Side,
+    /// The most lines of the text on a part. With 0 there are as many as it needs.
+    pub lines: u16,
+    /// Whether nothing on the screen moves by itself.
+    pub still: bool,
 }
 
 impl Theme {
@@ -71,6 +174,7 @@ impl Theme {
 
     /// The colours that the engine has at first.
     pub const CALM: Self = Self {
+        look: GameLook::Plain,
         percent: 100,
         title: 42.0,
         heading: 25.0,
@@ -90,6 +194,17 @@ impl Theme {
         letters: Colour::solid(0xED_F1_F5),
         quiet_letters: Colour::solid(0xA3_AF_BD),
         warning: Colour::solid(0xF2_A0_8A),
+        bright: Colour::solid(0xED_F1_F5),
+        faint: Colour::solid(0xA3_AF_BD),
+        palette: Palette::of_one(Colour::solid(0xED_F1_F5)),
+        levels: [70, 70],
+        bare: false,
+        framed: true,
+        font: Font::Plain,
+        title_font: Font::Plain,
+        set: Side::Start,
+        lines: 0,
+        still: false,
     };
 
     /// Colours that are further apart, for whoever sees the calm ones badly.
@@ -102,12 +217,105 @@ impl Theme {
         letters: Colour::solid(0xFF_FF_FF),
         quiet_letters: Colour::solid(0xDA_DA_DA),
         warning: Colour::solid(0xFF_B0_9A),
+        bright: Colour::solid(0xFF_FF_FF),
+        faint: Colour::solid(0xDA_DA_DA),
+        palette: Palette::of_one(Colour::solid(0xFF_FF_FF)),
+        levels: [85, 85],
         ..Self::CALM
     };
+
+    /// The same theme for a part that an arrangement gives these letters. How much higher a part is than its letters stays.
+    #[must_use]
+    pub fn written(self, letters: &Letters) -> Self {
+        let paint = letters.paint;
+        let at = |percent: u8| {
+            let light = u16::from(paint.light) * u16::from(percent) / 100;
+            let light = u8::try_from(light).unwrap_or(100);
+            self.palette.paint(Paint { light, ..paint })
+        };
+        let [quiet, faint] = self.levels;
+        let full = self.palette.paint(Paint {
+            light: 100,
+            ..paint
+        });
+        Self {
+            letters: at(100),
+            quiet_letters: at(quiet),
+            faint: at(faint),
+            bright: full.lighter(Self::BRIGHTER),
+            accent: full,
+            row: self.row * letters.size / self.plain,
+            plain: letters.size,
+            font: letters.font,
+            set: letters.set,
+            lines: letters.lines,
+            ..self
+        }
+    }
+
+    /// How far the letters with the focus are on the way from their tint to white, in percent.
+    pub(crate) const BRIGHTER: u8 = 45;
 }
 
 impl Default for Theme {
     fn default() -> Self {
         Self::CALM
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_colour_gets_darker_and_lighter_and_keeps_how_solid_it_is() {
+        let colour = Colour([200, 100, 0, 77]);
+        assert_eq!(colour.dimmed(100), colour);
+        assert_eq!(colour.dimmed(50), Colour([100, 50, 0, 77]));
+        assert_eq!(colour.dimmed(0), Colour([0, 0, 0, 77]));
+        assert_eq!(colour.lighter(0), colour);
+        assert_eq!(colour.lighter(100), Colour([255, 255, 255, 77]));
+        // More than all of it is all of it.
+        assert_eq!(colour.dimmed(200), colour);
+    }
+
+    #[test]
+    fn a_tint_is_the_colour_that_was_chosen_for_it() {
+        let own = Colour::solid(0x01_02_03);
+        let palette = Palette {
+            first_screen: Colour::solid(0xFF_80_00),
+            ..Palette::of_one(Colour::solid(0x00_FF_00))
+        };
+        let half = Paint {
+            solid: 128,
+            ..Paint::new(Tint::FirstScreen, 50)
+        };
+        assert_eq!(palette.paint(half), Colour([128, 64, 0, 128]));
+        assert_eq!(palette.colour(Tint::Wrist), Colour::solid(0x00_FF_00));
+        assert_eq!(palette.colour(Tint::Own(own)), own);
+    }
+
+    #[test]
+    fn letters_of_an_arrangement_are_dark_bright_and_brighter() {
+        let palette = Palette::of_one(Colour([200, 100, 0, 255]));
+        let theme = Theme {
+            palette,
+            levels: [80, 40],
+            ..Theme::CALM
+        };
+        let letters = Letters {
+            font: Font::Display,
+            size: 2.0 * theme.plain,
+            paint: Paint::new(Tint::Main, 50),
+            set: Side::End,
+            lines: 1,
+        };
+        let written = theme.written(&letters);
+        assert_eq!(written.letters, Colour([100, 50, 0, 255]));
+        assert_eq!(written.quiet_letters, Colour([80, 40, 0, 255]));
+        assert_eq!(written.faint, Colour([40, 20, 0, 255]));
+        assert_eq!(written.bright, palette.main.lighter(Theme::BRIGHTER));
+        assert!((written.row - 2.0 * theme.row).abs() < 0.01);
+        assert_eq!((written.set, written.lines), (Side::End, 1));
     }
 }

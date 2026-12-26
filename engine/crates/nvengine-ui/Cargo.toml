@@ -13,6 +13,7 @@ role = "domain"
 
 [dependencies]
 nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
+nvplay-contract = { path = "../../../crates/nvplay-contract" }
 nvsim-core = { path = "../../../crates/nvsim-core" }
 nvsim-dialogue = { path = "../../../crates/nvsim-dialogue" }
 

@@ -6,9 +6,10 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use crate::model::{MenuId, NodeId, Owner, UiAction, UiModel};
-use crate::parts::Kind;
+use crate::parts::{Kind, STARTS};
 use crate::places::{Scroll, usable};
 use crate::tree::{Limits, UiProblem, UiTree};
+use crate::value::Value;
 
 /// A menu that is open.
 #[derive(Debug, Clone)]
@@ -76,10 +77,26 @@ impl Open {
         inside
     }
 
-    /// Gives the focus to the first part that can have it.
+    /// Gives the focus to the part that says so, or else to the first one that can have it.
     fn settle(&mut self) {
+        let starts = Some(&Value::Bool(true));
+        let mut nodes = self.model.nodes.iter();
+        let starts = nodes.find(|node| node.kind.values.get(STARTS) == starts);
+        let starts = starts.and_then(|node| self.tree.find(&node.id));
+        let starts = starts.filter(|starts| usable(&self.tree).any(|part| part == *starts));
         let first = usable(&self.tree).next().filter(|&part| part == 0);
-        self.focus = first.or(self.inside(0).first().copied());
+        self.focus = starts.or(first).or(self.inside(0).first().copied());
+    }
+
+    /// The name of the page on which the focus is, when a step back leads there first.
+    pub fn page_before(&self) -> Option<usize> {
+        let parts = self.tree.parts();
+        let is_page = |part: &usize| matches!(parts[*part].kind, Kind::Page { .. });
+        let focus = self.focus.filter(|part| !is_page(part))?;
+        self.tree.around(focus).find(|&part| {
+            let tabs = parts[part].parent.map(|tabs| &parts[tabs].kind);
+            matches!(tabs, Some(Kind::Tabs { steps: true, .. })) && parts[part].is_used()
+        })
     }
 
     /// Takes another tree. The part with the focus keeps it when it is still there, and otherwise the
@@ -119,7 +136,7 @@ impl Open {
     /// nothing about it.
     fn keep_pages(&mut self, before: &UiTree) {
         let shown = before.parts().iter().filter_map(|tabs| match tabs.kind {
-            Kind::Tabs { shown } => Some(&before.parts()[tabs.children[shown]].id),
+            Kind::Tabs { shown, .. } => Some(&before.parts()[tabs.children[shown]].id),
             _ => None,
         });
         for page in shown {

@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use crate::model::{MenuId, NodeId, Owner, UiAction, UiModel};
-use crate::parts::{ABOUT, Kind, OFF, clean};
+use crate::parts::{ABOUT, Kind, LOCKED, OFF, clean};
 use crate::value::{Value, Values};
 
 /// How much a menu can be. A stranger writes the menus of a mod, and none of them stops the engine.
@@ -139,8 +139,10 @@ pub struct Part {
     pub kind: Kind,
     /// What it is for, for a player who looks at it.
     pub about: Option<String>,
-    /// Whether it cannot be used now.
+    /// Whether it cannot be used now, and nobody gets to it.
     pub off: bool,
+    /// Whether nothing happens with it now, although it can have the focus. So a player hears why.
+    pub locked: bool,
     /// What happens when a player uses it.
     pub action: Option<UiAction>,
     /// The part that it is in. The first part has none.
@@ -257,6 +259,7 @@ impl UiTree {
                 // What is in a part that is off is off too.
                 off: node.kind.values.get(OFF) == Some(&Value::Bool(true))
                     || parent.is_some_and(|at| parts[at].off),
+                locked: node.kind.values.get(LOCKED) == Some(&Value::Bool(true)),
                 action: node.action.clone(),
                 parent,
                 children: Vec::new(),
@@ -324,6 +327,24 @@ impl UiTree {
         (outer + 1..self.parts.len()).take_while(is_in)
     }
 
+    /// The parts that scroll this one, from the nearest on: the lists around it, and for the name of a page the tabs that
+    /// it is in, because the names can stand below each other and be more than fit.
+    pub(crate) fn scrolled_by(&self, part: usize) -> impl Iterator<Item = usize> {
+        let parent = self.parts[part].parent;
+        self.around(part)
+            .filter(move |&outer| match self.parts[outer].kind {
+                Kind::List { .. } => true,
+                Kind::Tabs { .. } => Some(outer) == parent,
+                _ => false,
+            })
+    }
+
+    /// The parts that move when this one scrolls.
+    pub(crate) fn moved_by(&self, outer: usize) -> impl Iterator<Item = usize> {
+        self.inside(outer)
+            .filter(move |&part| self.scrolled_by(part).any(|one| one == outer))
+    }
+
     /// Whether a part is on the page that is shown. The name of a page that is not shown is there to
     /// see, so the page itself counts as shown.
     #[must_use]
@@ -340,7 +361,7 @@ impl UiTree {
     pub fn is_shown_in(&self, outer: usize, inner: usize) -> bool {
         let outer = &self.parts[outer];
         match outer.kind {
-            Kind::Tabs { shown } => outer.children.get(shown) == Some(&inner),
+            Kind::Tabs { shown, .. } => outer.children.get(shown) == Some(&inner),
             _ => true,
         }
     }
@@ -371,6 +392,7 @@ fn with_lists(parts: Vec<Part>) -> Vec<Part> {
             kind: Kind::List { wide: false },
             about: None,
             off: part.off,
+            locked: false,
             action: None,
             parent: Some(all.len()),
             children: Vec::new(),

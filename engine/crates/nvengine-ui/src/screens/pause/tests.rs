@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
+use super::super::MOMENT;
 use super::*;
 use crate::places::Direction::{Down, Up};
 use crate::testing::Screen;
 use crate::texts::ENGLISH;
 
 const ALL: Can = Can {
-    save: true,
-    load: true,
+    save: May::Yes,
+    load: May::Yes,
+    help: May::Yes,
+    added_content: May::Yes,
 };
 
 fn wish(answers: &[UiAnswer]) -> Option<Wish> {
@@ -20,15 +23,15 @@ fn minutes(minutes: u64) -> Duration {
 }
 
 #[test]
-fn alone_the_world_rests_and_with_others_it_goes_on() {
+fn the_entries_are_in_the_order_of_the_original_and_with_others_it_says_that_they_play_on() {
+    let entries = "  [Save]\n  [Load]\n  [Settings]\n  [Help]\n  [Added content]\n  [To the first screen]\n  [End]";
     let mut screen = Screen::with_lists_of(99);
-    assert_eq!(
-        screen.show(menu(&ENGLISH, Company::Alone, ALL)),
-        "# Paused\n> [Go on]\n  [Save]\n  [Load]\n  [Settings]\n  [Leave the game]\nThe world rests."
-    );
+    let alone = screen.show(menu(&ENGLISH, Company::Alone, ALL));
+    assert_eq!(alone, format!("# Paused\n> [Go on]\n{entries}"));
     for company in [Company::Host, Company::Guest] {
         let seen = screen.show(menu(&ENGLISH, company, ALL));
-        assert!(seen.ends_with("\nThe others play on."), "{seen}");
+        let others = "The others play on.";
+        assert_eq!(seen, format!("# Paused\n{others}\n> [Go on]\n{entries}"));
     }
 }
 
@@ -38,51 +41,71 @@ fn every_entry_is_reached_and_a_step_back_goes_on() {
     screen.show(menu(&ENGLISH, Company::Host, ALL));
     screen.reaches_everything();
     screen.show(menu(&ENGLISH, Company::Alone, ALL));
-    let entries = [Wish::GoOn, Wish::Save, Wish::Load, Wish::Settings];
+    // Leaving asks first.
+    let entries = [
+        Wish::GoOn,
+        Wish::Save,
+        Wish::Load,
+        Wish::Settings,
+        Wish::Help,
+        Wish::AddedContent,
+        Wish::Ask(Leaving::ToFirstScreen),
+        Wish::Ask(Leaving::End),
+    ];
     for entry in entries {
         assert_eq!(wish(&screen.press()), Some(entry));
         screen.go(&[Down]);
     }
-    // To leave asks first.
-    assert_eq!(wish(&screen.press()), Some(Wish::Ask));
     assert_eq!(wish(&screen.back()), Some(Wish::GoOn));
 }
 
 #[test]
-fn what_cannot_be_done_now_keeps_its_place_and_is_passed_over() {
+fn what_cannot_be_done_now_keeps_its_place_and_says_why() {
     let mut screen = Screen::with_lists_of(99);
-    let seen = screen.show(menu(&ENGLISH, Company::Alone, Can::default()));
-    assert!(
-        seen.contains("\n[Save] (cannot be used now)\n[Load] (cannot be used now)\n"),
-        "{seen}"
-    );
+    let can = Can {
+        save: May::NotNow,
+        load: May::NotNow,
+        ..Can::default()
+    };
+    screen.show(menu(&ENGLISH, Company::Alone, can));
     let places = screen.places();
     assert_eq!(screen.press_at("save", &places), []);
-    assert_eq!(screen.go(&[Down]), "settings");
+    for (entry, why) in [
+        ("save", ENGLISH.cannot_save_now),
+        ("load", ENGLISH.nothing_saved),
+        ("help", ENGLISH.not_built),
+        ("added-content", ENGLISH.not_built),
+    ] {
+        while screen.focus() != entry {
+            screen.go(&[Down]);
+        }
+        assert_eq!(screen.press(), []);
+        assert!(screen.sees().contains(why), "{}", screen.sees());
+    }
     screen.reaches_everything();
     // It becomes possible while the player is there, and nothing moves.
     screen.show(menu(&ENGLISH, Company::Alone, ALL));
-    assert_eq!(screen.focus(), "settings");
+    assert_eq!(screen.focus(), "added-content");
     let save = &"save".into();
     assert_eq!(screen.places().parts[save].top, places.parts[save].top);
-    assert_eq!(screen.go(&[Up, Up]), "save");
+    assert_eq!(screen.go(&[Up, Up, Up, Up]), "save");
     assert_eq!(wish(&screen.press()), Some(Wish::Save));
 }
 
 #[test]
 fn the_question_says_what_is_not_saved_and_who_plays_on() {
     let seen = |company, saved| {
-        let menu = question(&ENGLISH, company, saved, MOMENT);
+        let menu = question(&ENGLISH, Leaving::End, company, saved, MOMENT);
         Screen::with_lists_of(99).show(menu)
     };
     assert_eq!(
         seen(Company::Alone, Saved::Never),
-        "# Leave the game?\nNothing is saved yet. All that you did is lost.\n> [Stay]\n  [Leave the game]"
+        "# Leave the game?\nNothing is saved yet. All that you did is lost.\n> [Stay]\n  [End]"
     );
     assert_eq!(
         seen(Company::Host, Saved::All),
         "# Leave the game?\nAll that you did is saved.\n! You are the host, so the game ends for the others too.\n\
-         > [Stay]\n  [Leave the game]"
+         > [Stay]\n  [End]"
     );
     let guest = seen(Company::Guest, Saved::Until(minutes(12)));
     let lost = "The last save was 12 min ago. What you did since then is lost.";
@@ -109,7 +132,8 @@ fn a_time_is_said_as_people_say_it() {
 #[test]
 fn whoever_presses_twice_does_not_answer_the_question() {
     let mut screen = Screen::with_lists_of(99);
-    let after = |open_for| question(&ENGLISH, Company::Alone, Saved::Never, open_for);
+    let to_first = Leaving::ToFirstScreen;
+    let after = |open_for| question(&ENGLISH, to_first, Company::Alone, Saved::Never, open_for);
     let new = screen.show(after(Duration::ZERO));
     assert_eq!(screen.focus(), "stay");
     assert_eq!(wish(&screen.press()), None);
@@ -123,7 +147,7 @@ fn whoever_presses_twice_does_not_answer_the_question() {
     screen.reaches_everything();
     assert_eq!(wish(&screen.press()), Some(Wish::Stay));
     assert_eq!(screen.go(&[Down]), "leave");
-    assert_eq!(wish(&screen.press()), Some(Wish::Leave));
+    assert_eq!(wish(&screen.press()), Some(Wish::Leave(to_first)));
 }
 
 #[test]

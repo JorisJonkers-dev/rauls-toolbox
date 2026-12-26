@@ -15,6 +15,7 @@ use nvdata_resolve::FormId;
 use crate::model::UiModel;
 use crate::parts::{Look, text};
 use crate::picture::{Is, Picture};
+use crate::stand_in::StandIns;
 use crate::texts::{Texts, filled, short};
 
 /// Where it stands and how it looks. That it is below the middle of the screen is a `[hypothesis]`.
@@ -32,6 +33,9 @@ const PICTURE: &Picture = &[
         ],
     ),
 ];
+
+/// It is no menu, so it has no stand-in: whoever draws what is seen while playing puts it there.
+pub(crate) const fn stand_ins(_: &mut StandIns) {}
 
 /// How much of the reach a thing has to be within before the line comes. It goes only at the end of the reach.
 /// So it does not flicker for a player who stands at the border, and what it says can always be done.

@@ -2,34 +2,31 @@
 
 //! The pause, and the question before the player leaves.
 //!
-//! The original has save, load, settings and quit here: `[documented]`, `ui_menus.game_menus` in
-//! `docs/research/engine-map-interface-and-mods-2026-12-24.md`. That they stand in this order, with going on before them,
-//! and that quitting asks here too, is a `[hypothesis]`. What cannot be done now keeps its place and is off.
+//! It opens at any time while playing, and saving, loading, the settings and help are reached from here: `[documented]`,
+//! claims C12 and C13 of `specs/menus/start-pause-settings.md`. The order of the entries, that they stand where those of
+//! the first screen stand, and that leaving asks here too, is a `[hypothesis]`: C14 and C3 there. What cannot be done now
+//! keeps its place, can have the focus, and says why.
 //!
-//! Ours is the line below them: alone the world rests, and in a session the others play on.
+//! Ours is the line above them in a session: the others play on. Alone the world stands still, and it says nothing.
 //!
 //! The question is a menu of its own on top of the pause. So a step back from it, or its answer to stay, leads to the
 //! pause, and the pause has the focus where it was.
 
 use std::time::Duration;
 
-use super::MOMENT;
+use crate::arrange::{Arrangement, Asked};
 use crate::host::{Did, UiAnswer};
 use crate::model::{Branch, MenuId, Owner, UiAction, UiModel};
-use crate::parts::{Look, button, column, text};
+use crate::parts::{Look, button, column, list, text};
 use crate::picture::{Is, Picture};
+use crate::question;
+use crate::stand_in::{self, Shares, StandIns};
 use crate::texts::{Texts, filled};
 
-/// Where both stand and how they look.
+/// How it looks where its parts stand in a card.
 const PICTURE: &Picture = &[
-    (
-        "all",
-        &[("across", Is::Word("middle")), ("down", Is::Word("middle"))],
-    ),
     ("title", &[("look", Is::Word("title"))]),
     ("world", &[("look", Is::Word("quiet"))]),
-    ("lost", &[("look", Is::Word("plain"))]),
-    ("ends", &[("look", Is::Word("warning"))]),
 ];
 
 /// The name of the pause.
@@ -56,13 +53,50 @@ pub enum Company {
     Guest,
 }
 
+/// Whether an entry does something.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum May {
+    /// It does.
+    Yes,
+    /// Not now. The entry says why.
+    NotNow,
+    /// This engine cannot do it yet.
+    #[default]
+    NotBuilt,
+}
+
+impl May {
+    /// The entry, which says why nothing happens with it.
+    pub(crate) fn entry(self, entry: Branch, texts: &Texts, not_now: &str) -> Branch {
+        match self {
+            Self::Yes => entry,
+            Self::NotNow => entry.locked(not_now),
+            Self::NotBuilt => entry.locked(texts.not_built),
+        }
+    }
+}
+
 /// What the player can do now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Can {
     /// Whether he can save.
-    pub save: bool,
+    pub save: May,
     /// Whether he can load a save.
-    pub load: bool,
+    pub load: May,
+    /// Whether there is help.
+    pub help: May,
+    /// Whether there is a list of the content that was bought in addition.
+    pub added_content: May,
+}
+
+/// Where the player goes when he leaves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Leaving {
+    /// To the first screen.
+    #[default]
+    ToFirstScreen,
+    /// Out of the program.
+    End,
 }
 
 /// How much of what the player did is saved.
@@ -87,23 +121,31 @@ pub enum Wish {
     Load,
     /// The settings.
     Settings,
+    /// Help.
+    Help,
+    /// The content that was bought in addition.
+    AddedContent,
     /// He wants to leave, so the [`question`] comes up.
-    Ask,
+    Ask(Leaving),
     /// He stays after all, so the question goes and the pause is there again.
     Stay,
     /// He leaves the game.
-    Leave,
+    Leave(Leaving),
 }
 
 impl Wish {
-    const ALL: [(Self, &'static str); 7] = [
+    const ALL: [(Self, &'static str); 11] = [
         (Self::GoOn, "pause.go-on"),
         (Self::Save, "pause.save"),
         (Self::Load, "pause.load"),
         (Self::Settings, "pause.settings"),
-        (Self::Ask, "pause.ask"),
+        (Self::Help, "pause.help"),
+        (Self::AddedContent, "pause.added-content"),
+        (Self::Ask(Leaving::ToFirstScreen), "pause.ask-first-screen"),
+        (Self::Ask(Leaving::End), "pause.ask-end"),
         (Self::Stay, "pause.stay"),
-        (Self::Leave, "pause.leave"),
+        (Self::Leave(Leaving::ToFirstScreen), "pause.first-screen"),
+        (Self::Leave(Leaving::End), "pause.end"),
     ];
 
     /// What the player wanted with this answer of the host, or nothing when it is about another menu.
@@ -132,38 +174,47 @@ impl Wish {
 #[must_use]
 pub fn menu(texts: &Texts, company: Company, can: Can) -> UiModel {
     let entry = |id: &str, on_it: &str, wish: Wish| button(id, on_it, wish.action());
-    let may = |id: &str, on_it: &str, wish: Wish, can: bool| {
-        let entry = entry(id, on_it, wish);
-        if can { entry } else { entry.off() }
-    };
-    let world = match company {
-        Company::Alone => texts.world_rests,
-        Company::Host | Company::Guest => texts.others_play_on,
-    };
-    let all = [
-        text("title", Look::Plain, texts.paused),
+    let added = entry("added-content", texts.added_content, Wish::AddedContent);
+    let to_first = Wish::Ask(Leaving::ToFirstScreen);
+    let entries = [
         entry("go-on", texts.go_on, Wish::GoOn),
-        may("save", texts.save, Wish::Save, can.save),
-        may("load", texts.load, Wish::Load, can.load),
+        can.save.entry(
+            entry("save", texts.save, Wish::Save),
+            texts,
+            texts.cannot_save_now,
+        ),
+        can.load.entry(
+            entry("load", texts.load, Wish::Load),
+            texts,
+            texts.nothing_saved,
+        ),
         entry("settings", texts.settings, Wish::Settings),
-        entry("leave", texts.leave, Wish::Ask),
-        text("world", Look::Plain, world),
+        can.help
+            .entry(entry("help", texts.help, Wish::Help), texts, ""),
+        can.added_content.entry(added, texts, ""),
+        entry("first-screen", texts.to_first_screen, to_first),
+        entry("end", texts.end, Wish::Ask(Leaving::End)),
     ];
-    let all = column("all", all).does(Wish::GoOn.action());
-    UiModel::new(id(), all).drawn_by(PICTURE)
+    let world = match company {
+        Company::Alone => None,
+        Company::Host | Company::Guest => Some(text("world", Look::Plain, texts.others_play_on)),
+    };
+    let all = [text("title", Look::Plain, texts.paused)];
+    let entries = [list("entries", world.into_iter().chain(entries))];
+    let all = column("all", all.into_iter().chain(entries));
+    UiModel::new(id(), all.does(Wish::GoOn.action())).drawn_by(PICTURE)
 }
 
-/// The question before he leaves. `open_for` is how long it is there: its answers count only after a [`MOMENT`], so
-/// whoever presses twice does not answer it. A step back counts at once.
+/// The question before he leaves. `open_for` is how long it is there: its answers count only after a
+/// [`MOMENT`](super::MOMENT), so whoever presses twice does not answer it. A step back counts at once.
 #[must_use]
-pub fn question(texts: &Texts, company: Company, saved: Saved, open_for: Duration) -> UiModel {
-    let answer = |id: &str, on_it: &str, wish: Wish| {
-        if open_for < MOMENT {
-            Branch::new(id, "button", on_it)
-        } else {
-            button(id, on_it, wish.action())
-        }
-    };
+pub fn question(
+    texts: &Texts,
+    leaving: Leaving,
+    company: Company,
+    saved: Saved,
+    open_for: Duration,
+) -> UiModel {
     let lost = match saved {
         Saved::All => texts.all_is_saved.to_owned(),
         Saved::Until(ago) => filled(texts.saved_until, &[("time", &how_long(texts, ago))]),
@@ -174,13 +225,34 @@ pub fn question(texts: &Texts, company: Company, saved: Saved, open_for: Duratio
         Company::Host => Some(text("ends", Look::Plain, texts.session_ends)),
         Company::Guest => Some(text("world", Look::Plain, texts.play_on_without_you)),
     };
-    let title = text("title", Look::Plain, texts.leave_question);
-    let lost = text("lost", Look::Plain, &lost);
-    let stay = answer("stay", texts.stay, Wish::Stay);
-    let leave = answer("leave", texts.leave, Wish::Leave);
-    let all = [title, lost].into_iter().chain(ends).chain([stay, leave]);
-    let all = column("all", all).does(Wish::Stay.action());
-    UiModel::new(id_of_question(), all).drawn_by(PICTURE)
+    let known = [text("lost", Look::Plain, &lost)].into_iter().chain(ends);
+    let leave = match leaving {
+        Leaving::ToFirstScreen => texts.to_first_screen,
+        Leaving::End => texts.end,
+    };
+    let answers = [
+        ("stay", texts.stay, Wish::Stay.action()),
+        ("leave", leave, Wish::Leave(leaving).action()),
+    ];
+    let title = texts.leave_question;
+    let back = Wish::Stay.action();
+    question::menu(id_of_question(), title, known, answers, back, open_for)
+}
+
+/// Where both stand in the look of a game.
+pub(crate) fn stand_ins(all: &mut StandIns) {
+    all.add(id(), stand_in);
+    all.add(id_of_question(), stand_in::question);
+}
+
+/// The entries where those of the first screen are, over the world, which is darker than in play: `[hypothesis]`, claims C14
+/// and C15 of `specs/menus/start-pause-settings.md`. The title is only for who cannot see that it is the pause.
+fn stand_in(menu: &Asked<'_>) -> Arrangement {
+    let mut all = stand_in::entries(menu, None, "entries");
+    let shares = Shares::of(menu);
+    let right = stand_in::dark_at_the_right(shares, 170);
+    all.decor.extend([stand_in::dark(shares, 160), right]);
+    all
 }
 
 /// A time in the words of the player. It changes once in a minute, so the menu does not change in every frame.

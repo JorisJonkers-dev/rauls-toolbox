@@ -2,7 +2,7 @@
 
 //! The keyboard on the screen, for a player who has only a controller. It is a menu like every other.
 
-use crate::model::{Branch, UiAction, UiModel};
+use crate::model::{Branch, MenuId, UiAction, UiModel};
 use crate::parts::{Look, button, column, row, text};
 use crate::texts::Texts;
 
@@ -30,6 +30,11 @@ const ROWS: [&str; 5] = [
 ];
 /// The part that has the focus when the keyboard comes up.
 pub const FIRST: &str = "key g";
+
+/// The name of the keyboard.
+pub fn id() -> MenuId {
+    "keyboard".into()
+}
 
 /// The keyboard with what is written so far.
 pub fn menu(texts: &Texts, label: &str, written: &str, capitals: bool) -> UiModel {
@@ -61,7 +66,7 @@ pub fn menu(texts: &Texts, label: &str, written: &str, capitals: bool) -> UiMode
         |(at, keys): (usize, Vec<Branch>)| row(&format!("row {at}"), keys).with("even", true);
     let letters = rows.drain(..).map(Iterator::collect::<Vec<_>>);
     all.extend(letters.chain([last.to_vec()]).enumerate().map(even));
-    UiModel::new("keyboard", column("all", all).with("wide", true))
+    UiModel::new(id(), column("all", all).with("wide", true))
 }
 
 fn key(id: &str, on_it: &str, does: &str) -> Branch {

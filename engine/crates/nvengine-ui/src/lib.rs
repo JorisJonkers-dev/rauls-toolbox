@@ -19,14 +19,18 @@
 
 #![forbid(unsafe_code)]
 
+mod arrange;
 mod host;
 mod keyboard;
+pub mod looks;
 mod model;
 pub mod parts;
 mod picture;
 mod places;
 mod plain;
+mod question;
 mod renderer;
+mod stand_in;
 #[cfg(test)]
 mod testing;
 mod texts;
@@ -34,17 +38,24 @@ mod theme;
 mod tree;
 mod value;
 
+pub use arrange::{
+    Around, Arrangement, Asked, Cut, Decor, Drawn, Faces, Font, Letters, Paint, Picture, Placed,
+    Side, Source, Tint,
+};
 pub use host::{Device, Did, UiAnswer, UiHost};
+pub use looks::{DisplayColour, GameLook};
 pub use model::{
     Branch, MenuId, Node, NodeId, NodeKind, Owner, PlayerId, UiAction, UiChange, UiModel, UiPatch,
     UiRequest,
 };
+pub use nvplay_contract::game::Game;
 pub use parts::{Kind, Look};
 pub use places::{Direction, Places, Rect, Scroll};
 pub use plain::{PlainText, spoken};
-pub use renderer::{Shown, UiRenderer};
+pub use renderer::{Below, Shown, UiRenderer};
+pub use stand_in::StandIns;
 pub use texts::{ENGLISH, Texts, filled};
-pub use theme::{Colour, Theme};
+pub use theme::{Colour, Palette, Theme};
 pub use tree::{Limits, Part, UiProblem, UiTree};
 pub use value::{Value, Values};
 

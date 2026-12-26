@@ -2,6 +2,7 @@
 
 //! What is open, what has the focus, and what the player does with it.
 
+mod face;
 mod mouse;
 mod open;
 mod show;
@@ -9,6 +10,7 @@ mod writing;
 
 use std::sync::Arc;
 
+use face::Face;
 use open::Open;
 
 use crate::model::{MenuId, NodeId, Owner, PlayerId, UiAction, UiRequest};
@@ -92,8 +94,17 @@ pub struct UiHost {
     reveal: bool,
     /// Whether something is other than what was drawn.
     changed: bool,
-    /// The menu and the theme that were drawn last.
-    drawn: Option<(Option<u64>, Theme)>,
+    /// What was drawn last.
+    drawn: Option<Drawn>,
+    face: Face,
+}
+
+/// What a picture depends on beside the menus themselves: which menu it is, how menus look and how large the screen is.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Drawn {
+    menu: Option<u64>,
+    theme: Theme,
+    screen: Option<[f32; 2]>,
 }
 
 impl UiHost {
@@ -113,6 +124,7 @@ impl UiHost {
             reveal: false,
             changed: true,
             drawn: None,
+            face: Face::new(),
         }
     }
 
@@ -309,6 +321,12 @@ impl UiHost {
         Some(&open.tree.parts()[open.focus?].kind)
     }
 
+    /// Whether nothing happens now with the part that has the focus.
+    fn is_locked(&self) -> bool {
+        let locked = |open: &Open| open.focus.map(|part| open.tree.parts()[part].locked);
+        self.front().and_then(locked).unwrap_or_default()
+    }
+
     /// Goes to the next part in a direction. To the left and to the right a slider and a choice change
     /// their value instead.
     pub fn navigate(&mut self, direction: Direction) {
@@ -321,6 +339,7 @@ impl UiHost {
             Direction::Up | Direction::Down => return self.go(direction),
         };
         let new = match self.focus_kind() {
+            _ if self.is_locked() => return self.go(direction),
             Some(Kind::Slider { .. }) => self.stepped(ahead),
             Some(Kind::Choice {
                 options, chosen, ..
@@ -392,15 +411,21 @@ impl UiHost {
         let inside = usable(tree)
             .find(|&part| tree.around(part).any(|one| one == from))
             .filter(|_| is_page(from) && direction == Direction::Down);
+        let inside = inside.filter(|_| {
+            let tabs = page_of(from);
+            !tabs.is_some_and(|tabs| places.is_column(tree, tabs))
+        });
         let next = inside.or_else(|| places.next(tree, from, direction));
         // To the sides these change their value, so the way out of a row is up and down.
-        let has_sides = matches!(
-            tree.parts()[from].kind,
-            Kind::Slider { .. } | Kind::Choice { .. }
-        );
+        let has_sides = !self.is_locked()
+            && matches!(
+                tree.parts()[from].kind,
+                Kind::Slider { .. } | Kind::Choice { .. }
+            );
         let next = next.or_else(|| {
             let next = || Places::new().next(tree, from, direction);
-            has_sides.then(next).flatten()
+            let is_out = matches!(direction, Direction::Up | Direction::Down);
+            (has_sides && is_out).then(next).flatten()
         });
         next.map(|part| {
             // The way out of it leads to its own name, also when that of another one is nearer.
@@ -429,7 +454,7 @@ impl UiHost {
         };
         if let Some(tabs) = open.tabs() {
             let part = &open.tree.parts()[tabs];
-            let Kind::Tabs { shown } = part.kind else {
+            let Kind::Tabs { shown, .. } = part.kind else {
                 return;
             };
             if let Some(&page) = part
@@ -441,10 +466,7 @@ impl UiHost {
                 open.enter(page);
             }
         } else {
-            let list = |part: usize| {
-                let is_list = |at: &usize| matches!(open.tree.parts()[*at].kind, Kind::List { .. });
-                open.tree.around(part).find(is_list)
-            };
+            let list = |part: usize| open.tree.scrolled_by(part).next();
             let same = open.focus.and_then(list);
             let can = usable(&open.tree).filter(|&part| list(part) == same);
             let can: Vec<_> = can.collect();
@@ -460,7 +482,7 @@ impl UiHost {
         if self.takes_letters() {
             return self.keep();
         }
-        if self.comes_back() {
+        if self.comes_back() || self.is_locked() {
             return;
         }
         let new = match self.focus_kind() {
@@ -494,11 +516,17 @@ impl UiHost {
         self.change(new);
     }
 
-    /// Leaves what is on top: the keyboard on the screen, the field that is written in, or the menu.
+    /// Leaves what is on top: the keyboard on the screen, the field that is written in, the page, or the menu.
     /// Nothing that was written counts then. The owner of a menu is told that it closed. A menu of the
     /// engine can say what happens instead, with an action of its first part, and then it stays open.
     pub fn back(&mut self) {
         if self.writing.take().is_some() {
+            return self.touch();
+        }
+        if let Some(open) = self.open.last_mut()
+            && let Some(page) = open.page_before()
+        {
+            open.focus = Some(page);
             return self.touch();
         }
         if let Some((node, action)) = self.open.last().and_then(Open::steps_back) {
