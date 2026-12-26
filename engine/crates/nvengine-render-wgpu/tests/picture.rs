@@ -86,6 +86,10 @@ fn all_steps() {
     );
     step("the sun, the moon and a star are in place", sky::bodies);
     step(
+        "the sun and the moon are brighter than white for a camera that keeps it",
+        sky::brighter_than_white,
+    );
+    step(
         "a bright star is wider than a faint one",
         sky::width_of_stars,
     );

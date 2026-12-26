@@ -8,14 +8,16 @@ notes = "How the set is tested, its numbers, its order and its sources: docs/res
 [[item]]
 id = "eye_adaptation"
 title = "Adapts the brightness when the player walks from dark to bright"
-status = "missing"
-notes = "Original: an image space gives the speed and the limits [documented] GECK Wiki, GetImageSpaceTrait. RTX: replaces the HDR of the game [documented] New Vegas RTX README. Needs: rendering.lighting.sunlight."
+status = "partial"
+notes = "Original: an image space gives the speed and the limits [documented] GECK Wiki, GetImageSpaceTrait. RTX: replaces the HDR of the game [documented] New Vegas RTX README. Built: the picture follows the light over a few seconds, by numbers of ours, or by those of a place when the scene has some. Missing: nothing reads the numbers of an image space yet, what they mean is not measured, and no program with which one plays has the looks yet. Needs: rendering.lighting.sunlight."
+evidence = ["engine/crates/nvengine-wgpu-screen/src/eye/drawn.rs#fn eye"]
 
 [[item]]
 id = "bloom"
 title = "Lets bright spots bleed into their surroundings"
-status = "missing"
-notes = "Original: [documented] GECK Wiki, GetImageSpaceTrait; it was computed at a quarter of the size [documented] Wasteland Survival Guide, ambience, on High Resolution Bloom. Needs: rendering.screen.eye_adaptation."
+status = "partial"
+notes = "Original: [documented] GECK Wiki, GetImageSpaceTrait; it was computed at a quarter of the size [documented] Wasteland Survival Guide, ambience, on High Resolution Bloom. Built: a glow of ours with a strength, for what is bright in the light of the moment, and one with the numbers of a place. Missing: nothing reads the numbers of an image space yet, so the original glow shows nothing, and no program with which one plays has the looks yet. Needs: rendering.screen.eye_adaptation."
+evidence = ["engine/crates/nvengine-wgpu-screen/src/eye/drawn.rs#fn glow"]
 
 [[item]]
 id = "colour_grading"
@@ -50,6 +52,7 @@ notes = "Original: [documented] GECK Wiki, GetImageSpaceModTrait. Bevy: has it [
 [[item]]
 id = "modern_tones"
 title = "Keeps colour in very bright places as an option"
-status = "missing"
+status = "partial"
 origin = "ours"
-notes = "Original: bright places burn out to white [documented] Viva New Vegas, visuals, on Vanilla Plus Tonemapper. Bevy: has several tone curves [documented] Bevy documentation. Needs: rendering.screen.eye_adaptation."
+notes = "Original: bright places burn out to white [documented] Viva New Vegas, visuals, on Vanilla Plus Tonemapper. Bevy: has several tone curves [documented] Bevy documentation. Built: a curve of ours that leaves everything up to 0.8 of white as it is and keeps the hue of what is brighter. Missing: no program with which one plays has the looks yet. Needs: rendering.screen.eye_adaptation."
+evidence = ["engine/crates/nvengine-wgpu-screen/src/eye/drawn.rs#fn film"]
