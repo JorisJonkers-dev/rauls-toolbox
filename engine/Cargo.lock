@@ -4780,8 +4780,10 @@ dependencies = [
  "nvdata-resolve",
  "nvdata-testkit",
  "nvengine-assets",
+ "nvengine-looks",
  "nvengine-render",
  "nvengine-render-wgpu",
+ "nvengine-settings",
  "nvengine-wgpu-seam",
 ]
 

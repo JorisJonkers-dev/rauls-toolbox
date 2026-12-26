@@ -12,6 +12,8 @@
 mod colours;
 #[path = "drawn/lake.rs"]
 mod lake;
+#[path = "drawn/mirror.rs"]
+mod mirror;
 #[path = "drawn/waves.rs"]
 mod waves;
 
@@ -37,6 +39,19 @@ const TESTS: &[(&str, fn())] = &[
         "drawn::a_picture_of_waves_comes_from_the_files",
         waves::from_a_file,
     ),
+    (
+        "drawn::a_post_is_mirrored_where_it_has_to_be",
+        mirror::of_a_post,
+    ),
+    (
+        "drawn::the_largest_water_has_the_mirror_image",
+        mirror::of_the_largest_water,
+    ),
+    (
+        "drawn::people_are_mirrored_when_everything_is",
+        mirror::of_people,
+    ),
+    ("drawn::waves_bend_the_mirror_image", mirror::in_waves),
 ];
 
 const LEFT_OUT: &str = "all_left_out_because_there_is_no_graphics_driver";

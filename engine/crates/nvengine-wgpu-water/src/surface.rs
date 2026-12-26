@@ -8,13 +8,14 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 use bevy::asset::{Asset, Assets, Handle};
+use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::system::{Commands, Res, ResMut};
 use bevy::ecs::world::{FromWorld, World};
 use bevy::image::Image;
 use bevy::material::AlphaMode;
-use bevy::math::{Vec2, Vec3};
+use bevy::math::{Rect, Vec2, Vec3};
 use bevy::mesh::{Mesh, Mesh3d, MeshVertexBufferLayoutRef};
 use bevy::pbr::{Material, MaterialPipeline, MaterialPipelineKey, MeshMaterial3d};
 use bevy::reflect::TypePath;
@@ -30,6 +31,7 @@ use nvengine_render::Scene;
 use nvengine_render::place::{PlaceFrame, Shared, WaterId, WaterLook, WaterState, WaterSurface};
 use nvengine_wgpu_seam::ViewBuffer;
 
+use crate::mirror::{Mirror, NotMirrored};
 use crate::sky::SkyBuffer;
 use crate::{noise, numbers};
 
@@ -46,6 +48,11 @@ pub struct SurfaceMaterial {
     #[texture(3)]
     #[sampler(4)]
     noise: Handle<Image>,
+    #[storage(5, read_only)]
+    mirror: Handle<ShaderBuffer>,
+    #[texture(6)]
+    #[sampler(7)]
+    mirror_image: Handle<Image>,
     /// Whether the noise is a picture with nothing but heights.
     heights: bool,
 }
@@ -90,6 +97,10 @@ impl Material for SurfaceMaterial {
     ) -> Result<(), SpecializedMeshPipelineError> {
         // It is seen from below too.
         descriptor.primitive.cull_mode = None;
+        // Sheets are sorted by their middles, which says little when they are large. So one hides the other by its depth.
+        if let Some(depth) = &mut descriptor.depth_stencil {
+            depth.depth_write_enabled = Some(true);
+        }
         if let Some(fragment) = &mut descriptor.fragment
             && key.bind_group_data.heights
         {
@@ -97,6 +108,16 @@ impl Material for SurfaceMaterial {
         }
         Ok(())
     }
+}
+
+/// The sheet of one water.
+#[derive(Component)]
+// state: presentation
+pub struct Sheet {
+    /// How high it is.
+    pub height: f32,
+    /// From where to where it goes: east and south, as x and z of a place.
+    pub area: Rect,
 }
 
 /// The water that is drawn.
@@ -134,11 +155,27 @@ impl FromWorld for Waters {
     }
 }
 
+/// Gives all water the picture of the mirror image when it is another one.
+pub fn hold(
+    mirror: Res<'_, Mirror>,
+    waters: Res<'_, Waters>,
+    mut materials: ResMut<'_, Assets<SurfaceMaterial>>,
+) {
+    for kind in &waters.kinds {
+        let old = materials.get(&kind.material);
+        if old.is_some_and(|old| old.mirror_image != mirror.picture)
+            && let Some(mut material) = materials.get_mut(&kind.material)
+        {
+            material.mirror_image = mirror.picture.clone();
+        }
+    }
+}
+
 /// Lays the surfaces that are new or changed, and takes away those that are gone.
 pub fn lay(
     mut commands: Commands<'_, '_>,
     scene: Res<'_, Scene>,
-    (view, sky): (Res<'_, ViewBuffer>, Res<'_, SkyBuffer>),
+    (view, sky, mirror): (Res<'_, ViewBuffer>, Res<'_, SkyBuffer>, Res<'_, Mirror>),
     mut waters: ResMut<'_, Waters>,
     mut buffers: ResMut<'_, Assets<ShaderBuffer>>,
     mut materials: ResMut<'_, Assets<SurfaceMaterial>>,
@@ -173,6 +210,8 @@ pub fn lay(
                 water: numbers.clone(),
                 sky: sky.buffer.clone(),
                 noise: picture.unwrap_or_else(|| waters.noise.clone()),
+                mirror: mirror.buffer.clone(),
+                mirror_image: mirror.picture.clone(),
                 heights: noise.is_some(),
             });
             waters.kinds.push(Kind {
@@ -184,10 +223,13 @@ pub fn lay(
         });
         let middle = area.center();
         let size = area.size();
+        let (height, area) = (*height, *area);
         let sheet = commands.spawn((
+            Sheet { height, area },
+            NotMirrored,
             Mesh3d(waters.sheet.clone()),
             MeshMaterial3d(material),
-            Transform::from_xyz(middle.x, *height, middle.y)
+            Transform::from_xyz(middle.x, height, middle.y)
                 .with_scale(Vec3::new(size.x, 1.0, size.y)),
         ));
         waters.drawn.insert(id, (sheet.id(), look.clone()));

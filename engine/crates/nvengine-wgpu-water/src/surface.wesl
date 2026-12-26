@@ -14,6 +14,22 @@ import nvengine_wgpu_water::water::{DEEPEST, PI, Water, depth_of, hides, light_o
 @group(constants::MATERIAL_BIND_GROUP) @binding(3) var noise: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(4) var noise_sampler: sampler;
 
+/// The mirror image, seen from below the water.
+struct Mirror {
+    picture_from_world: mat4x4<f32>,
+    /// How high the water is that has it.
+    height: f32,
+    /// 1 when there is one, and 0 otherwise.
+    is_there: f32,
+}
+
+@group(constants::MATERIAL_BIND_GROUP) @binding(5) var<storage, read> mirror: Mirror;
+@group(constants::MATERIAL_BIND_GROUP) @binding(6) var mirror_image: texture_2d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(7) var mirror_sampler: sampler;
+
+/// What is mirrored is so far away, in metres. For flat water it makes no difference. In waves it is right for what is that far, and
+/// what is closer is bent too much.
+const FAR: f32 = 40.0;
 /// How much of the way is made slower in water than in air.
 const DENSE: f32 = 1.33;
 /// The mirror image comes in over so many metres of water, because it would have an edge at the shore otherwise.
@@ -66,6 +82,22 @@ fn glitter(normal: vec3<f32>, to_eye: vec3<f32>, unseen: f32) -> vec3<f32> {
     return sum * view.exposure;
 }
 
+/// What is seen in one direction from a place on the water: the mirror image, or the sky where there is none.
+fn seen_in(place: vec3<f32>, to: vec3<f32>) -> vec3<f32> {
+    let sky = from_here(colour_of_sky(sky, to), place);
+    if mirror.is_there == 0.0 || abs(place.y - mirror.height) > 0.01 {
+        return sky;
+    }
+    let at = mirror.picture_from_world * vec4(place + to * FAR, 1.0);
+    let on_picture = vec2(at.x, -at.y) / max(at.w, 1.0e-3) * 0.5 + 0.5;
+    // Past the sides of the picture there is the sky again, and it comes in slowly.
+    let inside = min(on_picture, 1.0 - on_picture);
+    let share = smoothstep(0.0, 0.02, min(inside.x, inside.y));
+    // It has the fog of the whole way in it already.
+    let things = textureSampleLevel(mirror_image, mirror_sampler, on_picture, 0.0).rgb;
+    return mix(sky, things, share);
+}
+
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let place = in.world_position.xyz;
@@ -90,7 +122,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     var to_sky = reflect(-to_eye, normal);
     // What a wave throws down comes up again from the next one.
     to_sky.y = abs(to_sky.y);
-    let above = from_here(colour_of_sky(sky, to_sky), place) * water.mirror.rgb;
+    let above = seen_in(place, to_sky) * water.mirror.rgb;
     let sparks = from_here(glitter(normal, to_eye, surface.unseen), place) - from_here(vec3(0.0), place);
 
     let seen = above * mirrored + sparks * at_shore + lit * hidden * (1.0 - mirrored);

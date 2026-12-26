@@ -5,9 +5,12 @@
 use bevy::app::App;
 use bevy::asset::Assets;
 use bevy::camera::Exposure;
+use bevy::camera::visibility::NoFrustumCulling;
 use bevy::color::{Color, LinearRgba};
-use bevy::math::{Quat, Rect, Vec2, Vec3};
-use bevy::mesh::{Mesh, Mesh3d};
+use bevy::ecs::world::EntityWorldMut;
+use bevy::math::{Mat4, Quat, Rect, Vec2, Vec3};
+use bevy::mesh::skinning::{SkinnedMesh, SkinnedMeshInverseBindposes};
+use bevy::mesh::{Mesh, Mesh3d, VertexAttributeValues};
 use bevy::pbr::{MeshMaterial3d, StandardMaterial};
 use bevy::shape::Cuboid;
 use bevy::transform::components::Transform;
@@ -16,6 +19,7 @@ use nvengine_render::place::{
     Place, Shared, WaterFog, WaterId, WaterLook, WaterState, WaterSurface, WaveState,
 };
 use nvengine_render::{CameraState, CellId, LightState};
+use nvengine_settings::{SettingValue, Settings};
 use nvengine_wgpu_seam::alone::{self, SIDE};
 use nvengine_wgpu_water::WaterPlugins;
 
@@ -94,12 +98,62 @@ impl Lake {
         self
     }
 
+    /// Changes a setting.
+    pub fn set(&mut self, name: &str, word: &str) {
+        let value = SettingValue::Text(word.to_owned());
+        let mut settings = self.0.world_mut().resource_mut::<Settings>();
+        settings.set(name, value).unwrap();
+    }
+
     pub fn place(&mut self) -> bevy::ecs::world::Mut<'_, Place> {
         self.0.world_mut().resource_mut::<Place>()
     }
 
+    /// A post one metre wide, 8 metres ahead and so far to the right, from one height to the other.
+    pub fn post(&mut self, right: f32, from: f32, to: f32, colour: [f32; 3]) {
+        let at = Transform::from_xyz(right, from.midpoint(to), -8.0);
+        self.block(Vec3::new(1.0, to - from, 0.01), at, colour);
+    }
+
+    /// The same post as somebody whom bones move.
+    pub fn person(&mut self, right: f32, from: f32, to: f32, colour: [f32; 3]) {
+        let world = self.0.world_mut();
+        let bone = Transform::from_xyz(right, from.midpoint(to), -8.0);
+        let bone = world.spawn(bone).id();
+        let at_rest = SkinnedMeshInverseBindposes::from(vec![Mat4::IDENTITY]);
+        let at_rest = world
+            .resource_mut::<Assets<SkinnedMeshInverseBindposes>>()
+            .add(at_rest);
+        let mesh = Mesh::from(Cuboid::new(1.0, to - from, 0.01));
+        let points = mesh.count_vertices();
+        let bones = VertexAttributeValues::Uint16x4(vec![[0; 4]; points]);
+        let mesh = mesh
+            .with_inserted_attribute(Mesh::ATTRIBUTE_JOINT_INDEX, bones)
+            .with_inserted_attribute(
+                Mesh::ATTRIBUTE_JOINT_WEIGHT,
+                vec![[1.0, 0.0, 0.0, 0.0]; points],
+            );
+        let skin = SkinnedMesh {
+            inverse_bindposes: at_rest,
+            joints: vec![bone],
+        };
+        let mut body = self.thing(mesh, colour);
+        body.insert((skin, NoFrustumCulling));
+    }
+
+    /// A wall across the whole picture, so far ahead.
+    pub fn wall(&mut self, ahead: f32, colour: [f32; 3]) {
+        let at = Transform::from_xyz(0.0, 0.0, -ahead);
+        self.block(Vec3::new(500.0, 200.0, 0.01), at, colour);
+    }
+
     /// A block that has its colour without any light.
     pub fn block(&mut self, sides: Vec3, at: Transform, colour: [f32; 3]) {
+        self.thing(Cuboid::from_size(sides).into(), colour)
+            .insert(at);
+    }
+
+    fn thing(&mut self, mesh: Mesh, colour: [f32; 3]) -> EntityWorldMut<'_> {
         let world = self.0.world_mut();
         let [red, green, blue] = colour;
         let material = StandardMaterial {
@@ -110,10 +164,8 @@ impl Lake {
         let material = world
             .resource_mut::<Assets<StandardMaterial>>()
             .add(material);
-        let mesh = world
-            .resource_mut::<Assets<Mesh>>()
-            .add(Cuboid::from_size(sides));
-        world.spawn((Mesh3d(mesh), MeshMaterial3d(material), at));
+        let mesh = world.resource_mut::<Assets<Mesh>>().add(mesh);
+        world.spawn((Mesh3d(mesh), MeshMaterial3d(material)))
     }
 
     /// What is seen from there.
