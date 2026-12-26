@@ -4,7 +4,7 @@ The engine starts only for a player who owns the game on a store that sold it ([
 
 ## What a player does
 
-| Way | In a terminal | In the window: Settings, Your stores |
+| Way | In a terminal | In the window: Settings, Accounts |
 | --- | --- | --- |
 | Steam with the app | `raul account login --steam` draws a QR code. Scan it with the Steam app on your phone and say yes there | Sign in to Steam shows the same code |
 | Steam with a password | `raul account login --steam --password` asks for the account name and the password, then does what Steam asks: a code from the app, a code from a mail, or a yes in the app | The same three questions, one at a time |

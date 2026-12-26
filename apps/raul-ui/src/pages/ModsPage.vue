@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-<!-- Installed, built only from the shared components: the mods of the open profile in their groups, the highest priority first. The page
+<!-- Mods, built only from the shared components: the mods of the open profile in their groups, the highest priority first. The page
      bar holds the count, the test state, Install mod… (Undo and the trash are in the ⋮ menu), the search and the filter. A group folds,
      switches all its mods at once, and moves by its handle; a mod moves by its handle (or Alt+Up and Alt+Down on its name), has a
      switch, a menu and a detail under its row. Everything that changes something shows its plan first (parts/change.ts). -->
@@ -133,7 +133,7 @@ const chips = computed((): [string, string, number][] => {
     ['all', 'All', own.length],
     ['on', 'Enabled', own.filter(on).length],
     ['off', 'Disabled', own.filter((one) => !on(one)).length],
-    ['att', 'Attention', mods.value.filter((one) => !one.installed).length],
+    ['att', 'Problems', mods.value.filter((one) => !one.installed).length],
   ]
 })
 function detailOf(one: ModLine): KvItem[] {
@@ -180,7 +180,7 @@ function turn(names: string[], to: boolean, what: string): void {
     : 'mods_disable', { mods: names }, `${word} ${what}?`, { ok: word })
 }
 function turnGroup(group: ModGroup, now: boolean | 'mixed' | null): void {
-  turn(group.mods.filter((one) => isMod(one) && on(one) !== (now !== true)).map((one) => one.name), now !== true, `the mods of ${group.label ?? NONE}`)
+  turn(group.mods.filter((one) => isMod(one) && on(one) !== (now !== true)).map((one) => one.name), now !== true, `all mods in ${group.label ?? NONE}`)
 }
 type To = Pick<RequestOf<'mods_reorder'>, 'before' | 'after' | 'top' | 'bottom'>
 const place = (name: string, to: To): void => changeProfile(opened, 'mods_reorder', { name, ...to }, `Move ${name}?`, { ok: 'Move' })
@@ -249,14 +249,14 @@ function menuOf(one: ModLine, group: ModGroup): MenuItem[] {
               name: one.name,
               categories: text.split(',').map((word) => word.trim()).filter(Boolean),
             },
-            title: `Change the categories of ${one.name}?`,
+            title: `Change categories of ${one.name}?`,
             ok: 'Change',
           }),
         }
       },
     },
     {
-      label: 'Answers of its installer…',
+      label: 'Installer options…',
       icon: 'help',
       run: () => void (again.value = one.name),
     },
@@ -265,7 +265,7 @@ function menuOf(one: ModLine, group: ModGroup): MenuItem[] {
       icon: 'edit',
       run: () => {
         naming.value = {
-          title: 'Rename the mod',
+          title: 'Rename mod',
           ok: 'Continue',
           name: one.name,
           then: (to) => changeProfile(opened, 'mods_rename', { name: one.name, to }, `Rename ${one.name}?`, { ok: 'Rename' }),
@@ -273,14 +273,14 @@ function menuOf(one: ModLine, group: ModGroup): MenuItem[] {
       },
     },
     {
-      label: 'Remove…',
+      label: 'Uninstall…',
       icon: 'trash',
       danger: true,
-      run: () => changeProfile(opened, 'mods_remove', { name: one.name }, `Remove ${one.name}?`, {
-        ok: 'Remove',
+      run: () => changeProfile(opened, 'mods_remove', { name: one.name }, `Uninstall ${one.name}?`, {
+        ok: 'Uninstall',
         danger: true,
         questions: [
-          { param: 'force', label: 'Remove it all the same', refused: true },
+          { param: 'force', label: 'Uninstall anyway', refused: true },
         ],
       }),
     },
@@ -306,7 +306,7 @@ function groupMenu(label: string): MenuItem[] {
       icon: 'edit',
       run: () => {
         naming.value = {
-          title: 'Rename the group',
+          title: 'Rename group',
           ok: 'Continue',
           name: label,
           then: (to) => changeProfile(opened, 'mods_separator_rename', { label, to }, `Rename the group ${label}?`, { ok: 'Rename' }),
@@ -314,10 +314,10 @@ function groupMenu(label: string): MenuItem[] {
       },
     },
     {
-      label: 'Remove the group…',
+      label: 'Delete group…',
       icon: 'trash',
       danger: true,
-      run: () => changeProfile(opened, 'mods_separator_remove', { label }, `Remove the group ${label}?`, { ok: 'Remove' }),
+      run: () => changeProfile(opened, 'mods_separator_remove', { label }, `Delete the group ${label}?`, { ok: 'Delete' }),
     },
   ]
 }
@@ -326,7 +326,7 @@ function newGroup(): void {
     title: 'New group',
     ok: 'Continue',
     hint: 'It goes to the top of the list. Move mods into it by their handles or from their menus.',
-    then: (label) => changeProfile(opened, 'mods_separator_add', { label, top: true }, `Make the group ${label}?`, { ok: 'Make it' }),
+    then: (label) => changeProfile(opened, 'mods_separator_add', { label, top: true }, `Create the group ${label}?`, { ok: 'Create' }),
   }
 }
 function named(name: string): void {
@@ -336,7 +336,7 @@ function named(name: string): void {
 }
 const more = computed((): MenuItem[] => [
   {
-    label: 'Undo the last change…',
+    label: 'Undo last change…',
     icon: 'undo',
     run: () => opened.instance && undo(opened.instance),
   },
@@ -360,10 +360,10 @@ const more = computed((): MenuItem[] => [
 <template>
   <UiPage id="mods-list">
     <template #bar>
-      <UiPageBar icon="mods" title="Installed">
+      <UiPageBar icon="mods" title="Mods">
         <template v-if="stable.value" #chips>
-          <UiStatus v-if="stable.value.same_setup" kind="ok" label="Tested stable" />
-          <UiStatus v-else kind="warn" label="Not tested yet" />
+          <UiStatus v-if="stable.value.same_setup" kind="ok" label="Stable" />
+          <UiStatus v-else kind="warn" label="Untested" />
         </template>
         <template v-if="list.value" #status><UiChip :x="chips[1]?.[2]" :of="chips[0]?.[2]" verb="enabled" /></template>
         <template #actions>
@@ -405,7 +405,7 @@ const more = computed((): MenuItem[] => [
               <template #name><UiHit :text="r.name" :q="q.trim()" /></template>
               <template #tags>
                 <UiTag v-if="!r.installed" label="Files missing" tone="err" icon="err" />
-                <UiTag v-if="r.generated" label="Made by raul" tone="acc" />
+                <UiTag v-if="r.generated" label="Generated" tone="acc" />
                 <UiTag v-for="is in standsOf(r.name).slice(0, 1)" :key="is.badge" :label="is.badge" :tone="is.kind === 'off' ? '' : is.kind" :title="is.says" />
                 <UiTag v-if="unread.has(r.name)" label="Needs a plugin" tone="warn" :title="unread.get(r.name)" />
               </template>

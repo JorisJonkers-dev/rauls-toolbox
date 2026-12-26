@@ -39,9 +39,9 @@ function next(): void {
 <template>
   <UiPanel>
     <UiText spacing="block" text="Tale of Two Wastelands makes one game of Fallout 3 and New Vegas, from your own copies of both. Many lists need it. Leave this out when you have no package: you can do it later." />
-    <UiFolder id="setupPack" label="The package that you downloaded, a .mpi file" :path="pack" typed v-bind="state" @commit="pack = $event" />
+    <UiFolder id="setupPack" label="TTW package (.mpi file)" :path="pack" typed v-bind="state" @commit="pack = $event" />
     <UiFolder
-      v-if="pack" id="setupFallout3" label="Folder of Fallout 3" :path="draft.fallout3" typed state="off"
+      v-if="pack" id="setupFallout3" label="Fallout 3 folder" :path="draft.fallout3" typed state="off"
       :why="fallout3 ? `Without one, ${fallout3}` : 'Raul found no copy in the usual places'" @commit="draft.fallout3 = $event"
     >
       <template #extra><FolderButton @pick="draft.fallout3 = $event" /></template>

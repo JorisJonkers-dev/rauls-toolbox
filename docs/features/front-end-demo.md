@@ -6,18 +6,18 @@ Raul's screens are one set of Vue components (`apps/raul-ui/`). The demo is the 
 
 ## State
 
-Partly built. The components of the design are in place: the shell with its sidebar and top bar, the pages Home, Installed, Collections, Load order, Versions, Game settings, Side by side, Distant land, Benchmarks, Stability, Doctor, Commands, System and Settings, the Setup steps, and the dialogs. Side by side, Benchmarks and Stability are a design only: no job of Raul answers them yet, and each says so above itself. The window of the desktop app leaves them out.
+Partly built. The components of the design are in place: the shell with its sidebar and top bar, the pages Home, Mods, Collections, Load order, Versions, Game settings, Screenshots, LOD, Benchmarks, Stability, Doctor, Commands, System and Settings, the Setup steps, and the dialogs. Side by side, Benchmarks and Stability are a design only: no job of Raul answers them yet, and each says so above itself. The window of the desktop app leaves them out.
 
 These work the way the desktop app will:
 
 - **Home** shows what is wrong with the open profile and the page that fixes it. **Play** starts the game.
 - **The top bar** opens another profile, and makes, copies, renames and deletes profiles. Its arrows, or Alt and the left or right arrow key, go back and forward through the pages.
 - **The search** at the top, or Ctrl and K, finds pages, profiles, instances, commands, and the mods and plugins of the open profile. The arrow keys move through what it finds, Enter opens it, and Escape closes the search. It also starts the setup of another instance.
-- **Installed** lists the mods with their switches, order, groups and conflicts, and installs a download with the questions of its installer.
+- **Mods** lists the mods with their switches, order, groups and conflicts, and installs a download with the questions of its installer.
 - **Load order** lists the plugins and what is wrong with them, and sorts them with the reasons.
-- **Distant land** builds the LOD, checks its files, and explains each setting. **Tale of Two Wastelands** opens from the menu of Installed.
-- **Versions** saves the open profile under a name, opens a version again and deletes one, and goes back to the point where the profile was recorded as stable. The plan names the mods of a version that are gone.
-- **Collections** has the mod lists that Raul carries, a collection of Nexus Mods or a list from a file. Get and install downloads what Raul may download, installs it, and names what you get yourself and which mods wait for your answers. The answers are kept for the open profile. The open profile is exported as a list.
+- **LOD** builds the LOD, checks its files, and explains each setting. **Tale of Two Wastelands** opens from the menu of Mods.
+- **Versions** saves the open profile under a name, restores or deletes a version, and goes back to the point where the profile was marked as stable. The plan names the mods of a version that are gone.
+- **Collections** has the mod lists that Raul carries, a collection of Nexus Mods or a list from a file. Install downloads what Raul may download, installs it, and names what you get yourself and which mods wait for your answers. The answers are kept for the open profile. The open profile is exported as a list.
 - **The first setup** opens by itself on a computer without an Instance: it finds the game, asks what the Instance begins with, the engine and the package of Tale of Two Wastelands, and then shows its plan and does all of it in one run. A setup that stopped offers to go on or to start over.
 - **Game settings** and **Settings** change the settings of the game and of Raul.
 - **System** chooses the engine that plays the instance, gets and removes versions of nv-rs, updates Raul, shows the free space and the trash, filters the run logs, and makes the file for a bug report after it has shown what goes in.
@@ -38,18 +38,18 @@ pnpm build
 
 Then open `apps/raul-ui/dist/index.html` in a browser. The sidebar moves between the pages.
 
-An example: open Installed, click Install mod…, choose Lantern Core and go on. Home then no longer says that a plugin needs it.
+An example: open Mods, click Install mod…, choose Lantern Core and continue. Home then no longer says that a plugin needs it.
 
 The first setup is at `index.html#first`: there the demo is a computer on which Raul runs for the first time.
 
-Another one: open Commands, click `raul logs`, switch Follow on and press Start. The lines come in one by one until you press Cancel.
+Another one: open Commands, click `raul logs`, switch Follow on and press Run. The lines come in one by one until you press Cancel.
 
 `dist/gallery/gallery.html` shows every shared component on its own; `dist/judge/judge.html` shows the new components to judge, each in a few versions.
 
 ## What happens
 
 - A click on a sidebar item opens its page. A click on a dialog's close button closes it.
-- On the Doctor page, Run all checks shows a bar with the check it is at, then the findings, problems first. Cancel stops it. The result stays when you go to another page and come back.
+- On the Doctor page, Run checks shows a bar with the check it is at, then the findings, errors first. Cancel stops it. The result stays when you go to another page and come back.
 - A job stops at a point where it is safe to stop, so a cancel can take a moment. When the job has not stopped after ten seconds, or the cancel did not arrive, the page says that there is no answer yet. You can press Cancel again.
 - On the Commands page, a click on a command shows its options. A field that is left empty is not sent, so the command uses its own value. A text or a path is sent as you typed it. A wrong or missing value is named at its field, in a list at the row of the value, and nothing starts.
 - An option that takes several values has a row for each and one more for the next.

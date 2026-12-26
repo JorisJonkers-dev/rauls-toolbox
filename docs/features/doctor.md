@@ -141,7 +141,7 @@ Mods and tools with `nvengine`, the engine of this Instance: 1 only with the ori
 
 In the window the page Doctor has the same list under "Mods with this engine", with a link "What it does" to the page about each. When
 something works only with the original game, the button "Play with the original game" starts that once, and the engine of the Instance
-stays. On the page Installed a Mod of the list has its verdict beside its name, and the reason in its detail.
+stays. On the page Mods a Mod of the list has its verdict beside its name, and the reason in its detail.
 
 | Verdict | What it means |
 | --- | --- |

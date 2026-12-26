@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-/* The Mod list as the Installed page shows it. The job gives the entries with the highest priority first, and a separator closes the
+/* The Mod list as the page Mods shows it. The job gives the entries with the highest priority first, and a separator closes the
    group above it; the page draws the separator as the head of its group. */
 import type { OutcomeOf } from '../service'
 import { at, listAt, textAt } from './untyped'

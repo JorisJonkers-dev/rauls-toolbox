@@ -40,7 +40,7 @@ const when = (one: Line): string => dateOf(one.created_unix)
 function subOf(one: Line): string | undefined {
   if (one.problem) return `It cannot be read: ${one.problem}`
   return one.source === 'mo2'
-    ? 'Made by Mod Organizer 2'
+    ? 'Created by Mod Organizer 2'
     : undefined
 }
 function menuOf(one: Line): MenuItem[] {
@@ -48,29 +48,29 @@ function menuOf(one: Line): MenuItem[] {
   return [
     one.pinned
       ? {
-          label: 'Do not keep it any longer…',
+          label: 'Unpin…',
           icon: 'off',
-          run: () => changeProfile(opened, 'backup_unpin', { id: one.id }, `Let the backup of ${when(one)} go when it is old?`, { ok: 'Go on' }),
+          run: () => changeProfile(opened, 'backup_unpin', { id: one.id }, `Unpin the backup of ${when(one)}?`, { ok: 'Unpin' }),
         }
       : {
-          label: 'Keep it…',
+          label: 'Pin…',
           icon: 'lock',
           dis: !!one.problem,
-          run: () => changeProfile(opened, 'backup_pin', { id: one.id }, `Keep the backup of ${when(one)}?`, { ok: 'Keep it' }),
+          run: () => changeProfile(opened, 'backup_pin', { id: one.id }, `Pin the backup of ${when(one)}?`, { ok: 'Pin' }),
         },
   ]
 }
 function restore(one: Line): void {
-  changeProfile(opened, 'backup_restore', { id: one.id }, `Put the lists back as on ${when(one)}?`, { ok: 'Put them back' })
+  changeProfile(opened, 'backup_restore', { id: one.id }, `Restore the backup of ${when(one)}?`, { ok: 'Restore' })
 }
 </script>
 
 <template>
   <PageWait v-if="!found.value" :wait="waitOf(found)" />
-  <UiGroup v-else title="Backups of the lists" :parts="LIST" :foldable="false">
+  <UiGroup v-else title="Profile backups" :parts="LIST" :foldable="false">
     <UiColumns
       v-if="rows.length" v-model="list"
-      :cols="{ name: { label: 'Made', sort: 'made' }, meta0: { label: 'Files', sort: 'files' }, meta1: { label: 'Size', sort: 'size' } }"
+      :cols="{ name: { label: 'Created', sort: 'made' }, meta0: { label: 'Files', sort: 'files' }, meta1: { label: 'Size', sort: 'size' } }"
     />
     <UiRow
       v-for="one in rows" :key="one.id" :name="when(one)" :sub="subOf(one)"
@@ -79,18 +79,18 @@ function restore(one: Line): void {
       <template #lead><UiIcon :name="one.problem ? 'warn' : one.pinned ? 'lock' : 'archive'" /></template>
       <template #tags>
         <UiTag v-if="versionOf(one) !== null" :label="`Version ${versionOf(one)}`" tone="acc" />
-        <UiTag v-else-if="one.pinned" label="Kept" tone="acc" />
+        <UiTag v-else-if="one.pinned" label="Pinned" tone="acc" />
         <UiTag v-if="one.with_saves" label="With saves" />
       </template>
       <template #acts>
         <UiButton v-if="versionOf(one) !== null" kind="ghost" sm label="Open Versions" act="nav" arg="vers" />
-        <UiButton v-else kind="sec" sm icon="undo" label="Put back…" :dis="!!one.problem" @click="restore(one)" />
+        <UiButton v-else kind="sec" sm icon="undo" label="Restore…" :dis="!!one.problem" @click="restore(one)" />
       </template>
       <template #menu>
-        <UiMore v-if="menuOf(one).length" :items="menuOf(one)" :title="`Options of the backup of ${when(one)}`" />
+        <UiMore v-if="menuOf(one).length" :items="menuOf(one)" :title="`${when(one)} options`" />
       </template>
     </UiRow>
-    <UiEmpty v-if="!rows.length" text="No backup yet" :detail="`Raul makes one before it changes the lists, when the last one is older than an hour. ${WHAT}`" />
+    <UiEmpty v-if="!rows.length" text="No backups yet" :detail="`Raul makes one before it changes the lists, when the last one is older than an hour. ${WHAT}`" />
   </UiGroup>
   <UiText v-if="rows.length" spacing="note" :text="WHAT" />
 </template>

@@ -9,10 +9,10 @@ const isNewVegas = computed(() => draft.value.plays === 'new-vegas')
 const opts = computed((): [string, string, string][] => [
   ...(isNewVegas.value
     ? [
-        ['nv-rs', 'nv-rs', 'Has what script extenders do built in. Raul gets it and keeps it up to date.'] satisfies [string, string, string],
+        ['nv-rs', 'nv-rs', 'Has what script extenders do built in. Raul downloads it and keeps it up to date.'] satisfies [string, string, string],
       ]
     : []),
-  ['original', 'The game’s own engine', 'The program that came with the game.'],
+  ['original', 'Original engine', 'The program that came with the game.'],
 ])
 function pick(engine: string): void {
   draft.value.engine = engine === 'original'

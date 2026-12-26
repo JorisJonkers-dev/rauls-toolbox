@@ -51,17 +51,17 @@ function chosen(q: Question): string {
 
 <template>
   <UiDialog v-if="c && v" :title="c.title" size="wide" still @close="changes.close()">
-    <UiNotice v-if="v.again" kind="warn" inline text="This is a new plan: the last one was not carried out" :details="v.again" />
-    <UiTimeBar v-if="v.busy" v-bind="v.bar" :label="v.doing ? undefined : 'Looking what would change'" />
+    <UiNotice v-if="v.again" kind="warn" inline text="This is a new plan: the last one was not applied" :details="v.again" />
+    <UiTimeBar v-if="v.busy" v-bind="v.bar" :label="v.doing ? undefined : 'Checking what would change'" />
     <UiNotice v-if="v.unanswered" kind="warn" inline :text="UNANSWERED.text" :details="UNANSWERED.details" />
     <UiNotice v-if="v.end" :kind="v.end.kind" inline :text="v.end.title" :details="v.end.why" />
-    <UiText v-if="v.nothing" spacing="block" text="Nothing to change: it is like this already." />
+    <UiText v-if="v.nothing" spacing="block" text="Nothing to change." />
     <UiText v-if="c.next && !v.doing" spacing="block" :text="`This comes first. After it you are asked: ${c.next}`" />
     <UiNotice
       v-if="v.blind" kind="warn" inline text="This changes something on your computer."
       details="Raul cannot say beforehand what: that is up to the command."
     />
-    <UiLines v-if="v.lines.length" :lines="v.lines" label="What will change" />
+    <UiLines v-if="v.lines.length" :lines="v.lines" label="Changes" />
     <UiText v-if="c.note && v.lines.length" spacing="block" :text="c.note" />
     <UiSettings v-if="v.questions.length">
       <template v-for="q in v.questions" :key="q.param">

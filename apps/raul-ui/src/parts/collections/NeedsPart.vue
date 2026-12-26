@@ -24,10 +24,10 @@ const missing = computed(() => masters.value?.missing ?? [])
     v-else-if="!missing.length" text="Nothing is missing"
     :detail="masters.value.plugins.length ? 'Every plugin of the profile has the plugins that it needs.' : 'No plugin of the profile needs another one.'"
   />
-  <UiGroup v-else title="Not there, or off" :parts="{ lead: '24px' }" :foldable="false">
+  <UiGroup v-else title="Missing or disabled" :parts="{ lead: '24px' }" :foldable="false">
     <UiRow
       v-for="one in missing" :key="one.master" :name="one.master" :sub="`Needed by ${one.plugins.join(', ')}`"
-      :note="one.brought_by ? `From ${one.brought_by}` : 'No mod of the list brings it'"
+      :note="one.brought_by ? `From ${one.brought_by}` : 'Not in this list'"
     >
       <template #lead><UiStatus kind="err" title="Missing" /></template>
     </UiRow>

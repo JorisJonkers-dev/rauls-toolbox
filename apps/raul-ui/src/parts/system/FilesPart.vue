@@ -53,17 +53,17 @@ const folders = computed(() => space.value
   <UiGroup v-else title="Changes" :parts="KEPT" :foldable="false">
     <UiRow
       name="Undo" acts
-      :sub="trash.value.changes ? `${plural(trash.value.changes, 'change')} can be taken back, the newest first.` : 'There is no change to take back.'"
+      :sub="trash.value.changes ? `${plural(trash.value.changes, 'change')} can be undone, the newest first.` : 'There is no change to undo.'"
     >
       <template #lead><UiIcon name="undo" /></template>
-      <template #acts><UiButton sm label="Undo the last change…" :dis="!trash.value.changes" @click="undo(instance)" /></template>
+      <template #acts><UiButton sm label="Undo last change…" :dis="!trash.value.changes" @click="undo(instance)" /></template>
     </UiRow>
     <UiRow
       name="Trash" acts
-      :sub="trash.value.files ? `${sizeOf(trash.value.bytes)} in ${plural(trash.value.files, 'file')}, kept so that Undo can put it back.` : 'The trash is empty.'"
+      :sub="trash.value.files ? `${sizeOf(trash.value.bytes)} in ${plural(trash.value.files, 'file')}, kept so that Undo can restore it.` : 'The trash is empty.'"
     >
       <template #lead><UiIcon name="trash" /></template>
-      <template #acts><UiButton sm label="Open the trash…" @click="open = true" /></template>
+      <template #acts><UiButton sm label="Open trash…" @click="open = true" /></template>
     </UiRow>
   </UiGroup>
   <TrashDialog v-if="open" :instance="instance" @close="open = false" />

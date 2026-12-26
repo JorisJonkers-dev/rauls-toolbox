@@ -10,27 +10,27 @@ is what the commands say.
 Partly built. It has the pages that work on the jobs:
 
 - **Home** says whether the open Profile is ready to play, and what is in the way. **Play** in the bar at the top shows what a start does, and then starts the game.
-- **Installed** has the mods of the Profile: install, switch on and off, order, and which files of one another replaces.
-- **Collections** gets and installs lists of mods: those that Raul carries, a collection of Nexus Mods, or a list from a file.
+- **Mods** has the mods of the Profile: install, enable and disable, order, and which files of one another replaces.
+- **Collections** downloads and installs lists of mods: those that Raul carries, a collection of Nexus Mods, or a list from a file.
 - **Load order** has the plugins, and sorts them.
-- **Versions** saves the Profile under a name and opens a version again.
-- **Backups and saves** lists the [backups](backups.md) of the Profile's lists, its [saves](saves.md) and the backups of those, makes new ones and puts one back.
+- **Versions** saves the Profile under a name and restores a version.
+- **Backups and saves** lists the [backups](backups.md) of the Profile's lists, its [saves](saves.md) and the backups of those, makes new ones and restores one.
 - **Game settings** has the settings of the game that Raul knows, for this Profile.
-- **Distant land** builds the [LOD](lod-generation.md) and shows what of it is there.
+- **LOD** builds the [LOD](lod-generation.md) and shows what of it is there.
 - **Doctor** runs the checks of [`raul doctor`](doctor.md) and shows what they found, and which commands can start now. A finding has a button to the page that helps
   with it, and a command that waits for something has one for what comes first.
 - **Commands** lists everything that Raul can do from a window, with a form for the options of each command.
 - **System** has the engines, the updates of Raul, the trash, the run logs, and the file for a bug report.
 - **Add-ons and tools** has the small mods that Raul makes for yours and the [tools and data files](pinned-tools.md) that it fetches, each with its version and where it stands.
-- **Settings** has the folders of the game, the free space, the stores that sold the game, to which you [sign in](store-sign-in.md), and the account of Nexus Mods, for which it [saves the key](nexus-key.md). Under More are how the
-  window looks, whether Raul [backs up a Profile](backups.md) before a change, and whether it looks for a new version when the window opens.
+- **Settings** has the folders of the game, the free space, the stores that sold the game, to which you [sign in](store-sign-in.md), and the account of Nexus Mods, for which it [saves the key](nexus-key.md). Under General are how the
+  window looks, whether Raul [backs up a Profile](backups.md) before a change, and whether it checks for updates at startup.
 
 On a computer without an Instance the window opens the first setup. It finds the copies of Fallout: New Vegas and Fallout 3, offers a
 name and a folder for the Instance, asks what goes in, shows the plan, and makes the Instance once you agree
 ([what a setup does](setup-pipeline.md#what-happens)). For Fallout 3 it offers the game's own engine only, and asks nothing about Tale
 of Two Wastelands.
 
-Three pages of [the design demo](front-end-demo.md) have no job yet and show invented data, so the window leaves them out: Side by side, Benchmarks and Stability.
+Three pages of [the design demo](front-end-demo.md) have no job yet and show invented data, so the window leaves them out: Screenshots, Benchmarks and Stability.
 
 There is no download. The window can only be built from source, it has no installer and no package, and it does not update itself. It was tried on
 Linux. For Windows and macOS only a compiler check was made.
@@ -57,8 +57,8 @@ In that shell GTK does not find the settings of its folder dialog, so a folder i
 
 On Windows the window uses WebView2, which is a part of Windows 11, and on macOS the web view of the system.
 
-An example: open the window, press Run all checks, and read the problems, worst first. Then open Commands, choose `raul logs`, switch Follow on and
-press Start. The lines come in until you press Cancel or close the window.
+An example: open the window, press Run checks, and read what is wrong, worst first. Then open Commands, choose `raul logs`, switch Follow on and
+press Run. The lines come in until you press Cancel or close the window.
 
 Ctrl K opens the search. Type the first letters of a page, a mod, a plugin, a Profile or a command, and press Enter. Type `keys` there for a list of the keys.
 
@@ -85,7 +85,7 @@ which then asks about Play again; for anything else, the Doctor. Nothing is star
 to the trash of the Instance. Undo does not bring it back, and the window says so before your yes. Old backups that you remove are gone for good, and it says that too.
 A mod list that you saved and delete under Collections stands there under Deleted lists, with a button that puts it back.
 
-**Your answers to installers.** The menu of a mod on Installed has the answers that its installer got from you: other answers install the mod again in its place, and Undo takes that back.
+**Your answers to installers.** The menu of a mod on the page Mods has them under Installer options: other answers install the mod again in its place, and Undo takes that back.
 An open list under Collections has those that you gave for its mods, and drops them when you want the ones of the list again.
 
 **Which Instance.** The window opens the current Instance and its active Profile, as a command does that names neither. The only Instance is the current one. The bar at the

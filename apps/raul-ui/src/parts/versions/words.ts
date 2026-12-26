@@ -9,7 +9,7 @@ const FILES: [test: RegExp, words: string][] = [
   [/^modlist\.txt$/i, 'the mods and their order'],
   [/^(?:plugins|loadorder|lockedorder)\.txt$/i, 'the load order'],
   [/\.ini$/i, 'the game settings'],
-  [/^profile\.json$/i, 'the switches of the profile'],
+  [/^profile\.json$/i, 'the settings of the profile'],
 ]
 /* the files that differ in words, each once. A file without words keeps its name. */
 export function differencesOf(files: Versions['differences']): string[] {

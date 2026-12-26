@@ -54,7 +54,7 @@ const chosen = computed((): KvItem[] => {
       ? ['Instance', listed.value ?? '']
       : ['Instance', `${d.name}, in ${d.folder}`],
     [
-      'Begins with',
+      'Start with',
       d.from === 'mo2'
         ? `The mods of ${d.mo2}`
         : 'No mods',
@@ -65,7 +65,7 @@ const chosen = computed((): KvItem[] => {
     [
       'Engine',
       engineOf(d) === 'original'
-        ? 'The game’s own engine'
+        ? 'Original engine'
         : 'nv-rs',
     ],
     ...(d.plays === 'new-vegas'
@@ -82,7 +82,7 @@ const chosen = computed((): KvItem[] => {
     <UiJobCard kind="box" title="Setting up" :bar="barOf(run.value)" :note="run.value.unanswered ? UNANSWERED.text : 'You can look around: it goes on, and the bar at the bottom brings you back.'">
       <template #action><UiButton kind="ghost" label="Stop" :dis="run.value.phase === 'stopping' && !run.value.unanswered" @click="run.cancel()" /></template>
     </UiJobCard>
-    <UiStepNav ready :back="false" label="Look around" @next="leaveSetup" />
+    <UiStepNav ready :back="false" label="Continue in background" @next="leaveSetup" />
   </template>
   <template v-else-if="done">
     <UiNotice
@@ -91,7 +91,7 @@ const chosen = computed((): KvItem[] => {
     >
       <template v-if="done.verified === false" #action><UiButton kind="sec" label="Check again…" @click="goOn(done.instance)" /></template>
     </UiNotice>
-    <UiGroup v-if="done.findings.length" title="What the check found" :parts="{ lead: '24px' }" :foldable="false">
+    <UiGroup v-if="done.findings.length" title="Findings" :parts="{ lead: '24px' }" :foldable="false">
       <UiRow
 v-for="one in done.findings" :key="one.code + one.subject" :name="plainText(one.message)"
         :sub="one.subject"
@@ -99,13 +99,13 @@ v-for="one in done.findings" :key="one.code + one.subject" :name="plainText(one.
         <template #lead><UiStatus :kind="SEVERITY[one.severity] ?? 'info'" :title="one.severity" /></template>
       </UiRow>
     </UiGroup>
-    <UiGroup title="What was done" :parts="{ lead: '24px' }" :foldable="false">
+    <UiGroup title="Completed steps" :parts="{ lead: '24px' }" :foldable="false">
       <UiRow v-for="one in done.steps" :key="one.step" :name="plainText(one.what)" :title="plainText(one.what)">
         <template #lead><UiStatus v-bind="STATE[one.state]" /></template>
       </UiRow>
     </UiGroup>
-    <UiLines v-if="done.notes.length" :lines="done.notes.map(plainText)" label="Good to know" />
-    <UiNotice v-if="lacksEngine" kind="warn" inline text="Its engine is not on this computer yet" details="The page System gets it.">
+    <UiLines v-if="done.notes.length" :lines="done.notes.map(plainText)" label="Notes" />
+    <UiNotice v-if="lacksEngine" kind="warn" inline text="Its engine is not installed yet" details="You can download it on the page System.">
       <template #action><UiButton kind="sec" label="Open System" act="nav" arg="system" @click="leaveSetup" /></template>
     </UiNotice>
     <UiPanel>
@@ -118,16 +118,16 @@ v-for="one in done.findings" :key="one.code + one.subject" :name="plainText(one.
     <UiNotice :kind="end.kind" inline :text="end.title" :details="end.why || undefined" />
     <UiPanel v-if="halfway">
       <UiText text="What was made stays. These steps are left:" />
-      <UiLines :lines="halfway.left" label="What is left" />
-      <UiButton kind="primary" label="Go on…" @click="goOn(halfway.instance)" />
+      <UiLines :lines="halfway.left" label="Remaining steps" />
+      <UiButton kind="primary" label="Resume…" @click="goOn(halfway.instance)" />
     </UiPanel>
-    <UiStepNav ready :back="false" label="Back to the questions" @next="read = run.value.endedAt" />
+    <UiStepNav ready :back="false" label="Back to setup" @next="read = run.value.endedAt" />
   </template>
   <template v-else>
     <UiPanel>
       <UiKv :items="chosen" />
-      <UiText muted text="The first setup gets the rules for sorting the load order from the internet, so it needs a connection." />
+      <UiText muted text="The first setup downloads the masterlist for sorting the load order, so it needs a connection." />
     </UiPanel>
-    <UiStepNav :ready="!!draft.game" label="Set it up…" @back="move(-1)" @next="start(listed)" @blocked="move(-1)" />
+    <UiStepNav :ready="!!draft.game" label="Create…" @back="move(-1)" @next="start(listed)" @blocked="move(-1)" />
   </template>
 </template>

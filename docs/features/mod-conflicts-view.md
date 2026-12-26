@@ -41,7 +41,7 @@ When an archive wins only because of the `.override` file beside it, its line sa
   textures/roadkit/stone.dds: Better Roads (Better Roads.bsa) wins through its .override file over Tall Walls (Tall Walls.bsa)
 ```
 
-In the window, open a Mod on the page Installed. Its detail says what it shares, one line for each other Mod or archive. The loose
+In the window, open a Mod on the page Mods. Its detail says what it shares, one line for each other Mod or archive. The loose
 files come first, and the archives as soon as they are read:
 
 ```

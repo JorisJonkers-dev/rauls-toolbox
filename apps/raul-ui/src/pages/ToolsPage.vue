@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!-- Add-ons and tools, built only from the shared components: the small mods that Raul makes for the mods of the open profile, and the
      tools and data files that Raul fetches, each with its version and where it stands. An add-on is a mod, so it is switched off on
-     Installed; the engine has its own page. A tool that was fetched is not removed here: no job does that. A checksum that the player
+     Mods; the engine has its own page. A tool that was fetched is not removed here: no job does that. A checksum that the player
      compares is typed at the command for it, which has the two steps. -->
 <script setup lang="ts">
 import type { OutcomeOf } from '../service'
@@ -30,27 +30,27 @@ const LIST: RowParts = {
 const ADDON: Record<Addon['status'], Where> = {
   not_needed: { kind: 'off', label: 'Not needed' },
   up_to_date: { kind: 'ok', label: 'Up to date' },
-  out_of_date: { kind: 'warn', label: 'Something is new' },
+  out_of_date: { kind: 'warn', label: 'Update available' },
   added: { kind: 'ok', label: 'Up to date' },
   updated: { kind: 'ok', label: 'Up to date' },
-  turned_off: { kind: 'off', label: 'Switched off' },
+  turned_off: { kind: 'off', label: 'Disabled' },
   failed: { kind: 'err', label: 'Failed' },
 }
 const TOOL: Record<string, Where> = {
-  'linked': { kind: 'ok', label: 'Part of Raul' },
-  'no-asset': { kind: 'off', label: 'Not for this system' },
-  'needs-trust': { kind: 'warn', label: 'Needs your check' },
-  'not-fetched': { kind: 'off', label: 'Not here yet' },
-  'verified': { kind: 'ok', label: 'Here and checked' },
+  'linked': { kind: 'ok', label: 'Built in' },
+  'no-asset': { kind: 'off', label: 'Not available' },
+  'needs-trust': { kind: 'warn', label: 'Not verified' },
+  'not-fetched': { kind: 'off', label: 'Not downloaded' },
+  'verified': { kind: 'ok', label: 'Verified' },
   'corrupt': { kind: 'err', label: 'Damaged' },
 }
 const SAYS: Record<string, string> = {
   'linked': 'It comes with Raul, and a newer one comes with a newer Raul.',
   'no-asset': 'There is no file of it for this system.',
   'needs-trust': 'Raul has no checksum of its publisher, so you compare it yourself before it is used.',
-  'not-fetched': 'Raul can fetch it and checks it before it is used.',
+  'not-fetched': 'Raul can download it, and verifies it before it is used.',
   'verified': 'The file is the one that Raul expects. A newer one comes with a newer Raul.',
-  'corrupt': 'The file is not the one that Raul expects, so it is not used. Fetch it again.',
+  'corrupt': 'The file is not the one that Raul expects, so it is not used. Download it again.',
 }
 
 const opened = useOpened()
@@ -70,16 +70,16 @@ function subOf(one: Addon): string {
       : one.summary
 }
 function apply(): void {
-  changeProfile(opened, 'addons_apply', {}, 'Bring the add-ons up to date?', { ok: 'Go on' })
+  changeProfile(opened, 'addons_apply', {}, 'Update add-ons?', { ok: 'Update' })
 }
 function menuOf(one: Addon): MenuItem[] {
   return [
     {
-      label: 'Remove…',
+      label: 'Uninstall…',
       icon: 'trash',
       danger: true,
-      run: () => changeProfile(opened, 'mods_remove', { name: one.name }, `Remove ${one.name}?`, {
-        ok: 'Remove',
+      run: () => changeProfile(opened, 'mods_remove', { name: one.name }, `Uninstall ${one.name}?`, {
+        ok: 'Uninstall',
         danger: true,
         note: 'Raul does not make it again by itself. Undo brings it back.',
       }),
@@ -90,8 +90,8 @@ function fetch(one: Tool): void {
   void changes.ask({
     job: 'tools_fetch',
     request: { tool: one.name, instance: opened.instance },
-    title: `Fetch ${one.name}?`,
-    ok: 'Fetch it',
+    title: `Download ${one.name}?`,
+    ok: 'Download',
   })
 }
 </script>
@@ -102,10 +102,10 @@ function fetch(one: Tool): void {
       <UiPageBar icon="dl" title="Add-ons and tools">
         <template v-if="stale.length || missing.length" #chips>
           <UiStatus v-if="stale.length" kind="warn" :label="`${plural(stale.length, 'add-on')} to update`" />
-          <UiStatus v-if="missing.length" kind="info" :label="`${plural(missing.length, 'tool')} to fetch`" />
+          <UiStatus v-if="missing.length" kind="info" :label="`${plural(missing.length, 'tool')} to download`" />
         </template>
         <template #actions>
-          <UiButton kind="primary" icon="refresh" label="Update the add-ons…" :dis="!addons.value" @click="apply" />
+          <UiButton kind="primary" icon="refresh" label="Update add-ons…" :dis="!addons.value" @click="apply" />
         </template>
       </UiPageBar>
     </template>
@@ -116,10 +116,10 @@ function fetch(one: Tool): void {
         <UiRow v-for="one in addons.value.addons" :key="one.id" :name="one.name" :sub="subOf(one)" :meta="[`Version ${one.version}`]" tall>
           <template #lead><UiStatus :kind="ADDON[one.status].kind" :title="ADDON[one.status].label" /></template>
           <template #tags><UiStatus :kind="ADDON[one.status].kind" :label="ADDON[one.status].label" /></template>
-          <template #acts><UiButton v-if="isThere(one)" kind="ghost" sm label="Open Installed" act="nav" arg="mods" /></template>
+          <template #acts><UiButton v-if="isThere(one)" kind="ghost" sm label="Open Mods" act="nav" arg="mods" /></template>
           <template #menu><UiMore v-if="isThere(one)" :items="menuOf(one)" :title="`${one.name} options`" /></template>
         </UiRow>
-        <UiEmpty v-if="!addons.value.addons.length" text="Raul has no add-on yet" />
+        <UiEmpty v-if="!addons.value.addons.length" text="No add-ons yet" />
       </template>
     </UiGroup>
     <UiText spacing="note" text="An add-on is a small mod that Raul makes on this computer for a mod that you have. Raul also updates them before the game starts." />
@@ -134,9 +134,9 @@ function fetch(one: Tool): void {
           <template #lead><UiStatus :kind="whereOf(one).kind" :title="whereOf(one).label" /></template>
           <template #tags><UiStatus :kind="whereOf(one).kind" :label="whereOf(one).label" /></template>
           <template #acts>
-            <UiButton v-if="one.state === 'not-fetched'" kind="sec" sm icon="dl" label="Fetch…" @click="fetch(one)" />
-            <UiButton v-else-if="one.state === 'corrupt'" kind="sec" sm icon="dl" label="Fetch again…" @click="fetch(one)" />
-            <UiButton v-else-if="one.state === 'needs-trust'" kind="sec" sm icon="shield" label="Check it…" act="nav" arg="commands" @click="want('commands', 'tools_trust')" />
+            <UiButton v-if="one.state === 'not-fetched'" kind="sec" sm icon="dl" label="Download…" @click="fetch(one)" />
+            <UiButton v-else-if="one.state === 'corrupt'" kind="sec" sm icon="dl" label="Download again…" @click="fetch(one)" />
+            <UiButton v-else-if="one.state === 'needs-trust'" kind="sec" sm icon="shield" label="Verify…" act="nav" arg="commands" @click="want('commands', 'tools_trust')" />
           </template>
         </UiRow>
       </template>

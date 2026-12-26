@@ -19,18 +19,18 @@ function pick(from: string): void {
 <template>
   <UiPanel>
     <UiChoice
-      :model-value="draft.from" :cols="2" label="What it begins with" :marks="{ empty: { icon: 'plus' }, mo2: { icon: 'archive' } }"
-      :opts="[['empty', 'No mods', 'Add them one by one, or take a whole list on the page Collections.'], ['mo2', 'Mod Organizer 2', 'Bring over a profile with its mods and their order. What is there stays as it is.']]"
+      :model-value="draft.from" :cols="2" label="Start with" :marks="{ empty: { icon: 'plus' }, mo2: { icon: 'archive' } }"
+      :opts="[['empty', 'No mods', 'Add them one by one, or take a whole list on the page Collections.'], ['mo2', 'Mod Organizer 2', 'Import a profile with its mods and their order. What is there stays as it is.']]"
       @update:model-value="pick"
     />
     <template v-if="draft.from === 'mo2'">
-      <UiField id="setupMo2" v-model="draft.mo2" label="Folder of Mod Organizer 2" mono hint="The folder with ModOrganizer.ini, or the one of the instance." :error="blocked ? 'Required' : undefined">
+      <UiField id="setupMo2" v-model="draft.mo2" label="Mod Organizer 2 folder" mono hint="The folder with ModOrganizer.ini, or the one of the instance." :error="blocked ? 'Required' : undefined">
         <template #trail><FolderButton @pick="draft.mo2 = $event" /></template>
       </UiField>
       <UiField id="setupMo2Profile" v-model="draft.profile" label="Profile" hint="Without a name, the one that is selected there." :max="80" />
     </template>
-    <UiField v-else id="setupProfile" v-model="draft.profile" label="Name of the first profile" hint="Without a name it is called Default." :max="80" />
-    <UiText muted text="Raul shows everything that it brings over before it does anything." />
+    <UiField v-else id="setupProfile" v-model="draft.profile" label="Profile name" hint="Without a name it is called Default." :max="80" />
+    <UiText muted text="Raul shows everything that it imports before it does anything." />
   </UiPanel>
   <UiStepNav :ready="ready" @back="move(-1)" @next="move(1)" @blocked="press" />
 </template>

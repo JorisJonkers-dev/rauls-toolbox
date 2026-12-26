@@ -72,7 +72,7 @@ const items = computed((): MenuItem[] => [
     run: () => void changes.ask({
       job: 'account_nexus_key_clear',
       request: {},
-      title: 'Remove the key of Nexus Mods?',
+      title: 'Remove API key?',
       ok: 'Remove',
       danger: true,
       done: () => void check.start({}),
@@ -89,12 +89,12 @@ const items = computed((): MenuItem[] => [
       <UiStatus v-if="busy" kind="run" label="Checking…" />
       <UiTag v-else-if="account" :label="account.premium ? 'Premium' : 'Free'" :tone="account.premium ? 'ok' : 'info'" />
     </template>
-    <template #acts><UiButton sm icon="refresh" label="Check the key" :dis="busy" @click="check.start({})" /></template>
-    <template #menu><UiMore :items="items" title="More: remove the key" /></template>
+    <template #acts><UiButton sm icon="refresh" label="Check key" :dis="busy" @click="check.start({})" /></template>
+    <template #menu><UiMore :items="items" title="Nexus Mods options" /></template>
   </UiRow>
-  <UiRow v-if="saveKey" :parts="KEY" tall name="Your key" sub="You make it on the page of your account at Nexus Mods. Raul keeps it where only you can read it, and never shows it.">
+  <UiRow v-if="saveKey" :parts="KEY" tall name="API key" sub="You create it on the page of your account at Nexus Mods. Raul keeps it where only you can read it, and never shows it.">
     <template #acts>
-      <UiField id="nexusKey" v-model="typed" label="Paste the key" type="password" compact reveal :dis="isSaving" :error="wrong" @enter="save" />
+      <UiField id="nexusKey" v-model="typed" label="API key" type="password" compact reveal :dis="isSaving" :error="wrong" @enter="save" />
       <UiButton label="Save" :busy="isSaving" :dis="!typed.trim()" @click="save" />
     </template>
   </UiRow>

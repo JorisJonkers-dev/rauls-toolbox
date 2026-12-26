@@ -20,10 +20,10 @@ type Group = Asked['steps'][number]['groups'][number]
 const p = defineProps<{ of: Of; which: Which }>()
 const mod = defineModel<string | null>('mod', { default: null })
 const WHO: Record<Asked['mods'][number]['answered_by'], { kind: string; label: string }> = {
-  list: { kind: 'ok', label: 'The list answers' },
-  person: { kind: 'ok', label: 'You answered' },
-  installed: { kind: 'info', label: 'Installed with other answers' },
-  nobody: { kind: 'warn', label: 'Nobody answered yet' },
+  list: { kind: 'ok', label: 'Set by the list' },
+  person: { kind: 'ok', label: 'Set by you' },
+  installed: { kind: 'info', label: 'Installed with other options' },
+  nobody: { kind: 'warn', label: 'Not set yet' },
 }
 /* the options are compared with the archives only when asked for: that opens each of them */
 const check = ref(false)
@@ -89,8 +89,8 @@ function keep(): void {
         ? names.map((name) => `${id}=${name}`)
         : [`${id}=`]),
     },
-    title: `Keep your answers for ${now.value.name}?`,
-    ok: 'Keep them',
+    title: `Save the installer options of ${now.value.name}?`,
+    ok: 'Save',
   })
 }
 function clear(): void {
@@ -103,15 +103,15 @@ function clear(): void {
       mod: now.value.id,
       clear: true,
     },
-    title: `Drop your answers for ${now.value.name}?`,
-    ok: 'Drop them',
+    title: `Reset the installer options of ${now.value.name}?`,
+    ok: 'Reset',
   })
 }
 </script>
 
 <template>
   <PageWait v-if="!all.value" :wait="waitOf(all)" />
-  <UiEmpty v-else-if="!all.value.mods.length" text="No installer asks anything" detail="None of the mods whose archive is here has questions." />
+  <UiEmpty v-else-if="!all.value.mods.length" text="No installer options" detail="None of the mods whose archive is here has questions." />
   <UiSplit v-else>
     <template #list>
       <UiRows>
@@ -122,9 +122,9 @@ function clear(): void {
           <template #lead><UiStatus :kind="other.problems.length ? 'warn' : WHO[other.answered_by].kind" :title="other.problems[0]?.detail ?? WHO[other.answered_by].label" /></template>
         </UiRow>
       </UiRows>
-      <UiButton kind="ghost" sm icon="shield" label="Compare all with the archives" :busy="check && all.busy" :dis="check" @click="check = true" />
+      <UiButton kind="ghost" sm icon="shield" label="Verify archives" :busy="check && all.busy" :dis="check" @click="check = true" />
     </template>
-    <UiEmpty v-if="!now" text="Choose a mod to see its questions." />
+    <UiEmpty v-if="!now" text="Choose a mod to see its installer options." />
     <UiSection v-else :title="now.name">
       <UiNotice v-if="now.message" kind="info" inline :text="plainText(now.message)" />
       <UiNotice v-for="problem in now.problems" :key="problem.detail" kind="warn" inline :text="plainText(problem.detail)" />
@@ -140,16 +140,16 @@ function clear(): void {
           />
         </UiSection>
       </template>
-      <UiEmpty v-else text="Its installer asks nothing with these answers." />
-      <UiButton v-if="now.answered_by === 'person' && !dirty" kind="ghost" icon="undo" label="Drop my answers…" @click="clear" />
+      <UiEmpty v-else text="No installer options with these choices." />
+      <UiButton v-if="now.answered_by === 'person' && !dirty" kind="ghost" icon="undo" label="Reset…" @click="clear" />
       <UiButton
-        v-if="now.installed && !dirty" kind="ghost" icon="refresh" label="Install it again with these…"
-        @click="askRun('modlist_install', of, which, `Install ${now.name} again?`, 'Install', { only: now.id, again: true })"
+        v-if="now.installed && !dirty" kind="ghost" icon="refresh" label="Reinstall…"
+        @click="askRun('modlist_install', of, which, `Reinstall ${now.name}?`, 'Reinstall', { only: now.id, again: true })"
       />
     </UiSection>
   </UiSplit>
-  <UiActionBar v-if="dirty" label="Your answers">
-    <UiButton kind="ghost" label="Back to what was chosen" @click="ticked = {}" />
-    <UiButton kind="primary" icon="check" label="Keep my answers…" @click="keep" />
+  <UiActionBar v-if="dirty" label="Installer options">
+    <UiButton kind="ghost" label="Revert" @click="ticked = {}" />
+    <UiButton kind="primary" icon="check" label="Save…" @click="keep" />
   </UiActionBar>
 </template>

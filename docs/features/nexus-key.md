@@ -19,7 +19,7 @@ raul account nexus-key clear                 # removes the saved key, after a qu
 NEXUS_API_KEY=... raul account nexus-key status   # a key from the environment, which is not saved
 ```
 
-In the [window](desktop-window.md), open Settings, paste the key into Your key and press Save. Check the key shows your account.
+In the [window](desktop-window.md), open Settings, paste it into API key and press Save. Check key shows your account.
 
 ## What happens
 

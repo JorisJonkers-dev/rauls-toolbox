@@ -14,7 +14,7 @@ export const STEPS = [
   ['mods', 'Mods'],
   ['engine', 'Engine'],
   ['ttw', 'Two Wastelands'],
-  ['run', 'Set up'],
+  ['run', 'Summary'],
 ] as const
 export type Step = 'welcome' | (typeof STEPS)[number][0]
 

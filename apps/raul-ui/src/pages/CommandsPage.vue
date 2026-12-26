@@ -89,7 +89,7 @@ async function start(): Promise<void> {
           <UiButton
             v-if="v.busy" kind="ghost" label="Cancel" @click="run?.cancel()"
           />
-          <UiButton v-else kind="primary" icon="play" label="Start" @click="start()" />
+          <UiButton v-else kind="primary" icon="play" label="Run" @click="start()" />
         </template>
       </UiPageBar>
       <UiPageBar v-else icon="term" title="Commands" note="Everything Raul can do from this window" />
@@ -114,7 +114,7 @@ async function start(): Promise<void> {
           v-for="job in jobs.jobs" :key="job.name" :parts="ROW" :name="commandOf(job)" :sub="plainText(job.summary)"
           click chev @open="open(job)"
         >
-          <template #meta0><UiStatus v-if="job.changes" kind="warn" label="Changes something" /></template>
+          <template #meta0><UiStatus v-if="job.changes" kind="warn" label="Makes changes" /></template>
         </UiRow>
       </UiRows>
     </template>

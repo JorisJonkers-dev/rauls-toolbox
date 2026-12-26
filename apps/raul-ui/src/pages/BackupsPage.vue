@@ -13,21 +13,21 @@ import { UiButton, UiPage, UiPageBar } from '../ui'
 const opened = useOpened()
 const tab = ref('lists')
 function make(): void {
-  changeProfile(opened, 'backup_create', {}, 'Make a backup now?', {
-    ok: 'Make it',
+  changeProfile(opened, 'backup_create', {}, 'Create backup?', {
+    ok: 'Create',
     questions: [
-      { param: 'with_saves', label: 'Copy the saves too', help: 'It takes more room on the disk.' },
+      { param: 'with_saves', label: 'Include saves', help: 'It takes more room on the disk.' },
     ],
   })
 }
 function clean(): void {
-  changeProfile(opened, 'backup_prune', {}, 'Remove old backups?', {
-    ok: 'Remove them',
+  changeProfile(opened, 'backup_prune', {}, 'Delete old backups?', {
+    ok: 'Delete',
     danger: true,
-    note: 'There is no undo for this. The newest ones stay, one for each recent day, and every backup that you keep.',
+    note: 'There is no undo for this. The newest ones stay, one for each recent day, and every pinned backup.',
   })
 }
-const copy = (): void => changeProfile(opened, 'saves_backup', {}, 'Copy the saves to a backup?', { ok: 'Copy them' })
+const copy = (): void => changeProfile(opened, 'saves_backup', {}, 'Back up saves?', { ok: 'Back up' })
 </script>
 
 <template>
@@ -38,10 +38,10 @@ const copy = (): void => changeProfile(opened, 'saves_backup', {}, 'Copy the sav
         :tabs="[['lists', 'Backups'], ['saves', 'Saves']]"
       >
         <template #actions>
-          <UiButton v-if="tab === 'saves'" kind="primary" icon="plus" label="Back up the saves…" :dis="!opened.of" @click="copy" />
+          <UiButton v-if="tab === 'saves'" kind="primary" icon="plus" label="Back up saves…" :dis="!opened.of" @click="copy" />
           <template v-else>
-            <UiButton kind="ghost" icon="trash" label="Remove old ones…" :dis="!opened.of" @click="clean" />
-            <UiButton kind="primary" icon="plus" label="Make a backup…" :dis="!opened.of" @click="make" />
+            <UiButton kind="ghost" icon="trash" label="Delete old backups…" :dis="!opened.of" @click="clean" />
+            <UiButton kind="primary" icon="plus" label="Create backup…" :dis="!opened.of" @click="make" />
           </template>
         </template>
       </UiPageBar>

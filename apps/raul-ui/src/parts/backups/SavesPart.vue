@@ -61,7 +61,7 @@ function remove(one: OutcomeOf<'saves_list'>['saves'][number]): void {
     >
       <template #lead><UiIcon :name="one.problem || missingOf(one.name).length ? 'warn' : 'ok'" /></template>
       <template #tags>
-        <UiTag v-if="missingOf(one.name).length" :label="`${plural(missingOf(one.name).length, 'plugin')} not active`" tone="warn" />
+        <UiTag v-if="missingOf(one.name).length" :label="`${plural(missingOf(one.name).length, 'plugin')} missing`" tone="warn" />
       </template>
       <template #menu>
         <UiMore :items="[{ label: 'Delete…', icon: 'trash', danger: true, run: () => remove(one) }]" :title="`${one.name} options`" />

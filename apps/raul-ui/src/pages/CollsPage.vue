@@ -81,22 +81,22 @@ const typing = ref<'nexus' | 'file' | 'folder' | null>(null)
 const exporting = ref(false)
 const TYPED = {
   nexus: {
-    title: 'A collection from Nexus Mods',
-    label: 'Address of the collection',
-    ok: 'Look at it',
-    hint: 'Copy the address of a New Vegas collection from your browser. Raul saves what it names as a list; no mod is downloaded yet.',
+    title: 'Add collection',
+    label: 'Collection URL',
+    ok: 'Continue',
+    hint: 'Copy the URL of a New Vegas collection from your browser. Raul saves what it names as a list; no mod is downloaded yet.',
   },
   file: {
-    title: 'A list from a file',
-    label: 'File, with its folder',
-    ok: 'Open it',
-    hint: 'A list that somebody exported from Raul. It ends in .toml.',
+    title: 'Import list',
+    label: 'File',
+    ok: 'Import',
+    hint: 'The whole path of a list that somebody exported from Raul. It ends in .toml.',
   },
   folder: {
-    title: 'Look in a folder',
+    title: 'Find downloads',
     label: 'Folder',
     folder: true,
-    ok: 'Look there',
+    ok: 'Continue',
     hint: 'Raul copies the archives of the list from there into your downloads folder as they come.',
   },
 }
@@ -108,7 +108,7 @@ function typed(text: string): void {
   } else if (what === 'nexus') {
     fromNexus(text)
   } else {
-    run('modlist_watch', `Look for the archives in ${text}?`, 'Look', {
+    run('modlist_watch', `Find downloads in ${text}?`, 'Find', {
       also: [text],
     })
   }
@@ -117,13 +117,13 @@ function fromNexus(link: string): void {
   void changes.ask({
     job: 'modlist_nexus',
     request: { link, save: true },
-    title: 'Save the collection as a list?',
-    ok: 'Save it',
+    title: 'Add this collection?',
+    ok: 'Add',
     questions: [
       {
         param: 'all_enabled',
-        label: 'Take its optional mods too',
-        help: 'Without this they are in the list and left out.',
+        label: 'Include optional mods',
+        help: 'Without this they are in the list, but skipped.',
       },
     ],
     done: (saved) => showList({ list: saved.id }),
@@ -144,7 +144,7 @@ function menuOf(one: Line): MenuItem[] {
             title: `Delete the list ${one.name ?? one.id}?`,
             ok: 'Delete',
             danger: true,
-            note: 'The mods that you installed from it stay. The list is under Deleted lists after that, and you can put it back from there.',
+            note: 'The mods that you installed from it stay. The list is under Deleted lists after that, and you can restore it from there.',
           }),
         },
       ]
@@ -154,8 +154,8 @@ function putBack(id: string): void {
   void changes.ask({
     job: 'modlist_restore',
     request: { list: id },
-    title: `Put the list ${id} back?`,
-    ok: 'Put it back',
+    title: `Restore the list ${id}?`,
+    ok: 'Restore',
   })
 }
 function run<N extends ListRun>(job: N, title: string, ok: string, more?: Parameters<typeof askRun<N>>[5]): void {
@@ -163,15 +163,15 @@ function run<N extends ListRun>(job: N, title: string, ok: string, more?: Parame
 }
 function own(list: Which): void {
   if (opened.instance === null) return
-  askRun('modlist_fill', { instance: opened.instance }, list, `Put ${about.value?.name} into a profile of its own?`, 'Get and install', { new_profile: true })
+  askRun('modlist_fill', { instance: opened.instance }, list, `Install ${about.value?.name} to a new profile?`, 'Install', { new_profile: true })
 }
 function turn(off: boolean): void {
   if (!which.value) return
   changeProfile(opened, 'modlist_enable', {
     ...which.value,
     ...(off && { off }),
-  }, `Switch the mods of ${about.value?.name} ${off ? 'off' : 'on'}?`, {
-    ok: off ? 'Switch them off' : 'Switch them on',
+  }, `${off ? 'Disable' : 'Enable'} all mods of ${about.value?.name}?`, {
+    ok: off ? 'Disable' : 'Enable',
   })
 }
 const menu = computed((): MenuItem[] => {
@@ -179,43 +179,43 @@ const menu = computed((): MenuItem[] => {
   const list = which.value
   return [
     {
-      label: 'Into a profile of its own…',
+      label: 'Install to new profile…',
       icon: 'plus',
       dis,
       run: () => list && own(list),
     },
     {
-      label: 'Install what is here already…',
+      label: 'Install downloaded mods…',
       icon: 'box',
       dis,
-      run: () => run('modlist_install', `Install what is here of ${about.value?.name}?`, 'Install'),
+      run: () => run('modlist_install', `Install the downloaded mods of ${about.value?.name}?`, 'Install'),
     },
     {
-      label: 'Only get the archives…',
+      label: 'Download only…',
       icon: 'dl',
       dis,
-      run: () => run('modlist_fetch', `Get the archives of ${about.value?.name}?`, 'Get them'),
+      run: () => run('modlist_fetch', `Download ${about.value?.name}?`, 'Download'),
     },
     {
-      label: 'Look for my downloads…',
+      label: 'Find downloads…',
       icon: 'eye',
       dis,
-      run: () => run('modlist_watch', 'Look for the archives in the downloads of your browser?', 'Look'),
+      run: () => run('modlist_watch', 'Find downloads in the folder of your browser?', 'Find'),
     },
     {
-      label: 'Look in another folder…',
+      label: 'Browse for downloads…',
       icon: 'eye',
       dis,
       run: () => void (typing.value = 'folder'),
     },
     {
-      label: 'Switch its mods on…',
+      label: 'Enable all mods…',
       icon: 'check',
       dis,
       run: () => turn(false),
     },
     {
-      label: 'Switch its mods off…',
+      label: 'Disable all mods…',
       icon: 'off',
       dis,
       run: () => turn(true),
@@ -223,7 +223,7 @@ const menu = computed((): MenuItem[] => {
   ]
 })
 function page(mod: string): void {
-  run('modlist_fetch', 'Open the page of the file?', 'Open it', { only: mod, open: true })
+  run('modlist_fetch', 'Open the mod page?', 'Open', { only: mod, open: true })
 }
 </script>
 
@@ -232,7 +232,7 @@ function page(mod: string): void {
     <template #bar>
       <UiPageBar
         :title="about.value?.name ?? nameOf(shown.which)" back :tab="shown.tab"
-        :tabs="[['mods', 'Mods'], ['choices', 'Choices'], ['needs', 'Needs', undefined, needs.value?.missing.length ? { sev: 'warn', why: 'A plugin needs one that is not there' } : undefined]]"
+        :tabs="[['mods', 'Mods'], ['choices', 'Installer options'], ['needs', 'Requirements', undefined, needs.value?.missing.length ? { sev: 'warn', why: 'A plugin needs one that is not there' } : undefined]]"
         @back="shown = null" @update:tab="turnTo"
       >
         <template #chips>
@@ -240,8 +240,8 @@ function page(mod: string): void {
           <UiTag v-if="about.value?.ttw" label="Needs Tale of Two Wastelands" :tone="wants ? 'warn' : ''" />
         </template>
         <template #actions>
-          <UiMore :items="menu" title="More for this list" />
-          <UiButton kind="primary" icon="dl" label="Get and install…" :dis="!opened.of || !plan.value" @click="run('modlist_fill', `Get and install ${about.value?.name}?`, 'Get and install')" />
+          <UiMore :items="menu" title="List options" />
+          <UiButton kind="primary" icon="dl" label="Install…" :dis="!opened.of || !plan.value" @click="run('modlist_fill', `Download and install ${about.value?.name}?`, 'Install')" />
         </template>
       </UiPageBar>
     </template>
@@ -250,7 +250,7 @@ function page(mod: string): void {
     <template v-else>
       <RunPart :which="shown.which" :brief="shown.tab !== 'mods'" @answer="showList(shown.which, 'choices', $event)" @page="page" />
       <UiNotice v-if="wants" kind="warn" inline text="Tale of Two Wastelands is not in this instance yet" details="Every mod of this list is for the two games as one. Raul makes that from your own copies first.">
-        <template #action><UiButton kind="sec" label="Make it…" act="nav" arg="ttw" /></template>
+        <template #action><UiButton kind="sec" label="Install…" act="nav" arg="ttw" /></template>
       </UiNotice>
       <UiNotice v-if="opened.wait && !opened.wait.loading" kind="warn" inline :text="opened.wait.text" :details="opened.wait.detail" />
       <UiNotice v-else-if="plan.error" kind="err" inline text="The profile could not be compared with the list" :details="plan.error" />
@@ -259,7 +259,7 @@ function page(mod: string): void {
         <UiText v-if="about.value?.requires.length" muted :text="`You need your own copy of ${about.value.requires.map((one) => GAMES[one] ?? one).join(' and ')}.`" />
         <ModsPart
           :mods="mods" :ready="!!opened.of" @page="page" @answer="showList(shown.which, 'choices', $event)"
-          @get="run('modlist_fill', `Get and install ${$event.name}?`, 'Get and install', { only: $event.id })"
+          @get="run('modlist_fill', `Download and install ${$event.name}?`, 'Install', { only: $event.id })"
         />
       </template>
       <template v-else-if="opened.of">
@@ -272,9 +272,9 @@ function page(mod: string): void {
     <template #bar>
       <UiPageBar icon="box" title="Collections" :status="lists.value ? plural(lists.value.lists.length, 'list') : undefined">
         <template #actions>
-          <UiButton kind="ghost" icon="up" label="Export the profile…" :dis="!opened.of" @click="exporting = true" />
-          <UiButton kind="ghost" icon="folder" label="From a file…" @click="typing = 'file'" />
-          <UiButton kind="primary" icon="plus" label="From Nexus Mods…" @click="typing = 'nexus'" />
+          <UiButton kind="ghost" icon="up" label="Export…" :dis="!opened.of" @click="exporting = true" />
+          <UiButton kind="ghost" icon="folder" label="Import…" @click="typing = 'file'" />
+          <UiButton kind="primary" icon="plus" label="Add collection…" @click="typing = 'nexus'" />
         </template>
       </UiPageBar>
     </template>
@@ -283,7 +283,7 @@ function page(mod: string): void {
       <template #action><UiButton kind="primary" label="Show" @click="showList(one.list)" /></template>
     </UiNotice>
     <PageWait v-if="!lists.value" :wait="waitOf(lists)" />
-    <UiEmpty v-else-if="!lists.value.lists.length" text="There is no list yet" detail="Get one from Nexus Mods, or open a file with one." />
+    <UiEmpty v-else-if="!lists.value.lists.length" text="No lists yet" detail="Add a collection from Nexus Mods, or import a file." />
     <UiRows v-else>
       <UiRow
         v-for="one in lists.value.lists" :key="one.id" :parts="LIST" :name="one.name ?? one.id"
@@ -293,7 +293,7 @@ function page(mod: string): void {
         <template #lead><UiIcon name="box" :size="20" /></template>
         <template #tags>
           <UiStatus v-if="one.problem" kind="err" label="Cannot be read" />
-          <UiTag v-else-if="one.bundled" label="Comes with Raul" />
+          <UiTag v-else-if="one.bundled" label="Built in" />
         </template>
         <template #menu><UiMore v-if="menuOf(one).length" :items="menuOf(one)" :title="`${one.name ?? one.id} options`" /></template>
       </UiRow>
@@ -301,7 +301,7 @@ function page(mod: string): void {
     <UiGroup v-if="lists.value?.deleted.length" title="Deleted lists" :parts="GONE" :foldable="false">
       <UiRow v-for="id in lists.value.deleted" :key="id" :name="id">
         <template #lead><UiIcon name="trash" :size="20" /></template>
-        <template #acts><UiButton kind="sec" sm icon="undo" label="Put back…" :dis="isThere(id)" :title="isThere(id) ? 'There is a list with this name again, so this one cannot come back. If you delete that list, it takes the place of this one.' : undefined" @click="putBack(id)" /></template>
+        <template #acts><UiButton kind="sec" sm icon="undo" label="Restore…" :dis="isThere(id)" :title="isThere(id) ? 'There is a list with this name again, so this one cannot come back. If you delete that list, it takes the place of this one.' : undefined" @click="putBack(id)" /></template>
       </UiRow>
     </UiGroup>
   </UiPage>

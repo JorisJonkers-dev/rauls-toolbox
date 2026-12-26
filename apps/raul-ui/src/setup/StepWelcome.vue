@@ -12,8 +12,8 @@ function startOver(instance: string): void {
   void changes.ask({
     job: 'setup',
     request: { instance, restart: true },
-    title: `Remove what the setup of ${instance} made?`,
-    ok: 'Remove it',
+    title: `Delete what the setup of ${instance} created?`,
+    ok: 'Delete',
     danger: true,
     done: () => {
       halfway.value = null
@@ -24,15 +24,15 @@ function startOver(instance: string): void {
 
 <template>
   <template v-if="halfway">
-    <UiHero title="The setup stopped halfway" :lead="`What it made of ${halfway.instance} is still there. Going on does the steps that are left.`" note="Starting over removes only what the setup made.">
+    <UiHero title="The setup stopped halfway" :lead="`What it created of ${halfway.instance} is still there. Resume does the remaining steps.`" note="Starting over deletes only what the setup created.">
       <template #mark><UiWelcomeMark /></template>
       <template #action>
         <UiButton kind="ghost" lg label="Not now" @click="leaveSetup" />
         <UiButton kind="ghost" lg label="Start over…" @click="startOver(halfway.instance)" />
-        <UiButton kind="primary" lg label="Go on…" trail="chev" @click="goOn(halfway.instance)" />
+        <UiButton kind="primary" lg label="Resume…" trail="chev" @click="goOn(halfway.instance)" />
       </template>
     </UiHero>
-    <UiPanel><UiLines :lines="halfway.left" label="What is left" /></UiPanel>
+    <UiPanel><UiLines :lines="halfway.left" label="Remaining steps" /></UiPanel>
   </template>
   <UiHero
     v-else title="Let's get your game ready." note="You can change all of it later."

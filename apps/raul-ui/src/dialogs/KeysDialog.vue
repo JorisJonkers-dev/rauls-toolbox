@@ -16,7 +16,7 @@ const KEYS: KvItem[] = [
 </script>
 
 <template>
-  <UiDialog title="Keys" @close="emit('close')">
+  <UiDialog title="Keyboard shortcuts" @close="emit('close')">
     <UiKv :items="KEYS" />
     <template #actions><UiButton kind="primary" label="Close" @click="emit('close')" /></template>
   </UiDialog>

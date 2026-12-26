@@ -16,7 +16,7 @@ const emit = defineEmits<{ close: [] }>()
 const about = useRead('report_bug', () => ({}))
 /* the step that names a command is what this dialog does */
 const steps = computed(() => (about.value?.steps ?? []).map((step) => step.includes('raul report bundle')
-  ? 'make the file below: it has the versions, the lists of the instance and the last logs'
+  ? 'create the file below: it has the versions, the lists of the instance and the last logs'
   : plainText(step)))
 
 /* a name of its own each time: a file that is there is never replaced */
@@ -35,12 +35,12 @@ function make(): void {
       ...p.of,
       out: out.value.trim(),
     },
-    title: 'Make this file?',
-    ok: 'Make it',
+    title: 'Create report file?',
+    ok: 'Create',
     questions: [
       {
         param: 'hide_names',
-        label: 'Leave out the names of mods and plugins',
+        label: 'Hide names of mods and plugins',
         help: 'A word stands in for each, the same one each time.',
       },
     ],
@@ -56,14 +56,14 @@ function make(): void {
     <PageWait v-if="!about.value" :wait="waitOf(about)" />
     <template v-else>
       <UiLines :lines="steps" label="What to do" />
-      <UiField id="bugForm" :model-value="about.value.address" label="Address of the form" ro mono />
+      <UiField id="bugForm" :model-value="about.value.address" label="Form URL" ro mono />
       <UiKv :items="[['Version', about.value.version], ['System', about.value.system]]" />
-      <UiNotice v-if="file" kind="ok" inline text="The file is made. Nothing was sent." :details="`Look through it before you give it to anybody: ${file}`" />
-      <UiField v-else id="bugOut" v-model="out" label="Write the file to" hint="The whole path, with the name of the file. What goes in is shown before it is written." mono />
+      <UiNotice v-if="file" kind="ok" inline text="The report file is ready. Nothing was sent." :details="`Look through it before you give it to anybody: ${file}`" />
+      <UiField v-else id="bugOut" v-model="out" label="Save to" hint="The whole path, with the name of the file. What goes in is shown before it is written." mono />
     </template>
     <template #actions>
       <UiButton kind="ghost" label="Close" @click="emit('close')" />
-      <UiButton v-if="!file" kind="primary" icon="archive" label="See what goes in…" :dis="!about.value || !out.trim()" @click="make" />
+      <UiButton v-if="!file" kind="primary" icon="archive" label="Preview…" :dis="!about.value || !out.trim()" @click="make" />
     </template>
   </UiDialog>
 </template>

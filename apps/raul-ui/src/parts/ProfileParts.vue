@@ -17,11 +17,11 @@ const ROW: RowParts = {
   acts: '90px',
   menu: true,
 }
-const ACTIVE = 'The open profile cannot be renamed or deleted: open another one first'
+const ACTIVE = 'The active profile cannot be renamed or deleted: switch to another one first'
 const NAMING = {
   new: ['New profile', 'Continue', 'It starts with no mods of its own. The mods that are installed can be added to it.'],
-  copy: ['Copy the profile', 'Continue', 'The copy has the same mods, load order and settings.'],
-  rename: ['Rename the profile', 'Continue', ''],
+  copy: ['Copy profile', 'Continue', 'The copy has the same mods, load order and settings.'],
+  rename: ['Rename profile', 'Continue', ''],
 } as const
 
 const opened = useOpened()
@@ -114,8 +114,8 @@ function done(name: string): void {
         :meta="[`${one.mods_enabled} of ${one.mods_total} mods`]"
       >
         <template #acts>
-          <UiStatus v-if="one.selected" kind="ok" label="Open" />
-          <UiButton v-else sm label="Open" @click="opened.instance && openProfile(opened.instance, one.name)" />
+          <UiStatus v-if="one.selected" kind="ok" label="Active" />
+          <UiButton v-else sm label="Switch…" @click="opened.instance && openProfile(opened.instance, one.name)" />
         </template>
         <template #menu><UiMore :items="menuOf(one.name, one.selected)" :title="`${one.name} options`" /></template>
       </UiRow>

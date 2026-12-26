@@ -37,7 +37,7 @@ const CATS = [
   'Controls',
   'Gameplay',
 ]
-const NO_MOD = 'No mod is on, so there is nothing to test.'
+const NO_MOD = 'No mod is enabled, so there is nothing to test.'
 const STEPS = [
   'Loading Goodsprings',
   'Walking to Primm',
@@ -250,7 +250,7 @@ const v = computed(() => {
         <template #actions>
           <RunAct
             :job="`bench:${v.id}`" :running="v.running" :items="v.items" cancel-icon="stop" :dis="v.noMod"
-            :title="v.noMod ? NO_MOD : 'Run the benchmark'" menu-title="Window and settings of the run" @run="act('benchGo', '')"
+            :title="v.noMod ? NO_MOD : 'Run benchmark'" menu-title="Run options" @run="act('benchGo', '')"
           />
         </template>
       </UiPageBar>
@@ -258,7 +258,7 @@ const v = computed(() => {
 
     <template v-if="v.tab === 'o'">
       <UiJobCard
-        v-if="v.bar" kind="bolt" title="Running the benchmark route" :bar="v.bar" :note="`${v.fps} fps`"
+        v-if="v.bar" kind="bolt" title="Running benchmark" :bar="v.bar" :note="`${v.fps} fps`"
       />
       <template v-else-if="v.has">
         <UiStatTiles :tiles="v.tiles" />
@@ -289,8 +289,8 @@ const v = computed(() => {
     </UiSettings>
 
     <template v-else>
-      <UiSection v-if="v.routes.length" title="Routes walked">
-        <UiRouteMaps :routes="v.routes" label="Routes walked" />
+      <UiSection v-if="v.routes.length" title="Routes">
+        <UiRouteMaps :routes="v.routes" label="Routes" />
       </UiSection>
       <UiEmpty v-else text="No runs yet." />
     </template>

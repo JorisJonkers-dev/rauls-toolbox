@@ -16,7 +16,7 @@ withDefaults(defineProps<{
   dis?: boolean | undefined
   busy?: boolean | undefined
   title?: string | undefined
-}>(), { label: 'Run', icon: 'play', menuTitle: 'Settings of the run' })
+}>(), { label: 'Run', icon: 'play', menuTitle: 'Run options' })
 const emit = defineEmits<{ run: []; pick: [item: MenuItem] }>()
 /* in the page bar's first line the button keeps its width when the title is long */
 const where = toValue(inject(PLACE, undefined))

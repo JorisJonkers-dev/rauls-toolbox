@@ -85,12 +85,12 @@ watch(() => waits.value && !look.busy, (known) => {
   <UiPanel>
     <PageWait v-if="!found.value" :wait="waitOf(found)" />
     <UiChoice
-      v-else-if="opts.length" :model-value="draft.game" :opts="opts" label="Copies of the games on this computer" keys="game"
+      v-else-if="opts.length" :model-value="draft.game" :opts="opts" label="Installed games" keys="game"
       @update:model-value="pick"
     />
     <UiText v-else spacing="block" text="No copy of Fallout: New Vegas or Fallout 3 was found in the usual places. Choose or type its folder." />
     <UiFolder
-      id="setupGame" label="Another folder with the game" :path="typed" typed :state="blocked && !typed ? 'err' : state.state"
+      id="setupGame" label="Game folder" :path="typed" typed :state="blocked && !typed ? 'err' : state.state"
       :why="blocked && !typed ? 'Required' : state.why" @commit="type"
     >
       <template #extra><FolderButton @pick="type" /></template>

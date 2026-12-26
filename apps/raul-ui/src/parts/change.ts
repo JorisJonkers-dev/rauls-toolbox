@@ -155,7 +155,7 @@ export function changesOver(pages: Pick<Pages, 'newRun' | 'useRun' | 'useJobs'>,
     asked = wish
     open.value = {
       title: ask.title,
-      ok: ask.ok ?? 'Go on',
+      ok: ask.ok ?? 'Continue',
       danger: !!ask.danger,
       note: ask.note ?? '',
       step: 'planning',
@@ -309,7 +309,7 @@ export function undo(instance: string): void {
   void changes.ask({
     job: 'instance_undo',
     request: { instance },
-    title: 'Undo the last change?',
+    title: 'Undo last change?',
     ok: 'Undo',
   })
 }

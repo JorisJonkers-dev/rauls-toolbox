@@ -39,7 +39,7 @@ type Plugin = OutcomeOf<'plugins_list'>['plugins'][number]
 const LIST: RowParts = {
   grip: true,
   num: true,
-  tags: '330px',
+  tags: '210px',
   acts: '96px',
 }
 const MOVES: RowParts = { tags: 'max-content' }
@@ -86,13 +86,13 @@ const saysOf = (one: Plugin): { tone: 'err' | 'warn' | 'info'; text: string }[] 
 function wrongWith(one: Plugin): string[] {
   return [
     ...one.masters.filter((master) => !master.present).map((master) => `Requires ${master.name}, which is missing`),
-    ...one.masters.filter((master) => one.active && master.present && !master.active).map((master) => `Requires ${master.name}, which is not active`),
+    ...one.masters.filter((master) => one.active && master.present && !master.active).map((master) => `Requires ${master.name}, which is disabled`),
     ...(one.header_error
       ? [one.header_error]
       : []),
     ...(one.installed
       ? []
-      : ['Its file is missing']),
+      : ['File missing']),
   ]
 }
 const hurt = (one: Plugin): boolean => wrongWith(one).length > 0 || saysOf(one).some((said) => said.tone === 'err')
@@ -127,7 +127,7 @@ const status = computed((): [kind: string, text: string] | null => {
       plural(missing, 'missing master'),
     ]
   }
-  if (check.busy) return ['run', 'checking the rules']
+  if (check.busy) return ['run', 'checking']
   if (!check.value) return null
   return check.value.says.problems
     ? ['warn', `${plural(check.value.says.problems, 'rule')} broken`]
@@ -139,14 +139,14 @@ const chips = computed((): [string, string, number][] => [
 ])
 
 function sort(): void {
-  changeProfile(opened, 'sort', {}, 'Sort the load order?', { ok: 'Sort' })
+  changeProfile(opened, 'sort', {}, 'Sort load order?', { ok: 'Sort' })
 }
 function getRules(): void {
   void changes.ask({
     job: 'sort_rules_update',
     request: { instance: opened.instance },
-    title: 'Get the sorting rules?',
-    ok: 'Get them',
+    title: 'Update masterlist?',
+    ok: 'Update',
   })
 }
 type To = Pick<RequestOf<'plugins_move'>, 'before' | 'after' | 'top' | 'bottom'>
@@ -167,7 +167,7 @@ const drag = useDrag((_, name, to, end) => {
 }, step)
 function lock(name: string, position: number | null): void {
   if (position === null) changeProfile(opened, 'plugins_unlock', { name }, `Unlock ${name}?`, { ok: 'Unlock' })
-  else changeProfile(opened, 'plugins_lock', { name, position }, `Lock ${name} where it is?`, { ok: 'Lock' })
+  else changeProfile(opened, 'plugins_lock', { name, position }, `Lock ${name}?`, { ok: 'Lock' })
 }
 function menuOf(one: Plugin): MenuItem[] {
   return [
@@ -182,27 +182,27 @@ function menuOf(one: Plugin): MenuItem[] {
       run: () => step('plugin', one.name, 1),
     },
     {
-      label: 'Load it last',
+      label: 'Move to bottom',
       run: () => move(one.name, { bottom: true }),
     },
     { sep: true },
     one.active
       ? {
-          label: 'Switch it off…',
+          label: 'Disable…',
           icon: 'off',
           run: () => changeProfile(opened, 'plugins_disable', {
             plugins: [one.name],
-          }, `Switch ${one.name} off?`, { ok: 'Switch off' }),
+          }, `Disable ${one.name}?`, { ok: 'Disable' }),
         }
       : {
-          label: 'Switch it on…',
+          label: 'Enable…',
           icon: 'check',
           run: () => changeProfile(opened, 'plugins_enable', {
             plugins: [one.name],
-          }, `Switch ${one.name} on?`, {
-            ok: 'Switch on',
+          }, `Enable ${one.name}?`, {
+            ok: 'Enable',
             questions: [
-              { param: 'with_masters', label: 'Switch on what it needs too', refused: true },
+              { param: 'with_masters', label: 'Enable its masters too', refused: true },
             ],
           }),
         },
@@ -210,12 +210,12 @@ function menuOf(one: Plugin): MenuItem[] {
 }
 const more = computed((): MenuItem[] => [
   {
-    label: 'Undo the last change…',
+    label: 'Undo last change…',
     icon: 'undo',
     run: () => opened.instance && undo(opened.instance),
   },
   {
-    label: rules.value?.stored ? 'Update the sorting rules…' : 'Get the sorting rules…',
+    label: 'Update masterlist…',
     icon: 'dl',
     run: getRules,
   },
@@ -245,19 +245,19 @@ const more = computed((): MenuItem[] => [
     <PageWait v-if="wait" :wait="wait" />
     <template v-else>
       <UiNotice
-        v-if="rules.value && !rules.value.stored" kind="info" text="The sorting rules are not on this computer yet"
-        details="With them this page says what is wrong with the order. They are fetched from the net, once for each version of Raul."
+        v-if="rules.value && !rules.value.stored" kind="info" text="The masterlist is not downloaded yet"
+        details="With it this page says what is wrong with the order. It is downloaded once for each version of Raul."
       >
-        <template #action><UiButton kind="sec" sm label="Get the rules…" @click="getRules" /></template>
+        <template #action><UiButton kind="sec" sm label="Update masterlist…" @click="getRules" /></template>
       </UiNotice>
       <PageWait v-if="check.first" :wait="waitOf(check)" />
-      <UiNotice v-else-if="check.error && !check.busy" kind="warn" text="The rules could not be checked" :details="check.error">
+      <UiNotice v-else-if="check.error && !check.busy" kind="warn" text="The load order could not be checked" :details="check.error">
         <template #action><UiButton kind="ghost" sm label="Try again" @click="check.again()" /></template>
       </UiNotice>
       <UiNotice v-for="one in general" :key="one.text" :kind="one.kind" :text="one.text" />
 
       <UiGroup v-if="sorted && seen !== sorted" :title="`Sorted: ${plural(sorted.moved.length, 'move')}`" :parts="MOVES" :foldable="false">
-        <template #chip><UiButton kind="ghost" sm label="Hide" @click="seen = sorted" /></template>
+        <template #chip><UiButton kind="ghost" sm label="Dismiss" @click="seen = sorted" /></template>
         <UiRow v-for="m in sorted.moved" :key="m.plugin" :name="m.plugin" mono :sub="m.why ?? undefined">
           <template #tags>
             <UiTag
@@ -267,19 +267,19 @@ const more = computed((): MenuItem[] => [
         </UiRow>
       </UiGroup>
 
-      <UiGroup v-if="locks.length" title="Your rules" :parts="RULES" :foldable="false">
+      <UiGroup v-if="locks.length" title="Locked plugins" :parts="RULES" :foldable="false">
         <template #chip><UiChip :n="locks.length" /></template>
         <UiRow v-for="one in locks" :key="one.name" :name="one.name" mono>
           <template #tags>
-            <UiTag :label="`Stays at ${one.position}`" tone="info" icon="lock" />
+            <UiTag :label="`Locked at ${one.position}`" tone="info" icon="lock" />
             <UiTag v-if="!one.listed" label="Not in the list" />
           </template>
           <template #acts><UiButton sm label="Unlock…" @click="lock(one.name, null)" /></template>
         </UiRow>
       </UiGroup>
-      <UiText v-if="locks.length" spacing="note" text="Sort leaves a locked plugin at its place." />
+      <UiText v-if="locks.length" spacing="note" text="Sort does not move a locked plugin." />
 
-      <UiGroup title="Your plugins" :parts="LIST" :foldable="false">
+      <UiGroup title="Plugins" :parts="LIST" :foldable="false">
         <template #chip><UiChip :n="rows.length" /></template>
         <template v-for="(r, i) in rows" :key="r.name">
           <UiDropLine v-if="drag.kind && !drag.end && drag.to === r.name && drag.id !== r.name" />
@@ -295,8 +295,8 @@ const more = computed((): MenuItem[] => [
               <UiStatus v-for="said in saysOf(r)" :key="said.text" :kind="said.tone" :label="said.text" />
             </template>
             <template #tags>
-              <UiStatus v-if="r.active" kind="ok" label="Active" />
-              <UiTag v-else label="Off" icon="off" />
+              <UiStatus v-if="r.active" kind="ok" label="Enabled" />
+              <UiTag v-else label="Disabled" icon="off" />
               <UiTag v-if="r.locked" label="Locked" tone="info" icon="lock" />
             </template>
             <template v-if="!r.forced" #acts>

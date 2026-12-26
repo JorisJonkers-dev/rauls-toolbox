@@ -27,8 +27,8 @@ function write(): void {
       output: file.value.trim(),
       ...(notes && { notes }),
     },
-    title: 'Write the list?',
-    ok: 'Write it',
+    title: 'Export this profile?',
+    ok: 'Export',
     done: (outcome) => {
       written.value = outcome
     },
@@ -37,30 +37,30 @@ function write(): void {
 </script>
 
 <template>
-  <UiDialog v-if="written" title="The list is written" size="wide" @close="emit('close')">
+  <UiDialog v-if="written" title="Profile exported" size="wide" @close="emit('close')">
     <UiText spacing="block" :text="`${written.written ?? ''}: ${written.mods} mods, in their order.`" />
     <template v-if="written.by_hand.length">
       <UiText spacing="block" text="Nobody knows where these came from. Who installs the list has to find them:" />
-      <UiLines :lines="written.by_hand" label="Mods without an origin" />
+      <UiLines :lines="written.by_hand" label="Mods without a source" />
     </template>
     <template v-if="written.damaged.length">
-      <UiText spacing="block" text="The answers that these were installed with cannot be read, so the list has none for them:" />
-      <UiLines :lines="written.damaged.map(plainText)" label="Mods without their answers" />
+      <UiText spacing="block" text="The installer options of these cannot be read, so the list has none for them:" />
+      <UiLines :lines="written.damaged.map(plainText)" label="Mods without installer options" />
     </template>
     <template #actions><UiButton kind="primary" label="Close" @click="emit('close')" /></template>
   </UiDialog>
   <UiDialog v-else :title="`Export ${of.profile}`" size="wide" @close="emit('close')">
     <UiText spacing="block" text="The list has the names of the mods, their order and where each came from. No file of a mod or of the game is in it." />
-    <UiField id="exportName" v-model="name" label="Name of the list" :max="80" />
-    <UiField id="exportFile" v-model="file" label="File to write, with its folder" hint="For example my-mods.toml in your home folder." @enter="file.trim() && name.trim() && write()" />
+    <UiField id="exportName" v-model="name" label="Name" :max="80" />
+    <UiField id="exportFile" v-model="file" label="File" hint="The whole path, such as my-mods.toml in your home folder." @enter="file.trim() && name.trim() && write()" />
     <UiSettings>
-      <UiSetRow label="Made from a list" help="Then the new one keeps what that list says about the choices of installers.">
-        <UiSelect v-model="from" label="Made from a list" :opts="[NONE, ...lists.map((one) => one.name ?? one.id)]" />
+      <UiSetRow label="Based on a list" help="Then the new one keeps what that list says about the choices of installers.">
+        <UiSelect v-model="from" label="Based on a list" :opts="[NONE, ...lists.map((one) => one.name ?? one.id)]" />
       </UiSetRow>
     </UiSettings>
     <template #actions>
       <UiButton kind="ghost" label="Cancel" @click="emit('close')" />
-      <UiButton kind="primary" label="Continue" :dis="!file.trim() || !name.trim()" @click="write" />
+      <UiButton kind="primary" label="Export…" :dis="!file.trim() || !name.trim()" @click="write" />
     </template>
   </UiDialog>
 </template>

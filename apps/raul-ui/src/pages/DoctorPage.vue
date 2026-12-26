@@ -31,8 +31,8 @@ const START: RowParts = {
 /* what can be started now, by the command that the job names */
 const STARTS: Record<string, string | undefined> = {
   'raul play': 'Play',
-  'raul sort': 'Sort the load order',
-  'raul lod generate': 'Build the LOD',
+  'raul sort': 'Sort load order',
+  'raul lod generate': 'Build LOD',
 }
 const READY: Record<DoctorOutcomeCommandReady['state'], [kind: string, label: string]> = {
   'ready': ['ok', 'Ready'],
@@ -41,9 +41,9 @@ const READY: Record<DoctorOutcomeCommandReady['state'], [kind: string, label: st
 }
 /* the order of the severities, and how each looks; one that this build does not know comes last */
 const LOOK: Record<string, [rank: number, kind: string, label: string]> = {
-  error: [0, 'fail', 'Problem'],
+  error: [0, 'fail', 'Error'],
   warning: [1, 'warn', 'Warning'],
-  info: [2, 'info', 'Note'],
+  info: [2, 'info', 'Info'],
 }
 const lookOf = (f: DoctorOutcomeFindingOut): [number, string, string] => LOOK[f.severity] ?? [3, 'off', f.severity]
 function plural(n: number, word: string): string {
@@ -72,7 +72,7 @@ const v = computed(() => {
   if (found?.errors) {
     status.push([
       'fail',
-      plural(found.errors, 'problem'),
+      plural(found.errors, 'error'),
     ])
   }
   if (found?.warnings) {
@@ -131,7 +131,7 @@ watch(useChanges(), () => {
         <template #actions>
           <UiButton v-if="v.busy" kind="ghost" label="Cancel" @click="run.cancel()" />
           <UiButton v-else-if="v.ran" icon="refresh" label="Run again" @click="start" />
-          <UiButton v-else kind="primary" icon="refresh" label="Run all checks" data-test="doctor-run" @click="start" />
+          <UiButton v-else kind="primary" icon="refresh" label="Run checks" data-test="doctor-run" @click="start" />
         </template>
       </UiPageBar>
     </template>
@@ -144,7 +144,7 @@ watch(useChanges(), () => {
       detail="It looks at the game folder, your mods, the load order, the script extender and the engine. It changes nothing."
     />
     <template v-else>
-      <UiEmpty v-if="!v.findings.length" text="Nothing to report" detail="Every check passed." />
+      <UiEmpty v-if="!v.findings.length" text="No problems found" detail="Every check passed." />
       <UiRows v-else>
         <UiRow
           v-for="(f, i) in v.findings" :key="i" :parts="ROW" :name="f.subject" :note="f.code"
@@ -175,7 +175,7 @@ watch(useChanges(), () => {
           </template>
         </UiToolbar>
       </UiSection>
-      <UiSection v-if="v.starts.length" title="What you can start now">
+      <UiSection v-if="v.starts.length" title="Ready to run">
         <UiRows>
           <UiRow
             v-for="one in v.starts" :key="one.name" :parts="START" :name="one.name" :sub="one.says" tall acts

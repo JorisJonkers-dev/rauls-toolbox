@@ -57,7 +57,7 @@ it('every page of the sidebar opens and has something of its own on it', async (
 
 it('the Doctor shows its findings, problems first, and keeps them while another page is open', async () => {
   await openPage('doctor')
-  await browser.click('button', 'Run all checks')
+  await browser.click('button', 'Run checks')
   await browser.shows('Checking your setup')
   await browser.click('button', 'Run again')
   await browser.shows('Checking your setup')
@@ -65,8 +65,8 @@ it('the Doctor shows its findings, problems first, and keeps them while another 
   const kinds = await browser.run(() => [
     ...document.querySelectorAll<HTMLElement>('.ui-row .ui-stt'),
   ].map((one) => one.innerText.trim()))
-  assert.ok(kinds.includes('Problem') && kinds.includes('Warning'), kinds.join())
-  assert.ok(kinds.lastIndexOf('Problem') < kinds.indexOf('Warning'), kinds.join())
+  assert.ok(kinds.includes('Error') && kinds.includes('Warning'), kinds.join())
+  assert.ok(kinds.lastIndexOf('Error') < kinds.indexOf('Warning'), kinds.join())
   const result = await browser.text('.main')
   await openPage('home')
   await openPage('doctor')
@@ -75,7 +75,7 @@ it('the Doctor shows its findings, problems first, and keeps them while another 
 
 it('a run of the Doctor stops when somebody cancels it', async () => {
   await openPage('doctor')
-  await browser.click('button', 'Run all checks')
+  await browser.click('button', 'Run checks')
   await browser.click('button', 'Cancel')
   await browser.shows('Cancelled', '.ui-notice')
   await browser.shows('Run again', 'button')
@@ -84,7 +84,7 @@ it('a run of the Doctor stops when somebody cancels it', async () => {
 it('the lines of `raul logs` come in one by one until somebody cancels', async () => {
   await openCommand('raul logs')
   await browser.click('.ui-setrow button', 'Follow')
-  await browser.click('button', 'Start')
+  await browser.click('button', 'Run')
   const lines = (): number => document.querySelector<HTMLElement>('.ui-logbox')?.innerText.trim().split('\n').length ?? 0
   await browser.until('a line is there', lines)
   const first = await browser.run(lines)
@@ -96,7 +96,7 @@ it('the lines of `raul logs` come in one by one until somebody cancels', async (
 
 it('a missing value is named at its field, and nothing starts', async () => {
   await openCommand('raul my-helper clean')
-  await browser.click('button', 'Start')
+  await browser.click('button', 'Run')
   await browser.shows('Required', '.ui-setrow')
   assert.doesNotMatch(await browser.text('.main'), /Start anyway/)
 })
@@ -105,7 +105,7 @@ it('a command that changes something asks first, and the keyboard can answer', a
   await openCommand('raul my-helper clean')
   await browser.click('#job-plugin-0')
   await browser.type('Better Roads.esp')
-  await browser.click('button', 'Start')
+  await browser.click('button', 'Run')
   await browser.shows('This changes something on your computer.', '.ui-notice')
   assert.doesNotMatch(await browser.text('.main'), /records cleaned/)
   await browser.type(`${TAB}${TAB}${ENTER}`)
@@ -116,7 +116,7 @@ it('a command that fails says why', async () => {
   await openCommand('raul my-helper clean')
   await browser.click('#job-plugin-0')
   await browser.type('broken.esp')
-  await browser.click('button', 'Start')
+  await browser.click('button', 'Run')
   await browser.click('button', 'Start anyway')
   await browser.shows('the tool stopped with exit code 1')
 })

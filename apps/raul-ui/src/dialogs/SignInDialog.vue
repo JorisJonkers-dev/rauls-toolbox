@@ -64,8 +64,8 @@ function open(address: string): void {
   window.open(address, '_blank', 'noopener')
 }
 const LABELS: Record<string, string> = {
-  open: 'The address of the empty page',
-  name: 'Name of the account',
+  open: 'URL of the empty page',
+  name: 'Account name',
   password: 'Password',
   code: 'Code',
 }
@@ -99,10 +99,10 @@ void start(false)
     <UiNotice v-else-if="end" :kind="end.kind" inline :text="end.title" :details="end.why" />
     <template #actions>
       <template v-if="busy">
-        <UiButton v-if="store === 'steam'" kind="ghost" :label="password ? 'Use the app instead' : 'Use a password'" :dis="!begun || waits" @click="start(!password)" />
+        <UiButton v-if="store === 'steam'" kind="ghost" :label="password ? 'Use the app' : 'Use a password'" :dis="!begun || waits" @click="start(!password)" />
         <UiButton kind="ghost" label="Cancel" @click="emit('close')" />
         <UiButton v-if="now.asked?.step === 'open' && now.asked.address" icon="link" :label="`Open ${name}`" @click="open(now.asked.address)" />
-        <UiButton v-if="now.asked?.asks" kind="primary" label="Go on" :dis="!typed.trim() || waits" @click="send" />
+        <UiButton v-if="now.asked?.asks" kind="primary" label="Continue" :dis="!typed.trim() || waits" @click="send" />
       </template>
       <template v-else>
         <UiButton v-if="!run.value.value" label="Try again" @click="start(password)" />
