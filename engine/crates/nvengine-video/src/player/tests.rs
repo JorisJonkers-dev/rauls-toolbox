@@ -10,7 +10,7 @@ use nvengine_audio::Live;
 
 use super::*;
 use crate::colours::{ColourFilm, FIELDS, PICTURES, RATE};
-use crate::source::{FilmInfo, Piece};
+use crate::source::{FilmInfo, Picture, Piece};
 
 const fn ms(count: u64) -> Duration {
     Duration::from_millis(count)
@@ -375,6 +375,56 @@ fn a_file_that_never_answers_holds_nobody() {
     }
     assert_eq!(frames, 101);
     assert!(matches!(player.end(), Some(FilmEnd::Refused(_))));
+    drop(sender);
+}
+
+#[test]
+fn a_file_that_stops_in_the_middle_holds_nobody_although_a_picture_is_ahead() {
+    /// Two pictures, and then nothing, not even an end.
+    struct Stops(VecDeque<Piece>, Receiver<()>);
+
+    impl FilmSource for Stops {
+        fn info(&self) -> FilmInfo {
+            Pieces(VecDeque::new()).info()
+        }
+
+        fn next(&mut self, _: Duration) -> Result<Option<Piece>, String> {
+            let next = self.0.pop_front();
+            if next.is_none() {
+                let _ = self.1.recv();
+            }
+            Ok(next)
+        }
+    }
+
+    let picture = Arc::new(Picture::new([16, 9], vec![0; 16 * 9 * 4]).unwrap());
+    let frame = |at: u64| {
+        Piece::Frame(FilmFrame {
+            at: ms(at),
+            lasts: ms(200),
+            picture: Arc::clone(&picture),
+            words: None,
+        })
+    };
+    let (sender, receiver) = channel();
+    let film = Stops([frame(0), frame(200)].into(), receiver);
+    let mut player = FilmPlayer::new(move || Ok(Box::new(film) as _), 0);
+    // The sound stands at its beginning, because it has no samples.
+    let sound = Heard::At(Duration::ZERO);
+    while player.seen().is_none() {
+        std::thread::yield_now();
+        player.go_on(Duration::ZERO, sound);
+    }
+    // One frame that takes a minute does not end a film.
+    player.go_on(Duration::from_secs(60), sound);
+    assert_eq!(player.end(), None);
+    let mut frames = 0;
+    while player.end().is_none() && frames < 200 {
+        player.go_on(ms(100), sound);
+        frames += 1;
+    }
+    assert!((90..=101).contains(&frames), "{frames}");
+    assert!(matches!(player.end(), Some(FilmEnd::Damaged(_))));
     drop(sender);
 }
 

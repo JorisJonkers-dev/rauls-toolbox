@@ -18,6 +18,9 @@ const LATEST_SOUND: Duration = Duration::from_secs(1);
 /// nobody.
 pub const PATIENCE: Duration = Duration::from_secs(10);
 
+/// What a frame counts for at most in that. One that took longer says something of the machine and nothing of the file.
+const LONGEST: Duration = Duration::from_millis(500);
+
 /// What is known of the sound of a film in a frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Heard {
@@ -54,6 +57,8 @@ pub struct FilmPlayer {
     seen: Option<FilmFrame>,
     /// How long nothing has come from the file.
     starved: Duration,
+    /// How much had come of it in the last frame.
+    came: (Duration, u64),
     /// How long the sound has not begun.
     waited: Duration,
     is_deaf: bool,
@@ -84,6 +89,7 @@ impl FilmPlayer {
             clock: FilmClock::default(),
             seen: None,
             starved: Duration::ZERO,
+            came: <(Duration, u64)>::default(),
             waited: Duration::ZERO,
             is_deaf: false,
             left_out: 0,
@@ -150,9 +156,12 @@ impl FilmPlayer {
         }
         // Nobody hears a sound before the first picture, so one that comes alone is as good as nothing.
         let is_silent = self.seen.is_none() || ahead.sound.is_empty();
-        let nothing = ahead.frames.is_empty() && is_silent && !ahead.is_over();
+        // A picture that is ahead may wait for a sound that the file never gives.
+        let stands = ahead.is_reading() && ahead.came() == self.came;
+        self.came = ahead.came();
+        let nothing = stands || ahead.frames.is_empty() && is_silent && !ahead.is_over();
         if nothing {
-            self.starved += passed;
+            self.starved += passed.min(LONGEST);
             if self.starved > PATIENCE {
                 let reason = "nothing came from the file for too long".to_owned();
                 self.end = Some(if self.seen.is_some() {

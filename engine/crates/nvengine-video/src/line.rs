@@ -107,6 +107,16 @@ impl Ahead {
         self.is_over() && self.info.is_none()
     }
 
+    /// Whether the thread asks the file for more.
+    pub fn is_reading(&self) -> bool {
+        self.stage == Stage::Reads
+    }
+
+    /// How much came so far: where the pictures end, and how many samples there were.
+    pub const fn came(&self) -> (Duration, u64) {
+        (self.frames_end, self.samples)
+    }
+
     /// How many samples a second has of the sound that is heard.
     pub fn rate(&self) -> Option<u32> {
         self.info.as_ref()?.sounds.get(self.chosen).copied()
