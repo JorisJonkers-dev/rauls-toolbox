@@ -1,6 +1,6 @@
 # The real-file lane
 
-Summary: run every reader of game files on your own game install, and get counts and no content.
+Summary: see how far the engine gets with every file of your own games, and run every reader on them; you get counts and no content.
 
 `cargo xtask game-data` is test level T3. It runs the readers of this repository (archives, plugins, programs,
 file precedence, records, script bytecode, meshes and textures) over the game files you own, on your machine. It tells
@@ -10,18 +10,52 @@ reader of game files lands only after this lane passed on a machine that has the
 
 ## State
 
-Built. Eleven test files in the root workspace make up the lane. It needs a real install, so CI does not run it on a pull
+Built. Fifteen test files in the root workspace make up the lane. It needs a real install, so CI does not run it on a pull
 request; it runs on machines that have the game.
 
-## How to use it
+## How to make a report that you can send
+
+You need [Git](https://git-scm.com), [Rust](https://rustup.rs) and, on Windows, the C++ build tools that the installer of
+Rust offers. In a terminal (PowerShell on Windows):
+
+```sh
+git clone https://github.com/JorisJonkers-dev/rauls-toolbox
+cd rauls-toolbox
+cargo xtask game-data --table --game "/path/to/Fallout New Vegas" --fo3 "/path/to/Fallout 3 goty"
+```
+
+On Windows the last line has the paths of your games, for example
+`--game "C:\Program Files (x86)\Steam\steamapps\common\Fallout New Vegas"`. Leave out `--fo3 …` when you have no Fallout 3,
+and add `--mods "<folder of an Instance>"` to have its mods counted too. **Send the file `report.md`**: the last lines name
+its folder. The same text is in the window.
+
+`report.md` has one part for each game and one for the mods, with these tables:
+
+- **Every kind of file**, loose or in an archive: how many, how large, who reads it, and how many are read whole, in part
+  or not at all. A kind that nobody reads yet is in it with its number and size.
+- **What is left out** of the files that are read in part, by the type of the block and the reason.
+- **Why files are refused.**
+
+It holds numbers, and words that stand in this program. The extension of a file and the type of a block can be made up by
+a mod, so they are looked up in a list, and what is not there counts as `other`. No name of a file, a folder or a mod, no
+path and nothing that is written in a file is in the report. Nothing is sent by itself, and your games are only read.
+
+The first run builds the program, which takes some minutes. Reading made-up files took one second for each GB on a fast
+machine with the files in its memory, so the disk sets the pace: 20 GB take two to three minutes from a hard disk. While
+it reads, a line says how far it is, and the report says how long it took.
+
+## How to run the whole lane
 
 ```sh
 export NVENGINE_GAME_DATA=~/path/to/the/game/Data         # required
 export NVENGINE_GAME_DATA_FO3=~/path/to/fallout3/Data     # optional
 export NVENGINE_GAME_DATA_MODS=~/path/to/instance/mods     # optional: the mods folder of an Instance
-cargo xtask game-data --report ~/scratch/report
+cargo xtask game-data --report ~/scratch/report            # with the report of the section above
 cargo xtask game-data -- -E 'test(archive)'               # words after -- go to nextest
 ```
+
+This needs [nextest](https://nexte.st) too, which `mise install` brings. The options `--game`, `--fo3` and `--mods` count
+before the variables. Both take the folder of a game or the data folder in it, and an Instance or its `mods` folder.
 
 Variables: `NVENGINE_GAME_DATA` (the data folder, required), `NVENGINE_GAME_DATA_FO3`, `NVENGINE_GAME_DATA_MODS` (the `mods` folder
 of an Instance, one sub-folder per mod, each searched recursively, no links followed, folders starting with a dot
@@ -36,9 +70,12 @@ The task sets `NVENGINE_GAME_DATA_REQUIRED=1` itself.
   on them. The profile runs only tests with `game_data` in the name, one at a time.
 - A file that fails is recorded and the test fails at its end, with the count per kind of error. Each test also has a
   floor of files, so an empty or wrong folder cannot pass. An empty file is a failure of its own.
-- The report folder holds `summary.txt` (counts only, which roots ran, time, and peak memory where the platform's
-  `time` program reports it) and the private per-test files. Old files of the lane in that folder are cleared first.
-- A report folder inside the repository is refused. The default is a folder in the system temp directory.
+- A file that is refused is a number in `report.md` and does not fail the lane; it is a measure and no gate. The lane
+  fails when a reader panics on a file.
+- The report folder holds `report.md`, `summary.txt` (counts only, which roots ran, time, and peak memory where the platform's
+  `time` program reports it) and the private per-test files. Old files of the lane in that folder are cleared first, and
+  no others; a `report.md` or a `summary.txt` that is there is replaced. The numbers are written while the tests read, so a file that ends the program does not lose the rest.
+- A report folder inside the repository, a game or an Instance is refused. The default is a folder in the system temp directory.
 - A test run without the lane (an ordinary `cargo nextest run`) prints why and returns when the variable is not set.
 - Known broken files of the game are listed by class and count in `crates/nvdata-testkit/game-data-expected.tsv`: the
   lane allows exactly that many failures of that kind.
@@ -52,6 +89,10 @@ The task sets `NVENGINE_GAME_DATA_REQUIRED=1` itself.
 - It prints counts, kinds, sizes and times. The name of a file goes nowhere, not even into the private report. To find
   the file that failed, look in the private report for its folder (`game`, `fo3` or `mods`) and its size in bytes, and
   search your own folder for a file of that size.
+- `report.md` says what the readers get out of a file, not whether the picture or the sound is right.
+- Links are not followed, and the folder of a mod that starts with a dot is not entered. The report counts the links.
+- The program folder of a game, above its data folder, is not in `report.md`. Another test of the lane reads the
+  programs in it.
 - When a reader panics, the lane prints the line of code and not the text of the panic, which could quote the file.
 - The script decoder runs with an empty function table, so every call counts as an opcode not in the table
   (`game_data_script_decode.rs`).
@@ -60,12 +101,14 @@ The task sets `NVENGINE_GAME_DATA_REQUIRED=1` itself.
 
 ## Where it lives
 
-- Task: `xtask/src/game_data.rs`. Nextest profile `game-data` in `.config/nextest.toml`. Helper:
+- Task: `xtask/src/game_data.rs`; the report is made in `xtask/src/game_data/report.rs` from the tables that the tests
+  write (`nvdata_testkit::game_data::Table`). The lists of kinds and of blocks are in
+  `crates/nvdev-systest/tests/every_file/`. Nextest profile `game-data` in `.config/nextest.toml`. Helper:
   `nvdata_testkit::game_data` in [`nvdata-testkit`](../../crates/nvdata-testkit/).
 - Test files: `crates/nvdata-bsa/tests/game_data_archives.rs`, `crates/nvdata-esm/tests/game_data_plugins.rs`,
-  `crates/nvdata-pe/tests/game_data_executables.rs`, `crates/nvdata-vfs/tests/game_data_precedence.rs` and ten in
+  `crates/nvdata-pe/tests/game_data_executables.rs`, `crates/nvdata-vfs/tests/game_data_precedence.rs` and eleven in
   `crates/nvdev-systest/tests/` (`assets`, `load_order`, `lodwright_plugins`, `loot_plugins`, `observed_archives`,
-  `observed_plugins`, `observed_textures`, `records`, `script_decode`, `ttwright_archives`). The three observed files
+  `observed_plugins`, `observed_textures`, `records`, `script_decode`, `table_files`, `ttwright_archives`). The three observed files
   count what the specs in `specs/observations/` claim and print numbers only.
 - Components: [nvdata](../components/nvdata.md), [nvdev](../components/nvdev.md). The rules for game data are in
   [LEGAL.md](../../LEGAL.md). The unit tests of the task are in `xtask/src/game_data.rs`.
