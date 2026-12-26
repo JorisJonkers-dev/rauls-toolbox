@@ -1,0 +1,464 @@
+---
+topic: weather-climate-and-day
+system: weather
+status: draft
+---
+
+# Weather, climate and region: which weather is on, how it changes, the wind, day and night, and the moon
+
+## Scope
+
+What the records of weathers, climates and regions say, which weather is on at a place, how one becomes the next, the wind, day and night by the climate, and the phase of the moon. The functions of the script extenders are in [jip-textures-water-weather-worldspace](../script/jip-textures-water-weather-worldspace.md), [jip-challenge-class-climate](../script/jip-challenge-class-climate.md) and [johnnyguitar-sound-and-weather](../script/johnnyguitar-sound-and-weather.md), and are not repeated here. How a weather looks is not here. The clock is in [time-and-cell-reset](../world/time-and-cell-reset.md).
+
+## Claims
+
+**What a weather is**
+
+### C1
+
+- claim: A weather has ten rows of colours, one for each kind of colour, and in a row one colour for each time of the day. In New Vegas a row has six times: the rising of the sun, the day, its setting, the night, high noon and midnight. In Fallout 3 it has the first four of them. The colours of each of the four layers of clouds have the same times.
+- tag: documented
+- source: https://tes5edit.github.io/fopdoc/FalloutNV/Records/WTHR.html
+- method: read 2026-12-26; also read https://tes5edit.github.io/fopdoc/Fallout3/Records/WTHR.html (read 2026-12-26)
+- tried: rung 1
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A weather of New Vegas whose rows have another number of colours than four or six.
+
+### C2
+
+- claim: How many times a weather has follows from the length of its colours, and a plugin for New Vegas can hold weathers with four. In such a weather the day stands for high noon and the night for midnight, also for the modifiers of the image space.
+- tag: hypothesis
+- source: none
+- method: the request weather-times-of-day
+- tried: rung 1: the pages of the record for the two games give six and four, and neither says what the other game does with its neighbour.
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A weather with four times whose colour at noon, read with GetWeatherRGBColor, is another one than that of the day.
+
+### C3
+
+- claim: A weather has one class: none (0), pleasant (1), cloudy (2), rainy (4) or snow (8).
+- tag: documented
+- source: https://tes5edit.github.io/fopdoc/FalloutNV/Records/WTHR.html
+- method: read 2026-12-26
+- tried: rung 1
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A weather whose class is another number.
+
+### C4
+
+- claim: A weather also has a speed of the wind, how fast it comes, the glare of the sun and the harm by it, when what falls fades in and out, when lightning fades in and out, and how often it comes, each as one byte, and the colour of the lightning. It has four layers of clouds, each with a picture and a speed, the near and the far distance and the power of the fog for the day and for the night, a model of what falls, a modifier of the image space for each time of the day, and sounds of four kinds: plain, for what falls, for wind and for thunder.
+- tag: documented
+- source: https://tes5edit.github.io/fopdoc/FalloutNV/Records/WTHR.html
+- method: read 2026-12-26; also read https://geckwiki.com/index.php?title=GetWeatherTraitNumeric (saved 2026-11-21), https://geckwiki.com/index.php?title=GetWeatherPrecipitationModel (saved 2026-11-21)
+- tried: rung 1
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: One of these values that no field of the record holds.
+
+### C5
+
+- claim: GetWeatherTraitNumeric gives a number that the record holds as one byte as its share of 255, so from 0 to 1, and the speed of a layer of clouds as its byte divided by 2550. The class and the colour of lightning are whole numbers, and the fog is as the record has it.
+- tag: hypothesis
+- source: none
+- method: the request wind-direction-rule reads the speed of the wind beside the direction
+- tried: rung 1: the page of SetWeatherTraitNumeric sets the speed of the wind to 0.75, which is no byte, and says of no other trait in which unit it is; the page of the record divides the speed of clouds by 2550.
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A trait of one byte that gives more than 1, or another share than the byte in the plugin.
+
+**What a climate is**
+
+### C6
+
+- claim: A climate has a list of weathers, each with a chance and perhaps a global; a picture of the sun and one of its glare; a model of the night sky; four times, at which the sun begins and ends to rise and to set; a volatility; which moons there are, and how many days a phase of them lasts.
+- tag: documented
+- source: https://tes5edit.github.io/fopdoc/FalloutNV/Records/CLMT.html
+- method: read 2026-12-26; also read https://geckwiki.com/index.php?title=GetClimateTraitNumeric (saved 2026-11-21), https://geckwiki.com/index.php?title=GetClimateNightSkyModel (saved 2026-11-21)
+- tried: rung 1
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A climate without one of the four times.
+
+### C7
+
+- claim: A script reads and sets the four times in minutes, counted from midnight: 1050 is half past five in the afternoon.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=SetClimateTraitNumeric
+- method: read; page saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A climate whose sunset was set to 1050 and in which the sun begins to set at another hour.
+
+### C8
+
+- claim: The record keeps each of the four times as one byte in steps of ten minutes.
+- tag: hypothesis
+- source: none
+- method: the request climate-timing-unit
+- tried: rung 1: the page of the record says one byte and gives no unit; the example of the function, 1050 minutes, fits steps of ten.
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A byte above 144 in one of the four times of a climate that a game shows, or a trait that is not ten times the byte.
+
+### C9
+
+- claim: In the byte for the moons the two highest bits say which moons there are, Masser with the lower one of the two and Secunda with the higher one, and the other six say how many days a phase lasts.
+- tag: hypothesis
+- source: none
+- method: the request moon-phase-rule
+- tried: rung 1: the page of the record gives one byte the name of both values, and the page of the function gives both as numbers of their own; neither says how the byte holds them.
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A climate whose traits 5 and 6 are other numbers than these bits.
+
+**Where a weather comes from**
+
+### C10
+
+- claim: A region can have an entry for weathers. It has a priority from 0 to 255, a mark for overriding and a list like that of a climate: a weather, a chance and perhaps a global.
+- tag: documented
+- source: https://tes5edit.github.io/fopdoc/FalloutNV/Records/REGN.html
+- method: read 2026-12-26; also read https://geckwiki.com/index.php?title=GetRegionWeatherOverride (saved 2026-11-21), https://geckwiki.com/index.php?title=GetRegionWeatherPriority (saved 2026-11-21)
+- tried: rung 1
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A region with weathers and without a priority.
+
+### C11
+
+- claim: A cell lists the regions that it is in and can name a climate of its own. A worldspace can name a climate, and a mark says that it takes the climate of its parent.
+- tag: documented
+- source: https://tes5edit.github.io/fopdoc/FalloutNV/Records/CELL.html
+- method: read 2026-12-26; also read https://tes5edit.github.io/fopdoc/FalloutNV/Records/WRLD.html (read 2026-12-26), https://geckwiki.com/index.php?title=GetCellClimate (saved 2026-11-21)
+- tried: rung 1
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A cell in a region that its record does not list.
+
+### C12
+
+- claim: The weather of a place comes from the first of these that gives one: the regions of the cell, the climate of the cell, the climate of the worldspace. Of several regions the one with the highest priority counts, of two with the same priority the one with the mark for overriding, and then the one with the lower id. What the mark does besides is not known.
+- tag: hypothesis
+- source: none
+- method: the request weather-choice
+- tried: rung 1: the pages of the functions name the priority and the mark and do not say what they do; the pages of Climate and Region are not in the archive.
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A place in two regions where the weathers of the one with the lower priority come too, or a region whose mark is off and in which the weathers of the climate come.
+
+### C13
+
+- claim: A room that is marked to behave like the outside has the weather of its own climate. In any other room the weather of the last place outside goes on, and with it the climate that says when it is night. Nobody in the room sees or hears it, and a script that asks there is told of it.
+- tag: hypothesis
+- source: none
+- method: not requested yet: the plan for places names the request room-like-outside for the light of such a room, and GetCurrentWeather in a room can be read with it
+- tried: rung 1: the page of the record names the mark and says nothing more.
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: GetCurrentWeather in a room gives no weather.
+
+**Which weather is on**
+
+### C14
+
+- claim: The plugins of the game commonly use a global to tell the weathers of the day from those of the night, and a script of the game sets that global at fixed hours. So the global decides which of the two is on, whatever the times of the climate are.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=IsNight
+- method: read; page saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A climate of the game whose weathers of the night come while the global says day.
+
+### C15
+
+- claim: The chances of a list are weights: a weather comes as often as its chance is a part of the sum. One whose global holds 0 does not count, and any other number of a global changes nothing.
+- tag: hypothesis
+- source: none
+- method: the request weather-choice
+- tried: rung 1: the pages of the functions give a chance from 0 to 100 and a global that can be left out, and not how the two work together.
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: Two weathers with the chances 10 and 30 that come equally often, or a weather whose global holds 50 and that comes half as often as with 100.
+
+### C16
+
+- claim: A new weather is drawn after a fixed number of whole hours, and the volatility of the climate says how many: 24 hours for 0, one for 255, and evenly between them. A region takes the volatility of the climate of its place.
+- tag: hypothesis
+- source: none
+- method: the request weather-choice; the two ends are a choice of this project
+- tried: rung 1: the page of the function names the volatility and says nothing of what it does; the page of Climate is not in the archive.
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A climate with the volatility 0 whose weather changes twice in a day.
+
+### C17
+
+- claim: When the list or a global changes, the change to another weather begins at once and not at the next draw, or after the change that goes on (C21). So a weather of the day goes when the global of the night is set.
+- tag: hypothesis
+- source: none
+- method: the request weather-choice
+- tried: rung 1: the page of IsNight says that the global decides, and not when.
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A weather of the day that stays for an hour after its global was set to 0.
+
+**How one weather becomes another**
+
+### C18
+
+- claim: One weather goes over into the next in a time that the weather itself states, at most 30 real seconds. A script can set another time in real seconds for all weathers, and 0 takes that back.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=SetWeatherTransitionTimeOverride
+- method: read; page saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A change without mods that takes a minute.
+
+### C19
+
+- claim: The byte of the weather that comes says how fast the change is: it takes 30 seconds divided by that number, and 30 for 0.
+- tag: hypothesis
+- source: none
+- method: the request weather-choice
+- tried: rung 1: the page calls the byte a delta and gives only the longest time.
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A weather with the number 255 that needs half a minute to come.
+
+### C20
+
+- claim: An extender tells a script when a change begins and when it is complete, with the new weather and the one before. A forced weather can do both at once.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=ITR:OnWeatherChange
+- method: read; page saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A change of the game that begins and never completes.
+
+### C21
+
+- claim: A change that has begun is completed before the next one begins.
+- tag: hypothesis
+- source: none
+- method: not requested yet: draw a new weather in the middle of a change of 90 seconds and read the current and the outgoing weather
+- tried: rung 1: the pages of GetCurrentWeather and GetOutgoingWeather say only which weather each gives.
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: GetCurrentWeather gives a third weather while the share of a change is a half.
+
+**What a script does**
+
+### C22
+
+- claim: SetWeather takes a weather. A refresh of the climate right after it shows the weather of the climate again.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=RefreshCurrentClimate
+- method: read; page saved 2026-11-21; the page uses SetWeather in an example, and the page of SetWeather itself is not in the archive
+- tried: rung 1
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A call of SetWeather that names a weather and changes nothing.
+
+### C23
+
+- claim: A weather that SetWeather sets comes with a change like any other, and stays until a script lets it go.
+- tag: hypothesis
+- source: none
+- method: not measured yet; the pages of SetWeather and ForceWeather are asked for
+- tried: rung 1: no saved page describes the function.
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: After a day the climate has drawn another weather, although no script let the one that was set go.
+
+### C24
+
+- claim: ForceClimate keeps a climate and blocks every other one until it is called without a climate or SetCurrentClimate is called. SetCurrentClimate sets the climate that is on. RefreshCurrentClimate shows at once what the functions for a climate have changed.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=ForceClimate
+- method: read; page saved 2026-11-21; also read https://geckwiki.com/index.php?title=SetCurrentClimate (saved 2026-11-21), https://geckwiki.com/index.php?title=RefreshCurrentClimate (saved 2026-11-21); the fault that takes a set climate back after seven seconds is claim C9 of [jip-challenge-class-climate](../script/jip-challenge-class-climate.md)
+- tried: rung 1
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A forced climate that goes when the player walks into another worldspace.
+
+### C25
+
+- claim: A climate that a script forces also wins over the regions of a place.
+- tag: hypothesis
+- source: none
+- method: not requested yet: force a climate of one weather in a region with another one and read GetCurrentWeather
+- tried: rung 1: the page of ForceClimate speaks of other climates only.
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: In a region with weathers of its own GetCurrentWeather gives one of them while a climate is forced.
+
+### C26
+
+- claim: With more than one player, each has the weather of the climate or the region that they are in, and what a script sets or forces counts for the whole worldspace in which the script asks. So whoever goes into another worldspace leaves it behind, although C24 says otherwise of a forced climate and one player. The original has one player and one weather, so nothing of it can show this.
+- tag: hypothesis
+- source: none
+- method: a rule of this project for several players
+- tried: rung 1: no page speaks of more than one player.
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: none: it is a choice and not a statement about the original; a script of the original that expects the weather to be the same in two worldspaces would speak against it.
+
+### C27
+
+- claim: TriggerLightningFX makes one flash of lightning with its sound. It does so only while the player is outside and it rains.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=TriggerLightningFX
+- method: read; page saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A flash after the call in a weather of the class pleasant.
+
+**Wind**
+
+### C28
+
+- claim: The direction of the wind is where it blows to, in degrees: 0 is north, 90 east, -90 west, and 180 or -180 south. A script reads and sets it.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=GetWindDirection
+- method: read; page saved 2026-11-21; also read https://geckwiki.com/index.php?title=SetWindDirection (saved 2026-11-21)
+- tried: rung 1
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A wind of 90 degrees that moves smoke to the west.
+
+### C29
+
+- claim: A new direction is drawn together with a weather, each whole degree as often as another, and stays until the next draw. One that a script sets stays until a script lets it go, like a weather.
+- tag: hypothesis
+- source: none
+- method: the request wind-direction-rule
+- tried: rung 1: the pages of the two functions say what the number means and not where it comes from.
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A direction that turns while one weather is on, or one that is the same for every weather.
+
+**Day and night**
+
+### C30
+
+- claim: Whether it is night follows from the four times of the climate that is on, or of a climate that the script names, and not from the global of the night.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=IsNight
+- method: read; page saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: In a climate with a late sunrise IsNight follows the global.
+
+### C31
+
+- claim: It is night from the end of the setting of the sun to the beginning of its rising. While the sun rises or sets it is not night.
+- tag: hypothesis
+- source: none
+- method: the request moon-phase-rule reads IsNight beside the phase
+- tried: rung 1: the page says that all four times play a part and not which of them ends the night.
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: IsNight gives 1 in the middle between the two times of the sunrise.
+
+**The moon**
+
+### C32
+
+- claim: The moon has eight phases with these numbers: 0 full, 1 waning and more than half, 2 the last half, 3 the last crescent, 4 new, 5 the first crescent, 6 the first half, 7 waxing and more than half.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=GetMoonPhase
+- method: read; page saved 2026-11-21; also read https://geckwiki.com/index.php?title=GetMoonTexture (saved 2026-11-21)
+- tried: rung 1
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: GetMoonPhase gives 8.
+
+### C33
+
+- claim: The phase is the number of whole days since the start of the game divided by the days that a phase lasts, without the fraction, counted around in eight. So a game starts with a full moon, and a phase begins at midnight. A climate whose phase lasts 0 days always has the full moon.
+- tag: hypothesis
+- source: none
+- method: the request moon-phase-rule
+- tried: rung 1: the page of GetMoonPhase gives the numbers and not when they change.
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A game of the original that starts with another phase than 0, or a phase that changes at noon.
+
+**What a condition asks**
+
+### C34
+
+- claim: A condition can ask IsRaining (62), IsSnowing (75), GetWindSpeed (147), GetCurrentWeatherPercent (148), GetIsCurrentWeather (149, with a weather), IsPleasant (266) and IsCloudy (267).
+- tag: documented
+- source: https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html
+- method: read 2026-12-26; the page gives the names, the numbers and the kinds of the parameters
+- tried: rung 1
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A condition of the game with one of these numbers whose parameter is of another kind.
+
+### C35
+
+- claim: The four that ask for a class give 1 when the weather that is on has it, and 0 when not; GetIsCurrentWeather gives 1 for the weather that is on. During a change that is the weather that comes. In a room without a weather all give 0.
+- tag: hypothesis
+- source: none
+- method: from the names alone; the pages of the functions are asked for
+- tried: rung 1: the page of the condition gives no result of a function, and the pages of the functions are not in the archive.
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: IsRaining gives 1 in a weather of the class cloudy.
+
+## Open questions
+
+- Which weather comes when, and how fast: C12, C15, C16, C17 and C19. Request: [weather-choice](../observations/weather-choice.md).
+- How many times of the day a weather has in the files (C2). Request: [weather-times-of-day](../observations/weather-times-of-day.md).
+- The unit of the times of a climate (C8). Request: [climate-timing-unit](../observations/climate-timing-unit.md).
+- Where the direction of the wind comes from, and the unit of its speed (C5 and C29). Request: [wind-direction-rule](../observations/wind-direction-rule.md).
+- When the phase of the moon changes, how the record holds it, and when it is night (C9, C31 and C33). Request: [moon-phase-rule](../observations/moon-phase-rule.md).
+- What GetWindSpeed and GetCurrentWeatherPercent give, and in which unit. Their pages are not in the archive, so nothing answers them yet.
+- What ForceWeather does, and which function of the game lets go of a weather that a script has set. No page that was read says it, so ForceWeather has no row in the table of the script functions.
+- What the harm by the sun of a weather does. No page that was read says it.

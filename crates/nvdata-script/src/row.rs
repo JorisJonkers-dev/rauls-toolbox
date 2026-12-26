@@ -176,6 +176,8 @@ pub enum Capability {
     Quests,
     /// The light of rooms, and the lamps.
     Light,
+    /// The weather, and what weathers, climates and regions say.
+    Weather,
     /// Keys, buttons and the controls bound to them.
     Input,
     /// Game settings and the settings files of the game.
@@ -202,6 +204,7 @@ impl Capability {
         Self::Inventory,
         Self::Quests,
         Self::Light,
+        Self::Weather,
         Self::Input,
         Self::Settings,
         Self::Files,
@@ -223,6 +226,7 @@ impl Capability {
             Self::Inventory => "inventory",
             Self::Quests => "quests",
             Self::Light => "light",
+            Self::Weather => "weather",
             Self::Input => "input",
             Self::Settings => "settings",
             Self::Files => "files",

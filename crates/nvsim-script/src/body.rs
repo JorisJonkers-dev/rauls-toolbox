@@ -10,7 +10,8 @@ use nvsim_core::Origin;
 
 use crate::capabilities::{
     Inventory, Light, Log, Quests, RecordingInventory, RecordingLight, RecordingLog,
-    RecordingQuests, RecordingSound, RecordingUi, RecordingWorld, Sound, Ui, World,
+    RecordingQuests, RecordingSound, RecordingUi, RecordingWeather, RecordingWorld, Sound, Ui,
+    Weather, World,
 };
 use crate::{CallError, Players, Value, is_the_player};
 
@@ -37,6 +38,7 @@ pub struct BodyCtx<'a> {
     inventory: Option<&'a mut dyn Inventory>,
     quests: Option<&'a mut dyn Quests>,
     light: Option<&'a mut dyn Light>,
+    weather: Option<&'a mut dyn Weather>,
 }
 
 impl fmt::Debug for BodyCtx<'_> {
@@ -65,6 +67,7 @@ impl<'a> BodyCtx<'a> {
             inventory: None,
             quests: None,
             light: None,
+            weather: None,
         }
     }
 
@@ -124,6 +127,13 @@ impl<'a> BodyCtx<'a> {
         self
     }
 
+    /// The same with the weather.
+    #[must_use]
+    pub fn with_weather(mut self, weather: &'a mut dyn Weather) -> Self {
+        self.weather = Some(weather);
+        self
+    }
+
     /// Whether the context holds this capability.
     #[must_use]
     pub const fn has(&self, capability: Capability) -> bool {
@@ -135,6 +145,7 @@ impl<'a> BodyCtx<'a> {
             Capability::Inventory => self.inventory.is_some(),
             Capability::Quests => self.quests.is_some(),
             Capability::Light => self.light.is_some(),
+            Capability::Weather => self.weather.is_some(),
             // These have no trait yet.
             Capability::Actors
             | Capability::Forms
@@ -181,6 +192,11 @@ impl<'a> BodyCtx<'a> {
             && needs.contains(&Capability::Light)
         {
             ctx = ctx.with_light(&mut **light);
+        }
+        if let Some(weather) = &mut self.weather
+            && needs.contains(&Capability::Weather)
+        {
+            ctx = ctx.with_weather(&mut **weather);
         }
         ctx
     }
@@ -306,6 +322,18 @@ impl<'a> BodyCtx<'a> {
             None => Err(CallError::NotNamed(Capability::Light)),
         }
     }
+
+    /// The weather.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CallError::NotNamed`] when the row of the function does not name `weather` in its `needs`.
+    pub fn weather(&mut self) -> Result<&mut dyn Weather, CallError> {
+        match &mut self.weather {
+            Some(weather) => Ok(&mut **weather),
+            None => Err(CallError::NotNamed(Capability::Weather)),
+        }
+    }
 }
 
 /// The recording fakes of all capabilities, for the test of a body.
@@ -329,6 +357,8 @@ pub struct Recording {
     pub quests: RecordingQuests,
     /// What was asked of the light.
     pub light: RecordingLight,
+    /// What was asked of the weather.
+    pub weather: RecordingWeather,
 }
 
 impl Recording {
@@ -345,6 +375,7 @@ impl Recording {
             inventory: RecordingInventory::default(),
             quests: RecordingQuests::default(),
             light: RecordingLight::default(),
+            weather: RecordingWeather::default(),
         }
     }
 
@@ -358,5 +389,6 @@ impl Recording {
             .with_inventory(&mut self.inventory)
             .with_quests(&mut self.quests)
             .with_light(&mut self.light)
+            .with_weather(&mut self.weather)
     }
 }

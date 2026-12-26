@@ -10,6 +10,7 @@ Game simulation, one crate per game system, written from `specs/`. Never Bevy, n
 | [`nvsim-save`](../../crates/nvsim-save/) | domain | The save file of the engine as bytes: its header, the sections that the crates of the simulation hand it, and keys that outlast a load order. It knows no part by name. |
 | [`nvsim-world`](../../crates/nvsim-world/) | domain | What a plugin places in the world: each reference from its record to its position in play, its row, its command, its event and its save section. The pattern for every later domain. |
 | [`nvsim-time`](../../crates/nvsim-time/) | domain | The clock of the game: the date, the speed, the globals that show them, and which cells are reset. |
+| [`nvsim-weather`](../../crates/nvsim-weather/) | domain | The weather of the game: which weather is on where each player is, how one goes over into the next, the wind, and day, night and the moon as the climate has them. |
 | [`nvsim-items`](../../crates/nvsim-items/) | domain | What containers and people hold: stacks of things, how they go from one to another and into the world, and what a container starts with. |
 | [`nvsim-game`](../../crates/nvsim-game/) | domain | The domains joined into one simulation: it starts from the plugins, saves, and goes on from a save. |
 | [`nvsim-coop`](../../crates/nvsim-coop/) | domain | A session of a host and its peers: every machine runs the simulation, the host orders the commands, and a machine that differs is repaired. |
@@ -28,7 +29,7 @@ A crate here meets the outside only through small traits, one for each purpose. 
 ## Tests
 
 ```
-cargo nextest run --locked -p nvsim-almanac -p nvsim-coop -p nvsim-core -p nvsim-game -p nvsim-items -p nvsim-menu -p nvsim-moddata -p nvsim-net -p nvsim-save -p nvsim-scenery -p nvsim-script -p nvsim-testkit -p nvsim-time -p nvsim-world
+cargo nextest run --locked -p nvsim-almanac -p nvsim-coop -p nvsim-core -p nvsim-game -p nvsim-items -p nvsim-menu -p nvsim-moddata -p nvsim-net -p nvsim-save -p nvsim-scenery -p nvsim-script -p nvsim-testkit -p nvsim-time -p nvsim-weather -p nvsim-world
 ```
 
 The layout is described in [docs/architecture.md](../architecture.md) and [ADR 0047](../adr/0047-flat-crates-folder.md); where each old repository went is in [docs/where-things-go.md](../where-things-go.md).

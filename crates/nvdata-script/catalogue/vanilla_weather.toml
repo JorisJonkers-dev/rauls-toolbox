@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Functions of the game itself about the weather.
+#
+# The archive (docs/source-archive.md) does not hold the page of this function. So its `source` is a page that
+# shows it in use, read as a saved copy and said in the words of this project. What that page leaves open is a
+# `[hypothesis]` where the body is, in `crates/nvsim-weather/src/functions/sky.rs`. No page states an opcode.
+
+origin = "vanilla"
+
+[[function]]
+name = "SetWeather"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=RefreshCurrentClimate"
+summary = "Lets this weather come where the script asks."
+params = [
+    { name = "weather", type = "form" },
+]
+needs = ["weather"]
+effect = "writes"
+built = true

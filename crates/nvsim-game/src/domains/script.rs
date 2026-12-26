@@ -14,9 +14,10 @@ use nvsim_light::ScriptLight;
 use nvsim_quests::ScriptQuests;
 use nvsim_quests::stores::players::{PLAYERS, everyone};
 use nvsim_save::SaveSection as _;
-use nvsim_script::capabilities::{Inventory, Light, Quests, World};
+use nvsim_script::capabilities::{Inventory, Light, Quests, Weather, World};
 use nvsim_script::stores::globals::take_constants_back;
 use nvsim_script::{Around, CallError, GameMode, Players, ScriptSection};
+use nvsim_weather::ScriptWeather;
 use nvsim_world::forms::reference::{all, find};
 use nvsim_world::stores::disabled::{FAMILIES, enable_reference};
 use nvsim_world::stores::positions::{POSITIONS, move_reference};
@@ -63,6 +64,10 @@ impl Around for References {
 
     fn light(script: &RefCell<Change<'_, crate::Event>>) -> Option<impl Light> {
         Some(ScriptLight::new(script))
+    }
+
+    fn weather(script: &RefCell<Change<'_, crate::Event>>) -> Option<impl Weather> {
+        Some(ScriptWeather::new(script))
     }
 }
 

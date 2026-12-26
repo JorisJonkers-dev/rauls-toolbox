@@ -672,7 +672,7 @@ mod tests {
             .unwrap();
         whole.sim_mut().run(1, |_| ());
         let mut played = whole.save().unwrap();
-        played.insert(Section::new(SectionId::new("weather"), 1, vec![1]));
+        played.insert(Section::new(SectionId::new("tides"), 1, vec![1]));
 
         let mut game = loaded(&[base], &played);
         game.load(new.clone()).unwrap();

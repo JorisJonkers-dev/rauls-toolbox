@@ -30,6 +30,7 @@ nvsim-quests = { path = "../nvsim-quests" }
 nvsim-save = { path = "../nvsim-save" }
 nvsim-script = { path = "../nvsim-script" }
 nvsim-time = { path = "../nvsim-time" }
+nvsim-weather = { path = "../nvsim-weather" }
 nvsim-world = { path = "../nvsim-world" }
 workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 

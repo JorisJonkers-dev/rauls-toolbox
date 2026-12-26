@@ -2865,6 +2865,7 @@ dependencies = [
  "nvsim-script",
  "nvsim-testkit",
  "nvsim-time",
+ "nvsim-weather",
  "nvsim-world",
  "proptest",
  "workspace-hack",
@@ -3068,6 +3069,25 @@ dependencies = [
  "nvsim-core",
  "nvsim-save",
  "nvsim-testkit",
+ "workspace-hack",
+]
+
+[[package]]
+name = "nvsim-weather"
+version = "0.0.0"
+dependencies = [
+ "nvbase-digest",
+ "nvbase-discover",
+ "nvdata-records",
+ "nvdata-resolve",
+ "nvdata-script",
+ "nvdata-testkit",
+ "nvsim-core",
+ "nvsim-save",
+ "nvsim-script",
+ "nvsim-testkit",
+ "nvsim-time",
+ "nvsim-world",
  "workspace-hack",
 ]
 

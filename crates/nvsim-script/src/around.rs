@@ -7,7 +7,9 @@ use std::cell::RefCell;
 use nvdata_resolve::FormId;
 use nvsim_core::{Change, Forms};
 
-use crate::capabilities::{Inventory, Light, NullInventory, NullLight, NullQuests, Quests, World};
+use crate::capabilities::{
+    Inventory, Light, NullInventory, NullLight, NullQuests, NullWeather, Quests, Weather, World,
+};
 use crate::forms::holder;
 use crate::{Players, ScriptEvent};
 
@@ -58,6 +60,12 @@ pub trait Around: Send + Sync + 'static {
     #[must_use]
     fn light(_: &RefCell<Change<'_, Self::Event>>) -> Option<impl Light> {
         None::<NullLight>
+    }
+
+    /// The bridge to the weather.
+    #[must_use]
+    fn weather(_: &RefCell<Change<'_, Self::Event>>) -> Option<impl Weather> {
+        None::<NullWeather>
     }
 }
 

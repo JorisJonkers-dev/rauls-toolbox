@@ -1,0 +1,162 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# The weathers of a region, and the moon.
+#
+# Every row comes from the page of the public reference that its `source` names, read as a saved copy
+# (docs/source-archive.md), and says it in the words of this project. No row has an opcode: the pages state
+# none. What a page leaves open is a `[hypothesis]` where the body is, in
+# `crates/nvsim-weather/src/functions/`.
+
+origin = "johnnyguitar"
+
+[[function]]
+name = "GetMoonPhase"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=GetMoonPhase"
+summary = "Returns the phase of the moon, from 0 to 7. The first is the full moon."
+params = []
+needs = ["weather"]
+effect = "reads"
+built = true
+
+[[function]]
+name = "IsWeatherInRegion"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=IsWeatherInRegion"
+summary = "Returns whether a region lists a weather."
+params = [
+    { name = "region", type = "form" },
+    { name = "weather", type = "form" },
+]
+needs = ["weather"]
+effect = "reads"
+built = true
+
+[[function]]
+name = "AddRegionWeather"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=AddRegionWeather"
+summary = "Adds a weather to a region with a chance from 0 to 100 and perhaps a global. The example leaves the global out."
+params = [
+    { name = "region", type = "form" },
+    { name = "weather", type = "form" },
+    { name = "chance", type = "int" },
+    { name = "global", type = "form", optional = true },
+]
+needs = ["weather"]
+effect = "writes"
+built = true
+
+[[function]]
+name = "RemoveRegionWeather"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=RemoveRegionWeather"
+summary = "Takes a weather out of the list of a region."
+params = [
+    { name = "region", type = "form" },
+    { name = "weather", type = "form" },
+]
+needs = ["weather"]
+effect = "writes"
+built = true
+
+[[function]]
+name = "ClearRegionWeathers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=ClearRegionWeathers"
+summary = "Takes every weather out of the list of a region."
+params = [
+    { name = "region", type = "form" },
+]
+needs = ["weather"]
+effect = "writes"
+built = true
+
+[[function]]
+name = "GetNthRegionWeatherType"
+returns = "form"
+source = "https://geckwiki.com/index.php?title=GetNthRegionWeatherType"
+summary = "Returns the weather at a place in the list of a region. The first place is 0."
+params = [
+    { name = "region", type = "form" },
+    { name = "index", type = "int" },
+]
+needs = ["weather"]
+effect = "reads"
+built = true
+
+[[function]]
+name = "GetNthRegionWeatherChance"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=GetNthRegionWeatherChance"
+summary = "Returns the chance of the weather at a place in the list of a region."
+params = [
+    { name = "region", type = "form" },
+    { name = "index", type = "int" },
+]
+needs = ["weather"]
+effect = "reads"
+built = true
+
+[[function]]
+name = "GetNthRegionWeatherGlobal"
+returns = "form"
+source = "https://geckwiki.com/index.php?title=GetNthRegionWeatherGlobal"
+summary = "Returns the global of the weather at a place in the list of a region."
+params = [
+    { name = "region", type = "form" },
+    { name = "index", type = "int" },
+]
+needs = ["weather"]
+effect = "reads"
+built = true
+
+[[function]]
+name = "GetRegionWeatherOverride"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=GetRegionWeatherOverride"
+summary = "Returns whether the weathers of a region have the mark that they override."
+params = [
+    { name = "region", type = "form" },
+]
+needs = ["weather"]
+effect = "reads"
+built = true
+
+[[function]]
+name = "SetRegionWeatherOverride"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SetRegionWeatherOverride"
+summary = "Gives the weathers of a region the mark that they override, or takes it away with 0."
+params = [
+    { name = "region", type = "form" },
+    { name = "flag", type = "int" },
+]
+needs = ["weather"]
+effect = "writes"
+built = true
+
+[[function]]
+name = "GetRegionWeatherPriority"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=GetRegionWeatherPriority"
+summary = "Returns the priority of the weathers of a region."
+params = [
+    { name = "region", type = "form" },
+]
+needs = ["weather"]
+effect = "reads"
+built = true
+
+[[function]]
+name = "SetRegionWeatherPriority"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SetRegionWeatherPriority"
+summary = "Changes the priority of the weathers of a region."
+params = [
+    { name = "region", type = "form" },
+    { name = "priority", type = "int" },
+]
+needs = ["weather"]
+effect = "writes"
+built = true
