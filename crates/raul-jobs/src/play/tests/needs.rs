@@ -158,6 +158,17 @@ fn an_engine_is_told_which_game_it_plays() {
     assert!(refused().contains(why), "{}", refused());
 }
 
+#[test]
+fn nv_rs_is_refused_for_fallout_3_with_the_same_reason_as_when_it_is_chosen() {
+    let mut world = World::of(Game::Fallout3);
+    world.env.data = Some(world.root().join("data"));
+    let nv_rs = || json!({"engine": "nv-rs"});
+    assert_eq!(
+        world.refused(PLAY, nv_rs()),
+        world.refused(&["engine", "use"], nv_rs())
+    );
+}
+
 /// Makes `addon` one that the Profile needs.
 fn needs(world: &World, addon: &Addon) {
     let model = addon.records[0].model.as_str();

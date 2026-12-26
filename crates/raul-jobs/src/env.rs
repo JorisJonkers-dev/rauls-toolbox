@@ -16,7 +16,7 @@ use std::sync::Arc;
 use nvbase_jobs::Failure;
 use nvplay_install::Places;
 
-use crate::seams::{Engines, Fetches, Held, InstanceLocks, NexusKeys, Programs};
+use crate::seams::{Engines, Fetches, Held, InstanceLocks, NexusKeys, Programs, Stores, Typing};
 
 /// An Instance that Raul knows, by its name.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -64,6 +64,10 @@ pub struct Env {
     pub fetcher: Option<Arc<dyn Fetches>>,
     /// The API key of Nexus Mods. None in a program that must not look for one.
     pub nexus_keys: Option<Arc<dyn NexusKeys>>,
+    /// The stores that sold the game, with the sessions of the player. None in a program that must not reach one.
+    pub stores: Option<Arc<dyn Stores>>,
+    /// Reads what the player types while a job runs. None in a program that has no terminal.
+    pub typing: Option<Arc<dyn Typing>>,
     /// Tells how many bytes are free where a folder is, or nothing when the system does not say. None in a program
     /// that must not look. An answer that is not known stops no job.
     pub free_space: Option<fn(&Path) -> Option<u64>>,
@@ -214,6 +218,17 @@ impl Env {
         self.nexus_keys
             .as_deref()
             .ok_or_else(|| Failure::refused("this program has no place for a Nexus API key"))
+    }
+
+    /// The stores that sold the game.
+    ///
+    /// # Errors
+    ///
+    /// A refusal when this program reaches none, or this machine has no folder for the settings.
+    pub fn stores(&self) -> Result<&dyn Stores, Failure> {
+        self.stores.as_deref().ok_or_else(|| {
+            Failure::refused("this program has no place to keep a sign-in to a store")
+        })
     }
 }
 

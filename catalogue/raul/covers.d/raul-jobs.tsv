@@ -14,6 +14,8 @@ crates/raul-drivers/src/lod/generate.rs::a_run_without_an_instance_that_outlasts
 crates/raul-drivers/src/lod/marker.rs::the_name_holds_the_profile	lod.generate.per_profile
 crates/raul-drivers/src/ttw/package.rs::a_file_that_starts_with_bsa_is_the_package_whatever_it_is_called	detect.config.ttw_package_by_content
 crates/raul-drivers/src/ttw/package.rs::a_patch_archive_without_a_package_is_refused_whatever_it_is_called	ttw.install.patch_archive_refused
+crates/raul-jobs/src/account/store_tests.rs::a_sign_in_starts_the_instance_for_thirty_days_and_is_renewed_and_ended	setup.account.store
+crates/raul-jobs/src/account/store_tests.rs::what_is_typed_is_in_no_output_no_error_and_no_file	setup.account.store_redacted
 crates/raul-jobs/src/doctor.rs::a_finding_is_a_problem_with_exit_1_and_an_install_not_confirmed_is_unverified_with_exit_3	diagnose.doctor.finding
 crates/raul-jobs/src/doctor.rs::the_doctor_job_reports_a_clean_base_copy_on_standard_output_with_exit_0	diagnose.doctor.run
 crates/raul-jobs/src/game.rs::a_synthetic_install_is_found_with_its_game_and_version_and_printed_as_a_line	detect.games.find_command, detect.games.picked_folder

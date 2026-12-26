@@ -3,10 +3,10 @@
      persistent note (snack). -->
 <script setup lang="ts">
 import { ref } from 'vue'
-import { UiButton, UiChoice, UiDialog, UiField, UiNotice, UiPalette, UiPickList, UiText, UiToast } from '../ui'
+import { UiButton, UiChoice, UiDialog, UiField, UiNotice, UiPalette, UiPickList, UiQr, UiText, UiToast } from '../ui'
 import PageStage from './PageStage.vue'
 
-const open = ref<'' | 'name' | 'key' | 'connect' | 'folder' | 'palette' | 'options'>('')
+const open = ref<'' | 'name' | 'key' | 'store' | 'connect' | 'folder' | 'palette' | 'options'>('')
 const pal = ref('')
 const palItems = [
   { icon: 'home', label: 'Home', kind: 'Page' },
@@ -46,6 +46,8 @@ const drives = [
     sub: 'Opens the system picker',
   },
 ]
+/* no code: a pattern that looks like one */
+const squares = Array.from({ length: 15 }, (_, y) => Array.from({ length: 29 }, (_, x) => '\u2588\u2580\u2584 '.charAt((x * 7 + y * 13 + x * y) % 4)).join(''))
 const name = ref('Fixes')
 const key = ref('')
 const how = ref('auto')
@@ -61,6 +63,7 @@ const patches = ref(['wmx'])
         <UiButton label="Name dialog" @click="open = 'name'" />
         <UiButton label="Install options" @click="open = 'options'" />
         <UiButton label="Nexus key" @click="open = 'key'" />
+        <UiButton label="Sign in to a store" @click="open = 'store'" />
         <UiButton label="Connect Nexus to download" @click="open = 'connect'" />
         <UiButton label="Folder picker" @click="open = 'folder'" />
         <UiButton label="Search or go to" @click="open = 'palette'" />
@@ -84,6 +87,11 @@ const patches = ref(['wmx'])
       <p>Paste the key from your Nexus account. It stays on this computer and is never shown again.</p>
       <UiField id="nxIn" v-model="key" label="Nexus key" icon="key" type="password" reveal hint="Nexus: Site preferences, API keys." />
       <template #actions><UiButton kind="ghost" label="Cancel" @click="open = ''" /><UiButton kind="primary" label="Save key" :dis="!key" @click="open = ''" /></template>
+    </UiDialog>
+    <UiDialog v-if="open === 'store'" title="Sign in to Steam" @close="open = ''">
+      <UiText spacing="block" text="Scan this code with the Steam app on your phone, and say yes there." />
+      <UiQr :rows="squares" label="A made-up code" />
+      <template #actions><UiButton kind="ghost" label="Use a password" @click="open = ''" /><UiButton kind="ghost" label="Cancel" @click="open = ''" /></template>
     </UiDialog>
     <UiDialog v-if="open === 'connect'" title="Connect Nexus to download automatically" @close="open = ''">
       <p>

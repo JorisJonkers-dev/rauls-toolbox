@@ -10,9 +10,11 @@ mod lab;
 mod log;
 mod seams;
 mod stop;
+mod typed;
 
 use std::ffi::OsString;
 use std::process::ExitCode;
+use std::sync::Arc;
 
 use raul_core::selfupdate::install::Startup;
 use raul_core::selfupdate::{Running, swap};
@@ -48,7 +50,8 @@ fn told(settled: Result<Startup, swap::Error>) -> Option<String> {
 /// Runs the command line `args` from its run log to its exit code.
 fn run(args: &[OsString]) -> u8 {
     let update = settled(args);
-    let env = seams::fill(raul_jobs::load_env());
+    let mut env = seams::fill(raul_jobs::load_env());
+    env.typing = Some(Arc::new(typed::Terminal));
     let registry = raul_jobs::registry(&env);
     #[cfg(feature = "lab")]
     let registry = registry.and_then(|player| lab::add(&player, args));

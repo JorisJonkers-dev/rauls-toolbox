@@ -42,6 +42,13 @@ it('a value is shown in words, and one that is written by hand or unknown says s
   ])
 })
 
+it('an option that the game of the instance does not have is not on the page', () => {
+  const rows = useGameDraft(openedAs('One')).rows([
+    { option: 'fov', value: '75', lines: [] },
+  ])
+  assert.deepEqual(rows.map((row) => row.f.id), ['fov'])
+})
+
 it('a draft holds what differs from the files, for one Profile', () => {
   const draft = useGameDraft(openedAs('One'))
   draft.put(options, 'window', 'Full screen')

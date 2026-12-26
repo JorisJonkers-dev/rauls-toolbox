@@ -49,7 +49,8 @@ const TONE: Record<string, 'err' | 'warn' | 'info' | undefined> = { error: 'err'
 
 const opened = useOpened()
 const list = useOfProfile(opened, 'plugins_list', () => ({}))
-const rules = useRead('sort_rules_status', () => ({}))
+/* each game has rules of its own */
+const rules = useRead('sort_rules_status', () => ({ instance: opened.instance }))
 /* the check would fetch the rules by itself, so it waits until they are here */
 const check = useRead('sort_check', () => rules.value?.stored && opened.of
   ? { ...opened.of }
@@ -143,7 +144,7 @@ function sort(): void {
 function getRules(): void {
   void changes.ask({
     job: 'sort_rules_update',
-    request: {},
+    request: { instance: opened.instance },
     title: 'Get the sorting rules?',
     ok: 'Get them',
   })

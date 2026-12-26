@@ -1,7 +1,7 @@
 {
   "identifier": "page",
-  "description": "All that the page in Raul's window may ask of the program: what the jobs are, start one, save the key of Nexus Mods, cancel a run, and ask the player for a folder in the dialog of the system, of which it gets the path and nothing else. It has none of the rights that Tauri ships.",
+  "description": "All that the page in Raul's window may ask of the program: what the jobs are, start one, save the key of Nexus Mods, sign in to a store and answer what it asks, cancel a run, and ask the player for a folder in the dialog of the system, of which it gets the path and nothing else. It has none of the rights that Tauri ships.",
   "local": true,
   "windows": ["main"],
-  "permissions": ["allow-describe", "allow-start", "allow-save-nexus-key", "allow-cancel", "allow-choose-folder"]
+  "permissions": ["allow-describe", "allow-start", "allow-save-nexus-key", "allow-sign-in", "allow-answer", "allow-cancel", "allow-choose-folder"]
 }

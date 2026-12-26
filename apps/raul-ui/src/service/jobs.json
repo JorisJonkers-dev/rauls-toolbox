@@ -2,6 +2,35 @@
   "jobs": [
     {
       "changes": true,
+      "faces": ["cli"],
+      "help": "Signs in to the store that sold you the game, and asks it whether your account owns Fallout: New Vegas and Fallout 3. The engine starts only for somebody who owns the game. Name one store: --steam shows a QR code for the Steam app on your phone, and with --password asks for your name and password on standard input. --gog shows an address for your browser, and reads the address of the page that comes after it. A password and a code are used once and never kept. The session is kept in the keyring of macOS or Windows, and on Linux in a file beside the settings that only you can read. The check counts for 30 days, and Raul repeats it by itself after a week. Exit code 1 when the account does not own what an Instance needs.",
+      "name": "account_login",
+      "no_plan": "the store asks, and the answers come from where a question would be answered",
+      "outcome_schema": {"$defs":{"Game":{"description":"Which game an install is.","oneOf":[{"const":"new-vegas","description":"Fallout: New Vegas.","type":"string"},{"const":"fallout3","description":"Fallout 3.","type":"string"}]},"InstanceOwned":{"description":"Whether the engine starts an Instance.","properties":{"instance":{"description":"The name of the Instance.","type":"string"},"needs":{"description":"The games that an account has to own for it. Two with Tale of Two Wastelands.","items":{"$ref":"#/$defs/Game"},"type":"array"},"valid_until":{"description":"Until when it starts, in seconds since 1970. None when it does not.","format":"uint64","minimum":0,"type":["integer","null"]},"why":{"description":"Why it does not start.","type":["string","null"]}},"required":["instance","needs"],"type":"object"},"Store":{"description":"A store that sold the game.","oneOf":[{"const":"steam","description":"Steam.","type":"string"},{"const":"gog","description":"GOG.","type":"string"}]}},"$schema":"https://json-schema.org/draft/2020-12/schema","description":"What came of `account login`.","properties":{"checked_at":{"description":"When it was asked, in seconds since 1970.","format":"uint64","minimum":0,"type":"integer"},"games":{"description":"The games that the account owns.","items":{"$ref":"#/$defs/Game"},"type":"array"},"instances":{"description":"What that means for each Instance.","items":{"$ref":"#/$defs/InstanceOwned"},"type":"array"},"store":{"$ref":"#/$defs/Store","description":"The store."},"valid_until":{"description":"Until when that counts, in seconds since 1970.","format":"uint64","minimum":0,"type":"integer"}},"required":["store","games","checked_at","valid_until","instances"],"title":"SignedIn","type":"object"},
+      "page": "store-sign-in",
+      "params": [{"default":false,"faces":["cli","window","mcp"],"help":"Sign in to GOG.","kind":"switch","long":"gog","name":"gog","repeated":false,"required":false},{"default":false,"faces":["cli","window","mcp"],"help":"With the name and the password of the account, for Steam only. Without it Steam shows a QR code.","kind":"switch","long":"password","name":"password","repeated":false,"required":false},{"default":false,"faces":["cli","window","mcp"],"help":"Sign in to Steam.","kind":"switch","long":"steam","name":"steam","repeated":false,"required":false}],
+      "path": ["account","login"],
+      "report": false,
+      "request_schema": {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"description":"What `account login` is asked. The name, the password and the code are no parameters: a request may be kept and shown.","properties":{"gog":{"default":false,"description":"Sign in to GOG.","type":"boolean"},"password":{"default":false,"description":"With the name and the password of the account, for Steam only. Without it Steam shows a QR code.","type":"boolean"},"steam":{"default":false,"description":"Sign in to Steam.","type":"boolean"}},"title":"LoginRequest","type":"object"},
+      "summary": "Sign in to Steam or GOG, to show that you own the game.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": ["cli","window"],
+      "help": "Signs out of one store: --steam or --gog. The session is removed from this machine, and Steam is told to end it. What the store said about your games is forgotten as well, so the engine does not start them before the next sign-in. Saves and settings stay. The command asks first; --yes does not ask and --dry-run only shows.",
+      "name": "account_logout",
+      "outcome_schema": {"$defs":{"Store":{"description":"A store that sold the game.","oneOf":[{"const":"steam","description":"Steam.","type":"string"},{"const":"gog","description":"GOG.","type":"string"}]}},"$schema":"https://json-schema.org/draft/2020-12/schema","description":"What came of `account logout`.","properties":{"ended_at_store":{"description":"Whether the store ended the session as well. Raul has it no more in any case.","type":"boolean"},"store":{"$ref":"#/$defs/Store","description":"The store."},"was_signed_in":{"description":"Whether somebody was signed in.","type":"boolean"}},"required":["store","was_signed_in","ended_at_store"],"title":"SignedOut","type":"object"},
+      "page": "store-sign-in",
+      "params": [{"default":false,"faces":["cli","window","mcp"],"help":"Sign out of GOG.","kind":"switch","long":"gog","name":"gog","repeated":false,"required":false},{"default":false,"faces":["cli","window","mcp"],"help":"Sign out of Steam.","kind":"switch","long":"steam","name":"steam","repeated":false,"required":false}],
+      "path": ["account","logout"],
+      "report": false,
+      "request_schema": {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"description":"What `account logout` is asked.","properties":{"gog":{"default":false,"description":"Sign out of GOG.","type":"boolean"},"steam":{"default":false,"description":"Sign out of Steam.","type":"boolean"}},"title":"LogoutRequest","type":"object"},
+      "summary": "Sign out of Steam or GOG.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
       "faces": ["cli","window"],
       "help": "Removes the saved API key of Nexus Mods from the keyring and from the file beside the settings. The command asks first; --yes does not ask and --dry-run only shows. The key itself still works until you revoke it on the page of your account at Nexus Mods. The variable NEXUS_API_KEY is not Raul's to change.",
       "name": "account_nexus_key_clear",
@@ -41,6 +70,35 @@
       "report": false,
       "request_schema": {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"description":"What the commands of `account nexus-key` are asked: nothing. The key itself is no parameter.","title":"NexusKeyRequest","type":"object"},
       "summary": "Check the API key of Nexus Mods.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": ["cli","window"],
+      "help": "Asks every store that you are signed in to again which games you own, without asking you. Raul does this by itself after a week, so it is only needed after you bought a game or made an Instance. With --if-due it does nothing when the last check is young enough. Exit code 1 when an Instance would not start or a store gave no answer.",
+      "name": "account_renew",
+      "no_plan": "it changes only what Raul itself keeps about the last check",
+      "outcome_schema": {"$defs":{"Game":{"description":"Which game an install is.","oneOf":[{"const":"new-vegas","description":"Fallout: New Vegas.","type":"string"},{"const":"fallout3","description":"Fallout 3.","type":"string"}]},"InstanceOwned":{"description":"Whether the engine starts an Instance.","properties":{"instance":{"description":"The name of the Instance.","type":"string"},"needs":{"description":"The games that an account has to own for it. Two with Tale of Two Wastelands.","items":{"$ref":"#/$defs/Game"},"type":"array"},"valid_until":{"description":"Until when it starts, in seconds since 1970. None when it does not.","format":"uint64","minimum":0,"type":["integer","null"]},"why":{"description":"Why it does not start.","type":["string","null"]}},"required":["instance","needs"],"type":"object"},"Store":{"description":"A store that sold the game.","oneOf":[{"const":"steam","description":"Steam.","type":"string"},{"const":"gog","description":"GOG.","type":"string"}]},"StoreCheck":{"description":"What a store said about the account.","properties":{"checked_at":{"description":"When it was asked, in seconds since 1970.","format":"uint64","minimum":0,"type":"integer"},"games":{"description":"The games that the account owns.","items":{"$ref":"#/$defs/Game"},"type":"array"},"valid_until":{"description":"Until when that counts, in seconds since 1970.","format":"uint64","minimum":0,"type":"integer"}},"required":["games","checked_at","valid_until"],"type":"object"},"StoreStatus":{"description":"One store in `account status`.","properties":{"check":{"anyOf":[{"$ref":"#/$defs/StoreCheck"},{"type":"null"}],"description":"The last check of it that still counts for something."},"problem":{"description":"Why the last check did not work, or why nobody can say whether somebody is signed in.","type":["string","null"]},"signed_in":{"description":"Whether Raul can ask it again without the player.","type":"boolean"},"store":{"$ref":"#/$defs/Store","description":"The store."}},"required":["store","signed_in"],"type":"object"}},"$schema":"https://json-schema.org/draft/2020-12/schema","description":"What came of `account status` and of `account renew`.","properties":{"due":{"description":"Whether it is time to check again. Raul does that by itself.","type":"boolean"},"instances":{"description":"The Instances.","items":{"$ref":"#/$defs/InstanceOwned"},"type":"array"},"notice":{"description":"A notice when the check of an Instance ends within a week.","type":["string","null"]},"stores":{"description":"The stores.","items":{"$ref":"#/$defs/StoreStatus"},"type":"array"}},"required":["stores","instances","due"],"title":"AccountStatus","type":"object"},
+      "page": "store-sign-in",
+      "params": [{"default":false,"faces":["cli","window","mcp"],"help":"Only when the last check is more than a week old.","kind":"switch","long":"if-due","name":"if_due","repeated":false,"required":false}],
+      "path": ["account","renew"],
+      "report": true,
+      "request_schema": {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"description":"What `account renew` is asked.","properties":{"if_due":{"default":false,"description":"Only when the last check is more than a week old.","type":"boolean"}},"title":"RenewRequest","type":"object"},
+      "summary": "Ask the store again which games you own.",
+      "tool_set": "player"
+    },
+    {
+      "changes": false,
+      "faces": ["cli","window"],
+      "help": "Says to which store you are signed in, which games your account owned at the last check, and until when the engine starts each Instance. It asks no store. Exit code 1 when an Instance would not start.",
+      "name": "account_status",
+      "outcome_schema": {"$defs":{"Game":{"description":"Which game an install is.","oneOf":[{"const":"new-vegas","description":"Fallout: New Vegas.","type":"string"},{"const":"fallout3","description":"Fallout 3.","type":"string"}]},"InstanceOwned":{"description":"Whether the engine starts an Instance.","properties":{"instance":{"description":"The name of the Instance.","type":"string"},"needs":{"description":"The games that an account has to own for it. Two with Tale of Two Wastelands.","items":{"$ref":"#/$defs/Game"},"type":"array"},"valid_until":{"description":"Until when it starts, in seconds since 1970. None when it does not.","format":"uint64","minimum":0,"type":["integer","null"]},"why":{"description":"Why it does not start.","type":["string","null"]}},"required":["instance","needs"],"type":"object"},"Store":{"description":"A store that sold the game.","oneOf":[{"const":"steam","description":"Steam.","type":"string"},{"const":"gog","description":"GOG.","type":"string"}]},"StoreCheck":{"description":"What a store said about the account.","properties":{"checked_at":{"description":"When it was asked, in seconds since 1970.","format":"uint64","minimum":0,"type":"integer"},"games":{"description":"The games that the account owns.","items":{"$ref":"#/$defs/Game"},"type":"array"},"valid_until":{"description":"Until when that counts, in seconds since 1970.","format":"uint64","minimum":0,"type":"integer"}},"required":["games","checked_at","valid_until"],"type":"object"},"StoreStatus":{"description":"One store in `account status`.","properties":{"check":{"anyOf":[{"$ref":"#/$defs/StoreCheck"},{"type":"null"}],"description":"The last check of it that still counts for something."},"problem":{"description":"Why the last check did not work, or why nobody can say whether somebody is signed in.","type":["string","null"]},"signed_in":{"description":"Whether Raul can ask it again without the player.","type":"boolean"},"store":{"$ref":"#/$defs/Store","description":"The store."}},"required":["store","signed_in"],"type":"object"}},"$schema":"https://json-schema.org/draft/2020-12/schema","description":"What came of `account status` and of `account renew`.","properties":{"due":{"description":"Whether it is time to check again. Raul does that by itself.","type":"boolean"},"instances":{"description":"The Instances.","items":{"$ref":"#/$defs/InstanceOwned"},"type":"array"},"notice":{"description":"A notice when the check of an Instance ends within a week.","type":["string","null"]},"stores":{"description":"The stores.","items":{"$ref":"#/$defs/StoreStatus"},"type":"array"}},"required":["stores","instances","due"],"title":"AccountStatus","type":"object"},
+      "page": "store-sign-in",
+      "params": [],
+      "path": ["account","status"],
+      "report": true,
+      "request_schema": {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"description":"What `account status` is asked: nothing.","title":"AccountStatusRequest","type":"object"},
+      "summary": "Show the store accounts and until when the games start.",
       "tool_set": "player"
     },
     {

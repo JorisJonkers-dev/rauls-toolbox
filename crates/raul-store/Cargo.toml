@@ -1,0 +1,33 @@
+[package]
+name = "raul-store"
+description = "Signing in to a store that sold the game, and the record of what the account owns"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+
+[package.metadata.raul]
+role = "service"
+edge = ["src/disk.rs"]
+
+[dependencies]
+getrandom.workspace = true
+nvbase-digest = { path = "../nvbase-digest" }
+nvbase-fetch = { path = "../nvbase-fetch" }
+nvbase-files = { path = "../nvbase-files" }
+nvbase-jobs = { path = "../nvbase-jobs" }
+nvbase-keys = { path = "../nvbase-keys" }
+nvbase-time = { path = "../nvbase-time" }
+nvplay-contract = { path = "../nvplay-contract" }
+nvplay-ownership = { path = "../nvplay-ownership" }
+qrcodegen.workspace = true
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+raul-store-testkit = { path = "../raul-store-testkit" }
+tempfile.workspace = true
+
+[lints]
+workspace = true

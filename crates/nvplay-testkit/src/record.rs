@@ -2,6 +2,7 @@
 
 //! A builder for ownership records.
 
+use nvplay_contract::game::Game;
 use nvplay_ownership::{OwnershipRecord, Store};
 
 /// Builds an [`OwnershipRecord`].
@@ -24,6 +25,8 @@ impl RecordBuilder {
     pub const CHECKED_AT: u64 = 1_000_000;
     /// The data folder identity of a new builder's record.
     pub const DATA_FOLDER_ID: &'static str = "made-up-folder";
+    /// The game that a new builder's record covers.
+    pub const GAME: Game = Game::NewVegas;
 
     /// A record with made-up values.
     #[must_use]
@@ -34,6 +37,7 @@ impl RecordBuilder {
                 account_hash: "made-up-hash".to_owned(),
                 checked_at: Self::CHECKED_AT,
                 data_folder_id: Self::DATA_FOLDER_ID.to_owned(),
+                games: vec![Self::GAME],
             },
         }
     }
@@ -59,6 +63,13 @@ impl RecordBuilder {
         self
     }
 
+    /// Sets the games that the account owns.
+    #[must_use]
+    pub fn games(mut self, games: &[Game]) -> Self {
+        self.record.games = games.to_vec();
+        self
+    }
+
     /// The record.
     #[must_use]
     pub fn build(self) -> OwnershipRecord {
@@ -68,6 +79,7 @@ impl RecordBuilder {
 
 #[cfg(test)]
 mod tests {
+    use nvplay_contract::game::Game;
     use nvplay_ownership::{DEFAULT_OFFLINE_SECONDS, Invalid};
 
     use super::*;
@@ -90,9 +102,11 @@ mod tests {
         let record = RecordBuilder::new()
             .store(Store::Gog)
             .data_folder_id("other")
+            .games(&[Game::Fallout3])
             .checked_at(5)
             .build();
         assert_eq!(record.store, Store::Gog);
+        assert_eq!(record.games, [Game::Fallout3]);
         assert_eq!(
             record.validate(6, RecordBuilder::DATA_FOLDER_ID, DEFAULT_OFFLINE_SECONDS),
             Err(Invalid::OtherDataFolder)

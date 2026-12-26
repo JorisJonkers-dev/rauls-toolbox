@@ -92,6 +92,10 @@ a job has started a program through the seam, `raul` waits until that has ended,
 | [`raul-engine`](../../crates/raul-engine/) | domain | One trait for every engine that Raul can start, its errors in words for a player, and the reading of an engine's event stream. |
 | [`raul-engine-nvengine`](../../crates/raul-engine-nvengine/) | adapter | Starts an engine program that speaks `nvplay-contract`, and stops it so that the game can save. |
 | [`raul-runner`](../../crates/raul-runner/) | service | The one subprocess runner of the Toolbox: argument vector, timeout, output cap, scrubbed environment, streaming mode. The timeout and the grace period of a stop are decided by pure rules (`watch`) that read a `Monotonic` clock, so tests move time themselves. |
+| [`raul-store`](../../crates/raul-store/) | service | Signing in to a store that sold the game, checking again and signing out, over the seam `GameStore`. |
+| [`raul-store-steam`](../../crates/raul-store-steam/) | adapter | Steam behind that seam. |
+| [`raul-store-gog`](../../crates/raul-store-gog/) | adapter | GOG behind that seam. |
+| [`raul-store-testkit`](../../crates/raul-store-testkit/) | testkit | A made-up store and a made-up player who signs in to it. |
 | [`raul-modlist`](../../crates/raul-modlist/) | service | Mod lists: the raul-modlist/1 format, its parser, validation, export, the picks of asset groups a list carries and the install plan. |
 | [`raul-drivers`](../../crates/raul-drivers/) | seeded | The drivers of the TTW and LOD components, the add-ons and the LOD settings. |
 | [`raul-bench`](../../crates/raul-bench/) | seeded | The suite of `raul-legacy bench`: load-order sort, plugin reading and a mod install timed on synthetic fixtures. |

@@ -6,12 +6,15 @@
 //!   every adapter shares: the size limit, the digest, resuming, and when a download counts as cut off.
 //! - The bytes go to a [`TempFile`], which removes itself unless it is accepted or kept for another try.
 //! - [`Retries`] tries again what can work a little later, and goes on where a download was cut off.
-//! - [`ScriptedFetcher`] stands in for the network in tests.
+//! - An [`Asker`] is for a server that answers a [`Question`] with a short text: it gives the status, the headers and the
+//!   text, also when the server says no.
+//! - [`ScriptedFetcher`] and [`ScriptedAsker`] stand in for the network in tests.
 //!
 //! What may be fetched, and from where, is up to the caller.
 
 #![forbid(unsafe_code)]
 
+mod ask;
 mod receive;
 mod request;
 mod retries;
@@ -24,6 +27,7 @@ use std::io;
 use nvbase_digest::Sha256;
 use nvbase_jobs::{CancelToken, ProgressSink};
 
+pub use ask::{Asker, Question, Reply, ScriptedAsker, form};
 pub use receive::{Answer, Receiver};
 pub use request::{BadBody, BadHeader, BadUrl, Body, FetchRequest, Header, ResumePoint, Url};
 pub use retries::Retries;

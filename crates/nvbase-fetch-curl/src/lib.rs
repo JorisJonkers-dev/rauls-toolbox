@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! Fetches files with the `curl` program.
+//! Fetches files and asks questions with the `curl` program.
 //!
 //! The address, the headers and the body go to curl on its standard input, never on its command line, which other users
 //! of the machine can read. Redirects are followed here and not by curl, because curl sends headers on to the next server.
-//! A request with a body follows none, so what it says stays with the server it was meant for.
+//! A request with a body follows none, so what it says stays with the server it was meant for, and neither does a question.
 
 #![forbid(unsafe_code)]
 
@@ -15,7 +15,10 @@ use std::cell::Cell;
 use std::ffi::OsString;
 use std::io::{self, Read};
 
-use nvbase_fetch::{FetchDone, FetchError, FetchRequest, Fetcher, Header, Receiver, TempFile, Url};
+use nvbase_fetch::{
+    Asker, FetchDone, FetchError, FetchRequest, Fetcher, Header, Question, Receiver, Reply,
+    TempFile, Url,
+};
 use nvbase_jobs::{CancelToken, ProgressSink};
 
 use crate::head::{Head, next_url};
@@ -25,7 +28,7 @@ const MAX_REDIRECTS: usize = 5;
 /// How many bytes are read at a time.
 const BLOCK: usize = 64 * 1024;
 
-/// The `curl` program as a [`Fetcher`].
+/// The `curl` program as a [`Fetcher`] and an [`Asker`].
 #[derive(Debug, Clone)]
 pub struct CurlFetcher {
     program: OsString,
@@ -71,7 +74,8 @@ impl CurlFetcher {
         let resume = request.resume.as_ref().filter(|_| body.is_none());
         let config = run::config(url, headers, resume, body);
         let length_known = Cell::new(false);
-        let (began, ended) = run::curl(&self.program, &config, cancel, |output| {
+        let is_whole = |step: &Step| matches!(step, Step::Ended { .. });
+        let (began, ended) = run::curl(&self.program, &config, cancel, is_whole, |output| {
             let Some(head) = Head::read(output)? else {
                 return Ok(None);
             };
@@ -156,5 +160,56 @@ impl Fetcher for CurlFetcher {
         Err(FetchError::Io(io::Error::other(
             "the server sent the request in circles",
         )))
+    }
+}
+
+impl Asker for CurlFetcher {
+    fn ask(&self, question: &Question, cancel: &CancelToken) -> Result<Reply, FetchError> {
+        let limit = question.max_bytes;
+        let config = run::config(
+            &question.url,
+            &question.headers,
+            None,
+            question.body.as_ref(),
+        );
+        let (answer, ended) = run::curl(
+            &self.program,
+            &config,
+            cancel,
+            |_| true,
+            |output| {
+                let Some(head) = Head::read(output)? else {
+                    return Ok(None);
+                };
+                let mut bytes = Vec::new();
+                output
+                    .take(limit.saturating_add(1))
+                    .read_to_end(&mut bytes)?;
+                if bytes.len() as u64 > limit {
+                    return Err(FetchError::TooLarge { limit });
+                }
+                Ok(Some((head, bytes)))
+            },
+        )?;
+        if cancel.is_cancelled() {
+            return Err(FetchError::Stopped);
+        }
+        let Some((head, mut bytes)) = answer else {
+            return Err(run::no_answer(ended.code));
+        };
+        if ended.code != Some(0) {
+            return Err(FetchError::Offline(
+                "the connection ended in the middle of the answer".to_owned(),
+            ));
+        }
+        // What comes after the text is lines of the server.
+        if let Some(sent) = ended.bytes.and_then(|sent| usize::try_from(sent).ok()) {
+            bytes.truncate(sent);
+        }
+        let text = String::from_utf8(bytes).map_err(|_| {
+            // The text itself is not repeated, because it can hold a key.
+            io::Error::new(io::ErrorKind::InvalidData, "the answer is not a text")
+        })?;
+        Ok(head.into_reply(text))
     }
 }

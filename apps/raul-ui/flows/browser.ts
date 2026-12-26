@@ -151,6 +151,13 @@ export class Browser {
     })
   }
 
+  /* runs a function in every page that is opened from now on, before a script of the page itself */
+  async before<A extends unknown[]>(does: InPage<A, void>, ...args: A): Promise<void> {
+    await this.#say('script.addPreloadScript', {
+      functionDeclaration: `() => { (${does})(...${JSON.stringify(args)}) }`,
+    })
+  }
+
   async go(url: string): Promise<void> {
     await this.#say('browsingContext.navigate', { context: this.#context, url, wait: 'complete' })
   }

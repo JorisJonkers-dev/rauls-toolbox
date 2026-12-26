@@ -82,6 +82,10 @@
   --ui-tint-line: color-mix(in srgb, var(--accent) 45%, transparent);
   /* text on the danger button */
   --ui-on-danger: #fff;
+
+  /* a QR code is read by a phone, so it is black on white in every look */
+  --ui-qr-light: #fff;
+  --ui-qr-dark: #000;
   /* what floats over the page: menus, lists */
   --ui-shadow-float: 0 14px 40px color-mix(in srgb, var(--sunk) 90%, transparent);
 }

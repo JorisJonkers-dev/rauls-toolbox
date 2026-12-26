@@ -20,6 +20,7 @@ lab = ["dep:nvdev-lab"]
 ctrlc = { workspace = true, features = ["termination"] }
 nvbase-fetch-curl = { path = "../nvbase-fetch-curl" }
 nvbase-jobs = { path = "../nvbase-jobs" }
+nvbase-time = { path = "../nvbase-time" }
 nvdev-lab = { path = "../nvdev-lab", optional = true }
 nvdiag-log = { path = "../nvdiag-log" }
 nvplay-contract = { path = "../nvplay-contract" }
@@ -30,6 +31,10 @@ raul-engine-nvengine = { path = "../raul-engine-nvengine" }
 raul-job = { path = "../raul-job" }
 raul-jobs = { path = "../raul-jobs" }
 raul-runner = { path = "../raul-runner" }
+raul-store = { path = "../raul-store" }
+raul-store-gog = { path = "../raul-store-gog" }
+raul-store-steam = { path = "../raul-store-steam" }
+rpassword.workspace = true
 tracing.workspace = true
 workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 
@@ -37,12 +42,14 @@ workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 # The tests of `src/lab.rs` run in every build, so that they need no build with the feature.
 nvdev-lab = { path = "../nvdev-lab" }
 lodwright-testkit = { path = "../lodwright-testkit" }
+nvbase-keys = { path = "../nvbase-keys" }
 nvmod-instance = { path = "../nvmod-instance" }
 nvmod-journal = { path = "../nvmod-journal" }
 nvmod-testkit = { path = "../nvmod-testkit" }
 serde_json.workspace = true
 nvplay-testkit = { path = "../nvplay-testkit" }
 raul-mcp = { path = "../raul-mcp" }
+raul-store-testkit = { path = "../raul-store-testkit" }
 tempfile.workspace = true
 
 [lints]

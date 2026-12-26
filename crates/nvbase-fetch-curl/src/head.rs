@@ -4,7 +4,7 @@
 
 use std::io::{self, BufRead, Read as _};
 
-use nvbase_fetch::{Answer, FetchError, Url};
+use nvbase_fetch::{Answer, FetchError, Reply, Url};
 
 /// The most bytes of all lines before the file.
 const MAX_HEAD: u64 = 64 * 1024;
@@ -77,6 +77,11 @@ impl Head {
         matches!(self.status, 301 | 302 | 303 | 307 | 308)
             .then(|| self.header("location"))
             .flatten()
+    }
+
+    /// The answer to a question, with its `text`.
+    pub fn into_reply(self, text: String) -> Reply {
+        Reply::new(self.status, self.headers, text)
     }
 
     /// What the receiver has to know. Every status that brings no file is a refusal.

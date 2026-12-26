@@ -154,7 +154,7 @@ pub(crate) fn original_request(
 }
 
 /// Whether the engine `name` plays the game of `instance` at all, or why not.
-fn plays(instance: &KnownInstance, name: EngineName) -> Result<(), String> {
+pub(crate) fn plays(instance: &KnownInstance, name: EngineName) -> Result<(), String> {
     match name {
         EngineName::NvRs => run::nv_rs_runs(game_of_instance(instance)),
         _ => Ok(()),

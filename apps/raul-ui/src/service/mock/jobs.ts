@@ -148,24 +148,40 @@ function* verify(world: World, request: RequestOf<'verify'>): Generator<Step, En
 }
 
 const ROOT = '/games/New Vegas'
+/* a copy in this folder, when its name is the one of a game */
+function copyAt(root: string): OutcomeOf<'game_find'>['installs'] {
+  const isThree = /fallout ?3/i.test(root)
+  if (!isThree && !/new ?vegas/i.test(root)) return []
+  return [
+    {
+      game: isThree
+        ? 'fallout3'
+        : 'new-vegas',
+      store: root === ROOT
+        ? 'steam'
+        : 'folder',
+      root,
+      data_folder: `${root}/Data`,
+      executable: `${root}/${isThree
+        ? 'Fallout3.exe'
+        : 'FalloutNV.exe'}`,
+      version: isThree
+        ? '1.7.0.3'
+        : '1.4.0.525',
+    },
+  ]
+}
 function* gameFind(request: RequestOf<'game_find'>): Generator<Step, End<OutcomeOf<'game_find'>>, void> {
   const folders = request.path ?? []
-  yield* stepsOf([...folders, 'The usual places of this machine'])
+  yield* stepsOf(folders.length
+    ? folders
+    : ['The usual places of this machine'])
+  const installs = (folders.length
+    ? folders
+    : [ROOT]).flatMap(copyAt)
   return {
-    value: {
-      installs: [
-        {
-          game: 'new-vegas',
-          store: 'steam',
-          root: ROOT,
-          data_folder: `${ROOT}/Data`,
-          executable: `${ROOT}/FalloutNV.exe`,
-          version: '1.4.0.525',
-        },
-      ],
-      looked_at: folders.length + 1,
-    },
-    text: `${ROOT}\tnew-vegas\t1.4.0.525`,
+    value: { installs, looked_at: folders.length || 1 },
+    text: installs.map((one) => `${one.root}\t${one.game}\t${one.version}`).join('\n'),
     exit: 0,
   }
 }

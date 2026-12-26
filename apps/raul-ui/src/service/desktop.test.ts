@@ -204,6 +204,65 @@ it('the page holds the key no longer than the call', async () => {
   assert.equal(pages.useRun('account_nexus_key_set').value.phase, 'completed')
 })
 
+it('what is typed for a store goes to its run and into nothing that the page has', async () => {
+  let send: Send = () => {}
+  const { wire, calls } = wireTo((command, on) => {
+    if (command === 'answer') return null
+    send = on
+    return 'run-7'
+  })
+  const { signIn, useRun } = pagesOver(wire)
+  const request = { steam: true, gog: false, password: true }
+  assert.equal(await signIn?.start(request), true)
+  send({
+    event: 'part',
+    text: 'Its password',
+    value: {
+      step: 'password',
+      says: 'Its password',
+      asks: true,
+      hidden: true,
+    },
+  })
+  await signIn?.answer('made-up password')
+  assert.deepEqual(calls, [
+    [
+      'sign_in',
+      { request },
+    ],
+    [
+      'answer',
+      { run: 'run-7', text: 'made-up password' },
+    ],
+  ])
+  const run = useRun('account_login')
+  assert.equal(run.value.parts.length, 1)
+  assert.ok(!JSON.stringify(run.value).includes('made-up password'))
+  send(CANCELLED)
+  assert.equal(run.value.phase, 'cancelled')
+})
+
+it('the page holds a password no longer than the call', async () => {
+  const lengths: number[] = []
+  class Channel {
+    onmessage: Send = () => {}
+  }
+  const pages = pagesOver(desktopWire({
+    Channel,
+    invoke: async (command, { text: given } = {}) => {
+      if (command === 'answer') lengths.push(String(given).length)
+      return 'run-1'
+    },
+  }))
+  const first = `drowssap-${Math.random()}`
+  await pages.signIn?.start({ steam: true, gog: false, password: true })
+  await pages.signIn?.answer(turned(first))
+  assert.deepEqual(lengths, [first.length])
+  const memory = await text(getHeapSnapshot())
+  assert.ok(!memory.includes(turned(first)))
+  assert.equal(pages.useRun('account_login').value.phase, 'running')
+})
+
 it('a folder is chosen in the dialog of the system, and none is chosen when it is closed', async () => {
   const answers = ['/games/made up', null, 4]
   const { wire, calls } = wireTo(() => answers.shift())
@@ -219,8 +278,10 @@ it('a dialog that does not open says why', async () => {
   await assert.rejects(async () => pagesOver(wire).chooseFolder?.(), /one is open already/)
 })
 
-it('nobody types a key into the demo', () => {
-  assert.equal(pagesOver(mockWire()).saveNexusKey, null)
+it('nobody types a key or a password into the demo', () => {
+  const pages = pagesOver(mockWire())
+  assert.equal(pages.saveNexusKey, null)
+  assert.equal(pages.signIn, null)
 })
 
 it('there is no wire outside of the window', () => {

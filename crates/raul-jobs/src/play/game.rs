@@ -24,6 +24,7 @@ use super::needs::{self, Seen, Settings};
 use super::original::Original;
 use super::session::{Around, around, lists, profile_of, program, staging, then, words};
 use super::stop::{StoppedGame, listening, stopped_text, stopped_verdict, with_stop};
+use crate::account::{Beside, before_start};
 use crate::engine::{self, EngineName};
 use crate::env::{Env, KnownInstance};
 use crate::instance::{WITH_PATHS, names_instance};
@@ -285,6 +286,9 @@ fn own_engine(
     progress: &mut dyn ProgressSink,
     cancel: &CancelToken,
 ) -> Outcome<Ready, Failure> {
+    if let Err(why) = engine::plays(instance, name) {
+        return Outcome::Failed(Failure::refused(why));
+    }
     // An engine that was named for this time only is not that of the Instance, so there is nothing to change back.
     let no = |failure: Failure| {
         Outcome::Failed(match request.engine {
@@ -680,6 +684,16 @@ fn play_now(
             place: ready.place,
             back_up_saves: !request.no_backup,
         };
+        // The other engines ask nobody who owns the game.
+        let (notice, _beside) = if ready.plan.engine == EngineName::NvEngine {
+            before_start(env, &instance.name, progress, cancel)
+        } else {
+            (None, Beside::default())
+        };
+        if let Some(notice) = notice {
+            progress.report(&Event::new(notice.clone(), 0, 0));
+            seen.done.push(notice);
+        }
         let mut said = Vec::new();
         let ran = around(&prepare, progress, cancel, |progress| {
             match ready.settings().set(instance) {

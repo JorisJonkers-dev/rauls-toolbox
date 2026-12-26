@@ -11,7 +11,7 @@ Partly built. `raul` is built from a registry of jobs ([ADR 0056](../adr/0056-on
 
 | Command | Page |
 | --- | --- |
-| `raul account` | [nexus-key.md](nexus-key.md) |
+| `raul account` | [store-sign-in.md](store-sign-in.md), [nexus-key.md](nexus-key.md) |
 | `raul addons` | [pinned-tools.md](pinned-tools.md) |
 | `raul backup` | [backups.md](backups.md) |
 | `raul config` | [game-discovery.md](game-discovery.md) |
@@ -121,7 +121,7 @@ raul-legacy bench --quick                 # time a sort, the reading of plugins 
 ## Limits and known faults
 
 - `raul play` starts the original game. It refuses the engines `nvengine` and `nv-rs` for now, and says why.
-- There is no store sign-in and no ownership record command.
+- Signing in to a store is not tried with a real account yet, and the engine does not look at the record.
 - The LOD case of the synthetic benchmark stays skipped until a synthetic plan fixture exists.
 
 ## Where it lives

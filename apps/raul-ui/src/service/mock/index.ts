@@ -24,7 +24,12 @@ const EXIT: Record<Failure['kind'], number> = {
 const CANCELLED = 4
 const OLD = 'the plan is out of date: something changed since it was made. Nothing was done; make the plan again'
 /* the jobs that change something and say so without a plan */
-const UNPLANNED = new Set([TOOL.name, 'lod_heightmap', 'tools_run'])
+const UNPLANNED = new Set([
+  'account_renew',
+  TOOL.name,
+  'lod_heightmap',
+  'tools_run',
+])
 
 type Request = Record<string, unknown>
 type Look = (request: Request) => Change<unknown> | { failure: Failure }

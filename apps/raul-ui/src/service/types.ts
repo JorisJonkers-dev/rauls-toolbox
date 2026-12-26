@@ -91,6 +91,13 @@ export interface RaulService {
    * kept with its run. Only a service with a Raul behind it has this: nobody types a key into the demo.
    */
   saveNexusKey?: (key: string, on: (event: JobEvent<OutcomeOf<'account_nexus_key_set'>>) => void) => Promise<string>
+  /**
+   * Starts to sign in to a store, as `start` does with a job. What the store asks comes as parts of the result. Only a service with a
+   * Raul behind it has this and `answer`.
+   */
+  signIn?: (request: RequestOf<'account_login'>, on: (event: JobEvent<OutcomeOf<'account_login'>>) => void) => Promise<string>
+  /** Hands what the player typed to a sign-in. It is in no request and in no event. */
+  answer?: (run: string, text: string) => Promise<void>
   /** Asks the player for a folder in the dialog of the system; null when they chose none. */
   chooseFolder?: () => Promise<string | null>
 }
@@ -110,6 +117,9 @@ export interface Wire {
   cancel: (run: string) => Promise<void>
   /** Saves the key of Nexus Mods, when there is a Raul to save it. */
   saveNexusKey?: (key: string, on: (event: unknown) => void) => Promise<string>
+  /** Starts to sign in to a store, and hands over what the player types to it, when there is a Raul that can. */
+  signIn?: (request: Record<string, unknown>, on: (event: unknown) => void) => Promise<string>
+  answer?: (run: string, text: string) => Promise<void>
   /** Asks the player for a folder in the dialog of the system; null when they chose none. It gives the path and reads nothing. */
   chooseFolder?: () => Promise<string | null>
 }

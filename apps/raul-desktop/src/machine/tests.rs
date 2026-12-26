@@ -1,14 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex};
 
 use nvbase_jobs::Failure;
+use nvbase_keys::KeyStore;
+use nvbase_time::Clock;
 use nvdiag_log::{Config, Redactor, Session};
 use raul_core::instance_lock::InstanceGuard;
 use raul_core::nexus::{KeySource, Secret};
-use raul_jobs::{KnownInstance, NexusKeys, RunEvent, RunResult};
+use raul_jobs::{KnownInstance, NexusKeys, RunEvent, RunResult, Stores};
+use raul_store::{GameStore, Store};
+use raul_store_testkit::{CODE, MadeUpStores, NAME, PASSWORD, secrets_in};
 use serde_json::{Value, json};
 use tracing::level_filters::LevelFilter;
 
@@ -109,6 +113,20 @@ impl NexusKeys for Keys {
     }
 }
 
+/// The log of a window, in the folder `state`.
+fn log_in(state: &Path) -> (Session, PathBuf) {
+    let log = Session::start(Config {
+        op: "window".to_owned(),
+        version: String::new(),
+        state_dir: Some(state.to_owned()),
+        redactor: Redactor::new(),
+        stderr_level: LevelFilter::OFF,
+        write_file: true,
+    });
+    let file = log.log_path().unwrap().to_owned();
+    (log, file)
+}
+
 #[test]
 fn a_key_that_was_typed_is_saved_and_is_in_no_event_and_not_in_the_log() {
     const KEY: &str = "made-up-key-0123";
@@ -119,15 +137,7 @@ fn a_key_that_was_typed_is_saved_and_is_in_no_event_and_not_in_the_log() {
         ..Env::default()
     };
     let calls = Calls::new(move || runner_over(&env));
-    let log = Session::start(Config {
-        op: "window".to_owned(),
-        version: String::new(),
-        state_dir: Some(temp.path().to_owned()),
-        redactor: Redactor::new(),
-        stderr_level: LevelFilter::OFF,
-        write_file: true,
-    });
-    let file = log.log_path().unwrap().to_owned();
+    let (log, file) = log_in(temp.path());
     let save = |typed: &str| {
         let (send, events) = channel();
         let key = serde_json::from_value(json!(typed)).unwrap();
@@ -152,5 +162,83 @@ fn a_key_that_was_typed_is_saved_and_is_in_no_event_and_not_in_the_log() {
             !said.contains(KEY) && !said.contains("two made-up"),
             "{what}: {said}"
         );
+    }
+}
+
+/// The made-up stores, which let everybody in who knows the made-up password.
+#[derive(Debug)]
+struct MadeUp(MadeUpStores);
+
+impl Stores for MadeUp {
+    fn game_store(&self, store: Store) -> &dyn GameStore {
+        self.0.store(store)
+    }
+
+    fn session(&self, store: Store) -> &dyn KeyStore {
+        self.0.session(store)
+    }
+
+    fn salt(&self) -> &dyn KeyStore {
+        self.0.salt()
+    }
+
+    fn clock(&self) -> &dyn Clock {
+        self.0.clock()
+    }
+}
+
+#[test]
+fn a_sign_in_asks_the_page_and_no_answer_is_in_an_event_or_in_the_log() {
+    let temp = tempfile::tempdir().unwrap();
+    let stores = MadeUpStores::new(&temp.path().join("config"), &[]);
+    let env = Env {
+        stores: Some(Arc::new(MadeUp(stores))),
+        data: Some(temp.path().join("data")),
+        ..Env::default()
+    };
+    let calls = Calls::new(move || runner_over(&env));
+    let (log, file) = log_in(temp.path());
+    let (send, events) = channel();
+    let request = json!({"steam": true, "password": true});
+    let run = calls
+        .sign_in(&request, move |event| send.send(event).unwrap())
+        .unwrap();
+    calls.answer("run-99", "an answer to nobody".to_owned());
+    let mut all = Vec::new();
+    for event in &events {
+        if let RunEvent::Part { value, .. } = &event {
+            let answer = match value["step"].as_str() {
+                Some("name") => NAME,
+                Some("password") => PASSWORD,
+                _ => CODE,
+            };
+            calls.answer(&run, answer.to_owned());
+        }
+        all.push(event);
+    }
+    calls.answer(&run, "an answer after the end".to_owned());
+    let refused = calls.sign_in(&json!({"steam": true, "name": NAME}), |_| {});
+    log.finish(0);
+    let log = std::fs::read_to_string(file).unwrap();
+    let last = all.last();
+    assert!(
+        matches!(
+            last,
+            Some(RunEvent::Finished {
+                result: RunResult::Completed { .. }
+            })
+        ),
+        "{last:?}"
+    );
+    let parts = all
+        .iter()
+        .filter(|event| matches!(event, RunEvent::Part { .. }));
+    assert_eq!(parts.count(), 3, "the name, the password and the code");
+    assert!(log.contains("account_login"), "{log}");
+    assert_eq!(refused.unwrap_err().kind, crate::calls::Why::Request);
+    let told = serde_json::to_string(&all).unwrap();
+    for (what, said) in [("events", &told), ("log", &log)] {
+        assert_eq!(secrets_in(said), [""; 0], "{what}: {said}");
+        assert!(!said.contains("an answer"), "{what}: {said}");
     }
 }

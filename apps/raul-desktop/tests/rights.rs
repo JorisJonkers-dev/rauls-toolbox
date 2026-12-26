@@ -18,6 +18,8 @@ fn the_page_may_call_the_commands_of_the_window_and_nothing_that_tauri_ships() {
             "allow-describe",
             "allow-start",
             "allow-save-nexus-key",
+            "allow-sign-in",
+            "allow-answer",
             "allow-cancel",
             "allow-choose-folder"
         ])
@@ -38,6 +40,8 @@ fn the_page_may_call_the_commands_of_the_window_and_nothing_that_tauri_ships() {
             "describe",
             "start",
             "save_nexus_key",
+            "sign_in",
+            "answer",
             "cancel",
             "choose_folder"
         ]
@@ -66,7 +70,7 @@ fn there_are_no_developer_tools_and_no_plugin_of_tauri() {
     let manifest = include_str!("../Cargo.toml");
     assert!(!manifest.contains("devtools") && !manifest.contains("tauri-plugin"));
     assert!(manifest.contains("default-features = false"));
-    // With the feature `tracing`, Tauri would write what a page sends into the log, and one message has the key of Nexus Mods.
+    // With the feature `tracing`, Tauri would write what a page sends into the log, and some have a key or a password.
     let tauri = manifest.lines().find(|line| line.starts_with("tauri = "));
     assert!(!tauri.unwrap().contains("tracing"), "{tauri:?}");
 }

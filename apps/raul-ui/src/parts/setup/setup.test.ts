@@ -2,10 +2,11 @@
 import type { Draft } from './setup'
 import assert from 'node:assert/strict'
 import { it } from 'node:test'
-import { isFirst, requestOf } from './setup'
+import { isFirst, requestOf, stepsOf } from './setup'
 
 const DRAFT: Draft = {
   game: '/games/New Vegas',
+  plays: 'new-vegas',
   place: 'listed',
   name: '',
   folder: '',
@@ -38,6 +39,18 @@ it('only what was chosen is asked for', () => {
     package: '/downloads/ttw.mpi',
     fallout3: '/games/Fallout 3',
   })
+})
+
+it('a copy of Fallout 3 is played with its own engine, and nothing is asked of Tale of Two Wastelands', () => {
+  const chosen: Draft = {
+    ...DRAFT,
+    game: '/games/Fallout 3',
+    plays: 'fallout3',
+    pack: '/downloads/ttw.mpi',
+  }
+  assert.deepEqual(requestOf(chosen, 'default'), { game: '/games/Fallout 3', engine: 'original', instance: 'default' })
+  const left = stepsOf(DRAFT).filter((one) => !stepsOf(chosen).includes(one))
+  assert.deepEqual(left.map(([id]) => id), ['ttw'])
 })
 
 it('the window opens with the setup only when there is no instance, or one that was never made', () => {

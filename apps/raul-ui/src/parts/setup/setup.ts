@@ -2,6 +2,7 @@
 /* The setup of an Instance: what the player has chosen so far, whether the window opens with it, and whether one stopped halfway. It is
    one job at the end; the steps before it only collect what that job is asked. */
 import type { RequestOf } from '../../service'
+import type { Game } from '../games'
 import type { Opened } from '../opened'
 import { ref, shallowRef, watch } from 'vue'
 import { isBusy, newRun, plainText, useRun } from '../../service'
@@ -19,8 +20,9 @@ export type Step = 'welcome' | (typeof STEPS)[number][0]
 
 /** What the player has chosen. An empty text is nothing. */
 export interface Draft {
-  /** The folder of the copy of the game. */
+  /** The folder of the copy of the game, and which game it is. */
   game: string
+  plays: Game
   /** listed: the Instance that the settings name and that is not made yet; new: one with a name and a folder of its own. */
   place: 'listed' | 'new'
   name: string
@@ -39,6 +41,7 @@ export interface Draft {
 function blank(): Draft {
   return {
     game: '',
+    plays: 'new-vegas',
     place: 'listed',
     name: '',
     folder: '',
@@ -66,11 +69,21 @@ export function openSetup(): void {
 export function leaveSetup(): void {
   step.value = null
 }
+/* The steps for the copy that was chosen. Tale of Two Wastelands is played in New Vegas, so for Fallout 3 there is nothing to ask. */
+export function stepsOf({ plays }: Pick<Draft, 'plays'>): (typeof STEPS)[number][] {
+  return STEPS.filter(([id]) => id !== 'ttw' || plays === 'new-vegas')
+}
+/* nv-rs plays New Vegas only */
+export function engineOf({ plays, engine }: Pick<Draft, 'plays' | 'engine'>): Draft['engine'] {
+  return plays === 'new-vegas'
+    ? engine
+    : 'original'
+}
 /* the step before (-1) or after (1) this one */
 export function move(by: -1 | 1): void {
   const order: Step[] = [
     'welcome',
-    ...STEPS.map(([id]) => id),
+    ...stepsOf(draft.value).map(([id]) => id),
   ]
   step.value = order[order.indexOf(step.value ?? 'welcome') + by] ?? null
 }
@@ -87,7 +100,7 @@ export function requestOf(from: Draft, listed: string | null): RequestOf<'setup'
   ].map((text) => text.trim())
   return {
     game: from.game,
-    engine: from.engine,
+    engine: engineOf(from),
     ...(from.place === 'listed' && listed !== null
       ? { instance: listed }
       : {
@@ -96,7 +109,7 @@ export function requestOf(from: Draft, listed: string | null): RequestOf<'setup'
         }),
     ...(from.from === 'mo2' && mo2 && { mo2 }),
     ...(profile && { profile }),
-    ...(pack && {
+    ...(pack && from.plays === 'new-vegas' && {
       package: pack,
       ...(fallout3 && { fallout3 }),
     }),
