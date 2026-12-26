@@ -7,7 +7,7 @@ Role: `domain`. No file, no clock of the machine, no process. The plan is in [co
 | File or folder | Holds |
 | --- | --- |
 | `src/character.rs` | `Character`: whose body it is, who plays it now, and where it left |
-| `src/stores/players.rs` | The characters of all players, with `join` and `leave` |
+| `src/stores/players.rs` | The characters of all players, with `join`, `leave` and `renumber` |
 | `src/wish.rs` | `Wish`: where a person wants to walk, how fast, where they look, and whether they jump |
 | `src/stores/wishes.rs` | The last wish of everybody in the world, with `ask`, `steer` and `halt`, and `bodies` for the mover |
 | `src/commands/`, `src/events/` | One file for each command and event |
@@ -34,6 +34,7 @@ A **player** is a number that says who plays now: the one that the host has give
 
 - **`Join`** lets a player play a character. One that this game does not know gets a new body at the place that the command names. Any other comes back where it left, with the body that it had, so everything that other domains keep about that body is there again.
 - **`Leave`** takes the body out of the world. The reference and the character stay in the save.
+- **`Renumber`** gives a character another number and changes nothing else. A save from before every character had a number of its own needs it once.
 - **Only the host may do that.** Both commands need the permission `actors.run`. In a session the players do not get it, and the host does: `Grants` can name `PeerId(0)` alone. Whoever has `world.write` can move every reference, so also every body. A player does not get that either.
 - **Two players on one machine** are two machines in a session, each with a number. One player plays one character at a time.
 - **A player who joins twice** is in the world once. With the same character nothing happens and nothing is said. With another one, the first leaves.
@@ -136,7 +137,7 @@ A template that is a list of people is not followed, because nobody draws from i
 
 | Store | Holds | Written by | Saved | Shared in a session |
 | --- | --- | --- | --- | --- |
-| `actors.players` | Every character of a player, by its body | `join` and `leave` | Yes | One shard for each player who is there, and one for all characters that nobody plays |
+| `actors.players` | Every character of a player, by its body | `join`, `leave` and `renumber` | Yes | One shard for each player who is there, and one for all characters that nobody plays |
 | `actors.wishes` | The last wish of everybody in the world, by the body. For now these are the players | `ask`, `steer` and `halt` | Yes | One shard |
 | `actors.values` | What play changed in the values of people, by the person | `change_value`, and `join` and `leave` for who plays them | Yes | One shard for each player who is there, and one for everybody else |
 | `actors.rules` | What the values are called in the game that is played and which it has, and the numbers of the settings that a formula uses | Nobody in play. Whoever starts or loads a game hands them in | No, they follow from the plugins | No |

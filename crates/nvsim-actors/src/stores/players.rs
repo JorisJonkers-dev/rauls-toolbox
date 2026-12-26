@@ -138,6 +138,33 @@ pub fn leave<E: From<ActorEvent>>(
     Ok(())
 }
 
+/// Gives a character another number. Its body, its place and who plays it stay as they are.
+///
+/// # Errors
+///
+/// Returns [`Refusal::Impossible`] when no character has the first number, or another one has the second. Nothing is changed then.
+pub fn renumber<E>(
+    change: &mut Change<'_, E>,
+    from: CharacterId,
+    to: CharacterId,
+) -> Result<(), Refusal> {
+    let players = change.read(PLAYERS);
+    let impossible = |reason: &str| Refusal::Impossible {
+        reason: reason.to_owned(),
+    };
+    let body = known(players, from).map(|(body, _)| body);
+    let body = body.ok_or_else(|| impossible("nobody is this character"))?;
+    if from != to && known(players, to).is_some() {
+        return Err(impossible("another character has this number"));
+    }
+    let character = players.get(body).copied();
+    if let Some(character) = character.filter(|_| from != to) {
+        let named = Character { id: to, ..character };
+        change.write(PLAYERS).insert(body, named);
+    }
+    Ok(())
+}
+
 /// Why a player who has no body is refused.
 pub(crate) fn no_body() -> Refusal {
     Refusal::Impossible {
@@ -344,5 +371,33 @@ mod tests {
             );
         }
         assert_eq!(game.body(BOB), Some(made(0)));
+    }
+
+    #[test]
+    fn a_character_gets_a_number_that_nobody_has_and_stays_who_it_is() {
+        let mut game = Game::new();
+        game.host(joins(ANN, 1, [1.0, 0.0, 0.0])).unwrap();
+        game.host(joins(BOB, 71, [2.0, 0.0, 0.0])).unwrap();
+        let named = |from, to| {
+            let [from, to] = [from, to].map(CharacterId);
+            ActorCommand::from(crate::commands::renumber::Command { from, to })
+        };
+        for (from, to) in [(1, 71), (5, 6)] {
+            let refused = game.host(named(from, to));
+            assert!(refused.is_err(), "{refused:?}");
+        }
+        game.host(named(71, 71)).unwrap();
+        game.host(named(1, 0x9d2c_5680_1f3a_7be4)).unwrap();
+        let players = game.stores().get(PLAYERS);
+        let ann = players.get(made(0)).unwrap();
+        assert_eq!(ann.id, CharacterId(0x9d2c_5680_1f3a_7be4));
+        assert_eq!(ann.player(), Some(ANN));
+        assert_eq!(game.at(made(0)), Some([1.0, 0.0, 0.0]));
+        assert_eq!(game.body(BOB), Some(made(1)));
+        // Nothing happened in the world, so nobody hears of anything but that the two came.
+        assert!(names(&game).iter().all(|said| said.contains(" in ")));
+        // From now on it is known by that number and by no other.
+        game.host(joins(ANN, 1, [9.0, 0.0, 0.0])).unwrap();
+        assert_eq!(game.body(ANN), Some(made(2)));
     }
 }
