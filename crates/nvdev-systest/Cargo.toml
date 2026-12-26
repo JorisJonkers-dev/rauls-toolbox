@@ -33,6 +33,7 @@ nvdata-dds = { path = "../nvdata-dds" }
 nvdata-esm = { path = "../nvdata-esm" }
 nvdata-face = { path = "../nvdata-face" }
 nvdata-inflate = { path = "../nvdata-inflate" }
+nvdata-menu = { path = "../nvdata-menu" }
 nvdata-nif = { path = "../nvdata-nif" }
 nvdata-records = { path = "../nvdata-records" }
 nvdata-resolve = { path = "../nvdata-resolve" }

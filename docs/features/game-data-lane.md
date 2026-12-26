@@ -3,7 +3,7 @@
 Summary: see how far the engine gets with every file of your own games, and run every reader on them; you get counts and no content.
 
 `cargo xtask game-data` is test level T3. It runs the readers of this repository (archives, plugins, programs, file
-precedence, records, script bytecode, meshes, textures, faces and trees) over the game files you own, on your machine.
+precedence, records, script bytecode, meshes, textures, menus, faces and trees) over the game files you own, on your machine.
 It tells you counts and kinds of failure. It never prints or keeps a byte of a game file. A change that ports, merges or
 alters a reader of game files lands only after this lane passed on a machine that has the game
 ([ADR 0026](../adr/0026-test-homes-and-cheap-gates.md)).
@@ -32,8 +32,11 @@ its folder. The same text is in the window.
 `report.md` has one part for each game and one for the mods, with these tables:
 
 - **Every kind of file**, loose or in an archive: how many, how large, who reads it, and how many are read whole, in part
-  or not at all. A kind that nobody reads yet is in it with its number and size.
-- **What is left out** of the files that are read in part, by the type of the block and the reason.
+  or not at all. A kind that nobody reads yet is in it with its number and size. Models, animations, textures, plugins,
+  menus, the four kinds of files of a face and trees are read. A file with the extension `xml` is a menu only in the folder
+  `menus`; elsewhere it is something else, such as the settings of a mod, and is only counted.
+- **What is left out** of the files that are read in part, by the type of the block and the reason. So far every tree is read
+  in part, because each has sections that no public page explains.
 - **Why files are refused.**
 - **How the parts of the models look**: how many parts have each property, each flag of a shader and a texture in each
   place, how many turn with the camera, and of how many a picture of the engine shows all that the file says. A part is one

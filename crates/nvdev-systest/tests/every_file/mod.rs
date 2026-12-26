@@ -8,10 +8,12 @@
 
 mod blocks;
 mod kinds;
+mod menus_faces_trees;
 mod readers;
 
 use std::fs::File;
 use std::io::Read as _;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use nvdata_bsa::lod_error::Error as ArchiveError;
@@ -42,7 +44,7 @@ const BATCH_PIECES: usize = 64;
 
 /// The files of the roots, with the index of every archive.
 pub struct Files {
-    parts: Vec<(RootKind, Found)>,
+    parts: Vec<(RootKind, PathBuf, Found)>,
     /// The archives of every part, by the place of the part.
     archives: Vec<(usize, Source, Archive)>,
     /// The archives whose index does not read.
@@ -53,7 +55,8 @@ pub struct Files {
 
 /// Files that are read one after the other.
 enum Piece<'a> {
-    Loose(&'a [Source]),
+    /// The folder that they were found in, and the files.
+    Loose(&'a Path, &'a [Source]),
     Packed(&'a Source, &'a Archive, &'a [Entry]),
 }
 
@@ -63,15 +66,11 @@ type Seen = (Findings, Table);
 impl Files {
     /// Walks the roots and reads the index of every archive.
     pub fn find(roots: &Roots) -> Self {
-        let parts: Vec<_> = roots
-            .parts()
-            .into_iter()
-            .map(|(root, _, found)| (root, found))
-            .collect();
+        let parts = roots.parts();
         let sources: Vec<(usize, Source)> = parts
             .iter()
             .enumerate()
-            .flat_map(|(at, (_, found))| {
+            .flat_map(|(at, (_, _, found))| {
                 found
                     .with_extension("bsa")
                     .map(move |one| (at, one.clone()))
@@ -109,7 +108,7 @@ impl Files {
 
     /// How many bytes [`Files::read`] goes through.
     pub fn bytes(&self) -> u64 {
-        let loose = self.parts.iter().flat_map(|(_, found)| &found.files);
+        let loose = self.parts.iter().flat_map(|(_, _, found)| &found.files);
         let loose = loose.filter(|file| file.extension() != "bsa");
         let packed = self.archives.iter().flat_map(|(_, _, one)| one.entries());
         loose.map(Source::len).sum::<u64>()
@@ -122,8 +121,9 @@ impl Files {
     /// batch, so that they are not lost when a file ends the program.
     pub fn read(&self, done: impl Fn(u64) + Sync, sofar: impl Fn(&Table)) -> Seen {
         let mut pieces = Vec::new();
-        for (_, found) in &self.parts {
-            pieces.extend(cut(&found.files, Source::len).map(Piece::Loose));
+        for (_, folder, found) in &self.parts {
+            let files = cut(&found.files, Source::len);
+            pieces.extend(files.map(|some| Piece::Loose(folder, some)));
         }
         for (_, source, archive) in &self.archives {
             let size = |entry: &Entry| u64::from(entry.stored_size());
@@ -145,7 +145,7 @@ impl Files {
 
     /// What the walk left out, and the archives.
     fn about_the_walk(&self, (findings, table): &mut Seen) {
-        for (root, found) in &self.parts {
+        for (root, _, found) in &self.parts {
             for (what, count) in [
                 ("a link to a file or a folder", found.links),
                 ("a folder that lies too deep", found.too_deep),
@@ -162,7 +162,7 @@ impl Files {
                 );
             }
         }
-        let bsa = kinds::of("bsa");
+        let bsa = kinds::of("bsa", None);
         for (_, source, _) in &self.archives {
             table.add(source.root, row(bsa), "whole", 1);
             table.add(source.root, row(bsa), "refused", 0);
@@ -197,10 +197,10 @@ fn cut<T>(mut list: &[T], size: impl Fn(&T) -> u64) -> impl Iterator<Item = &[T]
 fn read_piece(piece: &Piece<'_>, done: impl Fn(u64)) -> Seen {
     let mut seen = Seen::default();
     match piece {
-        Piece::Loose(files) => {
+        Piece::Loose(folder, files) => {
             for source in *files {
                 let bytes = source.len();
-                let kind = kinds::of(&source.extension());
+                let kind = kinds::of(&source.extension(), outermost(folder, source));
                 seen.1.add(source.root, row(kind), "loose", 1);
                 seen.1.add(source.root, row(kind), "bytes", bytes);
                 look(&mut seen, source, kind, || read_loose(source, kind));
@@ -213,7 +213,11 @@ fn read_piece(piece: &Piece<'_>, done: impl Fn(u64)) -> Seen {
             let mut file = File::open(&source.path);
             for entry in *entries {
                 let bytes = u64::from(entry.stored_size());
-                let kind = kinds::of(extension(entry.path()));
+                let folder = entry
+                    .path()
+                    .split_once(['\\', '/'])
+                    .map(|(folder, _)| folder);
+                let kind = kinds::of(extension(entry.path()), folder);
                 seen.1.add(source.root, row(kind), "packed", 1);
                 seen.1.add(source.root, row(kind), "bytes", bytes);
                 look(&mut seen, source, kind, || {
@@ -226,6 +230,12 @@ fn read_piece(piece: &Piece<'_>, done: impl Fn(u64)) -> Seen {
         }
     }
     seen
+}
+
+/// The outermost folder below `folder` that a file lies in, when it does not lie right in it.
+fn outermost<'a>(folder: &Path, source: &'a Source) -> Option<&'a str> {
+    let below = source.path.strip_prefix(folder).ok()?.parent()?;
+    below.components().next()?.as_os_str().to_str()
 }
 
 /// The extension of a path in an archive: what is behind the last dot of its file name.
@@ -257,7 +267,7 @@ fn look(
     bytes: impl FnOnce() -> Result<Vec<u8>, &'static str>,
 ) {
     findings.checked(source.root);
-    let Some(reader) = readers::of(kind.extension) else {
+    let Some(reader) = readers::of(kind) else {
         return;
     };
     // A reader that panics leaves this behind.
