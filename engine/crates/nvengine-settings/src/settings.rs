@@ -17,6 +17,9 @@ use crate::{NotDeclared, Owner, SettingDef, SettingDefs, SettingKey, SettingType
 /// as a new value does not count yet ([`TakesEffect`]). Whoever uses a setting reads the one in
 /// force with [`Settings::get`], at the moment it needs it.
 ///
+/// Where nobody chose anything, a setting has its default, or the value that a preset gave it
+/// ([`Settings::give`]).
+///
 /// What a file has and what cannot count now is kept as it is ([`Settings::left_aside`]), so the
 /// file loses nothing that the player did not change.
 #[derive(Resource, Debug, Clone, Default)]
@@ -25,6 +28,8 @@ pub struct Settings {
     defs: SettingDefs,
     /// What somebody chose, by the name of the setting. Every value fits.
     chosen: BTreeMap<String, SettingValue>,
+    /// What a preset gives in the place of a default. Every value fits, and none is in the file.
+    given: BTreeMap<String, SettingValue>,
     /// The value of every setting.
     in_force: BTreeMap<String, SettingValue>,
     /// What the file of the player has and what does not count.
@@ -127,7 +132,7 @@ impl Settings {
         typed(self.value(key.name()), key)
     }
 
-    /// The value that somebody chose, or the default. It is in force already or counts later.
+    /// The value that somebody chose, or else the given one or the default. It is in force already or counts later.
     ///
     /// # Panics
     ///
@@ -143,14 +148,15 @@ impl Settings {
         self.in_force.get(name)
     }
 
-    /// The value that somebody chose, or the default.
+    /// The value that somebody chose, or else the given one or the default.
     #[must_use]
     pub fn chosen(&self, name: &str) -> Option<&SettingValue> {
+        let given = || self.given.get(name);
         let default = || self.defs.get(name).map(|def| &def.setting.default);
-        self.chosen.get(name).or_else(default)
+        self.chosen.get(name).or_else(given).or_else(default)
     }
 
-    /// Whether somebody chose a value, also when it is that of the default.
+    /// Whether somebody chose a value, also when it is that of the default. A given one is not chosen.
     #[must_use]
     pub fn is_chosen(&self, name: &str) -> bool {
         self.chosen.contains_key(name)
@@ -186,7 +192,43 @@ impl Settings {
         Ok(self.changed(name, value, takes_effect))
     }
 
-    /// Goes back to the default, and says when it counts.
+    /// Gives a setting another value than its default, or takes that back with nothing. It is for presets, which set many
+    /// settings at once.
+    ///
+    /// What somebody chose stays in force before and after. A given value is in no file, and it is not a choice, so
+    /// the next start of the engine does not know it.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`NotSet`] when there is no such setting, when it does not take this value, and when it is not one of the
+    /// player that counts at once: nothing given may wait, or change a game.
+    pub fn give(&mut self, name: &str, value: Option<SettingValue>) -> Result<(), NotSet> {
+        let def = self.defs.get(name);
+        let def = def.ok_or_else(|| NotSet::Unknown(name.to_owned()))?;
+        let fits = if def.owner == Owner::Game || def.takes_effect != TakesEffect::AtOnce {
+            let reason = "it is given only to a setting of the player that counts at once";
+            Err(reason.to_owned())
+        } else {
+            value.as_ref().map_or(Ok(()), |value| def.accepts(value))
+        };
+        fits.map_err(|reason| NotSet::DoesNotFit {
+            name: name.to_owned(),
+            reason,
+        })?;
+        let default = def.setting.default.clone();
+        match value {
+            Some(value) => self.given.insert(name.to_owned(), value),
+            None => self.given.remove(name),
+        };
+        if !self.is_chosen(name) {
+            let given = self.given.get(name);
+            let now = given.unwrap_or(&default).clone();
+            self.put_in_force(name, now);
+        }
+        Ok(())
+    }
+
+    /// Goes back to the given value or the default, and says when it counts.
     ///
     /// # Errors
     ///
@@ -194,10 +236,12 @@ impl Settings {
     pub fn reset(&mut self, name: &str) -> Result<TakesEffect, NotSet> {
         let def = self.defs.get(name);
         let def = def.ok_or_else(|| NotSet::Unknown(name.to_owned()))?;
-        let (default, takes_effect) = (def.setting.default.clone(), def.takes_effect);
+        let takes_effect = def.takes_effect;
+        let value = self.given.get(name).unwrap_or(&def.setting.default);
+        let value = value.clone();
         self.aside.remove(name);
         self.chosen.remove(name);
-        Ok(self.changed(name, default, takes_effect))
+        Ok(self.changed(name, value, takes_effect))
     }
 
     /// Says when a new value counts, and puts it into force when that is now.
@@ -278,8 +322,9 @@ impl Settings {
     pub(crate) fn take_in(&mut self, file: Table) {
         for def in self.defs.iter().filter(|def| def.owner == Owner::Player) {
             self.chosen.remove(def.name());
-            let default = def.setting.default.clone();
-            self.in_force.insert(def.name().to_owned(), default);
+            let given = self.given.get(def.name());
+            let value = given.unwrap_or(&def.setting.default).clone();
+            self.in_force.insert(def.name().to_owned(), value);
         }
         self.aside = file.into_iter().collect();
         let names: Vec<_> = self.defs.iter().map(|def| def.name().to_owned()).collect();
@@ -415,6 +460,53 @@ mod tests {
         settings.set("test.lamps", on).unwrap();
         assert_eq!(settings.reset("test.lamps"), Ok(TakesEffect::AtOnce));
         assert!(!settings.get(LAMPS));
+    }
+
+    #[test]
+    fn a_given_value_counts_where_nobody_chose_one_and_is_in_no_file() {
+        let (on, off) = (SettingValue::Bool(true), SettingValue::Bool(false));
+        let mut settings = settings();
+        let (seen, choices) = (settings.revision(), settings.choices());
+        settings.give("test.lamps", Some(on.clone())).unwrap();
+        assert!(settings.get(LAMPS) && settings.get_chosen(LAMPS));
+        assert_eq!(settings.revision(), seen + 1);
+        // The same once more brings nothing new, and none of it is a choice.
+        settings.give("test.lamps", Some(on.clone())).unwrap();
+        assert_eq!(
+            (settings.revision(), settings.choices()),
+            (seen + 1, choices)
+        );
+        assert!(!settings.is_chosen("test.lamps"));
+        assert!(settings.for_the_file().is_empty());
+
+        // The choice of the player counts before it, and stays when it is taken back or another one is given.
+        settings.set("test.lamps", off).unwrap();
+        settings.give("test.lamps", None).unwrap();
+        settings.give("test.lamps", Some(on)).unwrap();
+        assert!(!settings.get(LAMPS));
+        // Without the choice the given one counts again, and without that one the default.
+        settings.reset("test.lamps").unwrap();
+        assert!(settings.get(LAMPS));
+        settings.take_in(Table::new());
+        assert!(settings.get(LAMPS));
+        settings.give("test.lamps", None).unwrap();
+        assert!(!settings.get(LAMPS));
+    }
+
+    #[test]
+    fn nothing_is_given_that_waits_or_changes_a_game_or_does_not_fit() {
+        let mut settings = settings();
+        for (name, value) in [("test.pace", 7), ("test.rate", 30), ("test.lamps", 1)] {
+            let refused = settings.give(name, Some(number(value)));
+            assert!(
+                matches!(refused, Err(NotSet::DoesNotFit { .. })),
+                "{name}: {refused:?}"
+            );
+        }
+        let unknown = NotSet::Unknown("test.paces".to_owned());
+        assert_eq!(settings.give("test.paces", None), Err(unknown));
+        assert_eq!((settings.get(PACE), settings.get_chosen(PACE)), (4, 4));
+        assert_eq!(settings.get_chosen(RATE), 60);
     }
 
     #[test]

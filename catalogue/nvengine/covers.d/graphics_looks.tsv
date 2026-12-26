@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The features of the two looks, the steps of quality and the cost of effects that a test shows (docs/testing.md).
+test	covers
+engine/crates/nvengine-looks/src/costs.rs::a_part_costs_what_its_effects_cost_together_and_goes_with_the_last_one	rendering.settings.effect_cost
+engine/crates/nvengine-looks/src/costs.rs::a_setting_that_switches_several_effects_has_the_cost_of_all	rendering.settings.effect_cost
+engine/crates/nvengine-looks/src/costs.rs::a_time_is_never_nothing_and_what_was_not_measured_is_no_time	rendering.settings.effect_cost
+engine/crates/nvengine-looks/tests/looks.rs::an_addition_starts_off_and_a_look_puts_it_on_and_off_again	rendering.settings.additions_off rendering.settings.presets rendering.settings.two_looks
+engine/crates/nvengine-looks/tests/looks.rs::a_single_change_stays_with_every_look_and_step_and_is_all_that_is_kept	rendering.settings.presets rendering.settings.two_looks
+engine/crates/nvengine-looks/tests/looks.rs::the_key_shows_the_other_look_and_changes_no_setting	rendering.settings.look_key
+engine/crates/nvengine-looks/tests/looks.rs::the_original_look_gives_a_backend_the_same_scene_as_no_look	rendering.settings.two_looks
+engine/crates/nvengine-wgpu-screen/src/measure.rs::a_time_is_that_of_the_passes_that_are_drawn_now	rendering.settings.effect_cost

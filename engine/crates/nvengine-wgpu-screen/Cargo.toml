@@ -1,0 +1,53 @@
+[package]
+name = "nvengine-wgpu-screen"
+description = "What is added to the picture through the camera: one folder for each package of effects, found by the build and timed by its name"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+build = "build.rs"
+
+[package.metadata.raul]
+role = "adapter"
+
+[dependencies]
+# What the packages of docs/design/graphics.md take from Bevy, so that none of them changes the lock file:
+# - bevy_anti_alias: smooth edges by a filter, and sharpening (G2); smooth edges over time (G8)
+# - smaa_luts: the two small tables of the finer filter (G2)
+# - bevy_post_process: bloom and the eye that adapts (G3); the lens (G9)
+# - tonemapping_luts: the table of the soft tones that keep colour (G3)
+# - bevy_pbr: light that is seen in fog (G4)
+# - zstd_rust: unpacks these tables, without a library in C
+bevy = { workspace = true, features = ["bevy_anti_alias", "bevy_pbr", "bevy_post_process", "smaa_luts", "tonemapping_luts", "zstd_rust"] }
+nvengine-looks = { path = "../nvengine-looks" }
+nvengine-loop = { path = "../nvengine-loop" }
+nvengine-render = { path = "../nvengine-render" }
+nvengine-settings = { path = "../nvengine-settings" }
+nvengine-wgpu-seam = { path = "../nvengine-wgpu-seam" }
+
+[dev-dependencies]
+nvdata-testkit = { path = "../../../crates/nvdata-testkit" }
+nvengine-actors = { path = "../nvengine-actors" }
+nvengine-app = { path = "../nvengine-app" }
+nvengine-assets = { path = "../nvengine-assets" }
+nvengine-render-wgpu = { path = "../nvengine-render-wgpu" }
+nvengine-sky = { path = "../nvengine-sky" }
+nvengine-testkit = { path = "../nvengine-testkit" }
+nvengine-world = { path = "../nvengine-world" }
+nvsim-core = { path = "../../../crates/nvsim-core" }
+
+[build-dependencies]
+nvbase-discover = { path = "../../../crates/nvbase-discover" }
+
+# Whether there is a graphics driver is known when it runs, and then it says which tests it has.
+[[test]]
+name = "drawn"
+harness = false
+
+# The scene, which a folder may read. The first one to use it is a package.
+[package.metadata.cargo-machete]
+ignored = ["nvengine-render"]
+
+[lints]
+workspace = true

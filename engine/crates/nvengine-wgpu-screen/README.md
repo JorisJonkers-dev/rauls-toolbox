@@ -1,0 +1,83 @@
+# nvengine-wgpu-screen
+
+What is added to the picture through the camera: smoother edges, a glow, an eye that adapts, rays of light. Each package of effects is a folder of its own, and this crate finds it, switches it with the looks and measures what it costs.
+
+Role: `adapter`. The design is in [graphics.md](../../../docs/design/graphics.md), which says which package builds which effects.
+
+**It is empty.** The crate is there so that several packages can be built side by side without a file that two of them change.
+
+| Item | Is |
+| --- | --- |
+| `ScreenPlugins` | The one plugin group of this crate. It comes after the plugins that draw and after `SeamPlugins`. |
+| `Effect` | Something that a folder adds and that the player can switch: the name of its setting, the passes that it draws, and what it needs of the camera |
+| `add_folder` | Adds a folder by hand, for a test with one that it made up |
+
+## What a folder brings
+
+A package is a folder below `src/`, such as `src/eye/`. The build finds it, so it changes no file outside of it.
+
+1. **`mod.rs` with the function `register`:**
+
+   ```rust
+   pub fn register(app: &mut App) -> Vec<Effect> {
+       app.add_plugins(BloomPlugin);
+       declare(app, [SettingDef::number(GLOW, "Glow", "How strong bright things glow.", 0..=100, 0).graphics_addition()]);
+       add_line(app, Line::of(GLOW).beautiful([30, 40, 50, 50]));
+       app.add_systems(Update, glow.in_set(PartSystems));
+       vec![Effect {
+           switch: GLOW.name(),
+           passes: |settings| (settings.get(GLOW) > 0).then_some(&["bloom"]),
+           needs: CameraNeeds { brighter_than_white: true, ..CameraNeeds::default() },
+       }]
+   }
+   ```
+
+   - **The settings.** An addition is a `graphics_addition()`, so it starts off: `false`, `off` or 0.
+   - **Its line for the looks**, for low, medium, high and very high, right after the declaration ([nvengine-looks](../nvengine-looks)). A strength that the player set by hand counts before it. The original look has no line for an addition.
+   - **Its systems**, in `PartSystems`. They read the setting with `Settings::get` and put a component of Bevy on the entity with `SceneCamera`, or take it off. When the effect is off nothing of it may be left on the camera.
+   - **Its effects**, one for each switch. `passes` has the names under which the passes are timed: `fxaa`, `smaa`, `contrast_adaptive_sharpening`, `bloom` and `auto_exposure` are Bevy's. A pass of your own gets a name with `time_span` of `RenderContext::diagnostic_recorder`, once in a frame. No other effect uses that name, because a time is known by the name alone. Nothing means that the effect is off, and an empty list that it has no pass of its own. `needs` is what the camera must have while it is on, such as depths or colours brighter than white.
+2. **`drawn.rs` with the function `drawn`**, when it needs a test that draws. It has the name `drawn::<folder>` and runs as a program of its own. `crate::made_up::MadeUp` is the whole engine with a made-up place, `looks` adds this crate, and `alone` of [nvengine-wgpu-seam](../nvengine-wgpu-seam) is a small app without the backend. Tests without a picture stand in the folder as everywhere.
+3. **Its features** in a file of its own in `catalogue/nvengine/covers.d/`.
+
+What is shared stays out of it:
+
+- **Add single plugins of Bevy, and not `AntiAliasPlugin` or `PostProcessPlugin`.** Those bring all of them, and Bevy stops when one is added twice. When two folders need the same one, both ask `App::is_plugin_added` first.
+- **No line of a manifest.** The parts of Bevy for G2 to G4 are in [Cargo.toml](Cargo.toml), each with what it is for.
+- **`Hdr` and `DepthPrepass` are lent.** This crate gives them to the camera while an effect needs them and takes them back with the last one. So no folder removes one, and none sets the resource `CameraNeeds`, which holds for good. Bevy adds some by itself, such as `Hdr` with `Bloom`, so an effect that uses one has to name it in `needs`.
+- **Every other component of the camera has one owner:** `Msaa` and the size of the inner picture `sharp`, `Tonemapping`, `DebandDither`, `ColorGrading` and the exposure `eye`.
+- **The original look is the picture without this crate to the last bit**, also after the beautiful one: with the step `high`, and as long as the player switched no effect on by hand. `tests/drawn.rs` looks at that with every folder.
+- `cargo fmt` does not find these folders, because only made code names them: `rustfmt --edition 2024 <file>` does it. `embedded_asset!` finds a shader beside `mod.rs`.
+
+## What an effect costs
+
+The graphics card writes down the time at the beginning and at the end of a pass, and Bevy hands it over some frames later. This crate takes the average of the last 120 times for each pass that is drawn now, and `Costs` of [nvengine-looks](../nvengine-looks) has it by the folder and by the setting. The page of settings can show it with `Costs::beside`. After a change, such as another step of quality, the average has the new value after 120 frames at the latest.
+
+| Shown | Means |
+| --- | --- |
+| `0.42 ms` | So long, measured by the card. Every pass of the effect was measured. |
+| `less than 0.01 ms` | Measured, and shorter than that |
+| `not measured` | The driver gives no times, the effect has no pass of its own, the first number is not in yet, or no new one came for 120 frames, because nothing draws the pass now, such as rays of the sun at night |
+| nothing | The effect is off |
+
+A time that was not measured is never shown as a zero, and the time of the processor is not taken in its place. Drivers for Vulkan and DirectX 12 give times. With Metal there are none.
+
+## Tests
+
+`tests/drawn.rs` draws the made-up street of [nvengine-testkit](../nvengine-testkit) with the whole engine and the backend. With the original look the picture is the same to the last bit with and without this crate, by day and with a low sun, before and after the beautiful look. A made-up folder is timed under its name while it is on. Each test is a run of its own, and `drawn.rs` of a folder adds one.
+
+A test takes `Street` and not `Village`. In the village the wall of a house meets the ground in one row of pixels where both are equally far away, and there a driver without a graphics card draws now one and now the other, also without this crate.
+
+Where there is no graphics driver, the program has another test in its place: `all_left_out_because_there_is_no_graphics_driver`.
+
+## See it
+
+```sh
+cd engine
+mise exec -- cargo run -p nvengine-wgpu-screen --example two_looks -- <folder>
+```
+
+It writes the village in both looks as `original.png` and `beautiful.png`, and says what each folder costs. `at=17:30`, `side=250` and `up=5` choose the time and where the camera looks, and `eye.glow=80` or any other setting has the value that follows.
+
+## Open
+
+- **The backend does not mark its camera with `SceneCamera` and does not add `SeamPlugins`.** So a program that wants this crate does both, as `examples/two_looks/made_up.rs` does it, until the backend is linked to the seam.

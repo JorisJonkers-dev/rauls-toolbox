@@ -53,6 +53,9 @@ impl<T> fmt::Debug for SettingKey<T> {
 pub trait SettingType: Sized {
     /// The value as this type, when it is one.
     fn of(value: &SettingValue) -> Option<Self>;
+
+    /// This as the value of a setting.
+    fn value(self) -> SettingValue;
 }
 
 impl SettingType for bool {
@@ -61,6 +64,10 @@ impl SettingType for bool {
             SettingValue::Bool(on) => Some(*on),
             _ => None,
         }
+    }
+
+    fn value(self) -> SettingValue {
+        SettingValue::Bool(self)
     }
 }
 
@@ -71,6 +78,10 @@ impl SettingType for i64 {
             _ => None,
         }
     }
+
+    fn value(self) -> SettingValue {
+        SettingValue::Integer(self)
+    }
 }
 
 /// A text, or the name of a choice.
@@ -80,6 +91,10 @@ impl SettingType for String {
             SettingValue::Text(text) => Some(text.clone()),
             _ => None,
         }
+    }
+
+    fn value(self) -> SettingValue {
+        SettingValue::Text(self)
     }
 }
 
@@ -223,7 +238,7 @@ impl SettingDef {
         Self { owner, ..self }
     }
 
-    /// The setting, as an addition to the picture. Its default has to be off.
+    /// The setting, as an addition to the picture. Its default has to be off: `false`, `off`, or 0 for a strength.
     #[must_use]
     pub fn graphics_addition(self) -> Self {
         Self {

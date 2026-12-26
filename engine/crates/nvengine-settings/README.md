@@ -31,6 +31,8 @@ A setting belongs to the player and counts at once, unless its declaration says 
 
 `Settings::get` gives the value in force. Read it when you need it and keep no copy; what is expensive to make from settings can be made again when `Settings::revision` is another one. `Settings::set` chooses a new one and answers when it counts.
 
+A preset, such as a look of [nvengine-looks](../nvengine-looks), sets many settings at once with `Settings::give`. A given value takes the place of the default and never that of a choice. It is in no file, because the next start works it out again. It is for settings of the player that count at once.
+
 ## The file of the player
 
 `engine-settings.toml` has what the player chose, and nothing else. A setting that is not in it has its default, also when a later engine has another default.

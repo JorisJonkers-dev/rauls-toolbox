@@ -121,6 +121,7 @@ paths = [
     "engine/crates/nvengine-world/",
     # What a player sees and hears.
     "engine/crates/nvengine-audio/",
+    "engine/crates/nvengine-looks/",
     "engine/crates/nvengine-particles/",
     "engine/crates/nvengine-places/",
     "engine/crates/nvengine-render/",

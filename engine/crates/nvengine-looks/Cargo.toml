@@ -1,0 +1,28 @@
+[package]
+name = "nvengine-looks"
+description = "The two looks of the picture and its four steps of quality, as one table of the settings that they set, and what each effect costs"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[package.metadata.raul]
+role = "adapter"
+
+[dependencies]
+bevy.workspace = true
+nvengine-input = { path = "../nvengine-input" }
+nvengine-loop = { path = "../nvengine-loop" }
+nvengine-settings = { path = "../nvengine-settings" }
+tracing.workspace = true
+
+[dev-dependencies]
+nvdata-testkit = { path = "../../../crates/nvdata-testkit" }
+nvengine-mirror = { path = "../nvengine-mirror" }
+nvengine-render = { path = "../nvengine-render" }
+nvengine-testkit = { path = "../nvengine-testkit" }
+nvengine-world = { path = "../nvengine-world" }
+
+[lints]
+workspace = true

@@ -11,7 +11,7 @@ title = "Starts with every graphics addition switched off"
 aliases = ["rendering.features.graphics_settings"]
 status = "partial"
 origin = "ours"
-notes = "Ours: the original look is the reference that tests compare with [documented] docs/PLAN.md 8.7. Built: a setting that is declared as a graphics addition is refused unless it starts off. Missing: the real sky is not declared as one and starts on, by the owner's choice (ADR 0059)."
+notes = "Ours: the original look is the reference that tests compare with [documented] docs/PLAN.md 8.7. Built: a setting that is declared as a graphics addition is refused unless it starts off, and the original look cannot put it on. Missing: the real sky is not declared as one and starts on, by the owner's choice (ADR 0059)."
 
 [[item]]
 id = "display"
@@ -29,8 +29,8 @@ notes = "Original: a wrong aspect ratio stretches the picture [documented] NVIDI
 [[item]]
 id = "presets"
 title = "Offers presets from low to ultra and keeps single changes"
-status = "missing"
-notes = "Original: [documented] NVIDIA tweak guide, Detail. RTX: five presets, and an automatic choice that never goes above medium [documented] press article, see the note. Needs: rendering.settings.additions_off."
+status = "partial"
+notes = "Original: [documented] NVIDIA tweak guide, Detail. RTX: five presets, and an automatic choice that never goes above medium [documented] press article, see the note. Built: four steps, from low to very high, as one table of settings, and a change by hand stays with every step. Missing: a step changes only how many cells are shown, until the effects bring their lines; no step is chosen by itself. Needs: rendering.settings.additions_off."
 
 [[item]]
 id = "draw_distances"
@@ -54,9 +54,9 @@ notes = "Bevy: DLSS on RTX cards under Windows and Linux [documented] Bevy 0.17 
 [[item]]
 id = "two_looks"
 title = "Switches between the original look and the beautiful one in one step"
-status = "missing"
+status = "partial"
 origin = "ours"
-notes = "Ours: the original look draws what the files say and nothing more. The beautiful one puts a named set of additions on. Each addition still starts off by itself (docs/PLAN.md 8.7), and what compares a picture with the original runs with the original look. Needs: rendering.settings.additions_off."
+notes = "Ours: the original look draws what the files say and nothing more. The beautiful one puts a named set of additions on. Each addition still starts off by itself (docs/PLAN.md 8.7), and what compares a picture with the original runs with the original look. Built: the setting and its table, and the original look with the step high is the same picture to the last bit as without it, as long as no effect is switched on by hand. Missing: the beautiful look has no addition yet. Needs: rendering.settings.additions_off."
 
 [[item]]
 id = "effect_switches"
@@ -76,13 +76,13 @@ notes = "Ours: values of effects as data with a type and a range, which a mod ma
 [[item]]
 id = "look_key"
 title = "Changes between the two looks with one key while playing"
-status = "missing"
+status = "partial"
 origin = "ours"
-notes = "Ours: for a look before and after. It is not saved, so the settings say how the next game starts. The owner's fork has it: docs/research/graphics-of-others-2026-12-26.md. Needs: rendering.settings.two_looks."
+notes = "Ours: for a look before and after. It is not saved, so the settings say how the next game starts. The owner's fork has it: docs/research/graphics-of-others-2026-12-26.md. Built: the key, F8 at first. Missing: a program with which one plays does not have the looks yet. Needs: rendering.settings.two_looks."
 
 [[item]]
 id = "effect_cost"
 title = "Shows what each effect costs in milliseconds"
-status = "missing"
+status = "partial"
 origin = "ours"
-notes = "Ours: every part of the screen is timed by its own name, and the page of settings shows the time beside the switch. The owner's fork has it: docs/research/graphics-of-others-2026-12-26.md. Needs: rendering.settings.effect_switches."
+notes = "Ours: every part of the screen is timed by its own name, and the page of settings shows the time beside the switch. The owner's fork has it: docs/research/graphics-of-others-2026-12-26.md. Built: the times of the graphics card by the name of the part and of the setting, and what is not measured is said to be so. Missing: the page does not show them. Needs: rendering.settings.effect_switches."
