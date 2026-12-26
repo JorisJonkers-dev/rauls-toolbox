@@ -122,7 +122,8 @@ type First<'a> = (
     Option<&'a AmbientLight>,
 );
 
-type IsFirst = (With<SceneCamera>, Without<MirrorCamera>);
+/// Which one it is.
+pub type IsFirst = (With<SceneCamera>, Without<MirrorCamera>);
 
 /// Finds out from where the water is seen in this frame and which one gets the image, and tells the shader.
 pub fn look(
@@ -136,24 +137,16 @@ pub fn look(
     let is_on = Reflections::chosen(&settings) != Reflections::SkyOnly;
     let first = firsts.iter().find(|first| is_on && first.0.is_active);
     let shows = first.and_then(|(camera, at, lens, ..)| {
-        let Projection::Perspective(lens) = lens else {
-            return None;
-        };
-        let size = camera.physical_target_size()?.as_vec2();
-        let up = (lens.fov / 2.0).tan();
-        let eye = Eye {
-            place: at.translation,
-            rotation: at.rotation,
-            half: Vec2::new(up * size.x / size.y, up),
-        };
+        let eye = Eye::of(camera, at, lens)?;
         // From below the surface there is nothing to mirror.
         let above = sheets.iter().filter(|sheet| sheet.height < eye.place.y);
         let shares = above.map(|sheet| (sheet.height, eye.share(sheet.height, sheet.area)));
         let before = mirror.shows.map(|shows| shows.height);
         let height = chosen(before, shares)?;
+        let size = camera.physical_target_size()?.as_vec2();
         let small = (size * SMALLER).ceil().max(Vec2::ONE);
         let from = Eye {
-            half: Vec2::new(up * small.x / small.y, up) * MORE,
+            half: Vec2::new(small.x / small.y, 1.0) * eye.half.y * MORE,
             ..eye.mirrored(height)
         };
         Some((Shows { from, height }, small.as_uvec2()))

@@ -6,6 +6,7 @@
 //! the engine. Each level water is one surface. Its colour goes from shallow to deep by how much water is below, so at the
 //! shore it is clear and has no edge. Waves go over it by the time of the scene, and they mirror the sky and the sun.
 //! The water that takes most of the picture mirrors all that stands there, because the scene is drawn once more for it.
+//! Who is in the water sees its colour and its fog, and the surface from below.
 //!
 //! [`WaterPlugins`] is this crate's one plugin group. It comes after the plugins that draw and after `SeamPlugins`.
 
@@ -15,6 +16,7 @@
     reason = "Bevy hands a system its parameters by value"
 )]
 
+mod below;
 mod eye;
 mod mirror;
 mod noise;
@@ -25,6 +27,7 @@ mod surface;
 mod waves;
 
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, PostUpdate, Update};
+use bevy::asset::embedded_asset;
 use bevy::camera::CameraUpdateSystems;
 use bevy::camera::visibility::VisibilitySystems;
 use bevy::ecs::schedule::IntoScheduleConfigs;
@@ -43,9 +46,11 @@ impl Plugin for WaterPlugin {
         settings::add(app);
         load_shader_library!(app, "sky.wesl");
         load_shader_library!(app, "water.wesl");
-        bevy::asset::embedded_asset!(app, "surface.wesl");
+        embedded_asset!(app, "below.wesl");
+        embedded_asset!(app, "surface.wesl");
         app.world_mut().get_resource_or_init::<CameraNeeds>().depths = true;
         app.add_plugins(MaterialPlugin::<surface::SurfaceMaterial>::default())
+            .add_plugins(MaterialPlugin::<below::BelowMaterial>::default())
             .init_resource::<sky::SkyBuffer>()
             .init_resource::<mirror::Mirror>()
             .init_resource::<surface::Waters>()
@@ -58,6 +63,7 @@ impl Plugin for WaterPlugin {
                         .chain()
                         .before(CameraUpdateSystems)
                         .before(TransformSystems::Propagate),
+                    below::follow.before(VisibilitySystems::VisibilityPropagate),
                     mirror::leave_out.after(VisibilitySystems::CheckVisibility),
                 ),
             );

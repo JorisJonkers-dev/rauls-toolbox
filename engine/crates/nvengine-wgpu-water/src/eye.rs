@@ -2,10 +2,9 @@
 
 //! Where the scene is seen from, and what of a water is seen from there.
 
+use bevy::camera::{Camera, Projection};
 use bevy::math::{Mat3, Mat4, Quat, Rect, Vec2, Vec3, Vec4, Vec4Swizzles};
-
-/// What is closer than this is not seen, in metres.
-const CLOSE: f32 = 0.1;
+use bevy::transform::components::Transform;
 
 /// A camera in the world.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -16,9 +15,26 @@ pub struct Eye {
     pub rotation: Quat,
     /// How far the picture goes to the right and up at a distance of one metre.
     pub half: Vec2,
+    /// What is closer than this is not seen.
+    pub near: f32,
 }
 
 impl Eye {
+    /// That of a camera. Its transform has to be the one in the world, so nothing carries it.
+    pub fn of(camera: &Camera, at: &Transform, lens: &Projection) -> Option<Self> {
+        let Projection::Perspective(lens) = lens else {
+            return None;
+        };
+        let size = camera.physical_target_size()?.as_vec2();
+        let up = (lens.fov / 2.0).tan();
+        Some(Self {
+            place: at.translation,
+            rotation: at.rotation,
+            half: Vec2::new(up * size.x / size.y, up),
+            near: lens.near,
+        })
+    }
+
     /// The eye that sees from below what this one sees in level water of this height.
     ///
     /// It is a real camera and no mirrored one, so whatever draws needs to know nothing of mirrors. That is why its picture is
@@ -36,7 +52,7 @@ impl Eye {
         Self {
             place,
             rotation: Quat::from_mat3(&rotation),
-            half: self.half,
+            ..*self
         }
     }
 
@@ -61,6 +77,23 @@ impl Eye {
         away.extend(-(height - self.place.y).max(1.0e-3))
     }
 
+    /// How high the lowest place is at which the picture begins.
+    pub fn lowest(&self) -> f32 {
+        let corners = [
+            Vec2::ONE,
+            Vec2::NEG_ONE,
+            Vec2::new(1.0, -1.0),
+            Vec2::new(-1.0, 1.0),
+        ];
+        let height =
+            |corner: Vec2| (self.rotation * (corner * self.half).extend(-1.0)).y * self.near;
+        let lowest = corners
+            .map(height)
+            .into_iter()
+            .fold(f32::INFINITY, f32::min);
+        self.place.y + lowest
+    }
+
     /// How much of the picture a level square covers when nothing hides it, from 0 to 1.
     pub fn share(&self, height: f32, area: Rect) -> f32 {
         let picture_from_world = self.picture_from_world();
@@ -82,7 +115,7 @@ impl Eye {
             .iter()
             .enumerate()
             .fold(corners.to_vec(), |form, (number, border)| {
-                cut(&form, *border, if number == 0 { CLOSE } else { 0.0 })
+                cut(&form, *border, if number == 0 { self.near } else { 0.0 })
             });
         let flat: Vec<Vec2> = seen.iter().map(|at| at.xy() / at.w).collect();
         let next = flat.iter().cycle().skip(1);
@@ -146,6 +179,7 @@ mod tests {
             place,
             rotation: Quat::from_rotation_y(around) * Quat::from_rotation_x(-down),
             half: Vec2::new(1.6, 0.9) * 0.4,
+            near: 0.1,
         }
     }
 
@@ -198,6 +232,20 @@ mod tests {
         };
         assert!(distance(Vec3::new(9.0, 1.5, -30.0)).abs() < 1.0e-4);
         assert!((distance(Vec3::new(9.0, 3.5, -30.0)) - 2.0).abs() < 1.0e-4);
+    }
+
+    #[test]
+    fn the_lowest_corner_of_the_picture_is_below_the_eye() {
+        let level = eye(Vec3::Y * 2.0, 0.0, 1.0).lowest();
+        assert!((level - (2.0 - 0.036)).abs() < 1.0e-5, "{level}");
+        let down = eye(Vec3::Y * 2.0, std::f32::consts::FRAC_PI_2, 0.0).lowest();
+        assert!((down - 1.9).abs() < 1.0e-5, "{down}");
+        let rolled = Eye {
+            rotation: Quat::from_rotation_z(std::f32::consts::FRAC_PI_2),
+            ..eye(Vec3::Y * 2.0, 0.0, 0.0)
+        };
+        let rolled = rolled.lowest();
+        assert!((rolled - (2.0 - 0.064)).abs() < 1.0e-5, "{rolled}");
     }
 
     #[test]

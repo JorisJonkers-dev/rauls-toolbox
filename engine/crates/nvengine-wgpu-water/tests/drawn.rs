@@ -8,6 +8,8 @@
 //! A machine without a graphics driver has nothing to draw with. This program then has another test, whose name says that
 //! everything is left out.
 
+#[path = "drawn/below.rs"]
+mod below;
 #[path = "drawn/colours.rs"]
 mod colours;
 #[path = "drawn/lake.rs"]
@@ -52,6 +54,18 @@ const TESTS: &[(&str, fn())] = &[
         mirror::of_people,
     ),
     ("drawn::waves_bend_the_mirror_image", mirror::in_waves),
+    (
+        "drawn::on_the_way_into_the_water_no_frame_is_without_it",
+        below::on_the_way_in,
+    ),
+    (
+        "drawn::water_hides_what_is_far_away_in_it",
+        below::through_the_fog,
+    ),
+    (
+        "drawn::from_in_the_water_one_sees_out_straight_above",
+        below::from_below,
+    ),
 ];
 
 const LEFT_OUT: &str = "all_left_out_because_there_is_no_graphics_driver";

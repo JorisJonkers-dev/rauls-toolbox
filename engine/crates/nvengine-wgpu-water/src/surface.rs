@@ -118,6 +118,8 @@ pub struct Sheet {
     pub height: f32,
     /// From where to where it goes: east and south, as x and z of a place.
     pub area: Rect,
+    /// Which water it is.
+    pub of: WaterId,
 }
 
 /// The water that is drawn.
@@ -152,6 +154,15 @@ impl FromWorld for Waters {
             noise: world.resource_mut::<Assets<Image>>().add(noise::picture()),
             time: Duration::ZERO,
         }
+    }
+}
+
+impl Waters {
+    /// The numbers of the look of a water.
+    pub fn numbers(&self, of: WaterId) -> Option<&Handle<ShaderBuffer>> {
+        let (_, look) = self.drawn.get(&of)?;
+        let kind = self.kinds.iter().find(|kind| kind.look == *look);
+        kind.map(|kind| &kind.numbers)
     }
 }
 
@@ -225,7 +236,11 @@ pub fn lay(
         let size = area.size();
         let (height, area) = (*height, *area);
         let sheet = commands.spawn((
-            Sheet { height, area },
+            Sheet {
+                height,
+                area,
+                of: id,
+            },
             NotMirrored,
             Mesh3d(waters.sheet.clone()),
             MeshMaterial3d(material),

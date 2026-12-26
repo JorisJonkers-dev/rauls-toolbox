@@ -6,7 +6,7 @@ import bevy_pbr::render::{forward_io::VertexOutput, mesh_view_bindings::{lights,
 import bevy_pbr::prepass::utils::prepass_depth;
 import nvengine_wgpu_seam::place::{Pixel, ViewValues, in_place};
 import nvengine_wgpu_water::sky::{Sky, colour_of_sky};
-import nvengine_wgpu_water::water::{DEEPEST, PI, Water, depth_of, hides, light_on_level, ruffle};
+import nvengine_wgpu_water::water::{DEEPEST, PI, Ruffle, Water, around_in_water, depth_of, hides, light_on_level, ruffle};
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var<storage, read> values: ViewValues;
 @group(constants::MATERIAL_BIND_GROUP) @binding(1) var<storage, read> water: Water;
@@ -98,6 +98,20 @@ fn seen_in(place: vec3<f32>, to: vec3<f32>) -> vec3<f32> {
     return mix(sky, things, share);
 }
 
+/// The surface seen from in the water. Straight up one sees through it. Farther to the side than 49 degrees it mirrors all light, and
+/// there it shows the water below it.
+fn from_below(place: vec3<f32>, to_eye: vec3<f32>, surface: Ruffle) -> vec4<f32> {
+    let normal = normalize(vec3(surface.slope.x, -1.0, surface.slope.y));
+    let across = clamp(dot(normal, to_eye), 0.0, 1.0);
+    // How far to the side the light goes in the air, as a square of its sine. Past 1 it does not come out.
+    let aslant = DENSE * DENSE * (1.0 - across * across);
+    let in_air = sqrt(max(1.0 - aslant, 0.0));
+    let share = share_of_mirror(in_air);
+    let mirrored = select(share, 1.0, aslant >= 1.0);
+    let colour = around_in_water(water, reflect(-to_eye, normal), values.around.rgb);
+    return vec4(colour * mirrored, mirrored);
+}
+
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let place = in.world_position.xyz;
@@ -112,6 +126,9 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let colour = mix(water.shallow.rgb, water.deep.rgb, depth_of(water.above, way));
     let lit = from_here(colour * light_on_level(values.around.rgb), place);
 
+    if to_eye.y < 0.0 {
+        return from_below(place, to_eye, ruffle(water, noise, noise_sampler, place.xz, right, down));
+    }
     let surface = ruffle(water, noise, noise_sampler, place.xz, right, down);
     let normal = normalize(vec3(-surface.slope.x, 1.0, -surface.slope.y));
     // From far away one looks at the sides of waves that turn to the eye, and not along the water.

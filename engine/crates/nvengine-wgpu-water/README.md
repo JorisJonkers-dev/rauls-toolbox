@@ -42,6 +42,8 @@ The time for all of it is in the diagnostics of Bevy as `render/water_mirror/ela
 
 **The sun and the moon** glitter on the slopes that turn their light to the eye. The narrower the record has that light, the smoother is the water between the waves.
 
+**In the water** everything lies behind the fog that the record has for somebody who is in it, in the colour of deep water, up to the surface and no farther. It comes as soon as one corner of the picture is in the water, over that part of the picture and no other, so there is no frame without water on the way in. The surface from below lets one see out straight above, 49 degrees to each side, and mirrors the water beside that.
+
 The colours of the record are those of a sheet that gives back light, so water is dark at night: `[hypothesis]`.
 
 ## Tests

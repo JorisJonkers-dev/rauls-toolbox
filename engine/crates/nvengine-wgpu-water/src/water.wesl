@@ -74,6 +74,11 @@ fn light_on_level(around: vec3<f32>) -> vec3<f32> {
     return light * view.exposure;
 }
 
+/// The colour of the water around somebody who is in it, in one direction. It is brighter where the light comes from.
+fn around_in_water(water: Water, to: vec3<f32>, around: vec3<f32>) -> vec3<f32> {
+    return water.deep.rgb * light_on_level(around) * (1.0 + 0.5 * to.y);
+}
+
 /// The surface at a place, east and south. The last two are how far it is to the next pixel, to the right and down.
 fn ruffle(
     water: Water,
