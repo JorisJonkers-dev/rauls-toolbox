@@ -108,6 +108,7 @@ impl<A: Around> Host for InPlay<'_, '_, A> {
         let mut inventory = A::inventory(&self.change);
         let mut quests = A::quests(&self.change);
         let mut light = A::light(&self.change);
+        let mut weather = A::weather(&self.change);
         // Nobody reads the lines for the developer yet.
         let mut log = NullLog;
         let mut ctx = BodyCtx::new(&mut log, &self.origin)
@@ -126,6 +127,9 @@ impl<A: Around> Host for InPlay<'_, '_, A> {
         }
         if let Some(light) = &mut light {
             ctx = ctx.with_light(light);
+        }
+        if let Some(weather) = &mut weather {
+            ctx = ctx.with_weather(weather);
         }
         self.functions.call_opcode(&mut ctx, opcode, args)
     }

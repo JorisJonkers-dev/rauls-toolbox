@@ -19,6 +19,7 @@ nvsim-items = { path = "../../../crates/nvsim-items" }
 nvsim-light = { path = "../../../crates/nvsim-light" }
 nvsim-quests = { path = "../../../crates/nvsim-quests" }
 nvsim-script = { path = "../../../crates/nvsim-script" }
+nvsim-weather = { path = "../../../crates/nvsim-weather" }
 
 [dev-dependencies]
 nvsim-core = { path = "../../../crates/nvsim-core" }

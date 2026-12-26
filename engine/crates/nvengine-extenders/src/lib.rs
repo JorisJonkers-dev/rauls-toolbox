@@ -48,6 +48,7 @@ pub fn build_table() -> Result<FunctionTable, nvdata_script::ParseError> {
     nvsim_items::functions::register(&mut table);
     nvsim_light::functions::register(&mut table);
     nvsim_quests::functions::register(&mut table);
+    nvsim_weather::functions::register(&mut table);
     functions::register(&mut table);
     Ok(table)
 }

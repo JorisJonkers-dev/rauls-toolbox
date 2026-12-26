@@ -130,6 +130,7 @@ fn the_systems_run_in_the_order_of_the_design() {
         "time.advance",
         "world.attend",
         "time.cells",
+        "weather.change",
         "ai.decide",
         "script.game_mode",
         "physics.move",

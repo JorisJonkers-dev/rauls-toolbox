@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# The weather that goes while another one comes.
+#
+# Every row comes from the page of the public reference that its `source` names, read as a saved copy
+# (docs/source-archive.md), and says it in the words of this project. No row has an opcode: the pages state
+# none. What a page leaves open is a `[hypothesis]` where the body is, in
+# `crates/nvsim-weather/src/functions/`.
+
+origin = "climate-control"
+
+[[function]]
+name = "GetOutgoingWeather"
+returns = "form"
+source = "https://geckwiki.com/index.php?title=GetOutgoingWeather"
+summary = "Returns the weather that goes."
+params = []
+needs = ["weather"]
+effect = "reads"
+built = true

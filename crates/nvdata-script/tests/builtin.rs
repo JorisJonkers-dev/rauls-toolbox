@@ -98,14 +98,11 @@ fn the_rows_of_the_game_and_the_extenders_come_from_documentation() {
     // Whether a row that says it is built has a body, the table that binds the bodies checks (`BindProblem`).
     let built = counts.iter().filter(|(_, count)| count.built > 0);
     let built: Vec<_> = built.map(|(origin, _)| origin.as_str()).collect();
-    // Of the extenders only functions about light have one yet.
-    assert_eq!(built, ["jip-ln", "johnnyguitar", "vanilla"]);
-    // The origins the first rows come from.
+    // The first functions of extenders with a body are those about the light and the weather.
+    let with_a_body = ["climate-control", "jip-ln", "johnnyguitar", "showoff"];
+    assert_eq!(built, [&with_a_body[..], &["vanilla"]].concat());
     let origins: Vec<&str> = counts.keys().map(String::as_str).collect();
-    assert_eq!(
-        origins,
-        ["jip-ln", "johnnyguitar", "showoff", "vanilla", "xnvse"]
-    );
+    assert_eq!(origins, [&with_a_body[..], &["vanilla", "xnvse"]].concat());
 }
 
 #[test]

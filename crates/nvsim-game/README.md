@@ -51,7 +51,7 @@ Commands apply first, in the order of their players and numbers. Then the system
 | --- | --- | --- |
 | `Players` | Who plays, as the commands have left it | goes on, because somebody who joins or leaves can end a rest |
 | `Time` | The clock | stands still |
-| `Near` | Which cells are near a player, and which of them are reset | stands still |
+| `Near` | Which cells are near a player, which of them are reset, and which weather is on where each player is | stands still |
 | `People` | The people and the creatures of the plugins decide what they do, and go through doors. A game in which nobody has a task has no such system | stand still |
 | `Scripts` | The blocks `GameMode` of the references. A game without a script has no such system | stands still |
 | `Moves` | Bodies move | stands still |

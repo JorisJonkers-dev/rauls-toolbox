@@ -6,12 +6,19 @@ A row says that a function exists, what it takes and what it returns. **Body** s
 
 | Origin | Rows | With a body | With an opcode | Sorted by effect |
 | --- | ---: | ---: | ---: | ---: |
-| jip-ln | 35 | 10 | 0 | 35 |
-| johnnyguitar | 12 | 6 | 0 | 12 |
-| showoff | 3 | 0 | 0 | 3 |
-| vanilla | 21 | 15 | 0 | 20 |
+| climate-control | 1 | 1 | 0 | 1 |
+| jip-ln | 72 | 47 | 0 | 72 |
+| johnnyguitar | 24 | 18 | 0 | 24 |
+| showoff | 4 | 1 | 0 | 4 |
+| vanilla | 22 | 16 | 0 | 21 |
 | xnvse | 132 | 0 | 0 | 131 |
-| **All** | 203 | 31 | 0 | 201 |
+| **All** | 255 | 83 | 0 | 253 |
+
+## `climate_control` (climate-control, 1 rows)
+
+| Function | Parameters | Returns | What it does | Needs | Effect | Body | Source |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `GetOutgoingWeather` | none | form | Returns the weather that goes. | weather | reads | yes | [page](https://geckwiki.com/index.php?title=GetOutgoingWeather) |
 
 ## `jip_auxiliary_variables` (jip-ln, 10 rows)
 
@@ -63,6 +70,48 @@ A row says that a function exists, what it takes and what it returns. **Body** s
 | `GetKiller` | none | form | Called on an actor. Returns the actor that killed it, when there is one. | actors | reads | no | [page](https://geckwiki.com/index.php?title=GetKiller) |
 | `ClearActiveQuest` | none | nothing | Clears the active quest of the player, and with it the quest targets on the map and the compass. | quests | writes | no | [page](https://geckwiki.com/index.php?title=ClearActiveQuest) |
 
+## `jip_weather` (jip-ln, 37 rows)
+
+| Function | Parameters | Returns | What it does | Needs | Effect | Body | Source |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `GetCurrentWeather` | none | form | Returns the weather that is on. | weather | reads | yes | [page](https://geckwiki.com/index.php?title=GetCurrentWeather) |
+| `GetWindDirection` | none | float | Returns where the wind blows to, in degrees: 0 is north, 90 east, -90 west, and both 180 and -180 are south. | weather | reads | yes | [page](https://geckwiki.com/index.php?title=GetWindDirection) |
+| `SetWindDirection` | `windAngle: float` | nothing | Lets the wind blow to there, in the degrees of `GetWindDirection`. | weather | writes | yes | [page](https://geckwiki.com/index.php?title=SetWindDirection) |
+| `SetWeatherTransitionTimeOverride` | `[transTime: int]` | nothing | Sets how many real seconds a change from one weather to another takes, for every weather. With 0 or without a number each weather says it itself again. | weather | writes | yes | [page](https://geckwiki.com/index.php?title=SetWeatherTransitionTimeOverride) |
+| `TriggerLightningFX` | none | nothing | Makes one flash of lightning with its thunder. It works only while the player is outside and it rains. | weather | writes | yes | [page](https://geckwiki.com/index.php?title=TriggerLightningFX) |
+| `GetWeatherTraitNumeric` | `weather: form`, `traitID: int` | float | Returns a number of a weather. The page lists the numbers of the traits: the speeds of the four layers of clouds, the wind, the change, the sun, what falls, the lightning, the class and the fog. | weather | reads | yes | [page](https://geckwiki.com/index.php?title=GetWeatherTraitNumeric) |
+| `SetWeatherTraitNumeric` | `weather: form`, `traitID: int`, `newValue: float` | float | Changes a number of a weather, by the traits of `GetWeatherTraitNumeric`, and returns the value. | weather | both | yes | [page](https://geckwiki.com/index.php?title=SetWeatherTraitNumeric) |
+| `GetWeatherRGBColor` | `weather: form`, `typeID: int`, `timeID: int`, `[cloudLayer: int]` | int | Returns a colour of a weather for one of ten things at one of six times of the day. The colour is one number: red times a million, green times a thousand, and blue. The layer of clouds is for the colours of clouds, and the examples leave it out. | weather | reads | yes | [page](https://geckwiki.com/index.php?title=GetWeatherRGBColor) |
+| `SetWeatherRGBColor` | `weather: form`, `typeID: int`, `timeID: int`, `newColor: int`, `[cloudLayer: int]` | int | Changes a colour of a weather, by the numbers of `GetWeatherRGBColor`, and returns the colour. | weather | both | yes | [page](https://geckwiki.com/index.php?title=SetWeatherRGBColor) |
+| `GetWeatherImageSpaceMod` | `weather: form`, `timeID: int` | form | Returns the modifier of the image space that a weather has at a time of the day. | weather | reads | yes | [page](https://geckwiki.com/index.php?title=GetWeatherImageSpaceMod) |
+| `SetWeatherImageSpaceMod` | `weather: form`, `timeID: int`, `[newImageSpaceMod: form]` | form | Gives a weather another modifier of the image space at a time of the day, or none, and returns it. | weather | both | yes | [page](https://geckwiki.com/index.php?title=SetWeatherImageSpaceMod) |
+| `GetWeatherTexture` | `weather: form`, `layerIndex: int` | text | Returns the path of the picture of a layer of clouds of a weather. | weather | reads | yes | [page](https://geckwiki.com/index.php?title=GetWeatherTexture) |
+| `SetWeatherTexture` | `weather: form`, `layerIndex: int`, `texturePath: text` | nothing | Gives a layer of clouds of a weather another picture. While that weather is on, it shows only after the weather was loaded again. | weather | writes | yes | [page](https://geckwiki.com/index.php?title=SetWeatherTexture) |
+| `GetWeatherPrecipitationModel` | `weather: form` | text | Returns the path of the model of what falls in a weather. | weather | reads | yes | [page](https://geckwiki.com/index.php?title=GetWeatherPrecipitationModel) |
+| `SetWeatherPrecipitationModel` | `weather: form`, `modelPath: text` | nothing | Gives a weather another model of what falls. | weather | writes | yes | [page](https://geckwiki.com/index.php?title=SetWeatherPrecipitationModel) |
+| `GetCurrentClimate` | none | form | Returns the climate that counts now. | weather | reads | yes | [page](https://geckwiki.com/index.php?title=GetCurrentClimate) |
+| `SetCurrentClimate` | `newClimate: form` | form | Makes this climate the one that counts, and returns a climate. It shows at once only after `RefreshCurrentClimate`. The page lists as a fault that the climate of before is back after some seven seconds. | weather | both | yes | [page](https://geckwiki.com/index.php?title=SetCurrentClimate) |
+| `ForceClimate` | `[climate: form]` | nothing | Makes this climate count until the function is called without one. It shows at once only after `RefreshCurrentClimate`. | weather | writes | yes | [page](https://geckwiki.com/index.php?title=ForceClimate) |
+| `RefreshCurrentClimate` | none | nothing | Lets what was changed of the climate count now. | weather | writes | yes | [page](https://geckwiki.com/index.php?title=RefreshCurrentClimate) |
+| `GetClimateNumWeatherTypes` | `climate: form` | int | Returns how many weathers a climate lists. | weather | reads | yes | [page](https://geckwiki.com/index.php?title=GetClimateNumWeatherTypes) |
+| `GetClimateNthWeatherType` | `climate: form`, `weatherIndex: int` | form | Returns the weather at a place in the list of a climate. The first place is 0. | weather | reads | yes | [page](https://geckwiki.com/index.php?title=GetClimateNthWeatherType) |
+| `GetClimateNthWeatherChance` | `climate: form`, `weatherIndex: int` | int | Returns the chance of the weather at a place in the list of a climate. | weather | reads | yes | [page](https://geckwiki.com/index.php?title=GetClimateNthWeatherChance) |
+| `GetClimateNthWeatherGlobal` | `climate: form`, `weatherIndex: int` | form | Returns the global of the weather at a place in the list of a climate, if it has one. | weather | reads | yes | [page](https://geckwiki.com/index.php?title=GetClimateNthWeatherGlobal) |
+| `ClimateAddWeatherType` | `climate: form`, `weather: form`, `chance: int`, `[globalVar: form]` | int | Adds a weather to a climate with a chance from 0 to 100 and perhaps a global, and returns whether it did. A weather that is in the list gets this chance and this global. | weather | both | yes | [page](https://geckwiki.com/index.php?title=ClimateAddWeatherType) |
+| `ClimateRemoveWeatherType` | `climate: form`, `weather: form` | int | Takes a weather out of the list of a climate, and returns whether it did. | weather | both | yes | [page](https://geckwiki.com/index.php?title=ClimateRemoveWeatherType) |
+| `GetClimateTraitNumeric` | `climate: form`, `traitID: int` | int | Returns a number of a climate: 0 to 3 are the begin and the end of the sunrise and of the sunset in minutes, 4 is the volatility, 5 says which moons there are and 6 how many days a phase lasts. | weather | reads | yes | [page](https://geckwiki.com/index.php?title=GetClimateTraitNumeric) |
+| `SetClimateTraitNumeric` | `climate: form`, `traitID: int`, `newValue: int` | int | Changes a number of a climate, by the traits of `GetClimateTraitNumeric`, and returns the value. | weather | both | yes | [page](https://geckwiki.com/index.php?title=SetClimateTraitNumeric) |
+| `GetClimateNightSkyModel` | `climate: form` | text | Returns the path of the model of the night sky of a climate. | weather | reads | yes | [page](https://geckwiki.com/index.php?title=GetClimateNightSkyModel) |
+| `SetClimateNightSkyModel` | `climate: form`, `modelPath: text` | nothing | Gives a climate another model of the night sky. | weather | writes | yes | [page](https://geckwiki.com/index.php?title=SetClimateNightSkyModel) |
+| `GetClimateSunTexture` | `climate: form` | text | Returns the path of the picture of the sun of a climate. | weather | reads | yes | [page](https://geckwiki.com/index.php?title=GetClimateSunTexture) |
+| `SetClimateSunTexture` | `climate: form`, `texturePath: text` | nothing | Gives a climate another picture of the sun. | weather | writes | yes | [page](https://geckwiki.com/index.php?title=SetClimateSunTexture) |
+| `GetClimateSunGlareTexture` | `climate: form` | text | Returns the path of the picture of the glare of the sun of a climate. | weather | reads | yes | [page](https://geckwiki.com/index.php?title=GetClimateSunGlareTexture) |
+| `SetClimateSunGlareTexture` | `climate: form`, `texturePath: text` | nothing | Gives a climate another picture of the glare of the sun. | weather | writes | yes | [page](https://geckwiki.com/index.php?title=SetClimateSunGlareTexture) |
+| `GetWorldspaceClimate` | `worldSpace: form` | form | Returns the climate of a worldspace. | weather | reads | yes | [page](https://geckwiki.com/index.php?title=GetWorldspaceClimate) |
+| `SetWorldspaceClimate` | `worldSpace: form`, `newClimate: form` | form | Gives a worldspace another climate, and returns a climate. | weather | both | yes | [page](https://geckwiki.com/index.php?title=SetWorldspaceClimate) |
+| `GetCellClimate` | `cell: form` | form | Returns the climate of a cell. | weather | reads | yes | [page](https://geckwiki.com/index.php?title=GetCellClimate) |
+| `SetCellClimate` | `cell: form`, `climate: form` | nothing | Gives a cell another climate. | weather | writes | yes | [page](https://geckwiki.com/index.php?title=SetCellClimate) |
+
 ## `johnnyguitar_light` (johnnyguitar, 6 rows)
 
 | Function | Parameters | Returns | What it does | Needs | Effect | Body | Source |
@@ -85,6 +134,23 @@ A row says that a function exists, what it takes and what it returns. **Body** s
 | `GetLifeState` | none | int | Called on an actor. Returns its life state as a number: 0 alive, 1 dying, 2 dead, 3 unconscious, 4 reanimated, 5 restrained, 6 unconscious and essential. | actors | reads | no | [page](https://geckwiki.com/index.php?title=GetLifeState) |
 | `IsBSALoaded` | `bsaName: text` | int | Returns 1 when an archive, named by its path under the data folder, is loaded. | files | reads | no | [page](https://geckwiki.com/index.php?title=IsBSALoaded) |
 
+## `johnnyguitar_weather` (johnnyguitar, 12 rows)
+
+| Function | Parameters | Returns | What it does | Needs | Effect | Body | Source |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `GetMoonPhase` | none | int | Returns the phase of the moon, from 0 to 7. The first is the full moon. | weather | reads | yes | [page](https://geckwiki.com/index.php?title=GetMoonPhase) |
+| `IsWeatherInRegion` | `region: form`, `weather: form` | int | Returns whether a region lists a weather. | weather | reads | yes | [page](https://geckwiki.com/index.php?title=IsWeatherInRegion) |
+| `AddRegionWeather` | `region: form`, `weather: form`, `chance: int`, `[global: form]` | nothing | Adds a weather to a region with a chance from 0 to 100 and perhaps a global. The example leaves the global out. | weather | writes | yes | [page](https://geckwiki.com/index.php?title=AddRegionWeather) |
+| `RemoveRegionWeather` | `region: form`, `weather: form` | nothing | Takes a weather out of the list of a region. | weather | writes | yes | [page](https://geckwiki.com/index.php?title=RemoveRegionWeather) |
+| `ClearRegionWeathers` | `region: form` | nothing | Takes every weather out of the list of a region. | weather | writes | yes | [page](https://geckwiki.com/index.php?title=ClearRegionWeathers) |
+| `GetNthRegionWeatherType` | `region: form`, `index: int` | form | Returns the weather at a place in the list of a region. The first place is 0. | weather | reads | yes | [page](https://geckwiki.com/index.php?title=GetNthRegionWeatherType) |
+| `GetNthRegionWeatherChance` | `region: form`, `index: int` | int | Returns the chance of the weather at a place in the list of a region. | weather | reads | yes | [page](https://geckwiki.com/index.php?title=GetNthRegionWeatherChance) |
+| `GetNthRegionWeatherGlobal` | `region: form`, `index: int` | form | Returns the global of the weather at a place in the list of a region. | weather | reads | yes | [page](https://geckwiki.com/index.php?title=GetNthRegionWeatherGlobal) |
+| `GetRegionWeatherOverride` | `region: form` | int | Returns whether the weathers of a region have the mark that they override. | weather | reads | yes | [page](https://geckwiki.com/index.php?title=GetRegionWeatherOverride) |
+| `SetRegionWeatherOverride` | `region: form`, `flag: int` | nothing | Gives the weathers of a region the mark that they override, or takes it away with 0. | weather | writes | yes | [page](https://geckwiki.com/index.php?title=SetRegionWeatherOverride) |
+| `GetRegionWeatherPriority` | `region: form` | int | Returns the priority of the weathers of a region. | weather | reads | yes | [page](https://geckwiki.com/index.php?title=GetRegionWeatherPriority) |
+| `SetRegionWeatherPriority` | `region: form`, `priority: int` | nothing | Changes the priority of the weathers of a region. | weather | writes | yes | [page](https://geckwiki.com/index.php?title=SetRegionWeatherPriority) |
+
 ## `showoff_misc` (showoff, 3 rows)
 
 | Function | Parameters | Returns | What it does | Needs | Effect | Body | Source |
@@ -92,6 +158,12 @@ A row says that a function exists, what it takes and what it returns. **Body** s
 | `GetEquippedWeapon` | none | form | Called on an actor. Returns the base form of its equipped weapon, and the form of the bare fists when no weapon is equipped. Added in version 1.50. | actors, inventory | reads | no | [page](https://geckwiki.com/index.php?title=GetEquippedWeapon) |
 | `GetEquippedWeaponRef` | none | form | Called on an actor. Returns its equipped weapon as an inventory reference, or 0 when no weapon is equipped. Added in version 1.50. | actors, inventory | reads | no | [page](https://geckwiki.com/index.php?title=GetEquippedWeaponRef) |
 | `IsBaseForm` | `refVar: form` | int | Returns 1 when a variable holds a valid base form, and 0 otherwise. | forms | reads | no | [page](https://geckwiki.com/index.php?title=IsBaseForm) |
+
+## `showoff_weather` (showoff, 1 rows)
+
+| Function | Parameters | Returns | What it does | Needs | Effect | Body | Source |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `IsNight`, also `BloodyTears` | `[climate: form]` | int | Returns whether it is night by the times of a climate, or without one by those of the climate that counts now. | weather | reads | yes | [page](https://geckwiki.com/index.php?title=IsNight) |
 
 ## `vanilla_items` (vanilla, 3 rows)
 
@@ -130,6 +202,12 @@ A row says that a function exists, what it takes and what it returns. **Body** s
 | Function | Parameters | Returns | What it does | Needs | Effect | Body | Source |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `ShowMessage` | `message: form`, `[value: float]` | nothing | Shows a message of a plugin to the player. A value can stand in its text. | ui | writes | yes | [page](https://geckwiki.com/index.php?title=Adding_an_Options_Menu) |
+
+## `vanilla_weather` (vanilla, 1 rows)
+
+| Function | Parameters | Returns | What it does | Needs | Effect | Body | Source |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `SetWeather` | `weather: form` | nothing | Lets this weather come where the script asks. | weather | writes | yes | [page](https://geckwiki.com/index.php?title=RefreshCurrentClimate) |
 
 ## `vanilla_world` (vanilla, 3 rows)
 

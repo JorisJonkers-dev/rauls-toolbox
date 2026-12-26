@@ -109,6 +109,8 @@ fn title(permission: Permission) -> &'static str {
         Capability::World | Capability::Forms | Capability::Light | Capability::Time => {
             "changes the world"
         }
+        Capability::Weather if sees => "sees the weather",
+        Capability::Weather => "changes the weather",
         Capability::Quests if sees => "sees quests",
         Capability::Quests => "changes quests",
         Capability::Input if sees => "sees which keys and buttons you press",

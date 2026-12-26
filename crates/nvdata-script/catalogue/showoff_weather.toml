@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Day and night.
+#
+# Every row comes from the page of the public reference that its `source` names, read as a saved copy
+# (docs/source-archive.md), and says it in the words of this project. No row has an opcode: the pages state
+# none. What a page leaves open is a `[hypothesis]` where the body is, in
+# `crates/nvsim-weather/src/functions/`.
+
+origin = "showoff"
+
+[[function]]
+name = "IsNight"
+alias = "BloodyTears"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=IsNight"
+summary = "Returns whether it is night by the times of a climate, or without one by those of the climate that counts now."
+params = [
+    { name = "climate", type = "form", optional = true },
+]
+needs = ["weather"]
+effect = "reads"
+built = true

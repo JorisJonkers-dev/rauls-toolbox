@@ -93,6 +93,7 @@ Both are optional. A group file with a word that is not listed here does not rea
 | `inventory` | What a reference holds, and the items in it |
 | `quests` | Quests and their objectives |
 | `light` | The light of rooms, and the lamps |
+| `weather` | The weather, and what weathers, climates and regions say |
 | `input` | Keys, buttons and the controls bound to them |
 | `settings` | Game settings and the settings files of the game |
 | `files` | Files under the data folder, read or written by name |

@@ -171,11 +171,11 @@ mod tests {
     #[test]
     fn a_load_names_the_sections_that_nobody_knows() {
         let mut save = simulation(&Plugins::new(&[BASE])).save().unwrap();
-        for name in ["weather", "alchemy"] {
+        for name in ["tides", "alchemy"] {
             save.insert(Section::new(SectionId::new(name), 9, b"rain".to_vec()));
         }
         let (game, report) = loaded(&[BASE], &save);
-        let names = ["alchemy", "weather"].map(SectionId::new);
+        let names = ["alchemy", "tides"].map(SectionId::new);
         assert_eq!(report.unknown, names);
         let said = "no part of this program knows the section `alchemy`, which is kept as it is";
         assert_eq!(report.lines().next().unwrap(), said);
