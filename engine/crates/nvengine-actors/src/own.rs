@@ -28,7 +28,7 @@ use nvsim_core::{Answer, Answered, PeerId, ProjectionDelta, Tick};
 use nvsim_game::Command;
 
 use crate::eyes::Eyes;
-use crate::predict::Ahead;
+use crate::predict::{Ahead, Mover};
 use crate::settings::{FIELD_OF_VIEW, HEIGHT_OF_EYES, Speeds, number, seconds_of_a_tick};
 use crate::view::View;
 use crate::wish::{Steering, Wish};
@@ -62,6 +62,27 @@ impl fmt::Debug for WishCommand {
 impl Default for WishCommand {
     fn default() -> Self {
         Self(|_| None)
+    }
+}
+
+/// Asks the simulation how it would move a body if it made a tick now. The answer is nothing when there is no
+/// such body.
+///
+/// It exists because `nvsim-game` cannot answer yet. Until it can, the default gives nothing, and a body is where the
+/// simulation has it. The README says what the answer has to be. Whoever is alone never needs it.
+#[derive(Resource, Clone, Copy)]
+// state: presentation
+pub struct MoverOf(pub fn(&RunningGame, FormId) -> Option<Mover<'_>>);
+
+impl fmt::Debug for MoverOf {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("MoverOf")
+    }
+}
+
+impl Default for MoverOf {
+    fn default() -> Self {
+        Self(|_, _| None)
     }
 }
 
@@ -107,10 +128,10 @@ impl OwnBody {
         self.steering.view().look()
     }
 
-    /// The player wants something in one more tick, and it was sent with this number.
-    fn ask(&mut self, number: u64) {
+    /// The player wants this in one more tick, and it was sent with this number.
+    fn ask(&mut self, number: u64, wish: Wish) {
         if let Some(mine) = &mut self.body {
-            mine.ahead.ask(number);
+            mine.ahead.ask(number, wish);
         }
     }
 
@@ -138,12 +159,13 @@ impl OwnBody {
             }
         }
         if let Some(Mine { id, eyes, ahead }) = &mut self.body {
-            let changed = delta.changed.iter().find(|(changed, _)| changed == id);
-            eyes.tick(changed.map(|(_, row)| row), seconds);
-            ahead.tick(answered);
             // A form that is gone and there again in one delivery is another body.
             if delta.removed.contains(id) || delta.added.iter().any(|(added, _)| added == id) {
                 self.body = None;
+            } else if let Some(row) = self.played.get(id) {
+                for _ in 0..ahead.tick(row, answered) {
+                    eyes.tick(row, seconds);
+                }
             }
         }
         self.choose(me);
@@ -163,7 +185,7 @@ impl OwnBody {
             Mine {
                 id: *id,
                 eyes: Eyes::new(row),
-                ahead: Ahead::default(),
+                ahead: Ahead::new(row),
             }
         });
     }
@@ -172,6 +194,23 @@ impl OwnBody {
     fn forget(&mut self) {
         self.played.clear();
         self.body = None;
+    }
+
+    /// Moves the body on by every wish that the simulation has not answered, so that it answers at once. When there is none,
+    /// as with whoever is alone, nobody is asked for a mover.
+    fn go_ahead<'a>(&mut self, mover: impl FnOnce(FormId) -> Option<Mover<'a>>, seconds: f32) {
+        let Some(Mine { id, eyes, ahead }) = &mut self.body else {
+            return;
+        };
+        if !ahead.waits() {
+            return;
+        }
+        let Some(mover) = mover(*id) else {
+            return;
+        };
+        for row in ahead.go(&mover) {
+            eyes.tick(&row, seconds);
+        }
     }
 
     /// Where the feet are for the eyes and where the player looks, this far after the last tick.
@@ -214,7 +253,7 @@ pub fn steer(
             continue;
         };
         if let Some(number) = send(&mut game, *tick, command) {
-            own.ask(number);
+            own.ask(number, *wish);
         }
     }
 }
@@ -255,10 +294,13 @@ pub fn hear_back(
 pub fn see(
     frame: Res<'_, Frame>,
     settings: Res<'_, Settings>,
-    own: Res<'_, OwnBody>,
+    mover: Res<'_, MoverOf>,
+    game: Option<Res<'_, RunningGame>>,
+    mut own: ResMut<'_, OwnBody>,
     mut camera: ResMut<'_, CameraState>,
 ) {
     let seconds = seconds_of_a_tick(&settings);
+    own.go_ahead(|id| (mover.0)(game.as_deref()?, id), seconds);
     let Some((feet, view)) = own.shown(frame.fraction, seconds) else {
         return;
     };

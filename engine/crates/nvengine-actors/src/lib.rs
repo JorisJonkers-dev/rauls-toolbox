@@ -6,7 +6,7 @@
 //! - [`Moving`] says what a person does: they stand, walk, run, are in the air or land. Somebody who has files gets a
 //!   [`Posed`] with one place for each bone in this frame. As long as nobody has a skin, a [`Figure`] stands there.
 //! - The picture is seen from the eyes of the player's [`OwnBody`]. Where the player looks is known at once; where the
-//!   body is comes from the simulation.
+//!   body is comes from the simulation. When that answers late, as for a guest, [`MoverOf`] moves the body on until then.
 //! - The actions to walk, run, look and jump become one [`Wish`] for each tick, and only that goes to the simulation.
 //!
 //! [`ActorPlugins`] is this crate's one plugin group.
@@ -38,9 +38,10 @@ use nvengine_settings::declare;
 use nvsim_actors::rows::person::PersonRow;
 
 pub use figure::{Figure, FigureShapes, Shape};
-pub use own::{Me, OwnBody, WishCommand, Wishes};
+pub use own::{Me, MoverOf, OwnBody, WishCommand, Wishes};
 pub use person::{LooksUp, Person, PersonMirror, PlayedBy};
 pub use pose::{Does, FilesOfPeople, MoveFiles, Moving, PersonFiles, PosePlugin, Posed, Rig, Way};
+pub use predict::{Mover, Near};
 pub use settings::{FIELD_OF_VIEW, HEIGHT_OF_EYES, INVERTED, MOUSE_SPEED, STICK_SPEED};
 pub use wish::Wish;
 
@@ -101,6 +102,7 @@ impl Plugin for OwnBodyPlugin {
             .init_resource::<CameraState>()
             .init_resource::<OwnBody>()
             .init_resource::<WishCommand>()
+            .init_resource::<MoverOf>()
             .init_resource::<Wishes>()
             .add_systems(
                 Update,

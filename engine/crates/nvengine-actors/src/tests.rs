@@ -8,6 +8,7 @@
     reason = "Bevy hands a system its parameters by value"
 )]
 
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
 use bevy::app::{App, Update};
@@ -36,8 +37,11 @@ use nvengine_world::axes::to_bevy;
 use nvengine_world::{PlacedReference, WorldPlugins};
 use nvsim_actors::rows::person::PersonRow;
 use nvsim_actors::{FIRST, Look, Velocity};
-use nvsim_core::{Answer, CommandSource, EventSeq, Grants, PeerId, ProjectionDelta, Tick};
+use nvsim_core::{
+    Answer, Answered, CommandSource, EventSeq, Grants, PeerId, ProjectionDelta, Tick,
+};
 use nvsim_game::{Command, Setup, Simulation};
+use nvsim_physics::Rules;
 use nvsim_testkit::{Plugins, id, object, placed, schema};
 use nvsim_world::commands::move_;
 use nvsim_world::rows::reference::ReferenceRow;
@@ -586,6 +590,67 @@ fn another_number_steers_the_body_with_that_number_at_once() {
     app.insert_resource(Me(PeerId(2)));
     let looks = pass(&mut app, 50).into_iter().map(|(_, wish)| wish.look);
     assert_eq!(looks.collect::<Vec<_>>(), [Look::level(5000); 3]);
+}
+
+/// The answers that are on their way, and how many ticks each takes.
+#[derive(Resource)]
+// state: presentation
+struct OnTheWay(u64, Vec<Answered>);
+
+/// Holds the answers of the game back, as if its commands had to go to a host first.
+fn come_late(
+    mut frame: ResMut<'_, Frame>,
+    mut late: ResMut<'_, OnTheWay>,
+    game: Res<'_, RunningGame>,
+) {
+    let OnTheWay(ticks, answers) = &mut *late;
+    let now = game.world().tick();
+    for mut answered in std::mem::take(&mut frame.answers) {
+        if let Answer::Applied { tick, .. } = &mut answered.answer {
+            tick.0 += *ticks;
+        }
+        answers.push(answered);
+    }
+    let is_there = |answered: &Answered| matches!(answered.answer, Answer::Applied { tick, .. } if tick <= now);
+    let there = answers.partition_point(is_there);
+    frame.answers = answers.drain(..there).collect();
+}
+
+static ASKED: AtomicU32 = AtomicU32::new(0);
+
+/// A world without anything, in which a body falls.
+#[expect(clippy::unnecessary_wraps, reason = "it is a `MoverOf`")]
+fn nothing_is_there(_: &RunningGame, _: FormId) -> Option<Mover<'_>> {
+    ASKED.fetch_add(1, Ordering::Relaxed);
+    Some(Mover {
+        space: id(0, 9),
+        room: true,
+        rules: Rules::default(),
+        seconds: 1.0 / 60.0,
+        solids: Box::new(|_| Near::new()),
+    })
+}
+
+/// The rows say that the body stands. Only a guess can let it fall, and only a wish that waits makes one.
+#[test]
+fn a_wish_without_an_answer_moves_the_picture_and_whoever_is_alone_asks_for_nothing() {
+    for (ticks, asks) in [(0, false), (5, true)] {
+        let mut app = playing();
+        app.insert_resource(MoverOf(nothing_is_there))
+            .insert_resource(OnTheWay(ticks, Vec::new()))
+            .add_systems(Update, come_late.after(Stage::Step).before(Stage::Mirror));
+        let before = app.world().resource::<CameraState>().place;
+        ASKED.store(0, Ordering::Relaxed);
+        for _ in 0..20 {
+            app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
+                17,
+            )));
+            app.update();
+        }
+        let after = app.world().resource::<CameraState>().place;
+        assert_eq!(after.y < before.y - 0.1, asks, "{before} {after}");
+        assert_eq!(ASKED.load(Ordering::Relaxed), if asks { 20 } else { 0 });
+    }
 }
 
 fn connect_a_controller(app: &mut App) -> Entity {
