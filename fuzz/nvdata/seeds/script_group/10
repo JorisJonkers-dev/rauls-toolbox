@@ -1,0 +1,9 @@
+exampleorigin = "example"
+
+[[function]]
+name = "MadeUp"
+alias = ["mu", "MadeUpToo"]
+origins = ["another", { id = "example", since = "6.1.6" }]
+returns = "nothing"
+source = "synthetic"
+summary = "Does nothing."

@@ -84,10 +84,8 @@ fn source(source: &Source) -> String {
 }
 
 fn row(out: &mut String, function: &Function) {
-    let name = match &function.alias {
-        Some(alias) => format!("`{}`, also `{alias}`", function.name),
-        None => format!("`{}`", function.name),
-    };
+    let names: Vec<String> = function.names().map(|name| format!("`{name}`")).collect();
+    let name = names.join(", also ");
     let needs = if function.needs.is_empty() {
         "-".to_owned()
     } else {

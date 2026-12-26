@@ -8,8 +8,8 @@ A script function is one row: its name, its parameters, what it returns, what it
 
 | Item | Purpose |
 | --- | --- |
-| `Catalogue` | Every row of every group; lookup by name or alias (without regard to case) and by opcode; `problems()` lists every rule that is broken |
-| `Function`, `Param`, `Rest`, `ValueType` | One row and its parts |
+| `Catalogue` | Every row of every group; lookup by any name of a function (without regard to case) and by opcode; `problems()` lists every rule that is broken, with the file and the line where two rows want one name |
+| `Function`, `Param`, `Rest`, `ValueType`, `Origin` | One row and its parts |
 | `Source` | The evidence for a row |
 | `Capability`, `Effect` | What the body of a row asks for, and whether the function reads or writes |
 | `parse_group` | Reads one group file |
@@ -22,7 +22,8 @@ The body of a row, the code that runs, lives in the crate of its domain and is b
 | Key | Required | Holds |
 | --- | --- | --- |
 | `name` | yes | The name scripts use. Letters, digits and `_`; case does not count |
-| `alias` | no | A second name for the same function, where the documentation gives one |
+| `alias` | no | The other names of the same function, where the documentation gives them: one name, or a list of names. No other row may have one of them |
+| `origins` | no | Every origin that has the function, and the version that brought it (below). Without it, the row has the origin of its file |
 | `params` | no | The parameters in order: `name`, `type` (a kind of value, below), and `optional = true` for one that may be left out |
 | `rest` | no | The values that a call may give after the parameters: `name`, `type` and `most`, the most there may be |
 | `returns` | yes | The kind of the result (below) |
@@ -99,6 +100,24 @@ summary = "Calls a function with the values it is given."
 params = [{ name = "called", type = "function" }]
 rest = { name = "value", type = "any", most = 15 }
 ```
+
+### Several origins
+
+A group file starts with its `origin`: `vanilla`, or the id of an extender. That is the origin of every row in it, and the one that `source` is about. A function that more than one origin has is still one row. It names all of them, the one of its file too:
+
+```toml
+[[function]]
+name = "MadeUpBoth"
+alias = ["mub", "MadeUpTwo"]
+origins = ["another-example", { id = "example", since = "6.1.6" }]
+returns = "nothing"
+source = "synthetic"
+summary = "Does nothing, for the scripts of two extenders."
+```
+
+`since` is the version of that extender that brought the function, where a page names one: numbers with points between them, or `1.0 beta 9` for a version that came before. It stands between quotes, because as a number 6.10 would be 6.1. The version belongs to an origin and not to the row. A row with a version has `origins` therefore, also when the only one is that of its file. A row does not state in which version a parameter came; its summary can.
+
+What needs this: xNVSE has all 207 functions that the reference labels as those of FOSE ([claim C5](../../specs/fallout3/script-functions.md)), and `Ar_Filter` is there since version 6.1.6 ([arrays 3](../../specs/script/xnvse-arrays-3.md), C4).
 
 ### A row without an opcode
 
