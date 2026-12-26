@@ -35,7 +35,7 @@ uninterrupted run byte for byte. The design below also makes sure the folder the
   1. write `<output>.lodwright-swap` (a small marker, written to a temporary name and renamed);
   2. rename `<output>` to `<output>.lodwright-old` (skipped on a first run, when there is no `<output>`);
   3. rename staging to `<output>`;
-  4. carry over the user's own files from `-old`, remove `checkpoint.json`, remove `-old` (its manifest last: it says which
+  4. carry over the user's own files from `-old` (one whose name the new LOD uses too gets `.kept` behind its name), remove `checkpoint.json`, remove `-old` (its manifest last: it says which
      files in it are not the user's) and then the marker. Each part of this step can be done twice.
 - A directory cannot be renamed over a non-empty one on Linux, Windows or macOS, so the swap is two renames, not one.
   Between steps 2 and 3 `<output>` does not exist: a kill there leaves no LOD folder until the next `generate` (or the
@@ -93,7 +93,7 @@ enabled during a run.
 
 ### 3. What the next `generate` does
 
-At start, after taking the lock (section 4) and before anything else, the run looks for the sibling names. With a
+At start, after taking the lock (section 4) and before anything else, also before it reads a plugin, the run looks for the sibling names. With a
 swap marker, which step finished is read from which folders exist:
 
 | Marker | `<output>` | `-old` | Staging | Meaning | Action |
@@ -104,7 +104,7 @@ swap marker, which step finished is read from which folders exist:
 | yes | yes | yes | no | Killed in step 4 | Step 4 |
 | yes | yes | no | no | Killed before the marker went | Remove the marker |
 | yes | no | yes | no | Somebody removed the new LOD | Rename `-old` to `<output>` |
-| yes | yes | yes | yes | Somebody made a folder in the gap | Remove it when it is empty, then step 3; else change nothing, refuse with `output_failed` and name it |
+| yes | yes | yes | yes | Somebody made a folder in the gap | Remove it when it is empty, then step 3 (or put `-old` back, when staging is not whole); else change nothing, refuse with `output_failed` and name it |
 | no | no | yes | | Killed between the renames of a version without a marker | Rename `-old` to `<output>` |
 | no | yes | yes | | Killed after the renames of a version without a marker | Step 4 |
 

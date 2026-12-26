@@ -488,6 +488,8 @@ pub(crate) fn generate_on(
     let target = crate::staging::target_of(out);
     // held until this returns: everything below reads or changes the output folder and what stands beside it
     let _alone = crate::lock::RunLock::take(&target)?;
+    // first of all, so that a run that stops at its plugins still leaves one whole LOD behind
+    crate::swap::repair(fs, &target)?;
     let mut run = RunTracker::new();
     let clock = crate::profile::StepClock::new();
     progress.report(&run.start(Step::ReadPlugins, None));
@@ -521,7 +523,6 @@ pub(crate) fn generate_on(
     }
     clock.begin("setup", None);
     let digest = request.digest();
-    crate::swap::repair(fs, &target)?;
     let mut old = read_manifest(out);
     // an output written by another version of lodwright is rebuilt whole: a fix of what a version writes (#294)
     // must reach folders that already hold the same request's files

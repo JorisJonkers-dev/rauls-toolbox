@@ -117,7 +117,9 @@ pub(crate) fn repair(fs: &dyn FileSystem, out: &Path) -> Result<(), Error> {
         .is_some_and(|manifest| holds(fs, &places.stage, &manifest));
     if finished {
         put_in_place(fs, &places)?;
-    } else if !there(fs, out) && there(fs, &places.old) {
+    } else if there(fs, &places.old) && (there(fs, &places.stage) || !there(fs, out)) {
+        // The new LOD never came to its place, so what is there now is not from here.
+        not_ours(fs, out)?;
         put_back(fs, &places)?;
     }
     tidy(fs, &places)
@@ -174,15 +176,9 @@ fn put_in_place(fs: &dyn FileSystem, places: &Places) -> Result<(), Error> {
     let Places {
         out, stage, old, ..
     } = places;
-    if there(fs, out) && there(fs, old) {
-        // The previous output is aside already, so this folder is not from here. An empty one is nobody's.
-        fs.remove_dir(out).map_err(|e| {
-            Error::new(
-                "output_failed",
-                "a run was stopped while it replaced the LOD, and there is another folder in its place now: move that folder away and run again",
-            )
-            .with_detail(format!("{}: {e}", out.display()))
-        })?;
+    if there(fs, old) {
+        // The previous output is aside already.
+        not_ours(fs, out)?;
     }
     let renamed = |from: &Path, to: &Path| {
         fs.rename(from, to)?;
@@ -201,6 +197,21 @@ fn put_in_place(fs: &dyn FileSystem, places: &Places) -> Result<(), Error> {
             "cannot move the finished LOD into the place of the previous one; it is kept, and the next run tries again",
             &e,
         )
+    })
+}
+
+/// Makes room at `out` for a LOD while the previous one is aside: a folder there is not from here. An empty one is
+/// nobody's.
+fn not_ours(fs: &dyn FileSystem, out: &Path) -> Result<(), Error> {
+    if !there(fs, out) {
+        return Ok(());
+    }
+    fs.remove_dir(out).map_err(|e| {
+        Error::new(
+            "output_failed",
+            "a run was stopped while it replaced the LOD, and there is another folder in its place now: move that folder away and run again",
+        )
+        .with_detail(format!("{}: {e}", out.display()))
     })
 }
 
@@ -239,7 +250,8 @@ fn tidy(fs: &dyn FileSystem, places: &Places) -> Result<(), Error> {
     Ok(())
 }
 
-/// Moves the top-level entries of `old` that `new` does not have (a file the user keeps in the output folder) into `new`.
+/// Moves what a person keeps at the top of `old` into `new`. When the new LOD has something of that name, theirs gets
+/// `.kept` behind its name, because it would go with the old folder otherwise.
 /// What a run wrote is not the user's: its top-level folders and files are left behind, so a loose output replaced by a
 /// packed one (or the other way round) does not keep the old form.
 fn carry_over(fs: &dyn FileSystem, old: &Path, new: &Path) -> io::Result<()> {
@@ -262,10 +274,16 @@ fn carry_over(fs: &dyn FileSystem, old: &Path, new: &Path) -> io::Result<()> {
     }
     for entry in fs.list(old)? {
         let name = entry?.name;
-        let target = new.join(&name);
-        if !generated.contains(name.to_string_lossy().as_ref()) && !there(fs, &target) {
-            fs.rename(&old.join(&name), &target)?;
+        if generated.contains(name.to_string_lossy().as_ref()) {
+            continue;
         }
+        let mut target = new.join(&name);
+        let mut free = name.clone();
+        while there(fs, &target) || (free != name && there(fs, &old.join(&free))) {
+            free.push(".kept");
+            target = new.join(&free);
+        }
+        fs.rename(&old.join(&name), &target)?;
     }
     Ok(())
 }

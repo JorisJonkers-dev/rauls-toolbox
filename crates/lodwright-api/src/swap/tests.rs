@@ -512,6 +512,17 @@ fn a_staging_folder_that_is_not_whole_is_never_put_in_place() {
     // the old LOD is back, and what is good in the staging folder stays for the run to go on from
     assert!(!one_whole_lod(case, &fs, "a file that is cut off"));
 
+    // nor does the old LOD go while a folder of somebody else stands in its place
+    let fs = in_the_gap(case).file_bytes("/mods/lod/theirs.txt", "theirs");
+    fs.remove_file(nif).unwrap();
+    let before = (fs.paths(), seen(&fs));
+    let refused = repair(&fs, Path::new(OUT)).unwrap_err();
+    assert!(
+        refused.summary.contains("move that folder away"),
+        "{refused}"
+    );
+    assert_eq!((fs.paths(), seen(&fs)), before);
+
     let fs = in_the_gap(case);
     nvbase_files::remove_tree(&fs, Path::new("/mods/lod.lodwright-staging")).unwrap();
     next_run(&fs);
@@ -572,4 +583,20 @@ fn a_file_of_the_player_that_cannot_be_moved_is_never_removed() {
     // the next run says so instead of building over it
     let refused = repair(&fs, Path::new(OUT)).unwrap_err();
     assert!(refused.summary.contains("your own files"), "{refused}");
+}
+
+#[test]
+fn what_the_player_keeps_under_a_name_of_the_new_lod_gets_another_name() {
+    covers(&[ids::generate::staging::USERS_FILES_KEPT]);
+    // the old LOD is packed, so the folder `textures` in it is the player's; the new one brings its own
+    let case = &cases()[2];
+    let fs = disk(case)
+        .file_bytes(at("textures/mine.dds"), "mine")
+        .file_bytes(at("textures.kept"), "mine as well");
+    replace(&fs, Path::new(OUT)).unwrap();
+    let content = |path: &str| fs.content(at(path)).unwrap();
+    assert_eq!(content("textures/lod/t.dds"), b"new t");
+    assert_eq!(content("textures.kept"), b"mine as well");
+    assert_eq!(content("textures.kept.kept/mine.dds"), b"mine");
+    assert!(!super::there(&fs, Path::new("/mods/lod.lodwright-old")));
 }

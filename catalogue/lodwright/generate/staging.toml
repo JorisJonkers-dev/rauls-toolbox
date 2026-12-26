@@ -60,7 +60,7 @@ evidence = ["crates/lodwright-api/src/swap.rs"]
 id = "users_files_kept"
 title = "Keep your own files in the output folder"
 status = "implemented"
-notes = "A file the user keeps at the top of the output folder survives a regenerate."
+notes = "A file or folder the user keeps at the top of the output folder survives a regenerate. When the new LOD uses its name, it gets `.kept` behind its name."
 evidence = ["crates/lodwright-api/src/swap.rs"]
 
 [[item]]
