@@ -239,6 +239,7 @@ for the crates you name with `-p`.
 | `crates/nvdev-systest/tests/game_data_observed_plugins.rs` | Observations of the plugin container for `specs/observations/`: header sizes, group types and labels, form id byte order and top byte, compressed records, subrecord framing, script variable types, the two layout sets. Prints counts only. |
 | `crates/nvdev-systest/tests/game_data_observed_archives.rs` | Observations of the archive layout: version, flags, records, the flag and size bit of compression, trailers, stored name hashes and their order. Prints counts only. |
 | `crates/nvdev-systest/tests/game_data_observed_textures.rs` | Observations of texture headers, formats, mip chains and cube maps, and of the settings files of distant terrain. Prints counts only. |
+| `crates/nvdev-systest/tests/game_data_observed_faces_lips_and_trees.rs` | Observations of the files of faces and trees with `nvdata-face` and `nvdata-tree`: what is read, refused or left out. Of lips: how their length follows that of the voice, and at which distance their bytes repeat. Prints counts only. |
 
 A file that fails is recorded, not fatal on the first: the test fails at its end, with the count
 per error kind. Each test also has a floor (at least so many files of the game root), so that an

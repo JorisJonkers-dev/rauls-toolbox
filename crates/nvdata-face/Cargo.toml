@@ -1,0 +1,22 @@
+[package]
+name = "nvdata-face"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+license.workspace = true
+readme = "README.md"
+description = "The files of a face: its mesh with its expressions, the shapes and colours it can have, and the controls over them."
+
+[package.metadata.raul]
+role = "domain"
+parser = true
+
+[dependencies]
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+nvdata-testkit = { path = "../nvdata-testkit" }
+
+[lints]
+workspace = true

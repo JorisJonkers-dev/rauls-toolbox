@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "formats.faces"
+title = "Faces"
+origin = "original"
+notes = "The files of a face, by the description of their maker (specs/faces/face-files.md). No file of a game was read for it."
+
+[[item]]
+id = "face_mesh"
+title = "Read the mesh of a head with its expressions and the shapes of its mouth"
+status = "implemented"
+notes = "A TRI file gives its vertices, triangles, quads, texture points and named expressions of both forms, and writes and reads back equal."
+evidence = ["crates/nvdata-face/src/tri.rs"]
+
+[[item]]
+id = "face_shapes"
+title = "Read the shapes that a head can take"
+status = "implemented"
+notes = "An EGM file gives its symmetric and asymmetric modes with how far each vertex moves, and writes and reads back equal."
+evidence = ["crates/nvdata-face/src/egm.rs"]
+
+[[item]]
+id = "face_colours"
+title = "Read the colours that skin can take"
+status = "implemented"
+notes = "An EGT file gives its modes with the change of red, green and blue of each pixel, and writes and reads back equal."
+evidence = ["crates/nvdata-face/src/egt.rs"]
+
+[[item]]
+id = "face_controls"
+title = "Read which mix of shapes and colours a control such as age stands for"
+status = "implemented"
+notes = "A CTL file gives its named controls, age and sex, the ways between groups of people and which faces are usual, with or without the part that only newer files have, and writes and reads back equal."
+evidence = ["crates/nvdata-face/src/ctl.rs"]
+
+[[item]]
+id = "face_hostile_input"
+title = "Refuse a damaged file of a face with the reason"
+status = "implemented"
+notes = "A file that ends too early, a count beyond the file, a vertex that is not there and a number that is none are typed errors with their place, never a panic, and memory has a limit."
+evidence = ["crates/nvdata-face/src/io.rs"]
