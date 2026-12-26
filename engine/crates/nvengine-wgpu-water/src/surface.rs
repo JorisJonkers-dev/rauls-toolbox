@@ -4,18 +4,15 @@
 //!
 //! It is a flat sheet. All that moves on it is in the shader, so that a sheet as large as a cell costs the same as a small one.
 
-#![allow(
-    clippy::needless_pass_by_value,
-    reason = "Bevy hands a system its parameters by value"
-)]
-
 use std::collections::BTreeMap;
+use std::time::Duration;
 
 use bevy::asset::{Asset, Assets, Handle};
 use bevy::ecs::entity::Entity;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::system::{Commands, Res, ResMut};
 use bevy::ecs::world::{FromWorld, World};
+use bevy::image::Image;
 use bevy::material::AlphaMode;
 use bevy::math::{Vec2, Vec3};
 use bevy::mesh::{Mesh, Mesh3d, MeshVertexBufferLayoutRef};
@@ -28,19 +25,43 @@ use bevy::render::storage::ShaderBuffer;
 use bevy::shader::ShaderRef;
 use bevy::shape::Plane3d;
 use bevy::transform::components::Transform;
+use nvengine_assets::{AssetLoader, TextureKind};
 use nvengine_render::Scene;
-use nvengine_render::place::{Shared, WaterId, WaterLook, WaterState, WaterSurface};
+use nvengine_render::place::{PlaceFrame, Shared, WaterId, WaterLook, WaterState, WaterSurface};
 use nvengine_wgpu_seam::ViewBuffer;
 
-use crate::numbers;
+use crate::sky::SkyBuffer;
+use crate::{noise, numbers};
 
 /// The surface of one kind of water.
 #[derive(Asset, TypePath, AsBindGroup, Debug, Clone)]
+#[bind_group_data(Kinds)]
 pub struct SurfaceMaterial {
     #[storage(0, read_only)]
     view: Handle<ShaderBuffer>,
     #[storage(1, read_only)]
     water: Handle<ShaderBuffer>,
+    #[storage(2, read_only)]
+    sky: Handle<ShaderBuffer>,
+    #[texture(3)]
+    #[sampler(4)]
+    noise: Handle<Image>,
+    /// Whether the noise is a picture with nothing but heights.
+    heights: bool,
+}
+
+/// What needs a shader of its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Kinds {
+    heights: bool,
+}
+
+impl From<&SurfaceMaterial> for Kinds {
+    fn from(material: &SurfaceMaterial) -> Self {
+        Self {
+            heights: material.heights,
+        }
+    }
 }
 
 impl Material for SurfaceMaterial {
@@ -65,10 +86,15 @@ impl Material for SurfaceMaterial {
         _: &MaterialPipeline,
         descriptor: &mut RenderPipelineDescriptor,
         _: &MeshVertexBufferLayoutRef,
-        _: MaterialPipelineKey<Self>,
+        key: MaterialPipelineKey<Self>,
     ) -> Result<(), SpecializedMeshPipelineError> {
         // It is seen from below too.
         descriptor.primitive.cull_mode = None;
+        if let Some(fragment) = &mut descriptor.fragment
+            && key.bind_group_data.heights
+        {
+            fragment.shader_defs.push("HEIGHTS".into());
+        }
         Ok(())
     }
 }
@@ -81,12 +107,18 @@ pub struct Waters {
     kinds: Vec<Kind>,
     /// A sheet of one metre by one.
     sheet: Handle<Mesh>,
+    /// The waves of water whose record names no picture of them.
+    noise: Handle<Image>,
+    /// The time for which the numbers of all kinds are.
+    time: Duration,
 }
 
 /// What all water with the same look has in common.
 struct Kind {
     look: Shared<WaterLook>,
     material: Handle<SurfaceMaterial>,
+    /// Its numbers, with the place of the waves.
+    numbers: Handle<ShaderBuffer>,
 }
 
 impl FromWorld for Waters {
@@ -96,6 +128,8 @@ impl FromWorld for Waters {
             drawn: BTreeMap::new(),
             kinds: Vec::new(),
             sheet: world.resource_mut::<Assets<Mesh>>().add(sheet),
+            noise: world.resource_mut::<Assets<Image>>().add(noise::picture()),
+            time: Duration::ZERO,
         }
     }
 }
@@ -104,12 +138,15 @@ impl FromWorld for Waters {
 pub fn lay(
     mut commands: Commands<'_, '_>,
     scene: Res<'_, Scene>,
-    view: Res<'_, ViewBuffer>,
+    (view, sky): (Res<'_, ViewBuffer>, Res<'_, SkyBuffer>),
     mut waters: ResMut<'_, Waters>,
     mut buffers: ResMut<'_, Assets<ShaderBuffer>>,
     mut materials: ResMut<'_, Assets<SurfaceMaterial>>,
+    mut files: AssetLoader<'_, Image>,
 ) {
-    let all = &scene.frame().place.waters;
+    let PlaceFrame {
+        time, waters: all, ..
+    } = &scene.frame().place;
     let waters = &mut *waters;
     let mut changed = false;
     for id in all.changed() {
@@ -128,13 +165,20 @@ pub fn lay(
         let known = waters.kinds.iter().find(|kind| kind.look == *look);
         let material = known.map(|kind| kind.material.clone());
         let material = material.unwrap_or_else(|| {
+            let numbers = buffers.add(numbers::buffer(look, waters.time));
+            let noise = look.noise.as_ref();
+            let picture = noise.map(|file| files.load(file, TextureKind::Values));
             let material = materials.add(SurfaceMaterial {
                 view: view.0.clone(),
-                water: buffers.add(numbers::buffer(look)),
+                water: numbers.clone(),
+                sky: sky.buffer.clone(),
+                noise: picture.unwrap_or_else(|| waters.noise.clone()),
+                heights: noise.is_some(),
             });
             waters.kinds.push(Kind {
                 look: look.clone(),
                 material: material.clone(),
+                numbers,
             });
             material
         });
@@ -151,5 +195,13 @@ pub fn lay(
     if changed {
         let Waters { drawn, kinds, .. } = waters;
         kinds.retain(|kind| drawn.values().any(|(_, look)| *look == kind.look));
+    }
+    if waters.time != *time {
+        waters.time = *time;
+        for kind in &waters.kinds {
+            buffers
+                .insert(&kind.numbers, numbers::buffer(&kind.look, *time))
+                .expect("the buffer is there for as long as its kind");
+        }
     }
 }

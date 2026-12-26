@@ -12,6 +12,8 @@
 mod colours;
 #[path = "drawn/lake.rs"]
 mod lake;
+#[path = "drawn/waves.rs"]
+mod waves;
 
 use std::process::ExitCode;
 
@@ -23,6 +25,18 @@ const TESTS: &[(&str, fn())] = &[
         colours::by_depth,
     ),
     ("drawn::the_shore_has_no_edge", colours::at_the_shore),
+    (
+        "drawn::the_waves_go_by_the_time_of_the_scene_alone",
+        waves::by_the_time_alone,
+    ),
+    (
+        "drawn::still_water_mirrors_the_sky_and_the_sun",
+        waves::the_sky_and_the_sun,
+    ),
+    (
+        "drawn::a_picture_of_waves_comes_from_the_files",
+        waves::from_a_file,
+    ),
 ];
 
 const LEFT_OUT: &str = "all_left_out_because_there_is_no_graphics_driver";

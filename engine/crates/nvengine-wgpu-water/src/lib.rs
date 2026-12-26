@@ -4,14 +4,21 @@
 //!
 //! It is a part of the backend that draws: it reads the water of the [`Scene`](nvengine_render::Scene) and nothing else of
 //! the engine. Each level water is one surface. Its colour goes from shallow to deep by how much water is below, so at the
-//! shore it is clear and has no edge.
+//! shore it is clear and has no edge. Waves go over it by the time of the scene, and they mirror the sky and the sun.
 //!
 //! [`WaterPlugins`] is this crate's one plugin group. It comes after the plugins that draw and after `SeamPlugins`.
 
 #![forbid(unsafe_code)]
+#![allow(
+    clippy::needless_pass_by_value,
+    reason = "Bevy hands a system its parameters by value"
+)]
 
+mod noise;
 mod numbers;
+mod sky;
 mod surface;
+mod waves;
 
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, Update};
 use bevy::ecs::schedule::IntoScheduleConfigs;
@@ -25,12 +32,14 @@ pub struct WaterPlugin;
 
 impl Plugin for WaterPlugin {
     fn build(&self, app: &mut App) {
+        load_shader_library!(app, "sky.wesl");
         load_shader_library!(app, "water.wesl");
         bevy::asset::embedded_asset!(app, "surface.wesl");
         app.world_mut().get_resource_or_init::<CameraNeeds>().depths = true;
         app.add_plugins(MaterialPlugin::<surface::SurfaceMaterial>::default())
+            .init_resource::<sky::SkyBuffer>()
             .init_resource::<surface::Waters>()
-            .add_systems(Update, surface::lay.in_set(PartSystems));
+            .add_systems(Update, (sky::send, surface::lay).in_set(PartSystems));
     }
 }
 

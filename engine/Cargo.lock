@@ -4778,6 +4778,8 @@ version = "0.0.0"
 dependencies = [
  "bevy",
  "nvdata-resolve",
+ "nvdata-testkit",
+ "nvengine-assets",
  "nvengine-render",
  "nvengine-render-wgpu",
  "nvengine-wgpu-seam",
