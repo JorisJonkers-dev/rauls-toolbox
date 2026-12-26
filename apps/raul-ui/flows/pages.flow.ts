@@ -295,7 +295,7 @@ it('a LOD setting is changed, the build runs on while another page is open, and 
 it('a build that may not use the memory it needs offers the limit that is enough, and goes with it', async () => {
   await openPage('far')
   await browser.click('[role="tab"]', 'Settings')
-  await browser.shows('is refused before it writes anything', '.ui-set-row, main')
+  await browser.shows('is refused at its start', '.ui-set-row, main')
   await browser.click('#lod-memory_cap_mib')
   await browser.type('1024')
   await browser.type(ENTER)

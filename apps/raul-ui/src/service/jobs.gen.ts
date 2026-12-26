@@ -1459,7 +1459,7 @@ export interface LodGenerateRequest {
   instance?: string | null
   /** For files: a part to leave out. A Profile says it in its LOD settings, like the next ones. */
   leave_out?: LodGenerateRequestPart[]
-  /** For files: the most memory that the whole run may use, in MiB. A run that needs more is refused before it writes anything, with the number that is enough. Without it, there is no limit. */
+  /** For files: the most memory that the whole run may use, in MiB. A run that needs more is refused at its start, with the number that is enough. Without it, there is no limit. */
   memory_cap?: number | null
   /** For files: build the land from this plugin only, or from those that are named. */
   only_land?: string[]
