@@ -3,10 +3,18 @@
 test	covers
 engine/crates/nvengine-ui-bevy/src/draw/tests.rs::a_menu_stays_on_the_screen_however_large_it_is_and_scrolls_to_the_focus	ui_menus.access.size
 engine/crates/nvengine-ui-bevy/src/draw/tests.rs::every_kind_of_part_has_its_place_and_a_controller_reaches_it	ui_menus.access.controller_everywhere
+engine/crates/nvengine-ui-bevy/src/draw/tests/arranged.rs::a_controller_reaches_every_entry_and_each_is_seen_where_the_focus_is	ui_menus.access.controller_everywhere ui_menus.access.wide_screens
+engine/crates/nvengine-ui-bevy/src/draw/tests/arranged.rs::the_entries_stand_in_the_lower_half_of_the_right_third_and_the_sentence_beside_them	ui_menus.access.wide_screens
+engine/crates/nvengine-ui-bevy/src/engine_menus/tests.rs::leaving_the_pause_leads_to_the_first_screen_after_a_question	ui_menus.game_menus.pause_menu
+engine/crates/nvengine-ui-bevy/src/engine_menus/tests.rs::the_end_asks_first_and_does_not_hear_whoever_presses_twice	ui_menus.game_menus.start_menu
+engine/crates/nvengine-ui-bevy/src/engine_menus/tests.rs::the_first_screen_leads_to_the_settings_and_back	ui_menus.game_menus.start_menu
 engine/crates/nvengine-ui-bevy/src/menus/tests.rs::a_key_is_written_and_one_that_does_not_fit_is_refused_with_the_reason	ui_menus.game_menus.settings_page
 engine/crates/nvengine-ui-bevy/src/menus/tests.rs::a_setting_that_was_changed_on_the_page_is_there_after_a_restart	ui_menus.access.size ui_menus.game_menus.pause_menu
-engine/crates/nvengine-ui-bevy/src/menus/tests.rs::leaving_ends_the_engine	ui_menus.game_menus.pause_menu
 engine/crates/nvengine-ui-bevy/src/settings_page/tests.rs::every_setting_can_be_changed_and_its_group_set_back	ui_menus.game_menus.settings_page
 engine/crates/nvengine-ui/src/host/tests.rs::a_controller_goes_through_the_pages	ui_menus.access.controller_everywhere
 engine/crates/nvengine-ui/src/host/tests.rs::a_controller_writes_with_the_keyboard_on_the_screen	ui_menus.access.controller_everywhere ui_menus.talking.text_entry
 engine/crates/nvengine-ui/src/host/tests.rs::a_keyboard_writes_into_the_field_itself	ui_menus.talking.text_entry
+engine/crates/nvengine-ui/src/looks.rs::letters_can_be_read_in_every_look_and_colour	ui_menus.access.colours
+engine/crates/nvengine-ui/src/screens/pause/tests.rs::the_entries_are_in_the_order_of_the_original_and_with_others_it_says_that_they_play_on	ui_menus.game_menus.pause_menu
+engine/crates/nvengine-ui/src/screens/settings/tests.rs::the_pages_of_the_original_come_first_and_the_page_for_play_is_that_of_the_game	ui_menus.game_menus.settings_page
+engine/crates/nvengine-ui/src/screens/start/tests.rs::the_entries_are_in_the_order_of_the_original_below_the_name_of_the_world	ui_menus.game_menus.start_menu

@@ -46,11 +46,17 @@ The moon on every day of 2281, at midnight in Greenwich.
 
 | | |
 | --- | --- |
-| [![A small menu with the entries Go on, Settings and Leave the game](menu-pause.png)](menu-pause.png) | [![A page of settings with a switch and a slider](menu-settings.png)](menu-settings.png) |
-| The pause menu | A page of the settings |
+| [![The first screen in amber: a name at the top, and seven lines at the right over a desert with storm clouds](menu-new-vegas-start.jpg)](menu-new-vegas-start.jpg) | [![The first screen in green, over a white memorial with columns in the snow](menu-fallout-3-start.jpg)](menu-fallout-3-start.jpg) |
+| The first screen when you play New Vegas | The first screen when you play Fallout 3 |
+| [![Eight amber lines at the right over the village, which is dark](menu-new-vegas-pause.jpg)](menu-new-vegas-pause.jpg) | [![The same lines in green](menu-fallout-3-pause.jpg)](menu-fallout-3-pause.jpg) |
+| The pause in New Vegas. The village stands still behind it | The pause in Fallout 3 |
+| [![Rows with sliders, switches and words between arrows, and the names of the pages at the right](menu-new-vegas-settings.jpg)](menu-new-vegas-settings.jpg) | [![The same page in green](menu-fallout-3-settings.jpg)](menu-fallout-3-settings.jpg) |
+| The settings of the display. What is grey is not built yet | The same page in Fallout 3 |
 
-They work with a keyboard, a mouse and a controller. This look is a first draft: they are being made anew after the menus of New Vegas and
-Fallout 3.
+They have the entries of the menus of both games in the same order, and work with a keyboard, a mouse and a controller. The words are our
+own, the letters are free fonts, and where the parts stand is a first guess, to be measured in the original. When you play a game, its own
+menu files will take their place. The photographs behind the first screens are free ones of the National Park Service: storm clouds over
+the desert by Cathy Bell, and the memorial in the snow by Victoria Stauffenberg ([all of them](../../notices/free-pictures/NOTICE.md)).
 
 ## Raul
 
@@ -82,6 +88,6 @@ A picture here shows the program of the day it was made. When something looks di
   sky](../features/engine-sky.md) have the commands with the place, the date and the direction.
 - **The menus** come from the example `menus` with `--pictures <folder>` ([the menus of the engine](../features/engine-menus.md)).
 - **Raul** is the preview on the site, in a window of 1280 by 800, dark.
-- Save photographs of the world as JPEG and windows as PNG, below 400 KB each. The list of images in
+- Save photographs of the world and menus over one as JPEG, and windows as PNG, below 400 KB each. The list of images in
   [guard.toml](../../guard.toml) lets this folder through. It cannot see what is in a picture, so whoever adds and whoever reviews
   one looks at it. **A picture of the real game never comes here, not even one drawn by our engine.**

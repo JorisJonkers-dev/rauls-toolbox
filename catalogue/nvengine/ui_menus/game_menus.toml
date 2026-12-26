@@ -8,14 +8,14 @@ notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2
 [[item]]
 id = "start_menu"
 title = "Continue, start, load, set and quit from a first screen"
-status = "missing"
-notes = "First version. [documented] official manual page 3."
+status = "partial"
+notes = "First version. [documented] official manual page 3; specs/menus/start-pause-settings.md C1, C2. Built: in an example, the entries of the original in the look of each game, with the settings and the end of the program behind them. Missing: a program that goes on, begins and loads a game, the credits, music, and the menu file of the player."
 
 [[item]]
 id = "pause_menu"
 title = "Pause and choose save, load, settings or quit"
 status = "partial"
-notes = "First version. [documented] official manual page 24; specs/original-faults/engine-bugs-tweaks-menus.md C21, C22. Built: in an example, Escape or Start opens a menu with which a player goes on, changes settings or leaves. Missing: stopping the time, save and load, and a program that plays a game."
+notes = "First version. [documented] official manual page 24; specs/original-faults/engine-bugs-tweaks-menus.md C21, C22. Built: in an example, Escape or Start opens a menu with the entries of the original in the look of each game, with which a player goes on, changes settings or leaves after a question. Missing: stopping the time, save and load, and a program that plays a game."
 
 [[item]]
 id = "save_list"
@@ -28,7 +28,7 @@ id = "settings_page"
 title = "Change settings for play, picture, sound and controls"
 status = "partial"
 origin = "ours"
-notes = "First version. [documented] docs/design/engine-side.md; official manual page 24. Built: a page of an example changes every setting and keeps it, keys by their names. Missing: a key that is taken by pressing it, and a program that plays a game."
+notes = "First version. [documented] docs/design/engine-side.md; official manual page 24. Built: in an example, the four pages of the original with its options in its order and our settings below them; every setting that the engine has is changed and kept, keys by their names, and an option that it does not have is grey. Missing: a key that is taken by pressing it, and a program that plays a game."
 
 [[item]]
 id = "loading_screen"

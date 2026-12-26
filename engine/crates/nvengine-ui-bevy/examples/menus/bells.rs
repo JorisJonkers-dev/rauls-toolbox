@@ -8,8 +8,9 @@ use bevy::ecs::message::MessageReader;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Local, ResMut};
 use nvengine_ui::parts::{bar, button, choice, column, field, list, row, slider, switch, text};
+use nvengine_ui::screens::pause;
 use nvengine_ui::{Branch, Did, Look, Owner, UiAction, UiModel, UiPatch, UiRequest, Value};
-use nvengine_ui_bevy::{Answered, MenuSystems, Menus, pause};
+use nvengine_ui_bevy::{Answered, MenuSystems, Menus};
 
 /// The name of the mod.
 pub fn owner() -> Owner {
@@ -51,9 +52,7 @@ fn follow(
     mut bells: Local<'_, Bells>,
 ) {
     for Answered(answer) in answers.read() {
-        let goes_on = |action: &UiAction| action.target == pause::GO_ON;
-        let goes_on = matches!(&answer.did, Did::Used { action, .. } if goes_on(action));
-        let request = if answer.owner == Owner::Engine && goes_on {
+        let request = if pause::Wish::of(answer) == Some(pause::Wish::GoOn) {
             UiRequest::Open(answer.player, bells.menu())
         } else if let (true, Did::Used { action, value, .. }) =
             (answer.owner == owner(), &answer.did)

@@ -26,14 +26,14 @@ notes = "Later. [documented] docs/design/engine-side.md."
 [[item]]
 id = "colours"
 title = "Choose the colour of the display"
-status = "missing"
-notes = "Later. [documented] official manual page 24; specs/tweaks/settings-menus-1.md C29."
+status = "partial"
+notes = "Later. [documented] official manual page 24; specs/tweaks/settings-menus-1.md C29. Built: a setting gives the menus of the engine one of four colours or that of the game. Missing: what is seen while playing, and the wrist computer with a colour of its own."
 
 [[item]]
 id = "wide_screens"
 title = "Use wide and narrow screens fully"
-status = "missing"
-notes = "First version. [documented] specs/original-faults/engine-bugs-tweaks-gameplay.md C45."
+status = "partial"
+notes = "First version. [documented] specs/original-faults/engine-bugs-tweaks-gameplay.md C45. Built: the first screen, the pause and the settings use the whole screen at 16:9, 21:9 and 4:3. Missing: the menu files of a game, and what is seen while playing."
 
 [[item]]
 id = "less_motion"
