@@ -39,6 +39,23 @@ A `raul` command takes the name of a list, as `raul modlist list` shows it, or `
 Instance and its active Profile; `--instance <name>` and `--profile <name>` name others. `--json` gives everything as data. An
 assistant that uses Raul's tool server cannot name a file of your machine, so it only gets the lists by name.
 
+## The lists that Raul carries
+
+They are the four lists of the first Raul, for Tale of Two Wastelands in New Vegas. All that was in them is here: every
+Mod, group, answer of an installer and note, in the same order. A test keeps it so.
+
+| List | What it is | Mods | Groups | Mods with answers for their installer | Missing |
+| --- | --- | --- | --- | --- | --- |
+| Essentials (`essentials`) | fixes, tools that other Mods need, and speed | 48 | 3 | 2 | nothing |
+| Vanilla+ (`vanilla-plus`) | that, and menus and conveniences | 98 | 7 | 4 | nothing |
+| Beautiful Lite (`beautiful-lite`) | Essentials with light, weather and finer pictures, without the large texture packs | 76 | 7 | 3 | nothing |
+| Beautiful (`beautiful`) | all of them, and the whole look | 332 | 39 | 19 | nothing |
+
+The first Raul itself took five Mods out of its lists on 13 December 2026, and they stay out: NVAC, because it hides a
+crash for want of memory from the crash logger, and four that a newer Mod replaces (Windows Ambient Light at Night by WALaNE,
+Wasted Mojave by Curated Rock LOD, Contrasted LOD Noise by Special Series LODN, and Clean Companion Wheel by Companion
+Wheel Extender with Reinvented the (Companion) Wheel).
+
 ## What happens
 
 - `list`, `show`, `plan` and `masters` read only, and ask no server. A name that no list has is refused (exit 2) with the names

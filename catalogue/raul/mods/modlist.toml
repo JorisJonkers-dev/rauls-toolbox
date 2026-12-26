@@ -28,6 +28,12 @@ status = "implemented"
 notes = "Beautiful is carried by raul, passes the rules and holds the Lucky 38 Mods."
 
 [[item]]
+id = "first_raul_kept"
+title = "Find the four mod lists of the first Raul with every mod they had"
+status = "implemented"
+notes = "Essentials, Vanilla+, Beautiful Lite and Beautiful have every group, Mod, answer and note of the first Raul, in the same order."
+
+[[item]]
 id = "plan_present_missing"
 title = "See which mods of a list you have, which you lack and which are off"
 status = "implemented"
