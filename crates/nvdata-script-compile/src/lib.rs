@@ -16,10 +16,6 @@
 //! in it mean.
 
 #![forbid(unsafe_code)]
-#![allow(
-    dead_code,
-    reason = "the parts that use these words come with the next commits"
-)]
 
 mod blocks;
 mod call;
@@ -34,13 +30,18 @@ pub mod words;
 use std::collections::HashMap;
 use std::hash::Hash;
 
-use nvdata_script::unit::ScriptKind;
+use nvdata_script::ir::{Arm, Block, Expr, Program, Stmt};
+use nvdata_script::unit::{Header, RefSlot, ScriptKind, ScriptUnit, UnitOwner, VarDecl};
 use nvdata_script::{BlockEvent, Catalogue, Function, Names};
 
 pub use known::{Forms, Named, NoForms, NoNumbers, Numbers, OWN_NUMBERS, OwnNumbers, Remote};
 pub use problem::{Guess, NotKnown, Note, Problem, What};
 
 use blocks::BLOCKS;
+use outline::{Outline, Phrase, Statement};
+use problem::Found;
+use scope::{Cursor, Scope, wrong};
+use words::Place;
 
 /// The longest script text, in bytes. The limit is ours: no page gives one for a script of a plugin. A file of the
 /// script runner has at most 16,384 (jip-script-runner), so this leaves room.
@@ -53,6 +54,43 @@ pub enum Shape {
     Script(ScriptKind),
     /// The lines of a result script, such as that of a quest stage: statements only.
     Result,
+}
+
+/// A compiled script.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Compiled<F> {
+    /// The name that the script gives itself. A result script has none.
+    pub name: Option<String>,
+    /// Its variables, in the order in which it declares them.
+    pub variables: Vec<VarDecl>,
+    /// The forms and `ref` variables that the program names by their place in this list, from 1.
+    pub refs: Vec<RefSlot<F>>,
+    /// The program.
+    pub program: Program,
+    /// Where the compiler guessed, in the order of the text.
+    pub notes: Vec<Note>,
+}
+
+impl<F: Copy> Compiled<F> {
+    /// The script as a unit of a record, without compiled bytes: what the readers of a program look names up in.
+    #[must_use]
+    pub fn unit(&self, owner: UnitOwner<F>, kind: ScriptKind) -> ScriptUnit<F> {
+        let count = |length: usize| u32::try_from(length).unwrap_or(u32::MAX);
+        ScriptUnit {
+            owner,
+            kind,
+            header: Header {
+                ref_count: count(self.refs.len()),
+                variable_count: count(self.variables.len()),
+                ..Header::default()
+            },
+            variables: self.variables.clone(),
+            refs: self.refs.clone(),
+            has_compiled: false,
+            bytes: Vec::new(),
+            source: None,
+        }
+    }
 }
 
 /// Compiles script texts. `F` is the id of a form.
@@ -105,6 +143,39 @@ impl<'a, F: Copy + Eq + Hash> Compiler<'a, F> {
         self
     }
 
+    /// Compiles a text. `nvdata_text::decode` makes one from the bytes of a file.
+    ///
+    /// # Errors
+    ///
+    /// Returns every mistake, in the order of the text. In one line only the first is told when nothing behind it can
+    /// be read without it.
+    pub fn compile(&self, text: &str, shape: Shape) -> Result<Compiled<F>, Vec<Problem>> {
+        if text.len() > MAX_TEXT {
+            let start = Place { line: 1, column: 1 };
+            return Err(vec![Problem::new(start, "", What::TextTooLong)]);
+        }
+        let mut found = Found::default();
+        let lines = words::lines(text, &mut found);
+        let outline = outline::read(lines, shape, &mut found);
+        let mut scope = Scope::new(self, found);
+        for (kind, name) in &outline.variables {
+            scope.declare(*kind, name, outline.name.as_ref());
+        }
+        let program = scope.program(&outline, shape);
+        if !scope.found.is_empty() {
+            return Err(scope.found.finish());
+        }
+        let (variables, refs, mut notes) = scope.into_lists();
+        notes.sort_by_key(|note| note.place);
+        Ok(Compiled {
+            name: outline.name.map(|name| name.text.to_owned()),
+            variables,
+            refs,
+            program,
+            notes,
+        })
+    }
+
     /// The row that a name calls.
     fn row(&self, name: &str) -> Option<&'a Function> {
         self.rows.get(&name.to_ascii_lowercase()).copied()
@@ -131,3 +202,91 @@ impl<'a, F: Copy + Eq + Hash> Compiler<'a, F> {
         near::near(name, BLOCKS.iter().map(|block| block.name).chain(rows))
     }
 }
+
+impl<'a, F: Copy + Eq + Hash> Scope<'_, 'a, F> {
+    /// The program of a script. Where a line has a problem, something stands in its place: such a program is never
+    /// returned to a caller.
+    fn program(&mut self, outline: &Outline<'a>, shape: Shape) -> Program {
+        let top = self.statements(&outline.outside);
+        let kind = match shape {
+            Shape::Script(kind) => kind,
+            Shape::Result => ScriptKind::Object,
+        };
+        let mut blocks = Vec::new();
+        for section in &outline.sections {
+            let (event, params) = self
+                .line(&section.head, |scope, _| scope.head(&section.head, kind))
+                .unwrap_or_default();
+            blocks.push(Block {
+                event,
+                params,
+                body: self.statements(&section.body),
+            });
+        }
+        Program {
+            script_name: outline.name.is_some(),
+            blocks,
+            top,
+        }
+    }
+
+    fn statements(&mut self, statements: &[Statement<'a>]) -> Vec<Stmt> {
+        let mut out = Vec::with_capacity(statements.len());
+        for statement in statements {
+            let done = match statement {
+                Statement::Return => Some(Stmt::Return),
+                Statement::Call(phrase) => self
+                    .line(phrase, Self::statement)
+                    .map(|call| Stmt::Call { call }),
+                Statement::Set(phrase) => self.line(phrase, |scope, cursor| {
+                    let target = scope.target(cursor)?;
+                    match cursor.next() {
+                        Some(word) if word.is("To") => {}
+                        Some(word) => return Err(wrong(&word, What::Expected("`To`"))),
+                        None => return Err(cursor.expected("`To`")),
+                    }
+                    let expr = scope.value(cursor)?;
+                    Ok(Stmt::Set { target, expr })
+                }),
+                Statement::If { arms, otherwise } => {
+                    let arms = arms.iter().map(|arm| Arm {
+                        cond: self.condition(&arm.condition),
+                        body: self.statements(&arm.body),
+                    });
+                    Some(Stmt::If {
+                        arms: arms.collect(),
+                        otherwise: otherwise.as_ref().map(|body| self.statements(body)),
+                    })
+                }
+            };
+            out.extend(done);
+        }
+        out
+    }
+
+    fn condition(&mut self, phrase: &Phrase<'a>) -> Expr {
+        self.line(phrase, Self::value).unwrap_or_default()
+    }
+
+    /// Reads one line and keeps its problem.
+    fn line<T>(
+        &mut self,
+        phrase: &Phrase<'a>,
+        read: impl FnOnce(&mut Self, &mut Cursor<'_, 'a>) -> Result<T, Problem>,
+    ) -> Option<T> {
+        if !phrase.sound {
+            return None;
+        }
+        let mut cursor = Cursor::new(&phrase.words, phrase.end);
+        match read(self, &mut cursor) {
+            Ok(done) => Some(done),
+            Err(problem) => {
+                self.found.add(problem);
+                None
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;
