@@ -10,6 +10,7 @@ use parry3d::bounding_volume::{Aabb, BoundingVolume as _};
 use parry3d::math::{Pose, Vector};
 use parry3d::shape::{Cuboid, Segment, Triangle};
 
+use super::grown;
 use super::hull::Hull;
 
 const AXES: [Vector; 3] = [Vector::X, Vector::Y, Vector::Z];
@@ -25,8 +26,8 @@ pub(crate) enum Piece<'a> {
     Plate(Triangle, f32),
     /// Everything that is as near as this to a line. When the line is only a point, it is a ball.
     Round(Segment, f32),
-    /// A hull, whose skin is in it.
-    Hull(Pose, &'a Hull),
+    /// A hull, so many times as large as it is in the model. Its skin is in it.
+    Hull(Pose, f32, &'a Hull),
 }
 
 /// A flat side of a piece.
@@ -45,7 +46,7 @@ impl Piece<'_> {
             Self::Block(pose, block) => block.aabb(pose),
             Self::Plate(triangle, skin) => triangle.local_aabb().loosened(*skin),
             Self::Round(line, skin) => line.local_aabb().loosened(*skin),
-            Self::Hull(pose, hull) => hull.bounds.transform_by(pose),
+            Self::Hull(pose, size, hull) => grown(&hull.bounds, *size).transform_by(pose),
         }
     }
 
@@ -54,7 +55,7 @@ impl Piece<'_> {
         match self {
             Self::Ground(_) | Self::Block(..) => 0.0,
             Self::Plate(_, skin) | Self::Round(_, skin) => *skin,
-            Self::Hull(_, hull) => hull.skin,
+            Self::Hull(_, size, hull) => hull.skin * size,
         }
     }
 
@@ -69,7 +70,7 @@ impl Piece<'_> {
             Self::Ground(_) => 1,
             Self::Plate(..) => 2,
             Self::Block(..) => 6,
-            Self::Hull(_, hull) => hull.sides.len(),
+            Self::Hull(.., hull) => hull.sides.len(),
             Self::Round(..) => 0,
         };
         (0..count).map(|number| self.side(number))
@@ -84,7 +85,7 @@ impl Piece<'_> {
                 let out = pose.transform_vector(AXES[number % 3]);
                 if number < 3 { out } else { -out }
             }
-            Self::Hull(pose, hull) => pose.transform_vector(hull.sides[number].out),
+            Self::Hull(pose, _, hull) => pose.transform_vector(hull.sides[number].out),
             Self::Round(..) => turned(AXES[number / 2 % 3]),
         };
         Side { out, number }
@@ -99,7 +100,9 @@ impl Piece<'_> {
                 let half = pose.inverse_transform_vector(out).abs();
                 half.dot(block.half_extents) - (point - pose.translation).dot(out)
             }
-            Self::Hull(pose, hull) => hull.sides[number].far - (point - pose.translation).dot(out),
+            Self::Hull(pose, times, hull) => {
+                hull.sides[number].far * times - (point - pose.translation).dot(out)
+            }
             Self::Round(line, _) => (line.a - point).dot(out).max((line.b - point).dot(out)),
         }
     }
@@ -107,7 +110,7 @@ impl Piece<'_> {
     /// Whether a side is wide enough to stand on. A hull has strips that are as thin as a hair where two sides meet.
     pub(crate) fn is_wide(&self, side: Side) -> bool {
         match self {
-            Self::Hull(_, hull) => !hull.sides[side.number].is_narrow,
+            Self::Hull(.., hull) => !hull.sides[side.number].is_narrow,
             _ => true,
         }
     }

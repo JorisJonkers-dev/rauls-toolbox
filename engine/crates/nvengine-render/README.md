@@ -27,7 +27,8 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 Everything is in the stage `Present`, after the mirrors. The scene of the last frame is brought up to date from the components of [nvengine-world](../nvengine-world) and the last two rows that [nvengine-mirror](../nvengine-mirror) keeps, and then the backend gets it.
 
 - A mesh is a placed reference whose object has a model, and `MeshState` names the file of it. A reference without a model is seen as nothing, so it is not in the frame. That the game does the same is a `[hypothesis]`.
-- A mesh has its state after the last tick and after the one before it. `fraction` says how far the frame is between the two, so what moves is drawn that far between them. A frame without a tick changes `fraction` and nothing else.
+- A mesh is turned about its place, and it is as many times as large as its model as `size` says, along all its axes alike and around that place. `turn_to_bevy` of [nvengine-world](../nvengine-world) gives the turn, and nothing here knows the axes of a file. What a size does is a `[hypothesis]`: claim C16 of [placed-reference](../../../specs/records/placed-reference.md).
+- A mesh has its state after the last tick and after the one before it. `fraction` says how far the frame is between the two, so what moves or turns is drawn that far between them, and a turn goes the short way round. A frame without a tick changes `fraction` and nothing else.
 - Only what is near the camera is in the frame: what `Near` of [nvengine-world](../nvengine-world#what-is-near) shows.
 - `changed` names what is new, what has other states than in the last frame, and what is gone. What is gone has no state. So a backend uploads only that and needs to look at nothing else.
 - For a backend that was just switched on, everything is new, whether it is the first or takes the place of another.
@@ -94,7 +95,7 @@ The hash is the SHA-256 of `StateHash` in [nvsim-core](../../../crates/nvsim-cor
 | --- | --- |
 | A place, also that of a bone and of a corner, a size and a distance | 1/1024 of a metre |
 | `fraction` | 1/1024 |
-| The two directions that a rotation gives, ahead and up, the three axes of a bone, and where the ground or a shape faces | 1/4096 |
+| The two directions that a rotation gives, ahead and up, the three axes of a bone, where the ground or a shape faces, and how many times as large as its model a thing is | 1/4096 |
 | An angle | 1/4096 of a radian |
 | A direction in the sky | 1/4096, which is about a twentieth of the radius of the real moon |
 | The radius of the sun and the moon, and of what else is on the sky | 1/262144 of a radian |
@@ -110,5 +111,6 @@ A kind of thing of a place is a file in `src/place/` with its state and, below i
 ## Open
 
 - **The camera stands still.** It belongs to the player, and the simulation has none yet. Then a mirror writes it.
-- **A reference does not turn**, as in [nvengine-world](../nvengine-world#open).
+- **A thing counts in the cell of its place.** One that is so large that it reaches over two cells goes with that cell, also while a part of it is near.
+- **People are not made larger.** `FigureState` has no size, and the size of a placed person is in their row for whoever makes the pose.
 - `RenderCaps` says nothing about effects, because there are none. What a backend tells after a frame, such as how long it took, joins with the first one that has something to tell.

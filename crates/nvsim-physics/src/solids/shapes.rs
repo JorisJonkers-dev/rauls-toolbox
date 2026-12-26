@@ -202,7 +202,7 @@ impl Shapes {
         };
         let bounds = made.pieces.iter();
         let bounds: Vec<_> = bounds
-            .map(|piece| made.piece(*piece, &Pose::IDENTITY).bounds())
+            .map(|piece| made.piece(*piece, &Pose::IDENTITY, 1.0).bounds())
             .collect();
         made.tree = Bvh::from_leaves(BvhBuildStrategy::Binned, &bounds);
         made
@@ -231,36 +231,43 @@ impl Shapes {
     }
 
     /// Adds the pieces that may touch an area to a list, in their order. `pose` is where the model stands, seen from where
-    /// the area is seen from, and `found` is only lent.
+    /// the area is seen from, `size` is how many times as large as the model the thing is, and `found` is only lent.
     ///
     /// This is the place to pass over a piece that does not meet the body, once it is known which [`Kind`] meets which.
     pub(super) fn near<'a>(
         &'a self,
         pose: &Pose,
+        size: f32,
         area: &Aabb,
         found: &mut Vec<u32>,
         into: &mut Vec<Piece<'a>>,
     ) {
         let here = area.transform_by(&pose.inverse()).loosened(1.0);
+        // The tree knows the shapes as large as the model has them.
+        let here = Aabb::new(here.mins / size, here.maxs / size);
         let start = found.len();
         found.extend(self.tree.intersect_aabb(&here));
         found[start..].sort_unstable();
         let pieces = found
             .drain(start..)
             .map(|number| self.pieces[number as usize]);
-        let pieces = pieces.map(|piece| self.piece(piece, pose));
+        let pieces = pieces.map(|piece| self.piece(piece, pose, size));
         // The turned area is larger than the area.
         into.extend(pieces.filter(|piece| piece.bounds().loosened(1.0).intersects(area)));
     }
 
-    fn piece(&self, (shape, triangle): (u32, u32), pose: &Pose) -> Piece<'_> {
-        let place = |point: Vector| pose.transform_point(point);
+    /// A piece of a thing that is so many times as large as the model, and has its skin as many times as thick.
+    fn piece(&self, (shape, triangle): (u32, u32), pose: &Pose, size: f32) -> Piece<'_> {
+        let place = |point: Vector| pose.transform_point(point * size);
         match &self.all[shape as usize].form {
-            Form::Block(inner, block) => Piece::Block(*pose * *inner, *block),
-            Form::Round(line, skin) => {
-                Piece::Round(Segment::new(place(line.a), place(line.b)), *skin)
+            Form::Block(inner, block) => {
+                let inner = Pose::from_parts(inner.translation * size, inner.rotation);
+                Piece::Block(*pose * inner, Cuboid::new(block.half_extents * size))
             }
-            Form::Hull(hull) => Piece::Hull(*pose, hull),
+            Form::Round(line, skin) => {
+                Piece::Round(Segment::new(place(line.a), place(line.b)), *skin * size)
+            }
+            Form::Hull(hull) => Piece::Hull(*pose, size, hull),
             Form::Mesh {
                 points,
                 triangles,
@@ -269,7 +276,7 @@ impl Shapes {
                 let corners =
                     triangles[triangle as usize].map(|corner| place(points[usize::from(corner)]));
                 let [a, b, c] = corners;
-                Piece::Plate(Triangle::new(a, b, c), *skin)
+                Piece::Plate(Triangle::new(a, b, c), *skin * size)
             }
         }
     }
@@ -432,7 +439,7 @@ mod tests {
     fn pieces(shapes: &Shapes) -> Vec<Piece<'_>> {
         let area = Aabb::from_half_extents(Vector::ZERO, Vector::splat(1e6));
         let mut into = Vec::new();
-        shapes.near(&Pose::IDENTITY, &area, &mut Vec::new(), &mut into);
+        shapes.near(&Pose::IDENTITY, 1.0, &area, &mut Vec::new(), &mut into);
         into
     }
 
@@ -761,7 +768,7 @@ mod tests {
         let area = Aabb::from_half_extents(Vector::new(50.0, 550.0, 0.0), Vector::splat(60.0));
         let mut into = Vec::new();
         let mut found = vec![7];
-        shapes.near(&pose, &area, &mut found, &mut into);
+        shapes.near(&pose, 1.0, &area, &mut found, &mut into);
         assert_eq!(found, [7], "what was in the list stays");
         let middles: Vec<_> = into
             .iter()

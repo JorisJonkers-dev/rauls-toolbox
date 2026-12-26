@@ -4,6 +4,7 @@
 
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
+use bevy::math::Vec3;
 use bevy::transform::components::Transform;
 use nvdata_resolve::FormId;
 use nvengine_mirror::{Mirror, MirrorId, MirrorIndices, MirrorWriter, Writes};
@@ -11,7 +12,8 @@ use nvsim_world::rows::reference::ReferenceRow;
 
 use crate::axes::{to_bevy, turn_to_bevy};
 
-/// A placed reference of the simulation. Its `Transform` is where it stands in this frame, and how it is turned.
+/// A placed reference of the simulation. Its `Transform` is where it stands in this frame, how it is turned and how large it
+/// is.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 // state: mirror
 pub struct PlacedReference {
@@ -74,7 +76,8 @@ impl Mirror for ReferenceMirror {
         let [before, after] = [previous, current].map(|row| turn_to_bevy(row.turn.radians()));
         // The short way round, also when an angle went over a whole turn.
         let place = Transform::from_translation(from.lerp(to, fraction))
-            .with_rotation(before.slerp(after, fraction));
+            .with_rotation(before.slerp(after, fraction))
+            .with_scale(Vec3::splat(current.size.times()));
         out.insert(entity, place);
     }
 }
@@ -85,11 +88,11 @@ mod tests {
     use bevy::ecs::resource::Resource;
     use bevy::ecs::schedule::IntoScheduleConfigs;
     use bevy::ecs::system::{Local, ResMut};
-    use bevy::math::{Quat, Vec3};
+    use bevy::math::Quat;
     use nvengine_loop::{Deltas, Frame, LoopPlugins, Stage};
     use nvengine_mirror::MirrorPlugins;
     use nvsim_core::{EventSeq, ProjectionDelta, Tick};
-    use nvsim_world::{Position, Space, Turn};
+    use nvsim_world::{Position, Size, Space, Turn};
 
     use super::*;
     use crate::WorldPlugins;
@@ -108,6 +111,7 @@ mod tests {
                 model: None,
                 position,
                 turn: Turn::new(radians).unwrap(),
+                size: Size::ONE,
                 space: None,
                 is_disabled: false,
             },
@@ -194,6 +198,21 @@ mod tests {
             let expected = Quat::from_rotation_y(-angle.to_radians());
             assert!(place.rotation.angle_between(expected) < 1e-3, "{place:?}");
         }
+    }
+
+    #[test]
+    fn a_grown_reference_grows_around_its_place_and_is_turned_as_before() {
+        let (id, small) = row(70.0, [0.0, 0.0, 0.5]);
+        let size = Size::new(3.0).unwrap();
+        let shown = shown(vec![(id, ReferenceRow { size, ..small })], 1)[0];
+        assert_eq!(
+            (shown.translation, shown.scale),
+            (Vec3::X, Vec3::splat(3.0))
+        );
+        // What is a metre before a model is three metres before a thing that is three times as large.
+        let ahead = turn_to_bevy([0.0, 0.0, 0.5]) * to_bevy([0.0, 70.0, 0.0]);
+        let there = shown.transform_point(to_bevy([0.0, 70.0, 0.0]));
+        assert!(there.abs_diff_eq(Vec3::X + ahead * 3.0, 1e-6), "{there}");
     }
 
     /// A box of 2 by 4 by 6 metres, looked at by its corners. A right angle about one axis has one side that points where

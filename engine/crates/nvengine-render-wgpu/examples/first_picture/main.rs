@@ -11,6 +11,7 @@ mod fly;
 mod label;
 mod moon;
 mod people;
+mod turned;
 mod words;
 mod world;
 
@@ -41,7 +42,9 @@ fn made() -> MadeUpWorld {
         cells_around: 8,
         pixels: 512,
     });
-    world.with_files(people::files())
+    world
+        .and("Turned.esp", turned::corner())
+        .with_files(people::files())
 }
 
 const HELP: &str = "\

@@ -253,6 +253,7 @@ impl Walks {
             id: reference(number),
             at: [0.0; 3],
             turn: [0.0, 0.0, 0.0, 1.0],
+            size: 1.0,
             low,
             high,
             shapes: None,

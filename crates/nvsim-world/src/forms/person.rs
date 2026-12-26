@@ -15,7 +15,7 @@ use super::reference::ReferenceForm;
 /// plugin, because other domains read who somebody is from the same record and need no place. For the same reason a record
 /// that names nobody is a problem, with a place or without one.
 #[derive(Debug, Clone, PartialEq)]
-struct Person<const KIND: u32>(Option<ReferenceForm>);
+pub(super) struct Person<const KIND: u32>(Option<ReferenceForm>);
 
 impl<const KIND: u32> Form for Person<KIND> {
     const KIND: FormKind = FormKind::new(KIND.to_be_bytes());
@@ -26,8 +26,8 @@ impl<const KIND: u32> Form for Person<KIND> {
     }
 }
 
-type Human = Person<{ u32::from_be_bytes(*b"ACHR") }>;
-type Creature = Person<{ u32::from_be_bytes(*b"ACRE") }>;
+pub(super) type Human = Person<{ u32::from_be_bytes(*b"ACHR") }>;
+pub(super) type Creature = Person<{ u32::from_be_bytes(*b"ACRE") }>;
 
 /// Adds the kinds of this file. The build calls it.
 pub fn register(kinds: &mut FormKinds) {

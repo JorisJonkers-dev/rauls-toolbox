@@ -38,6 +38,14 @@ and crates, and in the middle of it a red box that goes up and down, a blue post
 all that stands on them throw shadows, which turn with the clock. The room is an inner cell with a table and a window.
 Through the window is only the sky, because the hills are in another space.
 
+To the west of the street is a corner whose things are turned and have a size of their own: a house that stands across, a
+fence around a yard, one stone in four sizes from half a metre to eleven, a large crate with a small one on it, a pole that
+fell, and a crate that leans about all three axes at once. This writes a picture of it:
+
+```sh
+mise exec -- cargo run -p nvengine-render-wgpu --example first_picture -- picture turned.png las-vegas 2281-10-19 10:00 340 up=-3 from=-9,-14
+```
+
 A picture of a place on the hills goes to a file like this: 60 degrees from north over the east and 3 degrees down, from
 130 metres west and 60 metres south of the street. `from=room` gives the room.
 
@@ -74,6 +82,11 @@ This draws it into memory and compares where each thing is with where it has to 
 - A cell without a land has no ground. A land that is damaged is left out, and the start of the game names it.
 - The box moves by commands to the simulation, 60 times in a second. It is drawn between its last two places, so it goes
   smoothly at any number of pictures in a second.
+- A thing is turned about its place and as large as its record says. A size that is damaged is left out and the thing is as
+  large as its model, and the start of the game names its record.
+- What is solid has the same turn and the same size, so a body is held where the thing is drawn. That is built and tested in
+  [`nvsim-physics`](../../crates/nvsim-physics/README.md#what-is-solid), and its page says from which size on a thing is too
+  small or too large for it. Nobody walks in this example, and a game that runs does not make its things solid yet.
 - A model that is missing or damaged is seen as a magenta cube, and a texture as magenta and black squares.
 - A person is a plain figure of two parts until the files of their body are read, and then the body with its clothes, which 18
   bones move. Nobody is missing from a frame in between. Only while the window opens can all that is drawn take a moment.
@@ -91,8 +104,13 @@ This draws it into memory and compares where each thing is with where it has to 
   one with the colours. The log names once each kind of what the models have and the picture does not show.
 - The people are made up, with a head without a face. What a person of the game has beside that is listed in [the backend that
   draws](../../engine/crates/nvengine-render-wgpu/README.md#what-a-body-of-the-game-has-and-this-leaves-out).
-- Nothing turns, and nothing has a size of its own yet. The order in which the game applies the angles of a placed object is
-  still an open question.
+- The order in which the game applies the three angles of a placed object is still an open question, so a thing that is turned
+  about more than one axis can lean another way than in the game. The request
+  [placed-rotation-order](../../specs/observations/placed-rotation-order.md) asks for it. When somebody has measured it,
+  `Turn::axes` of [`nvsim-world`](../../crates/nvsim-world/) changes, together with `turn_to_bevy` of
+  [`nvengine-world`](../../engine/crates/nvengine-world/), which has to say the same for the picture.
+- What the size of a placed object does in the game is not documented beyond that it makes the object larger or smaller. People
+  have one in their records too, and are not drawn larger or smaller yet.
 
 ## Where it lives
 

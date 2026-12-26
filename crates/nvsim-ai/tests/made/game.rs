@@ -258,6 +258,7 @@ pub fn block(number: u32, low: [f32; 3], high: [f32; 3]) -> Thing {
         id: id(0, number),
         at,
         turn,
+        size: 1.0,
         low,
         high,
         shapes: None,

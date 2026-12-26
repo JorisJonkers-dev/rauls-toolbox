@@ -98,7 +98,7 @@ impl World {
                 let (at, [low, high]) = (*at, self.door);
                 let turn = [0.0, 0.0, 0.0, 1.0];
                 #[rustfmt::skip]
-                let door = Thing { id, at, turn, low, high, shapes: None };
+                let door = Thing { id, at, turn, size: 1.0, low, high, shapes: None };
                 door
             })
             .collect();
@@ -298,6 +298,7 @@ pub fn block(number: u32, low: [f32; 3], high: [f32; 3]) -> Thing {
         id: id(0, number),
         at: [0.0; 3],
         turn: [0.0, 0.0, 0.0, 1.0],
+        size: 1.0,
         low,
         high,
         shapes: None,

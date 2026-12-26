@@ -52,14 +52,16 @@ Where it ends, each with a test in `src/mover/tests.rs` or `src/mover/among_shap
 | A gap in a floor that is narrower than the body | It sinks in as far as its round end does, and walks on |
 | The edge of an upright plate, met exactly in its plane | It is a wall like any other |
 | A thing with a number that is none, a box inside out, or a turn without a length | It is not solid |
+| A thing with a size that is none, that is 1/1024 or less, or with which its shapes would reach further than 524,288 units | It is not solid. What a model has beyond that by itself is left out before, whatever the size |
 | Two cells whose heights at their border differ, as when a plugin changes only one | There is a gap without a wall, as in the picture. For who comes from the lower side it is a step, or else a wall up to his own height. When it is higher still he comes under the ground, falls for five seconds and is put on it. On the border itself the higher of the two counts, whichever comes first in a list |
 
 ## What is solid
 
 - **The ground** is what is drawn: the same two triangles for every square as in `nvengine-render`, and the points on the border of two cells have the same bits in both. A test holds the first squares fast. How the game cuts them is open.
-- **A thing** is as solid as the shapes inside its model: `Thing::shapes`, turned as the thing is. A thing whose model has none, or none that can be used, is the box around what is drawn.
+- **A thing** is as solid as the shapes inside its model: `Thing::shapes`, turned as the thing is and as many times as large. A thing whose model has none, or none that can be used, is the box around what is drawn.
 - **The shapes of a model** are made once, with `Shapes::of`, and all things with the model share them. So the memory and the work grow with the number of models and not with that of things. The solids of a cell stay a function of its contents alone.
   Whoever hands in a thing before its model is read, and so with its box, gets another answer than a machine that has read it. So a game reads the models of a cell before anybody can walk in it.
+- **The size of a thing** multiplies its shapes, their skins and its box, along all axes alike and around the place where it stands (`[hypothesis]`, claim C16 of [placed-reference](../../specs/records/placed-reference.md)). It is worked out for the pieces that a body is near, so things of any size share the shapes of one model. A test compares 2,000 shapes, in five sizes and turned any way, with models that have all their numbers so many times as large. A point of a hull keeps to the grid of its model, so in a thing three times as large it can be three thousandths of a unit off. Whether a triangle or a side of a hull is too narrow to count goes by the model too. That is less than 1/128 of a unit, so even in a thing 1000 times as large nobody fits through the gap. What the size 1 gives is what a thing without a size gave, bit for bit.
 - **A mesh** is solid from both sides and has no inside: every triangle is a plate. Which side the file calls the front does not count.
 - **The skin** of a shape lies around it (`[hypothesis]`, claim C14 of [solid-shapes](../../specs/nif/solid-shapes.md)). A box with a skin keeps sharp corners, which at the usual skin is a quarter of a unit too much there. A hull, a ball, a capsule and a triangle are round where the skin is.
 - **Late is allowed, different is not.** `Solids` name the contents that they were made from. The tick asks for the solids of the contents of this tick, and makes them itself when nobody did. So whoever runs the game can call `SolidsCache::warm` from another thread, or not. `SolidsCache::late` counts how often a tick had to make some. What nobody asked for in 600 ticks goes, so what is made too early is made twice.
@@ -141,7 +143,7 @@ It was not measured on a machine that does nothing else. The things of a cell ar
 
 - **Bodies do not push or block each other.** They go through one another.
 - A thing that reaches further than one cell from its own cell is not met there.
-- A thing has the size of its model. The scale of a placed thing is not read yet by any crate.
+- A body is as large as `Rules` say, whoever it is. A person and a creature have a size too, which nobody hands in.
 - A thing that moves takes its shapes with it, but its cell is made anew in every tick in which it does.
 - Nothing carries a body along: neither a lift nor a turning thing. It pushes him out of its way.
 - Beyond 262,144 units from the middle of a world a position has steps of 1/32, and bodies start to tremble.
@@ -176,6 +178,6 @@ The documentation of the library names the feature and promises nothing for the 
 
 The merge queue runs both on Linux, on macOS and on Windows. When a hash differs, the message names the kind of question. On one x86-64 machine the hash was the same without optimisation, with it, with every vector instruction that the processor has, and for the program for Windows under Wine. Without `enhanced-determinism` it is the same in a plain program and another one as soon as the program may use the newer instructions (AVX2 and FMA). So a second test looks whether the switch is on.
 
-`a_walk_among_shapes_has_one_hash_on_every_system` does the same for this crate. For each kind of shape 16 bodies walk and jump for 300 ticks between 198 things that stand askew, over a floor of 2,048 triangles, half of them in the middle of the world and half at its end. Every place and every speed counts.
+`a_walk_among_shapes_has_one_hash_on_every_system` does the same for this crate. For each kind of shape 16 bodies walk and jump for 300 ticks between 198 things that stand askew, over a floor of 2,048 triangles, half of them in the middle of the world and half at its end. Every place and every speed counts. `a_walk_among_grown_things_has_one_hash_on_every_system` does it once more among things of four other sizes.
 
 An answer with something in it that is no number counts as such and not by its bits, because processors write that differently. There is none in the 10,000.

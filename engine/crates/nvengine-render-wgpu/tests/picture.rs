@@ -24,6 +24,8 @@ mod moon;
 mod people;
 #[path = "picture/sky.rs"]
 mod sky;
+#[path = "picture/turned.rs"]
+mod turned;
 #[path = "../examples/first_picture/world.rs"]
 mod world;
 
@@ -93,6 +95,15 @@ fn all_steps() {
     step("a hill throws its shadow on the ground", ground::shadows);
     step("each point mixes the textures by itself", ground::mixed);
     step("the room has only what is in it", ground::room);
+    step("an arrow points where it is solid", turned::arrows);
+    step(
+        "a small and a large thing hold a body where they are drawn",
+        turned::sizes,
+    );
+    step(
+        "a thing is there as long as a part of it is seen",
+        turned::at_the_edge,
+    );
     step("somebody is there in every frame", people::comes_in);
     step(
         "a skin is ready before the camera sees it",
@@ -156,7 +167,9 @@ impl Shown {
         };
         let made_up = MadeUpWorld::of(&[&Yard, &Hills, &Room]).size(size);
         let made_up = made_up.and("After.esp", ground::chart());
-        let made_up = made_up.with_files(people::files());
+        let made_up = made_up.and("Turned.esp", turned::plugin());
+        let files = people::files().into_iter().chain(turned::files());
+        let made_up = made_up.with_files(files);
         let folder = world::show(&mut app, target, &made_up, &Yard);
         // What `App::run` does before the first frame.
         app.finish();

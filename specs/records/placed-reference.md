@@ -4,11 +4,11 @@ system: records
 status: draft
 ---
 
-# Where a placed object stands and which way it faces
+# Where a placed object stands, which way it faces and how large it is
 
 ## Scope
 
-How the position and the rotation in the record of a placed object are read: which way the axes point, the unit, the sign of the angles and the order in which they are applied. The records are REFR, ACHR and ACRE. Scale, enable parents and the nesting of cells are not here.
+How the position and the rotation in the record of a placed object are read: which way the axes point, the unit, the sign of the angles and the order in which they are applied, and what the size in the same record does. The records are REFR, ACHR and ACRE. Enable parents and the nesting of cells are not here.
 
 ## Sources
 
@@ -19,6 +19,9 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 | --- | --- | --- |
 | fopdoc, DATA of ACHR and ACRE | https://tes5edit.github.io/fopdoc/Fallout3/Records/Subrecords/DATA%20(ACHR,%20ACRE).html | read 2026-12-24 |
 | fopdoc, REFR | https://tes5edit.github.io/fopdoc/Fallout3/Records/REFR.html | read 2026-12-24 |
+| fopdoc, ACHR | https://tes5edit.github.io/fopdoc/Fallout3/Records/ACHR.html | read 2026-12-26 |
+| fopdoc, ACRE | https://tes5edit.github.io/fopdoc/Fallout3/Records/ACRE.html | read 2026-12-26 |
+| fopdoc, PGRE | https://tes5edit.github.io/fopdoc/Fallout3/Records/PGRE.html | read 2026-12-26 |
 | fopdoc, WRLD | https://tes5edit.github.io/fopdoc/Fallout3/Records/WRLD.html | read 2026-12-24 |
 | GECK Wiki, GetExteriorCellState | https://geckwiki.com/index.php?title=GetExteriorCellState&oldid=41302 | 2026-11-21 |
 | GECK Wiki, GetLinearVelocityAlt | https://geckwiki.com/index.php?title=GetLinearVelocityAlt&oldid=34875 | 2026-11-21 |
@@ -28,6 +31,11 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 | GECK Wiki, GetHeadingAngleX | https://geckwiki.com/index.php?title=GetHeadingAngleX&oldid=33419 | 2026-11-21 |
 | GECK Wiki, SetActorTiltAngle | https://geckwiki.com/index.php?title=SetActorTiltAngle&oldid=19752 | 2026-11-21 |
 | GECK Wiki, GetAngleEx | https://geckwiki.com/index.php?title=GetAngleEx&oldid=33298 | 2026-11-21 |
+| GECK Wiki, Bethsoft Tutorial Finalize and Connect | https://geckwiki.com/index.php?title=Bethsoft_Tutorial_Finalize_and_Connect&oldid=32819 | 2026-11-21 |
+| GECK Wiki, Bethsoft Tutorial Lighting | https://geckwiki.com/index.php?title=Bethsoft_Tutorial_Lighting&oldid=16312 | 2026-11-21 |
+| GECK Wiki, GetBaseScale | https://geckwiki.com/index.php?title=GetBaseScale&oldid=39755 | 2026-11-21 |
+| GECK Wiki, SetCreatureBaseScale | https://geckwiki.com/index.php?title=SetCreatureBaseScale&oldid=27236 | 2026-11-21 |
+| GECK Wiki, Checking if a Mod is affecting an Object | https://geckwiki.com/index.php?title=Checking_if_a_Mod_is_affecting_an_Object&oldid=34729 | 2026-11-21 |
 
 ## Claims
 
@@ -179,9 +187,109 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 - confidence: low
 - falsified-by: An angle in a DATA subrecord of the data files that is greater than 7 or smaller than -7 in more than a few records.
 
+**How large it is**
+
+### C13
+
+- claim: The record of a placed object (REFR), character (ACHR), creature (ACRE) and grenade (PGRE) can have the subrecord XSCL, one 32-bit float that is the size of that one reference.
+- tag: documented
+- source: https://tes5edit.github.io/fopdoc/Fallout3/Records/REFR.html
+- method: read 2026-12-26; the same row is on https://tes5edit.github.io/fopdoc/Fallout3/Records/ACHR.html, https://tes5edit.github.io/fopdoc/Fallout3/Records/ACRE.html and https://tes5edit.github.io/fopdoc/Fallout3/Records/PGRE.html. The pages give the type and a name and no rule
+- tried: rung 1
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: An XSCL subrecord in the data files that is not 4 bytes long.
+
+### C14
+
+- claim: A reference without XSCL is as large as its model, as if it had the size 1.
+- tag: hypothesis
+- source: none
+- method: none
+- tried: rung 1: the pages of claim C13 list the subrecord as one that can be there and do not say what counts without it.
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A reference without XSCL that is drawn larger or smaller than its model in the original.
+
+### C15
+
+- claim: The size belongs to one reference and not to its object: one placed door is made larger or smaller to fit its frame, and what is seen of it changes.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=Bethsoft_Tutorial_Finalize_and_Connect&oldid=32819
+- method: read; page last edited 2023-03-30, saved 2026-11-21; it says so of the editor
+- tried: rung 1
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: Two references to one object with different sizes that look equally large in the original.
+
+### C16
+
+- claim: The size multiplies everything of the model, along all three axes alike and around the place of the reference: what is drawn, and what is solid. The place itself is not multiplied.
+- tag: hypothesis
+- source: none
+- method: none
+- tried: rung 1: it is one number, so no axis can have its own, and the tutorial of claim C15 shows that it changes what is seen. No page that was read names the point that stays where it is, and none says that a solid shape follows. Rung 3: not asked yet, see the open questions.
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: In the original, a wall of the size 2 that a player walks into before or behind the place where it is drawn, or whose foot is not where the foot of the same wall of the size 1 is.
+
+### C17
+
+- claim: For a placed light the same action in the editor changes how far it shines.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=Bethsoft_Tutorial_Lighting&oldid=16312
+- method: read; page last edited 2018-10-06, saved 2026-11-21. Whether the editor writes XSCL for it, or another subrecord, is not on the page
+- tried: rung 1
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: Two references to one light with different sizes in the editor that light equally far.
+
+### C18
+
+- claim: In a plugin file the size is above 0. No limit upwards is known.
+- tag: hypothesis
+- source: none
+- method: none
+- tried: rung 1: a script can give a reference the size 0, and then nothing of it is seen (https://geckwiki.com/index.php?title=Checking_if_a_Mod_is_affecting_an_Object&oldid=34729, last edited 2024-02-27, saved 2026-11-21), so 0 has a meaning in play. The page of the function SetScale seems to name limits; it refuses automated requests, no saved copy exists, and so it was not read. Summaries of a web search on 2026-12-26 speak of a tenth and of ten. Rung 2: not asked yet, see the open questions.
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: An XSCL in the data files that is 0 or less.
+
+### C19
+
+- claim: A character and a creature have a size of their own as well, in the record of who they are: for a character it is the height. It is read and set apart from the size of the reference.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=GetBaseScale&oldid=39755
+- method: read; page last edited 2026-03-29, saved 2026-11-21; https://geckwiki.com/index.php?title=SetCreatureBaseScale&oldid=27236 (last edited 2021-06-05, saved 2026-11-21) says that one changes every creature of that kind and the other a single reference
+- tried: rung 1
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A creature whose reference is given another size in play, and whose other references change with it.
+
+### C20
+
+- claim: A character or creature is as large as both sizes multiplied.
+- tag: hypothesis
+- source: none
+- method: none
+- tried: rung 1: the pages of claim C19 keep the two apart and do not say how they come together.
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A creature with 2 in both places that is not four times as large as its model in the original.
+
 ## Open questions
 
 - In which order are the angles applied (claims C9 and C10)? The request is [placed-rotation-order](../observations/placed-rotation-order.md). The page that seems to answer it for Oblivion, https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format/REFR, is wanted for the private archive.
 - Do X and Y point east and north (claim C5)? The request is [placed-axes-from-map-bounds](../observations/placed-axes-from-map-bounds.md).
 - Are the angles in the file in radians (claim C11)? The request is [placed-rotation-unit](../observations/placed-rotation-unit.md).
 - Do actors follow the same order? They have no angle about Y in play, and the scripts of claim C6 turn them about their own X axis after the turn about Z. The request placed-rotation-order asks it for objects only.
+- What exactly grows with the size, and around which point (claim C16)? One object placed three times, with the sizes 0.5, 1 and 3, on a flat floor, answers it for the picture, and a player who walks into each of them for the solid shape. No request is written for it yet.
+- Between which numbers can a size be (claim C18)? Counting the values of XSCL in the data files answers what is used. What the game does with more is on the page https://geckwiki.com/index.php?title=SetScale, which is wanted for the private archive, like https://geckwiki.com/index.php?title=GetScale. No request is written for it yet.

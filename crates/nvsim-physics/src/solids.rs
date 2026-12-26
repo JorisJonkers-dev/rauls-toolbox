@@ -12,7 +12,7 @@ use parry3d::partitioning::{Bvh, BvhBuildStrategy};
 use parry3d::shape::{Cuboid, Triangle};
 
 use crate::cell::{CellKey, SIDE};
-use shapes::Shapes;
+use shapes::{FAR, Shapes};
 
 mod hull;
 mod piece;
@@ -38,6 +38,9 @@ pub struct Thing {
     pub at: [f32; 3],
     /// How it is turned: a quaternion X, Y, Z, W. `[0.0, 0.0, 0.0, 1.0]` is not turned.
     pub turn: [f32; 4],
+    /// How many times as large as its model it is, along all its axes alike and around the place where it stands. The box and
+    /// the shapes are those of the model, and grow with it.
+    pub size: f32,
     /// The corner of the box with the smallest numbers, seen from where the thing stands and before it is turned.
     pub low: [f32; 3],
     /// The corner with the greatest numbers.
@@ -50,7 +53,7 @@ pub struct Thing {
 impl Thing {
     fn numbers(&self) -> impl Iterator<Item = f32> {
         let places = [self.at, self.low, self.high].into_iter().flatten();
-        places.chain(self.turn)
+        places.chain(self.turn).chain([self.size])
     }
 }
 
@@ -120,20 +123,26 @@ struct Solid {
 
 #[derive(Debug, Clone)]
 enum Form {
-    /// Its box.
+    /// Its box, as large as the thing is.
     Block {
         /// The middle, seen from where the thing stands.
         middle: Vector,
         half: Vector,
     },
-    Shapes(Arc<Shapes>),
+    /// The shapes of its model, and how many times as large as that the thing is. All things with the model share them.
+    Shapes(Arc<Shapes>, f32),
 }
+
+/// A thing that is this small beside its model, or smaller, holds nobody. The numbers of its shapes, seen from a body, would
+/// be too large to count with.
+const LEAST: f32 = 1.0 / 1024.0;
 
 impl Solids {
     /// Makes the solids of a cell.
     ///
     /// A thing whose place is infinite or no number is not solid, and neither is a box with such a number or one that is
-    /// inside out.
+    /// inside out. The same holds for a size that is none or not above 1/1024, and for one with which the shapes would
+    /// reach further than 524,288 units.
     #[must_use]
     pub fn of(cell: CellKey, contents: Contents) -> Self {
         let mut things: Vec<&Thing> = contents.things.iter().collect();
@@ -144,7 +153,7 @@ impl Solids {
             let pose = solid.seen_from([west, south, 0.0]);
             match &solid.form {
                 Form::Block { half, .. } => Cuboid::new(*half).aabb(&pose),
-                Form::Shapes(shapes) => shapes.bounds().transform_by(&pose),
+                Form::Shapes(shapes, size) => grown(&shapes.bounds(), *size).transform_by(&pose),
             }
         };
         let bounds: Vec<_> = solids.iter().map(bounds).collect();
@@ -185,7 +194,9 @@ impl Solids {
             let pose = solid.seen_from(eye);
             match &solid.form {
                 Form::Block { half, .. } => into.push(Piece::Block(pose, Cuboid::new(*half))),
-                Form::Shapes(shapes) => shapes.near(&pose, area, &mut found, into),
+                Form::Shapes(shapes, size) => {
+                    shapes.near(&pose, *size, area, &mut found, into);
+                }
             }
         }
     }
@@ -267,12 +278,21 @@ impl Solid {
             return None;
         }
         let turn = Rotation::from_xyzw(x / length, y / length, z / length, w / length);
+        let size = thing.size;
+        if !(size > LEAST && size.is_finite()) {
+            return None;
+        }
         let shapes = thing.shapes.iter().find(|shapes| !shapes.is_empty());
         let form = if let Some(shapes) = shapes {
-            Form::Shapes(Arc::clone(shapes))
+            let bounds = shapes.bounds();
+            let far = bounds.mins.abs().max(bounds.maxs.abs()).max_element();
+            // What the model has is near enough by itself.
+            let is_near = size <= 1.0 || far * size <= FAR;
+            is_near.then(|| Form::Shapes(Arc::clone(shapes), size))?
         } else {
             let [low, high] = [thing.low, thing.high].map(Vector::from_array);
-            let (middle, half) = (turn * ((low + high) / 2.0), (high - low) / 2.0);
+            let middle = turn * ((low + high) / 2.0 * size);
+            let half = (high - low) / 2.0 * size;
             let is_sound = middle.is_finite() && half.is_finite() && half.min_element() >= 0.0;
             is_sound.then_some(Form::Block { middle, half })?
         };
@@ -286,10 +306,15 @@ impl Solid {
         let at = seen(self.at, eye);
         let at = match self.form {
             Form::Block { middle, .. } => at + middle,
-            Form::Shapes(_) => at,
+            Form::Shapes(..) => at,
         };
         Pose::from_parts(at, self.turn)
     }
+}
+
+/// A box that is so many times as large around the place from which it is seen.
+fn grown(bounds: &Aabb, size: f32) -> Aabb {
+    Aabb::new(bounds.mins * size, bounds.maxs * size)
 }
 
 /// A place in the world, seen from another one.
@@ -423,6 +448,7 @@ mod tests {
             id: id(1),
             at: [100.0, 200.0, 0.0],
             turn: [0.0, 0.0, 3.0, 3.0],
+            size: 1.0,
             low: [0.0, 0.0, 0.0],
             high: [40.0, 10.0, 20.0],
             shapes: None,

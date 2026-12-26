@@ -547,12 +547,187 @@ fn any_form(rng: &mut Rng) -> Form {
     }
 }
 
+/// A thing that is so many times as large as its model is where a model would be that has all its numbers so many times as
+/// large, skin included.
+#[test]
+fn a_grown_thing_is_as_solid_as_a_model_that_is_as_large() {
+    let mut rng = Rng::new(571);
+    let (mut met, mut narrow) = ([0; 5], 0);
+    for case in 0..2000 {
+        let size = [0.1, 0.5, 1.5, 3.0, 12.0][case % 5];
+        let form = any_form(&mut rng);
+        let model = |scale: f32| {
+            let mut shape = shape(form.clone());
+            (shape.place.scale, shape.place.translation) = (scale, [20.0 * scale, 0.0, 0.0]);
+            let bodies = vec![SolidBody {
+                shapes: vec![shape],
+                ..SolidBody::default()
+            }];
+            Arc::new(Shapes::of(&SolidModel {
+                bodies,
+                ..SolidModel::default()
+            }))
+        };
+        let mut number = |most: f32| {
+            let step = u16::try_from(rng.below(2001)).unwrap();
+            (f32::from(step) / 1000.0 - 1.0) * most
+        };
+        let models = [1.0, size].map(model);
+        if models[0].left_out() != models[1].left_out() {
+            // Whether a triangle is too narrow goes by the model, before the thing grows.
+            narrow += 1;
+            continue;
+        }
+        let mut thing = shaped(1, [1000.0, 1000.0, 200.0], STRAIGHT, &models[0]);
+        thing.turn = [number(1.0), number(1.0), number(1.0), 1.0];
+        (thing.size, thing.low, thing.high) = (size, [-10.0; 3], [10.0; 3]);
+        let mut large = shaped(1, thing.at, STRAIGHT, &models[1]);
+        large.turn = thing.turn;
+        (large.low, large.high) = ([-10.0 * size; 3], [10.0 * size; 3]);
+        let worlds = [thing, large].map(|thing| World::new(None, &[thing]));
+        let reach = 60.0 * size + 40.0;
+        let at = [
+            1000.0 + number(reach),
+            1000.0 + number(reach),
+            150.0 + number(reach),
+        ];
+        let gaps = worlds.each_ref().map(|world| {
+            let solids = world.solids(at);
+            let area = Aabb::from_half_extents(Vector::ZERO, Vector::splat(4.0 * reach));
+            let around = super::around(at, &area, &world.rules, &solids);
+            let gaps = around.touching(Vector::ZERO, 2.0 * reach);
+            let gaps = gaps.map(|(piece, gap)| (piece.bounds(), gap));
+            gaps.collect::<Vec<_>>()
+        });
+        let [grown, large] = gaps;
+        assert_eq!(grown.len(), large.len(), "{case}: {form:?}");
+        for (grown, large) in grown.into_iter().zip(large) {
+            // A point of a hull is on a grid of a thousandth of a unit in the model.
+            let most = 0.01 + size / 256.0;
+            let what = || format!("{case}, {size}: {form:?} {grown:?} {large:?}");
+            let far = (grown.0.mins - large.0.mins)
+                .abs()
+                .max((grown.0.maxs - large.0.maxs).abs());
+            assert!(far.max_element() < most, "{}", what());
+            match (grown.1, large.1) {
+                (Gap::At(one), Gap::At(other)) => {
+                    met[case % 5] += 1;
+                    assert!((one.distance - other.distance).abs() < most, "{}", what());
+                }
+                // Just at the middle of the body it is one of the two.
+                (Gap::At(touch), Gap::Inside) | (Gap::Inside, Gap::At(touch)) => {
+                    assert!(
+                        touch.under.is_finite() && touch.distance < 2.0 * CLOSE,
+                        "{}",
+                        what()
+                    );
+                }
+                (Gap::Inside, Gap::Inside) => {}
+                (Gap::Far, _) | (_, Gap::Far) => panic!("{}", what()),
+            }
+        }
+    }
+    assert!(
+        met.iter().all(|met| *met > 200) && narrow < 20,
+        "{met:?} {narrow}"
+    );
+}
+
+#[test]
+fn a_small_and_a_large_thing_hold_a_body_where_their_sides_are() {
+    // The box around what is drawn, and the same as a shape: 80 long, 40 wide and 20 high, on the place of the thing.
+    let [low, high] = [[-40.0, -20.0, 0.0], [40.0, 20.0, 20.0]];
+    let mut without = shaped(1, [1000.0; 3], STRAIGHT, &shapes(&[hull(low, high)]));
+    without.shapes = None;
+    (without.low, without.high) = (low, high);
+    let with = WAYS.map(|way| shaped(1, [1000.0; 3], STRAIGHT, &shapes(&[way(low, high)])));
+    for thing in with.into_iter().chain([without]) {
+        for size in [0.5_f32, 1.0, 3.0] {
+            // It stands on the ground, a quarter turn to the left.
+            let thing = Thing {
+                at: [1000.0, 1000.0, 0.0],
+                turn: [0.0, 0.0, 1.0, 1.0],
+                size,
+                ..thing.clone()
+            };
+            let world = World::flat(&[thing]);
+            let on = world.resting([1000.0, 1000.0, 20.0 * size + 5.0]);
+            assert!(near(on.at[2], 20.0 * size + SKIN), "{size}: {on:?}");
+            // The long way is from the south to the north now.
+            let edge = |way: usize, half: f32| {
+                let mut from = [1000.0, 1000.0, 5.0];
+                from[way] += half * size + 30.0;
+                let mut walk = STILL;
+                walk[way] = -1.0;
+                (
+                    world.after(world.resting(from), walk, 20),
+                    half * size + kept(),
+                )
+            };
+            for (way, half) in [(0, 20.0), (1, 40.0)] {
+                // Who falls on it just inside its edge stands on it, and who falls beside it stands on the ground.
+                let falls = |far: f32| {
+                    let mut from = [1000.0, 1000.0, 20.0 * size + 5.0];
+                    from[way] += half * size + far;
+                    world.resting(from).at[2]
+                };
+                assert!(near(falls(-1.0), 20.0 * size + SKIN), "{size}, {way}");
+                assert!(near(falls(kept() + 1.0), SKIN), "{size}, {way}");
+            }
+            // The others are so low that who walks against them steps onto them.
+            if size > 1.0 {
+                for (way, half) in [(0, 20.0), (1, 40.0)] {
+                    let (stops, far) = edge(way, half);
+                    assert!(near(stops.at[way], 1000.0 + far), "{size}: {stops:?}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_size_that_is_none_holds_nobody() {
+    let crate_ = shapes(&[hull([-40.0; 3], [40.0; 3])]);
+    for size in [
+        f32::NAN,
+        f32::INFINITY,
+        -1.0,
+        0.0,
+        f32::MIN_POSITIVE,
+        1.0 / 1024.0,
+        f32::MAX,
+    ] {
+        let mut thing = shaped(1, [1000.0, 1000.0, 300.0], STRAIGHT, &crate_);
+        thing.size = size;
+        let boxed = Thing {
+            shapes: None,
+            ..thing.clone()
+        };
+        for thing in [thing, boxed] {
+            let world = World::flat(&[thing]);
+            let falls = world.resting([1000.0, 1000.0, 400.0]);
+            assert!(near(falls.at[2], SKIN), "{size}: {falls:?}");
+        }
+    }
+    // Its shapes would reach further than any world.
+    let mut thing = shaped(1, [1000.0, 1000.0, 300.0], STRAIGHT, &crate_);
+    thing.size = 20_000.0;
+    let falls = World::flat(&[thing]).resting([1000.0, 1000.0, 400.0]);
+    assert!(near(falls.at[2], SKIN), "{falls:?}");
+}
+
 /// Any body anywhere in a full world of any shapes: it never comes into anything, it always is somewhere, and nothing throws
 /// it.
 #[test]
 fn a_body_that_goes_anywhere_never_comes_into_a_shape() {
     let mut left = 0;
-    for seed in 1..=24 {
+    for seed in 1..=36 {
+        // The things of the last twelve worlds are smaller and larger than their models.
+        let sizes = match seed {
+            1..=24 => [1.0; 3],
+            25..=32 => [0.4, 1.6, 2.5],
+            _ => [0.01, 0.06, 4.0],
+        };
         let mut rng = Rng::new(seed);
         let models: Vec<_> = (0..20)
             .map(|_| {
@@ -589,6 +764,7 @@ fn a_body_that_goes_anywhere_never_comes_into_a_shape() {
                 ];
                 let mut thing = shaped(local, at, STRAIGHT, model);
                 thing.turn = [number(1.0), number(1.0), number(1.0), 1.0];
+                thing.size = sizes[local as usize % 3];
                 // Some have no shape left, and then there is the box.
                 (thing.low, thing.high) = ([-10.0; 3], [10.0; 3]);
                 thing
@@ -673,6 +849,7 @@ fn whoever_stands_on_a_shape_does_not_tremble() {
         };
         let mut thing = shaped(1, [1000.0, 1000.0, 200.0], STRAIGHT, &form);
         thing.turn = [number(1.0), number(1.0), number(1.0), 1.0];
+        thing.size = [1.0, 1.0, 0.4, 2.5][case % 4];
         let world = World::flat(&[thing]);
         let from = [1000.0 + number(20.0), 1000.0 + number(20.0), 400.0];
         let motion = Motion::default();

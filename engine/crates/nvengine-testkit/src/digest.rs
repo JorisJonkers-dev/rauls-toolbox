@@ -12,7 +12,7 @@
 //!   can still come out differently, so a test keeps clear of the edges.
 //! - A rotation counts as the two directions that it gives, ahead and up, because two sets of
 //!   numbers give the same rotation.
-//! - What a place consists of beside that says itself what it is made of, in [`nvengine_render::place`].
+//! - A mesh, and what a place consists of beside that, says itself what it is made of, in [`nvengine_render`].
 //! - A shape counts once, by its points, and after that by its number. So it does not matter whether two figures share it.
 //!
 //! What changed is not part of the hash. The backend keeps the scene like one that uploads it, takes
@@ -127,8 +127,7 @@ impl DigestBackend {
         for (id, states) in &self.scene {
             hash.put(&id.0);
             for state in states {
-                hash.put(&*state.model);
-                vector(&mut hash, state.place, PLACE);
+                state.digest(0.0, &mut Pieces(&mut hash));
             }
         }
         // A scene without ground adds nothing, and nor does the plain sky or a scene without anybody.
@@ -438,6 +437,8 @@ mod tests {
         MeshState {
             model: "meshes\\made\\up.nif".into(),
             place: Vec3::new(x, 2.0, -3.25),
+            rotation: Quat::from_xyzw(0.0, 0.6, 0.0, 0.8),
+            size: 1.5,
         }
     }
 
@@ -500,7 +501,7 @@ mod tests {
     /// change, and then write the new one down.
     #[test]
     fn a_scene_has_the_same_digest_on_every_machine() {
-        let expected = "8d217737326b5e3abc9949f427ee35d92a44a1d014c1cb21253d424bc4f22ef8";
+        let expected = "ce829d750ddfcc97b23b73e0d660493d974216f35d4a92d210ebe9392389cc70";
         assert_eq!(of(&scene()).to_hex(), expected);
         assert_eq!(
             of(&SceneFrame::default()).to_hex(),
@@ -511,7 +512,7 @@ mod tests {
         real.sky = Some(Arc::new(made_up_sky()));
         assert_eq!(
             of(&real).to_hex(),
-            "aa02a85e818905a119b361e0efd92622b8d213bdb309b1eaae9b09eef3049eba"
+            "136afb961c142c2f66c817c9edb51b5cd3ed40c92c6f544b9dc6c318e9242293"
         );
     }
 
@@ -614,7 +615,13 @@ mod tests {
 
     #[test]
     fn every_part_of_the_scene_counts() {
-        let changes: [fn(&mut SceneFrame); 9] = [
+        /// Another state for the second mesh, after both ticks.
+        fn set(frame: &mut SceneFrame, change: fn(&mut MeshState)) {
+            let mut other = mesh(-8.0);
+            change(&mut other);
+            frame.meshes.set(InstanceId(id(1)), other.clone(), other);
+        }
+        let changes: [fn(&mut SceneFrame); 12] = [
             |frame| frame.fraction = 0.5,
             |frame| frame.camera.place.y = 1.8,
             |frame| frame.camera.rotation = Quat::IDENTITY,
@@ -633,6 +640,14 @@ mod tests {
                 };
                 frame.meshes.set(InstanceId(id(1)), other.clone(), other);
             },
+            |frame| set(frame, |mesh| mesh.rotation = Quat::IDENTITY),
+            // Its front points where it did, and only its top is elsewhere.
+            |frame| {
+                set(frame, |mesh| {
+                    mesh.rotation *= Quat::from_xyzw(0.0, 0.0, 0.6, 0.8);
+                });
+            },
+            |frame| set(frame, |mesh| mesh.size = 1.75),
         ];
         let mut seen = vec![of(&scene())];
         for change in changes {
@@ -653,8 +668,12 @@ mod tests {
         near.camera.field_of_view = next(near.camera.field_of_view);
         near.camera.rotation = -near.camera.rotation;
         near.camera.rotation.y = next(near.camera.rotation.y);
-        near.meshes
-            .set(InstanceId(id(1)), mesh(-8.0), mesh(next(-8.0)));
+        let turned = MeshState {
+            rotation: -mesh(-8.0).rotation,
+            size: next(1.5),
+            ..mesh(next(-8.0))
+        };
+        near.meshes.set(InstanceId(id(1)), mesh(-8.0), turned);
         assert_ne!(near, scene());
         assert_eq!(of(&near), of(&scene()));
     }

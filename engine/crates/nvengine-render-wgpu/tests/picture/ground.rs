@@ -36,7 +36,7 @@ const YELLOW: u32 = 0x10;
 const NOWHERE: u32 = 0x11;
 
 impl Shown {
-    fn go(&mut self, space: Space, camera: CameraState) {
+    pub(super) fn go(&mut self, space: Space, camera: CameraState) {
         let space = CameraSpace(Some(space));
         self.app.insert_resource(space).insert_resource(camera);
     }

@@ -13,6 +13,7 @@ use nvsim_physics::{CellKey, Contents, Rules, Solids, SolidsCache, Thing};
 use nvsim_world::forms::cell::CellForm;
 use nvsim_world::forms::land::LandForm;
 use nvsim_world::forms::reference::find;
+use nvsim_world::forms::size::size_of;
 use nvsim_world::rows::reference::ReferenceRow;
 use nvsim_world::stores::attended::Near;
 use nvsim_world::stores::disabled::{DISABLED, is_enabled};
@@ -152,6 +153,7 @@ impl Ground {
             id,
             at: position.xyz(),
             turn: quaternion(turn_of(forms, now.store(TURNS), id).axes()),
+            size: size_of(forms, id).times(),
             low: solid.low,
             high: solid.high,
             shapes: solid.shapes,
@@ -365,9 +367,10 @@ fn quaternion(axes: [[f32; 3]; 3]) -> [f32; 4] {
 
 #[cfg(test)]
 mod tests {
-    use nvdata_testkit::plugin_file::RecordSpec;
+    use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
     use nvdata_testkit::rng::Rng;
-    use nvsim_testkit::{Plugins, id, placed};
+    use nvsim_physics::{Body, Motion, Wish, seconds_per_tick, step_body};
+    use nvsim_testkit::{CellSpec, Plugins, id, inner_cells, placed};
     use nvsim_world::commands::{enable, turn};
     use nvsim_world::{Turn, WorldCommand};
 
@@ -423,6 +426,46 @@ mod tests {
         let crate_ = file(&blocks(&[([-5.0; 3], [5.0; 3])], STATIC), None);
         let game = simulation(&Plugins::new(&[("Base.esm", &[], &records)]));
         game.with_models(move |_| Ok(crate_.clone()))
+    }
+
+    #[test]
+    fn a_thing_holds_a_body_as_high_as_its_size_says() {
+        let crate_ = RecordSpec::new(b"STAT", CRATE).sub(b"MODL", b"crate.nif\0");
+        let straight = |local: u32, east: f32, size: f32| {
+            let data = [east, 0.0, 0.0, 0.0, 0.0, 0.0].map(f32::to_le_bytes);
+            RecordSpec::new(b"REFR", local)
+                .sub(b"NAME", &CRATE.to_le_bytes())
+                .sub(b"XSCL", &size.to_le_bytes())
+                .sub(b"DATA", &data.concat())
+        };
+        let things = vec![straight(0x10, 0.0, 1.0), straight(0x11, 100.0, 3.0)];
+        let plugin = PluginFile::new()
+            .group(GroupSpec::top(b"STAT").record(crate_))
+            .group(inner_cells(vec![CellSpec::new(room(), things)]));
+        let model = file(&blocks(&[([-5.0; 3], [5.0; 3])], STATIC), None);
+        let game = simulation(&Plugins::from_files(&[("Base.esm", plugin)]));
+        let game = game.with_models(move |_| Ok(model.clone()));
+        let world = game.sim().world();
+        game.ground.look(world);
+        let cell = cell_at(Space::Inside(id(0, 0x80)), Position::new([0.0; 3]).unwrap()).unwrap();
+        let solids = game.ground.around(world, cell);
+        for (east, height) in [(0.0, 5.0), (100.0, 15.0)] {
+            let mut body = Body {
+                at: [east, 0.0, 40.0],
+                motion: Motion::default(),
+            };
+            for _ in 0..60 {
+                body = step_body(
+                    body,
+                    Wish::default(),
+                    &Rules::default(),
+                    seconds_per_tick(),
+                    &solids,
+                );
+            }
+            // The mover keeps a small gap to what is solid.
+            assert!((body.at[2] - height).abs() < 0.2, "{east}: {body:?}");
+        }
     }
 
     /// A solid thing: which one, where it stands and how it is turned.

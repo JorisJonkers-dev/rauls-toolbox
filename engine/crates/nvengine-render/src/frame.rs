@@ -9,7 +9,7 @@ use bevy::ecs::resource::Resource;
 use bevy::math::{Quat, Vec3};
 use nvdata_resolve::FormId;
 
-use crate::digest::{Digest, Digester};
+use crate::digest::{DIRECTION, Digest, Digester, PLACE, digest};
 use crate::figure::FigureState;
 use crate::ground::{CellId, GroundState};
 use crate::place::PlaceFrame;
@@ -76,7 +76,18 @@ pub struct MeshState {
     pub model: Arc<str>,
     /// Where it stands, with the axes and the unit of `nvengine_world::axes`.
     pub place: Vec3,
+    /// How it is turned about its place.
+    pub rotation: Quat,
+    /// How many times as large as its model it is, along all its axes alike and around its place.
+    pub size: f32,
 }
+
+digest!(MeshState {
+    model,
+    place in PLACE,
+    rotation,
+    size in DIRECTION,
+});
 
 /// Where the scene is seen from in one frame, with the axes and the unit of `nvengine_world::axes`.
 ///

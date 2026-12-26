@@ -45,7 +45,7 @@ use nvsim_physics::Rules;
 use nvsim_testkit::{Plugins, id, object, placed, schema};
 use nvsim_world::commands::move_;
 use nvsim_world::rows::reference::ReferenceRow;
-use nvsim_world::{Position, Turn, WorldCommand};
+use nvsim_world::{Position, Size, Turn, WorldCommand};
 
 use super::*;
 
@@ -271,6 +271,7 @@ fn a_person_needs_no_reference_and_stands_beside_the_one_that_is_there() {
         model: None,
         position: Position::new([0.0; 3]).unwrap(),
         turn: Turn::NONE,
+        size: Size::ONE,
         space: None,
         is_disabled: false,
     };

@@ -16,7 +16,7 @@ use nvdata_resolve::FormId;
 use nvengine_loop::Frame;
 use nvengine_mirror::RowHistory;
 use nvengine_settings::Settings;
-use nvengine_world::axes::{to_bevy, to_plugin};
+use nvengine_world::axes::{to_bevy, to_plugin, turn_to_bevy};
 use nvengine_world::{
     CELLS_AROUND, CameraSpace, Cells, Near, PlacedReference, ReferenceMirror, Spot, Things,
 };
@@ -209,8 +209,12 @@ fn show(rows: &Rows, scene: &mut SceneFrame, id: InstanceId) {
     });
     let states = [previous, current].map(|row| {
         let row = row?;
-        let (model, place) = (row.model.clone()?, to_bevy(row.position.xyz()));
-        Some(MeshState { model, place })
+        Some(MeshState {
+            model: row.model.clone()?,
+            place: to_bevy(row.position.xyz()),
+            rotation: turn_to_bevy(row.turn.radians()),
+            size: row.size.times(),
+        })
     });
     if let [Some(previous), Some(current)] = states {
         scene.meshes.set(id, previous, current);

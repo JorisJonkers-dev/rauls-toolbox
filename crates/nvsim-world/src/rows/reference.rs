@@ -9,11 +9,12 @@ use nvsim_core::{Forms, Projection, StoreId, StoreKey, Stores};
 
 use crate::forms::object;
 use crate::forms::reference::find;
+use crate::forms::size::size_of;
 use crate::stores::disabled::{DISABLED, is_enabled};
 use crate::stores::positions::POSITIONS;
 use crate::stores::spaces::{SPACES, space_of};
 use crate::stores::turns::{TURNS, turn_of};
-use crate::{Position, Space, Turn};
+use crate::{Position, Size, Space, Turn};
 
 /// A placed reference, for whoever shows or follows it.
 #[derive(Debug, Clone, PartialEq)]
@@ -29,6 +30,9 @@ pub struct ReferenceRow {
     pub position: Position,
     /// How it is turned.
     pub turn: Turn,
+    /// How large it is. For whoever draws a person that is not all: how tall somebody is stands in the record of who they are
+    /// too, which this domain does not read.
+    pub size: Size,
     /// What its position counts in. Nothing for one of which nobody says it: see
     /// [`ReferenceForm::space`](crate::forms::reference::ReferenceForm::space).
     pub space: Option<Space>,
@@ -57,6 +61,7 @@ impl Projection for ReferenceRow {
             model: object::model(forms, base),
             position: *position,
             turn: form.turn,
+            size: size_of(forms, id),
             is_disabled: false,
         }
     }
@@ -81,8 +86,8 @@ mod tests {
     use crate::WorldEvent;
     use crate::commands::{enable, move_, place, turn};
     use crate::testing::{
-        Game, Hands, cell, id, looped, made, object, placed, send, send_to, small_world, standing,
-        switched_off, with_parent,
+        Game, Hands, cell, id, looped, made, object, placed, send, send_to, sized, small_world,
+        standing, switched_off, with_parent,
     };
     use nvdata_testkit::plugin_file::RecordSpec;
 
@@ -95,6 +100,7 @@ mod tests {
             position,
             // The angles that `placed` gives every reference.
             turn: Turn::new([0.5, 0.25, 0.125]).unwrap(),
+            size: Size::ONE,
             space: None,
             is_disabled: false,
         };
@@ -106,12 +112,17 @@ mod tests {
     fn a_reader_gets_every_reference_and_then_those_that_moved_and_the_new_one() {
         let records = [
             object(7).sub(b"MODL", b"made\\up.nif\0"),
-            placed(0x12, 9, [3.0; 3]),
+            sized(placed(0x12, 9, [3.0; 3]), 2.5),
             placed(0x10, 7, [1.0; 3]),
             placed(0x11, 8, [2.0; 3]),
             cell(3, None),
         ];
         let game = Game::new(&[("Base.esm", &[], &records)]);
+        let large = |local, base, xyz| {
+            let (id, row) = row(local, base, xyz);
+            let size = Size::new(2.5).unwrap();
+            (id, ReferenceRow { size, ..row })
+        };
         let mut sim = looped(&game, Hands::default());
         let (mut reader, first) = sim.world().subscribe::<ReferenceRow>();
         assert!(first.full);
@@ -120,7 +131,7 @@ mod tests {
             [
                 row(0x10, 7, [1.0; 3]),
                 row(0x11, 8, [2.0; 3]),
-                row(0x12, 9, [3.0; 3])
+                large(0x12, 9, [3.0; 3])
             ]
         );
 
@@ -145,7 +156,10 @@ mod tests {
         // One row for each, in the order of the ids, with where it stands in the end.
         assert_eq!(
             next.changed,
-            [row(0x10, 7, [2.0, 0.0, 0.0]), row(0x12, 9, [3.0, 0.0, 0.0])]
+            [
+                row(0x10, 7, [2.0, 0.0, 0.0]),
+                large(0x12, 9, [3.0, 0.0, 0.0])
+            ]
         );
         // One event for each command, in their order.
         let events = sim.world().events().since(first.events).unwrap();
@@ -169,7 +183,7 @@ mod tests {
 
     #[test]
     fn a_person_has_a_row_without_a_model_and_moves_like_a_thing() {
-        let somebody = |kind: &[u8; 4], id| standing(*kind, id, 8, [1.0; 3]);
+        let somebody = |kind: &[u8; 4], id| sized(standing(*kind, id, 8, [1.0; 3]), 1.5);
         // Who they are has a model in its record, but it is no object that lies about.
         let who = RecordSpec::new(b"NPC_", 8).sub(b"MODL", b"made\\up.nif\0");
         let records = [who, somebody(b"ACHR", 0x10), somebody(b"ACRE", 0x11)];
@@ -178,8 +192,8 @@ mod tests {
         let (mut reader, first) = sim.world().subscribe::<ReferenceRow>();
         let expected = |local, xyz| {
             let (id, row) = row(local, 8, xyz);
-            let turn = Turn::NONE;
-            (id, ReferenceRow { turn, ..row })
+            let (turn, size) = (Turn::NONE, Size::new(1.5).unwrap());
+            (id, ReferenceRow { turn, size, ..row })
         };
         assert_eq!(first.added, [0x10, 0x11].map(|id| expected(id, [1.0; 3])));
         let (reference, to) = (id(0, 0x10), [2.0; 3]);
