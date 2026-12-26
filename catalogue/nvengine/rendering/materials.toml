@@ -76,8 +76,7 @@ notes = "Original: two flags ask for this in a simple and a fine form [documente
 [[item]]
 id = "refraction"
 title = "Bends the picture behind heat haze and hidden bodies"
-status = "deferred"
-reason = "Later: a hidden body can be shown as plain see-through until then."
+status = "missing"
 notes = "Original: a shape can bend what is behind it, still or like fire [documented] NifTools nif.xml. Built: the flags and the strength are read and in the material of a part (specs/nif/surfaces.md). Missing: a picture. Needs: rendering.materials.transparency."
 
 [[item]]
@@ -91,7 +90,6 @@ notes = "Ours: data only, no shaders of a mod [documented] docs/design/README.md
 [[item]]
 id = "physically_based"
 title = "Shades with physically based materials as an option"
-status = "deferred"
-reason = "Later: changes the look, so it starts off and comes after the original look is right."
+status = "missing"
 origin = "ours"
 notes = "Original: the maps of the original hold colour and gloss and no metal or roughness [documented] GECK Wiki, GetTextureSetTexture. RTX: the author names the translation of materials as the hard part of the Fallout 4 version [documented] press interview, see the note. Needs: rendering.materials.colour_and_shape_maps."

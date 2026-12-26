@@ -20,8 +20,7 @@ notes = "Original: there is a limit for indoors and one for outdoors, beyond it 
 [[item]]
 id = "soft_edges"
 title = "Softens the edges of shadows by the chosen quality"
-status = "deferred"
-reason = "Later: sharp shadows are enough to start with."
+status = "missing"
 notes = "Original: [documented] NVIDIA tweak guide, Shadow Filtering. Needs: rendering.shadows.actor_shadows."
 
 [[item]]
@@ -41,8 +40,7 @@ notes = "Built: under the real sky the one light, the sun by day and the moon at
 [[item]]
 id = "lamp_shadows"
 title = "Casts shadows from lamps indoors"
-status = "deferred"
-reason = "Later: an addition that starts off; costs much with many lamps."
+status = "missing"
 origin = "ours"
 notes = "Original: a lamp has a flag for a shadow from a spotlight [documented] fopdoc, LIGH; that the game uses it is [hypothesis], settled by a room with one such lamp. Bevy: has shadows for lamps and spotlights [documented] Bevy documentation. Needs: rendering.lighting.spotlights, rendering.shadows.actor_shadows."
 

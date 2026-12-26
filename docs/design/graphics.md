@@ -23,7 +23,8 @@ and [what the owner's fork has today](../research/graphics-of-others-2026-12-26.
    place with a named set of additions. Whatever compares a picture with the original game, or with
    an earlier picture, runs with `Original`, as it runs with the real sky off (ADR 0059).
 3. **An addition still starts off by itself** ([PLAN.md](../PLAN.md) 8.7). A look is a table that
-   says which additions are on; the settings check of `today` holds for every single one.
+   says which additions are on; the settings check of `today` holds for every single one. A line of the
+   table comes together with its setting, from the package that declares it, so a look never names a setting that is not there yet.
 4. **Every effect has a switch and a strength.** A single change of the player stays when the look
    or the preset changes. Blur of motion, depth of field, grain and the faults of a lens can each be
    off in every look.
@@ -66,7 +67,7 @@ finest.
 | Lamps with a shadow | 0 | 2 | 4 | 8 |
 | Shadows of the sun | 2 steps, 1024 | 3 steps, the far one at half | 3 steps, 2048 | 4 steps, soft edges |
 | Glow that lights, sky on walls | sky only | both | both | both |
-| Reflections | off | off | on the screen | on the screen, and in water |
+| Reflections | off | off | on the screen | on the screen; in water once V6 has its package |
 | Aim, card of the middle class at 1920 by 1080 | 8.3 ms | 8.3 ms | 13.3 ms | 16.6 ms |
 | Aim, small machine at 1280 by 800 | 16.6 ms | not meant | not meant | not meant |
 
@@ -77,7 +78,12 @@ the budget of this look, and its presets take things away in the order that the 
 kept free. So `High` has an aim of 13.3 ms for half of all frames on the card of the middle class,
 which is 75 pictures in a second, and the additions together may take 5.0 ms. `Low` and `Medium` stay
 at 8.3 ms by drawing fewer pixels: at 77 % of each side the card fills six tenths of them, which
-frees about 2 ms of the rows that grow with the pixels. All of this is an aim (rule 8).
+frees about 2 ms of the rows that grow with the pixels. The smaller picture comes into the two presets with
+G8, which scales it up well; until then they draw all pixels. All of this is an aim (rule 8).
+
+**Shadows of the sun and the moon need the real sky**, which is on from the start (ADR 0059). With the sky
+of the game they come with group V3. Until then light in fog is not available there either, because nothing
+says where a beam ends; god rays on the screen work with both.
 
 ## Where each part joins the frame
 
@@ -172,7 +178,7 @@ as values with a type and a range (D40, package E10 of existing-mods.md).
 | Glow that lights | `light_around.glow_that_lights` | — | no | G12 | with the lamps | `light.glow-lights` | off | a strength |
 | The sky on every wall | `light_around.lit_by_the_sky` | — | no | G12 | 0.2 ms | `light.sky-light` | off | nothing |
 | Starlight | `light_around.starlight` | — | no | G12 | with the sky | `light.starlight`: 0 to 100 | 0 | a strength |
-| Shade that stays readable | `light_around.balanced_fill` | an even light from all sides | no | G12 | 0 | follows the sky light and the shade in corners | the even light as the files say | nothing |
+| Shade that stays readable | `light_around.balanced_fill` | an even light from all sides (`lighting.ambient_light`) | no | G12 | 0 | follows the sky light and the shade in corners | the even light as the files say | nothing |
 | Lamps and signs that light from far away | `light_around.lamps_from_afar` | — | no | #592 for the setting, G12 for the soft coming in | in the frame | `light.lamp-distance` | the distance of the files | nothing |
 | Light from surfaces around | `light_around.light_from_around` | — | no | none: P52 | 1.2 ms | `light.around` | off | a strength |
 | Light in dust, and god rays | below, under Air | | | | | | | |
@@ -253,15 +259,19 @@ in the first two steps.
    edges, sharpening, the inner picture), **G3** (bloom, the eye, tones) and **G4** (god rays, light
    in fog). After them the made-up village looks different in every pixel.
 2. **Proper light sources** are #577 and #592, which are open: every lamp of a place lights with
-   its colour, its radius and its fade, and none goes out. On them stand **G7** (shadows from lamps,
-   soft edges, the steps of the sun) and **G12** (glow that lights, the sky on every wall).
+   its colour, its radius and its fade, and none goes out. On them stands **G7** (shadows from lamps,
+   soft edges, the steps of the sun).
 3. **After #592 has left the seam:** G5, which is small, then **G6** (shade in corners and at
    contact), **G8** (smooth in motion, upscaling) and **G9** (the lens).
-4. **After the surfaces of #556:** G10 and G11.
+4. **After the surfaces of #556:** G10 and G11, and **G12** (glow that lights, the sky and the stars on every
+   wall), which reads the glow maps and takes the shade of G6 into account.
 5. **With the first walk** (#569): G13.
 6. **Later, each after its group of original-places.md:** air with height and shadows of clouds
    (V3), finer water (V6), finer plants (V9), smoke that takes light (V8b), the finer far land (V5).
    They get their tickets when their group has one.
+
+Group V4, the look that a place names, is waited for by nobody: G3 and G9 begin with values of ours, and the step
+"as the place says" is there as soon as V4 gives its numbers.
 
 | # | Ticket | Goal | Folder of its own | Waits for | Size |
 | --- | --- | --- | --- | --- | --- |
@@ -276,7 +286,7 @@ in the first two steps.
 | G9 | #611 | The lens: depth of field, blur of motion, grain, flares | `nvengine-wgpu-screen/src/lens/` | G3, G5 | M |
 | G10 | #612 | Metal, glass and polished floors mirror what is around them | `nvengine-render-wgpu/src/surface/fine/` | #556, #592 | L |
 | G11 | #613 | Skin, hair and eyes take the light as they should | `nvengine-render-wgpu/src/surface/skin/` | #504, #556, G10 | M |
-| G12 | #614 | Signs that glow light the street, also from far away; the sky and the stars light every wall, and shade stays readable | `nvengine-places/src/glow/`, `nvengine-wgpu-screen/src/around/` | G1, #592 | M |
+| G12 | #614 | Signs that glow light the street, also from far away; the sky and the stars light every wall, and shade stays readable | `nvengine-places/src/glow/`, `nvengine-wgpu-screen/src/around/` | G1, G6, #556, #592 | M |
 | G13 | #615 | A photo mode | `nvengine-wgpu-screen/src/photo/` | G1, #569 | S |
 
 **What other tickets bring, so that none is built twice.** #571: things stand turned and in their

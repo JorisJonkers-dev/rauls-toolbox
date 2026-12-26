@@ -39,6 +39,7 @@ another part of the engine has it), or says where the wish is met without a row.
 | In-game graphics menu | The settings of the picture can be changed while playing | [engine-settings.md](../features/engine-settings.md) | `settings.display`, `settings.presets`, `settings.effect_switches`; the page of settings is #594 |
 | Readable depth | An effect can read how far each pixel is | Bevy, `DepthPrepass` | `CameraNeeds` of the seam has it today; no row |
 | Normals target | An effect can read which way each pixel faces | Bevy, `NormalPrepass` | One more need of the camera in the seam; no row |
+| (not on the list) | An effect can read how far each pixel moved since the last frame. Smoothing over time, upscaling, frames in between and the blur of motion need it | Bevy, `MotionVectorPrepass` | One more need of the camera in the seam: package G5; no row |
 | Preset importer | The numbers of a preset of another program are read | none | Not built (P44 of `existing-mods.md` (Task #597)): those numbers belong to another program |
 | Presets by place and time | A look changes with the place and the hour | none | `settings.look_by_place` |
 
@@ -192,7 +193,7 @@ additions of the owner and say nothing about the original games. All of them com
 
 | In the fork | Here |
 | --- | --- |
-| Three presets: `original` by default, `modern`, `performance` | `settings.two_looks` and `settings.presets` |
+| Three presets: `original` by default, `modern`, `performance` | `settings.two_looks` and `settings.presets`: `original` and `modern` are the two looks, and `performance` is the step Low |
 | A panel over the game that lists every setting, says where its value comes from, and changes it in the next frame | `settings.display`, `settings.effect_switches`; the page of settings is #594 |
 | A key that changes the new light while playing, without writing a setting | `settings.look_key` |
 | Shade in corners, with levels and a strength | `lighting.ambient_occlusion` |
