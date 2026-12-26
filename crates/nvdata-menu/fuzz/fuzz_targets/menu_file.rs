@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use libfuzzer_sys::fuzz_target;
-use nvdata_menu::{Element, Limits, MenuDoc};
+use nvdata_menu::{Element, Inventory, Limits, MenuDoc, Role};
 
 /// Every element is found again from the one around it, once, and lies no deeper than the document says.
 fn walk(element: Element<'_>, depth: usize, most: usize, seen: &mut usize) {
@@ -54,4 +54,13 @@ fuzz_target!(|data: &[u8]| {
         }
         assert!(seen == doc.len());
     }
+    let mut inventory = Inventory::new();
+    inventory.add("menu", menu, &mut files, &limits, &mut |_, _| false);
+    let counted: u64 = inventory
+        .names
+        .iter()
+        .filter(|((role, _), _)| matches!(role, Role::Object | Role::Trait | Role::Operator))
+        .map(|(_, used)| used.uses)
+        .sum();
+    assert!(counted <= limits.elements as u64);
 });

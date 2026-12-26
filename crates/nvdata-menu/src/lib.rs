@@ -11,6 +11,7 @@
 
 #![forbid(unsafe_code)]
 
+mod count;
 mod doc;
 mod limits;
 mod names;
@@ -19,6 +20,7 @@ mod read;
 mod scan;
 mod source;
 
+pub use count::{Inventory, NameUse, NamedFile, Role, SourceForm};
 pub use doc::{Content, Element, FileOfMenu, Kind, MenuDoc, number};
 pub use limits::Limits;
 pub use names::{Object, Operator, TRAITS, WORDS};

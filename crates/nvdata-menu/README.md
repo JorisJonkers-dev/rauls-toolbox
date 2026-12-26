@@ -25,6 +25,7 @@ fn traits(name: &str, bytes: &[u8]) -> Result<usize, MenuProblem> {
 | `Source` | The forms of `src`: a name, `me()`, `parent()`, `sibling()`, `child()`, `screen()`, `io()` |
 | `Includes` | Where the files come from that a menu puts in |
 | `Limits` | See below |
+| `Inventory` | What the menu files of an installation are made of, as counts: the answer to the request `menu-folder-inventory`. It gives out words that stand in this crate and numbers, and nothing else of a file |
 
 ## What happens with a fault
 
@@ -72,3 +73,4 @@ A caller can set others. Above 256 elements in each other, 64 files in each othe
 - No real menu file was read: neither game is on the machine where this was written. The tests use files that `nvdata-testkit` makes up.
 - Where the path of a file counts from that is put in is not published. `Includes` gets the name as it is written and the file that it stands in.
 - The file with several pictures in one, and the file with texts by name (C37, C38), are guesses in the spec and wait for the request `menu-folder-inventory`.
+- The inventory does not measure the shape of pictures, because it opens none.
