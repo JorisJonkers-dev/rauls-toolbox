@@ -8,7 +8,8 @@ own account, straight from your machine, and writes the answer down. The origina
 ## State
 
 Partly built. Signing in, checking again and signing out work against made-up stores on the machine of a test. Nobody has
-tried them with a real account yet. The engine does not look at the record yet, so nothing stops you from playing without it.
+tried them with a real account yet. The engine looks at the answer at every start and refuses without one
+([engine-check.md](engine-check.md#do-you-own-the-game)), but it starts no game yet.
 
 ## How to use it
 

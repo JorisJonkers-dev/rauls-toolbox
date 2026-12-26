@@ -52,7 +52,7 @@ What each engine does today:
 | Engine | `raul play` |
 | --- | --- |
 | `original` | Starts the game, through Proton on Linux, and through the script extender when the copy of the game has its loader and its library: xNVSE for New Vegas, FOSE for Fallout 3. A Fallout 3 that the Fallout Anniversary Patcher has patched loads FOSE by itself, so it is started without the loader, and the plan says so. It reads the `Data` folder of the game itself, so **the Mods of the Profile are not in the game yet**; the plan says so. At most 255 plugins. |
-| `nvengine` | Refuses. The engine does not check yet that you own the game ([ADR 0006](../adr/0006-the-engine-starts-only-after-an-ownership-check.md)), and starts no game without that. Raul passes on the reasons of the engine and says what works. |
+| `nvengine` | Refuses. The engine checks that you own the game ([engine-check.md](engine-check.md#do-you-own-the-game)), and then starts no game yet. Raul passes on the reasons of the engine and says what works. |
 | `nv-rs` | Plays New Vegas alone: for an Instance of Fallout 3 it is refused, also as the choice of `raul engine use`. It refuses to play while its program does not speak the contract of Raul. `raul-legacy run` starts it until then, [below](#play-on-nv-rs-raul-legacy-run). |
 
 An engine that is a program of its own gets a launch plan: the folders of the Mods, the archives, the plugins, the INIs and

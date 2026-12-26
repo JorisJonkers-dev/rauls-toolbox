@@ -11,9 +11,17 @@ version.workspace = true
 role = "app"
 
 [dependencies]
+bevy = { workspace = true, features = ["bevy_ui_render", "bevy_winit", "x11"] }
+nvbase-time = { path = "../../../crates/nvbase-time" }
 nvengine-app = { path = "../nvengine-app" }
+nvengine-assets = { path = "../nvengine-assets" }
 nvengine-loop = { path = "../nvengine-loop" }
+nvengine-render-wgpu = { path = "../nvengine-render-wgpu" }
+nvengine-settings = { path = "../nvengine-settings" }
+nvengine-ui = { path = "../nvengine-ui" }
+nvengine-ui-bevy = { path = "../nvengine-ui-bevy" }
 nvplay-contract = { path = "../../../crates/nvplay-contract" }
+nvplay-ownership = { path = "../../../crates/nvplay-ownership" }
 nvsim-core = { path = "../../../crates/nvsim-core" }
 tracing.workspace = true
 
@@ -22,6 +30,12 @@ nvdata-testkit = { path = "../../../crates/nvdata-testkit" }
 nvdiag-contract = { path = "../../../crates/nvdiag-contract" }
 nvdiag-log = { path = "../../../crates/nvdiag-log" }
 nvplay-conformance = { path = "../../../crates/nvplay-conformance" }
+nvplay-ownership = { path = "../../../crates/nvplay-ownership", features = ["test-record"] }
+
+# Whether there is a graphics driver is known when it runs, and then it says which test it has.
+[[test]]
+name = "drawn"
+harness = false
 
 [lints]
 workspace = true

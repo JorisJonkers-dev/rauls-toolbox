@@ -3302,6 +3302,8 @@ name = "nvplay-ownership"
 version = "0.0.0"
 dependencies = [
  "nvbase-digest",
+ "nvbase-files",
+ "nvbase-time",
  "nvplay-contract",
  "schemars 1.2.3",
  "serde",

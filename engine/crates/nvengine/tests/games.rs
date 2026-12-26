@@ -14,6 +14,7 @@ use nvplay_contract::game::{Game, Played};
 use nvplay_contract::invoke::Invocation;
 use nvplay_contract::plan::LaunchPlan;
 use nvplay_contract::protocol::ExitCode;
+use nvplay_ownership::Ownership;
 
 /// A plugin with these masters and one reference, to the object 7 of the first plugin.
 fn plugin(masters: &[&str]) -> Vec<u8> {
@@ -43,6 +44,7 @@ fn check(root: &TempDir, game: Game, plugins: &[&str]) -> (ExitCode, Vec<String>
     };
     let plan = root.path().join("plan.json");
     fs::write(&plan, document.sealed().to_json()).unwrap();
+    fs::write(path("record.json"), Ownership::for_tests().to_json()).unwrap();
     let output = Command::new(env!("CARGO_BIN_EXE_nvengine"))
         .args(Invocation::Check { plan }.args())
         .env("NVMOD_STATE_DIR", root.path().join("state"))
@@ -83,9 +85,8 @@ fn each_game_is_checked_as_the_game_it_is() {
             write_file(root.path(), &format!("mod/{own}"), &plugin(&plugins[..at]));
         }
         let (code, said, log) = check(&root, game, &plugins);
-        assert_eq!(code, ExitCode::NotOwned, "{name}: {said:?}");
-        // The ownership check, and nothing about a plugin.
-        assert_eq!(said.len(), 1, "{name}: {said:?}");
+        assert_eq!(code, ExitCode::Ok, "{name}: {said:?}");
+        assert_eq!(said, [""; 0], "{name}");
         let read = format!("game={name} plugins={}", plugins.len());
         assert!(log.contains(&read), "{name}: {log}");
     }

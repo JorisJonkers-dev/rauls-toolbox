@@ -1,6 +1,6 @@
 [package]
 name = "nvplay-ownership"
-description = "The ownership record and its validation"
+description = "The ownership record, its file, and the one answer to whether a game may start"
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
@@ -8,15 +8,26 @@ rust-version.workspace = true
 version.workspace = true
 
 [package.metadata.raul]
-role = "domain"
+role = "service"
+edge = ["src/disk.rs"]
 
 [lints]
 workspace = true
 
+[features]
+# The record for tests, which allows every game. Only `dev-dependencies` may ask for it (`cargo xtask deps`), and a build
+# without debug assertions does not take it even then.
+test-record = []
+
 [dependencies]
 nvbase-digest = { path = "../nvbase-digest" }
+nvbase-files = { path = "../nvbase-files" }
+nvbase-time = { path = "../nvbase-time" }
 nvplay-contract = { path = "../nvplay-contract" }
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+tempfile.workspace = true

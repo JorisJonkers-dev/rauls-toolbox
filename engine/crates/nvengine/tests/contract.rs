@@ -17,6 +17,7 @@ fn engine(args: &[OsString]) -> EngineAnswer {
         .args(args)
         // The logs of these runs are not for the person whose machine this is.
         .env("NVMOD_STATE_DIR", env!("CARGO_TARGET_TMPDIR"))
+        .env("NVENGINE_NO_WINDOW", "1")
         .output()
         .unwrap();
     EngineAnswer {
@@ -68,7 +69,7 @@ fn a_game_that_is_there_is_refused_without_an_ownership_check() {
     let answer = engine(&start);
     assert_eq!(answer.code, Some(i32::from(ExitCode::NotOwned.code())));
     assert!(
-        answer.stdout.contains("cannot check ownership"),
+        answer.stdout.contains("nobody has checked yet"),
         "{answer:?}"
     );
 }

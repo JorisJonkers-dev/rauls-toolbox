@@ -44,6 +44,7 @@ mod state_marks;
 mod sync_workspace;
 mod synth;
 mod tally;
+mod test_record;
 mod test_rules;
 mod ui_schema;
 mod upstream;

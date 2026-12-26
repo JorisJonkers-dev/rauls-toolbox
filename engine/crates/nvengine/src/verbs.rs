@@ -2,6 +2,7 @@
 
 //! What the program does for each verb of `nvplay-contract`.
 
+use std::fmt::Display;
 use std::io::{self, Write};
 use std::path::Path;
 
@@ -11,9 +12,12 @@ use nvplay_contract::events::{Event, Level};
 use nvplay_contract::invoke::{Invocation, UsageError};
 use nvplay_contract::plan::{LaunchPlan, PlanProblem};
 use nvplay_contract::protocol::{ExitCode, Verb};
+use nvplay_ownership::Refused;
 use nvsim_core::Grants;
 
-/// The verbs that do something. `play` is not one of them: it always refuses.
+use crate::{ownership, screen};
+
+/// The verbs that a launcher can use. `play` is not one of them, because it starts no game yet.
 const VERBS: [Verb; 2] = [Verb::Describe, Verb::Check];
 
 /// Runs one command line, or says why it is none. The answer for a launcher goes to `out`, words
@@ -63,47 +67,95 @@ fn description() -> Description {
     }
 }
 
-/// Checks the plan and tells it as the event stream of `verb`.
+/// Why a game gets no further.
+struct End {
+    code: ExitCode,
+    /// Everything that is wrong, each a sentence for a person.
+    reasons: Vec<String>,
+    /// Why nobody can say that the player owns the game, with the plan that says which game it is.
+    refused: Option<Box<(LaunchPlan, Refused)>>,
+}
+
+impl End {
+    const fn new(code: ExitCode, reasons: Vec<String>) -> Self {
+        Self {
+            code,
+            reasons,
+            refused: None,
+        }
+    }
+
+    /// The plan is no plan.
+    fn no_plan(why: &dyn Display) -> Self {
+        Self::new(ExitCode::Usage, vec![format!("the launch plan: {why}")])
+    }
+}
+
+/// Checks the plan and tells it as the event stream of `verb`. A player who cannot play for want of a check gets a window
+/// that says so, after the reason is told and before the stream ends.
 fn with_events(verb: Verb, out: &mut dyn Write, plan: &Path) -> io::Result<ExitCode> {
     writeln!(out, "{}", Event::started(verb).to_line())?;
     let mut warnings = Vec::new();
-    let (code, reasons) = check(plan, verb, &mut warnings);
+    let end = check(plan, verb, &mut warnings);
+    let end = end.err().unwrap_or(End::new(ExitCode::Ok, Vec::new()));
     for message in warnings {
-        tracing::warn!(problem = message, "something is wrong with a plugin");
+        tracing::warn!(problem = message, "something is wrong and stops nothing");
         let level = Level::Warning;
         writeln!(out, "{}", Event::Log { level, message }.to_line())?;
     }
-    for message in reasons {
+    for message in end.reasons {
         tracing::error!(reason = message, "the game cannot start");
         let level = Level::Error;
         writeln!(out, "{}", Event::Log { level, message }.to_line())?;
     }
-    let exit_code = code.code();
+    // Whoever reads the events hears the reason now, and not when the player leaves the window.
+    out.flush()?;
+    if let Some(asked) = end.refused.filter(|_| verb == Verb::Play) {
+        let (plan, refused) = *asked;
+        screen::show(&plan, &refused);
+    }
+    let exit_code = end.code.code();
     writeln!(out, "{}", Event::Finished { exit_code }.to_line())?;
-    Ok(code)
+    Ok(end.code)
 }
 
-/// How far a game gets with the plan in this file, and why no further. What is wrong with a plugin
-/// and stops nothing goes to `warnings`.
-fn check(file: &Path, verb: Verb, warnings: &mut Vec<String>) -> (ExitCode, Vec<String>) {
-    let text = match std::fs::read_to_string(file) {
-        Ok(text) => text,
-        Err(error) => return (ExitCode::Usage, vec![format!("the launch plan: {error}")]),
-    };
-    let plan = match LaunchPlan::from_json(&text) {
-        Ok(plan) => plan,
-        Err(error) => return (ExitCode::Usage, vec![format!("the launch plan: {error}")]),
-    };
+/// The plan in this file, when it is one and nothing in it was changed.
+fn plan_in(file: &Path) -> Result<LaunchPlan, End> {
+    let text = std::fs::read_to_string(file).map_err(|why| End::no_plan(&why))?;
+    let plan = LaunchPlan::from_json(&text).map_err(|why| End::no_plan(&why))?;
     let problems = plan.problems();
-    if !problems.is_empty() {
-        let changed = |problem: &PlanProblem| matches!(problem, PlanProblem::DigestMismatch { .. });
-        let code = if problems.iter().any(changed) {
-            ExitCode::StalePlan
-        } else {
-            ExitCode::Usage
-        };
-        return (code, problems.iter().map(ToString::to_string).collect());
+    if problems.is_empty() {
+        return Ok(plan);
     }
+    let changed = |problem: &PlanProblem| matches!(problem, PlanProblem::DigestMismatch { .. });
+    let code = if problems.iter().any(changed) {
+        ExitCode::StalePlan
+    } else {
+        ExitCode::Usage
+    };
+    let reasons = problems.iter().map(ToString::to_string).collect();
+    Err(End::new(code, reasons))
+}
+
+/// Finds the files of the plugins, and says which of them are gone.
+fn plugins_of(plan: &LaunchPlan) -> Result<PluginFiles, End> {
+    PluginFiles::find(plan).map_err(|error| match error {
+        PluginFilesError::Missing(plugins) => {
+            let gone = plugins.iter();
+            let gone = gone.map(|plugin| format!("{plugin} is not there any more"));
+            End::new(ExitCode::StalePlan, gone.collect())
+        }
+        error => End::no_plan(&error),
+    })
+}
+
+/// Whether a game can start with the plan in this file. What is wrong and stops nothing goes to `warnings`.
+///
+/// A plan that is stale is told before the question of who owns the game, so that a launcher makes a new one before it asks
+/// the player anything (`ExitCode` in `nvplay-contract`). Until that question has its yes, files of the game are only looked
+/// for and not opened, except the start of the main file, which says which copy it is.
+fn check(file: &Path, verb: Verb, warnings: &mut Vec<String>) -> Result<(), End> {
+    let mut plan = plan_in(file)?;
     let missing: Vec<String> = [&plan.data_folders, &plan.archives, &plan.inis]
         .into_iter()
         .flatten()
@@ -111,27 +163,38 @@ fn check(file: &Path, verb: Verb, warnings: &mut Vec<String>) -> (ExitCode, Vec<
         .map(|path| format!("{path} is not there any more"))
         .collect();
     if !missing.is_empty() {
-        return (ExitCode::StalePlan, missing);
+        return Err(End::new(ExitCode::StalePlan, missing));
     }
-    let plugins = match PluginFiles::find(&plan) {
-        Ok(plugins) => plugins,
-        Err(PluginFilesError::Missing(plugins)) => {
-            let gone = plugins.iter();
-            let gone = gone.map(|plugin| format!("{plugin} is not there any more"));
-            return (ExitCode::StalePlan, gone.collect());
+    let now = ownership::now();
+    let owned = ownership::ask(&plan, now);
+    if verb == Verb::Play {
+        ownership::remember(&plan, now);
+    }
+    let allowed = match owned {
+        Ok(allowed) => allowed,
+        Err(refused) => {
+            // A plugin is a file in a folder, so nobody has to open an archive to know that one is gone.
+            plan.archives.clear();
+            plugins_of(&plan)?;
+            let reasons = vec![refused.line()];
+            return Err(End {
+                refused: Some(Box::new((plan, refused))),
+                ..End::new(ExitCode::NotOwned, reasons)
+            });
         }
-        Err(error) => return (ExitCode::Usage, vec![format!("the launch plan: {error}")]),
     };
-    // `play` reads them when it starts the game, which it does not do yet.
-    if verb == Verb::Check {
-        // Nobody sends a command to a game that is only checked.
-        match plugins.start(Vec::new(), Grants::new()) {
-            Ok((_, problems)) => warnings.extend(problems.iter().map(ToString::to_string)),
-            Err(error) => return (ExitCode::Failed, vec![format!("the simulation: {error}")]),
-        }
+    let plugins = plugins_of(&plan)?;
+    warnings.extend(allowed.notice());
+    if verb == Verb::Play {
+        let why = "this engine cannot start a game yet. You own this one, and nothing is wrong with the launch plan";
+        return Err(End::new(ExitCode::Failed, vec![why.to_owned()]));
     }
-    let reason = "the engine cannot check ownership of the game yet, so it does not start";
-    (ExitCode::NotOwned, vec![reason.to_owned()])
+    // Nobody sends a command to a game that is only checked.
+    let started = plugins.start(Vec::new(), Grants::new());
+    let (_, problems) = started
+        .map_err(|why| End::new(ExitCode::Failed, vec![format!("the simulation: {why}")]))?;
+    warnings.extend(problems.iter().map(ToString::to_string));
+    Ok(())
 }
 
 #[cfg(test)]
