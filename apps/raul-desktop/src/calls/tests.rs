@@ -340,6 +340,7 @@ fn a_run_that_does_not_stop_ends_with_the_program_when_it_is_asked_again_later()
         job: "write".to_owned(),
         running: Running::new("write", true),
         cancel: CancelToken::new(),
+        answers: None,
     };
     calls.state().live.insert("run-1".to_owned(), live);
     let now = Instant::now();

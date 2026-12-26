@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! The window of Raul: the front end in the web view of the system. What it does is in the library; this connects it to
-//! Tauri. The page may call the five commands below and nothing else (`capabilities/page.json`).
+//! Tauri. The page may call the seven commands below and nothing else (`capabilities/page.json`).
 
 #![forbid(unsafe_code)]
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
@@ -78,6 +78,24 @@ mod page {
         calls.save_nexus_key(key, move |event| {
             let _ = events.send(event);
         })
+    }
+
+    /// Starts to sign in to a store and gives the id of the run. What the store asks comes through the channel.
+    #[tauri::command(async)]
+    pub fn sign_in(
+        calls: State<'_, Arc<Calls>>,
+        request: Value,
+        events: Channel<RunEvent>,
+    ) -> Result<String, Refused> {
+        calls.sign_in(&request, move |event| {
+            let _ = events.send(event);
+        })
+    }
+
+    /// Hands what the player typed to the sign-in that asked for it. It is in no request and in no event.
+    #[tauri::command(async)]
+    pub fn answer(calls: State<'_, Arc<Calls>>, run: &str, text: String) {
+        calls.answer(run, text);
     }
 
     /// Asks a run to stop.
@@ -231,6 +249,8 @@ fn run(only: Option<OnlyWindow>, size_file: PathBuf) -> i32 {
             page::describe,
             page::start,
             page::save_nexus_key,
+            page::sign_in,
+            page::answer,
             page::cancel,
             page::choose_folder
         ])

@@ -10,17 +10,21 @@ use std::time::Duration;
 
 use nvbase_fetch_curl::CurlFetcher;
 use nvbase_jobs::{CancelToken, Failure, Outcome, ProgressSink};
+use nvbase_time::{Clock, SystemClock};
 use nvplay_contract::describe::Description;
 use nvplay_contract::events::Event;
 use nvplay_contract::plan::LaunchPlan;
 use raul_core::instance_lock::stop::{self, Holding};
 use raul_core::instance_lock::{InstanceGuard, LockRefused};
-use raul_core::nexus::key::Places;
+use raul_core::nexus::key::{FileStore, KeyStore, Places};
 use raul_core::nexus::{KeyError, KeySource, Secret};
 use raul_engine::{Ended, EngineAdapter, EngineError};
 use raul_engine_nvengine::ProgramEngine;
-use raul_jobs::{Engines, Env, Exit, Held, InstanceLocks, NexusKeys, Program, Programs};
+use raul_jobs::{Engines, Env, Exit, Held, InstanceLocks, NexusKeys, Program, Programs, Stores};
 use raul_runner::{Call, Runner, STOP_GRACE, StopHandle, ToolError, first_line};
+use raul_store::{GameStore, Store};
+use raul_store_gog::Gog;
+use raul_store_steam::Steam;
 
 /// The lock file of each Instance.
 #[derive(Debug)]
@@ -231,12 +235,66 @@ impl NexusKeys for Keys {
     }
 }
 
+/// The stores that sold the game, and what is kept of a sign-in: the sessions where the key of Nexus Mods is kept too, and
+/// the number of this machine in a file beside the settings.
+struct RealStores {
+    steam: Steam<CurlFetcher>,
+    gog: Gog<CurlFetcher>,
+    steam_session: Places,
+    gog_session: Places,
+    salt: FileStore,
+}
+
+impl RealStores {
+    fn beside(settings: &Path) -> Self {
+        Self {
+            steam: Steam::new(CurlFetcher::default()),
+            gog: Gog::new(CurlFetcher::default()),
+            steam_session: Places::of_secret("steam-session", Some(settings)),
+            gog_session: Places::of_secret("gog-session", Some(settings)),
+            salt: FileStore::at(settings.join("account-salt")),
+        }
+    }
+}
+
+impl std::fmt::Debug for RealStores {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_list().entry(&self.steam).entry(&self.gog).finish()
+    }
+}
+
+impl Stores for RealStores {
+    fn game_store(&self, store: Store) -> &dyn GameStore {
+        match store {
+            Store::Steam => &self.steam,
+            Store::Gog => &self.gog,
+        }
+    }
+
+    fn session(&self, store: Store) -> &dyn KeyStore {
+        match store {
+            Store::Steam => &self.steam_session,
+            Store::Gog => &self.gog_session,
+        }
+    }
+
+    fn salt(&self) -> &dyn KeyStore {
+        &self.salt
+    }
+
+    fn clock(&self) -> &dyn Clock {
+        &SystemClock
+    }
+}
+
 /// `env` with the seams filled in, and the folders that `raul-core` knows.
 pub fn fill(env: Env) -> Env {
     let settings = env.settings_file.as_deref().and_then(Path::parent);
     let keys = Places::of_machine(settings);
+    let stores = settings.map(|settings| Arc::new(RealStores::beside(settings)) as Arc<dyn Stores>);
     Env {
         nexus_keys: Some(Arc::new(Keys(keys))),
+        stores,
         data: raul_core::data::folder(),
         tools: Some(raul_core::pinned::Store::default_location()),
         locks: Some(Arc::new(LockFiles)),
@@ -300,6 +358,50 @@ mod tests {
             assert_eq!(failure.kind, FailureKind::Refused);
             assert!(!failure.summary.contains("no key"), "{failure}");
         }
+    }
+
+    /// The made-up store of the tests lets everybody in. What a program is built with is this.
+    #[test]
+    fn a_program_asks_the_real_stores_and_no_others() {
+        let temp = tempfile::tempdir().unwrap();
+        let env = fill(Env {
+            settings_file: Some(temp.path().join("config.toml")),
+            ..Env::default()
+        });
+        let shown = format!("{:?}", env.stores().unwrap());
+        for real in [
+            "https://api.steampowered.com",
+            "https://auth.gog.com",
+            "https://embed.gog.com",
+        ] {
+            assert!(shown.contains(real), "{shown}");
+        }
+        assert_eq!(shown.matches("http").count(), 3, "{shown}");
+        assert!(
+            fill(Env::default()).stores().is_err(),
+            "there is no place for a session"
+        );
+    }
+
+    #[test]
+    fn a_session_and_the_number_of_the_machine_are_kept_beside_the_settings() {
+        let temp = tempfile::tempdir().unwrap();
+        let env = fill(Env {
+            settings_file: Some(temp.path().join("config.toml")),
+            ..Env::default()
+        });
+        let stores = env.stores().unwrap();
+        let secret = Secret::new("made-up-session").unwrap();
+        // A test is a debug build, which leaves the keyring closed.
+        for (store, file) in [(Store::Steam, "steam-session"), (Store::Gog, "gog-session")] {
+            stores.session(store).set(&secret).unwrap();
+            assert!(temp.path().join(file).is_file());
+            stores.session(store).clear().unwrap();
+            assert!(!temp.path().join(file).exists());
+        }
+        stores.salt().set(&secret).unwrap();
+        assert!(temp.path().join("account-salt").is_file());
+        assert!(!format!("{env:?}").contains("made-up-session"));
     }
 
     #[test]

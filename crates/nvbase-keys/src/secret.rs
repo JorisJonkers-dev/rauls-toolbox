@@ -4,7 +4,8 @@
 
 use std::fmt;
 
-const MAX_LEN: usize = 512;
+/// The most characters of a key. A session of a store has some hundred, and the Credential Manager of Windows takes 1280.
+const MAX_LEN: usize = 1280;
 
 /// A key. It has no `Display`, its `Debug` hides it, and it is compared and stored only through
 /// [`Secret::expose`], so a stray `{:?}` or `{}` cannot leak it.
@@ -89,7 +90,7 @@ mod tests {
         }
         assert_eq!(Secret::new("").unwrap_err().to_string(), "the key is empty");
         assert_eq!(
-            Secret::new(&"x".repeat(513)).unwrap_err().to_string(),
+            Secret::new(&"x".repeat(1281)).unwrap_err().to_string(),
             "the key is too long"
         );
         assert!(
@@ -102,7 +103,7 @@ mod tests {
 
     #[test]
     fn a_key_at_the_length_limit_is_taken_and_surrounding_space_is_trimmed() {
-        assert!(Secret::new(&"x".repeat(512)).is_ok());
+        assert!(Secret::new(&"x".repeat(1280)).is_ok());
         assert_eq!(
             Secret::new("  key-1_2+3/4=\n").unwrap().expose(),
             "key-1_2+3/4="
@@ -126,7 +127,7 @@ mod tests {
             fn an_accepted_key_is_safe_in_a_header(text in "\\PC{0,40}") {
                 if let Ok(secret) = Secret::new(&text) {
                     let key = secret.expose();
-                    prop_assert!(!key.is_empty() && key.len() <= 512);
+                    prop_assert!(!key.is_empty() && key.len() <= MAX_LEN);
                     prop_assert!(key.bytes().all(|b| b.is_ascii_graphic() && !matches!(b, b'"' | b'\'' | b'\\')));
                     prop_assert_eq!(Secret::new(key).unwrap(), secret);
                 }

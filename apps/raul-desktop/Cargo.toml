@@ -19,7 +19,16 @@ role = "app"
 
 # Used by the source file of `raul` that src/machine.rs takes in, which stands outside of this folder.
 [package.metadata.cargo-machete]
-ignored = ["nvbase-fetch-curl", "nvplay-contract", "raul-engine", "raul-engine-nvengine"]
+ignored = [
+    "nvbase-fetch-curl",
+    "nvbase-time",
+    "nvplay-contract",
+    "raul-engine",
+    "raul-engine-nvengine",
+    "raul-store",
+    "raul-store-gog",
+    "raul-store-steam",
+]
 
 [features]
 # The window itself. `custom-protocol` makes Tauri serve the front end that is built into the program, in every build.
@@ -42,6 +51,7 @@ nvbase-fetch-curl = { path = "../../crates/nvbase-fetch-curl" }
 nvbase-files = { path = "../../crates/nvbase-files" }
 nvbase-jobs = { path = "../../crates/nvbase-jobs" }
 nvbase-process = { path = "../../crates/nvbase-process" }
+nvbase-time = { path = "../../crates/nvbase-time" }
 nvdiag-log = { path = "../../crates/nvdiag-log" }
 nvplay-contract = { path = "../../crates/nvplay-contract" }
 raul-core = { path = "../../crates/raul-core" }
@@ -50,6 +60,9 @@ raul-engine-nvengine = { path = "../../crates/raul-engine-nvengine" }
 raul-job = { path = "../../crates/raul-job" }
 raul-jobs = { path = "../../crates/raul-jobs" }
 raul-runner = { path = "../../crates/raul-runner" }
+raul-store = { path = "../../crates/raul-store" }
+raul-store-gog = { path = "../../crates/raul-store-gog" }
+raul-store-steam = { path = "../../crates/raul-store-steam" }
 # The dialog of the system in which the player chooses a folder. On Linux it is the one of GTK, which the web view needs anyway.
 rfd = { version = "0.18", default-features = false, features = ["gtk3"], optional = true }
 serde = { version = "1", features = ["derive"] }
@@ -62,8 +75,10 @@ tracing = "0.1.44"
 gio = { version = "0.22", optional = true }
 
 [dev-dependencies]
+nvbase-keys = { path = "../../crates/nvbase-keys" }
 nvmod-instance = { path = "../../crates/nvmod-instance" }
 nvmod-testkit = { path = "../../crates/nvmod-testkit" }
+raul-store-testkit = { path = "../../crates/raul-store-testkit" }
 schemars = "1"
 tempfile = "3"
 

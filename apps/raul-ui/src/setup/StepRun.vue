@@ -4,10 +4,11 @@
 <script setup lang="ts">
 import type { KvItem } from '../ui'
 import { computed, ref, watch } from 'vue'
+import { GAMES } from '../parts/games'
 import { barOf, endOf, UNANSWERED } from '../parts/jobRun'
 import { useOpened } from '../parts/opened'
 import { useRead } from '../parts/reads'
-import { askHalfway, draft, halfway, leaveSetup, move } from '../parts/setup/setup'
+import { askHalfway, draft, engineOf, halfway, leaveSetup, move } from '../parts/setup/setup'
 import { goOn, start } from '../parts/setup/start'
 import { isBusy, plainText, useRun } from '../service'
 import { UiButton, UiGroup, UiJobCard, UiKv, UiLines, UiNotice, UiPanel, UiRow, UiStatus, UiStepNav, UiText } from '../ui'
@@ -48,7 +49,7 @@ watch(() => run.value.endedAt, (at) => {
 const chosen = computed((): KvItem[] => {
   const d = draft.value
   return [
-    ['Game', d.game, true],
+    ['Game', `${GAMES[d.plays].name}, in ${d.game}`],
     d.place === 'listed'
       ? ['Instance', listed.value ?? '']
       : ['Instance', `${d.name}, in ${d.folder}`],
@@ -63,11 +64,15 @@ const chosen = computed((): KvItem[] => {
       : 'Default')],
     [
       'Engine',
-      d.engine === 'original'
+      engineOf(d) === 'original'
         ? 'The game’s own engine'
         : 'nv-rs',
     ],
-    ['Tale of Two Wastelands', d.pack || 'Not now'],
+    ...(d.plays === 'new-vegas'
+      ? [
+          ['Tale of Two Wastelands', d.pack || 'Not now'] satisfies KvItem,
+        ]
+      : []),
   ]
 })
 </script>

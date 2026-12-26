@@ -225,7 +225,7 @@ export function serviceOver(wire: Wire): RaulService {
     // eslint-disable-next-line ts/consistent-type-assertions
     if (event) on(event as JobEvent<T>)
   }
-  const { saveNexusKey, chooseFolder } = wire
+  const { saveNexusKey, signIn, answer, chooseFolder } = wire
   const calls = {
     start: (job: string, request: Record<string, unknown>, on: On) => wire.start(job, request, reader(on)),
     plan: (job: string, request: Record<string, unknown>, on: On) => wire.plan(job, request, reader(on)),
@@ -239,12 +239,24 @@ export function serviceOver(wire: Wire): RaulService {
     ...(saveNexusKey && {
       saveNexusKey: (key, on) => saveNexusKey(key, reader(on)),
     }),
+    ...(signIn && {
+      signIn: (request, on) => signIn({ ...request }, reader(on)),
+    }),
+    ...(answer && { answer }),
     ...(chooseFolder && { chooseFolder }),
   }
 }
 
 /** The jobs that the program describes, or why it could not. */
 export type Jobs = Described & { error: string | null }
+
+/** Signing in to a store. What the store asks are the parts of the run of `account_login`. */
+export interface SignIn {
+  /** Starts it, as the `start` of a run. */
+  start: (request: RequestOf<'account_login'>) => Promise<boolean>
+  /** Hands over what the player typed: once the call is made, nothing here holds it. */
+  answer: (text: string) => Promise<void>
+}
 
 /** What the pages have of one service. */
 export interface Pages {
@@ -259,6 +271,8 @@ export interface Pages {
    * which is not told the key: once the call is made, nothing here holds it.
    */
   saveNexusKey: ((key: string) => Promise<boolean>) | null
+  /** Signs in to a store; null when nobody can. */
+  signIn: SignIn | null
   /** Asks the player for a folder in the dialog of the system; null when there is no such dialog here. */
   chooseFolder: (() => Promise<string | null>) | null
   /** The jobs; null until they are there. They are asked for once, and again when that failed. */
@@ -274,16 +288,32 @@ export function pagesOver(wire: Wire): Pages {
     changes.value++
   })
   let asked = false
-  const { saveNexusKey } = service
-  const saving = runOf(service, 'account_nexus_key_set', () => {
-    changes.value++
-  })
-  runs.set('account_nexus_key_set', saving)
+  const { saveNexusKey, signIn, answer } = service
+  /* the runs that have a call of their own, because what is typed for them is in no request */
+  const own = <N extends string>(job: N): ReturnType<typeof runOf<N>> => {
+    const run = runOf(service, job, () => {
+      changes.value++
+    })
+    runs.set(job, run)
+    return run
+  }
+  const saving = own('account_nexus_key_set')
+  const login = own('account_login')
+  /* the id of the sign-in that goes on: the first question can come before it */
+  let asking: Promise<string> | null = null
   return {
     newRun,
     changes,
     saveNexusKey: saveNexusKey
       ? (key) => saving.begin({}, (on) => saveNexusKey(key, on))
+      : null,
+    signIn: signIn && answer
+      ? {
+          start: (request) => login.begin(request, (on) => (asking = signIn(request, on))),
+          async answer(typed) {
+            if (asking) await answer(await asking, typed)
+          },
+        }
       : null,
     chooseFolder: service.chooseFolder ?? null,
     useRun<N extends string>(job: N) {
@@ -337,6 +367,8 @@ export const useChanges = (): Pages['changes'] => pages().changes
 export const useJobs: Pages['useJobs'] = () => pages().useJobs()
 /* what saves the key of Nexus Mods that the player typed; null when nobody can, as in the demo */
 export const useSaveNexusKey = (): Pages['saveNexusKey'] => pages().saveNexusKey
+/* what signs in to a store; null when nobody can, as in the demo */
+export const useSignIn = (): Pages['signIn'] => pages().signIn
 /* what asks the player for a folder in the dialog of the system; null when there is none, and then a folder is typed */
 export const useChooseFolder = (): Pages['chooseFolder'] => pages().chooseFolder
 /* whether the jobs are made up, so that the window says it */

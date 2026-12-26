@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# Feature catalogue of raul (docs/acceptance/old-toolbox-features.md). Job: set up the game (sign in to Nexus).
+# Feature catalogue of raul (docs/acceptance/old-toolbox-features.md). Job: set up the game (sign in to Nexus and to the stores).
 [group]
 id = "setup.account"
-title = "Sign in to Nexus"
+title = "Sign in to Nexus, Steam and GOG"
 origin = "ours"
 
 [[item]]
@@ -21,3 +21,14 @@ id = "rate_limit"
 title = "Read the Nexus rate limit from the response and report it"
 status = "partial"
 notes = "The limit is read from the headers of an answer. No command shows it yet, because `raul` gets no headers of an answer."
+
+[[item]]
+id = "store"
+title = "Sign in to Steam or GOG, and check again and sign out"
+status = "partial"
+notes = "Shown with made-up stores and servers. Nobody has signed in to a real store with it yet."
+
+[[item]]
+id = "store_redacted"
+title = "Keep the password, the code, the session and the account number out of every output, log and record"
+status = "implemented"

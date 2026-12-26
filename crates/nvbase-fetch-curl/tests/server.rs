@@ -10,7 +10,8 @@ use std::time::{Duration, Instant};
 
 use nvbase_digest::Sha256;
 use nvbase_fetch::{
-    Body, FetchDone, FetchError, FetchRequest, Fetcher, Header, ResumePoint, TempFile,
+    Asker as _, Body, FetchDone, FetchError, FetchRequest, Fetcher, Header, Question,
+    Reply as Said, ResumePoint, TempFile, form,
 };
 use nvbase_fetch_curl::CurlFetcher;
 use nvbase_jobs::{CancelToken, NoProgress};
@@ -293,4 +294,76 @@ fn a_program_that_is_missing_is_named() {
             .contains("`no-such-curl` cannot be started"),
         "{error}"
     );
+}
+
+fn ask(question: &Question) -> Result<Said, FetchError> {
+    CurlFetcher::default().ask(question, &CancelToken::new())
+}
+
+fn question(host: &str, path: &str) -> Question {
+    Question::new(format!("http://{host}{path}").parse().unwrap())
+}
+
+#[test]
+fn a_question_gets_the_status_the_headers_and_the_text_also_of_a_no() {
+    let (host, requests) = serve(vec![
+        sends("200 OK\r\nX-Result: 88\r\nContent-Length: 2", "{}"),
+        sends("400 Bad\r\nContent-Length: 11", "{\"no\":true}"),
+        sends("302 Found\r\nLocation: /b\r\nContent-Length: 0", ""),
+    ]);
+    let asked = Question {
+        headers: vec![Header::new("Authorization", "Bearer made-up").unwrap()],
+        body: Some(Body::new(form([("a b", "c&d")])).unwrap()),
+        ..question(&host, "/ask")
+    };
+    let said = ask(&asked).unwrap();
+    assert_eq!((said.status(), said.text()), (200, "{}"));
+    assert_eq!(said.header("X-Result"), Some("88"));
+    let sent = requests.recv().unwrap();
+    assert!(sent.starts_with("POST /ask"), "{sent}");
+    assert!(sent.contains("Authorization: Bearer made-up"), "{sent}");
+    assert!(sent.ends_with("a%20b=c%26d"), "{sent}");
+    let said = ask(&question(&host, "/ask?x=1")).unwrap();
+    assert_eq!((said.status(), said.text()), (400, "{\"no\":true}"));
+    assert!(requests.recv().unwrap().starts_with("GET /ask?x=1"));
+    let said = ask(&question(&host, "/ask")).unwrap();
+    assert_eq!(said.status(), 302, "nobody goes on to another address");
+}
+
+#[test]
+fn an_answer_that_is_too_large_cut_off_or_no_text_is_an_error_that_does_not_repeat_it() {
+    let chunks = "200 OK\r\nTransfer-Encoding: chunked";
+    let (host, _requests) = serve(vec![
+        sends("200 OK\r\nContent-Length: 9", "s3cret-90"),
+        sends("200 OK\r\nContent-Length: 90", "s3cret"),
+        sends(chunks, "2\r\nab\r\n0\r\nX-Late: s3cret\r\n\r\n"),
+    ]);
+    let small = Question {
+        max_bytes: 8,
+        ..question(&host, "/a")
+    };
+    let large = ask(&small).unwrap_err();
+    assert!(
+        matches!(large, FetchError::TooLarge { limit: 8 }),
+        "{large}"
+    );
+    let cut = ask(&question(&host, "/a")).unwrap_err();
+    assert!(matches!(cut, FetchError::Offline(_)), "{cut}");
+    assert!(!format!("{large} {cut} {cut:?}").contains("s3cret"));
+    let said = ask(&question(&host, "/a")).unwrap();
+    assert_eq!(said.text(), "ab", "a late header is no text");
+}
+
+#[test]
+fn a_question_that_is_cancelled_stops_waiting() {
+    let (host, _requests) = serve(vec![Reply::Hangs("HTTP/1.1 200 OK\r\n")]);
+    let cancel = CancelToken::new();
+    let stop = cancel.clone();
+    let stopper = thread::spawn(move || {
+        thread::sleep(Duration::from_millis(50));
+        stop.cancel();
+    });
+    let ended = CurlFetcher::default().ask(&question(&host, "/a"), &cancel);
+    assert!(matches!(ended, Err(FetchError::Stopped)), "{ended:?}");
+    stopper.join().unwrap();
 }

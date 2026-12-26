@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! What the page may ask for, and the runs that it started. The page names a job and gives its request; the runner of
-//! `raul-jobs` checks both as the command line does. Nothing else is taken from it but the key of Nexus Mods, which has a
-//! call of its own so that no request holds it. A plan is only applied when this window made it, because a plan holds more
+//! `raul-jobs` checks both as the command line does. Nothing else is taken from it but the key of Nexus Mods and
+//! what somebody types who signs in to a store. Both have a call of their own, so that no request holds them. A plan is only applied when this window made it, because a plan holds more
 //! than a request may.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -11,7 +11,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use nvbase_jobs::CancelToken;
-use raul_jobs::{Plan, RunEvent, RunHandle, RunResult, Runner, StartError, TypedKey};
+use raul_jobs::{Answers, Plan, RunEvent, RunHandle, RunResult, Runner, StartError, TypedKey};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -105,6 +105,8 @@ struct Live {
     job: String,
     running: Running,
     cancel: CancelToken,
+    /// Where the answers of the player go, when it is a sign-in.
+    answers: Option<Answers>,
 }
 
 #[derive(Default)]
@@ -192,9 +194,9 @@ impl Calls {
         on: impl FnMut(RunEvent) + Send + 'static,
     ) -> Result<String, Refused> {
         self.begin(on, |runner, plans| match ask {
-            Ask::Run { job, request } => Ok(runner.start(&job, &request)?),
-            Ask::Plan { job, request } => Ok(runner.plan(&job, &request)?),
-            Ask::Apply { plan } if plans.contains(&plan.token) => Ok(runner.apply(plan)?),
+            Ask::Run { job, request } => Ok((runner.start(&job, &request)?, None)),
+            Ask::Plan { job, request } => Ok((runner.plan(&job, &request)?, None)),
+            Ask::Apply { plan } if plans.contains(&plan.token) => Ok((runner.apply(plan)?, None)),
             Ask::Apply { .. } => Err(Refused {
                 kind: Why::Request,
                 message: "this window did not make the plan: plan it again".to_owned(),
@@ -213,14 +215,44 @@ impl Calls {
         key: TypedKey,
         on: impl FnMut(RunEvent) + Send + 'static,
     ) -> Result<String, Refused> {
-        self.begin(on, |runner, _| Ok(runner.save_nexus_key(key)?))
+        self.begin(on, |runner, _| Ok((runner.save_nexus_key(key)?, None)))
+    }
+
+    /// Starts to sign in to a store, and gives the id of the run as [`Calls::start`] does. What the store asks comes as
+    /// parts of the result; [`Calls::answer`] takes what the player types to it.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the request does not fit, and when the window is closing. Then no event comes.
+    pub fn sign_in(
+        self: &Arc<Self>,
+        request: &Value,
+        on: impl FnMut(RunEvent) + Send + 'static,
+    ) -> Result<String, Refused> {
+        self.begin(on, |runner, _| {
+            let (handle, answers) = runner.sign_in(request)?;
+            Ok((handle, Some(answers)))
+        })
+    }
+
+    /// Hands `text`, which the player typed, to the sign-in `run`. Nothing keeps it here. One that has ended takes no more,
+    /// which is no fault.
+    pub fn answer(&self, run: &str, text: String) {
+        if let Some(answers) = self
+            .state()
+            .live
+            .get(run)
+            .and_then(|live| live.answers.as_ref())
+        {
+            answers.give(text);
+        }
     }
 
     /// Starts a run with `start`, which also gets the tokens of the plans that were made here.
     fn begin(
         self: &Arc<Self>,
         mut on: impl FnMut(RunEvent) + Send + 'static,
-        start: impl FnOnce(&Runner, &BTreeSet<String>) -> Result<RunHandle, Refused>,
+        start: impl FnOnce(&Runner, &BTreeSet<String>) -> Result<(RunHandle, Option<Answers>), Refused>,
     ) -> Result<String, Refused> {
         let runner = (self.jobs)().map_err(Refused::unable)?;
         // Held over the start, so that no run begins behind the back of a window that closes.
@@ -228,7 +260,7 @@ impl Calls {
         if state.closing.is_some() {
             return Err(Refused::unable("Raul is closing"));
         }
-        let handle = start(&runner, &state.plans)?;
+        let (handle, answers) = start(&runner, &state.plans)?;
         let job = handle.job().to_owned();
         state.started += 1;
         let id = format!("run-{}", state.started);
@@ -241,6 +273,7 @@ impl Calls {
                 job: job.clone(),
                 running,
                 cancel: handle.cancel_token(),
+                answers,
             },
         );
         drop(state);
