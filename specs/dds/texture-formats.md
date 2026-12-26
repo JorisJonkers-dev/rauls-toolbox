@@ -8,7 +8,7 @@ status: draft
 
 ## Scope
 
-Which kinds of DDS texture Fallout 3 and New Vegas use in practice, what limits their size, and what mipmaps and cube maps need, as one public page of the editor's wiki states it. The layout of the file header is not on the GECK page; the claims C10 to C13 add the pixel format fields of uncompressed textures from Microsoft's public DDS pages. Advice on export tools is left out.
+Which kinds of DDS texture Fallout 3 and New Vegas use in practice, what limits their size, and what mipmaps and cube maps need, as one public page of the editor's wiki states it. The layout of the file header is not on the GECK page; the claims C10 to C13 add the pixel format fields of uncompressed textures from Microsoft's public DDS pages. The claims C14 to C24 add what a mod can ship beyond that: the newer header, one and two channels, signed numbers, BC7 with all sizes, grey and alpha alone, and six sides. Advice on export tools is left out.
 
 ## Sources
 
@@ -20,6 +20,23 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 | GECK Wiki, DDS | https://geckwiki.com/index.php?title=DDS&oldid=36573 | 2026-11-21 |
 | Microsoft Learn, DDS_PIXELFORMAT | https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dds-pixelformat | 2026-11-14 |
 | Microsoft Learn, DDS file layout for textures | https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dds-file-layout-for-textures | 2026-11-14 |
+
+These were read at their address on 2026-12-26 and are not in the archive.
+
+| Page | Address |
+| --- | --- |
+| Microsoft Learn, Programming Guide for DDS | https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dx-graphics-dds-pguide |
+| Microsoft Learn, DDS_HEADER | https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dds-header |
+| Microsoft Learn, DDS_HEADER_DXT10 | https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dds-header-dxt10 |
+| Microsoft Learn, DXGI_FORMAT | https://learn.microsoft.com/en-us/windows/win32/api/dxgiformat/ne-dxgiformat-dxgi_format |
+| Microsoft Learn, DDS file layout for cubic environment maps | https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dds-file-layout-for-cubic-environment-maps |
+| Microsoft Learn, Block Compression (Direct3D 10) | https://learn.microsoft.com/en-us/windows/win32/direct3d10/d3d10-graphics-programming-guide-resources-block-compression |
+| Microsoft Learn, Texture Block Compression in Direct3D 11 | https://learn.microsoft.com/en-us/windows/win32/direct3d11/texture-block-compression-in-direct3d-11 |
+| Microsoft Learn, BC7 Format | https://learn.microsoft.com/en-us/windows/win32/direct3d11/bc7-format |
+| Microsoft Learn, Legacy Formats (Direct3D 10) | https://learn.microsoft.com/en-us/windows/win32/direct3d10/d3d10-graphics-programming-guide-resources-legacy-formats |
+| Microsoft Learn, D3DFORMAT | https://learn.microsoft.com/en-us/windows/win32/direct3d9/d3dformat |
+| Chuck Walbourn, The DDS File Format Lives (the text, not its code) | https://walbourn.github.io/the-dds-file-format-lives |
+| Khronos, Data Format Specification 1.4, sections 19 and 20 | https://registry.khronos.org/DataFormat/specs/1.4/dataformat.1.4.html |
 
 ## Claims
 
@@ -169,19 +186,173 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 
 ### C13
 
-- claim: The reader refuses, with its own error kind, every uncompressed layout the pages do not describe in a way it can read: any bit count other than 16, 24 and 32; a pixel format without flag 0x40 and without a FourCC (luminance, alpha only and the other flag values); a colour mask that is zero, not one run of set bits, or wider than the bit count; two masks that share a bit. These are limits of the reader and not statements about the games.
+- claim: The reader refuses, with its own error kind, every uncompressed layout the pages do not describe in a way it can read. For colours that is any bit count other than 16, 24 and 32, and a colour mask that is missing; for grey (C20) any bit count other than 8 and 16; for alpha alone any other than 8. For all of them it is a mask that is not one run of set bits or is wider than the bit count, and two masks that share a bit. A pixel format without a FourCC and without one of the flags for colours, grey and alpha is refused too, and so is one with colours from a palette. These are limits of the reader and not statements about the games.
 - tag: hypothesis
 - source: none
 - method: none; reader choice
-- tried: rung 1: the pages name the flags and masks and no rule on runs or overlap; rung 2: the observation of C8 found only the three layouts of C8 in the archives, so no other layout is needed to read them.
-- date: 2026-12-15
+- tried: rung 1: the pages name the flags and masks and no rule on runs or overlap; rung 2: the observation of C8 found only the three layouts of C8 in the archives, so no other layout is needed to read the games themselves.
+- date: 2026-12-26
 - by: JorisJonkers-dev
 - confidence: low
 - falsified-by: A texture of the games with a mask that is not one run of bits, or two masks that share a bit, that the original game draws.
+
+### C14
+
+- claim: When the FourCC is `DX10`, a second header of 20 bytes follows the 128 bytes of the first: five 32-bit numbers, which are the kind of pixels (a value of DXGI_FORMAT), the dimension (2 for a row, 3 for a flat texture, 4 for one with depth), other options (0x4 marks six sides), how many textures there are (for six sides how many cubes), and in the lowest 3 bits of the last one what the alpha is for. The pixels begin at byte 148. Size, count of levels and everything else stay in the first header.
+- tag: documented
+- source: https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dds-header-dxt10
+- method: read, 2026-12-26; the numbers of the kinds are on the page of DXGI_FORMAT
+- tried: rung 1
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: high
+- falsified-by: A file with that FourCC whose pixels begin elsewhere and that common programs show rightly.
+
+### C15
+
+- claim: In the first header, BC4 has the FourCC `BC4U` or `ATI1`, signed BC4 `BC4S`, BC5 `ATI2` or `BC5U`, and signed BC5 `BC5S`. BC7 has none and needs the second header. Some kinds have a number in place of four letters: 36 and 110 to 116 are kinds with 16 or 32 bits for each channel, and 117 is one for bumps.
+- tag: documented
+- source: https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dx-graphics-dds-pguide
+- method: read, 2026-12-26; `ATI1` is in the table of Texture Block Compression in Direct3D 11, and that `BC5U` is in use is said by Chuck Walbourn
+- tried: rung 1
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: high
+- falsified-by: A file with one of these codes whose blocks make sense only as another kind.
+
+### C16
+
+- claim: A block of BC4 has 8 bytes for 4 by 4 pixels of one channel: two values of 8 bits, then sixteen codes of 3 bits, the first pixel in the lowest bits. Code 0 is the first value and code 1 the second. When the first is larger than the second, the codes 2 to 7 are the six steps between them, each a seventh. Otherwise the codes 2 to 5 are four steps, each a fifth, 6 is the lowest value there is and 7 the highest. A block of BC5 is two of these, red and then green. It is the way in which BC3 keeps its alpha.
+- tag: documented
+- source: https://learn.microsoft.com/en-us/windows/win32/direct3d10/d3d10-graphics-programming-guide-resources-block-compression
+- method: read, 2026-12-26; the order of the bits is in section 19.1 of the specification of Khronos
+- tried: rung 1
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: high
+- falsified-by: A block of BC4 made by a common tool that reads as another picture by these rules.
+
+### C17
+
+- claim: In the signed kinds of BC4 and BC5 the two values are signed numbers of 8 bits, where 127 stands for 1, and -127 and -128 both for -1. The lowest value there is, code 6, is -1. All else is as in C16. Which of the two values is the larger one is not defined for the pair -127 and -128, and no tool should write it.
+- tag: documented
+- source: https://registry.khronos.org/DataFormat/specs/1.4/dataformat.1.4.html
+- method: read, 2026-12-26, sections 19.2 and 19.4
+- tried: rung 1
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: high
+- falsified-by: A signed block made by a common tool that a graphics card reads as another picture.
+
+### C18
+
+- claim: A cube has its six sides one after the other in the order positive X, negative X, positive Y, negative Y, positive Z, negative Z, and each side has all its levels before the next one begins. The first header marks it in its second word of capabilities, at byte 112: 0x200 for a cube, and 0x400 to 0x8000 for each side. With the second header it is the option 0x4 there, and the count of cubes is 1.
+- tag: documented
+- source: https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dds-file-layout-for-cubic-environment-maps
+- method: read, 2026-12-26; the marks are on the page of DDS_HEADER
+- tried: rung 1
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: high
+- falsified-by: A cube whose sides come in another order and that common programs show rightly.
+
+### C19
+
+- claim: A texture with depth has the mark 0x200000 in the same word of capabilities, and its depth is at byte 24. A list of textures needs the second header.
+- tag: documented
+- source: https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dds-header
+- method: read, 2026-12-26
+- tried: rung 1
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: high
+- falsified-by: A texture with depth that lacks the mark and that common programs show rightly.
+
+### C20
+
+- claim: Pixels of grey have the flag 0x20000, their bit count, and their mask in the field of the red one: 8 or 16 bits of grey, 8 of grey with 8 of alpha, or 4 with 4. With alpha the flag 0x1 can be there too; the table of the programming guide names these two kinds without it. Pixels of alpha alone have the flag 0x2, 8 bits, and their mask in the field of the alpha.
+- tag: documented
+- source: https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dds-pixelformat
+- method: read, 2026-12-26; the kinds are in the table of the programming guide
+- tried: rung 1
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: high
+- falsified-by: A file with these flags whose grey is not under the red mask.
+
+### C21
+
+- claim: Every level of a compressed texture is stored in whole blocks, also one that is smaller than 4 by 4 pixels, and this holds for BC4, BC5 and BC7 as for the older kinds. A block of BC7 has 16 bytes. So the levels of BC7 lie as those of BC3 do.
+- tag: documented
+- source: https://learn.microsoft.com/en-us/windows/win32/direct3d11/bc7-format
+- method: read, 2026-12-26; the bytes of a level are on the page of C11 and in the programming guide
+- tried: rung 1
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: high
+- falsified-by: A texture of BC7 with all levels whose length is not the sum of its levels computed so.
+
+### C22
+
+- claim: Kinds that do not hold red, green, blue and alpha are read as follows. One channel, of grey or of BC4, is grey: red, green and blue have it, and alpha is full. Two channels, of BC5 or of the kind R8G8, are red and green, blue is 0 and alpha is full. Alpha alone has black for its colour. Signed numbers are moved up by 128, so that 0 is 128 as in the usual texture of directions; -128 gives 0 and -127 gives 1, and the lowest value of a block, code 6, gives 0. Channels of 10 and 16 bits are cut down to 8. What the second header says of sRGB and of its alpha is not used: whoever uses the texture knows whether it is a colour.
+- tag: hypothesis
+- source: none
+- method: none; reader choice
+- tried: rung 1: Legacy Formats says that grey in Direct3D 9 has the same number in all three colours, D3DFORMAT that alpha alone has black and that other channels that are missing are 1, and the specification of Khronos that BC4 is red and BC5 red and green. For two channels and for BC4 under Direct3D 9 no page says what a shader of the games gets.
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A mod for these games with a texture of one of these kinds that the original game draws otherwise.
+
+### C23
+
+- claim: The reader refuses by name what it does not read: the kinds DXT2 and DXT4, whose colours are multiplied with their alpha already; BC6H and everything with numbers in floating point; two or four channels of 16 bits; signed numbers without blocks; kinds without a type; colours from a palette; textures with depth, in one row, or in a list. A dimension or a count of 0 in the second header counts as a flat texture and as one of them. The mark for six sides counts in either header.
+- tag: hypothesis
+- source: none
+- method: none; reader choice
+- tried: rung 1: the pages say how these are stored, not whether a tool for these games writes them.
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A pack for New Vegas or Fallout 3 with a texture of one of these kinds.
+
+### C24
+
+- claim: The engine gives a texture of blocks to the graphics card as it is stored, with all levels. It unpacks one whose width or height is not a multiple of four, because a card takes no such texture, and one of BC4 that is used as a colour, because a card would show it in red. The values of signed blocks are moved as in C22 without unpacking them, by the highest bit of the two values at the start of each. Grey of 8 bits that is no colour stays one channel. All other plain pixels are unpacked to 32 bits.
+- tag: hypothesis
+- source: none
+- method: none; engine choice
+- tried: rung 1: that sides are a multiple of four is a rule of the graphics interface that the engine uses (WebGPU, texture compression BC); the rest is a choice
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A graphics card that shows a signed block moved in this way other than the unpacked picture.
+
+## What is read
+
+The numbers are those of DXGI_FORMAT in the second header. "Older" is the FourCC or the kind of D3DFORMAT in the first one.
+
+| Kind | Older | Number | Read as |
+| --- | --- | --- | --- |
+| BC1 | `DXT1` | 71, 72 | Colour, alpha on or off |
+| BC2 | `DXT3` | 74, 75 | Colour and alpha |
+| BC3 | `DXT5` | 77, 78 | Colour and alpha |
+| BC4 | `ATI1`, `BC4U` | 80 | Grey |
+| BC4, signed | `BC4S` | 81 | Grey, 128 higher |
+| BC5 | `ATI2`, `BC5U` | 83 | Red and green |
+| BC5, signed | `BC5S` | 84 | Red and green, 128 higher |
+| BC7 | none | 98, 99 | Colour and alpha |
+| 32 bits | A8R8G8B8, X8R8G8B8 and any masks of C13 | 28, 29, 87, 88, 91, 93, and 24 with 10 bits for each colour | Colour and alpha |
+| 24 bits | R8G8B8 and any masks | none | Colour |
+| 16 bits | A4R4G4B4, R5G6B5, A1R5G5B5 and any masks | 115, 85, 86 | Colour and alpha |
+| Grey | L8, L16, A8L8, A4L4 | 61, 56 | Grey, with alpha where there is one |
+| Alpha alone | A8 | 65 | Black with alpha |
+| Two channels of 8 bits | none | 49 | Red and green |
 
 ## Open questions
 
 - What exactly happens below 4 by 4 pixels or with a side that is not a power of two: which cases crash, which only draw wrongly? The page names the range of faults and no case.
 - Is there an upper limit on the size of a texture? The page gives none.
 - Do uncompressed textures have to be powers of two as well? The page ties the rule to block compression. The reader of nvdata-dds does not require it.
-- The layout of the DDS header and which header variants the game accepts: not on any saved page of this group.
+- Which header variants and which of the kinds of C14 to C20 the original game accepts: not on any page. The page D3DFORMAT has no BC7 among the formats of Direct3D 9, so a pack that has them needs an engine that reads them.
+- What a shader of the original game gets for the channels that BC4 and BC5 do not have (C22).
