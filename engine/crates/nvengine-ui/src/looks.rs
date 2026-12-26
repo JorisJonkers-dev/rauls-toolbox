@@ -157,19 +157,24 @@ impl GameLook {
     /// How everything looks. With `clear` the letters are white on black, and the part with the focus has a frame.
     #[must_use]
     pub fn theme(self, colour: DisplayColour, clear: bool) -> Theme {
-        if self == Self::Plain {
-            return if clear { Theme::CLEAR } else { Theme::CALM };
-        }
         let colour = match colour {
             DisplayColour::OfTheLook => self.colour(),
             chosen => chosen,
         };
-        let colour = if clear {
-            Colour::solid(0xFF_FF_FF)
+        self.theme_in(Palette::of_one(colour.colour()), clear)
+    }
+
+    /// The same in these colours, such as those that the player chose in the original game.
+    #[must_use]
+    pub fn theme_in(self, palette: Palette, clear: bool) -> Theme {
+        if self == Self::Plain {
+            return if clear { Theme::CLEAR } else { Theme::CALM };
+        }
+        let palette = if clear {
+            Palette::of_one(Colour::solid(0xFF_FF_FF))
         } else {
-            colour.colour()
+            palette
         };
-        let palette = Palette::of_one(colour);
         let main = palette.colour(Tint::Main);
         let veil = if clear { 225 } else { 190 };
         let black = Colour::solid(0x00_00_00);

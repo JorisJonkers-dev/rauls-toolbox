@@ -40,7 +40,7 @@ mod value;
 
 pub use arrange::{
     Around, Arrangement, Asked, Cut, Decor, Drawn, Faces, Font, Letters, Paint, Picture, Placed,
-    Side, Source, Tint,
+    Side, Source, Tint, Within,
 };
 pub use host::{Device, Did, UiAnswer, UiHost};
 pub use looks::{DisplayColour, GameLook};

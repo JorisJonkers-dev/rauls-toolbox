@@ -17,32 +17,49 @@ fn shows(cut: Cut) -> Shows {
     }
 }
 
+fn fit(cut: Cut, image: [f32; 2]) -> Fits {
+    fits(cut, [100.0, 50.0], 2.0, image)
+}
+
 #[test]
 fn a_picture_that_covers_its_place_loses_what_does_not_fit() {
     // It is as high as wide, so half of its height is cut off, and the point that stays says where.
     let cases = [(0.0, 0.0), (0.5, 100.0), (1.0, 200.0), (7.0, 200.0)];
     for (stays, top) in cases {
-        let fits = fits(&shows(Cut::Cover([0.5, stays])), [400.0, 400.0]);
+        let fits = fit(Cut::Cover([0.5, stays]), [400.0, 400.0]);
         assert_eq!(fits.part, Some([0.0, top, 400.0, 200.0]), "{stays}");
         assert_eq!(fits.size, [100.0, 50.0]);
     }
     // One that is wider than its place loses its sides.
-    let wide = fits(&shows(Cut::Cover([0.5, 0.5])), [400.0, 100.0]);
+    let wide = fit(Cut::Cover([0.5, 0.5]), [400.0, 100.0]);
     assert_eq!(wide.part, Some([100.0, 0.0, 200.0, 100.0]));
 }
 
 #[test]
 fn a_part_of_a_picture_ends_where_the_picture_ends() {
     // A pixel is two units large here, and half of that at 50 percent.
-    let all = fits(&shows(Cut::Part([10.0, 20.0], 50.0)), [300.0, 300.0]);
+    let all = fit(Cut::Part([10.0, 20.0], 50.0), [300.0, 300.0]);
     assert_eq!(all.part, Some([10.0, 20.0, 100.0, 50.0]));
     assert_eq!(all.size, [100.0, 50.0]);
-    let end = fits(&shows(Cut::Part([10.0, 20.0], 50.0)), [40.0, 30.0]);
+    let end = fit(Cut::Part([10.0, 20.0], 50.0), [40.0, 30.0]);
     assert_eq!(end.part, Some([10.0, 20.0, 30.0, 10.0]));
     assert_eq!(end.size, [30.0, 10.0]);
     // Nothing of it is nothing, and not all of it.
-    let none = fits(&shows(Cut::Part([0.0, 0.0], 0.0)), [40.0, 30.0]);
+    let none = fit(Cut::Part([0.0, 0.0], 0.0), [40.0, 30.0]);
     assert_eq!(none.size, [0.0, 0.0]);
+}
+
+#[test]
+fn a_picture_among_others_shows_nothing_of_those() {
+    let own = [0.25, 0.5, 0.5, 0.25];
+    let all = fit(Cut::Share(own, Within::Whole), [400.0, 200.0]);
+    assert_eq!(all.part, Some([100.0, 100.0, 200.0, 50.0]));
+    assert_eq!(all.size, [100.0, 50.0]);
+    // A part of it begins where it begins and ends where it ends.
+    let part = Within::Part([190.0, 20.0], 50.0);
+    let part = fit(Cut::Share(own, part), [400.0, 200.0]);
+    assert_eq!(part.part, Some([290.0, 120.0, 10.0, 30.0]));
+    assert_eq!(part.size, [10.0, 30.0]);
 }
 
 #[test]

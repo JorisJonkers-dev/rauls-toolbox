@@ -51,8 +51,12 @@ impl UiHost {
         theme: &Theme,
         screen: [f32; 2],
     ) -> (Option<Arrangement>, Vec<Below>) {
-        let arrange = |open: &Open| {
+        let arrange = |open: &Open, writing: Option<&str>, is_on_top: bool| {
             let arrangement = faces.arrange(&Asked {
+                focus: open.focus.filter(|_| is_on_top),
+                writing,
+                scroll: &open.scroll,
+                texts: self.texts,
                 owner: &open.owner,
                 menu: &open.model.id,
                 tree: &open.tree,
@@ -63,20 +67,22 @@ impl UiHost {
             let lacks = arrangement.lacks(&open.tree).next().is_some();
             (!lacks).then_some(arrangement)
         };
-        let on_top = self.front().and_then(arrange);
+        let writing = self.writing.as_ref();
+        let text = writing.filter(|writing| writing.keys.is_none());
+        let text = text.map(|writing| writing.text.as_str());
+        let on_top = self.front().and_then(|open| arrange(open, text, true));
         let mut seen = on_top
             .as_ref()
             .map_or(Around::Nothing, |on_top| on_top.around);
         // The keyboard on the screen is no menu of its own, so the next one is the menu in which the player writes.
-        let writes = self.writing.as_ref();
-        let has_keys = writes.is_some_and(|writing| writing.keys.is_some());
+        let has_keys = writing.is_some_and(|writing| writing.keys.is_some());
         let next = self.open.iter().rev().skip(usize::from(!has_keys));
         let mut below = Vec::new();
         for open in next {
             if seen == Around::Nothing {
                 break;
             }
-            let Some(arrangement) = arrange(open) else {
+            let Some(arrangement) = arrange(open, None, false) else {
                 break;
             };
             let has_parts = seen == Around::Everything;
