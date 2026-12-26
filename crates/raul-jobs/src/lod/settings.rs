@@ -7,8 +7,8 @@ use std::fmt::Write as _;
 use std::sync::Arc;
 
 use nvbase_jobs::{CancelToken, Failure, ProgressSink};
-use raul_drivers::lod::RunLock;
 use raul_drivers::lod::on_folder::ProfileLod;
+use raul_drivers::lod::run_in_progress;
 use raul_drivers::lod::settings::{
     self, Edit, Preview, Refusal, RefusalCode, SettingsDoc, catalogue,
 };
@@ -86,11 +86,18 @@ fn refused(refusal: &Refusal) -> Failure {
     }
 }
 
-/// A value as a line shows it. Nothing set means that every face is kept for the depth under the water, and for the
-/// others that the generator decides.
+/// The settings that are not there unless somebody sets them.
+const NONE_WHEN_UNSET: [&str; 3] = [
+    "memory_cap_mib",
+    "terrain.drop_under_water",
+    "terrain.drop_unseen",
+];
+
+/// A value as a line shows it. Nothing set means that there is no limit and that every face is kept, and for the others
+/// that the generator decides.
 fn shown(key: &str, value: &Value) -> String {
     match value {
-        Value::Null if key == "terrain.drop_under_water" => "(none)".to_owned(),
+        Value::Null if NONE_WHEN_UNSET.contains(&key) => "(none)".to_owned(),
         Value::Null => "(decided at run time)".to_owned(),
         other => other.to_string(),
     }
@@ -253,7 +260,7 @@ fn change(
 fn run_goes(instance: &KnownInstance, request: &Value) -> bool {
     let profile = request.get("profile").and_then(Value::as_str);
     ProfileLod::open(&instance.folder, profile)
-        .is_ok_and(|open| RunLock::in_progress(&instance.folder, open.profile()))
+        .is_ok_and(|open| run_in_progress(&instance.folder, open.profile()))
 }
 
 /// A job that changes the settings.

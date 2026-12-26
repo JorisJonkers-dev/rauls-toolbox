@@ -8,9 +8,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use lodwright_api::terrain_plan;
-use lodwright_api::{GenerateOutcome, GenerateRequest};
+use lodwright_api::{GenerateOutcome, GenerateRequest, MemoryNeed};
 use lodwright_contract::{
-    BlockCounts, Event as BlockLine, FullModelShapes, Request, ResultDoc, StepProfile, Written,
+    BlockCounts, DROP_UNSEEN_RANGE, Event as BlockLine, FullModelShapes, Limits, Request,
+    ResultDoc, StepProfile, TerrainRequest, Written,
 };
 use nvbase_jobs::{CancelToken, Event, Failure, Outcome, ProgressSink};
 use raul_drivers::Stop;
@@ -21,7 +22,7 @@ use raul_drivers::lod::{self, LodEstimate, LodRequest, StaleState};
 use raul_job::{ChangingEntry, Job, JobSpec, Planned, SpecError, Verdict};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::about::{estimate_text, worlds_text};
 use super::input::{Names, absolute};
@@ -98,6 +99,17 @@ pub struct LodGenerateIn {
     pub include: Vec<String>,
     /// For files: how many blocks to build at the same time. Without it, one for each core.
     pub threads: Option<u32>,
+    /// For files: the most memory that the whole run may use, in MiB. A run that needs more is refused before it writes
+    /// anything, with the number that is enough. Without it, there is no limit.
+    pub memory_cap: Option<u64>,
+    /// For files: leave out the land of this plugin. The land looks there as the plugins before it left it, and the
+    /// objects of the plugin stay.
+    pub exclude_land: Vec<String>,
+    /// For files: build the land from this plugin only, or from those that are named.
+    pub only_land: Vec<String>,
+    /// For files: leave out land behind other land that no eye can see which is up to this many units of the game above the
+    /// ground, 512 to 100000. A higher number keeps more. Without it, all land is built.
+    pub drop_unseen: Option<f32>,
     /// For files: write also into a folder that holds other files. They stay, but for those with the name of a file of
     /// the LOD.
     pub overwrite: bool,
@@ -110,7 +122,7 @@ impl NamesInstance for LodGenerateIn {
 }
 
 /// The parameters that only a run for files has.
-const FILES_ONLY: [&str; 11] = [
+const FILES_ONLY: [&str; 15] = [
     "data",
     "plugins",
     "plugin",
@@ -121,6 +133,10 @@ const FILES_ONLY: [&str; 11] = [
     "far_shape_error",
     "include",
     "threads",
+    "memory_cap",
+    "exclude_land",
+    "only_land",
+    "drop_unseen",
     "overwrite",
 ];
 
@@ -142,6 +158,10 @@ fn says_a_setting(request: &LodGenerateIn) -> bool {
         || request.far_shape_error.is_some()
         || !request.include.is_empty()
         || request.threads.is_some()
+        || request.memory_cap.is_some()
+        || !request.exclude_land.is_empty()
+        || !request.only_land.is_empty()
+        || request.drop_unseen.is_some()
         || request.overwrite
 }
 
@@ -229,6 +249,56 @@ fn check_space(free: FreeSpace, folder: &Path, need: u64) -> Result<(), Failure>
     }
 }
 
+/// The lines of a plan about the land that is left out and the memory, when the request says something of them.
+fn limit_lines(limits: &Limits, terrain: &TerrainRequest) -> Vec<String> {
+    let mut lines = Vec::new();
+    if !terrain.exclude_plugins.is_empty() {
+        let named = terrain.exclude_plugins.join(", ");
+        lines.push(format!("leave out the land of {named}"));
+    }
+    if !terrain.only_plugins.is_empty() {
+        let named = terrain.only_plugins.join(", ");
+        lines.push(format!("take land from {named} and from no other plugin"));
+    }
+    if terrain.drop_unseen.is_some() {
+        lines.push(
+            "leave out the land that nobody sees; the size is given as if it stayed".to_owned(),
+        );
+    }
+    if let Some(mib) = limits.memory_cap_mib {
+        lines.push(format!(
+            "use at most {mib} MiB of memory; a run that needs more stops, and says how much"
+        ));
+    }
+    lines
+}
+
+/// The failure of a run that may not use the memory it needs: `text` says so, and here is what to do. The number that is
+/// enough is the one of the generator; when it was not counted to the end, there is none. `of` is the Instance and the
+/// Profile; a run for files has its limit on the command line.
+fn too_little_memory(text: &str, need: MemoryNeed, of: Option<(&str, &str)>) -> Failure {
+    let refused =
+        |next: &str| Failure::refused(says::with_code(&format!("{text}. {next}"), "memory_limit"));
+    let key = need.limit.trim_start_matches("limits.");
+    match (of, need.enough_mib) {
+        (None, Some(enough)) => {
+            refused(&format!("Run it again with `--memory-cap {enough}`, which is enough"))
+        }
+        (None, None) => refused("Run it again with a higher `--memory-cap`, or without one"),
+        (Some((instance, profile)), Some(enough)) => refused(&format!(
+            "Set the LOD setting `{key}` to {enough}, which is enough, and generate again"
+        ))
+        .with_first(
+            "lod_settings_set",
+            json!({"instance": instance, "profile": profile, "key": key, "value": [enough.to_string()]}),
+        ),
+        (Some(_), None) => refused(&format!(
+            "Give the LOD setting `{key}` a higher value, or take the limit off with `raul lod settings unset {key}`, and \
+             generate again"
+        )),
+    }
+}
+
 /// What a run for a Profile would do. It says everything the run depends on, so a plan is refused when the plugins,
 /// the settings or the LOD are other ones by the time it is applied.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -240,8 +310,12 @@ struct ProfilePlan {
     plugins: Vec<String>,
     worlds: Vec<String>,
     request_digest: String,
+    /// The limit for the memory, which is not in the digest because it changes no file.
+    memory_cap_mib: Option<u64>,
     left_out: Vec<LeftOut>,
     estimate: Option<LodEstimate>,
+    /// What the settings say of the land that is left out and of the memory.
+    limit_lines: Vec<String>,
 }
 
 impl ProfilePlan {
@@ -252,6 +326,7 @@ impl ProfilePlan {
             self.plugins.len()
         )];
         lines.extend(self.estimate.as_ref().map(estimate_text));
+        lines.extend(self.limit_lines.iter().cloned());
         lines.extend(self.left_out.iter().map(LeftOut::words));
         lines.push(if self.replaces {
             format!("put it in the place of the Mod `{}`", self.mod_name)
@@ -285,8 +360,9 @@ fn plan_profile(
 ) -> Result<Planned<ProfilePlan>, Failure> {
     if says_a_setting(request) {
         return Err(Failure::invalid(
-            "`--leave-out`, `--far-shapes` and its limits, `--include`, `--threads` and `--overwrite` go with \
-             `--data`; a Profile says it in its LOD settings (`raul lod settings`)",
+            "`--leave-out`, `--far-shapes` and its limits, `--include`, `--threads`, `--memory-cap`, `--exclude-land`, \
+             `--only-land`, `--drop-unseen` and `--overwrite` go with `--data`; a Profile says it in its LOD settings \
+             (`raul lod settings`)",
         ));
     }
     timeout_of(request)?;
@@ -310,18 +386,17 @@ fn plan_profile(
         )?;
     }
     let mods = profile.mods();
+    let request: Request = serde_json::from_value(plan.request.clone())
+        .map_err(|error| Failure::internal(format!("the request does not read: {error}")))?;
     let data = ProfilePlan {
         profile: profile.profile().to_owned(),
         replaces: mods.mods.iter().any(|found| found.own || found.legacy),
         mod_name: mods.own_name,
         up_to_date,
-        worlds: plan.request["worlds"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|world| world.as_str().map(str::to_owned))
-            .collect(),
-        request_digest: lod::digest(&plan.request).map_err(Failure::internal)?,
+        request_digest: request.digest(),
+        limit_lines: limit_lines(&request.limits, &request.terrain),
+        memory_cap_mib: request.limits.memory_cap_mib,
+        worlds: request.worlds,
         plugins: plan.plugins,
         left_out: plan.left_out,
         estimate,
@@ -370,9 +445,10 @@ fn apply_profile(
         Ok(timeout) => timeout,
         Err(failure) => return Outcome::Failed(failure),
     };
+    let profile = plan.profile;
     let run = LodRequest {
         instance: instance.folder.clone(),
-        profile: Some(plan.profile),
+        profile: Some(profile.clone()),
         worlds: request.world,
         dry_run: false,
         allow_in_repo: request.allow_in_repo,
@@ -385,6 +461,10 @@ fn apply_profile(
         warnings.extend(forward(progress, event, block));
     });
     let result = ended.result;
+    if let (Some(need), Some(error)) = (ended.memory, &result.error) {
+        let of = Some((instance.name.as_str(), profile.as_str()));
+        return Outcome::Failed(too_little_memory(&error.message, need, of));
+    }
     let why = result.error.map_or_else(
         || "the run ended without a reason".to_owned(),
         |e| says::with_code(&e.message, &e.fixed_code()),
@@ -482,6 +562,39 @@ fn files_request(asked: &LodGenerateIn) -> Result<FilesPlan, Failure> {
     request.objects.enabled = !asked.leave_out.contains(&Part::Objects);
     request.trees.enabled = !asked.leave_out.contains(&Part::Trees);
     request.limits.threads = asked.threads;
+    if asked.memory_cap == Some(0) {
+        return Err(Failure::invalid(
+            "`--memory-cap` takes a number of MiB, 1 or more; leave it out for no limit",
+        ));
+    }
+    request.limits.memory_cap_mib = asked.memory_cap;
+    let (low, high) = DROP_UNSEEN_RANGE;
+    if asked
+        .drop_unseen
+        .is_some_and(|above| !(low..=high).contains(&above))
+    {
+        return Err(Failure::invalid(format!(
+            "`--drop-unseen` takes a number from {low} to {high}"
+        )));
+    }
+    request.terrain.drop_unseen = asked.drop_unseen;
+    for (option, named) in [
+        ("--exclude-land", &asked.exclude_land),
+        ("--only-land", &asked.only_land),
+    ] {
+        let there = |name: &&String| request.plugins.iter().any(|p| p.eq_ignore_ascii_case(name));
+        if let Some(gone) = named.iter().find(|name| !there(name)) {
+            return Err(Failure::invalid(format!(
+                "`{option}` names {gone}, which is not one of the plugins of this run; write its name as the Load order \
+                 has it, or leave it out"
+            )));
+        }
+    }
+    request
+        .terrain
+        .exclude_plugins
+        .clone_from(&asked.exclude_land);
+    request.terrain.only_plugins.clone_from(&asked.only_land);
     request.objects.shapes_from_full_models = far_shapes(asked)?;
     let rules = asked.include.iter().map(|rule| lod::include_rule(rule));
     request.inclusion.include_rules = rules
@@ -508,6 +621,8 @@ fn plan_files(free: FreeSpace, asked: &LodGenerateIn) -> Result<Planned<FilesPla
         blocks: false,
         threads: request.limits.threads,
         levels: Vec::new(),
+        exclude_land: request.terrain.exclude_plugins.clone(),
+        only_land: request.terrain.only_plugins.clone(),
     })
     .map_err(|e| failure(&e))?;
     let named = |world: &&String| {
@@ -550,6 +665,7 @@ fn plan_files(free: FreeSpace, asked: &LodGenerateIn) -> Result<Planned<FilesPla
         ),
         format!("write it to {}", out.display()),
     ];
+    changes.splice(1..1, limit_lines(&request.limits, &request.terrain));
     if data.overwrite && out.exists() {
         changes
             .push("write over the files there that have the name of a file of the LOD".to_owned());
@@ -574,7 +690,12 @@ fn apply_files(
     let document = match lod::generate_in_folder(&plan.job(), cancel, timeout, &mut tell) {
         Ok(GenerateOutcome::Done { result }) => *result,
         Ok(GenerateOutcome::Cancelled) => return Outcome::Cancelled,
-        Err(error) => return Outcome::Failed(failure(&error)),
+        Err(error) => {
+            return Outcome::Failed(match error.memory {
+                Some(need) => too_little_memory(&error.line(), need, None),
+                None => failure(&error),
+            });
+        }
     };
     if document.status != lodwright_contract::Status::Ok {
         return Outcome::Failed(Failure::failed(says::with_code(

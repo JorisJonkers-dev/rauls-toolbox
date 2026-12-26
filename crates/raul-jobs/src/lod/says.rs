@@ -89,6 +89,7 @@ fn step_words(step: &str) -> &str {
         "read_plugins" => "reading the plugins",
         "setup" => "looking at the output folder",
         "assets_index" => "listing the files",
+        "memory" => "counting the memory that it needs",
         "pack" => "packing the files",
         "manifest" => "writing the manifest",
         other => other,
@@ -119,9 +120,14 @@ pub(super) fn facts(run: &ResultDoc) -> Vec<String> {
             blocks.generated, blocks.up_to_date
         ));
     }
-    // The parts of a step, such as `objects.models`, come one after the other and are one step here.
+    // The parts of a step, such as `objects.models`, come one after the other and are one step here. The search for land
+    // that nobody sees is named, because it is there only when somebody asks for it.
     let mut steps: Vec<StepProfile> = Vec::new();
+    let mut unseen = 0;
     for step in &run.steps {
+        if step.step == "terrain.places" {
+            unseen += step.wall_ms;
+        }
         let name = step.step.split('.').next().unwrap_or_default();
         match steps.iter_mut().find(|known| known.step == name) {
             Some(known) => {
@@ -152,6 +158,13 @@ pub(super) fn facts(run: &ResultDoc) -> Vec<String> {
         }
         if let Some(peak) = step.peak_memory_mib {
             let _ = write!(line, ", {peak} MiB of memory");
+        }
+        if step.step == "terrain" && unseen > 0 {
+            let _ = write!(
+                line,
+                "; {} of it to find the land that nobody sees",
+                time(unseen)
+            );
         }
         line
     }));
@@ -215,7 +228,9 @@ mod tests {
         run.peak_memory_mib = Some(700);
         run.steps = vec![
             step("read_plugins", None, 900, 0),
-            step("terrain.land_tiles", Some("Island"), 10_000, 0),
+            step("memory", None, 1_200, 0),
+            step("terrain.land_tiles", Some("Island"), 6_000, 0),
+            step("terrain.places", Some("Island"), 4_000, 0),
             step("terrain.blocks", Some("Island"), 50_000, 5),
             step("terrain.blocks", Some("Reef"), 11_000, 5),
             step("manifest", None, 1_000, 1),
@@ -223,9 +238,10 @@ mod tests {
         insta::assert_snapshot!(facts(&run).join("\n"), @r"
           built 8 terrain meshes, 2 settings files, 2 water
           blocks of terrain: 5 built, 3 kept from the run before
-          took 1 min 12 s, with at most 700 MiB of memory
+          took 1 min 14 s, with at most 700 MiB of memory
             reading the plugins: 0.9 s, 9 MiB of memory
-            terrain: 1 min 11 s, 10 files, 10 MiB, 500 MiB of memory
+            counting the memory that it needs: 1.2 s, 12 MiB of memory
+            terrain: 1 min 11 s, 10 files, 10 MiB, 500 MiB of memory; 4.0 s of it to find the land that nobody sees
             writing the manifest: 1.0 s, 1 file, 1 MiB, 10 MiB of memory
         ");
     }
