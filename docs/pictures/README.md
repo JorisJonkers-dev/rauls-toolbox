@@ -11,13 +11,14 @@ Every picture opens in its full size.
 
 ## The engine
 
-It cannot play the games yet. What it does today: play a small game of our own in a world, draw its ground and its houses, move people in it by their skeletons,
+It cannot play the games yet. What it does today: a first walk of our own that can be played, draw its ground and its houses, move people in it by their skeletons,
 and put the real sky over it. The sun and the moon light everything, and the shadows follow them. The people are made up, by code: those
 of the games come from the player's own files in a later step.
 
 ### The first walk
 
-A game that you can play today, in one window: a made-up village, a bell without its clapper, and the people who know where it went.
+A short walk that you can play today, in one window: a made-up village, a bell without its clapper, and the people who know where it
+went. You walk, talk, take things, save and load.
 [How to start it](../features/engine-first-walk.md).
 
 | | |
@@ -25,7 +26,7 @@ A game that you can play today, in one window: a made-up village, a bell without
 | [![A woman in a red shirt stands under a bell and answers, with two things to say below her](walk-conversation.jpg)](walk-conversation.jpg) | [![A woman stands in a room in the light from the door](walk-in-a-house.jpg)](walk-in-a-house.jpg) |
 | The world stands still while people talk | Sunlight falls into the house through its door |
 | [![A table seen from above, with the line Take: Clapper of the bell](walk-take-the-clapper.jpg)](walk-take-the-clapper.jpg) | [![Two people stand at a fire in a barrel while the sun goes down](walk-evening-at-the-fire.jpg)](walk-evening-at-the-fire.jpg) |
-| What is taken is gone from the table, also in a save | In the evening they come to the fire |
+| The clapper can be taken. It is gone from the table then, also after a load | In the evening they come to the fire |
 
 ### The village and its people
 
