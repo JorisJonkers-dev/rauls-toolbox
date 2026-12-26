@@ -76,7 +76,7 @@ The colours of the record are those of a sheet that gives back light, so water i
 
 ## Tests
 
-`tests/drawn.rs` draws lakes of plain numbers into memory. The colours at three depths, the sky in still water, and what a picture of waves does to it are worked out by hand. A post in still water has its image where it was worked out by hand, on its head, and what is in the water is not in it. The edge of a colour on the ground is seen where the law of refraction says. The village at the lake is drawn by the whole engine too: without its water the picture is the same to the last bit as without this crate. The same lake is drawn with four samples for each pixel, and in a quarter of the picture as with a render scale of 50 percent. Where there is no graphics driver, it has one test whose name says that everything was left out.
+`tests/drawn.rs` draws lakes of plain numbers into memory. The colours at three depths, the sky in still water, and what a picture of waves does to it are worked out by hand. A post in still water has its image where it was worked out by hand, on its head, and what is in the water is not in it. The edge of a colour on the ground is seen where the law of refraction says. The village at the lake is drawn by the whole engine too: without its water the picture is the same as without this crate, but for up to 40 pixels where a wall meets the ground and some drivers draw now one and now the other. The same lake is drawn with four samples for each pixel, and in a quarter of the picture as with a render scale of 50 percent. Where there is no graphics driver, it has one test whose name says that everything was left out.
 
 ## The example
 

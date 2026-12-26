@@ -22,6 +22,10 @@ use made_up::MadeUp;
 const SIZE: [u32; 2] = [160, 90];
 const REFLECTIONS: &str = "graphics.water-reflections";
 
+/// So many of the 14,400 pixels may differ between two pictures of the same: where the wall of a house meets the ground both are
+/// equally far away, and some drivers draw now one and now the other. On the macOS runner 9 did. Water changes thousands.
+const BY_THE_DRIVER: usize = 40;
+
 /// From the south shore, over the lake to the village.
 fn made_up(parts: impl FnOnce(&mut App)) -> MadeUp {
     let size = Size {
@@ -41,6 +45,11 @@ fn differ(one: &Picture, other: &Picture) -> usize {
     both.filter(|(one, other)| one != other).count()
 }
 
+fn is_same(one: &Picture, other: &Picture, when: &str) {
+    let differ = differ(one, other);
+    assert!(differ <= BY_THE_DRIVER, "{differ} pixels differ: {when}");
+}
+
 fn set(made_up: &mut MadeUp, name: &str, word: &str) {
     let word = SettingValue::Text(word.to_owned());
     made_up.set(name, word).unwrap();
@@ -54,7 +63,7 @@ pub fn without_water() {
     });
     set(&mut with, REFLECTIONS, "everything");
     set(&mut with, "graphics.water-quality", "ultra");
-    assert_eq!(differ(&with.picture(), &want), 0, "everything is on");
+    is_same(&with.picture(), &want, "everything is on");
     with.fill(true);
     let of_the_lake = differ(&with.picture(), &want);
     assert!(of_the_lake > 160 * 90 / 8, "{of_the_lake} pixels of water");
@@ -68,5 +77,5 @@ pub fn without_water() {
     assert_eq!(how.len(), 2);
     assert_eq!(how[0], how[1]);
     with.fill(false);
-    assert_eq!(differ(&with.picture(), &want), 0, "it left something");
+    is_same(&with.picture(), &want, "it left something");
 }

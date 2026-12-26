@@ -88,7 +88,7 @@ const TESTS: &[(&str, fn())] = &[
         cameras::in_half_the_size,
     ),
     (
-        "drawn::without_water_the_picture_is_the_same_to_the_last_bit",
+        "drawn::without_water_the_picture_is_the_same",
         village::without_water,
     ),
     (
