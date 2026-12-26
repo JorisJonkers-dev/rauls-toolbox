@@ -15,6 +15,8 @@ pub struct Keys {
     pub previous: String,
     pub next: String,
     pub put_back: String,
+    pub preview: String,
+    pub apply: String,
 }
 
 impl Keys {
@@ -31,6 +33,8 @@ impl Keys {
             previous: String::new(),
             next: String::new(),
             put_back: String::new(),
+            preview: String::new(),
+            apply: String::new(),
         }
     }
 }

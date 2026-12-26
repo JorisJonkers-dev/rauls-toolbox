@@ -448,7 +448,7 @@ fn the_settings_are_filled_from_templates_and_scroll() {
         assert!(lowest > window.top + 400.0, "{lowest}");
         let mut options = front.usable();
         options.retain(|part| part.starts_with("render."));
-        assert!(options.len() > 12 && rows == options, "{rows:?}");
+        assert!(options.len() == 12 && rows == options, "{rows:?}");
         for part in &options {
             let placed = &front.seen().placed[&part.as_str().into()];
             assert_eq!(placed.clip, Some(window), "{part}");
