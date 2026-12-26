@@ -4328,6 +4328,8 @@ export interface ModsDownloadsInstallRequest {
   name?: string | null
   /** What to do when the Instance has a Mod of that name. */
   on_conflict?: ModsDownloadsInstallRequestSameName
+  /** Install the Mod also when it is of the other game, Fallout 3 or New Vegas, and nothing in it is for the game of the Instance. */
+  other_game?: boolean
   /** Put the Mod at this position of the Mod list, counted from 1 at the top. */
   position?: number | null
   /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
@@ -4539,6 +4541,8 @@ export interface ModsInstallRequest {
   name?: string | null
   /** What to do when the Instance has a Mod of that name. */
   on_conflict?: ModsInstallRequestSameName
+  /** Install the Mod also when it is of the other game, Fallout 3 or New Vegas, and nothing in it is for the game of the Instance. */
+  other_game?: boolean
   /** Put the Mod at this position of the Mod list, counted from 1 at the top. */
   position?: number | null
   /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
@@ -7038,6 +7042,9 @@ export interface SortFilesRequest {
   userlist?: string | null
 }
 
+/** Which game an install is. */
+export type SortFilesOutcomeGame = 'new-vegas' | 'fallout3'
+
 /** A plugin that gets another place. */
 export interface SortFilesOutcomeMovedPlugin {
   /** Its place before, counted from 1. */
@@ -7118,6 +7125,10 @@ export interface SortFilesOutcomeSaid {
 
 /** What `sort files` found. */
 export interface SortFilesOutcome {
+  /** The game that the Load order was sorted for. Without this field, New Vegas. */
+  game?: SortFilesOutcomeGame
+  /** No main file of a game is in the Load order, so the game is only assumed. Without this field, one is. */
+  game_assumed?: boolean
   /** The masterlist file that it was sorted with. */
   masterlist: string
   /** The plugins that have another place than in the file: the fewest that make the new order of the old one. */
