@@ -5,10 +5,11 @@
 use std::io;
 use std::path::Path;
 
-use nvbase_discover::modules;
+use nvbase_discover::{declared, modules};
 
 fn main() -> io::Result<()> {
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     modules(&src.join("forms"), "register", "nvsim_core::FormKinds")?.emit("forms.rs")?;
-    modules(&src.join("stores"), "register", "nvsim_core::Start<'_>")?.emit("stores.rs")
+    modules(&src.join("stores"), "register", "nvsim_core::Start<'_>")?.emit("stores.rs")?;
+    declared(&src.join("rows"))?.emit("rows.rs")
 }

@@ -2,20 +2,23 @@
 
 //! What the tests of this crate share: made-up rooms and lamps, and a game that starts from them.
 
-use std::sync::Arc;
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex};
 
 use nvdata_records::{Game as Layouts, Schema};
-use nvdata_resolve::LoadOrder;
+use nvdata_resolve::{FormId, LoadOrder, LocalId};
 use nvdata_testkit::plugin_file::RecordSpec;
 use nvsim_core::{
-    Change, EventLog, EventSeq, FormKinds, FormProblem, FormTable, Origin, Start, Stores, SystemId,
-    Tick,
+    Access, Change, EventLog, EventSeq, FormKinds, FormProblem, FormTable, Forms, Origin, Schedule,
+    SimSystem, Start, Stores, SystemId, Tick,
 };
 use nvsim_save::{SaveHeader, SessionKeys};
 use nvsim_testkit::Plugins;
 pub use nvsim_testkit::{cell, id, placed};
 
-use crate::{Lamp, Marks, RoomLight};
+use nvsim_world::{Around, Attend, Body, Position, Space, WorldEvent};
+
+use crate::{Lamp, Marks, NearLight, RoomLight};
 
 /// A light whose numbers count from this one, so that each of them is another.
 pub fn light(first: u8) -> RoomLight {
@@ -148,9 +151,45 @@ impl Game {
     }
 }
 
+/// The change of a test.
+pub type Acts<'a> = Change<'a, WorldEvent>;
+
 /// Lets a rule read and change the world in this tick.
-pub fn at<T>(stores: &mut Stores, tick: u64, rule: impl FnOnce(&mut Change<'_, ()>) -> T) -> T {
+pub fn at<T>(stores: &mut Stores, tick: u64, rule: impl FnOnce(&mut Acts<'_>) -> T) -> T {
     let mut events = EventLog::new(1, EventSeq(0));
     let origin = Origin::System(SystemId("a rule"));
     rule(&mut Change::new(stores, &mut events, Tick(tick), origin))
+}
+
+/// The players of a test, by hand.
+#[derive(Clone, Default)]
+pub struct Hands(Arc<Mutex<BTreeMap<FormId, Body>>>);
+
+impl Hands {
+    /// Puts the player with this number here, or takes them away.
+    pub fn put(&self, player: u32, stands: Option<(Space, [f32; 3])>) {
+        let id = FormId::run_time(LocalId::new(0x1000 + player).unwrap());
+        let mut all = self.0.lock().unwrap();
+        all.remove(&id);
+        if let Some((space, at)) = stands {
+            let at = Position::new(at).unwrap();
+            all.insert(id, Body { id, space, at });
+        }
+    }
+}
+
+impl Around<WorldEvent> for Hands {
+    fn access(&self, access: Access) -> Access {
+        access
+    }
+
+    fn players(&self, _: &Acts<'_>) -> Vec<Body> {
+        self.0.lock().unwrap().values().copied().collect()
+    }
+}
+
+/// The systems of a game with these players: which cells are near, and the light there.
+pub fn systems(players: &Hands, forms: Forms<'_>) -> Schedule<WorldEvent> {
+    let attend: Box<dyn SimSystem<WorldEvent>> = Box::new(Attend::new(players.clone(), forms));
+    Schedule::new([attend, Box::new(NearLight::new(forms))]).unwrap()
 }

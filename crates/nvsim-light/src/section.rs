@@ -13,6 +13,7 @@ use nvsim_world::forms::reference::find;
 
 use crate::changed::finite;
 use crate::forms::cell::SET_IN_PLAY;
+use crate::near::begin;
 use crate::stores::lamps::{LAMPS, RADII, is_lamp};
 use crate::stores::rooms::{CELLS, LINKS, TEMPLATES, is_room, is_template};
 use crate::{Changed, LampValue, Marks, Numbered, RoomValue};
@@ -44,6 +45,10 @@ impl DomainSection for LightSection {
     /// What was set of a form goes with its plugin, and is back with it. A bond sleeps when either end is gone, and the
     /// room or the template follows its plugin meanwhile. What play makes of it then counts.
     ///
+    /// The light near the players is worked out again from all of it, and from where every reference is. So this section
+    /// comes after those that put references somewhere or take them out of the world: those of `nvsim-world`,
+    /// `nvsim-actors` and `nvsim-items`.
+    ///
     /// # Panics
     ///
     /// Panics when these stores were changed in a tick already.
@@ -73,6 +78,7 @@ impl DomainSection for LightSection {
             links.insert(id, end.flatten());
             false
         });
+        begin(stores);
         self
     }
 }

@@ -28,5 +28,9 @@ nvbase-digest = { path = "../nvbase-digest" }
 nvdata-testkit = { path = "../nvdata-testkit" }
 nvsim-testkit = { path = "../nvsim-testkit" }
 
+[[bench]]
+name = "near"
+harness = false
+
 [lints]
 workspace = true

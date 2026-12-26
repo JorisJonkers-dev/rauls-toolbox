@@ -14,6 +14,9 @@ Role: `domain`. No file, no clock, no process, and nothing is drawn. The claims 
 | `src/stores/rooms.rs` | What play has set of cells and templates, `Rooms`, which says what counts now, and the functions that set something |
 | `src/stores/lamps.rs` | The same for lamps and for the radius of a placed one: `Lamps` |
 | `src/changed.rs` | `Changed`: the numbers and the marks that play has set of one form |
+| `src/near.rs`, `src/stores/near.rs` | The system `light.near`: the light of the rooms in which a player is, and every lamp near a player |
+| `src/rows/` | Both of them as rows, for whoever draws |
+| `src/commands.rs` | The types of the commands and the events of this domain. There is none of either yet: only a script changes a light |
 | `src/section.rs` | The section `light` of a save |
 | `src/marks.rs`, `src/numbered.rs` | The marks by number, and the names of the single numbers |
 
@@ -27,6 +30,31 @@ Role: `domain`. No file, no clock, no process, and nothing is drawn. The claims 
 - **What play sets is beside the form, number by number.** Only what was set is kept. Everything else is as the plugins have it, also those of the next session.
 - **A value of a template or a lamp is set for every place at once.** A room gives its light to nobody, except to a template that copies it.
 - **Whether a lamp is switched on is not here.** A lamp is a placed reference, and `nvsim-world` switches every one of them.
+
+## Rows for whoever draws
+
+`RoomRow` has the light of every room in which a player is, with all that its template gives already in it. `LampRow` has every lamp in the cells near a player: its values with its own radius, where it hangs, how it is turned, whether it shines, and the source of its glow. Near is what `nvsim-world` calls near: the cells around each player outside, and the whole cell inside.
+
+- **A row is made again in the tick in which something of it changes**: a value, a mark, a template, a switch, a place, or a player who goes into another cell. A row that stays as it is is not touched, so nobody is told of it.
+- **A lamp that is off has a row** that says so. So switching one on changes a row and adds none.
+- **A room without a light has a row** without one. Whoever draws chooses what is seen then.
+- **A room that is like the outside says so**, and its row has its own light. The light of the weather is not joined yet.
+- **Nothing here is saved.** A load works it out again from where everything is. So the section `light` is restored after every section that puts a reference somewhere or takes one out of the world.
+- **Nobody draws these rows yet.**
+
+`cargo bench -p nvsim-light --bench near` measures one tick of the system after one change. The numbers are from a desktop with an 8-core x86-64 processor that did other work as well.
+
+| What happens in the tick | Lamps near | In the middle | 99 of 100 below |
+| --- | --- | --- | --- |
+| Nothing | 1,000 | 2.3 µs | 2.6 µs |
+| One lamp is switched | 1,000 | 3.4 µs | 34 µs |
+| One lamp gets a radius of its own | 1,000 | 3.4 µs | 4.4 µs |
+| One lamp moves | 1,000 | 4.0 µs | 5.1 µs |
+| A value of the room is set | 1,000 | 3.2 µs | 4.4 µs |
+| A value is set of the lamp that hangs in all 1,000 places | 1,000 | 0.74 ms | 4.3 ms |
+| Outside, a player goes into the next cell of 22,500 | 50 | 0.28 ms | 3.7 ms |
+
+Making the list of 46,000 lamps by their cells, once at the start, takes 14 ms. The high numbers on the right are those of a machine that did other work.
 
 ## In a save
 

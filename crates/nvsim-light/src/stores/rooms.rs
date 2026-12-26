@@ -260,7 +260,7 @@ mod tests {
     use nvsim_testkit::{CellSpec, Plugins, inner_cells, worldspace};
 
     use super::*;
-    use crate::testing::{Game, at, bytes, cell, id, light, like, room, template};
+    use crate::testing::{Acts, Game, at, bytes, cell, id, light, like, room, template};
     use crate::{Numbered, Part};
 
     const ROOM: u32 = 0x10;
@@ -379,7 +379,7 @@ mod tests {
         let game = game();
         at(&mut game.stores(), 1, |change| {
             copy_room(change, of(TEMPLATE), Some(of(LIKE_IT))).unwrap();
-            let said = |change: &Change<'_, ()>| Rooms::of(change).template(of(TEMPLATE)).unwrap();
+            let said = |change: &Acts<'_>| Rooms::of(change).template(of(TEMPLATE)).unwrap();
             // The room itself has the light around of this very template, and that goes round no circle.
             assert_eq!(said(change), light(20));
             set_room_value(change, of(LIKE_IT), RED, 5.0).unwrap();
@@ -443,7 +443,7 @@ mod tests {
     fn what_is_so_already_is_no_change() {
         let game = game();
         let mut stores = game.stores();
-        let set = |change: &mut Change<'_, ()>| {
+        let set = |change: &mut Acts<'_>| {
             set_room_value(change, of(ROOM), RED, 9.0).unwrap();
             set_room_mark(change, of(ROOM), 7, true).unwrap();
             set_template(change, of(ROOM), Some(of(OTHER))).unwrap();

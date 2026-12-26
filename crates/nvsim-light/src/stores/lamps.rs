@@ -164,7 +164,7 @@ mod tests {
     use nvsim_testkit::Plugins;
 
     use super::*;
-    use crate::testing::{Game, at, id, lamp, placed, shines};
+    use crate::testing::{Acts, Game, at, id, lamp, placed, shines};
     use crate::{LampMark, Marks, Part};
 
     const LAMP: u32 = 0x40;
@@ -194,7 +194,7 @@ mod tests {
         assert_eq!(game.told(), [""; 0]);
         at(&mut game.stores(), 1, |change| {
             let own = shines(64.0);
-            let hanging = |change: &Change<'_, ()>, local| Lamps::of(change).hanging(of(local));
+            let hanging = |change: &Acts<'_>, local| Lamps::of(change).hanging(of(local));
             assert_eq!(hanging(change, HERE), Some(shines(512.0)));
             assert_eq!(hanging(change, THERE), Some(own));
             assert_eq!(hanging(change, STONE), None);
@@ -220,7 +220,7 @@ mod tests {
     fn a_reference_has_the_radius_that_play_gave_it_or_its_plugin_or_its_lamp() {
         let game = game();
         at(&mut game.stores(), 1, |change| {
-            let radius = |change: &Change<'_, ()>| {
+            let radius = |change: &Acts<'_>| {
                 [HERE, THERE, STONE].map(|local| Lamps::of(change).radius(of(local)))
             };
             assert_eq!(radius(change), [Some(512.0), Some(64.0), None]);
