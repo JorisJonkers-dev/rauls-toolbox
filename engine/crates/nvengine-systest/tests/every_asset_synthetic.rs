@@ -1,0 +1,341 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! The start of a game and what the engine makes of every file, on made-up files.
+//!
+//! Joins the readers of `nvdata`, `nvsim-game` and the converters of the engine with the table of the game-data lane. What
+//! no lower level could show: that the numbers are those of the files that were put in, whichever crate looks at them, and
+//! that no name and no text of a file gets into anything that is written. No game file is read.
+
+#[path = "every_asset/mod.rs"]
+mod every_asset;
+
+use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use every_asset::{
+    MADE_ROWS, PROBLEM_ROWS, Part, RECORD_ROWS, REFUSED_ROWS, START_ROWS, Seen, UNUSED_ROWS,
+};
+use nvdata_land::heights::SIDE;
+use nvdata_land::write::{Heights, encode_btxt, encode_vhgt};
+use nvdata_nif::figure::{Bone, Figure, FigurePart, Node, Skin};
+use nvdata_nif::model::{Model, ModelPart, Transform};
+use nvdata_nif::motion::{Channel, Motion, Movement, Sequence, Target, Track, TransformTrack};
+use nvdata_testkit::dds::{Layout, masked_file};
+use nvdata_testkit::game_data::{Findings, RootKind, Roots, Row};
+use nvdata_testkit::lod_bsa::BsaBuilder;
+use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
+use nvdata_testkit::{TempDir, write_file};
+use nvsim_testkit::{CellSpec, cell, inner_cells, land_texture, object, placed, worldspace};
+
+const GAME: RootKind = RootKind::Game;
+/// It is in the name of every folder, file and plugin, and in every text of the files.
+const SECRET: &str = "plantedword";
+
+fn part() -> ModelPart {
+    let texture = |name: &str| format!("textures\\{SECRET}\\{name}.dds");
+    ModelPart {
+        positions: vec![[0.0; 3], [70.0, 0.0, 0.0], [0.0, 70.0, 0.0]],
+        triangles: vec![[0, 1, 2]],
+        textures: vec![texture("there"), texture("bumps")],
+        ..ModelPart::default()
+    }
+}
+
+fn model(part: ModelPart) -> Vec<u8> {
+    let model = Model {
+        parts: vec![part],
+        left_out: Vec::new(),
+    };
+    model.to_file().unwrap().write().unwrap()
+}
+
+/// A triangle that one bone moves.
+fn figure() -> Vec<u8> {
+    let node = |parent| Node {
+        name: SECRET.to_owned(),
+        parent,
+        ..Node::default()
+    };
+    let bone = Bone {
+        node: 1,
+        weights: vec![(0, 1.0), (1, 1.0), (2, 1.0)],
+        ..Bone::default()
+    };
+    let skinned = FigurePart {
+        node: Some(0),
+        part: ModelPart {
+            textures: Vec::new(),
+            ..part()
+        },
+        skin: Some(Skin {
+            root: Some(0),
+            bones: vec![bone],
+            ..Skin::default()
+        }),
+        ..FigurePart::default()
+    };
+    let figure = Figure {
+        nodes: vec![node(None), node(Some(0))],
+        parts: vec![skinned],
+        ..Figure::default()
+    };
+    figure.to_file().unwrap().write().unwrap()
+}
+
+/// Two animations, of which the first moves a bone and an eye.
+fn animations() -> Vec<u8> {
+    let track = |movement| Track {
+        target: Target {
+            node: SECRET.to_owned(),
+            ..Target::default()
+        },
+        movement: Some(movement),
+        ..Track::default()
+    };
+    let first = Sequence {
+        name: SECRET.to_owned(),
+        stop: 1.0,
+        tracks: vec![
+            track(Movement::Transform(TransformTrack::default())),
+            track(Movement::Number(Channel::default())),
+        ],
+        ..Sequence::default()
+    };
+    let motion = Motion {
+        sequences: vec![first, Sequence::default()],
+        left_out: Vec::new(),
+    };
+    motion.to_file().unwrap().write().unwrap()
+}
+
+/// A WAV file of one channel with this sound in it.
+fn wav(data: &[u8]) -> Vec<u8> {
+    let length = u32::try_from(data.len()).unwrap();
+    let mut file = b"RIFF".to_vec();
+    file.extend((length + 36).to_le_bytes());
+    file.extend(b"WAVEfmt \x10\0\0\0\x01\0\x01\0");
+    file.extend(22050_u32.to_le_bytes());
+    file.extend(44100_u32.to_le_bytes());
+    file.extend(b"\x02\0\x10\0data");
+    file.extend(length.to_le_bytes());
+    file.extend(data);
+    file
+}
+
+fn texture() -> Vec<u8> {
+    masked_file(4, 4, 1, &Layout::ARGB8888, |_, _, _| 0xFF80_8080)
+}
+
+/// A plugin with a cell outside that has land, and a room.
+fn plugin() -> Vec<u8> {
+    let named =
+        |id: u32, file: &str| object(id).sub(b"MODL", format!("{SECRET}\\{file}.nif\0").as_bytes());
+    let things = vec![
+        placed(0x11, 0x20, [0.0; 3]),
+        placed(0x12, 0x20, [70.0; 3]),
+        placed(0x13, 0x21, [0.0; 3]),
+        placed(0x14, 0x22, [0.0; 3]),
+        placed(0x15, 0x23, [0.0; 3]),
+        placed(0x17, 0x24, [0.0; 3]),
+        // It does not say of what it is one.
+        RecordSpec::new(b"REFR", 0x16),
+    ];
+    let heights = Heights::from_fn(|x, y| if x + y > SIDE { 8.0 } else { 0.0 });
+    let land = RecordSpec::new(b"LAND", 0x30)
+        .sub(b"VHGT", &encode_vhgt(&heights))
+        .sub(b"BTXT", &encode_btxt(0x40, 0, 0));
+    let stand_in = CellSpec::new(RecordSpec::new(b"CELL", 2), Vec::new());
+    let outside = CellSpec::new(cell(3, Some([0, 0])), vec![land]);
+    let [land_texture, texture_set] = land_texture(0x40, &format!("{SECRET}\\nowhere.dds"));
+    let weather = |id| RecordSpec::new(b"WTHR", id).sub(b"EDID", SECRET.as_bytes());
+    let file = PluginFile::new()
+        .group(GroupSpec::top(b"TXST").record(texture_set))
+        .group(GroupSpec::top(b"LTEX").record(land_texture))
+        .group(
+            GroupSpec::top(b"STAT")
+                .record(named(0x20, "good"))
+                .record(named(0x21, "nowhere"))
+                .record(named(0x22, "damaged"))
+                .record(object(0x23))
+                .record(object(0x24).sub(b"MODL", format!("{SECRET}\\tree.spt\0").as_bytes())),
+        )
+        .group(
+            GroupSpec::top(b"WTHR")
+                .record(weather(0x50))
+                .record(weather(0x51)),
+        )
+        .group(inner_cells(vec![CellSpec::new(cell(4, None), things)]))
+        .group(worldspace(
+            RecordSpec::new(b"WRLD", 1),
+            stand_in,
+            vec![outside],
+        ));
+    file.build()
+}
+
+/// A game, and an Instance with one mod.
+fn install(world: &Path) -> Roots {
+    let data = world.join(SECRET).join("Data");
+    let of_mod = world.join("mods").join(SECRET);
+    let good = model(part());
+    let far = model(ModelPart {
+        positions: vec![[f32::MAX; 3]; 3],
+        transform: Transform {
+            scale: 1000.0,
+            ..Transform::default()
+        },
+        ..part()
+    });
+    let archive = BsaBuilder::new()
+        .file(&format!("meshes\\{SECRET}\\good.nif"), &good)
+        .file(&format!("sound\\{SECRET}\\{SECRET}.wav"), &wav(&[1; 400]))
+        .build();
+    write_file(&data, &format!("{SECRET}.esm"), &plugin());
+    write_file(&data, &format!("{SECRET}.BSA"), &archive);
+    write_file(&data, &format!("textures/{SECRET}/THERE.DDS"), &texture());
+    // The archive has it too, and the engine sees one of them.
+    write_file(&data, &format!("Meshes/{SECRET}/Good.nif"), &good);
+    write_file(&data, &format!("Meshes/{SECRET}/tree.spt"), b"made up");
+    let meshes = format!("Meshes/{SECRET}");
+    write_file(
+        &data,
+        &format!("{meshes}/damaged.nif"),
+        &good[..good.len() / 2],
+    );
+    write_file(&data, &format!("{meshes}/far.nif"), &far);
+    write_file(&data, &format!("{meshes}/{SECRET}.nif"), &figure());
+    write_file(&data, &format!("{meshes}/Skeleton{SECRET}.nif"), &figure());
+    write_file(&data, &format!("{meshes}/{SECRET}.kf"), &animations());
+    let text = SECRET.repeat(40);
+    for name in ["text.kf", "text.dds", "text.ogg", "text.mp3", "text.txt"] {
+        write_file(&data, &format!("{meshes}/{name}"), text.as_bytes());
+        write_file(&of_mod, &format!("{SECRET}/{name}"), text.as_bytes());
+    }
+    write_file(&of_mod, &format!("{SECRET}.esp"), text.as_bytes());
+    write_file(&of_mod, "meshes/good.nif", &good);
+    Roots {
+        game: data,
+        fallout3: None,
+        mods: Some(world.join("mods")),
+    }
+}
+
+fn looked_at(roots: &Roots) -> Seen {
+    let mut findings = Findings::new();
+    let parts = Part::all(roots, &mut findings);
+    assert_eq!(findings.failures(), []);
+    let done = AtomicU64::new(0);
+    let count = |files| {
+        done.fetch_add(files, Ordering::Relaxed);
+    };
+    let seen = every_asset::everything(&parts, count, |_| ());
+    assert_eq!(done.into_inner(), every_asset::files(&parts));
+    seen
+}
+
+#[test]
+fn the_numbers_are_those_of_the_files_that_were_put_in() {
+    let world = TempDir::new("every-asset");
+    let Seen { findings, table } = looked_at(&install(world.path()));
+    assert_eq!(findings.failures(), []);
+    let number = |row: Row, column| table.number(GAME, row, column);
+
+    let made = |what, extension| {
+        let row = [MADE_ROWS, what, extension, ""];
+        [number(row, "made"), number(row, "refused")]
+    };
+    assert_eq!(made("the picture of a model", "nif"), [3, 2]);
+    assert_eq!(made("a model that bones move", "nif"), [2, 0]);
+    assert_eq!(made("a skeleton, in a file named so", "nif"), [1, 0]);
+    assert_eq!(made("an animation of bones", "kf"), [1, 1]);
+    assert_eq!(made("a texture", "dds"), [1, 1]);
+    assert_eq!(made("a sound", "wav"), [1, 0]);
+    assert_eq!(made("a sound", "ogg"), [0, 1]);
+    assert_eq!(made("a sound", "mp3"), [0, 1]);
+
+    let why = |what, why| number([REFUSED_ROWS, what, why, ""], "files");
+    let by_reader = "the reader of its format refuses it";
+    assert_eq!(why("the picture of a model", by_reader), 1);
+    let far = "something in it is too far away";
+    assert_eq!(why("the picture of a model", far), 1);
+    assert_eq!(why("a texture", by_reader), 1);
+
+    let unused = |what, why, from| {
+        let row = [UNUSED_ROWS, what, why, from];
+        [number(row, "files"), number(row, "times")]
+    };
+    let (not_yet, nobody) = (
+        "the engine does not use it yet",
+        "no file of the game has it",
+    );
+    assert_eq!(
+        unused("a texture that is not the colours", not_yet, "nif"),
+        [2, 2]
+    );
+    assert_eq!(
+        unused("an animation after the first one", not_yet, "kf"),
+        [1, 1]
+    );
+    assert_eq!(unused("a track that moves no bone", not_yet, "kf"), [1, 1]);
+    let ground = "a texture of the ground";
+    assert_eq!(unused(ground, nobody, "the ground of a cell"), [1, 1]);
+    assert_eq!(unused("the texture of a part", nobody, "nif"), [0, 0]);
+
+    let of_mod = [MADE_ROWS, "the picture of a model", "nif", ""];
+    assert_eq!(table.number(RootKind::Mods, of_mod, "made"), 1);
+}
+
+#[test]
+fn the_start_says_what_became_of_the_records_and_what_stands_in_the_world() {
+    let world = TempDir::new("every-asset-world");
+    let Seen { table, .. } = looked_at(&install(world.path()));
+    let start = |what| table.number(GAME, [START_ROWS, what, "", ""], "number");
+    assert_eq!(start("plugins"), 1);
+    assert_eq!(start("things placed in the world"), 6);
+    assert_eq!(start("things placed whose model is of another kind"), 1);
+    assert_eq!(start("things placed that have no model"), 1);
+    assert_eq!(start("things placed whose model no file has"), 1);
+    assert_eq!(start("things placed whose model the engine makes"), 2);
+    assert_eq!(start("things placed whose model the engine refuses"), 1);
+    assert_eq!(start("cells whose ground the engine makes"), 1);
+
+    let record = |kind| {
+        let row = [RECORD_ROWS, kind, "", ""];
+        ["records", "used", "unused"].map(|column| table.number(GAME, row, column))
+    };
+    assert_eq!(record("STAT"), [5, 5, 0]);
+    assert_eq!(record("WTHR"), [2, 0, 2]);
+    assert_eq!(record("REFR"), [7, 6, 1]);
+    let missing = [
+        PROBLEM_ROWS,
+        "REFR",
+        "a part that it needs is not there",
+        "",
+    ];
+    assert_eq!(table.number(GAME, missing, "number"), 1);
+    // The mods have no load order here, so no game starts with them.
+    assert_eq!(table.rows(RootKind::Mods, START_ROWS).count(), 0);
+}
+
+#[test]
+fn no_name_and_no_text_of_a_file_is_in_anything_that_is_written() {
+    let world = TempDir::new("every-asset-planted");
+    let roots = install(world.path());
+    let Seen {
+        mut findings,
+        table,
+    } = looked_at(&roots);
+    let source = roots.parts().remove(0).2.files.remove(0);
+    findings.fail("engine.made_up", &source, source.name());
+    let verdict = findings.verdict(1, &std::collections::BTreeMap::new());
+    let written = [
+        table.text(),
+        findings.summary("made_up", &roots, &verdict),
+        findings.private_report("made_up"),
+        findings.counts_file(&verdict),
+    ];
+    for text in written {
+        assert_ne!(text, "");
+        assert!(!text.to_lowercase().contains("planted"), "{text}");
+    }
+}

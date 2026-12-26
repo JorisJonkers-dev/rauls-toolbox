@@ -70,6 +70,9 @@ report-skipped = "all"
 [profile.game-data]
 default-filter = "kind(test) & test(~game_data)"
 fail-fast = false
+# Two games and their mods are tens of gigabytes, and a test that reads every file needs minutes for them. An hour is for
+# a slow disk.
+slow-timeout = { period = "60s", terminate-after = 60 }
 
 [profile.game-data.junit]
 path = "junit.xml"
