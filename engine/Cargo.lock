@@ -4333,6 +4333,7 @@ dependencies = [
  "bevy",
  "nvbase-digest",
  "nvbase-files",
+ "nvdata-bsa",
  "nvdata-records",
  "nvdata-resolve",
  "nvdata-testkit",

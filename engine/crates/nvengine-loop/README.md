@@ -19,6 +19,7 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 ## From a launch plan to a simulation
 
 - `nvdata-vfs` says which copy of a plugin wins. Only loose files count: no archive is opened for a plugin.
+- The models are looked for in the folders and in the archives of the plan, and handed to the simulation, so that things hold a body with their own shapes. A model is read when the first thing with it is near a player. An archive that cannot be read is left out with a line in the log, and a model that cannot be read with one in `Simulation::models`. The picks of asset groups in a plan do not count yet.
 - A plugin that no folder has is an error, because the plan does not fit the disk any more. Everything that is wrong inside a plugin is a `PluginProblem`, and the simulation starts without what it names.
 - The launch plan says which game is played. `PluginFiles::played` gives the row of the table in `nvplay-contract` for it, with everything that depends on the game.
 - A new game begins on the first day of that row. `Simulation::start_on` gets it, because `nvsim` does not know the table.

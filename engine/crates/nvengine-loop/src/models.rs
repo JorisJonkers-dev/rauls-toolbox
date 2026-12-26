@@ -1,0 +1,139 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! [`ModelFiles`]: the model files of a game, for what holds a body in the simulation.
+
+use std::collections::BTreeMap;
+use std::fs::File;
+use std::io::{self, BufReader, Read as _};
+use std::path::{Path, PathBuf};
+
+use nvdata_bsa::lod_error::Error as ArchiveError;
+use nvdata_bsa::lod_reader::Archive;
+use nvdata_vfs::{ArchiveListing, SourceKind, VPath, Vfs};
+
+/// The most bytes of one model. The largest ones of a game have a few million; a file above this is a mistake.
+const MOST: u64 = 256 * 1024 * 1024;
+
+/// An archive of the plan whose index was read.
+#[derive(Debug)]
+pub struct Opened {
+    /// Its path as the plan has it, by which `nvdata-vfs` knows it.
+    name: String,
+    index: Archive,
+}
+
+impl Opened {
+    /// The archives of these paths, in their order. One that cannot be read is left out, and the log names it.
+    pub fn all(paths: &[String]) -> Vec<Self> {
+        let opened = paths.iter().filter_map(|name| {
+            let index = File::open(name)
+                .map_err(|error| error.to_string())
+                .and_then(|file| {
+                    let index = Archive::open(&mut BufReader::new(file));
+                    index.map_err(|error| error.to_string())
+                });
+            match index {
+                Ok(index) => Some(Self {
+                    name: name.clone(),
+                    index,
+                }),
+                Err(reason) => {
+                    let archive = Path::new(name).file_name().unwrap_or_default();
+                    tracing::warn!(
+                        archive = %archive.display(),
+                        reason,
+                        "an archive cannot be read, so nothing in it holds a body"
+                    );
+                    None
+                }
+            }
+        });
+        opened.collect()
+    }
+}
+
+impl ArchiveListing for Opened {
+    fn name(&self) -> &str {
+        &self.name
+    }
+
+    fn files(&self) -> Vec<String> {
+        let entries = self.index.entries().iter();
+        entries.map(|entry| entry.path().to_owned()).collect()
+    }
+}
+
+/// Where the copy of a file is that wins.
+#[derive(Debug)]
+enum Place {
+    /// On the disk.
+    Loose(PathBuf),
+    /// In the archive with this number, under this name.
+    Packed(usize, String),
+}
+
+/// Where every model of a game is.
+///
+/// It exists because the simulation reads a file of the game by its path, and the crate with the files for the picture,
+/// `nvengine-assets`, builds on this one. Which copy wins says `nvdata-vfs` for both.
+#[derive(Debug, Default)]
+pub struct ModelFiles {
+    places: BTreeMap<VPath, Place>,
+    archives: Vec<Opened>,
+}
+
+impl ModelFiles {
+    /// The models among all files of the game. `archives` are those that `files` was made with.
+    pub fn of(files: Vfs, archives: Vec<Opened>) -> Self {
+        let is_model = |path: &VPath| {
+            let path = Path::new(path.as_str());
+            path.extension().is_some_and(|extension| extension == "nif")
+        };
+        let models = files.into_paths().filter(|(path, _)| is_model(path));
+        let places = models.filter_map(|(path, mut copies)| {
+            let winner = copies.pop()?;
+            let place = match (winner.disk_path, winner.kind) {
+                (Some(file), _) => Place::Loose(file),
+                (None, SourceKind::Archive(_)) => {
+                    let mut names = archives.iter().map(|archive| &archive.name);
+                    let archive = names.position(|name| *name == winner.source)?;
+                    Place::Packed(archive, winner.spelling)
+                }
+                (None, _) => return None,
+            };
+            Some((path, place))
+        });
+        Self {
+            places: places.collect(),
+            archives,
+        }
+    }
+
+    /// The bytes of the model with this path, in any case and with either separator.
+    ///
+    /// # Errors
+    ///
+    /// Returns the I/O error when nobody has the file, when it is too large, or when it cannot be read.
+    pub fn read(&self, path: &str) -> io::Result<Vec<u8>> {
+        let path = VPath::new(path).map_err(|error| io::Error::other(error.to_string()))?;
+        match self.places.get(&path).ok_or(io::ErrorKind::NotFound)? {
+            Place::Loose(file) => {
+                let mut bytes = Vec::new();
+                File::open(file)?.take(MOST + 1).read_to_end(&mut bytes)?;
+                if bytes.len() as u64 > MOST {
+                    return Err(io::ErrorKind::FileTooLarge.into());
+                }
+                Ok(bytes)
+            }
+            Place::Packed(archive, name) => {
+                let Opened { name: file, index } = &self.archives[*archive];
+                let entry = index.find(name).ok_or(io::ErrorKind::NotFound)?;
+                let read = index.extract(&mut File::open(file)?, entry, MOST);
+                read.map_err(|error| match error {
+                    ArchiveError::Io(kind) => kind.into(),
+                    error => io::Error::other(error.to_string()),
+                })
+            }
+        }
+    }
+}

@@ -7,6 +7,7 @@ use std::fmt;
 use std::fs::File;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use nvbase_digest::Sha256;
 use nvdata_records::table::{
@@ -14,7 +15,7 @@ use nvdata_records::table::{
 };
 use nvdata_records::{Game as Layouts, Schema};
 use nvdata_resolve::{LoadOrder, PluginKey};
-use nvdata_vfs::{Vfs, VfsBuilder};
+use nvdata_vfs::{ArchiveTier, Vfs, VfsBuilder};
 use nvplay_contract::digest::ALGORITHM;
 use nvplay_contract::game::{Day, Game, Played};
 use nvplay_contract::plan::{LaunchPlan, PlanProblem};
@@ -22,13 +23,18 @@ use nvsim_core::{FormProblem, Grants, ModId};
 use nvsim_game::{Setup, Simulation, StartError};
 use nvsim_time::FirstDay;
 
+use crate::models::{ModelFiles, Opened};
+
 /// The plugins of a launch plan: their order, and the file of each.
 ///
-/// It exists so that a check and a game read the plugins in the same way.
+/// It exists so that a check and a game read the plugins in the same way. It knows the models of the plan too, because
+/// their shapes hold the bodies of the simulation.
 #[derive(Debug, Clone)]
 pub struct PluginFiles {
     pub(crate) order: LoadOrder,
     files: HashMap<PluginKey, PathBuf>,
+    /// What holds a body is in the models.
+    models: Arc<ModelFiles>,
     played: &'static Played,
     plan_digest: Sha256,
 }
@@ -81,10 +87,10 @@ impl fmt::Display for PluginProblem {
 
 impl PluginFiles {
     /// Looks for the plugins of the plan. `nvdata-vfs` says which copy wins when more than one
-    /// folder has a plugin. Only loose files count: an archive is not opened for a plugin.
+    /// folder has a plugin. Only loose files count: no plugin is taken out of an archive.
     ///
-    /// This walks every folder of the plan, so it belongs in the start of the engine and not in a
-    /// frame.
+    /// This walks every folder of the plan and reads the index of every archive, so it belongs in the
+    /// start of the engine and not in a frame.
     ///
     /// # Errors
     ///
@@ -98,12 +104,13 @@ impl PluginFiles {
         let played = plan.played();
         let played = played.ok_or_else(|| PluginFilesError::Games(plan.games.clone()))?;
         let order = LoadOrder::from_names(&plan.plugins).map_err(PluginFilesError::Order)?;
-        let folders = files_of(plan);
+        let archives = Opened::all(&plan.archives);
+        let folders = files_of(plan, &archives);
         let mut files = HashMap::with_capacity(order.len());
         let mut missing = Vec::new();
         for plugin in order.iter() {
-            let winner = folders.winner(plugin.as_str());
-            match winner.and_then(|winner| winner.disk_path.clone()) {
+            let mut copies = folders.providers(plugin.as_str()).iter().rev();
+            match copies.find_map(|copy| copy.disk_path.clone()) {
                 Some(file) => {
                     files.insert(plugin.clone(), file);
                 }
@@ -119,6 +126,7 @@ impl PluginFiles {
         Ok(Self {
             order,
             files,
+            models: Arc::new(ModelFiles::of(folders, archives)),
             played,
             plan_digest,
         })
@@ -159,6 +167,9 @@ impl PluginFiles {
     /// tick. It comes with everything that is wrong with the plugins: first what is wrong with their records, then
     /// the records that give no form, both in load order.
     ///
+    /// What is in the world holds a body as its model says. Each model is read when the first thing with it
+    /// is near a player, and [`Simulation::models`] tells what was left out.
+    ///
     /// `mods` are the code mods in their order, and `grants` says what each source of commands may
     /// do.
     ///
@@ -194,6 +205,8 @@ impl PluginFiles {
         };
         let open = |plugin: &_| self.open(plugin);
         let (simulation, forms) = Simulation::start_on(self.first_day(), setup, open)?;
+        let models = Arc::clone(&self.models);
+        let simulation = simulation.with_models(move |path| models.read(path));
         let records = records.problems.into_iter().map(PluginProblem::Records);
         let forms = forms.into_iter().map(PluginProblem::Form);
         Ok((simulation, records.chain(forms).collect()))
@@ -219,10 +232,17 @@ impl PluginFiles {
     }
 }
 
-/// The loose files of the plan.
-fn files_of(plan: &LaunchPlan) -> Vfs {
+/// The files of the plan: those in its folders and those in these archives, which are in the order of the plan, the weakest
+/// first.
+fn files_of(plan: &LaunchPlan, archives: &[Opened]) -> Vfs {
+    // The archive that is loaded first wins, so the plan has the order of loading from its end. One tier for all is enough,
+    // because that order has the tiers in it.
+    let loaded = archives.iter().rev();
+    let packed = loaded.fold(VfsBuilder::new(), |files, archive| {
+        files.archive(ArchiveTier::Plugin, archive)
+    });
     let folders = plan.data_folders.iter();
-    let folders = folders.fold(VfsBuilder::new(), |files, folder| {
+    let folders = folders.fold(packed, |files, folder| {
         files.loose_folder(folder, Path::new(folder))
     });
     folders
@@ -233,6 +253,7 @@ fn files_of(plan: &LaunchPlan) -> Vfs {
 #[cfg(test)]
 mod tests {
     use nvdata_records::decode::decode_type;
+    use nvdata_testkit::lod_bsa::BsaBuilder;
     use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
     use nvdata_testkit::{TempDir, write_file};
     use nvplay_contract::game::PLAYED;
@@ -370,6 +391,49 @@ mod tests {
             assert!(whole(games, fits), "{games:?}");
             assert!(!whole(games, does_not), "{games:?}");
         }
+    }
+
+    #[test]
+    fn the_models_come_from_the_folders_and_the_archives_of_the_plan() {
+        let root = TempDir::new("engine-plugins-models");
+        write_file(root.path(), "game/Base.esm", &plugin(&[], &[]));
+        // None of these is a whole model, and what is said of each tells which copy was read.
+        let begins = b"Gamebryo File Format, Version 20.2.0.7\n";
+        let pack = BsaBuilder::new()
+            .file("meshes\\made\\up.nif", b"no model")
+            .file("meshes\\made\\both.nif", b"no model")
+            .build();
+        write_file(root.path(), "game/Base.bsa", &pack);
+        let weaker = BsaBuilder::new()
+            .file("meshes\\made\\up.nif", begins)
+            .build();
+        write_file(root.path(), "game/Weaker.bsa", &weaker);
+        write_file(root.path(), "game/Broken.bsa", b"no archive");
+        write_file(root.path(), "mod/Meshes/Made/BOTH.nif", begins);
+        let archive = |name: &str| root.path().join("game").join(name);
+        let archives = ["Broken.bsa", "Weaker.bsa", "Base.bsa"].map(archive);
+        let plan = LaunchPlan {
+            archives: archives
+                .map(|path| path.to_str().unwrap().to_owned())
+                .to_vec(),
+            ..plan(&root, &["Base.esm"])
+        }
+        .sealed();
+        let plugins = PluginFiles::find(&plan).unwrap();
+        let (simulation, _) = plugins.start(Vec::new(), Grants::new()).unwrap();
+        let [up, both, gone] = ["up", "both", "gone"].map(|name| {
+            let path = format!("meshes\\made\\{name}.nif");
+            simulation.models().warm(&path);
+            let left_out = simulation.models().left_out();
+            let mut left_out = left_out.into_iter();
+            left_out.find(|it| it.path == path).unwrap().what
+        });
+        assert!(up.contains("the first line"), "{up}");
+        assert!(
+            both.contains("nothing of it is solid") && both != up,
+            "{both}"
+        );
+        assert!(gone.contains("not found"), "{gone}");
     }
 
     #[test]

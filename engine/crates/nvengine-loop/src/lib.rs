@@ -18,6 +18,7 @@
 mod deltas;
 mod frame;
 mod game;
+mod models;
 mod played;
 mod plugins;
 mod saves;
