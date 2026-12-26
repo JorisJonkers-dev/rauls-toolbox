@@ -14,7 +14,7 @@ a plugin (executable, folders, main files, first day) is made in #539 and stays 
 **In short:** most of the difference is data. Five things need a choice in our code, because no field of a plugin
 says which way to go: which value five of the numbers stand for, how wear lowers damage and protection,
 whether Agility makes a weapon faster to reload, how far a repair goes, and what a level gives. They are small,
-and each sits in the crate that owns the rule. A sixth, how a companion takes orders, may join them. More rules
+and each sits in the crate that owns the rule. Two more may join them when a measurement asks for it: how a companion takes orders, and the chance of an answer with Speech. More rules
 than these live in the program, but a field or a record says when they work, so they need no choice:
 [the list](#what-the-program-decides) names all of them. Nothing needs a second simulation.
 
@@ -42,11 +42,13 @@ than these live in the program, but a field or a record says when they work, so 
    loaded gets the rules of the installation, like every other correction of the engine.
    **Which game** a save or a peer belongs to is another question, and `games` of the launch plan (#539)
    answers it. The head of a save has the plugins in their order `today`, and the main files among them say
-   which row of `PLAYED` it is: `Fallout3.esm`, `FalloutNV.esm`, or both with `TaleOfTwoWastelands.esm`. A save
-   of another row is refused with both named (#549). A peer that joins shows the digest of its launch plan
-   `today`, which proves the same plugins and so the same game, and both sides run the same version (P13), so
-   the rules are the same without a word about them. A change of a value in `GameRules` therefore raises the
-   version of the co-op protocol.
+   which row of `PLAYED` it is: with `TaleOfTwoWastelands.esm` it is both, whatever else is there; without it
+   `FalloutNV.esm` or `Fallout3.esm` decides. A save of another row is refused with both named (#549). A peer
+   that joins has to show the same plugins in the same order, and so the same row, and both sides run the same
+   version (P13), so the rules are the same without a word about them. What they compare `today` is the digest
+   of the whole launch plan. That holds folders too, so it differs between two computers with the same
+   plugins; a digest of what is played has to take its place. A change of a value in `GameRules` therefore
+   raises the version of the co-op protocol.
    A mod does not change `GameRules`: it works through hooks (D9), so a save stays readable when the mod is gone.
 
 ```mermaid
@@ -113,11 +115,11 @@ not here is data. `[h]` marks what is a hypothesis in the spec.
 | How far a repair goes | Always | `RepairLimit` |
 | Skill points of a level and of a book, unless they are settings `[h]` | Always | `Growth` |
 | How a companion takes orders: by the wheel or in a conversation | Not known: for every companion, or only for one with lines for the wheel `[h]` | `Orders`, if no line or record decides |
-| The chance of an answer with Speech `[h]` | When the line has the mark for it | None |
+| The chance of an answer with Speech `[h]` | When the line has the mark for it | None, unless a line of New Vegas has the mark too: then `SpeechChance` |
 | The factors of V.A.T.S. and of difficulty | Always, with numbers from settings of the same name; five numbers of difficulty have no known name | None. A number that no file holds goes where [open point 1](#open-points) says |
 | Damage Threshold and the lowest damage | When a record or a setting has a number for it | None |
 | The hard mode | When the plugins have records of the types DEHY, HUNG and SLPD | None |
-| The key that changes the kind of ammunition | When the weapon names a list of kinds; in Fallout 3 no weapon does `[h]` | None |
+| The key that changes the kind of ammunition | When the weapon names a list of kinds; in Fallout 3 no weapon does `[h]`, and the original has no key | None |
 | Four script functions with another answer | When a script asks | None |
 | The first day | Always | None: the row of `PLAYED` in #539, or the plugins (see `nvsim-time` below) |
 
@@ -150,11 +152,11 @@ code must. `[h]` marks what is a hypothesis in the spec.
 | `nvsim-ai` | The kinds of tasks are nearly the same. Tasks to lock doors look at who owns them only in Fallout 3 ([open faults](../../specs/original-faults/engine-bugs-open.md)). | Data, and one fault of the later program | None. The engine follows the rule that works, in both games. | The layout of PACK differs and exists `today`. | NV |
 | `nvsim-almanac` | Another place on Earth. | Program: neither game has a real sky | The table of #539 (`sky_place` `today`). | #549 | Both places in one game; the place belongs to the worldspace. |
 | `nvsim-conditions` | 236 functions instead of 250, all with the same number ([script-functions](../../specs/fallout3/script-functions.md) C1, C2). | Data | None. A function that no file of Fallout 3 names does no harm. | Nothing for Fallout 3 alone. | NV |
-| `nvsim-coop` | Nothing. | - | None. The digest of the launch plan, which both compare `today`, tells the games apart. | A refusal that names both games, where `today` it says that the plugins differ. | The same |
+| `nvsim-coop` | Nothing. | - | None. The plugins that both compare tell the games apart. | A digest of what is played and not of the folders (rule 5). A refusal that names both games, where `today` it says that the plugins differ. | The same |
 | `nvsim-core` | Nothing. It knows no rule of a game (S1). | - | None, and it stays so. | - | NV |
 | `nvsim-dialogue` | An answer with Speech is a chance, which the program works out from the skill, Charisma and the step of difficulty in the line `[h]`. One page speaks against a chance and for a plain limit ([open contradictions](../../specs/coverage/fallout3.md#open-contradictions)), so the draw waits for the measurement. In New Vegas the conditions of the line decide ([speech-challenge](../../specs/fallout3/speech-challenge.md) C1 to C7). Each can be tried once, and a failure makes the next harder. | Data says which line is one; the formula is in the program | None: the mark and the step of the line decide. A line with the mark is answered by the chance, one without it by its conditions alone, in every game. The answer to `Talking::challenge` `today`, which nobody gives yet. [How the draw is made](#the-draw-of-an-answer-with-speech) is below. The skill is that of the player who leads (P17). | The formula (request `fallout3-speech-challenge`), and a store of failures for each person. That no line of New Vegas has the mark is `[h]` (C4, request `fallout3-record-fields`); if one has it, this too becomes a choice in `GameRules`. | Works line by line: its converted lines have conditions, and one that kept its mark still gets its chance. |
 | `nvsim-game` | It joins the domains. | - | `GameRules` lives here. It is handed over at the start and is not in the save. | The struct, and the way from the loop of the engine. | Gets the rules of New Vegas. |
-| `nvsim-items` | Ammunition weighs nothing, and no key changes its kind; weapons have no parts; things are made by scripts and not by recipes ([weapons-and-repair](../../specs/fallout3/weapons-and-repair.md) C1, C7 to C9, C14). A repair goes only up to the skill (C11). | Data, but for the repair: program | `RepairLimit` in this crate. The change of ammunition works for a weapon that names a list, in both games: no weapon of Fallout 3 does `[h]` (C17). | Repair and wear are not built. A record without the later fields has to read as "no weight", not as a fault. | NV. A weapon with a list can change its kind there. A setting of a script extender's plugin can bring the limit of repair back; that is a mod. |
+| `nvsim-items` | Ammunition weighs nothing, and no key changes its kind; weapons have no parts; things are made by scripts and not by recipes ([weapons-and-repair](../../specs/fallout3/weapons-and-repair.md) C1, C7 to C9, C14). A repair goes only up to the skill (C11). | Data, but for the repair: program | `RepairLimit` in this crate. The change of ammunition works for a weapon that names a list. No weapon of Fallout 3 does `[h]` (C17), so nothing shows there that the original has no key for it (C9). A mod for Fallout 3 with such a weapon gets the key, which the original does not have, and we take that on purpose. | Repair and wear are not built. A record without the later fields has to read as "no weight", not as a fault. | NV. A weapon with a list can change its kind there. A setting of a script extender's plugin can bring the limit of repair back; that is a mod. |
 | `nvsim-link` | Nothing. | - | None | - | NV |
 | `nvsim-moddata` | Nothing. | - | None | - | NV |
 | `nvsim-net` | Nothing. | - | None | - | NV |

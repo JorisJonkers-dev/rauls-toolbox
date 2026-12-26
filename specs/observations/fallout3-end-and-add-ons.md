@@ -66,7 +66,7 @@ Step 1 ends at the first screen; step 2 goes on 14 days later; step 4 reaches 21
 
 ## Proved wrong by
 
-The player walks on after step 1, or New Vegas goes on after its last battle, or one of the first five scenes has another year than 2277.
+The player walks on after step 1, or New Vegas goes on after its last battle, or one of the six scenes has another year than 2277.
 
 ## Result
 

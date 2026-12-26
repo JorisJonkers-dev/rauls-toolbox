@@ -46,6 +46,7 @@ The player's own `Fallout3.esm` and the five add-ons, and beside them `FalloutNV
 | offset | int | none | The first number minus the second |
 | clock_variable | enum | none | One of the five variables of the clock |
 | set_to | float | as the variable | The number that a script gives it |
+| scripts_setting | count | scripts | How many different scripts give it that number |
 
 ## Expected
 

@@ -36,23 +36,25 @@ The number depends on Speech, Charisma and the step of the line, is a real chanc
 The unchanged Fallout 3 of the player, all add-ons off unless a step says otherwise. Values are set and read with the console. Pick from the record INFO one line for each step of difficulty from 1 to 5 (the request fallout3-record-fields counts them), and stand before those persons with a saved game each.
 
 1. For each line read the number that the answer shows for Speech 1, 10, 25, 50, 75, 100 with Charisma 5, and for Charisma 1 and 10 with Speech 50.
-2. Take a line whose number is between 40 and 60 and choose it 30 times, each time after loading the same saved game: 15 times as soon as the game is loaded, and 15 times after waiting some seconds more each time. Count the successes of both halves.
-3. Let one fail and read the number of another line of the same person. Wait 1 day and 7 days and read again.
+2. Take a line whose number is between 40 and 60 and choose it 30 times, each time after loading the same saved game: 15 times as soon as the game is loaded, and 15 times after standing there for 2, 4, 6 and so on up to 30 seconds. Count the successes of both halves.
+3. Read the number of two lines of one person. Let the first fail, leave the conversation, speak to the same person again at once and read both numbers. Read them again after 1 day and after 7 days. Each reading is a row.
 4. Read experience before and after a success.
 
 ## Recorded values
 
 | Name | Type | Unit | Meaning |
 | --- | --- | --- | --- |
+| step | id | none | The step of this request |
+| person | id | none | The FormId of the person |
+| line | id | none | The FormId of the line that is read or chosen |
 | difficulty_step | int | none | 1 to 5 |
 | speech | int | points | The skill |
 | charisma | int | points | The attribute |
 | shown_chance | int | percent | The number that the answer shows |
-| failed_before | bool | none | Whether an answer to the same person failed before |
+| failed_line | id | none | Step 3: the line that failed before, empty before the failure |
 | days_waited | int | days | Step 3 |
-| waited | bool | none | Which half of step 2: at once, or after waiting |
-| tries | count | tries | How often step 2 was done |
-| successes | count | tries | How often it worked |
+| waited_seconds | int | seconds | Step 2: how long the player stood there before the answer, 0 for at once |
+| success | bool | none | Step 2: whether this try worked; one row for each try |
 | experience_gained | int | points | Step 4 |
 
 ## Expected

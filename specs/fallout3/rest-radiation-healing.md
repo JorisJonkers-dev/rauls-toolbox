@@ -210,5 +210,6 @@ Where the rule of each claim lives: in the plugins that the player owns (a recor
 
 ## Open questions
 
+- Whether food in the plain mode of New Vegas heals at once or over time, and with which numbers. Request fallout3-record-fields.
 - What an hour of waiting heals. Request fallout3-rest-and-healing.
 - Whether time that is slept or waited lets radiation or a drug run on in the same way in both games.

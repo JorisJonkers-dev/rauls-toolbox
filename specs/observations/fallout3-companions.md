@@ -50,6 +50,8 @@ The unchanged Fallout 3 of the player, all add-ons off unless a step says otherw
 | Name | Type | Unit | Meaning |
 | --- | --- | --- | --- |
 | step | id | none | The step |
+| game | enum | none | Fallout 3, or New Vegas in step 7 |
+| who | enum | none | Whom the row is about: first person, second person, dog, or a person who is no companion |
 | persons_following | count | persons | How many persons follow |
 | dog_follows | bool | none | Whether the dog follows too |
 | teammate_count | count | none | What GetPlayerTeammateCount says |
