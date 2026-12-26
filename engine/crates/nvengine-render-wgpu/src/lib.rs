@@ -22,6 +22,7 @@ mod figures;
 mod ground;
 mod light;
 mod picture;
+mod shot;
 mod sky;
 mod surface;
 
@@ -41,6 +42,7 @@ pub use adapter::adapter;
 pub use backend::WgpuBackend;
 pub use light::NATURAL_SHADING;
 pub use picture::Picture;
+pub use shot::{Shot, Shots, TakesShot};
 
 /// Where the pictures go.
 #[derive(Debug, Clone)]
@@ -113,6 +115,7 @@ impl Plugin for BackendPlugin {
         figures::add(app, &backend);
         sky::add(app, &backend);
         ground::add(app, &backend);
+        shot::add(app);
         if let Target::Memory { width, height } = self.0 {
             picture::add(app, width, height);
         }
