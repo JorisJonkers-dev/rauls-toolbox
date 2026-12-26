@@ -167,8 +167,10 @@ pub struct Played {
 ///
 /// The clock of New Vegas counts from 13 October 2281, and with Tale of Two Wastelands from 17 August
 /// 2277 `[documented]`: <https://geckwiki.com/index.php?title=GetGameDaysPassed&oldid=40378>. That the
-/// one of Fallout 3 starts on that day too is a `[hypothesis]`. The owner has not decided the two of
-/// 2277 yet.
+/// one of Fallout 3 starts on that day too is a `[hypothesis]`. The player leaves the shelter in 2277
+/// (claim C9 of `specs/fallout3/end-of-main-quest.md`), but the game begins with scenes of the years
+/// before, and no page says what the calendar shows there (claim C11). The request
+/// `fallout3-end-and-add-ons` reads it in every scene. The owner has not decided the two of 2277 yet.
 pub const PLAYED: [Played; 3] = [
     Played {
         games: &[Game::NewVegas],
@@ -221,6 +223,20 @@ impl Played {
         let both = rows.clone().find(|row| row.known_by.is_some_and(is_there));
         both.or_else(|| rows.find(|row| row.known_by.is_none()))
             .expect("the table has a row for each game alone")
+    }
+
+    /// What is played with these plugins in the order of the game, such as those in the head of a save.
+    /// Nothing when none of them is the main file of a game, as in a made-up world.
+    ///
+    /// The first main file says which game runs, because every load order starts with it.
+    #[must_use]
+    pub fn by_plugins(plugins: &[String]) -> Option<&'static Self> {
+        let main_of = |file: &String| {
+            let mut games = Game::ALL.into_iter();
+            games.find(|game| game.own().main_file.eq_ignore_ascii_case(file))
+        };
+        let runs = plugins.iter().find_map(main_of)?;
+        Some(Self::with(runs, plugins))
     }
 
     /// The game that runs, the first of [`Played::games`].
@@ -291,6 +307,26 @@ mod tests {
         assert_eq!(played(Game::NewVegas, &both), "Tale of Two Wastelands");
         // Tale of Two Wastelands is made for New Vegas, so its file changes nothing here.
         assert_eq!(played(Game::Fallout3, &both), "Fallout 3");
+    }
+
+    #[test]
+    fn the_plugins_of_a_save_alone_say_what_was_played() {
+        let played = |plugins: &[&str]| {
+            let played = Played::by_plugins(&names(plugins));
+            played.map(|played| played.name)
+        };
+        let new_vegas = Some("Fallout: New Vegas");
+        assert_eq!(played(&["falloutnv.ESM", "DeadMoney.esm"]), new_vegas);
+        assert_eq!(
+            played(&["FalloutNV.esm", "Fallout3.esm", "Lamps.esp"]),
+            new_vegas
+        );
+        assert_eq!(played(&["Fallout3.esm", "Zeta.esm"]), Some("Fallout 3"));
+        let both = ["FalloutNV.esm", "Fallout3.esm", "TaleOfTwoWastelands.esm"];
+        assert_eq!(played(&both), Some("Tale of Two Wastelands"));
+        for none in [&[][..], &["Base.esm", "Zeta.esm"]] {
+            assert_eq!(played(none), None);
+        }
     }
 
     #[test]

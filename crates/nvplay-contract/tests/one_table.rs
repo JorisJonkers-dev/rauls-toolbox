@@ -30,9 +30,8 @@ const MARKS: [&str; 12] = [
 /// The places of the almanac and the words of the setting for them.
 const PLACES: &[&str] = &["las-vegas", "LAS_VEGAS", "washington", "WASHINGTON"];
 
-/// The files that may name a game, each with why and with the marks that it may have. The first five stay.
-/// The two others have a value of one game that has to come from the table; take a file out when it does.
-const MAY: [(&str, &[&str]); 7] = [
+/// The files that may name a game, each with why and with the marks that it may have.
+const MAY: [(&str, &[&str]); 5] = [
     // The table, and the plan that means New Vegas when it does not say its game.
     ("crates/nvplay-contract/src/game.rs", &MARKS),
     ("crates/nvplay-contract/src/plan.rs", &["NewVegas"]),
@@ -49,10 +48,6 @@ const MAY: [(&str, &[&str]); 7] = [
         "engine/crates/nvengine-ui/src/looks.rs",
         &["NewVegas", "Fallout3", "new-vegas"],
     ),
-    // The first day of the clock.
-    ("crates/nvsim-time/src/moment.rs", &["2281"]),
-    // The place of the real sky.
-    ("engine/crates/nvengine-sky/src/lib.rs", PLACES),
 ];
 
 /// Whether the crate with this name is read.

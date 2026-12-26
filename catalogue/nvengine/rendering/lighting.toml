@@ -10,7 +10,7 @@ id = "sunlight"
 title = "Lights the outdoors with a sun that follows the clock"
 aliases = ["rendering.features.lighting"]
 status = "partial"
-notes = "Original: the weather gives a sunlight colour for six times of the day [documented] GECK Wiki, GetWeatherRGBColor. RTX: a traced sun with the size of the original one [documented] New Vegas RTX releases. Built: one light follows the sun of the real sky by the date, the hour and the place. Missing: the clock of the game and the colours of the weather. Needs: rendering.sky.sky_colours."
+notes = "Original: the weather gives a sunlight colour for six times of the day [documented] GECK Wiki, GetWeatherRGBColor. RTX: a traced sun with the size of the original one [documented] New Vegas RTX releases. Built: one light follows the sun of the real sky by the clock of the game and the place in which it is set. Missing: the colours of the weather and a program that plays a game. Needs: rendering.sky.sky_colours."
 
 [[item]]
 id = "ambient_light"

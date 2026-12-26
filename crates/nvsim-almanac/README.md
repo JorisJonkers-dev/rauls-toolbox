@@ -18,7 +18,7 @@ fn is_it_night() -> Result<bool, NotADate> {
 | Item | Is |
 | --- | --- |
 | `Civil` | A date of the Gregorian calendar and the seconds since midnight, in the standard time of a place. There is no summer time. `from_game` makes it from a date of the game |
-| `Place` | Latitude, longitude and time zone. `WASHINGTON` and `LAS_VEGAS` are the places of the two games |
+| `Place` | Latitude, longitude and time zone. `WASHINGTON` and `LAS_VEGAS` are the places of the two games, and `Place::named` finds one by its word |
 | `Sky` | Sun, moon and the five planets that an eye can see, as the place sees them, and the turn from the fixed stars to its horizon |
 | `Body` | Direction, distance, half of the size, and brightness |
 | `Moon` | A `Body`, and how much is lit, its age, the name of its phase, its libration, the angles of its axis and of its lit side, and the turn that puts a map of the moon on a ball |

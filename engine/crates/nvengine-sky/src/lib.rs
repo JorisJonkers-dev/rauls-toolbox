@@ -6,15 +6,17 @@
 //! which colours (`src/look.rs`), and hands both to the scene of a frame as
 //! [`Sky`](nvengine_render::Sky). A backend draws it.
 //!
-//! The date and the time are the resource [`SkyTime`], which the program sets. The place, and whether
-//! there is a real sky at all, are the settings [`PLACE`] and [`REAL`]. The simulation knows nothing of
-//! it: the sky is only looked at.
+//! The date, the time and the place are those of the game that runs (`src/of_game.rs`). A program that
+//! wants another time sets the resource [`SkyTime`], and a player who wants another place the setting
+//! [`PLACE`]. Whether there is a real sky at all is the setting [`REAL`]. The simulation knows nothing
+//! of it: the sky is only looked at.
 //!
 //! [`SkyPlugins`] is this crate's one plugin group.
 
 #![forbid(unsafe_code)]
 
 mod look;
+mod of_game;
 mod state;
 
 use std::sync::Arc;
@@ -23,13 +25,16 @@ use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, Update};
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Local, Res, ResMut};
-use nvengine_loop::Stage;
+use nvengine_loop::{Stage, follow as follow_rows};
 use nvengine_render::{CameraState, Sky, SkyState, StarState};
 use nvengine_settings::{SettingDef, SettingKey, Settings, declare};
+use nvengine_world::CameraSpace;
 pub use nvsim_almanac::{Civil, Place};
+use nvsim_time::rows::clock::ClockRow;
 pub use state::GALAXY;
 
 use crate::look::Taste;
+use crate::of_game::GameSky;
 
 /// NASA's map of the moon, byte for byte as NASA publishes it: a JPEG file of 2048 by 1024 pixels.
 ///
@@ -52,14 +57,15 @@ pub const MILKY_WAY_CREDIT: &str = "Milky Way: ESO/S. Brunier (CC BY 4.0), chang
 /// that compares a picture with the original game or with an earlier picture.
 pub const REAL: SettingKey<bool> = SettingKey::new("sky.real");
 
-/// From where the sky is seen.
+/// From where the sky is seen: [`WHERE_THE_GAME_IS`], or always one of the [`PLACES`].
 pub const PLACE: SettingKey<String> = SettingKey::new("sky.place");
 
-/// The words of [`PLACE`] and what they mean.
-pub const PLACES: [(&str, Place); 2] = [
-    ("las-vegas", Place::LAS_VEGAS),
-    ("washington", Place::WASHINGTON),
-];
+/// The word of [`PLACE`] for where the game is set, which is the default. When both games are played in
+/// one, the place changes with the worldspace.
+pub const WHERE_THE_GAME_IS: &str = "game";
+
+/// The other words of [`PLACE`] and what they mean.
+pub const PLACES: [(&str, Place); 2] = Place::NAMED;
 
 /// How many times its real size the sun is drawn.
 pub const SUN_SIZE: SettingKey<i64> = SettingKey::new("sky.sun-size");
@@ -71,9 +77,11 @@ pub const STARS: SettingKey<i64> = SettingKey::new("sky.stars");
 /// How bright the Milky Way is, in percent.
 pub const MILKY_WAY: SettingKey<i64> = SettingKey::new("sky.milky-way");
 
-/// The date and the time that the sky shows. The program sets it.
+/// A date and a time that a program wants to see in place of those of the game, as an example does that
+/// lets you turn the clock.
 ///
-/// Without one there is nothing to work out, and the sky is the plain one.
+/// Without one the sky shows the time of the game that runs. When none runs either, there is nothing to
+/// work out, and the sky is the plain one.
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Default)]
 // state: presentation
 pub struct SkyTime(pub Option<Civil>);
@@ -102,13 +110,14 @@ struct Known {
 )]
 fn follow(
     time: Res<'_, SkyTime>,
+    game: Res<'_, GameSky>,
     settings: Res<'_, Settings>,
     camera: Res<'_, CameraState>,
     mut known: Local<'_, Known>,
     mut sky: ResMut<'_, Sky>,
 ) {
     let real: bool = settings.get(REAL);
-    let Some(civil) = time.0.filter(|_| real) else {
+    let Some(civil) = time.0.or(game.time).filter(|_| real) else {
         if let Some(own) = std::mem::take(&mut *known).shown {
             // Only what this made: a program can show a sky of its own while the real one is off.
             if sky.0.as_ref().is_some_and(|sky| Arc::ptr_eq(sky, &own)) {
@@ -118,8 +127,8 @@ fn follow(
         return;
     };
     let name: String = settings.get(PLACE);
-    let place = PLACES.iter().find(|place| place.0 == name);
-    let place = place.expect("the setting takes only these").1;
+    // The setting takes only the names of places and the word for that of the game.
+    let place = Place::named(&name).unwrap_or(game.place);
     let step = f64::from(camera.field_of_view / STEPS) / TURN;
     let taste = taste(&settings);
     if known.taste == Some(taste)
@@ -171,12 +180,13 @@ impl Plugin for RealSkyPlugin {
             "Whether the sun, the moon and the stars are where they really are at the date and the place of the game. Off, the sky is the plain one. {MOON_CREDIT}. {MILKY_WAY_CREDIT}."
         );
         let real = SettingDef::switch(REAL, "Real sky", &about, true);
+        let [one, other] = PLACES.map(|place| place.0);
         let place = SettingDef::choice(
             PLACE,
             "Place of the sky",
-            "From where the real sky is seen: the city of the game.",
-            &PLACES.map(|place| place.0),
-            PLACES[0].0,
+            "From where the real sky is seen: from where the game is set, or always from one of the two cities. When both games are played in one, the place of the game changes with the land in which you are.",
+            &[WHERE_THE_GAME_IS, one, other],
+            WHERE_THE_GAME_IS,
         );
         let size = |key, label, about| SettingDef::number(key, label, about, 1..=10, 5);
         let sun = size(
@@ -204,10 +214,13 @@ impl Plugin for RealSkyPlugin {
             100,
         );
         declare(app, [real, place, sun, moon, stars, milky_way]);
-        let system = follow.after(Stage::Mirror).before(Stage::Present);
+        follow_rows::<ClockRow>(app);
+        let systems = (of_game::follow, follow).chain();
         app.init_resource::<SkyTime>()
+            .init_resource::<GameSky>()
+            .init_resource::<CameraSpace>()
             .init_resource::<Sky>()
-            .add_systems(Update, system);
+            .add_systems(Update, systems.after(Stage::Mirror).before(Stage::Present));
     }
 }
 

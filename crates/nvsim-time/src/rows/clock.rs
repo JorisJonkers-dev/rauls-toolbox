@@ -26,7 +26,7 @@ impl Projection for ClockRow {
 
     fn row(_: FormId, clock: &Clock, _: Forms<'_>) -> Self {
         Self {
-            date: clock.now().date(),
+            date: clock.date(),
             hour: clock.now().hour(),
             scale: clock.scale().get(),
         }

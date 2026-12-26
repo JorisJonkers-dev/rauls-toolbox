@@ -22,6 +22,7 @@ nvplay-contract = { path = "../../../crates/nvplay-contract" }
 nvsim-core = { path = "../../../crates/nvsim-core" }
 nvsim-game = { path = "../../../crates/nvsim-game" }
 nvsim-save = { path = "../../../crates/nvsim-save" }
+nvsim-time = { path = "../../../crates/nvsim-time" }
 tracing.workspace = true
 
 [dev-dependencies]

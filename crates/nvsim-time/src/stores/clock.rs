@@ -3,11 +3,11 @@
 //! The clock in play, and everything that changes it but the tick itself.
 
 use nvdata_resolve::FormId;
-use nvsim_core::{Change, Refusal, Start, Store, StoreKey, Stores};
+use nvsim_core::{Change, Refusal, Start, Store, StoreKey, Stores, Tick};
 
 use crate::events::{jumped, scaled};
 use crate::forms::global::first_clock;
-use crate::{Clock, Moment, Scale, TimeEvent};
+use crate::{Clock, FirstDay, Moment, Scale, TimeEvent};
 
 /// The clock. It belongs to no form, so the store has one value, under [`HOME`].
 pub const CLOCK: StoreKey<Clock> = StoreKey::new("time.clock");
@@ -17,10 +17,23 @@ pub const HOME: FormId = FormId::MAX;
 
 /// Adds the store of this file. The build calls it.
 ///
-/// A game starts on its first day, at the hour that the globals of its plugins name.
+/// A game starts on its first day, at the hour that the globals of its plugins name. Which day that is says
+/// [`begin_on`].
 pub fn register(start: &mut Start<'_>) {
     let clock = first_clock(start.forms());
     start.store(CLOCK, [(HOME, clock)]);
+}
+
+/// Says on which day the game begins. Whoever starts one calls it before the first tick, and again before the section of
+/// a save is read into new stores: a save has a day of its own, and only one from an older program has none.
+///
+/// # Panics
+///
+/// Panics like [`clock`], and when these stores were changed in a tick already.
+pub fn begin_on(stores: &mut Stores, first_day: FirstDay) {
+    let clock = clock_in(stores);
+    let mut store = stores.get_mut(CLOCK).at(Tick(0), &Start::ORIGIN);
+    store.insert(HOME, Clock { first_day, ..clock });
 }
 
 /// The clock, as a system or a function in a tick sees it.
@@ -119,7 +132,7 @@ mod tests {
     use crate::events::{jumped, scaled};
     use crate::rows::clock::ClockRow;
     use crate::testing::Game;
-    use crate::{Date, TimeEvent, TimeGlobal};
+    use crate::{Date, FirstDay, TimeEvent, TimeGlobal};
     use nvsim_core::EventSeq;
 
     /// What was said since the game started.
@@ -135,7 +148,7 @@ mod tests {
         // The clock stands still, and somebody sleeps.
         assert_eq!(game.refusal(pass::Command { hours: 30.5 }), None);
         let now = game.clock().now();
-        assert_eq!((now.hour(), now.date().day), (6.5, 14));
+        assert_eq!((now.hour(), game.clock().date().day), (6.5, 2));
         assert_eq!(game.refusal(pass::Command { hours: 0.0 }), None);
         let events = said(&game);
         assert_eq!(events.len(), 2, "{events:?}");
@@ -150,14 +163,14 @@ mod tests {
         let mut game = Game::new();
         game.send(set_scale::Command { scale: 0.0 });
         for (hour, day, shows) in [
-            (104.0, 17, 8.0),
-            (2.25, 17, 2.25),
-            (24.0, 18, 0.0),
-            (0.0, 18, 0.0),
+            (104.0, 5, 8.0),
+            (2.25, 5, 2.25),
+            (24.0, 6, 0.0),
+            (0.0, 6, 0.0),
         ] {
             assert_eq!(game.refusal(set_hour::Command { hour }), None);
-            let now = game.clock().now();
-            assert_eq!((now.date().day, now.hour()), (day, shows));
+            let clock = game.clock();
+            assert_eq!((clock.date().day, clock.now().hour()), (day, shows));
         }
     }
 
@@ -195,11 +208,11 @@ mod tests {
 
     #[test]
     fn a_reader_gets_the_time_and_nothing_while_the_clock_stands() {
-        let mut game = Game::new();
+        let mut game = Game::beginning(FirstDay::new(2150, 10, 13).unwrap());
         let (mut reader, first) = game.sim.world().subscribe::<ClockRow>();
         let row = ClockRow {
             date: Date {
-                year: 2281,
+                year: 2150,
                 month: 9,
                 day: 13,
             },
@@ -218,7 +231,7 @@ mod tests {
 
     #[test]
     fn the_globals_show_the_clock_and_two_of_them_can_be_written() {
-        let mut game = Game::new();
+        let mut game = Game::beginning(FirstDay::new(2150, 10, 13).unwrap());
         game.send(pass::Command { hours: 24.0 * 80.5 });
         game.send(set_scale::Command { scale: 0.0 });
         game.run(1);
@@ -229,7 +242,7 @@ mod tests {
                 ("GameHour", 12.0),
                 ("GameDay", 1.0),
                 ("GameMonth", 0.0),
-                ("GameYear", 2282.0),
+                ("GameYear", 2151.0),
                 ("GameDaysPassed", 80.5),
                 ("TimeScale", 0.0)
             ]

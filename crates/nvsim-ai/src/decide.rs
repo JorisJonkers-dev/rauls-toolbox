@@ -234,13 +234,7 @@ impl<A> Decide<A> {
             let holds = |conditions: &[_]| self.around.holds(change, person.id, conditions);
             let list = tasks(forms, person.base);
             let has_place = |task: &Task| self.has_place(change, person.id, task);
-            choose(
-                list,
-                |id| forms.get(id),
-                clock(change).now(),
-                holds,
-                has_place,
-            )
+            choose(list, |id| forms.get(id), &clock(change), holds, has_place)
         };
         if is_new && choice == Choice::default() {
             return;

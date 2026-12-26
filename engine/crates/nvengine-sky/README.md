@@ -7,9 +7,9 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | Item | Is |
 | --- | --- |
 | `SkyPlugins` | The one plugin group of this crate |
-| `SkyTime` | Resource: the date and the time that the sky shows, in the standard time of the place. The program sets it. Without one the sky is the plain one. |
+| `SkyTime` | Resource: a date and a time that a program wants to see in place of those of the game, in the standard time of the place. Without one the sky has the time of the game that runs, and without a game it is the plain one. |
 | `REAL` | The setting `sky.real`. It starts on, which the owner chose. **Whoever compares a picture with the original game or with an earlier one switches it off first.** |
-| `PLACE`, `PLACES` | The setting `sky.place`: Las Vegas, where it starts, or Washington |
+| `PLACE`, `WHERE_THE_GAME_IS`, `PLACES` | The setting `sky.place`: where the game is set, which is the default, or always one of the two cities |
 | `SUN_SIZE`, `MOON_SIZE` | The settings `sky.sun-size` and `sky.moon-size`: how many times their real size the two are drawn, 5 at the start |
 | `STARS`, `MILKY_WAY` | The settings `sky.stars` and `sky.milky-way`: how strong they are, in percent |
 | `MOON_MAP`, `MOON_CREDIT` | NASA's map of the moon as the bytes of its file, and the words that name its source |
@@ -17,9 +17,18 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 
 [The real sky](../../../docs/features/engine-sky.md) says how to see it.
 
+## The time and the place of the game
+
+`src/of_game.rs` follows the clock of the game that runs, and the space in which the camera is (`CameraSpace` of [nvengine-world](../nvengine-world)). Which game is set where says the table of `nvplay-contract`, and [nvsim-almanac](../../../crates/nvsim-almanac) knows the place by that name. No file here names a city.
+
+- **In a worldspace** the sky is that of the game whose plugin first had it. With one game that is always the same place. In Tale of Two Wastelands it changes when the player travels.
+- **A worldspace of a mod** counts to the game that runs, so in Tale of Two Wastelands its sky is that of New Vegas.
+- **In a room** the sky stays that of the last worldspace. A game that begins or is loaded in a room takes it from the plugin of the room by the same two rules.
+- **The clock does not change with the place.** Both have the time that the game shows.
+
 ## A frame
 
-One system runs after the mirrors and before the scene is made. It asks the almanac only when the sky would look different: another place, another day, or so many seconds that the sky turned by the eight-thousandth part of the height of the picture. That is an eighth of a line on a screen with a thousand lines. Otherwise the scene keeps the same `Arc`, by which a backend knows that nothing changed. The stars are read once for each year.
+Two systems run after the mirrors and before the scene is made. The first is the one above, and the second asks the almanac only when the sky would look different: another place, another day, or so many seconds that the sky turned by the eight-thousandth part of the height of the picture. That is an eighth of a line on a screen with a thousand lines. Otherwise the scene keeps the same `Arc`, by which a backend knows that nothing changed. The stars are read once for each year.
 
 At the normal height of a picture that is every two seconds of the clock of the game. Working the sky out takes about a seventh of a millisecond.
 
@@ -52,6 +61,6 @@ It finds the bright stars in the photograph and compares them with the almanac. 
 
 ## Open
 
-- **Nobody sets the date but the example.** The calendar of the simulation will (#440).
+- The original games have no real sky, so nothing says what a player of Tale of Two Wastelands should see in a worldspace that a mod adds to Fallout 3.
 - No weather, no clouds and no climate records of the game. When the sun rises in the original game, and which moon it shows, is not looked at here.
 - The light of cities is left out. There are no eclipses: the moon does not cover the sun, which with both drawn five times as large would happen far too often, and it does not darken in the shadow of the earth.

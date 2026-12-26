@@ -6,9 +6,9 @@ use std::fmt::{Debug, Write as _};
 use std::sync::{Arc, Mutex};
 
 use nvdata_resolve::FormId;
-use nvsim_core::{CommandSource, Grants};
-use nvsim_game::{Command, Setup, Simulation};
-use nvsim_testkit::{Plugins, id, placed, schema, systems};
+use nvsim_core::{CommandSource, Grants, SimSystem};
+use nvsim_game::{Command, Event as GameEvent, Setup, Simulation};
+use nvsim_testkit::{Plugin, Plugins, id, placed, schema, systems};
 use nvsim_world::WorldCommand;
 use nvsim_world::commands::move_;
 use tracing::field::{Field, Visit};
@@ -22,7 +22,20 @@ pub fn there() -> FormId {
 /// A simulation with one reference, in which the lab may do everything and nobody else anything.
 /// The reference moves by itself in every tick when it is `busy`.
 pub fn simulation(busy: bool) -> Simulation {
-    let plugins = Plugins::new(&[("Base.esm", &[], &[placed(0x10, 7, [70.0, 0.0, 0.0])])]);
+    let systems = if busy { systems(None) } else { Vec::new() };
+    start(
+        &[("Base.esm", &[], &[placed(0x10, 7, [70.0, 0.0, 0.0])])],
+        systems,
+    )
+}
+
+/// A simulation of these plugins, in which the lab may do everything.
+pub fn of(plugins: &[Plugin<'_>]) -> Simulation {
+    start(plugins, Vec::new())
+}
+
+fn start(plugins: &[Plugin<'_>], systems: Vec<Box<dyn SimSystem<GameEvent>>>) -> Simulation {
+    let plugins = Plugins::new(plugins);
     let setup = Setup {
         order: plugins.order().clone(),
         records: plugins.records(),
@@ -30,7 +43,7 @@ pub fn simulation(busy: bool) -> Simulation {
         plan_digest: [7; 32].into(),
         mods: Vec::new(),
         grants: Grants::new().with_everything(CommandSource::Lab),
-        systems: if busy { systems(None) } else { Vec::new() },
+        systems,
     };
     let started = Simulation::start(setup, |plugin| plugins.open(plugin));
     started.unwrap().0

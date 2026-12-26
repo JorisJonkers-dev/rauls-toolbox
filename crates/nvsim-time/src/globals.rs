@@ -62,7 +62,7 @@ impl TimeGlobal {
     /// What it shows of this clock.
     #[must_use]
     pub fn of(self, clock: &Clock) -> f32 {
-        let (now, date) = (clock.now(), clock.now().date());
+        let (now, date) = (clock.now(), clock.date());
         match self {
             Self::Hour => now.hour(),
             Self::Day => date.day.into(),

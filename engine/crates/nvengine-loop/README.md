@@ -9,7 +9,7 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | `LoopPlugins` | The one plugin group of this crate. It adds Bevy's `TimePlugin` too, so no other crate does. |
 | `Stage` | The four stages of a frame, `Input`, `Step`, `Mirror` and `Present`, as system sets in `Update`. A system says in which one it is and nothing about the systems of other crates. |
 | `PluginFiles`, `PluginProblem` | The plugins of a launch plan. `find` looks for their files, and `start` reads them and gives a simulation with everything that is wrong with a plugin. `nvengine check` uses it, and so will `play`. |
-| `RunningGame` | Resource: the simulation in the hands of the engine. Put it in to start a game, take it out to end one. It sends commands, saves and loads. What a load did not find as it was left is in its `LoadReport` and in the run log. `load_without` goes on without damaged sections. |
+| `RunningGame` | Resource: the simulation in the hands of the engine. Put it in to start a game, take it out to end one. It sends commands, saves and loads. What a load did not find as it was left is in its `LoadReport` and in the run log. `load_without` goes on without damaged sections. `played` says which game it is, and `plugin_of` which plugin first had a form. |
 | `TICKS_PER_SECOND`, `MOST_TICKS_PER_FRAME` | The two settings of the clock |
 | `Saves`, `SaveFolder` | `Saves` is the resource that writes the game to the disk and loads it. `SaveFolder` is the seam `SaveStore` of `nvsim-save` over `nvbase-files` |
 | `follow`, `Deltas` | `follow` asks for one kind of row, and from then on the resource `Deltas` of that kind has what this frame changed |
@@ -20,6 +20,7 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 - `nvdata-vfs` says which copy of a plugin wins. Only loose files count: no archive is opened for a plugin.
 - A plugin that no folder has is an error, because the plan does not fit the disk any more. Everything that is wrong inside a plugin is a `PluginProblem`, and the simulation starts without what it names.
 - The launch plan says which game is played. `PluginFiles::played` gives the row of the table in `nvplay-contract` for it, with everything that depends on the game.
+- A new game begins on the first day of that row. `Simulation::start_on` gets it, because `nvsim` does not know the table.
 - The layouts of the records are those of the game that runs. For Tale of Two Wastelands that is New Vegas for every plugin, also for those of Fallout 3, because they were converted for New Vegas `[documented]`. That no record of them keeps a layout of Fallout 3 is a `[hypothesis]` with the observation request [ttw-converted-records](../../../specs/observations/ttw-converted-records.md).
 - The number of plugins has no limit of this crate ([ADR 0049](../../../docs/adr/0049-no-fixed-limit-on-plugins-and-mods.md)). One file is open at a time.
 
@@ -46,6 +47,7 @@ A command that is refused has a line in the run log with its sender, its number 
 
 `Saves::save` copies the state at the end of the last tick and returns, so it costs the frame the copy and no more. A thread turns the copy into a file while the game goes on. When it is through, `Saves::last` says how it ended, and so does the run log.
 
+- **A save of another game is refused**, and the error names both. The head of a save has its plugins, and the main files among them say what was played: New Vegas, Fallout 3, or both in one, which is a game of its own. So this holds for the saves of older programs too. A save of a made-up world, which has no main file, is refused by nothing.
 - **A whole save has the name at every moment.** The bytes go to a new file, which is flushed to the disk and then takes the name of the old one. So a save that fails leaves the one before it. There is one exception: when only the last flush, that of the name, fails, the new save is there already. It still counts as failed, because a power cut could bring the old one back. What a crash leaves of a new file is replaced by the next save of that name.
 - **One save is written at a time.** A second one is refused with `NotSaved::Busy`, and the game decides whether it tries again.
 - **`Saves::load` waits for the save that is being written**, because it can be the one that is asked for. So does whoever drops `Saves`, which the end of the program does.

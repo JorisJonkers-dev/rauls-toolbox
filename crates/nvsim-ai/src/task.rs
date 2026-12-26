@@ -4,7 +4,7 @@
 
 use nvdata_resolve::FormId;
 use nvsim_conditions::{Condition, Doubt};
-use nvsim_time::Moment;
+use nvsim_time::Clock;
 
 use crate::schedule::Schedule;
 
@@ -104,7 +104,7 @@ pub enum WhyNot {
 pub fn choose<'t>(
     list: &[FormId],
     task: impl Fn(FormId) -> Option<&'t Task>,
-    now: Moment,
+    clock: &Clock,
     mut holds: impl FnMut(&[Condition]) -> Result<bool, Doubt>,
     has_place: impl Fn(&Task) -> bool,
 ) -> Choice {
@@ -112,7 +112,7 @@ pub fn choose<'t>(
     for &id in list {
         let why = match task(id) {
             None => WhyNot::Missing,
-            Some(task) if !task.schedule.holds(now) => continue,
+            Some(task) if !task.schedule.holds(clock) => continue,
             Some(task) => match holds(&task.conditions) {
                 Ok(false) => continue,
                 Err(doubt) => WhyNot::Doubt(doubt),
@@ -175,7 +175,7 @@ mod tests {
         let choice = choose(
             &ids,
             |id| list.get(&id),
-            Moment::default(),
+            &Clock::default(),
             holds,
             |task| !matches!(task.place.near, Near::Reference(gone) if gone == id(0, 0x99)),
         );

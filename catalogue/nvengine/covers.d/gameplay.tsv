@@ -23,5 +23,5 @@ crates/nvsim-quests/src/results.rs::a_quest_runs_from_start_to_end_and_everyone_
 crates/nvsim-quests/src/results.rs::targets_are_asked_for_again_about_once_a_second	gameplay.quests.objectives
 crates/nvsim-quests/src/stores/progress.rs::a_quest_that_starts_with_the_game_runs_and_the_others_wait_for_somebody	gameplay.quests.start_and_stop
 crates/nvsim-time/src/clock.rs::ten_real_minutes_are_five_hours	gameplay.time.pace
-crates/nvsim-time/src/moment.rs::a_game_begins_on_13_october_and_the_date_goes_through_the_year	gameplay.time.clock
+crates/nvsim-time/src/calendar.rs::the_date_goes_through_the_year_from_the_first_day_on	gameplay.time.clock
 crates/nvsim-time/src/stores/clock.rs::hours_pass_at_once_and_one_event_says_so	gameplay.time.wait

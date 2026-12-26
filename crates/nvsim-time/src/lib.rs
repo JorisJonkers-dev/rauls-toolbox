@@ -4,7 +4,8 @@
 //!
 //! The [`Clock`] is one value of the state. The system [`Advance`] moves it on in every tick, by the time scale. A
 //! [`TimeCommand`] and a script function change it through the same functions, which are in
-//! [`stores::clock`](mod@stores::clock). The date follows from the [`Moment`] and is never stored.
+//! [`stores::clock`](mod@stores::clock). The date follows from the [`Moment`] and the [`FirstDay`],
+//! and is never stored.
 //!
 //! It also knows which cells somebody was in, and resets one that has expired when somebody enters it again: see
 //! [`stores::cells`].
@@ -14,6 +15,7 @@
 #![forbid(unsafe_code)]
 
 mod advance;
+mod calendar;
 mod clock;
 mod globals;
 mod moment;
@@ -24,11 +26,12 @@ mod testing;
 use nvsim_core::{Level, Permission, SimSystem};
 
 pub use advance::Advance;
+pub use calendar::{Date, FirstDay};
 pub use clock::{Clock, NotAScale, Scale};
 pub use commands::TimeCommand;
 pub use events::TimeEvent;
 pub use globals::TimeGlobal;
-pub use moment::{Date, Moment};
+pub use moment::Moment;
 pub use section::TimeSection;
 
 /// The permission to change the clock and what is known of the cells, `time.write`.

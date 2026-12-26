@@ -6,9 +6,9 @@ use std::fmt;
 
 use nvsim_core::{HashState, StateHash};
 
-use crate::Moment;
 use crate::moment::SECOND;
 use crate::stores::rate::Rate;
+use crate::{Date, FirstDay, Moment};
 
 /// The time scale: how many minutes of the game pass in one real minute. `[documented]`, claim C1 of
 /// `specs/world/time-and-cell-reset.md`, with the 30 that a game has unless something changed it. With 0 the clock
@@ -78,6 +78,7 @@ impl std::error::Error for NotAScale {}
 /// The clock of the game.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Clock {
+    pub(crate) first_day: FirstDay,
     pub(crate) now: Moment,
     /// What is less than one unit of `now`, times the number of ticks in a second.
     pub(crate) rest: u32,
@@ -85,6 +86,28 @@ pub struct Clock {
 }
 
 impl Clock {
+    /// The clock of a game that began on this day, at this moment and with the time scale of every game.
+    #[must_use]
+    pub fn at(first_day: FirstDay, now: Moment) -> Self {
+        Self {
+            first_day,
+            now,
+            ..Self::default()
+        }
+    }
+
+    /// The day on which the game began.
+    #[must_use]
+    pub const fn first_day(&self) -> FirstDay {
+        self.first_day
+    }
+
+    /// The date.
+    #[must_use]
+    pub fn date(&self) -> Date {
+        self.first_day.after(self.now.whole_days().cast_signed())
+    }
+
     /// What time it is.
     #[must_use]
     pub const fn now(&self) -> Moment {
@@ -104,13 +127,14 @@ impl Clock {
         Self {
             now: self.now.later(units / rate),
             rest: u32::try_from(units % rate).expect("less than the rate"),
-            scale: self.scale,
+            ..self
         }
     }
 }
 
 impl HashState for Clock {
     fn hash_state(&self, hash: &mut StateHash) {
+        hash.put(&self.first_day);
         hash.put(&self.now);
         hash.put(&self.rest);
         hash.put(&self.scale.0);

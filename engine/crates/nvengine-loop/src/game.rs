@@ -7,6 +7,8 @@ use std::num::NonZeroU32;
 use std::time::Duration;
 
 use bevy::ecs::resource::Resource;
+use nvdata_resolve::{FormId, PluginKey};
+use nvplay_contract::game::Played;
 use nvsim_core::{Answer, Answered, CommandEnvelope, CommandSource, EventSeq, Tick};
 use nvsim_game::{Command, LoadReport, Simulation};
 use nvsim_save::{SaveError, SaveFile, SectionId};
@@ -30,6 +32,8 @@ pub const LOG_LIMIT: u64 = 100;
 #[derive(Resource, Debug)]
 pub struct RunningGame {
     simulation: Simulation,
+    /// What is played, by the plugins of the simulation.
+    played: Option<&'static Played>,
     /// The next event that no frame has yet.
     next_event: EventSeq,
     /// How many commands were not applied.
@@ -53,14 +57,28 @@ impl std::error::Error for NoNumberLeft {}
 impl RunningGame {
     /// The game goes on from where the simulation is.
     #[must_use]
-    pub const fn new(simulation: Simulation) -> Self {
+    pub fn new(simulation: Simulation) -> Self {
         let next_event = simulation.sim().world().events().end();
         Self {
+            played: played(simulation.order().iter()),
             simulation,
             next_event,
             refused: 0,
             started: true,
         }
+    }
+
+    /// What is played, by the main files among the plugins. A made-up world without one is no game that
+    /// the table knows.
+    #[must_use]
+    pub const fn played(&self) -> Option<&'static Played> {
+        self.played
+    }
+
+    /// The plugin that first had this form. One that was made in play has none.
+    #[must_use]
+    pub fn plugin_of(&self, form: FormId) -> Option<&PluginKey> {
+        self.simulation.order().key_of(form.slot())
     }
 
     /// The world, to read it.
@@ -159,7 +177,9 @@ impl RunningGame {
     ///
     /// # Errors
     ///
-    /// Returns a [`SaveError`] like [`Simulation::load`]. The game is as it was then.
+    /// Returns a [`SaveError`] like [`Simulation::load`], and [`SaveError::OtherGame`] for a save of another game. Tale of
+    /// Two Wastelands is a game of its own: its worlds are not there when New Vegas is played alone. The game is as it was
+    /// then.
     pub fn load(&mut self, save: SaveFile) -> Result<LoadReport, SaveError> {
         self.load_without(save, &[])
     }
@@ -169,12 +189,21 @@ impl RunningGame {
     ///
     /// # Errors
     ///
-    /// Returns a [`SaveError`] like [`Simulation::load_without`]. The game is as it was then.
+    /// Returns a [`SaveError`] like [`RunningGame::load`] and [`Simulation::load_without`]. The game is as it was then.
     pub fn load_without(
         &mut self,
         save: SaveFile,
         without: &[SectionId],
     ) -> Result<LoadReport, SaveError> {
+        // The head of every save has the plugins, so this holds for one of an older program too.
+        if let (Some(saved), Some(running)) = (played(&save.header.plugins), self.played)
+            && saved != running
+        {
+            return Err(SaveError::OtherGame {
+                saved: saved.name.to_owned(),
+                running: running.name.to_owned(),
+            });
+        }
         let report = self.simulation.load_without(save, without)?;
         self.next_event = self.world().events().end();
         self.started = true;
@@ -213,6 +242,12 @@ impl RunningGame {
     }
 }
 
+/// What is played with these plugins.
+fn played<'a>(plugins: impl IntoIterator<Item = &'a PluginKey>) -> Option<&'static Played> {
+    let names: Vec<_> = plugins.into_iter().map(ToString::to_string).collect();
+    Played::by_plugins(&names)
+}
+
 /// Writes what a load said to the run log. A save can be made with thousands of plugins that are not there, so after
 /// [`LOG_LIMIT`] lines it only says how many more there are.
 fn log_report(report: &LoadReport) {
@@ -245,10 +280,10 @@ fn log(answered: &Answered, refused: &mut u64) {
 mod tests {
     use nvsim_core::{Refusal, Tick};
     use nvsim_save::Section;
-    use nvsim_testkit::id;
+    use nvsim_testkit::{Plugin, id, placed};
 
     use super::*;
-    use crate::testing::{logged, moved, simulation, there};
+    use crate::testing::{logged, moved, of, simulation, there};
 
     /// The time of one tick and a little.
     const ONE: Duration = Duration::from_millis(17);
@@ -270,6 +305,59 @@ mod tests {
         assert_eq!(other.send(CommandSource::Input, to), Ok(2));
         let answers = other.advance(ONE, |_| ()).answers;
         assert_eq!(answers.len(), 2);
+    }
+
+    /// A game with these plugins, which have nothing in them.
+    fn with(plugins: &[&str]) -> RunningGame {
+        let plugins: Vec<Plugin<'_>> = plugins
+            .iter()
+            .map(|&name| (name, &[][..], &[][..]))
+            .collect();
+        RunningGame::new(of(&plugins))
+    }
+
+    #[test]
+    fn a_save_of_another_game_is_refused_with_both_names() {
+        let new_vegas = ["FalloutNV.esm", "Lamps.esp"];
+        let fallout3 = ["Fallout3.esm"];
+        let both = ["FalloutNV.esm", "Fallout3.esm", "TaleOfTwoWastelands.esm"];
+        let games = [&new_vegas[..], &fallout3, &both];
+        for saved in games {
+            let of_save = with(saved);
+            let was = of_save.played().unwrap().name;
+            for running in games {
+                let mut game = with(running);
+                let is = game.played().unwrap().name;
+                let before = game.save().unwrap().to_bytes().unwrap();
+                let loaded = game.load(of_save.save().unwrap());
+                if saved == running {
+                    loaded.unwrap();
+                    continue;
+                }
+                let told =
+                    format!("this is a save of {was}, and {is} is running; nothing was changed");
+                assert_eq!(loaded.unwrap_err().to_string(), told);
+                assert_eq!(game.save().unwrap().to_bytes().unwrap(), before);
+            }
+        }
+        // A made-up world is no game of the table, so nobody can say that it is another one.
+        let mut made_up = with(&["Base.esm"]);
+        assert_eq!(made_up.played(), None);
+        made_up.load(with(&new_vegas).save().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_form_is_of_the_plugin_that_first_had_it() {
+        let plugins: [Plugin<'_>; 2] = [
+            ("Base.esm", &[], &[placed(0x10, 7, [0.0; 3])]),
+            ("Lamps.esp", &["Base.esm"], &[placed(0x10, 7, [1.0; 3])]),
+        ];
+        let game = RunningGame::new(of(&plugins));
+        let plugin = |form| game.plugin_of(form).map(PluginKey::as_str);
+        assert_eq!(plugin(id(0, 0x10)), Some("Base.esm"));
+        assert_eq!(plugin(id(1, 0x11)), Some("Lamps.esp"));
+        assert_eq!(plugin(id(2, 0x11)), None);
+        assert_eq!(plugin(FormId::MAX), None);
     }
 
     #[test]
