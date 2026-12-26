@@ -37,6 +37,10 @@ pub struct Ownership {
     pub latest_time_seen: u64,
     /// The checks.
     pub records: Vec<OwnershipRecord>,
+    /// Set only by [`Ownership::for_tests`].
+    #[cfg(all(feature = "test-record", debug_assertions))]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) counts_for_all: bool,
 }
 
 impl Default for Ownership {
@@ -45,11 +49,25 @@ impl Default for Ownership {
             schema_version: SCHEMA_VERSION,
             latest_time_seen: 0,
             records: Vec::new(),
+            #[cfg(all(feature = "test-record", debug_assertions))]
+            counts_for_all: false,
         }
     }
 }
 
 impl Ownership {
+    /// The record for tests: it allows every game, every copy and every day. A program that is built without the feature
+    /// `test-record`, or without debug assertions, reads it as a document without a check. No release has either, and
+    /// `cargo xtask deps` keeps it so.
+    #[cfg(all(feature = "test-record", debug_assertions))]
+    #[must_use]
+    pub fn for_tests() -> Self {
+        Self {
+            counts_for_all: true,
+            ..Self::default()
+        }
+    }
+
     /// Reads the document.
     ///
     /// # Errors

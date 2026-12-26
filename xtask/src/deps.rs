@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! `cargo xtask deps`: the dependency rules between crate families, and the rule that Bevy
-//! stays inside the engine (docs/PLAN.md, section 8.2).
+//! stays inside the engine (docs/PLAN.md, section 8.2). It also keeps the ownership record for tests
+//! out of a release (`test_record`).
 
 use anyhow::{Result, bail};
 
@@ -192,6 +193,7 @@ pub fn run() -> Result<()> {
         problems.extend(engine_only_in_root(resolved));
     }
     problems.extend(crate::roles::check_direction(&root, &workspaces));
+    problems.extend(crate::test_record::check(&root)?);
     if problems.is_empty() {
         return Ok(());
     }

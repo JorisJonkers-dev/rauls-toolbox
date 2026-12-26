@@ -14,6 +14,11 @@ edge = ["src/disk.rs"]
 [lints]
 workspace = true
 
+[features]
+# The record for tests, which allows every game. Only `dev-dependencies` may ask for it (`cargo xtask deps`), and a build
+# without debug assertions does not take it even then.
+test-record = []
+
 [dependencies]
 nvbase-digest = { path = "../nvbase-digest" }
 nvbase-files = { path = "../nvbase-files" }

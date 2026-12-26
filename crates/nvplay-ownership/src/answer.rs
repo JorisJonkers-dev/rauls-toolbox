@@ -67,6 +67,13 @@ pub fn answer<E>(
     copy: impl FnOnce() -> Result<String, String>,
 ) -> Result<Allowed, Refused> {
     let ownership = document.map_err(|_| Refused::NotRead)?;
+    #[cfg(all(feature = "test-record", debug_assertions))]
+    if ownership.counts_for_all {
+        return Ok(Allowed {
+            until: u64::MAX,
+            ends_soon: false,
+        });
+    }
     ownership.may_allow(now).map_err(Refused::Invalid)?;
     let missing = ownership.missing(games);
     if !missing.is_empty() {
@@ -227,6 +234,21 @@ mod tests {
             Err("made up".to_owned())
         });
         assert_eq!(nobody_knows, Err(Refused::NoCopy("made up".to_owned())));
+    }
+
+    /// The whole crate is tested with the feature and without it, and the answer must differ.
+    #[test]
+    fn the_record_for_tests_counts_only_where_it_is_built_in() {
+        let text = r#"{ "schema_version": 1, "latest_time_seen": 0, "records": [], "counts_for_all": true }"#;
+        let read = Ownership::from_json(text).unwrap();
+        let answer = answer(Ok::<_, NotRead>(&read), DAY_ONE, &[ONE, TWO], || {
+            panic!("that opens a file of the game")
+        });
+        if cfg!(all(feature = "test-record", debug_assertions)) {
+            assert_eq!(answer.unwrap().notice(), None);
+        } else {
+            assert_eq!(answer, Err(Refused::Invalid(Invalid::NoRecord)));
+        }
     }
 
     #[test]

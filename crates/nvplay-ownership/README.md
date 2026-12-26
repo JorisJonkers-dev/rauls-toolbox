@@ -25,6 +25,7 @@ Role: `service`. The crate has no network and no store dependencies, so the engi
 - The games are those of `nvplay-contract`, which a launch plan names as well.
 - A data folder is known by `data_folder_id`: the name, the size and the first 64 KiB of its main file.
 - Whoever starts something calls `RecordFile::saw` with the time. A clock that was set back does not extend the period.
+- `Ownership::for_tests` is a record that allows everything. It is there only with the feature `test-record` and debug assertions, so no release takes it. Only `dev-dependencies` may ask for the feature, and `cargo xtask deps` looks after that.
 - `answer` asks for the copy last. So nobody opens a file of the game for a player who has never signed in.
 
 How a player signs in is in [docs/design/sign-in.md](../../docs/design/sign-in.md).
