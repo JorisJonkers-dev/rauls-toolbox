@@ -13,8 +13,10 @@ Role: `adapter`, because it binds Bevy. The design is in [engine-side.md](../../
 | `MenuSystems` | The order in `Stage::Present`: hear the player, let the owners follow, draw |
 | `open_start`, `open_pause` | They open the first screen and the pause. What a player does there and what this crate can do itself, it does: open the settings, ask before he leaves, end the program. The rest is an `Answered` for whoever has the games, and `start::Wish` and `pause::Wish` read it. |
 | `Playing` | What those menus say: which game it is, the name, with whom the player plays, what is saved, and what he can do. Whoever has the games keeps it as things are. |
+| `ColoursOfTheGame` | The colours that the settings files of the game say, as `nvengine_ui::tiles::palette` reads them. Whoever knows where those files are puts them here; nothing does yet. |
+| `BindingsOfMenus` | Which part of a menu is which tile, for a game that is made up |
 | `Pictures` | The pictures of our own, each by its role, such as `first screen new-vegas`. A role without one shows what lies behind it. |
-| `SIZE`, `CLEAR_COLOURS`, `LOOK`, `COLOUR`, `LESS_MOTION` | The settings of the menus |
+| `SIZE`, `CLEAR_COLOURS`, `LOOK`, `COLOUR`, `MENU_FILES`, `LESS_MOTION` | The settings of the menus |
 
 ## A frame
 
@@ -26,6 +28,12 @@ Role: `adapter`, because it binds Bevy. The design is in [engine-side.md](../../
 
 The settings are made from the declarations in `Settings`: the kind of a setting is its part, and `screens/settings.rs` of nvengine-ui says on which page it is and what the original has beside it. A change counts and is kept like every other, and one that does not fit is refused with the reason below the setting.
 
+## The files of a game
+
+`files.rs` makes the menus of the engine anew when `GameFiles` or the game in `Playing` is another one, and hands them the files of `nvengine-assets`, where the copy that wins is the one that every model and sound has too. Whether a menu is shown out of its file says the setting `ui.menu-files`: by itself only when a mod brings the file or a piece of it. `AssetSource::is_of_a_mod` knows that. The run log has one line for each menu out of a file, and one for each that should be and cannot, with the reason.
+
+A menu file and its pieces are read when the menu opens for the first time, in that frame, and never again as long as the same files are mounted. Its pictures come later, on another thread, as all do. A press reaches the tile of a part before anything else follows from it, and the tile knows it for one frame.
+
 ## Pictures
 
 An arrangement names a picture by its path in the game or by its role. `art.rs` asks `nvengine-assets` for the first kind, so what a mod replaces is replaced here too, and looks into `Pictures` for the second. A box stays empty until its picture is there, and has a thin frame when the game has no such file. Pictures that take turns fade into each other, and with less motion the first one stays.
@@ -34,7 +42,7 @@ Our own pictures are free photographs in `assets/pictures`, with their makers in
 
 ## The fonts
 
-`FONTS` in `free.rs` is the one place that says which file has the letters for which use: Barlow Semi Condensed for what is read while playing and in the menus, League Gothic for headings, VT323 for the screens of computers, and Inter for the plain look and for every letter that is asked of nothing else. The first three are in `assets/fonts`, with their makers in [this list](../../../notices/free-fonts/NOTICE.md). `font/InterVariable.ttf` is Inter 4.1 under the SIL Open Font License 1.1, with its licence and its origin beside it. The font that Bevy brings along has only the letters of English, all equally wide.
+`FONTS` in `free.rs` is the one place that says which file has the letters for which use: Barlow Semi Condensed for what is read while playing and in the menus, League Gothic for headings, VT323 for the screens of computers, and Inter for the plain look and for every letter that is asked of nothing else. A menu file names its fonts by a number, and until something reads the font files of the games, 5 has the letters of computers, 8 those of headings, and every other number those of the menus. The first three are in `assets/fonts`, with their makers in [this list](../../../notices/free-fonts/NOTICE.md). `font/InterVariable.ttf` is Inter 4.1 under the SIL Open Font License 1.1, with its licence and its origin beside it. The font that Bevy brings along has only the letters of English, all equally wide.
 
 ## Tests
 
@@ -46,14 +54,16 @@ The tests need no graphics card but one. `src/menus/tests.rs` goes from a key to
 
 `cargo bench -p nvengine-ui-bevy --bench arrangement`, on 2026-12-26, for whole frames of the engine without its picture. The machine has 16 cores and was busy with other builds, so a quiet one is faster. In milliseconds, the middle and the worst but one of a hundred:
 
-| | The pause of New Vegas | A made-up menu of 4,000 parts | Aim |
-| --- | --- | --- | --- |
-| It opens for the first time (once) | 15.1 | 108 | 50 |
-| It opens again | 0.6 and 3.5 | 10.4 and 21.5 | 16.7 |
-| The focus goes one entry on | 0.5 and 3.1 | 3.0 and 12.0 | |
-| It was closed a moment ago | 0.5 and 4.8 | 2.9 and 4.4 | |
-| Its boxes go, 500 in a frame | 0.8 and 2.4 | 2.4 and 4.7 | |
-| They are gone | 0.8 and 1.0 | 0.5 and 1.1 | |
+| | The pause of New Vegas | A made-up menu of 4,000 parts | A made-up menu file of 20,000 elements | Aim |
+| --- | --- | --- | --- | --- |
+| It opens for the first time (once) | 15.1 | 108 | 105 | 50 |
+| It opens again | 0.6 and 3.5 | 10.4 and 21.5 | 23.5 and 48.9 | 16.7 |
+| The focus goes one entry on | 0.5 and 3.1 | 3.0 and 12.0 | 2.8 and 18.8 | |
+| It was closed a moment ago | 0.5 and 4.8 | 2.9 and 4.4 | 2.7 and 7.8 | |
+| Its boxes go, 500 in a frame | 0.8 and 2.4 | 2.4 and 4.7 | 2.8 and 4.6 | |
+| They are gone | 0.8 and 1.0 | 0.5 and 1.1 | 0.8 and 0.9 | |
+
+20,000 elements are the most that the reader of menu files takes.
 
 The first time varies most from run to run: 6 to 15 for the pause and 108 to 179 for the made-up menu.
 
@@ -61,7 +71,9 @@ The boxes of the menu that was closed last stay for ten seconds, because the sam
 
 ## Open
 
-- **A menu of thousands of parts misses the aim when it opens for the first time**, and on a busy machine sometimes when it opens again. About 4 ms of the first time are ours. The rest is Bevy, which makes 6,751 boxes and measures the letters of all words. The way out is that a list draws only the rows in sight, and that belongs to the inventory. No menu that we have comes near that size.
+- **A menu of thousands of parts misses the aim when it opens for the first time**, and on a busy machine sometimes when it opens again. About 4 ms of the first time are ours. The rest is Bevy, which makes 6,751 boxes and measures the letters of all words. The way out is that a list draws only the rows in sight, and that belongs to the inventory. No menu of ours comes near that size.
+- **A menu file of the largest size misses both aims**, and it is worked out anew each time that it opens. How many elements the files of the two games and of their mods have is not known: request `menu-folder-inventory` counts them.
 - **Nobody lists this group.** `nvengine-app` gets it with the program that plays a game, together with that of `nvengine-render-wgpu`.
+- **The size of a picture is read with the whole file**, when a menu file wants the size of a picture. `nvengine-assets` has no way to read only its beginning.
 - A direction that is held makes one step.
 - Nothing gives the text for a screen reader to one yet.

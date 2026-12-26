@@ -9,7 +9,7 @@ notes = "Tags, sources and Foundations dependencies per row: docs/research/engin
 id = "menus"
 title = "Menus as a headless tile tree that the screen draws"
 status = "partial"
-notes = "[documented] docs/PLAN.md 8.3 nvsim-menu. The menus of the engine are one tree of parts that a keyboard, a mouse and a controller go through (engine/crates/nvengine-ui, drawn by engine/crates/nvengine-ui-bevy). Missing: the calls with which a code mod asks for one, and the menu files of the game and of data mods."
+notes = "[documented] docs/PLAN.md 8.3 nvsim-menu. The menus of the engine are one tree of parts that a keyboard, a mouse and a controller go through (engine/crates/nvengine-ui, drawn by engine/crates/nvengine-ui-bevy). The first screen, the pause and the settings can come from menu files of the game and of data mods, on made-up files. Missing: the calls with which a code mod asks for one, and which tile of the two games is which part."
 evidence = ["docs/features/engine-menus.md"]
 retired = "split into the feature sets ui_menus.menu_files, ui_menus.item_menus, ui_menus.talking and ui_menus.character_menus"
 
