@@ -170,7 +170,8 @@ what it does when the player uses it.
   make it larger.
 - Something that a mod lays over several entries of a menu is reached with the mouse only.
 - Entries for what the engine cannot do yet, such as Multiplayer and Help, are grey.
-- The picture beside a setting is a photograph that fits its page. It does not show what the setting does.
+- Beside an option of the picture is [its preview](graphics-previews.md). The picture beside any other setting is a photograph that
+  fits its page and does not show what the setting does.
 - The text for a screen reader is there (`spoken` in `nvengine-ui`), and nothing reads it aloud yet.
 - On Linux the window goes through X11, as in [the first picture](engine-first-picture.md).
 
