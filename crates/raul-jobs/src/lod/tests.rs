@@ -148,8 +148,12 @@ impl Scratch {
 
     /// What the command line prints, and its exit code.
     fn printed(&self, path: &[&str], request: Value) -> Rendered {
-        let job = self.job(path);
-        let mut shown = render(job.spec(), &run(&job, request), Format::Text);
+        self.told(path, &run(&self.job(path), request))
+    }
+
+    /// The same for a run that is over.
+    fn told(&self, path: &[&str], outcome: &Outcome<Done, Failure>) -> Rendered {
+        let mut shown = render(self.job(path).spec(), outcome, Format::Text);
         shown.stdout = self.clean(&shown.stdout);
         shown.stderr = self.clean(&shown.stderr);
         shown
@@ -1499,6 +1503,9 @@ fn the_plan_and_the_estimate_leave_the_land_out_as_a_run_does() {
 }
 
 /// Runs `again` with a limit until the refusal has a number that is enough, and gives the refusal and the number.
+///
+/// Between too little for the plugins and enough for the LOD lie few MiB, and where depends on the system: the next
+/// limit is the one that the refusal names, so that none is skipped.
 fn refused_with_a_number(mut again: impl FnMut(u64) -> Failure) -> (Failure, u64) {
     let mut limit = 1;
     loop {
@@ -1520,8 +1527,10 @@ fn refused_with_a_number(mut again: impl FnMut(u64) -> Failure) -> (Failure, u64
             why.first.is_none() && why.summary.contains("higher"),
             "{why}"
         );
-        limit *= 2;
-        assert!(limit < 1 << 20, "{why}");
+        let named = why.summary.split("needs more than ").nth(1).unwrap();
+        let named: u64 = named.split(' ').next().unwrap().parse().unwrap();
+        assert!(named > limit, "{why}");
+        limit = named;
     }
 }
 
@@ -1547,7 +1556,7 @@ fn a_profile_without_the_memory_is_refused_with_the_number_and_goes_with_it() {
         s.settings(&format!("memory_cap_mib = {limit}\n{text}"));
         refusal(run(&s.generate(), json!({})))
     });
-    let shown = s.printed(&["lod", "generate"], json!({}));
+    let shown = s.told(&["lod", "generate"], &Outcome::Failed(why.clone()));
     assert_eq!(shown.code, ExitCode::Refused);
     insta::assert_snapshot!(without_numbers(&shown.stderr), @"raul lod generate: refused: this run needs N MiB of memory, and the request allows N MiB: the most is held for the terrain blocks of Island; the LOD Mod in the Instance was not touched. Set the LOD setting `memory_cap_mib` to N, which is enough, and generate again (error memory_limit)");
     s.settings(&text);
