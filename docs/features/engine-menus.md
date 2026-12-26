@@ -1,24 +1,42 @@
 # The menus of the engine
 
-Summary: see the first screen, the pause and the settings of the new engine in the look of New Vegas and of Fallout 3, go through them with a keyboard, a mouse or a controller, and see how the menu of a mod looks (`cargo run -p nvengine-ui-bevy --example menus`).
+Summary: see the main menu, the pause menu, the settings and the loading screen of the new engine, go through them with a keyboard, a mouse or a controller, and see how the menu of a mod looks (`cargo run -p nvengine-ui-bevy --example menus`).
 
 Everything that the new engine shows beside the world is one kind of thing: a menu made of parts, such as a button, a slider or
 a list. The first screen, the pause and the settings are made that way, and the menus of mods will be too. So the size of the
 letters, the colours and the way of a controller are the same in all of them, and the author of a mod does nothing for it.
 
-They look like those of the game that you play: amber for New Vegas and green for Fallout 3, with the same entries in the same
-order. The words are our own, the photographs and the letters are free ones, and nothing of a game is in this repository.
+| | |
+| --- | --- |
+| ![The main menu for New Vegas: a large title and seven entries on the left, a photograph of a storm over the desert in warm tones, and a card with the last save](../pictures/menu-new-vegas-start.jpg) | ![The main menu for Fallout 3: the same in green tones, over a memorial with columns](../pictures/menu-fallout-3-start.jpg) |
+| The main menu when you play New Vegas | The main menu when you play Fallout 3 |
+| ![The pause menu for New Vegas: the entries on the left over the dark world, and on the right the place, the quest and the health](../pictures/menu-new-vegas-pause.jpg) | ![The pause menu for Fallout 3](../pictures/menu-fallout-3-pause.jpg) |
+| The pause menu, over the world that stands still | The same for Fallout 3 |
+| ![The settings: the pages at the top, the options on the left, and a panel about the chosen one with a picture](../pictures/menu-new-vegas-settings.jpg) | ![The settings for Fallout 3](../pictures/menu-fallout-3-settings.jpg) |
+| The settings of the display, with one that was changed | The same for Fallout 3 |
 
-You see menus of our own. A mod that brings its own first screen, pause or settings gets that one shown instead, as its maker
-made it, and with a setting you see the menus of the game itself. For the two original games that does not work yet, because nobody
-has found out which part of their files is which entry, so today every menu of them is ours. Where the parts of ours stand is a first
-guess by [our spec](../../specs/menus/start-pause-settings.md).
+Everything in these pictures is made up or free: the world, the quest and the names are made by code, and the photographs are free ones
+of the National Park Service: the storm by Cathy Bell, the memorial by Victoria Stauffenberg and the evening beside the settings by Brad
+Sutton ([all of them](../../notices/free-pictures/NOTICE.md)).
+
+They are menus of our own, nearly white on nearly black. Amber for New Vegas and green for Fallout 3 are kept for what you have chosen,
+what you have changed and how full something is. They have the entries of both games, in the same order, and the words that you know from
+other games. Whoever wants menus closer to those of the originals takes **Original** as the menu style in the settings.
+
+A mod that brings its own main menu, pause menu or settings gets that one shown instead, as its maker made it, and with a setting you see
+the menus of the game itself. For the two original games that does not work yet, because nobody has found out which part of their files
+is which entry, so today every menu of them is ours.
 
 ## State
 
 Partly built, as an example for whoever works on the engine. The menus work and change real settings, and those of a made-up
-game come out of its menu files. Missing: a program that plays a game with them, the calls with which a mod asks for a menu, and
+game come out of its menu files. Missing: a program that plays the two games with them, the calls with which a mod asks for a menu, and
 for the two original games the list of which tile of their menu files is which part. No menu file of a real game was tried yet.
+
+The loading screen is drawn, and nothing in the engine shows it yet. What the simulation does not have is left out and never made up:
+in a game that the engine runs, the pause menu shows the day, the clock, the moon, health and action points, and no level and no quest.
+The main menu shows no card of the last save there, because a save does not say yet where it was made. The example shows all of it, for a
+world that has it.
 
 ## How to use it
 
@@ -28,8 +46,9 @@ In a checkout, in the folder `engine`:
 mise exec -- cargo run -p nvengine-ui-bevy --example menus
 ```
 
-The first time it builds Bevy's renderer, which takes some minutes. Then a window opens with the first screen, over a made-up
-village. `--look fallout-3` after `--` shows the look of Fallout 3, and `--look plain` the plain one of our own. Such a run keeps
+The first time it builds Bevy's renderer, which takes some minutes. Then a window opens with the main menu of a made-up world.
+`--look fallout-3` after `--` shows the look of Fallout 3, `--look original` the one that is closer to the original menus, and
+`--look plain` a plain one. Such a run keeps
 nothing that you choose in it, so the look that you chose before is there again the next time. With `--files` the game has menu files,
 and a made-up mod adds a button to each of them, so those menus are shown out of the files.
 
@@ -39,14 +58,15 @@ and a made-up mod adds a button to each of them, so those menus are shown out of
 | Use it | Enter | left button | lower button |
 | Move a slider, take another word of a choice | left and right | pull the line of the slider, press one of the two arrows | left and right |
 | Leave a slider that stands beside something else | up and down | point at the other part | up and down |
-| Open a page of the settings | Enter or right on its name | press its name | lower button, right or the shoulder buttons |
+| Open a page of the settings | Page Up and Page Down, or Enter on its name | press its name | the shoulder buttons, or the lower button on its name |
+| Give a setting its default | R | | left button |
 | Back to the names of the pages | Escape or left | press another name | right button or left |
 | Scroll | goes along with the arrows | wheel | goes along |
-| Leave a text as it was, leave the menu | Escape | the button Back | right button |
+| Leave a text as it was, leave the menu | Escape | Back | right button |
 | Open the menu again | Escape | | Start |
 
-**New game** leads into the village, and there Escape opens the pause. **Settings** is in both. **Go on** in the pause opens the
-menu of a made-up mod about bells, with a part in it that the engine does not know. There is no game in this program, so nothing is
+**New game** leads into the village, and there Escape opens the pause menu. **Settings** is in both. **Resume** in the pause menu opens
+the menu of a made-up mod about bells, with a part in it that the engine does not know. There is no game in this program, so nothing is
 saved or loaded.
 
 For a controller, start it with `--features controller` after `-p nvengine-ui-bevy`. On Linux that needs the package with the
@@ -55,8 +75,8 @@ headers of libudev (`libudev-dev` or `systemd-devel`) and `pkg-config`.
 What you choose is kept in the folder `nvengine-menus-example` in the folder for temporary files, so it is there when you
 start the example again. The program names the folder.
 
-Without a screen, this writes pictures of the menus into a folder, in the looks of both games and for screens of 16:9, 21:9 and
-4:3:
+Without a window, this writes pictures of the menus into a folder, in the looks of both games and for screens of 16:9, 21:9 and
+4:3. It needs a graphics driver:
 
 ```sh
 mise exec -- cargo run -p nvengine-ui-bevy --example menus -- --pictures <folder>
@@ -64,29 +84,39 @@ mise exec -- cargo run -p nvengine-ui-bevy --example menus -- --pictures <folder
 
 ## The settings of the menus
 
+They are on the page **Interface**, but for the last one, which is under **Controls**.
+
 | Setting | Values | Default | A new value counts |
 | --- | --- | --- | --- |
-| `ui.size`: how large the letters and parts of every menu are, in percent | 50 to 200 | 100 | at once |
-| `ui.clear-colours`: white letters on black, and a frame around the line that you are on | on or off | off | at once |
-| `ui.look`: how the menus look | `auto`, that of the game that you play; `new-vegas`; `fallout-3`; `plain` | `auto` | at once |
-| `ui.colour.display`: the colour of the menus and of what you see while you play | `auto`, that of the game; `amber`; `green`; `blue`; `white` | `auto` | at once |
-| `ui.menu-files`: whether the first screen, the pause and the settings are ours or come out of menu files | `auto`, out of a file when a mod brings it; `ours`, always our own; `files`, always out of a file, also out of that of the game | `auto` | at once |
-| `ui.less-motion`: nothing fades, and nothing moves by itself | on or off | off | at once |
+| **Menu size** (`ui.size`): how large the letters and parts of every menu are, in percent | 50 to 200 | 100 | at once |
+| **High contrast** (`ui.clear-colours`): white letters on black, and a frame around the line that you are on | on or off | off | at once |
+| **Menu style** (`ui.look`): how the menus look | `auto`, the modern one in the colours of the game that you play; `original`, closer to the menus of that game; `new-vegas`; `fallout-3`; `plain` | `auto` | at once |
+| **HUD colour** (`ui.colour.display`): the one colour of the menus, and that of what you see while you play | `auto`, that of the game; `amber`; `green`; `blue`; `white` | `auto` | at once |
+| **Menus from mods** (`ui.menu-files`): whether the main menu, the pause menu and the settings are ours or come out of menu files | `auto`, out of a file when a mod brings it; `ours`, always our own; `files`, always out of a file, also out of that of the game | `auto` | at once |
+| **Reduce motion** (`ui.less-motion`): nothing fades, and nothing moves by itself | on or off | off | at once |
 | `input.bind.ui.menu`: opens the pause menu while you play | keys and buttons | Escape; Start on a controller | at once |
 
-The settings have the four pages of the original, for play, the display, the sound and the controls, with its options in its
-order. An option that this engine does not have yet is grey, and says so when you go there. Below them, under a line, are the
-settings that are new in this engine, on the page that they belong to. Two pages more have those that belong to none of the
-four, and each mod with settings has a page of its own. The last line of a page gives all its settings their defaults, after
+The settings have the pages **Gameplay**, **Display**, **Audio** and **Controls**, with the options of the originals in their order. An
+option that this engine does not have yet is grey and says "Not available yet", and none of them shows a value, because none is in force.
+Below them, under **More options**, are the settings that are new in this engine. **Interface** and **Advanced** have those that belong to
+none of the four, and each mod with settings has a page of its own. The last line of a page gives all its settings their defaults, after
 a question. How the file with them works is in [Settings and keys of the engine](engine-settings.md).
 
 ## What happens
 
-- **One part has the focus**. It is brighter than the others, and in the plain look and with clear colours it has a line around
-  it. What it is for is the last line of the menu.
-- **An entry that cannot be used now is grey.** You can go there, and the last line says why.
-- **The first screen of Fallout 3 shows one picture after the other**, and that of New Vegas keeps one. They are free photographs in
-  the colour of the menus, and [this list](../../notices/free-pictures/NOTICE.md) says who made them.
+- **One part has the focus.** In a list of entries it is a full bar with dark letters on it, and in the settings a row with a line around
+  it, so you see it without its colour too. What it is for stands below the entries, and in the settings in the panel on the right, with
+  its value, its default and when a new value counts. While a new value waits for a restart or for a save to be loaded, the panel
+  says the value that is in force until then.
+- **What you changed has a dot** in the settings, and at the lower right end stands how many settings are not at their defaults.
+- **The line at the lower end says which keys do what.** It has the names of the keys that you chose, and those of a controller while you
+  use one.
+- **An entry that cannot be used now is grey.** You can go there, and a sentence says why.
+- **A name that is too long** ends with three dots.
+- **The main menu of Fallout 3 shows one picture after the other**, and that of New Vegas keeps one. They are free photographs whose light
+  gets tones of the game, from black to nearly white. The picture of a place comes when it is read; until then its place is dark, and
+  nothing moves when it comes. A photograph whose maker wants to be named has the name beside it, as on the loading screen of Fallout 3.
+- **On a small screen the panels go first**: the entries keep their size, and what does not fit beside them is left out.
 - **Before you leave a game**, a question says what is not saved. Only an answer after a moment counts, so a key that you pressed
   for something else cannot be it.
 - **The menu grows with the window**, and scrolls when there is more in it than fits.
@@ -113,13 +143,13 @@ a question. How the file with them works is in [Settings and keys of the engine]
 - **What a mod adds can be used.** Everything in a menu file that can be clicked is an entry of the menu, so the directions of a
   controller lead to it and it has a text for a screen reader. The file itself shows what follows from the click. A mod whose button
   runs a script needs the script functions, which are not there yet.
-- **What the file does not have stands beside it**, at the lower left end, such as the line that says that the others play on. An entry that
+- **What the file does not have stands beside it**, at the lower end on the side that is free, such as the line that says that the others play on. An entry that
   the file has beyond the edge of the screen stands there too, so you always see where the focus is.
 - **A menu file that is missing, damaged or not known yet** gives you our own menu. The run log has one line that says which menu and why:
   "file missing", "the file is damaged" with the line in it, "the file has no tile for the part" when a mod took it out, or "not built
   yet" when this engine does not know which tile is which part. A piece that a file puts in and that is missing or damaged costs the menu
   only that piece.
-- **The look that you choose is that of our own menus.** A menu out of a file keeps the look of its file.
+- **The menu style is that of our own menus.** A menu out of a file keeps the look of its file.
 - **The colours are those of the file**, and where it names the colour of the display, the one that you chose. With `auto` that is the one in
   the settings files of the game, as soon as a program hands them to the menus.
 
@@ -138,7 +168,9 @@ what it does when the player uses it.
 - A menu out of a file has our letters, because nothing reads the font files of the games yet, and the size of the menus does not
   make it larger.
 - Something that a mod lays over several entries of a menu is reached with the mouse only.
-- Entries of the pause for what the engine cannot do yet, such as help, are grey.
+- Entries for what the engine cannot do yet, such as Multiplayer and Help, are grey.
+- The picture beside a setting is a photograph that fits its page. It does not show what the setting does.
+- The names of some settings are still those of their makers, such as "Place of the sky".
 - The text for a screen reader is there (`spoken` in `nvengine-ui`), and nothing reads it aloud yet.
 - On Linux the window goes through X11, as in [the first picture](engine-first-picture.md).
 

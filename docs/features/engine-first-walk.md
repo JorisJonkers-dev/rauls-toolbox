@@ -67,8 +67,8 @@ You can find the clapper first and bring it later. In the evening two people at 
 - While you are in the pause, in the settings or in a conversation, the world rests: the clock stands, nobody walks, and
   nothing falls. It is the simulation that rests, and not only the picture. A game that was saved in the pause goes on when it is
   loaded.
-- **Save** in the pause writes one save, and the next one takes its place. **Load** leads to it, and so does **Go on**
-  on the first screen, also after the program was closed. **Go on** in the pause only leaves the pause. The save and the settings
+- **Save game** in the pause menu writes one save, and the next one takes its place. **Load game** leads to it, and so does **Continue**
+  in the main menu, also after the program was closed. **Resume** in the pause menu only leaves it. The save and the settings
   lie in the folder `nvengine-first-walk` in the folder for temporary files, and the program names it.
 - A new game begins on 1 January 2000, the day of a world to which nobody gave one. An original game begins on its own day. An
   hour of the village passes in two minutes, and the sun, the moon and the stars stand where they really stand at that hour; see
