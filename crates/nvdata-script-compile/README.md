@@ -18,6 +18,14 @@ let compiled = compiler.compile(&text, Shape::Script(ScriptKind::Quest))?;
 - `Forms` is a trait of the caller: which form has a name, which variables its script has, and which number a word such as an actor value has.
 - `Numbers` is one too. A program names functions and block types by a number. No row of a real function has one yet, because no page that was read states them for the rows ([script-block-codes](../../specs/observations/script-block-codes.md) asks for those of the blocks). `OwnNumbers` gives each a number of our own for one run of a program. They are never written to a file.
 
+## Mistakes
+
+A script that is wrong gives every mistake in the order of the text: the line, the word, what was expected, and a name that is near a misspelled one.
+
+The functions are those of the catalogue, and `with_names` adds the [list of documented ones](../nvdata-script/EVERY-FUNCTION.md). A function without a row cannot be compiled, and the message says so. The list still lacks functions of the game whose pages are not saved, so the message about a name that is not on it says only that.
+
+A script that uses the language of the extender gives one message that says so, and nothing else. That language comes later.
+
 ## What it accepts
 
 Every rule comes from a public page. The specs under [`specs/script/`](../../specs/script/) have the claims with their pages, and the code names the claim or the page at each rule.
@@ -52,6 +60,10 @@ These give a mistake with the words "not known", and most say what to write inst
 - the values behind a message
 - a variable in a result script
 - a block without the parameter that its page shows, a parameter of `OnActivate`, whose page has none while another page shows one, and a parameter of a block whose page is not saved: `GameMode`, `OnDestructionStageChange`, `OnEquip`, `OnUnequip`, `OnRelease`, `ScriptEffectStart`, `ScriptEffectUpdate`, `ScriptEffectFinish`
+
+## Limits
+
+A text has at most 1 MiB, and brackets and `If`s stand at most 128 inside each other, as in the decoder. The time grows with the length of the text only. No text makes it panic; the fuzz target `script_text` is in [`fuzz/`](fuzz/README.md).
 
 ## Role
 

@@ -31,7 +31,7 @@ The game's file formats and their resolution. Headless: it reads plugins, load-o
 
 ## Fuzzing
 
-[`fuzz/nvdata/`](../../fuzz/nvdata/) holds the targets of the parsers that no crate fuzz folder covers: `nvdata-esm` (`read_header`, `plugin_file`), `nvdata-inflate` (`zlib_stream`), `nvdata-text` (`text_decode`, `text_lines`), `nvdata-script` (`script_group`, `script_decode`), `nvdata-records` (`record_decode`) `nvdata-land` (`land_vhgt`, `land_layers`, `cell_world`), `nvdata-lod` (`far_land`) and `nvdata-vfs` (`vfs_read_limited`, on `read_limited_from`). Those crates say `parser = true`. `nvdata-nif`, `nvdata-face` (`face_files`) and `nvdata-tree` (`tree_file`) have a folder `fuzz/` of their own. The fuzz harness of `nvmod` also reaches `nvdata-ini`, `nvdata-pe`, `nvdata-bsa`, `nvdata-fos` and `nvdata-loadorder`.
+[`fuzz/nvdata/`](../../fuzz/nvdata/) holds the targets of the parsers that no crate fuzz folder covers: `nvdata-esm` (`read_header`, `plugin_file`), `nvdata-inflate` (`zlib_stream`), `nvdata-text` (`text_decode`, `text_lines`), `nvdata-script` (`script_group`, `script_decode`), `nvdata-records` (`record_decode`) `nvdata-land` (`land_vhgt`, `land_layers`, `cell_world`), `nvdata-lod` (`far_land`) and `nvdata-vfs` (`vfs_read_limited`, on `read_limited_from`). Those crates say `parser = true`. `nvdata-nif`, `nvdata-face` (`face_files`), `nvdata-script-compile` (`script_text`) and `nvdata-tree` (`tree_file`) have a folder `fuzz/` of their own. The fuzz harness of `nvmod` also reaches `nvdata-ini`, `nvdata-pe`, `nvdata-bsa`, `nvdata-fos` and `nvdata-loadorder`.
 
 ## Readers that overlap
 

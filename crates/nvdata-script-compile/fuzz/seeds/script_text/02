@@ -1,0 +1,3 @@
+3if IsModLoaded "Made Up.esp" == 0 && Errand.Step
+set Days to Days * 2 + 1
+endif

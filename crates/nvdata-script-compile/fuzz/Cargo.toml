@@ -1,0 +1,31 @@
+[package]
+name = "nvdata-script-compile-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "GPL-3.0-only"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4.13"
+nvdata-script = { path = "../../nvdata-script" }
+nvdata-script-compile = { path = ".." }
+nvdata-text = { path = "../../nvdata-text" }
+
+# Own workspace root: keeps libfuzzer-sys out of the shipped crates and the root lockfile.
+[workspace]
+
+[profile.release]
+debug = 1
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[[bin]]
+name = "script_text"
+path = "fuzz_targets/script_text.rs"
+test = false
+doc = false
+bench = false
