@@ -17,6 +17,7 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | `OwnBody` | Resource: which body is theirs, and where they look |
 | `Wish`, `Wishes` | What the player wants their body to do in one tick, and all of this frame |
 | `WishCommand` | Resource: how a `Wish` becomes a command |
+| `MoverOf`, `Mover` | Resource: how the simulation would move the player's body now. Only a guest needs it, see [below](#when-the-simulation-answers-late) |
 
 An app adds one line to `EnginePlugins`: `.add_group(ActorPlugins)`. It needs a game that has the people of `nvsim-actors`, see [Open](#open), and the `AssetPlugins` of [nvengine-assets](../nvengine-assets), which load the files of people.
 
@@ -144,7 +145,7 @@ All numbers of the movements are choices of this engine, at the top of the files
 
 The body that has the number in `Me` is the player's own. It has no `Figure`, because nobody sees their own body yet.
 
-**Where the player looks is known at once.** The mouse turns the view in the frame in which it moves. The simulation is not asked, and a row that comes back does not turn the view. **Where the body is comes from the simulation**, between its last two ticks like everybody else. So looking is never late, and walking is late by at most one tick.
+**Where the player looks is known at once.** The mouse turns the view in the frame in which it moves. The simulation is not asked, and a row that comes back does not turn the view. **Where the body is comes from the simulation**, between its last two ticks like everybody else. So looking is never late, and walking is late by at most one tick, also for a [guest](#when-the-simulation-answers-late).
 
 **The look in a wish is the one the player saw:**
 
@@ -157,13 +158,55 @@ The view is counted in whole numbers, 65,536 for each step of a `Look`, so nothi
 **The eyes are soft where the body is not.** These rules are in `src/eyes.rs`, are of the picture only, and need no Bevy:
 
 - What the body goes by its velocity, the eyes go with it at once: walking, a hill, a jump, a fall.
-- What it goes without a velocity is a step of a stair or a repair that the host sent. The eyes stay where they were and come after it. They have made up half of it after a ninth of a second, and 19 parts of 20 after a third.
+- What it goes without a velocity is a step of a stair, a repair that the host sent, or something that a guest could not know. The eyes stay where they were and come after it. They have made up half of it after a ninth of a second, and 19 parts of 20 after a third.
 - When the feet reach the ground after a fall, the eyes go down a little further and come back, by thirty centimetres at most.
 - Somebody who was put elsewhere sees that place at once. The same goes for repairs that add up to more than two metres.
 
 All of it follows from the rows and from how far the frame is between two ticks, so the frame rate changes nothing.
 
 **Without an own body** the camera stays where it is, nothing that the player does is kept, and there are no wishes. That is so before the player has joined, after they left, and between a load and the first picture of it. When a body comes, the player looks where it looks.
+
+## When the simulation answers late
+
+Whoever plays alone or is the host has the answer to a wish in the same frame. For a guest a wish travels to the host, waits there for a batch, and comes back with it. That can take a third of a second. So the picture moves the body on by itself, with the function that the simulation will use for the same wish. `src/predict/` does that. It knows no Bevy, no clock and no network.
+
+1. **What was asked and not answered.** A wish is kept with the number of its command. It goes as soon as a tick has answered that number or a higher one.
+2. **Where the body will be.** `step_body` of [nvsim-physics](../../../crates/nvsim-physics) moves it on from the last tick that answered something, once for each wish that waits. The picture stands between the last two of these places, as it stands between two ticks for whoever is alone.
+3. **When the simulation says something else**, all that waits is worked out again from there, and the eyes make up for the difference like for a step of a stair. More than two metres, another space or a load are seen at once.
+4. **While the world rests** nothing is worked out, and what waited is forgotten. The body comes back to where the simulation has it, and nobody walks on by themselves when the world goes on.
+
+**It is the same to the bit.** The function, the numbers of a body, the length of a tick and the solids are those of the simulation, and so is its last answer. As long as nothing comes in between, a guest sees in every frame exactly the picture of somebody who plays alone, however long the answers take. An answer that has the same bits as what was worked out for its wish changes nothing, so then each wish is worked out once.
+
+**Whoever is alone pays nothing.** Every wish is answered before the picture is made, so nothing waits and nobody asks for a `Mover`. The picture is that of the simulation, bit for bit, and a test counts that no solids were asked for.
+
+**When messages come in clumps**, a tick of the host can have no wish of a player, and the next one several. The simulation lets the last wish go on, so the body goes as far as it would have, as long as the player wants the same. When the wish changes within such a clump, the simulation uses only the last wish of it, and the body is up to that many ticks of way off. The picture then goes there softly, as below. A host that keeps the wishes and takes one for each tick would not have this; that belongs to `nvsim-coop`. Two rules keep the picture steady then:
+
+- A tick without an answer is passed over. It says nothing new about a wish that waits.
+- An answer that is off by two ticks of the way or less moves nobody at once, because the next clump evens it out. After thirty such answers in a row, half a second, the picture follows. Without wishes that wait it follows at once, so whoever stands is where the simulation has them.
+
+**When nothing arrives any more**, the body goes on for 30 wishes and then stands still. After ten seconds of wishes without an answer they are forgotten, and the body is back where the simulation has it. With a delay of more than half a second it also stops and goes on in turns; a session of `nvsim-coop` allows no longer one.
+
+Only the camera is ahead. The entity of the own body stays where the simulation has it, and so does everything that others see.
+
+### Who hands over the solids
+
+The simulation does, through `MoverOf`. A `Mover` has the space of the body, the numbers of a body, the length of a tick, and the solids of a cell and those around it. They have to come from the same function and the same `SolidsCache` as those of the system `physics.move`:
+
+- From another source the two disagree at the first wall, and the picture trembles there.
+- Only that system says to its cache when a tick is over. Another cache would keep every cell for ever.
+
+Without an answer nobody moves here. That is so while the world rests, and it is the default until `nvsim-game` has bodies: then a guest sees what the simulation says, late.
+
+### What it costs
+
+Nothing while every answer comes in the same frame. In a frame with a tick, for somebody with 30 wishes that wait, in a cell with 206 boxes:
+
+| What the simulation says | Time |
+| --- | ---: |
+| What was worked out. Only the new wish is worked out | 0.002 ms |
+| Another place in every tick. All 30 are worked out again each time | 0.09 ms |
+
+That is on one thread of a Ryzen 7 5800X3D, in the build of the tests. A frame of 60 in a second has 16.7 ms. The test `the_longest_delay_fits_into_a_frame` measures it.
 
 ## From the keys to the simulation
 
@@ -209,7 +252,10 @@ A skin takes the place of a figure: `FigurePlugin` leaves out who has a `Posed` 
   }
   ```
 
+- **Nobody hands over a `Mover` yet.** `MoverOf` gives none until `nvsim-game` can say how it would move a body. Then its default becomes that, and nothing else changes.
+- **A session has to say some things** that a game of one player says already: a tick in `Acts` for every tick that is due by the clock of this machine, also when no batch is there; `Frame::fraction` from the last of them; and in `Frame::answers` the number that `send` of `nvengine-input` gave for a wish.
 - **Something that turns the player**, such as a door or a script, does not turn the view: only a new body does. The row says where the body looks and not who turned it, so it needs an answer from the simulation.
 - **Another game that stands at exactly the tick of the last one**, such as a new game after one that never ran, is not noticed before its first rows. The wishes of that one frame are still made with the look of the last game.
 - **The space of the camera.** When a scene says in which space it is seen, `see` in `src/own.rs` takes that of the own body.
-- No collisions, no guess of where the own body will be, no view from behind, and no own body in the picture.
+- **What opens or closes on the way** counts for the wishes after it. For those that were worked out before, it counts when the simulation has answered them.
+- No view from behind, and no own body in the picture. Weapons and doors answer when the simulation does.

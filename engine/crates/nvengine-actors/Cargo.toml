@@ -23,13 +23,15 @@ nvengine-world = { path = "../nvengine-world" }
 nvsim-actors = { path = "../../../crates/nvsim-actors" }
 nvsim-core = { path = "../../../crates/nvsim-core" }
 nvsim-game = { path = "../../../crates/nvsim-game" }
+nvsim-physics = { path = "../../../crates/nvsim-physics" }
+nvsim-world = { path = "../../../crates/nvsim-world" }
 tracing.workspace = true
 
 [dev-dependencies]
+nvdata-land = { path = "../../../crates/nvdata-land", features = ["writer"] }
 nvdata-nif = { path = "../../../crates/nvdata-nif" }
 nvdata-testkit = { path = "../../../crates/nvdata-testkit" }
 nvsim-testkit = { path = "../../../crates/nvsim-testkit" }
-nvsim-world = { path = "../../../crates/nvsim-world" }
 
 [lints]
 workspace = true

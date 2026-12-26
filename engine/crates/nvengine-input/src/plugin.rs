@@ -15,7 +15,7 @@ use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Res, ResMut};
 use bevy::input::InputPlugin;
 use bevy::time::{Real, Time};
-use nvengine_loop::{RunningGame, Stage};
+use nvengine_loop::{NoNumberLeft, RunningGame, Stage};
 use nvengine_settings::Settings;
 use nvsim_core::{CommandSource, Tick};
 use nvsim_game::Command;
@@ -75,12 +75,15 @@ pub struct MenuSteps(pub Vec<MenuStep>);
 pub struct Acts(pub Vec<Act>);
 
 /// Sends a command of the player for this tick. It is for a crate that makes one command of several [`Acts`]; a command
-/// that one action gives is sent here already.
-pub fn send(game: &mut RunningGame, tick: Tick, command: Command) {
-    if let Err(error) = game.send_for(tick, CommandSource::Input, command) {
+/// that one action gives is sent here already. Gives the number with which the simulation will answer. There is none when it
+/// was not sent.
+pub fn send(game: &mut RunningGame, tick: Tick, command: Command) -> Option<u64> {
+    let sent = game.send_for(tick, CommandSource::Input, command);
+    let not_sent = |error: &NoNumberLeft| {
         let error = error.to_string();
         tracing::warn!(error, "a command of the player was not sent");
-    }
+    };
+    sent.inspect_err(not_sent).ok()
 }
 
 impl Controls {
@@ -279,7 +282,11 @@ mod tests {
     use bevy::input::ButtonState;
     use bevy::input::keyboard::{Key, KeyCode, KeyboardInput};
     use nvengine_loop::LoopPlugins;
-    use nvsim_core::ModId;
+    use nvsim_core::{CommandEnvelope, Grants, ModId};
+    use nvsim_game::{Setup, Simulation};
+    use nvsim_testkit::{Plugins, id, object, schema};
+    use nvsim_world::WorldCommand;
+    use nvsim_world::commands::move_;
 
     use super::*;
     use crate::action::ActionId;
@@ -288,6 +295,43 @@ mod tests {
     fn key(name: &str, down: bool) -> InputChange {
         let control = format!("key:{name}").parse().unwrap();
         InputChange::Device(RawInput::Button { control, down })
+    }
+
+    /// The game of a made-up plugin, in which the player sent a command with this number already.
+    fn game_after(number: u64) -> RunningGame {
+        let plugins = Plugins::new(&[("Base.esm", &[], &[object(7)])]);
+        let setup = Setup {
+            order: plugins.order().clone(),
+            records: plugins.records(),
+            schema: schema(),
+            plan_digest: [7; 32].into(),
+            mods: Vec::new(),
+            grants: Grants::new(),
+            systems: Vec::new(),
+        };
+        let started = Simulation::start(setup, |plugin| plugins.open(plugin));
+        let mut simulation = started.unwrap().0;
+        let sent = simulation.sim_mut().queue(CommandEnvelope {
+            source: CommandSource::Input,
+            seq: number,
+            tick: Tick(1),
+            command: anything(),
+        });
+        sent.unwrap();
+        RunningGame::new(simulation)
+    }
+
+    fn anything() -> Command {
+        let (reference, to) = (id(0, 9), [0.0; 3]);
+        WorldCommand::from(move_::Command { reference, to }).into()
+    }
+
+    #[test]
+    fn whoever_sends_a_command_gets_the_number_of_its_answer_and_none_when_it_was_not_sent() {
+        let mut game = game_after(u64::MAX - 1);
+        assert_eq!(send(&mut game, Tick(1), anything()), Some(u64::MAX));
+        assert_eq!(send(&mut game, Tick(1), anything()), None);
+        assert_eq!(send(&mut game_after(4), Tick(1), anything()), Some(5));
     }
 
     #[test]

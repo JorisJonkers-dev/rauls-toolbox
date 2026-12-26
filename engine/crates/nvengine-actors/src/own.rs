@@ -7,6 +7,9 @@
     reason = "Bevy hands a system its parameters by value"
 )]
 
+#[cfg(test)]
+mod late;
+
 use std::collections::BTreeMap;
 use std::fmt;
 
@@ -20,11 +23,12 @@ use nvengine_render::CameraState;
 use nvengine_settings::Settings;
 use nvengine_world::axes::{direction_to_bevy, to_bevy};
 use nvsim_actors::rows::person::PersonRow;
-use nvsim_actors::{FIRST, Look};
-use nvsim_core::{PeerId, ProjectionDelta, Tick};
+use nvsim_actors::{FIRST, Look, player_of};
+use nvsim_core::{Answer, Answered, PeerId, ProjectionDelta, Tick};
 use nvsim_game::Command;
 
 use crate::eyes::Eyes;
+use crate::predict::{Ahead, Mover};
 use crate::settings::{FIELD_OF_VIEW, HEIGHT_OF_EYES, Speeds, number, seconds_of_a_tick};
 use crate::view::View;
 use crate::wish::{Steering, Wish};
@@ -61,6 +65,27 @@ impl Default for WishCommand {
     }
 }
 
+/// Asks the simulation how it would move a body if it made a tick now. The answer is nothing when it would not: there is no
+/// such body, or the world rests.
+///
+/// It exists because `nvsim-game` cannot answer yet. Until it can, the default gives nothing, and a body is where the
+/// simulation has it. The README says what the answer has to be. Whoever is alone never needs it.
+#[derive(Resource, Clone, Copy)]
+// state: presentation
+pub struct MoverOf(pub fn(&RunningGame, FormId) -> Option<Mover<'_>>);
+
+impl fmt::Debug for MoverOf {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("MoverOf")
+    }
+}
+
+impl Default for MoverOf {
+    fn default() -> Self {
+        Self(|_, _| None)
+    }
+}
+
 /// What the player wants in each tick of this frame. It is written before the ticks are made and holds for the rest of the
 /// frame. A frame without a tick has none, and neither has a player without a body.
 #[derive(Resource, Debug, Clone, Default, PartialEq, Eq)]
@@ -73,19 +98,28 @@ pub struct Wishes(pub Vec<(Tick, Wish)>);
 pub struct OwnBody {
     /// Where the player looks. It is known before the simulation knows it.
     steering: Steering,
-    /// The body that the last delivery had, and its eyes.
-    body: Option<(FormId, Eyes)>,
+    body: Option<Mine>,
     /// The row of everybody whom a player plays, whichever player that is.
     played: BTreeMap<FormId, PersonRow>,
     /// The tick of the last delivery.
     seen: Tick,
 }
 
+/// The body of the player, as the last delivery had it.
+#[derive(Debug, Clone)]
+struct Mine {
+    id: FormId,
+    /// Where the picture has it.
+    eyes: Eyes,
+    /// What the simulation has not answered yet.
+    ahead: Ahead,
+}
+
 impl OwnBody {
     /// The reference that is the body. There is none before the player has joined and after they left.
     #[must_use]
     pub fn id(&self) -> Option<FormId> {
-        self.body.as_ref().map(|(id, _)| *id)
+        self.body.as_ref().map(|mine| mine.id)
     }
 
     /// Where the player looks, as the next wish would say it.
@@ -94,8 +128,22 @@ impl OwnBody {
         self.steering.view().look()
     }
 
-    /// Takes in what one tick changed, or what is there when a reader starts anew.
-    fn follow(&mut self, me: PeerId, delta: &ProjectionDelta<PersonRow>, seconds: f32) {
+    /// The player wants this in one more tick, and it was sent with this number.
+    fn ask(&mut self, number: u64, wish: Wish) {
+        if let Some(mine) = &mut self.body {
+            mine.ahead.ask(number, wish);
+        }
+    }
+
+    /// Takes in what one tick changed, or what is there when a reader starts anew. `answered` is the highest number of
+    /// this player that the tick answered.
+    fn follow(
+        &mut self,
+        me: PeerId,
+        delta: &ProjectionDelta<PersonRow>,
+        answered: Option<u64>,
+        seconds: f32,
+    ) {
         self.seen = delta.tick;
         if delta.full {
             self.forget();
@@ -110,12 +158,14 @@ impl OwnBody {
                 self.played.remove(id);
             }
         }
-        if let Some((id, eyes)) = &mut self.body {
-            let changed = delta.changed.iter().find(|(changed, _)| changed == id);
-            eyes.tick(changed.map(|(_, row)| row), seconds);
+        if let Some(Mine { id, eyes, ahead }) = &mut self.body {
             // A form that is gone and there again in one delivery is another body.
             if delta.removed.contains(id) || delta.added.iter().any(|(added, _)| added == id) {
                 self.body = None;
+            } else if let Some(row) = self.played.get(id) {
+                for _ in 0..ahead.tick(row, answered, seconds) {
+                    eyes.tick(row, seconds);
+                }
             }
         }
         self.choose(me);
@@ -129,11 +179,15 @@ impl OwnBody {
             return;
         }
         let mine = self.played.iter().find(|(_, row)| is_mine(row));
-        self.body = mine.map(|(id, row)| (*id, Eyes::new(row)));
-        if let Some((_, eyes)) = &self.body {
+        self.body = mine.map(|(id, row)| {
             // The body may have been away for long, so the player looks where it looks.
-            self.steering = Steering::at_rest(eyes.row().look);
-        }
+            self.steering = Steering::at_rest(row.look);
+            Mine {
+                id: *id,
+                eyes: Eyes::new(row),
+                ahead: Ahead::new(row),
+            }
+        });
     }
 
     /// Another game goes on. What is there is known with its first delivery.
@@ -142,9 +196,28 @@ impl OwnBody {
         self.body = None;
     }
 
+    /// Moves the body on by every wish that the simulation has not answered, so that it answers at once. When there is none,
+    /// as with whoever is alone, nobody is asked for a mover.
+    fn go_ahead<'a>(&mut self, mover: impl FnOnce(FormId) -> Option<Mover<'a>>, seconds: f32) {
+        let Some(Mine { id, eyes, ahead }) = &mut self.body else {
+            return;
+        };
+        if !ahead.waits() {
+            return;
+        }
+        let steps = ahead.go(mover(*id).as_ref());
+        for row in &steps.rows {
+            if steps.at_once {
+                *eyes = Eyes::new(row);
+            } else {
+                eyes.tick(row, seconds);
+            }
+        }
+    }
+
     /// Where the feet are for the eyes and where the player looks, this far after the last tick.
     fn shown(&self, fraction: f32, seconds: f32) -> Option<(Vec3, View)> {
-        let (_, eyes) = self.body.as_ref()?;
+        let Mine { eyes, .. } = self.body.as_ref()?;
         Some((eyes.feet(fraction, seconds), self.steering.shown(fraction)))
     }
 }
@@ -178,26 +251,58 @@ pub fn steer(
         return;
     };
     for (tick, wish) in &wishes.0 {
-        if let Some(command) = (command.0)(*wish) {
-            send(&mut game, *tick, command);
+        let Some(command) = (command.0)(*wish) else {
+            continue;
+        };
+        if let Some(number) = send(&mut game, *tick, command) {
+            own.ask(number, *wish);
         }
     }
 }
 
-/// Puts the camera where the eyes of the player are, after the stage `Mirror` and before `Present`. Without a body of the
-/// player it stays where it is.
-pub fn see(
+/// The highest number of this player that was answered up to this tick, from the answers of a frame that nobody has taken
+/// yet. An answer that names no tick counts with those before it.
+fn answered_by<'a>(
+    tick: Tick,
+    answers: &mut std::iter::Peekable<impl Iterator<Item = &'a Answered>>,
+) -> Option<u64> {
+    let is_later =
+        |answer: &Answer| matches!(answer, Answer::Applied { tick: at, .. } if *at > tick);
+    let next = || answers.next_if(|answered| !is_later(&answered.answer));
+    std::iter::from_fn(next).last().map(|answered| answered.seq)
+}
+
+/// Takes in what the simulation did in this frame and which wishes it answered, after the stage `Mirror`.
+pub fn hear_back(
     deltas: Res<'_, Deltas<PersonRow>>,
     me: Res<'_, Me>,
     frame: Res<'_, Frame>,
     settings: Res<'_, Settings>,
     mut own: ResMut<'_, OwnBody>,
+) {
+    let seconds = seconds_of_a_tick(&settings);
+    let answers = frame.answers.iter();
+    let mut answers = answers
+        .filter(|answered| player_of(&answered.source) == Some(me.0))
+        .peekable();
+    for delta in deltas.start.iter().chain(&deltas.ticks) {
+        let answered = answered_by(delta.tick, &mut answers);
+        own.follow(me.0, delta, answered, seconds);
+    }
+}
+
+/// Puts the camera where the eyes of the player are, after [`hear_back`] and before the stage `Present`. Without a body of
+/// the player it stays where it is.
+pub fn see(
+    frame: Res<'_, Frame>,
+    settings: Res<'_, Settings>,
+    mover: Res<'_, MoverOf>,
+    game: Option<Res<'_, RunningGame>>,
+    mut own: ResMut<'_, OwnBody>,
     mut camera: ResMut<'_, CameraState>,
 ) {
     let seconds = seconds_of_a_tick(&settings);
-    for delta in deltas.start.iter().chain(&deltas.ticks) {
-        own.follow(me.0, delta, seconds);
-    }
+    own.go_ahead(|id| (mover.0)(game.as_deref()?, id), seconds);
     let Some((feet, view)) = own.shown(frame.fraction, seconds) else {
         return;
     };

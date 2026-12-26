@@ -86,19 +86,12 @@ impl Eyes {
         }
     }
 
-    /// The row after the last tick.
-    pub const fn row(&self) -> &PersonRow {
-        &self.now
-    }
-
-    /// A tick of so many seconds went by. It gives the row when that is another one. Without one the body is at rest.
-    pub fn tick(&mut self, changed: Option<&PersonRow>, seconds: f32) {
+    /// A tick of so many seconds went by, after which the body has this row. At rest that is the same row again, without a
+    /// velocity.
+    pub fn tick(&mut self, row: &PersonRow, seconds: f32) {
         self.soft = self.soft.after(seconds);
         self.soft.speed.z -= std::mem::take(&mut self.lands);
         self.went = Vec3::ZERO;
-        let Some(row) = changed else {
-            return;
-        };
         let before = std::mem::replace(&mut self.now, *row);
         if leaps(&before, row) {
             self.soft = Soft::default();
@@ -149,8 +142,8 @@ mod tests {
     fn heights(rows: &[PersonRow]) -> Vec<f32> {
         let mut eyes = Eyes::new(&rows[0]);
         let mut heights = Vec::new();
-        let rest = std::iter::repeat_n(None, 30);
-        for row in rows[1..].iter().map(Some).chain(rest) {
+        let rest = std::iter::repeat_n(rows.last().unwrap(), 30);
+        for row in rows[1..].iter().chain(rest) {
             eyes.tick(row, TICK);
             heights.extend([0.0, 0.25, 0.5, 0.75].map(|part| eyes.feet(part, TICK).z));
         }
@@ -172,14 +165,14 @@ mod tests {
         for (velocity, on_ground) in [(hill, true), (hill, true), (fall, false), (fall, false)] {
             let before = place;
             place += Vec3::from(velocity) * TICK;
-            eyes.tick(Some(&row(place.into(), velocity, on_ground)), TICK);
+            eyes.tick(&row(place.into(), velocity, on_ground), TICK);
             for fraction in [0.0, 0.25, 0.9] {
                 let feet = eyes.feet(fraction, TICK);
                 assert!(near(feet, before.lerp(place, fraction)), "{feet}");
             }
         }
         // It stands still, and so do they.
-        eyes.tick(None, TICK);
+        eyes.tick(&row(place.into(), [0.0; 3], true), TICK);
         assert!(near(eyes.feet(0.0, TICK), place) && near(eyes.feet(0.8, TICK), place));
     }
 
@@ -250,10 +243,11 @@ mod tests {
     fn a_repair_of_the_host_is_soft_in_every_direction() {
         let stands = |place| row(place, [0.0; 3], true);
         let mut eyes = Eyes::new(&stands([0.0; 3]));
-        eyes.tick(Some(&stands([60.0, -30.0, 20.0])), TICK);
+        let there = stands([60.0, -30.0, 20.0]);
+        eyes.tick(&there, TICK);
         assert!(near(eyes.feet(0.0, TICK), Vec3::ZERO));
         for _ in 0..60 {
-            eyes.tick(None, TICK);
+            eyes.tick(&there, TICK);
         }
         assert!(near(eyes.feet(0.5, TICK), Vec3::new(60.0, -30.0, 20.0)));
     }
@@ -263,14 +257,14 @@ mod tests {
         let stands = |x| row([x, 0.0, 0.0], [0.0; 3], true);
         let mut eyes = Eyes::new(&stands(0.0));
         // A repair is still on its way when the door opens.
-        eyes.tick(Some(&stands(40.0)), TICK);
-        eyes.tick(Some(&stands(9000.0)), TICK);
+        eyes.tick(&stands(40.0), TICK);
+        eyes.tick(&stands(9000.0), TICK);
         for fraction in [0.0, 0.5] {
             assert_eq!(eyes.feet(fraction, TICK), Vec3::new(9000.0, 0.0, 0.0));
         }
         // Repairs that add up to more than a leap are one.
         for x in [9100.0, 9200.0] {
-            eyes.tick(Some(&stands(x)), TICK);
+            eyes.tick(&stands(x), TICK);
         }
         assert_eq!(eyes.feet(0.0, TICK).x.to_bits(), 9200.0_f32.to_bits());
     }
