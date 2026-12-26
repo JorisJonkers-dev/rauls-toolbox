@@ -330,7 +330,7 @@ mod tests {
         let [out, inside] = town.puts() else {
             panic!("two things were put");
         };
-        assert!((out.at[1] + 5.3).abs() < 1e-4, "{:?}", out.at);
+        assert!((out.at[1] + 5.3).abs() < 0.06, "{:?}", out.at);
         assert!((inside.at[1] - 0.2).abs() < 1e-6);
         assert_eq!([out.leads_to, inside.leads_to], [Some(inner), Some(outer)]);
     }

@@ -3,9 +3,13 @@
 //! Where everything of the town is: streets, lots, poles, spots and views. The streets and the lots are on the grid of
 //! [`MODULE`](crate::kit::MODULE).
 
+mod land;
+pub(crate) mod noise;
 mod tamarisk;
 
 use crate::kit::{Frame, State};
+
+pub use land::{Ground, STEP};
 
 /// The town as a plan. A kit reads it and puts its pieces there.
 #[derive(Debug, Clone, PartialEq)]
@@ -28,10 +32,28 @@ impl Map {
         tamarisk::map()
     }
 
-    /// How high the land is there. The streets and the lots are at 0, and the sinkhole goes below [`Map::WATER`].
+    /// How high the ground is on which things stand. The streets and the lots are at 0, and the sinkhole goes below
+    /// [`Map::WATER`].
+    ///
+    /// Below a street the land that is drawn lies 0.34 metres lower, so that a road can have its thickness and a gutter: up
+    /// to 7.3 metres from the middle of a street of the town and 3.7 from that of the county road, and from there it rises
+    /// to the height of the lots within 1.8 metres.
     #[must_use]
     pub fn height(&self, x: f32, z: f32) -> f32 {
-        tamarisk::height(x, z)
+        land::height(x, z)
+    }
+
+    /// The height of a point of the land as it is drawn, in steps of 8 units of a plugin, by its number to the east and to
+    /// the north on a grid of [`STEP`].
+    #[must_use]
+    pub fn drawn(&self, east: i16, north: i16) -> i16 {
+        land::drawn(east, north)
+    }
+
+    /// How the ground looks there.
+    #[must_use]
+    pub fn ground(&self, x: f32, z: f32) -> Ground {
+        land::ground(x, z)
     }
 
     /// The streets.

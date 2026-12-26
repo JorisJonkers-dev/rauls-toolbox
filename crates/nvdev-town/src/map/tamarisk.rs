@@ -17,9 +17,6 @@ const EAST: f32 = -FRAC_PI_2;
 const SIDE: f32 = 7.0;
 /// Where Second Street crosses Alder Street, in modules.
 const SECOND: f32 = -110.0;
-/// The middle of the sinkhole, and how far its edge is from there, in metres.
-const SINKHOLE: [f32; 2] = [0.0, -245.0];
-const RIM: f32 = 24.0;
 /// From the middle of a street to its poles, lights and signs, in metres: the middle of the strip behind the kerb.
 const STRIP: f32 = 6.25;
 /// Where the poles of the county road are, in metres to the south.
@@ -339,11 +336,4 @@ fn views() -> Vec<View> {
         shows,
     };
     VIEWS.map(view).to_vec()
-}
-
-/// The town is flat, and the hole at the end of Alder Street is not.
-pub(super) fn height(x: f32, z: f32) -> f32 {
-    let far = ((x - SINKHOLE[0]).powi(2) + (z - SINKHOLE[1]).powi(2)).sqrt();
-    let part = ((RIM - far) / 14.0).clamp(0.0, 1.0);
-    -5.5 * part * part * (3.0 - 2.0 * part)
 }
