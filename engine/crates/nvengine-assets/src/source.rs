@@ -481,4 +481,38 @@ mod tests {
         let from = owner(Path::new("/made/up/Data/A.bsa"), &[]);
         assert_eq!(from.to_string(), "Data (A.bsa)");
     }
+
+    #[test]
+    fn an_archive_with_an_override_file_beside_it_wins_in_both_orders() {
+        for (tag, order) in [("ab", ["Alpha", "Beta"]), ("ba", ["Beta", "Alpha"])] {
+            let dir = TempDir::new(&format!("assets-override-{tag}"));
+            let folders = order.map(|name| folder(&dir, name, &[]));
+            let archives = folders
+                .clone()
+                .map(|(name, root)| archive(&root, &format!("{name}.bsa"), FILE, name.as_bytes()));
+            let mut layers = Layers {
+                folders: folders.to_vec(),
+                archives: archives.to_vec(),
+                ..Layers::default()
+            };
+            let winner = |layers: &Layers| {
+                let source = AssetSource::mount(layers);
+                let bytes = source.open(FILE).unwrap();
+                (
+                    String::from_utf8(bytes).unwrap(),
+                    source.provider(FILE).unwrap().mod_name,
+                )
+            };
+            let of = |name: &str| (name.to_owned(), name.to_owned());
+            assert_eq!(winner(&layers), of(order[0]));
+            let marker = format!("{}.override", order[1].to_uppercase());
+            std::fs::write(folders[1].1.join(marker), b"").unwrap();
+            assert_eq!(winner(&layers), of(order[1]));
+            // The rule is that of `nvdata-vfs`: a loose file is above every archive.
+            layers
+                .folders
+                .push(folder(&dir, "Loose", &[(FILE, b"Loose")]));
+            assert_eq!(winner(&layers), of("Loose"));
+        }
+    }
 }
