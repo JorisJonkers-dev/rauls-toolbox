@@ -46,6 +46,8 @@ pub enum Phase {
     Time,
     /// Which cells are near a player, and what follows from that. Whoever joined in this tick counts.
     Near,
+    /// The people decide what to do, and go through doors. A script can still change what they want in this tick.
+    People,
     /// The scripts of the world. They see who came in this tick.
     Scripts,
     /// Bodies move, after everything that says where to or puts something elsewhere.

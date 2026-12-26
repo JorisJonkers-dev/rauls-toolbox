@@ -68,7 +68,6 @@ fn pass(change: &mut Change<'_, crate::Event>, used: Used) -> Result<(), Refusal
 /// Hands the parts of this domain over. The build calls it.
 pub fn register(parts: &mut Parts) {
     nvsim_world::forms::register(&mut parts.kinds);
-    nvsim_ai::forms::register(&mut parts.kinds);
     parts.stores.push(nvsim_world::stores::register);
     parts.systems_from.push((Phase::Near, |given| {
         Some(Box::new(Attend::new(Players, given.forms)))

@@ -9,5 +9,7 @@ mod made;
 mod place;
 
 mod doors;
+mod people;
+mod session;
 mod shapes;
 mod street;

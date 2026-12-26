@@ -40,6 +40,7 @@ nvbase-discover = { path = "../nvbase-discover" }
 nvdata-land = { path = "../nvdata-land", features = ["writer"] }
 nvdata-script = { path = "../nvdata-script" }
 nvdata-testkit = { path = "../nvdata-testkit" }
+nvsim-coop = { path = "../nvsim-coop" }
 nvsim-testkit = { path = "../nvsim-testkit" }
 proptest.workspace = true
 

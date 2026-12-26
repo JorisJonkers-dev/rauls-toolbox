@@ -13,6 +13,7 @@ use nvsim_testkit::Plugins;
 use nvsim_testkit::records::healthy;
 use nvsim_testkit::village::functions;
 use nvsim_world::Space;
+use nvsim_world::stores::spaces::{SPACES, space_of};
 
 use crate::made::cells::{Cell, WORLD, plugins};
 use crate::made::teleport;
@@ -132,6 +133,11 @@ pub fn outside() -> Space {
     Space::World(of(WORLD))
 }
 
+/// Lets a player come into a room.
+pub fn comes_inside(player: u16, room: u32, at: [f32; 3]) -> ActorCommand {
+    comes_to(player, Space::Inside(of(room)), at)
+}
+
 fn comes_to(player: u16, space: Space, at: [f32; 3]) -> ActorCommand {
     let command = join::Command {
         player: PeerId(player),
@@ -142,6 +148,12 @@ fn comes_to(player: u16, space: Space, at: [f32; 3]) -> ActorCommand {
         around: 0,
     };
     command.into()
+}
+
+/// Where a reference is: the cell or the worldspace, and the place there.
+pub fn space(game: &Played, reference: u32) -> Option<Space> {
+    let stores = game.stores();
+    space_of(stores.forms(), stores.get(SPACES), of(reference))
 }
 
 /// A player wants to walk to where this look points, for so many ticks.

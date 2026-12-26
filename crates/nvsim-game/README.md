@@ -51,6 +51,7 @@ Commands apply first, in the order of their players and numbers. Then the system
 | `Players` | Who plays, as the commands have left it | goes on, because somebody who joins or leaves can end a rest |
 | `Time` | The clock | stands still |
 | `Near` | Which cells are near a player, and which of them are reset | stands still |
+| `People` | The people and the creatures of the plugins decide what they do, and go through doors. A game in which nobody has a task has no such system | stand still |
 | `Scripts` | The blocks `GameMode` of the references. A game without a script has no such system | stands still |
 | `Moves` | Bodies move | stands still |
 | `Quests` | What the stages of quests start, and the conversations | goes on |
@@ -59,17 +60,18 @@ Commands apply first, in the order of their players and numbers. Then the system
 
 The systems in `Setup`, which only a test has, run last and do not rest. `tests/tick.rs` has the names of all systems in their order, once.
 
-How long a whole tick takes, from two runs of `cargo bench -p nvsim-game --bench tick` on a desktop with an 8-core x86-64 processor that did other work as well. The land is five cells with 400 things in each, and a script on every twentieth. The aim is 6 ms for 99 of 100 ticks.
+How long a whole tick takes, from three runs of `cargo bench -p nvsim-game --bench tick` on a desktop with an 8-core x86-64 processor that did other work as well. The land is five cells with 400 things in each, a script on every twentieth, and 49 posts that hold. The aim is 6 ms for 99 of 100 ticks.
 
 | Who is there | In the middle | 99 of 100 below |
 | --- | --- | --- |
-| Nobody | 0.05 ms | 0.07 ms |
-| One player who runs | 0.06 ms | 0.08 ms |
-| Four players who run | 0.10 ms | 0.14 ms |
-| 50 players who run | 0.6 ms | 0.9 and 1.8 ms |
-| 50 players who stand | 0.6 ms | 1.5 and 2.3 ms |
+| Nobody | 0.08 ms | 0.14 ms |
+| One player who runs | 0.09 ms | 0.11 ms |
+| Four players who run | 0.12 ms | 0.16 ms |
+| 50 players who run | 0.5 ms | 0.8 ms |
+| 50 players who stand | 0.4 ms | 0.7 ms |
+| One player who runs, and 50 people of the plugin who wander near them | 0.33 ms | 0.8 ms |
 
-A player who stands costs as much here as one who runs, and the design wants a body at rest to cost nothing. In `nvsim-physics` alone standing takes a third of the time of walking; where the rest goes was not looked into. Things hold nobody yet, so a mover that meets shapes will take longer. The crates of the domains measure their own systems; nothing measures yet how a joined tick is split between them.
+The first tick after a start or a load works out which thing is in which cell. With these 2,000 things and 50 people that tick takes 2 ms, and no larger game was measured. A player who stands costs nearly as much here as one who runs, and the design wants a body at rest to cost nothing. The crates of the domains measure their own systems; nothing measures yet how a joined tick is split between them.
 
 ## The world at rest
 
@@ -87,7 +89,7 @@ Whoever runs the session sends `Join` and `Leave` of [`nvsim-actors`](../nvsim-a
 
 - `src/domains/actors.rs` tells the quests, so a reward goes to everybody who is here, and lets somebody look into what a new player has.
 - `src/domains/world.rs` tells which cells are near a player, and `src/domains/time.rs` that somebody is in them. So a cell can expire only while nobody is near it, and it is reset in the tick in which somebody comes near it again.
-- `src/domains/physics.rs` moves the bodies that are near a player over the land. Whoever is far from every player stands still. Things hold nobody yet: `nvsim-physics` can hold a body by the shapes inside their models, and nobody hands them over here yet.
+- `src/domains/ai.rs` lets the people of the plugins do their tasks, and `src/domains/physics.rs` moves the bodies. Both are for those who are near a player. Whoever is far from every player stands still and goes on from there later. So somebody who goes through a door behind which no player is waits there.
 
 Somebody whom no player plays and who has not walked yet stands where the plugin has put them, and the mover leaves them alone. A place a little above the floor, or a seat, is meant like that. The dead and those who are switched off do nothing.
 

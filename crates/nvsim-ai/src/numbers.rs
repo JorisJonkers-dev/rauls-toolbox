@@ -60,6 +60,16 @@ pub const STEPS_OF_A_SEARCH: u32 = 200_000;
 /// How near is near enough in the game is not known: the request is `actor-task-arrival`.
 pub const ARRIVED: f64 = 12.0;
 
+/// How near to the place in front of a door somebody has to be to use it.
+///
+/// The 64 units are a choice of this engine and no rule of the game. A door holds whoever walks into it, and nothing says how
+/// thick it is, so its place on the ground can be nearer to it than a body comes. Whoever walks straight there is within this
+/// before the door holds him.
+///
+/// That a door is used from a triangle of the ground is `[documented]`: claim C17 of `specs/world/ground-for-paths.md`. That
+/// a person walks to it and is gone there is a `[hypothesis]`, C19, and the request is `actor-path-door`.
+pub const AT_A_DOOR: f64 = 64.0;
+
 /// How many markers a patrol has at most. A longer row is cut, so that a plugin cannot make a tick last.
 pub const MARKS_OF_A_PATROL: usize = 1000;
 

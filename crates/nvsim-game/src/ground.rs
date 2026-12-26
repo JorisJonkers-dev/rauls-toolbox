@@ -19,7 +19,7 @@ use nvsim_world::stores::disabled::{DISABLED, is_enabled};
 use nvsim_world::stores::positions::POSITIONS;
 use nvsim_world::stores::spaces::{SPACES, space_of};
 use nvsim_world::stores::turns::{TURNS, turn_of};
-use nvsim_world::{Position, Space};
+use nvsim_world::{CellPlace, Position, Space};
 
 use crate::models::Models;
 use crate::reads::Reads;
@@ -108,7 +108,6 @@ impl Ground {
     }
 
     /// The people and the creatures in a cell who are switched on, players too, in the order of the ids.
-    #[cfg_attr(not(test), expect(dead_code, reason = "nobody decides for them yet"))]
     pub fn people(&self, now: &impl Reads, cell: CellKey) -> Vec<FormId> {
         let index = self.index();
         let there = index.cells.get(&cell).into_iter();
@@ -266,6 +265,15 @@ pub fn moves_at(now: &impl Reads, near: &Near, body: FormId) -> Option<(Space, P
     let space = space_of(now.forms(), now.store(SPACES), body)?;
     let moves = near.holds(space, at) && is_enabled(now.store(DISABLED), body);
     moves.then_some((space, at))
+}
+
+/// The cell at a place that is near a player.
+pub const fn key_of(place: CellPlace) -> CellKey {
+    let (space, grid) = match place {
+        CellPlace::Grid(world, grid) => (world, Some(grid)),
+        CellPlace::Room(cell) => (cell, None),
+    };
+    CellKey { space, grid }
 }
 
 /// What a reference is here. Things that can be carried are no solids: in the game they give way to whoever walks into

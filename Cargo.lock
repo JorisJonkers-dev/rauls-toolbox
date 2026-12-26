@@ -2784,6 +2784,7 @@ dependencies = [
  "nvsim-actors",
  "nvsim-ai",
  "nvsim-conditions",
+ "nvsim-coop",
  "nvsim-core",
  "nvsim-dialogue",
  "nvsim-items",
