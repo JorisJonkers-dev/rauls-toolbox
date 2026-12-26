@@ -24,9 +24,9 @@ use nvengine_ui::{Owner, PlayerId, StandIns, Theme, UiAnswer, UiHost, UiModel, U
 
 use crate::engine_menus::{self, Playing};
 use crate::files::{self, BindingsOfMenus, ColoursOfTheGame};
-use crate::keys::put_back_action;
+use crate::keys::{apply_action, preview_action, put_back_action};
 use crate::loading::{self, LoadingScreen};
-use crate::{hear, settings};
+use crate::{OptionPreview, hear, settings};
 
 /// The menus of the player at this machine. Whoever has one gives it a [`UiRequest`], and hears in an
 /// [`Answered`] what the player did.
@@ -73,6 +73,7 @@ impl Plugin for MenusPlugin {
         app.insert_resource(Menus(menus, None))
             .init_resource::<ThemeOfMenus>()
             .init_resource::<Playing>()
+            .insert_resource(OptionPreview::new())
             .init_resource::<BindingsOfMenus>()
             .init_resource::<ColoursOfTheGame>()
             .init_resource::<LoadingScreen>()
@@ -102,7 +103,13 @@ impl Plugin for MenusPlugin {
                 ),
             );
         declare(app, settings::defs());
-        declare_actions(app, [open_menu(), put_back_action()]);
+        let actions = [
+            open_menu(),
+            put_back_action(),
+            preview_action(),
+            apply_action(),
+        ];
+        declare_actions(app, actions);
     }
 }
 

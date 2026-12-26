@@ -124,3 +124,30 @@ fn the_pictures_of_two_places_have_turns_of_their_own() {
     assert_eq!(one.map(seen), [0.0, 1.0, 0.0]);
     assert_eq!(other.map(seen), [1.0, 1.0]);
 }
+
+#[test]
+fn an_open_menu_follows_a_role_that_gets_another_picture() {
+    let mut world = World::new();
+    world.init_resource::<Assets<Image>>();
+    world.init_resource::<Pictures>();
+    let [first, second] = [0, 1].map(|_| {
+        let mut images = world.resource_mut::<Assets<Image>>();
+        images.add(Image::default())
+    });
+    let of_the_role = world.spawn(shows(Cut::Whole)).id();
+    let mut frame = |put: Option<&Handle<Image>>| {
+        let mut pictures = world.resource_mut::<Pictures>();
+        match put {
+            Some(image) => pictures.put("one", image.clone(), [0.5; 2]),
+            None => pictures.take_away("one"),
+        }
+        world.run_system_once(follow_roles).unwrap();
+        world.run_system_once(find_free).unwrap();
+        let shown = world.get::<ImageNode>(of_the_role);
+        shown.map(|node| node.image.clone())
+    };
+    assert_eq!(frame(Some(&first)), Some(first.clone()));
+    assert_eq!(frame(Some(&second)), Some(second));
+    assert_eq!(frame(None), None);
+    assert_eq!(frame(Some(&first)), Some(first));
+}

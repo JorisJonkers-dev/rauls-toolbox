@@ -27,6 +27,39 @@ pub fn put_back_id() -> ActionId {
     ActionId::new("menu.put-back")
 }
 
+/// Shows the preview of an option on the whole screen, and leads back from there.
+pub fn preview_action() -> ActionDef {
+    let about = "Shows the preview of a graphics option on the whole screen.";
+    let id = ActionId::new(PREVIEW);
+    ActionDef::button(
+        id,
+        InputContext::Menu,
+        "Full screen preview",
+        about,
+        "key:KeyF pad:North",
+    )
+    .told()
+}
+
+/// Keeps the options that the player tries.
+pub fn apply_action() -> ActionDef {
+    let about = "Keeps the graphics options that you changed in the settings.";
+    let id = ActionId::new(APPLY);
+    ActionDef::button(
+        id,
+        InputContext::Menu,
+        "Apply options",
+        about,
+        "key:KeyE pad:Select",
+    )
+    .told()
+}
+
+/// The names of the two actions.
+pub const PREVIEW: &str = "menu.preview";
+/// See [`PREVIEW`].
+pub const APPLY: &str = "menu.apply";
+
 /// The names of the keys that the player chose, on this device. Who uses the mouse has the keyboard beside it.
 pub fn keys(settings: &Settings, device: Device) -> Keys {
     let is_pad = device == Device::Pad;
@@ -55,6 +88,8 @@ pub fn keys(settings: &Settings, device: Device) -> Keys {
         previous: key("menu.previous"),
         next: key("menu.next"),
         put_back: key("menu.put-back"),
+        preview: key(PREVIEW),
+        apply: key(APPLY),
     }
 }
 

@@ -13,7 +13,7 @@
 use std::time::Duration;
 
 use bevy::app::AppExit;
-use bevy::ecs::change_detection::DetectChanges;
+use bevy::ecs::change_detection::{DetectChanges, DetectChangesMut};
 use bevy::ecs::message::{MessageReader, MessageWriter};
 use bevy::ecs::resource::Resource;
 use bevy::ecs::system::{Local, Res, ResMut};
@@ -30,6 +30,7 @@ use nvengine_ui::{
     Value,
 };
 
+use crate::OptionPreview;
 use crate::menus::{Answered, Menus, ask, open};
 use crate::settings_page::{self, Refused};
 
@@ -195,6 +196,7 @@ pub struct Page {
     revision: u64,
     refused: Option<Refused>,
     game_runs: bool,
+    preview: OptionPreview,
 }
 
 /// Follows what the player did in the menus of the engine, and shows there what is other than before.
@@ -206,7 +208,7 @@ pub fn follow(
     mut answers: MessageReader<'_, '_, Answered>,
     mut menus: ResMut<'_, Menus>,
     mut settings: ResMut<'_, Settings>,
-    playing: Res<'_, Playing>,
+    (playing, mut preview): (Res<'_, Playing>, ResMut<'_, OptionPreview>),
     game: Option<Res<'_, RunningGame>>,
     time: Option<Res<'_, Time<Real>>>,
     mut page: Local<'_, Option<Page>>,
@@ -260,16 +262,13 @@ pub fn follow(
                 | pause::Wish::AddedContent => {}
             }
         } else if let Some(action) = put_back(answer) {
-            settings_page::put_back(&mut settings, action);
+            settings_page::put_back(&mut settings, action, preview.is_drawn);
             touched = true;
         } else if let Some((action, value)) = in_the_settings(answer) {
-            match follow_settings(&mut menus, &mut settings, action, value) {
+            match follow_settings(&mut menus, &mut settings, &mut preview, action, value) {
                 Then::Asks(about) => asks = Some(about),
                 Then::Closed => {}
-                Then::Shows(why) => {
-                    refused = why;
-                    touched = true;
-                }
+                Then::Shows(why) => (refused, touched) = (why, true),
             }
         }
     }
@@ -283,13 +282,18 @@ pub fn follow(
     follow_question(&mut menus, &playing, &mut question, now, is_changed);
     let game_runs = game.is_some();
     let menu = |settings: &Settings, refused: Option<&Refused>| {
-        settings_page::menu(settings, texts, playing.game, refused, game_runs)
+        settings_page::menu(settings, texts, playing.game, refused, game_runs, &preview)
     };
     if opens_settings {
+        settings.drop_tried();
         open_own(&mut menus, menu(&settings, None));
     }
     if !menus.0.has(&Owner::Engine, &settings::id()) {
-        *page = None;
+        if page.take().is_some() {
+            // Whoever leaves without applying what he tried has everything as it was.
+            settings.drop_tried();
+        }
+        follow_preview(&mut menus, &settings, &mut preview);
         return;
     }
     // A setting can be changed from elsewhere while they are open.
@@ -303,6 +307,7 @@ pub fn follow(
         revision: settings.revision(),
         refused,
         game_runs,
+        preview: preview.clone(),
     };
     let is_other = before.as_ref() != Some(&new) || touched || is_changed;
     if !opens_settings && (is_other || menus.has_other_buttons(&settings::id())) {
@@ -311,6 +316,39 @@ pub fn follow(
         });
     }
     *page = Some(new);
+    follow_preview(&mut menus, &settings, &mut preview);
+}
+
+/// Shows the preview on the whole screen as it is now, and tells whoever draws it which option it is about: none when the settings
+/// are closed.
+fn follow_preview(menus: &mut Menus, settings: &Settings, preview: &mut ResMut<'_, OptionPreview>) {
+    let is_open = menus.0.has(&Owner::Engine, &settings::id());
+    if is_open && preview.is_whole {
+        let texts = menus.0.texts();
+        update(menus, &settings::id_of_the_preview(), || {
+            settings_page::whole_preview(settings, texts, preview)
+        });
+    }
+    let now = OptionPreview {
+        is_open,
+        is_whole: is_open && menus.0.has(&Owner::Engine, &settings::id_of_the_preview()),
+        option: shown_option(menus, preview).filter(|_| is_open),
+        ..preview.clone()
+    };
+    preview.set_if_neq(now);
+}
+
+/// The option beside which the preview is: that with the focus, and the last one while the focus is on the preview itself.
+fn shown_option(menus: &Menus, preview: &OptionPreview) -> Option<String> {
+    let last = || preview.option.clone();
+    if menus.0.top() != Some((&Owner::Engine, &settings::id())) {
+        return last();
+    }
+    let focus = menus.0.focus()?.as_str();
+    if focus.starts_with("preview ") {
+        return last();
+    }
+    settings::is_seen(focus).then(|| focus.to_owned())
 }
 
 /// Lets the answers of the question that is open count after a moment, and forgets it when it is closed.
@@ -359,11 +397,40 @@ enum Then {
 fn follow_settings(
     menus: &mut Menus,
     settings: &mut Settings,
+    preview: &mut OptionPreview,
     action: &UiAction,
     value: Option<&Value>,
 ) -> Then {
     if let Some(page) = settings_page::asks_about(action) {
         return Then::Asks(About::Defaults(page.to_owned()));
+    }
+    match action.target.as_str() {
+        settings_page::SPLIT => {
+            if let Some(Value::Int(split)) = value {
+                preview.split = *split;
+            }
+            return Then::Shows(None);
+        }
+        settings_page::WHOLE => {
+            let texts = menus.0.texts();
+            if preview.option.is_some() {
+                preview.is_whole = true;
+                open(
+                    menus,
+                    settings_page::whole_preview(settings, texts, preview),
+                );
+            }
+            return Then::Closed;
+        }
+        settings_page::NOT_WHOLE => {
+            close(menus, settings::id_of_the_preview());
+            return Then::Closed;
+        }
+        settings_page::APPLY => {
+            settings.take_tried();
+            return Then::Shows(None);
+        }
+        _ => {}
     }
     let closes = match action.target.as_str() {
         settings_page::BACK => Some(settings::id()),
@@ -376,7 +443,8 @@ fn follow_settings(
     if [settings_page::BACK, settings_page::STAY].contains(&action.target.as_str()) {
         return Then::Closed;
     }
-    Then::Shows(settings_page::follow(settings, action, value))
+    let has_preview = preview.is_drawn;
+    Then::Shows(settings_page::follow(settings, action, value, has_preview))
 }
 
 /// What the player did in the settings or in their question.
@@ -384,7 +452,12 @@ fn in_the_settings(answer: &UiAnswer) -> Option<(&UiAction, Option<&Value>)> {
     let Did::Used { action, value, .. } = &answer.did else {
         return None;
     };
-    let is_here = answer.menu == settings::id() || answer.menu == settings::id_of_question();
+    let ours = [
+        settings::id(),
+        settings::id_of_question(),
+        settings::id_of_the_preview(),
+    ];
+    let is_here = ours.contains(&answer.menu);
     let is_here = is_here && answer.owner == Owner::Engine;
     is_here.then_some((action, value.as_ref()))
 }

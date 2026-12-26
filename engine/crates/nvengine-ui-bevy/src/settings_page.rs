@@ -9,9 +9,12 @@ use nvengine_settings::{
     NotSet, Owner, SettingDef, SettingKind, SettingValue, Settings, TakesEffect,
 };
 use nvengine_ui::parts::{choice, field, slider, switch, text};
-use nvengine_ui::screens::settings::{self as page, Setting, name_of_part, page_of};
-use nvengine_ui::{Branch, Game, Look, Texts, UiAction, UiModel, Value};
+use nvengine_ui::screens::settings::{
+    self as page, Preview, Setting, is_seen, name_of_part, page_of,
+};
+use nvengine_ui::{Branch, Game, Look, Texts, UiAction, UiModel, Value, filled};
 
+use crate::OptionPreview;
 use crate::keys::in_words;
 
 /// Gives a setting the value that the part has.
@@ -24,6 +27,14 @@ pub const RESET: &str = "settings.reset";
 pub const STAY: &str = "settings.stay";
 /// Closes the settings.
 pub const BACK: &str = "settings.back";
+/// Moves the line between the two pictures of the preview.
+pub const SPLIT: &str = "settings.preview-split";
+/// Shows the preview on the whole screen.
+pub const WHOLE: &str = "settings.preview-whole";
+/// Closes that again.
+pub const NOT_WHOLE: &str = "settings.preview-close";
+/// Keeps every value that is tried.
+pub const APPLY: &str = "settings.apply";
 /// The value of an action with the name of a setting, or of a page of them.
 const NAME: &str = "name";
 
@@ -48,13 +59,33 @@ pub fn menu(
     game: Game,
     refused: Option<&Refused>,
     game_runs: bool,
+    preview: &OptionPreview,
 ) -> UiModel {
     let all = settings.defs().iter().map(|def| Setting {
         name: def.name().to_owned(),
-        parts: setting(settings, texts, def, refused, game_runs),
+        parts: setting(settings, texts, def, refused, game_runs, preview),
     });
+    let is_shown = preview.is_drawn && preview.option.is_some();
+    let beside = is_shown.then(|| Preview {
+        split: (preview.split, UiAction::new(SPLIT)),
+        enlarged: preview.enlarged,
+        whole: UiAction::new(WHOLE),
+    });
+    let is_tried = settings.tried().next().is_some();
+    let apply = is_tried.then(|| UiAction::new(APPLY));
     let reset = |page: &str| UiAction::new(ASK_RESET).with(NAME, page);
-    page::menu(texts, game, all.collect(), (reset, UiAction::new(BACK)))
+    let actions = (reset, UiAction::new(BACK));
+    page::menu_with_preview(texts, game, all.collect(), (beside, apply), actions)
+}
+
+/// The preview on the whole screen, about the option that it shows.
+#[must_use]
+pub fn whole_preview(settings: &Settings, texts: &Texts, preview: &OptionPreview) -> UiModel {
+    let option = preview.option.as_deref().unwrap_or_default();
+    let def = settings.defs().get(option);
+    let name = def.map_or("", |def| def.setting.label.as_str());
+    let actions = [SPLIT, NOT_WHOLE].map(UiAction::new);
+    page::whole_preview(texts, &short_text(name), preview.split, actions)
 }
 
 /// The page about which this action asks, when it does.
@@ -78,12 +109,14 @@ fn setting(
     def: &SettingDef,
     refused: Option<&Refused>,
     game_runs: bool,
+    preview: &OptionPreview,
 ) -> Vec<Branch> {
     let name = def.name();
     // The name of a setting of a mod can be longer than that of a part.
     let id = &name_of_part(name);
     let label = &short_text(&def.setting.label);
-    let value = settings.chosen(name).unwrap_or(&def.setting.default);
+    let value = settings.shown(name).unwrap_or(&def.setting.default);
+    let is_tried = settings.chosen(name) != Some(value);
     let part = match (&def.setting.kind, value) {
         (SettingKind::Bool, SettingValue::Bool(on)) => switch(id, label, *on),
         (&SettingKind::Integer { min, max }, &SettingValue::Integer(number)) if min < max => {
@@ -137,14 +170,27 @@ fn setting(
     };
     let at_first = said(texts, def, &def.setting.default);
     // The part has what the player chose. While that waits, the value in force is another one.
-    let in_force = settings.value(name).filter(|in_force| *in_force != value);
+    let is_it = preview.is_drawn && preview.option.as_deref() == Some(name);
+    let cost = cost(texts, preview, is_tried).filter(|_| is_it);
+    let memory = memory(texts, preview).filter(|_| is_it && is_tried);
+    let needs = needs(settings, texts, preview).filter(|_| is_it);
+    let before = if is_tried {
+        settings.chosen(name)
+    } else {
+        settings.value(name)
+    };
+    let in_force = before.filter(|in_force| *in_force != value);
     let in_force = in_force.map(|in_force| said(texts, def, in_force));
     let in_force = in_force.iter().map(|is| [texts.fact_now, is]);
-    let facts = in_force.chain([
-        [texts.fact_at_first, &at_first],
-        [texts.fact_counts, counts],
-    ]);
-    let facts: Vec<_> = facts.collect();
+    let facts = in_force.chain([[texts.fact_at_first, &at_first]]);
+    // What is only tried until the player applies it does not take effect at once.
+    let counts =
+        (!is_only_tried(settings, name, preview.is_drawn)).then_some([texts.fact_counts, counts]);
+    let facts = facts.chain(counts);
+    let cost = cost.iter().map(|is| [texts.gpu_time, is]);
+    let memory = memory.iter().map(|is| [texts.gpu_memory, is]);
+    let needs = needs.iter().map(|is| [texts.requires, is]);
+    let facts: Vec<_> = facts.chain(needs).chain(cost).chain(memory).collect();
     let part = part.does(UiAction::new(SET).with(NAME, name)).known(&facts);
     let part = if *value == def.setting.default {
         part
@@ -163,6 +209,43 @@ fn setting(
         text("refused", Look::Warning, &short_text(&why))
     });
     [Some(part), why].into_iter().flatten().collect()
+}
+
+/// The option without which this one does nothing, with the value that it has to have. Nothing when it has that already.
+fn needs(settings: &Settings, texts: &Texts, preview: &OptionPreview) -> Option<String> {
+    let (other, value) = preview.needs.as_ref()?;
+    let def = settings.defs().get(other)?;
+    let value = said(texts, def, value);
+    Some(short_text(&format!("{}: {value}", def.setting.label)))
+}
+
+/// How long the graphics card takes for the preview: with the value that counts, and with the one that is tried.
+fn cost(texts: &Texts, preview: &OptionPreview, is_tried: bool) -> Option<String> {
+    let [before, after] = preview.costs;
+    let said = |time: Duration| {
+        let time = format!("{:.2}", time.as_secs_f64() * 1000.0);
+        filled(texts.milliseconds, &[("time", &time)])
+    };
+    let before = said(before?);
+    if !is_tried {
+        return Some(before);
+    }
+    let after = said(after?);
+    let both = [("before", before.as_str()), ("after", after.as_str())];
+    Some(filled(texts.from_to, &both))
+}
+
+/// How much memory of the graphics card the program has with the value that counts and with the one that is tried. Nothing where
+/// that is the same, but for the megabyte by which it goes up and down by itself.
+fn memory(texts: &Texts, preview: &OptionPreview) -> Option<String> {
+    let whole = |bytes: u64| (bytes + 500_000) / 1_000_000;
+    let [before, after] = preview.memory;
+    let [before, after] = [whole(before?), whole(after?)];
+    let is_other = before.abs_diff(after) > 1;
+    let [before, after] =
+        [before, after].map(|size| filled(texts.megabytes, &[("size", &size.to_string())]));
+    let words = [("before", before.as_str()), ("after", after.as_str())];
+    is_other.then(|| filled(texts.from_to, &words))
 }
 
 /// A value of a setting as the player reads it.
@@ -185,19 +268,30 @@ fn keys_of(def: &SettingDef, keys: &str) -> Option<String> {
     has_keys.then(|| in_words(keys)).flatten()
 }
 
-/// Gives the setting of this action its default.
-pub fn put_back(settings: &mut Settings, action: &UiAction) {
+/// Whether a new value of this setting is only tried until the player applies it: with a preview, an option of the picture.
+fn is_only_tried(settings: &Settings, name: &str, has_preview: bool) -> bool {
+    has_preview && is_seen(name) && settings.can_try(name)
+}
+
+/// Gives the setting of this action its default. With a preview an option of the picture only tries that, as [`follow`] does.
+pub fn put_back(settings: &mut Settings, action: &UiAction, has_preview: bool) {
     if let Some(name) = action.args.text(NAME) {
         // The name comes from a declaration.
-        let _ = settings.reset(name);
+        let _ = if is_only_tried(settings, name, has_preview) {
+            settings.try_reset(name)
+        } else {
+            settings.reset(name).map(drop)
+        };
     }
 }
 
-/// Does what the player did with a setting. It says why, when a setting does not take the value.
+/// Does what the player did with a setting. It says why, when a setting does not take the value. With a preview an option of the
+/// picture is only tried, until the player applies it.
 pub fn follow(
     settings: &mut Settings,
     action: &UiAction,
     value: Option<&Value>,
+    has_preview: bool,
 ) -> Option<Refused> {
     let name = action.args.text(NAME)?;
     match action.target.as_str() {
@@ -208,8 +302,13 @@ pub fn follow(
                 Value::Text(text) => SettingValue::Text(chosen(settings, name, text)),
                 Value::Texts(_) => return None,
             };
-            let why = match settings.set(name, value) {
-                Ok(_) => return None,
+            let set = if is_only_tried(settings, name, has_preview) {
+                settings.try_out(name, value)
+            } else {
+                settings.set(name, value).map(drop)
+            };
+            let why = match set {
+                Ok(()) => return None,
                 Err(NotSet::DoesNotFit { reason, .. }) => reason,
                 Err(unknown) => unknown.to_string(),
             };
