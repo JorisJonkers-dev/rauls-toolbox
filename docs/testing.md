@@ -202,6 +202,9 @@ export NVENGINE_GAME_DATA_MODS=<the mods folder of an Instance>  # optional
 cargo xtask game-data [--report <folder>] [-- <nextest arguments>]
 ```
 
+`cargo xtask game-data --table --game <folder>` runs only the tests that feed the report `report.md`, which a player can
+send ([the real-file lane](features/game-data-lane.md)). A test file whose name begins with `game_data_table` feeds it.
+
 The task checks the variables, runs `cargo nextest run --profile game-data` for every crate that
 has a `tests/game_data*.rs` file with `NVENGINE_GAME_DATA_REQUIRED=1`, and writes `summary.txt`
 (counts only) into the report folder. A root that is not set is skipped with a message, and the
@@ -231,6 +234,7 @@ for the crates you name with `-p`.
 | `crates/nvdev-systest/tests/game_data_ttwright_archives.rs` | `ttwright-api` recognises the game folder of each root, and `BsaHandler::extract_file` (on `ba2`) gives as many bytes as `nvdata-bsa` extracts for a sample of every archive. |
 | `crates/nvdev-systest/tests/game_data_records.rs` | Every record of a type with a shipped layout decodes with the layout of its game, counted as `ok`, `partial` or `failed`; every record that decoded in full encodes back to the bytes it came from. |
 | `crates/nvdev-systest/tests/game_data_script_decode.rs` | `nvdata-script` decodes every compiled script of every plugin within its limits, with an empty function table; a script fails only when the decoder refuses it or panics. |
+| `crates/nvdev-systest/tests/game_data_table_files.rs` | Every file, loose or in an archive, is counted by its kind and by who reads it, and read by the reader of `nvdata` that knows it: whole, in part or refused, with the reasons. A measure for `report.md` and no gate: it fails only when a reader panics. |
 | `crates/nvdev-systest/tests/game_data_observed_plugins.rs` | Observations of the plugin container for `specs/observations/`: header sizes, group types and labels, form id byte order and top byte, compressed records, subrecord framing, script variable types, the two layout sets. Prints counts only. |
 | `crates/nvdev-systest/tests/game_data_observed_archives.rs` | Observations of the archive layout: version, flags, records, the flag and size bit of compression, trailers, stored name hashes and their order. Prints counts only. |
 | `crates/nvdev-systest/tests/game_data_observed_textures.rs` | Observations of texture headers, formats, mip chains and cube maps, and of the settings files of distant terrain. Prints counts only. |

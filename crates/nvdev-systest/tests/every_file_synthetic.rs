@@ -1,0 +1,329 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! The table of every file, on a made-up install.
+//!
+//! Joins: `nvdev-synth` (the install), `nvdata-testkit` (archives, and the table) and the readers of `nvdata`. What no
+//! lower level could show: that the numbers are those of the files that were put in, whoever reads them, and that no
+//! name and no text of a file gets into anything that is written. No game file is read.
+
+#[path = "every_file/mod.rs"]
+#[allow(dead_code)]
+mod every_file;
+
+use std::path::Path;
+
+use every_file::{Files, KIND_ROWS, LEFT_OUT_ROWS, REFUSED_ROWS};
+use nvdata_nif::figure::{Bone, Figure, FigurePart, Node, Skin};
+use nvdata_nif::model::{Model, ModelPart};
+use nvdata_nif::{Block, Body, NifFile};
+use nvdata_testkit::game_data::{Findings, RootKind, Roots, Table};
+use nvdata_testkit::lod_bsa::BsaBuilder;
+use nvdata_testkit::{TempDir, write_file};
+use nvdev_synth::builder::build;
+use nvdev_synth::spec::{Game, Size, Spec};
+use nvdev_synth::write::{Counts, write_install};
+
+const GAME: RootKind = RootKind::Game;
+
+fn roots(world: &Path) -> Roots {
+    let mods = world.join("mods");
+    Roots {
+        game: world.join("fnv").join("Data"),
+        fallout3: None,
+        mods: mods.is_dir().then_some(mods),
+    }
+}
+
+fn install(world: &Path) -> Counts {
+    let made = build(Spec::new(Game::NewVegas, Size::Tiny, 7));
+    write_install(&made, &world.join("fnv")).unwrap()
+}
+
+fn looked_at(world: &Path) -> (Findings, Table) {
+    Files::find(&roots(world)).read(|_| (), |_| ())
+}
+
+fn files_in(folder: &Path) -> usize {
+    let entries = std::fs::read_dir(folder).unwrap();
+    let paths = entries.map(|entry| entry.unwrap().path());
+    paths
+        .map(|path| if path.is_dir() { files_in(&path) } else { 1 })
+        .sum()
+}
+
+/// The numbers of a kind: loose, packed, whole, in part and refused.
+fn numbers(table: &Table, root: RootKind, extension: &str) -> [u64; 5] {
+    let mut rows = table.rows(root, KIND_ROWS);
+    let row = rows.find(|row| row[1] == extension);
+    ["loose", "packed", "whole", "part", "refused"]
+        .map(|column| row.map_or(0, |row| table.number(root, row, column)))
+}
+
+fn triangle() -> ModelPart {
+    ModelPart {
+        positions: vec![[0.0; 3], [70.0, 0.0, 0.0], [0.0, 70.0, 0.0]],
+        triangles: vec![[0, 1, 2]],
+        ..ModelPart::default()
+    }
+}
+
+/// A model with one triangle.
+fn model() -> NifFile {
+    let model = Model {
+        parts: vec![triangle()],
+        left_out: Vec::new(),
+    };
+    model.to_file().unwrap()
+}
+
+/// Adds a block to a file, below its root.
+fn hang(file: &mut NifFile, kind: &[u8]) {
+    file.header.block_types.push(kind.to_vec());
+    file.blocks.push(Block {
+        type_index: u16::try_from(file.header.block_types.len() - 1).unwrap(),
+        body: Body::Opaque(vec![1, 2, 3]),
+    });
+    let link = i32::try_from(file.blocks.len() - 1).unwrap();
+    file.roots.push(link);
+}
+
+#[test]
+fn every_file_of_a_made_up_install_is_counted_once_and_none_is_refused() {
+    let world = TempDir::new("every-file-install");
+    let made = install(world.path());
+    let (findings, table) = looked_at(world.path());
+    let kinds: Vec<_> = table.rows(GAME, KIND_ROWS).collect();
+    let sum = |column| -> usize {
+        let all = kinds.iter().map(|row| table.number(GAME, *row, column));
+        usize::try_from(all.sum::<u64>()).unwrap()
+    };
+    assert_eq!(
+        sum("loose"),
+        files_in(&world.path().join("fnv").join("Data"))
+    );
+    assert_eq!(sum("packed"), made.archived_files);
+    assert_eq!(sum("refused"), 0, "{}", table.text());
+    let plugins = numbers(&table, GAME, "esm")[0] + numbers(&table, GAME, "esp")[0];
+    assert_eq!(usize::try_from(plugins).unwrap(), made.plugins);
+    assert_eq!(findings.failures(), []);
+}
+
+#[test]
+fn unknown_and_damaged_files_that_are_added_are_the_difference_of_the_numbers() {
+    let world = TempDir::new("every-file-added");
+    install(world.path());
+    let (_, before) = looked_at(world.path());
+
+    let data = world.path().join("fnv").join("Data");
+    let good = model().write().unwrap();
+    let archive = BsaBuilder::new()
+        .compressed()
+        .file("meshes\\made\\good.nif", &good)
+        .file("meshes\\made\\cut.nif", &good[..good.len() / 2])
+        .file("sound\\made\\line.lip", b"made up")
+        .file("made\\up.qqq", b"made up")
+        .build();
+    write_file(&data, "MADE.BSA", &archive);
+    write_file(&data, "cut.bsa", &archive[..60]);
+    write_file(&data, "empty.bsa", b"");
+    write_file(&data, "Made/Up/GOOD.NIF", &good);
+    write_file(&data, "Made/Up/empty.nif", b"");
+    write_file(&data, "Made/Up/text.nif", b"made up");
+    write_file(&data, "Made/Up/text.dds", b"made up");
+    write_file(&data, "Made/Up/text.esp", b"made up");
+    write_file(&data, "Made/Up/face.EGM", b"made up");
+    write_file(&data, "Made/Up/noextension", b"made up");
+    write_file(&data, "Made/Up/name.with.dots.zzz", b"made up");
+    let (findings, after) = looked_at(world.path());
+
+    let added = |extension| {
+        let (before, after) = (
+            numbers(&before, GAME, extension),
+            numbers(&after, GAME, extension),
+        );
+        [0, 1, 2, 3, 4].map(|at| after[at] - before[at])
+    };
+    //                               loose, packed, whole, in part, refused
+    assert_eq!(added("bsa"), [3, 0, 1, 0, 2]);
+    assert_eq!(added("nif"), [3, 2, 2, 0, 3]);
+    assert_eq!(added("dds"), [1, 0, 0, 0, 1]);
+    assert_eq!(added("esp"), [1, 0, 0, 0, 1]);
+    assert_eq!(added("lip"), [0, 1, 0, 0, 0]);
+    assert_eq!(added("egm"), [1, 0, 0, 0, 0]);
+    assert_eq!(added("other"), [2, 1, 0, 0, 0]);
+    let why = |extension, why| after.number(GAME, [REFUSED_ROWS, extension, why, ""], "files");
+    assert_eq!(why("nif", "it has no bytes"), 1);
+    assert_eq!(why("nif", "it is cut off"), 1);
+    assert_eq!(why("nif", "it is of another format"), 1);
+    assert_eq!(why("bsa", "it has no bytes"), 1);
+    assert_eq!(why("dds", "it is cut off"), 1);
+    // They are numbers and do not fail the lane.
+    assert_eq!(findings.failures(), []);
+}
+
+#[test]
+fn what_is_left_out_of_a_model_is_counted_by_the_type_of_its_block() {
+    let world = TempDir::new("every-file-left-out");
+    install(world.path());
+    let data = world.path().join("fnv").join("Data");
+    let mut file = model();
+    for kind in [
+        "NiParticleSystem",
+        "NiParticleSystem",
+        "MadeUpBlock",
+        "BSXFlags",
+    ] {
+        hang(&mut file, kind.as_bytes());
+    }
+    write_file(&data, "made/up.nif", &file.write().unwrap());
+    let hidden = Figure {
+        nodes: vec![Node {
+            name: "Made Up".to_owned(),
+            hidden: true,
+            ..Node::default()
+        }],
+        ..Figure::default()
+    };
+    let hidden = hidden.to_file().unwrap().write().unwrap();
+    write_file(&data, "made/hidden.nif", &hidden);
+
+    let (_, table) = looked_at(world.path());
+    let left = |what, why, column| table.number(GAME, [LEFT_OUT_ROWS, what, why, "nif"], column);
+    let unknown = "no reader knows the type";
+    assert_eq!(left("NiParticleSystem", unknown, "files"), 1);
+    assert_eq!(left("NiParticleSystem", unknown, "times"), 2);
+    assert_eq!(left("another type", unknown, "times"), 1);
+    assert_eq!(left("NiNode", "the file hides it", "times"), 1);
+    // One is read in part. Nobody misses what a file hides, so the other is whole.
+    assert_eq!(numbers(&table, GAME, "nif")[3], 1);
+}
+
+#[test]
+fn a_model_with_a_damaged_skin_is_read_in_part_when_something_else_is_in_it() {
+    let world = TempDir::new("every-file-skin");
+    let data = world.path().join("fnv").join("Data");
+    let with_a_skin = FigurePart {
+        name: "Made Up Skin".to_owned(),
+        part: triangle(),
+        skin: Some(Skin {
+            root: Some(0),
+            bones: vec![Bone {
+                weights: vec![(0, 1.0), (1, 1.0), (2, 1.0)],
+                ..Bone::default()
+            }],
+            ..Skin::default()
+        }),
+        ..FigurePart::default()
+    };
+    let without = FigurePart {
+        name: "Made Up".to_owned(),
+        part: triangle(),
+        ..FigurePart::default()
+    };
+    let file = |parts: &[&FigurePart], damaged: bool| {
+        let figure = Figure {
+            nodes: vec![Node::default()],
+            parts: parts.iter().copied().cloned().collect(),
+            ..Figure::default()
+        };
+        let mut file = figure.to_file().unwrap();
+        for kind in &mut file.header.block_types {
+            if damaged && kind == b"NiSkinData" {
+                *kind = b"NiSkinPartition".to_vec();
+            }
+        }
+        file.write().unwrap()
+    };
+    write_file(&data, "good.nif", &file(&[&with_a_skin, &without], false));
+    let (_, table) = looked_at(world.path());
+    assert_eq!(numbers(&table, GAME, "nif"), [1, 0, 1, 0, 0]);
+    write_file(&data, "mixed.nif", &file(&[&with_a_skin, &without], true));
+    write_file(&data, "skin.nif", &file(&[&with_a_skin], true));
+    let (_, table) = looked_at(world.path());
+    assert_eq!(numbers(&table, GAME, "nif"), [3, 0, 1, 1, 1]);
+    let skin = [LEFT_OUT_ROWS, "NiTriShape", "bones move it", "nif"];
+    assert_eq!(table.number(GAME, skin, "times"), 1, "{}", table.text());
+}
+
+#[test]
+fn a_texture_with_the_newer_header_is_whole_when_it_has_no_smaller_levels() {
+    let world = TempDir::new("every-file-newer");
+    let data = world.path().join("fnv").join("Data");
+    // Four by four pixels in one block of zeros, which reads as black.
+    let texture = |levels: u32| {
+        let mut words = [0_u32; 32 + 5 + 4];
+        words[0] = u32::from_le_bytes(*b"DDS ");
+        (words[1], words[3], words[4], words[7]) = (124, 4, 4, levels);
+        (words[19], words[20], words[21]) = (32, 4, u32::from_le_bytes(*b"DX10"));
+        (words[32], words[33], words[35]) = (98, 3, 1);
+        words.map(u32::to_le_bytes).concat()
+    };
+    write_file(&data, "one.dds", &texture(1));
+    write_file(&data, "three.dds", &texture(3));
+    let (_, table) = looked_at(world.path());
+    assert_eq!(numbers(&table, GAME, "dds"), [2, 0, 1, 1, 0]);
+}
+
+#[test]
+fn no_name_and_no_text_of_a_file_is_in_anything_that_is_written() {
+    /// It is in the name of a mod, a folder, an archive and a file, in an extension, and in every file.
+    const SECRET: &str = "Plantedword";
+    let world = TempDir::new("every-file-planted");
+    install(world.path());
+    let of_mod = world.path().join("mods").join(SECRET);
+    let data = world.path().join("fnv").join("Data");
+    let mut file = model();
+    file.header.strings.push(SECRET.as_bytes().to_vec());
+    hang(&mut file, SECRET.as_bytes());
+    let bytes = file.write().unwrap();
+    let archive = BsaBuilder::new()
+        .file(&format!("meshes\\{SECRET}\\{SECRET}.nif"), &bytes)
+        .file(&format!("{SECRET}\\{SECRET}.{SECRET}"), SECRET.as_bytes())
+        .build();
+    for folder in [&of_mod, &data] {
+        write_file(folder, &format!("{SECRET}.bsa"), &archive);
+        write_file(folder, &format!("{SECRET}/{SECRET}.nif"), &bytes);
+        for extension in ["nif", "kf", "dds", "esp", "esm", "bsa", "txt", SECRET] {
+            let name = format!("{SECRET}/Text of {SECRET}.{extension}");
+            write_file(folder, &name, SECRET.repeat(40).as_bytes());
+        }
+    }
+    let (mut findings, table) = looked_at(world.path());
+    // Something that failed is said too.
+    let source = roots(world.path()).parts().remove(0).2.files.remove(0);
+    findings.fail("every_file.made_up", &source, source.name());
+
+    let roots = roots(world.path());
+    let verdict = findings.verdict(1, &std::collections::BTreeMap::new());
+    let written = [
+        table.text(),
+        findings.summary("made_up", &roots, &verdict),
+        findings.private_report("made_up"),
+        findings.counts_file(&verdict),
+    ];
+    for text in written {
+        assert_ne!(text, "");
+        let text = text.to_lowercase();
+        for part in ["planted", "falloutnv", "synth"] {
+            assert!(!text.contains(part), "{part} is in:\n{text}");
+        }
+    }
+    assert_eq!(numbers(&table, RootKind::Mods, "other"), [1, 1, 0, 0, 0]);
+}
+
+#[test]
+fn the_bytes_that_are_done_add_up_and_the_numbers_are_given_out_on_the_way() {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    let world = TempDir::new("every-file-progress");
+    install(world.path());
+    let files = Files::find(&roots(world.path()));
+    let done = AtomicU64::new(0);
+    let last = std::cell::RefCell::new(Table::default());
+    let count = |bytes| {
+        done.fetch_add(bytes, Ordering::Relaxed);
+    };
+    let keep = |sofar: &Table| *last.borrow_mut() = sofar.clone();
+    let (_, table) = files.read(count, keep);
+    assert_eq!(done.into_inner(), files.bytes());
+    // What was given out last is all of it.
+    assert_eq!(last.into_inner(), table);
+}

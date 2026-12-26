@@ -10,6 +10,9 @@ level T1 and stays in that crate's own `tests/` folder.
 | --- | --- |
 | `tests/plugin_and_ownership.rs` | A synthetic plugin is generated, read, and tied to an ownership record |
 | `tests/game_data_smoke.rs` | Test level T3: needs the player's own game files |
+| `tests/game_data_table_files.rs` | T3 as well: every file of the player by its kind, and how far the readers get with it |
+| `tests/every_file/` | What that test runs, with the lists of the kinds of files and of blocks |
+| `tests/every_file_synthetic.rs` | The same over made-up files |
 
 ## Game-data tests
 

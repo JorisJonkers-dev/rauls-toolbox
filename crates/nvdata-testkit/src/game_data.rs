@@ -15,7 +15,9 @@
 //!   out;
 //! * what may be printed: counts, verdict classes, error kinds, sizes and times. The name of a file goes nowhere,
 //!   not even into the private report, and neither does the text of a panic in a reader, which may quote the file.
-//!   Nothing from inside a file is ever passed to this module, and it has no way to print it.
+//!   Nothing from inside a file is ever passed to this module, and it has no way to print it;
+//! * the table of numbers that a player can send ([`Table`]): the words in it are texts of the program by their type;
+//! * how far a long test is ([`Progress`]), for whoever waits.
 //!
 //! The private report goes to the folder [`ENV_REPORT`] names (default: a folder in the system temp directory). It
 //! holds a line per failure and per file: the root, the size in bytes, and the offsets or counts of the error.
@@ -26,8 +28,8 @@ use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fmt::{Display, Write as _};
 use std::path::{Path, PathBuf};
-use std::sync::Once;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Mutex, Once, PoisonError};
 use std::time::Duration;
 
 /// The folder of the game's data files. Required in the game-data lane.
@@ -46,6 +48,8 @@ pub const ENV_REPORT: &str = "NVENGINE_GAME_DATA_REPORT";
 pub const MAX_WALK_DEPTH: usize = 12;
 /// The most matching files one walk keeps; more sets [`Found::capped`] and the test fails on it.
 pub const MAX_WALK_FILES: usize = 20_000;
+/// The most files that [`Roots::parts`] keeps of one folder, for a test that looks at every file.
+pub const MAX_WALK_EVERYTHING: usize = 4_000_000;
 /// The most threads [`par_map`] uses.
 pub const MAX_THREADS: usize = 8;
 
@@ -256,9 +260,18 @@ pub struct Found {
     pub capped: bool,
     /// Folders below [`MAX_WALK_DEPTH`] that were not entered.
     pub too_deep: usize,
+    /// Links to a file or a folder, which are not followed.
+    pub links: usize,
 }
 
 impl Found {
+    fn add(&mut self, part: Self) {
+        self.files.extend(part.files);
+        self.capped |= part.capped;
+        self.too_deep += part.too_deep;
+        self.links += part.links;
+    }
+
     /// The files of one extension (lower case, no dot).
     pub fn with_extension<'a>(&'a self, extension: &'a str) -> impl Iterator<Item = &'a Source> {
         self.files
@@ -289,6 +302,24 @@ pub fn walk(
     max_depth: usize,
     max_files: usize,
 ) -> Found {
+    let wanted = |path: &Path| {
+        path.extension().is_some_and(|ext| {
+            extensions
+                .iter()
+                .any(|wanted| ext.eq_ignore_ascii_case(wanted))
+        })
+    };
+    walk_for(root, kind, wanted, skip, max_depth, max_files)
+}
+
+fn walk_for(
+    root: &Path,
+    kind: RootKind,
+    wanted: impl Fn(&Path) -> bool,
+    skip: Option<&Path>,
+    max_depth: usize,
+    max_files: usize,
+) -> Found {
     let mut found = Found::default();
     let mut pending = vec![(root.to_path_buf(), 0_usize)];
     while let Some((folder, depth)) = pending.pop() {
@@ -312,13 +343,10 @@ pub fn walk(
                 } else {
                     pending.push((path, depth + 1));
                 }
+            } else if file_type.is_symlink() {
+                found.links += 1;
             } else if file_type.is_file() {
-                let wanted = path.extension().is_some_and(|ext| {
-                    extensions
-                        .iter()
-                        .any(|wanted| ext.eq_ignore_ascii_case(wanted))
-                });
-                if !wanted {
+                if !wanted(&path) {
                     continue;
                 }
                 if found.files.len() >= max_files {
@@ -379,20 +407,37 @@ impl Roots {
                 vec![folder.to_path_buf()]
             };
             for part in parts {
-                let part = walk(
+                all.add(walk(
                     &part,
                     kind,
                     extensions,
                     None,
                     MAX_WALK_DEPTH,
                     MAX_WALK_FILES,
-                );
-                all.capped |= part.capped;
-                all.too_deep += part.too_deep;
-                all.files.extend(part.files);
+                ));
             }
         }
         all
+    }
+
+    /// Every file of every root, whatever its extension: one entry for a data folder, and one for each mod folder.
+    #[must_use]
+    pub fn parts(&self) -> Vec<(RootKind, PathBuf, Found)> {
+        let roots = self.all().into_iter();
+        let folders = roots.flat_map(|(kind, folder)| match kind {
+            RootKind::Mods => mod_folders(folder)
+                .into_iter()
+                .map(|folder| (kind, folder))
+                .collect(),
+            _ => vec![(kind, folder.to_path_buf())],
+        });
+        folders
+            .map(|(kind, folder)| {
+                let (depth, most) = (MAX_WALK_DEPTH, MAX_WALK_EVERYTHING);
+                let found = walk_for(&folder, kind, |_| true, None, depth, most);
+                (kind, folder, found)
+            })
+            .collect()
     }
 
     /// The files of the given extensions in the folders that hold the programs: the parent of each game data
@@ -418,9 +463,7 @@ impl Roots {
                 )]
             };
             for part in parts {
-                all.capped |= part.capped;
-                all.too_deep += part.too_deep;
-                all.files.extend(part.files);
+                all.add(part);
             }
         }
         all
@@ -818,6 +861,132 @@ impl Findings {
     }
 }
 
+/// The words of a row: which section it is in, and three words that name it there. Each is a text of the program, so
+/// nothing that was read from a file can be one.
+pub type Row = [&'static str; 4];
+
+/// The numbers of a test that a player can send to somebody: rows for each root, each with named numbers.
+///
+/// `cargo xtask game-data` makes the report from it. A name that comes from a file, such as the extension of a file or
+/// the type of a block, has to be looked up in a list of the program first, and what is not there counts as another one.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Table {
+    rows: BTreeMap<(RootKind, Row), BTreeMap<&'static str, u64>>,
+}
+
+impl Table {
+    /// Adds to a number of a row.
+    pub fn add(&mut self, root: RootKind, row: Row, column: &'static str, by: u64) {
+        let numbers = self.rows.entry((root, row)).or_default();
+        *numbers.entry(column).or_insert(0) += by;
+    }
+
+    /// Adds the numbers of another table to these.
+    pub fn merge(&mut self, other: Self) {
+        for ((root, row), numbers) in other.rows {
+            for (column, by) in numbers {
+                self.add(root, row, column, by);
+            }
+        }
+    }
+
+    /// A number of a row, 0 when nobody added anything to it.
+    #[must_use]
+    pub fn number(&self, root: RootKind, row: Row, column: &str) -> u64 {
+        let numbers = self.rows.get(&(root, row));
+        numbers
+            .and_then(|all| all.get(column))
+            .copied()
+            .unwrap_or(0)
+    }
+
+    /// The rows of a section of a root.
+    pub fn rows(&self, root: RootKind, section: &str) -> impl Iterator<Item = Row> {
+        let all = self.rows.keys();
+        all.filter(move |(of, row)| *of == root && row[0] == section)
+            .map(|(_, row)| *row)
+    }
+
+    /// One line for each number: the root, the four words, the name of the number and the number, with tabs between.
+    #[must_use]
+    pub fn text(&self) -> String {
+        let mut out = String::new();
+        for ((root, row), numbers) in &self.rows {
+            for (column, number) in numbers {
+                let _ = writeln!(
+                    out,
+                    "{}\t{}\t{column}\t{number}",
+                    root.label(),
+                    row.join("\t")
+                );
+            }
+        }
+        out
+    }
+
+    /// Writes the numbers next to the private report, where `cargo xtask game-data` finds them. They take the place of
+    /// those that the test wrote before, which are there until the new ones are whole.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the folder does not take them, because the report would be sent without them.
+    pub fn write(&self, test: &str) {
+        let dir = report_dir();
+        let new = dir.join(format!("{test}.table.new"));
+        let written = std::fs::create_dir_all(&dir)
+            .and_then(|()| std::fs::write(&new, self.text()))
+            .and_then(|()| std::fs::rename(&new, dir.join(format!("{test}.table"))));
+        if let Err(error) = written {
+            panic!(
+                "the numbers cannot be written to the report folder: {}",
+                error.kind()
+            );
+        }
+    }
+}
+
+/// How far a long test is. The runner holds back what a test prints, so this goes to a file next to the private report,
+/// and `cargo xtask game-data` says it to whoever waits.
+#[derive(Debug)]
+pub struct Progress {
+    file: PathBuf,
+    total: u64,
+    /// What is done, and what the file says of it.
+    done: Mutex<(u64, u64)>,
+}
+
+impl Progress {
+    /// Nothing is done yet of `total` bytes.
+    #[must_use]
+    pub fn new(test: &str, total: u64) -> Self {
+        let dir = report_dir();
+        let _ = std::fs::create_dir_all(&dir);
+        let progress = Self {
+            file: dir.join(format!("{test}.progress")),
+            total: total.max(1),
+            done: Mutex::default(),
+        };
+        progress.say(0);
+        progress
+    }
+
+    /// So many bytes more are done.
+    pub fn add(&self, bytes: u64) {
+        let mut counted = self.done.lock().unwrap_or_else(PoisonError::into_inner);
+        let (done, said) = &mut *counted;
+        *done = done.saturating_add(bytes);
+        let percent = |bytes: u64| u128::from(bytes) * 100 / u128::from(self.total);
+        if percent(*said) != percent(*done) {
+            self.say(*done);
+            *said = *done;
+        }
+    }
+
+    fn say(&self, done: u64) {
+        let _ = std::fs::write(&self.file, format!("{done} {}\n", self.total));
+    }
+}
+
 /// The folder of the private report when [`ENV_REPORT`] is not set.
 #[must_use]
 pub fn default_report_dir() -> PathBuf {
@@ -898,7 +1067,6 @@ pub fn note_caps(findings: &mut Findings, found: &Found, any: &Source) {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Mutex;
 
     use super::*;
     use crate::tempdir::{TempDir, write_file};
@@ -1025,12 +1193,12 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn a_walk_follows_no_link() {
+    fn a_walk_follows_no_link_and_counts_it() {
         let dir = sample_tree();
         std::os::unix::fs::symlink(dir.path().join("sub"), dir.path().join("link")).unwrap();
         std::os::unix::fs::symlink(dir.path().join("b.esm"), dir.path().join("link.esm")).unwrap();
         let found = walk(dir.path(), RootKind::Game, &["bsa", "esm"], None, 12, 100);
-        assert_eq!(found.files.len(), 4);
+        assert_eq!((found.files.len(), found.links), (4, 2));
     }
 
     #[test]
@@ -1047,6 +1215,53 @@ mod tests {
         let found = roots.found_programs(&["exe", "dll"]);
         let names: Vec<String> = found.files.iter().map(Source::name).collect();
         assert_eq!(names, ["tool.exe", "game.exe"]);
+    }
+
+    #[test]
+    fn every_file_of_every_root_is_found_and_each_mod_is_a_part_of_its_own() {
+        let dir = TempDir::new("every-part");
+        let files = [
+            "Data/a.esm",
+            "Data/Sub/noext",
+            "mods/One/x.NIF",
+            "mods/Two/y.made",
+        ];
+        for file in files {
+            write_file(dir.path(), file, b"x");
+        }
+        let roots = Roots {
+            game: dir.path().join("Data"),
+            fallout3: None,
+            mods: Some(dir.path().join("mods")),
+        };
+        let parts = roots.parts();
+        let counts: Vec<_> = parts
+            .iter()
+            .map(|(root, _, found)| (*root, found.files.len()))
+            .collect();
+        let expected = [
+            (RootKind::Game, 2),
+            (RootKind::Mods, 1),
+            (RootKind::Mods, 1),
+        ];
+        assert_eq!(counts, expected);
+    }
+
+    #[test]
+    fn the_numbers_of_two_tables_add_up_and_become_lines_with_tabs() {
+        let row = ["kinds", "nif", "made up", ""];
+        let mut table = Table::default();
+        table.add(RootKind::Game, row, "files", 2);
+        let mut other = Table::default();
+        other.add(RootKind::Game, row, "files", 3);
+        other.add(RootKind::Mods, row, "bytes", 7);
+        table.merge(other);
+        assert_eq!(table.number(RootKind::Game, row, "files"), 5);
+        assert_eq!(table.rows(RootKind::Mods, "kinds").count(), 1);
+        assert_eq!(
+            table.text(),
+            "game\tkinds\tnif\tmade up\t\tfiles\t5\nmods\tkinds\tnif\tmade up\t\tbytes\t7\n"
+        );
     }
 
     #[test]
@@ -1249,6 +1464,7 @@ mod tests {
             files: vec![],
             capped: true,
             too_deep: 2,
+            links: 0,
         };
         note_caps(&mut findings, &found, &source(RootKind::Mods, "x"));
         assert_eq!(findings.failures().len(), 1);
