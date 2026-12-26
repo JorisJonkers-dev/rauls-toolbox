@@ -28,6 +28,7 @@ mod landmarks;
 mod lod_files;
 mod lodmodel;
 mod metrics;
+mod needs;
 mod objects;
 mod outline;
 mod output;
@@ -35,6 +36,7 @@ mod own_far;
 mod par;
 mod terrain;
 mod trees;
+mod unseen;
 mod verify;
 mod water;
 
@@ -46,7 +48,7 @@ pub use error::GenError;
 pub use far_simplify::{
     FarLimits, FarMesh, FarSimplifyError, SimplifiedFarMesh, simplify_far_mesh,
 };
-pub use filter::{IncludeRules, filter_instances, glob};
+pub use filter::{IncludeRules, filter_instances, glob, land_counts};
 pub use images::{
     ShippedPatch, diffuse_image, normal_image, normal_image_with_alpha, patch_image, specular_alpha,
 };
@@ -55,14 +57,18 @@ pub use landmarks::{
 };
 pub use lodmodel::{Part, parse_lod_model};
 pub use metrics::ShapeError;
+pub use needs::{Need, Needs, land_tiles_needs, terrain_needs, unseen_needs};
 pub use objects::{
     BLOCK_CELLS, HeightAt, ObjectReport, RuleShapes, Surfaces, generate_objects,
     generate_objects_with_atlas_limit, generate_objects_with_progress, lod_model_path,
+    objects_needs,
 };
 pub use output::{is_plain_relative, linked_folder, write_output_file, write_output_stream};
 pub use own_far::OwnSource;
 pub use terrain::{BlockRecord, FileRecord, Options, Report, generate_terrain};
-pub use trees::{TreeReport, billboard_path, generate_trees, generate_trees_with_progress};
+pub use trees::{
+    TreeReport, billboard_path, generate_trees, generate_trees_with_progress, trees_needs,
+};
 pub use verify::{
     AtlasUse, BlockComparison, FarBlockError, Finding, OBJECT_TOLERANCE, ObjectAgreement,
     TerrainHeightDifference, Verification, WaterOverlap, WaterProfile, compare_blocks,

@@ -55,6 +55,10 @@ active Profile. A run without an Instance takes `--data`, `--plugins` or `--plug
 - An output folder inside a git working tree is refused unless `--allow-in-repo` (this run) or the Profile's
   `allow_in_repo` setting allows it. `--timeout-secs` (default two hours, at most a week) is checked between terrain blocks,
   worlds and steps. `--dry-run` shows the plan and builds nothing.
+- One run at a time works on an output folder. A second one is refused with `output_busy` until the first has ended, also when
+  the first was killed: then the next run goes on.
+- The finished files are on the disk before they take the place of the ones before. When the computer stops while they do,
+  the next run puts one whole LOD back, the new one or the one before.
 - A second run with the same request and plugins does nothing; when only some inputs changed, terrain blocks whose inputs
   did not change are kept.
 - `raul lod settings set` checks a value first; a refused value changes nothing. `reset` removes every generation setting
@@ -130,8 +134,10 @@ files and JIP LN is not in the Profile. Raul does not change anything by itself.
 ## Limits and known faults
 
 - `raul lod plan` covers terrain only, with the levels as the LOD settings of the Profile have them. Without a recorded build `raul lod estimate` reads its figures from that plan.
-- The gap list names the open items: in-game load check, hiding unseen faces, per-block quality tuning,
-  a memory cap option and streaming of large plugins.
+- The gap list names the open items: in-game load check, per-block quality tuning and streaming of large plugins.
+- The generator can keep a whole run below a memory limit, leave out the land of chosen plugins, and leave out land that
+  nobody sees. `raul lod` has no settings for these three yet; a program that calls `lodwright-api` can ask for them
+  ([the notes on the options](../components/lodwright/contracts/options/README.md)).
 
 ## Where it lives
 

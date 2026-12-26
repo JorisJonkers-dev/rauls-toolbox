@@ -306,6 +306,8 @@ pub(crate) struct Outcome {
     pub no_block: BTreeMap<String, u64>,
     /// References whose block is present but holds no shape for them, by model.
     pub no_shape: BTreeMap<String, u64>,
+    /// Bytes of the pictures that this was cut from and of every cut, which are held together until this returns.
+    pub pictures: u64,
 }
 
 fn model_of(i: &Instance) -> String {
@@ -448,6 +450,9 @@ pub(crate) fn take(
             out.taken.push(Taken { instance, parts });
         }
     }
+    let cuts = out.taken.iter().flat_map(|t| &t.parts).map(|(_, _, i)| i);
+    let pictures = atlases.values().flatten().chain(cuts);
+    out.pictures = pictures.map(|i| i.rgba().len() as u64).sum();
     out
 }
 

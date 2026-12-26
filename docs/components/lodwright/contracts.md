@@ -71,6 +71,38 @@ and macOS the preflight estimate stands in for it, so the budget is measured on 
 and tree LOD run on one thread per world and are not scaled. The budget is a target, not a hard cap: a single worker
 that needs more than is left still runs. The Toolbox labels it advisory.
 
+### A limit for the memory of the whole run
+
+`limits.memory_cap_mib` is a limit and not a target: a run stays below it, or it is refused before it writes anything.
+
+- **The least that a run needs.** With a limit, the run reads the plugins, puts the worlds together, and then counts for
+  every step of every world what the step will hold: the pictures that it decodes (from the headers of the textures), the
+  pages of the atlases, what encoding a page takes, the heights, the search for unseen land, and what each thread adds. The
+  largest step with one thread, on top of what the process holds then, and a margin of a sixteenth and 32 MiB, is the least
+  that the run needs.
+  When that is more than the limit, the answer is `memory_limit` with the number (rounded up to 16 MiB), and that number is
+  enough. The step `memory` in the result is the time that the counting took: the far models are read twice.
+- **Earlier refusals.** A limit can be too small for the plugins alone, or for the worlds put together. Then nothing is
+  known of what comes after them, and the message says "more than". The run after it can be refused once more, with the
+  whole number.
+- **The threads.** Each step gets as many threads as fit, one at the least, and never so many that what they leave behind
+  takes the room of a later step. The number of threads changes no byte of the output. The result has a warning for each
+  world whose terrain ran with fewer than were asked for.
+- **What is counted** is the resident size of the process that runs the generator (`VmRSS`), with everything else that this
+  process holds: Raul itself, when it runs the generator inside it. Not counted are what the operating system keeps of
+  files that were read (its cache), and other processes.
+- **Where it is a promise.** On Linux, a test measures the peak of whole runs on made-up worlds
+  (`crates/lodwright-api/tests/memory_cap.rs`). Elsewhere the size of the process is not read, and the counts of what the
+  run holds stand in for it: there the limit is an estimate. No run on a real load order has been measured with a limit.
+- **Two things are held before they are counted.** With `objects.shapes_from_shipped_blocks`, the counting cuts the shapes
+  out of the game's own atlases. And when a packed LOD is put in place by the repair of a stopped swap, its archive (2 GiB
+  at most) is read at once. Either can go above a limit that is far too small for it.
+- **When the count was too low.** Before each step the run looks again. When one thread does not fit any more, it stops
+  with `memory_limit`; the output folder is untouched, and the staging folder keeps what is finished for the next run.
+
+The option is not part of the request's digest, so a run with another limit is `up_to_date` or goes on where the last one
+stopped. `limits.memory_mib` stays as it was, and both may be set.
+
 ### Request defaults
 
 `lodwright defaults --json` and `lodwright_api::request_defaults()` give the same `lodwright-defaults` document (schema:
@@ -192,7 +224,7 @@ on over a loose output keeps every block (`blocks.up_to_date` counts them) and o
 
 A run builds into a staging folder next to the output folder, `<output>.lodwright-staging`, and replaces the output
 folder only when every world and step has finished. The output folder is therefore never half written: after a
-cancel, a kill (`SIGKILL`, a crash, power loss) or a failed run it is the previous complete output, untouched (apart from the two-rename window of the swap, below). Blocks
+cancel, a kill (`SIGKILL`, a crash, power loss) or a failed run it is the previous complete output, untouched (apart from the moment between the two renames of the swap, below). Blocks
 the previous output holds and whose digests are unchanged are hard linked into staging (copied where links are not
 possible).
 
@@ -205,27 +237,45 @@ possible).
   finished folder equals the one an uninterrupted run writes, file for file, because a block's bytes depend only on its
   inputs. Object and tree LOD of a world interrupted part-way are built again for that world; the checkpoint is
   written per world, so a kill inside a world's terrain step repeats that step.
-- **Swap.** The finished staging folder holds exactly the manifest's files; the previous output folder is renamed to
-  `<output>.lodwright-old`, staging takes its name and the old folder is removed. A directory cannot be renamed over
-  a non-empty one, so this is two renames; a kill between them leaves no output folder and an `.lodwright-old` folder,
-  and the next run puts that folder back before anything else. Top-level entries of the previous output that the new
-  output does not have (a file the user keeps there) are carried over. Staging and the output folder must be on the same
-  file system.
+- **Swap.** The finished staging folder holds exactly the manifest's files, and the checkpoint. A directory cannot be
+  renamed over a non-empty one, so its way into place is two renames: the marker `<output>.lodwright-swap` is written, the
+  previous output folder is renamed to `<output>.lodwright-old`, staging takes its name, top-level entries of the previous
+  output that the new one does not have (a file the user keeps there) are carried over, and the checkpoint, the previous
+  output and the marker are removed, in this order. Staging and the output folder must be on the same file system.
+- **A stopped swap.** From the marker on, the next run ends the swap before anything else, from whichever step it stopped
+  at, also when the run that repairs is stopped too. Before the marker, the old LOD is in place and the run is resumed. So
+  after the next run the output folder is one whole LOD, the old or the new, and never a mix. Between the two renames there
+  is no output folder for a moment; a program that is killed there leaves none until the next run. The staging folder is
+  read and compared with its manifest before it is put in place by a repair; one that is not whole is not used, and the
+  old LOD is put back. When somebody made a new folder in the place of the output in the meantime, an empty one is
+  removed, and any other is refused with `output_failed` and left alone.
+- **A power cut.** Every file and folder of the finished LOD is flushed to the disk before the marker is written, and each
+  rename before the next step, so a power cut leaves what a kill leaves. What some systems and disks do not promise is in
+  `docs/components/lodwright/interrupted-runs.md`, section 1.
+- **A swap that fails** (a program has a file of the folder open) leaves the old LOD in place and the new one finished, and
+  the next run puts it in place without building it again. A user's own file that cannot be carried over is never removed:
+  it stays in `<output>.lodwright-old`, and the next run says so.
 - **Space.** Before building, the run compares the free space of the output's file system with the size of the
   previous output (less what staging already holds) and refuses with `output_no_space` when it cannot fit. It does
   not apply where the platform does not report free space.
-- The two sibling names `<output>.lodwright-staging` and `<output>.lodwright-old` are reserved. `plan` reports
+- **One run at a time.** A run holds a lock of the system on `<output>.lodwright-lock` from before it reads the first
+  plugin until it returns. A second run on the same folder, by whatever path or link, is refused with `output_busy`, and
+  the message has the process id of the first and how long ago it started. The system gives the lock back when a program
+  ends, by whatever way, so a run that was killed stops nobody; no process id is ever judged. What it leaves is at most two
+  small files, which the next run uses again: the lock, and `<output>.lodwright-holder` with the process id for the
+  message. A file system that knows no locks gives `output_failed`. The preview (`check_output`) takes no lock, because it
+  writes nothing.
+- An output folder that is a link is replaced where the link points, also when that folder is not there (yet, or because a
+  stopped replacement set it aside).
+- The sibling names `<output>.lodwright-staging`, `-old`, `-swap`, `-lock` and `-holder` are reserved. `plan` reports
   `resume_after_kill` as true.
 
 Version note. This changes where a run writes and when the output folder appears, not a document: the capability
 flag `resume_after_kill` already existed, no manifest, request or result key was added, removed or retyped, and
-`output_no_space` is a new value of an open error code string. `schema_version` of every document stays 1 (a later
+`output_no_space` and `output_busy` are new values of an open error code string. `schema_version` of every document stays 1 (a later
 optional manifest field would not raise it either), and no call, type or existing error code of the library changed, so
 `lodwright-api` stays at version 1. A consumer built for the earlier contract keeps working and sees a run that no longer
 touches the output folder until it has finished.
-
-Not yet in the contract (see `docs/components/lodwright/interrupted-runs.md`): the lock that refuses two runs on one output folder, the
-swap marker and the `fsync` of files and folders.
 
 ## Verify
 

@@ -54,6 +54,8 @@ pub struct Worldspace {
     land_records: BTreeSet<(i32, i32)>,
     /// The cells that have an exterior `CELL` record, with or without LAND.
     cell_records: BTreeSet<(i32, i32)>,
+    /// The cells in which a `CELL` record of any plugin hides a quarter of the land.
+    hidden_land: BTreeSet<(i32, i32)>,
 }
 
 /// The water of a cell as its CELL record states it.
@@ -295,6 +297,17 @@ impl Worldspace {
         self.cell_records.contains(&(x, y)) || self.land_records.contains(&(x, y))
     }
 
+    /// Every cell that the world has a record for: an exterior `CELL` or a `LAND` record.
+    pub fn recorded_cells(&self) -> impl Iterator<Item = (i32, i32)> + '_ {
+        self.cell_records.union(&self.land_records).copied()
+    }
+
+    /// Whether any plugin hides a quarter of the near land of cell (`x`, `y`). The one that counts may show it again.
+    #[must_use]
+    pub fn has_hidden_land(&self, x: i32, y: i32) -> bool {
+        self.hidden_land.contains(&(x, y))
+    }
+
     /// The water height of cell (`x`, `y`) for the mesh stage: its `XCLW`, else the world's default water
     /// height when the cell has the has-water flag, else `None` (no water). `None` too for a cell without LAND.
     #[must_use]
@@ -503,6 +516,7 @@ impl Worldspace {
             record: ResolvedRecord::default(),
             cell_min: None,
             cell_records: BTreeSet::new(),
+            hidden_land: BTreeSet::new(),
         }
     }
 
@@ -593,6 +607,7 @@ impl WorldIndex {
             cell_min: None,
             land_records: BTreeSet::new(),
             cell_records: BTreeSet::new(),
+            hidden_land: BTreeSet::new(),
         };
         if inheritance == Inheritance::FlaggedDefaults {
             self.inherit_defaults(&mut world);
@@ -613,6 +628,7 @@ impl WorldIndex {
                 world
                     .land_records
                     .extend(source.land_coords.iter().copied());
+                world.hidden_land.extend(source.hidden_land.iter().copied());
                 for cell in &source.cells {
                     let key = (cell.x, cell.y);
                     world.land_records.insert(key);

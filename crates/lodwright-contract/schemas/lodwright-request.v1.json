@@ -271,6 +271,15 @@
       "description": "Resource limits.",
       "type": "object",
       "properties": {
+        "memory_cap_mib": {
+          "description": "A limit in MiB for the memory of the whole run, beside the advice of `memory_mib`: the run is refused before it\nwrites anything when it needs more, with the least that it needs, and else gives each step as many threads as fit.\nIt changes no file, so it is not part of the request's digest. Absent by default; written only when set.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
         "memory_mib": {
           "description": "A memory budget in MiB, advisory: the run refuses early when the plugins alone are expected to need more.",
           "type": [
@@ -387,10 +396,25 @@
           ],
           "format": "float"
         },
+        "drop_unseen": {
+          "description": "Leave out terrain faces that nobody can see: land behind other land, for every eye that is up to this many world\nunits above the land, the water or an object, two cells away or more. Needs all four levels. Absent by default,\nwhich keeps every face; written only when set.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float"
+        },
         "enabled": {
           "description": "Write terrain LOD.",
           "type": "boolean",
           "default": true
+        },
+        "exclude_plugins": {
+          "description": "Leave out the land of these plugins (file names): the cells they change look as the plugins before them left them.\nThe same words as in `inclusion`, for land. Empty by default; written only when set.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         },
         "land_light": {
           "description": "Darken the composed far land as the near land is lit: each land texture's colours times the mean up component\nof its normal map, and a game tile is used only where it is already that dark (`docs/spec/terrain-lod.md`).\nOn by default; off gives the output the generator wrote before this option existed. Written only when off.",
@@ -407,6 +431,13 @@
           "default": [],
           "items": {
             "$ref": "#/$defs/LevelRequest"
+          }
+        },
+        "only_plugins": {
+          "description": "When not empty, only the land of these plugins counts. Written only when set.",
+          "type": "array",
+          "items": {
+            "type": "string"
           }
         },
         "texture_scales": {

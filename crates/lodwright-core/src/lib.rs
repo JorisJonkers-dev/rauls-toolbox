@@ -15,6 +15,7 @@
 
 pub mod dds;
 pub mod error;
+pub mod footprint;
 pub mod layout;
 pub mod lights;
 pub mod lod;
@@ -27,6 +28,7 @@ pub mod terrain;
 pub mod texture;
 pub mod tin;
 pub mod trees;
+pub mod unseen;
 pub mod worldspace;
 
 pub use error::Error;

@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: lodwright-rs/lodwright-api
-//! The staging folder of a [`generate`](crate::generate) run: where a run builds, how it is resumed and how it is
-//! swapped into place. The contract is in `docs/interrupted-runs.md` and `docs/contracts.md`.
+//! The staging folder of a [`generate`](crate::generate) run: where a run builds and how it is resumed. How it is
+//! swapped into place is in [`crate::swap`]. The contract is in `docs/interrupted-runs.md` and `docs/contracts.md`.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use lodwright_contract::{MANIFEST_FILE, Manifest, ManifestBlock, ManifestFile};
+use nvbase_files::{Atomic, FileSystem};
 
 use crate::Error;
 
@@ -22,14 +23,26 @@ pub(crate) fn sibling(out: &Path, suffix: &str) -> PathBuf {
     out.with_file_name(name)
 }
 
+/// The folder that a run writing to `out` replaces: `out` with every link on it followed. A link that leads nowhere is
+/// followed too: a stopped replacement may have set aside the folder it points to, and then this is where to look.
+pub(crate) fn target_of(out: &Path) -> PathBuf {
+    let mut path = out.to_path_buf();
+    // more links than any system follows are a circle
+    for _ in 0..64 {
+        if let Ok(real) = std::fs::canonicalize(&path) {
+            return real;
+        }
+        let Ok(to) = std::fs::read_link(&path) else {
+            break;
+        };
+        path = path.parent().unwrap_or(Path::new("")).join(to);
+    }
+    path
+}
+
 /// The staging folder of `out`.
 pub(crate) fn staging_of(out: &Path) -> PathBuf {
     sibling(out, ".lodwright-staging")
-}
-
-/// The folder the previous output is moved to while the swap runs.
-fn old_of(out: &Path) -> PathBuf {
-    sibling(out, ".lodwright-old")
 }
 
 fn failed(what: &str, e: &std::io::Error) -> Error {
@@ -40,26 +53,14 @@ fn exists(p: &Path) -> bool {
     std::fs::symlink_metadata(p).is_ok()
 }
 
-/// Finish what a killed swap left: with no output folder but the previous one set aside, put it back (the next run
-/// builds again or resumes staging); with both, the set-aside copy is a leftover of a finished swap.
-pub(crate) fn recover_swap(out: &Path) -> Result<(), Error> {
-    let old = old_of(out);
-    if !exists(&old) {
-        return Ok(());
-    }
-    if exists(out) {
-        carry_over(&old, out);
-        std::fs::remove_dir_all(&old)
-            .map_err(|e| failed("cannot remove the previous output folder", &e))
-    } else {
-        std::fs::rename(&old, out)
-            .map_err(|e| failed("cannot restore the previous output folder", &e))
-    }
-}
-
 /// The manifest of `dir` named `file`, when it parses and lists only plain relative paths.
 pub(crate) fn read_manifest_file(dir: &Path, file: &str) -> Option<Manifest> {
-    let manifest: Manifest = serde_json::from_slice(&std::fs::read(dir.join(file)).ok()?).ok()?;
+    parse_manifest(&std::fs::read(dir.join(file)).ok()?)
+}
+
+/// The manifest that `text` is, when it parses and lists only plain relative paths.
+pub(crate) fn parse_manifest(text: &[u8]) -> Option<Manifest> {
+    let manifest: Manifest = serde_json::from_slice(text).ok()?;
     let plain = manifest
         .files
         .iter()
@@ -97,8 +98,11 @@ pub(crate) fn resume_or_clear(
     Ok(checkpoint)
 }
 
-/// Write the checkpoint of a run: every file and block finished so far, with the request's own digest.
+/// Write the checkpoint of a run: every file and block finished so far, with the request's own digest. It is flushed to
+/// the disk before it takes the place of the one before. The files that it lists need not be: a resumed run compares each
+/// with its digest and builds again what a power cut took.
 pub(crate) fn write_checkpoint(
+    fs: &dyn FileSystem,
     stage: &Path,
     version: &str,
     request_digest: &str,
@@ -118,10 +122,12 @@ pub(crate) fn write_checkpoint(
     let text = serde_json::to_string_pretty(&manifest).map_err(|e| {
         Error::new("output_failed", "cannot write the checkpoint").with_detail(e.to_string())
     })? + "\n";
-    lodwright_gen::write_output_file(stage, CHECKPOINT_FILE, text.as_bytes())
+    Atomic::new()
+        .write(fs, &stage.join(CHECKPOINT_FILE), text.as_bytes())
         .map(|_| ())
         .map_err(|e| {
-            Error::new("output_failed", "cannot write the checkpoint").with_detail(e.to_string())
+            Error::new("output_failed", "cannot write the checkpoint")
+                .with_detail(e.io().to_string())
         })
 }
 
@@ -136,8 +142,15 @@ pub(crate) fn link_or_copy(from: &Path, to: &Path, rel: &str) -> Option<()> {
         std::fs::remove_file(&dst).ok()?;
     }
     std::fs::hard_link(&src, &dst)
-        .or_else(|_| std::fs::copy(&src, &dst).map(|_| ()))
+        .or_else(|_| copy(&src, &dst))
         .ok()
+}
+
+/// Copies the content alone. A copy of a file that the user made read-only can be written, so that it can be flushed to the
+/// disk like every file that is new there.
+fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
+    let (mut from, mut to) = (std::fs::File::open(from)?, std::fs::File::create(to)?);
+    std::io::copy(&mut from, &mut to).map(|_| ())
 }
 
 fn walk(root: &Path, dir: &Path, keep: &BTreeSet<String>, remove_unlisted: bool) {
@@ -166,9 +179,14 @@ fn walk(root: &Path, dir: &Path, keep: &BTreeSet<String>, remove_unlisted: bool)
 }
 
 /// Remove every file of `stage` that `listed` does not name (a file written after the last checkpoint, a file an
-/// earlier run left) and the folders that become empty.
+/// earlier run left) and the folders that become empty. The checkpoint stays: until the staging folder is in place, a
+/// stopped run goes on from it.
 pub(crate) fn prune(stage: &Path, listed: &[ManifestFile]) {
-    let keep: BTreeSet<String> = listed.iter().map(|f| f.path.clone()).collect();
+    let keep: BTreeSet<String> = listed
+        .iter()
+        .map(|f| f.path.clone())
+        .chain([CHECKPOINT_FILE.to_owned()])
+        .collect();
     walk(stage, stage, &keep, true);
 }
 
@@ -199,59 +217,6 @@ pub(crate) fn free_bytes(out: &Path) -> Option<u64> {
     fs4::available_space(parent).ok()
 }
 
-/// Move the top-level entries of `old` that `new` does not have (a file the user keeps in the output folder) into `new`.
-/// What the previous manifest lists is generated output, not the user's: its top-level folders and files are left
-/// behind, so a loose output swapped for a packed one (or the other way round) does not keep the old form.
-fn carry_over(old: &Path, new: &Path) {
-    let generated: BTreeSet<String> = read_manifest_file(old, MANIFEST_FILE).map_or_default(|m| {
-        m.files
-            .iter()
-            .filter_map(|f| f.path.split('/').next().map(str::to_owned))
-            .chain([MANIFEST_FILE.to_owned()])
-            .collect()
-    });
-    if let Ok(entries) = std::fs::read_dir(old) {
-        for entry in entries.flatten() {
-            if generated.contains(entry.file_name().to_string_lossy().as_ref()) {
-                continue;
-            }
-            let target = new.join(entry.file_name());
-            if !exists(&target) {
-                let _ = std::fs::rename(entry.path(), target);
-            }
-        }
-    }
-}
-
-/// Replace `out` by `stage`: the previous output is moved aside, the staging folder takes its name, top-level entries
-/// of the previous output that the new one does not have are carried over and the previous one is removed. A failed
-/// rename puts the previous output back. The checkpoint is removed last, so a kill between the renames leaves staging
-/// resumable.
-pub(crate) fn swap(out: &Path, stage: &Path) -> Result<(), Error> {
-    let old = old_of(out);
-    if exists(&old) {
-        std::fs::remove_dir_all(&old)
-            .map_err(|e| failed("cannot remove the previous output folder", &e))?;
-    }
-    let had_old = exists(out);
-    if had_old {
-        std::fs::rename(out, &old)
-            .map_err(|e| failed("cannot set the previous output folder aside", &e))?;
-    }
-    if let Err(e) = std::fs::rename(stage, out) {
-        if had_old {
-            let _ = std::fs::rename(&old, out);
-        }
-        return Err(failed("cannot move the staging folder into place", &e));
-    }
-    let _ = std::fs::remove_file(out.join(CHECKPOINT_FILE));
-    if had_old {
-        carry_over(&old, out);
-        let _ = std::fs::remove_dir_all(&old);
-    }
-    Ok(())
-}
-
 /// Write the final manifest into the staging folder.
 pub(crate) fn finish_manifest(stage: &Path, manifest: &Manifest) -> Result<(), Error> {
     let text = serde_json::to_string_pretty(manifest).map_err(|e| {
@@ -267,11 +232,11 @@ pub(crate) fn finish_manifest(stage: &Path, manifest: &Manifest) -> Result<(), E
 #[cfg(test)]
 mod tests {
     use super::{
-        CHECKPOINT_FILE, check_room, prune, recover_swap, resume_or_clear, sibling, swap,
-        write_checkpoint,
+        CHECKPOINT_FILE, check_room, copy, prune, resume_or_clear, sibling, write_checkpoint,
     };
     use lodwright_contract::ManifestFile;
     use lodwright_testkit::{covers, ids};
+    use nvbase_files::OsFs;
     use std::path::{Path, PathBuf};
 
     fn temp(name: &str) -> PathBuf {
@@ -291,72 +256,21 @@ mod tests {
     }
 
     #[test]
-    fn a_swap_puts_staging_in_place_keeps_the_users_top_level_files_and_drops_the_checkpoint() {
-        covers(&[ids::generate::staging::STAGING_AND_SWAP]);
-        let root = temp("swap");
-        let (out, stage) = (root.join("out"), root.join("out.lodwright-staging"));
-        std::fs::create_dir_all(out.join("meshes")).unwrap();
-        std::fs::write(out.join("meshes/old.nif"), b"old").unwrap();
-        std::fs::write(out.join("notes.txt"), b"mine").unwrap();
-        std::fs::create_dir_all(stage.join("meshes")).unwrap();
-        std::fs::write(stage.join("meshes/new.nif"), b"new").unwrap();
-        std::fs::write(stage.join(CHECKPOINT_FILE), b"{}").unwrap();
-        swap(&out, &stage).unwrap();
-        assert!(out.join("meshes/new.nif").is_file());
-        assert!(!out.join("meshes/old.nif").exists());
-        assert_eq!(std::fs::read(out.join("notes.txt")).unwrap(), b"mine");
-        assert!(!out.join(CHECKPOINT_FILE).exists());
-        assert!(!stage.exists() && !root.join("out.lodwright-old").exists());
-    }
-
-    #[test]
-    fn a_swap_leaves_the_generated_files_of_the_previous_form_behind_and_keeps_the_users() {
-        covers(&[ids::generate::staging::USERS_FILES_KEPT]);
-        let root = temp("swap-form");
-        let (out, stage) = (root.join("out"), root.join("out.lodwright-staging"));
-        std::fs::create_dir_all(out.join("meshes")).unwrap();
-        std::fs::write(out.join("meshes/old.nif"), b"old").unwrap();
-        std::fs::write(out.join("notes.txt"), b"mine").unwrap();
-        let old = lodwright_contract::Manifest::new("1", "d", "i", vec![file("meshes/old.nif")]);
-        std::fs::write(out.join("manifest.json"), serde_json::to_vec(&old).unwrap()).unwrap();
-        std::fs::create_dir_all(&stage).unwrap();
-        std::fs::write(stage.join("Lodwright LOD.bsa"), b"packed").unwrap();
-        swap(&out, &stage).unwrap();
-        assert!(out.join("Lodwright LOD.bsa").is_file());
-        assert!(
-            !out.join("meshes").exists(),
-            "the loose form of the previous run is gone"
-        );
-        assert_eq!(std::fs::read(out.join("notes.txt")).unwrap(), b"mine");
-    }
-
-    #[test]
-    fn a_swap_with_no_previous_output_is_one_rename() {
-        covers(&[ids::generate::staging::STAGING_AND_SWAP]);
-        let root = temp("swap-first");
-        let (out, stage) = (root.join("out"), root.join("out.lodwright-staging"));
-        std::fs::create_dir_all(&stage).unwrap();
-        std::fs::write(stage.join("a.txt"), b"a").unwrap();
-        swap(&out, &stage).unwrap();
-        assert!(out.join("a.txt").is_file() && !stage.exists());
-    }
-
-    #[test]
-    fn a_swap_killed_after_the_first_rename_is_put_back_and_one_killed_after_the_second_is_cleaned_up()
-     {
-        covers(&[ids::generate::staging::KILLED_SWAP_RECOVERED]);
-        let root = temp("recover");
-        let out = root.join("out");
-        let old = root.join("out.lodwright-old");
-        std::fs::create_dir_all(&old).unwrap();
-        std::fs::write(old.join("a.txt"), b"a").unwrap();
-        recover_swap(&out).unwrap();
-        assert!(out.join("a.txt").is_file() && !old.exists());
-        // both exist: the swap had finished; the user's file in the old folder is not lost
-        std::fs::create_dir_all(&old).unwrap();
-        std::fs::write(old.join("keep.txt"), b"k").unwrap();
-        recover_swap(&out).unwrap();
-        assert!(out.join("keep.txt").is_file() && !old.exists());
+    fn a_copy_of_a_read_only_file_can_be_flushed() {
+        covers(&[ids::generate::staging::FSYNC_BEFORE_SWAP]);
+        let dir = temp("copy");
+        let (from, to) = (dir.join("from"), dir.join("to"));
+        std::fs::write(&from, "LOD").unwrap();
+        let of = |path: &Path| std::fs::metadata(path).unwrap().permissions();
+        let before = of(&from);
+        let mut read_only = before.clone();
+        read_only.set_readonly(true);
+        std::fs::set_permissions(&from, read_only).unwrap();
+        copy(&from, &to).unwrap();
+        assert_eq!(std::fs::read(&to).unwrap(), b"LOD");
+        assert!(of(&from).readonly() && !of(&to).readonly());
+        std::fs::set_permissions(&from, before).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
@@ -369,11 +283,11 @@ mod tests {
         assert!(resume_or_clear(&stage, "r", "i").unwrap().is_none());
         assert!(!stage.exists(), "no checkpoint: removed");
         std::fs::create_dir_all(&stage).unwrap();
-        write_checkpoint(&stage, "0", "r", "i", &[file("x.txt")], &[]).unwrap();
+        write_checkpoint(&OsFs, &stage, "0", "r", "i", &[file("x.txt")], &[]).unwrap();
         assert!(resume_or_clear(&stage, "r", "other").unwrap().is_none());
         assert!(!stage.exists(), "other inputs: removed");
         std::fs::create_dir_all(&stage).unwrap();
-        write_checkpoint(&stage, "0", "r", "i", &[file("x.txt")], &[]).unwrap();
+        write_checkpoint(&OsFs, &stage, "0", "r", "i", &[file("x.txt")], &[]).unwrap();
         assert_eq!(
             resume_or_clear(&stage, "r", "i")
                 .unwrap()
@@ -404,8 +318,10 @@ mod tests {
         std::fs::create_dir_all(root.join("keep")).unwrap();
         std::fs::write(root.join("a/b/stray.txt"), b"s").unwrap();
         std::fs::write(root.join("keep/f.txt"), b"f").unwrap();
+        std::fs::write(root.join(CHECKPOINT_FILE), b"{}").unwrap();
         prune(&root, &[file("keep/f.txt")]);
         assert!(root.join("keep/f.txt").is_file());
+        assert!(root.join(CHECKPOINT_FILE).is_file());
         assert!(!root.join("a").exists());
     }
 

@@ -12,7 +12,7 @@ id = "staging_and_swap"
 title = "Replace the old LOD only when the new one is finished"
 status = "implemented"
 notes = "A run builds into <output>.lodwright-staging and replaces the output folder only when every step has finished."
-evidence = ["crates/lodwright-api/src/staging.rs"]
+evidence = ["crates/lodwright-api/src/swap.rs"]
 
 [[item]]
 id = "cancel_keeps_the_output"
@@ -53,15 +53,15 @@ evidence = ["crates/lodwright-api/src/staging.rs"]
 id = "killed_swap_recovered"
 title = "Repair a run that was killed at the last moment"
 status = "implemented"
-notes = "A swap killed between its two renames is put back by the next run."
-evidence = ["crates/lodwright-api/src/staging.rs"]
+notes = "A swap killed between its two renames is ended by the next run, or put back when an earlier version made it."
+evidence = ["crates/lodwright-api/src/swap.rs"]
 
 [[item]]
 id = "users_files_kept"
 title = "Keep your own files in the output folder"
 status = "implemented"
-notes = "A file the user keeps at the top of the output folder survives a regenerate."
-evidence = ["crates/lodwright-api/src/staging.rs"]
+notes = "A file or folder the user keeps at the top of the output folder survives a regenerate. When the new LOD uses its name, it gets `.kept` behind its name."
+evidence = ["crates/lodwright-api/src/swap.rs"]
 
 [[item]]
 id = "free_space_checked"
@@ -73,16 +73,20 @@ evidence = ["crates/lodwright-api/src/staging.rs"]
 [[item]]
 id = "run_lock"
 title = "Refuse two runs on one output folder"
-status = "missing"
+status = "implemented"
+notes = "A second run is refused with output_busy, and the message names the process that holds the folder. The lock is the system's, so a run that was killed stops nobody."
+evidence = ["crates/lodwright-api/src/lock.rs"]
 
 [[item]]
 id = "swap_marker"
 title = "Recover from a crash at any moment of the replacement"
-status = "missing"
-notes = "A swap marker tells the next run which half of a swap it finds."
+status = "implemented"
+notes = "A swap marker tells the next run that the new LOD is finished, and the folders that are there tell it which step the replacement stopped at. It ends with one whole LOD, the old or the new."
+evidence = ["crates/lodwright-api/src/swap.rs"]
 
 [[item]]
 id = "fsync_before_swap"
 title = "Keep the LOD safe when the power fails"
-status = "missing"
-notes = "Files, the checkpoint and the folders are synced before the swap."
+status = "implemented"
+notes = "Every file and folder of the finished LOD is synced before the swap, and every rename before the next step. docs/components/lodwright/interrupted-runs.md says what a system does not promise."
+evidence = ["crates/lodwright-api/src/swap.rs"]

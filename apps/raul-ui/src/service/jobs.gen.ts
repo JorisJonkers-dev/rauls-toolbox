@@ -1870,6 +1870,8 @@ export interface LodRequestOutcomeLevelRequest {
 
 /** Resource limits. */
 export interface LodRequestOutcomeLimits {
+  /** A limit in MiB for the memory of the whole run, beside the advice of `memory_mib`: the run is refused before it writes anything when it needs more, with the least that it needs, and else gives each step as many threads as fit. It changes no file, so it is not part of the request's digest. Absent by default; written only when set. */
+  memory_cap_mib?: number | null
   /** A memory budget in MiB, advisory: the run refuses early when the plugins alone are expected to need more. */
   memory_mib?: number | null
   /** Worker threads; omitted means every core of the machine. */
@@ -1954,14 +1956,20 @@ export interface LodRequestOutcomeTerrainRequest {
   compose_shipped_tiles?: boolean
   /** Leave out terrain faces that cannot be seen under water: a face whose three corners all lie at least this many world units below the water plane of the cell it is in (own design, `docs/spec/terrain-lod.md`). Absent by default, which keeps every face; written only when set. */
   drop_under_water?: number | null
+  /** Leave out terrain faces that nobody can see: land behind other land, for every eye that is up to this many world units above the land, the water or an object, two cells away or more. Needs all four levels. Absent by default, which keeps every face; written only when set. */
+  drop_unseen?: number | null
   /** Write terrain LOD. */
   enabled?: boolean
+  /** Leave out the land of these plugins (file names): the cells they change look as the plugins before them left them. The same words as in `inclusion`, for land. Empty by default; written only when set. */
+  exclude_plugins?: string[]
   /** Darken the composed far land as the near land is lit: each land texture's colours times the mean up component of its normal map, and a game tile is used only where it is already that dark (`docs/spec/terrain-lod.md`). On by default; off gives the output the generator wrote before this option existed. Written only when off. */
   land_light?: boolean
   /** Blend the land textures into the diffuse maps (off: vertex colours only). */
   land_textures?: boolean
   /** Levels; empty means the defaults (4, 8, 16 and 32). */
   levels?: LodRequestOutcomeLevelRequest[]
+  /** When not empty, only the land of these plugins counts. Written only when set. */
+  only_plugins?: string[]
   /** How often a land texture repeats across a cell quadrant in the diffuse maps, by the land texture's absolute `FormID` (eight hex digits); a texture not listed repeats once. Empty by default; written only when set. */
   texture_scales?: Record<string, number>
   /** Write water planes into the terrain blocks that have ground below water. */

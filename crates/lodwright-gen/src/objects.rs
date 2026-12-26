@@ -23,6 +23,7 @@ use crate::atlas::{Atlas, LARGEST_ATLAS, Rect, pack_pages};
 use crate::error::GenError;
 use crate::far_simplify::{FarLimits, far_parts_from_full_model};
 use crate::lodmodel::{Part, parse_lod_model};
+use crate::needs::{Found, Needs};
 use crate::own_far::{self, OwnSource};
 use crate::terrain::{FileRecord, write_file};
 
@@ -872,6 +873,43 @@ pub fn generate_objects_with_atlas_limit(
     largest: (u32, u32),
     block_done: &mut dyn FnMut(u64, u64),
 ) -> Result<ObjectReport, GenError> {
+    let goal = Goal::Write(out, block_done);
+    objects_until(world, instances, assets, goal, surfaces, largest)
+}
+
+/// What [`generate_objects_with_progress`] holds in memory for the same objects. Nothing is written: the models are read,
+/// and of the textures the headers.
+///
+/// # Errors
+/// As [`generate_objects`].
+pub fn objects_needs(
+    world: &str,
+    instances: &[Instance],
+    assets: &dyn Assets,
+    surfaces: Surfaces,
+) -> Result<Needs, GenError> {
+    let mut needs = Needs::default();
+    let goal = Goal::Count(&mut needs);
+    objects_until(world, instances, assets, goal, surfaces, LARGEST_ATLAS)?;
+    Ok(needs)
+}
+
+/// How far the object step goes.
+enum Goal<'a> {
+    /// To the files in this folder, with a call after each block.
+    Write(&'a Path, &'a mut dyn FnMut(u64, u64)),
+    /// To the names of the textures: only what the rest would hold in memory is wanted.
+    Count(&'a mut Needs),
+}
+
+fn objects_until(
+    world: &str,
+    instances: &[Instance],
+    assets: &dyn Assets,
+    goal: Goal,
+    surfaces: Surfaces,
+    largest: (u32, u32),
+) -> Result<ObjectReport, GenError> {
     layout::check_world_name(world)?;
     let phase = |name: &str| {
         if let Some(f) = surfaces.phase {
@@ -959,6 +997,7 @@ pub fn generate_objects_with_atlas_limit(
         .collect();
     // the references only the shipped far blocks draw: their shapes are cut out of those blocks
     let mut own_images: BTreeMap<String, Image> = BTreeMap::new();
+    let mut cut_from = 0;
     let mut stand_ins: Vec<Instance> = Vec::new();
     if let Some(source) = &surfaces.own {
         let drawn: Vec<&Instance> = instances
@@ -972,6 +1011,7 @@ pub fn generate_objects_with_atlas_limit(
             .collect();
         let found = own_far::take(source, world, surfaces.grid_anchor, &drawn);
         own_far::warn(&mut report, world, source, &found);
+        cut_from = found.pictures;
         for t in found.taken {
             let mut parts = Vec::with_capacity(t.parts.len());
             for (part, key, image) in t.parts {
@@ -1064,6 +1104,32 @@ pub fn generate_objects_with_atlas_limit(
         }
     }
     diffuse_keys.insert(NONE.to_owned());
+    let (out, block_done) = match goal {
+        Goal::Write(out, block_done) => (out, block_done),
+        Goal::Count(needs) => {
+            let file_of =
+                |key: &str| (key != NONE).then(|| key.strip_prefix(CARD).unwrap_or(key).to_owned());
+            let read = models
+                .iter()
+                .filter_map(|(k, m)| Some((k.as_str(), m.as_ref()?)));
+            *needs = crate::needs::of_objects(
+                &Found {
+                    models: read.map(|(k, m)| (k, m.parts.as_slice())).collect(),
+                    instances: &instances,
+                    keys: &diffuse_keys,
+                    own_images: &own_images,
+                    cut_from,
+                    file_of: &file_of,
+                    normal_of: &normal_of,
+                    glow_of: &glow_of,
+                    largest,
+                    anchor: surfaces.grid_anchor,
+                },
+                assets,
+            );
+            return Ok(report);
+        }
+    };
     let mut images: BTreeMap<String, Image> = BTreeMap::new();
     let keys: Vec<&String> = diffuse_keys
         .iter()

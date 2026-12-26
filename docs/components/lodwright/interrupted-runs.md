@@ -1,7 +1,7 @@
 <!-- Ported-From: lodwright-rs@683044e217d8567779cf0bde7bb0c8a86f0a6468 docs/interrupted-runs.md -->
 # Interrupted runs: staging, swap, cancel and resume
 
-Status: staging, per-world checkpoints, swap, recovery of a killed swap and the free-space check are built (issue #134); the lock (section 4), the swap marker (sections 1 and 3) and `fsync` are not. Where this page and `contracts.md` differ, `contracts.md` is current.
+Status: built, with one difference: a checkpoint is written after each world, and not after each step or block as section 2 proposes. Where this page and `contracts.md` differ, `contracts.md` is current.
 The contract today is in [contracts.md](contracts.md) under "Request and manifest".
 
 ## The problem
@@ -30,28 +30,43 @@ uninterrupted run byte for byte. The design below also makes sure the folder the
 - Blocks that a previous complete run already holds and whose inputs did not change (the #84 reuse) are **hard
   linked** from the output folder into staging (same file system), falling back to a copy where links are not
   possible. Their digests are checked as today.
-- When every world and step is done, the run removes `checkpoint.json` from staging (it is never part of the
-  output, and the lock is not in staging: section 4), writes the final manifest into staging and **swaps**:
-  1. write `<output>.lodwright-swap` (a small marker naming the two folders, written to a temporary name and
-     renamed);
+- When every world and step is done, the run writes the final manifest into staging, whose checkpoint stays until the end
+  (a run that is stopped before the marker is resumed from it), and **swaps**:
+  1. write `<output>.lodwright-swap` (a small marker, written to a temporary name and renamed);
   2. rename `<output>` to `<output>.lodwright-old` (skipped on a first run, when there is no `<output>`);
   3. rename staging to `<output>`;
-  4. remove the marker, then `<output>.lodwright-old`.
+  4. carry over the user's own files from `-old` (one whose name the new LOD uses too gets `.kept` behind its name), remove `checkpoint.json`, remove `-old` (its manifest last: it says which
+     files in it are not the user's) and then the marker. Each part of this step can be done twice.
 - A directory cannot be renamed over a non-empty one on Linux, Windows or macOS, so the swap is two renames, not one.
   Between steps 2 and 3 `<output>` does not exist: a kill there leaves no LOD folder until the next `generate` (or the
   Toolbox at start, through a library call) finishes the swap from the marker (section 3). That window is two renames
   long; making it disappear needs a link the game follows (a symbolic link or junction as the Mod folder), which
   this design does not propose.
-- Every file, the checkpoint and the marker are written to a temporary name, flushed (`fsync`), renamed, and the
-  parent folder is flushed after the rename, so a power loss leaves either the old or the new entry, never an empty
-  one. Before the swap the staging folder and its parent are flushed.
+- **Before step 1 everything is flushed** to the disk (`fsync`): every file of staging, every folder in it, and the name
+  of staging in its parent. The marker is flushed before and after its rename, and the name after each rename of steps 2 and
+  3 before anything else is done. In step 4 the output folder is flushed before `-old` is removed. So a power cut leaves
+  what a kill leaves, and section 3 repairs it. The finished files are flushed once, together, at the end of a run and not
+  one by one while it builds.
+- **A power cut while a run still builds** costs work, never the LOD. The checkpoint is flushed before it takes the place
+  of the one before. The files that it lists are not: the next run compares each with its digest and builds again what is
+  missing or empty.
+- **What a system does not promise:**
+  - Windows cannot flush a folder. A file is flushed there instead, and that NTFS keeps renames in the order in which they
+    were made is what the order of the steps rests on. A FAT or exFAT disk promises no order on any system.
+  - A file system that says that it cannot flush a folder is taken at its word, and the run goes on. Some network drives
+    are like that. A flush that fails for another reason ends the run with `output_failed`, and the old LOD stays.
+  - A disk, a controller or a virtual machine can say that something is written while it is still in its cache. No program
+    can see that. On macOS the flush asks the disk itself to empty its cache (`F_FULLFSYNC`), on Linux the file system does.
+  - For all of these, the repair compares staging with the digests of its manifest before it uses it, and the next run
+    compares every file of the output, so what was lost is built again. Only the old LOD cannot come back once it is
+    removed.
 - Staging must be on the same file system as `<output>`: a rename that fails as cross-device refuses the run
   (`output_failed`) instead of falling back to a copy. Network file systems are not supported targets for this
   guarantee.
 - The sibling names pass the same guards as the output folder (not in the data folder, not in a git working tree,
   not through a link).
 - On Windows a folder cannot be renamed while a process holds a file in it open (the game, an antivirus scan). The
-  swap retries for a short time and then fails with `output_failed`, leaving staging complete so the next run only
+  swap retries for about a second and then fails with `output_failed`, leaving staging and the marker, so the next run only
   swaps.
 - Disk use: up to the size of the old output plus the new files (reused blocks are links, not copies, where the file
   system allows).
@@ -78,18 +93,24 @@ enabled during a run.
 
 ### 3. What the next `generate` does
 
-At start, after taking the lock (section 4) and before anything else, the run looks for the sibling names. With a
-swap marker, which rename finished is read from which folders exist:
+At start, after taking the lock (section 4) and before anything else, also before it reads a plugin, the run looks for the sibling names. With a
+swap marker, which step finished is read from which folders exist:
 
 | Marker | `<output>` | `-old` | Staging | Meaning | Action |
 | --- | --- | --- | --- | --- | --- |
 | yes | yes | no | yes | Killed before step 2 | Continue the swap from step 2 |
 | yes | no | yes | yes | Killed between steps 2 and 3 | Rename staging to `<output>`, then step 4 |
-| yes | yes | yes | no | Killed before step 4 | Step 4 |
-| yes | yes | no | no | Killed during step 4 | Remove the marker |
-| yes | no | no | yes | First run, killed before step 3 | Rename staging to `<output>`, remove the marker |
-| yes | any other | | | Inconsistent | Change nothing, refuse with `output_failed` and name the folders |
-| no | | yes | | Leftover of a finished swap | Remove `-old` |
+| yes | no | no | yes | First run, killed before step 3 | Rename staging to `<output>`, then step 4 |
+| yes | yes | yes | no | Killed in step 4 | Step 4 |
+| yes | yes | no | no | Killed before the marker went | Remove the marker |
+| yes | no | yes | no | Somebody removed the new LOD | Rename `-old` to `<output>` |
+| yes | yes | yes | yes | Somebody made a folder in the gap | Remove it when it is empty, then step 3 (or put `-old` back, when staging is not whole); else change nothing, refuse with `output_failed` and name it |
+| no | no | yes | | Killed between the renames of a version without a marker | Rename `-old` to `<output>` |
+| no | yes | yes | | Killed after the renames of a version without a marker | Step 4 |
+
+Staging is put in place by a repair only when every file that its manifest lists has its size and digest. Otherwise it is
+treated as if there were no marker: the old output is put back, and staging is judged by its checkpoint. After the repair
+there is no marker, so a later run never takes a staging folder for a finished one while it builds in it.
 
 Recovery never renames onto an existing `<output>`, so it cannot replace a good folder with an older one. Without a
 marker, staging is judged by its checkpoint:
@@ -109,8 +130,10 @@ finished), and a kept file is kept only when its digest matches.
 ### 4. One run at a time
 
 The run first takes an operating-system lock on a fixed sibling file, `<output>.lodwright-lock` (`flock` on Linux
-and macOS, `LockFileEx` on Windows), and holds it until it returns. The lock file stays where it is: it is not in
-staging (which cleanup removes and the swap renames) and not in the output. A second run on the same output folder
+and macOS; on Windows a file that nobody else can open), and holds it until it returns. It is not in
+staging (which cleanup removes and the swap renames) and not in the output. It is the lock of `nvbase-files`
+(`SystemLock`), which removes the file when it is given back. A second small file, `<output>.lodwright-holder`, has the
+process id and the start for the message to the second run; it decides nothing. A second run on the same output folder
 while the lock is held is refused with a new error code, `output_busy`. The operating system drops the lock when
 the process ends, so a killed run leaves no stale lock to judge by process id. The Toolbox should also not start a
 second run itself, but the library must not rely on that.
@@ -131,8 +154,8 @@ changes how often a checkpoint is written, never what is in a file. The memory-p
 
 ## Contract changes
 
-- `docs/components/lodwright/contracts.md`: the output folder is replaced only on success; the four sibling names (`-staging`, `-swap`,
-  `-old`, `-lock`) are reserved; the new
+- `docs/components/lodwright/contracts.md`: the output folder is replaced only on success; the five sibling names (`-staging`, `-swap`,
+  `-old`, `-lock`, `-holder`) are reserved; the new
   error `output_busy`; what the next run does after an interruption (the table above).
 - The result gains nothing required. `GenerateOutcome::Cancelled` keeps its meaning; its doc changes from "the output
   folder holds a manifest of the blocks that finished" to "the staging folder holds a checkpoint".
@@ -142,6 +165,10 @@ changes how often a checkpoint is written, never what is in a file. The memory-p
   the output folder is never left half-built.
 
 ## Tests
+
+Built: `crates/lodwright-api/src/swap/tests.rs` stops the replacement after each of its steps, stops the repair of each of
+those after each of its steps, and cuts the power after each step, on a disk in memory that forgets what was not flushed.
+`src/swap/tests/whole_runs.rs` does it with whole runs on a real disk. A real power cut cannot be tested.
 
 - In process: cancel after N blocks, resume, compare every file and the manifest with an uninterrupted run.
 - **Killed process**: run the CLI as a child process with `--events FILE`, kill it with `SIGKILL` once N block events

@@ -6,9 +6,9 @@
 //! the terrain level settings of `lodwright-core`; every range from the constants `Request::validate` checks.
 
 use lodwright_contract::{
-    DEFAULTS_CONTRACT, DROP_UNDER_WATER_RANGE, Defaults, LevelDefault, MAX_VERTICES_RANGE,
-    OptionInfo, OptionKind, QUALITY_MIN, Request, TERRAIN_LEVELS, TEXTURE_SCALE_RANGE,
-    TEXTURE_SIZE_RANGE, THREADS_MIN, VIEW_DISTANCE_RANGE,
+    DEFAULTS_CONTRACT, DROP_UNDER_WATER_RANGE, DROP_UNSEEN_RANGE, Defaults, LevelDefault,
+    MAX_VERTICES_RANGE, OptionInfo, OptionKind, QUALITY_MIN, Request, TERRAIN_LEVELS,
+    TEXTURE_SCALE_RANGE, TEXTURE_SIZE_RANGE, THREADS_MIN, VIEW_DISTANCE_RANGE,
 };
 use lodwright_core::terrain::{LevelSettings, TerrainSettings};
 use serde_json::Value;
@@ -41,6 +41,9 @@ const FAR_MODEL_SINCE: &str = "0.18.0";
 const FAR_GLOW_SINCE: &str = "0.20.0";
 /// The release that adds `trees.density`, `far_view.view_distance` and `far_view.far_plants`.
 const FAR_VIEW_SINCE: &str = "0.22.0";
+
+/// The release that adds `limits.memory_cap_mib`, the land rules of the plugins and `terrain.drop_unseen`.
+const SAFE_RUNS_SINCE: &str = "0.24.0";
 
 /// The value at a dotted `key` of `doc`, `null` when the key is left out.
 fn at(doc: &Value, key: &str) -> Value {
@@ -114,6 +117,13 @@ pub fn request_defaults() -> Defaults {
         since: DROP_WATER_SINCE.to_owned(),
         ..option(&doc, "terrain.drop_under_water", OptionKind::Number)
     });
+    options.push(OptionInfo {
+        minimum: Some(f64::from(DROP_UNSEEN_RANGE.0)),
+        maximum: Some(f64::from(DROP_UNSEEN_RANGE.1)),
+        tier: 3,
+        since: SAFE_RUNS_SINCE.to_owned(),
+        ..option(&doc, "terrain.drop_unseen", OptionKind::Number)
+    });
     // switches that are off by default are not written while off: their default comes from the request type
     let terrain = Request::new("", &[], "").terrain;
     for (key, default, since) in [
@@ -140,6 +150,17 @@ pub fn request_defaults() -> Defaults {
             tier: 3,
             since: since.to_owned(),
             ..option(&doc, key, OptionKind::Switch)
+        });
+    }
+    for (key, plugins) in [
+        ("terrain.exclude_plugins", terrain.exclude_plugins),
+        ("terrain.only_plugins", terrain.only_plugins),
+    ] {
+        options.push(OptionInfo {
+            default: Value::from(plugins),
+            tier: 3,
+            since: SAFE_RUNS_SINCE.to_owned(),
+            ..option(&doc, key, OptionKind::List)
         });
     }
     options.push(option(&doc, "objects.enabled", OptionKind::Switch));
@@ -261,6 +282,12 @@ pub fn request_defaults() -> Defaults {
         ..option(&doc, "limits.threads", OptionKind::Integer)
     });
     options.push(option(&doc, "limits.memory_mib", OptionKind::Integer));
+    options.push(OptionInfo {
+        minimum: Some(1.0),
+        tier: 3,
+        since: SAFE_RUNS_SINCE.to_owned(),
+        ..option(&doc, "limits.memory_cap_mib", OptionKind::Integer)
+    });
     Defaults {
         schema_version: 1,
         contract: DEFAULTS_CONTRACT.to_owned(),
@@ -346,6 +373,7 @@ mod tests {
                             || o.key == "terrain.land_light"
                             || o.key == "far_view.far_plants",
                     ),
+                    Value::Null if o.kind == OptionKind::List => Value::Array(Vec::new()),
                     // a density of 1 and an absent distance are not written
                     Value::Null if o.key == "trees.density" => Value::from(1.0),
                     v => v,
@@ -414,7 +442,8 @@ mod tests {
                     || o.since == "0.17.0"
                     || o.since == "0.18.0"
                     || o.since == "0.20.0"
-                    || o.since == "0.22.0"))));
+                    || o.since == "0.22.0"
+                    || o.since == "0.24.0"))));
         let lights = d.option("objects.far_lights").unwrap();
         assert_eq!(
             (lights.tier, lights.kind, &lights.default),

@@ -75,8 +75,9 @@ evidence = ["crates/lodwright-core/src/terrain.rs"]
 [[item]]
 id = "unseen_faces_hidden"
 title = "Leave out land that nobody can see"
-status = "missing"
-notes = "Faces that cannot be seen are hidden (optimize unseen)."
+status = "implemented"
+notes = "terrain.drop_unseen leaves out faces that other land hides from every eye two cells away or more, on the land, the water and the objects of the world and its child worlds. A face at the border of a block stays. Land under the water or under a coarser level is not counted as unseen. In `raul`: not offered yet."
+evidence = ["crates/lodwright-core/src/unseen.rs", "crates/lodwright-api/tests/unseen_land.rs", "docs/components/lodwright/contracts/options/land-that-nobody-sees.md"]
 
 [[item]]
 id = "per_block_quality_tuning"

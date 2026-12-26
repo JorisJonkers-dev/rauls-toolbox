@@ -20,6 +20,9 @@ pub const MAX_VERTICES_RANGE: (u32, u32) = (3, 32767);
 pub const TEXTURE_SIZE_RANGE: (u32, u32) = (4, 4096);
 /// How often a land texture may repeat across a cell quadrant: lowest and highest accepted tiling scale.
 pub const TEXTURE_SCALE_RANGE: (f32, f32) = (0.0625, 16.0);
+/// The range of `terrain.drop_unseen`, in world units. The least is well above the head of somebody who stands.
+pub const DROP_UNSEEN_RANGE: (f32, f32) = (512.0, 100_000.0);
+
 /// The range of `terrain.drop_under_water`, in world units.
 pub const DROP_UNDER_WATER_RANGE: (f32, f32) = (0.0, 100_000.0);
 /// The lowest accepted terrain quality.
@@ -110,6 +113,11 @@ pub struct TerrainRequest {
     /// default, which keeps every face; written only when set.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub drop_under_water: Option<f32>,
+    /// Leave out terrain faces that nobody can see: land behind other land, for every eye that is up to this many world
+    /// units above the land, the water or an object, two cells away or more. Needs all four levels. Absent by default,
+    /// which keeps every face; written only when set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub drop_unseen: Option<f32>,
     /// Write the game's water borders: a wall on every block border where the water meets it, from the water down to
     /// the height the game's outlines drop to, and at level 4 a plane that overlaps its neighbours by 32 units
     /// (`docs/spec/terrain-lod.md`). On by default (without them the lake shows a pale band and a dotted line at every
@@ -141,6 +149,13 @@ pub struct TerrainRequest {
         skip_serializing_if = "land_light_is_default"
     )]
     pub land_light: bool,
+    /// Leave out the land of these plugins (file names): the cells they change look as the plugins before them left them.
+    /// The same words as in `inclusion`, for land. Empty by default; written only when set.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub exclude_plugins: Vec<String>,
+    /// When not empty, only the land of these plugins counts. Written only when set.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub only_plugins: Vec<String>,
 }
 
 impl Default for TerrainRequest {
@@ -152,11 +167,14 @@ impl Default for TerrainRequest {
             water: true,
             texture_scales: BTreeMap::new(),
             drop_under_water: None,
+            drop_unseen: None,
             water_walls: true,
             water_shared_vertices: false,
             water_polygons: false,
             compose_shipped_tiles: false,
             land_light: true,
+            exclude_plugins: Vec::new(),
+            only_plugins: Vec::new(),
         }
     }
 }
@@ -393,6 +411,11 @@ pub struct Limits {
     /// A memory budget in MiB, advisory: the run refuses early when the plugins alone are expected to need more.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub memory_mib: Option<u64>,
+    /// A limit in MiB for the memory of the whole run, beside the advice of `memory_mib`: the run is refused before it
+    /// writes anything when it needs more, with the least that it needs, and else gives each step as many threads as fit.
+    /// It changes no file, so it is not part of the request's digest. Absent by default; written only when set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub memory_cap_mib: Option<u64>,
 }
 
 /// What the output folder holds when the run is done.
@@ -536,6 +559,7 @@ impl Request {
             return Err("a terrain level is listed twice".into());
         }
         check_inclusion(&self.inclusion)?;
+        check_unseen(&self.terrain)?;
         if let Some(offset) = self.terrain.drop_under_water {
             let (low, high) = DROP_UNDER_WATER_RANGE;
             if !offset.is_finite() || !(low..=high).contains(&offset) {
@@ -572,6 +596,9 @@ impl Request {
         if self.limits.threads.is_some_and(|t| t < THREADS_MIN) {
             return Err("threads must be at least 1".into());
         }
+        if self.limits.memory_cap_mib == Some(0) {
+            return Err("memory_cap_mib must be at least 1".into());
+        }
         Ok(())
     }
 
@@ -585,12 +612,33 @@ impl Request {
         let mut digested = self.clone();
         digested.output = OutputRequest::default();
         digested.far_view = FarViewRequest::default();
+        digested.limits.memory_cap_mib = None;
         let json = serde_json::to_string(&digested).expect("a request serialises");
         sha256_digest(format!("lodwright-request-v1\n{json}").as_bytes())
     }
 }
 
 /// The checks of `inclusion` that need no load order.
+fn check_unseen(terrain: &TerrainRequest) -> Result<(), String> {
+    let Some(above) = terrain.drop_unseen else {
+        return Ok(());
+    };
+    let (low, high) = DROP_UNSEEN_RANGE;
+    if !(low..=high).contains(&above) {
+        return Err(format!(
+            "drop_unseen {above} is not a number from {low} to {high}"
+        ));
+    }
+    // no level given stands for all of them
+    if (1..TERRAIN_LEVELS.len()).contains(&terrain.levels.len()) {
+        return Err(
+            "drop_unseen needs the terrain levels 4, 8, 16 and 32: what a block hides depends on what every level draws"
+                .into(),
+        );
+    }
+    Ok(())
+}
+
 fn check_inclusion(inclusion: &Inclusion) -> Result<(), String> {
     for id in &inclusion.exclude_records {
         if id.len() != 8 || u32::from_str_radix(id, 16).is_err() {
@@ -648,6 +696,50 @@ mod tests {
                 .unwrap()
                 .contains("\"far_plants\":false")
         );
+    }
+
+    #[test]
+    fn unseen_land_is_dropped_only_with_a_sound_height_and_every_level() {
+        let mut r = Request::new("/d", &["A.esm"], "/o");
+        let before = r.digest();
+        assert!(!serde_json::to_string(&r).unwrap().contains("drop_unseen"));
+        r.terrain.drop_unseen = Some(512.0);
+        r.validate().unwrap();
+        assert_ne!(r.digest(), before);
+        for refused in [0.0, 511.0, 200_000.0, f32::NAN, f32::INFINITY] {
+            r.terrain.drop_unseen = Some(refused);
+            assert!(r.validate().unwrap_err().contains("drop_unseen"));
+        }
+        r.terrain.drop_unseen = Some(2000.0);
+        let level = |level| LevelRequest {
+            level,
+            quality: 10.0,
+            max_vertices: 2000,
+            diffuse_size: 256,
+            normal_size: 256,
+            specular_alpha: false,
+            skirts: true,
+        };
+        r.terrain.levels = [4, 8, 16, 32].map(level).to_vec();
+        r.validate().unwrap();
+        r.terrain.levels.pop();
+        assert!(r.validate().unwrap_err().contains("4, 8, 16 and 32"));
+    }
+
+    #[test]
+    fn a_limit_for_the_memory_is_written_when_set_and_leaves_the_digest_as_it_was() {
+        let r = Request::new("/d", &["A.esm"], "/o");
+        assert!(!serde_json::to_string(&r).unwrap().contains("memory_cap"));
+        let mut limited = r.clone();
+        limited.limits.memory_cap_mib = Some(4096);
+        limited.validate().unwrap();
+        assert_eq!(limited.digest(), r.digest());
+        let text = serde_json::to_string(&limited).unwrap();
+        assert!(text.contains(r#""memory_cap_mib":4096"#), "{text}");
+        let read: Request = serde_json::from_str(&text).unwrap();
+        assert_eq!(read, limited);
+        limited.limits.memory_cap_mib = Some(0);
+        assert!(limited.validate().is_err());
     }
 
     #[test]

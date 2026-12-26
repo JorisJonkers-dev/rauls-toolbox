@@ -172,6 +172,8 @@ pub struct World {
     /// The grid of every exterior cell that has a `LAND` record, whether or not the record holds heights, in file
     /// order (`game-lod-terrain-worlds`).
     pub land_coords: Vec<(i32, i32)>,
+    /// The grid of every exterior `CELL` record that hides the land of one of its quarters, in file order.
+    pub hidden_land: Vec<(i32, i32)>,
     /// Placed references of the world's cells; only when read with [`ReadOptions::objects`].
     pub refs: Vec<PlacedRef>,
     /// Form ids (as written in this plugin) of references this plugin deletes; only when read with
@@ -194,6 +196,17 @@ pub struct Plugin {
     pub objects: Vec<BaseObject>,
     /// Light base objects; only when read with [`ReadOptions::objects`].
     pub lights: Vec<LightBase>,
+}
+
+impl Plugin {
+    /// Forgets what this plugin says about land: the heights, the textures and the water of its exterior cells. The cells
+    /// stay known, so the grid of the far blocks stays where it is, and so do the plugin's objects and records.
+    pub fn forget_land(&mut self) {
+        for world in &mut self.worlds {
+            world.cells = Vec::new();
+            world.land_coords = Vec::new();
+        }
+    }
 }
 
 /// What [`read_with`] keeps beyond heights.
@@ -429,6 +442,7 @@ impl Walker {
             cells: Vec::new(),
             cell_coords: Vec::new(),
             land_coords: Vec::new(),
+            hidden_land: Vec::new(),
             refs: Vec::new(),
             deleted_refs: Vec::new(),
         });
@@ -512,6 +526,10 @@ impl Walker {
                 let grid = fields.grid.map(|g| (g.x, g.y));
                 if let (Some(world), Some(coords)) = (self.world, grid) {
                     self.worlds[world].cell_coords.push(coords);
+                    // source: cell-xclc-grid
+                    if fields.grid.is_some_and(|g| g.hidden_quadrants != 0) {
+                        self.worlds[world].hidden_land.push(coords);
+                    }
                 }
                 self.cell = grid.map(|(x, y)| CellInfo {
                     x,
