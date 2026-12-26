@@ -63,7 +63,7 @@ A time that was not measured is never shown as a zero, and the time of the proce
 
 ## Tests
 
-`tests/drawn.rs` draws the made-up street of [nvengine-testkit](../nvengine-testkit) with the whole engine and the backend. With the original look the picture is the same to the last bit with and without this crate, by day and with a low sun, before and after the enhanced look. A made-up folder is timed under its name while it is on. Each test is a run of its own, and `drawn.rs` of a folder adds one.
+`tests/drawn.rs` draws the made-up street of [nvengine-testkit](../nvengine-testkit) with the whole engine and the backend. With the original look the picture is the same with and without this crate, by day and with a low sun, before and after the enhanced look. Up to 8 of its 57,600 pixels may differ, because some drivers draw two surfaces at one distance now one way and now the other. A made-up folder is timed under its name while it is on. Each test is a run of its own, and `drawn.rs` of a folder adds one.
 
 A test takes `Street` and not `Village`. In the village the wall of a house meets the ground in one row of pixels where both are equally far away, and there a driver without a graphics card draws now one and now the other, also without this crate.
 

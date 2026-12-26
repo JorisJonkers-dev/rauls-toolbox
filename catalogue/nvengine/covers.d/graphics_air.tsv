@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The features of the light in the air that a test shows (docs/testing.md).
+test	covers
+engine/crates/nvengine-wgpu-screen/src/air/rays.rs::rays_go_as_the_sun_leaves_the_picture_and_are_none_behind_the_camera	rendering.air.god_rays
+engine/crates/nvengine-wgpu-screen/src/air/tests.rs::fog_is_lit_while_the_setting_is_on_and_nothing_stays	rendering.air.fog_banks
+engine/crates/nvengine-wgpu-screen/src/air/tests.rs::rays_come_from_the_sun_by_day_and_from_the_moon_at_night	rendering.air.god_rays

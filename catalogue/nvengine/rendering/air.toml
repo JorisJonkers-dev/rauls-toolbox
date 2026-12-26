@@ -8,14 +8,16 @@ notes = "What each row is for, its package, its cost and its test: docs/design/g
 [[item]]
 id = "god_rays"
 title = "Shows rays around the sun where a hill, a roof or a tree stands in front of it"
-status = "missing"
-notes = "Ours: one pass over the picture, from where the sun is on the screen and what the depths hide of it, after GPU Gems 3, chapter 13. It needs no shadow and no fog. Needs: rendering.sky.sun_and_moon."
+status = "partial"
+notes = "Ours: one pass over the picture, from where the sun is on the screen and what the depths hide of it, after GPU Gems 3, chapter 13. It needs no shadow and no fog. Built: the rays of the sun and of the moon with a strength from 0 to 100, and none when neither is up, in the picture or close beside it. Missing: a program with which one plays does not have them yet. Needs: rendering.sky.sun_and_moon."
+evidence = ["engine/crates/nvengine-wgpu-screen/src/air/drawn.rs#fn a_pole_throws_rays_away_from_the_sun"]
 
 [[item]]
 id = "fog_banks"
 title = "Shows dust and mist that hang in a place and take the light"
-status = "missing"
-notes = "Bevy: boxes of fog that the sun lights through its shadows [documented] Bevy 0.20.1 documentation, FogVolume. Ours: together with rendering.lighting.light_shafts, which is the light in them. Needs: rendering.shadows.sun_shadows."
+status = "partial"
+notes = "Bevy: boxes of fog that the sun lights through its shadows [documented] Bevy 0.20.1 documentation, FogVolume. Ours: together with rendering.lighting.light_shafts, which is the light in them. Built: a box with a place, a size, a density and a colour, in which the light of the sun is seen and ends where a shadow begins. Missing: nothing in a game has such a box yet, and there is no light in one while the world is drawn with fewer pixels than the picture. Needs: rendering.shadows.sun_shadows."
+evidence = ["engine/crates/nvengine-wgpu-screen/src/air/drawn.rs#fn light_in_fog_ends_where_a_shadow_begins"]
 
 [[item]]
 id = "fog_with_height"
