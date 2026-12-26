@@ -79,6 +79,9 @@ fn config() -> Config {
         .wasm_memory64(false)
         .wasm_multi_memory(false)
         .wasm_tail_call(false)
+        .wasm_exceptions(false)
+        // Without it no program gets references that a collector looks after.
+        .gc_support(false)
         .concurrency_support(false)
         // Nobody reads where in the machine code a program stopped.
         .wasm_backtrace_max_frames(None)

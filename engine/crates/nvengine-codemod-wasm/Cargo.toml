@@ -11,6 +11,7 @@ version.workspace = true
 role = "adapter"
 
 [dependencies]
+nvbase-digest = { path = "../../../crates/nvbase-digest" }
 nvengine-codemod = { path = "../nvengine-codemod" }
 nvengine-modsdk = { path = "../nvengine-modsdk" }
 nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
@@ -23,6 +24,9 @@ wasmparser = { version = "=0.254.2", default-features = false, features = ["comp
 wasmtime = { version = "=48.0.12", default-features = false, features = [
     "component-model",
     "cranelift",
+    # Exceptions, which the interpreters of text languages are built with. The collector is the one that
+    # never collects, as an instance lives for one tick.
+    "gc-null",
     "runtime",
 ] }
 

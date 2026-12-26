@@ -72,6 +72,8 @@ fn a_program_with_instructions_that_no_mod_gets_is_refused() {
         "(func (drop (i32.atomic.load (i32.const 0))))",
         "(func $f (return_call $f))",
         "(func (param externref))",
+        "(type $s (struct (field i32))) (func (drop (struct.new $s (i32.const 1))))",
+        "(func (param i31ref))",
         "(tag $t) (func (throw $t))",
     ] {
         let why = refused(&hook("(unreachable)", part));
