@@ -58,7 +58,7 @@ pub struct TitleArgs {
 pub fn run_title(args: &TitleArgs) -> Result<()> {
     let root = git::root()?;
     let areas = Areas::load(&root)?;
-    let workspaces = meta::load_with_window(&root)?;
+    let workspaces = meta::load_every(&root)?;
     let mut scopes: Vec<&str> = areas.names().collect();
     scopes.extend(
         workspaces
@@ -81,7 +81,7 @@ pub fn workspace_of(lock: &str) -> Option<&str> {
     let folder = lock.strip_suffix("/Cargo.lock")?;
     matches!(
         folder.split('/').collect::<Vec<_>>().as_slice(),
-        ["engine"] | ["apps", "raul-desktop"] | ["fuzz", _] | ["crates", _, "fuzz"]
+        ["engine" | "python"] | ["apps", "raul-desktop"] | ["fuzz", _] | ["crates", _, "fuzz"]
     )
     .then_some(folder)
 }
@@ -256,6 +256,7 @@ mod tests {
         for lock in [
             "engine/Cargo.lock",
             "apps/raul-desktop/Cargo.lock",
+            "python/Cargo.lock",
             "fuzz/a/Cargo.lock",
             "crates/b/fuzz/Cargo.lock",
         ] {
