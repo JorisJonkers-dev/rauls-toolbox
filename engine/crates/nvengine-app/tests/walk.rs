@@ -25,6 +25,8 @@ use nvengine_testkit::places::village::{
 };
 use nvengine_testkit::places::{Place as _, Size};
 use nvengine_ui::screens::{conversation, pause, start};
+use nvengine_ui::{Moon, When};
+use nvengine_ui_bevy::Playing;
 use nvengine_world::CameraSpace;
 use nvsim_actors::stores::players::{PLAYERS, body_of};
 use nvsim_core::PeerId;
@@ -106,7 +108,7 @@ fn the_quest_can_be_played_from_the_first_screen_to_its_end() {
 
     // A save, and the way back to the first screen.
     walk::pauses_and(&mut hands, "save");
-    hands.waits_until("the game is saved", |app| is_told(app, "is saved"));
+    hands.waits_until("the game is saved", |app| is_told(app, "Game saved"));
     hands.presses(KeyCode::Escape);
     walk::pauses_and(&mut hands, "first-screen");
     // The question whether to leave counts a moment after it is seen.
@@ -175,6 +177,25 @@ fn the_world_rests_in_a_conversation_and_in_the_pause() {
     let menu = pause::id().to_string();
     hands.waits_until("the pause is there", |app| Hands::is_in(app, &menu));
     stands(&mut hands);
+    let here = hands.app.world().resource::<Playing>().here.clone();
+    let clock = clock_in(hands.game().unwrap().world().stores());
+    let date = clock.date();
+    let When {
+        year, month, day, ..
+    } = here.when.unwrap();
+    assert_eq!((year, month, day), (date.year, date.month + 1, date.day));
+    let When {
+        hour: h, minute, ..
+    } = here.when.unwrap();
+    let minutes = f32::from(h) * 60.0 + f32::from(minute);
+    let since = hour(&hands) * 60.0 - minutes;
+    assert!((-0.01..1.01).contains(&since), "{since}");
+    assert!(matches!(here.moon, Some(Moon { lit: 0..=100, .. })));
+    // The world has no name, and nothing says these yet, so the menu has them not either.
+    assert_eq!((here.place, here.weather, here.quest), (None, None, None));
+    assert_eq!(here.level, None);
+    let [now, whole] = here.health.unwrap();
+    assert!(0 < now && now <= whole, "{now} of {whole}");
     hands.presses(KeyCode::Escape);
     hands.waits_until("the pause is over", |app| Hands::is_in(app, ""));
     let now = hour(&hands);
