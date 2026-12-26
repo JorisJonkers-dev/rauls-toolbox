@@ -14,19 +14,20 @@ use bevy::color::{Alpha, Color};
 use bevy::ecs::change_detection::DetectChanges;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
-use bevy::ecs::query::Without;
+use bevy::ecs::query::{With, Without};
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::schedule::common_conditions::resource_exists;
-use bevy::ecs::system::{Commands, Query, Res, ScheduleSystem};
+use bevy::ecs::system::{Commands, Query, Res, ResMut, ScheduleSystem};
 use bevy::image::Image;
 use bevy::math::{Rect, Vec2};
 use bevy::time::{Real, Time};
 use bevy::ui::widget::{ImageNode, NodeImageMode};
 use bevy::ui::{BorderColor, Node, UiRect, px};
 use nvengine_assets::{AssetLoader, AssetReport, GameFiles, Loads, TextureKind};
-use nvengine_ui::{Cut, Source, Within};
+use nvengine_ui::{Cut, Moon, Source, Tones, Within};
 
 use crate::free::Pictures;
+use crate::menus::ThemeOfMenus;
 
 /// The systems that bring the pictures into their boxes, in this order.
 pub fn systems() -> impl IntoScheduleConfigs<ScheduleSystem, ()> {
@@ -34,9 +35,10 @@ pub fn systems() -> impl IntoScheduleConfigs<ScheduleSystem, ()> {
         ask_the_game
             .run_if(resource_exists::<GameFiles>)
             .run_if(resource_exists::<Loads<Image>>),
-        find_free,
-        fit.run_if(resource_exists::<Assets<Image>>),
-        take_turns,
+        (find_free, arrive, fit)
+            .chain()
+            .run_if(resource_exists::<Assets<Image>>),
+        (take_turns, come_up),
     )
         .chain()
 }
@@ -45,7 +47,9 @@ pub fn systems() -> impl IntoScheduleConfigs<ScheduleSystem, ()> {
 #[derive(Component, Debug, Clone, PartialEq)]
 // state: presentation
 pub struct Shows {
-    pub from: Source,
+    pub what: What,
+    /// The tones that the light of a picture of this project gets.
+    pub tones: Option<Tones>,
     pub cut: Cut,
     /// The colour that it is multiplied with.
     pub tint: Option<Color>,
@@ -57,6 +61,29 @@ pub struct Shows {
     pub unit: f32,
     /// Its turn, when it is one of several.
     pub turn: Option<Turn>,
+}
+
+impl Shows {
+    /// The moon in a box of this size.
+    pub const fn moon(moon: Moon, size: [f32; 2]) -> Self {
+        Self {
+            what: What::Moon(moon),
+            tones: None,
+            cut: Cut::Whole,
+            tint: None,
+            solid: 1.0,
+            size,
+            unit: 1.0,
+            turn: None,
+        }
+    }
+}
+
+/// What is in a box.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum What {
+    File(Source),
+    Moon(Moon),
 }
 
 /// The turn of a picture that is one of several at a place.
@@ -85,24 +112,83 @@ fn ask_the_game(
     new: New<'_, '_>,
 ) {
     for (entity, shows) in &new {
-        if let Source::Game(path) = &shows.from {
+        if let What::File(Source::Game(path)) = &shows.what {
             let image = files.load(path, TextureKind::Colour);
             commands.entity(entity).insert(waiting(image));
         }
     }
 }
 
-/// Finds the pictures that have a role.
-fn find_free(mut commands: Commands<'_, '_>, pictures: Res<'_, Pictures>, new: New<'_, '_>) {
+/// A picture that was not there when its box came. It comes up softly, so nothing jumps.
+#[derive(Component, Debug)]
+// state: presentation
+struct ComesUp(Duration);
+
+/// How long that takes.
+const COMES_UP: Duration = Duration::from_millis(250);
+
+/// Finds the pictures that have a role, and draws the moon.
+fn find_free(
+    mut commands: Commands<'_, '_>,
+    mut pictures: ResMut<'_, Pictures>,
+    mut images: ResMut<'_, Assets<Image>>,
+    new: New<'_, '_>,
+) {
     for (entity, shows) in &new {
-        if let Source::Free(role) = &shows.from
-            && let Some((image, stays)) = pictures.of(role)
-        {
-            let mut shows = shows.clone();
-            if let Cut::Cover(point) = &mut shows.cut {
-                *point = stays;
+        match &shows.what {
+            What::File(Source::Game(_)) => {}
+            What::File(Source::Free(role)) => {
+                let tones = shows.tones.as_ref();
+                let Some((image, stays)) = pictures.of(role, tones, &mut images) else {
+                    continue;
+                };
+                let mut shows = shows.clone();
+                if let Cut::Cover(point) = &mut shows.cut {
+                    *point = stays;
+                }
+                let is_there = images.contains(&image);
+                let mut entity = commands.entity(entity);
+                entity.insert((waiting(image), shows));
+                if is_there {
+                    entity.remove::<ComesUp>();
+                } else {
+                    entity.insert(ComesUp(Duration::ZERO));
+                }
             }
-            commands.entity(entity).insert((waiting(image), shows));
+            What::Moon(moon) => {
+                let image = pictures.moon(*moon, &mut images);
+                commands.entity(entity).insert(waiting(image));
+            }
+        }
+    }
+}
+
+/// Takes the pictures that were read meanwhile.
+fn arrive(mut pictures: ResMut<'_, Pictures>, mut images: ResMut<'_, Assets<Image>>) {
+    if pictures.is_reading() {
+        pictures.arrive(&mut images);
+    }
+}
+
+/// Makes a picture that came late more solid, until all of it is there.
+fn come_up(
+    mut commands: Commands<'_, '_>,
+    time: Option<Res<'_, Time<Real>>>,
+    theme: Option<Res<'_, ThemeOfMenus>>,
+    mut pictures: Query<'_, '_, (Entity, &Shows, &mut ImageNode, &mut ComesUp), With<Fitted>>,
+) {
+    let still = theme.is_some_and(|theme| theme.0.still);
+    for (entity, shows, mut picture, mut comes) in &mut pictures {
+        comes.0 += time.as_ref().map_or(COMES_UP, |time| time.delta());
+        let seen = if still || comes.0 >= COMES_UP {
+            commands.entity(entity).remove::<ComesUp>();
+            1.0
+        } else {
+            comes.0.as_secs_f32() / COMES_UP.as_secs_f32()
+        };
+        // One of several has its own way of coming up.
+        if shows.turn.is_none() {
+            picture.color = colour(shows, seen);
         }
     }
 }
@@ -134,7 +220,7 @@ fn fit(
             let mut problems = report.iter().flat_map(|report| report.problems());
             problems.any(|problem| problem.path.eq_ignore_ascii_case(&path.replace('\\', "/")))
         };
-        if let Source::Game(path) = &shows.from
+        if let What::File(Source::Game(path)) = &shows.what
             && is_missing(path)
         {
             node.border = UiRect::all(px(1));

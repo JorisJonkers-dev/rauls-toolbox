@@ -60,7 +60,7 @@ pub fn menu(texts: &Texts, label: &str, written: &str, capitals: bool) -> UiMode
     ];
     let mut all = vec![
         text("label", Look::Heading, label),
-        text("written", Look::Title, &format!("{written}|")),
+        text("written", Look::Written, &format!("{written}|")),
     ];
     let even =
         |(at, keys): (usize, Vec<Branch>)| row(&format!("row {at}"), keys).with("even", true);

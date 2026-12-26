@@ -11,11 +11,8 @@ use std::sync::Arc;
 
 use bevy::a11y::AccessibilityPlugin;
 use bevy::app::{App, PluginGroup, PluginGroupBuilder, Startup};
-use bevy::asset::Assets;
-use bevy::ecs::change_detection::Mut;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::system::{Res, ResMut};
-use bevy::image::Image;
 use bevy::winit::WinitPlugin;
 use nvdata_resolve::FormId;
 use nvengine_actors::{ActorPlugins, FilesOfPeople};
@@ -160,12 +157,9 @@ fn give(app: &mut App, play: Play) {
     }
     choose(&mut app.world_mut().resource_mut::<Settings>(), &play);
     if let Some(folder) = &play.pictures
-        && app.world().contains_resource::<Pictures>()
+        && let Some(mut pictures) = app.world_mut().get_resource_mut::<Pictures>()
     {
-        app.world_mut()
-            .resource_scope(|world, mut roles: Mut<'_, Pictures>| {
-                roles.read(folder, &mut world.resource_mut::<Assets<Image>>());
-            });
+        pictures.read(folder);
     }
     app.insert_resource(GameFiles(Arc::new(AssetSource::mount(&play.files))))
         .insert_resource(Saves::in_folder(&play.saves))

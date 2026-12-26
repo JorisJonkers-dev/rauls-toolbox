@@ -125,7 +125,7 @@ fn a_real_menu_is_not_built_yet_and_an_empty_folder_has_no_file() {
     for game in [Game::NewVegas, Game::Fallout3] {
         let found = survey(game, &start::id(), &folder).unwrap();
         assert_eq!(found.refused, Some("file missing"));
-        assert_eq!((found.parts_known, found.parts_unknown), (0, 8));
+        assert_eq!((found.parts_known, found.parts_unknown), (0, 9));
         assert!(survey(game, &"made up".into(), &folder).is_none());
     }
     let menu = screens::start(Hand::Right);

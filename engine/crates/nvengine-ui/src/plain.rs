@@ -124,7 +124,7 @@ impl PlainText {
 fn line(shown: &Shown<'_>, part: &Part, at: usize) -> String {
     let own = match &part.kind {
         Kind::Text { text, look } => match look {
-            Look::Title => format!("# {text}"),
+            Look::Title | Look::Written => format!("# {text}"),
             Look::Heading => format!("## {text}"),
             Look::Warning => format!("! {text}"),
             Look::Plain | Look::Quiet => text.clone(),
@@ -137,8 +137,20 @@ fn line(shown: &Shown<'_>, part: &Part, at: usize) -> String {
             format!("[{title}{mark}]")
         }
         Kind::Unknown { text } if part.action.is_none() => text.clone(),
+        Kind::Moon { text, .. } => text.clone(),
+        Kind::Picture { .. } => String::new(),
+        Kind::Goal { text, done } => format!("[{}] {text}", if *done { "x" } else { " " }),
         Kind::Button { text } | Kind::Unknown { text } => format!("[{text}]"),
         kind => format!("{}: {}", kind.text(), stands(shown, part, at)),
+    };
+    let own = match note_beside(part) {
+        Some(note) => format!("{own} {note}"),
+        None => own,
+    };
+    let own = if part.changed {
+        format!("{own} *")
+    } else {
+        own
     };
     if part.off || part.locked {
         return format!("{own} ({})", shown.texts.cannot_be_used);
@@ -164,9 +176,18 @@ fn stands(shown: &Shown<'_>, part: &Part, at: usize) -> String {
             None if value.is_empty() => texts.empty.to_owned(),
             None => value.clone(),
         },
-        Kind::Bar { value, most, .. } => format!("{value}/{most}"),
+        Kind::Bar { value, most, .. } => match &part.note {
+            Some(note) => note.clone(),
+            None => format!("{value}/{most}"),
+        },
         _ => String::new(),
     }
+}
+
+/// What stands beside the text of a part. The note of a bar is its value in other words and stands in its place.
+fn note_beside(part: &Part) -> Option<&str> {
+    let is_value = matches!(part.kind, Kind::Bar { .. });
+    part.note.as_deref().filter(|_| !is_value)
 }
 
 /// What to say when the focus came to a part or its value is another one: what it is called, what it
@@ -191,7 +212,9 @@ pub fn spoken(shown: &Shown<'_>) -> Option<String> {
     } else {
         ""
     };
-    let said = [part.kind.text(), what, &stands, locked];
+    let changed = if part.changed { texts.is_changed } else { "" };
+    let note = note_beside(part).unwrap_or_default();
+    let said = [part.kind.text(), note, what, &stands, changed, locked];
     let said: Vec<_> = said.into_iter().filter(|said| !said.is_empty()).collect();
     let about = part.about.as_ref().map(|about| format!(" {about}"));
     Some(format!("{}.{}", said.join(", "), about.unwrap_or_default()))

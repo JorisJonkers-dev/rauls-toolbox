@@ -57,6 +57,7 @@ impl UiHost {
                 writing,
                 scroll: &open.scroll,
                 texts: self.texts,
+                keys: &self.keys,
                 owner: &open.owner,
                 menu: &open.model.id,
                 tree: &open.tree,

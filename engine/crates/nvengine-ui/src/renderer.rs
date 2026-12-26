@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use crate::arrange::Arrangement;
+use crate::keys::Keys;
 use crate::model::NodeId;
 use crate::places::{Places, Scroll};
 use crate::texts::Texts;
@@ -32,6 +33,8 @@ pub struct Shown<'a> {
     pub scroll: &'a BTreeMap<NodeId, Scroll>,
     /// The engine's own texts.
     pub texts: &'static Texts,
+    /// The keys that do the steps in a menu.
+    pub keys: &'a Keys,
 }
 
 /// A menu that is seen around the one on top, as it was when that one was drawn.

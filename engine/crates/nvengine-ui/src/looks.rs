@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The looks of the menus: that of each of the two games, and a plain one.
+//! The looks of the menus: a modern one in the colours of each of the two games, one like the original, and a plain one.
+//!
+//! In the modern one letters are nearly white on nearly black. The colour of the game is only where it says something: what is
+//! chosen, what is other than at first, and how full something is.
 //!
 //! All that depends on the game in a menu is here, and the other files ask this one. It is not in the table of
 //! `nvplay-contract`, because a look is a choice of the player in either game and is only named after one.
@@ -29,6 +32,33 @@ pub const PICTURES_OF_FALLOUT_3: [&str; 4] = [
     "first screen fallout-3 2",
     "first screen fallout-3 3",
     "first screen fallout-3 4",
+];
+
+/// The roles of the pictures while something is loaded: in the look of New Vegas, and in that of Fallout 3.
+pub const WHILE_LOADING: [&str; 2] = ["loading new-vegas", "loading fallout-3"];
+
+/// Who has to be named beside the picture of a role. Nothing: its licence does not ask for that, as in the public domain.
+#[must_use]
+pub fn credit_of(role: &str) -> Option<&'static str> {
+    (role == WHILE_LOADING[1]).then_some("Photo: G. Edward Johnson, CC BY 4.0, changed")
+}
+
+/// The role of the picture beside a page of the settings. The page of a mod has that of the last one.
+#[must_use]
+pub fn beside_the_settings(page: &str) -> &'static str {
+    let role = BESIDE_THE_SETTINGS.iter().find(|(name, _)| *name == page);
+    role.map_or("settings of a mod", |(_, role)| role)
+}
+
+/// The pages with their roles.
+const BESIDE_THE_SETTINGS: [(&str, &str); 7] = [
+    ("play", "settings play"),
+    ("display", "settings display"),
+    ("sound", "settings sound"),
+    ("interface", "settings interface"),
+    ("controls", "settings controls"),
+    ("session", "settings session"),
+    ("engine", "settings engine"),
 ];
 
 /// The options on the page for play of a game, by the settings that they are, in its order. That of New Vegas is
@@ -86,10 +116,12 @@ pub(crate) fn binding_files(game: Game) -> [(MenuId, &'static str); 3] {
 /// How the menus look that this engine draws itself.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum GameLook {
-    /// As in Fallout: New Vegas.
+    /// The modern one in the colours for Fallout: New Vegas.
     NewVegas,
-    /// As in Fallout 3.
+    /// The same one in the colours for Fallout 3.
     Fallout3,
+    /// Everything in one colour and at the places of this game, as in the original.
+    Original(Game),
     /// A dark card in the middle of the screen.
     #[default]
     Plain,
@@ -122,6 +154,7 @@ pub enum DisplayColour {
 }
 
 impl DisplayColour {
+    /// The colour in the look like the original, where everything has it.
     const fn colour(self) -> Colour {
         match self {
             Self::OfTheLook | Self::Amber => Colour::solid(0xFF_B4_35),
@@ -136,7 +169,7 @@ impl DisplayColour {
 /// and more, and nothing else marks it: `[hypothesis]`, claim C7 of `specs/menus/start-pause-settings.md`.
 pub const REST: u8 = 74;
 
-/// The sizes of the look of a game, and everything in it that has no colour.
+/// The sizes of the look like the original, and everything in it that has no colour.
 const BARE: Theme = Theme {
     title: 46.0,
     heading: 25.0,
@@ -156,6 +189,111 @@ const BARE: Theme = Theme {
     ..Theme::CALM
 };
 
+/// The colours of the modern look with one of the colours of the display.
+struct Colours {
+    /// What is chosen, what is other than at first, and how full something is.
+    accent: u32,
+    /// The letters on it.
+    on_accent: u32,
+    ink: u32,
+    ground: u32,
+    /// Behind the row with the focus.
+    focus: u32,
+    line: u32,
+    track: u32,
+    letters: u32,
+    quiet: u32,
+    faint: u32,
+    tones: [u32; 5],
+}
+
+impl DisplayColour {
+    const fn colours(self) -> Colours {
+        match self {
+            Self::OfTheLook | Self::Amber => Colours {
+                accent: 0xFF_B4_54,
+                on_accent: 0x1A_12_06,
+                ink: 0x0D_0B_09,
+                ground: 0x14_11_0D,
+                focus: 0x2A_26_21,
+                line: 0x44_39_2B,
+                track: 0x36_33_2F,
+                letters: 0xF6_EF_E6,
+                quiet: 0xBD_B1_A2,
+                faint: 0x9A_8F_81,
+                tones: [0x08_07_06, 0x2B_1D_12, 0x9A_64_30, 0xED_B8_78, 0xFF_F3_E0],
+            },
+            Self::Green => Colours {
+                accent: 0x7B_E0_AE,
+                on_accent: 0x06_15_0E,
+                ink: 0x08_0C_0B,
+                ground: 0x0D_13_11,
+                focus: 0x21_28_25,
+                line: 0x2D_3F_37,
+                track: 0x2F_36_33,
+                letters: 0xED_F5_F1,
+                quiet: 0xA6_B8_AF,
+                faint: 0x84_95_8C,
+                tones: [0x05_08_07, 0x12_24_1F, 0x4B_7D_69, 0xB4_D9_C4, 0xF1_FB_F5],
+            },
+            Self::Blue => Colours {
+                accent: 0x8E_C9_FF,
+                on_accent: 0x06_10_1A,
+                ink: 0x08_0A_0D,
+                ground: 0x0D_11_15,
+                focus: 0x21_25_2A,
+                line: 0x2B_37_44,
+                track: 0x2F_33_38,
+                letters: 0xED_F2_F7,
+                quiet: 0xA8_B4_C0,
+                faint: 0x86_91_9C,
+                tones: [0x06_07_09, 0x14_1F_2B, 0x4C_72_93, 0xB3_CF_E4, 0xF2_F8_FD],
+            },
+            Self::White => Colours {
+                accent: 0xF4_F1_EA,
+                on_accent: 0x12_11_10,
+                ink: 0x0A_0A_0A,
+                ground: 0x11_11_10,
+                focus: 0x26_26_25,
+                line: 0x3C_3B_39,
+                track: 0x34_34_33,
+                letters: 0xF4_F2_EE,
+                quiet: 0xB6_B3_AD,
+                faint: 0x93_90_8A,
+                tones: [0x07_07_07, 0x20_1F_1E, 0x79_76_70, 0xCF_CC_C5, 0xFA_F8_F4],
+            },
+        }
+    }
+}
+
+/// So much of a [`Theme`] as a length in the drawings of the menus, which are for a screen that is 1080 high.
+#[must_use]
+pub const fn drawn(length: f32) -> f32 {
+    length * Theme::SCREEN / 1080.0
+}
+
+/// The sizes of the modern look, and everything in it that has no colour.
+const MODERN: Theme = Theme {
+    title: drawn(62.0),
+    heading: drawn(21.0),
+    plain: drawn(24.0),
+    quiet: drawn(21.0),
+    gap: drawn(12.0),
+    row: drawn(62.0),
+    round: drawn(4.0),
+    narrow: drawn(640.0),
+    wide: drawn(1280.0),
+    high: drawn(900.0),
+    levels: [100, 100],
+    bare: false,
+    framed: false,
+    modern: true,
+    font: Font::Display,
+    title_font: Font::Heading,
+    strong: Font::Strong,
+    ..Theme::CALM
+};
+
 impl GameLook {
     /// Every look, with its word in a setting.
     pub const ALL: [(&'static str, Self); 3] = [
@@ -169,8 +307,8 @@ impl GameLook {
     #[must_use]
     pub const fn colour(self) -> DisplayColour {
         match self {
-            Self::NewVegas | Self::Plain => DisplayColour::Amber,
-            Self::Fallout3 => DisplayColour::Green,
+            Self::NewVegas | Self::Plain | Self::Original(Game::NewVegas) => DisplayColour::Amber,
+            Self::Fallout3 | Self::Original(Game::Fallout3) => DisplayColour::Green,
         }
     }
 
@@ -179,8 +317,19 @@ impl GameLook {
     #[must_use]
     pub const fn first_screen(self) -> &'static [&'static str] {
         match self {
-            Self::NewVegas | Self::Plain => &[PICTURE_OF_NEW_VEGAS],
-            Self::Fallout3 => &PICTURES_OF_FALLOUT_3,
+            Self::NewVegas | Self::Plain | Self::Original(Game::NewVegas) => {
+                &[PICTURE_OF_NEW_VEGAS]
+            }
+            Self::Fallout3 | Self::Original(Game::Fallout3) => &PICTURES_OF_FALLOUT_3,
+        }
+    }
+
+    /// The role of the picture while something is loaded.
+    #[must_use]
+    pub const fn while_loading(self) -> &'static str {
+        match self.colour() {
+            DisplayColour::Green => WHILE_LOADING[1],
+            _ => WHILE_LOADING[0],
         }
     }
 
@@ -191,14 +340,73 @@ impl GameLook {
             DisplayColour::OfTheLook => self.colour(),
             chosen => chosen,
         };
-        self.theme_in(Palette::of_one(colour.colour()), clear)
+        match self {
+            Self::NewVegas | Self::Fallout3 => Self::modern(self, &colour.colours(), clear),
+            Self::Original(_) | Self::Plain => {
+                self.theme_in(Palette::of_one(colour.colour()), clear)
+            }
+        }
     }
 
-    /// The same in these colours, such as those that the player chose in the original game.
+    fn modern(self, colours: &Colours, clear: bool) -> Theme {
+        let black = Colour::solid(0x00_00_00);
+        let white = Colour::solid(0xFF_FF_FF);
+        let own = Theme {
+            look: self,
+            veil: black.at(225),
+            ink: Colour::solid(colours.ink),
+            ground: Colour::solid(colours.ground).at(252),
+            part: Colour::solid(colours.focus),
+            focus: Colour::solid(colours.focus),
+            accent: Colour::solid(colours.accent),
+            on_accent: Colour::solid(colours.on_accent),
+            line: Colour::solid(colours.line),
+            track: Colour::solid(colours.track),
+            letters: Colour::solid(colours.letters),
+            bright: Colour::solid(colours.letters),
+            quiet_letters: Colour::solid(colours.quiet),
+            faint: Colour::solid(colours.faint),
+            warning: Colour::solid(0xFF_9B_7A),
+            tones: Some(colours.tones.map(Colour::solid)),
+            palette: Palette::of_one(Colour::solid(colours.accent)),
+            ..MODERN
+        };
+        if !clear {
+            return own;
+        }
+        Theme {
+            veil: black.at(245),
+            ink: black,
+            ground: black,
+            part: black,
+            focus: black,
+            accent: white,
+            on_accent: black,
+            line: Colour::solid(0x9A_9A_9A),
+            track: Colour::solid(0x55_55_55),
+            letters: white,
+            bright: white,
+            quiet_letters: Colour::solid(0xDA_DA_DA),
+            faint: Colour::solid(0xB4_B4_B4),
+            palette: Palette::of_one(white),
+            framed: true,
+            ..own
+        }
+    }
+
+    /// The same in these colours, such as those that the player chose in the original game. The modern look keeps its own, and
+    /// only a menu out of a file gets these there.
     #[must_use]
     pub fn theme_in(self, palette: Palette, clear: bool) -> Theme {
         if self == Self::Plain {
             return if clear { Theme::CLEAR } else { Theme::CALM };
+        }
+        if let Self::NewVegas | Self::Fallout3 = self {
+            let theme = self.theme(DisplayColour::OfTheLook, clear);
+            return Theme {
+                palette: if clear { theme.palette } else { palette },
+                ..theme
+            };
         }
         let palette = if clear {
             Palette::of_one(Colour::solid(0xFF_FF_FF))
@@ -259,7 +467,13 @@ mod tests {
 
     #[test]
     fn letters_can_be_read_in_every_look_and_colour() {
-        for look in [GameLook::NewVegas, GameLook::Fallout3, GameLook::Plain] {
+        for look in [
+            GameLook::NewVegas,
+            GameLook::Fallout3,
+            GameLook::Original(Game::NewVegas),
+            GameLook::Original(Game::Fallout3),
+            GameLook::Plain,
+        ] {
             for (colour, clear) in COLOURS
                 .into_iter()
                 .flat_map(|one| [(one, false), (one, true)])
@@ -280,7 +494,7 @@ mod tests {
 
     #[test]
     fn the_line_with_the_focus_is_brighter_than_the_others() {
-        for look in [GameLook::NewVegas, GameLook::Fallout3] {
+        for look in [Game::NewVegas, Game::Fallout3].map(GameLook::Original) {
             for colour in COLOURS {
                 let theme = look.theme(colour, false);
                 let black = Colour::solid(0x00_00_00);

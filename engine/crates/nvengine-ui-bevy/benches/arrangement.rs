@@ -36,7 +36,7 @@ use nvengine_ui::parts::{button, column};
 use nvengine_ui::screens::{pause, start};
 use nvengine_ui::{
     Arrangement, Asked, Cut, Decor, Direction, Drawn, Faces, Font, Letters, MenuId, Owner, Paint,
-    Picture, Placed, PlayerId, Rect, Side, Source, StandIns, Tint, UiAction, UiModel, UiRequest,
+    Picture, Placed, PlayerId, Rect, Side, StandIns, Tint, UiAction, UiModel, UiRequest,
 };
 use nvengine_ui_bevy::{
     BindingsOfMenus, DrawMenusPlugin, MENU_FILES, Menus, MenusPlugin, Playing, open_pause,
@@ -89,10 +89,8 @@ impl Full {
         for at in 0..DECOR {
             let rect = place(at, DECOR);
             let picture = Picture {
-                from: Source::Free("none".to_owned()),
                 cut: Cut::Whole,
-                tint: None,
-                solid: 255,
+                ..Picture::free("none")
             };
             all.decor.extend([
                 Decor::below(rect, Drawn::Fill(Paint::new(Tint::Main, 10))),

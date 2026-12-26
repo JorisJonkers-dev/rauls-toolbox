@@ -13,6 +13,7 @@ use crate::arrange::Asked;
 use crate::looks::GameLook;
 use crate::model::{MenuId, Owner, UiAction, UiModel};
 use crate::places::Rect;
+use crate::screens::pause::May;
 use crate::screens::{pause, settings, start};
 use crate::texts::ENGLISH;
 use crate::tiles::{self, Art, FaceOfMenu, MenuFiles, Placing, Refused, Why};
@@ -123,10 +124,25 @@ pub fn survey(game: Game, menu: &MenuId, files: &dyn MenuFiles) -> Option<Survey
 /// A menu of ours as it is before anything was played.
 pub(super) fn as_at_first(game: Game, menu: &MenuId) -> Option<UiModel> {
     let texts = &ENGLISH;
-    let company = pause::Company::Alone;
+    // A file has a tile for each entry that there can be.
+    let start = start::Start {
+        can: start::Can {
+            added_content: May::Yes,
+            ..start::Can::default()
+        },
+        ..start::Start::default()
+    };
+    let pause = pause::Pause {
+        can: pause::Can {
+            together: May::Yes,
+            added_content: May::Yes,
+            ..pause::Can::default()
+        },
+        ..pause::Pause::default()
+    };
     let all = [
-        start::menu(texts, "", start::Can::default()),
-        pause::menu(texts, company, pause::Can::default()),
+        start::menu(texts, &start),
+        pause::menu(texts, &pause),
         settings::menu(
             texts,
             game,
@@ -217,6 +233,7 @@ fn look(
         writing: None,
         scroll: &BTreeMap::new(),
         texts: &ENGLISH,
+        keys: &crate::Keys::new(),
     };
     let mut known = tiles::Known::default();
     let mut art = Art {

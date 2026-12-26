@@ -10,8 +10,20 @@ const ALL: Can = Can {
     save: May::Yes,
     load: May::Yes,
     help: May::Yes,
+    together: May::Yes,
     added_content: May::Yes,
 };
+
+/// The pause of whoever plays with these, with nothing beside the entries.
+fn of(company: Company, can: Can) -> UiModel {
+    let pause = Pause {
+        company,
+        can,
+        saved: Saved::All,
+        ..Pause::default()
+    };
+    menu(&ENGLISH, &pause)
+}
 
 fn wish(answers: &[UiAnswer]) -> Option<Wish> {
     assert!(answers.len() < 2);
@@ -24,28 +36,90 @@ fn minutes(minutes: u64) -> Duration {
 
 #[test]
 fn the_entries_are_in_the_order_of_the_original_and_with_others_it_says_that_they_play_on() {
-    let entries = "  [Save]\n  [Load]\n  [Settings]\n  [Help]\n  [Added content]\n  [To the first screen]\n  [End]";
+    let entries = "  [Save game]\n  [Load game]\n  [Multiplayer]\n  [Settings]\n  [Help]\n  \
+                   [Downloadable content]\n  [Quit to main menu]\n  [Quit to desktop]\nAll progress is saved.";
     let mut screen = Screen::with_lists_of(99);
-    let alone = screen.show(menu(&ENGLISH, Company::Alone, ALL));
-    assert_eq!(alone, format!("# Paused\n> [Go on]\n{entries}"));
+    let alone = screen.show(of(Company::Alone, ALL));
+    assert_eq!(alone, format!("# Paused\n> [Resume]\n{entries}"));
     for company in [Company::Host, Company::Guest] {
-        let seen = screen.show(menu(&ENGLISH, company, ALL));
-        let others = "The others play on.";
-        assert_eq!(seen, format!("# Paused\n{others}\n> [Go on]\n{entries}"));
+        let seen = screen.show(of(company, ALL));
+        let others = ENGLISH.others_play_on;
+        assert_eq!(seen, format!("# Paused\n{others}\n> [Resume]\n{entries}"));
     }
+}
+
+#[test]
+fn beside_the_entries_is_what_somebody_knows_and_nothing_else() {
+    let quest = Quest {
+        name: "The silent bell".to_owned(),
+        goals: vec![
+            ("Climb the tower".to_owned(), true),
+            ("Find a rope".to_owned(), false),
+        ],
+    };
+    let all = Here {
+        place: Some("Saltwell".to_owned()),
+        when: Some(When {
+            year: 2281,
+            month: 10,
+            day: 19,
+            weekday: Some(3),
+            hour: 9,
+            minute: 30,
+        }),
+        moon: Some(Moon {
+            lit: 38,
+            grows: true,
+        }),
+        weather: Some("clear".to_owned()),
+        quest: Some(quest),
+        health: Some([186, 220]),
+        action_points: Some([71, 85]),
+        level: Some((7, [1_340, 2_050])),
+    };
+    let shown = |here: &Here| {
+        let pause = Pause {
+            saves: Some(12),
+            players: Some(2),
+            company: Company::Host,
+            can: ALL,
+            saved: Saved::Until(minutes(4)),
+            here,
+        };
+        Screen::with_lists_of(99).show(menu(&ENGLISH, &pause))
+    };
+    let seen = shown(&all);
+    assert!(seen.contains("[Load game] 12\n"), "{seen}");
+    assert!(seen.contains("[Multiplayer] 2 online\n"), "{seen}");
+    let known = "Saltwell\nWednesday 19 October 2281, clear\n09:30\nMoon: 38% lit\nCurrent quest\nThe silent bell\n\
+                 [x] Climb the tower\n[ ] Find a rope\nHealth: 186/220  Action points: 71/85  Level 7: 1340/2050\n\
+                 Last saved 4 min ago";
+    assert!(seen.ends_with(known), "{seen}");
+    // The weather alone is the line below the place.
+    let some = Here {
+        weather: all.weather,
+        health: all.health,
+        ..Here::default()
+    };
+    let seen = shown(&some);
+    assert!(
+        seen.ends_with("[Quit to desktop]\nclear\nHealth: 186/220\nLast saved 4 min ago"),
+        "{seen}"
+    );
 }
 
 #[test]
 fn every_entry_is_reached_and_a_step_back_goes_on() {
     let mut screen = Screen::with_lists_of(3);
-    screen.show(menu(&ENGLISH, Company::Host, ALL));
+    screen.show(of(Company::Host, ALL));
     screen.reaches_everything();
-    screen.show(menu(&ENGLISH, Company::Alone, ALL));
+    screen.show(of(Company::Alone, ALL));
     // Leaving asks first.
     let entries = [
         Wish::GoOn,
         Wish::Save,
         Wish::Load,
+        Wish::Together,
         Wish::Settings,
         Wish::Help,
         Wish::AddedContent,
@@ -67,14 +141,13 @@ fn what_cannot_be_done_now_keeps_its_place_and_says_why() {
         load: May::NotNow,
         ..Can::default()
     };
-    screen.show(menu(&ENGLISH, Company::Alone, can));
+    screen.show(of(Company::Alone, can));
     let places = screen.places();
     assert_eq!(screen.press_at("save", &places), []);
     for (entry, why) in [
         ("save", ENGLISH.cannot_save_now),
         ("load", ENGLISH.nothing_saved),
         ("help", ENGLISH.not_built),
-        ("added-content", ENGLISH.not_built),
     ] {
         while screen.focus() != entry {
             screen.go(&[Down]);
@@ -84,8 +157,8 @@ fn what_cannot_be_done_now_keeps_its_place_and_says_why() {
     }
     screen.reaches_everything();
     // It becomes possible while the player is there, and nothing moves.
-    screen.show(menu(&ENGLISH, Company::Alone, ALL));
-    assert_eq!(screen.focus(), "added-content");
+    screen.show(of(Company::Alone, ALL));
+    assert_eq!(screen.focus(), "help");
     let save = &"save".into();
     assert_eq!(screen.places().parts[save].top, places.parts[save].top);
     assert_eq!(screen.go(&[Up, Up, Up, Up]), "save");
@@ -100,7 +173,7 @@ fn help_and_added_content_say_why_they_do_nothing_now() {
         ..ALL
     };
     let mut screen = Screen::with_lists_of(99);
-    screen.show(menu(&ENGLISH, Company::Alone, can));
+    screen.show(of(Company::Alone, can));
     for entry in ["help", "added-content"] {
         while screen.focus() != entry {
             screen.go(&[Down]);
@@ -118,17 +191,17 @@ fn the_question_says_what_is_not_saved_and_who_plays_on() {
     };
     assert_eq!(
         seen(Company::Alone, Saved::Never),
-        "# Leave the game?\nNothing is saved yet. All that you did is lost.\n> [Stay]\n  [End]"
+        "# Quit to desktop?\nYou have not saved yet. Unsaved progress will be lost.\n> [Cancel]\n  [Quit]"
     );
     assert_eq!(
         seen(Company::Host, Saved::All),
-        "# Leave the game?\nAll that you did is saved.\n! You are the host, so the game ends for the others too.\n\
-         > [Stay]\n  [End]"
+        "# Quit to desktop?\nAll progress is saved.\n! You are the host. Quitting ends the session for everyone.\n\
+         > [Cancel]\n  [Quit]"
     );
     let guest = seen(Company::Guest, Saved::Until(minutes(12)));
-    let lost = "The last save was 12 min ago. What you did since then is lost.";
+    let lost = "Last saved 12 min ago. Unsaved progress will be lost.";
     assert!(guest.contains(lost), "{guest}");
-    assert!(guest.contains("The others play on without you."), "{guest}");
+    assert!(guest.contains("The other players keep playing."), "{guest}");
 }
 
 #[test]

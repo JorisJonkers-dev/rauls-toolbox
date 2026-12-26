@@ -323,6 +323,25 @@ classDiagram
 
 ## The stand-ins
 
+**What was built (#594).** The first screen, the pause, the settings, a question and the loading screen
+have a modern look of our own (P22), and everybody gets it. It is nearly white on nearly black; the
+one colour of the game is only on what is chosen, what is changed and what says how full something
+is. A title is in League Gothic, everything else in Barlow Semi Condensed. The entries keep the
+order of the two games and stand at the left, and what there is to know stands in panels at the
+right, which go first when the screen is small. The numbers of the look are in one file,
+`src/stand_in/modern.rs` of `nvengine-ui`, and the colours in `src/looks.rs`. The look that the rest
+of this section describes stays as the choice `original` of `ui.look`.
+
+| Rule of the modern look | How it is kept |
+| --- | --- |
+| Every text can be read | The contrast is at least 4.5 on what lies behind it, also where a picture is as bright as it can be. A test works it out for each screen, look and shape |
+| The part with the focus is seen without its colour | It is a full bar with dark letters, or a row with a frame |
+| No text is cut | What is too long ends with three dots, and a title gets smaller first |
+| Nothing is made up | A panel is there only for what the simulation says |
+| A picture has the tones of the game | Its light goes over into five colours, from nearly black to nearly white, once when it is read |
+| Nothing jumps | A picture that is still read is a dark place |
+| Whoever wants to be named is named | A picture with a licence that asks for it has the name of its maker beside it |
+
 A stand-in is what a player sees unless a mod brings the file of that menu or the setting asks for the
 files of the game (P22). It is also there for a menu that the game does not have (Fallout 3 lacks the
 menus that came with New Vegas, and ours for a session are in neither) and for a file that is
@@ -361,8 +380,9 @@ it with the setting, and it is no longer what a game starts with.
   requests `menu-folder-inventory` and `menu-bound-traits` read such an installation too, and a
   menu whose ids differ there gets bindings of its own.
 - A made-up world names its look, and has that of New Vegas when it names none.
-- The setting `ui.look` (`auto`, `new-vegas`, `fallout-3`, `plain`) is for the player who wants the
-  other one. It changes the stand-ins only: files look as they are written.
+- The setting `ui.look` (`auto`, `original`, `new-vegas`, `fallout-3`, `plain`) is for the player who
+  wants another one. With `original` the stand-ins are those of the game that is played as this page
+  first described them, in one colour. It changes the stand-ins only: files look as they are written.
 
 ## Who feeds a menu, and who hears the player
 

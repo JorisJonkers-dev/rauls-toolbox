@@ -21,6 +21,10 @@ part = "new-game"
 part = "load"
 
 [[part]]
+part = "multiplayer"
+needed = false
+
+[[part]]
 part = "settings"
 
 [[part]]

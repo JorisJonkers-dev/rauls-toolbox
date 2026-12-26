@@ -4,18 +4,21 @@
 
 use std::time::Duration;
 
-use bevy::ui::{FlexDirection, JustifyContent, Node, Overflow, PositionType, UiRect, percent, px};
+use bevy::ui::{
+    AlignSelf, BorderRadius, FlexDirection, JustifyContent, Node, Overflow, PositionType, UiRect,
+    percent, px,
+};
 use nvengine_ui::{
     Arrangement, Decor, Drawn, Kind, Letters, Picture, Placed, Rect, Shown, Side, Theme,
 };
 
-use super::{Build, LINE, colour};
-use crate::art::{Shows, Turn};
+use super::{Build, LINE, LINE_OF_TEXT, colour};
+use crate::art::{Shows, Turn, What};
 
 /// How the numbers of an arrangement come to the screen: how large one of them is, and where its left and upper end are.
 #[derive(Clone, Copy)]
-struct Unit {
-    size: f32,
+pub struct Unit {
+    pub size: f32,
     start: [f32; 2],
 }
 
@@ -32,7 +35,7 @@ impl Unit {
         Self { size, start }
     }
 
-    fn of(self, rect: Rect) -> Rect {
+    pub fn of(self, rect: Rect) -> Rect {
         Rect {
             left: self.start[0] + rect.left * self.size,
             top: self.start[1] + rect.top * self.size,
@@ -50,7 +53,7 @@ enum Stands<'a> {
 }
 
 /// A box at this place.
-fn at(rect: Rect) -> Node {
+pub fn at(rect: Rect) -> Node {
     Node {
         position_type: PositionType::Absolute,
         left: px(rect.left),
@@ -91,6 +94,7 @@ impl<'a> Build<'a> {
                 writing: None,
                 scroll: &below.scroll,
                 texts: self.shown.texts,
+                keys: self.shown.keys,
             };
             let mut build = Build::new(&around, &self.theme);
             build.is_below = true;
@@ -98,18 +102,27 @@ impl<'a> Build<'a> {
             if below.has_parts {
                 build.all(root, &below.arrangement, screen);
             } else {
-                build.backdrop(root, &below.arrangement, screen);
+                build.backdrop(root, &below.arrangement, arrangement, screen);
             }
             self.pieces = build.pieces;
         }
         self.all(root, arrangement, screen);
     }
 
-    /// Only what lies below the parts of a menu.
-    fn backdrop(&mut self, root: usize, arrangement: &'a Arrangement, screen: [f32; 2]) {
+    /// Only what lies below the parts of a menu, with this one above it.
+    fn backdrop(
+        &mut self,
+        root: usize,
+        arrangement: &'a Arrangement,
+        above: &Arrangement,
+        screen: [f32; 2],
+    ) {
         let unit = Unit::new(arrangement.units, screen);
         let mut decor: Vec<_> = arrangement.decor.iter().collect();
-        decor.retain(|decor| decor.depth < 0.0);
+        let is_shade = |decor: &Decor| matches!(decor.what, Drawn::Shade { .. });
+        // What makes it dark behind the letters is there once. A menu out of a file brings none.
+        let is_dark = above.decor.iter().any(is_shade);
+        decor.retain(|decor| decor.depth < 0.0 && !(is_dark && is_shade(decor)));
         decor.sort_by(|one, other| one.depth.total_cmp(&other.depth));
         for decor in decor {
             self.decor(root, decor, unit);
@@ -119,6 +132,7 @@ impl<'a> Build<'a> {
     fn all(&mut self, root: usize, arrangement: &'a Arrangement, screen: [f32; 2]) {
         self.arrangement = Some(arrangement);
         let unit = Unit::new(arrangement.units, screen);
+        self.unit = unit.size;
         let tree = self.shown.tree;
         let decor = arrangement.decor.iter();
         let decor = decor.map(|decor| (decor.depth, Stands::Decor(decor)));
@@ -138,13 +152,16 @@ impl<'a> Build<'a> {
         }
         if let Some(about) = &arrangement.about {
             let (within, rect) = self.clipped(root, about.clip, about.rect, unit);
-            let theme = self.lettered(about.letters.as_ref(), unit);
+            let theme = self.lettered(about.letters.as_ref(), unit.size);
             // It is there without words too, so nothing else changes when the focus comes to a part that has some.
             let words = self.about();
             let letters = self.theme.letters;
             let holder = self.line_of_text(within, rect, words, self.theme.plain, letters);
             self.pieces[holder].node.justify_content = end(about.snug.unwrap_or_default());
             self.theme = theme;
+        }
+        if let Some(about) = &arrangement.about_box {
+            self.about_box(root, about, unit);
         }
         let first = arrangement.placed.get(&tree.parts()[0].id);
         let has_box = first.is_some_and(|first| !first.bare);
@@ -163,11 +180,11 @@ impl<'a> Build<'a> {
     }
 
     /// From now on everything has these letters. Gives the theme of before.
-    fn lettered(&mut self, letters: Option<&Letters>, unit: Unit) -> Theme {
+    pub fn lettered(&mut self, letters: Option<&Letters>, unit: f32) -> Theme {
         let before = self.theme;
         if let Some(letters) = letters {
             self.theme = before.written(&Letters {
-                size: letters.size * unit.size,
+                size: letters.size * unit,
                 ..*letters
             });
         }
@@ -208,9 +225,22 @@ impl<'a> Build<'a> {
         size: f32,
         letters: nvengine_ui::Colour,
     ) -> usize {
-        /// How high a line is, as a part of its letters. It is that of Bevy.
-        const HIGH: f32 = 1.2;
-        let most = f32::from(self.theme.lines) * HIGH * size;
+        // Bevy puts a text that has one line at the left, so one that ends at the right is as wide as its letters.
+        let ends_elsewhere = self.theme.lines == 1 && self.theme.set != Side::Start;
+        if self.theme.modern || ends_elsewhere {
+            let holder = self.put(Some(within), at(rect));
+            let (font, lines) = (self.theme.font, self.theme.lines);
+            let words = [size, rect.width];
+            let words = self.written(holder, text, words, lines, (font, letters));
+            // A line that does not go on in the next one is no wider than its letters.
+            self.pieces[words].node.align_self = match self.theme.set {
+                Side::Start => AlignSelf::Stretch,
+                Side::Middle => AlignSelf::Center,
+                Side::End => AlignSelf::End,
+            };
+            return holder;
+        }
+        let most = f32::from(self.theme.lines) * LINE_OF_TEXT * size;
         let node = at(rect);
         let node = if most > 0.0 {
             Node {
@@ -236,7 +266,29 @@ impl<'a> Build<'a> {
             Drawn::Fade { from, to, across } => {
                 let node = self.put(Some(within), at(rect));
                 let colours = [*from, *to].map(|paint| colour(palette.paint(paint)));
-                self.pieces[node].fade = Some((colours, *across));
+                let [from, to] = colours;
+                self.pieces[node].fade = Some((vec![(0.0, from), (1.0, to)], *across));
+            }
+            Drawn::Shade { stops, across } => {
+                let node = self.put(Some(within), at(rect));
+                let stops = stops.iter();
+                let stops = stops.map(|(at, paint)| (*at, colour(palette.paint(*paint))));
+                self.pieces[node].fade = Some((stops.collect(), *across));
+            }
+            Drawn::Panel(round) => {
+                self.panel(within, at(rect), round * unit.size, self.theme.ground);
+            }
+            Drawn::Track(share) => {
+                let node = Node {
+                    flex_direction: FlexDirection::Row,
+                    ..at(rect)
+                };
+                let holder = self.put(Some(within), node);
+                self.track(holder, *share, self.theme.accent);
+            }
+            Drawn::Moon(moon) => self.moon(within, rect, *moon),
+            Drawn::Hints(hints, letters) => {
+                self.hints(within, rect, hints, letters.size * unit.size);
             }
             Drawn::Frame(paint, wide) => {
                 let node = Node {
@@ -266,7 +318,7 @@ impl<'a> Build<'a> {
                 }
             }
             Drawn::Words(text, letters) => {
-                let theme = self.lettered(Some(letters), unit);
+                let theme = self.lettered(Some(letters), unit.size);
                 let paint = palette.paint(letters.paint);
                 self.line_of_text(within, rect, text, self.theme.plain, paint);
                 self.theme = theme;
@@ -274,7 +326,7 @@ impl<'a> Build<'a> {
         }
     }
 
-    fn picture(
+    pub fn picture(
         &mut self,
         within: usize,
         rect: Rect,
@@ -282,10 +334,21 @@ impl<'a> Build<'a> {
         unit: Unit,
         turn: Option<Turn>,
     ) {
-        let node = self.put(Some(within), at(rect));
+        let [above, under] = picture.round.map(|round| px(round * unit.size).into());
+        let node = Node {
+            border_radius: BorderRadius {
+                top_left: above,
+                top_right: above,
+                bottom_left: under,
+                bottom_right: under,
+            },
+            ..at(rect)
+        };
+        let node = self.put(Some(within), node);
         let tint = picture.tint.map(|tint| self.theme.palette.paint(tint));
         self.pieces[node].shows = Some(Shows {
-            from: picture.from.clone(),
+            what: What::File(picture.from.clone()),
+            tones: self.theme.tones.filter(|_| picture.toned),
             cut: picture.cut,
             tint: tint.map(colour),
             solid: f32::from(picture.solid) / 255.0,
@@ -317,13 +380,14 @@ impl<'a> Build<'a> {
 
     /// A part at its place, with everything in it that has none.
     fn placed(&mut self, root: usize, part: usize, placed: &Placed, unit: Unit) {
-        let theme = self.lettered(placed.letters.as_ref(), unit);
+        let theme = self.lettered(placed.letters.as_ref(), unit.size);
         let (within, rect) = self.clipped(root, placed.clip, placed.rect, unit);
         if placed.hollow {
             self.hollow(within, part, rect);
             self.theme = theme;
             return;
         }
+        self.room = rect.width;
         let kind = &self.shown.tree.parts()[part].kind;
         if let (Kind::Text { text, .. }, Some(_)) = (kind, placed.letters) {
             let holder =
@@ -361,7 +425,11 @@ impl<'a> Build<'a> {
                 ..fits.clone()
             };
             holder = self.filled(holder, node, theme.ground);
-            self.pieces[holder].border = colour(theme.accent);
+            self.pieces[holder].border = colour(if theme.modern {
+                theme.line
+            } else {
+                theme.accent
+            });
         }
         let first = self.pieces.len();
         self.part(holder, part);

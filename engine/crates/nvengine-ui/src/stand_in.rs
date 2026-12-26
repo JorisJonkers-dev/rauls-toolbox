@@ -6,7 +6,12 @@
 //! The first screen, the pause, the settings and a question have a function of their own beside their screen, by the shares
 //! of the screen that `specs/menus/start-pause-settings.md` names. Every place there is a `[hypothesis]` until request
 //! `menu-layout-start-pause-settings` is answered, so the shares are here in one place. Any other menu is a box with a thin
-//! frame. A look that is none of a game has no arrangement.
+//! frame. The plain look has no arrangement.
+//!
+//! That is how the look like the original stands. The [`modern`] one of this project has places of its own, and they are no claim
+//! about any game.
+
+pub mod modern;
 
 use crate::arrange::{
     Around, Arrangement, Asked, Decor, Drawn, Faces, Font, Letters, Paint, Placed, Side, Tint,
@@ -51,7 +56,10 @@ impl Faces for StandIns {
         let mut own = self.own.iter();
         // A menu of a mod can have any name.
         let own = own.find(|(id, _)| id == menu.menu && *menu.owner == Owner::Engine);
-        Some(own.map_or_else(|| a_box(menu), |(_, stand_in)| stand_in(menu)))
+        let mut all = own.map_or_else(|| a_box(menu), |(_, stand_in)| stand_in(menu));
+        // Many a part is only there when somebody knows what it says.
+        all.placed.retain(|id, _| menu.tree.find(id).is_some());
+        Some(all)
     }
 }
 
@@ -133,12 +141,12 @@ impl Shares {
         }
     }
 
-    /// The middle of the screen, as wide as a question.
-    fn middle(self) -> Rect {
+    /// The middle of the screen, this wide.
+    fn middle(self, width: f32) -> Rect {
         /// Below this a sentence has too many lines.
         const LEAST: f32 = 440.0;
         let most = self.wide - 2.0 * self.side();
-        let width = (Self::BOX * self.wide).max(LEAST).min(most);
+        let width = width.max(LEAST).min(most);
         Rect {
             left: (self.wide - width) / 2.0,
             top: self.end(),
@@ -239,13 +247,20 @@ pub fn entries(menu: &Asked<'_>, title: Option<&str>, list: &str) -> Arrangement
 pub fn question(menu: &Asked<'_>) -> Arrangement {
     let shares = Shares::of(menu);
     let mut all = shares.arrangement();
+    all.around = Around::Everything;
+    if menu.theme.modern {
+        let middle = shares.middle(menu.theme.narrow);
+        let placed = Placed::in_a_box(middle).snug(Side::Middle);
+        all.placed.insert(menu.tree.parts()[0].id.clone(), placed);
+        all.decor.push(modern::veil(menu, 0.66));
+        return all;
+    }
     let letters = letters(menu.theme.plain, REST + 8, Side::Middle);
-    let placed = Placed::in_a_box(shares.middle())
+    let placed = Placed::in_a_box(shares.middle(Shares::BOX * shares.wide))
         .with(letters)
         .snug(Side::Middle);
     all.placed.insert(menu.tree.parts()[0].id.clone(), placed);
     all.decor.push(dark(shares, 150));
-    all.around = Around::Everything;
     all
 }
 
@@ -297,7 +312,12 @@ pub fn boxed(menu: &Asked<'_>, stands: Side, solid: u8) -> Arrangement {
     };
     let mut all = shares.arrangement();
     all.placed.insert(parts[0].id.clone(), placed);
-    all.decor.push(dark(shares, solid));
+    all.decor.push(if menu.theme.modern {
+        // As dark for the eye as in the look like the original.
+        modern::veil(menu, f32::from(solid) / 290.0)
+    } else {
+        dark(shares, solid)
+    });
     all.around = Around::Backdrop;
     all
 }

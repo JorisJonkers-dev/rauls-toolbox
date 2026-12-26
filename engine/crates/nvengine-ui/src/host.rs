@@ -13,6 +13,7 @@ use std::sync::Arc;
 use face::Face;
 use open::Open;
 
+use crate::keys::Keys;
 use crate::model::{MenuId, NodeId, Owner, PlayerId, UiAction, UiRequest};
 use crate::parts::Kind;
 use crate::places::{Direction, Places, usable};
@@ -58,6 +59,13 @@ pub enum Did {
         /// The new value, of a part that has one.
         value: Option<Value>,
     },
+    /// Wants the part to have the value again that it had at first.
+    PutBack {
+        /// The part.
+        node: NodeId,
+        /// Its action.
+        action: UiAction,
+    },
     /// Closed the menu. When the owner closes it, no answer comes.
     Closed,
 }
@@ -81,6 +89,7 @@ pub struct UiHost {
     player: PlayerId,
     texts: &'static Texts,
     device: Device,
+    keys: Keys,
     /// The last one is on top.
     open: Vec<Open>,
     writing: Option<Writing>,
@@ -115,6 +124,7 @@ impl UiHost {
             player,
             texts: &ENGLISH,
             device: Device::Keyboard,
+            keys: Keys::new(),
             open: Vec::new(),
             writing: None,
             held: None,
@@ -296,6 +306,37 @@ impl UiHost {
                 self.touch();
             }
             _ => {}
+        }
+    }
+
+    /// What the player used last.
+    #[must_use]
+    pub const fn device(&self) -> Device {
+        self.device
+    }
+
+    /// These keys do the steps now, so the menus name them.
+    pub fn use_keys(&mut self, keys: Keys) {
+        if self.keys != keys {
+            self.keys = keys;
+            self.changed = true;
+        }
+    }
+
+    /// Wants the part with the focus to be as it was at first, when it is not. Its owner does it.
+    pub fn put_back(&mut self) {
+        if self.writing.is_some() || self.is_locked() || self.comes_back() {
+            return;
+        }
+        let part = self.front().and_then(|open| {
+            let part = &open.tree.parts()[open.focus?];
+            part.changed.then_some(part)
+        });
+        if let Some(part) = part
+            && let Some(action) = part.action.clone()
+        {
+            let node = part.id.clone();
+            self.answer(Did::PutBack { node, action });
         }
     }
 

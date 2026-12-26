@@ -11,8 +11,9 @@ Role: `adapter`, because it binds Bevy. The design is in [engine-side.md](../../
 | `Menus` | The `UiHost` of the player at this machine. Whoever has a menu asks here and says who owns it. What hands on the menus of mods has to state the mod that asks, and it hands a mod only the answers for its own menus. |
 | `Answered` | A message: the player did something with a menu |
 | `MenuSystems` | The order in `Stage::Present`: hear the player, let the owners follow, draw |
+| `show_loading`, `close_loading` | They show the loading screen, change it while more is there, and take it away. Nothing in the engine calls them yet. |
 | `open_start`, `open_pause` | They open the first screen and the pause. What a player does there and what this crate can do itself, it does: open the settings, ask before he leaves, end the program. The rest is an `Answered` for whoever has the games, and `start::Wish` and `pause::Wish` read it. |
-| `Playing` | What those menus say: which game it is, the name, with whom the player plays, what is saved, and what he can do. Whoever has the games keeps it as things are. |
+| `Playing` | What those menus say: which game it is, the name, with whom the player plays, where he is and how he stands, what is saved, and what he can do. Whoever has the games keeps it as things are, and leaves out what nobody knows. |
 | `ColoursOfTheGame` | The colours that the settings files of the game say, as `nvengine_ui::tiles::palette` reads them. Whoever knows where those files are puts them here; nothing does yet. |
 | `BindingsOfMenus` | Which part of a menu is which tile, for a game that is made up |
 | `Pictures` | The pictures of our own, each by its role, such as `first screen new-vegas`. A role without one shows what lies behind it. |
@@ -26,6 +27,8 @@ Role: `adapter`, because it binds Bevy. The design is in [engine-side.md](../../
 4. Bevy lays them out at the end of the frame. In the next one the host hears where the parts are.
 5. The input hears whether the player plays, goes through a menu or writes.
 
+A text that is wider than its place ends with three dots. Bevy only cuts it off, so `measure.rs` reads from our own font files how wide each letter is and shortens the text before Bevy sees it. The names of the keys in the line at the lower end come from the settings, through `keys.rs`, and are those of the device that was used last.
+
 The settings are made from the declarations in `Settings`: the kind of a setting is its part, and `screens/settings.rs` of nvengine-ui says on which page it is and what the original has beside it. A change counts and is kept like every other, and one that does not fit is refused with the reason below the setting.
 
 ## The files of a game
@@ -38,6 +41,8 @@ A menu file and its pieces are read when the menu opens for the first time, in t
 
 An arrangement names a picture by its path in the game or by its role. `art.rs` asks `nvengine-assets` for the first kind, so what a mod replaces is replaced here too, and looks into `Pictures` for the second. A box stays empty until its picture is there, and has a thin frame when the game has no such file. Pictures that take turns fade into each other, and with less motion the first one stays.
 
+Our own pictures are grey, and in the modern look `tones.rs` gives their light the tones of the game when the file is read, on another thread. Until then the place of the picture is dark. The moon is drawn by the same file, as it is lit.
+
 Our own pictures are free photographs in `assets/pictures`, with their makers in [this list](../../../notices/free-pictures/NOTICE.md). They are no part of the program: `Pictures::read` takes them out of the folder that a program brings along, and `PICTURES` in `free.rs` is the one place that says which of them has which role. A program that calls nothing shows light over a dark plain there, from fills alone.
 
 ## The fonts
@@ -48,7 +53,7 @@ Our own pictures are free photographs in `assets/pictures`, with their makers in
 
 The tests need no graphics card but one. `src/menus/tests.rs` goes from a key to a setting and its file. `src/draw/tests.rs` lets Bevy measure the letters and lay out the boxes, and compares where the parts are.
 
-`tests/drawn.rs` draws into memory and counts colours at the places of the arrangement, in both looks. Where there is no graphics driver, that program has another test in its place, and the name says so.
+`tests/drawn.rs` draws into memory and counts colours at the places of the arrangement, in the look of each game and in the one like its original. Where there is no graphics driver, that program has another test in its place, and the name says so.
 
 ## How fast it is
 
@@ -56,16 +61,18 @@ The tests need no graphics card but one. `src/menus/tests.rs` goes from a key to
 
 | | The pause of New Vegas | A made-up menu of 4,000 parts | A made-up menu file of 20,000 elements | Aim |
 | --- | --- | --- | --- | --- |
-| It opens for the first time (once) | 15.1 | 108 | 105 | 50 |
-| It opens again | 0.6 and 3.5 | 10.4 and 21.5 | 23.5 and 48.9 | 16.7 |
-| The focus goes one entry on | 0.5 and 3.1 | 3.0 and 12.0 | 2.8 and 18.8 | |
-| It was closed a moment ago | 0.5 and 4.8 | 2.9 and 4.4 | 2.7 and 7.8 | |
-| Its boxes go, 500 in a frame | 0.8 and 2.4 | 2.4 and 4.7 | 2.8 and 4.6 | |
-| They are gone | 0.8 and 1.0 | 0.5 and 1.1 | 0.8 and 0.9 | |
+| It opens for the first time (once) | 17.0 | 113 | 112 | 50 |
+| It opens again | 0.6 and 2.2 | 15.4 and 32.3 | 24.5 and 60.8 | 16.7 |
+| The focus goes one entry on | 0.5 and 5.4 | 6.7 and 19.6 | 2.9 and 16.6 | |
+| It was closed a moment ago | 0.5 and 0.7 | 4.1 and 9.6 | 2.8 and 8.5 | |
+| Its boxes go, 500 in a frame | 0.8 and 1.0 | 3.1 and 6.3 | 2.5 and 7.8 | |
+| They are gone | 0.8 and 2.4 | 0.8 and 1.5 | 0.8 and 1.0 | |
 
 20,000 elements are the most that the reader of menu files takes.
 
-The first time varies most from run to run: 6 to 15 for the pause and 108 to 179 for the made-up menu.
+The first time varies most from run to run: 6 to 17 for the pause and 108 to 179 for the made-up menu.
+
+The modern look costs the made-up menu about 5 ms more when it opens again and 4 ms when the focus goes on.
 
 The boxes of the menu that was closed last stay for ten seconds, because the same one is often opened again. After that they go, so a closed menu costs nothing while the player plays.
 

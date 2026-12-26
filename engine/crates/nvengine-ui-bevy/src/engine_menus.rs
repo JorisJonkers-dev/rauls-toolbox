@@ -21,8 +21,10 @@ use bevy::time::{Real, Time};
 use nvengine_loop::RunningGame;
 use nvengine_settings::Settings;
 use nvengine_ui::looks::UNSAID;
-use nvengine_ui::screens::pause::{self, Company, Leaving, Saved};
-use nvengine_ui::screens::{MOMENT, settings, start};
+use nvengine_ui::screens::loading::{self, Loading};
+use nvengine_ui::screens::pause::{self, Company, Here, Leaving, Pause, Saved};
+use nvengine_ui::screens::start::{self, LastSave, Start};
+use nvengine_ui::screens::{MOMENT, settings};
 use nvengine_ui::{
     Did, Game, MenuId, Owner, Texts, UiAction, UiAnswer, UiChange, UiModel, UiPatch, UiRequest,
     Value,
@@ -40,6 +42,19 @@ pub struct Playing {
     pub game: Game,
     /// The name on the first screen: that of a made-up world. When it is empty, it is that of the engine.
     pub name: String,
+    /// The line below it. It can be empty.
+    pub line: String,
+    /// How many mods are on, when somebody counted them.
+    pub mods: Option<u32>,
+    /// How many saves there are, when somebody counted them.
+    pub saves: Option<u32>,
+    /// What there is to know about the last save.
+    pub last_save: Option<LastSave>,
+    /// Where the player is, what he is doing and how he is. Whoever has the simulation says it, and leaves out what that does
+    /// not have.
+    pub here: Here,
+    /// How many players there are, he among them, when somebody counted them.
+    pub players: Option<u32>,
     /// With whom the player plays.
     pub company: Company,
     /// How much of what he did is saved.
@@ -55,6 +70,12 @@ impl Default for Playing {
         Self {
             game: UNSAID,
             name: String::new(),
+            line: String::new(),
+            mods: None,
+            saves: None,
+            last_save: None,
+            here: Here::default(),
+            players: None,
             company: Company::default(),
             saved: Saved::Never,
             at_the_start: start::Can::default(),
@@ -75,6 +96,22 @@ pub fn open_pause(menus: &mut Menus, playing: &Playing) {
     open_own(menus, pause_menu(texts, playing));
 }
 
+/// Shows the loading screen as it is now. Whoever loads calls it whenever there is more, and [`close_loading`] at the end.
+pub fn show_loading(menus: &mut Menus, loading: &Loading) {
+    let menu = loading::menu(menus.0.texts(), loading);
+    if menus.0.has(&Owner::Engine, &loading::id()) {
+        let patch = UiPatch(vec![UiChange::Put(menu.nodes)]);
+        ask(menus, UiRequest::Update(loading::id(), patch));
+    } else {
+        open(menus, menu);
+    }
+}
+
+/// The world is there, so the loading screen goes.
+pub fn close_loading(menus: &mut Menus) {
+    close(menus, loading::id());
+}
+
 /// Opens a menu that can come from a file.
 fn open_own(menus: &mut Menus, menu: UiModel) {
     let menu = menus.begins(menu);
@@ -82,11 +119,27 @@ fn open_own(menus: &mut Menus, menu: UiModel) {
 }
 
 fn start_menu(texts: &Texts, playing: &Playing) -> UiModel {
-    start::menu(texts, &playing.name, playing.at_the_start)
+    let start = Start {
+        name: &playing.name,
+        line: &playing.line,
+        can: playing.at_the_start,
+        saves: playing.saves,
+        last_save: playing.last_save.as_ref(),
+        mods: playing.mods,
+    };
+    start::menu(texts, &start)
 }
 
 fn pause_menu(texts: &Texts, playing: &Playing) -> UiModel {
-    pause::menu(texts, playing.company, playing.in_the_pause)
+    let pause = Pause {
+        company: playing.company,
+        can: playing.in_the_pause,
+        saves: playing.saves,
+        players: playing.players,
+        saved: playing.saved,
+        here: &playing.here,
+    };
+    pause::menu(texts, &pause)
 }
 
 /// A question that is open.
@@ -182,6 +235,7 @@ pub fn follow(
                 }
                 start::Wish::NewGame
                 | start::Wish::Load
+                | start::Wish::Together
                 | start::Wish::Credits
                 | start::Wish::AddedContent => {}
             }
@@ -202,8 +256,12 @@ pub fn follow(
                 pause::Wish::Save
                 | pause::Wish::Load
                 | pause::Wish::Help
+                | pause::Wish::Together
                 | pause::Wish::AddedContent => {}
             }
+        } else if let Some(action) = put_back(answer) {
+            settings_page::put_back(&mut settings, action);
+            touched = true;
         } else if let Some((action, value)) = in_the_settings(answer) {
             match follow_settings(&mut menus, &mut settings, action, value) {
                 Then::Asks(about) => asks = Some(about),
@@ -222,17 +280,7 @@ pub fn follow(
     }
     let is_changed = playing.is_changed() && !playing.is_added();
     follow_playing(&mut menus, &playing, is_changed);
-    if let Some(open) = &mut *question {
-        let counts =
-            open.counts || now == Duration::MAX || now.saturating_sub(open.since) >= MOMENT;
-        if counts != open.counts || is_changed {
-            open.counts = counts;
-            update(&mut menus, &open.id(), || open.menu(texts, &playing));
-        }
-        if !menus.0.has(&Owner::Engine, &open.id()) {
-            *question = None;
-        }
-    }
+    follow_question(&mut menus, &playing, &mut question, now, is_changed);
     let game_runs = game.is_some();
     let menu = |settings: &Settings, refused: Option<&Refused>| {
         settings_page::menu(settings, texts, playing.game, refused, game_runs)
@@ -263,6 +311,26 @@ pub fn follow(
         });
     }
     *page = Some(new);
+}
+
+/// Lets the answers of the question that is open count after a moment, and forgets it when it is closed.
+fn follow_question(
+    menus: &mut Menus,
+    playing: &Playing,
+    question: &mut Option<Question>,
+    now: Duration,
+    is_changed: bool,
+) {
+    let texts = menus.0.texts();
+    let Some(open) = question else { return };
+    let counts = open.counts || now == Duration::MAX || now.saturating_sub(open.since) >= MOMENT;
+    if counts != open.counts || is_changed {
+        open.counts = counts;
+        update(menus, &open.id(), || open.menu(texts, playing));
+    }
+    if !menus.0.has(&Owner::Engine, &open.id()) {
+        *question = None;
+    }
 }
 
 /// Shows the first screen and the pause as they are now, when what is played is other than before or their files have other
@@ -319,6 +387,15 @@ fn in_the_settings(answer: &UiAnswer) -> Option<(&UiAction, Option<&Value>)> {
     let is_here = answer.menu == settings::id() || answer.menu == settings::id_of_question();
     let is_here = is_here && answer.owner == Owner::Engine;
     is_here.then_some((action, value.as_ref()))
+}
+
+/// The setting that the player wants to be as it was at first.
+fn put_back(answer: &UiAnswer) -> Option<&UiAction> {
+    let is_here = answer.menu == settings::id() && answer.owner == Owner::Engine;
+    match &answer.did {
+        Did::PutBack { action, .. } if is_here => Some(action),
+        _ => None,
+    }
 }
 
 /// Closes a menu of the engine, when it is open.

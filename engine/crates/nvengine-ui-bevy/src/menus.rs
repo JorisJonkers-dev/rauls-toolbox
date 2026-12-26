@@ -24,6 +24,7 @@ use nvengine_ui::{Owner, PlayerId, StandIns, Theme, UiAnswer, UiHost, UiModel, U
 
 use crate::engine_menus::{self, Playing};
 use crate::files::{self, BindingsOfMenus, ColoursOfTheGame};
+use crate::keys::put_back_action;
 use crate::{hear, settings};
 
 /// The menus of the player at this machine. Whoever has one gives it a [`UiRequest`], and hears in an
@@ -80,7 +81,12 @@ impl Plugin for MenusPlugin {
             .add_systems(
                 Update,
                 (
-                    (files::follow_the_files, hear::hear, answer)
+                    (
+                        files::follow_the_files,
+                        hear::hear,
+                        hear::name_the_keys,
+                        answer,
+                    )
                         .chain()
                         .in_set(MenuSystems::Hear),
                     engine_menus::follow.in_set(MenuSystems::Follow),
@@ -93,7 +99,7 @@ impl Plugin for MenusPlugin {
                 ),
             );
         declare(app, settings::defs());
-        declare_actions(app, [open_menu()]);
+        declare_actions(app, [open_menu(), put_back_action()]);
     }
 }
 

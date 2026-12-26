@@ -4,11 +4,13 @@
 
 use bevy::ecs::system::{Local, Res, ResMut};
 use bevy::ui::UiScale;
-use nvengine_input::{Device, Hands, MenuStep, MenuSteps, Pointed, Typed};
+use nvengine_input::{Act, ActionChange, Acts, Device, Hands, MenuStep, MenuSteps, Pointed, Typed};
 use nvengine_loop::RunningGame;
+use nvengine_settings::Settings;
 use nvengine_ui::{Direction, Theme, UiHost};
 
 use crate::engine_menus::{Playing, open_pause};
+use crate::keys::{keys, put_back_id};
 use crate::menus::Menus;
 
 /// Tells the menu on top what the player did in this frame: the letters first, then the steps, then the
@@ -20,7 +22,7 @@ use crate::menus::Menus;
 pub fn hear(
     mut menus: ResMut<'_, Menus>,
     hands: Res<'_, Hands>,
-    steps: Res<'_, MenuSteps>,
+    (steps, acts): (Res<'_, MenuSteps>, Res<'_, Acts>),
     scale: Res<'_, UiScale>,
     playing: Res<'_, Playing>,
     game: Option<Res<'_, RunningGame>>,
@@ -56,6 +58,12 @@ pub fn hear(
         }
     }
     let host = &mut menus.0;
+    let put_back = put_back_id();
+    let is_put_back =
+        |act: &&Act| matches!(act, Act::Change(id, ActionChange::Pressed) if *id == put_back);
+    for _ in acts.0.iter().filter(is_put_back) {
+        host.put_back();
+    }
     if hands.used.contains(&Device::Mouse) {
         host.use_device(nvengine_ui::Device::Mouse);
     }
@@ -70,6 +78,22 @@ pub fn hear(
             Pointed::Lines(lines) => host.wheel(*at, lines * Theme::CALM.row),
             Pointed::Way(way) => host.wheel(*at, way / scale.0),
         }
+    }
+}
+
+/// Tells the menus what is written on the keys, when the player chose others or took another device.
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Bevy hands a system its parameters by value"
+)]
+pub fn name_the_keys(
+    mut menus: ResMut<'_, Menus>,
+    settings: Res<'_, Settings>,
+    mut last: Local<'_, Option<(u64, nvengine_ui::Device)>>,
+) {
+    let now = (settings.revision(), menus.0.device());
+    if last.replace(now) != Some(now) {
+        menus.0.use_keys(keys(&settings, now.1));
     }
 }
 

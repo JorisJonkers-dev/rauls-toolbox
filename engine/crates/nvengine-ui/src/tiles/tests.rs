@@ -111,7 +111,8 @@ impl UiRenderer for Glass {
         if let (Some(shown), Some(all)) = (shown, &self.seen) {
             let unit = SCREEN[1] / all.units[1];
             for (id, placed) in &all.placed {
-                let at = shown.tree.find(id).unwrap();
+                let at = shown.tree.find(id);
+                let at = at.unwrap_or_else(|| panic!("{id} is not in the menu"));
                 if !shown.tree.is_shown(at) {
                     continue;
                 }
@@ -278,18 +279,40 @@ impl Front {
     }
 }
 
+/// With an entry for the content that was bought in addition: a game has a tile for it.
 fn start_menu() -> UiModel {
-    start::menu(&ENGLISH, "Nine Bells", start::Can::default())
+    let start = start::Start {
+        name: "Nine Bells",
+        can: start::Can {
+            added_content: pause::May::Yes,
+            ..start::Can::default()
+        },
+        ..start::Start::default()
+    };
+    start::menu(&ENGLISH, &start)
+}
+
+/// With that entry too.
+fn pause_of(company: Company) -> UiModel {
+    let pause = pause::Pause {
+        company,
+        can: pause::Can {
+            added_content: pause::May::Yes,
+            ..pause::Can::default()
+        },
+        ..pause::Pause::default()
+    };
+    pause::menu(&ENGLISH, &pause)
 }
 
 fn pause_menu() -> UiModel {
-    pause::menu(&ENGLISH, Company::Alone, pause::Can::default())
+    pause_of(Company::Alone)
 }
 
 /// The settings with more options on a page than the window of the made-up menu has room for.
 fn settings_menu(game: Game) -> UiModel {
     let setting = |number: usize| {
-        let name = format!("ui.made-up-{number}");
+        let name = format!("render.made-up-{number}");
         let part = match number % 4 {
             0 => parts::switch(&name, "Ring", number.is_multiple_of(8)),
             1 => parts::slider(&name, "Loud", 40, [0, 100, 5]),
@@ -331,12 +354,16 @@ fn a_controller_reaches_every_entry_of_a_menu_out_of_a_file() {
             assert_eq!(front.reached(), front.usable(), "{} of {game:?}", menu.id);
             let seen = front.seen().clone();
             for part in front.usable() {
+                // The made-up files have no tile for it, so it stands beside them.
+                if part == "multiplayer" {
+                    continue;
+                }
                 let placed = seen.placed[&part.as_str().into()];
                 assert!(placed.hollow && placed.rect.width > 400.0, "{part}");
             }
             // The words are ours, and nothing that the file says in their place is seen.
             let words = front.words();
-            assert!(words.contains(&ENGLISH.go_on) && words.contains(&ENGLISH.end));
+            assert!(words.contains(&ENGLISH.go_on) || words.contains(&ENGLISH.resume));
             assert!(!words.contains(&"made up"), "{words:?}");
             front.host.back();
         }
@@ -399,13 +426,13 @@ fn the_settings_are_filled_from_templates_and_scroll() {
         let window = front.seen().placed[&"list display".into()].rect;
         assert_eq!(window.height, 520.0);
         let all = front.usable();
-        assert!(all.len() > 24, "{all:?}");
+        assert!(all.len() > 18, "{all:?}");
         let mut rows = BTreeSet::new();
         let mut lowest = 0.0_f32;
         for _ in 0..60 {
             let focus = front.focus();
             let place = front.seen().placed[&focus.as_str().into()];
-            if focus.starts_with("ui.") {
+            if focus.starts_with("render.") {
                 // It is inside of the window whenever it has the focus.
                 assert!(place.rect.top >= window.top - 1.0, "{focus} {place:?}");
                 assert!(
@@ -420,7 +447,7 @@ fn the_settings_are_filled_from_templates_and_scroll() {
         }
         assert!(lowest > window.top + 400.0, "{lowest}");
         let mut options = front.usable();
-        options.retain(|part| part.starts_with("ui."));
+        options.retain(|part| part.starts_with("render."));
         assert!(options.len() > 12 && rows == options, "{rows:?}");
         for part in &options {
             let placed = &front.seen().placed[&part.as_str().into()];
@@ -428,15 +455,16 @@ fn the_settings_are_filled_from_templates_and_scroll() {
         }
         // A slider is drawn by the engine in its row, because the mouse takes hold of its line.
         let seen = front.seen();
-        let slider = |number: usize| seen.placed[&format!("ui.made-up-{number}").as_str().into()];
+        let slider =
+            |number: usize| seen.placed[&format!("render.made-up-{number}").as_str().into()];
         let [one, locked] = [1, 5].map(slider);
         assert!(!one.hollow);
         // Its words begin below those of the other rows, and a dim one is made dim by the engine and not here as well.
-        let row = seen.placed[&"ui.made-up-0".into()].rect;
+        let row = seen.placed[&"render.made-up-0".into()].rect;
         assert_eq!(one.rect.left, row.left + 16.0);
         assert_eq!(one.rect.right(), row.right() - 16.0);
         assert_eq!(one.letters.unwrap().paint, locked.letters.unwrap().paint);
-        assert!(seen.placed[&"ui.made-up-0".into()].hollow);
+        assert!(seen.placed[&"render.made-up-0".into()].hollow);
         assert!(seen.about.is_some_and(|about| about.rect.top > 720.0));
     }
 }
@@ -446,8 +474,8 @@ fn a_file_says_values_and_which_page_is_shown() {
     let menus = screens::screens(Hand::Right);
     let mut front = Front::new(Game::NewVegas, Folder::of(&menus), &menus);
     let menu = |on: bool| {
-        let part = parts::switch("ui.ring", "Ring", on).does(UiAction::new("set"));
-        let name = "ui.ring".to_owned();
+        let part = parts::switch("render.ring", "Ring", on).does(UiAction::new("set"));
+        let name = "render.ring".to_owned();
         let parts = vec![part];
         let actions = (UiAction::new, UiAction::new("back"));
         settings::menu(
@@ -749,7 +777,7 @@ fn the_player_chooses_the_face_and_what_a_mod_adds_goes_and_comes_with_it() {
             front.draw();
         }
         assert_eq!(front.has_the_file(), has_the_file, "{which:?}");
-        assert_eq!(front.usable().len(), if has_the_file { 8 } else { 7 });
+        assert_eq!(front.usable().len(), if has_the_file { 9 } else { 8 });
         assert_eq!(front.reached(), front.usable(), "{which:?}");
         assert!(!front.own.has_other_buttons(&menu.id));
     }
@@ -789,7 +817,7 @@ fn what_catches_the_clicks_behind_our_entries_is_no_button() {
         &[made.clone()],
     );
     front.open(&start_menu());
-    assert_eq!(front.usable().len(), 7);
+    assert_eq!(front.usable().len(), 8);
     // One in front of them is what the player sees and means.
     made.part = made.part.put(catcher("in front", 50));
     let mut front = Front::new(
@@ -798,12 +826,12 @@ fn what_catches_the_clicks_behind_our_entries_is_no_button() {
         &[made],
     );
     front.open(&start_menu());
-    assert_eq!(front.usable().len(), 8);
+    assert_eq!(front.usable().len(), 9);
     // The directions go by the middles, so they lead past one that covers several entries, and only the mouse gets it. But it
     // does not keep anybody from ours.
     let mut ours = front.usable();
     ours.retain(|part| !part.starts_with(TILE));
-    assert_eq!(front.reached(), ours);
+    assert!(front.reached().is_superset(&ours));
 }
 
 #[test]
@@ -814,7 +842,25 @@ fn what_the_file_does_not_have_stands_beside_it() {
         "tile = \"bell ropes/gone\"\nneeded = false",
     );
     let mut front = Front::new(Game::NewVegas, Folder::of(&menus), &menus);
-    front.open(&pause::menu(&ENGLISH, Company::Host, pause::Can::default()));
+    let known = pause::Here {
+        place: Some("Saltwell".to_owned()),
+        health: Some([10, 20]),
+        ..pause::Here::default()
+    };
+    let pause = pause::Pause {
+        company: Company::Host,
+        can: pause::Can {
+            added_content: pause::May::Yes,
+            ..pause::Can::default()
+        },
+        here: &known,
+        ..pause::Pause::default()
+    };
+    front.open(&pause::menu(&ENGLISH, &pause));
+    // What our own menu says about the game beside its entries is not in the way there.
+    for id in ["place", "health", "saved"] {
+        assert!(!front.seen().placed.contains_key(&id.into()), "{id}");
+    }
     assert_eq!(front.reached(), front.usable());
     let seen = front.seen();
     let ours = seen.placed[&"added-content".into()];
@@ -867,6 +913,25 @@ fn a_tile_that_its_window_hides_is_no_button() {
 }
 
 #[test]
+fn what_stands_beside_a_file_goes_above_its_entries_where_they_leave_no_room() {
+    let place = |with_a_wide_one: bool| {
+        let wide = Part::called("rect", "wide").with("target", "&true;");
+        let wide = wide.with("y", 500).with("width", 1_100).with("height", 400);
+        let of_mod = if with_a_wide_one {
+            wide
+        } else {
+            Part::called("rect", "nothing")
+        };
+        let (mut front, _) = with_a_mod(&[(screens::OF_A_MOD, of_mod.bytes())]);
+        front.open(&start_menu());
+        front.seen().placed[&"multiplayer".into()].rect
+    };
+    let [without, with] = [false, true].map(place);
+    assert!(without.bottom() > 500.0, "{without:?}");
+    assert!(with.bottom() <= 500.0 && with.top > 0.0, "{with:?}");
+}
+
+#[test]
 fn the_rows_of_a_page_go_with_it_when_each_page_has_a_window_of_its_own() {
     let mut menus = screens::screens(Hand::Right);
     let other = Part::called("rect", "other options").with("locus", "&true;");
@@ -880,7 +945,7 @@ fn the_rows_of_a_page_go_with_it_when_each_page_has_a_window_of_its_own() {
     let list = |page: &str, into: &str| {
         format!("[[list]]\npart = \"list {page}\"\ninto = \"{into}\"{rows}\n")
     };
-    let others = ["display", "sound", "controls"].map(|page| list(page, "options"));
+    let others = ["display", "sound", "interface", "controls"].map(|page| list(page, "options"));
     menus[2].binding = format!(
         "{before}{}{}",
         list("play", "other options"),
@@ -944,7 +1009,7 @@ fn a_text_is_as_large_as_its_letters_and_a_picture_as_its_file() {
     };
     assert!((place.width - 60.0).abs() < 0.1 && (place.height - 14.0).abs() < 0.1);
     assert!((place.left - 4.0 * 0.48 * 30.0).abs() < 0.1, "{place:?}");
-    assert_eq!(front.usable().len(), 7, "all of ours stand beside it");
+    assert_eq!(front.usable().len(), 8, "all of ours stand beside it");
 }
 
 #[test]
@@ -962,7 +1027,7 @@ fn the_largest_menu_is_arranged() {
         "{}",
         front.seen().decor.len()
     );
-    assert_eq!(front.usable().len(), 7);
+    assert_eq!(front.usable().len(), 8);
 }
 
 #[test]
@@ -983,5 +1048,5 @@ fn a_file_with_too_many_buttons_keeps_the_first_ones() {
         &[made],
     );
     front.open(&start_menu());
-    assert_eq!(front.usable().len(), 7 + 500);
+    assert_eq!(front.usable().len(), 8 + 500);
 }

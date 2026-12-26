@@ -9,6 +9,7 @@
 //! The text on a part is its fallback text too, so an older engine shows the same words.
 
 use crate::model::{Branch, Node, UiAction};
+use crate::moment::Moon;
 use crate::value::{Value, Values};
 
 /// The value of any part with the sentence that says what it is for.
@@ -18,6 +19,15 @@ pub const OFF: &str = "off";
 /// The value of any part that says that nothing happens with it now. Unlike one that is off it can have the focus, so its
 /// sentence says why.
 pub const LOCKED: &str = "locked";
+/// The value of any part with a few letters beside its text, such as how many saves there are.
+pub const NOTE: &str = "note";
+/// The value of any part that says that its value is another one than at first. The player can put it back.
+pub const CHANGED: &str = "changed";
+/// The value of any part with what else there is to know about it: a name, its value, the next name, and so on.
+pub const FACTS: &str = "facts";
+/// The value of any part that says that it is only there where it has a place beside the others. A look that has everything
+/// below each other leaves it out, or the list of the menu would have no room.
+pub const BESIDE: &str = "beside";
 /// The value of the part that has the focus when the menu opens. Without one it is the first that can have it.
 pub const STARTS: &str = "starts";
 
@@ -35,15 +45,18 @@ pub enum Look {
     Quiet,
     /// Something is wrong.
     Warning,
+    /// What the player writes just now: as large as a title, and with his own small and capital letters.
+    Written,
 }
 
 /// The names of the looks, as they are in the values.
-const LOOKS: [(&str, Look); 5] = [
+const LOOKS: [(&str, Look); 6] = [
     ("title", Look::Title),
     ("heading", Look::Heading),
     ("plain", Look::Plain),
     ("quiet", Look::Quiet),
     ("warning", Look::Warning),
+    ("written", Look::Written),
 ];
 
 /// The most letters of a field that names no number.
@@ -140,6 +153,25 @@ pub enum Kind {
         /// How much there can be.
         most: i64,
     },
+    /// Something to reach, and whether that is done. It is only to look at.
+    Goal {
+        /// What it is.
+        text: String,
+        /// Whether it is done.
+        done: bool,
+    },
+    /// The moon as it is now. It is seen where somebody says its place, and always said.
+    Moon {
+        /// How it looks.
+        moon: Moon,
+        /// The same in words.
+        text: String,
+    },
+    /// A picture by its role. It is seen where somebody says its place.
+    Picture {
+        /// The role. What draws knows which picture that is.
+        role: String,
+    },
     /// A part that this engine does not know. It shows the fallback text with the parts in it below, and
     /// it is a button when something happens with it.
     Unknown {
@@ -153,7 +185,11 @@ impl Kind {
     #[must_use]
     pub fn text(&self) -> &str {
         match self {
-            Self::Column { .. } | Self::Row { .. } | Self::List { .. } | Self::Tabs { .. } => "",
+            Self::Column { .. }
+            | Self::Row { .. }
+            | Self::List { .. }
+            | Self::Tabs { .. }
+            | Self::Picture { .. } => "",
             Self::Page { title: text }
             | Self::Text { text, .. }
             | Self::Button { text }
@@ -162,6 +198,8 @@ impl Kind {
             | Self::Choice { text, .. }
             | Self::Field { text, .. }
             | Self::Bar { text, .. }
+            | Self::Goal { text, .. }
+            | Self::Moon { text, .. }
             | Self::Unknown { text } => text,
         }
     }
@@ -265,6 +303,20 @@ impl Kind {
                     most,
                 }
             }
+            "goal" => Self::Goal {
+                text: text()?,
+                done: values.bool("done")?,
+            },
+            "moon" => Self::Moon {
+                moon: Moon {
+                    lit: u8::try_from(values.int("lit")?.clamp(0, 100)).unwrap_or(100),
+                    grows: values.bool("grows")?,
+                },
+                text: text()?,
+            },
+            "picture" => Self::Picture {
+                role: values.text_or("role", "")?.to_owned(),
+            },
             _ => Self::Unknown {
                 text: clean(&node.fallback),
             },
@@ -411,6 +463,25 @@ pub fn choice(id: &str, text: &str, options: &[String], chosen: &str) -> Branch 
 #[must_use]
 pub fn field(id: &str, text: &str, value: &str) -> Branch {
     Branch::new(id, "field", text).with("value", value)
+}
+
+/// Something to reach, and whether that is done.
+#[must_use]
+pub fn goal(id: &str, text: &str, done: bool) -> Branch {
+    Branch::new(id, "goal", text).with("done", done)
+}
+
+/// The moon as it is now, and how one says that.
+#[must_use]
+pub fn moon(id: &str, moon: Moon, text: &str) -> Branch {
+    let part = Branch::new(id, "moon", text).with("lit", i64::from(moon.lit));
+    part.with("grows", moon.grows)
+}
+
+/// The picture with this role.
+#[must_use]
+pub fn picture(id: &str, role: &str) -> Branch {
+    Branch::new(id, "picture", "").with("role", role)
 }
 
 /// How much there is of something, from nothing to the most.

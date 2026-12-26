@@ -21,6 +21,8 @@ pub const LESS_MOTION: SettingKey<bool> = SettingKey::new("ui.less-motion");
 
 /// The word for what the game says, and its mods.
 const OF_THE_GAME: &str = "auto";
+/// The word for a look that leans on the original menus of the game that is played.
+const LIKE_THE_ORIGINAL: &str = "original";
 const COLOURS: [(&str, DisplayColour); 4] = [
     ("amber", DisplayColour::Amber),
     ("green", DisplayColour::Green),
@@ -37,6 +39,7 @@ const FACES: [(&str, WhichFace); 3] = [
 pub fn defs() -> [SettingDef; 6] {
     let looks: Vec<_> = [OF_THE_GAME]
         .into_iter()
+        .chain([LIKE_THE_ORIGINAL])
         .chain(GameLook::ALL.map(|(word, _)| word))
         .collect();
     let colours: Vec<_> = [OF_THE_GAME]
@@ -46,42 +49,42 @@ pub fn defs() -> [SettingDef; 6] {
     [
         SettingDef::number(
             SIZE,
-            "Size of the menus",
-            "How large the letters and the parts of every menu are, in percent.",
+            "Menu size",
+            "Size of all menus, in percent.",
             50..=200,
             100,
         ),
         SettingDef::switch(
             CLEAR_COLOURS,
-            "Clear colours",
-            "White letters on black, and a frame around the line that you are on.",
+            "High contrast",
+            "White text on black, and a frame around the selected line.",
             false,
         ),
         SettingDef::choice(
             LOOK,
-            "Look of the menus",
-            "Auto is that of the game that you play. A menu out of a file has the look of that file.",
+            "Menu style",
+            "Auto follows the game that you play. Original is closer to the menus of that game. A menu from a mod keeps its own style.",
             &looks,
             OF_THE_GAME,
         ),
         SettingDef::choice(
             COLOUR,
-            "Colour of the display",
-            "The colour of the menus and of what you see while you play. Auto is that of the game.",
+            "HUD colour",
+            "Colour of the HUD and of the menus. Auto follows the game.",
             &colours,
             OF_THE_GAME,
         ),
         SettingDef::choice(
             MENU_FILES,
-            "Menus out of files",
-            "Auto shows the menu of a mod that brings one, and otherwise ours. With files you also see those of the game.",
+            "Menus from mods",
+            "Auto uses the menu of a mod that has one, and the built-in menus otherwise. Files also uses the menu files of the game.",
             &FACES.map(|(word, _)| word),
             OF_THE_GAME,
         ),
         SettingDef::switch(
             LESS_MOTION,
-            "Less motion",
-            "Nothing fades, and nothing on the screen moves by itself.",
+            "Reduce motion",
+            "Turns off fades and movement in the menus.",
             false,
         ),
     ]
@@ -97,12 +100,17 @@ pub fn face(word: &str) -> WhichFace {
 pub fn theme(settings: &Settings, game: Game, colours: Option<Palette>) -> Theme {
     let word = settings.get(LOOK);
     let look = GameLook::ALL.iter().find(|(one, _)| *one == word);
-    let look = look.map_or_else(|| game.into(), |(_, look)| *look);
+    let look = match look {
+        Some((_, look)) => *look,
+        None if word == LIKE_THE_ORIGINAL => GameLook::Original(game),
+        None => game.into(),
+    };
     let word = settings.get(COLOUR);
     let colour = COLOURS.iter().find(|(one, _)| *one == word);
     let colour = colour.map(|(_, colour)| *colour);
     let clear = settings.get(CLEAR_COLOURS);
-    let own = colours.filter(|_| colour.is_none() && look == game.into());
+    let is_of_the_game = look == game.into() || look == GameLook::Original(game);
+    let own = colours.filter(|_| colour.is_none() && is_of_the_game);
     Theme {
         percent: u16::try_from(settings.get(SIZE)).unwrap_or(100),
         still: settings.get(LESS_MOTION),

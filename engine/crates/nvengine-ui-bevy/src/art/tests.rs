@@ -7,7 +7,8 @@ use super::*;
 
 fn shows(cut: Cut) -> Shows {
     Shows {
-        from: Source::Free("one".to_owned()),
+        what: What::File(Source::Free("one".to_owned())),
+        tones: None,
         cut,
         tint: None,
         solid: 1.0,

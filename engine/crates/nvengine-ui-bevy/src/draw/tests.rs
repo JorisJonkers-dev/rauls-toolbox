@@ -15,10 +15,10 @@ use bevy::image::ImagePlugin;
 use bevy::math::UVec2;
 use bevy::mesh::MeshPlugin;
 use bevy::sprite::SpritePlugin;
-use bevy::text::TextPlugin;
+use bevy::text::{TextLayoutInfo, TextPlugin};
 use bevy::time::TimeUpdateStrategy;
 use bevy::transform::TransformPlugin;
-use bevy::ui::{IsDefaultUiCamera, Node, UiPlugin};
+use bevy::ui::{IsDefaultUiCamera, Node, OverflowAxis, UiPlugin};
 use bevy::window::{ExitCondition, WindowPlugin};
 use nvengine_input::InputPlugins;
 use nvengine_loop::LoopPlugins;
@@ -137,6 +137,55 @@ impl Laid {
         place(node, transform)
     }
 
+    /// Every text that is seen, and whether all of it is.
+    fn texts(&mut self) -> Vec<Written> {
+        let world = self.app.world_mut();
+        let mut texts = world.query::<(
+            &Text,
+            &TextLayoutInfo,
+            &ComputedNode,
+            &UiGlobalTransform,
+            &InheritedVisibility,
+            &ChildOf,
+        )>();
+        let mut around =
+            world.query::<(&Node, &ComputedNode, &UiGlobalTransform, Option<&ChildOf>)>();
+        let texts = texts.iter(world).filter(|(.., seen, _)| seen.get());
+        let texts = texts.map(|(text, letters, node, transform, _, within)| {
+            let mut is_whole = letters.size.x <= node.size().x + 1.0;
+            is_whole &= letters.size.y <= node.size().y + 1.0;
+            let of_text = place(node, transform);
+            let mut seen = of_text;
+            let mut next = Some(within.parent());
+            while let Some((node, computed, transform, within)) =
+                next.and_then(|outer| around.get(world, outer).ok())
+            {
+                let mut outer = place(computed, transform);
+                let scrolls = node.overflow.y == OverflowAxis::Scroll;
+                if scrolls {
+                    let top = seen.top.max(outer.top);
+                    seen.height = (seen.bottom().min(outer.bottom()) - top).max(0.0);
+                    seen.top = top;
+                    // It can be above or below what is seen of a list.
+                    outer = Rect {
+                        top: of_text.top,
+                        height: of_text.height,
+                        ..outer
+                    };
+                }
+                is_whole &= is_in(&outer, &of_text);
+                next = within.filter(|_| !scrolls).map(ChildOf::parent);
+            }
+            Written {
+                text: text.0.clone(),
+                place: of_text,
+                seen,
+                is_whole,
+            }
+        });
+        texts.collect()
+    }
+
     /// All boxes that there are, and how many of them are seen.
     fn boxes(&mut self) -> (BTreeSet<Entity>, usize) {
         let world = self.app.world_mut();
@@ -154,6 +203,17 @@ impl Laid {
             ..Rect::default()
         }
     }
+}
+
+/// A text on the screen.
+#[derive(Debug)]
+#[expect(dead_code, reason = "a test that fails says what it is and where")]
+struct Written {
+    text: String,
+    place: Rect,
+    /// The same without what its list hides.
+    seen: Rect,
+    is_whole: bool,
 }
 
 /// From now on each frame takes this long, whatever the clock says.

@@ -18,6 +18,10 @@ part = "save"
 part = "load"
 
 [[part]]
+part = "multiplayer"
+needed = false
+
+[[part]]
 part = "settings"
 
 [[part]]

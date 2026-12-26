@@ -63,6 +63,7 @@ impl UiHost {
             writing: writing.map(|writing| writing.text.as_str()),
             scroll: &open.scroll,
             texts: self.texts,
+            keys: &self.keys,
         })
     }
 

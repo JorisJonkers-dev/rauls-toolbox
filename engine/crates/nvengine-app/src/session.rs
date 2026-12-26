@@ -16,23 +16,29 @@ use bevy::ecs::message::MessageReader;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, Res, ResMut};
+use bevy::math::Vec3;
 use nvengine_input::{grant_here, send};
 use nvengine_loop::{Frame, RunningGame, Saves};
-use nvengine_ui::screens::pause::{self, Leaving, May, Saved};
+use nvengine_render::Sky;
+use nvengine_ui::screens::pause::{self, Here, Leaving, May, Saved};
 use nvengine_ui::screens::start;
+use nvengine_ui::{Moon, When};
 use nvengine_ui_bevy::{Answered, MenuSystems, Menus, Playing};
 use nvsim_actors::commands::join;
 use nvsim_actors::stores::players::{PLAYERS, body_of};
-use nvsim_actors::{ActorCommand, CharacterId, FIRST};
-use nvsim_core::Grants;
+use nvsim_actors::{ActorCommand, ActorValue, CharacterId, FIRST, People};
+use nvsim_core::{Grants, Stores};
 use nvsim_game::plays;
 use nvsim_save::SaveName;
+use nvsim_time::stores::clock::clock_in;
+use nvsim_world::Space;
+use nvsim_world::stores::spaces::{SPACES, space_of};
 
 use crate::beside::Notes;
 use crate::menu::close;
 use crate::play::Enters;
 use crate::rest::is_paused;
-use crate::{Play, talk};
+use crate::{Names, Play, talk};
 
 /// The character that the player of this machine plays. A save can have more of them, one for each player of a session.
 const MINE: CharacterId = CharacterId(1);
@@ -203,7 +209,93 @@ fn hear_of_the_save(
     }
     session.has_save = Some(true);
     session.since_save = Some(Duration::ZERO);
-    notes.tell("The game is saved.");
+    notes.tell("Game saved.");
+}
+
+/// Where the player is, when, and in what state: as much of it as the simulation has. It has no level yet, and nothing in it
+/// says which quest the player follows.
+fn here(game: &RunningGame, names: &Names, sky: &Sky) -> Here {
+    let stores = game.world().stores();
+    let body = body_of(stores.get(PLAYERS), FIRST);
+    let space = body.and_then(|body| space_of(stores.forms(), stores.get(SPACES), body));
+    let place = space.map(|space| match space {
+        Space::World(form) | Space::Inside(form) => names.of(form),
+    });
+    let place = place.filter(|name| !name.is_empty());
+    let stands = |value| {
+        let people = People::of(stores);
+        let [now, whole] = [
+            people.now(body?, value).ok()?,
+            people.whole(body?, value).ok()?,
+        ];
+        in_whole_numbers(now, whole)
+    };
+    Here {
+        place: place.map(str::to_owned),
+        when: Some(when(stores)),
+        moon: moon(sky),
+        health: stands(ActorValue::HEALTH),
+        action_points: stands(ActorValue::ACTION_POINTS),
+        ..Here::default()
+    }
+}
+
+/// How much somebody has of something, and the most that he can have. Only whoever has all of it sees all of it, and whoever has
+/// a little left does not see nothing.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "what a player has of something is small, and the menus show whole numbers"
+)]
+fn in_whole_numbers(now: f32, whole: f32) -> Option<[i64; 2]> {
+    let most = whole.round() as i64;
+    let now = if now >= whole {
+        most
+    } else {
+        let least = i64::from(now > 0.0);
+        (now.floor() as i64).min(most - 1).max(least)
+    };
+    (most > 0).then_some([now, most])
+}
+
+/// The day and the minute that the clock of the game shows.
+fn when(stores: &Stores) -> When {
+    let clock = clock_in(stores);
+    let (date, now) = (clock.date(), clock.now());
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "an hour is from 0 to less than 24, and what is cut off are the seconds"
+    )]
+    let [hour, minute] = [now.hour(), now.hour().fract() * 60.0].map(|part| part as u8);
+    let days = now.whole_days().cast_signed();
+    When {
+        year: date.year,
+        // The one of the game begins at 0.
+        month: date.month + 1,
+        day: date.day,
+        weekday: Some(clock.first_day().weekday_after(days)),
+        hour,
+        minute,
+    }
+}
+
+/// The moon as it is in the sky. There is none when the sky is not the real one.
+fn moon(sky: &Sky) -> Option<Moon> {
+    let sky = sky.0.as_ref()?;
+    let (moon, sun) = (sky.moon.direction, sky.sun.direction);
+    let lit = 0.5 * (1.0 - sky.moon.to_sun.dot(moon));
+    // It grows while it is to the east of the sun, seen from above the north pole of the sky.
+    let north = sky.from_stars * Vec3::Z;
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "it is from 0 to 100"
+    )]
+    let lit = (100.0 * lit.clamp(0.0, 1.0)).round() as u8;
+    Some(Moon {
+        lit,
+        grows: sun.cross(moon).dot(north) > 0.0,
+    })
 }
 
 /// Keeps what the menus say about the game as it is.
@@ -211,6 +303,8 @@ fn tell(
     saves: Res<'_, Saves>,
     frame: Res<'_, Frame>,
     game: Option<Res<'_, RunningGame>>,
+    names: Res<'_, Names>,
+    sky: Option<Res<'_, Sky>>,
     mut session: ResMut<'_, Session>,
     mut playing: ResMut<'_, Playing>,
 ) {
@@ -238,7 +332,69 @@ fn tell(
         Some(since) if since.as_secs() == 0 => Saved::All,
         Some(since) => Saved::Until(Duration::from_secs(since.as_secs())),
     };
+    // There is one save, or none.
+    now.saves = Some(u32::from(has_save));
+    now.here = game.as_ref().map_or_else(Here::default, |game| {
+        here(game, &names, sky.as_deref().unwrap_or(&Sky(None)))
+    });
     if *playing != now {
         *playing = now;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use bevy::app::App;
+    use nvengine_loop::LoopPlugins;
+    use nvengine_render::CameraState;
+    use nvengine_settings::SettingsPlugins;
+    use nvengine_sky::{Civil, SkyPlugins, SkyTime};
+
+    use super::*;
+
+    #[test]
+    fn whoever_lacks_a_little_is_not_shown_as_whole_and_whoever_has_a_little_not_as_dead() {
+        let cases = [
+            ([100.0, 100.0], Some([100, 100])),
+            ([99.1, 100.0], Some([99, 100])),
+            ([99.2, 99.4], Some([98, 99])),
+            ([100.6, 100.6], Some([101, 101])),
+            ([120.0, 100.0], Some([100, 100])),
+            ([0.3, 100.0], Some([1, 100])),
+            ([0.0, 100.0], Some([0, 100])),
+            ([-4.0, 100.0], Some([0, 100])),
+            ([0.0, 0.0], None),
+        ];
+        for ([now, whole], expected) in cases {
+            assert_eq!(in_whole_numbers(now, whole), expected, "{now} of {whole}");
+        }
+    }
+
+    #[test]
+    fn the_moon_of_the_menus_is_the_one_in_the_sky() {
+        let mut app = App::new();
+        app.add_plugins((SettingsPlugins, LoopPlugins, SkyPlugins))
+            .init_resource::<CameraState>();
+        app.update();
+        assert_eq!(moon(app.world().resource::<Sky>()), None);
+        let mut on = |year, month, day| {
+            let noon = Civil::new(year, month, day, 43_200.0).unwrap();
+            app.insert_resource(SkyTime(Some(noon)));
+            app.update();
+            moon(app.world().resource::<Sky>()).unwrap()
+        };
+        // An eclipse of the sun, and what every calendar has for the four weeks after it.
+        let new = on(2024, 4, 8);
+        let half = on(2024, 4, 15);
+        let full = on(2024, 4, 23);
+        let other_half = on(2024, 5, 1);
+        assert!(new.lit <= 1, "{new:?}");
+        assert!((42..=58).contains(&half.lit) && half.grows, "{half:?}");
+        assert!(full.lit >= 98, "{full:?}");
+        let shrinks = !other_half.grows;
+        assert!(
+            (42..=58).contains(&other_half.lit) && shrinks,
+            "{other_half:?}"
+        );
     }
 }

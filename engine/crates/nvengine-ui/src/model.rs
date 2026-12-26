@@ -272,6 +272,44 @@ impl Branch {
         self.with(crate::parts::LOCKED, true).about(why)
     }
 
+    /// The part with a few letters beside its text.
+    #[must_use]
+    pub fn noted(self, note: &str) -> Self {
+        self.with(crate::parts::NOTE, note)
+    }
+
+    /// The part with its value other than at first.
+    #[must_use]
+    pub fn changed(self) -> Self {
+        self.with(crate::parts::CHANGED, true)
+    }
+
+    /// The part, which is left out where everything is below each other.
+    #[must_use]
+    pub fn beside(self) -> Self {
+        self.with(crate::parts::BESIDE, true)
+    }
+
+    /// The part with what else there is to know about it: names with their values.
+    #[must_use]
+    pub fn known(self, facts: &[[&str; 2]]) -> Self {
+        let facts = facts.as_flattened().iter();
+        let facts: Vec<_> = facts.map(|fact| (*fact).to_owned()).collect();
+        self.with(crate::parts::FACTS, facts)
+    }
+
+    /// The part with another text.
+    #[must_use]
+    pub(crate) fn called(mut self, text: &str) -> Self {
+        text.clone_into(&mut self.first().fallback);
+        self
+    }
+
+    /// Whether its value is other than at first.
+    pub(crate) fn is_changed(&self) -> bool {
+        self.0[0].kind.values.get(crate::parts::CHANGED) == Some(&Value::Bool(true))
+    }
+
     /// The part, which has the focus when the menu opens.
     #[must_use]
     pub fn starts(self) -> Self {

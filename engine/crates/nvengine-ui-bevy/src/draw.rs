@@ -20,7 +20,7 @@ use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, EntityCommands, Query, Res, ResMut};
 use bevy::math::Vec2;
-use bevy::text::{FontSize, Justify, LineBreak, TextColor, TextFont, TextLayout};
+use bevy::text::{FontSize, Justify, LineBreak, LineHeight, TextColor, TextFont, TextLayout};
 use bevy::time::{Real, Time};
 use bevy::ui::widget::{ImageNode, Text};
 use bevy::ui::{
@@ -219,11 +219,12 @@ fn dress(entity: &mut EntityCommands<'_>, piece: &Piece, had_a_fade: bool, fonts
         entity.insert((
             Text(words.text.clone()),
             TextFont {
-                font: fonts.of(words.font).into(),
+                font: fonts.source(words.font),
                 font_size: FontSize::Px(words.size),
                 weight: words.weight,
                 ..TextFont::default()
             },
+            LineHeight::RelativeToFont(words.line),
             TextColor(words.colour),
             TextLayout {
                 justify: match words.set {
@@ -239,9 +240,10 @@ fn dress(entity: &mut EntityCommands<'_>, piece: &Piece, had_a_fade: bool, fonts
             },
         ));
     }
-    if let Some((fade, across)) = piece.fade {
-        let stops = fade.map(ColorStop::auto).to_vec();
-        let fade = if across {
+    if let Some((fade, across)) = &piece.fade {
+        let stop = |(at, colour): &(f32, _)| ColorStop::percent(*colour, 100.0 * at);
+        let stops = fade.iter().map(stop).collect();
+        let fade = if *across {
             LinearGradient::to_right(stops)
         } else {
             LinearGradient::to_bottom(stops)

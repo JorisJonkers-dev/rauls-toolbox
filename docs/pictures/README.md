@@ -66,17 +66,18 @@ The moon on every day of 2281, at midnight in Greenwich.
 
 | | |
 | --- | --- |
-| [![The first screen in amber: a name at the top, and seven lines at the right over a desert with storm clouds](menu-new-vegas-start.jpg)](menu-new-vegas-start.jpg) | [![The first screen in green, over a white memorial with columns in the snow](menu-fallout-3-start.jpg)](menu-fallout-3-start.jpg) |
-| The first screen when you play New Vegas | The first screen when you play Fallout 3 |
-| [![Eight amber lines at the right over the village, which is dark](menu-new-vegas-pause.jpg)](menu-new-vegas-pause.jpg) | [![The same lines in green](menu-fallout-3-pause.jpg)](menu-fallout-3-pause.jpg) |
-| The pause in New Vegas. The village stands still behind it | The pause in Fallout 3 |
-| [![Rows with sliders, switches and words between arrows, and the names of the pages at the right](menu-new-vegas-settings.jpg)](menu-new-vegas-settings.jpg) | [![The same page in green](menu-fallout-3-settings.jpg)](menu-fallout-3-settings.jpg) |
-| The settings of the display. What is grey is not built yet | The same page in Fallout 3 |
+| [![The main menu: a large title and seven entries on the left, a storm over the desert in warm tones, and a card with the last save](menu-new-vegas-start.jpg)](menu-new-vegas-start.jpg) | [![The main menu in green tones, over a white memorial with columns in the snow](menu-fallout-3-start.jpg)](menu-fallout-3-start.jpg) |
+| The main menu when you play New Vegas | The main menu when you play Fallout 3 |
+| [![The pause menu: the entries on the left over the dark village, and on the right the place, the quest and the health](menu-new-vegas-pause.jpg)](menu-new-vegas-pause.jpg) | [![The same menu in green](menu-fallout-3-pause.jpg)](menu-fallout-3-pause.jpg) |
+| The pause menu in New Vegas. The village stands still behind it | The pause menu in Fallout 3 |
+| [![The settings: the pages at the top, sliders and switches on the left, and a panel about the chosen one with a picture](menu-new-vegas-settings.jpg)](menu-new-vegas-settings.jpg) | [![The same page in green](menu-fallout-3-settings.jpg)](menu-fallout-3-settings.jpg) |
+| The settings of the display, with one that was changed. What is grey is not built yet | The same page in Fallout 3 |
 
-They have the entries of the menus of both games in the same order, and work with a keyboard, a mouse and a controller. The words are our
-own, the letters are free fonts, and where the parts stand is a first guess, to be measured in the original. When you play a game, its own
-menu files will take their place. The photographs behind the first screens are free ones of the National Park Service: storm clouds over
-the desert by Cathy Bell, and the memorial in the snow by Victoria Stauffenberg ([all of them](../../notices/free-pictures/NOTICE.md)).
+They are menus of our own, with the entries of both games in the same order, and work with a keyboard, a mouse and a controller. What the
+menus say about the world, the quest and the player is made up, by code. A mod that brings a menu of its own gets that one shown instead.
+The letters are free fonts, and the photographs are free ones of the National Park Service: storm clouds over the desert by Cathy Bell, the
+memorial in the snow by Victoria Stauffenberg, and the evening beside the settings by Brad Sutton
+([all of them](../../notices/free-pictures/NOTICE.md)).
 
 ## Raul
 

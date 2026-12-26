@@ -21,7 +21,8 @@
 #           because every picture is 16 wide and 9 high.
 # focus     The place in the finished picture that has to stay in sight on a screen of another shape: from the left and from the top,
 #           as parts of 1.
-# fits      Where it can be shown: `first` screen, `loading`, `las-vegas` and round it, `washington` and round it, `inside`, `outside`.
+# fits      Where it can be shown: `first` screen, `loading`, `settings`, `las-vegas` and round it, `washington` and round it, `inside`,
+#           `outside`.
 #
 # To add one: read its page, load the file, write an entry with any word as `after`, run the tool for it, and write the number that
 # it prints. Look at the picture. Then name it in `guard.toml` and in `notices/free-pictures/NOTICE.md`.
@@ -42,7 +43,7 @@ after = "d1faa510c9114976e2a068705bfaec27bd5d6f2843775a12594f8753041643a8"
 changed = "cut, made smaller or larger, grey, faded, with grain"
 cut = [0, 540, 5184]
 focus = [0.68, 0.5]
-fits = ["first", "loading", "las-vegas", "outside"]
+fits = ["first", "loading", "settings", "las-vegas", "outside"]
 
 [[picture]]
 name = "storm-over-the-desert"
@@ -154,7 +155,7 @@ after = "1bd85d95c2ad79ea15883ac65ddfdebeb92d9c69a1b1e91cc16289045021f737"
 changed = "cut, made smaller or larger, grey, faded, with grain"
 cut = [70, 230, 2800]
 focus = [0.45, 0.6]
-fits = ["loading", "las-vegas", "outside"]
+fits = ["loading", "settings", "las-vegas", "outside"]
 
 [[picture]]
 name = "new-houses"
@@ -170,7 +171,7 @@ after = "65d9bcde55d7332005e54ae4f38f4288be187e6a7ced8ee4c72f0839e32e3e15"
 changed = "cut, made smaller or larger, grey, faded, with grain"
 cut = [70, 200, 2840]
 focus = [0.5, 0.5]
-fits = ["loading", "las-vegas", "outside"]
+fits = ["loading", "settings", "las-vegas", "outside"]
 
 [[picture]]
 name = "obelisk-over-the-city"
@@ -266,7 +267,7 @@ after = "ea215b6f35032e85e885a1ba5ed2d25cfdd53faa4fcaf403bd39369706c364ae"
 changed = "cut, made smaller or larger, grey, faded, with grain"
 cut = [0, 0, 2048]
 focus = [0.6, 0.5]
-fits = ["loading", "washington", "las-vegas", "inside"]
+fits = ["loading", "settings", "washington", "las-vegas", "inside"]
 
 [[picture]]
 name = "reactor-control-room"
@@ -314,7 +315,7 @@ after = "e4d221c0f2964b0bade5d75aac0132468875656d3279bb5b88c7d6d4563b7e52"
 changed = "cut, made smaller or larger, grey, faded, with grain"
 cut = [0, 180, 1920]
 focus = [0.35, 0.45]
-fits = ["loading", "washington", "las-vegas", "inside"]
+fits = ["loading", "settings", "washington", "las-vegas", "inside"]
 
 [[picture]]
 name = "two-men-in-a-tunnel"
@@ -394,7 +395,7 @@ after = "c15313058689c1143ce33c59867fdc4654a98551e2fd16c4d5dc5901c0fd950c"
 changed = "cut, made smaller or larger, grey, faded, with grain"
 cut = [330, 960, 3150]
 focus = [0.4, 0.5]
-fits = ["loading", "outside"]
+fits = ["loading", "settings", "outside"]
 
 [[picture]]
 name = "lunch-counter"
@@ -410,7 +411,7 @@ after = "a8ad41bc2abbc58b75ee076f3b6caadd33c081c79a514adef49b35807afe9493"
 changed = "cut, made smaller or larger, grey, faded, with grain"
 cut = [0, 520, 4000]
 focus = [0.4, 0.5]
-fits = ["loading", "las-vegas", "inside"]
+fits = ["loading", "settings", "las-vegas", "inside"]
 
 [[picture]]
 name = "old-store"
@@ -426,4 +427,4 @@ after = "3bed09945fbac827d52f43616b5e16a7eef4be4386b4a2c857e7db6d5c317859"
 changed = "cut, made smaller or larger, grey, faded, with grain"
 cut = [0, 470, 5138]
 focus = [0.7, 0.5]
-fits = ["loading", "outside"]
+fits = ["loading", "settings", "outside"]

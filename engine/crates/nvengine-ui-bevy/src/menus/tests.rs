@@ -150,7 +150,7 @@ fn a_setting_that_was_changed_on_the_page_is_there_after_a_restart() {
     );
     // The same with a controller as with a keyboard.
     let pause = played.pad(Start);
-    assert!(pause.starts_with("# Paused\n> [Go on]\n  [Save] (cannot be used now)\n"));
+    assert!(pause.starts_with("# Paused\n> [Resume]\n  [Save game] (cannot be used now)\n"));
     assert_eq!(played.context(), InputContext::Menu);
     assert_eq!(played.pad(East), "");
     assert_eq!(played.key(Escape, ""), pause);
@@ -158,15 +158,17 @@ fn a_setting_that_was_changed_on_the_page_is_there_after_a_restart() {
         played.pad(DPadDown);
     }
     let page = played.pad(South);
-    let names = "> [Play*]    [Display]    [Sound]    [Controls]    [Engine]\n";
+    let names =
+        "> [Gameplay*]    [Display]    [Audio]    [Interface]    [Controls]    [Advanced]\n";
     assert!(page.starts_with(&format!("# Settings\n{names}")), "{page}");
     // Those of ours are in the order of their names, below the options of the original.
-    let page = played.keys(&[PageDown]);
-    let ours = "\n## Added by this engine\n  Clear colours: Off\n  Less motion: Off\n  Look of the menus: Auto (";
+    let page = played.keys(&[PageDown, PageDown, PageDown]);
+    let ours =
+        "\n## More options\n  High contrast: Off\n  Reduce motion: Off\n  Menu style: Auto (";
     assert!(page.contains(ours), "{page}");
     played.down_to(SIZE.name());
     let page = played.pad(DPadRight);
-    assert!(page.contains("> Size of the menus: 105"), "{page}");
+    assert!(page.contains("> Menu size: 105"), "{page}");
     assert_eq!(played.setting(SIZE.name()), SettingValue::Integer(105));
     let look = played.app.world().resource::<ThemeOfMenus>().0;
     assert_eq!(look.percent, 105);
@@ -176,34 +178,55 @@ fn a_setting_that_was_changed_on_the_page_is_there_after_a_restart() {
     let mut again = Played::new(&folder);
     assert_eq!(again.setting(SIZE.name()), SettingValue::Integer(105));
     // Back to the default with the button of the page. It asks first, and does not hear whoever presses twice.
-    again.settings(1);
-    again.down_to("reset display");
+    again.settings(3);
+    again.down_to("reset interface");
     for early in [Enter, ArrowDown] {
         let question = again.keys(&[Enter, early, Enter]);
         assert!(
-            question.starts_with("# Use the defaults of this page?\n"),
+            question.starts_with("# Reset all settings on this page to their defaults?\n"),
             "{question}"
         );
-        assert!(again.keys(&[Escape]).contains("> [Use the defaults]"));
+        assert!(again.keys(&[Escape]).contains("> [Reset to defaults]"));
         assert_eq!(again.setting(SIZE.name()), SettingValue::Integer(105));
     }
     again.keys(&[Enter]);
     (0..5).for_each(|_| again.app.update());
     let page = again.keys(&[ArrowDown, Enter]);
-    assert!(page.contains("  Size of the menus: 100"), "{page}");
+    assert!(page.contains("  Menu size: 100"), "{page}");
     assert_eq!(again.setting(SIZE.name()), SettingValue::Integer(100));
     // Out again, step by step: to the name of the page, out of the settings and out of the pause.
-    assert!(again.keys(&[Escape]).contains("> [Display*]"));
+    assert!(again.keys(&[Escape]).contains("> [Interface*]"));
     assert!(again.keys(&[Escape]).contains("> [Settings]"));
     assert_eq!(again.keys(&[Escape]), "");
     assert_eq!(again.context(), InputContext::Play);
 }
 
 #[test]
+fn one_key_gives_an_option_its_default_and_nothing_else() {
+    let folder = TempDir::new("menus-put-back");
+    let mut played = Played::new(&folder);
+    played.settings(3);
+    played.down_to(SIZE.name());
+    played.pad(DPadRight);
+    let page = played.keys(&[ArrowDown, ArrowUp]);
+    assert!(page.contains("> Menu size: 105"), "{page}");
+    assert!(page.contains("1 setting changed"), "{page}");
+    played.keys(&[ArrowUp]);
+    // This one is as it was at first, so nothing happens.
+    let page = played.key(KeyCode::KeyR, "r");
+    assert!(page.contains("  Menu size: 105"), "{page}");
+    played.keys(&[ArrowDown]);
+    let page = played.pad(GamepadButton::West);
+    assert!(page.contains("> Menu size: 100"), "{page}");
+    assert!(!page.contains("changed"), "{page}");
+    assert_eq!(played.setting(SIZE.name()), SettingValue::Integer(100));
+}
+
+#[test]
 fn a_key_is_written_and_one_that_does_not_fit_is_refused_with_the_reason() {
     let folder = TempDir::new("menus-keys");
     let mut played = Played::new(&folder);
-    let page = played.settings(3);
+    let page = played.settings(4);
     assert!(page.contains("[Controls*]"), "{page}");
     // Each action has its key, in the order of the names.
     let page = played.down_to("input.bind.menu.back");
@@ -215,7 +238,7 @@ fn a_key_is_written_and_one_that_does_not_fit_is_refused_with_the_reason() {
     assert!(page.contains("> Back: key:Escape pad:Eastx|"), "{page}");
     played.keys(&[ArrowUp, PageDown]);
     let page = played.keys(&[Enter]);
-    assert!(page.contains("! This does not fit: "), "{page}");
+    assert!(page.contains("! Invalid value: "), "{page}");
     let name = "input.bind.menu.back";
     let before = SettingValue::Text("key:Escape pad:East".to_owned());
     assert_eq!(played.setting(name), before);
@@ -228,7 +251,7 @@ fn a_key_is_written_and_one_that_does_not_fit_is_refused_with_the_reason() {
         played.keys(&[Backspace]);
     }
     let page = played.keys(&[Enter]);
-    assert!(!page.contains("does not fit"), "{page}");
+    assert!(!page.contains("Invalid value"), "{page}");
     let after = SettingValue::Text("key:Escape".to_owned());
     assert_eq!(played.setting(name), after);
 }
@@ -237,19 +260,19 @@ fn a_key_is_written_and_one_that_does_not_fit_is_refused_with_the_reason() {
 fn a_setting_that_changes_elsewhere_changes_on_the_page() {
     let folder = TempDir::new("menus-elsewhere");
     let mut played = Played::new(&folder);
-    played.settings(1);
+    played.settings(3);
     let mut settings = played.app.world_mut().resource_mut::<Settings>();
     settings
         .set(SIZE.name(), SettingValue::Integer(150))
         .unwrap();
     played.app.update();
-    assert!(played.sees().contains("  Size of the menus: 150"));
+    assert!(played.sees().contains("  Menu size: 150"));
     // One of a saved game cannot be changed without a game.
     played.app.world_mut().remove_resource::<RunningGame>();
-    let page = played.keys(&[PageDown, PageDown, PageDown]);
-    assert!(page.contains("[Engine*]"), "{page}");
+    let page = played.keys(&[PageDown, PageDown]);
+    assert!(page.contains("[Advanced*]"), "{page}");
     let page = played.key(ArrowDown, "");
-    assert!(page.contains("It belongs to a saved game."), "{page}");
+    assert!(page.contains("Load a game to change this."), "{page}");
     played.keys(&[ArrowRight]);
     // The menu of a mod below hears nothing of all this.
     let menus = &mut played.app.world_mut().resource_mut::<Menus>().0;
@@ -270,7 +293,7 @@ fn the_pause_opens_only_while_a_game_runs_and_never_from_the_first_screen() {
     // It stays however often the player steps back: the question about the end comes and goes.
     for _ in 0..3 {
         let question = played.keys(&[Escape]);
-        assert!(question.starts_with("# End the program?\n"), "{question}");
+        assert!(question.starts_with("# Quit to desktop?\n"), "{question}");
         assert_eq!(played.keys(&[Escape]), first);
     }
     // Its owner closes it, and the game is still loading.
@@ -298,10 +321,10 @@ fn a_settings_page_that_somebody_opens_changes_like_that_of_the_pause_menu() {
     );
     open(&mut played.app.world_mut().resource_mut::<Menus>(), page);
     played.app.update();
-    played.keys(&[PageDown]);
+    played.keys(&[PageDown, PageDown, PageDown]);
     let mut settings = played.app.world_mut().resource_mut::<Settings>();
     let size = SettingValue::Integer(150);
     settings.set(SIZE.name(), size).unwrap();
     played.app.update();
-    assert!(played.sees().contains("  Size of the menus: 150"));
+    assert!(played.sees().contains("  Menu size: 150"));
 }

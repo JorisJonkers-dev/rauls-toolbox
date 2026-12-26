@@ -12,11 +12,8 @@ use std::sync::Arc;
 
 use bevy::a11y::AccessibilityPlugin;
 use bevy::app::{App, AppExit, Update};
-use bevy::asset::Assets;
-use bevy::ecs::change_detection::Mut;
 use bevy::ecs::message::{MessageReader, MessageWriter};
 use bevy::ecs::schedule::IntoScheduleConfigs as _;
-use bevy::image::Image;
 use bevy::window::Window;
 use bevy::winit::WinitPlugin;
 use nvengine_app::EnginePlugins;
@@ -25,8 +22,8 @@ use nvengine_render_wgpu::{Target, WgpuPlugins, adapter};
 use nvengine_settings::Settings;
 use nvengine_ui::parts::{button, column, text};
 use nvengine_ui::{
-    Arrangement, Asked, Cut, Decor, Drawn, Faces, Font, GameLook, Letters, Look, MenuId, Owner,
-    Paint, Picture, Placed, PlayerId, Rect, Side, Source, StandIns, Texts, Tint, UiAction, UiModel,
+    Arrangement, Asked, Decor, Drawn, Faces, Font, GameLook, Letters, Look, MenuId, Owner, Paint,
+    Picture, Placed, PlayerId, Rect, Side, StandIns, Texts, Tint, UiAction, UiModel,
 };
 use nvengine_ui_bevy::{
     Answered, MenuSystems, Menus, MenusPlugin, Pictures, Playing, UiPlugins, open,
@@ -189,11 +186,13 @@ fn behind(menu: &Asked<'_>) -> Vec<Decor> {
         Decor::below(whole, Drawn::Fade { from, to, across })
     };
     let picture = menu.theme.look.first_screen().first().map(|role| {
-        let picture = Picture {
-            from: Source::Free((*role).to_owned()),
-            cut: Cut::Cover([0.5, 0.5]),
-            tint: Some(light(80)),
-            solid: 255,
+        let picture = if menu.theme.modern {
+            Picture::toned(role)
+        } else {
+            Picture {
+                tint: Some(light(80)),
+                ..Picture::free(role)
+            }
         };
         Decor::below(whole, Drawn::Picture(picture))
     });
@@ -242,11 +241,9 @@ pub fn app(plan: &LaunchPlan, refused: &Refused, target: Option<Target>) -> App 
         let _ = settings.set(name, value.clone());
     }
     if let Some(folder) = pictures()
-        && world.contains_resource::<Pictures>()
+        && let Some(mut roles) = world.get_resource_mut::<Pictures>()
     {
-        world.resource_scope(|world, mut roles: Mut<'_, Pictures>| {
-            roles.read(&folder, &mut world.resource_mut::<Assets<Image>>());
-        });
+        roles.read(&folder);
     }
     let mut playing = Playing::default();
     if let Some(played) = plan.played() {

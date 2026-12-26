@@ -24,7 +24,10 @@ const SCREENS: [[f32; 2]; 6] = [
     [1050.0, 450.0],
     [600.0, 450.0],
 ];
-const LOOKS: [GameLook; 2] = [GameLook::NewVegas, GameLook::Fallout3];
+/// The looks like the original. The modern ones are in the tests of their own file.
+const LOOKS: [GameLook; 2] = [NEW_VEGAS, FALLOUT_3];
+const NEW_VEGAS: GameLook = GameLook::Original(Game::NewVegas);
+const FALLOUT_3: GameLook = GameLook::Original(Game::Fallout3);
 
 fn theme(look: GameLook) -> Theme {
     look.theme(DisplayColour::OfTheLook, false)
@@ -39,10 +42,18 @@ fn settings_menu() -> UiModel {
 fn all_menus() -> [UiModel; 6] {
     let long = Duration::from_secs(9);
     let leaving = Leaving::End;
+    let start = start::Start {
+        name: "Nine Bells",
+        ..start::Start::default()
+    };
+    let pause = pause::Pause {
+        company: Company::Host,
+        ..pause::Pause::default()
+    };
     [
-        start::menu(&ENGLISH, "Nine Bells", start::Can::default()),
+        start::menu(&ENGLISH, &start),
         start::question(&ENGLISH, start::About::GoOn, long),
-        pause::menu(&ENGLISH, Company::Host, pause::Can::default()),
+        pause::menu(&ENGLISH, &pause),
         pause::question(&ENGLISH, leaving, Company::Host, Saved::Never, long),
         settings_menu(),
         settings::question(&ENGLISH, ["stay", "reset"].map(UiAction::new), long),
@@ -59,6 +70,7 @@ fn arrange(owner: &Owner, menu: &UiModel, theme: &Theme, screen: [f32; 2]) -> Op
         screen,
         focus: None,
         writing: None,
+        keys: &crate::Keys::new(),
         scroll: &BTreeMap::new(),
         texts: &ENGLISH,
     })?;
@@ -94,7 +106,7 @@ fn every_part_that_can_be_used_has_a_place_on_every_screen() {
 fn the_entries_of_the_first_screen_and_of_the_pause_are_in_the_right_third() {
     for screen in &SCREENS[..3] {
         for menu in [0, 2].map(|at| all_menus()[at].clone()) {
-            let all = arrange(&Owner::Engine, &menu, &theme(GameLook::NewVegas), *screen).unwrap();
+            let all = arrange(&Owner::Engine, &menu, &theme(NEW_VEGAS), *screen).unwrap();
             let entries = &all.placed[&"entries".into()];
             assert!(entries.rect.left >= screen[0] * 2.0 / 3.0 - 0.01);
             // They stand at the lower end, and grow upward.
@@ -106,7 +118,7 @@ fn the_entries_of_the_first_screen_and_of_the_pause_are_in_the_right_third() {
     let pause = arrange(
         &Owner::Engine,
         &all_menus()[2],
-        &theme(GameLook::NewVegas),
+        &theme(NEW_VEGAS),
         SCREENS[0],
     );
     assert!(!pause.unwrap().placed.contains_key(&"title".into()));
@@ -115,12 +127,7 @@ fn the_entries_of_the_first_screen_and_of_the_pause_are_in_the_right_third() {
 #[test]
 fn the_rows_of_the_settings_are_in_the_left_two_thirds_and_end_above_the_sentence() {
     for screen in SCREENS {
-        let all = arrange(
-            &Owner::Engine,
-            &settings_menu(),
-            &theme(GameLook::Fallout3),
-            screen,
-        );
+        let all = arrange(&Owner::Engine, &settings_menu(), &theme(FALLOUT_3), screen);
         let all = all.unwrap();
         let place = |id: &str| all.placed[&id.into()].rect;
         let rows = place("list play");
@@ -137,13 +144,7 @@ fn the_rows_of_the_settings_are_in_the_left_two_thirds_and_end_above_the_sentenc
 #[test]
 fn a_question_is_a_box_of_a_third_of_the_screen_with_everything_around_it() {
     for menu in [1, 3, 5].map(|at| all_menus()[at].clone()) {
-        let all = arrange(
-            &Owner::Engine,
-            &menu,
-            &theme(GameLook::NewVegas),
-            SCREENS[0],
-        )
-        .unwrap();
+        let all = arrange(&Owner::Engine, &menu, &theme(NEW_VEGAS), SCREENS[0]).unwrap();
         let placed = &all.placed[&"all".into()];
         assert!((placed.rect.width - 1600.0 / 3.0).abs() < 1.0);
         assert!((placed.rect.left + placed.rect.width / 2.0 - 800.0).abs() < 1.0);
@@ -166,8 +167,8 @@ fn the_picture_changes_in_one_look_and_stays_in_the_other() {
         });
         of_many.unwrap()
     };
-    assert_eq!(turns(GameLook::NewVegas), 1);
-    assert!(turns(GameLook::Fallout3) > 1);
+    assert_eq!(turns(NEW_VEGAS), 1);
+    assert!(turns(FALLOUT_3) > 1);
 }
 
 #[test]
@@ -181,7 +182,7 @@ fn a_menu_without_places_of_its_own_is_a_box_whoever_has_its_name() {
             menu.id = pause::id();
         }
         for screen in SCREENS {
-            let all = arrange(&owner, &menu, &theme(GameLook::NewVegas), screen).unwrap();
+            let all = arrange(&owner, &menu, &theme(NEW_VEGAS), screen).unwrap();
             assert_eq!(all.placed.len(), 1);
             assert!(!all.placed[&"all".into()].bare);
         }
