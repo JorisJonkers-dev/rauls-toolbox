@@ -201,11 +201,7 @@ mod tests {
 
     /// The commands after they were saved in the game `one` and loaded in the game `other`.
     fn moved(commands: &Vec<ModDataCommand>, one: &Play, other: &Play) -> Vec<ModDataCommand> {
-        let header = SaveHeader {
-            plan_digest: Sha256::of(b"a plan"),
-            plugins: Vec::new(),
-            tick: 1,
-        };
+        let header = SaveHeader::new(Vec::new(), 1);
         let mut save = SaveFile::new(header);
         save.put::<Waiting>(commands, &one.keys()).unwrap();
         let save = SaveFile::read(&save.to_bytes().unwrap()).unwrap();

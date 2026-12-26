@@ -9,7 +9,6 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use nvbase_digest::Sha256;
 use nvdata_resolve::{FormKey, LocalId};
 use nvsim_core::{ModId, Start, Stores, Tick};
 use nvsim_save::{
@@ -200,11 +199,7 @@ impl SaveSection for Parts {
 /// The part of a mod.
 fn part(id: &ModId, data: &Arc<Data>, keys: SessionKeys<'_>) -> Result<Vec<u8>, SaveError> {
     // Nothing reads the header of a part, so it says nothing.
-    let mut file = SaveFile::new(SaveHeader {
-        plan_digest: Sha256::from([0; nvbase_digest::LEN]),
-        plugins: Vec::new(),
-        tick: 0,
-    });
+    let mut file = SaveFile::new(SaveHeader::new(Vec::new(), 0));
     file.put::<OneMod>(&(id.clone(), data.clone()), &keys)?;
     file.to_bytes()
 }

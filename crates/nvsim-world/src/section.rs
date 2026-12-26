@@ -573,11 +573,7 @@ mod tests {
     const ROOM: u32 = 3;
 
     fn empty_save() -> SaveFile {
-        SaveFile::new(SaveHeader {
-            plan_digest: [0; 32].into(),
-            plugins: Vec::new(),
-            tick: 0,
-        })
+        SaveFile::new(SaveHeader::new(Vec::new(), 0))
     }
 
     /// The bytes of the section for this state.

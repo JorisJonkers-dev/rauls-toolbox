@@ -68,12 +68,18 @@ fn a_save_from_before_the_players_loads_and_goes_on() {
         .map(|pair| u8::from_str_radix(pair, 16).unwrap())
         .collect();
 
+    // The file around the state is of version 1, and the next save of the same state has version 2.
+    let file = SaveFile::read(&bytes).unwrap();
+    let written = file.to_bytes().unwrap();
+    assert_eq!((bytes[8], written[8]), (1, 2));
+    assert_eq!(SaveFile::read(&written).unwrap(), file);
+
     // One program has just started, and in the other one somebody plays, who is not there after it.
     let (fresh, mut used) = (start(), start());
     used.lab(joins());
     used.ticks(5);
     for mut game in [fresh, used] {
-        let report = game.game.load(SaveFile::read(&bytes).unwrap()).unwrap();
+        let report = game.game.load(file.clone()).unwrap();
         // Both have another layout since. A section that was not there yet starts as in a new game.
         let brought_up: Vec<_> = report.brought_up.iter().collect();
         let (time, world) = (SectionId::new("time"), SectionId::new("world"));

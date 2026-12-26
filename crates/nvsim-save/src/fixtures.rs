@@ -6,7 +6,6 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::io;
 
-use nvbase_digest::Sha256;
 use nvdata_resolve::{FormId, LoadOrder, LocalId, PluginSlot};
 use proptest::collection::vec;
 use proptest::prelude::*;
@@ -164,11 +163,7 @@ pub fn sample() -> SaveFile {
         drawing: vec![0xDE, 0xAD],
         items: vec![id(1, 0x802), id(255, 9), id(3, 0xFF_FFFF)],
     };
-    let mut save = SaveFile::new(SaveHeader {
-        plan_digest: Sha256::of(b"the launch plan of a test"),
-        plugins: order.iter().cloned().collect(),
-        tick: 3_600,
-    });
+    let mut save = SaveFile::new(SaveHeader::new(order.iter().cloned().collect(), 3_600));
     save.put::<Journey>(&vec![stop], &SessionKeys::new(&order))
         .unwrap();
     save.insert(Section::new(
@@ -197,12 +192,14 @@ pub fn seeds() -> Vec<(&'static str, Vec<u8>)> {
     // The length of the head is in the four bytes before it, and its digest after it.
     let head_length = usize::from(save[12]) + (usize::from(save[13]) << 8);
     let (head, bodies) = (&save[16..16 + head_length], &save[16 + head_length + 32..]);
-    let framed = |head: &[u8], bodies: &[u8]| {
+    let framed = |pick: u8, head: &[u8], bodies: &[u8]| {
         let length = u16::try_from(head.len()).unwrap().to_le_bytes();
-        [&[1], &length[..], head, bodies].concat()
+        [&[pick], &length[..], head, bodies].concat()
     };
-    // Room for four billion plugins, in a head of 48 bytes.
-    let many_plugins = [&[0; 40][..], &[0xFF; 4], &[0; 4]].concat();
+    // Room for four billion plugins, in a head of 16 bytes.
+    let many_plugins = [&[0; 8][..], &[0xFF; 4], &[0; 4]].concat();
+    // The head of version 1 has the digest of a launch plan before the rest.
+    let first_version = [&[7; 32], head].concat();
 
     let order = order();
     let keys = SessionKeys::new(&order);
@@ -245,11 +242,12 @@ pub fn seeds() -> Vec<(&'static str, Vec<u8>)> {
         ("save_file/01", vec![0]),
         ("save_file/02", [&[0], &save[..]].concat()),
         ("save_file/03", [&[0], &save[..save.len() / 2]].concat()),
-        ("save_file/04", framed(head, bodies)),
-        ("save_file/05", framed(&many_plugins, &[])),
+        ("save_file/04", framed(1, head, bodies)),
+        ("save_file/05", framed(1, &many_plugins, &[])),
         ("save_file/06", [&[0], &damaged[..]].concat()),
         ("save_file/07", [&[0], &without[..]].concat()),
         ("save_file/08", [&[0], &twice[..]].concat()),
+        ("save_file/09", framed(3, &first_version, bodies)),
         ("section/00", Vec::new()),
         ("section/01", values.clone()),
         ("section/02", values[..values.len() - 3].to_vec()),
@@ -287,17 +285,12 @@ pub fn any_stops() -> impl Strategy<Value = Vec<Stop>> {
 prop_compose! {
     /// A save with any header, the journey, and any sections of others.
     pub fn any_save()(
-        plan in any::<[u8; 32]>(),
         tick in any::<u64>(),
         stops in any_stops(),
         others in vec(("[a-z][a-z0-9-]{0,12}", any::<u32>(), vec(any::<u8>(), 0..40)), 0..4),
     ) -> SaveFile {
         let order = order();
-        let mut save = SaveFile::new(SaveHeader {
-            plan_digest: plan.into(),
-            plugins: order.iter().cloned().collect(),
-            tick,
-        });
+        let mut save = SaveFile::new(SaveHeader::new(order.iter().cloned().collect(), tick));
         for (owner, version, body) in others {
             save.insert(Section::new(SectionId::from_file(&owner).unwrap(), version, body));
         }

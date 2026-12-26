@@ -139,11 +139,7 @@ impl Game {
 
     /// The head of a save of this game.
     pub fn header(&self) -> SaveHeader {
-        SaveHeader {
-            plan_digest: [0; 32].into(),
-            plugins: self.order.iter().cloned().collect(),
-            tick: 0,
-        }
+        SaveHeader::new(self.order.iter().cloned().collect(), 0)
     }
 
     pub fn keys(&self) -> SessionKeys<'_> {

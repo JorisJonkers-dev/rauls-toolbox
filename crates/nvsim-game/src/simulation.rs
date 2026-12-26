@@ -7,7 +7,6 @@ use std::fmt;
 use std::io::{self, Read, Seek};
 use std::sync::Arc;
 
-use nvbase_digest::Sha256;
 use nvdata_records::Schema;
 use nvdata_records::table::LoadedTable;
 use nvdata_resolve::{FormId, LoadOrder, PluginKey};
@@ -201,12 +200,7 @@ impl Simulation {
             _ => command.apply(change),
         };
         let world = SimWorld::new(stores, schedule, apply, grants, KEEP)?;
-        let header = SaveHeader {
-            // Nobody reads it, and version 2 of the save file has none.
-            plan_digest: Sha256::from([0; nvbase_digest::LEN]),
-            plugins: order.iter().cloned().collect(),
-            tick: 0,
-        };
+        let header = SaveHeader::new(order.iter().cloned().collect(), 0);
         let simulation = Self {
             sim: SimLoop::new(world, TickClock::default(), mods),
             order,
