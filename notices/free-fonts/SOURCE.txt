@@ -1,0 +1,16 @@
+The fonts are from https://github.com/google/fonts, commit ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9, loaded on 26 December 2026.
+Each licence is the file OFL.txt of the same folder.
+
+VT323-Regular.ttf, "Version 2.000", 153116 bytes
+ofl/vt323/VT323-Regular.ttf, made from https://github.com/phoikoi/VT323
+sha256 cf4de751ada78ceac033dbe16a687742939995b77bc2a052ae17a4957958594d
+
+BarlowSemiCondensed-Medium.ttf, "Version 1.408", 105560 bytes
+ofl/barlowsemicondensed/BarlowSemiCondensed-Medium.ttf, made from https://github.com/jpt/barlow
+sha256 4998b693a190b76f2b11315844345a8546c1e2e6a320905507a9eed04edf8b48
+
+LeagueGothic.ttf, "Version 2.001", 65972 bytes
+ofl/leaguegothic/LeagueGothic[wdth].ttf, made from https://github.com/theleagueof/league-gothic
+sha256 3b0e998c9a0034222394ffecdd383e6948259ad037b95555b139a217629ce1d0
+
+They are fonts and no code, so they have no entry in ports/ledger/.

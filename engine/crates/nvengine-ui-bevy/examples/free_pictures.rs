@@ -418,6 +418,36 @@ mod tests {
         );
     }
 
+    #[test]
+    fn the_fonts_are_the_files_that_their_notice_names() {
+        let notices = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../notices/free-fonts");
+        let sources =
+            std::fs::read_to_string(notices.join("SOURCE.txt")).expect("the sources are there");
+        let mut fonts = 0;
+        for file in std::fs::read_dir(assets().join("fonts")).expect("the folder is there") {
+            let path = file.expect("it can be read").path();
+            let name = path
+                .file_name()
+                .expect("a file has a name")
+                .to_string_lossy()
+                .into_owned();
+            let number = Sha256::of(&std::fs::read(&path).expect(&name)).to_hex();
+            let mut after = sources
+                .lines()
+                .skip_while(|line| !line.starts_with(&format!("{name}, ")));
+            let named = after.find_map(|line| line.strip_prefix("sha256 "));
+            assert_eq!(named, Some(number.as_str()), "{name}");
+            fonts += 1;
+        }
+        assert_eq!(
+            fonts,
+            sources
+                .lines()
+                .filter(|line| line.starts_with("sha256 "))
+                .count()
+        );
+    }
+
     /// A menu needs one for each of them, or it stays empty where the game has none.
     #[test]
     fn there_is_a_picture_for_every_place() {
