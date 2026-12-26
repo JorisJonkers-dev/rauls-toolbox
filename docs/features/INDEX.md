@@ -63,4 +63,5 @@ One line per page, sorted by title.
 - [Upstream scan](upstream-scan.md): fetch a source project into a cache outside the repository, and sort its files into clear, review or excluded.
 - [Verify an install](verify-install.md): confirm that an Instance is sound with `raul verify`, and look at one program file, the plugin catalogue and extender use with `raul inspect`.
 - [Water in the engine](engine-water.md): lakes and rivers move, are clear at the shore, and mirror the sky, the hills and the houses.
+- [What swings in the wind](wind-marks.md): which flags, signs, ropes and plants the wind moves, and a small text file with which a player or a mod says it for a model.
 - [Writing a code mod](code-mods.md): write a program in Rust that the engine runs in a sandbox: it calls functions of the game, keeps values in the save and hears what happened.
