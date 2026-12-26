@@ -29,10 +29,15 @@ fn node(name: &str, parent: Option<usize>, transform: Transform) -> Node {
 
 /// Four corners of a square, as two triangles.
 fn square() -> ModelPart {
-    ModelPart {
+    let plain = ModelPart {
         positions: vec![[0.0; 3], [8.0, 0.0, 0.0], [8.0, 8.0, 0.0], [0.0, 8.0, 0.0]],
         triangles: vec![[0, 1, 2], [0, 2, 3]],
         ..ModelPart::default()
+    };
+    ModelPart {
+        // The one that the reader gives for it.
+        surface: Some(plain.whole_surface()),
+        ..plain
     }
 }
 

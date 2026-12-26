@@ -19,7 +19,7 @@ fn seeds(apart: u16) -> Vec<Vec<u8>> {
 #[test]
 fn the_committed_fuzz_seeds_are_the_generated_ones() {
     for (target, apart) in [
-        ("model", 96),
+        ("model", 1_200),
         ("figure", 180),
         ("motion", 350),
         ("solid", 270),

@@ -3,20 +3,26 @@
 
 use std::collections::HashMap;
 
-use super::{Alpha, HIDDEN, Model, ModelPart, Transform};
+use super::{HIDDEN, Model, ModelPart, Transform};
 use crate::block::{
-    AvObject, Body, GeometryData, NiAlphaProperty, NiNode, NiTriShape, NiTriShapeData, ObjectNet,
-    Profile, names,
+    AvObject, Body, GeometryData, NiNode, NiTriShape, NiTriShapeData, ObjectNet, Profile, names,
 };
 use crate::error::{NifError, Result};
 use crate::file::{Block, NifFile};
-use crate::io::{put_f32s, put_i32, put_sized_string, put_u16, put_u32};
+use crate::io::{put_u16, put_u32};
+use crate::surface::{Billboard, BillboardKind};
 use crate::terrain::file_header;
+
+/// The numbers of a file of New Vegas.
+pub(crate) const NEWEST: Profile = Profile {
+    user_version: 11,
+    user_version2: 34,
+};
 
 /// Flags of a node and of a shape that is shown. The common value by the documentation of `PyFFI` (claim M1).
 const SHOWN: u32 = 0x0e;
 
-fn net(name: i32) -> ObjectNet {
+pub(crate) fn net(name: i32) -> ObjectNet {
     ObjectNet {
         name,
         extra_data: Vec::new(),
@@ -38,28 +44,32 @@ pub(crate) fn av(name: i32, hidden: bool, transform: &Transform) -> AvObject {
 }
 
 impl Model {
-    /// A file with this model: a node with one shape for each part. [`Model::of`] gives the same model for it, when no
-    /// path is empty at the end of a list. What is [left out](Model::left_out) is not in it.
+    /// A file with this model: a node with one shape for each part, or with a node that turns with the camera and has
+    /// the shape. [`Model::of`] gives the same model for it, when no path is empty at the end of a list and no list of
+    /// keys is, and a part without a [surface](ModelPart::surface) gets its [plain one](ModelPart::whole_surface). What
+    /// is [left out](Model::left_out) is not in it.
     ///
     /// # Errors
     /// [`NifError::Inconsistent`] when the lists of a part do not fit together, a part has more than 65,535 vertices or
-    /// triangles, or a part without light has more than one texture.
+    /// triangles, the plain fields of a part say something else than its surface, a shader with one texture has none or
+    /// more, one without textures has some, something changes that the surface does not have, a `BSValueNode` turns
+    /// without its flag, and when a material has the colours that only files below stream 26 have.
     pub fn to_file(&self) -> Result<NifFile> {
         let mut out = Blocks::default();
         out.add(b"BSFadeNode", Body::Opaque(Vec::new()))?;
         let mut children = Vec::new();
         for part in &self.parts {
-            children.push(out.shape(part, av(-1, false, &part.transform), -1)?);
+            children.push(match &part.billboard {
+                None => out.shape(part, av(-1, false, &part.transform), -1)?,
+                Some(billboard) => out.billboard(part, billboard)?,
+            });
         }
         let node = NiNode {
             av: av(-1, false, &Transform::default()),
             children,
             effects: Vec::new(),
         };
-        let root = Body::Node(node).write(Profile {
-            user_version: 11,
-            user_version2: 34,
-        })?;
+        let root = Body::Node(node).write(NEWEST)?;
         out.list[0].body = Body::Opaque(root);
         Ok(out.file(vec![0]))
     }
@@ -114,22 +124,17 @@ impl Blocks {
 
     /// The blocks of a shape. `av` is without its properties.
     pub(crate) fn shape(&mut self, part: &ModelPart, av: AvObject, skin: i32) -> Result<i32> {
-        let mut properties = vec![self.shader(part)?];
-        if part.alpha != Alpha::default() {
-            let property = NiAlphaProperty {
-                net: net(-1),
-                flags: alpha_flags(part.alpha),
-                threshold: part.alpha.test.map_or(0, |test| test.threshold),
-            };
-            properties.push(self.add(names::ALPHA_PROPERTY, Body::AlphaProperty(property))?);
+        let surface = part.whole_surface();
+        let short = surface.short();
+        if (short.unlit, short.double_sided, short.alpha)
+            != (part.unlit, part.double_sided, part.alpha)
+            || (part.colours.is_some() && !surface.is_coloured())
+        {
+            return Err(NifError::Inconsistent(
+                "a part whose surface says something else than the part",
+            ));
         }
-        if part.double_sided {
-            let mut stencil = shared();
-            put_u16(&mut stencil, 3 << 10); // draw both sides
-            put_u32(&mut stencil, 0);
-            put_u32(&mut stencil, u32::MAX);
-            properties.push(self.add(b"NiStencilProperty", Body::Opaque(stencil))?);
-        }
+        let properties = self.surface(&surface, &part.textures)?;
         let data = self.add(names::TRI_SHAPE_DATA, Body::TriShapeData(data(part)?))?;
         let shape = NiTriShape {
             av: AvObject { properties, ..av },
@@ -145,67 +150,48 @@ impl Blocks {
         self.add(names::TRI_SHAPE, Body::TriShape(shape))
     }
 
-    // source: nif-no-lighting-property-layout, game-lod-object-block-nif, nif-texture-set
-    fn shader(&mut self, part: &ModelPart) -> Result<i32> {
-        let mut out = shared();
-        put_u16(&mut out, 1);
-        put_u32(&mut out, if part.unlit { 33 } else { 1 });
-        put_u32(&mut out, 1 << 31); // hidden behind nearer things
-        put_u32(&mut out, 1 | u32::from(part.colours.is_some()) << 5);
-        put_f32s(&mut out, &[1.0]);
-        put_u32(&mut out, 3); // a texture goes on at its edges
-        if part.unlit {
-            let [path] = &part.textures[..] else {
-                return Err(NifError::Inconsistent(
-                    "a part without light has one texture",
-                ));
-            };
-            put_sized_string(&mut out, path.as_bytes(), "texture path")?;
-            put_f32s(&mut out, &[-1.0; 4]);
-            return self.add(b"BSShaderNoLightingProperty", Body::Opaque(out));
+    /// The same for a shape below a node that turns with the camera, and that node.
+    fn billboard(&mut self, part: &ModelPart, billboard: &Billboard) -> Result<i32> {
+        if billboard.place.after(&billboard.part) != part.transform {
+            return Err(NifError::Inconsistent(
+                "a part that is not at its place below a turning node",
+            ));
         }
-        let set = if part.textures.is_empty() {
-            -1
-        } else {
-            let mut set = Vec::new();
-            let count = part.textures.len().max(6);
-            put_u32(&mut set, u32::try_from(count).unwrap_or(u32::MAX));
-            for slot in 0..count {
-                let path = part.textures.get(slot).map_or("", String::as_str);
-                put_sized_string(&mut set, path.as_bytes(), "texture path")?;
-            }
-            self.add(b"BSShaderTextureSet", Body::Opaque(set))?
+        // The reader takes one without its flag for a node that rests (claim C45).
+        if matches!(billboard.kind, BillboardKind::Value(flags) if flags & 1 == 0) {
+            return Err(NifError::Inconsistent("a turning node without its flag"));
+        }
+        let shape = self.shape(part, av(-1, false, &billboard.part), -1)?;
+        let node = NiNode {
+            av: av(-1, false, &billboard.place),
+            children: vec![shape],
+            effects: Vec::new(),
         };
-        put_i32(&mut out, set);
-        put_f32s(&mut out, &[0.0, 0.0, 8.0, 1.0]);
-        self.add(b"BSShaderPPLightingProperty", Body::Opaque(out))
+        let mut out = Body::Node(node).write(NEWEST)?;
+        let kind: &[u8] = match billboard.kind {
+            BillboardKind::Node(mode) => {
+                put_u16(&mut out, mode);
+                b"NiBillboardNode"
+            }
+            BillboardKind::Value(flags) => {
+                put_u32(&mut out, 0);
+                out.push(flags);
+                b"BSValueNode"
+            }
+        };
+        self.add(kind, Body::Opaque(out))
     }
-}
-
-/// The fields that every property begins with, all empty.
-fn shared() -> Vec<u8> {
-    let mut out = Vec::new();
-    put_i32(&mut out, -1);
-    put_u32(&mut out, 0);
-    put_i32(&mut out, -1);
-    out
-}
-
-// source: nif-alpha-flags
-fn alpha_flags(alpha: Alpha) -> u16 {
-    // Mixed by its alpha (bit 0): the source by it (6 in bits 1 to 4), and what is behind by the rest (7 in bits 5 to 8).
-    let blend = if alpha.blend { 0x00ed } else { 0 };
-    // Cut off by its alpha (bit 9), with the function in bits 10 to 12. No two of these fields share a bit.
-    let test = alpha
-        .test
-        .map_or(0, |test| 0x0200 + (u16::from(test.function & 7) << 10));
-    blend + test
 }
 
 pub(crate) fn data(part: &ModelPart) -> Result<NiTriShapeData> {
     let short = |length| u16::try_from(length).map_err(|_| NifError::Inconsistent("a large part"));
     let triangles = short(part.triangles.len())?;
     let length = |v: &[f32; 3]| v.iter().map(|n| n * n).sum::<f32>().sqrt();
+    if part.tangents.is_some() && part.normals.is_none() {
+        return Err(NifError::Inconsistent("tangents without normals"));
+    }
+    let tangents = part.tangents.as_ref();
+    let tangents = tangents.map(|both| (both.across.clone(), both.down.clone()));
     Ok(NiTriShapeData {
         geometry: GeometryData {
             group_id: 0,
@@ -213,10 +199,11 @@ pub(crate) fn data(part: &ModelPart) -> Result<NiTriShapeData> {
             keep_flags: 0,
             compress_flags: 0,
             vertices: Some(part.positions.clone()),
-            vector_flags: u16::from(part.uv.is_some()),
+            // Bit 12 says that there are tangents (claim C19 of the surfaces).
+            vector_flags: u16::from(part.uv.is_some()) | u16::from(tangents.is_some()) << 12,
             material_crc: 0,
             normals: part.normals.clone(),
-            tangents: None,
+            tangents,
             center: [0.0; 3],
             radius: part.positions.iter().map(length).fold(0.0, f32::max),
             vertex_colors: part.colours.clone(),
