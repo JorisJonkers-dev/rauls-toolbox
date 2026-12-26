@@ -13,6 +13,8 @@ use super::testing::{
 };
 use super::*;
 
+mod fastened;
+
 /// How a model moves, why, and which of its parts.
 fn said(made: &Made) -> (Moves, Reason, Vec<usize>) {
     let answer = made.answer();

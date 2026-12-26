@@ -62,6 +62,8 @@ pub(super) struct Part {
     /// The file shows it from the start.
     pub shown: bool,
     pub bounds: Bounds,
+    /// The middle of its uppermost corners.
+    pub top: [f32; 3],
     pub faces: Faces,
     /// It is seen from behind too.
     pub both_sides: bool,
@@ -194,6 +196,7 @@ impl Part {
             .map(|point| place.point(*point))
             .collect();
         let bounds = Bounds::around(points.iter().copied());
+        let [_, _, height] = bounds.size();
         let mut faces = Faces::default();
         for corners in &shape.triangles {
             faces.add(corners.map(|corner| points[usize::from(corner)]));
@@ -231,6 +234,7 @@ impl Part {
             node: own.node,
             shown: !own.hidden,
             bounds,
+            top: middle(points.iter().copied(), bounds.max[2] - 0.05 * height),
             faces,
             both_sides: shape.double_sided,
             leaf,
@@ -250,6 +254,22 @@ impl Part {
                 z <= THIN * x.min(y)
             })
     }
+}
+
+/// The middle of the points that are at least so high.
+fn middle(points: impl Iterator<Item = [f32; 3]>, height: f32) -> [f32; 3] {
+    let (mut sum, mut count) = ([0.0_f64; 3], 0.0_f64);
+    for point in points.filter(|point| point[2] >= height) {
+        for (sum, own) in sum.iter_mut().zip(point) {
+            *sum += f64::from(own);
+        }
+        count += 1.0;
+    }
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "the middle of numbers of 32 bits is one"
+    )]
+    sum.map(|sum| (sum / count.max(1.0)) as f32)
 }
 
 impl Bounds {

@@ -7,6 +7,7 @@ use std::collections::VecDeque;
 use nvdata_nif::solid::{Joint, JointKind};
 
 use super::facts::{Body, Bounds, Faces, Facts, Leaf, Part};
+use super::fastened::{self, Fastened};
 use super::words::{self, Word};
 use super::{Answer, Moves, Reason, Record};
 
@@ -57,9 +58,10 @@ pub fn what_moves(model: &str, record: Record, facts: &Facts) -> Answer {
 }
 
 impl Answer {
-    const fn new(moves: Moves, parts: Vec<usize>, reason: Reason) -> Self {
+    fn new(moves: Moves, facts: &Facts, parts: Vec<usize>, reason: Reason) -> Self {
         Self {
             moves,
+            fastened: held(moves, facts, &parts),
             stiff: STIFF,
             parts,
             reason,
@@ -68,16 +70,35 @@ impl Answer {
 
     /// All that is shown of the model moves.
     fn whole(moves: Moves, facts: &Facts, reason: Reason) -> Self {
-        Self::new(moves, facts.shown(|_| true), reason)
+        Self::new(moves, facts, facts.shown(|_| true), reason)
     }
 
     const fn none(moves: Moves, reason: Reason) -> Self {
         Self {
             moves,
+            fastened: None,
             stiff: STIFF,
             parts: Vec::new(),
             reason,
         }
+    }
+}
+
+/// Where parts are held that move so, by their shape.
+fn held(moves: Moves, facts: &Facts, parts: &[usize]) -> Option<Fastened> {
+    let own: Vec<&Part> = parts.iter().map(|part| &facts.parts[*part]).collect();
+    match moves {
+        Moves::Grass | Moves::Bush | Moves::Tree => Some(Fastened::Bottom),
+        Moves::Cloth => {
+            // The numbers of the parts are in their order.
+            let rest = facts.shown(|_| true).into_iter();
+            let rest = rest.filter(|part| parts.binary_search(part).is_err());
+            let rest: Vec<&Part> = rest.map(|part| &facts.parts[part]).collect();
+            Some(fastened::of_cloth(&bounds(&own), &rest))
+        }
+        Moves::Hanging => Some(fastened::uppermost(&own)),
+        Moves::Line => Some(Fastened::Ends),
+        Moves::OwnMovement | Moves::Nothing => None,
     }
 }
 
@@ -116,7 +137,7 @@ fn cloth(facts: &Facts) -> Sign {
     if sheets.is_empty() {
         return Err(Reason::FlatCloth);
     }
-    Ok(Answer::new(Moves::Cloth, sheets, Reason::Cloth))
+    Ok(Answer::new(Moves::Cloth, facts, sheets, Reason::Cloth))
 }
 
 /// Bodies that hang from one that stays, over any number of joints.
@@ -137,9 +158,11 @@ fn hanging(facts: &Facts) -> Sign {
         }
     }
     let mut why_not = None;
-    let mut hangs = vec![false; bodies.len()];
-    let is_held = !waiting.is_empty();
+    let (mut hangs, mut anchors) = (vec![false; bodies.len()], Vec::new());
+    let from_what_stays = waiting.len();
+    let mut seen = 0;
     while let Some((joint, end)) = waiting.pop_front() {
+        seen += 1;
         let Some(held) = joint.ends[end] else {
             continue;
         };
@@ -150,6 +173,9 @@ fn hanging(facts: &Facts) -> Sign {
         if let Some(reason) = is_no_hanger(joint, held.point, body) {
             why_not.get_or_insert(reason);
             continue;
+        }
+        if seen <= from_what_stays {
+            anchors.push((held.point, joint.axis));
         }
         if !std::mem::replace(&mut hangs[held.body], true) {
             waiting.extend(
@@ -165,10 +191,10 @@ fn hanging(facts: &Facts) -> Sign {
         .filter_map(|(body, hangs)| hangs.then_some(body))
         .collect();
     if hang.is_empty() {
-        let otherwise = if is_held {
-            Reason::NotHanging
-        } else {
+        let otherwise = if from_what_stays == 0 {
             Reason::LooseJoint
+        } else {
+            Reason::NotHanging
         };
         return Err(why_not.unwrap_or(otherwise));
     }
@@ -182,7 +208,10 @@ fn hanging(facts: &Facts) -> Sign {
     if parts.is_empty() {
         parts = facts.shown(|_| true);
     }
-    Ok(Answer::new(Moves::Hanging, parts, reason))
+    Ok(Answer {
+        fastened: Some(anchor(&anchors)),
+        ..Answer::new(Moves::Hanging, facts, parts, reason)
+    })
 }
 
 /// Why a body does not hang from a joint that holds it.
@@ -198,6 +227,28 @@ fn is_no_hanger(joint: &Joint, point: [f32; 3], body: &Body) -> Option<Reason> {
     }
     let middle = f32::midpoint(body.bounds.min[2], body.bounds.max[2]);
     (middle >= point[2]).then_some(Reason::NotHanging)
+}
+
+/// The middle of the joints that hold things to what stays. Things that hang from two points swing about the line between
+/// them, and from one hinge about its line.
+fn anchor(joints: &[([f32; 3], Option<[f32; 3]>)]) -> Fastened {
+    let mut points = joints.iter().map(|(point, _)| *point);
+    let first = points.next().unwrap_or_default();
+    let way =
+        |point: [f32; 3]| -> [f32; 3] { std::array::from_fn(|axis| point[axis] - first[axis]) };
+    let far = |point: &[f32; 3]| way(*point).iter().map(|n| n * n).sum::<f32>();
+    let farthest = points.max_by(|a, b| far(a).total_cmp(&far(b)));
+    let farthest = farthest.filter(|point| far(point) > 1.0);
+    let all = joints.iter().fold(Bounds::NOTHING, |all, (point, _)| {
+        all.with(&Bounds {
+            min: *point,
+            max: *point,
+        })
+    });
+    Fastened::Point {
+        at: std::array::from_fn(|axis| f32::midpoint(all.min[axis], all.max[axis])),
+        about: farthest.map(way).or_else(|| joints.first()?.1),
+    }
 }
 
 /// The parts with leaves, when they are most of the model.
@@ -280,5 +331,5 @@ fn fits(word: &Word, facts: &Facts, mut parts: Vec<usize>) -> Option<Answer> {
         return None;
     }
     let reason = Reason::Word(word.text);
-    Some(Answer::new(word.moves, parts, reason))
+    Some(Answer::new(word.moves, facts, parts, reason))
 }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! What swings in the wind: whether a model moves, how, and which of its parts.
+//! What swings in the wind: whether a model moves, how, which of its parts, and where it is fastened.
 //!
 //! [`what_moves`] answers from the files of the player ([`Facts`]). It gives a [`Reason`] with every answer. The design is `docs/design/wind-and-plants.md`. How a thing moves in
 //! the picture is not decided here, and nothing of it is in a hash, in a save or on the way to another player.
@@ -11,6 +11,7 @@
 //! the player's files.
 
 mod facts;
+mod fastened;
 mod rule;
 mod words;
 
@@ -19,6 +20,7 @@ use std::fmt;
 use nvsim_core::{FormKind, FormKinds};
 
 pub use facts::Facts;
+pub use fastened::Fastened;
 pub use rule::what_moves;
 
 /// Adds the forms of this kind: there are none, because the rule reads models and no records. The build calls it.
@@ -101,6 +103,8 @@ impl From<FormKind> for Record {
 pub struct Answer {
     /// How.
     pub moves: Moves,
+    /// Where it is held. Nothing when the wind does not move it.
+    pub fastened: Option<Fastened>,
     /// From 0 for silk to 1 for a board.
     pub stiff: f32,
     /// Which parts move, by their numbers in [`Figure::parts`](nvdata_nif::figure::Figure::parts). None when the wind does not
