@@ -4760,6 +4760,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvengine-wgpu-preview"
+version = "0.0.0"
+dependencies = [
+ "bevy",
+ "nvdata-resolve",
+ "nvdata-testkit",
+ "nvengine-actors",
+ "nvengine-app",
+ "nvengine-assets",
+ "nvengine-looks",
+ "nvengine-loop",
+ "nvengine-places",
+ "nvengine-render",
+ "nvengine-render-wgpu",
+ "nvengine-settings",
+ "nvengine-sky",
+ "nvengine-testkit",
+ "nvengine-ui",
+ "nvengine-ui-bevy",
+ "nvengine-wgpu-screen",
+ "nvengine-wgpu-seam",
+ "nvengine-wgpu-water",
+ "nvengine-world",
+ "nvsim-core",
+ "nvsim-world",
+ "tracing",
+]
+
+[[package]]
 name = "nvengine-wgpu-screen"
 version = "0.0.0"
 dependencies = [
