@@ -2,11 +2,15 @@
 
 //! What is seen of each setting, in a small place of a few shapes.
 
+use std::collections::BTreeSet;
+use std::f32::consts::FRAC_PI_2;
+
 use bevy::app::App;
 use bevy::asset::{Assets, RenderAssetUsages};
 use bevy::ecs::entity::Entity;
 use bevy::ecs::query::With;
 use bevy::image::{Image, ImageAddressMode, ImageSampler, ImageSamplerDescriptor};
+use bevy::material::AlphaMode;
 use bevy::math::Vec3;
 use bevy::mesh::{Indices, Mesh, Mesh3d, PrimitiveTopology};
 use bevy::pbr::{MeshMaterial3d, StandardMaterial};
@@ -30,6 +34,8 @@ pub fn drawn() {
     app.finish();
     app.cleanup();
     a_floor_stays_sharp_at_a_slant(&mut app);
+    a_slanted_edge_is_smooth(&mut app);
+    a_fence_is_smooth(&mut app);
 }
 
 /// Chooses a value, as the player does.
@@ -147,4 +153,98 @@ fn a_floor_stays_sharp_at_a_slant(app: &mut App) {
     assert!(off < 0.05 && most > 0.2, "{all:?}");
     // Nothing of it stays.
     assert!(seen("off") < 0.05);
+}
+
+/// Looks straight ahead from the middle, so that a wall 1 metre away is 2 metres high in the picture.
+fn look_ahead(app: &mut App) {
+    app.insert_resource(CameraState {
+        place: Vec3::ZERO,
+        field_of_view: FRAC_PI_2,
+        ..CameraState::default()
+    });
+}
+
+/// A wall 1 metre ahead. Its first corner is at the lower left, and it fills the picture and more.
+const WALL: [Vec3; 4] = [
+    Vec3::new(-2.0, -2.0, -1.0),
+    Vec3::new(2.0, -2.0, -1.0),
+    Vec3::new(2.0, 2.0, -1.0),
+    Vec3::new(-2.0, 2.0, -1.0),
+];
+
+/// How many kinds of grey there are between black and white.
+fn greys(seen: &Seen) -> usize {
+    let greys = seen.iter().map(|[red, ..]| *red);
+    let greys = greys.filter(|light| ![0, 255].contains(light));
+    greys.collect::<BTreeSet<_>>().len()
+}
+
+/// A white wall ends before the black behind it, along a line from the bottom to the top that leans a little.
+fn show_a_slanted_edge(app: &mut App) {
+    look_ahead(app);
+    let mut wall = WALL;
+    wall[1].x = -0.2;
+    wall[2].x = 0.2;
+    let white = texture(|_, _| [255; 4]);
+    show(app, wall, StandardMaterial::default(), white);
+}
+
+fn a_slanted_edge_is_smooth(app: &mut App) {
+    show_a_slanted_edge(app);
+    let mut seen = |value| {
+        set(app, "graphics.anti-aliasing", value);
+        greys(&picture(app))
+    };
+    // With so many samples of a pixel between one and all but one are white. Some of these cases may not be on this edge. A card
+    // that does not know a number of samples takes the next one, and many know no more than four. The filters work out a slope
+    // along the edge.
+    let kinds = [
+        ("msaa-2x", 1),
+        ("msaa-4x", 2),
+        ("msaa-8x", 2),
+        ("fxaa", 8),
+        ("smaa", 8),
+    ];
+    for (value, at_least) in kinds {
+        let greys = seen(value);
+        assert!(greys >= at_least, "{value}: {greys} kinds of grey");
+        assert_eq!(seen("off"), 0, "after {value}");
+    }
+}
+
+/// A fence of squares, half of which are cut out.
+fn a_fence_is_smooth(app: &mut App) {
+    look_ahead(app);
+    // Closer, so that a pixel of the texture is larger than one of the picture, and its edges are not on theirs.
+    app.world_mut().resource_mut::<CameraState>().place.z = -0.37;
+    let fence = texture(|[x, y], side| {
+        let wide = (side / 8).max(1);
+        let is_there = (x / wide + y / wide) % 2 == 0;
+        [255, 255, 255, if is_there { 255 } else { 0 }]
+    });
+    let material = StandardMaterial {
+        alpha_mode: AlphaMode::Mask(0.5),
+        ..StandardMaterial::default()
+    };
+    show(app, WALL, material, fence);
+    let mut seen = |value| {
+        set(app, "graphics.anti-aliasing", value);
+        let picture = picture(app);
+        // This is the number for half of the light of white.
+        let light = picture.iter().filter(|[red, ..]| *red >= 188).count();
+        (greys(&picture), light)
+    };
+    let off = seen("off");
+    assert_eq!(off.0, 0);
+    for (value, at_least) in [("msaa-2x", 1), ("msaa-4x", 2), ("msaa-8x", 2)] {
+        let (greys, light) = seen(value);
+        assert!(greys >= at_least, "{value}: {greys} kinds of grey");
+        // The fence is neither thinner nor thicker than before.
+        assert!(
+            light.abs_diff(off.1) < off.1 / 10,
+            "{value}: {light} of {}",
+            off.1
+        );
+        assert_eq!(seen("off"), off, "after {value}");
+    }
 }
