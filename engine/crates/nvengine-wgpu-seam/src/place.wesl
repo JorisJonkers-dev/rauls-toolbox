@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//
+// What every material of a place does with the colour of a pixel, so that the light around and the fog are the same on all
+// of them. A material imports it as `nvengine_wgpu_seam::place` and has the values among its bindings:
+//
+//     @group(constants::MATERIAL_BIND_GROUP) @binding(0) var<storage, read> values: ViewValues;
+//
+// It changes nothing yet.
+
+/// The values of a view. The order is that of `ViewValues::numbers` in `view.rs`.
+struct ViewValues {
+    /// The light from all sides by colour, and the time in seconds.
+    around: vec4<f32>,
+    /// The colour of the fog, and its power.
+    fog: vec4<f32>,
+    /// Where the fog begins, where it is thickest, past where nothing is drawn, and whether there is fog: 1 or 0.
+    fog_range: vec4<f32>,
+    /// Where the wind blows to, east and south, as long as it is strong. The other two are free.
+    wind: vec4<f32>,
+    /// The square of near cells: its west, north, east and south side. It has no size when there is none.
+    near: vec4<f32>,
+}
+
+/// What a material knows of a pixel.
+struct Pixel {
+    /// Its colour with the light that the material worked out itself, such as that of the sun and of lamps.
+    colour: vec3<f32>,
+    /// How much of the light around it gives back, by colour. It is 0 where that light is in the colour already.
+    gives_back: vec3<f32>,
+    /// Where it is in the world.
+    place: vec3<f32>,
+}
+
+/// The colour of the pixel as it is seen from the camera.
+fn in_place(pixel: Pixel, camera: vec3<f32>, values: ViewValues) -> vec3<f32> {
+    return pixel.colour;
+}

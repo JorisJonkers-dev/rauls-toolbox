@@ -13,6 +13,7 @@ The engine product, the `nvengine-` family (a placeholder prefix; the engine has
 | [`nvengine-world`](../../engine/crates/nvengine-world/) | What the plugins place in the world as entities: a placed reference at its place |
 | [`nvengine-render`](../../engine/crates/nvengine-render/) | The scene of a frame as plain data, and the seam for what draws it |
 | [`nvengine-places`](../../engine/crates/nvengine-places/) | What a place consists of, such as light, water and plants, from the rows of the simulation to the scene of a frame. Empty until the first kind is built. |
+| [`nvengine-wgpu-seam`](../../engine/crates/nvengine-wgpu-seam/) | What the backend that draws and its parts share: the camera, the order of the systems, the values of a view, and one piece of shader |
 | [`nvengine-ui`](../../engine/crates/nvengine-ui/) | Every menu as one tree of parts: what a menu is, which one is open and what has the focus. It knows no Bevy. |
 | [`nvengine-ui-bevy`](../../engine/crates/nvengine-ui-bevy/) | The menus on the screen, with the pause menu and the settings page |
 | [`nvengine-assets`](../../engine/crates/nvengine-assets/) | Files of the game as engine assets, with a placeholder for what is missing |

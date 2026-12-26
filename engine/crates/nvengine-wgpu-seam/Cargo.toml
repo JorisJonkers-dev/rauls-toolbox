@@ -1,0 +1,31 @@
+[package]
+name = "nvengine-wgpu-seam"
+description = "What the backend that draws and its parts share: the camera, the order of the systems, the values of a view, and one piece of shader"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[package.metadata.raul]
+role = "adapter"
+
+[dependencies]
+bevy = { workspace = true, features = ["bevy_pbr"] }
+nvengine-assets = { path = "../nvengine-assets" }
+nvengine-loop = { path = "../nvengine-loop" }
+nvengine-mirror = { path = "../nvengine-mirror" }
+nvengine-render = { path = "../nvengine-render" }
+nvengine-world = { path = "../nvengine-world" }
+wgpu.workspace = true
+
+[dev-dependencies]
+nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
+
+# Whether there is a graphics driver is known when it runs, and then it says which test it has.
+[[test]]
+name = "part"
+harness = false
+
+[lints]
+workspace = true

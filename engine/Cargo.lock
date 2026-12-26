@@ -4527,6 +4527,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvengine-wgpu-seam"
+version = "0.0.0"
+dependencies = [
+ "bevy",
+ "nvdata-resolve",
+ "nvengine-assets",
+ "nvengine-loop",
+ "nvengine-mirror",
+ "nvengine-render",
+ "nvengine-world",
+ "wgpu",
+]
+
+[[package]]
 name = "nvengine-world"
 version = "0.0.0"
 dependencies = [
