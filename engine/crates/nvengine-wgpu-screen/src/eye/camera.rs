@@ -9,6 +9,7 @@ use bevy::ecs::entity::Entity;
 use bevy::ecs::query::With;
 use bevy::ecs::system::{Commands, Query, Res, ResMut};
 use bevy::post_process::auto_exposure::{AutoExposure, AutoExposureCompensationCurve};
+use bevy::post_process::bloom::Bloom;
 use bevy::render::RenderApp;
 use bevy::render::extract_component::ExtractComponent;
 use bevy::render::sync_world::{RenderEntity, SyncToRenderWorld};
@@ -16,8 +17,8 @@ use nvengine_render::{Scene, SceneFrame};
 use nvengine_settings::Settings;
 use nvengine_wgpu_seam::SceneCamera;
 
-use super::values::Adapting;
-use super::{AUTO_EXPOSURE, FILMIC, TONE_MAPPING};
+use super::values::{Adapting, Glow};
+use super::{AUTO_EXPOSURE, BLOOM, BLOOM_STRENGTH, ENHANCED, FILMIC, ORIGINAL, TONE_MAPPING};
 
 /// What the eye does now. It is on the camera only while there is something to do.
 #[derive(Component, ExtractComponent, Debug, Clone, Copy, PartialEq, Default)]
@@ -27,15 +28,28 @@ pub struct Eye {
     /// What is bright is rounded off as on a film, and not cut.
     pub filmic: bool,
     adapting: Option<Adapting>,
+    glow: Option<Glow>,
 }
 
 impl Eye {
     fn of(settings: &Settings, frame: &SceneFrame) -> Self {
         let place = frame.place.screen.as_ref();
+        let glow = match settings.get(BLOOM).as_str() {
+            ORIGINAL => place.and_then(|place| Glow::of(&place.bloom)),
+            ENHANCED => {
+                let sky = frame.sky.as_ref().map(|sky| sky.light);
+                let light = frame.place.light.or(sky);
+                // The plain sky has no light of its own here, and it is always day under it.
+                let around = light.map_or(f32::MAX, |light| light.around.max_element());
+                Glow::enhanced(settings.get(BLOOM_STRENGTH), around)
+            }
+            _ => None,
+        };
         let adapting = settings.get(AUTO_EXPOSURE);
         Self {
             filmic: settings.get(TONE_MAPPING) == FILMIC,
             adapting: adapting.then(|| Adapting::of(place.map(|place| &place.eye))),
+            glow,
         }
     }
 
@@ -71,6 +85,10 @@ pub fn equip(
         if eye.tonemapping() != before.tonemapping() {
             camera.insert(eye.tonemapping());
         }
+        match eye.glow {
+            Some(glow) => camera.insert(glow.bloom()),
+            None => camera.remove::<Bloom>(),
+        };
         match eye.adapting {
             Some(adapting) if before.adapting != eye.adapting => {
                 camera.insert(AutoExposure {
@@ -130,27 +148,40 @@ mod tests {
             let camera = app.world().entity(camera);
             (
                 camera.contains::<Eye>(),
+                camera.contains::<Bloom>(),
                 camera.contains::<AutoExposure>(),
                 *camera.get::<Tonemapping>().unwrap(),
             )
         };
         app.world_mut().run_system_once(equip).unwrap();
-        let nothing = (false, false, Tonemapping::None);
+        let nothing = (false, false, false, Tonemapping::None);
         assert_eq!(has(&app), nothing);
-        let filmic = SettingValue::Text(FILMIC.to_owned());
-        let on = SettingValue::Bool(true);
+
+        let word = |word: &str| SettingValue::Text(word.to_owned());
         for (name, value, want) in [
             (
-                TONE_MAPPING.name(),
-                filmic,
-                (true, false, Tonemapping::None),
+                BLOOM.name(),
+                word(ENHANCED),
+                (true, true, false, Tonemapping::None),
             ),
-            (AUTO_EXPOSURE.name(), on, (true, true, Tonemapping::Linear)),
+            (
+                AUTO_EXPOSURE.name(),
+                SettingValue::Bool(true),
+                (true, false, true, Tonemapping::Linear),
+            ),
+            (
+                TONE_MAPPING.name(),
+                word(FILMIC),
+                (true, false, false, Tonemapping::None),
+            ),
         ] {
             set(&mut app, name, value);
             assert_eq!(has(&app), want, "{name}");
             set(&mut app, name, None);
             assert_eq!(has(&app), nothing, "{name} is off again");
         }
+        // Without the numbers of a place there is nothing to do as it says.
+        set(&mut app, BLOOM.name(), word(ORIGINAL));
+        assert_eq!(has(&app), nothing);
     }
 }

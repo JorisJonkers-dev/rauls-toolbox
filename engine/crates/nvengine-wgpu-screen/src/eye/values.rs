@@ -1,14 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! Every number of the eye, and what a place makes of them.
+//! Every number of the eye, and what the settings and a place make of them.
 //!
 //! All numbers of ours are at the top. They are a choice of this engine and say nothing about the original games.
 
 use bevy::curve::cubic_splines::LinearSpline;
 use bevy::math::Vec2;
 use bevy::post_process::auto_exposure::{AutoExposure, AutoExposureCompensationCurve};
-use nvengine_render::place::EyeState;
+use bevy::post_process::bloom::{Bloom, BloomCompositeMode, BloomPrefilter};
+use nvengine_render::place::{BloomState, EyeState};
 
+/// How much light the bloom `enhanced` spreads close to what is bright and far around it, at a strength of 100.
+const NEAR_GLOW: f32 = 0.37;
+const FAR_GLOW: f32 = 0.8;
+/// The light of a glow of Bevy goes up with about the third power of its strength, as measured. With this power half the setting is
+/// about half the light.
+const EACH: f32 = 0.3;
+/// From which brightness on something glows at night and by day, where 1 is the white of a screen, and how softly that begins.
+/// By day only what is brighter than white does. With less the sky would, and everything dark before it would turn grey.
+const BRIGHT: [f32; 2] = [0.3, 1.2];
+const SOFT: f32 = 0.15;
+/// With so much light from all sides it is night and day, in candela per square metre. The sky of the engine has 60 to 85 at
+/// night, 120 when the sun goes down and 290 at noon, as it was measured.
+const LIGHT: [f32; 2] = [90.0, 190.0];
 /// How much of the difference to [`REST`] the eye makes up for. With all of it a night would be as bright as a day.
 const SHARE: f32 = 0.35;
 /// The brightness of a picture, as a power of two, for which the eye changes nothing.
@@ -101,9 +115,86 @@ impl Adapting {
     }
 }
 
+/// How bright things glow.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Glow {
+    /// As a place says: how wide, from which brightness on, and how much.
+    OfThePlace([f32; 3]),
+    /// Ours: how strong, from 0 to 1, and from which brightness on.
+    Enhanced { strength: f32, from: f32 },
+}
+
+impl Glow {
+    /// That of a place, when it says one.
+    ///
+    /// `[hypothesis]` as above. Bevy knows a width from 0 to 1 only, and what is wider is as wide as it can be.
+    pub fn of(place: &BloomState) -> Option<Self> {
+        let BloomState {
+            radius,
+            from,
+            strength,
+        } = *place;
+        let is_there = is_a_strength(strength) && is_a_strength(radius) && from.is_finite();
+        is_there.then_some(Self::OfThePlace([radius, from, strength]))
+    }
+
+    /// Ours with a strength from 0 to 100, or nothing at 0. `around` is the light from all sides, in candela per square metre.
+    ///
+    /// By day a fire is not brighter than a wall in the sun, and at night it is by far the brightest that is seen. So what
+    /// counts as bright goes with the light.
+    pub fn enhanced(strength: i64, around: f32) -> Option<Self> {
+        let [night, day] = BRIGHT;
+        // In steps that nobody sees, so that the camera does not change in every frame of a sunset.
+        let [dark, light] = LIGHT;
+        // A place can have any number for it, and what is none counts as night.
+        let of_the_day = if around > dark {
+            ((around - dark) / (light - dark)).min(1.0)
+        } else {
+            0.0
+        };
+        let of_the_day = (of_the_day * 64.0).round() / 64.0;
+        let from = night + (day - night) * of_the_day;
+        let strength = part(strength);
+        (strength > 0.0).then_some(Self::Enhanced { strength, from })
+    }
+
+    /// The same as Bevy takes it.
+    pub fn bloom(self) -> Bloom {
+        match self {
+            Self::OfThePlace([radius, from, strength]) => Bloom {
+                intensity: strength.min(1.0),
+                high_pass_frequency: radius.min(1.0),
+                prefilter: BloomPrefilter {
+                    threshold: from.max(0.0),
+                    threshold_softness: 0.0,
+                },
+                composite_mode: BloomCompositeMode::Additive,
+                ..Bloom::NATURAL
+            },
+            Self::Enhanced { strength, from } => Bloom {
+                intensity: strength.powf(EACH) * NEAR_GLOW,
+                low_frequency_boost: strength.powf(EACH) * FAR_GLOW,
+                prefilter: BloomPrefilter {
+                    threshold: from,
+                    threshold_softness: SOFT,
+                },
+                // Only what is bright is spread, so it comes on top.
+                composite_mode: BloomCompositeMode::Additive,
+                ..Bloom::NATURAL
+            },
+        }
+    }
+}
+
 /// Whether a number of a place is one that can be worked with. A file can have any.
 fn is_a_strength(number: f32) -> bool {
     number.is_finite() && number > 0.0
+}
+
+/// A setting that goes to 100 as a part of 1.
+#[allow(clippy::cast_precision_loss, reason = "it is at most 100")]
+fn part(hundredths: i64) -> f32 {
+    hundredths as f32 / 100.0
 }
 
 #[cfg(test)]
@@ -161,5 +252,51 @@ mod tests {
                 let _ = eye.curve();
             }
         }
+    }
+
+    #[test]
+    fn what_glows_goes_with_the_light_and_with_the_strength() {
+        let from = |around: f32| match Glow::enhanced(50, around) {
+            Some(Glow::Enhanced { from, .. }) => from,
+            other => panic!("{other:?}"),
+        };
+        // By moonlight, and an hour before the sun goes down.
+        assert!((from(85.0) - BRIGHT[0]).abs() < 1e-6);
+        assert!((from(200.0) - BRIGHT[1]).abs() < 1e-6);
+        let evening = from(120.0);
+        assert!(evening > from(0.0) && evening < from(f32::MAX));
+        assert!(
+            (evening - from(120.1)).abs() < 1e-6,
+            "it does not change all the time"
+        );
+        // A file can have any number.
+        assert!(from(f32::NAN).is_finite() && from(f32::INFINITY).is_finite());
+        assert_eq!(Glow::enhanced(0, 0.0), None);
+        let bloom = |strength| Glow::enhanced(strength, 0.0).unwrap().bloom();
+        assert!(bloom(100).intensity > bloom(50).intensity);
+        assert!(bloom(50).intensity > bloom(1).intensity);
+    }
+
+    #[test]
+    fn a_place_glows_as_it_says_and_not_without_sense() {
+        let glow = |radius, from, strength| {
+            Glow::of(&BloomState {
+                radius,
+                from,
+                strength,
+            })
+        };
+        let bloom = glow(0.5, 0.7, 0.2).unwrap().bloom();
+        assert!((bloom.high_pass_frequency - 0.5).abs() < 1e-6);
+        assert!((bloom.prefilter.threshold - 0.7).abs() < 1e-6);
+        assert!((bloom.intensity - 0.2).abs() < 1e-6);
+        assert!(glow(1.0, 0.0, 9.0).unwrap().bloom().intensity <= 1.0);
+        for wrong in [f32::NAN, f32::INFINITY] {
+            assert_eq!(glow(wrong, 0.7, 0.2), None);
+            assert_eq!(glow(0.5, wrong, 0.2), None);
+            assert_eq!(glow(0.5, 0.7, wrong), None);
+        }
+        assert_eq!(glow(0.5, 0.7, 0.0), None);
+        assert_eq!(glow(0.0, 0.7, 0.2), None);
     }
 }

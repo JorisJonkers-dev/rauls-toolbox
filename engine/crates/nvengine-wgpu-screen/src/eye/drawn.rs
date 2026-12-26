@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! What the eye makes of pictures of which every pixel is known: cards and ramps.
+//! What the eye makes of pictures of which every pixel is known: cards, ramps, and a white square on black.
 //!
 //! Joins this crate with the passes of Bevy and a graphics driver. What a shader does is nowhere else.
 
@@ -20,7 +20,7 @@ use nvengine_render::CameraState;
 use nvengine_render::place::{BloomState, CoverState, EyeState, Place, ScreenState};
 use nvengine_settings::{SettingValue, Settings};
 use nvengine_wgpu_screen::ScreenPlugins;
-use nvengine_wgpu_screen::eye::{AUTO_EXPOSURE, TONE_MAPPING};
+use nvengine_wgpu_screen::eye::{AUTO_EXPOSURE, BLOOM, BLOOM_STRENGTH, TONE_MAPPING};
 use nvengine_wgpu_seam::alone::{self, SIDE};
 
 type Light = [f32; 3];
@@ -62,7 +62,13 @@ impl Shown {
 
     /// Puts all of these back to what a new player has, and takes away what a place says.
     fn all_off(&mut self) {
-        for name in [LOOK.name(), AUTO_EXPOSURE.name(), TONE_MAPPING.name()] {
+        for name in [
+            LOOK.name(),
+            BLOOM.name(),
+            BLOOM_STRENGTH.name(),
+            AUTO_EXPOSURE.name(),
+            TONE_MAPPING.name(),
+        ] {
             choose(&mut self.0, name, None);
         }
         self.0.insert_resource(Place::default());
@@ -163,11 +169,18 @@ fn differ(one: &[[u8; 4]], other: &[[u8; 4]]) -> usize {
         .count()
 }
 
+/// All light of a picture, as a part of a white one.
+fn sum(picture: &[[u8; 4]]) -> f32 {
+    let all: f32 = picture.iter().map(|pixel| light(pixel[1])).sum();
+    all * part(1) * part(1)
+}
+
 pub fn drawn() {
     let mut shown = Shown::new();
     for (name, step) in [
         ("nothing stays when all is off", nothing_stays as fn(&mut _)),
         ("a film cuts nothing and keeps a colour", film),
+        ("what is bright glows, and the rest does not", glow),
         ("the eye comes to rest", eye),
     ] {
         println!("{name}");
@@ -264,6 +277,68 @@ const PLACE_GLOW: BloomState = BloomState {
     from: 0.5,
     strength: 0.3,
 };
+
+fn glow(shown: &mut Shown) {
+    let square = |brightness: f32| {
+        move |x: u32, y: u32| {
+            let is_in = |at: u32| at.abs_diff(SIDE / 2) < 5;
+            [if is_in(x) && is_in(y) {
+                brightness
+            } else {
+                0.0
+            }; 3]
+        }
+    };
+    // The light so many pixels beside the middle.
+    let beside = |picture: &[[u8; 4]], far: u32| light(picture[at(SIDE / 2 + far, SIDE / 2)][1]);
+    // Twice as bright as white.
+    shown.show(square(2.0));
+    let before = shown.picture();
+    let strength = |shown: &mut Shown, strength| {
+        shown.set(BLOOM_STRENGTH.name(), SettingValue::Integer(strength));
+        let picture = shown.picture();
+        let glow = [8, 20].map(|far| beside(&picture, far));
+        (glow, sum(&picture) / sum(&before))
+    };
+    shown.word(BLOOM.name(), "enhanced");
+    assert_eq!(strength(shown, 0), ([0.0; 2], 1.0));
+    let ([near, far], more) = strength(shown, 50);
+    let ([nearer, farther], most) = strength(shown, 100);
+    println!("  a square of 9: {near} at 8 pixels and {far} at 20, {more} times the light");
+    println!("  at 100: {nearer} and {farther}, {most} times");
+    assert!(near > 0.002 && near < 0.1 && far < near / 2.0);
+    assert!(nearer > 2.0 * near && farther > far);
+    assert!(more > 1.0 && more < 1.5, "{more}");
+
+    // By day a white wall does not glow.
+    shown.show(square(1.0));
+    assert_eq!(differ(&shown.picture(), &before), 0, "a white wall glows");
+
+    // Without the numbers of a place `original` is the picture without a glow.
+    shown.word(BLOOM.name(), "original");
+    assert_eq!(differ(&shown.picture(), &before), 0, "nothing says how");
+    place(shown, EYE, PLACE_GLOW);
+    let wide = shown.picture();
+    let narrow = BloomState {
+        radius: 0.3,
+        ..PLACE_GLOW
+    };
+    place(shown, EYE, narrow);
+    let narrow = shown.picture();
+    let more_than_white = BloomState {
+        from: 1.5,
+        ..PLACE_GLOW
+    };
+    place(shown, EYE, more_than_white);
+    assert_eq!(
+        differ(&shown.picture(), &before),
+        0,
+        "white is bright enough"
+    );
+    let [wide, narrow] = [wide, narrow].map(|picture| beside(&picture, 8));
+    println!("  as the place says: {wide} for a wide one and {narrow} for a narrow one");
+    assert!(wide > 0.003 && narrow < 0.7 * wide);
+}
 
 fn eye(shown: &mut Shown) {
     shown.set(AUTO_EXPOSURE.name(), SettingValue::Bool(true));
