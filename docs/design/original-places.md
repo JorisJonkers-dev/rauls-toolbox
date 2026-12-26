@@ -1,7 +1,7 @@
 # Original places, drawn completely from their files
 
 Status: draft for the owner's review, 2026-12-26, Task #562. The decisions D1 to D42, S1 to S11 and
-P1 to P30 of the [README](README.md#decisions) hold here. P31 to P38 are new, provisional, and stand
+P1 to P30 of the [README](README.md#decisions) hold here. P31 to P39 are new, provisional, and stand
 [below](#open-points) until the README has them. A type marked `today` exists in the code; every
 other name is a proposal. A number that is called an aim is a choice of this engine and says nothing
 about the original games.
@@ -78,22 +78,30 @@ hash and no save, so this costs memory only: some hundreds of records for each k
 | `nvsim-world` | `domain` | root | `today`: cells, land, references. New: where water is and of which kind | grows, after #525 |
 | `nvdata-lod` | `domain` | root | The settings file of the far land and the lists of far trees, moved from `lodwright-core` as `nvdata-land` was | new |
 | `nvdata-nif` | `domain` | root | `today`: shapes, skins, animations, solid shapes, and with #556 surfaces. New: particle systems, lamps in models, bounds, nodes with several forms | grows |
+| `nvengine-assets` | `adapter` | engine | `today`: textures, models and animations of the player made ready for drawing. New: particle systems | grows |
 | `nvengine-render` | `adapter` | engine | `today`: `SceneFrame`. New: one file for each kind of thing of a place | grows |
 | `nvengine-places` | `adapter` | engine | The mirrors of light, water, plants, far land, marks and emitters, and what is seen through rooms and portals. One folder for each, found by the build. No renderer | new |
 | `nvengine-sky` | `domain` | engine | `today`: the look of the real sky. New: the weather in the picture, and the sky of the original | grows |
 | `nvengine-particles` | `domain` | engine | A particle system as a function of its file, its seed and its age. No Bevy | new |
-| `nvengine-render-wgpu` | `adapter` | engine | `today`: the backend. New: lamps, fog, the sky of the game, marks, effects on a person, and the seam for parts | grows, three groups |
+| `nvengine-render-wgpu` | `adapter` | engine | `today`: the backend. New: lamps, fog, the normal and gloss of the ground, the sky of the game, marks, effects on a person | grows, three groups |
+| `nvengine-wgpu-seam` | `adapter` | engine | What the backend and its parts share: the mark of the camera, the set of systems, the values of a view, what a part needs of the camera | new, V0 |
 | `nvengine-wgpu-screen`, `-far`, `-water`, `-particles`, `-plants` | `adapter` | engine | One part of the backend each, with its own shaders, example and drawing test | new |
 
 **The backend becomes a small family (P36).** P11 keeps Bevy's render graph inside the wgpu
 backend. That backend is one crate today, and every Task in it waits for the one before it
 ([first-playable.md](first-playable.md#building-side-by-side)). So a kind of thing that has shaders
 of its own gets a crate of its own, a **part**. A part is a Bevy plugin that reads the scene of the
-frame and nothing else of the engine. From the backend it gets four things through one small public
-module, which the first group builds: the mark of the camera, the set of systems after which the
-scene is in, the values of the view that every surface shares (fog, light around, wind, time, the
-square of near cells), and a way to say what it needs of the camera, such as a picture of the
-depths. Nothing outside the family sees Bevy's renderer, as before. The program lists the parts.
+frame and nothing else of the engine. It gets four things from one small crate, the **seam**,
+`nvengine-wgpu-seam`: the mark of the camera, the set of systems after which the scene is in, the
+values of the view that every surface shares (fog, light around, wind, time, the square of near
+cells), and a way to say what it needs of the camera, such as a picture of the depths. Nothing
+outside the family sees Bevy's renderer, as before. The program lists the parts.
+
+V0 makes the seam, before any group draws: its types, and the one shared piece of shader that every
+material of a place calls for fog and the light around. In V0 that piece changes nothing; V1 gives
+it its body, and the backend fills the values. So a part is built and tested against the seam
+alone, with an example that fills the values itself, and waits neither for V1 nor for the
+backend. After V0 only V1 edits the seam.
 The other way is one folder for each part inside the one crate, found by the build: fewer crates,
 but every part builds and tests the whole backend.
 
@@ -149,7 +157,10 @@ Three things follow.
   dark. ADR 0059 accepted that for the sun, and it holds for the moon too.
 - **Weather is kept for each climate or region that a player is in**, not once for the game: two
   players in two worlds have two weathers. The original has one player and one weather. A player
-  who walks into another region sees the change as in the original.
+  who walks into another region sees the change as in the original. A weather that a script sets
+  holds for the whole worldspace of the player for whom the script runs, over what its regions
+  drew, until a script lets it go (P39). With one player that is the original. When a script lets
+  it go is on pages that are [asked for](#pages-to-save).
 
 ## The real sky and the weather of the game
 
@@ -224,7 +235,8 @@ radius of its own `[documented]` (fopdoc, REFR). The model format knows lamps in
   climate `[hypothesis]` (`room-like-outside`).
 
 **Left out for now.** Shadows from other lamps (an addition, off). Lamps inside models, until the
-count says that there are some. Light that comes back from walls.
+count says that there are some; then they come with the particles, whose groups hold the reader
+of models. Light that comes back from walls.
 
 ### Light outside and night
 
@@ -416,8 +428,9 @@ places and one picture with all kinds ([the far land](#the-far-land)).
   that the files have: the picture that a tree record names is one of leaves `[documented]` (wiki,
   Tree). A kind that the list of kinds lacks, such as a tree of a mod without far trees, is left
   out and named in the report until V13. A tree that is a plain model is a thing like any other.
-- The normal and the gloss of the land textures are drawn with the grass group, so the ground
-  takes the lamps like a model.
+- The normal and the gloss of the land textures are not here. The ground is a material of the
+  backend, so V1 draws them with the lamps, for which the ground needs them. V9 edits nothing of
+  the backend.
 
 **Left out for now.** Trees grown from their file, and their sway. Group V13 follows the count of
 how many trees need it (`tree-file-layout` of #538).
@@ -431,18 +444,21 @@ the south-west cell ([terrain](../components/lodwright/spec/terrain-lod.md),
 [objects and trees](../components/lodwright/spec/object-lod.md) and
 [settings](../components/lodwright/spec/lod-settings.md) of lodwright, each with its tag). A
 placed thing has marks for "seen from afar" and "high priority", three numbers for the distance
-that no page explains, and marks for a stand-in and for full shading far away
-`[documented]` (fopdoc, REFR; layouts `refr` and `stat`). A region can list stand-ins
-`[documented]` (fopdoc, REGN). A worldspace says whether it takes the far land of its parent
-`[documented]` (fopdoc, WRLD).
+that no page explains, and marks for a stand-in and for full shading far away `[documented]`
+(fopdoc, REFR; layouts `refr` and `stat`). V5 does not use the three numbers until
+`place-record-counts` and a page say more. A region can list stand-ins `[documented]` (fopdoc,
+REGN). A worldspace says whether it takes the far land of its parent `[documented]` (fopdoc,
+WRLD).
 
 **What the engine does.**
 
-- **One reader for every maker.** The files of the game, of lodwright and of other tools are the
-  same kinds of file at the same places. Whichever wins in `nvdata-vfs` is drawn.
+- **One reader for the files of the game.** lodwright writes the kinds of file of the game at the
+  places of the game (its specs above), so its files need no second reader, and whichever file
+  wins in `nvdata-vfs` is drawn. A file of another tool that the reader cannot read costs that
+  block, and the report names it (rule 7).
 - **Which block.** The coarsest level far away, a finer one nearer, by the distance in cells, with
   a setting for each of land, things and trees that works while playing.
-- **Near and far never show the same thing.** The backend knows the square of near cells. A far
+- **Near and far never show the same thing.** The seam has the square of near cells. A far
   block is cut along it, pixel by pixel, so there is no gap and nothing lies twice, and the
   square moves when a cell comes or goes. A far tree is left out by its cell. How the original
   joins the two is a `[hypothesis]` (`near-far-change`); ours needs no answer to be right.
@@ -526,46 +542,64 @@ aim for the worst place of its kind and is measured by the bench of each group.
 
 That map gives each set a time, and they add up to 8.1 ms. It leaves out the far land (1.5 ms in
 the [map of the world](../research/engine-map-world-2026-12-24.md)) and the shadows of the sun (2
-ms), which are on from the start under the real sky. With them it is 11.6 ms. So this table shares
-the frame out anew, and the two maps need its numbers.
+ms), which are on from the start under the real sky. With them it is 11.6 ms, 3.3 ms more than a
+frame. So this table shares the frame out anew, and the two maps need its numbers. Its second
+column says what each row has in the maps.
 
 The numbers of the maps are aims as well, provisional until the first bench has run, so no
 measured number is lowered here. One number is measured: the shadows of today cost 0.7 ms on a
 Radeon RX 7900 XTX at 1920 by 1080 (README of `nvengine-render-wgpu`), a card well above the
-middle class. Two rows are smaller than in the maps, and each says what it counts on:
+middle class. Nearly every row is smaller than in the maps. This is where the 3.3 ms come from:
 
-- **Far land, 0.9 ms and not 1.5.** A far block inside the square of near cells is not drawn at
-  all, and one that crosses it is cut before its textures are read. Far trees are one batch.
-- **Shadows, 1.1 ms and not 2.** The preset of the middle class draws the farthest of the three
-  steps at half its size. The preset of today, with three full steps, is the one above it.
+- **Shadows give 1.7 ms.** The maps have 0.8 for shadows and 2 more for the sun. Here the sun and
+  the moon have 1.1, and a lamp throws a shadow only where its record marks a spot for it (P38).
+  The preset of the middle class draws the farthest of the three steps at half its size; the
+  preset of today, with three full steps, is the one above it. This is the boldest number of the
+  table.
+- **Water gives 0.4 ms.** The preset of the middle class mirrors the sky in water and not the
+  things around it, which are the step above.
+- **Particles give 0.4 ms.** The limit of the middle class is 10,000 in view and not 20,000, at
+  the cost for each that the map has.
+- **Grass gives 0.2 ms.** 70,000 blades in view and not 100,000, at the cost for each that the map
+  has.
+- **Models, lamps, land, marks and the screen give 0.7 ms together**, each a tenth or two, for no
+  reason but the sum. Their benches say first whether that holds.
+- 0.1 ms of it is kept free.
+
+**The far land keeps its 1.5 ms.** A far block inside the square of near cells is not drawn, but a
+block that crosses the square is drawn and cut, and with the camera at a corner of the square
+several cross it at once. The bench of V5 measures that case. If it takes less, the time goes back
+in this order: things in water, particles, grass.
 
 A group whose bench misses its aim says so in its pull request. Then its part goes one step down
 in the preset of that class, or this table is shared out anew in the same change. The sum stays.
 
-| Part | Card, middle | Card, small | Main thread, middle | Memory of the card, middle | small |
-| --- | --- | --- | --- | --- | --- |
-| Models and people nearby | 1.7 ms | 3.6 ms | 1.0 ms | 2,000 MB | 1,250 MB |
-| Land nearby | 0.5 | 1.0 | with the row above | with the row above | |
-| Grass and trees | 0.6 | 0.8 | 0.2 | 50 | 30 |
-| Far land, things and trees | 0.9 | 1.6 | 0.2 | 350 | 250 |
-| Lamps | 1.0 | 2.0 | 0.3 | 0 | 0 |
-| Shadows of sun and moon | 1.1 | 2.0 | with Bevy's own | 50 | 20 |
-| Sky and clouds | 0.3 | 0.6 | 0.1 | 80 | 60 |
-| Water, near and far | 0.6 | 1.2 | 0.1 | 40 | 20 |
-| Particles and what falls | 0.6 | 1.0 | 0.3 | 30 | 20 |
-| Marks | 0.2 | 0.4 | 0.1 | 30 | 20 |
-| Effects on people | 0.1 | 0.2 | with the first row | with the first row | |
-| The screen | 0.5 | 1.0 | 0.1 | 120 | 80 |
-| Rooms and portals | 0 | 0 | 0.5 | 0 | 0 |
-| Bevy's own work for a frame | | | 1.0 | | |
-| Kept free | 0.2 | 1.2 | 0.1 | 250 | 250 |
-| **Together** | **8.3 ms** | **16.6 ms** | **4.0 ms** | **3,000 MB** | **2,000 MB** |
+| Part | Card, middle | In the maps | Card, small | Main thread, middle | Memory of the card, middle | small |
+| --- | --- | --- | --- | --- | --- | --- |
+| Models and people nearby | 1.7 ms | 2 ms, with the effects on people | 3.6 ms | 1.0 ms | 2,000 MB | 1,250 MB |
+| Land nearby | 0.5 | 0.6 | 1.0 | with the row above | with the row above | |
+| Grass and trees | 0.5 | 0.7 | 0.7 | 0.2 | 50 | 30 |
+| Far land, things and trees | 1.5 | 0.5 and 1 | 2.6 | 0.2 | 350 | 250 |
+| Lamps | 1.0 | 1.2 | 2.0 | 0.3 | 0 | 0 |
+| Shadows of sun and moon | 1.1 | 0.8 and 2 | 2.0 | with Bevy's own | 50 | 20 |
+| Sky and clouds | 0.3 | 0.3 | 0.6 | 0.1 | 80 | 60 |
+| Water, near and far | 0.4 | 0.8 | 0.8 | 0.1 | 40 | 20 |
+| Particles and what falls | 0.4 | 0.8 | 0.8 | 0.3 | 30 | 20 |
+| Marks | 0.2 | 0.3 | 0.4 | 0.1 | 30 | 20 |
+| Effects on people | 0.1 | in the first row | 0.2 | with the first row | with the first row | |
+| The screen | 0.5 | 0.6 | 1.0 | 0.1 | 120 | 80 |
+| Rooms and portals | 0 | 0 | 0 | 0.5 | 0 | 0 |
+| Bevy's own work for a frame | | | | 1.0 | | |
+| Kept free | 0.1 | 0 | 0.9 | 0.1 | 250 | 250 |
+| **Together** | **8.3 ms** | **11.6 ms** | **16.6 ms** | **4.0 ms** | **3,000 MB** | **2,000 MB** |
 
-The main thread of the small machine has twice the time of each row, 8 ms. The simulation has its
+The maps have numbers for the middle class only; those of the small one are ours. The main thread
+of the small machine has twice the time of each row, 8 ms. The simulation has its
 own budget: the weather takes less than 0.01 ms in a tick, and the light on 50 people, each every
 3 seconds and never all in one tick, less than 0.05 ms.
 
-**What goes first on a weak machine**, in this order, each as a step of a preset:
+**What goes first on a weak machine**, in this order, each as a step of a preset. The preset of
+the middle class starts below the full one in steps 2 to 5, as said above:
 
 1. Additions that somebody switched on: shadows from lamps, exact order, dark corners.
 2. Reflections of things in water; the sky stays in it.
@@ -606,6 +640,11 @@ four layers of clouds, and gets four times of the day or six. The modifiers of t
 are sub-records of their own, which a weather of Fallout 3 does not have. Where a weather has
 four times, the day stands for high noon and the night for midnight.
 
+The table was compared with the public lists of the record types of both games, 110 for New Vegas
+and 93 for Fallout 3. Neither list has a record for plants that can be picked `[documented]`
+(fopdoc, the list of records of each game). So such a plant is a thing of one of the kinds below,
+with a model like any other; of which kind is counted by `place-record-counts`.
+
 **Records of a place**
 
 | Record | Game | What it says of the look | State today | Group |
@@ -621,7 +660,7 @@ four times, the day stands for high noon and the night for midnight.
 | WRLD: image space | both | The look of the screen | read | V4 |
 | WRLD: picture of the shade of trees | both | Shade under trees | read | later |
 | LAND | both | The ground | drawn | done (#422) |
-| LTEX | both | The texture set of the ground, its shine, its grasses | kept; the colours are drawn | V9 |
+| LTEX | both | The texture set of the ground, its shine, its grasses | kept; the colours are drawn | V1 for normal and gloss, V9 for the grasses |
 | TXST | both | Six textures, marks, data of a mark | read; the colours are drawn | #556, V10 |
 | LGTM | both | A template of light for rooms | read | V1 |
 | LIGH | both | A lamp | read; its model is drawn | V1 |
@@ -635,7 +674,7 @@ four times, the day stands for high noon and the night for midnight.
 | REFR: marks that lie on it; a reference to a texture set | both | Placed marks | read | V10 |
 | REFR: the seed of a tree | both | Trees | read | V13 |
 | ACHR, ACRE | both | People and creatures, not on this page | read | #504, #525 |
-| PGRE | both | A shot that lies armed in a place, as a placed thing with its model | read | with the fights |
+| PGRE, PMIS | both | A shot that lies armed or flies in a place, as a placed thing with its model | PGRE read; PMIS nothing, it has no layout | with the fights |
 | The twelve kinds of thing with a model (STAT, ACTI, DOOR, CONT, FURN, MSTT, TACT, TERM and the things one carries) | both | A model at a place | kept, drawn | done; the water of an ACTI is V6 |
 | SCOL | both | Many placements of statics as one thing | read | V7 |
 | ADDN | both | A model with particles that other models fasten | read | V8b |
@@ -672,7 +711,7 @@ four times, the day stands for high noon and the night for midnight.
 | Model: skins | both | People | read, kept | #504 |
 | Model: particle systems, emitters, modifiers | both | Fire, smoke, steam, rain | named and left out | V8a, V8b |
 | Model: a row of pictures, showing and hiding, a shape that changes | both | Things that change | named and left out | V8a |
-| Model: lamps | both | A lamp inside a model | named and left out | V1, after the count |
+| Model: lamps | both | A lamp inside a model | named and left out | After the count: V8a reads them, and V8b puts them into the list of lamps that V1 draws |
 | Model: bounds, rooms and portals of the format | both | What is hidden | named and left out | V7 |
 | Model: a node with several forms by distance, a node that shows one of its children, a node that fades | both | Simpler forms nearby | read as plain nodes | V7 |
 | Model: properties of sky, water, tall grass, far land and far trees | both | Which shader of the game a shape asks for | read with #556 | V3, V6, V9, V5 |
@@ -697,7 +736,8 @@ four times, the day stands for high noon and the night for midnight.
 **Nothing may be missing.** V14 puts the record types and the kinds of file of these two tables
 into the lane as a list of data. The report then names every type and kind that an installation has
 and the list lacks, and how many places the engine draws completely: all records of the place read,
-and nothing of its models left out.
+and nothing of its models left out. A flat tree (P35) counts as drawn, and a tree without a far
+picture is named, so the count does not wait for V13.
 
 ## The work
 
@@ -715,20 +755,21 @@ part.
 
 ```mermaid
 flowchart LR
-  V0[V0 The frame of a place] --> V1[V1 Light of a place]
+  V0[V0 The frame of a place and the seam for parts] --> V1[V1 Light of a place]
   V0 --> V3[V3 The sky of the game]
   V2[V2 The weather that is on] --> V3
   V1 -- backend --> V3 -- backend --> V10[V10 Marks, effects on a person]
   V1 -- its first part --> V4[V4 Image spaces] & V11[V11 Light that counts]
   V2 --> V11
   V2 -- its rows --> V4
-  V0 --> V5[V5 Far land] & V6[V6 Water] & V7[V7 Rooms and portals] & V12[V12 Behind doors]
-  V0 --> V4 & V9
+  V0 -- fields and seam --> V5[V5 Far land] & V6[V6 Water]
+  V0 -- fields and seam --> V4 & V9
+  V0 -- fields --> V7[V7 Rooms and portals] & V12[V12 Behind doors]
   V8a[V8a Particles in files] --> V8b[V8b Particles in the picture]
-  V0 --> V8b
+  V0 -- fields and seam --> V8b
   V5 -- its reader --> V9[V9 Grass and trees] --> V13[V13 Trees that grow]
   V8b --> V10
-  V1 & V3 & V4 & V5 & V6 & V7 & V8b & V9 & V10 & V12 --> V14[V14 A place, whole]
+  V1 & V3 & V4 & V5 & V6 & V7 & V8b & V9 & V10 & V11 & V12 --> V14[V14 A place, whole, without V13]
   X1[#504 people] -.-> V0
   X3[#556 second half] -.-> V1
   V8a -- the reader of models --> V7
@@ -748,28 +789,30 @@ it fills the gap between the last cell and the sky.
 **The backend** is touched by three groups, one after the other: V1, V3, V10. They follow #504
 and the second half of #556, which hold it now. Everything else draws in a part of its own.
 
-**What can start today:** V2 as a whole, V8a when #556 has left `nvdata-nif`, and the specs and
-the forms of V1, V4, V5, V6, V9 and V10, which are in the root workspace and wait for nothing.
-The engine parts wait for V0, and V0 waits for #504.
+**What can start today:** V2 as a whole, which is ticket #575; the seam of V0; V8a when #556 has
+left `nvdata-nif`; and the specs and the forms of V1, V4, V5, V6, V9 and V10, which are in the root
+workspace and wait for nothing. The mirrors wait for the fields of V0, which wait for #504. A part
+that draws waits for the seam alone. No group waits for a page that is not saved yet: its spec
+writes a `[hypothesis]` where the page is missing ([pages to save](#pages-to-save)).
 
 | # | Goal | Paths | Waits for | Lines | Made-up files show | Only real files show | Needs |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| V0 | The frame of a place: every new kind of thing as a field of `SceneFrame` in a file of its own with its numbers for the digest; the empty crates `nvengine-places` and `nvsim-scenery` with folders that the build finds; their lines in `areas.toml` | `engine/crates/nvengine-render/src/place/`, `engine/crates/nvengine-testkit/src/digest.rs`, `engine/crates/nvengine-places/`, `crates/nvsim-scenery/`, `areas.toml` | #504, which holds the frame and the digest | 900 | The hash of a scene changes with each new field and with nothing else | nothing | E |
-| V1 | Light of a place. Parts: the spec and the forms of room light, templates and lamps; the mirror with flicker and pulse; in the backend lamps in clusters with the fade of the file, lamps that take away, the light of the room, fog with its power, and the seam for parts | `specs/light/`, `crates/nvsim-light/`, `engine/crates/nvengine-places/src/light/`, `engine/crates/nvengine-render-wgpu/`, `catalogue/nvengine/rendering/lighting.toml` | V0; for the backend #504 and #556; #525 for lamps that are switched, which the mirror reads and does not edit | 4,800 | A room of boxes: points on a wall against numbers worked out by hand, at three distances and three exponents. A template gives exactly the values of its bits. 1,000 lamps with 100 in view stay in the budget, and none goes out because another came near | How many rooms and lamps there are, and the most lamps in one view. Whether the fade and the flicker are those of the original (`lamp-falloff`, `lamp-flicker`) | R, E, P |
-| V2 | The weather that is on. Parts: the spec; forms of weather, climate and region; the store with the draw, the change and the wind; the day by the climate; the rows of the documented functions; the save; then, as a Task of its own, the join in `nvsim-game` | `specs/weather/`, `crates/nvsim-weather/`, `crates/nvsim-game/src/domains/weather.rs` | none | 4,200 | A made-up weather with four times of the day and one with six give the same kind of form. The same seed gives the same weathers for a year on three systems. A region with a higher priority wins. Two players in two worlds have two weathers, and one hash on both machines | How often the original draws and what volatility does (`weather-choice`); the unit of the times (`climate-timing-unit`); four or six times in the plugins of both games in one (`weather-times-of-day`) | R |
+| V0 | The frame of a place: every new kind of thing as a field of `SceneFrame` in a file of its own with its numbers for the digest; the seam for parts, `nvengine-wgpu-seam`, with its types and a shared piece of shader that changes nothing yet; the empty crates `nvengine-places` and `nvsim-scenery` with folders that the build finds; their lines in `areas.toml` | `engine/crates/nvengine-render/src/place/`, `engine/crates/nvengine-testkit/src/digest.rs`, `engine/crates/nvengine-wgpu-seam/`, `engine/crates/nvengine-places/`, `crates/nvsim-scenery/`, `areas.toml` | #504, which holds the frame and the digest. The seam waits for nothing and lands first | 1,200 | The hash of a scene changes with each new field and with nothing else. A made-up part of twenty lines draws through the seam, without the backend | nothing | E |
+| V1 | Light of a place. Parts: the spec and the forms of room light, templates and lamps; the mirror with flicker and pulse; in the backend lamps in clusters with the fade of the file, lamps that take away, the light of the room, fog with its power as the body of the shared piece of the seam, and the normal and gloss of the ground | `specs/light/`, `crates/nvsim-light/`, `engine/crates/nvengine-places/src/light/`, `engine/crates/nvengine-render-wgpu/`, `engine/crates/nvengine-wgpu-seam/`, `catalogue/nvengine/rendering/lighting.toml` | V0; for the backend #504 and #556; #525 for lamps that are switched, which the mirror reads and does not edit | 5,200 | A room of boxes: points on a wall against numbers worked out by hand, at three distances and three exponents. A template gives exactly the values of its bits. 1,000 lamps with 100 in view stay in the budget, and none goes out because another came near | How many rooms and lamps there are, and the most lamps in one view. Whether the fade and the flicker are those of the original (`lamp-falloff`, `lamp-flicker`) | R, E, P |
+| V2 | The weather that is on (#575). Parts: the spec; forms of weather, climate and region; the store with the draw, the change and the wind; the day by the climate; the rows of the documented functions; the save; then, as a Task of its own, the join in `nvsim-game` | `specs/weather/`, `crates/nvsim-weather/`, `crates/nvsim-game/src/domains/weather.rs` | none; a page that is missing is a `[hypothesis]` in its spec | 4,200 | A made-up weather with four times of the day and one with six give the same kind of form. The same seed gives the same weathers for a year on three systems. A region with a higher priority wins. Two players in two worlds have two weathers, and one hash on both machines. Two players in two regions of one world both get the weather that a made-up script sets | How often the original draws and what volatility does (`weather-choice`); the unit of the times (`climate-timing-unit`); four or six times in the plugins of both games in one (`weather-times-of-day`) | R |
 | V3 | The sky of the game. Parts: the weather mirror with the colours by the real sun or by the climate, and its sounds; in the backend four layers of clouds over the real sky, the fog at the horizon, lightning; then the sky of the original for the switch: the dome, sun and glare, moons, the night sky | `engine/crates/nvengine-sky/`, `engine/crates/nvengine-render-wgpu/src/sky/`, `docs/features/engine-sky.md`, `docs/adr/0059-the-sky-is-the-real-one.md` | V0; rows of V2, made by hand at first; V1 for the backend. The sounds go through what #439 built | 5,500 | A day in a minute as 24 small pictures. A cloud of a made-up picture moves by its speed and hides a star. No colour jumps by more than 2 of 255 between two frames of a change. With the switch off the made-up sun is where the made-up climate puts it | The score of pictures with the switch off against the original (T3); how colours go between two times (`day-parts`) | E, P |
-| V4 | Image spaces. Parts: forms of image spaces and modifiers, the store of modifiers of a player; the mirror, which also takes the modifier of the weather at its time of the day from the rows of V2; the part of the backend with Bevy's adapting, glow and depth of field and one pass of ours | `crates/nvsim-light/src/screen/`, `engine/crates/nvengine-places/src/screen/`, `engine/crates/nvengine-wgpu-screen/` | The first part of V1; V0; rows of V2, made by hand at first | 4,000 | A grey picture of a known brightness in, a number out, for each value. A modifier at three moments of its curve. Two modifiers at once. A made-up weather changes the tint when its time of the day changes | The curve of the original (`image-space-curve`) | R, E, P |
-| V5 | The far land. Parts: `nvdata-lod` moved through the ledger; the marks of references; which block at which level, and the square of near cells; the part that draws land, things and trees and cuts them at the square | `crates/nvdata-lod/`, `ports/ledger/`, `crates/nvsim-scenery/src/far/`, `engine/crates/nvengine-places/src/far/`, `engine/crates/nvengine-wgpu-far/` | V0 | 5,500 | A made-up world with far land from `lodwright-testkit`: a full turn changes no level, a walk over 32 cells shows no hole and no pixel of the sky below the horizon, and no thing is seen twice | How many blocks of each world are read, and their memory; `near-far-change` | R, E, P |
-| V6 | Water. Parts: where water is and of which kind, and how deep somebody is in it; the look of a kind; the mirror; the part with the surface, its colours, noise, mirror image and the view from below, and the far sheet | `crates/nvsim-world/src/water/`, `crates/nvsim-physics/src/water/`, `crates/nvsim-scenery/src/water/`, `engine/crates/nvengine-places/src/water/`, `engine/crates/nvengine-wgpu-water/` | V0; #525 for `nvsim-world` | 5,000 | A pool: the colour at three depths, the horizon in the mirror image, the view from below. A far sheet ends where the near cells begin. The share of a body under water, without a screen | How many cells have water, of how many kinds; `water-look` | R, E, P |
+| V4 | Image spaces. Parts: forms of image spaces and modifiers, the store of modifiers of a player; the mirror, which also takes the modifier of the weather at its time of the day from the rows of V2; the part of the backend with Bevy's adapting, glow and depth of field and one pass of ours | `crates/nvsim-light/src/screen/`, `engine/crates/nvengine-places/src/screen/`, `engine/crates/nvengine-wgpu-screen/` | The first part of V1, which is its forms; V0 for its fields and the seam; rows of V2, made by hand at first | 4,000 | A grey picture of a known brightness in, a number out, for each value. A modifier at three moments of its curve. Two modifiers at once. A made-up weather changes the tint when its time of the day changes | The curve of the original (`image-space-curve`) | R, E, P |
+| V5 | The far land. Parts: `nvdata-lod` moved through the ledger; the marks of references; which block at which level, and the square of near cells; the part that draws land, things and trees and cuts them at the square | `crates/nvdata-lod/`, `ports/ledger/`, `crates/nvsim-scenery/src/far/`, `engine/crates/nvengine-places/src/far/`, `engine/crates/nvengine-wgpu-far/` | V0 for its fields and the seam | 5,500 | A made-up world with far land from `lodwright-testkit`: a full turn changes no level, a walk over 32 cells shows no hole and no pixel of the sky below the horizon, and no thing is seen twice. A bench with the camera at a corner of the square of near cells, where several far blocks cross it | How many blocks of each world are read, and their memory; `near-far-change` | R, E, P |
+| V6 | Water. Parts: where water is and of which kind, and how deep somebody is in it; the look of a kind; the mirror; the part with the surface, its colours, noise, mirror image and the view from below, and the far sheet | `crates/nvsim-world/src/water/`, `crates/nvsim-physics/src/water/`, `crates/nvsim-scenery/src/water/`, `engine/crates/nvengine-places/src/water/`, `engine/crates/nvengine-wgpu-water/` | V0 for its fields and the seam; #525 for `nvsim-world` | 5,000 | A pool: the colour at three depths, the horizon in the mirror image, the view from below. A far sheet ends where the near cells begin. The share of a body under water, without a screen | How many cells have water, of how many kinds; `water-look` | R, E, P |
 | V7 | Rooms, portals, bounds and planes, and collections of statics. Parts: a spec of the bounds in models and their reader; the forms; what is seen, as a pure function | `specs/nif/`, `crates/nvdata-nif/`, `crates/nvsim-scenery/src/rooms/`, `engine/crates/nvengine-places/src/visible/` | V0; `nvdata-nif` after #556 and V8a | 3,500 | Ten rooms in a row: only those behind portals in view are in the scene. For a thousand views at random, nothing that a ray from the camera reaches is ever left out | How many rooms, portals and planes the games have, and what a crowded place costs with and without them; `portal-door` | R, E |
 | V8a | Particles in files: the spec from the public description, the reader, its writer for tests and a fuzz target; a row of pictures, showing and hiding | `specs/nif/particles.md`, `crates/nvdata-nif/src/particles/`, `crates/nvdata-testkit/` | `nvdata-nif` after #556 | 3,500 | Every kind of block is written and read back the same; a damaged one is refused or named | How many systems of which kinds the games have, and what is still left out (`place-block-counts`) | R |
-| V8b | Particles in the picture. Parts: the rule as a function of file, seed and age; addon nodes; emitters in the scene; the part that draws; what falls from the weather; things that move by themselves | `engine/crates/nvengine-particles/`, `crates/nvsim-scenery/src/addon/`, `engine/crates/nvengine-places/src/emitters/`, `engine/crates/nvengine-wgpu-particles/` | V0; V8a | 4,500 | The number and the box of the particles at five ages, without a card. One picture at a fixed age. 20,000 particles stay in the budget | Whether smoke and fire look as in the original (T3); `addon-node-index` | E, P |
-| V9 | Grass and trees. Parts: forms of grass, land texture and tree; the grass of a cell as a function; the part with batches, sway, flat trees, and normal and gloss of the ground | `crates/nvsim-scenery/src/plants/`, `engine/crates/nvengine-places/src/plants/`, `engine/crates/nvengine-wgpu-plants/` | V0; the reader of V5 for the picture of trees | 4,500 | A hill with four textures: grass only where its texture lies, none on a slope that is too steep or too near to water. The same cell grows the same grass. 100,000 blades stay in the budget | `grass-placement`; how many trees are tree files, how many are models, and how many kinds have no far picture | R, E, P |
+| V8b | Particles in the picture. Parts: the rule as a function of file, seed and age; addon nodes; emitters in the scene; the part that draws; what falls from the weather; things that move by themselves | `engine/crates/nvengine-particles/`, `crates/nvsim-scenery/src/addon/`, `engine/crates/nvengine-places/src/emitters/`, `engine/crates/nvengine-wgpu-particles/` | V0 for its fields and the seam; V8a | 4,500 | The number and the box of the particles at five ages, without a card. One picture at a fixed age. 10,000 particles stay in the budget of the middle class | Whether smoke and fire look as in the original (T3); `addon-node-index` | E, P |
+| V9 | Grass and trees. Parts: forms of grass, land texture and tree; the grass of a cell as a function; the part with batches, sway and flat trees | `crates/nvsim-scenery/src/plants/`, `engine/crates/nvengine-places/src/plants/`, `engine/crates/nvengine-wgpu-plants/` | V0 for its fields and the seam; the reader of V5 for the picture of trees | 4,500 | A hill with four textures: grass only where its texture lies, none on a slope that is too steep or too near to water. The same cell grows the same grass. 70,000 blades stay in the budget of the middle class | `grass-placement`; how many trees are tree files, how many are models, and how many kinds have no far picture | R, E, P |
 | V10 | Marks, and effects on a person. Parts: forms of impacts, marks and effect shaders; which marks live; in the backend clustered decals with their stand-in, and the second material on a person; and the state that counts: which effect shaders play on whom, how see-through and how bent a person is, with their documented functions and the save | `crates/nvsim-scenery/src/marks/`, `crates/nvsim-scenery/src/effects/`, `crates/nvsim-actors/src/shown/`, `engine/crates/nvengine-places/src/marks/`, `engine/crates/nvengine-render-wgpu/` | V3 for the backend; V8b for the particles of an effect; the pages on these functions | 5,800 | A mark on each side of a box is seen on that side and on no other; the oldest goes at the limit. A fill, an edge and holes at three moments. An effect that a made-up script puts on is there after a save and a load | `mark-limit`; whether the kinds of mark work on Metal, DirectX and Vulkan | R, E, P |
 | V11 | Light that counts: the light on a person and at a point, every 3 seconds, with its two documented functions and the hook | `crates/nvsim-light/src/amount/`, `crates/nvsim-game/src/domains/light.rs` | The first part of V1; V2 | 2,500 | A table of rooms, lamps, distances and hours gives the number, and one more lamp that gives light never makes it smaller. A lamp that takes light away has a case of its own, and whether it counts is part of the request | `light-amount-rule` | R |
 | V12 | Behind doors: the files of the place behind the nearest doors are read ahead of time, within a budget | `engine/crates/nvengine-places/src/doors/` | V0; #525 | 1,000 | A made-up house: its room is in memory before the door is used, and gone when the player walks away | How much shorter a loading screen is | E |
 | V13 | Trees that grow from their file | `crates/nvdata-tree/`, `engine/crates/nvengine-wgpu-plants/` | V9; the answer to `tree-file-layout` of #538 | open | | | |
-| V14 | A place, whole: the program lists the parts; an example walks through a made-up room and land with all of it; the feature page; the list of types and kinds for the lane | `engine/crates/nvengine-app/`, `engine/crates/nvengine-systest/`, `crates/nvdev-systest/`, `docs/features/` | all others | 1,500 | The example, as pictures of made-up places | How many places of each game are drawn completely | P |
+| V14 | A place, whole: the program lists the parts; an example walks through a made-up room and land with all of it; the feature page; the list of types and kinds for the lane | `engine/crates/nvengine-app/`, `engine/crates/nvengine-systest/`, `crates/nvdev-systest/`, `docs/features/` | all but V13 | 1,500 | The example, as pictures of made-up places. The list of the lane is compared with the types of the bases of all references of a made-up plugin, so a type with a model that the list lacks fails the test | How many places of each game are drawn completely | P |
 
 **Files that several want.**
 
@@ -778,19 +821,21 @@ The engine parts wait for V0, and V0 waits for #504.
 | `engine/crates/nvengine-render-wgpu/` | #504, then #556, then V1, V3, V10. No other group edits it |
 | `engine/crates/nvengine-render/src/frame.rs`, `builder.rs`, the digest | #504, then V0 alone. After it a kind is its own file |
 | `engine/crates/nvengine-places/`, `crates/nvsim-scenery/` | One folder for each group, found by the build. V0 makes the crates |
+| `engine/crates/nvengine-wgpu-seam/` | V0 makes it, then V1 alone. A part that needs one more value asks V1 or waits for V14 |
+| `engine/crates/nvengine-assets/` | It is there `today`. #556 holds it; after it a new kind of converted thing is a file of its own: V8b for particle systems. V5 and V9 use the converters that are there |
 | `crates/nvsim-light/` | V1 makes it; V4 and V11 have a folder each |
 | `crates/nvsim-actors/` | V10 adds one folder, `src/shown/`, and edits no other file of it |
 | `crates/nvdata-nif/` | #556, then V8a, then V7 |
 | `crates/nvsim-world/` | After #525: V6 only. V1 and V11 read its rows of references and edit nothing in it |
 | `crates/nvsim-game/` | A join is a small Task of its own, one at a time, as in first-playable |
-| `areas.toml` | V0 adds the lines of all seven new engine crates at once, because its Task says so. The file lets a crate have its area before it exists. A new crate of the root workspace needs no line: its family is a pattern there |
+| `areas.toml` | V0 adds the lines of all eight new engine crates at once, because its Task says so. The file lets a crate have its area before it exists. A new crate of the root workspace needs no line: its family is a pattern there |
 | `engine/crates/nvengine-app/` | V14 only |
 | `docs/features/INDEX.md` | Written by `cargo xtask features`. Whoever lands second runs it again |
 | Lock files | No dependency from outside in the whole plan. A new crate adds its own lines to the lock file of its workspace, and its pull request says so |
 
-Of the sixteen groups, 3 are `R` only, 3 end with `E` and 9 end with `P`; V13 is open. Without it
-they are about 57,000 lines. A group keeps its drawing part for its end, so that a machine draws
-for one group at a time.
+Of the sixteen groups, 3 are `R` only, 3 end with `E` and 9 end with `P`. V13 is open, and nothing
+waits for it. Without it they are about 57,000 lines. A group keeps its drawing part for its end,
+so that a machine draws for one group at a time.
 
 ## Open points
 
@@ -803,9 +848,10 @@ Provisional, in the form of the README. In each row the recommended choice is th
 | P33 | What a script is told of day, night and moon | What the climate of the game says, whatever the sky shows, so that no setting of the picture changes the game | What the almanac says, for every player |
 | P34 | How particles are worked out | A rule of ours on the processor, as a function of file, seed and age | A crate from outside that works on the graphics card |
 | P35 | Trees of a tree file, until they can be grown | Two crossed flat pictures in the size of the record | Nothing in their place; or a tree that is only like the real one |
-| P36 | Where a new part of the backend lives | In a crate of its own that reads the scene and one small module of the backend. It makes P11 wider: "the wgpu backend" is then that crate and its parts, and still nothing else sees Bevy's renderer | In a folder of the one backend crate, as P11 reads today |
+| P36 | Where a new part of the backend lives | In a crate of its own that reads the scene and the small crate of the seam. It makes P11 wider: "the wgpu backend" is then that crate and its parts, and still nothing else sees Bevy's renderer | In a folder of the one backend crate, as P11 reads today |
 | P37 | How the engine gets records that only look | As forms and rows of a crate of the simulation, in no store, hash or save | A second way from the record table to the engine |
 | P38 | Shadows from lamps | Only from a spot that its record marks for it. From others as an addition, off | From every lamp |
+| P39 | Whose weather a script sets, with several players | That of the whole worldspace of the player for whom the script runs | That of every worldspace; or only that of this player's region |
 
 ## For the owner
 
@@ -836,7 +882,7 @@ ruler on a picture that stays private, and waits for the capture machine (#52).
 
 | Request | Rung | Answers | For |
 | --- | --- | --- | --- |
-| `place-record-counts` | 2 | For each game: how many records of each type of the table; how many references by the type of their base; how many have each field of rooms, portals, planes, glow, radius, far data, marks and water | all |
+| `place-record-counts` | 2 | For each game: how many records of each type of the table; how many references by the type of their base; how many have each field of rooms, portals, planes, glow, radius, far data, marks and water; the ranges of the three numbers for the distance | all |
 | `place-block-counts` | 2 | Which blocks of particles, lamps, bounds, forms by distance and controllers the models have, as names and counts | V1, V7, V8a |
 | `weather-times-of-day` | 2 | How many times of the day the colours of a weather have, in both games and in both in one | V2 |
 | `climate-timing-unit` | 2 | The range of the four times of a climate | V2 |
@@ -860,9 +906,12 @@ ruler on a picture that stays private, and waits for the capture machine (#52).
 
 The GECK wikis refuse automated readers and were not fetched. These pages are not in the archive;
 the cells are those of [source-archive.md](../source-archive.md#how-a-session-asks-for-a-page).
-Saving them is the first thing that the owner is asked for, before the specs of V1 and V2. A spec
-that is written earlier takes from the saved pages of the functions what they say, and a meaning
-that only a missing page gives stays a `[hypothesis]` in it until the page is there.
+No group waits for them. V2 and the specs of the other groups start today: a spec takes from the
+saved pages of the functions what they say, and writes a `[hypothesis]` that names the missing
+page where only that page gives the meaning. When the page is saved, the spec is corrected in a
+small change of its own, and with it the code that followed the hypothesis. That can cost a second
+look at a store or a row of V2; it is cheaper than a group that stands still. So saving them is
+the first thing that the owner is asked for.
 
 | Page | Address | Save into | Tabs or file | Needed for | Why |
 | --- | --- | --- | --- | --- | --- |
@@ -879,6 +928,7 @@ Nothing is quoted. A name in the text stands for one of these.
 | Name in the text | Address | Read |
 | --- | --- | --- |
 | fopdoc, *record* | `https://tes5edit.github.io/fopdoc/FalloutNV/Records/<record>.html`; for CELL, WTHR, WATR and LIGH also `https://tes5edit.github.io/fopdoc/Fallout3/Records/<record>.html` | 2026-12-26: CELL, WRLD, REFR, LIGH, WATR, WTHR, CLMT, REGN, IMGS, IMAD, GRAS, LTEX, TREE, EFSH, IPCT, ADDN, PWAT, EXPL |
+| fopdoc, the list of records | `https://tes5edit.github.io/fopdoc/FalloutNV/Records.html` and `https://tes5edit.github.io/fopdoc/Fallout3/Records.html` | 2026-12-26 |
 | wiki, *page* | `https://geckwiki.com/index.php?title=<page>`, from the saved copies | saved 2026-11-21: GetInteriorLightingTraitNumeric, SetInteriorLightingTraitNumeric, GetLightingTemplateTraitNumeric, GetLightTraitNumeric, GetLightFlag, GetWeatherTraitNumeric, GetWeatherRGBColor, GetWeatherTexture, GetWeatherPrecipitationModel, GetClimateTraitNumeric, GetClimateNightSkyModel, GetMoonPhase, GetImageSpaceTrait, GetImageSpaceModTrait, GetWaterTrait, GetWaterImmersionPerc, SetCellWaterHeight, GetCellFlag, GetWorldspaceFlag, GetGrassTraitNumeric, GetEffectShaderTraitNumeric, GetPlayingEffectShaders, GetImpactDataTrait, Interior Emittance, Occlusion Culling, Editing MultiBounds, Tree |
 | layout *record* | `crates/nvdata-records/layouts/fnv/<record>.json`, which names its own sources | in this repository |
 | PyFFI, the list of blocks | https://pyffi.sourceforge.net/apidocs/pyffi.formats.nif.NifFormat-class.html | 2026-12-26 |
