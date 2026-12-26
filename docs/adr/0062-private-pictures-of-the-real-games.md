@@ -19,9 +19,11 @@ only show made-up worlds. The owner has a copy of both games.
 1. Pictures that this project's engine draws from the owner's copy of a game may stand on a private page that only the owner can open.
    This is for development only: to find faults and to see how the work goes on.
 2. Before each update, whoever updates the page checks that it is still visible to the owner alone. When it is not, or when that cannot be found
-   out, nothing is put there. Such a page is never shared, and no link to its pictures stands anywhere else.
+   out, nothing is put there. Such a page is never shared, and no link to its pictures stands anywhere else. From a page that is no longer private,
+   for whatever reason, these pictures are taken down at once.
 3. The local development session that works on the engine may look at these pictures, as 0004 already allows.
-4. The pictures go to no other service and to no other model, also not for a review.
+4. Such a picture is on that page, in that session and in the private folder of point 5, and nowhere else. No other service and no other
+   model gets it, also not for a review.
 5. The original pictures lie in a folder outside every repository.
 6. Everything else in rule 1 stays: no such picture in the repository, its documents, issues, pull requests, the progress site, releases or
    CI. The exception is for pictures that the engine draws. Textures, models, sounds, texts and other files of a game go nowhere, and neither do
@@ -29,11 +31,10 @@ only show made-up worlds. The owner has a copy of both games.
 
 ## Consequences
 
-- The rule now has a part that no tool can check, because the page is outside the repository. The guard still refuses every
+- The rule now has a part that no tool can check, because the page is outside the repository. The table of the rules says so. The guard still refuses every
   image that is not on its list, so a picture cannot come into the repository by mistake.
 - The host of the page and the provider of the development session hold a copy of such a picture. The owner accepts this for
   development.
-- A page that becomes public for any reason loses these pictures first.
 - Public pages, the README and the site go on showing made-up worlds only.
 
 ## Alternatives considered

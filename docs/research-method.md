@@ -186,7 +186,9 @@ language, mods loaded (normally none), start point, steps.
 A capture stays private even when it holds only allowed values (rule 1). What is published is
 the claim: one sentence and the few values that support it.
 
-A frame may be looked at in a local session to check a view. It never leaves the machine.
+A frame may be looked at in a local session to check a view. It never leaves the machine otherwise. A picture that our own engine
+draws from the owner's copy may also stand on the private page of [ADR 0062](adr/0062-private-pictures-of-the-real-games.md);
+a capture of the original game may not.
 
 ## Where knowledge enters, and what each entry must carry
 
