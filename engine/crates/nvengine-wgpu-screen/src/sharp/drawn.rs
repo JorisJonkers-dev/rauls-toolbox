@@ -7,23 +7,28 @@ use std::f32::consts::{FRAC_PI_2, PI};
 
 use bevy::app::App;
 use bevy::asset::{Assets, RenderAssetUsages};
-use bevy::camera::MainPassResolutionOverride;
+use bevy::color::Color;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::query::With;
-use bevy::ecs::system::{Commands, Query};
 use bevy::image::{Image, ImageAddressMode, ImageSampler, ImageSamplerDescriptor};
+use bevy::input::InputPlugin;
 use bevy::material::AlphaMode;
 use bevy::math::{Quat, UVec2, Vec2, Vec3};
 use bevy::mesh::{Indices, Mesh, Mesh3d, PrimitiveTopology};
 use bevy::pbr::{MeshMaterial3d, StandardMaterial};
-use bevy::render::camera::ExtractedCamera;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
-use bevy::render::{ExtractSchedule, RenderApp};
+use bevy::sprite::SpritePlugin;
+use bevy::sprite_render::SpriteRenderPlugin;
+use bevy::text::TextPlugin;
+use bevy::ui::{BackgroundColor, Node, PositionType, UiPlugin, UiTargetCamera, px};
+use bevy::ui_render::UiRenderPlugin;
 use nvengine_looks::LooksPlugins;
 use nvengine_render::CameraState;
+use nvengine_render_wgpu::Picture;
 use nvengine_settings::{SettingValue, Settings};
 use nvengine_testkit::places::Street;
 use nvengine_wgpu_screen::ScreenPlugins;
+use nvengine_wgpu_seam::SceneCamera;
 use nvengine_wgpu_seam::alone::{SIDE, app, picture};
 
 use crate::made_up::{MadeUp, looks};
@@ -36,7 +41,10 @@ type Seen = Vec<[u8; 4]>;
 /// The test of this folder. It is one app with one step after the other, because each app compiles its shaders anew.
 pub fn drawn() {
     let mut app = app();
-    app.add_plugins((LooksPlugins, ScreenPlugins));
+    // The second and the third line are what a menu needs.
+    app.add_plugins((LooksPlugins, ScreenPlugins))
+        .add_plugins((InputPlugin, SpritePlugin, SpriteRenderPlugin))
+        .add_plugins((TextPlugin, UiPlugin, UiRenderPlugin));
     // What `App::run` does before the first frame.
     app.finish();
     app.cleanup();
@@ -44,6 +52,7 @@ pub fn drawn() {
     a_slanted_edge_is_smooth(&mut app);
     a_fence_is_smooth(&mut app);
     sharpening_adds_contrast(&mut app);
+    a_menu_stays_sharp_over_a_smaller_picture(&mut app);
     drop(app);
     the_sun_is_in_its_place_in_a_smaller_picture();
 }
@@ -100,7 +109,10 @@ fn show(app: &mut App, corners: [Vec3; 4], material: StandardMaterial, texture: 
             Mesh::ATTRIBUTE_POSITION,
             corners.map(<[f32; 3]>::from).to_vec(),
         )
-        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0, 1.0, 0.0]; 4])
+        .with_inserted_attribute(
+            Mesh::ATTRIBUTE_NORMAL,
+            vec![across.cross(along).to_array(); 4],
+        )
         .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, places.to_vec())
         .with_inserted_indices(Indices::U16(vec![0, 1, 2, 0, 2, 3]));
     let mesh = world.resource_mut::<Assets<Mesh>>().add(mesh);
@@ -301,12 +313,95 @@ fn sharpening_adds_contrast(app: &mut App) {
     }
 }
 
+/// A menu lies over the stripes of a wall: a black box with white lines as thin as a pixel.
+fn a_menu_stays_sharp_over_a_smaller_picture(app: &mut App) {
+    look_ahead(app);
+    let stripes = texture(|[x, _], side| {
+        let light = if x / (side / 32).max(1) % 2 == 0 {
+            0
+        } else {
+            255
+        };
+        [light, light, light, 255]
+    });
+    show(app, WALL, StandardMaterial::default(), stripes);
+    let place = |left, top, width, height| Node {
+        position_type: PositionType::Absolute,
+        left: px(left),
+        top: px(top),
+        width: px(width),
+        height: px(height),
+        ..Node::default()
+    };
+    let world = app.world_mut();
+    let mut cameras = world.query_filtered::<Entity, With<SceneCamera>>();
+    // In a window the menus find it by themselves.
+    let camera = UiTargetCamera(cameras.single(world).expect("there is one"));
+    let menu = (place(32, 32, 64, 64), BackgroundColor(Color::BLACK));
+    world.spawn((menu, camera)).with_children(|menu| {
+        for line in 0..31 {
+            menu.spawn((place(2 * line, 0, 1, 64), BackgroundColor(Color::WHITE)));
+        }
+    });
+    // Its pixels, and those of the wall around it.
+    let mut seen = |scale, sharpening, anti_aliasing| {
+        let numbers = [
+            ("graphics.render-scale", scale),
+            ("graphics.sharpening", sharpening),
+        ];
+        for (name, number) in numbers {
+            choose(app, name, SettingValue::Integer(number));
+        }
+        set(app, "graphics.anti-aliasing", anti_aliasing);
+        let picture = picture(app);
+        let is_menu = |at: &usize| {
+            let side = SIDE as usize;
+            [at % side, at / side]
+                .iter()
+                .all(|at| (32..96).contains(at))
+        };
+        let (menu, wall): (Vec<_>, Vec<_>) = (0..picture.len()).partition(is_menu);
+        [menu, wall].map(|places| places.iter().map(|at| picture[*at]).collect::<Seen>())
+    };
+    let [menu, wall] = seen(100, 0, "off");
+    let white = menu.iter().filter(|pixel| **pixel == [255; 4]);
+    assert_eq!(white.count(), 31 * 64);
+    for (scale, sharpening, anti_aliasing) in [
+        (50, 0, "off"),
+        (67, 0, "off"),
+        (100, 100, "fxaa"),
+        (50, 100, "smaa"),
+        (67, 100, "msaa-4x"),
+    ] {
+        let [other_menu, other_wall] = seen(scale, sharpening, anti_aliasing);
+        let what = format!("{scale} percent, {sharpening}, {anti_aliasing}");
+        assert!(other_menu == menu, "the menu is another one with {what}");
+        assert!(other_wall != wall, "the wall is the same with {what}");
+    }
+    assert!(seen(100, 0, "off") == [menu, wall], "something is left");
+    // What lies beyond the smaller world does not come into the picture. The last row and column are nearest to it.
+    show(
+        app,
+        WALL,
+        StandardMaterial::default(),
+        texture(|_, _| [255; 4]),
+    );
+    for scale in [50, 67] {
+        choose(app, "graphics.render-scale", SettingValue::Integer(scale));
+        let picture = picture(app);
+        let mut rows = picture.chunks(SIDE as usize);
+        let right = rows.clone().filter_map(<[_]>::last);
+        let is_white = |pixel: &[u8; 4]| *pixel == [255; 4];
+        assert!(right.clone().all(is_white), "{scale} percent");
+        assert!(rows.next_back().is_some_and(|row| row.iter().all(is_white)));
+    }
+}
+
 /// How many pixels the picture of the whole engine has here.
 const STREET: UVec2 = UVec2::new(320, 180);
 
 /// Where the middle of the sun is, in pixels from the left and from the top. Nothing else is as light as it is.
-fn sun(app: &mut MadeUp) -> Vec2 {
-    let picture = app.picture();
+fn sun(picture: &Picture) -> Vec2 {
     let white = picture.pixels().filter(|(_, pixel)| *pixel == [255; 4]);
     let (sum, count) = white.fold((Vec2::ZERO, 0.0), |(sum, count), (place, _)| {
         (sum + UVec2::from(place).as_vec2() + 0.5, count + 1.0)
@@ -315,22 +410,29 @@ fn sun(app: &mut MadeUp) -> Vec2 {
     sum / count
 }
 
-/// The sky works out for each pixel where it looks, and for that it has to know how large the picture is that is drawn. Here that
-/// is a quarter of the whole, at the upper left.
+/// The sky works out for each pixel where it looks, and for that it has to know how large the picture is that is drawn.
 fn the_sun_is_in_its_place_in_a_smaller_picture() {
     let mut app = MadeUp::new(STREET.into(), &Street, looks);
     let mut camera = app.app.world_mut().resource_mut::<CameraState>();
     camera.rotation = Quat::from_rotation_y(PI) * Quat::from_rotation_x(0.6);
-    let whole = sun(&mut app);
-    let render = app.app.sub_app_mut(RenderApp);
-    render.add_systems(ExtractSchedule, halve);
-    let small = sun(&mut app) * 2.0;
-    assert!(small.distance(whole) < 2.0, "{small} and not {whole}");
-}
-
-fn halve(mut commands: Commands<'_, '_>, cameras: Query<'_, '_, Entity, With<ExtractedCamera>>) {
-    for camera in &cameras {
-        let half = MainPassResolutionOverride(STREET / 2);
-        commands.entity(camera).insert(half);
+    let choose = |app: &mut MadeUp, percent| {
+        let scale = SettingValue::Integer(percent);
+        app.set("graphics.render-scale", scale).expect("it is one");
+    };
+    let pictures = [100, 50, 77].map(|percent| {
+        choose(&mut app, percent);
+        (percent, app.picture())
+    });
+    let whole = sun(&pictures[0].1);
+    for (percent, picture) in &pictures[1..] {
+        let small = sun(picture);
+        let away = small.distance(whole);
+        assert!(away < 2.0, "{percent}: {small} and not {whole}");
+    }
+    // The first picture after a change is right already.
+    for (percent, picture) in pictures {
+        choose(&mut app, percent);
+        let first = Picture::at_once(&mut app.app);
+        assert!(first == picture, "{percent}");
     }
 }
