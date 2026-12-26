@@ -516,11 +516,7 @@ impl<'a> Build<'a> {
                 ..fits.clone()
             };
             holder = self.filled(holder, node, theme.ground);
-            self.pieces[holder].border = colour(if theme.modern {
-                theme.line
-            } else {
-                theme.accent
-            });
+            self.pieces[holder].border = colour(self.line_of_a_box());
         }
         let first = self.pieces.len();
         self.part(holder, part);

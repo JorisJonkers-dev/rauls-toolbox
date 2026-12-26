@@ -553,6 +553,7 @@ fn only_what_is_other_than_before_is_touched() {
 
 mod arranged;
 mod from_files;
+mod saves;
 
 #[test]
 fn no_letter_is_drawn_when_the_pause_opens_after_a_loading_screen() {

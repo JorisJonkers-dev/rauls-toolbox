@@ -16,6 +16,7 @@ use bevy::image::Image;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use bevy::ui::IsDefaultUiCamera;
 use nvengine_render_wgpu::{Picture, Target};
+use nvengine_ui::screens::MOMENT;
 use nvengine_ui::screens::loading::Loading;
 use nvengine_ui::screens::loading::spinner::Spinner;
 use nvengine_ui::{Device, Direction, NodeId, UiRequest};
@@ -23,6 +24,7 @@ use nvengine_ui::{Device, Direction, NodeId, UiRequest};
 use nvengine_ui_bevy::{Menus, Pictures, Playing, open_pause, open_start, show_loading};
 
 use crate::bells::{self, Bells};
+use crate::saves::PICTURES;
 use crate::{From, Look, Shown};
 
 /// The shapes of the screens, and what the names of their files end with. The first one gets a picture of every menu, and the
@@ -31,6 +33,14 @@ const SHAPES: [(&str, [u32; 2]); 3] = [
     ("16x9", [1600, 900]),
     ("21x9", [2520, 1080]),
     ("4x3", [1440, 1080]),
+];
+/// Where the other saves were made: to the east and to the north, how high the eyes are above the ground, and how far the view is
+/// turned to the left.
+const PLACES: [([f32; 2], f32, f32); 4] = [
+    ([0.0, -6.0], 1.7, 0.0),
+    ([26.0, -30.0], 2.4, 0.7),
+    ([-60.0, 40.0], 9.0, -1.9),
+    ([70.0, 60.0], 14.0, 2.2),
 ];
 /// How many frames the world gets until it is there.
 const FRAMES: usize = 400;
@@ -61,6 +71,10 @@ const STEPS: &[Step] = &[
     step(more, "", Some("settings")),
     step(alone, "", None),
     step(loads, "", Some("load")),
+    step(alone, "", None),
+    step(open_pause, "load", None),
+    step(uses, "character ada", Some("characters")),
+    step(uses, "save ada/ByHand(11)", Some("saves")),
 ];
 
 /// Only in one shape: more pages, the question before leaving, a menu of a mod with the keyboard on the screen, and the first
@@ -69,6 +83,24 @@ const MORE: &[Step] = &[
     step(alone, "", None),
     step(open_pause, "settings", None),
     step(uses, "game.difficulty", Some("play")),
+    step(alone, "", None),
+    step(open_pause, "load", None),
+    step(uses, "character ada", None),
+    step(uses, "save ada/ByHand(11)", None),
+    step(uses, "load", Some("save")),
+    step(waits, "rename", None),
+    step(uses, "keep", Some("name")),
+    step(back, "save ada/ByHand(12)", Some("saves-together")),
+    step(back, "character ben", Some("character")),
+    step(uses, "delete-character", None),
+    step(uses, "back", Some("delete")),
+    step(back, "save ben/damaged", Some("damaged")),
+    step(alone, "", None),
+    step(open_start, "new-game", None),
+    step(uses, "begin", Some("new-character")),
+    step(alone, "", None),
+    step(open_pause, "settings", None),
+    step(uses, "game.difficulty", None),
     step(back, "page controls", None),
     step(uses, "input.bind.menu.confirm", Some("controls")),
     step(alone, "", None),
@@ -128,15 +160,30 @@ fn begin(app: &mut App) {
         .single(app.world())
         .expect("the engine has one camera");
     app.world_mut().entity_mut(camera).insert(IsDefaultUiCamera);
-    for _ in 0..FRAMES {
-        app.update();
+    // Each save has a picture from somewhere else, and the last one is from where the player stays.
+    let roles = PICTURES[1..].iter().chain([&PICTURES[0]]);
+    for (number, role) in roles.enumerate() {
+        match PLACES.get(number) {
+            Some((from, high, turned)) => {
+                app.insert_resource(crate::looks(*from, *high, *turned));
+            }
+            None => {
+                app.insert_resource(crate::looks_at_the_village());
+            }
+        }
+        for _ in 0..FRAMES {
+            app.update();
+        }
+        save_here(app, role);
     }
-    save_here(app);
+    let mut playing = app.world_mut().resource_mut::<Playing>();
+    if let Some(save) = &mut playing.last_save {
+        save.picture = Some(PICTURES[0].to_owned());
+    }
 }
 
-/// The last save gets a picture of the village as it is now.
-fn save_here(app: &mut App) {
-    const ROLE: &str = "last save";
+/// This role gets a picture of the village as it is now.
+fn save_here(app: &mut App, role: &str) {
     let picture = Picture::of(app);
     let mut wide = 0;
     let mut pixels = Vec::new();
@@ -158,11 +205,7 @@ fn save_here(app: &mut App) {
     );
     let picture = app.world_mut().resource_mut::<Assets<Image>>().add(picture);
     let mut pictures = app.world_mut().resource_mut::<Pictures>();
-    pictures.put(ROLE, picture, [0.5, 0.55]);
-    let mut playing = app.world_mut().resource_mut::<Playing>();
-    if let Some(save) = &mut playing.last_save {
-        save.picture = Some(ROLE.to_owned());
-    }
+    pictures.put(role, picture, [0.5, 0.55]);
 }
 
 /// The pictures of a menu are read beside the frames, and each comes up softly.
@@ -210,6 +253,11 @@ fn take(shown: &mut Shown, step: &Step) -> bool {
 }
 
 fn nothing(_: &mut Menus, _: &Playing) {}
+
+/// The answers of a question count only after a moment.
+fn waits(_: &mut Menus, _: &Playing) {
+    std::thread::sleep(MOMENT);
+}
 
 /// The loading screen, a while after it began.
 fn loads(menus: &mut Menus, playing: &Playing) {
