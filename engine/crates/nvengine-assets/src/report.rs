@@ -2,12 +2,13 @@
 
 //! Which files of the game were missing or refused, for the check and the run log.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use bevy::app::AppExit;
 use bevy::ecs::message::MessageReader;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::system::ResMut;
+use nvdata_nif::model::{LeftOut, Why};
 
 use crate::source::{AssetError, AssetProblem, SourceName};
 
@@ -16,11 +17,71 @@ use crate::source::{AssetError, AssetProblem, SourceName};
 pub const LOG_LIMIT: usize = 100;
 
 /// The files that were asked for and could not be used, and those that are used and do not fit in every
-/// way. Each list has a file once.
+/// way. Each list has a file once. It also counts what the models have that is not shown.
 #[derive(Resource, Debug, Default)]
 pub struct AssetReport {
     problems: Files<AssetProblem>,
     notes: Files<AssetNote>,
+    gaps: BTreeMap<String, GapCount>,
+    /// The models that are in the counts.
+    counted: HashSet<String>,
+}
+
+/// How often the models of a game have something that is not shown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct GapCount {
+    /// In so many files.
+    pub files: usize,
+    /// In so many parts of all of them, or so many times where it is no matter of a part.
+    pub times: usize,
+}
+
+/// What one file has that is not shown, each kind once with how many times.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Gaps(BTreeMap<String, usize>);
+
+/// How many kinds are told apart, in one file and in the report. The names of types come from the files,
+/// and a mod could make up any number of them.
+const MAX_KINDS: usize = 256;
+
+/// The name for the kinds beyond that.
+const OTHERS: &str = "others";
+
+/// The name under which a kind counts: its own, or that of the others when there are too many.
+fn counted_as<'a, T>(all: &BTreeMap<String, T>, name: &'a str) -> &'a str {
+    if all.contains_key(name) || all.len() < MAX_KINDS {
+        name
+    } else {
+        OTHERS
+    }
+}
+
+impl Gaps {
+    /// Counts one more.
+    pub(crate) fn add(&mut self, name: &str) {
+        let name = counted_as(&self.0, name).to_owned();
+        *self.0.entry(name).or_default() += 1;
+    }
+
+    /// Counts what the reader of models left out, but for what nobody misses and what is not for the eye.
+    pub(crate) fn left_out(&mut self, left_out: &[LeftOut]) {
+        for one in left_out {
+            let why = match one.why {
+                Why::Unknown => "not known",
+                Why::Skin => "a skin that is not known",
+                Why::Movement => "it does not move",
+                Why::Property => "not known how it looks",
+                Why::Damaged => "damaged",
+                _ => continue,
+            };
+            self.add(&format!("{}: {why}", one.kind));
+        }
+    }
+
+    /// Each kind with how many times the file has it.
+    pub fn iter(&self) -> impl Iterator<Item = (&str, usize)> {
+        self.0.iter().map(|(name, times)| (name.as_str(), *times))
+    }
 }
 
 /// A file of the game that is used, although something in it does not fit.
@@ -111,6 +172,42 @@ impl AssetReport {
     /// animation with bones that its skeleton does not have. They are neither missing nor refused.
     pub fn notes(&self) -> impl Iterator<Item = &AssetNote> {
         self.notes.all.values()
+    }
+
+    /// What the models have that is not shown yet, each kind once: a [feature](crate::Feature) that the
+    /// backend does not draw, or a part of a file that is not known. A model counts once, however often it
+    /// is loaded.
+    pub fn gaps(&self) -> impl Iterator<Item = (&str, GapCount)> {
+        self.gaps
+            .iter()
+            .map(|(name, count)| (name.as_str(), *count))
+    }
+
+    /// Adds what a file has that is not shown, unless the file is known. The run log gets a line for each
+    /// kind that is new, up to the limit.
+    pub(crate) fn count(&mut self, path: &str, gaps: &Gaps) {
+        if gaps.0.is_empty() || !self.counted.insert(path.to_owned()) {
+            return;
+        }
+        let mut others = false;
+        for (name, times) in gaps.iter() {
+            let name = counted_as(&self.gaps, name);
+            let count = self.gaps.entry(name.to_owned()).or_default();
+            count.times += times;
+            // However many of its kinds are among the others, it is one file.
+            if name == OTHERS && std::mem::replace(&mut others, true) {
+                continue;
+            }
+            count.files += 1;
+            let new = count.files == 1;
+            if new && self.gaps.len() <= LOG_LIMIT {
+                tracing::warn!(
+                    what = name,
+                    path,
+                    "models have something that is not shown yet"
+                );
+            }
+        }
     }
 
     /// The files that no mod has.
@@ -311,6 +408,58 @@ mod tests {
         assert!(lines[LOG_LIMIT].contains("files=200;"));
         assert_eq!(report.notes().count(), LOG_LIMIT * 2);
         assert_eq!(report.problems().count(), 0);
+    }
+
+    #[test]
+    fn what_is_not_shown_is_counted_once_for_each_kind_and_each_file() {
+        let mut gaps = Gaps::default();
+        gaps.add("a stencil");
+        gaps.add("a stencil");
+        let left_out = [
+            ("MadeUpProperty", Why::Property),
+            ("NiFlipController", Why::Movement),
+            // Another reader has it, and nobody misses it.
+            ("bhkCollisionObject", Why::Physics),
+            ("NiNode", Why::Hidden),
+        ];
+        gaps.left_out(&left_out.map(|(kind, why)| LeftOut {
+            block: 0,
+            kind: kind.to_owned(),
+            why,
+        }));
+        let mut report = AssetReport::default();
+        let lines = logged(|| {
+            report.count("a.nif", &gaps);
+            report.count("a.nif", &gaps);
+            report.count("b.nif", &gaps);
+            report.count("c.nif", &Gaps::default());
+        });
+        let count = |files, times| GapCount { files, times };
+        let counted: Vec<_> = report.gaps().collect();
+        let expected = [
+            ("MadeUpProperty: not known how it looks", count(2, 2)),
+            ("NiFlipController: it does not move", count(2, 2)),
+            ("a stencil", count(2, 4)),
+        ];
+        assert_eq!(counted, expected);
+        assert_eq!(lines.len(), 3, "{lines:?}");
+        assert!(lines[2].contains("what=\"a stencil\";") && lines[2].contains("a.nif"));
+    }
+
+    #[test]
+    fn names_that_a_mod_makes_up_do_not_fill_the_report() {
+        let mut report = AssetReport::default();
+        for file in 0..3 {
+            let mut gaps = Gaps::default();
+            for number in 0..MAX_KINDS {
+                gaps.add(&format!("{file} {number}"));
+            }
+            logged(|| report.count(&file.to_string(), &gaps));
+        }
+        assert_eq!(report.gaps().count(), MAX_KINDS + 1);
+        let others = report.gaps().find(|(name, _)| *name == OTHERS).unwrap();
+        let (files, times) = (2, 2 * MAX_KINDS);
+        assert_eq!(others.1, GapCount { files, times });
     }
 
     #[test]

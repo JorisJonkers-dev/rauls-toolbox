@@ -4,12 +4,13 @@
 
 use bevy::image::Image;
 use nvdata_dds::{
-    DdsError, Format, HEADER_LEN, Layout, decode_image, decode_texture, read_texture_header,
+    DdsError, Format, HEADER_LEN, Layout, TextureHeader, decode_image, decode_texture,
+    read_texture_header,
 };
 use wgpu_types::TextureFormat;
 
 use super::{ConvertCtx, Converter};
-use crate::texture::{TextureKind, image};
+use crate::texture::{SIDES, TextureKind, image};
 
 /// The side of a block of a compressed texture. A graphics card refuses a compressed texture whose
 /// sides are not a multiple of it.
@@ -21,27 +22,28 @@ const BLOCK: u32 = 4;
 /// take, which is an uncompressed layout of 16 or 24 bits, a compressed texture of an odd size and a
 /// texture with the newer header, is unpacked to 32 bits here.
 ///
-/// A cube map gives its first side only: `nvdata-dds` does not say that a file is one.
+/// A file with six sides gives all of them for the surroundings, and its first side for any other use.
 #[derive(Debug, Clone, Copy)]
 pub struct DdsConverter;
 
-const fn block_format(format: Format, kind: TextureKind) -> TextureFormat {
-    match (format, kind) {
-        (Format::Bc1, TextureKind::Colour) => TextureFormat::Bc1RgbaUnormSrgb,
-        (Format::Bc1, TextureKind::Values) => TextureFormat::Bc1RgbaUnorm,
-        (Format::Bc2, TextureKind::Colour) => TextureFormat::Bc2RgbaUnormSrgb,
-        (Format::Bc2, TextureKind::Values) => TextureFormat::Bc2RgbaUnorm,
-        (Format::Bc3, TextureKind::Colour) => TextureFormat::Bc3RgbaUnormSrgb,
-        (Format::Bc3, TextureKind::Values) => TextureFormat::Bc3RgbaUnorm,
+const fn block_format(format: Format, colour: bool) -> TextureFormat {
+    match (format, colour) {
+        (Format::Bc1, true) => TextureFormat::Bc1RgbaUnormSrgb,
+        (Format::Bc1, false) => TextureFormat::Bc1RgbaUnorm,
+        (Format::Bc2, true) => TextureFormat::Bc2RgbaUnormSrgb,
+        (Format::Bc2, false) => TextureFormat::Bc2RgbaUnorm,
+        (Format::Bc3, true) => TextureFormat::Bc3RgbaUnormSrgb,
+        (Format::Bc3, false) => TextureFormat::Bc3RgbaUnorm,
         // Two channels are never a colour, and there is no sRGB form of it.
         (Format::Bc5, _) => TextureFormat::Bc5RgUnorm,
     }
 }
 
-const fn plain_format(kind: TextureKind) -> TextureFormat {
-    match kind {
-        TextureKind::Colour => TextureFormat::Rgba8UnormSrgb,
-        TextureKind::Values => TextureFormat::Rgba8Unorm,
+const fn plain_format(colour: bool) -> TextureFormat {
+    if colour {
+        TextureFormat::Rgba8UnormSrgb
+    } else {
+        TextureFormat::Rgba8Unorm
     }
 }
 
@@ -52,30 +54,76 @@ fn convert(bytes: &[u8], kind: TextureKind) -> Result<Image, DdsError> {
         Err(DdsError::Dx10Header) => {
             let level = decode_image(bytes)?;
             let (width, height) = (level.width(), level.height());
-            return Ok(image(
-                width,
-                height,
-                1,
-                plain_format(kind),
-                level.into_rgba(),
-            ));
+            let format = plain_format(kind.is_colour());
+            return Ok(image(kind, width, height, 1, format, level.into_rgba()));
         }
         Err(error) => return Err(error),
     };
+    let (format, data) = side(&header, bytes, kind)?;
     let (width, height, levels) = (header.width, header.height, header.mip_count);
-    let whole = width.is_multiple_of(BLOCK) && height.is_multiple_of(BLOCK);
-    let (format, data) = match header.layout {
+    Ok(image(kind, width, height, levels, format, data))
+}
+
+/// The pixels of the side with which a file begins.
+fn side(
+    header: &TextureHeader,
+    file: &[u8],
+    kind: TextureKind,
+) -> Result<(TextureFormat, Vec<u8>), DdsError> {
+    let whole = header.width.is_multiple_of(BLOCK) && header.height.is_multiple_of(BLOCK);
+    Ok(match header.layout {
         Layout::Block(format) if whole => {
-            let stored = bytes[HEADER_LEN..][..header.data_bytes()].to_vec();
-            (block_format(format, kind), stored)
+            let stored = file[HEADER_LEN..][..header.data_bytes()].to_vec();
+            (block_format(format, kind.is_colour()), stored)
         }
         _ => {
-            let levels = decode_texture(bytes)?.into_iter();
+            let levels = decode_texture(file)?.into_iter();
             let pixels = levels.flat_map(nvdata_dds::Image::into_rgba).collect();
-            (plain_format(kind), pixels)
+            (plain_format(kind.is_colour()), pixels)
         }
-    };
-    Ok(image(width, height, levels, format, data))
+    })
+}
+
+/// The place of the second word of capabilities in a file, its bit for a file with six sides, and those
+/// for each of them (claim C23 of `specs/nif/surfaces.md`).
+const CAPABILITIES: std::ops::Range<usize> = 112..116;
+const CUBE: u32 = 0x200;
+const ALL_SIDES: u32 = 0xfc00;
+
+/// The six sides of the surroundings, each with all its levels, in the order of the file.
+fn surroundings(bytes: &[u8]) -> Result<Image, String> {
+    let kind = TextureKind::Surroundings;
+    let header = read_texture_header(bytes).map_err(|error| error.to_string())?;
+    let capabilities = bytes
+        .get(CAPABILITIES)
+        .and_then(|word| word.try_into().ok());
+    let capabilities = u32::from_le_bytes(capabilities.unwrap_or_default());
+    if capabilities & CUBE == 0 {
+        return Err("it has one side, and the surroundings need six".to_owned());
+    }
+    if capabilities & ALL_SIDES != ALL_SIDES {
+        return Err("some of the six sides of the surroundings are missing".to_owned());
+    }
+    if header.width != header.height {
+        return Err("the sides of the surroundings are not square".to_owned());
+    }
+    let (head, sides) = bytes.split_at(HEADER_LEN);
+    let length = header.data_bytes();
+    let mut pixels = Vec::new();
+    let mut format = plain_format(true);
+    for number in 0..SIDES as usize {
+        let own = length
+            .checked_mul(number)
+            .and_then(|from| sides.get(from..from.checked_add(length)?));
+        let own = own.ok_or("the file ends before the sixth side of the surroundings")?;
+        // Each side reads like a file of its own.
+        let file = [head, own].concat();
+        let (read, side) = side(&header, &file, kind).map_err(|error| error.to_string())?;
+        format = read;
+        pixels.extend(side);
+    }
+    let (side, levels) = (header.width, header.mip_count);
+    Ok(image(kind, side, side, levels, format, pixels))
 }
 
 impl Converter for DdsConverter {
@@ -83,6 +131,9 @@ impl Converter for DdsConverter {
     type Out = Image;
 
     fn convert(bytes: &[u8], ctx: &ConvertCtx<TextureKind>) -> Result<Image, String> {
+        if ctx.kind == TextureKind::Surroundings {
+            return surroundings(bytes);
+        }
         convert(bytes, ctx.kind).map_err(|error| error.to_string())
     }
 }
@@ -94,7 +145,10 @@ mod tests {
     use nvdata_testkit::image::gradient_rgba;
     use nvdata_testkit::rng::Rng;
 
+    use wgpu_types::{TextureDataOrder, TextureViewDimension};
+
     use super::*;
+    use crate::texture::Edges;
 
     fn packed(width: u32, height: u32, format: Format, mips: bool) -> Vec<u8> {
         let rgba = gradient_rgba(width as usize, height as usize);
@@ -195,6 +249,111 @@ mod tests {
         let image = convert(&file, TextureKind::Colour).unwrap();
         assert_eq!(image.texture_descriptor.mip_level_count, 1);
         assert_eq!(image.data.unwrap().len(), 8 * 4 * 4);
+    }
+
+    /// Six sides of one size, each a picture of its own, with the bits for these of them.
+    fn cube(side: u32, format: Format, bits: u32) -> Vec<u8> {
+        let mut file = packed(side, side, format, true)[..HEADER_LEN].to_vec();
+        file[CAPABILITIES].copy_from_slice(&bits.to_le_bytes());
+        for number in 0..SIDES {
+            let level = |pixel: [u8; 4]| pixel.repeat((side * side) as usize);
+            let shade = u8::try_from(number * 40).unwrap();
+            let picture = nvdata_dds::Image::new(side, side, level([shade, 0, 0, 255])).unwrap();
+            let options = EncodeOptions {
+                format,
+                mips: true,
+                filter: Filter::Box,
+                quality: Quality::Fast,
+            };
+            file.extend_from_slice(&encode(&picture, &options).unwrap()[HEADER_LEN..]);
+        }
+        file
+    }
+
+    #[test]
+    fn the_surroundings_have_all_six_sides_with_all_their_levels() {
+        let file = cube(8, Format::Bc1, CUBE | ALL_SIDES);
+        let image = surroundings(&file).unwrap();
+        let about = &image.texture_descriptor;
+        assert_eq!(about.format, TextureFormat::Bc1RgbaUnormSrgb);
+        assert_eq!((about.size.width, about.size.depth_or_array_layers), (8, 6));
+        assert_eq!(about.mip_level_count, 4);
+        let view = image.texture_view_descriptor.unwrap();
+        assert_eq!(view.dimension, Some(TextureViewDimension::Cube));
+        // All levels of a side follow each other, in the file and in what the graphics card is told.
+        assert_eq!(image.data_order, TextureDataOrder::LayerMajor);
+        assert_eq!(image.data.unwrap(), file[HEADER_LEN..]);
+        // As any other texture it is its first side.
+        let first = convert(&file, TextureKind::Colour).unwrap();
+        assert_eq!(first.texture_descriptor.size.depth_or_array_layers, 1);
+        assert_eq!(first.data.unwrap().len(), (file.len() - HEADER_LEN) / 6);
+    }
+
+    #[test]
+    fn the_sides_of_an_odd_size_are_unpacked_one_by_one() {
+        let image = surroundings(&cube(2, Format::Bc1, CUBE | ALL_SIDES)).unwrap();
+        let about = &image.texture_descriptor;
+        assert_eq!(about.format, TextureFormat::Rgba8UnormSrgb);
+        let pixels = image.data.unwrap();
+        assert_eq!(pixels.len(), 6 * (4 + 1) * 4);
+        // The first pixel of each side: every side is a little more red.
+        let red: Vec<_> = pixels.iter().step_by(5 * 4).copied().collect();
+        assert!(red.is_sorted() && red[0] < red[5], "{red:?}");
+    }
+
+    #[test]
+    fn surroundings_without_six_equal_sides_are_refused() {
+        let whole = cube(4, Format::Bc1, CUBE | ALL_SIDES);
+        let refused = |file: &[u8]| surroundings(file).unwrap_err();
+        assert!(refused(&packed(4, 4, Format::Bc1, true)).contains("one side"));
+        assert!(refused(&cube(4, Format::Bc1, CUBE | 0x400)).contains("missing"));
+        assert!(refused(&whole[..whole.len() - 1]).contains("sixth side"));
+        assert!(!refused(&whole[..100]).contains("side"));
+        let mut wide = packed(8, 4, Format::Bc1, true);
+        wide[CAPABILITIES].copy_from_slice(&(CUBE | ALL_SIDES).to_le_bytes());
+        assert!(refused(&wide).contains("square"));
+        let ctx = ConvertCtx::new(TextureKind::Surroundings);
+        assert!(DdsConverter::convert(&wide, &ctx).is_err());
+        assert!(DdsConverter::convert(&whole, &ctx).is_ok());
+    }
+
+    #[test]
+    fn a_texture_has_the_edges_that_its_part_asks_for() {
+        use bevy::image::{ImageAddressMode as Mode, ImageSampler};
+        let file = packed(4, 4, Format::Bc1, false);
+        for (across, down) in [(true, true), (true, false), (false, true), (false, false)] {
+            let edges = Edges { across, down };
+            for kind in [TextureKind::colours(edges), TextureKind::values(edges)] {
+                let ImageSampler::Descriptor(sampler) = convert(&file, kind).unwrap().sampler
+                else {
+                    panic!("a sampler of its own")
+                };
+                let read = [sampler.address_mode_u, sampler.address_mode_v];
+                let repeats = read.map(|mode| mode == Mode::Repeat);
+                assert_eq!(repeats, [across, down], "{kind:?}");
+                let stops = read.map(|mode| mode == Mode::ClampToEdge);
+                assert_eq!(stops, [!across, !down], "{kind:?}");
+            }
+        }
+        // One that repeats is of the plain kind, so that it is loaded once.
+        assert_eq!(TextureKind::colours(Edges::REPEAT), TextureKind::Colour);
+        assert_eq!(TextureKind::values(Edges::REPEAT), TextureKind::Values);
+    }
+
+    #[test]
+    fn damaged_surroundings_are_refused_and_never_stop_the_program() {
+        let whole = cube(8, Format::Bc3, CUBE | ALL_SIDES);
+        let mut rng = Rng::new(11);
+        for _ in 0..5_000 {
+            let mut file = whole.clone();
+            for _ in 0..2 {
+                let at = usize::try_from(rng.below(128)).unwrap();
+                file[at] = u8::try_from(rng.below(256)).unwrap();
+            }
+            if let Ok(image) = surroundings(&file) {
+                assert_eq!(image.data.as_ref().unwrap().len(), 6 * bytes_of(&image));
+            }
+        }
     }
 
     #[test]

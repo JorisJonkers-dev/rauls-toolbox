@@ -6,6 +6,7 @@
 
 mod dds;
 mod kf;
+mod material;
 mod nif;
 mod skeleton;
 mod skin;
@@ -16,8 +17,11 @@ use std::hash::Hash;
 use bevy::asset::Asset;
 use bevy::ecs::system::{SystemParam, SystemParamItem};
 
+use crate::report::Gaps;
+
 pub use dds::DdsConverter;
 pub use kf::KfConverter;
+pub(crate) use material::material;
 pub use nif::NifConverter;
 pub use skeleton::SkeletonConverter;
 pub use skin::SkinConverter;
@@ -36,6 +40,12 @@ pub trait EngineAsset: Asset {
     /// Makes what a converter cannot, because it has no access to the app: assets within the asset.
     /// It runs once for each asset, also for a placeholder, before anybody sees it.
     fn complete(&mut self, _needs: &mut SystemParamItem<'_, '_, Self::Needs>) {}
+
+    /// What the file has that is not shown, for the [report](crate::AssetReport::gaps). It is asked for
+    /// after [`EngineAsset::complete`].
+    fn gaps(&self) -> Option<&Gaps> {
+        None
+    }
 }
 
 /// What a converter knows besides the bytes.

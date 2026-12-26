@@ -18,6 +18,7 @@
 mod convert;
 mod figure;
 mod loader;
+pub mod material;
 mod model;
 mod report;
 mod source;
@@ -37,11 +38,12 @@ pub use figure::{
     Skeleton, SkinnedModel,
 };
 pub use loader::{AssetLoader, ConverterPlugin, GameFiles, Loads};
+pub use material::{DrawnFeatures, Feature, Features, Material};
 pub use model::{AlphaUse, Look, Model, ModelParts, Part};
 pub use nvdata_nif::motion::{Repeat, TextKey};
-pub use report::{AssetNote, AssetReport, LOG_LIMIT};
+pub use report::{AssetNote, AssetReport, GapCount, Gaps, LOG_LIMIT};
 pub use source::{AssetError, AssetProblem, AssetSource, Layers, MAX_FILE, SourceName};
-pub use texture::TextureKind;
+pub use texture::{Edges, TextureKind};
 
 /// The files of the game and the report on them.
 #[derive(Debug, Clone, Copy, Default)]
@@ -51,6 +53,7 @@ impl Plugin for GameFilesPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<GameFiles>()
             .init_resource::<AssetReport>()
+            .init_resource::<DrawnFeatures>()
             .add_systems(Last, report::count_the_rest);
     }
 }

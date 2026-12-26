@@ -11,13 +11,16 @@ Files of the game as engine assets. The engine gets every file from here, and no
 | `Converter`, `ConverterPlugin` | Turns the bytes of one file format into an asset. One file per format in `src/convert/`, one line in `AssetPlugins`. |
 | `EngineAsset` | What an asset type needs to be loaded: its uses, the placeholder for each, and what is made of it on the way in |
 | `Model`, `Part`, `Look` | What is seen of a model: parts with a mesh, a texture and the way they are drawn |
-| `AssetReport` | Resource: every file that is missing or refused, with the mod and the reason |
+| `Material` | All that a file says of how a part looks, in plain fields. See [below](#the-material-of-the-game) |
+| `DrawnFeatures` | Resource: what the backend draws of it beyond a plain picture |
+| `TextureKind`, `Edges` | What a texture is read as: colours or values, repeating or not, or six sides |
+| `AssetReport` | Resource: every file that is missing or refused, with the mod and the reason, and what the models have that is not shown |
 
 ## How it behaves
 
 - `nvdata-vfs` decides which copy of a file wins. This crate gives it the folders and archives in their order and asks. Which of two archives wins is a `[hypothesis]` there.
 - A file is read and converted on another thread. The handle is there at once, the asset some frames later. `Loads::pending` counts what is on its way.
-- A missing or refused file gives a placeholder that code makes: magenta and black squares for colours, a flat surface for values, and a magenta cube of a metre for a model. A copy that loses is never used in its place.
+- A missing or refused file gives a placeholder that code makes: magenta and black squares for colours, a flat surface for values, magenta on all sides for the surroundings, and a magenta cube of a metre for a model. A copy that loses is never used in its place.
 - An archive that cannot be read is left out whole. `AssetSource::refused` and the run log name it.
 - A model is made from what `nvdata-nif` reads of a `.nif` file. Its vertices get the axes and the unit of `nvengine_world::axes`, with the place of each part in the model worked in. The texture with the colours is asked for when the model is ready, and comes later.
 - A part whose alpha is tested against a number is cut there, also when the file asks for a mixture too.
@@ -29,17 +32,44 @@ Files of the game as engine assets. The engine gets every file from here, and no
 ## Limits
 
 - There are converters for DDS, and for the geometry, the skins, the skeletons and the animations of NIF and KF. Sounds are not converted here: `nvengine-audio` reads them.
-- A `Model` rests. A shape with a skin has the pose of the file in it; `SkinnedModel` is what a skeleton moves. Particles and movement inside a `.nif` are left out, and nothing says so yet: `nvdata-nif` names them.
-- Of the textures of a model only the one with the colours is used. The others belong to the material of the game, which is not made yet.
+- A `Model` rests. A shape with a skin has the pose of the file in it; `SkinnedModel` is what a skeleton moves. Particles and movement inside a `.nif` are left out, and `AssetReport::gaps` counts them.
+- No backend draws more than a plain picture yet. The [material](#the-material-of-the-game) of a part has the rest, and the report counts what is not shown.
 - That the colours of vertices are stored like those of a texture is a `[hypothesis]`.
-- Textures repeat, whatever the file says.
-- Alpha is tested for "greater" and "greater or equal" only. A part with another comparison is drawn as if it had none.
-- A cube map gives its first side only, because `nvdata-dds` does not say that a file is one.
+- `Look` has an alpha that is tested for "greater" and "greater or equal" only. A part with another comparison is drawn as if it had none, and `Material::cut` has it.
+- A file with six sides that is loaded as anything but the surroundings gives its first side. Surroundings with the newer DDS header are refused.
+- A part with directions by a texture and without tangents in its file gets none here.
 - A texture with the newer DDS header (BC7) gives its largest level only, without the smaller ones.
 - One file has at most 512 MiB. The number is a guess that no real file has tested.
 - `nvengine-app` does not list the group yet. Its line comes with the first crate that shows an asset.
 
 Design: [docs/design/engine-side.md](../../../docs/design/engine-side.md), section Assets.
+
+## The material of the game
+
+`Part::material` says how a part looks, in words and not in the numbers of a file. It knows no shader and no material of Bevy: a backend makes its own out of it. `Part::look` and `Part::colour` are a part of the same, for a plain picture, and stay what they were. The same material comes with a `SkinnedModel`.
+
+| What the file has | Field | Spec |
+| --- | --- | --- |
+| The type and the number of the shader | `shading`: lit, unlit, sky, water, tall grass, hair, skin, a picture of the menus, far away, fog | C4, C5 |
+| The six slots of a texture set, or one path | `textures`: each with its role, its path, the way in which it is read, and its picture | C14, C15, C21 |
+| The gloss in the alpha of the directions | `TextureRole::Direction` | C17 |
+| Specular light: its colour and its sharpness | `gloss` | C26, C27 |
+| Glow: colour, strength, by the place in the world | `glow` | C28, C30 |
+| Alpha: that of the whole, what it is mixed with, where it is cut, its place in the order | `alpha`, `mixture`, `cut`, `unsorted` | C29, C31 to C33 |
+| Colours of the vertices: what they are for, and whether their alpha counts | `vertices`, `glow_only` | C13, C36 |
+| Sides, stencil, depth | `sides`, `stencil`, `depth` | C34, C35, C37, C38 |
+| Surroundings, parallax, refraction, decals | `mirror`, `parallax`, `refraction`, `decal` | C22 to C24, C47, C48 |
+| An alpha that changes with the angle | `fade` | C7, C9 |
+| Nodes that turn with the camera | `facing` | C44 to C46 |
+| What changes with the time | `motions`, with `SurfaceMotion::at` for a value | C40 to C43 |
+
+The claims are those of [specs/nif/surfaces.md](../../../specs/nif/surfaces.md). What a field means for the picture is a `[hypothesis]` in most cases, because no page says how the game mixes light and textures.
+
+- **Values are not colours.** Directions, heights and masks are loaded without the curve of colours. The colours, the glow, the skin, the hair and the surroundings are loaded with it: `[hypothesis]`, claim C25.
+- **A plain picture** has the colours of the texture and of the vertices, in the light or without it, from one side or from both, covered, cut or mixed by its alpha. Everything else is a `Feature`, and `Material::features` gives those that a part asks for.
+- **A backend says what it draws**: it puts `DrawnFeatures` in before the first model is loaded. Only the textures of those features are loaded, and only for directions by a texture or a look of depth do the meshes get `ATTRIBUTE_TANGENT`. By default nothing is in it.
+- **A part is drawn completely** when `material.features().without(drawn).is_empty()`.
+- **Nothing is dropped in silence.** `AssetReport::gaps` has each feature that is not drawn, and each type of block that is not known or damaged, once, with the number of files and how often. The run log gets one line for each kind and not one for each part.
 
 ## Figures: skeletons, skins and animations
 
