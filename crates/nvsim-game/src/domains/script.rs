@@ -10,10 +10,11 @@ use std::sync::Arc;
 use nvdata_resolve::FormId;
 use nvsim_core::{Change, DomainSection as _, Forms};
 use nvsim_items::ScriptInventory;
+use nvsim_light::ScriptLight;
 use nvsim_quests::ScriptQuests;
 use nvsim_quests::stores::players::{PLAYERS, everyone};
 use nvsim_save::SaveSection as _;
-use nvsim_script::capabilities::{Inventory, Quests, World};
+use nvsim_script::capabilities::{Inventory, Light, Quests, World};
 use nvsim_script::stores::globals::take_constants_back;
 use nvsim_script::{Around, CallError, GameMode, Players, ScriptSection};
 use nvsim_world::Space;
@@ -57,6 +58,10 @@ impl Around for References {
 
     fn quests(script: &RefCell<Change<'_, crate::Event>>) -> Option<impl Quests> {
         Some(ScriptQuests::new(script))
+    }
+
+    fn light(script: &RefCell<Change<'_, crate::Event>>) -> Option<impl Light> {
+        Some(ScriptLight::new(script))
     }
 }
 
@@ -143,6 +148,11 @@ mod tests {
         let mut records = vec![Script::new().record(script)];
         for (at, kind) in (0..).zip(kinds) {
             let object = RecordSpec::new(kind, 0x100 + at).sub(b"SCRI", &script.to_le_bytes());
+            // A lamp without its numbers is damaged. The others do without.
+            let object = match kind {
+                b"LIGH" => object.sub(b"DATA", &[0; 32]),
+                _ => object,
+            };
             records.extend([object, placed(0x200 + at, 0x100 + at, [0.0; 3])]);
         }
         let game = simulation(&Plugins::new(&[("Base.esm", &[], &records)]));

@@ -9,8 +9,8 @@ use nvdata_script::Capability;
 use nvsim_core::Origin;
 
 use crate::capabilities::{
-    Inventory, Log, Quests, RecordingInventory, RecordingLog, RecordingQuests, RecordingSound,
-    RecordingUi, RecordingWorld, Sound, Ui, World,
+    Inventory, Light, Log, Quests, RecordingInventory, RecordingLight, RecordingLog,
+    RecordingQuests, RecordingSound, RecordingUi, RecordingWorld, Sound, Ui, World,
 };
 use crate::{CallError, Players, Value, is_the_player};
 
@@ -36,6 +36,7 @@ pub struct BodyCtx<'a> {
     world: Option<&'a mut dyn World>,
     inventory: Option<&'a mut dyn Inventory>,
     quests: Option<&'a mut dyn Quests>,
+    light: Option<&'a mut dyn Light>,
 }
 
 impl fmt::Debug for BodyCtx<'_> {
@@ -63,6 +64,7 @@ impl<'a> BodyCtx<'a> {
             world: None,
             inventory: None,
             quests: None,
+            light: None,
         }
     }
 
@@ -115,6 +117,13 @@ impl<'a> BodyCtx<'a> {
         self
     }
 
+    /// The same with the light.
+    #[must_use]
+    pub fn with_light(mut self, light: &'a mut dyn Light) -> Self {
+        self.light = Some(light);
+        self
+    }
+
     /// Whether the context holds this capability.
     #[must_use]
     pub const fn has(&self, capability: Capability) -> bool {
@@ -125,6 +134,7 @@ impl<'a> BodyCtx<'a> {
             Capability::World => self.world.is_some(),
             Capability::Inventory => self.inventory.is_some(),
             Capability::Quests => self.quests.is_some(),
+            Capability::Light => self.light.is_some(),
             // These have no trait yet.
             Capability::Actors
             | Capability::Forms
@@ -166,6 +176,11 @@ impl<'a> BodyCtx<'a> {
             && needs.contains(&Capability::Quests)
         {
             ctx = ctx.with_quests(&mut **quests);
+        }
+        if let Some(light) = &mut self.light
+            && needs.contains(&Capability::Light)
+        {
+            ctx = ctx.with_light(&mut **light);
         }
         ctx
     }
@@ -279,6 +294,18 @@ impl<'a> BodyCtx<'a> {
             None => Err(CallError::NotNamed(Capability::Quests)),
         }
     }
+
+    /// The light of rooms, and the lamps.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CallError::NotNamed`] when the row of the function does not name `light` in its `needs`.
+    pub fn light(&mut self) -> Result<&mut dyn Light, CallError> {
+        match &mut self.light {
+            Some(light) => Ok(&mut **light),
+            None => Err(CallError::NotNamed(Capability::Light)),
+        }
+    }
 }
 
 /// The recording fakes of all capabilities, for the test of a body.
@@ -300,6 +327,8 @@ pub struct Recording {
     pub inventory: RecordingInventory,
     /// What was asked of the quests.
     pub quests: RecordingQuests,
+    /// What was asked of the light.
+    pub light: RecordingLight,
 }
 
 impl Recording {
@@ -315,6 +344,7 @@ impl Recording {
             world: RecordingWorld::default(),
             inventory: RecordingInventory::default(),
             quests: RecordingQuests::default(),
+            light: RecordingLight::default(),
         }
     }
 
@@ -327,5 +357,6 @@ impl Recording {
             .with_world(&mut self.world)
             .with_inventory(&mut self.inventory)
             .with_quests(&mut self.quests)
+            .with_light(&mut self.light)
     }
 }

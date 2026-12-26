@@ -2785,6 +2785,7 @@ dependencies = [
  "nvsim-core",
  "nvsim-dialogue",
  "nvsim-items",
+ "nvsim-light",
  "nvsim-moddata",
  "nvsim-physics",
  "nvsim-quests",
@@ -2814,6 +2815,24 @@ dependencies = [
  "nvsim-time",
  "nvsim-world",
  "proptest",
+ "workspace-hack",
+]
+
+[[package]]
+name = "nvsim-light"
+version = "0.0.0"
+dependencies = [
+ "nvbase-digest",
+ "nvbase-discover",
+ "nvdata-records",
+ "nvdata-resolve",
+ "nvdata-script",
+ "nvdata-testkit",
+ "nvsim-core",
+ "nvsim-save",
+ "nvsim-script",
+ "nvsim-testkit",
+ "nvsim-world",
  "workspace-hack",
 ]
 

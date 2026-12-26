@@ -92,6 +92,7 @@ Both are optional. A group file with a word that is not listed here does not rea
 | `world` | References, cells and worldspaces |
 | `inventory` | What a reference holds, and the items in it |
 | `quests` | Quests and their objectives |
+| `light` | The light of rooms, and the lamps |
 | `input` | Keys, buttons and the controls bound to them |
 | `settings` | Game settings and the settings files of the game |
 | `files` | Files under the data folder, read or written by name |
@@ -114,7 +115,7 @@ The design behind both is in [engine-extension.md](../../docs/design/engine-exte
 
 ## State
 
-The first rows of the game and of four script extenders are in, each from the page its `source` names; [FUNCTIONS.md](FUNCTIONS.md) has the count. None has an opcode, and only functions of the game itself have a body. They were chosen by use, as far as the saved pages show it: the functions that other pages of the reference call in their examples and guides, the ones the compatibility lists under `specs/rebuilds/` name, and with them the rest of their kind (form lists, input, items and so on), as far as their parameters fit the types a row has. The measure is rough, since the saved pages hold few scripts.
+The first rows of the game and of four script extenders are in, each from the page its `source` names; [FUNCTIONS.md](FUNCTIONS.md) has the count. None has an opcode. Functions of the game itself have a body, and of those of the extenders the ones about light. They were chosen by use, as far as the saved pages show it: the functions that other pages of the reference call in their examples and guides, the ones the compatibility lists under `specs/rebuilds/` name, and with them the rest of their kind (form lists, input, items and so on), as far as their parameters fit the types a row has. The measure is rough, since the saved pages hold few scripts.
 
 Not in yet, and why:
 

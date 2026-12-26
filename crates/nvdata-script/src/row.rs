@@ -174,6 +174,8 @@ pub enum Capability {
     Inventory,
     /// Quests and their objectives.
     Quests,
+    /// The light of rooms, and the lamps.
+    Light,
     /// Keys, buttons and the controls bound to them.
     Input,
     /// Game settings and the settings files of the game.
@@ -199,6 +201,7 @@ impl Capability {
         Self::World,
         Self::Inventory,
         Self::Quests,
+        Self::Light,
         Self::Input,
         Self::Settings,
         Self::Files,
@@ -219,6 +222,7 @@ impl Capability {
             Self::World => "world",
             Self::Inventory => "inventory",
             Self::Quests => "quests",
+            Self::Light => "light",
             Self::Input => "input",
             Self::Settings => "settings",
             Self::Files => "files",

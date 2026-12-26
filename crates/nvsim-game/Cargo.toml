@@ -21,6 +21,7 @@ nvsim-conditions = { path = "../nvsim-conditions" }
 nvsim-core = { path = "../nvsim-core" }
 nvsim-dialogue = { path = "../nvsim-dialogue" }
 nvsim-items = { path = "../nvsim-items" }
+nvsim-light = { path = "../nvsim-light" }
 nvsim-moddata = { path = "../nvsim-moddata" }
 nvsim-physics = { path = "../nvsim-physics" }
 nvsim-quests = { path = "../nvsim-quests" }

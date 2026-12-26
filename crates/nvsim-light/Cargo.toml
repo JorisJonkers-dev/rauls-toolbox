@@ -1,0 +1,38 @@
+[package]
+name = "nvsim-light"
+description = "The light of every room of a game: what a cell and its template say of it, and the lamps that hang there"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+build = "build.rs"
+
+[package.metadata.raul]
+role = "domain"
+
+[dependencies]
+nvdata-records = { path = "../nvdata-records" }
+nvdata-resolve = { path = "../nvdata-resolve" }
+nvsim-core = { path = "../nvsim-core" }
+nvsim-save = { path = "../nvsim-save" }
+nvsim-script = { path = "../nvsim-script" }
+nvsim-world = { path = "../nvsim-world" }
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[build-dependencies]
+nvbase-discover = { path = "../nvbase-discover" }
+
+[dev-dependencies]
+nvbase-digest = { path = "../nvbase-digest" }
+nvdata-script = { path = "../nvdata-script" }
+nvdata-testkit = { path = "../nvdata-testkit" }
+nvsim-testkit = { path = "../nvsim-testkit" }
+
+[[bench]]
+name = "near"
+harness = false
+
+[lints]
+workspace = true

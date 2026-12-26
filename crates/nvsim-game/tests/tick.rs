@@ -134,6 +134,7 @@ fn the_systems_run_in_the_order_of_the_design() {
         "actors.show-values",
         "game.halt",
         "actors.show",
+        "light.near",
         "time.globals",
     ];
     assert_eq!(order, expected);

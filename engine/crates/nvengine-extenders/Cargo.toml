@@ -16,6 +16,7 @@ bevy.workspace = true
 nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
 nvdata-script = { path = "../../../crates/nvdata-script" }
 nvsim-items = { path = "../../../crates/nvsim-items" }
+nvsim-light = { path = "../../../crates/nvsim-light" }
 nvsim-quests = { path = "../../../crates/nvsim-quests" }
 nvsim-script = { path = "../../../crates/nvsim-script" }
 

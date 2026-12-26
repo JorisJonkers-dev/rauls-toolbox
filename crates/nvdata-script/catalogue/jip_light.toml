@@ -1,0 +1,140 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Lamps, and the marks and the template of a cell, of JIP LN.
+#
+# Every row comes from the page of the public reference that its `source` names, read as a saved copy
+# (docs/source-archive.md), and says it in the words of this project. No row has an opcode: the pages state none. The
+# bodies are in `crates/nvsim-light/src/functions/`.
+
+origin = "jip-ln"
+
+[[function]]
+name = "GetLightFlag"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=GetLightFlag"
+summary = "Returns 1 when a lamp has a mark, and else 0. The marks have numbers from 0 to 31."
+params = [
+    { name = "light", type = "form" },
+    { name = "flagID", type = "int" },
+]
+needs = ["light"]
+effect = "reads"
+built = true
+
+[[function]]
+name = "SetLightFlag"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=SetLightFlag"
+summary = "Sets a mark of a lamp with 1 and takes it away with 0. Returns the value of the mark."
+params = [
+    { name = "light", type = "form" },
+    { name = "flagID", type = "int" },
+    { name = "newValue", type = "int" },
+]
+needs = ["light"]
+effect = "both"
+built = true
+
+[[function]]
+name = "GetLightTraitNumeric"
+returns = "float"
+source = "https://geckwiki.com/index.php?title=GetLightTraitNumeric"
+summary = "Returns a number of a lamp: 0 the radius, 1 to 3 the colour, 4 the exponent of its falloff, 5 the angle of view, 6 the fade."
+params = [
+    { name = "light", type = "form" },
+    { name = "traitID", type = "int" },
+]
+needs = ["light"]
+effect = "reads"
+built = true
+
+[[function]]
+name = "SetLightTraitNumeric"
+returns = "float"
+source = "https://geckwiki.com/index.php?title=SetLightTraitNumeric"
+summary = "Sets a number of a lamp, with the numbers of GetLightTraitNumeric, and returns it."
+params = [
+    { name = "light", type = "form" },
+    { name = "traitID", type = "int" },
+    { name = "newValue", type = "float" },
+]
+needs = ["light"]
+effect = "both"
+built = true
+
+[[function]]
+name = "GetRadius"
+returns = "float"
+source = "https://geckwiki.com/index.php?title=GetRadius"
+summary = "Returns the radius of a lamp: of the given one, or of the reference the function is called on."
+params = [
+    { name = "light", type = "form", optional = true },
+]
+needs = ["light"]
+effect = "reads"
+built = true
+
+[[function]]
+name = "SetRadius"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SetRadius"
+summary = "Sets the radius of a lamp: of the given one, or of the reference the function is called on, which then has one of its own."
+params = [
+    { name = "radius", type = "float" },
+    { name = "light", type = "form", optional = true },
+]
+needs = ["light"]
+effect = "writes"
+built = true
+
+[[function]]
+name = "GetCellFlag"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=GetCellFlag"
+summary = "Returns 1 when a cell has a mark, and else 0. The marks from 0 to 7 are those of the cell itself, and those from 8 to 16 say what of its light comes from its template."
+params = [
+    { name = "cell", type = "form" },
+    { name = "flagID", type = "int" },
+]
+needs = ["light"]
+effect = "reads"
+built = true
+
+[[function]]
+name = "SetCellFlag"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SetCellFlag"
+summary = "Sets a mark of a cell with 1 and takes it away with 0, with the numbers of GetCellFlag."
+params = [
+    { name = "cell", type = "form" },
+    { name = "flagID", type = "int" },
+    { name = "doSet", type = "int" },
+]
+needs = ["light"]
+effect = "writes"
+built = true
+
+[[function]]
+name = "GetCellLightingTemplate"
+returns = "form"
+source = "https://geckwiki.com/index.php?title=GetCellLightingTemplate"
+summary = "Returns the template from which a cell takes values of its light."
+params = [
+    { name = "cell", type = "form" },
+]
+needs = ["light"]
+effect = "reads"
+built = true
+
+[[function]]
+name = "SetCellLightingTemplate"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SetCellLightingTemplate"
+summary = "Gives a cell the template from which it takes values of its light."
+params = [
+    { name = "cell", type = "form" },
+    { name = "lightingTemplate", type = "form" },
+]
+needs = ["light"]
+effect = "writes"
+built = true
