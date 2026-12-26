@@ -193,8 +193,11 @@ with [graphics.md](graphics.md), all of them provisional. The pages say why.
 | P52 | Light that comes back from surfaces | First the sky on every wall and glow that lights (G12). A pass in screen space only after a trial has shown that it holds still | Build it at once; wait for the traced way |
 | P53 | When the traced picture gets a package | When Bevy's traced lighting takes lamps, or when the owner wants RTX Remix first | Now, as a trial with the sun alone |
 
-Eighteen, taken by the owner on 2026-12-26 with [old-mods.md](old-mods.md) and
-[making-mods.md](making-mods.md). Each is what the page had recommended.
+## Decisions about old and new mods
+
+Eighteen, taken by the owner on 2026-12-26 with [old-mods.md](old-mods.md) (P54 to P61) and
+[making-mods.md](making-mods.md) (P62 to P71). Each is what the page had recommended. A9 of the first
+page is still open.
 
 | # | Question | Decision | Alternatives |
 | --- | --- | --- | --- |
