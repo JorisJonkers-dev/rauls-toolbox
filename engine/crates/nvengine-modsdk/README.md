@@ -12,7 +12,7 @@ How to write a mod, from the first line to the program: [docs/features/code-mods
 | `guest::Value`, `FormId`, `News`, `Answer`, `Ticket` ... | The types of the interface as those of Rust |
 | `rows` | A function for each row of the function table that a mod can call |
 | `export_mod!` | Makes the program out of a mod |
-| `examples/visits.rs` | A small mod |
+| `examples/visits.rs`, `examples/lamps.rs` | Two small mods: one counts, and one makes lamps wider |
 
 ## Licence rule
 
@@ -62,20 +62,23 @@ Only Rust lets a mod write a number and call it a form, which its tests need. In
 
 Nothing in this crate belongs to WebAssembly, so a mod is tested like any other Rust code, with an `Engine` of its own. `export_mod!` makes the program: it runs `wit-bindgen`, version 0.64, in the crate of the mod, and turns its types into those of `guest`. This repository does not have `wit-bindgen` among its own packages.
 
-The sample mod runs in two tests of the host, [`tests/host/sample.rs`](../nvengine-codemod/tests/host/sample.rs):
+Each sample runs in two tests of the host, [`tests/host/sample.rs`](../nvengine-codemod/tests/host/sample.rs) and [`tests/host/widening.rs`](../nvengine-codemod/tests/host/widening.rs):
 
 - compiled into the test, always;
 - as a real program, when somebody built it. No check does that, because the compiler for WebAssembly is not among the tools of this repository. It takes a crate with this `src/lib.rs`, built as the page above says:
 
   ```rust,ignore
-  include!("<clone>/engine/crates/nvengine-modsdk/examples/visits.rs");
+  #[path = "<clone>/engine/crates/nvengine-modsdk/examples/visits.rs"]
+  mod visits;
+  use visits::Visits;
   nvengine_modsdk::export_mod!(Visits);
   ```
 
-  and then, in `engine/`:
+  the same with `lamps` and `Lamps`, and then, in `engine/`:
 
   ```sh
   VISITS_WASM=<crate>/target/wasm32-unknown-unknown/release/visits.wasm \
+  LAMPS_WASM=<the other crate>/target/wasm32-unknown-unknown/release/lamps.wasm \
       mise exec -- cargo nextest run -p nvengine-codemod-wasm --run-ignored only
   ```
 

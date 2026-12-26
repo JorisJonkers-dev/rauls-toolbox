@@ -20,5 +20,9 @@ nvdata-script = { path = "../../../crates/nvdata-script" }
 name = "visits"
 crate-type = ["lib"]
 
+[[example]]
+name = "lamps"
+crate-type = ["lib"]
+
 [lints]
 workspace = true

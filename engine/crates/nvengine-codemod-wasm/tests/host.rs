@@ -16,6 +16,8 @@ mod failing;
 mod forms;
 #[path = "host/frame.rs"]
 mod frame;
+#[path = "../../nvengine-modsdk/examples/lamps.rs"]
+mod lamps;
 #[path = "../../nvengine-codemod/tests/host/limits.rs"]
 mod limits;
 #[path = "../../nvengine-codemod/tests/host/loading.rs"]
@@ -40,3 +42,5 @@ mod simulation;
 mod visits;
 #[path = "../../nvengine-codemod/tests/host/watched.rs"]
 mod watched;
+#[path = "../../nvengine-codemod/tests/host/widening.rs"]
+mod widening;

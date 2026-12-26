@@ -7,7 +7,8 @@
 //!
 //! For the author of a mod there is more: [`guest`] has the types and the two traits that a mod is
 //! written with, [`rows`] a function for each row of the function table that a mod can call, and
-//! [`export_mod!`] makes the program. `examples/visits.rs` is a small mod.
+//! [`export_mod!`] makes the program. `examples/visits.rs` and
+//! `examples/lamps.rs` are small mods.
 //!
 //! **Licence.** This crate and the interface are GPL-3.0-only. A code mod built with them must
 //! be distributed under a GPL-3.0-compatible licence. The host checks the licence a mod's

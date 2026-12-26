@@ -13,6 +13,8 @@ mod data;
 mod failing;
 #[path = "host/forms.rs"]
 mod forms;
+#[path = "../../nvengine-modsdk/examples/lamps.rs"]
+mod lamps;
 #[path = "host/limits.rs"]
 mod limits;
 #[path = "host/loading.rs"]
@@ -37,3 +39,5 @@ mod simulation;
 mod visits;
 #[path = "host/watched.rs"]
 mod watched;
+#[path = "host/widening.rs"]
+mod widening;

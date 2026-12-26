@@ -6,17 +6,19 @@ A code mod is a program next to the plugins of a mod. The engine runs it inside 
 
 ## State
 
-Partly built. A mod can be written in Rust, and a test plays one in a small made-up game. **No player can use one yet.** These parts are missing:
+Partly built. A mod can be written in Rust, and tests play two in small made-up games. **No player can use one yet.** These parts are missing:
 
 - **The engine loads no mods.** The parts are there, and `nvengine` does not start them.
-- **Few functions.** A mod can call the eight functions for the data that it keeps, and nothing of the game itself. Some functions of the game have code behind them ([FUNCTIONS.md](../../crates/nvdata-script/FUNCTIONS.md) has the list), but each of them takes a form, and a mod has no value for a form yet. Those of the script extenders have none. A row gets its function in the SDK when it has code and a mod has a value for all that it takes and gives.
+- **The functions of the game answer no mod.** The SDK has the eight functions for the data that a mod keeps, and one for each function of the game that has code behind it ([FUNCTIONS.md](../../crates/nvdata-script/FUNCTIONS.md) has the list) and either reads or writes. The bridge from there to the game comes with the start in `nvengine`.
+- **Functions that are called on something.** A script changes the lamp that hangs somewhere with `Lamp.SetRadius 200`. A mod cannot do that yet, because it can give only the parameters, and the one of `SetRadius` is a kind of lamp. In the test of the example below it is the lamp itself.
+- **No event says that somebody used a thing,** and no engine offers an event yet. The lamp below is told when it is switched on, by the made-up game of its test.
 - **Nobody asks the player** whether a mod may do what it wants to.
 - **Luau scripts** are planned and cannot run.
 - Raul installs a code mod like any other files. It does not know what one is.
 
 ## How to use it
 
-A mod is a crate with three files. This one counts visits, and is [the sample of the SDK](../../engine/crates/nvengine-modsdk/examples/visits.rs) in short.
+A mod is a crate with three files. This one counts visits, and is [the first sample of the SDK](../../engine/crates/nvengine-modsdk/examples/visits.rs) in short.
 
 `Cargo.toml`:
 
@@ -69,7 +71,7 @@ program = "visits.wasm"
 permissions = ["mod_data.read", "mod_data.write"]
 
 [requires]
-"nvengine:code-mod" = "0.4"
+"nvengine:code-mod" = "0.5"
 
 [[function]]
 name = "Visit"
@@ -93,6 +95,34 @@ wasm-tools component new target/wasm32-unknown-unknown/release/visits.wasm -o vi
 
 A script would call the function as `visits:Visit`. The manifest has more: events and rows to be told about, hooks, other mods that this one needs, and smaller limits. The [README of the host](../../engine/crates/nvengine-codemod/README.md#the-manifest) shows all of it.
 
+### Things of the world
+
+A lamp, a door or a person is a value too: a `FormId`. This mod makes the light of a lamp wider by half each time the lamp is used, three times at most. It is [the second sample](../../engine/crates/nvengine-modsdk/examples/lamps.rs) in short:
+
+```rust
+fn widen(engine: &mut dyn Engine, lamp: FormId) -> Result<(), String> {
+    let radius = get_radius(engine, Some(lamp))?;
+    let steps = mod_data_int(engine, "steps", Some(lamp))?;
+    if steps < 3 {
+        set_mod_data_int(engine, "steps", steps + 1, Some(lamp))?;
+        set_radius(engine, radius * 1.5, Some(lamp))?;
+    }
+    Ok(())
+}
+```
+
+`steps` is kept for each lamp, and the manifest says so with `steps = { kind = "int", each = "form" }`. The lamp comes from an event, as `event.about`. A function of the mod can take and give forms as well, with the type `form` in the manifest.
+
+What a mod can do with a form is the same for every mod and on every computer:
+
+| The form | What happens |
+| --- | --- |
+| is gone, or is a number that the mod made up | The function gives the reason and the mod goes on. A hook or a function of the mod that gives such a form has failed. What the mod kept for the form it can still read and remove |
+| was given to the mod in this call | The mod can give it back, also when it is gone by now |
+| belongs to a plugin that is not loaded | `form_named("Lamps.esp:000801")` says that the plugin is not loaded. What the mod kept for the forms of that plugin waits, and is there when the plugin is back |
+| has another number after a change of the load order | The mod does not notice: what it kept for the form is still with it. For a single form it keeps the name that `form_name` gives, as a text |
+| was made in play | It has no name. The mod can keep values for it, and cannot keep the form itself |
+
 ## What happens
 
 - **It only runs when it is called:** for a script, for a hook, and after a tick that brought news.
@@ -109,7 +139,7 @@ A program is refused before it runs, with the reason in words, when
 | --- | --- |
 | is a WebAssembly module | make a component of it with `wasm-tools component new` |
 | wants something that the engine does not offer, such as a file or a clock | take out what needs it. The target `wasm32-unknown-unknown` has none of it, and `wasm32-wasip2` has |
-| was built for another version of the interface | build it again with the SDK of this engine |
+| was built for another version of the interface than this engine has, or than its manifest says | build it again with the SDK of this engine, and name that version in the manifest |
 | has code that runs when it is loaded | use a language without it. C++ and Go have it, Rust has not |
 | is made of several components with code | build one |
 | has more than 32 MiB, 20,000 functions, 4 MiB of code or very large functions | make it smaller. A mod with a few common libraries is far below that |
@@ -117,10 +147,10 @@ A program is refused before it runs, with the reason in words, when
 ## Limits and known faults
 
 - The licence of a code mod has to be compatible with GPL-3.0, because the SDK is GPL-3.0-only.
-- The version of the interface is below 1.0, so every change of it needs a new build of a mod.
+- The version of the interface is below 1.0, and it still changes. An engine runs the mods for its own version and for the one before it. This one has 0.5, and a mod for 0.4 runs as it did: it gets nothing in the place of a form. [CHANGES.md](../../engine/crates/nvengine-modsdk/CHANGES.md) says how to move a mod.
 - How deep functions can call each other differs between kinds of processors: 128 KiB of stack hold more calls on one than on another. No mod should come near it.
 - Most mods cost about 0.02 ms in a tick in which they are called, and one with 12 MiB of memory 0.14 ms.
-- This repository does not build a mod for WebAssembly in its checks. The sample runs there as ordinary Rust, and components written by hand run in the real runtime. The sample as a real program was tried by hand.
+- This repository does not build a mod for WebAssembly in its checks. The samples run there as ordinary Rust, and components written by hand run in the real runtime. The samples as real programs were tried by hand.
 
 ## Where it lives
 
