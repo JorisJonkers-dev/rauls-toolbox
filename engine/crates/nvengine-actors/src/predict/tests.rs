@@ -2,6 +2,8 @@
 
 //! The own body of a guest by itself. What a guest sees of it is in `src/own/late.rs`.
 
+use std::time::Instant;
+
 use super::made::{FLAT, RUN, STAND, TICK, TO_THE_STEPS, World, stands, step};
 use super::*;
 
@@ -190,4 +192,38 @@ fn a_simulation_that_never_answers_costs_no_more_than_ten_seconds_of_wishes() {
     let mut ahead = Ahead::new(&stands(FLAT));
     ask(&mut ahead, 1..=1000);
     assert_eq!(numbers(&ahead), (601..=1000).collect::<Vec<_>>());
+}
+
+/// A guest at the longest delay, in a cell with 206 boxes. Every answer is another one than was worked out, so all wishes
+/// are worked out again in every tick.
+#[test]
+#[ignore = "a measurement: cargo test -p nvengine-actors --lib -- --ignored --nocapture longest"]
+fn the_longest_delay_fits_into_a_frame() {
+    const TICKS: u32 = 2000;
+    let world = World::new();
+    let rows = [0.0, 60.0].map(|aside| stands([FLAT[0] + 200.0, FLAT[1] + 650.0 + aside, FLAT[2]]));
+    for (what, are_right) in [
+        ("as expected", true),
+        ("another place in every tick", false),
+    ] {
+        let mut ahead = Ahead::new(&rows[0]);
+        ask(&mut ahead, 1..=MOST as u64);
+        ahead.go(Some(&world.mover()));
+        let begin = Instant::now();
+        for tick in 1..=TICKS {
+            let number = u64::from(tick);
+            let row = if are_right {
+                with(&rows[0], ahead.waiting[0].after.unwrap())
+            } else {
+                rows[tick as usize % 2]
+            };
+            ahead.tick(&row, Some(number), TICK);
+            ahead.ask(number + MOST as u64, if are_right { STAND } else { RUN });
+            assert_eq!(ahead.go(Some(&world.mover())).rows.len(), 1);
+        }
+        let tick = begin.elapsed().as_secs_f64() * 1000.0 / f64::from(TICKS);
+        println!("{MOST} wishes, {what}: {tick:.3} ms in a frame with a tick");
+        // The README has the numbers. A frame of 60 in a second has 16.7 ms.
+        assert!(tick < 16.7);
+    }
 }
