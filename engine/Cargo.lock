@@ -4307,6 +4307,7 @@ dependencies = [
  "nvdata-script",
  "nvsim-core",
  "nvsim-items",
+ "nvsim-light",
  "nvsim-quests",
  "nvsim-script",
 ]
@@ -4669,6 +4670,7 @@ dependencies = [
  "nvsim-core",
  "nvsim-dialogue",
  "nvsim-items",
+ "nvsim-light",
  "nvsim-moddata",
  "nvsim-physics",
  "nvsim-quests",
@@ -4691,6 +4693,20 @@ dependencies = [
  "nvsim-save",
  "nvsim-script",
  "nvsim-time",
+ "nvsim-world",
+ "workspace-hack",
+]
+
+[[package]]
+name = "nvsim-light"
+version = "0.0.0"
+dependencies = [
+ "nvbase-discover",
+ "nvdata-records",
+ "nvdata-resolve",
+ "nvsim-core",
+ "nvsim-save",
+ "nvsim-script",
  "nvsim-world",
  "workspace-hack",
 ]

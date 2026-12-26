@@ -54,7 +54,7 @@ Commands apply first, in the order of their players and numbers. Then the system
 | `Moves` | Bodies move | stands still |
 | `Quests` | What the stages of quests start, and the conversations | goes on |
 | `Refill` | Containers that are filled again | goes on. It does only what `Near` has begun in the same tick, so it does nothing in a tick that rests from its start |
-| `End` | What shows the state after all others, such as the rows of the people and the globals of the time | goes on |
+| `End` | What shows the state after all others, such as the rows of the people, the light near a player and the globals of the time | goes on |
 
 The systems in `Setup`, which only a test has, run last and do not rest. `tests/tick.rs` has the names of all systems in their order, once.
 

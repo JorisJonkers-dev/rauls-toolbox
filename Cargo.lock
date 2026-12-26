@@ -2785,6 +2785,7 @@ dependencies = [
  "nvsim-core",
  "nvsim-dialogue",
  "nvsim-items",
+ "nvsim-light",
  "nvsim-moddata",
  "nvsim-physics",
  "nvsim-quests",
