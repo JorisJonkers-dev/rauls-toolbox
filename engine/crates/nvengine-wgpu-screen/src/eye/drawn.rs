@@ -4,6 +4,8 @@
 //!
 //! Joins this crate with the passes of Bevy and a graphics driver. What a shader does is nowhere else.
 
+mod bench;
+
 use std::f32::consts::FRAC_PI_2;
 use std::time::Duration;
 
@@ -194,6 +196,9 @@ fn sum(picture: &[[u8; 4]]) -> f32 {
 }
 
 pub fn drawn() {
+    if bench::is_asked() {
+        return bench::day_in_a_minute();
+    }
     let mut shown = Shown::new();
     for (name, step) in [
         ("nothing stays when all is off", nothing_stays as fn(&mut _)),
