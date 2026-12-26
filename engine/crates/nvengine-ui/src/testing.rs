@@ -98,6 +98,11 @@ impl Screen {
         self.host.answers()
     }
 
+    /// Writes these letters into the field that is written in.
+    pub fn write(&mut self, letters: &str) {
+        self.host.write(letters);
+    }
+
     /// Makes a step back, and gives what the owner hears.
     pub fn back(&mut self) -> Vec<UiAnswer> {
         self.host.back();

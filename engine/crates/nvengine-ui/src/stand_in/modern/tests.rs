@@ -55,6 +55,7 @@ fn when() -> When {
 
 fn first_screen(name: &str) -> UiModel {
     let save = LastSave {
+        name: "Ada".to_owned(),
         picture: Some("last save".to_owned()),
         place: "Saltwell, the square".to_owned(),
         when: Some(when()),
