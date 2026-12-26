@@ -5,27 +5,21 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use bevy::app::{App, PluginGroup, PostStartup, Update};
-use bevy::camera::Camera3d;
-use bevy::ecs::entity::Entity;
-use bevy::ecs::query::With;
-use bevy::ecs::schedule::IntoScheduleConfigs;
-use bevy::ecs::system::{Commands, Query, Res, ResMut};
+use bevy::app::{App, PluginGroup};
 use bevy::image::Image;
 use bevy::time::TimeUpdateStrategy;
 use nvdata_testkit::TempDir;
 use nvengine_actors::{ActorPlugins, Does, FilesOfPeople, MoveFiles, OwnBodyPlugin, PersonFiles};
 use nvengine_app::EnginePlugins;
 use nvengine_assets::{AssetPlugins, AssetSource, GameFiles, Layers, Loads, Model};
-use nvengine_loop::{RunningGame, Stage};
+use nvengine_loop::RunningGame;
+use nvengine_render::CellId;
 use nvengine_render::place::{Place as PlaceState, WaterId};
-use nvengine_render::{CellId, Scene};
 use nvengine_render_wgpu::{Picture, Target, WgpuPlugins};
 use nvengine_settings::{SettingValue, Settings};
 use nvengine_sky::{Civil, SkyTime};
 use nvengine_testkit::places::{Place, Size, Village};
 use nvengine_testkit::{MadeUpWorld, person};
-use nvengine_wgpu_seam::{PartSystems, SceneCamera, SeamPlugin, SeamPlugins, ViewValues};
 use nvengine_world::CameraSpace;
 use nvsim_core::{CommandSource, Grants};
 use nvsim_world::Space;
@@ -62,12 +56,6 @@ impl MadeUp {
             .insert_resource(GameFiles(Arc::new(AssetSource::mount(&layers))))
             .insert_resource(people())
             .insert_resource(CameraSpace(Some(Village.space())));
-        if !app.is_plugin_added::<SeamPlugin>() {
-            // The backend does not do its side of the seam yet.
-            app.add_plugins(SeamPlugins)
-                .add_systems(PostStartup, mark)
-                .add_systems(Update, fill.after(Stage::Present).before(PartSystems));
-        }
         parts(&mut app);
         // What `App::run` does before the first frame.
         app.finish();
@@ -146,20 +134,4 @@ fn people() -> FilesOfPeople {
         others: None,
         own: own.collect(),
     }
-}
-
-/// Marks the camera of the scene.
-fn mark(mut commands: Commands<'_, '_>, cameras: Query<'_, '_, Entity, With<Camera3d>>) {
-    for camera in &cameras {
-        commands.entity(camera).insert(SceneCamera);
-    }
-}
-
-/// Fills the values that all parts share.
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "Bevy hands a system its parameters by value"
-)]
-fn fill(scene: Res<'_, Scene>, mut values: ResMut<'_, ViewValues>) {
-    *values = ViewValues::of(scene.frame());
 }

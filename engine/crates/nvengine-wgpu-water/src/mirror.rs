@@ -24,6 +24,7 @@ use bevy::ecs::schedule::ScheduleLabel;
 use bevy::ecs::system::{Commands, Query, Res, ResMut};
 use bevy::ecs::world::{FromWorld, World};
 use bevy::image::Image;
+use bevy::light::cluster::ClusterConfig;
 use bevy::light::{AmbientLight, Cascades};
 use bevy::math::{UVec2, Vec2};
 use bevy::mesh::skinning::SkinnedMesh;
@@ -126,6 +127,7 @@ type First<'a> = (
     Has<DepthPrepass>,
     Option<&'a Exposure>,
     Option<&'a AmbientLight>,
+    Option<&'a ClusterConfig>,
 );
 
 /// Which one it is.
@@ -198,11 +200,12 @@ pub fn follow(
         }
         return;
     };
-    let (camera, _, _, is_bright, has_depths, exposure, around) = first;
+    let (camera, _, first_lens, is_bright, has_depths, exposure, around, boxes) = first;
     let place = Transform::from_translation(from.place).with_rotation(from.rotation);
     let lens = Projection::Perspective(PerspectiveProjection {
         fov: 2.0 * from.half.y.atan(),
         aspect_ratio: from.half.x / from.half.y,
+        far: first_lens.far(),
         near_clip_plane: from.plane(height),
         ..PerspectiveProjection::default()
     });
@@ -246,6 +249,10 @@ pub fn follow(
     }
     if let Some(around) = around {
         second.insert(around.clone());
+    }
+    // How it finds the lamps that reach a pixel.
+    if let Some(boxes) = boxes {
+        second.insert(*boxes);
     }
 }
 

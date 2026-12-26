@@ -53,10 +53,10 @@ Measured on a Radeon RX 7900 XTX with the three pictures of the example, 1600x90
 
 | Water quality | Reflections of land and buildings, or of everything | The surface |
 | --- | --- | --- |
-| `low` | 0.20 to 0.44 ms | not measured by itself |
-| `medium` | 0.21 to 0.36 ms | 0.12 to 0.17 ms |
-| `high` | 0.36 to 0.85 ms | 0.14 to 0.20 ms |
-| `ultra` | 0.38 to 0.91 ms | 0.16 to 0.25 ms |
+| `low` | 0.20 to 0.43 ms | not measured by itself |
+| `medium` | 0.22 to 0.42 ms | 0.15 to 0.17 ms |
+| `high` | 0.55 to 0.81 ms | 0.17 to 0.20 ms |
+| `ultra` | 0.66 to 0.90 ms | 0.19 to 0.25 ms |
 
 A card with so little to do works slower than it can, so the times of one step differ. The people of the village cost less than that
 difference. A place with more in it costs more, because the reflections are the place drawn a second time. `bench=6` after the folder

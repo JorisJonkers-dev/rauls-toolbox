@@ -8,6 +8,8 @@ mod made_up;
 mod shore;
 
 use bevy::app::App;
+use bevy::camera::Projection;
+use bevy::light::cluster::ClusterConfig;
 use bevy::math::{Quat, Vec3};
 use nvengine_render::CameraState;
 use nvengine_render_wgpu::Picture;
@@ -56,6 +58,15 @@ pub fn without_water() {
     with.fill(true);
     let of_the_lake = differ(&with.picture(), &want);
     assert!(of_the_lake > 160 * 90 / 8, "{of_the_lake} pixels of water");
+    // The second camera sees as far as the first one, and finds the lamps as it does.
+    let world = with.app.world_mut();
+    let mut cameras = world.query::<(&Projection, &ClusterConfig)>();
+    let how = cameras.iter(world);
+    let how: Vec<_> = how
+        .map(|(lens, boxes)| (lens.far(), format!("{boxes:?}")))
+        .collect();
+    assert_eq!(how.len(), 2);
+    assert_eq!(how[0], how[1]);
     with.fill(false);
     assert_eq!(differ(&with.picture(), &want), 0, "it left something");
 }

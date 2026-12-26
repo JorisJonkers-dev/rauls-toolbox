@@ -8,7 +8,7 @@
 //! The water that takes most of the picture mirrors all that stands there, because the scene is drawn once more for it.
 //! Who is in the water sees its colour and its fog, and the surface from below.
 //!
-//! [`WaterPlugins`] is this crate's one plugin group. It comes after the plugins that draw and after `SeamPlugins`.
+//! [`WaterPlugins`] is this crate's one plugin group. It comes after the plugins that draw, which bring the seam with them.
 
 #![forbid(unsafe_code)]
 #![allow(

@@ -6,7 +6,7 @@ Role: `adapter`. The design is in [original-places.md](../../../docs/design/orig
 
 | Item | Is |
 | --- | --- |
-| `WaterPlugins` | The one plugin group of this crate. It comes after the plugins that draw and after `SeamPlugins`. |
+| `WaterPlugins` | The one plugin group of this crate. It comes after the plugins that draw, which bring the seam with them. |
 
 ## The settings
 
@@ -30,10 +30,10 @@ Times of a Radeon RX 7900 XTX, by the [example](#the-example) at noon, at sunset
 
 | Quality | Mirror image | Surface |
 | --- | --- | --- |
-| `low` | 0.20 to 0.44 ms | drawn with other things |
-| `medium` | 0.21 to 0.36 ms | 0.12 to 0.17 ms |
-| `high` | 0.36 to 0.85 ms | 0.14 to 0.20 ms |
-| `ultra` | 0.38 to 0.91 ms | 0.16 to 0.25 ms |
+| `low` | 0.20 to 0.43 ms | drawn with other things |
+| `medium` | 0.22 to 0.42 ms | 0.15 to 0.17 ms |
+| `high` | 0.55 to 0.81 ms | 0.17 to 0.20 ms |
+| `ultra` | 0.66 to 0.90 ms | 0.19 to 0.25 ms |
 
 Water needs the depths of the scene before it is drawn. That picture costs 0.04 ms more, with every step.
 
@@ -58,6 +58,7 @@ Each level water is one flat sheet, and everything on it is worked out for each 
 - Its near side is the surface, so nothing that is below the water is in the image.
 - The water itself is not in it, and with `land-and-buildings` nobody with a skin that bones move. A person whose skin is still being loaded can be seen in the water for a moment.
 - It is drawn without Bevy's steps in which the graphics card finds out what there is to draw (`NoIndirectDrawing`). They took more than a millisecond here for the second camera, however little it had to draw.
+- It sees as far as the first camera, and has the same light, the same fog and the same lamps.
 - It shows a little more than the picture at the sides, because waves look over them. Past its sides the water shows the sky.
 - Shadows are worked out for each camera alone, so they cost once more for the image. With `low` and `medium` it has none, and everything in it is in the sun.
 - **It costs nothing when it is of no use**: the second camera rests when no water is seen, when the first camera is in the water, and when only the sky is mirrored. That water is seen is worked out from its corners. Water that a hill hides counts as seen.
