@@ -11,9 +11,11 @@
 //! The common patcher of Fallout 3 makes a program that starts FOSE by itself, and says that the loader is not needed then
 //! `[documented]` <https://fose.silverlock.org>. The loader knows the program by its checksum, which a patch changes, so
 //! the plan starts a patched program of Fallout 3 itself.
+//!
+//! A loader without the library beside it has nothing to load `[hypothesis]`, so the plan does not count on it.
 
 use crate::{NvmodInstance, find_ci, patched_by};
-use nvmod_core::games::values;
+use nvmod_core::games::{ExtenderFiles, values};
 use serde::Serialize;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -58,10 +60,11 @@ pub fn launch_plan(instance: &NvmodInstance, proton: Option<&str>) -> LaunchPlan
     let game = values(instance.config.game);
     let own = &game.extender;
     let by_itself = patched_by(game, base);
-    let loader = if by_itself.is_some() {
-        None
-    } else {
+    let files = game.extender_files(|name| find_ci(base, name).is_some());
+    let loader = if by_itself.is_none() && files == ExtenderFiles::Whole {
         find_ci(base, own.loader)
+    } else {
+        None
     };
     let extender = by_itself.is_some() || loader.is_some();
     let exe = loader
@@ -80,6 +83,11 @@ pub fn launch_plan(instance: &NvmodInstance, proton: Option<&str>) -> LaunchPlan
         )
     } else if extender {
         format!("vanilla plus {name}: the game starts through {loader}, so {plugins} plugins load")
+    } else if files == ExtenderFiles::LoaderAlone {
+        format!(
+            "vanilla: the base copy has {loader} without {}, so the game starts without {name} and no {plugins} plugin loads. Put the files of {name} into the base copy again",
+            own.library
+        )
     } else {
         format!(
             "vanilla: the base copy has no {loader}, so the game starts without {name} and no {plugins} plugin loads"
@@ -166,6 +174,24 @@ mod tests {
             let (with, started) = plan(&copy.with_extender());
             assert_eq!((started.as_str(), with.extender), (loader, true));
             assert_eq!((bare.path.as_str(), with.path.as_str()), (path, path));
+        }
+    }
+
+    #[test]
+    fn a_loader_without_its_library_starts_nothing_and_the_plan_says_what_is_missing() {
+        for game in Game::ALL {
+            let (base, scratch) = (TempDir::new("launch-base"), TempDir::new("launch"));
+            let builder = BaseBuilder::steam().of(game).with_extender();
+            builder.write(base.path());
+            let own = values(game);
+            std::fs::remove_file(base.path().join(own.extender.library)).unwrap();
+            let instance = NvmodInstance::create(&scratch.path().join("i"), base.path()).unwrap();
+            let plan = launch_plan(&instance, None);
+            assert!(!plan.extender);
+            assert!(plan.entries[1].program.ends_with(own.program()), "{plan:?}");
+            for name in [own.extender.loader, own.extender.library] {
+                assert!(plan.note.contains(name), "{}", plan.note);
+            }
         }
     }
 

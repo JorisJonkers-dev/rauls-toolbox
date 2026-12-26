@@ -41,7 +41,9 @@ second list. The catalogue is of plugins of xNVSE, so for Fallout 3 nothing that
 
 - `--base` checks the storefront, the game executable (its build, whether it is 32-bit, whether it is 4GB-patched, and
   whether a backup of it exists) and the `Data` folder. An Epic or unknown storefront is refused. A 4GB-patched
-  executable is accepted and noted.
+  executable is accepted and noted. A loader of the script extender without the library beside it
+  (`extender.library-missing`: `nvse_loader.exe` without `nvse_1_4.dll`, or `fose_loader.exe` without `fose_1_7.dll`) starts no
+  extender `[hypothesis]`. `raul play` and `raul verify` count on none then: they start the program of the game itself and say why.
 - `--instance` also checks the chosen Profile, or the only one there is:
   - The Staging tree: there is none (`stage.missing`), a run stopped half way (`stage.interrupted`), it is made of copies
     (`stage.degraded`), a program changed it (`stage.unswept`), or files of a Mod differ only in case

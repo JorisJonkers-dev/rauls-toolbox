@@ -7,7 +7,7 @@
 use crate::builtin::{self, NvRsReport};
 use nvdata_pe::{PeReport, Version4, inspect_file};
 use nvmod_catalog::{Catalog, Plugin};
-use nvmod_core::games::is_new_vegas;
+use nvmod_core::games::{ExtenderFiles, is_new_vegas};
 use nvmod_core::{Finding, Severity, Target};
 use nvmod_instance::{
     Game, GameValues, NvmodInstance, Storefront, detect_storefront, find_ci, game_of, values,
@@ -143,6 +143,7 @@ fn check_copy(dir: &Path, game: Game) -> Result<BaseReport, String> {
             "the base copy has no Data folder",
         ));
     }
+    findings.extend(loader_alone(dir, values(game)));
     let mut report = BaseReport {
         schema_version: crate::SCHEMA_VERSION,
         base: dir.display().to_string(),
@@ -157,6 +158,26 @@ fn check_copy(dir: &Path, game: Game) -> Result<BaseReport, String> {
     report.recount();
     Ok(report)
 }
+
+/// The finding that the copy in `dir` has the loader of the script extender without the library.
+fn loader_alone(dir: &Path, game: &GameValues) -> Option<Finding> {
+    let extender = &game.extender;
+    let files = game.extender_files(|name| find_ci(dir, name).is_some());
+    (files == ExtenderFiles::LoaderAlone).then(|| {
+        Finding::new(
+            LIBRARY_MISSING,
+            Severity::Warning,
+            extender.library,
+            format!(
+                "{} is in the base copy and {} is not, so nothing starts {} and no {} plugin loads; put the files of {} into the base copy again",
+                extender.loader, extender.library, extender.name, extender.plugins, extender.name
+            ),
+        )
+    })
+}
+
+/// The code of [`loader_alone`].
+const LIBRARY_MISSING: &str = "extender.library-missing";
 
 /// Check an nvmod Instance: its base copy and, when it has profiles, the Staging tree of `profile` (or of the
 /// only profile), its lists and the folders of its Mods, its Load order (missing masters; the order loot-rs would give,
@@ -222,6 +243,10 @@ pub fn check_instance(
         .findings
         .extend(crate::overlay_findings(catalog, &dlls));
     report.nv_rs = builtin::check(instance, catalog, &dlls, mods, &mut report.findings);
+    // With the catalogue the check of the target has said already that the library is missing.
+    if report.findings.iter().any(|f| f.code == "extender.missing") {
+        report.findings.retain(|f| f.code != LIBRARY_MISSING);
+    }
     report.recount();
     Ok(report)
 }

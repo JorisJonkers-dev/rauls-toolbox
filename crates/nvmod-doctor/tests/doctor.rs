@@ -5,7 +5,7 @@
 use nvdata_testkit::{PeBuilder, TempDir, write_file};
 use nvmod_catalog::{Catalog, Kind};
 use nvmod_core::{Game, Severity};
-use nvmod_doctor::{Report, check_instance, run};
+use nvmod_doctor::{Report, check_base, check_instance, run};
 use nvmod_instance::NvmodInstance;
 use nvmod_mo2::Mo2Instance;
 use nvmod_mo2::winpath::PathStyle;
@@ -659,4 +659,37 @@ fn an_instance_of_fallout_3_is_checked_as_one_and_says_which_game_it_is() {
     let report = check_instance(&instance, None, None, &Catalog::builtin()).unwrap();
     assert_eq!(report.findings[0].code, "base.exe-missing");
     assert_eq!(report.findings[0].subject, "Fallout3.exe");
+}
+
+#[test]
+fn a_loader_without_the_library_of_its_extender_is_said_once() {
+    for (game, library) in [
+        (Game::NewVegas, "nvse_1_4.dll"),
+        (Game::Fallout3, "fose_1_7.dll"),
+    ] {
+        let (base, scratch) = (TempDir::new("doctor-loader"), TempDir::new("doctor-loader"));
+        BaseBuilder::steam()
+            .of(game)
+            .with_extender()
+            .write(base.path());
+        let instance = NvmodInstance::create(&scratch.path().join("i"), base.path()).unwrap();
+        let about = |findings: &[nvmod_core::Finding]| -> Vec<(&'static str, String)> {
+            let extender = findings.iter().filter(|f| f.subject == library);
+            extender.map(|f| (f.code, f.subject.clone())).collect()
+        };
+        let missing = ("extender.library-missing", library.to_owned());
+        assert!(!about(&check_base(base.path()).unwrap().findings).contains(&missing));
+        std::fs::remove_file(base.path().join(library)).unwrap();
+        assert_eq!(
+            about(&check_base(base.path()).unwrap().findings),
+            std::slice::from_ref(&missing)
+        );
+        let of_instance = check_instance(&instance, None, None, &Catalog::builtin()).unwrap();
+        assert_eq!(
+            about(&of_instance.findings).len(),
+            1,
+            "{:?}",
+            of_instance.findings
+        );
+    }
 }
