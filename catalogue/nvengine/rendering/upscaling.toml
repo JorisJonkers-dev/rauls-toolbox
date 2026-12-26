@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "rendering.upscaling"
+title = "Smooth in motion, and upscaling"
+origin = "ours"
+notes = "What each row is for, its package, its cost and its test: docs/design/graphics.md. The public page of each technique: docs/research/graphics-of-others-2026-12-26.md. A row that is deferred has no ticket yet."
+
+[[item]]
+id = "edges_over_time"
+title = "Smooths edges and flicker over several frames"
+status = "missing"
+notes = "Bevy: smoothing over time; it needs the depths and the movement of each pixel [documented] Bevy 0.20.1 documentation, bevy_anti_alias. Needs: rendering.sharpness.edges_by_filter."
+
+[[item]]
+id = "upscaling_any_card"
+title = "Scales a smaller picture up with little loss, on every graphics card"
+status = "missing"
+notes = "Ours: first a spatial filter written from the public description of AMD's FSR 1, then one over time. AMD's page says that its kit is under the MIT licence [documented] the FidelityFX SDK on GitHub; which parts come as source is checked before a line is taken, and a piece that is copied gets a ledger entry. Needs: rendering.settings.scaled_picture, rendering.upscaling.edges_over_time."
+
+[[item]]
+id = "upscaling_by_maker"
+title = "Uses the upscaler of the maker of the graphics card where there is one"
+status = "deferred"
+reason = "Later: the kits of NVIDIA and Intel are closed programs, and whether this program may load them is a question of licence for the owner."
+notes = "Bevy: DLSS as an optional feature, on RTX cards [documented] Bevy 0.20.1 documentation, bevy_anti_alias; its notes for 0.20 name version 4.5 with ray reconstruction. Ours: never needed for a good picture. Needs: rendering.upscaling.upscaling_any_card."
+
+[[item]]
+id = "made_up_frames"
+title = "Shows frames that are worked out between two drawn ones"
+status = "deferred"
+reason = "Later: the game has to run fast without it first, and it adds a delay."
+notes = "Ours: AMD's kit lists a way for it [documented] the FidelityFX SDK on GitHub. Needs: rendering.upscaling.upscaling_any_card."

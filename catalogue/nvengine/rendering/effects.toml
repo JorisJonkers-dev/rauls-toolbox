@@ -84,3 +84,11 @@ status = "deferred"
 reason = "Later: the effects of the game come first."
 origin = "ours"
 notes = "Ours: values and presets, no shaders of a mod [documented] docs/design/README.md, decision D40. Needs: rendering.effects.particles, the Modding interface capability."
+
+[[item]]
+id = "lit_particles"
+title = "Lets smoke and dust take the light and the shadow of the place"
+status = "deferred"
+origin = "ours"
+reason = "Later: an addition of the beautiful look, and its package has no ticket yet."
+notes = "Ours: the shared piece of shader of a place gives a particle the same light around and fog as a wall. Needs: rendering.effects.particles, rendering.lighting.lamps."

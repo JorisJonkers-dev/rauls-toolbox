@@ -43,3 +43,11 @@ status = "deferred"
 reason = "Later: Raul and lodwright make the files before the start."
 origin = "ours"
 notes = "Original: without files there is no distant land [hypothesis]; settled by one world without them. OpenMW: builds distant land while playing, as a tree of squares [documented] OpenMW documentation. Needs: distant_lod.land.joined_land."
+
+[[item]]
+id = "far_shadows"
+title = "Shades far hills and buildings from the sun"
+status = "deferred"
+origin = "ours"
+reason = "Later: an addition of the beautiful look, and its package has no ticket yet."
+notes = "Ours: the last step of the shadows of the sun reaches into the far land, at a coarse size. Needs: distant_lod.land.distant_terrain, rendering.shadows.shadow_steps."

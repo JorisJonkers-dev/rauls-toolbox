@@ -38,21 +38,18 @@ notes = "Original: a flag marks shapes for this [documented] NifTools nif.xml; t
 [[item]]
 id = "depth_of_field"
 title = "Blurs what is out of focus in a talk or in V.A.T.S."
-status = "deferred"
-reason = "Later: many players switch it off."
+status = "missing"
 notes = "Original: [documented] NVIDIA tweak guide, Depth of Field; the blur also covered the player's weapon [documented] Viva New Vegas, bugfix, on Depth of Field Fix. RTX: switches it off [documented] New Vegas RTX README. Bevy: has it [documented] Bevy 0.14 notes. Needs: rendering.scene.first_person_view."
 
 [[item]]
 id = "motion_blur"
 title = "Blurs the picture along its movement during an effect"
-status = "deferred"
-reason = "Later: looks only."
+status = "missing"
 notes = "Original: [documented] GECK Wiki, GetImageSpaceModTrait. Bevy: has it [documented] Bevy 0.14 notes. Needs: rendering.screen.timed_effects."
 
 [[item]]
 id = "modern_tones"
 title = "Keeps colour in very bright places as an option"
-status = "deferred"
-reason = "Later: an addition that starts off."
+status = "missing"
 origin = "ours"
 notes = "Original: bright places burn out to white [documented] Viva New Vegas, visuals, on Vanilla Plus Tonemapper. Bevy: has several tone curves [documented] Bevy documentation. Needs: rendering.screen.eye_adaptation."

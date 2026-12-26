@@ -82,23 +82,20 @@ notes = "Original: scripts can ask for 0 to 100 at a point or on an actor [docum
 [[item]]
 id = "moonlight"
 title = "Lets light at night come from the moon"
-status = "deferred"
-reason = "Later: a change of the original look, so it starts off."
+status = "partial"
 origin = "ours"
-notes = "Original: at night the light still came from where the sun is [documented] Viva New Vegas, visuals, on MoonlightNVSE. Needs: rendering.lighting.sunlight, rendering.sky.sun_and_moon."
+notes = "Built: under the real sky the light at night comes from the moon, as strong as the share of it that is up and lit (docs/adr/0059). Missing: the same under the sky of the original. Original: at night the light still came from where the sun is [documented] Viva New Vegas, visuals, on MoonlightNVSE. Needs: rendering.lighting.sunlight, rendering.sky.sun_and_moon."
 
 [[item]]
 id = "ambient_occlusion"
 title = "Darkens corners and gaps where little light reaches"
-status = "deferred"
-reason = "Later: an addition that starts off."
+status = "missing"
 origin = "ours"
 notes = "Bevy: has it in screen space [documented] Bevy documentation. Needs: rendering.lighting.ambient_light."
 
 [[item]]
 id = "light_shafts"
 title = "Shows shafts of light in dust and fog"
-status = "deferred"
-reason = "Later: an addition that starts off."
+status = "missing"
 origin = "ours"
 notes = "Bevy: has fog that catches light, for the sun, lamps and boxes of fog [documented] Bevy 0.14 and 0.15 notes. Needs: rendering.shadows.sun_shadows, rendering.sky.distance_fog."

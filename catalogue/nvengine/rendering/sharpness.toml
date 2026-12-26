@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "rendering.sharpness"
+title = "Sharpness"
+origin = "ours"
+notes = "What each row is for, its package, its cost and its test: docs/design/graphics.md. The public page of each technique: docs/research/graphics-of-others-2026-12-26.md. A row that is deferred has no ticket yet."
+
+[[item]]
+id = "anisotropic_filtering"
+title = "Keeps the textures of roads, floors and walls sharp when they are seen at a slant"
+status = "missing"
+notes = "Original: up to 15 steps for textures [documented] NVIDIA tweak guide. Bevy: a sampler takes 1 to 16 samples along the slant [documented] Bevy 0.20.1 documentation, ImageSamplerDescriptor; wgpu asks no feature of the card for it [documented] wgpu 30 documentation, Features. Built: the ground has 8 samples, as a constant and without a test. Missing: models, a setting, a test. Needs: rendering.scene.frame_drawing."
+
+[[item]]
+id = "edges_by_filter"
+title = "Smooths the edges of the finished picture on every card"
+status = "missing"
+notes = "Bevy: two filters over the finished picture, a fast one and a finer one with steps of quality [documented] Bevy 0.20.1 documentation, bevy_anti_alias. Ours: the original's way of several samples for each pixel is rendering.settings.sharp_edges. Needs: rendering.scene.frame_drawing."
+
+[[item]]
+id = "smooth_cut_outs"
+title = "Smooths the edges of fences, leaves and hair that are cut out of a texture"
+status = "missing"
+notes = "Original: a choice for see-through surfaces beside the smoothing [documented] NVIDIA tweak guide. Bevy: turns the alpha into a share of the samples of a pixel when several samples are on [documented] Bevy 0.20.1 documentation, AlphaMode. Needs: rendering.settings.sharp_edges, rendering.materials.transparency."
+
+[[item]]
+id = "sharpening"
+title = "Sharpens the picture after it was smoothed or scaled"
+status = "missing"
+notes = "Bevy: sharpening by the contrast around a pixel, with a strength [documented] Bevy 0.20.1 documentation, bevy_anti_alias. Needs: rendering.sharpness.edges_by_filter."
+
+[[item]]
+id = "finer_picture"
+title = "Draws the picture larger than the screen and scales it down"
+status = "deferred"
+reason = "Later: Bevy can make the inner picture smaller only, so this needs a target of our own."
+notes = "Bevy: the inner picture can be set smaller than the window and never larger [documented] Bevy 0.20.1 documentation, MainPassResolutionOverride. Needs: rendering.settings.scaled_picture."
+
+[[item]]
+id = "sharp_interface"
+title = "Keeps menus and the display sharp when the world is drawn smaller"
+status = "missing"
+notes = "Ours: menus and the display are drawn after the world was scaled, at the size of the window. Needs: rendering.settings.scaled_picture."

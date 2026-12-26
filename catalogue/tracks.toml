@@ -58,6 +58,7 @@ summary = "A new engine that runs the game from your own copy of its files."
 [[track.capability]]
 id = "rendering"
 title = "Rendering"
+summary = "What the eye sees of a place: light, surfaces, sky, water, effects, and how sharp and how beautiful the picture is."
 
 [[track.capability]]
 id = "world_streaming"
@@ -66,6 +67,7 @@ title = "World and streaming"
 [[track.capability]]
 id = "distant_lod"
 title = "Distant land and LOD"
+summary = "The land, the buildings and the trees beyond the cells that are loaded."
 
 [[track.capability]]
 id = "physics"

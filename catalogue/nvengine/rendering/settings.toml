@@ -47,7 +47,42 @@ notes = "Original: 2, 4 or 8 samples and up to 15 steps for textures, with a cho
 [[item]]
 id = "scaled_picture"
 title = "Draws at a lower resolution and scales the picture up"
-status = "deferred"
-reason = "Later: needs motion of every object in the picture."
+status = "missing"
 origin = "ours"
 notes = "Bevy: DLSS on RTX cards under Windows and Linux [documented] Bevy 0.17 notes. Needs: rendering.settings.sharp_edges."
+
+[[item]]
+id = "two_looks"
+title = "Switches between the original look and the beautiful one in one step"
+status = "missing"
+origin = "ours"
+notes = "Ours: the original look draws what the files say and nothing more. The beautiful one puts a named set of additions on. Each addition still starts off by itself (docs/PLAN.md 8.7), and what compares a picture with the original runs with the original look. Needs: rendering.settings.additions_off."
+
+[[item]]
+id = "effect_switches"
+title = "Gives every effect on the picture a switch and a strength of its own"
+status = "missing"
+origin = "ours"
+notes = "Ours: a single change stays when the look or the preset changes, as rendering.settings.presets says. Needs: rendering.settings.two_looks."
+
+[[item]]
+id = "look_by_place"
+title = "Lets a look change with the place and the hour"
+status = "deferred"
+origin = "ours"
+reason = "Later: the two looks come first."
+notes = "Ours: values of effects as data with a type and a range, which a mod may bring (D40). Needs: rendering.settings.two_looks, rendering.effects.effects_by_mods."
+
+[[item]]
+id = "look_key"
+title = "Changes between the two looks with one key while playing"
+status = "missing"
+origin = "ours"
+notes = "Ours: for a look before and after. It is not saved, so the settings say how the next game starts. The owner's fork has it: docs/research/graphics-of-others-2026-12-26.md. Needs: rendering.settings.two_looks."
+
+[[item]]
+id = "effect_cost"
+title = "Shows what each effect costs in milliseconds"
+status = "missing"
+origin = "ours"
+notes = "Ours: every part of the screen is timed by its own name, and the page of settings shows the time beside the switch. The owner's fork has it: docs/research/graphics-of-others-2026-12-26.md. Needs: rendering.settings.effect_switches."

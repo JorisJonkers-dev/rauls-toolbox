@@ -16,6 +16,12 @@ files = "catalogue/nvengine/covers.d/*.tsv"
 [ids]
 generator = ""
 
+# The engine is a track of the progress pages (docs/adr/0057). The first word of an id is its capability, and each of
+# the sixteen is listed for the track in catalogue/tracks.toml, so no id needs a line here.
+[progress]
+track = "engine"
+name = "The engine"
+
 # Titles of the capabilities: tally reads the first id segment as a capability (Product > Capability > Feature set > Feature).
 [areas]
 rendering = "Rendering"
