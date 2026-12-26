@@ -121,7 +121,8 @@ The task sets `NVENGINE_GAME_DATA_REQUIRED=1` itself.
 - The engine hears a damaged piece of a sound as silence and tells nobody, so such a sound counts as made.
 - No public page says where the name of a file that a menu puts in counts from `[hypothesis]`. The lane looks in
   `menus/prefabs`, in `menus`, in the data folder and beside the file that asks, in this order. The numbers by folder show
-  which of these is right. When most files are missing, the right one is another. A mod can put in files of the game, which
+  which of these is right; a name that more than one of them has says nothing about that and has a row of its own. When most
+  files are missing, the right one is another. A mod can put in files of the game, which
   lie elsewhere, so for mods the report does not say what is missing.
 - A menu is worked out without the values that the game sets while it runs, and nothing of it is drawn. So the report cannot
   say whether a menu looks right.
