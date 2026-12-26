@@ -2,8 +2,8 @@
 /* The one way a page changes something. ask() plans the job, which changes nothing, and opens the one dialog for it
    (dialogs/PlanDialog.vue). There the player sees what would change, answers what the job wants to know, and goes on or not. A yes
    is for exactly the plan that was shown: when something changed since, the job refuses it, and the new plan is shown. When the job
-   says that another one comes first, the dialog offers that one: it is planned and asked like any change, and then the wished one
-   is planned again. */
+   says that another one comes first, before or after the yes, the dialog offers that one: it is planned and asked like any change,
+   and then the wished one is planned again. */
 import type { ShallowRef } from 'vue'
 import type { First, JobName, JobSpec, OutcomeOf, Pages, Plan, RequestOf, Run, RunState } from '../service'
 import type { Help } from './helps'
@@ -133,13 +133,17 @@ export function changesOver(pages: Pick<Pages, 'newRun' | 'useRun' | 'useJobs'>,
       ? jobOf(first)?.summary.replace(/\.$/, '') ?? null
       : null
   }
+  /* the job that comes first, unless it was done for this wish already */
+  function firstOf(wish: Wish, state: RunState<unknown>): First | null {
+    const first = state.failure?.first
+    return first && !wish.tried.includes(keyOf(first))
+      ? first
+      : null
+  }
   function refuse(wish: Wish, state: RunState<unknown>): void {
-    const first = state.failure?.first ?? null
     set({
       step: 'refused',
-      first: first && !wish.tried.includes(keyOf(first))
-        ? first
-        : null,
+      first: firstOf(wish, state),
     })
   }
 
@@ -195,6 +199,17 @@ export function changesOver(pages: Pick<Pages, 'newRun' | 'useRun' | 'useJobs'>,
     const here = isAbout(run)
     if (state.phase === 'failed') {
       const why = state.failure?.summary ?? ''
+      /* what comes first is known only now, such as a higher limit for a run that needs it: a new plan would not say it */
+      if (firstOf(wish, state) && (here || !open.value)) {
+        asked = wish
+        open.value = {
+          ...change,
+          again: '',
+          run,
+        }
+        refuse(wish, state)
+        return
+      }
       /* a refusal has changed nothing, so the plan can be made again: the new one shows what is different now, or says why not */
       if (state.failure?.kind === 'refused' && change.plan && (here || !open.value)) {
         await plan(wish, why)

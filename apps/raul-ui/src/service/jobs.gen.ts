@@ -1443,6 +1443,10 @@ export interface LodGenerateRequest {
   blocks?: boolean
   /** For files: the `Data` folder with the plugins and their files. */
   data?: string | null
+  /** For files: leave out land behind other land that no eye can see which is up to this many units of the game above the ground, 512 to 100000. A higher number keeps more. Without it, all land is built. */
+  drop_unseen?: number | null
+  /** For files: leave out the land of this plugin. The land looks there as the plugins before it left it, and the objects of the plugin stay. */
+  exclude_land?: string[]
   /** For files: how far such a copy may stray from its model, as a share of its size. Without it, 0.05. */
   far_shape_error?: number | null
   /** For files: the share of the triangles that such a copy keeps, up to 1. Without it, 0.25. */
@@ -1455,6 +1459,10 @@ export interface LodGenerateRequest {
   instance?: string | null
   /** For files: a part to leave out. A Profile says it in its LOD settings, like the next ones. */
   leave_out?: LodGenerateRequestPart[]
+  /** For files: the most memory that the whole run may use, in MiB. A run that needs more is refused before it writes anything, with the number that is enough. Without it, there is no limit. */
+  memory_cap?: number | null
+  /** For files: build the land from this plugin only, or from those that are named. */
+  only_land?: string[]
   /** For files: the folder that the LOD is written to. */
   out?: string | null
   /** For files: write also into a folder that holds other files. They stay, but for those with the name of a file of the LOD. */
@@ -2269,7 +2277,7 @@ export interface LodSettingsResetOutcomeWarning {
 }
 
 /** The stable codes of a [`Warning`]. */
-export type LodSettingsResetOutcomeWarningCode = 'unknown_world' | 'worlds_unchecked' | 'plugin_not_active' | 'no_object_left'
+export type LodSettingsResetOutcomeWarningCode = 'unknown_world' | 'worlds_unchecked' | 'plugin_not_active' | 'no_object_left' | 'no_land_left'
 
 /** The document `raul lod settings` prints (Contract `raul-lod-settings`, version 1). */
 export interface LodSettingsResetOutcome {
@@ -2391,7 +2399,7 @@ export interface LodSettingsSetOutcomeWarning {
 }
 
 /** The stable codes of a [`Warning`]. */
-export type LodSettingsSetOutcomeWarningCode = 'unknown_world' | 'worlds_unchecked' | 'plugin_not_active' | 'no_object_left'
+export type LodSettingsSetOutcomeWarningCode = 'unknown_world' | 'worlds_unchecked' | 'plugin_not_active' | 'no_object_left' | 'no_land_left'
 
 /** The document `raul lod settings` prints (Contract `raul-lod-settings`, version 1). */
 export interface LodSettingsSetOutcome {
@@ -2509,7 +2517,7 @@ export interface LodSettingsShowOutcomeWarning {
 }
 
 /** The stable codes of a [`Warning`]. */
-export type LodSettingsShowOutcomeWarningCode = 'unknown_world' | 'worlds_unchecked' | 'plugin_not_active' | 'no_object_left'
+export type LodSettingsShowOutcomeWarningCode = 'unknown_world' | 'worlds_unchecked' | 'plugin_not_active' | 'no_object_left' | 'no_land_left'
 
 /** The document `raul lod settings` prints (Contract `raul-lod-settings`, version 1). */
 export interface LodSettingsShowOutcome {
@@ -2627,7 +2635,7 @@ export interface LodSettingsUndoOutcomeWarning {
 }
 
 /** The stable codes of a [`Warning`]. */
-export type LodSettingsUndoOutcomeWarningCode = 'unknown_world' | 'worlds_unchecked' | 'plugin_not_active' | 'no_object_left'
+export type LodSettingsUndoOutcomeWarningCode = 'unknown_world' | 'worlds_unchecked' | 'plugin_not_active' | 'no_object_left' | 'no_land_left'
 
 /** The document `raul lod settings` prints (Contract `raul-lod-settings`, version 1). */
 export interface LodSettingsUndoOutcome {
@@ -2747,7 +2755,7 @@ export interface LodSettingsUnsetOutcomeWarning {
 }
 
 /** The stable codes of a [`Warning`]. */
-export type LodSettingsUnsetOutcomeWarningCode = 'unknown_world' | 'worlds_unchecked' | 'plugin_not_active' | 'no_object_left'
+export type LodSettingsUnsetOutcomeWarningCode = 'unknown_world' | 'worlds_unchecked' | 'plugin_not_active' | 'no_object_left' | 'no_land_left'
 
 /** The document `raul lod settings` prints (Contract `raul-lod-settings`, version 1). */
 export interface LodSettingsUnsetOutcome {
