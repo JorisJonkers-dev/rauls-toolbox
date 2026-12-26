@@ -9,7 +9,7 @@ version.workspace = true
 
 [package.metadata.raul]
 role = "service"
-edge = ["src/config_file.rs"]
+edge = ["src/account/asking.rs", "src/account/copies.rs", "src/config_file.rs"]
 
 # Nothing uses these yet. They are here so that the families of commands can land in any order without a change of this
 # file and of the lock file. The ticket next to each brings the use and takes the line out.
@@ -31,6 +31,7 @@ nvbase-digest = { path = "../nvbase-digest" }
 nvbase-fetch = { path = "../nvbase-fetch" }
 nvbase-files = { path = "../nvbase-files" }
 nvbase-jobs = { path = "../nvbase-jobs" }
+nvbase-keys = { path = "../nvbase-keys" }
 nvbase-time = { path = "../nvbase-time" }
 nvdata-pe = { path = "../nvdata-pe" }
 nvdiag-api = { path = "../nvdiag-api" }
@@ -41,11 +42,13 @@ nvmod-catalog = { path = "../nvmod-catalog" }
 nvmod-tools = { path = "../nvmod-tools" }
 nvplay-contract = { path = "../nvplay-contract" }
 nvplay-install = { path = "../nvplay-install" }
+nvplay-ownership = { path = "../nvplay-ownership" }
 raul-core = { path = "../raul-core" }
 raul-drivers = { path = "../raul-drivers" }
 raul-engine = { path = "../raul-engine" }
 raul-job = { path = "../raul-job" }
 raul-modlist = { path = "../raul-modlist" }
+raul-store = { path = "../raul-store" }
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -63,5 +66,6 @@ nvbase-files = { path = "../nvbase-files", features = ["no-flush"] }
 nvdata-testkit = { path = "../nvdata-testkit" }
 nvmod-testkit = { path = "../nvmod-testkit" }
 nvplay-testkit = { path = "../nvplay-testkit" }
+raul-store-testkit = { path = "../raul-store-testkit" }
 tempfile.workspace = true
 ttwright-testkit = { path = "../ttwright-testkit" }

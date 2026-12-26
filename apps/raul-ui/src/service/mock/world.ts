@@ -94,7 +94,7 @@ export interface World {
   raul: Raul
 }
 
-/* Raul itself: its settings, whether it has a key of Nexus Mods, its version with the one that is ready and the one before, and the
+/* Raul itself: its settings, whether it has a key of Nexus Mods and is signed in to Steam, its version with the one that is ready and the one before, and the
    versions of nv-rs, the newest first */
 export interface Raul {
   folders: Record<'game.newvegas' | 'game.fallout3', string | null>
@@ -102,6 +102,7 @@ export interface Raul {
   atStart: boolean
   backups: boolean
   key: boolean
+  steam: boolean
   version: string
   ready: string | null
   previous: string | null
@@ -418,6 +419,7 @@ export function newWorld(first = globalThis.location?.hash === '#first'): World 
       atStart: true,
       backups: true,
       key: true,
+      steam: true,
     },
     halfway: false,
   }

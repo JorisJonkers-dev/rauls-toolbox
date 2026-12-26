@@ -114,7 +114,7 @@ impl Window {
         std::fs::write(game.join("Data").join("FalloutNV.esm"), empty_master()).unwrap();
         // A setup that is to pass its check needs the script extender. This is a program that does nothing under its name.
         std::fs::copy(game.join("FalloutNV.exe"), game.join("nvse_1_4.dll")).unwrap();
-        Self::open_in(root, "get New Vegas ready")
+        Self::open_in(root, "get your game ready")
     }
 
     /// With the made-up home folder `root`, once the page says `says`.

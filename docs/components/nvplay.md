@@ -10,7 +10,7 @@ What both a launcher and an engine link: the launch contract between them, the o
 | [`nvplay-testkit`](../../crates/nvplay-testkit/) | testkit | Builders for tests of the `nvplay` family and of everything that uses it. |
 | [`nvplay-conformance`](../../crates/nvplay-conformance/) | testkit | The tests that every engine program has to pass. |
 | [`nvplay-install`](../../crates/nvplay-install/) | service | Finding and verifying installs of the game. |
-| [`nvplay-ownership`](../../crates/nvplay-ownership/) | domain | The ownership record and its validation. |
+| [`nvplay-ownership`](../../crates/nvplay-ownership/) | domain | The ownership record that Raul writes after a sign-in, and the one rule by which Raul and the engine judge it. |
 
 Not crates:
 

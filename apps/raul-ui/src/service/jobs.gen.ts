@@ -1,6 +1,69 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /* Generated from jobs.json by `pnpm types`. Do not edit. */
 
+/** What `account login` is asked. The name, the password and the code are no parameters: a request may be kept and shown. */
+export interface AccountLoginRequest {
+  /** Sign in to GOG. */
+  gog?: boolean
+  /** With the name and the password of the account, for Steam only. Without it Steam shows a QR code. */
+  password?: boolean
+  /** Sign in to Steam. */
+  steam?: boolean
+}
+
+/** Which game an install is. */
+export type AccountLoginOutcomeGame = 'new-vegas' | 'fallout3'
+
+/** Whether the engine starts an Instance. */
+export interface AccountLoginOutcomeInstanceOwned {
+  /** The name of the Instance. */
+  instance: string
+  /** The games that an account has to own for it. Two with Tale of Two Wastelands. */
+  needs: AccountLoginOutcomeGame[]
+  /** Until when it starts, in seconds since 1970. None when it does not. */
+  valid_until?: number | null
+  /** Why it does not start. */
+  why?: string | null
+}
+
+/** A store that sold the game. */
+export type AccountLoginOutcomeStore = 'steam' | 'gog'
+
+/** What came of `account login`. */
+export interface AccountLoginOutcome {
+  /** When it was asked, in seconds since 1970. */
+  checked_at: number
+  /** The games that the account owns. */
+  games: AccountLoginOutcomeGame[]
+  /** What that means for each Instance. */
+  instances: AccountLoginOutcomeInstanceOwned[]
+  /** The store. */
+  store: AccountLoginOutcomeStore
+  /** Until when that counts, in seconds since 1970. */
+  valid_until: number
+}
+
+/** What `account logout` is asked. */
+export interface AccountLogoutRequest {
+  /** Sign out of GOG. */
+  gog?: boolean
+  /** Sign out of Steam. */
+  steam?: boolean
+}
+
+/** A store that sold the game. */
+export type AccountLogoutOutcomeStore = 'steam' | 'gog'
+
+/** What came of `account logout`. */
+export interface AccountLogoutOutcome {
+  /** Whether the store ended the session as well. Raul has it no more in any case. */
+  ended_at_store: boolean
+  /** The store. */
+  store: AccountLogoutOutcomeStore
+  /** Whether somebody was signed in. */
+  was_signed_in: boolean
+}
+
 /** What the commands of `account nexus-key` are asked: nothing. The key itself is no parameter. */
 export type AccountNexusKeyClearRequest = Record<string, never>
 
@@ -48,6 +111,119 @@ export interface AccountNexusKeyStatusOutcome {
   account?: AccountNexusKeyStatusOutcomeNexusAccount | null
   /** Where the key is. None when there is none. */
   place?: AccountNexusKeyStatusOutcomeKeyPlace | null
+}
+
+/** What `account renew` is asked. */
+export interface AccountRenewRequest {
+  /** Only when the last check is more than a week old. */
+  if_due?: boolean
+}
+
+/** Which game an install is. */
+export type AccountRenewOutcomeGame = 'new-vegas' | 'fallout3'
+
+/** Whether the engine starts an Instance. */
+export interface AccountRenewOutcomeInstanceOwned {
+  /** The name of the Instance. */
+  instance: string
+  /** The games that an account has to own for it. Two with Tale of Two Wastelands. */
+  needs: AccountRenewOutcomeGame[]
+  /** Until when it starts, in seconds since 1970. None when it does not. */
+  valid_until?: number | null
+  /** Why it does not start. */
+  why?: string | null
+}
+
+/** A store that sold the game. */
+export type AccountRenewOutcomeStore = 'steam' | 'gog'
+
+/** What a store said about the account. */
+export interface AccountRenewOutcomeStoreCheck {
+  /** When it was asked, in seconds since 1970. */
+  checked_at: number
+  /** The games that the account owns. */
+  games: AccountRenewOutcomeGame[]
+  /** Until when that counts, in seconds since 1970. */
+  valid_until: number
+}
+
+/** One store in `account status`. */
+export interface AccountRenewOutcomeStoreStatus {
+  /** The last check of it that still counts for something. */
+  check?: AccountRenewOutcomeStoreCheck | null
+  /** Why the last check did not work, or why nobody can say whether somebody is signed in. */
+  problem?: string | null
+  /** Whether Raul can ask it again without the player. */
+  signed_in: boolean
+  /** The store. */
+  store: AccountRenewOutcomeStore
+}
+
+/** What came of `account status` and of `account renew`. */
+export interface AccountRenewOutcome {
+  /** Whether it is time to check again. Raul does that by itself. */
+  due: boolean
+  /** The Instances. */
+  instances: AccountRenewOutcomeInstanceOwned[]
+  /** A notice when the check of an Instance ends within a week. */
+  notice?: string | null
+  /** The stores. */
+  stores: AccountRenewOutcomeStoreStatus[]
+}
+
+/** What `account status` is asked: nothing. */
+export type AccountStatusRequest = Record<string, never>
+
+/** Which game an install is. */
+export type AccountStatusOutcomeGame = 'new-vegas' | 'fallout3'
+
+/** Whether the engine starts an Instance. */
+export interface AccountStatusOutcomeInstanceOwned {
+  /** The name of the Instance. */
+  instance: string
+  /** The games that an account has to own for it. Two with Tale of Two Wastelands. */
+  needs: AccountStatusOutcomeGame[]
+  /** Until when it starts, in seconds since 1970. None when it does not. */
+  valid_until?: number | null
+  /** Why it does not start. */
+  why?: string | null
+}
+
+/** A store that sold the game. */
+export type AccountStatusOutcomeStore = 'steam' | 'gog'
+
+/** What a store said about the account. */
+export interface AccountStatusOutcomeStoreCheck {
+  /** When it was asked, in seconds since 1970. */
+  checked_at: number
+  /** The games that the account owns. */
+  games: AccountStatusOutcomeGame[]
+  /** Until when that counts, in seconds since 1970. */
+  valid_until: number
+}
+
+/** One store in `account status`. */
+export interface AccountStatusOutcomeStoreStatus {
+  /** The last check of it that still counts for something. */
+  check?: AccountStatusOutcomeStoreCheck | null
+  /** Why the last check did not work, or why nobody can say whether somebody is signed in. */
+  problem?: string | null
+  /** Whether Raul can ask it again without the player. */
+  signed_in: boolean
+  /** The store. */
+  store: AccountStatusOutcomeStore
+}
+
+/** What came of `account status` and of `account renew`. */
+export interface AccountStatusOutcome {
+  /** Whether it is time to check again. Raul does that by itself. */
+  due: boolean
+  /** The Instances. */
+  instances: AccountStatusOutcomeInstanceOwned[]
+  /** A notice when the check of an Instance ends within a week. */
+  notice?: string | null
+  /** The stores. */
+  stores: AccountStatusOutcomeStoreStatus[]
 }
 
 /** What `addons list` and `addons apply` are asked. */
@@ -7575,9 +7751,13 @@ export type RunEvent = {
 
 /** The request and the outcome of each job that this build knows, by the name of the job. */
 export interface JobTypes {
+  account_login: { request: AccountLoginRequest; outcome: AccountLoginOutcome }
+  account_logout: { request: AccountLogoutRequest; outcome: AccountLogoutOutcome }
   account_nexus_key_clear: { request: AccountNexusKeyClearRequest; outcome: AccountNexusKeyClearOutcome }
   account_nexus_key_set: { request: AccountNexusKeySetRequest; outcome: AccountNexusKeySetOutcome }
   account_nexus_key_status: { request: AccountNexusKeyStatusRequest; outcome: AccountNexusKeyStatusOutcome }
+  account_renew: { request: AccountRenewRequest; outcome: AccountRenewOutcome }
+  account_status: { request: AccountStatusRequest; outcome: AccountStatusOutcome }
   addons_apply: { request: AddonsApplyRequest; outcome: AddonsApplyOutcome }
   addons_list: { request: AddonsListRequest; outcome: AddonsListOutcome }
   backup_create: { request: BackupCreateRequest; outcome: BackupCreateOutcome }

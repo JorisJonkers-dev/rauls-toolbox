@@ -2,7 +2,8 @@
 // Ported-From: rauls-trusty-toolbox/raul-core
 //! Where the Nexus API key lives, in the order it is looked up: the `NEXUS_API_KEY` environment variable, the OS
 //! keyring (Credential Manager on Windows, Keychain on macOS; none on Linux in this build), then a file in the
-//! configuration folder that only the person can read. `settings.toml` never holds it.
+//! configuration folder that only the person can read. `settings.toml` never holds it. The other secrets that raul keeps
+//! have the same places without a variable: [`Places::of_secret`].
 
 use std::path::{Path, PathBuf};
 
@@ -104,7 +105,7 @@ fn first_line(input: &mut dyn std::io::BufRead) -> Result<Secret, KeyError> {
 impl KeyringStore {
     fn cached() -> &'static CachedStore<OsKeyring> {
         static CACHE: std::sync::OnceLock<CachedStore<OsKeyring>> = std::sync::OnceLock::new();
-        CACHE.get_or_init(|| CachedStore::new(OsKeyring))
+        CACHE.get_or_init(|| CachedStore::new(OsKeyring(KEYRING_USER)))
     }
 }
 
@@ -151,12 +152,13 @@ fn set_up_store() -> Result<(), String> {
     )
 }
 
-/// The OS keyring itself, read on every call; [`KeyringStore`] reads it through a [`CachedStore`].
-#[derive(Debug, Default, Clone, Copy)]
-struct OsKeyring;
+/// The entry of this user name in the OS keyring itself, read on every call; [`KeyringStore`] reads it through a
+/// [`CachedStore`].
+#[derive(Debug, Clone, Copy)]
+struct OsKeyring(&'static str);
 
 impl OsKeyring {
-    fn entry() -> Result<keyring_core::Entry, KeyError> {
+    fn entry(self) -> Result<keyring_core::Entry, KeyError> {
         if keyring_switched_off() {
             return Err(KeyError::Unavailable(format!(
                 "the keyring is closed by {NO_KEYRING_VAR}, or in a debug build without {USE_KEYRING_VAR}=1"
@@ -165,14 +167,14 @@ impl OsKeyring {
         if let Err(why) = &*STORE {
             return Err(KeyError::Unavailable(why.clone()));
         }
-        keyring_core::Entry::new(KEYRING_SERVICE, KEYRING_USER)
+        keyring_core::Entry::new(KEYRING_SERVICE, self.0)
             .map_err(|e| KeyError::Unavailable(format!("the keyring cannot be used: {e}")))
     }
 }
 
 impl KeyStore for OsKeyring {
     fn get(&self) -> Result<Option<Secret>, KeyError> {
-        match Self::entry()?.get_password() {
+        match self.entry()?.get_password() {
             Ok(text) => Secret::new(&text).map(Some),
             Err(keyring_core::Error::NoEntry) => Ok(None),
             Err(e) => Err(KeyError::Unavailable(format!(
@@ -182,13 +184,13 @@ impl KeyStore for OsKeyring {
     }
 
     fn set(&self, secret: &Secret) -> Result<(), KeyError> {
-        Self::entry()?
+        self.entry()?
             .set_password(secret.expose())
             .map_err(|e| KeyError::Unavailable(format!("the keyring cannot be written: {e}")))
     }
 
     fn clear(&self) -> Result<(), KeyError> {
-        match Self::entry()?.delete_credential() {
+        match self.entry()?.delete_credential() {
             Ok(()) | Err(keyring_core::Error::NoEntry) => Ok(()),
             Err(e) => Err(KeyError::Unavailable(format!(
                 "the keyring cannot be cleared: {e}"
@@ -255,10 +257,12 @@ pub fn resolve(
         .get()
 }
 
-/// The places of the key on this machine: the environment variable, the keyring when this run may open one, and the key
-/// file. A key that is saved goes to one of them only, so that no older key is found by accident.
+/// The places of a secret on this machine: for the key of Nexus Mods the environment variable, then the keyring when this run
+/// may open one, and the file. What is saved goes to one of them only, so that no older one is found by accident.
 pub struct Places {
     variable: fn() -> Option<String>,
+    /// The name of that variable.
+    named: Option<&'static str>,
     keyring: Option<Box<dyn KeyStore + Send + Sync>>,
     file: Option<FileStore>,
 }
@@ -281,9 +285,24 @@ impl Places {
     pub fn of_machine(folder: Option<&Path>) -> Places {
         Places {
             variable: || std::env::var(ENV_VAR).ok(),
+            named: Some(ENV_VAR),
             keyring: (HAS_KEYRING && !keyring_switched_off())
                 .then(|| Box::new(KeyringStore) as Box<dyn KeyStore + Send + Sync>),
             file: folder.map(FileStore::in_folder),
+        }
+    }
+
+    /// The places of another secret, whose entry in the keyring and whose file in `folder` are called `name`. No variable of
+    /// the environment holds it. The keyring is read once for as long as these places live. Nothing is read yet.
+    #[must_use]
+    pub fn of_secret(name: &'static str, folder: Option<&Path>) -> Places {
+        Places {
+            variable: || None,
+            named: None,
+            keyring: (HAS_KEYRING && !keyring_switched_off()).then(|| {
+                Box::new(CachedStore::new(OsKeyring(name))) as Box<dyn KeyStore + Send + Sync>
+            }),
+            file: folder.map(|folder| FileStore::at(folder.join(name))),
         }
     }
 
@@ -313,9 +332,12 @@ impl Places {
     pub fn set(&self, secret: &Secret) -> Result<KeySource, KeyError> {
         if let Some(keyring) = &self.keyring {
             keyring.set(secret).map_err(|error| {
+                let variable = self.named.map_or(String::new(), |name| {
+                    format!("set {name} in the environment instead, or ")
+                });
                 KeyError::Unavailable(format!(
-                    "{error}. Set {ENV_VAR} in the environment instead, or set {NO_KEYRING_VAR}=1 for every raul command \
-                     to keep the key in a file that only you can read"
+                    "{error}. You can {variable}set {NO_KEYRING_VAR}=1 for every raul command to keep it in a file \
+                     that only you can read"
                 ))
             })?;
             if let Some(file) = &self.file {
@@ -329,8 +351,11 @@ impl Places {
             return Ok(KeySource::Keyring);
         }
         let file = self.file.as_ref().ok_or_else(|| {
+            let variable = self.named.map_or(String::new(), |name| {
+                format!("; set {name} in the environment instead")
+            });
             KeyError::Unavailable(format!(
-                "this machine has no configuration folder to keep the key in; set {ENV_VAR} in the environment instead"
+                "this machine has no configuration folder to keep it in{variable}"
             ))
         })?;
         file.set(secret)?;
@@ -355,6 +380,21 @@ impl Places {
             }
         }
         failed.map_or(Ok(found), Err)
+    }
+}
+
+/// For whoever does not ask where it is.
+impl KeyStore for Places {
+    fn get(&self) -> Result<Option<Secret>, KeyError> {
+        Ok(self.find()?.map(|(secret, _)| secret))
+    }
+
+    fn set(&self, secret: &Secret) -> Result<(), KeyError> {
+        Places::set(self, secret).map(|_| ())
+    }
+
+    fn clear(&self) -> Result<(), KeyError> {
+        Places::clear(self).map(|_| ())
     }
 }
 
@@ -428,6 +468,7 @@ mod tests {
     ) -> Places {
         Places {
             variable,
+            named: Some(ENV_VAR),
             keyring: keyring.map(|store| Box::new(store) as Box<dyn KeyStore + Send + Sync>),
             file: Some(FileStore::in_folder(folder)),
         }
@@ -499,6 +540,28 @@ mod tests {
         let why = nowhere.set(&secret("saved")).unwrap_err().to_string();
         assert!(why.contains("no configuration folder"), "{why}");
         assert!(!nowhere.clear().unwrap());
+    }
+
+    #[test]
+    fn another_secret_has_a_file_of_its_own_and_no_variable() {
+        let dir = TempDir::new("key-other");
+        // Tests run as a debug build, so there is no keyring here.
+        let session = Places::of_secret("made-up-session", Some(dir.path()));
+        let kept: &dyn KeyStore = &session;
+        kept.set(&secret("kept")).unwrap();
+        assert_eq!(session.find().unwrap().unwrap().1, KeySource::File);
+        assert!(dir.path().join("made-up-session").is_file());
+        assert_eq!(FileStore::in_folder(dir.path()).get().unwrap(), None);
+        KeyStore::clear(&session).unwrap();
+        assert_eq!(kept.get().unwrap(), None);
+        let broken = Places {
+            keyring: Some(Box::new(MemoryStore::broken())),
+            ..Places::of_secret("made-up-session", None)
+        };
+        for places in [&broken, &Places::of_secret("made-up-session", None)] {
+            let why = places.set(&secret("kept")).unwrap_err().to_string();
+            assert!(!why.contains(ENV_VAR), "no variable helps: {why}");
+        }
     }
 
     #[test]

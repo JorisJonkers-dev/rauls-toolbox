@@ -60,6 +60,7 @@ fn an_ownership_record_covers_only_the_data_folder_it_was_made_for() {
         account_hash: "made-up-hash".to_owned(),
         checked_at,
         data_folder_id: folder.clone(),
+        games: Vec::new(),
     };
     let a_day_later = checked_at + 86_400;
     assert_eq!(

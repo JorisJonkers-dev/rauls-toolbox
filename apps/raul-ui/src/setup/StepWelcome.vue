@@ -35,7 +35,7 @@ function startOver(instance: string): void {
     <UiPanel><UiLines :lines="halfway.left" label="What is left" /></UiPanel>
   </template>
   <UiHero
-    v-else title="Let's get New Vegas ready." note="You can change all of it later."
+    v-else title="Let's get your game ready." note="You can change all of it later."
     :lead="opened.of ? 'A few questions, then Raul makes another instance. Your copy of the game is only read.' : 'A few questions, then Raul makes your instance: your mods and profiles for one copy of the game. The copy itself is only read.'"
   >
     <template #mark><UiWelcomeMark /></template>

@@ -15,8 +15,6 @@ use nvbase_fetch::{Body, FetchError, Header, ResumePoint, Url};
 use nvbase_jobs::CancelToken;
 use nvbase_process::CommandLine;
 
-use crate::Step;
-
 /// How often a running download looks whether it was cancelled.
 const LOOK_EVERY: Duration = Duration::from_millis(100);
 
@@ -138,13 +136,15 @@ pub struct Ended {
     pub bytes: Option<u64>,
 }
 
-/// Runs curl with `config` and lets `read` have its output. Gives what `read` gave and how curl ended.
-pub fn curl(
+/// Runs curl with `config` and lets `read` have its output. Gives what `read` gave and how curl ended. `is_whole` says
+/// whether `read` came to the end of the output for that.
+pub fn curl<T>(
     program: &OsStr,
     config: &str,
     cancel: &CancelToken,
-    read: impl FnOnce(&mut BufReader<ChildStdout>) -> Result<Option<Step>, FetchError>,
-) -> Result<(Option<Step>, Ended), FetchError> {
+    is_whole: impl FnOnce(&T) -> bool,
+    read: impl FnOnce(&mut BufReader<ChildStdout>) -> Result<Option<T>, FetchError>,
+) -> Result<(Option<T>, Ended), FetchError> {
     let line = ARGS
         .iter()
         .fold(CommandLine::new(program), CommandLine::arg);
@@ -193,7 +193,12 @@ pub fn curl(
             _ => Err(io::Error::other("curl has no input or output").into()),
         };
         // Unless the output was read to its end, curl may still wait for more, and nobody wants it.
-        if !matches!(result, Ok(None | Some(Step::Ended { .. }))) {
+        let ends_itself = match &result {
+            Ok(None) => true,
+            Ok(Some(read)) => is_whole(read),
+            Err(_) => false,
+        };
+        if !ends_itself {
             kill(&child);
         }
         let status = child

@@ -9,6 +9,8 @@ const COMMANDS: &[&str] = &[
     "describe",
     "start",
     "save_nexus_key",
+    "sign_in",
+    "answer",
     "cancel",
     "choose_folder",
 ];

@@ -1,0 +1,32 @@
+[package]
+name = "raul-store-steam"
+description = "Signs in to Steam and asks which games an account owns"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+
+[package.metadata.raul]
+role = "adapter"
+
+[dependencies]
+getrandom = { workspace = true, features = ["sys_rng"] }
+hex.workspace = true
+nvbase-fetch = { path = "../nvbase-fetch" }
+nvbase-jobs = { path = "../nvbase-jobs" }
+nvbase-keys = { path = "../nvbase-keys" }
+nvplay-contract = { path = "../nvplay-contract" }
+raul-store = { path = "../raul-store" }
+rsa.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+nvbase-fetch-curl = { path = "../nvbase-fetch-curl" }
+raul-store-testkit = { path = "../raul-store-testkit" }
+
+[lints]
+workspace = true
