@@ -21,12 +21,14 @@ nvengine-settings = { path = "../nvengine-settings" }
 nvplay-contract = { path = "../../../crates/nvplay-contract" }
 nvsim-core = { path = "../../../crates/nvsim-core" }
 nvsim-game = { path = "../../../crates/nvsim-game" }
+nvsim-net = { path = "../../../crates/nvsim-net" }
 nvsim-save = { path = "../../../crates/nvsim-save" }
 nvsim-time = { path = "../../../crates/nvsim-time" }
 tracing.workspace = true
 
 [dev-dependencies]
 nvdata-testkit = { path = "../../../crates/nvdata-testkit" }
+nvsim-coop = { path = "../../../crates/nvsim-coop" }
 nvsim-testkit = { path = "../../../crates/nvsim-testkit" }
 nvsim-world = { path = "../../../crates/nvsim-world" }
 

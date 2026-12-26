@@ -32,3 +32,4 @@ crates/nvsim-quests/src/results.rs::a_quest_runs_from_start_to_end_and_everyone_
 engine/crates/nvengine-actors/src/tests.rs::people_stand_and_look_between_their_last_two_rows	coop.in_step.smooth_others
 engine/crates/nvengine-actors/src/tests.rs::the_picture_is_seen_from_the_eyes_of_the_own_body	coop.in_step.own_view
 engine/crates/nvengine-codemod/src/manifest/tests.rs::a_mod_with_a_hook_or_a_permission_to_change_something_is_no_display_mod	coop.mods.display_mods
+engine/crates/nvengine-loop/src/played.rs::a_player_on_another_computer_joins_unless_a_plugin_is_another_version	coop.sessions.same_game
