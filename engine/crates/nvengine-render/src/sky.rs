@@ -10,6 +10,8 @@ use std::sync::Arc;
 use bevy::ecs::resource::Resource;
 use bevy::math::{Mat3, Vec3};
 
+use crate::digest::{DIRECTION, LIGHT, digest};
+
 /// The sky of the next frame. Whoever knows the date and the place writes it.
 ///
 /// Nothing in it is the plain sky, which is there at first: one colour everywhere, and one light that
@@ -148,3 +150,5 @@ pub struct LightState {
     /// The light from the whole sky in candela per square metre, by colour.
     pub around: Vec3,
 }
+
+digest!(LightState { from in DIRECTION, direct in LIGHT, around in LIGHT });
