@@ -49,13 +49,14 @@ impl Typing for Types {
     }
 }
 
-/// The names of the files under `folder` that hold a secret of the sign-in.
-fn told(folder: &Path, found: &mut Vec<String>) {
+/// The names of the files under `folder` that hold a secret of the sign-in. It passes over the one that is `open`: Windows
+/// gives nobody a file that is still written.
+fn told(folder: &Path, open: Option<&Path>, found: &mut Vec<String>) {
     for entry in std::fs::read_dir(folder).unwrap() {
         let path = entry.unwrap().path();
         if path.is_dir() {
-            told(&path, found);
-        } else {
+            told(&path, open, found);
+        } else if Some(path.as_path()) != open {
             let text = String::from_utf8_lossy(&std::fs::read(&path).unwrap()).into_owned();
             let name = path.file_name().unwrap().to_string_lossy();
             found.extend(
@@ -112,11 +113,8 @@ fn nothing_of_a_sign_in_is_in_the_output_the_log_or_a_file() {
     assert_eq!(raul("status --json", &[]).0, 0);
     assert_eq!(raul("renew", &[]).0, 0);
     assert_eq!(raul("logout --steam --dry-run", &[]).0, 0);
-    // The log is read at the end: Windows gives nobody a file that is still written.
     let mut found = Vec::new();
-    for folder in [&config, &temp.path().join("data")] {
-        told(folder, &mut found);
-    }
+    told(temp.path(), log.log_path(), &mut found);
     found.sort_unstable();
     let kept = [
         format!("gog-session: {KEPT}"),
@@ -138,6 +136,6 @@ fn nothing_of_a_sign_in_is_in_the_output_the_log_or_a_file() {
 
     assert_eq!(secrets_in(&said), [""; 0], "{said}");
     let mut found = Vec::new();
-    told(temp.path(), &mut found);
+    told(temp.path(), None, &mut found);
     assert_eq!(found, [""; 0]);
 }
