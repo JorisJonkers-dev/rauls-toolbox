@@ -6,7 +6,7 @@
 use nvbase_files::FileSystem as _;
 use std::path::{Path, PathBuf};
 
-use lodwright_contract::Sha256Stream;
+use lodwright_contract::{Sha256Stream, TerrainRequest};
 use lodwright_core::plugin;
 use lodwright_core::worldspace::Worldspace;
 
@@ -19,6 +19,39 @@ pub struct LoadedPlugins {
     pub plugins: Vec<(String, plugin::Plugin)>,
     /// `sha256:` over each plugin's lowercase name, size and contents, in load order. A hash, never content.
     pub inputs_digest: String,
+}
+
+impl LoadedPlugins {
+    /// Forgets the land that `terrain` leaves out (`exclude_plugins` and `only_plugins`), as a run does.
+    ///
+    /// # Errors
+    /// As [`land_counts`].
+    pub fn leave_out_land(&mut self, terrain: &TerrainRequest) -> Result<(), Error> {
+        let names: Vec<String> = self.plugins.iter().map(|(name, _)| name.clone()).collect();
+        self.forget_land(&land_counts(terrain, &names)?);
+        Ok(())
+    }
+
+    /// Forgets the land of each plugin whose land does not count.
+    pub(crate) fn forget_land(&mut self, counts: &[bool]) {
+        for ((_, plugin), counts) in self.plugins.iter_mut().zip(counts) {
+            if !counts {
+                plugin.forget_land();
+            }
+        }
+    }
+}
+
+/// Whether the land of each of `plugins` counts, by `terrain.exclude_plugins` and `terrain.only_plugins`.
+///
+/// # Errors
+/// `request_invalid` when a rule names a plugin that is not in the load order.
+pub(crate) fn land_counts(
+    terrain: &TerrainRequest,
+    plugins: &[String],
+) -> Result<Vec<bool>, Error> {
+    lodwright_gen::land_counts(terrain, plugins)
+        .map_err(|e| Error::new("request_invalid", "the request is not valid").with_detail(e))
 }
 
 /// Plugin names from a load-order text file: one per line, blank lines and `#` comments skipped, a leading `*`

@@ -448,8 +448,7 @@ pub(crate) fn generate_on(
     let request = &job.request;
     let version = env!("CARGO_PKG_VERSION");
     check_request(job)?;
-    let land_counts = lodwright_gen::land_counts(&request.terrain, &request.plugins)
-        .map_err(|e| Error::new("request_invalid", "the request is not valid").with_detail(e))?;
+    let land_counts = crate::load::land_counts(&request.terrain, &request.plugins)?;
     let (data, out) = (
         Path::new(&request.data_folder),
         Path::new(&request.output_dir),
@@ -507,11 +506,7 @@ pub(crate) fn generate_on(
     } else {
         None
     };
-    for ((_, plugin), counts) in loaded.plugins.iter_mut().zip(land_counts) {
-        if !counts {
-            plugin.forget_land();
-        }
-    }
+    loaded.forget_land(&land_counts);
     if cap.is_set() {
         cap.holds(
             loaded

@@ -10,9 +10,11 @@ use lodwright_api::load::read_load_order;
 use lodwright_api::probe::{Kind, probe};
 use lodwright_api::terrain_plan::{PlanRequest, plan, text};
 use lodwright_api::verify::{VerifyRequest, bands, bands_text, is_clean, verify};
-use lodwright_api::{CancelToken, GenerateRequest, NoProgress, check_output, generate};
+use lodwright_api::{
+    CancelToken, GenerateOutcome, GenerateRequest, NoProgress, check_output, generate,
+};
 use lodwright_contract::Request;
-use lodwright_testkit::land::Heights;
+use lodwright_testkit::land::{Heights, hills_with_pits};
 use lodwright_testkit::world::{SyntheticWorld, world_plugin};
 use lodwright_testkit::{covers, ids};
 
@@ -92,6 +94,63 @@ fn a_plan_lists_the_blocks_only_when_asked_and_names_an_unknown_world() {
     .unwrap_err();
     assert_eq!(error.code, "world_not_found");
     assert!(error.summary.contains("found: Island"), "{error}");
+}
+
+#[test]
+fn a_plan_takes_the_land_away_that_a_run_takes_away() {
+    covers(&[ids::objects::selection::TERRAIN_CELL_RULES]);
+    let dir = scratch("plan-land");
+    // a plugin that makes the land of the island rough and adds a cell to it
+    let patch = SyntheticWorld::new(0xB00, "Island")
+        .cell(1, 0, hills_with_pits(1, 0))
+        .cell(9, 0, Heights::flat(8.0));
+    std::fs::write(
+        dir.join("data/Patch.esp"),
+        world_plugin(&["Island.esm"], &patch, false),
+    )
+    .unwrap();
+    let names = |all: &[&str]| -> Vec<String> { all.iter().map(|n| (*n).to_owned()).collect() };
+    let asked = |exclude: &[&str], only: &[&str]| PlanRequest {
+        data: dir.join("data"),
+        plugins: names(&["Island.esm", "Patch.esp"]),
+        threads: Some(1),
+        exclude_land: names(exclude),
+        only_land: names(only),
+        ..PlanRequest::default()
+    };
+    let all = plan(&asked(&[], &[])).unwrap();
+    let without = plan(&asked(&["PATCH.esp"], &[])).unwrap();
+    assert_eq!(
+        plan(&asked(&[], &["Island.esm"])).unwrap().worlds,
+        without.worlds
+    );
+    assert_ne!(all.arguments_digest, without.arguments_digest);
+    let size = |p: &lodwright_contract::Plan| p.estimate.as_ref().unwrap().output_bytes;
+    assert!(size(&without) < size(&all));
+
+    let mut request = Request::new(
+        dir.join("data").to_str().unwrap(),
+        &["Island.esm", "Patch.esp"],
+        dir.join("lod").to_str().unwrap(),
+    );
+    request.objects.enabled = false;
+    request.trees.enabled = false;
+    request.terrain.land_textures = false;
+    request.terrain.exclude_plugins = names(&["Patch.esp"]);
+    let run = generate(
+        &GenerateRequest::new(request),
+        &mut NoProgress,
+        &CancelToken::new(),
+    );
+    let GenerateOutcome::Done { result } = run.unwrap() else {
+        panic!("nobody cancelled");
+    };
+    let planned: u64 = without.worlds[0].levels.iter().map(|l| l.blocks).sum();
+    assert_eq!(result.blocks.unwrap().generated, planned);
+
+    let gone = plan(&asked(&["Gone.esp"], &[])).unwrap_err();
+    assert_eq!(gone.code, "request_invalid");
+    assert!(gone.line().contains("Gone.esp"), "{}", gone.line());
 }
 
 #[test]
