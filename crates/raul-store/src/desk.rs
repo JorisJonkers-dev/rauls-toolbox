@@ -62,8 +62,7 @@ fn not_kept(what: &str, error: &KeyError) -> StoreError {
 impl<R: Records> Desk<'_, R> {
     /// Signs `player` in and checks what the account owns. The session is kept before the store is asked for the games, so
     /// that a lost connection does not cost the player the sign-in. When it is stopped, what was there before is there again.
-    /// What another account owned at an earlier check goes with its session, also when this one could not be checked. The store
-    /// ends the session that was kept until now, because nobody has it afterwards.
+    /// What another account owned at an earlier check goes with its session, also when this one could not be checked.
     ///
     /// # Errors
     ///
@@ -84,11 +83,6 @@ impl<R: Records> Desk<'_, R> {
                 (Err(StoreError::Stopped), None) => self.forget_session()?,
                 (Err(_), _) => self.forget_others(&session)?,
                 (Ok(_), _) => {}
-            }
-            let is_replaced = !matches!(checked, Err(StoreError::Stopped));
-            if let Some(before) = before.filter(|before| is_replaced && *before != session.keep) {
-                // The new sign-in counts, whatever comes of this.
-                let _ = self.store.sign_out(&before, cancel);
             }
             checked
         })

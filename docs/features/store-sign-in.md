@@ -43,7 +43,8 @@ to both.
   starts the engine of this project, beside the game. In the last week you read until which day the game starts. The other
   engines need no answer.
 - When you sign in with another account, the answer for the earlier one goes, also when the store cannot be asked at once.
-  Signing in again ends the earlier session at Steam.
+  Its session is no longer on this machine, and at the store it lasts until it runs out or you end it there. To end it at once,
+  use `logout` before you sign in again.
 - `status` asks no store. It and `renew` exit with 1 when an Instance would not start.
 - `logout` removes the session and the answer of that store, so that its games start again only after the next sign-in. Saves
   and settings stay. Steam is told to end the session; at GOG you can end it on the page of your account.

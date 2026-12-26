@@ -248,21 +248,6 @@ fn a_sign_in_that_is_stopped_after_the_yes_keeps_what_was_there_before() {
     let before = machine.session.get().unwrap();
     assert_eq!(machine.sign_in_and_then(StoreError::Stopped), stopped());
     assert_eq!(machine.session.get().unwrap(), before);
-    assert!(!machine.store.has_ended(&before.unwrap()));
-}
-
-#[test]
-fn a_sign_in_over_another_one_ends_that_one_at_the_store() {
-    let machine = signed_in(Store::Steam, &BOTH);
-    let before = machine.session.get().unwrap().unwrap();
-    let mut player = MadeUpPlayer::default();
-    machine.sign_in(Way::Usual, &mut player).unwrap();
-    let now = machine.session.get().unwrap().unwrap();
-    assert!(machine.store.has_ended(&before));
-    assert!(!machine.store.has_ended(&now) && machine.store.is_open());
-    // One that is renewed is not another one.
-    machine.renew().unwrap();
-    assert!(!machine.store.has_ended(&now));
 }
 
 #[test]
