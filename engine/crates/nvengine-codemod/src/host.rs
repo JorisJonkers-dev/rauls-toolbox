@@ -204,7 +204,7 @@ impl<C> CodeModHost<C> {
             .map_err(|bad| CallError::Failed(format!("`{}`: {bad}", row.function.name)))?;
         let (name, ty) = (&row.function.name, row.function.returns);
         let at = match row.owner {
-            Owner::Engine(_) => return Err(unknown()),
+            Owner::Engine(_) | Owner::Tests => return Err(unknown()),
             Owner::Absent(id) => {
                 let what = || What::NotRunning(name.clone());
                 self.notes.push_some(&id, what);

@@ -35,6 +35,8 @@ mod runtime;
 mod sample;
 #[path = "host/simulation.rs"]
 mod simulation;
+#[path = "host/testing.rs"]
+mod testing;
 #[path = "../../nvengine-modsdk/examples/visits.rs"]
 mod visits;
 #[path = "host/watched.rs"]

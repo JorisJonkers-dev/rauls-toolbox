@@ -18,6 +18,7 @@ use crate::news::{EventKind, Mailbox, RowKind};
 use crate::note::{Notes, What};
 use crate::offer::{Misfit, Offer, Offered};
 use crate::order::{OrderProblem, order};
+use crate::permission::TEST;
 use crate::runtime::{FunctionId, HookId, ModRuntime, Names, Trap};
 use crate::text::list;
 
@@ -137,15 +138,14 @@ impl<C> CodeModHost<C> {
                 }),
             }
         }
+        let rows = setup.offer.rows.iter().cloned().map(Row::of_engine);
+        let tests = setup.offer.tests.iter().cloned().map(|function| Row {
+            function,
+            owner: Owner::Tests,
+        });
         let mut host = Self {
             mods: Vec::new(),
-            rows: setup
-                .offer
-                .rows
-                .iter()
-                .cloned()
-                .map(Row::of_engine)
-                .collect(),
+            rows: rows.chain(tests).collect(),
             plugins: setup.plugins.clone(),
             limits: setup.limits,
             now: Tick(0),
@@ -295,6 +295,7 @@ impl<C> CodeModHost<C> {
     fn functions_for(&self, manifest: &Manifest) -> BTreeMap<&str, FunctionId> {
         let near = |row: &Row| match &row.owner {
             Owner::Engine(_) => true,
+            Owner::Tests => manifest.permissions.contains(&TEST),
             Owner::Absent(_) => false,
             Owner::Mod(at) => self
                 .mods

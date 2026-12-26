@@ -65,7 +65,7 @@ pub use note::{Note, What};
 pub use offer::{Misfit, Offer, Offered};
 pub use open::{NoCleanUp, OpenedData, OtherSource};
 pub use order::{Order, OrderProblem, order};
-pub use permission::{LOG, parse_permission};
+pub use permission::{LOG, TEST, parse_permission};
 pub use runtime::{
     FunctionId, HookId, HostCalls, KeptValue, ModInstance, ModRuntime, Names, Ran, Refused, Reply,
     Trap,

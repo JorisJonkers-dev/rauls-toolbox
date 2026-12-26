@@ -9,7 +9,7 @@ use nvdata_script::Capability;
 use nvsim_core::{Level, Permission};
 
 use crate::manifest::Manifest;
-use crate::permission::parts;
+use crate::permission::{TEST, parts};
 
 /// What the player granted to one program of a mod.
 ///
@@ -93,6 +93,9 @@ pub fn groups(permissions: impl IntoIterator<Item = Permission>) -> Vec<Permissi
 }
 
 fn title(permission: Permission) -> &'static str {
+    if permission == TEST {
+        return "is a test of a mod, and only a command for tests can run it";
+    }
     let Some((capability, level)) = parts(permission) else {
         return "does something that this version of the engine has no words for";
     };

@@ -19,6 +19,12 @@ const LEVELS: [(&str, Level); 4] = [
 /// To write a line into the run log.
 pub const LOG: Permission = Permission::new("log", Level::Write);
 
+/// To test another mod. A program that asks for it is a test and no mod: only a command that runs tests has functions
+/// for it ([`Offer::tests`](crate::Offer::tests)), and every other engine refuses the program.
+///
+/// It is no capability of the function table, because no script and no mod can ever call what it is for.
+pub const TEST: Permission = Permission::new("test", Level::Run);
+
 /// The capabilities that a code mod may ask for. It gets no files, whatever it asks for (D24).
 fn for_mods() -> impl Iterator<Item = Capability> {
     let all = Capability::ALL.iter().copied();
@@ -30,6 +36,9 @@ fn for_mods() -> impl Iterator<Item = Capability> {
 #[must_use]
 pub fn parse_permission(text: &str) -> Option<Permission> {
     let (word, level) = text.split_once('.')?;
+    if (word, level) == ("test", "run") {
+        return Some(TEST);
+    }
     let capability = for_mods().find(|capability| capability.name() == word)?;
     let (_, level) = LEVELS.into_iter().find(|(word, _)| *word == level)?;
     Some(Permission::new(capability.name(), level))
@@ -94,6 +103,7 @@ mod tests {
             }
         }
         assert_eq!(LOG.to_string(), "log.write");
+        assert_eq!(parse_permission(&TEST.to_string()), Some(TEST));
     }
 
     #[test]
@@ -104,6 +114,8 @@ mod tests {
             "world.all",
             "World.read",
             "files.read",
+            "test.read",
+            "test",
             "world.",
             "",
         ] {

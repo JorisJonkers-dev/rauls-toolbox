@@ -8,6 +8,7 @@ use std::fmt;
 use nvsim_core::{CommandSource, ModId, Permission, Tick};
 
 use crate::budget::{Budget, Limits, Usage};
+use crate::call::Caller;
 use crate::interface::Interface;
 use crate::manifest::Manifest;
 use crate::news::Mailbox;
@@ -159,6 +160,14 @@ impl LoadedMod {
     #[must_use]
     pub fn source(&self) -> CommandSource {
         CommandSource::CodeMod(self.manifest.id.clone())
+    }
+
+    /// The mod as the rows of the engine see it.
+    pub(crate) const fn caller(&self) -> Caller<'_> {
+        Caller {
+            id: &self.manifest.id,
+            data: self.manifest.data.as_ref(),
+        }
     }
 
     /// The number for a new command. No number is used twice, also when its command is lost.

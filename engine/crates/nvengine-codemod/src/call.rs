@@ -14,7 +14,7 @@ use crate::data::NO_DATA;
 use crate::loaded::LoadedMod;
 use crate::news::Ticket;
 use crate::note::{Notes, What};
-use crate::permission::{LOG, needed};
+use crate::permission::{LOG, TEST, needed};
 use crate::runtime::{FunctionId, HostCalls, Ran, Refused, Reply, Trap};
 use crate::text::shown;
 
@@ -52,6 +52,21 @@ pub trait EngineRows<C> {
         args: &[Value],
     ) -> Result<C, CallError>;
 
+    /// Does one of the [`Offer::tests`](crate::Offer::tests) for a program that tests a mod, at once.
+    ///
+    /// # Errors
+    ///
+    /// Returns what the program gets to know when it does not go. That is always so where no tests run.
+    fn test(
+        &mut self,
+        caller: Caller<'_>,
+        row: &Function,
+        args: &[Value],
+    ) -> Result<Value, CallError> {
+        let _ = (caller, args);
+        Err(CallError::NoBody(row.name.clone()))
+    }
+
     /// Whether this form is there now: one of a plugin, or one that was made in play and is not gone
     /// again. The host asks before a mod can name it to a row. Every machine has to give the same
     /// answer, so it comes from the state of the simulation (`Forms::record_kind` of `nvsim-core`).
@@ -72,6 +87,8 @@ pub struct Caller<'a> {
 pub enum Owner {
     /// The engine. The permissions are those that a mod needs for it.
     Engine(Vec<Permission>),
+    /// The command that runs tests.
+    Tests,
     /// The loaded mod at this place in the order.
     Mod(usize),
     /// A mod that was not loaded. Scripts still find the row.
@@ -205,10 +222,7 @@ impl<C> Call<'_, C> {
         if row.needs.contains(&Capability::ModData) && !loaded.has_data() {
             return Err(Refused::Call(CallError::Failed(NO_DATA.to_owned())));
         }
-        let caller = Caller {
-            id: &loaded.manifest.id,
-            data: loaded.manifest.data.as_ref(),
-        };
+        let caller = loaded.caller();
         if writes {
             let command = self.engine.command(caller, row, args);
             let command = command.map_err(Refused::Call)?;
@@ -218,6 +232,19 @@ impl<C> Call<'_, C> {
             return Ok(Reply::Ticket(Ticket(seq)));
         }
         let value = self.engine.read(caller, row, args);
+        let value = value.map_err(Refused::Call)?;
+        let value = cross_as(row.returns, value).map_err(Refused::BadValue)?;
+        Ok(Reply::Value(value))
+    }
+
+    /// Calls a function for a test. It is about the world of the test and never about the game that this
+    /// host stands in, so [`May`] says nothing about it and nothing waits for the next tick.
+    fn call_test(&mut self, row: &Function, args: Vec<Value>) -> Result<Reply, Refused> {
+        self.needs(&[TEST])?;
+        let args = &self.taken(row, args)?;
+        check_args(row, args).map_err(Refused::Call)?;
+        let caller = self.mods[self.running()].caller();
+        let value = self.engine.test(caller, row, args);
         let value = value.map_err(Refused::Call)?;
         let value = cross_as(row.returns, value).map_err(Refused::BadValue)?;
         Ok(Reply::Value(value))
@@ -302,6 +329,7 @@ impl<C> HostCalls for Call<'_, C> {
         };
         match &row.owner {
             Owner::Engine(permissions) => self.call_engine(&row.function, permissions, args),
+            Owner::Tests => self.call_test(&row.function, args),
             Owner::Mod(at) => self.call_mod(function, &row.function, *at, args),
             Owner::Absent(_) => Err(Refused::NotRunning),
         }
