@@ -4,7 +4,11 @@ What a place consists of beside things, people and the ground, on its way into t
 
 Role: `adapter`. The design is in [original-places.md](../../../docs/design/original-places.md), which says which group of work builds which kind.
 
-**It is empty.** The crate is there so that several kinds can be built side by side without a file that all of them change. `nvengine-app` lists `PlacesPlugins` with the first of them.
+Each kind has a folder of its own, so that several can be built side by side without a file that all of them change. These are there:
+
+| Kind | Writes |
+| --- | --- |
+| [`far`](#the-far-land) | `far_land`, `far_things`, `far_trees` and `near` of the place |
 
 ## One kind of thing
 
@@ -19,3 +23,28 @@ which adds the systems of the kind. They run after the stage `Mirror` and before
 The rows are those of [nvsim-scenery](../../../crates/nvsim-scenery) and [nvsim-world](../../../crates/nvsim-world), and of the crates `nvsim-light` and `nvsim-weather` that the design plans. A rule of the game belongs there and not here.
 
 `cargo fmt` does not find these folders, because only made code names them: `rustfmt --edition 2024 <file>` does it.
+
+## The far land
+
+`src/far/` follows the camera through the files of far land that a game has. Nothing of it is drawn yet. The head of [`mod.rs`](src/far/mod.rs) says what whoever draws can count on.
+
+**Which block.** `View::choose` is a function of plain values: the cell of the camera, the near cells, how far the player wants to see, and the blocks that are there. It gives a list in one order on every machine. Land is finer the nearer it is. The block of a square gives way to the four finer ones when the square is near enough and all four are there. A block that lies wholly under the near cells is not in the list, and one that lies under them in part is marked, because it is cut there. Which way the camera looks is no value of it, so a turn changes nothing.
+
+**What is in memory.** `View::needed` says which blocks have to be loaded from there, the most important one first. The coarser land over a finer block is always among them. So while a finer block is on its way, or when its file cannot be read, the coarser one is seen and there is no gap. Up to eight blocks are on their way at one time and up to eight go in one frame. A block that does not fit into the memory any more is not loaded, and neither is anything behind it in that order. How large a block is with its pictures is known when it is there, so for a moment up to eight blocks can be over the limit.
+
+| Setting | Says | Default |
+| --- | --- | --- |
+| `far.land` | How many cells away the finest land is seen. Each coarser level is seen twice as far, the coarsest one to the end of the world | 8 |
+| `far.things` | How many cells away far things are seen, and three times as far those that are marked for it | 24 |
+| `far.trees` | How many cells away far trees are seen | 24 |
+| `far.memory` | The most memory of the graphics card, in megabytes: meshes, and each picture once | 350 |
+
+All of them count while playing. The numbers, and that the finer land is the nearer one, are choices of this engine. How the game chooses is not known.
+
+**Whose files.** `nvsim-scenery` says of which worldspace they are: one can take the far land of its parent. In a room nothing of it is seen, and the blocks stay in memory for the way back. A worldspace without files has no far land. The run log says so once and names `raul lod generate`, which makes them. The resource `FarLand` has every file that is left out, with its reason and the mod that it is from.
+
+| What | Tag |
+| --- | --- |
+| A worldspace that takes the far land of its parent has the same positions as the parent | `[hypothesis]` |
+| The blocks for very far are seen further than the others, and what is in one is in the other block of its square too | `[documented]`, rows `fnv-lod-object-block-names` and `fnv-lod-folders` of the [provenance records](../../../notices/lodwright-rs/README.md). How much further is a choice of this engine |
+| The picture of far trees, by the name of the worldspace | `[documented]`, row `xedit-tree-lod-files` |
