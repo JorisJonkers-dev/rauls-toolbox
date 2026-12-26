@@ -12,6 +12,7 @@
 //! A machine without a graphics driver has nothing to draw with. This program then has another test,
 //! whose name says that everything is left out.
 
+use std::path::Path;
 use std::process::ExitCode;
 use std::sync::Arc;
 
@@ -91,6 +92,10 @@ fn all_steps() {
     let camera = cameras.single(app.world()).unwrap();
     app.world_mut().entity_mut(camera).insert(IsDefaultUiCamera);
 
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
+    let mut pictures = app.world_mut().resource_mut::<Pictures>();
+    pictures.read(&folder.join("pictures"));
+
     println!("without a menu there is only the world");
     let world = seen(&mut app);
     let middle = [WIDTH / 2, HEIGHT / 2];
@@ -98,6 +103,7 @@ fn all_steps() {
     the_plain_look(&mut app, &world);
     for played in [Game::NewVegas, Game::Fallout3] {
         the_look_of(&mut app, played, &world);
+        like_the_original(&mut app, played, &world);
         out_of_a_file(&mut app, played);
     }
     pictures_and_fills(&mut app);
@@ -132,11 +138,7 @@ fn the_plain_look(app: &mut App, world: &Picture) {
     with_menus(app, open_pause);
     let first = seen(app);
     // The veil makes the world darker.
-    let light = |picture: &Picture| {
-        let [red, green, blue, _] = colour_of(picture, [5, 5]);
-        u32::from(red) + u32::from(green) + u32::from(blue)
-    };
-    assert!(light(&first) < light(world));
+    assert!(light(&first, [5, 5]) < light(world, [5, 5]));
     let line = around(&first, theme.accent).expect("the focus has a line around it");
     let [left, top, right, bottom] = line;
     assert!(right - left > 150 && bottom - top > 20, "{line:?}");
@@ -170,9 +172,13 @@ fn the_plain_look(app: &mut App, world: &Picture) {
     assert_eq!(seen(app), *world);
 }
 
-fn the_look_of(app: &mut App, played: Game, world: &Picture) {
-    println!("the first screen of {played:?}");
-    set(app, LOOK.name(), SettingValue::Text("auto".to_owned()));
+fn light(picture: &Picture, at: [u32; 2]) -> u32 {
+    let [red, green, blue, _] = colour_of(picture, at);
+    u32::from(red) + u32::from(green) + u32::from(blue)
+}
+
+fn use_look(app: &mut App, look: &str, played: Game) {
+    set(app, LOOK.name(), SettingValue::Text(look.to_owned()));
     app.insert_resource(Playing {
         game: played,
         at_the_start: start::Can {
@@ -182,6 +188,65 @@ fn the_look_of(app: &mut App, played: Game, world: &Picture) {
         },
         ..Playing::default()
     });
+}
+
+fn the_look_of(app: &mut App, played: Game, world: &Picture) {
+    println!("the first screen of {played:?}");
+    use_look(app, "auto", played);
+    let theme = GameLook::from(played).theme(DisplayColour::OfTheLook, false);
+    with_menus(app, open_start);
+    let start = seen(app);
+    let entries = place_of(app, "entries").0;
+    // The entry with the focus is full of the one colour that the menu has, and it is all of it.
+    let first = around(&start, theme.accent).expect("one entry has the focus");
+    let [left, top, right, bottom] = first;
+    assert!(right - left > 250 && bottom - top > 30, "{first:?}");
+    let full = usize::try_from((right - left) * (bottom - top)).unwrap();
+    let accent = count(&start, theme.accent);
+    assert!(accent > full * 3 / 4, "{accent} of {full} in {first:?}");
+    let on_it = count_in(&start, theme.on_accent, first);
+    assert!(on_it > 60, "{on_it} of the letters on it");
+    let others = count_in(&start, theme.letters, entries);
+    assert!(others > 300, "{others} of the other entries");
+    let name = count_in(&start, theme.letters, place_of(app, "title").0);
+    assert!(name > 1_000, "{name} of the name");
+    // Behind them is a picture and not one colour, and it is the darkest where the entries are. It is read beside the frames,
+    // and until it is there its place is dark.
+    let row = |picture: &Picture, ends: [u32; 2]| {
+        let row = (ends[0]..ends[1]).step_by(16);
+        row.map(|x| light(picture, [x, 8])).collect::<Vec<_>>()
+    };
+    let right_of_them = [800, WIDTH];
+    let far = wait_for(app, |picture| {
+        let far = row(picture, right_of_them);
+        far.iter().any(|one| *one != far[0])
+    });
+    let mean = |row: &[u32]| row.iter().sum::<u32>() / u32::try_from(row.len()).unwrap();
+    let [near, far] = [[0, 400], right_of_them].map(|ends| mean(&row(&far, ends)));
+    assert!(near < far, "{near} beside {far}");
+
+    println!("its focus goes down");
+    with_menus(app, |menus, _| menus.0.navigate(Direction::Down));
+    let second = around(&seen(app), theme.accent).unwrap();
+    assert!(
+        second[1] > bottom && second[0] == left,
+        "{second:?} after {first:?}"
+    );
+    close_all(app);
+
+    println!("the pause of {played:?} is over the world, which is darker");
+    with_menus(app, open_pause);
+    let pause = seen(app);
+    let entry = around(&pause, theme.accent).expect("one entry has the focus");
+    assert_eq!([entry[0], entry[2]], [left, right], "{entry:?}");
+    let [dark, bright] = [&pause, world].map(|picture| light(picture, [40, HEIGHT / 2]));
+    assert!(dark < bright * 2 / 3, "{dark} of {bright}");
+    close_all(app);
+}
+
+fn like_the_original(app: &mut App, played: Game, world: &Picture) {
+    println!("the first screen of {played:?}, like that of the original");
+    use_look(app, "original", played);
     with_menus(app, open_start);
     let start = seen(app);
     let (entries, lines) = place_of(app, "entries");
@@ -219,10 +284,6 @@ fn the_look_of(app: &mut App, played: Game, world: &Picture) {
     let pause = seen(app);
     let (entries, lines) = place_of(app, "entries");
     assert!(count_in(&pause, lines.bright, entries) > 30);
-    let light = |picture: &Picture, at: [u32; 2]| {
-        let [red, green, blue, _] = colour_of(picture, at);
-        u32::from(red) + u32::from(green) + u32::from(blue)
-    };
     let [dark, bright] = [&pause, world].map(|picture| light(picture, [40, HEIGHT / 2]));
     assert!(dark < bright * 2 / 3, "{dark} of {bright}");
 
@@ -286,6 +347,7 @@ fn out_of_a_file(app: &mut App, played: Game) {
         Game::Fallout3 => Hand::Left,
     };
     use_menu_files(app, &folder, hand);
+    use_look(app, "auto", played);
     set(
         app,
         MENU_FILES.name(),
@@ -301,19 +363,13 @@ fn out_of_a_file(app: &mut App, played: Game) {
         let (sum, number) = light.fold((0, 0), |(sum, number), light| (sum + light, number + 1));
         sum / u64::max(number, 1)
     };
-    let mut picture = seen(app);
+    seen(app);
     let [first, second] = ["go-on", "new-game"].map(|part| place_of(app, part).0);
     let is_lit = |picture: &Picture, one, other| {
         let [one, other] = [one, other].map(|place| light(picture, place));
         one > other + other / 4
     };
-    for _ in 0..200 {
-        if is_lit(&picture, first, second) {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(5));
-        picture = seen(app);
-    }
+    let picture = wait_for(app, |picture| is_lit(picture, first, second));
     let [one, other] = [first, second].map(|place| light(&picture, place));
     assert!(is_lit(&picture, first, second), "{one} and {other}");
     // Its column stands where the file says, and that is at the other side in the other game.
@@ -363,6 +419,8 @@ impl Faces for Made {
                 cut,
                 tint: None,
                 solid: 255,
+                toned: false,
+                round: [0.0; 2],
             })
         };
         let mut all = Arrangement {
@@ -411,14 +469,7 @@ fn pictures_and_fills(app: &mut App) {
     with_menus(app, |menus, _| menus.0.use_faces(Arc::new(Made)));
     with_menus(app, open_pause);
     // The files of the game are read beside the frames.
-    let mut picture = seen(app);
-    for _ in 0..200 {
-        if count(&picture, Colour::solid(0xFF_FF_FF)) > 0 {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(5));
-        picture = seen(app);
-    }
+    let picture = wait_for(app, |picture| count(picture, Colour::solid(0xFF_FF_FF)) > 0);
     let green = Colour::solid(0x00_C0_00);
     let near = |found: usize, wanted: usize| found.abs_diff(wanted) < wanted / 20;
     let of = |colour, rect: Rect| count_in(&picture, colour, on_the_picture(rect, 1.0));
@@ -439,7 +490,7 @@ fn pictures_and_fills(app: &mut App) {
 }
 
 /// Where a part of the menu on top stands in the picture, as its arrangement says: the left, upper, right and lower end. And
-/// the colours of its letters.
+/// the colours of its letters in the look like the original.
 fn place_of(app: &App, part: &str) -> ([u32; 4], Theme) {
     let menus = &app.world().resource::<Menus>().0;
     let arrangement = menus.shown().unwrap().arrangement;
@@ -447,7 +498,7 @@ fn place_of(app: &App, part: &str) -> ([u32; 4], Theme) {
     let unit = f32::from(u16::try_from(HEIGHT).unwrap()) / arrangement.units[1];
     let placed = &arrangement.placed[&part.into()];
     let game = app.world().resource::<Playing>().game;
-    let theme = GameLook::from(game).theme(DisplayColour::OfTheLook, false);
+    let theme = GameLook::Original(game).theme(DisplayColour::OfTheLook, false);
     let theme = placed
         .letters
         .map_or(theme, |letters| theme.written(&letters));
@@ -481,6 +532,19 @@ fn seen(app: &mut App) -> Picture {
         app.update();
     }
     Picture::of(app)
+}
+
+/// What the app shows as soon as it has what is read beside the frames, or in the end without it.
+fn wait_for(app: &mut App, is_there: impl Fn(&Picture) -> bool) -> Picture {
+    let mut picture = seen(app);
+    for _ in 0..600 {
+        if is_there(&picture) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        picture = seen(app);
+    }
+    picture
 }
 
 fn colour_of(picture: &Picture, at: [u32; 2]) -> [u8; 4] {

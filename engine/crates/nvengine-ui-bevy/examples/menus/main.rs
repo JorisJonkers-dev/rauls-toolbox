@@ -13,6 +13,7 @@ mod pictures;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
+use std::time::Duration;
 
 use bevy::a11y::AccessibilityPlugin;
 use bevy::app::{App, AppExit, Startup, Update};
@@ -32,9 +33,9 @@ use nvengine_settings::{SettingValue, Settings, SettingsFile, use_file};
 use nvengine_sky::{Civil, SkyTime};
 use nvengine_testkit::MadeUpWorld;
 use nvengine_testkit::places::{Hills, Place, Size, Street, hills};
-use nvengine_ui::screens::pause::{self, May};
-use nvengine_ui::screens::start;
-use nvengine_ui::{Game, Owner, PlayerId, UiRequest};
+use nvengine_ui::screens::pause::{self, Here, May, Quest, Saved};
+use nvengine_ui::screens::start::{self, LastSave, SavedAt};
+use nvengine_ui::{Game, Moon, Owner, PlayerId, UiRequest, When};
 use nvengine_ui_bevy::{
     Answered, LOOK, MenuSystems, Menus, Pictures, Playing, UiPlugins, open_start,
 };
@@ -42,17 +43,24 @@ use nvengine_world::CameraSpace;
 
 const HELP: &str = "\
 Without words: a window that begins with the first screen.
---look new-vegas|fallout-3|plain   the look of the menus for this run, which keeps nothing that you choose in it. Without it the look is the
-                                   one that you chose in the settings, and first that of New Vegas; for pictures those of both games
+--look new-vegas|fallout-3|original|plain   the look of the menus for this run, which keeps nothing that you choose in it. Without it the look
+                                   is the one that you chose in the settings, and first that of New Vegas; for pictures those of both games
 --files                            a made-up game with menu files of its own, and a mod that adds a button to its menus
 --pictures <folder>                a picture of every menu for screens of 16:9, 21:9 and 4:3 instead of a window";
 
 /// The looks by the words of the setting, and which game they are of.
-const LOOKS: [(&str, Game); 3] = [
+const LOOKS: [(&str, Game); 4] = [
     ("new-vegas", Game::NewVegas),
     ("fallout-3", Game::Fallout3),
+    ("original", Game::NewVegas),
     ("plain", Game::NewVegas),
 ];
+
+/// The moon of these days, a little before the first quarter.
+const MOON: Moon = Moon {
+    lit: 38,
+    grows: true,
+};
 
 /// A look of the menus.
 type Look = (&'static str, Game);
@@ -135,11 +143,74 @@ fn goes_into_the_village(
     }
 }
 
+/// When it is in the village.
+fn morning() -> Civil {
+    Civil::new(2281, 10, 19, 9.5 * 3600.0).expect("it is a date")
+}
+
+/// A day and a clock as the menus say them.
+fn when(at: Civil) -> When {
+    let minute = at.seconds() / 60.0;
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "a day has fewer than 1440 minutes"
+    )]
+    let minute = minute as u16;
+    let small = |number: u16| u8::try_from(number).unwrap_or_default();
+    When {
+        year: u32::try_from(at.year()).unwrap_or_default(),
+        month: at.month(),
+        day: at.day(),
+        weekday: None,
+        hour: small(minute / 60),
+        minute: small(minute % 60),
+    }
+}
+
 /// What this program says about its game. There is none to save, so nobody follows those entries of the pause.
+///
+/// All of it is made up here, as the village is: what the simulation of the engine does not have yet, such as a level, is not
+/// in the menus of the engine itself.
 fn playing(played: Game) -> Playing {
+    let here = Here {
+        place: Some("Saltwell".to_owned()),
+        when: Some(when(morning())),
+        moon: Some(MOON),
+        weather: Some("clear".to_owned()),
+        quest: Some(Quest {
+            name: "The Well at Noon".to_owned(),
+            goals: vec![
+                ("Ask Ada why the bell is silent".to_owned(), true),
+                ("Look at the rope in the tower".to_owned(), true),
+                ("Find someone who can splice a rope".to_owned(), false),
+            ],
+        }),
+        health: Some([164, 200]),
+        action_points: Some([88, 110]),
+        level: Some((14, [3_400, 5_100])),
+    };
+    let last_save = LastSave {
+        picture: None,
+        place: "Saltwell, the bell tower".to_owned(),
+        when: here.when,
+        moon: here.moon,
+        level: Some(14),
+        played: Some(Duration::from_mins(18 * 60 + 42)),
+        saved: Some(SavedAt {
+            days_ago: 1,
+            clock: [23, 14],
+        }),
+    };
     Playing {
         game: played,
         name: "The bells of Saltwell".to_owned(),
+        line: "A story of three towns and one well".to_owned(),
+        mods: Some(2),
+        saves: Some(12),
+        last_save: Some(last_save),
+        saved: Saved::Until(Duration::from_mins(12)),
+        here,
         at_the_start: start::Can {
             go_on: May::Yes,
             new_game: May::Yes,
@@ -197,8 +268,7 @@ fn show(target: Target, settings: &Path, look: Option<Look>, files: bool) -> Sho
             player: PlayerId(0),
         })
         .insert_resource(playing(game));
-    let morning = Civil::new(2281, 10, 19, 7.25 * 3600.0).expect("it is a date");
-    app.insert_resource(SkyTime(Some(morning)));
+    app.insert_resource(SkyTime(Some(morning())));
     use_settings(&mut app, settings, look);
     let pictures = Path::new(env!("CARGO_MANIFEST_DIR"));
     let pictures = pictures.join("assets").join("pictures");
@@ -222,7 +292,10 @@ fn use_settings(app: &mut App, folder: &Path, look: Option<Look>) {
     if let Err(why) = file.read(&mut settings) {
         eprintln!("The settings: {why}");
     }
-    let value = if word == "plain" { word } else { "auto" };
+    let value = match word {
+        "plain" | "original" => word,
+        _ => "auto",
+    };
     let set = settings.set(LOOK.name(), SettingValue::Text(value.to_owned()));
     set.expect("it is one of the looks");
 }
@@ -324,7 +397,7 @@ mod tests {
         assert_eq!(run(&folder, Some(LOOKS[1]), None), "auto");
         assert_eq!(run(&folder, None, None), "plain");
         // Also when the player chooses something in such a run.
-        assert_eq!(run(&folder, Some(LOOKS[2]), Some("fallout-3")), "plain");
+        assert_eq!(run(&folder, Some(LOOKS[3]), Some("fallout-3")), "plain");
         assert_eq!(run(&folder, None, None), "plain");
     }
 }
