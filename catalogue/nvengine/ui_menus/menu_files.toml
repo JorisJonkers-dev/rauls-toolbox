@@ -26,8 +26,9 @@ notes = "First version. [documented] GECK wiki 'Tutorial: Understanding XML'. [h
 [[item]]
 id = "shared_pieces"
 title = "Put pieces of other files into a menu"
-status = "missing"
-notes = "First version. [documented] GECK wiki 'Tutorial: Understanding XML'; specs/mcm/menu-protocol.md C11."
+status = "partial"
+notes = "First version. [documented] GECK wiki 'Tutorial: Understanding XML'; specs/mcm/menu-protocol.md C11. Built: a file is put in where the element stands, and one that is missing or damaged costs the menu that piece only. Missing: where the path of the file counts from."
+evidence = ["crates/nvdata-menu/src/read/tests.rs#fn a_file_is_put_in_where_the_element_stands"]
 
 [[item]]
 id = "pictures"

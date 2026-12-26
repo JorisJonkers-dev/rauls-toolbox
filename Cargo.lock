@@ -1940,6 +1940,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvdata-menu"
+version = "0.0.0"
+dependencies = [
+ "nvdata-testkit",
+ "nvdata-text",
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvdata-nif"
 version = "0.0.0"
 dependencies = [

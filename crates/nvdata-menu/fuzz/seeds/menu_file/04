@@ -1,0 +1,56 @@
+<menu name="MadeUp">
+  <class>1</class>
+  <rect name="last"/>
+  <text name="last">
+    <user1>
+      <onlyif>&false;</onlyif>
+      <lt src="row" trait="_shown"/>
+      <gt src="me()" trait="locus"/>
+      <max src="sibling(side)" trait="_value"/>
+    </user1>
+    <height>
+      <not>é中</not>
+      <sub src="mark" trait="x"/>
+      <not>é中</not>
+    </height>
+    <wrapwidth>&left;</wrapwidth>
+    <depth>
+      <add>
+        <div>4.5</div>
+        <rand src="sibling()" trait="id"/>
+        <max src="inner box" trait="alpha"/>
+        <gte>
+          <onlyifnot src="last" trait="systemcolor"/>
+          <gt src="row" trait="y"/>
+          <neq src="parent()" trait="zoom"/>
+          <gte src="Top" trait="clipwindow"/>
+        </gte>
+      </add>
+      <min>0</min>
+      <eq src="parent()" trait="target"/>
+      <and src="screen()" trait="_step"/>
+    </depth>
+    <string>
+      <min src="sibling(label)" trait="target"/>
+      <div>248</div>
+      <onlyifnot src="screen()" trait="x"/>
+    </string>
+    <image name="side">
+      <_value>
+        <not>
+          <or src="parent()" trait="_step"/>
+          <max src="screen()" trait="string"/>
+        </not>
+        <add src="last" trait="clips"/>
+        <neq src="mark" trait="width"/>
+      </_value>
+      <hotrect name="inner box">
+        <_Other>&a_word;</_Other>
+        <_step>
+          <lt src="Top" trait="systemcolor"/>
+          <min src="screen()" trait="user1"/>
+        </_step>
+      </hotrect>
+    </image>
+  </text>
+</menu>

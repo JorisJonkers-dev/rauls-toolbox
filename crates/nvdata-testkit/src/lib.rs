@@ -16,6 +16,7 @@ pub mod golden;
 pub mod image;
 pub mod loadorder;
 pub mod lod_bsa;
+pub mod menu;
 pub mod modfolder;
 pub mod nif;
 pub mod pe;

@@ -19,6 +19,7 @@ This is the one testkit of the `nvdata` family.
 | `bsa` | BSA archives: `BsaBuilder` (moved from `nvmod-testkit`) |
 | `plugin_builder` | Plugin files as a tool wrote them, with an author field, masters and script records: `PluginBuilder`, `ScdaBuilder` (moved from `nvmod-testkit`) |
 | `plugin_file` | Whole plugin files for the container reader: groups (nested), records, subrecords, size markers, compressed bodies with a good, missing or wrong checksum; a seeded random plugin (`generated`) |
+| `menu` | Menu files: `Part`, one element after the other in code and as the text of a file; random menus with everything that the format has (`made_up`), and menus of a chosen size (`display`, `largest`, `list_of`) |
 | `save` | Save files: `SaveBuilder` (moved from `nvmod-testkit`) |
 | `case` | `case_sensitive`: whether a folder's file system tells names apart by case |
 | `tempdir` | `TempDir`, a temporary folder removed on drop, and `write_file` |

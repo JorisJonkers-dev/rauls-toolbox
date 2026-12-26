@@ -1,0 +1,465 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+use std::collections::BTreeMap;
+
+use crate::{Content, Element, Fault, Kind, Limits, MenuDoc, MenuProblem, NoIncludes, Object, Why};
+
+fn read(text: &str) -> Result<MenuDoc, MenuProblem> {
+    MenuDoc::read(
+        "a.xml",
+        text.as_bytes(),
+        &mut NoIncludes,
+        &Limits::default(),
+    )
+}
+
+fn with(text: &str, files: &[(&str, &str)]) -> MenuDoc {
+    with_limits(text, files, &Limits::default()).expect("a menu")
+}
+
+fn with_limits(
+    text: &str,
+    files: &[(&str, &str)],
+    limits: &Limits,
+) -> Result<MenuDoc, MenuProblem> {
+    let mut files: BTreeMap<String, Vec<u8>> = files
+        .iter()
+        .map(|(name, text)| ((*name).to_owned(), text.as_bytes().to_vec()))
+        .collect();
+    MenuDoc::read("a.xml", text.as_bytes(), &mut files, limits)
+}
+
+/// The names of the elements as they lie in each other: `menu(x image(y))`.
+fn shape(doc: &MenuDoc) -> String {
+    fn of(element: Element<'_>) -> String {
+        let inside: Vec<_> = element.children().map(of).collect();
+        if inside.is_empty() {
+            element.name().to_owned()
+        } else {
+            format!("{}({})", element.name(), inside.join(" "))
+        }
+    }
+    doc.top().map(of).collect::<Vec<_>>().join(" ")
+}
+
+fn faults(doc: &MenuDoc) -> Vec<(u32, &'static str)> {
+    doc.notes()
+        .iter()
+        .map(|note| (note.line, note.what.kind()))
+        .collect()
+}
+
+fn first(doc: &MenuDoc) -> Element<'_> {
+    let menu = doc.menu().expect("a menu");
+    menu.children().next().expect("an element in it")
+}
+
+fn refused(text: &str) -> (u32, Why) {
+    let problem = read(text).expect_err("a file that is refused");
+    assert_eq!(problem.file, "a.xml");
+    (problem.line, problem.why)
+}
+
+#[test]
+fn a_menu_is_read_with_the_line_of_each_element() {
+    let doc = read(
+        "<?xml version=\"1.0\"?>\n<menu name=\"Made up\">\n  <x> 5 </x>\n  <rect name=\"box\">\n    <width>\n      \
+         <copy src=\"me()\" trait=\"x\"/>\n    </width>\n  </rect>\n</menu>\n",
+    )
+    .expect("a menu");
+    assert_eq!(shape(&doc), "menu(x rect(width(copy)))");
+    let menu = doc.menu().expect("a menu");
+    assert_eq!(menu.kind(), Kind::Object(Object::Menu));
+    assert_eq!(menu.called(), Some("Made up"));
+    assert_eq!(
+        doc.elements().map(Element::line).collect::<Vec<_>>(),
+        [2, 3, 4, 5, 6]
+    );
+    let copy = doc.elements().last().expect("the last element");
+    assert_eq!((copy.src(), copy.of_trait()), (Some("me()"), Some("x")));
+    assert_eq!(first(&doc).content(), Content::Number(5.0, "5"));
+    assert_eq!(doc.notes(), []);
+    assert_eq!((doc.len(), doc.depth()), (5, 4));
+}
+
+#[test]
+fn a_content_is_a_number_a_text_or_a_word_of_the_program() {
+    for (written, is) in [
+        ("<x>007</x>", Content::Number(7.0, "007")),
+        ("<x>\n -2.5\t</x>", Content::Number(-2.5, "-2.5")),
+        ("<x>two words</x>", Content::Text("two words")),
+        ("<x>5 &amp; 6</x>", Content::Text("5 & 6")),
+        ("<x>&#53;</x>", Content::Number(5.0, "5")),
+        ("<x> &true; </x>", Content::Entity("true")),
+        ("<x>&amp;</x>", Content::Text("&")),
+        ("<x>&true; or not</x>", Content::Text("&true; or not")),
+        ("<x>1<!-- - -->2</x>", Content::Number(12.0, "12")),
+        ("<x><![CDATA[<a> &lt;]]></x>", Content::Text("<a> &lt;")),
+        ("<x></x>", Content::Empty),
+        ("<x/>", Content::Empty),
+        ("<x>\n</x>", Content::Empty),
+        ("<x>\u{a0}</x>", Content::Text("\u{a0}")),
+    ] {
+        let doc = read(&format!("<menu>{written}</menu>")).expect("a menu");
+        assert_eq!(first(&doc).content(), is, "{written}");
+    }
+}
+
+#[test]
+fn the_place_decides_what_an_element_is() {
+    let doc = read("<menu><copy>1</copy><x><add>1</add><min><sub>2</sub></min></x></menu>")
+        .expect("a menu");
+    let kinds: Vec<_> = doc
+        .elements()
+        .map(|element| (element.name(), matches!(element.kind(), Kind::Operator(_))))
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            ("menu", false),
+            ("copy", false),
+            ("x", false),
+            ("add", true),
+            ("min", true),
+            ("sub", true)
+        ]
+    );
+}
+
+#[test]
+fn a_file_that_is_no_xml_is_refused_with_the_line() {
+    for (text, line, why) in [
+        (
+            "<menu>\n<rect>\n<x>5</x>\n",
+            2,
+            Why::NotClosed {
+                name: "rect".into(),
+            },
+        ),
+        (
+            "<menu>\n<rect>\n<x>5</rect>\n</menu>",
+            3,
+            Why::Crossed {
+                closed: "rect".into(),
+                open: "x".into(),
+                line: 3,
+            },
+        ),
+        (
+            "<menu>\n<rect>\n</menu>",
+            3,
+            Why::Crossed {
+                closed: "menu".into(),
+                open: "rect".into(),
+                line: 2,
+            },
+        ),
+        (
+            "<menu></menu>\n</menu>",
+            2,
+            Why::NeverOpened {
+                name: "menu".into(),
+            },
+        ),
+        ("<menu>\n<x>1</x", 2, Why::NoEnd),
+        ("<menu>\n<rect name=\"a>\n</rect></menu>", 2, Why::NoQuote),
+        ("", 0, Why::NoMenu),
+        ("plain text", 0, Why::NoMenu),
+        ("<rect/>", 0, Why::NoMenu),
+        // Upper and lower case are told apart (C1).
+        ("<Menu/>", 0, Why::NoMenu),
+    ] {
+        assert_eq!(refused(text), (line, why), "{text}");
+    }
+}
+
+#[test]
+fn a_file_beyond_a_limit_is_refused() {
+    let limits = Limits {
+        file_bytes: 200,
+        elements: 5,
+        depth: 4,
+        ..Limits::default()
+    };
+    let read = |text: &str| with_limits(text, &[], &limits).map_err(|problem| problem.why);
+    assert!(read("<menu><a/><a/><a/><a/></menu>").is_ok());
+    assert_eq!(
+        read("<menu><a/><a/><a/><a/><a/></menu>"),
+        Err(Why::TooManyElements { most: 5 })
+    );
+    assert!(read("<menu><x><add><add/></add></x></menu>").is_ok());
+    assert_eq!(
+        read("<menu><x><add><add><add/></add></add></x></menu>"),
+        Err(Why::TooDeep { most: 4 })
+    );
+    assert!(read(&format!("<menu>{}</menu>", " ".repeat(187))).is_ok());
+    assert_eq!(
+        read(&format!("<menu>{}</menu>", " ".repeat(188))),
+        Err(Why::TooLarge {
+            bytes: 201,
+            most: 200
+        })
+    );
+}
+
+#[test]
+fn a_fault_with_one_meaning_does_not_stop_the_reading() {
+    for (text, is, notes) in [
+        (
+            "<menu><x>1<add/>2</x>3</menu>",
+            "menu(x(add))",
+            vec![(1, "loose text"), (1, "loose text")],
+        ),
+        (
+            "<menu><x>\n<addd><add/></addd></x></menu>",
+            "menu(x(addd(add)))",
+            vec![(2, "no operator")],
+        ),
+        (
+            "<menu><rect name='a' name='b'/></menu>",
+            "menu(rect)",
+            vec![(1, "attribute twice")],
+        ),
+        (
+            "<menu><rect name=a/></menu>",
+            "menu(rect)",
+            vec![(1, "bare attribute")],
+        ),
+        (
+            "<menu><!-- a -- b --></menu>",
+            "menu",
+            vec![(1, "hyphens in comment")],
+        ),
+        (
+            "<menu><x>1 < 2</x></menu>",
+            "menu(x)",
+            vec![(1, "bare mark")],
+        ),
+        (
+            "<menu/><rect/>\n<x/>",
+            "menu rect x",
+            vec![(1, "beside the menu"), (2, "beside the menu")],
+        ),
+        ("<menu><include/></menu>", "menu", vec![(1, "no file name")]),
+    ] {
+        let doc = read(text).expect(text);
+        assert_eq!(shape(&doc), is, "{text}");
+        assert_eq!(faults(&doc), notes, "{text}");
+    }
+}
+
+#[test]
+fn of_two_attributes_with_one_name_the_last_counts() {
+    let doc = read("<menu><rect name='a' name='b' other='c'/></menu>").expect("a menu");
+    assert_eq!(first(&doc).called(), Some("b"));
+    assert_eq!(doc.other_attributes(), 1);
+}
+
+#[test]
+fn what_is_no_operator_is_kept_apart_with_everything_in_it() {
+    let doc = read("<menu><x><rect><copy>1</copy></rect></x></menu>").expect("a menu");
+    let kinds: Vec<_> = doc.elements().skip(2).map(Element::kind).collect();
+    assert_eq!(kinds, [Kind::Unknown, Kind::Unknown]);
+    assert_eq!(faults(&doc), [(1, "no operator")]);
+}
+
+#[test]
+fn an_old_file_with_the_letters_of_its_time_is_read() {
+    let doc = MenuDoc::read(
+        "a.xml",
+        b"<menu><string>caf\xe9</string></menu>",
+        &mut NoIncludes,
+        &Limits::default(),
+    )
+    .expect("a menu");
+    assert_eq!(first(&doc).content(), Content::Text("caf\u{e9}"));
+}
+
+#[test]
+fn a_file_is_put_in_where_the_element_stands() {
+    let doc = with(
+        "<menu><rect><include src='b.xml'/><y/></rect><x><include src='steps.xml'></include></x></menu>",
+        &[
+            ("b.xml", "<image name='from b'/>\n<text/>"),
+            ("steps.xml", "<copy>1</copy><add>2</add>"),
+        ],
+    );
+    assert_eq!(shape(&doc), "menu(rect(image text y) x(copy add))");
+    assert_eq!(doc.notes(), []);
+    let image = doc.elements().nth(2).expect("the image");
+    assert_eq!((image.file(), image.line()), (1, 1));
+    assert_eq!(doc.files()[1].name, "b.xml");
+    assert_eq!(doc.files()[1].from, Some(0));
+    assert_eq!(doc.files()[1].nested, 1);
+    // An operator is one also when it comes from another file.
+    let add = doc.elements().last().expect("the last operator");
+    assert!(matches!(add.kind(), Kind::Operator(_)));
+}
+
+#[test]
+fn a_file_that_is_missing_or_refused_costs_the_menu_that_piece() {
+    let doc = with(
+        "<menu>\n<x/>\n<include src='gone.xml'/>\n<include src='bad.xml'/><y/></menu>",
+        &[(
+            "bad.xml",
+            "<rect/>\n<image other='1'><!-- a -- b -->\n<z>1</z>",
+        )],
+    );
+    assert_eq!(shape(&doc), "menu(x y)");
+    let problems: Vec<_> = doc
+        .notes()
+        .iter()
+        .map(|note| match &note.what {
+            Fault::LeftOut(problem) => (note.line, &*problem.file, problem.line, &problem.why),
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    let not_closed = Why::NotClosed {
+        name: "image".into(),
+    };
+    assert_eq!(
+        problems,
+        [
+            (3, "gone.xml", 0, &Why::Missing),
+            (4, "bad.xml", 2, &not_closed)
+        ]
+    );
+    assert!(doc.files()[1..].iter().all(|file| file.left_out));
+    assert_eq!((doc.len(), doc.other_attributes(), doc.depth()), (3, 0, 2));
+    assert_eq!(
+        doc.notes()[1].what.to_string(),
+        "a file was left out: bad.xml, line 2: the element image is not closed"
+    );
+}
+
+#[test]
+fn files_that_put_each_other_in_come_to_an_end() {
+    let doc = with(
+        "<menu><include src='b.xml'/></menu>",
+        &[
+            ("b.xml", "<x/><include src='c.xml'/>"),
+            ("c.xml", "<y/><include src='B.XML'/><include src='a.xml'/>"),
+        ],
+    );
+    assert_eq!(shape(&doc), "menu(x y)");
+    assert_eq!(faults(&doc), [(1, "file left out"); 2]);
+}
+
+#[test]
+fn files_are_put_in_as_deep_and_as_often_as_the_limits_say() {
+    let limits = Limits {
+        nested: 2,
+        files: 4,
+        all_bytes: 200,
+        ..Limits::default()
+    };
+    let doc =
+        |text: &str, files: &[(&str, &str)]| with_limits(text, files, &limits).expect("a menu");
+    let deep = doc(
+        "<menu><include src='1'/></menu>",
+        &[
+            ("1", "<a/><include src='2'/>"),
+            ("2", "<b/><include src='3'/>"),
+            ("3", "<c/>"),
+        ],
+    );
+    assert_eq!(shape(&deep), "menu(a b)");
+    let often = doc(
+        &format!("<menu>{}</menu>", "<include src='1'/>".repeat(6)),
+        &[("1", "<a/>")],
+    );
+    assert_eq!(shape(&often), "menu(a a a a)");
+    assert_eq!(faults(&often).len(), 2);
+    let large = doc(
+        &format!("<menu>{}</menu>", "<include src='1'/>".repeat(3)),
+        &[("1", &format!("<a/>{}", " ".repeat(60)))],
+    );
+    assert_eq!(shape(&large), "menu(a a)");
+}
+
+#[test]
+fn the_elements_and_the_depth_count_through_the_files() {
+    let limits = Limits {
+        elements: 4,
+        depth: 3,
+        ..Limits::default()
+    };
+    let doc = |piece: &str| {
+        let doc = with_limits(
+            "<menu><rect><include src='1'/></rect><x/></menu>",
+            &[("1", piece)],
+            &limits,
+        );
+        shape(&doc.expect("a menu"))
+    };
+    assert_eq!(doc("<a/>"), "menu(rect(a) x)");
+    assert_eq!(doc("<a><add/></a>"), "menu(rect x)");
+    assert_eq!(doc("<a/><a/><a/>"), "menu(rect x)");
+    // The piece fits, and then what follows in the menu itself does not.
+    let full = with_limits(
+        "<menu><rect><include src='1'/></rect><x/></menu>",
+        &[("1", "<a/><a/>")],
+        &limits,
+    );
+    assert_eq!(
+        full.expect_err("too many").why,
+        Why::TooManyElements { most: 4 }
+    );
+}
+
+#[test]
+fn a_piece_has_any_number_of_elements_at_the_top_and_no_menu() {
+    let doc = MenuDoc::read_piece(
+        "piece",
+        b"<x>1</x><rect/><text/>",
+        &mut NoIncludes,
+        &Limits::default(),
+    )
+    .expect("a piece");
+    assert_eq!(shape(&doc), "x rect text");
+    assert!(doc.menu().is_none() && doc.notes().is_empty());
+    assert!(!doc.is_empty());
+}
+
+#[test]
+fn only_so_many_notes_are_kept() {
+    let doc = read(&format!("<menu>{}</menu>", "<include/>".repeat(150))).expect("a menu");
+    assert_eq!((doc.notes().len(), doc.more_notes()), (100, 50));
+}
+
+#[test]
+fn a_piece_that_is_left_out_gives_its_room_back() {
+    let limits = Limits {
+        all_bytes: 150,
+        ..Limits::default()
+    };
+    let large = format!("<rect>{}</rect>", " ".repeat(75));
+    let menu = "<menu><include src='large'/><include src='small'/></menu>";
+    let files = [("large", &*large), ("small", "<image/>")];
+    assert!(menu.len() + large.len() < 150);
+    let bad = large.replace("</rect>", "</rext>");
+    for (large, holds) in [(&*large, "menu(rect)"), (&bad, "menu(image)")] {
+        let files = [("large", large), files[1]];
+        let doc = with_limits(menu, &files, &limits).expect("a menu");
+        assert_eq!(shape(&doc), holds);
+    }
+}
+
+#[test]
+fn no_caller_gets_a_document_that_is_too_deep_to_walk() {
+    let limits = Limits {
+        depth: usize::MAX,
+        ..Limits::default()
+    };
+    let deep = |times: usize| {
+        let text = format!(
+            "<menu>{}{}</menu>",
+            "<rect>".repeat(times),
+            "</rect>".repeat(times)
+        );
+        with_limits(&text, &[], &limits).map(|doc| doc.depth())
+    };
+    assert_eq!(deep(255), Ok(256));
+    let refused = deep(5_000).map_err(|problem| problem.why);
+    assert_eq!(refused, Err(Why::TooDeep { most: 256 }));
+}
