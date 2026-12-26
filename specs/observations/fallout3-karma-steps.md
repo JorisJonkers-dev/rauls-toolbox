@@ -47,21 +47,26 @@ The unchanged Fallout 3 of the player, all add-ons off unless a step says otherw
 
 | Name | Type | Unit | Meaning |
 | --- | --- | --- | --- |
+| game | enum | none | Fallout 3, or New Vegas in step 7 |
 | deed | id | none | The step |
+| level | int | none | Level of the player |
+| item_value | int | caps | Value of the stolen thing, step 1 |
+| karma_before | float | points | Value 23 before the deed |
 | seen | bool | none | Whether somebody saw it |
 | karma_after | float | points | Value 23 |
 | rank | order | none | 1 very evil to 5 very good |
 | title_number | int | none | A number for each different title |
+| days_travelled | int | days | Step 6 |
 | hunters_came | bool | none | Step 6 |
 | reputation_change | float | points | Step 7 |
 
 ## Expected
 
-The two thefts of step 1 cost the same, seen or not.
+The thefts of step 1 cost the same for the cheap and the dear thing, seen or not. The rank changes at 250 and 750 at both levels, and only the title is another at level 15.
 
 ## Proved wrong by
 
-A theft that is seen costs no karma, or the rank changes at another number.
+A theft costs no karma when it is seen, or when it is not, or the dear thing costs more than the cheap one; or the rank changes at another number.
 
 ## Result
 

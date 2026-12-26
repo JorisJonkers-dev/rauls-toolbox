@@ -38,7 +38,7 @@ The unchanged Fallout 3 of the player, all add-ons off unless a step says otherw
 1. Repair skill 10, 25, 50, 75, 100; conditions 20 and 20 percent; repair and read the condition after it.
 2. Skill 100; conditions 20 and 80, 80 and 20, 50 and 50.
 3. Skill 30 and a weapon at 60 percent: is a repair offered?
-4. The same with an armour.
+4. Steps 1 to 3 with an armour.
 5. A trader and a companion who repair: read their Repair, give a weapon at 10 percent, and read the condition and the price.
 6. Build one weapon at a bench with Repair 25 and 75, with one and with three copies of its plan.
 
@@ -46,6 +46,10 @@ The unchanged Fallout 3 of the player, all add-ons off unless a step says otherw
 
 | Name | Type | Unit | Meaning |
 | --- | --- | --- | --- |
+| step | id | none | The step |
+| thing | enum | none | Weapon or armour |
+| repaired_by | enum | none | The player, a trader or a companion |
+| offered | bool | none | Whether a repair is offered, step 3 |
 | repair_skill | int | points | Of the one who repairs |
 | condition_kept | float | percent | Of the thing that is repaired, before |
 | condition_used | float | percent | Of the thing that is used up |

@@ -55,7 +55,7 @@ The player's own `Fallout3.esm` and the five add-ons, and beside them `FalloutNV
 
 ## Expected
 
-iMaxCharacterLevel is 20 in the main file and 30 in the add-on Broken Steel; fMinDamMultiplier is in no file of Fallout 3; the four limits of karma are -750, -250, 250 and 750.
+iMaxCharacterLevel is 20 in the main file and 30 in the add-on Broken Steel; fMinDamMultiplier is in no file of Fallout 3; the four limits of karma are -750, -250, 250 and 750; GameYear is 2277 in Fallout 3 and 2281 in New Vegas.
 
 ## Proved wrong by
 

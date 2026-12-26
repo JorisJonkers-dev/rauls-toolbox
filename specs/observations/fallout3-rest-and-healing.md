@@ -39,7 +39,7 @@ The unchanged Fallout 3 of the player, all add-ons off unless a step says otherw
 2. Wait 1 hour and 24 hours. Read the same.
 3. Eat one food that heals; read the health after 0, 1, 5 and 20 seconds.
 4. Use one stimpak with Medicine 10 and 90.
-5. Sleep 1 and 8 hours in the player's own bed and in a paid one; is there a new effect, how long, and how much experience does one kill give before and after?
+5. Sleep 1 and 8 hours in the player's own bed and in a paid one; is there a new effect, after how many hours of the game is it gone, and how much experience does one kill give before and after?
 6. Radiation 450, sleep 8 hours, read radiation and Endurance.
 7. Make the player depend on one drug, wait 7 and 30 days: is it still there?
 
@@ -48,20 +48,27 @@ The unchanged Fallout 3 of the player, all add-ons off unless a step says otherw
 | Name | Type | Unit | Meaning |
 | --- | --- | --- | --- |
 | step | id | none | The step |
+| bed | enum | none | Nobody's, paid, the player's own, or none |
 | hours | int | hours | Time slept or waited |
+| medicine | int | points | The skill Medicine in step 4 |
+| health_before | float | points | Health |
 | health_after | float | points | Health |
 | leg_condition | float | percent | Condition of the leg |
 | seconds | duration | seconds | Time after eating |
 | experience_gained | int | points | For the same kill |
 | effect_present | bool | none | Steps 5 and 7 |
+| effect_length | float | hours | How long the effect of step 5 lasts |
+| days_waited | int | days | Step 7 |
+| radiation | float | points | Step 6 |
+| endurance | int | points | Step 6 |
 
 ## Expected
 
-Step 1 ends at 200 health and a whole leg; step 2 at 50.
+Step 1 ends at 200 health and a whole leg; step 2 at 50; step 3 at its highest after 0 seconds. In step 5 only the own bed gives an effect; it gives a tenth more experience.
 
 ## Proved wrong by
 
-Waiting heals, or one hour of sleep heals only a part.
+Waiting heals, one hour of sleep heals only a part, food still heals after 1 second, or the effect of the own bed is absent or adds something other than a tenth.
 
 ## Result
 

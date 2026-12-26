@@ -25,7 +25,7 @@ Which function numbers occur in the compiled scripts of the files of Fallout 3, 
 
 ## Hypothesis
 
-Every number that occurs in Fallout 3 stands for the function with the same number in New Vegas, and a function that a condition can name has the same place in the list of functions as in a condition.
+Every number that occurs in Fallout 3 stands for the function with the same number in New Vegas, and the number of a call is the number of the same function in a condition plus one offset. The offset is the same for every function and for both games; it may be 0.
 
 ## Tried above
 
@@ -33,7 +33,7 @@ Every number that occurs in Fallout 3 stands for the function with the same numb
 
 ## Inputs
 
-The player's own `Fallout3.esm` and the five add-ons, and beside them `FalloutNV.esm` and its add-ons, read as data with the project's reader of plugins. No text of a record is written down. Walk the compiled part (SCDA) of every script record, stage, line and package with the reader of the project, and count each number of a call. For a number whose name the project does not know, write down only the number. A function whose name stands in a condition (CTDA) of the same file is the check: for GetStage, GetItemCount and GetDistance compare the number in the condition with that in compiled scripts. No script and no name of a script is written down.
+The player's own `Fallout3.esm` and the five add-ons, and beside them `FalloutNV.esm` and its add-ons, read as data with the project's reader of plugins. No text of a record is written down. Walk the compiled part (SCDA) of every script record, stage, line and package with the reader of the project, and count each number of a call. For a number whose name the project does not know, write down only the number. A function whose name stands in a condition (CTDA) of the same file is the check: for GetStage, GetItemCount and GetDistance write down both numbers and their difference. For the five variables of the clock (GameYear, GameMonth, GameDay, GameHour and Timescale) count the scripts that set them, and write down each number that they are set to. No script and no name of a script is written down.
 
 ## Recorded values
 
@@ -43,14 +43,17 @@ The player's own `Fallout3.esm` and the five add-ons, and beside them `FalloutNV
 | function_number | int | none | The number in the compiled script |
 | calls | count | calls | How often it occurs |
 | condition_number | int | none | The number of the same function in a condition, where it has one |
+| offset | int | none | The first number minus the second |
+| clock_variable | enum | none | One of the five variables of the clock |
+| set_to | float | as the variable | The number that a script gives it |
 
 ## Expected
 
-The numbers of Fallout 3 are a part of those of New Vegas, and each differs from the number in a condition by the same amount.
+Every number of Fallout 3 stands in New Vegas for the same function, also when no script of New Vegas uses it, and the offset is one number for all functions of both games.
 
 ## Proved wrong by
 
-A number occurs only in Fallout 3, or the difference between the two numbers is not the same for the three functions.
+A number of Fallout 3 stands in New Vegas for another function or for none, or the offset is not the same for the three functions, or not the same in both games.
 
 ## Result
 

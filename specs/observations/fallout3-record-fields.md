@@ -50,16 +50,17 @@ The player's own `Fallout3.esm` and the five add-ons, and beside them `FalloutNV
 | game | enum | none | Fallout 3 or New Vegas |
 | record_and_field | id | none | For example WEAP DNAM grip |
 | number | int | none | The number found |
+| item | id | none | Which of the seven items above |
 | times | count | records | How many records have it |
 | length | int | bytes | The length of a field |
 
 ## Expected
 
-In Fallout 3 the grips are 171 to 173 and 255, no value above 72 and no entry point above 36 occurs, the byte for Throwing is 0 or like the others, and food has a length of 0 seconds.
+In Fallout 3: item 1, the grips are 171 to 173 and 255, the attacks for mines and throwing are 97, 103, 109, 115, 121, 127 and 133, and no weapon names a list of ammunition; item 2, DNAM of armour is 4 bytes long and AMMO has no DAT2; item 3, the byte for Throwing is 0 or like the others; item 4, in New Vegas no line has the mark; item 5, no entry point above 36 occurs; item 6, the length is 0 seconds; item 7, no condition names a value above 72.
 
 ## Proved wrong by
 
-A weapon of Fallout 3 has a grip of 230 or more, or a line of New Vegas has the mark for a speech challenge.
+One of these is found: a weapon of Fallout 3 has a grip of 230 or more or names a list, a condition of Fallout 3 names a value above 72, a food of Fallout 3 has an effect longer than 0 seconds, or a line of New Vegas has the mark for a speech challenge.
 
 ## Result
 
