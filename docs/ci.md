@@ -113,7 +113,7 @@ job.
 | Run | Linux | macOS and Windows |
 | --- | --- | --- |
 | Pull request | Clippy, and the tests of the affected crates; for the window its library; the library for Python | Clippy, from Linux. With the label `all-os`: the tests of the affected crates, the window, and the library for Python |
-| Merge queue | Clippy and every test, also in the opened window | Clippy, from Linux, every test, and the window is built; [our own crates without optimisation](#our-own-crates-without-optimisation) |
+| Merge queue | Clippy and every test, also in the opened window | Clippy, from Linux, every test, and the window is built; the library for Python on Windows only, because macOS machines are few; [our own crates without optimisation](#our-own-crates-without-optimisation) |
 | Nightly | Every test, also in the opened window | Every test, and the window is built |
 
 The window is built and tested by `.github/actions/window/`. In the merge queue it builds the front end and the
