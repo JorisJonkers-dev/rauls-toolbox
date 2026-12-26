@@ -115,6 +115,8 @@ pub enum Refusal {
     DisplayMod(ModId),
     /// There is no place left.
     Full,
+    /// Somebody who is in the session plays the character that the newcomer brings.
+    Taken,
 }
 
 impl fmt::Display for Refusal {
@@ -128,6 +130,7 @@ impl fmt::Display for Refusal {
             Self::ModOrder => f.write_str("the host has the mods in another order"),
             Self::DisplayMod(id) => write!(f, "the host does not allow the display mod `{id}`"),
             Self::Full => f.write_str("the session is full"),
+            Self::Taken => f.write_str("somebody in the session plays this character"),
         }
     }
 }
@@ -542,6 +545,7 @@ impl Refusal {
             Self::ModOrder => (6, None),
             Self::DisplayMod(id) => (7, Some(id)),
             Self::Full => (8, None),
+            Self::Taken => (9, None),
         };
         out.u8(number);
         id.map_or(Ok(()), |id| write_mod(id, out))
@@ -557,6 +561,7 @@ impl Refusal {
             6 => Self::ModOrder,
             7 => Self::DisplayMod(read_mod(input)?),
             8 => Self::Full,
+            9 => Self::Taken,
             _ => return Err(input.wrong("there is no such reason")),
         })
     }

@@ -49,6 +49,7 @@ fn every_message() -> Vec<Message> {
         Refusal::ModOrder,
         Refusal::DisplayMod(id("d-2")),
         Refusal::Full,
+        Refusal::Taken,
     ];
     let mut every = vec![
         Message::Hello(Hello {
@@ -272,7 +273,7 @@ fn a_refusal_and_an_end_say_what_is_wrong() {
             _ => {}
         }
     }
-    assert_eq!(said.len(), 8 + WhyOver::ALL.len());
+    assert_eq!(said.len(), 9 + WhyOver::ALL.len());
     assert!(said.contains("the mod `a` of the host is missing"));
 }
 

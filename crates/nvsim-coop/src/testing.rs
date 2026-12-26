@@ -247,9 +247,15 @@ impl Table {
         (there, back, link)
     }
 
+    /// A character that nobody at the table has.
+    fn stranger(&self) -> CharacterId {
+        CharacterId(1000 + self.seats.len() as u64)
+    }
+
     /// A machine with this game that asks the host whether it may join. Returns the seat.
     pub fn knock(&mut self, game: Simulation) -> usize {
-        self.knock_as(game, CHARACTER)
+        let character = self.stranger();
+        self.knock_as(game, character)
     }
 
     /// The same with the character of its player.
@@ -264,7 +270,8 @@ impl Table {
 
     /// A player who joins with this game, and who plays when this returns. Returns the seat.
     pub fn add(&mut self, game: Simulation) -> usize {
-        self.add_as(game, CHARACTER)
+        let character = self.stranger();
+        self.add_as(game, character)
     }
 
     /// The same with the character of the player.

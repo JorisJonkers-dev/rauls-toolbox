@@ -9,6 +9,7 @@ use std::time::Duration;
 use nvbase_digest::Sha256;
 use nvdata_resolve::FormId;
 use nvsim_actors::CharacterId;
+use nvsim_actors::stores::players::PLAYERS;
 use nvsim_core::{Answer, Answered, CommandSource, PeerId, ShardHashes, ShardId, ShardMap, Tick};
 use nvsim_game::{Command, Simulation};
 use nvsim_net::{
@@ -474,6 +475,15 @@ impl Host {
         (place && known).then_some(PeerId(next))
     }
 
+    /// Whether somebody who is in the session has this character: a player who came with it, or the one at the host.
+    fn is_played(&self, character: CharacterId) -> bool {
+        let stores = self.simulation.sim().world().stores();
+        let mut known = stores.get(PLAYERS).iter();
+        let here = |player| player == Some(HOST);
+        self.guests.values().any(|guest| guest.plays == character)
+            || known.any(|(_, known)| known.id == character && here(known.player()))
+    }
+
     /// The player of a newcomer agreed. The machine gets a copy of the state at the end of the last tick that is made in
     /// this call, the batches after it that are closed already, and with everybody else all that follow.
     fn let_in(
@@ -487,6 +497,9 @@ impl Host {
         let Some(peer) = self.next_peer() else {
             return self.refuse(from, vec![Refusal::Full], link);
         };
+        if self.is_played(plays) {
+            return self.refuse(from, vec![Refusal::Taken], link);
+        }
         self.last_peer = peer;
         send(link, from, Channel::Ordered, &Message::Admit(peer));
         let tick = self.tick();

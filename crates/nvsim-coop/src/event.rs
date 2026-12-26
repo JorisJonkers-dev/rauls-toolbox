@@ -76,7 +76,7 @@ impl std::error::Error for NotSent {}
 /// [`Bodies`](crate::Bodies) does it for a game in which everybody walks about.
 pub trait Characters {
     /// Brings this character of this player into the world. The number is that of the machine of the player, which the
-    /// host cannot check.
+    /// host cannot check. Nobody else in the session has it: the host refuses such a newcomer.
     fn enter(&mut self, peer: PeerId, character: CharacterId) -> Option<Command>;
 
     /// Takes it out. `form` is the one that the command of [`Characters::enter`] made, when it made one.

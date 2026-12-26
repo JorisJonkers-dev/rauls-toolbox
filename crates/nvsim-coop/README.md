@@ -39,9 +39,9 @@ A player leaves, or the host goes on without them: `Host::send_away`, a link tha
 
 The character leaves with a command in a batch, so it goes in the same tick for all, also when it was only on its way into the world. Commands that are in no batch yet are not done any more. Who comes back joins like anybody else, on a new link and with a new number. Which character belongs to whom is up to `Characters`.
 
-With `Bodies` it belongs to whoever brings its number. Two cannot play one character: the one who came later has it. The other is still in the session without a body, the event `left` names them, and what they ask for with a body is refused.
+Two cannot play one character. The host refuses a newcomer who brings the one of somebody in the session, also of somebody who is still on the way into it, with "somebody in the session plays this character", and nothing changes for the others. With `Bodies` a character whose player has left belongs to whoever brings its number, and stands where it was left. Whoever loses the link and comes back at once can hear that refusal too, until the host has noticed that the old link is dead (`drop_after`), and then tries again.
 
-**The number is no secret.** It is in the save, and every machine of the session has the state, so another player could bring it the next time and get that character with everything it holds. That is a choice to make: the number can be tied to the key of the machine later.
+**The number is no proof of who somebody is.** It is in the save, and every machine of the session has the state, so another player could bring it when its player is not there and get that character with everything it holds. That is a choice to make: the number can be tied to the key of the machine later.
 
 ## Going on without the host
 

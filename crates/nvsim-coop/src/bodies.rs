@@ -13,8 +13,8 @@ use crate::Characters;
 
 /// Gives every player a body. A character that the game knows comes back where it left, and any other begins as this says.
 ///
-/// Two who bring the same character cannot both play it. The one who came later has it, and the other has no body any more:
-/// the event `left` of `nvsim-actors` names them, and what they ask for with a body is refused.
+/// Two cannot play one character: the host refuses a newcomer who brings one that somebody in the session plays. One whose
+/// player has left goes to whoever brings its number, which is no proof of who that is.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Bodies {
     /// The object of a new body: the record of a person, so that it holds things.

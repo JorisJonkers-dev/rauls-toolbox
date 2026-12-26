@@ -31,7 +31,7 @@ Numbers are little-endian. A list and a text have their length before them as a 
 | 1 | `Hello`: the plan digest and the mods of a newcomer | Newcomer | Ordered |
 | 2 | `Offer`: the rules of the session | Host | Ordered |
 | 3 | `Accept`: the number of the character that the player plays, 8 bytes | Newcomer | Ordered |
-| 4 | `Refuse`: the first differences | Host | Ordered |
+| 4 | `Refuse`: the first differences, or that the session is full or that somebody in it plays the character | Host | Ordered |
 | 5 | `Admit`: the number of the player | Host | Ordered |
 | 6 | `Arrived`: a tick and the digest of the state after it. The host says the same back when the newcomer plays | Both | Ordered |
 | 7 | `Commands`: new commands with their numbers, and the last tick that the machine made | Player | Ordered |

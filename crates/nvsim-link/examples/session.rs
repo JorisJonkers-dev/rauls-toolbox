@@ -55,7 +55,9 @@ fn main() -> Result<(), Box<dyn Error>> {
             let mut text = String::new();
             std::io::stdin().read_line(&mut text)?;
             let link = UdpTransport::join(&Code::read(&text)?)?;
-            let session = Session::join(game, UdpTransport::HOST, JoinSetup::new(CharacterId(1)));
+            // Two players cannot have the same character, and this program keeps none.
+            let character = CharacterId(std::process::id().into());
+            let session = Session::join(game, UdpTransport::HOST, JoinSetup::new(character));
             (session, link)
         }
         _ => return Err("say `host [--port 4000] [address]...` or `join`".into()),

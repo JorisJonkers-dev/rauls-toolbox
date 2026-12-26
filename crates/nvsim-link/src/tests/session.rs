@@ -123,7 +123,10 @@ impl Table {
 
     fn knock(&mut self) {
         let link = self.net.guest(&self.code);
-        let session = Session::join(game(), HOST, JoinSetup::new(CharacterId(1)));
+        // The host can still have the one who knocked before, so each brings another character.
+        let millis = u64::try_from(self.net.time().as_millis()).unwrap();
+        let character = CharacterId(millis * 100 + self.seats.len() as u64);
+        let session = Session::join(game(), HOST, JoinSetup::new(character));
         self.seats.push(Seat::new(session, link));
     }
 

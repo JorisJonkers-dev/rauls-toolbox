@@ -10,12 +10,12 @@ use nvsim_actors::stores::wishes::WISHES;
 use nvsim_actors::{ActorCommand, CharacterId, Look, Walk};
 use nvsim_core::{Answer, CommandSource, Grants, PeerId, Refusal};
 use nvsim_game::{Command, Setup, Simulation};
-use nvsim_net::WhyOver;
+use nvsim_net::{Refusal as Refused, WhyOver};
 use nvsim_testkit::{Plugins, Weather, cell, object, schema};
 use nvsim_world::Space;
 
 use crate::testing::{Table, id, made};
-use crate::{Bodies, HOST, HostSetup, Outcome, SessionEvent};
+use crate::{Bodies, HOST, HostSetup, Outcome, Session, SessionEvent};
 
 /// The room in which everybody comes into the world.
 const ROOM: u32 = 0x80;
@@ -54,10 +54,12 @@ fn game() -> Simulation {
 
 /// The host and two players, each with a character of their own.
 fn table() -> (Table, usize, usize) {
-    let setup = HostSetup {
+    let mut setup = HostSetup {
         characters: Box::new(bodies()),
         ..HostSetup::default()
     };
+    // There is room for some more.
+    setup.numbers.max_peers = 6;
     let mut table = Table::new(12, Weather::STORM, game(), setup);
     let joins = bodies().joins(HOST, CharacterId(70));
     table.host().send(&joins).unwrap();
@@ -137,32 +139,54 @@ fn every_player_steers_their_own_body_and_comes_back_to_it() {
 }
 
 #[test]
-fn a_character_is_played_by_the_one_who_brought_it_last() {
+fn a_character_that_somebody_plays_is_refused_and_one_whose_player_has_left_is_not() {
     let (mut table, first, second) = table();
-    // The host cannot know whose character it is, so it believes what a machine says.
-    let third = table.add_as(game(), CharacterId(71));
-    table.run(Duration::from_secs(1));
-    let turns = ActorCommand::from(steer::Command {
-        walk: Walk::default(),
-        around: 9,
-        up: 0,
-        jump: false,
-    });
-    let turns = turns.into();
-    let seq = table.peer(first).send(&turns).unwrap();
-    table.peer(third).send(&turns).unwrap();
-    table.run(Duration::from_secs(1));
-    // The one who had it is still in the session and is told so when they want something.
-    let told = refused(&table, first, seq).map(|refusal| refusal.to_string());
-    assert_eq!(told.unwrap(), "this player has no body in the world");
+    let taken = [SessionEvent::Refused(vec![Refused::Taken])];
+    for character in [70, 71] {
+        let third = table.knock_as(game(), CharacterId(character));
+        table.run(Duration::from_secs(5));
+        let said = &table.seats[third].said;
+        assert!(said.ends_with(&taken), "{said:?}");
+        table.seats[third].gone = true;
+    }
+    // Of two who come at once with the same one, the first gets it.
+    let both = [73, 73].map(|character| table.knock_as(game(), CharacterId(character)));
+    table.run(Duration::from_secs(5));
+    let plays = both.map(|seat| table.seats[seat].plays());
+    let refused = both.map(|seat| table.seats[seat].said.ends_with(&taken));
+    assert!(plays[0] != plays[1], "{plays:?}");
+    assert_eq!(refused, plays.map(|plays| !plays));
+    let [one, other] = both;
+    let (in_it, out) = if plays[0] { (one, other) } else { (other, one) };
+    table.seats[out].gone = true;
+    // Everybody kept what they had.
+    let turned = steer(
+        &mut table,
+        Duration::from_secs(2),
+        &[0, first, second, in_it],
+    );
     let states = table.states();
-    assert_eq!(states, [states[0]; 4]);
-    for seat in [0, first, second, third] {
+    assert!(states.iter().all(|state| *state == states[0]));
+    for (number, around) in (0..).zip(turned) {
+        let world = table.host().simulation().sim().world();
+        let wish = world.stores().get(WISHES).get(made(number)).unwrap();
+        assert_eq!(wish.in_tick(world.tick()).look, Look::level(around));
+    }
+
+    // The host cannot know whose character it is, so it believes what a machine says when nobody plays it.
+    let seat = &mut table.seats[first];
+    seat.session.leave(&mut seat.link);
+    seat.gone = true;
+    let again = table.add_as(game(), CharacterId(71));
+    table.run(Duration::from_secs(1));
+    let Session::Peer(peer) = &table.seats[again].session else {
+        panic!("a player");
+    };
+    let number = peer.me().unwrap();
+    for seat in [0, second, in_it, again] {
         let world = table.seats[seat].session.simulation().sim().world();
         let players = world.stores().get(PLAYERS);
-        let plays = [1, 2, 3].map(|player| body_of(players, PeerId(player)));
-        assert_eq!(plays, [None, Some(made(2)), Some(made(1))]);
-        let wish = world.stores().get(WISHES).get(made(1)).unwrap();
-        assert_eq!(wish.in_tick(world.tick()).look, Look::level(9));
+        assert_eq!(body_of(players, number), Some(made(1)));
+        assert_eq!(players.len(), 4);
     }
 }
