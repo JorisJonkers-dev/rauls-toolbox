@@ -14,20 +14,24 @@
 //!   order the archives load in: `SArchiveList`, then the plugins in Load order. The rule is
 //!   `[documented: geckwiki.com "BSA Files"]` (claim C24 of `specs/bsa/archive-layout.md`); other public pages
 //!   disagree and nobody observed it. `unverified`.
+//! - **An archive with an `.override` file beside it** wins over those without: the rule is
+//!   [`nvdata_vfs::override_file`], and this file only finds the files and says when the original game needs a plugin to
+//!   read them (claims C24, C25, C29 and C30). `unverified`.
 //! - **Loose against archive**: a loose file wins over every archive when `bInvalidateOlderFiles=1` (the same
 //!   claim). The nv-rs note says this is the default; MO2 forces the value in `initweaks.ini` (read from MO2's
 //!   source). With the value off the engine compares file times, which is not modelled; the report says so.
 //!   `unverified` for the engine's side.
 //!
 //! The report compares only the archives of Mods and Overwrite, not the base copy's own. Those load before the ones of
-//! the plugins, so a Mod's archive loses to them; [`ADVICE`] tells the player. Only the audit of packed LOD
-//! (`archive.packed-lod-loses`) looks at them.
+//! the plugins, so a Mod's archive without an `.override` file loses to them; [`ADVICE`] tells the player. Only the
+//! audit of packed LOD (`archive.packed-lod-loses`) looks at them.
 
+use crate::base::override_files_in;
 use crate::{BASE_SOURCE, Kind, Layer, OVERWRITE_SOURCE, builder_of};
 use nvdata_ini::Ini;
 use nvdata_vfs::VPath;
-use nvdata_vfs::lod_resolve::{MARKER_READER, marker_name};
-use nvmod_core::{Finding, Severity};
+use nvdata_vfs::override_file::{MARKER_READER, is_marker, marker_name};
+use nvmod_core::{Finding, Game, Severity, Target};
 use nvmod_instance::{NvmodInstance, find_ci};
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
@@ -36,13 +40,16 @@ use std::path::PathBuf;
 /// The dummy archive MO2 puts first in `SArchiveList` when archive invalidation is on.
 pub const INVALIDATION_BSA: &str = "Fallout - Invalidation.bsa";
 /// Why the order of an archive conflict is not certain, repeated in the JSON.
-pub const BASIS: &str = "from public documentation, not verified in the game: of two archives the one loaded first wins";
+pub const BASIS: &str = "from public documentation, not verified in the game: of two archives the one loaded first wins, and one with \
+     an .override file wins over those without";
 /// What a player can do about an archive that loses, repeated in the JSON.
-pub const ADVICE: &str = "The game's own archives load before those of a Mod, so by this rule they win over them; this report does \
-     not compare them. To make a Mod's file win, put it in the Mod as a loose file and keep archive invalidation on. \
-     Against the archive of another Mod you can also move the Mod's plugin up in the Load order. With the script \
-     extender plugin JIP LN, an empty file next to the archive with the archive's name and .override in place of .bsa \
-     can let it win.";
+pub const ADVICE: &str = "The game's own archives load before those of a Mod, so by this rule they win over an archive of a Mod that has no \
+     .override file; this report does not compare them. To make a Mod's file win, put it in the Mod as a loose file and \
+     keep archive invalidation on. An empty file next to the archive with the archive's name and .override in place of \
+     .bsa lets the archive win, except for a few models of the sky and the camera; the original game reads it only with a \
+     plugin of the script extender (JIP LN for New Vegas, Command Extender for Fallout 3). Against the archive of another Mod you can also move the Mod's plugin up in the Load order.";
+/// The rule of a conflict that an archive wins only through its `.override` file.
+pub const OVERRIDE_FILE_RULE: &str = "override-file";
 
 /// What the INIs and the profile settings say about archives.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -219,13 +226,59 @@ pub struct ArchiveInfo {
     pub error: Option<String>,
 }
 
+/// The `Data` folder of the base copy.
+fn base_data(instance: &NvmodInstance) -> PathBuf {
+    let base = &instance.config.base;
+    find_ci(base, "Data").unwrap_or_else(|| base.join("Data"))
+}
+
+/// The `.override` files of a Profile: those among `files`, those in Overwrite and those in the base copy. The game sees
+/// them all in one folder, so it does not matter which Mod has one.
+fn override_files<'a>(
+    instance: &NvmodInstance,
+    files: impl Iterator<Item = &'a str>,
+) -> BTreeSet<String> {
+    let overwrite = instance.root.join(nvmod_deploy::OVERWRITE_DIR);
+    let beside = [overwrite, base_data(instance)];
+    let beside = beside.iter().flat_map(|folder| override_files_in(folder));
+    let given = files.filter(|file| is_marker(file)).map(str::to_owned);
+    given
+        .chain(beside)
+        .map(|name| name.to_lowercase())
+        .collect()
+}
+
+/// Whether the archive `archive` has its file among `override_files`.
+fn has_override_file(archive: &str, override_files: &BTreeSet<String>) -> bool {
+    override_files.contains(&marker_name(archive).to_lowercase())
+}
+
+/// What the game of the Instance lacks to read `.override` files, as the end of a sentence; `None` when it reads them.
+/// The original game needs a plugin. The engine of nv-rs has it built in (`docs/components/lodwright/contracts.md`), and
+/// the engine of this project stands in for it.
+fn missing_reader(instance: &NvmodInstance, layers: &[Layer]) -> Option<&'static str> {
+    if instance.config.target != Target::Vanilla {
+        return None;
+    }
+    if instance.config.game == Game::Fallout3 {
+        // The page names the plugin (claim C30), and no page that this project has read says how its file is called.
+        return Some(
+            "the script extender plugin Command Extender, and Raul cannot tell whether this Profile has it",
+        );
+    }
+    let mut files = layers.iter().flat_map(|layer| &layer.files);
+    let in_base = || {
+        let mut parts = MARKER_READER.split('/');
+        parts.try_fold(base_data(instance), |folder, part| find_ci(&folder, part))
+    };
+    let found = files.any(|file| file.eq_ignore_ascii_case(MARKER_READER)) || in_base().is_some();
+    (!found).then_some("the script extender plugin JIP LN, which this Profile does not have")
+}
+
 fn layer_root(instance: &NvmodInstance, layer: &Layer) -> PathBuf {
     match layer.name.as_str() {
         OVERWRITE_SOURCE => instance.root.join(nvmod_deploy::OVERWRITE_DIR),
-        BASE_SOURCE => {
-            let base = &instance.config.base;
-            find_ci(base, "Data").unwrap_or_else(|| base.join("Data"))
-        }
+        BASE_SOURCE => base_data(instance),
         name => instance.mod_dir(name),
     }
 }
@@ -269,11 +322,14 @@ pub struct LoadedArchive {
     pub name: String,
     /// The tier it loads in.
     pub tier: nvdata_vfs::ArchiveTier,
+    /// Whether an `.override` file lies beside it: one of those given, of Overwrite or of the base copy.
+    pub override_file: bool,
 }
 
-/// The archives the game loads in `profile`, in load order, out of `found`: the archives at the root of the Mod
+/// The archives the game loads in `profile`, in load order, out of `found`: the files at the root of the Mod
 /// folders as (Mod, file name), the Mod with the highest priority first. Of two archives with one name only the
-/// first is in the virtual Data folder. An archive that nothing loads is not in the answer.
+/// first is in the virtual Data folder. An archive that nothing loads is not in the answer. Which of them wins is not
+/// said here: `.override` files are named and turn nothing round.
 #[must_use]
 pub fn load_order(
     instance: &NvmodInstance,
@@ -281,6 +337,7 @@ pub fn load_order(
     found: &[(&str, &str)],
 ) -> Vec<LoadedArchive> {
     let mut seen = BTreeSet::new();
+    let override_files = override_files(instance, found.iter().map(|(_, name)| *name));
     let archives = found
         .iter()
         .enumerate()
@@ -299,6 +356,7 @@ pub fn load_order(
     .map(|(f, by)| LoadedArchive {
         provider: found[f.layer].0.to_owned(),
         tier: by.tier(),
+        override_file: has_override_file(&f.name, &override_files),
         name: f.name,
     })
     .collect()
@@ -326,10 +384,19 @@ pub struct ArchiveConflict {
     pub winner: Provider,
     /// What it would not use, the likeliest first.
     pub losers: Vec<Provider>,
-    /// `loose-over-archive` or `archive-load-order`.
+    /// `loose-over-archive`, `archive-load-order` or [`OVERRIDE_FILE_RULE`]: the winner has an `.override` file, and
+    /// without such files another archive of this list would win.
     pub rule: &'static str,
     /// The rule is not read from the engine's source.
     pub unverified: bool,
+}
+
+impl ArchiveConflict {
+    /// Whether an archive wins only through its `.override` file.
+    #[must_use]
+    pub fn wins_by_override_file(&self) -> bool {
+        self.rule == OVERRIDE_FILE_RULE
+    }
 }
 
 /// The archive part of a conflicts report.
@@ -347,17 +414,50 @@ pub struct ArchiveReport {
     pub archives: Vec<ArchiveInfo>,
     /// The paths where an archive and another provider collide.
     pub conflicts: Vec<ArchiveConflict>,
+    /// What the original game lacks to read `.override` files, as the end of a sentence. `None` when it is there, or when
+    /// the engine of the Instance reads them by itself.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub override_files_need: Option<&'static str>,
 }
 
-/// An archive of a Mod, as the VFS lists it: its place among the loaded archives, and the files it holds.
+impl ArchiveReport {
+    /// The archives of `conflicts` that the original game would not let win, because it lacks what reads their
+    /// `.override` files, in one sentence. `None` when there is none.
+    #[must_use]
+    pub fn unread_override_files(&self) -> Option<String> {
+        let need = self.override_files_need?;
+        let mut files: BTreeMap<(&str, &str), usize> = BTreeMap::new();
+        for won in self.conflicts.iter().filter(|c| c.wins_by_override_file()) {
+            let archive = won.winner.archive.as_deref().unwrap_or_default();
+            *files.entry((archive, &won.winner.name)).or_default() += 1;
+        }
+        let named: Vec<String> = files
+            .into_iter()
+            .map(|((archive, name), files)| format!("{archive} of {name} ({files} file(s))"))
+            .collect();
+        (!named.is_empty()).then(|| {
+            format!(
+                "the original game reads .override files only with {need}. Without it these archives lose what they win \
+                 here through theirs: {}",
+                named.join(", ")
+            )
+        })
+    }
+}
+
+/// An archive of a Mod, as the VFS lists it: its place among the loaded archives, its file name, and the files it holds.
 struct Held {
     name: String,
+    file_name: String,
     files: Vec<String>,
 }
 
 impl nvdata_vfs::ArchiveListing for Held {
     fn name(&self) -> &str {
         &self.name
+    }
+    fn file_name(&self) -> &str {
+        &self.file_name
     }
     fn files(&self) -> Vec<String> {
         self.files.clone()
@@ -380,11 +480,21 @@ fn at_packed_paths<'a>(layers: &[Layer], packed: impl Iterator<Item = &'a String
         .collect()
 }
 
+/// Why the archive that supplies `path` wins over the others.
+fn rule_between_archives(vfs: &nvdata_vfs::Vfs, path: &VPath) -> &'static str {
+    if vfs.wins_by_override_file(path.as_str()) {
+        OVERRIDE_FILE_RULE
+    } else {
+        "archive-load-order"
+    }
+}
+
 /// The archive conflicts of `layers` (highest priority first, as [`crate::scan`] returns them).
 ///
 /// Which copy of a path the game would use, and in which order the others lose, is asked of `nvdata-vfs`: the
 /// archives of `SArchiveList` are its INI tier and the archives named like a plugin its plugin tier, each given in
-/// load order.
+/// load order, with the `.override` files of the Profile beside them. Those files count also when the original game would
+/// not read them: [`ArchiveReport::unread_override_files`] says so.
 #[must_use]
 pub fn archive_report(instance: &NvmodInstance, profile: &str, layers: &[Layer]) -> ArchiveReport {
     let settings = read_settings(instance, profile);
@@ -406,6 +516,7 @@ pub fn archive_report(instance: &NvmodInstance, profile: &str, layers: &[Layer])
                     by.tier(),
                     Held {
                         name: place,
+                        file_name: f.name.clone(),
                         files: dir.files.into_iter().map(|e| e.path).collect(),
                     },
                 ));
@@ -422,7 +533,9 @@ pub fn archive_report(instance: &NvmodInstance, profile: &str, layers: &[Layer])
         });
     }
     let mods = at_packed_paths(layers, held.iter().flat_map(|(_, archive)| &archive.files));
-    let mut builder = builder_of(mods, &nvmod_assets::PickOrder::none());
+    let files = layers.iter().flat_map(|l| &l.files).map(String::as_str);
+    let mut builder = builder_of(mods, &nvmod_assets::PickOrder::none())
+        .loose_listing("override files", override_files(instance, files));
     for (tier, archive) in &held {
         builder = builder.archive(*tier, archive);
     }
@@ -457,7 +570,7 @@ pub fn archive_report(instance: &NvmodInstance, profile: &str, layers: &[Layer])
                     path: path.to_string(),
                     winner: archive(first),
                     losers: rest.iter().map(|p| archive(p)).collect(),
-                    rule: "archive-load-order",
+                    rule: rule_between_archives(&vfs, path),
                     unverified: true,
                 });
             }
@@ -481,6 +594,7 @@ pub fn archive_report(instance: &NvmodInstance, profile: &str, layers: &[Layer])
         advice: (!infos.is_empty()).then_some(ADVICE),
         archives: infos,
         conflicts,
+        override_files_need: missing_reader(instance, layers),
     }
 }
 
@@ -641,27 +755,52 @@ fn invalidation(profile: &str, settings: &Settings) -> Vec<Finding> {
     findings
 }
 
+/// What lets the archive `archive` of generated LOD win, as the start of a sentence that goes on with "or".
+/// `they_count`: the game reads `.override` files. `there`: the archive has one.
+fn help_for_packed_lod(game: Game, archive: &str, they_count: bool, there: bool) -> String {
+    let marker = marker_name(archive);
+    if they_count {
+        return format!(
+            "The file {marker}, which lets the archive win, is not there. Generate the LOD again, which writes it"
+        );
+    }
+    let reader = match game {
+        Game::NewVegas => {
+            format!("Install JIP LN, which reads the file {marker} and lets the archive win")
+        }
+        // See `missing_reader`.
+        Game::Fallout3 => format!(
+            "With Command Extender the file {marker} lets the archive win; Raul cannot tell whether you have it. Install \
+             it if you do not"
+        ),
+    };
+    if there {
+        reader
+    } else {
+        format!("{reader}, and generate the LOD again, because that file is not there")
+    }
+}
+
 /// `archive.packed-lod-loses`: the archive of a generated Mod holds files that an archive loaded before it holds too.
 ///
 /// A file that somebody also has loose is left out: a loose file wins over every archive. For the others the game shows
 /// the files of the other archive: [hypothesis], from the rule of [`nvdata_vfs::ArchiveStrength`],
-/// until the observation `archive-same-file-winner` has run. JIP LN lets an archive with a marker win, so a Profile
-/// that has it gets no finding, and neither does an Instance for the engine of nv-rs, which reads the marker itself
-/// (`docs/components/lodwright/contracts.md`).
+/// until the observation `archive-same-file-winner` has run. An archive with an `.override` file that the game of the
+/// Instance reads ([`missing_reader`]) wins, so it gets no finding.
 fn packed_lod_loses(
     instance: &NvmodInstance,
     profile: &str,
     layers: &[Layer],
     settings: &Settings,
 ) -> Vec<Finding> {
-    let has = |layer: &Layer, file: &str| layer.files.iter().any(|f| f.eq_ignore_ascii_case(file));
-    let markers_count = instance.config.target == nvmod_core::Target::NvRs
-        || layers.iter().any(|l| has(l, MARKER_READER));
-    // The archives of generated Mods that no marker helps.
+    let files = layers.iter().flat_map(|l| &l.files).map(String::as_str);
+    let override_files = override_files(instance, files);
+    let they_count = missing_reader(instance, layers).is_none();
+    // The archives of generated Mods that no file helps.
     let helpless = |f: &Found| {
         let layer = &layers[f.layer];
         layer.kind == Kind::Mod
-            && !(markers_count && has(layer, &marker_name(&f.name)))
+            && !(they_count && has_override_file(&f.name, &override_files))
             && nvmod_mo2::metaini::is_generated_mod_dir(&instance.mod_dir(&layer.name))
     };
     let plugins = active_plugins(instance, profile);
@@ -683,12 +822,20 @@ fn packed_lod_loses(
     if ours.is_empty() {
         return Vec::new();
     }
-    let mut builder = nvdata_vfs::VfsBuilder::new();
-    for (place, (_, by)) in loaded.iter().enumerate() {
+    let mut builder = nvdata_vfs::VfsBuilder::new()
+        .loose_listing("override files", override_files.iter().cloned());
+    if !they_count {
+        builder = builder.ignore_override_files();
+    }
+    for (place, (found, by)) in loaded.iter().enumerate() {
         let mut files = files_of(place);
         files.retain(|path| ours.contains(path));
-        let name = place.to_string();
-        builder = builder.archive(by.tier(), &Held { name, files });
+        let held = Held {
+            name: place.to_string(),
+            file_name: found.name.clone(),
+            files,
+        };
+        builder = builder.archive(by.tier(), &held);
     }
     let mut lost: BTreeMap<usize, (usize, BTreeSet<usize>)> = BTreeMap::new();
     for (_, providers) in builder.build().paths() {
@@ -706,15 +853,17 @@ fn packed_lod_loses(
     lost.into_iter()
         .map(|(place, (files, winners))| {
             let winners: Vec<&str> = winners.into_iter().map(name).collect();
+            let there = has_override_file(name(place), &override_files);
+            let help = help_for_packed_lod(instance.config.game, name(place), they_count, there);
             Finding::new(
                 "archive.packed-lod-loses",
                 Severity::Warning,
                 format!("{}: {}", layers[loaded[place].0.layer].name, name(place)),
                 format!(
-                    "{files} of its file(s) are also in {}, which the game loads first, and of two archives with the \
-                     same file the one loaded first wins ([hypothesis]: from public documentation, not verified in the \
-                     game). You may still see the original distant land. Install JIP LN, which reads the .override file \
-                     next to the archive and lets it win, or turn packing off (output.pack) and generate the LOD again.",
+                    "{files} of its file(s) are also in {}, which wins over it: of two archives with the same file the one \
+                     loaded first wins, unless an .override file that the game reads turns that round ([hypothesis]: from \
+                     public documentation, not verified in the game). You may still see the original distant land. {help}, \
+                     or turn packing off (output.pack) and generate the LOD again.",
                     winners.join(", ")
                 ),
             )
@@ -736,10 +885,10 @@ pub fn audit(instance: &NvmodInstance, profile: &str, layers: &[Layer]) -> Vec<F
 
 #[cfg(test)]
 mod tests {
-    use super::{ADVICE, ArchiveReport, archive_report};
+    use super::{ADVICE, ArchiveReport, OVERRIDE_FILE_RULE, archive_report};
     use crate::{audit_archives, scan};
     use nvdata_bsa::lod_writer::{PackEntry, write};
-    use nvmod_core::{Finding, Severity};
+    use nvmod_core::{Finding, Game, Severity, Target};
     use nvmod_instance::NvmodInstance;
     use nvmod_testkit::{BaseBuilder, covers, ids};
     use std::path::{Path, PathBuf};
@@ -763,11 +912,15 @@ mod tests {
 
     /// A base copy, an empty Instance and the bytes of an archive that holds [`ROCK`].
     fn instance(tag: &str) -> (Scratch, NvmodInstance, Vec<u8>) {
+        instance_of(tag, Game::NewVegas)
+    }
+
+    fn instance_of(tag: &str, game: Game) -> (Scratch, NvmodInstance, Vec<u8>) {
         let dir = std::env::temp_dir().join(format!("nvmod-archives-{}-{tag}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let scratch = Scratch(dir);
         let (base, root) = (scratch.0.join("base"), scratch.0.join("fnv"));
-        BaseBuilder::steam().write(&base);
+        BaseBuilder::steam().of(game).write(&base);
         let instance = NvmodInstance::create(&root, &base).unwrap();
         instance.create_profile("Default").unwrap();
         let bsa = write(&[PackEntry {
@@ -782,17 +935,31 @@ mod tests {
     /// The report of a Profile with the Mods Alpha, Beta and Gamma, each with one archive that holds [`ROCK`].
     /// Gamma's is in `SArchiveList`, the others load with `plugins`, given in Load order.
     fn report(tag: &str, plugins: &[&str], loose: Option<&str>) -> ArchiveReport {
-        let (_scratch, instance, bsa) = instance(tag);
+        let files: Vec<String> = loose
+            .into_iter()
+            .map(|name| format!("mods/{name}/{ROCK}"))
+            .collect();
+        let made = instance(tag);
+        report_of(&made, plugins, &files)
+    }
+
+    /// The report of [`report`] in an Instance that is there already, with the `files` in it, each a path in the
+    /// folder of the Instance.
+    fn report_of(
+        (_scratch, instance, bsa): &(Scratch, NvmodInstance, Vec<u8>),
+        plugins: &[&str],
+        files: &[String],
+    ) -> ArchiveReport {
         let root = instance.root.clone();
         for (name, archive) in [
             ("Alpha", "Alpha.bsa"),
             ("Beta", "Beta.bsa"),
             ("Gamma", "Gamma - Main.bsa"),
         ] {
-            put(&root, &format!("mods/{name}/{archive}"), &bsa);
+            put(&root, &format!("mods/{name}/{archive}"), bsa);
         }
-        if let Some(name) = loose {
-            put(&root, &format!("mods/{name}/{ROCK}"), b"loose");
+        for file in files {
+            put(&root, file, b"");
         }
         let profile = root.join("profiles/Default");
         put(&profile, "modlist.txt", b"+Alpha\r\n+Beta\r\n+Gamma\r\n");
@@ -804,8 +971,8 @@ mod tests {
             "fallout.ini",
             b"[Archive]\r\nSArchiveList=Gamma - Main.bsa\r\nbInvalidateOlderFiles=1\r\n",
         );
-        let layers = scan(&instance, "Default", false).unwrap();
-        archive_report(&instance, "Default", &layers)
+        let layers = scan(instance, "Default", false).unwrap();
+        archive_report(instance, "Default", &layers)
     }
 
     /// The one conflict of `report`: the archives (or `loose`), the winner first.
@@ -832,6 +999,127 @@ mod tests {
         assert_eq!(
             strongest_first(&turned),
             ["Gamma - Main.bsa", "Beta.bsa", "Alpha.bsa"]
+        );
+    }
+
+    #[test]
+    fn an_archive_with_an_override_file_wins_in_both_orders_and_for_both_games() {
+        covers(&[ids::staging::conflicts::OVERRIDE_FILE]);
+        for (game, plugin) in [
+            (Game::NewVegas, "JIP LN"),
+            (Game::Fallout3, "Command Extender"),
+        ] {
+            for (tag, plugins, usual) in [
+                ("ab", ["Alpha.esp", "Beta.esp"], ["Alpha.bsa", "Beta.bsa"]),
+                ("ba", ["Beta.esp", "Alpha.esp"], ["Beta.bsa", "Alpha.bsa"]),
+            ] {
+                let made = instance_of(&format!("override-{game:?}-{tag}"), game);
+                let report = |files: &[&str]| {
+                    let files: Vec<String> = files.iter().map(|f| (*f).to_owned()).collect();
+                    report_of(&made, &plugins, &files)
+                };
+                let without = report(&[]);
+                assert_eq!(
+                    strongest_first(&without),
+                    ["Gamma - Main.bsa", usual[0], usual[1]]
+                );
+                assert_eq!(without.conflicts[0].rule, "archive-load-order");
+                assert_eq!(without.unread_override_files(), None);
+
+                // An override file without its archive, and in a folder of its own, does nothing.
+                let idle = report(&["mods/Alpha/Alfa.override", "mods/Alpha/sub/Alpha.override"]);
+                assert_eq!(idle.conflicts, without.conflicts);
+
+                let with = report(&["mods/Alpha/ALPHA.override"]);
+                assert!(with.conflicts[0].wins_by_override_file());
+                assert_eq!(
+                    strongest_first(&with),
+                    ["Alpha.bsa", "Gamma - Main.bsa", "Beta.bsa"]
+                );
+                assert_eq!(with.conflicts[0].rule, OVERRIDE_FILE_RULE);
+                let note = with.unread_override_files().unwrap();
+                assert!(note.contains(plugin), "{note}");
+                assert!(note.contains(": Alpha.bsa of Alpha (1 file(s))"), "{note}");
+                assert!(!note.contains("  "), "{note}");
+
+                // Of two with the file, the one that is loaded later wins. The game sees one folder, so the file counts
+                // in Overwrite and beside the game's own files too.
+                put(&made.1.config.base, "Data/Beta.override", b"");
+                assert_eq!(
+                    strongest_first(&report(&[])),
+                    [usual[1], usual[0], "Gamma - Main.bsa"]
+                );
+                let all = report(&["overwrite/Gamma - Main.override"]);
+                assert_eq!(
+                    strongest_first(&all),
+                    [usual[1], usual[0], "Gamma - Main.bsa"]
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_pack_is_named_only_when_the_game_of_the_instance_does_not_read_its_override_file() {
+        covers(&[ids::staging::conflicts::OVERRIDE_FILE]);
+        let mut made = instance("override-unread");
+        let marker = ["mods/Alpha/Alpha.override".to_owned()];
+        let plugins = ["Alpha.esp", "Beta.esp"];
+        let unread = |made: &_| report_of(made, &plugins, &marker).unread_override_files();
+        assert!(unread(&made).is_some_and(|note| note.contains("does not have")));
+        for engine in [Target::NvEngine, Target::NvRs] {
+            made.1.config.target = engine;
+            assert_eq!(unread(&made), None);
+        }
+        made.1.config.target = Target::Vanilla;
+        let plugin = "nvse/plugins/JIP_NVSE.dll";
+        put(&made.1.config.base, &format!("Data/{plugin}"), b"made up");
+        assert_eq!(unread(&made), None, "beside the game's own files");
+        std::fs::remove_dir_all(made.1.config.base.join("Data/nvse")).unwrap();
+        assert!(unread(&made).is_some());
+        put(&made.1.root, &format!("mods/Beta/{plugin}"), b"made up");
+        assert_eq!(unread(&made), None, "in a Mod");
+    }
+
+    #[test]
+    fn an_archive_that_wins_without_its_override_file_does_not_win_through_it() {
+        covers(&[ids::staging::conflicts::OVERRIDE_FILE]);
+        let made = instance("override-first");
+        let marker = ["mods/Gamma/Gamma - Main.override".to_owned()];
+        let report = report_of(&made, &["Alpha.esp", "Beta.esp"], &marker);
+        assert_eq!(
+            strongest_first(&report),
+            ["Gamma - Main.bsa", "Alpha.bsa", "Beta.bsa"]
+        );
+        assert_eq!(report.conflicts[0].rule, "archive-load-order");
+        assert_eq!(report.unread_override_files(), None);
+    }
+
+    #[test]
+    fn the_load_order_names_the_override_files_and_keeps_its_order() {
+        let (_scratch, instance, _) = instance("override-order");
+        let profile = instance.root.join("profiles/Default");
+        for list in ["plugins.txt", "loadorder.txt"] {
+            put(&profile, list, b"Alpha.esp\r\nBeta.esp\r\nGamma.esp\r\n");
+        }
+        put(&instance.root, "overwrite/gamma.override", b"");
+        let found = [
+            ("Beta", "Beta.bsa"),
+            ("Beta", "beta.OVERRIDE"),
+            ("Alpha", "Alpha.bsa"),
+            ("Alpha", "Gamma.bsa"),
+        ];
+        let loaded = super::load_order(&instance, "Default", &found);
+        let named: Vec<(&str, bool)> = loaded
+            .iter()
+            .map(|l| (l.name.as_str(), l.override_file))
+            .collect();
+        assert_eq!(
+            named,
+            [
+                ("Alpha.bsa", false),
+                ("Beta.bsa", true),
+                ("Gamma.bsa", true)
+            ]
         );
     }
 
@@ -865,6 +1153,29 @@ mod tests {
         assert_eq!(
             strongest_first(&report),
             ["loose", "Gamma - Main.bsa", "Alpha.bsa", "Beta.bsa"]
+        );
+    }
+
+    #[test]
+    fn the_help_for_packed_lod_says_what_is_missing_and_what_raul_cannot_tell() {
+        covers(&[ids::staging::conflicts::ARCHIVE_PACKED_LOD]);
+        let help = |game, they_count, there| {
+            let help = super::help_for_packed_lod(game, "Far.bsa", they_count, there);
+            assert!(help.contains("Far.override"), "{help}");
+            assert!(!help.contains("  "), "{help}");
+            help
+        };
+        let again = "enerate the LOD again";
+        assert!(!help(Game::NewVegas, false, true).contains(again));
+        assert!(help(Game::NewVegas, false, true).starts_with("Install JIP LN"));
+        assert!(help(Game::NewVegas, false, false).contains(again));
+        let unknown = help(Game::Fallout3, false, true);
+        assert!(unknown.contains("cannot tell whether you have it"));
+        assert!(!unknown.contains("JIP LN"), "{unknown}");
+        let engine = help(Game::Fallout3, true, false);
+        assert!(
+            engine.contains(again) && !engine.contains("nstall"),
+            "{engine}"
         );
     }
 
@@ -931,10 +1242,12 @@ mod tests {
         list("");
         assert_eq!(findings(&instance), []);
         list("Lodwright LOD.esp");
-        // An engine that reads the marker by itself.
-        instance.config.target = nvmod_core::Target::NvRs;
-        assert_eq!(findings(&instance), []);
-        instance.config.target = nvmod_core::Target::Vanilla;
+        // The engines that read the marker by themselves.
+        for engine in [Target::NvRs, Target::NvEngine] {
+            instance.config.target = engine;
+            assert_eq!(findings(&instance), []);
+        }
+        instance.config.target = Target::Vanilla;
         // JIP LN in a Mod that is turned on reads the marker; without the marker it does not help.
         put(&root, "mods/JIP/nvse/plugins/jip_nvse.dll", b"made up");
         assert_eq!(findings(&instance).len(), 1, "the Mod is off");
@@ -942,7 +1255,15 @@ mod tests {
         put(&profile, "modlist.txt", mods);
         assert_eq!(findings(&instance), []);
         std::fs::remove_file(root.join(far).join("Lodwright LOD.override")).unwrap();
-        assert_eq!(findings(&instance).len(), 1);
+        let found = findings(&instance);
+        assert_eq!(found.len(), 1);
+        let message = &found[0].message;
+        assert!(
+            message.contains("The file Lodwright LOD.override"),
+            "{message}"
+        );
+        assert!(!message.contains("JIP LN"), "it is there: {message}");
+        assert!(!message.contains("  "), "{message}");
     }
 
     #[test]

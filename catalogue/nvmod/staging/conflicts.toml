@@ -47,6 +47,12 @@ status = "implemented"
 notes = "Loose files over archives are reported when asked for."
 
 [[item]]
+id = "override_file"
+title = "See that an archive wins through its .override file"
+status = "implemented"
+notes = "`raul mods conflicts --archives` says so for each such file, and names the archives that the original game would let lose because JIP LN is not in the Profile. For Fallout 3 the plugin is Command Extender, and Raul cannot tell whether it is there. `raul picks groups` names the same winner. The rule itself is formats.archives.override_file of the file readers."
+
+[[item]]
 id = "archive_not_listed"
 title = "See an archive that no game setting lists"
 ported_from = "nvmod-rs"
@@ -67,7 +73,7 @@ status = "implemented"
 
 [[item]]
 id = "archive_packed_lod"
-title = "Packed LOD that loses to an archive loaded before it is reported, unless JIP LN reads its marker"
+title = "Packed LOD that loses to an archive loaded before it is reported, unless the game reads its marker"
 status = "implemented"
 
 [[item]]

@@ -123,7 +123,8 @@ The third line is the look "roads of one mod, rocks of another, the rest by prio
 - **Loose and archive.** `raul picks groups` applies a pick to a mod's files wherever they are, but
   staging can only choose between loose files ([Limits and known faults](#limits-and-known-faults)).
   Between files of the same pick rank, any loose file beats any archive. Of two archives the one that is loaded
-  first wins; this is not verified in the game. The Load order of their plugins decides that, not
+  first wins, and one with an `.override` file beside it wins over those without
+  ([more](mod-conflicts-view.md#the-override-file-of-a-pack)); this is not verified in the game. The Load order of their plugins decides that, not
   the mod list. `raul picks groups` names an archive that the game does not load, and its files win
   nothing.
 - **Not picked.** Files that are not textures or meshes are never affected by a pick.

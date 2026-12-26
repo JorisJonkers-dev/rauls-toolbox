@@ -10,7 +10,8 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use nvbase_files::FileSystem;
-use nvdata_vfs::VPath;
+use nvdata_vfs::override_file::{Packed, is_marker, marker_name, weakest_first};
+use nvdata_vfs::{ArchiveStrength, ArchiveTier, VPath};
 use nvmod_assets::{
     Classification, FileFacts, FileKind, GroupId, Layer, MeshTextures, ModId, Offering, Source,
 };
@@ -104,6 +105,10 @@ impl Listing {
     /// archives of `loaded`, which is in the order the game loads them
     /// ([`load_order`](crate::archives::load_order)). An archive that is not in `loaded` is no
     /// source: the game never opens it.
+    ///
+    /// The archives come the strongest first and in one tier, because their order says it all: the
+    /// `.override` files are in it, by the rule of [`override_file`](nvdata_vfs::override_file). An
+    /// archive with such a file is two sources when it has files that keep the usual order.
     #[must_use]
     pub fn sources(&self, loaded: &[LoadedArchive]) -> Vec<Source> {
         let loose = self.mods.iter().map(|listed| Source {
@@ -111,13 +116,26 @@ impl Listing {
             layer: Layer::Loose,
             files: listed.files.loose.iter().map(|f| f.path.clone()).collect(),
         });
-        let archives = loaded.iter().filter_map(|loads| {
+        let every = self.mods.iter().flat_map(|listed| &listed.files.loose);
+        let markers: BTreeSet<String> = every
+            .filter(|file| is_marker(&file.path))
+            .map(|file| file.path.to_lowercase())
+            .collect();
+        let archives = loaded.iter().enumerate().filter_map(|(place, loads)| {
             let (listed, archive) = self.archive(&loads.provider, &loads.name)?;
-            Some(Source {
-                mod_id: listed.id.clone(),
-                layer: Layer::Archive(loads.tier),
+            let marker = marker_name(&loads.name).to_lowercase();
+            Some(Packed {
+                usual: ArchiveStrength::new(loads.tier, place),
+                marked: loads.override_file || markers.contains(&marker),
+                known_by: listed.id.clone(),
                 files: archive.files.iter().map(|f| f.path.clone()).collect(),
             })
+        });
+        let archives = weakest_first(archives, |path: &String| path).into_iter();
+        let archives = archives.rev().map(|(mod_id, files)| Source {
+            mod_id,
+            layer: Layer::Archive(ArchiveTier::Plugin),
+            files,
         });
         loose.chain(archives).collect()
     }
@@ -258,7 +276,6 @@ mod tests {
     use nvbase_files::MemFs;
     use nvdata_dds::{EncodeOptions, Filter, Format, Image, Quality, encode};
     use nvdata_nif::{Block, Body, ExportInfo, Header, NifFile};
-    use nvdata_vfs::ArchiveTier;
     use nvmod_assets::{Pick, Picks, RuleSet, UseTable, Warning, classify, resolve};
 
     const CRISP: &str = "Crisp";
@@ -316,6 +333,7 @@ mod tests {
             provider: provider.to_owned(),
             name: name.to_owned(),
             tier,
+            override_file: false,
         }
     }
 
@@ -418,6 +436,51 @@ mod tests {
                     && s.contains("`High` has an archive of that name")),
             "{not_loaded:?}"
         );
+    }
+
+    #[test]
+    fn an_archive_with_an_override_file_is_stronger_than_one_that_the_settings_file_loads() {
+        const ROAD: &str = "textures/landscape/roads/a.dds";
+        const CLOUDS: &str = "meshes/sky/clouds.nif";
+        let bsa = || {
+            let archive =
+                nvdata_testkit::BsaBuilder::new().file("textures\\landscape\\roads\\a.dds", 7);
+            archive.file("meshes\\sky\\clouds.nif", 7).bytes()
+        };
+        let mods = ["Listed", "Pack"].map(|name| ModDir {
+            id: ModId::new(name).unwrap(),
+            dir: PathBuf::from(format!("/mods/{name}")),
+        });
+        // The file is in a Mod, in another one, or in a folder that is no Mod.
+        for (marker, elsewhere) in [
+            (Some("/mods/Pack/PACK.override"), false),
+            (Some("/mods/Listed/Pack.override"), false),
+            (None, true),
+            (None, false),
+        ] {
+            let mut fs = MemFs::new()
+                .file_bytes("/mods/Listed/Listed.bsa", bsa())
+                .file_bytes("/mods/Pack/Pack.bsa", bsa());
+            if let Some(marker) = marker {
+                fs = fs.file(marker, 0);
+            }
+            let listing = list_mods(&fs, &mods, &skip_meta);
+            let mut pack = loads("Pack", "Pack.bsa", ArchiveTier::Plugin);
+            pack.override_file = elsewhere;
+            let loaded = [loads("Listed", "Listed.bsa", ArchiveTier::IniList), pack];
+            let classification = classify(listing.paths(), &RuleSet::shipped(), &UseTable::new());
+            let resolution = resolve(
+                &listing.sources(&loaded),
+                &Picks::new(Vec::new()).unwrap(),
+                &classification,
+                &MeshTextures::new(),
+            );
+            let winner = |path: &str| resolution.winner(path).unwrap().as_str().to_owned();
+            let turned = marker.is_some() || elsewhere;
+            let expected = if turned { "Pack" } else { "Listed" };
+            assert_eq!(winner(ROAD), expected, "{marker:?} {elsewhere}");
+            assert_eq!(winner(CLOUDS), "Listed");
+        }
     }
 
     #[test]

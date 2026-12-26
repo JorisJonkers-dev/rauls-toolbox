@@ -43,7 +43,8 @@ Tall Walls: 3 file(s), wins 0, loses 1
   conflicts: a Mod that replaces a base file is not a conflict.
 - `--archives` adds the archives of Mods and Overwrite: which archives the game loads (`SArchiveList` of the INI, in that
   order, and the archive named like each active Plugin), where a loose file collides with an archive, and where two
-  archives collide. The archive that loads first wins (`nvdata-vfs` decides); a loose file wins over archives when
+  archives collide. The archive that loads first wins, unless one has an `.override` file beside it (`nvdata-vfs`
+  decides, for this view and for the engine of this project); a loose file wins over archives when
   `bInvalidateOlderFiles` is on. These rules come from public documentation, not from observation, and the report says
   so. The base copy's own archives are neither checked nor compared. An archive whose directory is damaged (a table or
   the data of a file runs past the end of the file, a folder block is not where its record says, a file has no name)
@@ -57,22 +58,40 @@ Tall Walls: 3 file(s), wins 0, loses 1
 ### When the archive of a Mod loses
 
 Of two archives that hold the same file, the one the game loads first wins. This rule is **not verified in the game**:
-one public page states it (`[documented: geckwiki.com "BSA Files"]`) and two others disagree. The archives in `SArchiveList` load first, in the order of the
-list. Then come the archives of the Plugins, in Load order. The place of a Mod in the Mod list does not matter for its
-archives.
+one public page states it (`[documented: geckwiki.com "BSA Files"]`) and two others disagree. The archives in
+`SArchiveList` load first, in the order of the list. Then come the archives of the Plugins, in Load order. The place of a
+Mod in the Mod list does not matter for its archives.
 
-The game's own archives are in that list, so they win over the archive of a Mod. A Mod that ships only an archive, to
-replace a file of the game, then changes nothing. This view does not show that, because it does not compare the game's
-archives. What you can do:
+The game's own archives are in that list, so they win over the archive of a Mod that has no `.override` file. Such a Mod,
+when it ships only an archive to replace a file of the game, then changes nothing. This view does not show that, because
+it does not compare the game's archives. What you can do:
 
 - Unpack the file from the Mod's archive and put it in the Mod as a loose file. Keep archive invalidation on
   (`bInvalidateOlderFiles=1`): a loose file then wins over every archive. This is the way that works against the
   game's own archives.
+- Put an `.override` file beside the archive, as the next part says.
 - Against the archive of another Mod, move the Plugin of the Mod that should win up, so that it loads first.
-- If you use the script extender plugin JIP LN, an empty file next to the archive can let it win. The file has the name of
-  the archive with `.override` in place of `.bsa`: `My Mod - Main.override` for `My Mod - Main.bsa`. The game itself does
-  not read that file, and this view does not take it into account.
 
+### The `.override` file of a pack
+
+Many large packs have an empty file beside each archive, with the name of the archive and `.override` in place of `.bsa`:
+`My Mod - Main.override` for `My Mod - Main.bsa`. It turns the order round:
+
+- An archive with that file wins over every archive without one, whichever loads first
+  `[documented: geckwiki.com "BSA Files"]`. Among several with the file the one that loads **last** wins
+  `[documented: geckwiki.com "Packing Assets in BSA Tutorial"]`.
+- A loose file still wins over all of them, while archive invalidation is on.
+- A few models are left out: the atmosphere and the clouds of the sky, the shaking camera and the swaying of weapons.
+  For these the usual order counts `[documented: geckwiki.com "BSA Files"]`.
+- The capitals in its name do not matter, and what is in it does not either `[hypothesis]`. It counts from any Mod, from
+  Overwrite and from the base copy, because a launch puts them all in one `Data` folder.
+
+That the file also wins over the archives of the game itself is a `[hypothesis]` too. For both, the request
+[archive-override-file](../../specs/observations/archive-override-file.md) asks the game.
+
+**The original game needs a plugin for it.** By itself it does not read the file: in New Vegas the script extender plugin
+JIP LN does, in Fallout 3 the plugin Command Extender `[documented: geckwiki.com "BSA Files"]`. The engine of this project
+reads the file without any plugin. This view counts the file in every case. 
 ## Limits and known faults
 
 - Archive rules are unverified. When `bInvalidateOlderFiles` is off, the engine compares file times; that is not

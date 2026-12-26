@@ -129,7 +129,11 @@ Two things help. You need only one of them:
   `raul lod settings set output.pack false`.
 
 `raul doctor` warns with `archive.packed-lod-loses` when the packed LOD and an archive that loads before it hold the same
-files and JIP LN is not in the Profile. Raul does not change anything by itself.
+files and JIP LN is not in the Profile. In Fallout 3 the plugin is Command Extender, and Raul cannot tell whether it is
+there, so the warning always comes and says so. Raul does not change anything by itself.
+
+The engine of this project reads the `.override` file without any plugin. There the packed LOD wins over every archive
+that has no such file ([more on that file](mod-conflicts-view.md#the-override-file-of-a-pack)).
 
 ## Limits and known faults
 
