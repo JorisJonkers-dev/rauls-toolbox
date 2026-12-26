@@ -23,8 +23,9 @@ const SIZE: [u32; 2] = [160, 90];
 const REFLECTIONS: &str = "graphics.water-reflections";
 
 /// So many of the 14,400 pixels may differ between two pictures of the same: where the wall of a house meets the ground both are
-/// equally far away, and some drivers draw now one and now the other. On the macOS runner 9 did. Water changes thousands.
-const BY_THE_DRIVER: usize = 40;
+/// equally far away, and some drivers draw now one and now the other. On the macOS runner 9 did, and this is about twice as many.
+/// Water changes thousands. A higher number would hide a rest of water at the shore.
+const BY_THE_DRIVER: usize = 20;
 
 /// From the south shore, over the lake to the village.
 fn made_up(parts: impl FnOnce(&mut App)) -> MadeUp {
