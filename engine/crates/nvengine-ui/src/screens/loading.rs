@@ -9,7 +9,7 @@
 
 use crate::arrange::{Arrangement, Asked, Decor, Drawn, Picture, Placed, Side};
 use crate::looks::credit_of;
-use crate::model::{MenuId, UiAction, UiModel};
+use crate::model::{Did, MenuId, Owner, UiAction, UiAnswer, UiModel};
 use crate::moment::{Moon, When};
 use crate::parts::{self, Kind, Look, column, text};
 use crate::picture::{self, Is};
@@ -19,11 +19,16 @@ use crate::texts::Texts;
 use crate::theme::{Colour, Theme};
 use spinner::Spinner;
 
+#[path = "loading/hints.rs"]
+pub mod hints;
 #[path = "loading/spinner.rs"]
 pub mod spinner;
 
 /// How it looks where its parts stand in a card.
 const PICTURE: &picture::Picture = &[("title", &[("look", Is::Word("title"))])];
+
+/// What follows when the player wants another hint.
+const ANOTHER: &str = "loading.next";
 
 /// What the line counts to.
 const ALL: i64 = 1_000;
@@ -39,8 +44,10 @@ pub fn id() -> MenuId {
 pub struct Loading {
     /// The name of the place. It can be empty.
     pub place: String,
-    /// One tip. It can be empty.
+    /// One tip, such as one of the [`hints`]. It can be empty.
     pub tip: String,
+    /// The player can have another tip.
+    pub has_next: bool,
     /// The day and the clock there.
     pub when: Option<When>,
     /// The moon of that night.
@@ -53,6 +60,13 @@ pub struct Loading {
     pub spinner: Option<Spinner>,
     /// How much of it is there already, from 0 to 1.
     pub share: f32,
+}
+
+/// Whether the player wants another hint with this answer of the host.
+#[must_use]
+pub fn is_next(answer: &UiAnswer) -> bool {
+    let is_here = answer.owner == Owner::Engine && answer.menu == id();
+    is_here && matches!(&answer.did, Did::Used { action, .. } if action.target == ANOTHER)
 }
 
 /// The loading screen.
@@ -93,7 +107,11 @@ pub fn menu(texts: &Texts, loading: &Loading) -> UiModel {
         .chain(loading.moon.map(|moon| moon.part("moon", texts)))
         .chain(picture)
         .chain(spinner.map(|spinner| parts::spinner("spinner", spinner)))
-        .chain([bar]);
+        .chain([bar])
+        .chain(loading.has_next.then(|| {
+            // It is the only part that can have the focus, so any press on the screen is meant for it.
+            parts::button("next", texts.next_hint, UiAction::new(ANOTHER))
+        }));
     // Nobody can leave it: a step back is an action that nobody follows.
     let all = column("all", all).does(UiAction::new("loading.stay"));
     UiModel::new(id(), all.with("wide", true)).drawn_by(PICTURE)
@@ -112,6 +130,8 @@ const CREDIT: f32 = 18.0;
 const GAP: f32 = 40.0;
 /// How wide the day may be.
 const DAY: f32 = 230.0;
+/// How wide the key for the next hint is with its words.
+const NEXT: f32 = 220.0;
 
 fn part<'a>(menu: &'a Asked<'_>, id: &str) -> Option<&'a Kind> {
     let part = menu.tree.find(&id.into())?;
@@ -203,13 +223,31 @@ fn stand_in(menu: &Asked<'_>) -> Arrangement {
         Decor::among(rect, Drawn::Track(share)),
     ];
     all.decor.splice(0..0, decor);
+    foot(menu, theme, &page, role, &mut all);
+    all
+}
+
+/// Below the line: at the left the key for the next hint, and at the right who made the picture.
+fn foot(menu: &Asked<'_>, theme: &Theme, page: &Page, role: &str, all: &mut Arrangement) {
+    let line = page.high - LINE;
+    let mut from = page.side;
+    if part(menu, "next").is_some() {
+        let rect = Page::at(from, line + 7.0, NEXT, 34.0);
+        from += NEXT + 20.0;
+        all.placed
+            .insert("next".into(), Placed::shown_by_decor(rect));
+        let next = [(&[&menu.keys.confirm][..], menu.texts.next_hint)];
+        all.decor.push(modern::hints_at(menu, rect, &next));
+    }
     if let Some(credit) = credit_of(role) {
-        let rect = Page::at(page.side, line + 16.0, wide, 1.4 * CREDIT);
-        let letters = at_the_right(quiet(theme, CREDIT));
+        let wide = page.wide - page.side - from;
+        // All of it has to be there, also beside the key on a narrow screen. Then it is a little smaller.
+        let size = (CREDIT * wide / modern::about_as_wide(credit, CREDIT)).min(CREDIT);
+        let rect = Page::at(from, line + 10.0, wide, 1.4 * CREDIT);
+        let letters = at_the_right(quiet(theme, size));
         all.decor
             .push(Decor::among(rect, Drawn::Words(credit.to_owned(), letters)));
     }
-    all
 }
 
 /// How much is loaded, from 0 to 1.

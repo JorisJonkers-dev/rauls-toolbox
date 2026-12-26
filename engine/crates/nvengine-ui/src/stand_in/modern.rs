@@ -263,6 +263,12 @@ pub fn shade_of_the_foot(menu: &Asked<'_>, [there, last]: [f32; 2]) -> Decor {
 /// two arrows, are one key.
 pub fn hints(menu: &Asked<'_>, all: &[(&[&String], &str)]) -> Decor {
     let page = Page::of(menu);
+    let rect = Page::at(page.side, page.foot(), page.wide - 2.0 * page.side, 34.0);
+    hints_at(menu, rect, all)
+}
+
+/// The same at another place.
+pub fn hints_at(menu: &Asked<'_>, rect: Rect, all: &[(&[&String], &str)]) -> Decor {
     let hints = all.iter().filter_map(|(keys, does)| {
         let keys = keys.iter().filter(|key| !key.is_empty());
         let keys: Vec<_> = keys.map(|key| (*key).clone()).collect();
@@ -276,7 +282,6 @@ pub fn hints(menu: &Asked<'_>, all: &[(&[&String], &str)]) -> Decor {
         Some(Hint { keys, does })
     });
     let hints = hints.collect();
-    let rect = Page::at(page.side, page.foot(), page.wide - 2.0 * page.side, 34.0);
     Decor::among(rect, Drawn::Hints(hints, quiet(menu.theme, 21.0)))
 }
 

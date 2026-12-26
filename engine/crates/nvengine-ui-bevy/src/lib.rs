@@ -43,7 +43,7 @@ pub use engine_menus::{Playing, close_loading, open_pause, open_start, show_load
 pub use files::{BindingsOfMenus, ColoursOfTheGame};
 pub use free::{Fonts, Pictures};
 pub use menus::{Answered, MenuSystems, Menus, MenusPlugin, ThemeOfMenus, open};
-pub use settings::{CLEAR_COLOURS, COLOUR, LESS_MOTION, LOOK, MENU_FILES, SIZE, SPINNER};
+pub use settings::{CLEAR_COLOURS, COLOUR, HINTS, LESS_MOTION, LOOK, MENU_FILES, SIZE, SPINNER};
 
 /// Draws the menu on top.
 #[derive(Debug, Clone, Copy, Default)]

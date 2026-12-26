@@ -20,6 +20,7 @@ fn road(share: f32) -> Loading {
             lit: 20,
             grows: true,
         }),
+        has_next: true,
         picture: None,
         letters: None,
         spinner: Some(Spinner::Wheel),
@@ -33,7 +34,7 @@ fn it_says_which_place_comes_and_how_far_it_is() {
     let seen = screen.show(menu(&ENGLISH, &road(0.64)));
     assert_eq!(
         seen,
-        "# The dry road\nAsk before you take a bucket.\n09:30\n19 October 2281\nMoon: 20% lit\nLoading: 64 %"
+        "# The dry road\nAsk before you take a bucket.\n09:30\n19 October 2281\nMoon: 20% lit\nLoading: 64 %\n> [Next hint]"
     );
     // More than all of it is all of it, and a place without a name only loads.
     let nothing = Loading {
@@ -65,6 +66,24 @@ fn a_picture_and_the_colour_of_its_letters_can_come_from_elsewhere() {
     };
     assert_eq!(kind(&own), Some(picture));
     assert_eq!(kind(&road(0.5)), None);
+}
+
+#[test]
+fn a_press_asks_for_the_next_hint_and_nothing_else_does() {
+    let mut screen = Screen::with_lists_of(99);
+    screen.show(menu(&ENGLISH, &road(0.5)));
+    assert_eq!(screen.focus(), "next");
+    let told = screen.press();
+    assert!(told.iter().any(is_next), "{told:?}");
+    assert!(!screen.back().iter().any(is_next));
+    // A text from elsewhere has none after it.
+    let own = Loading {
+        has_next: false,
+        ..road(0.5)
+    };
+    let mut screen = Screen::with_lists_of(99);
+    assert!(!screen.show(menu(&ENGLISH, &own)).contains("Next hint"));
+    assert!(!screen.press().iter().any(is_next));
 }
 
 #[test]

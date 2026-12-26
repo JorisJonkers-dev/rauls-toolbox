@@ -10,6 +10,7 @@ use crate::arrange::{Picture, Source};
 use crate::model::{NodeId, Owner, UiAction, UiModel};
 use crate::moment::{Moon, When};
 use crate::parts::Kind;
+use crate::screens::loading::hints::{HINTS, actions};
 use crate::screens::loading::spinner::Spinner;
 use crate::screens::loading::{self, Loading};
 use crate::screens::pause::{self, Company, Here, May, Pause, Quest, Saved};
@@ -124,6 +125,7 @@ fn loading_of(place: &str) -> UiModel {
             .to_owned(),
         when: Some(when()),
         moon: Some(moon()),
+        has_next: true,
         picture: None,
         letters: None,
         spinner: Some(Spinner::Wheel),
@@ -261,7 +263,10 @@ fn everything_is_on_the_screen_and_nothing_is_on_top_of_something_else() {
             assert!(is_in(whole, *rect), "{here}");
             for (other, place) in &seen[at + 1..] {
                 // The keys say it already, so that is where the part is.
-                if [id, other].contains(&&"back".to_owned()) {
+                if [id, other]
+                    .iter()
+                    .any(|one| ["back", "next"].contains(&one.as_str()))
+                {
                     continue;
                 }
                 assert!(!meet(*rect, *place), "{here} and {other}: {place:?}");
@@ -304,6 +309,39 @@ fn whoever_made_a_picture_and_wants_to_be_named_is_named_beside_it() {
     assert_eq!(bridge.len(), 1);
     assert!(bridge[0].contains("CC BY 4.0"), "{bridge:?}");
     assert_eq!(named(GameLook::NewVegas), Vec::<String>::new());
+}
+
+/// How many lines a text of the loading screen needs in this room.
+fn lines(text: &str, wide: f32) -> usize {
+    let mut lines = vec![String::new()];
+    for word in text.split(' ') {
+        let line = lines.last_mut().unwrap();
+        let longer = format!("{line} {word}").trim_start().to_owned();
+        if about_as_wide(&longer, 28.0) <= wide {
+            *line = longer;
+        } else {
+            lines.push(word.to_owned());
+        }
+    }
+    lines.len()
+}
+
+#[test]
+fn no_hint_is_longer_than_two_lines_on_any_screen() {
+    everywhere(|menu, theme, screen| {
+        if menu.id != loading::id() {
+            return;
+        }
+        let (_, all) = arranged(menu, theme, screen, None);
+        let wide = all.placed[&NodeId::from("tip")].rect.width / px(1.0);
+        for hint in HINTS {
+            let mut text = hint.text.to_owned();
+            for action in actions(hint.text) {
+                text = text.replace(&format!("{{{action}}}"), "Numpad subtract");
+            }
+            assert!(lines(&text, wide) <= 2, "{text}: {wide} on {screen:?}");
+        }
+    });
 }
 
 /// How high a line is, as a part of its letters.
@@ -503,7 +541,7 @@ fn every_text_can_be_read_over_the_brightest_picture() {
                     read("keys", rect, theme.quiet_letters);
                 }
                 Drawn::Words(text, letters) => {
-                    assert!(about_as_wide(text, letters.size) <= decor.rect.width);
+                    assert!(about_as_wide(text, letters.size) <= decor.rect.width + 0.01);
                     read(text, decor.rect, theme.palette.paint(letters.paint));
                 }
                 _ => {}

@@ -163,8 +163,7 @@ fn a_setting_that_was_changed_on_the_page_is_there_after_a_restart() {
     assert!(page.starts_with(&format!("# Settings\n{names}")), "{page}");
     // Those of ours are in the order of their names, below the options of the original.
     let page = played.keys(&[PageDown, PageDown, PageDown]);
-    let ours =
-        "\n## More options\n  High contrast: Off\n  Reduce motion: Off\n  Menu style: Auto (";
+    let ours = "\n## More options\n  High contrast: Off\n  Reduce motion: Off\n  Loading screen hints: On\n";
     assert!(page.contains(ours), "{page}");
     played.down_to(SIZE.name());
     let page = played.pad(DPadRight);

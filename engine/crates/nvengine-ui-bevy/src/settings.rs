@@ -21,6 +21,8 @@ pub const MENU_FILES: SettingKey<String> = SettingKey::new("ui.menu-files");
 pub const LESS_MOTION: SettingKey<bool> = SettingKey::new("ui.less-motion");
 /// What turns on the loading screen. [`WhichSpinner`] reads the word.
 pub const SPINNER: SettingKey<String> = SettingKey::new("ui.loading-spinner");
+/// Whether the loading screen says how to play.
+pub const HINTS: SettingKey<bool> = SettingKey::new("ui.loading-hints");
 
 /// The word for what the game says, and its mods.
 const OF_THE_GAME: &str = "auto";
@@ -39,7 +41,7 @@ const FACES: [(&str, WhichFace); 3] = [
     ("files", WhichFace::Files),
 ];
 
-pub fn defs() -> [SettingDef; 7] {
+pub fn defs() -> [SettingDef; 8] {
     let looks: Vec<_> = [OF_THE_GAME]
         .into_iter()
         .chain([LIKE_THE_ORIGINAL])
@@ -97,6 +99,12 @@ pub fn defs() -> [SettingDef; 7] {
             "What turns while a place loads. Auto is a roulette wheel in New Vegas and a radiation sign in Fallout 3.",
             &spinners,
             WhichSpinner::AUTOMATIC,
+        ),
+        SettingDef::switch(
+            HINTS,
+            "Loading screen hints",
+            "Shows hints on how to play while a place loads.",
+            true,
         ),
     ]
 }

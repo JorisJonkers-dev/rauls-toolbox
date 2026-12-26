@@ -209,8 +209,8 @@ fn nothing(_: &mut Menus, _: &Playing) {}
 fn loads(menus: &mut Menus, playing: &Playing) {
     let loading = Loading {
         place: "The dry road".to_owned(),
-        tip: "The well of Saltwell gives water until noon. Whoever comes later pays for it."
-            .to_owned(),
+        tip: "Nobody has noticed you? Then your first hit is a critical one.".to_owned(),
+        has_next: true,
         when: playing.here.when,
         moon: playing.here.moon,
         spinner: Some(Spinner::of(playing.game)),

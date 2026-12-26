@@ -81,6 +81,7 @@ pub struct Texts {
     pub key_to_the_game: &'static str,
     // The loading screen.
     pub loading: &'static str,
+    pub next_hint: &'static str,
     // What can be used.
     /// With the words `does` and `name`.
     pub use_it_on: &'static str,
@@ -303,6 +304,7 @@ pub const ENGLISH: Texts = Texts {
     key_back: "Back",
     key_to_the_game: "Resume",
     loading: "Loading",
+    next_hint: "Next hint",
     use_it_on: "{does}: {name}",
     use_talk: "Talk",
     use_take: "Take",
