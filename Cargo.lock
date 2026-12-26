@@ -2471,6 +2471,7 @@ dependencies = [
  "nvbase-files",
  "nvbase-jobs",
  "nvbase-paths",
+ "nvdata-esm",
  "nvdata-loadorder",
  "nvdata-testkit",
  "nvdata-text",

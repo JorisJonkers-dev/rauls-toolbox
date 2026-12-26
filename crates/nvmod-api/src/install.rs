@@ -8,7 +8,7 @@ pub use nvmod_install::LimitOverrides;
 pub use nvmod_install::Question;
 pub use nvmod_install::Report;
 use nvmod_install::{InstallError, Request as ModInstallRequest};
-pub use nvmod_install::{OnConflict, Placement};
+pub use nvmod_install::{OnConflict, OtherGame, Placement, Sign};
 pub use nvmod_journal::RollbackReport;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -58,6 +58,14 @@ pub struct InstallRequest {
     pub extract_limits: LimitOverrides,
 }
 
+/// How a Mod goes into the Instance, for [`install_with`]: what [`InstallRequest`] has no field for.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InstallChoices {
+    /// Install a Mod of the other game too. Without this it is refused when nothing in it is for the game of the Instance.
+    #[serde(default)]
+    pub other_game: bool,
+}
+
 /// The result of [`install`].
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "kebab-case", tag = "outcome", content = "result")]
@@ -104,6 +112,17 @@ pub fn read_answers(path: &Path) -> Result<BTreeMap<String, Vec<String>>, JobErr
         .map_err(|why| JobError::new(ErrorKind::Refused, "install.read-answers", why))
 }
 
+/// Why `job` installed nothing.
+fn stopped(error: &InstallError, job: &'static str) -> JobError {
+    let kind = match error {
+        InstallError::Failed(_) => ErrorKind::Failed,
+        InstallError::Refused(_) | InstallError::OtherGame(_) | InstallError::Questions(_) => {
+            ErrorKind::Refused
+        }
+    };
+    JobError::new(kind, job, error.to_string())
+}
+
 fn replay(
     request: &ReinstallRequest,
     job: &'static str,
@@ -135,8 +154,7 @@ fn replay(
         Err(InstallError::Questions(questions)) => {
             Ok(Outcome::Done(InstallOutput::Questions(questions)))
         }
-        Err(InstallError::Refused(why)) => Err(JobError::new(ErrorKind::Refused, job, why)),
-        Err(InstallError::Failed(why)) => Err(JobError::new(ErrorKind::Failed, job, why)),
+        Err(error) => Err(stopped(&error, job)),
     }
 }
 
@@ -191,13 +209,27 @@ pub struct RollbackRequest {
 /// Install `request.archive` into `request.profile` of the Instance, or plan to.
 ///
 /// A FOMOD whose choices cannot be inferred is a result, not an error: [`InstallOutput::Questions`] carries the
-/// questions and nothing was written, and a second call with `request.answers` completes the install.
+/// questions and nothing was written, and a second call with `request.answers` completes the install. A Mod of the other
+/// game is refused; [`install_with`] can install it.
 ///
 /// # Errors
 /// [`ErrorKind::Refused`] before anything was written; [`ErrorKind::Failed`] when a step failed and the Instance
 /// was put back.
 pub fn install(
     request: &InstallRequest,
+    progress: &mut dyn Progress,
+    cancel: &CancelToken,
+) -> Result<Outcome<InstallOutput>, JobError> {
+    install_with(request, InstallChoices::default(), progress, cancel)
+}
+
+/// [`install`] with a choice for a Mod of the other game.
+///
+/// # Errors
+/// As [`install`].
+pub fn install_with(
+    request: &InstallRequest,
+    choices: InstallChoices,
     progress: &mut dyn Progress,
     cancel: &CancelToken,
 ) -> Result<Outcome<InstallOutput>, JobError> {
@@ -230,14 +262,14 @@ pub fn install(
         limits,
         on_conflict: request.on_conflict,
         placement: request.placement.clone(),
+        other_game: choices.other_game,
     };
     match nvmod_install::install(&mod_request) {
         Ok(report) => Ok(Outcome::Done(InstallOutput::Installed(report))),
         Err(InstallError::Questions(questions)) => {
             Ok(Outcome::Done(InstallOutput::Questions(questions)))
         }
-        Err(InstallError::Refused(why)) => Err(JobError::new(ErrorKind::Refused, INSTALL, why)),
-        Err(InstallError::Failed(why)) => Err(JobError::new(ErrorKind::Failed, INSTALL, why)),
+        Err(error) => Err(stopped(&error, INSTALL)),
     }
 }
 

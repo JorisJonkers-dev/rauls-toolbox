@@ -367,9 +367,11 @@ fn install(
             limits: Limits::default(),
             on_conflict: OnConflict::Replace,
             placement: Placement::Top,
+            other_game: true,
         };
         nvmod_install::install(&request).map_err(|e| match e {
             InstallError::Refused(w) | InstallError::Failed(w) => w,
+            InstallError::OtherGame(_) => e.to_string(),
             InstallError::Questions(_) => {
                 "the add-on's folder asked installer questions".to_owned()
             }

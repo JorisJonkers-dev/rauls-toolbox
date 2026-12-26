@@ -779,6 +779,7 @@ fn run(req: &TtwRequest, stop: Stop<'_>, emit: &mut dyn FnMut(Event)) -> Outcome
                 limits: Limits::default(),
                 on_conflict: OnConflict::default(),
                 placement: Placement::Top,
+                other_game: true,
             };
             match nvmod_install::install(&request) {
                 Ok(report) => {
@@ -812,6 +813,7 @@ fn run(req: &TtwRequest, stop: Stop<'_>, emit: &mut dyn FnMut(Event)) -> Outcome
                     };
                 }
                 Err(InstallError::Refused(why) | InstallError::Failed(why)) => why,
+                Err(error @ InstallError::OtherGame(_)) => error.to_string(),
                 Err(InstallError::Questions(_)) => {
                     "the output holds a FOMOD that needs answers".to_owned()
                 }
@@ -1211,6 +1213,7 @@ mod sort_tests {
             limits: Limits::default(),
             on_conflict: OnConflict::default(),
             placement: Placement::Top,
+            other_game: false,
         })
         .expect("install");
         (dir, instance, report.plugins)

@@ -5,8 +5,8 @@
 //! after an hour of work.
 //!
 //! The trial is an empty Instance in the temporary folder, made for the same base copy, on which the jobs of `nvmod-api`
-//! run as the steps will run them, the installs as dry runs. It is gone when the trial ends. Only the plugins of Tale of
-//! Two Wastelands are not known in it, so an installer that looks for one of them may still stop the run with a question.
+//! run as the steps will run them, the installs as dry runs. It is gone when the trial ends. Of the plugins of Tale of
+//! Two Wastelands it knows only the main one, so an installer that looks for another may still stop the run with a question.
 
 use std::fs;
 use std::io;
@@ -19,6 +19,7 @@ use nvmod_api::{CancelToken, ErrorKind, JobError, NoProgress, Outcome, Progress}
 use nvmod_instance::NvmodInstance;
 
 use super::{Request, Step};
+use crate::game_ini::ttw::MASTER;
 
 const JOB: &str = "setup.trial";
 
@@ -186,9 +187,22 @@ pub fn run(
     if !check(request, &instance, cancel).map_err(refused)? {
         return Ok(Outcome::Cancelled);
     }
+    let add = |plugins: &[String]| -> Result<(), Stopped> {
+        for list in &lists {
+            let mut text = fs::read(list).map_err(|e| failed(list, &e))?;
+            for plugin in plugins {
+                text.extend_from_slice(plugin.as_bytes());
+                text.extend_from_slice(b"\r\n");
+            }
+            fs::write(list, text).map_err(|e| failed(list, &e))?;
+        }
+        Ok(())
+    };
     let mut names = before.mods.clone();
     if request.ttw.is_some() && !done.contains(&Step::Ttw.id()) {
         names.push(raul_drivers::ttw::MOD_NAME.to_owned());
+        // The Mods come after it. Beside this plugin a Mod of Fallout 3 is none of another game.
+        add(&[MASTER.to_owned()])?;
     }
     let mut tried = Vec::new();
     for archive in &request.mods {
@@ -203,14 +217,7 @@ pub fn run(
             return Err(Stopped::Twice(archive.clone(), name.clone()));
         }
         names.push(name.clone());
-        for list in &lists {
-            let mut text = fs::read(list).map_err(|e| failed(list, &e))?;
-            for plugin in &one.report.plugins {
-                text.extend_from_slice(plugin.as_bytes());
-                text.extend_from_slice(b"\r\n");
-            }
-            fs::write(list, text).map_err(|e| failed(list, &e))?;
-        }
+        add(&one.report.plugins)?;
         tried.push(one);
     }
     Ok(Outcome::Done(tried))

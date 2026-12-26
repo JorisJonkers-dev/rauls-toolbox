@@ -20,6 +20,7 @@ raul mods install "Better Roads-1234-1-0.zip" --name "Better Roads" --dry-run
 raul mods install "Better Roads-1234-1-0.zip" --name "Better Roads"
 raul mods install "Better Roads-1234-1-0.zip" --name "Better Roads" --on-conflict rename
 raul mods install "Pretty Rocks.zip" --after "Better Roads"        # or --position 3
+raul mods install "Old Lamps.zip" --other-game                     # also when it is a Mod of the other game
 raul mods install "Big Installer.7z"                               # asks the questions, if there are any
 raul mods install "Big Installer.7z" --choose "Look/Style=Red" --choose "Extras/Bits=Glow"
 raul mods install "Big Installer.7z" --answers answers.json        # {"answers": {"Step/Group": ["Option"]}}
@@ -59,6 +60,18 @@ in its name goes in quotes of its own: `--choose '"Size=Big/Style"=Red'`.
 - The game of the Instance counts: a folder `nvse` for New Vegas, or `fose` for Fallout 3, at the top of an archive is the one of the
   script extender and stays where it is, and the `meta.ini` of the Mod names the game as Nexus Mods does (`newvegas` or
   `fallout3`), so a number of Nexus Mods is one of that game.
+- A Mod of the other game is refused (exit 2), with the reasons, and nothing changes. Three things say of which game a Mod is: the
+  folder `nvse` or `fose` at its top, without the one of this game; a plugin that has a main file or a DLC of a game as a master;
+  and the name of the game in a `meta.ini` in the archive. When something in the Mod is for this game too, such as a plugin
+  that needs a master of this game, it is installed, and a line that begins with `note:` says what is of the other one.
+  - `--other-game` installs the Mod all the same, with that line. Its `meta.ini` then names the other game, because its number on
+    Nexus Mods is one of that game. `reinstall` with the same archive does not ask again. `reconfigure`, and `reinstall` with
+    `--archive`, refuse as an install does, unless the `meta.ini` of the Mod names the other game already.
+  - In a Profile where `TaleOfTwoWastelands.esm` is active, the files of Fallout 3 are there. Only a folder `fose` is of
+    the other game then, and a Mod that has nothing but that folder is refused. Install Tale of Two Wastelands before the Mods for it.
+  - Only the files that would be installed count: of an installer with a choice for each game, those that you chose.
+  - A setup that installs Tale of Two Wastelands takes the Mods for it. A Mod in a list of Mods is installed as the list says,
+    without a question; the [Doctor](doctor.md) names it afterwards.
 - An archive with a name that Windows cannot hold is refused on every system, and the message names it: one of
   `<>:"|?*`, a dot or a space at the end of a file or folder name, or a device name such as `CON`.
 - A wrapper folder, or a `Data` folder, around the files is removed. A plugin file name that does not fit the Windows
@@ -98,6 +111,8 @@ in its name goes in quotes of its own: `--choose '"Size=Big/Style"=Red'`.
 
 - Crate: [`nvmod-install`](../../crates/nvmod-install/), the rules as jobs in `nvmod-api` (`install.rs`, `fomod.rs`), the
   `raul` commands in [`raul-jobs`](../../crates/raul-jobs/src/packages/install.rs). Component: [nvmod](../components/nvmod.md).
-- Tests: `crates/nvmod-install/tests/` (bounded extraction, in-process archives), `packages/tests.rs` of
+- Of which game a Mod is: `OtherGame` in [`nvmod-core`](../../crates/nvmod-core/src/games.rs), beside the table of the two games. The
+  Doctor asks the same function.
+- Tests: `crates/nvmod-install/tests/` (bounded extraction, in-process archives), the unit tests of `other_game.rs`, `packages/tests.rs` of
   `raul-jobs`, and `crates/raul/tests/cut_off.rs` for an install that fails or is stopped.
 - Related: [Mod list and priority](mod-list-and-priority.md), [Downloads](downloads.md).

@@ -305,12 +305,14 @@ fn replace_mod(
         limits: Limits::default(),
         on_conflict: OnConflict::default(),
         placement: Placement::Top,
+        other_game: true,
     };
     let report = match nvmod_install::install(&request) {
         Ok(report) => report,
         Err(e) => {
             let why = match e {
                 InstallError::Refused(w) | InstallError::Failed(w) => w,
+                InstallError::OtherGame(_) => e.to_string(),
                 InstallError::Questions(_) => {
                     "the output holds a FOMOD that needs answers".to_owned()
                 }

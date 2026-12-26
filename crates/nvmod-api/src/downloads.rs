@@ -101,6 +101,9 @@ pub struct InstallChoices {
     /// What to do when a Mod folder of that name exists: refuse (the default), replace, merge or rename.
     #[serde(default)]
     pub on_conflict: crate::install::OnConflict,
+    /// Install a Mod of the other game too; see [`crate::install::InstallChoices::other_game`].
+    #[serde(default)]
+    pub other_game: bool,
 }
 
 /// What [`install`] did to the archive's `.meta`.
@@ -330,7 +333,7 @@ pub fn install(
     install_with(request, &InstallChoices::default(), progress, cancel)
 }
 
-/// [`install`] with answers given in memory and a choice for a Mod of the same name.
+/// [`install`] with answers given in memory, and a choice for a Mod of the same name and for one of the other game.
 ///
 /// # Errors
 /// As [`install`].
@@ -382,7 +385,10 @@ pub fn install_with(
         max_extract_bytes: request.max_extract_bytes,
         extract_limits: request.extract_limits,
     };
-    let output = match crate::install::install(&inner, progress, cancel)? {
+    let of_mod = crate::install::InstallChoices {
+        other_game: choices.other_game,
+    };
+    let output = match crate::install::install_with(&inner, of_mod, progress, cancel)? {
         Outcome::Cancelled => return Ok(Outcome::Cancelled),
         Outcome::Done(output) => output,
     };

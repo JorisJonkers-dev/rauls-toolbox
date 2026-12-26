@@ -17,6 +17,7 @@ pub(crate) mod groups;
 pub mod lifecycle;
 mod lists;
 pub mod mods;
+mod other_game;
 pub mod profiles;
 pub mod saved;
 pub mod session;
@@ -26,6 +27,7 @@ use nvbase_files::{CaseFold, FileSystem, Links, OnError, OsFs, Walk, Want, move_
 use nvmod_instance::{Game, GameValues, NvmodInstance, find_ci, values};
 use nvmod_mo2::{EntryKind, ModState, Modlist};
 use serde::Serialize;
+use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -34,6 +36,7 @@ pub use fomod::{Decided, GroupEvent, OptionEvent, StepEvent};
 pub use fomod::{GroupKind, Inferred, PluginType, Question, QuestionOption};
 pub use journal::{RollbackError, RollbackReport, rollback};
 pub use lists::Placement;
+pub use nvmod_core::games::{OtherGame, Sign};
 pub use saved::{ANSWERS_PATH, AnswersFile, ReinstallRequest, reconfigure, reinstall};
 pub use session::{FomodEvent, PlanEvent, Session, answers_schema, events_schema};
 
@@ -105,6 +108,8 @@ pub struct Request<'a> {
     /// Where the new Mod goes in `modlist.txt`; the top by default. Ignored when the Mod keeps its place
     /// (`replace` or `merge` of a listed Mod).
     pub placement: Placement,
+    /// Install a Mod of the other game too, which is refused without this.
+    pub other_game: bool,
 }
 
 /// Why nothing was installed.
@@ -112,10 +117,22 @@ pub struct Request<'a> {
 pub enum InstallError {
     /// Refused before anything was written (exit code 2).
     Refused(String),
+    /// The Mod is of the other game, and nothing in it is for the game of the Instance. Refused before anything was written.
+    OtherGame(OtherGame),
     /// The FOMOD needs answers (exit code 1); nothing was written.
     Questions(Vec<Question>),
     /// A step failed and the Instance was put back as it was (exit code 4).
     Failed(String),
+}
+
+impl fmt::Display for InstallError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Refused(why) | Self::Failed(why) => f.write_str(why),
+            Self::OtherGame(other) => f.write_str(&other_game::refusal(other)),
+            Self::Questions(_) => f.write_str("its installer asks something that nobody answered"),
+        }
+    }
 }
 
 /// The result of an install or a dry run.
@@ -139,6 +156,9 @@ pub struct Report {
     /// written), else `None`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub conflict: Option<&'static str>,
+    /// What of the Mod is of the other game. All of it only when the request allowed that.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub other_game: Option<Box<OtherGame>>,
     /// Files in the Staging tree afterwards (`None` for a dry run).
     pub staged_files: Option<usize>,
     /// The journal entry `raul instance undo` uses (`None` for a dry run).
@@ -463,7 +483,7 @@ pub(crate) fn read_if_there(path: &Path) -> Result<Option<Vec<u8>>, String> {
     }
 }
 
-/// Write the Mod's `meta.ini`: `gameName` (the name of the game on Nexus Mods), `modid` and `version` when the
+/// Write the Mod's `meta.ini`: `gameName` (the name on Nexus Mods of the `game` that the Mod is of), `modid` and `version` when the
 /// archive's file name is in Nexus style (`<name>-<modid>-<version>-<timestamp>`), and `installationFile` as the file name only. A `meta.ini` that the
 /// archive carried is edited in place, so its other lines stay as they were; a folder install has no archive
 /// name and writes only `gameName`.
@@ -631,6 +651,19 @@ pub fn install(request: &Request) -> Result<Report, InstallError> {
     if files.is_empty() {
         return refuse("the archive holds no files to install");
     }
+    let active =
+        nvdata_loadorder::pluginlist::parse_plugin_list(plugins.as_deref().unwrap_or_default());
+    let other_game = OtherGame::find(
+        &other_game::content_of(&plan),
+        instance.config.game,
+        &active,
+    );
+    if let Some(other) = other_game
+        .as_ref()
+        .filter(|other| other.whole && !request.other_game)
+    {
+        return Err(InstallError::OtherGame(other.clone()));
+    }
     if conflict == Some("merged") {
         // The Mod afterwards: what the folder holds with the new files laid over it.
         let mut by_key: std::collections::BTreeMap<String, String> =
@@ -681,6 +714,7 @@ pub fn install(request: &Request) -> Result<Report, InstallError> {
         plugins: activated,
         inferred: resolved.inferred,
         conflict,
+        other_game: other_game.map(Box::new),
         staged_files: None,
         journal: None,
     };
@@ -726,7 +760,10 @@ pub fn install(request: &Request) -> Result<Report, InstallError> {
             // Notes, categories and the rest of the Mod's meta.ini outlive the new archive's.
             journal::write_atomic(&mod_dir.join("meta.ini"), &meta)?;
         }
-        write_meta(&mod_dir, request.archive, instance.game())?;
+        // A number on Nexus Mods is one of the site of the game that the Mod is of.
+        let of = report.other_game.as_ref().filter(|other| other.whole);
+        let of = of.map_or_else(|| instance.game(), |other| values(other.game));
+        write_meta(&mod_dir, request.archive, of)?;
         match &resolved.fomod {
             Some((used, module)) => saved::write(
                 &mod_dir,

@@ -129,6 +129,10 @@ fn replay(request: &ReinstallRequest, changes: Option<&Answers>) -> Result<Repor
     for (id, picked) in changes.into_iter().flatten() {
         answers.insert(id.clone(), picked.clone());
     }
+    // The same files again are what the person has. Others are only when the Mod is known as one of the other game.
+    let mod_dir = request.instance.root.join("mods").join(&folder);
+    let other_game = (request.archive.is_none() && changes.is_none())
+        || crate::other_game::is_known(&mod_dir, request.instance.config.game);
     install(&Request {
         instance: request.instance,
         profile: request.profile,
@@ -140,6 +144,7 @@ fn replay(request: &ReinstallRequest, changes: Option<&Answers>) -> Result<Repor
         limits: request.limits,
         on_conflict: OnConflict::Replace,
         placement: crate::Placement::Top,
+        other_game,
     })
 }
 

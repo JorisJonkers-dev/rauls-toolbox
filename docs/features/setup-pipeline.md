@@ -60,7 +60,7 @@ check the Instance, also by the LOOT rules that Raul pins, version v0.29, which 
 ## What happens
 
 **Before the question.** The plan writes nothing. It refuses what no run could finish: a folder that holds something, a
-copy of the game that does not pass the Doctor, an archive that cannot be read, an installer with a question that
+copy of the game that does not pass the Doctor, an archive that cannot be read, a Mod of [the other game](mod-install.md#what-happens), an installer with a question that
 `--answers` does not answer, `nv-rs` for a copy of Fallout 3, the package of Tale of Two Wastelands with a copy of Fallout 3 in
 `--game`, two archives that would become the same Mod, lists of Mod Organizer 2 that contradict each
 other, LOOT rules that cannot be read, and a package of Tale of Two Wastelands that Raul does not install. When one of
@@ -107,8 +107,8 @@ Instance and nothing else). With `--json` the outcome has `steps`, each with its
 - The setup does not get the engine `nv-rs`. Until `raul engine update` has got it, `raul play` refuses and says so. With
   `--engine original` the game can be played at once.
 - Each archive is read twice: once for the plan and once for its install.
-- An installer that looks for a plugin of Tale of Two Wastelands is tried in the plan without it, so it may still stop the run
-  with a question. Add the answer to the file of `--answers`, and go on with `--resume`.
+- An installer that looks for a plugin of Tale of Two Wastelands other than `TaleOfTwoWastelands.esm` is tried in the plan
+  without it, so it may still stop the run with a question. Add the answer to the file of `--answers`, and go on with `--resume`.
 - After a crash in the middle of a step, `--restart` cannot tell what that step wrote from what you did, so it refuses and
   names the parts. When the crash came in the install of a Mod or right after it, `--resume` refuses too, until
   `raul instance undo` has taken the install back.
