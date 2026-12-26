@@ -46,9 +46,10 @@ use bevy::transform::components::{GlobalTransform, Transform};
 use nvengine_assets::{AlphaUse, AssetLoader, Matcher, Part, Place, Skeleton, SkinnedModel};
 use nvengine_loop::Stage;
 use nvengine_render::{FigureState, InstanceId, PlainPart, Shape, SkinState};
+use nvengine_wgpu_seam::{SceneCamera, ViewBuffer};
 
 use crate::backend::{Inbox, WgpuBackend};
-use crate::draw::{Eye, material};
+use crate::surface::{self, SurfaceMaterial};
 
 /// The colour of a plain figure. It is a choice of this engine.
 const PLAIN: Color = Color::srgb(0.68, 0.62, 0.54);
@@ -91,7 +92,7 @@ struct DrawnShape {
     /// It stays, so that its place in memory is no other one's.
     _shape: Arc<Shape>,
     mesh: Handle<Mesh>,
-    material: Handle<StandardMaterial>,
+    material: Handle<SurfaceMaterial>,
 }
 
 /// A model on a skeleton, for everybody who has both.
@@ -105,7 +106,7 @@ struct Fitted {
 
 struct FittedPart {
     mesh: Handle<Mesh>,
-    material: Handle<StandardMaterial>,
+    material: Handle<SurfaceMaterial>,
     binds: Handle<SkinnedMeshInverseBindposes>,
     /// The numbers of its bones in the skeleton.
     bones: Vec<u16>,
@@ -216,7 +217,7 @@ fn was_seen(
     whole: Res<'_, LastWhole>,
     // Bevy counts on at the end of a frame, and then it draws. So this is the number of the last picture.
     picture: Res<'_, FrameCount>,
-    eyes: Query<'_, '_, &VisibleEntities, With<Eye>>,
+    eyes: Query<'_, '_, &VisibleEntities, With<SceneCamera>>,
 ) {
     let whole = whole.0.load(Ordering::Relaxed);
     let Crowd { figures, ready, .. } = &mut *crowd;
@@ -358,7 +359,8 @@ struct Workshop<'w> {
     models: Res<'w, Assets<SkinnedModel>>,
     images: Res<'w, Assets<Image>>,
     meshes: ResMut<'w, Assets<Mesh>>,
-    materials: ResMut<'w, Assets<StandardMaterial>>,
+    materials: ResMut<'w, Assets<SurfaceMaterial>>,
+    values: Res<'w, ViewBuffer>,
     binds: ResMut<'w, Assets<SkinnedMeshInverseBindposes>>,
     matcher: Matcher<'w>,
 }
@@ -522,7 +524,7 @@ impl Workshop<'_> {
         let parts = parts.map(|(part, fit)| FittedPart {
             kind: Kind::of(part, self.meshes.get(&part.mesh)),
             mesh: part.mesh.clone(),
-            material: self.materials.add(material(part)),
+            material: self.materials.add(surface::of_part(part, &self.values)),
             binds: self.binds.add(SkinnedMeshInverseBindposes::from(fit.binds)),
             bones: fit.bones,
         });
@@ -543,14 +545,13 @@ impl Workshop<'_> {
         .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, shape.points.clone())
         .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, shape.normals.clone())
         .with_inserted_indices(Indices::U16(corners));
+        let plain = StandardMaterial {
+            base_color: PLAIN,
+            ..surface::plain()
+        };
         DrawnShape {
             mesh: self.meshes.add(mesh),
-            material: self.materials.add(StandardMaterial {
-                base_color: PLAIN,
-                perceptual_roughness: 1.0,
-                reflectance: 0.0,
-                ..StandardMaterial::default()
-            }),
+            material: self.materials.add(surface::in_place(plain, &self.values)),
             _shape: shape,
         }
     }

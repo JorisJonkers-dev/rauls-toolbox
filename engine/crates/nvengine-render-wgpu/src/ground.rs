@@ -19,7 +19,7 @@ use bevy::color::{ColorToComponents, LinearRgba, Srgba};
 use bevy::ecs::entity::Entity;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
-use bevy::ecs::system::{Commands, ParamSet, ResMut};
+use bevy::ecs::system::{Commands, ParamSet, Res, ResMut};
 use bevy::image::{Image, ImageAddressMode, ImageSampler, ImageSamplerDescriptor};
 use bevy::mesh::{Indices, Mesh, Mesh3d, PrimitiveTopology};
 use bevy::pbr::{
@@ -27,12 +27,15 @@ use bevy::pbr::{
 };
 use bevy::reflect::TypePath;
 use bevy::render::render_resource::{AsBindGroup, Extent3d, TextureDimension, TextureFormat};
+use bevy::render::storage::ShaderBuffer;
 use bevy::shader::ShaderRef;
 use nvengine_assets::{AssetLoader, TextureKind};
 use nvengine_loop::Stage;
 use nvengine_render::{CellId, GroundState, LayerState, QuarterState};
+use nvengine_wgpu_seam::ViewBuffer;
 
 use crate::backend::{Inbox, WgpuBackend};
+use crate::surface;
 
 /// The most textures on top of the first that a quarter is drawn with. The editor of the game makes no more: claim C19
 /// of `specs/records/cell-world-land.md`.
@@ -82,6 +85,9 @@ pub struct Cover {
     /// The same of the last four.
     #[texture(112)]
     opacity_4: Handle<Image>,
+    /// The values of the view.
+    #[storage(114, read_only)]
+    values: Handle<ShaderBuffer>,
 }
 
 impl MaterialExtension for Cover {
@@ -128,6 +134,7 @@ fn lay(
     mut meshes: ResMut<'_, Assets<Mesh>>,
     mut materials: ResMut<'_, Assets<GroundMaterial>>,
     mut images: ParamSet<'_, '_, (ResMut<'_, Assets<Image>>, AssetLoader<'_, Image>)>,
+    values: Res<'_, ViewBuffer>,
 ) {
     let (changes, off) = laid
         .inbox
@@ -149,13 +156,15 @@ fn lay(
         let quarters = [0, 1, 2, 3].map(|quarter| {
             let opacities = opacities(&state.quarters[quarter]);
             let opacities = opacities.map(|image| image.map(|image| images.p0().add(image)));
-            let cover = cover(&laid, &state.quarters[quarter], opacities, &mut images.p1());
+            let cover = cover(
+                &laid,
+                &state.quarters[quarter],
+                opacities,
+                &values,
+                &mut images.p1(),
+            );
             let material = GroundMaterial {
-                base: StandardMaterial {
-                    perceptual_roughness: 1.0,
-                    reflectance: 0.0,
-                    ..StandardMaterial::default()
-                },
+                base: surface::plain(),
                 extension: cover,
             };
             let parts = (
@@ -202,6 +211,7 @@ fn cover(
     laid: &Laid,
     quarter: &QuarterState,
     [opacity_0, opacity_4]: [Option<Handle<Image>>; 2],
+    values: &ViewBuffer,
     loader: &mut AssetLoader<'_, Image>,
 ) -> Cover {
     let mut texture = |file: &Option<Arc<str>>| match file {
@@ -224,6 +234,7 @@ fn cover(
         layer_7: layers.next(),
         opacity_0: opacity_0.unwrap_or_else(|| laid.nothing.clone()),
         opacity_4: opacity_4.unwrap_or_else(|| laid.nothing.clone()),
+        values: values.0.clone(),
     }
 }
 
@@ -319,7 +330,9 @@ mod tests {
         fn new() -> Self {
             let mut app = App::new();
             let backend = WgpuBackend::default();
-            app.add_plugins(AssetPlugins).init_asset::<GroundMaterial>();
+            app.add_plugins(AssetPlugins)
+                .init_asset::<GroundMaterial>()
+                .insert_resource(ViewBuffer(Handle::default()));
             add_systems(&mut app, &backend);
             app.update();
             let frame = SceneFrame::default();

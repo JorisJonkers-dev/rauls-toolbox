@@ -3,13 +3,15 @@
 // The colours of the ground: a texture over the whole quarter, and up to eight on it, each mixed with
 // what is below it by its opacity at that place. The names are those of `Cover` in `ground.rs`.
 //
-// The light and the shadows are those of Bevy's own material.
+// The light, the shadows and the fog are those of `surface.wesl`.
 
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
+    mesh_view_bindings::view,
     pbr_fragment::pbr_input_from_standard_material,
-    pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
+    pbr_functions::main_pass_post_lighting_processing,
 };
+import nvengine_wgpu_seam::{light::lit, place::{ViewValues, in_place}};
 
 /// It is the one with which every texture of the ground is read.
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var tiles: sampler;
@@ -25,6 +27,7 @@ import bevy_pbr::render::{
 @group(constants::MATERIAL_BIND_GROUP) @binding(110) var opacity_0: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(111) var points: sampler;
 @group(constants::MATERIAL_BIND_GROUP) @binding(112) var opacity_4: texture_2d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(114) var<storage> values: ViewValues;
 
 /// How often a texture is there along a side, and the points along it.
 const TIMES: f32 = 8.0;
@@ -71,7 +74,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     pbr_input.material.base_color = vec4(pbr_input.material.base_color.rgb * colour, 1.0);
 
     var out: FragmentOutput;
-    out.color = apply_pbr_lighting(pbr_input);
-    out.color = main_pass_post_lighting_processing(pbr_input, out.color);
+    let seen = in_place(lit(pbr_input), view.world_position, values);
+    out.color = main_pass_post_lighting_processing(pbr_input, vec4(seen, 1.0));
     return out;
 }

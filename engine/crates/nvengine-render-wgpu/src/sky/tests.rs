@@ -4,15 +4,18 @@
 
 use bevy::asset::AssetApp;
 use bevy::ecs::change_detection::{DetectChanges, Tick};
+use bevy::light::DirectionalLight;
 use bevy::pbr::StandardMaterial;
 use nvengine_assets::AssetPlugins;
 use nvengine_loop::LoopPlugins;
 use nvengine_render::{CameraState, RenderBackend, SceneFrame};
 use nvengine_settings::{Settings, SettingsPlugins};
 use nvengine_sky::{Civil, MILKY_WAY_MAP, MOON_MAP, PLACE, PLACES, SkyPlugins, SkyTime};
+use nvengine_wgpu_seam::ViewValues;
 use nvplay_contract::describe::SettingValue;
 
 use super::*;
+use crate::light;
 
 struct Painting {
     app: App,
@@ -25,9 +28,10 @@ impl Painting {
         let mut app = App::new();
         let backend = WgpuBackend::default();
         app.add_plugins(AssetPlugins)
-            .init_asset::<StandardMaterial>();
-        app.insert_resource(draw::plain_around());
-        app.world_mut().spawn(draw::plain_sun());
+            .init_asset::<StandardMaterial>()
+            .init_resource::<ViewValues>();
+        light::add(&mut app, &backend);
+        light::add_sun(&mut app);
         add(&mut app, &backend);
         Self {
             app,
@@ -49,7 +53,7 @@ impl Painting {
     /// The light of the sun with its way, and that from the whole sky.
     fn light(&mut self) -> (f32, Vec3, f32) {
         let world = self.app.world_mut();
-        let around = world.resource::<GlobalAmbientLight>().brightness;
+        let around = world.resource::<ViewValues>().around.max_element();
         let mut suns = world.query::<(&DirectionalLight, &Transform)>();
         let (sun, place) = suns.single(world).unwrap();
         (sun.illuminance, place.back().as_vec3(), around)
@@ -214,12 +218,4 @@ fn a_smaller_picture_has_the_middle_of_four_pixels() {
     let picture = [row([1, 3, 10, 10]), row([5, 7, 20, 21])];
     let picture = picture.as_flattened().as_flattened();
     assert_eq!(half(picture, 4), [4, 8, 0, 255, 15, 31, 0, 255]);
-}
-
-#[test]
-fn light_is_a_colour_and_a_strength() {
-    let (colour, strength) = apart(Vec3::new(50.0, 100.0, 25.0));
-    assert_eq!(strength, 100.0);
-    assert_eq!(colour, LinearRgba::rgb(0.5, 1.0, 0.25).into());
-    assert_eq!(apart(Vec3::ZERO).1, 0.0);
 }

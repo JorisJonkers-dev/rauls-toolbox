@@ -15,6 +15,7 @@ bevy = { workspace = true, features = ["bevy_pbr", "jpeg", "multi_threaded"] }
 nvengine-assets = { path = "../nvengine-assets" }
 nvengine-loop = { path = "../nvengine-loop" }
 nvengine-render = { path = "../nvengine-render" }
+nvengine-wgpu-seam = { path = "../nvengine-wgpu-seam" }
 wgpu.workspace = true
 
 [dev-dependencies]
@@ -30,6 +31,7 @@ nvengine-sky = { path = "../nvengine-sky" }
 nvengine-testkit = { path = "../nvengine-testkit" }
 nvengine-world = { path = "../nvengine-world" }
 nvplay-contract = { path = "../../../crates/nvplay-contract" }
+nvsim-actors = { path = "../../../crates/nvsim-actors" }
 nvsim-almanac = { path = "../../../crates/nvsim-almanac" }
 nvsim-core = { path = "../../../crates/nvsim-core" }
 nvsim-physics = { path = "../../../crates/nvsim-physics" }

@@ -5,10 +5,15 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
+use bevy::math::Vec3;
+use nvengine_render::place::{LampState, SourceId};
 use nvengine_render::{
-    CameraState, CellId, FigureState, GroundState, InstanceId, MaterialModel, MeshState,
-    RenderBackend, RenderCaps, SceneFrame, SkyState,
+    CameraState, CellId, FigureState, GroundState, InstanceId, LightState, MaterialModel,
+    MeshState, RenderBackend, RenderCaps, SceneFrame, SkyState,
 };
+use nvengine_wgpu_seam::ViewValues;
+
+use crate::light;
 
 /// Draws with Bevy's renderer. [`WgpuPlugins`](crate::WgpuPlugins) switches it on.
 ///
@@ -36,8 +41,30 @@ pub struct News {
     pub ground: BTreeMap<CellId, Option<Arc<GroundState>>>,
     /// The sky of the last frame.
     pub sky: Option<Arc<SkyState>>,
+    /// The light from one side in the last frame, and whether it throws shadows. Nothing under the plain sky.
+    pub sun: Option<(LightState, bool)>,
+    /// The states of the lamps that are new or other, and nothing for those that are gone.
+    pub lamps: BTreeMap<SourceId, Option<LampState>>,
+    /// What every surface shares in the last frame.
+    pub view: ViewValues,
     /// The backend is switched off.
     pub off: bool,
+}
+
+impl News {
+    /// Takes the light of a frame.
+    fn light(&mut self, frame: &SceneFrame) {
+        let place = &frame.place;
+        let sky = frame.sky.as_ref().map(|sky| sky.light);
+        self.sun = sky.map(|light| (light, true));
+        self.view = ViewValues::of(frame);
+        let sky = sky.map_or(Vec3::splat(light::SKY), |sky| sky.around);
+        let flash = place.clouds.as_ref().map(|clouds| clouds.flash);
+        self.view.around = sky * light::OF_A_SKY + flash.unwrap_or_default();
+        let lamps = &place.lamps;
+        let changes = lamps.changed().map(|id| (id, lamps.current(id).cloned()));
+        self.lamps.extend(changes);
+    }
 }
 
 impl WgpuBackend {
@@ -69,6 +96,7 @@ impl RenderBackend for WgpuBackend {
             news.fraction = frame.fraction;
             news.camera = Some(frame.camera);
             news.sky.clone_from(&frame.sky);
+            news.light(frame);
             let changes = meshes.changed().map(|id| (id, states(id)));
             news.changes.extend(changes);
             let figures = &frame.figures;
@@ -88,6 +116,7 @@ impl Drop for WgpuBackend {
         self.0.with(|news| {
             news.off = true;
             news.sky = None;
+            news.light(&SceneFrame::default());
         });
     }
 }

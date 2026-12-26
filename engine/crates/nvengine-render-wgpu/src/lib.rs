@@ -6,9 +6,9 @@
 //! other backend, and brings the entities that Bevy draws up to date with it. Those entities are
 //! its own: no other crate sees them, or any other part of Bevy's renderer.
 //!
-//! What it draws is plain: one sun, one light from the whole sky, one camera, and materials with a
-//! colour texture. Under a real sky the sun and the moon throw shadows. It has no other effects, and
-//! smooths no edges.
+//! What it draws is plain: one light from one side, one from all sides, lamps, fog, one camera, and
+//! materials with a colour texture. Under a real sky the sun and the moon throw shadows, and a lamp
+//! does when it is marked for it. It has no other effects, and smooths no edges.
 //!
 //! [`WgpuPlugins`] is this crate's one plugin group. Ask [`adapter`] first whether there is anything
 //! to draw with.
@@ -20,8 +20,10 @@ mod backend;
 mod draw;
 mod figures;
 mod ground;
+mod light;
 mod picture;
 mod sky;
+mod surface;
 
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, TaskPoolOptions, TaskPoolPlugin};
 use bevy::camera::CameraPlugin;
@@ -33,6 +35,7 @@ use bevy::render::RenderPlugin;
 use bevy::transform::TransformPlugin;
 use bevy::window::{ExitCondition, Window, WindowPlugin};
 use nvengine_render::Renderer;
+use nvengine_wgpu_seam::SeamPlugin;
 
 pub use adapter::adapter;
 pub use backend::WgpuBackend;
@@ -90,6 +93,7 @@ impl PluginGroup for WgpuPlugins {
             .add(LightPlugin)
             .add(CorePipelinePlugin)
             .add(PbrPlugin::default())
+            .add(SeamPlugin)
             .add(BackendPlugin(self.0))
     }
 }
@@ -100,8 +104,11 @@ struct BackendPlugin(Target);
 impl Plugin for BackendPlugin {
     fn build(&self, app: &mut App) {
         let backend = WgpuBackend::default();
+        surface::add(app);
         draw::add(app, &backend);
         draw::add_view(app);
+        light::add(app, &backend);
+        light::add_sun(app);
         figures::add(app, &backend);
         sky::add(app, &backend);
         ground::add(app, &backend);
@@ -112,5 +119,9 @@ impl Plugin for BackendPlugin {
         app.world_mut()
             .resource_mut::<Renderer>()
             .switch_to(backend);
+    }
+
+    fn finish(&self, app: &mut App) {
+        light::make_room(app);
     }
 }
