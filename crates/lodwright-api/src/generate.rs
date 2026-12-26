@@ -20,6 +20,7 @@ use nvbase_files::{FileSystem, OsFs};
 use serde::{Deserialize, Serialize};
 
 use crate::load::{load_plugins_asking, select_worlds};
+use crate::lock::RunLock;
 use crate::memory::{Cap, Part};
 use crate::objects::WorldObjects;
 use crate::progress::RunTracker;
@@ -133,7 +134,7 @@ pub(crate) fn terrain_settings(levels: &[LevelRequest]) -> TerrainSettings {
 
 /// `p` with its nearest existing ancestor resolved (links followed) and the rest appended: a not yet created output
 /// folder under a link is judged by where the link points.
-fn resolve(p: &Path) -> std::path::PathBuf {
+pub(crate) fn resolve(p: &Path) -> std::path::PathBuf {
     let mut rest = Vec::new();
     let mut cur = p.to_path_buf();
     loop {
@@ -434,14 +435,31 @@ pub fn generate(
     progress: &mut dyn Progress,
     cancel: &CancelToken,
 ) -> Result<GenerateOutcome, Error> {
-    generate_on(&OsFs, job, progress, cancel)
+    generate_on(&OsFs, job, None, progress, cancel)
 }
 
-/// [`generate`], with the replacement of the output folder done on `fs`: a test stops it there after each step.
+/// [`generate`] for a caller that has the lock of the output folder already, because it does more with the folder than
+/// this call: before it, or after it. The run takes no lock of its own, and the caller still has it afterwards. It is
+/// borrowed for the run alone, so that one lock never lets in two runs at once.
+///
+/// # Errors
+/// As [`generate`], and `lock_elsewhere` when `lock` is the one of another output folder: then nothing is read or written.
+pub fn generate_holding(
+    lock: &mut RunLock,
+    job: &GenerateRequest,
+    progress: &mut dyn Progress,
+    cancel: &CancelToken,
+) -> Result<GenerateOutcome, Error> {
+    generate_on(&OsFs, job, Some(lock), progress, cancel)
+}
+
+/// [`generate`], with the replacement of the output folder done on `fs`: a test stops it there after each step. `held` is
+/// the lock of the output folder when the caller has it.
 #[allow(clippy::too_many_lines)] // one pass: refuse, load, check manifest, generate, write manifest
 pub(crate) fn generate_on(
     fs: &dyn FileSystem,
     job: &GenerateRequest,
+    held: Option<&RunLock>,
     progress: &mut dyn Progress,
     cancel: &CancelToken,
 ) -> Result<GenerateOutcome, Error> {
@@ -489,7 +507,13 @@ pub(crate) fn generate_on(
     // an output folder that is a link is replaced where it points: the swap renames the folder, never the link
     let target = crate::staging::target_of(out);
     // held until this returns: everything below reads or changes the output folder and what stands beside it
-    let _alone = crate::lock::RunLock::take(&target)?;
+    let _alone = match held {
+        None => Some(RunLock::take_at(&target)?),
+        Some(held) => {
+            held.check(&target)?;
+            None
+        }
+    };
     // first of all, so that a run that stops at its plugins still leaves one whole LOD behind
     crate::swap::repair(fs, &target)?;
     let mut run = RunTracker::new();

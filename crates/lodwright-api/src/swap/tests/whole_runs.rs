@@ -53,7 +53,7 @@ fn job(root: &Path, out: &str, fine: bool) -> GenerateRequest {
 }
 
 fn run(fs: &dyn FileSystem, job: &GenerateRequest) -> Option<String> {
-    match generate_on(fs, job, &mut NoProgress, &CancelToken::new()) {
+    match generate_on(fs, job, None, &mut NoProgress, &CancelToken::new()) {
         Ok(GenerateOutcome::Done { result }) => Some(result.code),
         _ => None,
     }

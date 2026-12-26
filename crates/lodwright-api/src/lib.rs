@@ -52,7 +52,8 @@ pub const BUILD: &str = env!("LODWRIGHT_BUILD");
 
 pub use defaults::request_defaults;
 pub use error::{Error, MemoryNeed, without_home};
-pub use generate::{GenerateOutcome, GenerateRequest, check_output, generate};
+pub use generate::{GenerateOutcome, GenerateRequest, check_output, generate, generate_holding};
+pub use lock::RunLock;
 pub use lodwright_contract::API_VERSION;
 pub use process::{peak_memory_mib, process_cpu_ms, reset_peak_memory};
 pub use progress::{CancelToken, NoProgress, Progress, ProgressEvent, ProgressSink, Step};

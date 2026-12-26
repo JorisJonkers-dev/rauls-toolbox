@@ -6,7 +6,8 @@ use lodwright_testkit::{covers, ids};
 use std::path::PathBuf;
 
 use lodwright_api::{
-    CancelToken, GenerateOutcome, GenerateRequest, NoProgress, ProgressEvent, Step, generate,
+    CancelToken, GenerateOutcome, GenerateRequest, NoProgress, ProgressEvent, RunLock, Step,
+    generate, generate_holding,
 };
 use lodwright_contract::{LevelRequest, MANIFEST_FILE, Manifest, Request};
 use lodwright_testkit::land::Heights;
@@ -557,6 +558,96 @@ fn a_second_run_on_the_same_output_folder_is_refused_until_the_first_is_done() {
         .filter(|name| name.starts_with(out.file_name().unwrap().to_str().unwrap()))
         .collect();
     assert_eq!(beside, [out.file_name().unwrap().to_str().unwrap()]);
+}
+
+#[test]
+fn a_caller_with_the_lock_hands_it_to_the_run_and_has_it_afterwards() {
+    covers(&[ids::generate::staging::RUN_LOCK]);
+    let (job, out) = job("handed");
+    let mut lock = RunLock::take(&out).unwrap();
+    // the caller has the folder, so a run without the lock is one too many
+    let other = generate(&job, &mut NoProgress, &CancelToken::new());
+    assert_eq!(other.unwrap_err().code, "output_busy");
+    // the folder is there after the first run and was not when the lock was taken
+    for code in ["generated", "up_to_date"] {
+        let run = generate_holding(&mut lock, &job, &mut NoProgress, &CancelToken::new());
+        assert_eq!(done(run.unwrap()).code, code);
+        assert!(
+            RunLock::is_held(&out),
+            "the run gave the lock of its caller away"
+        );
+    }
+    drop(lock);
+    done(generate(&job, &mut NoProgress, &CancelToken::new()).unwrap());
+}
+
+/// Not a test of its own: the program that the next test starts, and kills in the middle of a run.
+#[test]
+fn a_run_that_waits_to_be_killed() {
+    let Some(request) = std::env::var_os("LODWRIGHT_RUN_TO_KILL") else {
+        return;
+    };
+    let request = serde_json::from_str(request.to_str().unwrap()).unwrap();
+    let mut wait = |event: &ProgressEvent| {
+        if event.step == Step::Terrain && event.done > Some(0) {
+            println!("in the middle");
+            // it ends by itself when the test that started it is gone
+            let _ = std::io::stdin().read_line(&mut String::new());
+            std::process::exit(1);
+        }
+    };
+    let _ = generate(
+        &GenerateRequest::new(request),
+        &mut wait,
+        &CancelToken::new(),
+    );
+}
+
+#[test]
+fn a_run_whose_program_is_killed_stops_nobody() {
+    use std::io::BufRead;
+    covers(&[ids::generate::staging::RUN_LOCK]);
+    let (job, out) = job("killed");
+    let mut child = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "a_run_that_waits_to_be_killed", "--nocapture"])
+        .env(
+            "LODWRIGHT_RUN_TO_KILL",
+            serde_json::to_string(&job.request).unwrap(),
+        )
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let lines = std::io::BufReader::new(child.stdout.take().unwrap()).lines();
+    assert!(
+        lines
+            .map_while(Result::ok)
+            .any(|line| line.contains("in the middle"))
+    );
+    let busy = generate(&job, &mut NoProgress, &CancelToken::new()).unwrap_err();
+    assert_eq!(busy.code, "output_busy");
+    assert!(
+        busy.summary.contains(&format!("process {}", child.id())),
+        "{busy}"
+    );
+    child.kill().unwrap();
+    child.wait().unwrap();
+    // nobody removes a file: the system gave the lock back when the program ended
+    while RunLock::is_held(&out) {
+        std::thread::yield_now();
+    }
+    let next = done(generate(&job, &mut NoProgress, &CancelToken::new()).unwrap());
+    assert_eq!(next.code, "generated");
+}
+
+#[test]
+fn the_lock_of_another_folder_lets_no_run_in() {
+    covers(&[ids::generate::staging::RUN_LOCK]);
+    let (job, out) = job("handed-wrong");
+    let mut other = RunLock::take(&out.with_file_name("somewhere-else")).unwrap();
+    let refused = generate_holding(&mut other, &job, &mut NoProgress, &CancelToken::new());
+    assert_eq!(refused.unwrap_err().code, "lock_elsewhere");
+    assert!(!out.exists());
 }
 
 #[test]
