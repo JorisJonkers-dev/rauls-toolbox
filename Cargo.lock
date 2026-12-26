@@ -2115,6 +2115,7 @@ dependencies = [
  "nvdata-esm",
  "nvdata-face",
  "nvdata-inflate",
+ "nvdata-menu",
  "nvdata-nif",
  "nvdata-records",
  "nvdata-resolve",

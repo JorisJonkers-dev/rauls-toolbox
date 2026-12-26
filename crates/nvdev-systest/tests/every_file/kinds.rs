@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The kinds of files, by their extensions, and who reads each today. The extension of a file can be made up by a mod,
-//! so only what is in this list is named, and all others count as one.
+//! The kinds of files, by their extensions, and who reads each today. A menu is one by its folder as well. The extension
+//! of a file can be made up by a mod, so only what is in this list is named, and all others count as one.
 //!
 //! A line changes when a crate learns to read a kind. The words of the second column help the reader of the report, and
 //! claim nothing about the games.
@@ -52,6 +52,7 @@ const fn kind(extension: &'static str, what: &'static str, by: By) -> Kind {
 
 const ESM: By = By::Data("nvdata-esm");
 const NIF: By = By::Data("nvdata-nif");
+const FACE: By = By::Data("nvdata-face");
 const SOUND: By = By::Engine("nvengine-audio");
 const PE: By = By::Tool("nvdata-pe, for the mod manager");
 const FAR: By = By::Tool("lodwright, for distant land");
@@ -69,13 +70,13 @@ pub const KINDS: &[Kind] = &[
     kind("mp3", "music", SOUND),
     kind("lip", "lips of a spoken line", By::Nobody),
     kind("psa", "pose", By::Nobody),
-    kind("egm", "shape of a face", By::Nobody),
-    kind("egt", "colour of a face", By::Nobody),
-    kind("tri", "movement of a face", By::Nobody),
-    kind("ctl", "controls of a face", By::Nobody),
-    kind("spt", "tree", By::Nobody),
+    kind("egm", "shape of a face", FACE),
+    kind("egt", "colour of a face", FACE),
+    kind("tri", "movement of a face", FACE),
+    kind("ctl", "controls of a face", FACE),
+    kind("spt", "tree", By::Data("nvdata-tree")),
     kind("bik", "film", By::Nobody),
-    kind("xml", "menu", By::Nobody),
+    kind("xml", "text outside the folder of menus", By::Nobody),
     kind("fnt", "font", By::Nobody),
     kind("tex", "picture of a font", By::Nobody),
     kind("sdp", "shaders", By::Nobody),
@@ -122,11 +123,22 @@ pub const KINDS: &[Kind] = &[
     kind("rar", "packed files", By::NotNeeded),
 ];
 
+/// A file with the extension `xml` in the folder of menus. Elsewhere it is something else, such as the settings of a mod.
+pub const MENU: Kind = kind("xml", "menu", By::Data("nvdata-menu"));
+
+/// The folder of menus, in a data folder, an archive or a mod. `[documented]`: claim C11 of `specs/mcm/menu-protocol.md`
+/// names a file in it.
+const MENUS: &str = "menus";
+
 /// What a file counts as whose extension is not in [`KINDS`].
 pub const OTHER: Kind = kind("other", "any other extension, or none", By::Nobody);
 
-/// The kind of a file by its extension, in any case.
-pub fn of(extension: &str) -> Kind {
+/// The kind of a file by its extension, in any case, and by the outermost folder that it lies in.
+pub fn of(extension: &str, folder: Option<&str>) -> Kind {
+    let in_menus = folder.is_some_and(|folder| folder.eq_ignore_ascii_case(MENUS));
+    if in_menus && extension.eq_ignore_ascii_case(MENU.extension) {
+        return MENU;
+    }
     let known = |kind: &&Kind| kind.extension.eq_ignore_ascii_case(extension);
     KINDS.iter().find(known).copied().unwrap_or(OTHER)
 }

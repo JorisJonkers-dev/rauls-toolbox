@@ -8,6 +8,12 @@
 #[path = "every_file/mod.rs"]
 #[allow(dead_code)]
 mod every_file;
+#[path = "../../nvdata-face/src/tests/made.rs"]
+#[allow(dead_code)]
+mod made_face;
+#[path = "../../nvdata-tree/src/tests/made.rs"]
+#[allow(dead_code)]
+mod made_tree;
 
 use std::path::Path;
 
@@ -18,7 +24,9 @@ use nvdata_nif::surface::{Shader, ShaderFlag, Stencil, Surface};
 use nvdata_nif::{Block, Body, NifFile};
 use nvdata_testkit::game_data::{Findings, RootKind, Roots, Table};
 use nvdata_testkit::lod_bsa::BsaBuilder;
+use nvdata_testkit::menu::{Inside, Part};
 use nvdata_testkit::{TempDir, write_file};
+use nvdata_tree::section::{Section, Value};
 use nvdev_synth::builder::build;
 use nvdev_synth::spec::{Game, Size, Spec};
 use nvdev_synth::write::{Counts, write_install};
@@ -131,7 +139,7 @@ fn unknown_and_damaged_files_that_are_added_are_the_difference_of_the_numbers() 
     write_file(&data, "Made/Up/text.nif", b"made up");
     write_file(&data, "Made/Up/text.dds", b"made up");
     write_file(&data, "Made/Up/text.esp", b"made up");
-    write_file(&data, "Made/Up/face.EGM", b"made up");
+    write_file(&data, "Made/Up/voice.OGG", b"made up");
     write_file(&data, "Made/Up/noextension", b"made up");
     write_file(&data, "Made/Up/name.with.dots.zzz", b"made up");
     let (findings, after) = looked_at(world.path());
@@ -149,7 +157,7 @@ fn unknown_and_damaged_files_that_are_added_are_the_difference_of_the_numbers() 
     assert_eq!(added("dds"), [1, 0, 0, 0, 1]);
     assert_eq!(added("esp"), [1, 0, 0, 0, 1]);
     assert_eq!(added("lip"), [0, 1, 0, 0, 0]);
-    assert_eq!(added("egm"), [1, 0, 0, 0, 0]);
+    assert_eq!(added("ogg"), [1, 0, 0, 0, 0]);
     assert_eq!(added("other"), [2, 1, 0, 0, 0]);
     let why = |extension, why| after.number(GAME, [REFUSED_ROWS, extension, why, ""], "files");
     assert_eq!(why("nif", "it has no bytes"), 1);
@@ -371,6 +379,179 @@ fn a_texture_with_the_newer_header_is_whole_when_it_has_no_smaller_levels() {
     assert_eq!(numbers(&table, GAME, "dds"), [2, 0, 1, 1, 0]);
 }
 
+/// The numbers of the files with the extension `xml` that are menus.
+fn menus(table: &Table) -> [u64; 5] {
+    let row = [KIND_ROWS, "xml", "menu", "nvdata-menu"];
+    ["loose", "packed", "whole", "part", "refused"].map(|column| table.number(GAME, row, column))
+}
+
+#[test]
+fn a_menu_is_read_and_what_is_left_out_of_it_is_counted() {
+    let world = TempDir::new("every-file-menus");
+    let data = world.path().join("fnv").join("Data");
+    let whole = Part::called("menu", "MadeUp")
+        .with("visible", "&true;")
+        .put(Part::called("rect", "made_up").with("x", 5))
+        .put(Part::include("made_up_piece.xml"));
+    let faulty = Part::called("menu", "MadeUp")
+        .attribute("made", "up")
+        .put(Part::called("rect", "one").attribute("made", "up"))
+        .put(Part::new("include"))
+        .holds(Inside::Raw("made up<!-- made -- up --> made up".into()));
+    write_file(&data, "Menus/whole.XML", &whole.bytes());
+    write_file(&data, "menus/made/up/faulty.xml", &faulty.bytes());
+    let archive = BsaBuilder::new()
+        .file(
+            "menus\\prefabs\\piece.xml",
+            &Part::called("rect", "piece").bytes(),
+        )
+        .file(
+            "menus\\prefabs\\pieces.xml",
+            &Part::include("piece.xml").bytes(),
+        )
+        .file("menus\\open.xml", b"<menu name=\"MadeUp\"><rect></menu>")
+        .file("menus\\text.xml", b"made up")
+        .file("menus\\bare.xml", b"<menu name=MadeUp/>")
+        .file("made\\menus\\up.xml", b"made up")
+        .build();
+    write_file(&data, "made.bsa", &archive);
+    write_file(&data, "menus.xml", b"made up");
+    write_file(&data, "made/menus/up.xml", b"made up");
+    write_file(&data, "menus/made_up.txt", b"made up");
+
+    let (findings, table) = looked_at(world.path());
+    let settings = [
+        KIND_ROWS,
+        "xml",
+        "text outside the folder of menus",
+        "nobody yet",
+    ];
+    assert_eq!(menus(&table), [2, 5, 3, 2, 2], "{}", table.text());
+    let of_settings = |column| table.number(GAME, settings, column);
+    assert_eq!([of_settings("loose"), of_settings("packed")], [2, 1]);
+    assert_eq!(numbers(&table, GAME, "txt")[0], 1);
+    let refused = |why| table.number(GAME, [REFUSED_ROWS, "xml", why, ""], "files");
+    assert_eq!(refused("an element is closed while another one is open"), 1);
+    assert_eq!(refused("there is no element in it"), 1);
+    let left = |what, why| table.number(GAME, [LEFT_OUT_ROWS, what, why, "xml"], "times");
+    assert_eq!(left("a file that is put in", "it has no name"), 1);
+    let attribute = "an attribute of an element";
+    assert_eq!(left(attribute, "no reader asks for it"), 2);
+    let bare = "it has no value, or one without quotation marks";
+    assert_eq!(left(attribute, bare), 1);
+    let text = "a text outside of a trait";
+    assert_eq!(left(text, "it belongs to nothing"), 2);
+    assert_eq!(findings.failures(), []);
+}
+
+#[test]
+fn faces_and_trees_are_read_and_what_is_left_out_of_them_is_counted() {
+    let world = TempDir::new("every-file-faces");
+    let data = world.path().join("fnv").join("Data");
+    let shapes = made_face::shapes().write().unwrap();
+    let longer = [&shapes[..], b"made up"].concat();
+    write_file(&data, "made/up.egm", &shapes);
+    write_file(&data, "made/longer.egm", &longer);
+    let colours = made_face::colours().write().unwrap();
+    write_file(&data, "made/up.egt", &colours);
+    write_file(&data, "made/shapes.egt", &shapes);
+    let mesh = made_face::mesh(made_face::of_corners());
+    write_file(&data, "made/up.tri", &mesh.write().unwrap());
+    let controls = made_face::controls(true).write().unwrap();
+    write_file(&data, "made/up.ctl", &controls);
+    write_file(&data, "made/cut.ctl", &controls[..controls.len() / 2]);
+    let tree = nvdata_tree::section::write(&made_tree::old_tree()).unwrap();
+    let archive = BsaBuilder::new()
+        .file("trees\\made.spt", &tree)
+        .file("trees\\cut.spt", &tree[..tree.len() - 1])
+        .file("trees\\text.spt", b"made up made up made up")
+        .build();
+    write_file(&data, "made.bsa", &archive);
+
+    let (findings, table) = looked_at(world.path());
+    let of = |extension| numbers(&table, GAME, extension);
+    //                        loose, packed, whole, in part, refused
+    assert_eq!(of("egm"), [2, 0, 1, 1, 0], "{}", table.text());
+    assert_eq!(of("egt"), [2, 0, 1, 0, 1]);
+    assert_eq!(of("tri"), [1, 0, 1, 0, 0]);
+    assert_eq!(of("ctl"), [2, 0, 1, 0, 1]);
+    assert_eq!(of("spt"), [0, 3, 0, 1, 2]);
+    let refused = |extension, why| table.number(GAME, [REFUSED_ROWS, extension, why, ""], "files");
+    assert_eq!(refused("egt", "it is of another format"), 1);
+    let no_room = "it says that there is more in it than fits";
+    assert_eq!(refused("ctl", no_room), 1, "{}", table.text());
+    assert_eq!(refused("spt", "it is cut off"), 1);
+    assert_eq!(refused("spt", "it is of another format"), 1);
+    let left = |what, why, of, column| table.number(GAME, [LEFT_OUT_ROWS, what, why, of], column);
+    let behind = "what stands behind its end";
+    assert_eq!(left(behind, "nobody described it", "egm", "times"), 1);
+    let unknown = "nobody knows what it means, or it comes twice";
+    assert_eq!(left("a section of a tree", unknown, "spt", "files"), 1);
+    let times = nvdata_tree::tree::Tree::read(&tree).unwrap().left_out.len();
+    let counted = left("a section of a tree", unknown, "spt", "times");
+    assert_eq!(usize::try_from(counted).unwrap(), times);
+    assert_eq!(findings.failures(), []);
+}
+
+/// Puts a word in the place of every made-up text of a tree. Its other texts are curves, and what the file is.
+fn put_word(sections: &mut [Section], word: &str) {
+    for section in sections {
+        if matches!(&section.value, Value::Text(text) if text.starts_with(b"made-")) {
+            section.value = Value::Text(word.as_bytes().to_vec());
+        }
+        put_word(&mut section.inside, word);
+    }
+}
+
+/// A menu, faces and a tree with a word in every place that can have one, by their names below a data folder.
+fn with_a_word(word: &str) -> Vec<(String, Vec<u8>)> {
+    let menu = Part::called("menu", word)
+        .attribute(word, word)
+        .with(word, word)
+        .with("visible", Inside::Word(word.into()))
+        .works(word, [Part::from("copy", word, word), Part::step(word, 5)])
+        .put(Part::called(word, word).with("string", word))
+        .put(Part::include(&format!("{word}.xml")))
+        .holds(Inside::Raw(format!("{word}<!-- {word} -- -->")));
+    let open = format!("<menu name=\"{word}\"><{word}></menu>");
+    let mut mesh = made_face::mesh(made_face::of_corners());
+    for vertex in &mut mesh.named_vertices {
+        word.clone_into(&mut vertex.name);
+    }
+    for place in &mut mesh.named_places {
+        word.clone_into(&mut place.name);
+    }
+    for expression in &mut mesh.expressions {
+        word.clone_into(&mut expression.name);
+    }
+    for target in &mut mesh.targets {
+        word.clone_into(&mut target.name);
+    }
+    let mut controls = made_face::controls(true);
+    let lists = [
+        &mut controls.shape,
+        &mut controls.shape_sides,
+        &mut controls.colour,
+    ];
+    for control in lists.into_iter().flatten() {
+        word.clone_into(&mut control.name);
+    }
+    let mut tree = made_tree::old_tree();
+    put_word(&mut tree, word);
+    vec![
+        (format!("menus/{word}/{word}.xml"), menu.bytes()),
+        (format!("menus/{word}.xml"), open.into_bytes()),
+        (format!("menus/text of {word}.xml"), word.into()),
+        (format!("{word}/{word}.xml"), word.into()),
+        (format!("{word}/{word}.tri"), mesh.write().unwrap()),
+        (format!("{word}/{word}.ctl"), controls.write().unwrap()),
+        (
+            format!("{word}/{word}.spt"),
+            nvdata_tree::section::write(&tree).unwrap(),
+        ),
+    ]
+}
+
 #[test]
 fn no_name_and_no_text_of_a_file_is_in_anything_that_is_written() {
     /// It is in the name of a mod, a folder, an archive and a file, in an extension, and in every file.
@@ -390,14 +571,24 @@ fn no_name_and_no_text_of_a_file_is_in_anything_that_is_written() {
     file.header.strings.push(SECRET.as_bytes().to_vec());
     hang(&mut file, SECRET.as_bytes());
     let bytes = file.write().unwrap();
-    let archive = BsaBuilder::new()
+    let others = with_a_word(SECRET);
+    let mut archive = BsaBuilder::new()
         .file(&format!("meshes\\{SECRET}\\{SECRET}.nif"), &bytes)
-        .file(&format!("{SECRET}\\{SECRET}.{SECRET}"), SECRET.as_bytes())
-        .build();
+        .file(&format!("{SECRET}\\{SECRET}.{SECRET}"), SECRET.as_bytes());
+    for (name, bytes) in &others {
+        archive = archive.file(&name.replace('/', "\\"), bytes);
+    }
+    let archive = archive.build();
     for folder in [&of_mod, &data] {
         write_file(folder, &format!("{SECRET}.bsa"), &archive);
         write_file(folder, &format!("{SECRET}/{SECRET}.nif"), &bytes);
-        for extension in ["nif", "kf", "dds", "esp", "esm", "bsa", "txt", SECRET] {
+        for (name, bytes) in &others {
+            write_file(folder, name, bytes);
+        }
+        for extension in [
+            "nif", "kf", "dds", "esp", "esm", "bsa", "egm", "egt", "tri", "ctl", "spt", "txt",
+            SECRET,
+        ] {
             let name = format!("{SECRET}/Text of {SECRET}.{extension}");
             write_file(folder, &name, SECRET.repeat(40).as_bytes());
         }
@@ -425,6 +616,15 @@ fn no_name_and_no_text_of_a_file_is_in_anything_that_is_written() {
     assert_eq!(numbers(&table, RootKind::Mods, "other"), [1, 1, 0, 0, 0]);
     let colours = [PART_ROWS, "a texture", "the colours", ""];
     assert_eq!(table.number(RootKind::Mods, colours, "parts"), 2);
+    // The files with the word in them were read, so it could have come from there.
+    let read = |extension| {
+        let [_, _, whole, part, _] = numbers(&table, RootKind::Mods, extension);
+        whole + part
+    };
+    assert_eq!(["tri", "ctl", "spt"].map(read), [2, 2, 2]);
+    let row = [KIND_ROWS, "xml", "menu", "nvdata-menu"];
+    let menus = ["part", "refused"].map(|column| table.number(RootKind::Mods, row, column));
+    assert_eq!(menus, [2, 4]);
 }
 
 #[test]
