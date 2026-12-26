@@ -121,6 +121,8 @@ paths = [
     "engine/crates/nvengine-world/",
     # What a player sees and hears.
     "engine/crates/nvengine-audio/",
+    "engine/crates/nvengine-particles/",
+    "engine/crates/nvengine-places/",
     "engine/crates/nvengine-render/",
     "engine/crates/nvengine-render-remix/",
     "engine/crates/nvengine-render-wgpu/",
@@ -128,6 +130,14 @@ paths = [
     "engine/crates/nvengine-ui/",
     "engine/crates/nvengine-ui-bevy/",
     "engine/crates/nvengine-video/",
+    # The backend that draws has parts: each kind of thing with shaders of its own is a crate beside it, and the seam is
+    # what they share.
+    "engine/crates/nvengine-wgpu-far/",
+    "engine/crates/nvengine-wgpu-particles/",
+    "engine/crates/nvengine-wgpu-plants/",
+    "engine/crates/nvengine-wgpu-screen/",
+    "engine/crates/nvengine-wgpu-seam/",
+    "engine/crates/nvengine-wgpu-water/",
     "notices/eso-milky-way/",
     "notices/free-fonts/",
     "notices/free-pictures/",
