@@ -1,8 +1,7 @@
 # Existing mods: graphics, HUD and menus
 
 Status: draft for the owner's review, 2026-12-26. The decisions D1 to D42, S1 to S11 and P1 to P39
-hold here. P40 to P46 are provisional and stand on this page until the
-[README](README.md#decisions) has them. A type or a crate marked `today` exists in the code; every
+hold here. P40 to P46 are provisional and stand in the [README](README.md#decisions) too. A type or a crate marked `today` exists in the code; every
 other name is a proposal.
 
 The owner asked on 2026-12-26 that the graphics mods and HUD mods that already exist work, the
@@ -230,8 +229,7 @@ What our readers do with them `today`. The last column is the package, or none.
 
 Ticket #555 builds the setting `ui.menu-files`: `auto`, `ours` or `files`. With `auto` a menu comes out
 of its file when a mod replaces that file or adds to it. Ticket #594 gives our own menus their modern
-look. This changes P22, which made the files of the game the first choice; its row in the README is
-not changed yet (Q2).
+look. The owner changed P22 for this on 2026-12-26.
 
 The rule is right for a mod that brings a whole menu. It is not enough here:
 
@@ -282,7 +280,7 @@ section in `docs/features/`.
 | E8 | Animations for single weapons and persons, also from archives, and which mod wins | `specs/knvse/`, `crates/nvsim-actors/`, `engine/crates/nvengine-actors/` | #504; the requests `knvse-override-folder-names` and `knvse-override-precedence` | L | A table of made-up folders: person, weapon and slot in, winning file out |
 | E9 | Raul says of each mod how it stands with this engine: works, works in part, built in, not needed, only with the original game. It looks for DLLs of the graphics driver beside the game, for extender plugins, for shader files. The list of known plugins gets a column for this engine beside the one for nv-rs | `crates/nvmod-catalog/`, `crates/nvmod-doctor/`, `docs/features/doctor.md` | none; P43 | M | Made-up folders with files of those names and no content: each gives its verdict, an unknown one gives "not known", and nobody opens the network |
 | E10 | The effects of the engine as presets that a mod or a player can bring, in place of those of ENB: glow, shading in corners, depth of field, tones, sharpness, light in fog. Off at first | `engine/crates/nvengine-render/`, `engine/crates/nvengine-settings/`, `catalogue/nvengine/rendering/` | V1, V4; P44 | L | A preset with a value outside its range is refused with its name. With all of them off the picture is the same to the last bit |
-| E11 | Height on things and on the ground from the maps of mods, as an addition. Then, by the answer to Q3, metal and roughness | `specs/nif/surfaces.md`, `engine/crates/nvengine-render-wgpu/` | #556, V1; O2, O3; P45 | M | A made-up wall and a made-up ground, seen from the side: the shift against numbers worked out by hand. Without a map nothing changes |
+| E11 | Height on things and on the ground from the maps of mods, as an addition. Then, by the answer to Q2, metal and roughness | `specs/nif/surfaces.md`, `engine/crates/nvengine-render-wgpu/` | #556, V1; O2, O3; P45 | M | A made-up wall and a made-up ground, seen from the side: the shift against numbers worked out by hand. Without a map nothing changes |
 | E12 | A count over a real list of mods: how many textures of which kind and size, which menu files are replaced or added to, which functions are called and lack a body. Numbers and names of functions only, on the owner's machine. The first half of `raul compat static` for looks and menus | `crates/nvdev-systest/`, `docs/features/game-data-lane.md` | #582; E4 for the pieces of menus | M | The same table from made-up mods, equal on every system. No text and no path of a mod is in it |
 
 ### The order
@@ -316,9 +314,7 @@ The recommended answer is the choice until the owner says otherwise.
 
 - **Q1. Which "AIO" is meant?** Recommended: the texture packs, with SALVO 2 for New Vegas and TTW and
   NMC's for Fallout 3 as the two that must work first, and JAM with Vanilla UI Plus for the HUD.
-- **Q2. P22 has to be changed in the README.** Recommended words: our own modern menus are the default,
-  the files of a mod win for their menu, and a setting shows the files of the game.
-- **Q3. How far does this engine go toward the look of New Vegas Reloaded?** Recommended: first the
+- **Q2. How far does this engine go toward the look of New Vegas Reloaded?** Recommended: first the
   original look, then height (E11), and metal and roughness only when a pack says openly how its files
   are laid out.
 

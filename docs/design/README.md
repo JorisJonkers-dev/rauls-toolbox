@@ -22,7 +22,7 @@ the owner confirms a page, the decisions on it that pass the test in
 | [raul-and-tools.md](raul-and-tools.md) | Jobs, fetching, engine adapters, mod sites, and tools described as data |
 | [contracts.md](contracts.md) | The version rule for every contract, and one permission model for every guest |
 | [first-playable.md](first-playable.md) | The way from the first picture to a stretch of game that somebody can play: moving and colliding, people, cells that come and go, starting a game, and the Tasks |
-| [menus-like-the-original.md](menus-like-the-original.md) | Menus that look and work like those of New Vegas and Fallout 3: from the player's own menu files, and as stand-ins of ours; loading screens, films, fonts and free pictures; the groups of work |
+| [menus-like-the-original.md](menus-like-the-original.md) | Menus that look and work like those of New Vegas and Fallout 3: from the player's own menu files, and as modern menus of our own; loading screens, films, fonts and free pictures; the groups of work |
 | [sign-in.md](sign-in.md) | Signing in to Steam or GOG: what a player does, what is kept, what goes wrong, and the choices for the owner |
 | [existing-mods.md](existing-mods.md) | The mods for graphics, HUD and menus that people already use: by which means each works, what of that the engine does, what "AIO" means, how a HUD mod stands beside our own display, what Raul says of mods that cannot work, and the packages of work |
 
@@ -144,18 +144,41 @@ Four more, taken by the owner on 2026-12-25 with the page on the first stretch t
 | P20 | Where a new game with real files begins, until scripts can run its own beginning | At a place that a setting names, and the start screen says that this is a walk | A list of places; the game's own first quest |
 | P21 | What the world does during a conversation | It rests, always, alone and in co-op, and every player is in the conversation. Nobody may be killed in one that was forced on them. This changes the watching of P9 and P17. | It goes on in co-op; a setting |
 
-Two more, taken by the owner on 2026-12-25 for the menus, and seven that came with the page
+Two more, taken by the owner on 2026-12-25 for the menus, the first of them changed by the owner a day
+later, and seven that came with the page
 [menus-like-the-original.md](menus-like-the-original.md) and are provisional. In each provisional row the
 recommended choice is the decision, and the others stand beside it.
 
 | # | Question | Decision | Alternatives |
 | --- | --- | --- | --- |
-| P22 | How the menus of the engine look and work | Like those of Fallout: New Vegas and Fallout 3, as near as possible, with those menus and their options as the base. The engine works with the original files of both games and uses all of them: it draws the menus from the menu files, pictures and fonts of the player's own installation, for New Vegas, Fallout 3 and both in one. A stand-in of ours is drawn only where there is no file that the engine can use (P25): the same entries in the same order at the same places, in the colour of the game. Nothing of the game is in the repository. The window of Raul stays as it is (provisional: the owner spoke of all menus, and it was taken as those of the engine). | Menus in a look of our own, as until now |
+| P22 | How the menus of the engine look and work (changed on 2026-12-26) | **Our own modern menus are what a player sees.** They lean on Fallout: New Vegas and Fallout 3: the same menus, the same options, the colour of the game that is played, good pictures, but drawn as a menu of today. When a mod brings the menu file that wins, that menu is drawn from the file, so that the HUD and menu mods that exist keep working. The setting `ui.menu-files` says `auto` (this), `ours` (always our own) or `files` (always the player's files, those of the game included). Nothing of the game is in the repository. The window of Raul stays as it is. | Menus as near as possible to those of the two games, drawn from the game's own menu files first (the decision of 2026-12-25); our own menus only |
 | P23 | The first screen, loading screens, films and letters | From the player's files first, and only where there are none from pictures and fonts that everybody may use, each with its maker named, found through a list in a data file. The engine plays the films of the player's folder and those of mods. | Fills and one font only |
 | P24 | Which game's look counts (provisional) | That of the game that is played. For both games in one, what the menu files of the installation give, and the look of New Vegas for the stand-ins. A setting chooses another look for the stand-ins. | Always one look; the player chooses at the first start |
-| P25 | A menu file that is damaged, missing, without a needed part, or one that the engine cannot fill yet (provisional) | That menu shows its stand-in, and the run log and Raul's check name the file, the mod and the reason. The game goes on. A menu that waits for the engine is listed as such, and is not counted as done. | Refuse to start; take the file that loses in the order of the mods |
+| P25 | A menu file that is damaged, missing, without a needed part, or one that the engine cannot fill yet (provisional) | Our own menu is shown, and the run log and Raul's check name the file, the mod and the reason. The game goes on. A menu that waits for the engine is listed as such, and is not counted as done. | Refuse to start; take the file that loses in the order of the mods |
 | P26 | An option of the original settings that the engine does not have yet (provisional) | It stays in its place, greyed, and says so. | Leave it out; show only what works |
 | P27 | Where the settings go that the original lacks (provisional) | On the page of the original that the first word of the setting belongs to, after the options of the original; the rest on pages of ours after the four, one for the session and one for the engine. A setting of a mod is always on the page of that mod. | All of them on one page of ours; a menu of ours beside that of the game |
 | P28 | What a script reads from a menu in a session (provisional, and needed only for menus of mods) | The tiles are presentation, neither saved nor hashed. A script that only shows runs on the machine of its player, as a display mod does (D31). A script that reads a tile and then changes the game is answered from the tiles of the acting player, sent with that player's commands. | Work out the tiles of every player inside the simulation; refuse such mods in a session, as plugin DLLs (D33) |
 | P29 | How the films of the game are played (provisional) | First read which version the player's films have. Then a decoder in Rust: a published crate when its licence and origin hold, otherwise a port of the two decoders of FFmpeg, reviewed piece by piece. Films of ours are slide films and need no decoder. | Link the libraries of FFmpeg; start a program of the player |
 | P30 | Which letters a menu from a file has (provisional) | The fonts of the game, from the player's files. Above a screen height of 1440 a free font with the widths of the game's letters, so that the letters are sharp and the lines break as before; a setting chooses. | Always the fonts of the game; always the free ones |
+
+Nine that came with [original-places.md](original-places.md) and seven with [existing-mods.md](existing-mods.md),
+all of them provisional. The pages say why.
+
+| # | Question | Decision | Alternatives |
+| --- | --- | --- | --- |
+| P31 | What the switch of the sky shows when it is off and a game is played | The sky of the original, from the files of the game. The plain sky stays for made-up worlds and tests | The plain sky, as today |
+| P32 | What the weather of the game does under the real sky | It gives clouds, fog, wind, what falls, sounds, image spaces and the colours of the light, in step with the real sun. Sun, moon and stars of the game are not drawn | The real sky lights with its own colours; or the colours follow the clock of the game |
+| P33 | What a script is told of day, night and moon | What the climate of the game says, whatever the sky shows, so that no setting of the picture changes the game | What the almanac says, for every player |
+| P34 | How particles are worked out | A rule of ours on the processor, as a function of file, seed and age | A crate from outside that works on the graphics card |
+| P35 | Trees of a tree file, until they can be grown | Two crossed flat pictures in the size of the record | Nothing in their place; or a tree that is only like the real one |
+| P36 | Where a new part of the backend lives | In a crate of its own that reads the scene and the small crate of the seam. It makes P11 wider: "the wgpu backend" is then that crate and its parts, and still nothing else sees Bevy's renderer | In a folder of the one backend crate, as P11 reads today |
+| P37 | How the engine gets records that only look | As forms and rows of a crate of the simulation, in no store, hash or save | A second way from the record table to the engine |
+| P38 | Shadows from lamps | Only from a spot that its record marks for it. From others as an addition, off | From every lamp |
+| P39 | Whose weather a script sets, with several players | That of the whole worldspace of the player for whom the script runs | That of every worldspace; or only that of this player's region |
+| P40 | Whether the `.override` file counts without JIP LN in the list | Yes, always. The maker put it there for that, and this engine stands in for JIP LN | Only when the plugin is installed |
+| P41 | What a small addition to the display does with `auto` | Our display stays, and the added tiles are drawn over it | The whole display comes out of the file, as #555 does today |
+| P42 | Whether the choice between ours and the files is one or one for each menu | One for all, and an exception for each menu behind it | One only |
+| P43 | What happens at the start with a mod that cannot work | The game starts. Raul says it once for a Profile, before the first start, and lists it afterwards | Ask every time; refuse |
+| P44 | Whether settings of an ENB preset are read | No. Its numbers belong to another program. We offer presets of our own | Read those with a clear meaning |
+| P45 | Whether height is on when a mod brings the maps | On when a mod for it is installed, else off | Always off at first |
+| P46 | Whether a menu mod may take away what our menu can do more, such as the controller | No. The missing part stands beside the file, as #555 does | The file is shown alone |
