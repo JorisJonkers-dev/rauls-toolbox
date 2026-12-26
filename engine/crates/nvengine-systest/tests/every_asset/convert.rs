@@ -25,6 +25,8 @@ use nvengine_assets::{
 };
 use nvengine_audio::SoundConverter;
 
+use super::menus;
+
 /// Why the engine does not make something, in words of this program.
 pub type Refused = &'static str;
 
@@ -33,10 +35,10 @@ pub type Refused = &'static str;
 pub struct Kind {
     pub extension: &'static str,
     /// What the engine makes of every such file.
-    what: &'static str,
+    pub what: &'static str,
 }
 
-const KINDS: [Kind; 6] = [
+const KINDS: [Kind; 7] = [
     Kind {
         extension: "nif",
         what: "the picture of a model",
@@ -61,6 +63,10 @@ const KINDS: [Kind; 6] = [
         extension: "mp3",
         what: "a sound",
     },
+    Kind {
+        extension: menus::EXTENSION,
+        what: "the tiles of a menu",
+    },
 ];
 
 /// A texture that a part mirrors. Besides being a texture as any other it has to have six sides.
@@ -69,11 +75,12 @@ pub const SURROUNDINGS: Kind = Kind {
     what: "the surroundings that a part mirrors",
 };
 
-/// The kind of a file, when the engine makes something of it.
+/// The kind of a file, when the engine makes something of it. Outside of their folder no file is a menu.
 pub fn kind_of(path: &VPath) -> Option<Kind> {
     let (_, extension) = path.as_str().rsplit_once('.')?;
     let mut kinds = KINDS.into_iter();
-    kinds.find(|kind| kind.extension.eq_ignore_ascii_case(extension))
+    let kind = kinds.find(|kind| kind.extension.eq_ignore_ascii_case(extension))?;
+    (kind.extension != menus::EXTENSION || menus::is_in_their_folder(path)).then_some(kind)
 }
 
 /// Whether the engine makes a model of a file. Trees have another kind.
@@ -118,7 +125,7 @@ const fn purpose(role: TextureRole) -> &'static str {
 }
 
 const NOT_YET: &str = "the engine does not use it yet";
-const BY_READER: Refused = "the reader of its format refuses it";
+pub const BY_READER: Refused = "the reader of its format refuses it";
 /// A converter has a new reason that is not in [`REASONS`].
 pub const ANOTHER: Refused = "another reason";
 
@@ -269,7 +276,7 @@ impl Looked {
         self.made.push((what, made));
     }
 
-    fn unused(&mut self, what: &'static str, why: &'static str, times: usize) {
+    pub fn unused(&mut self, what: &'static str, why: &'static str, times: usize) {
         *self.unused.entry((what, why)).or_insert(0) += times as u64;
     }
 
@@ -296,6 +303,7 @@ impl Looked {
     }
 }
 
+/// Makes everything of a file but of a menu, which [`menus::look`] looks at.
 pub fn look(kind: Kind, path: &VPath, bytes: &[u8], contexts: Contexts) -> Looked {
     let mut looked = Looked::default();
     let plain = contexts.plain;
