@@ -14,6 +14,8 @@ mod frame;
 mod lamp;
 #[path = "playing/limits.rs"]
 mod limits;
+#[path = "playing/page.rs"]
+mod page;
 #[path = "playing/program.rs"]
 mod program;
 #[path = "playing/tested.rs"]

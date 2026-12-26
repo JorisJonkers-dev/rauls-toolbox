@@ -345,15 +345,18 @@ end
 ```rust
 #[test]
 fn the_lamp_grows_three_times() {
-    let mut w = Playground::with_mod::<Lamp>();
+    let mut w = Playground::with_mod::<Lamp>(MANIFEST);
     let lamp = w.place("lamp", &[("radius", 100.0)]);
     for _ in 0..5 { w.activate(lamp); w.tick(); }
-    assert_eq!(w.call("GetRadius", &[lamp.into()]), Value::Float(337.5));
+    w.call("GetRadius", &[lamp.into()]).equals(337.5);
 }
 ```
 
-A test is a program with one more capability, `test`, which only the test command offers. It runs
-in the same sandbox as the mod, with the same budget, so its cost is part of the result.
+The one in Rust runs `today` ([its page](../features/playing-a-mod-in-a-test.md)). In the other
+languages a test is a program with a permission that no mod has, `test.run`, for which only the test
+command offers functions. It runs in the same sandbox as the mod, with the same budget, so its cost is
+part of the result. The host refuses it everywhere else, and the functions behind `w` are there for
+every language (`today`).
 
 ## Licence
 
@@ -399,7 +402,7 @@ a command of Raul belongs to a package of another area, it is a second, small pu
 | W4 | Raul's library knows a code mod: the manifest in the root workspace, read by the engine from there; the checks, the packing, the templates | nvmod: a new `nvmod-codemod` | W1 | Nothing yet for an author; W5 shows it | Made-up manifests and programs; the template builds |
 | W5 | `raul mod new`, `check`, `find`, `pack`; the question to the player about permissions, and the file of grants | raul: `raul-cli`, `raul` | W4 | An author starts a mod with one command and is told what is wrong before playing | The commands over made-up folders |
 | W6 | The engine starts the host from the file of grants | nvengine: `nvengine` | W2, W5 | A player uses a code mod | The engine's own test, with a made-up mod |
-| W7 | The playground: a made-up world, ticks on request, the capability `test`, two runs compared tick by tick | nvengine: a new `nvengine-playground` | W2 | `raul mod test`: an author plays a mod without the game | Its own examples |
+| W7 | Done: the playground, a made-up world with ticks on request, the permission `test.run`, two runs compared tick by tick | nvengine: a new `nvengine-playground` | W2 | `raul mod test`: an author plays a mod without the game | Its own examples |
 | W8 | The Luau runtime, `ModRuntime` for Luau. The dependency comes in a change of its own | nvengine: a new `nvengine-codemod-luau` | W2, T1, T2 | A mod is one text file and a manifest | The suite of the host, a third time |
 | W9 | The writers for Luau and Rust, and the stubs | nvdata: `nvdata-script`; then the SDK uses the writer | W1, W8 | Completion, types and help in the editor | Golden files; the stubs pass the language's own checker |
 | W10 | Events by name both ways, and `shares` | nvengine: `nvengine-codemod` | W6; of [old-mods.md](old-mods.md) R8, the events, and R11, the mod data | A new mod hears an old one, and both keep the same values | Made-up scripts from `nvsim-testkit` |

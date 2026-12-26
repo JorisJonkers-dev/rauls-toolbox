@@ -23,6 +23,8 @@ A small made-up world in which the author of a code mod plays it: without the ga
 - A comparison looks at every store by its digest, and has words for the places, rooms, turns, lights, globals, variables, things held, kept data and events. Another store is named by its id.
 - A program that is a test runs in a second host, with the functions of [src/tested/rows.toml](src/tested/rows.toml) and nothing else. It asks for `test.run`, which no game offers. The first thing that goes wrong is why it failed, whatever the program does after it.
 
+The page for authors is [Playing a mod in a test](../../../docs/features/playing-a-mod-in-a-test.md). A test compares its examples with those in `tests/playing/`.
+
 ## The world
 
 One room with a player in it. These objects are there: `lamp`, `switch`, `chest`, `person`, `stone`, `coin` and `message`. A mod can subscribe to the events `activated`, `enabled`, `moved` and `placed`. The functions are those of `nvdata-script` that have a body in `nvsim-items`, `nvsim-light`, `nvsim-script` or `nvsim-world`.
