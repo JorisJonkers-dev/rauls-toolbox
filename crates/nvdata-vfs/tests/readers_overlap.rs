@@ -7,7 +7,8 @@
 //! ("Readers that overlap") summarises the outcome. Nothing here changes a resolver.
 
 use nvdata_vfs::lod_resolve::{
-    ArchiveListing as LodArchive, ConflictRule, Listing, Location, Resolver, vfs_order,
+    ArchiveListing as LodArchive, ConflictRule, Listing, Location, Resolver, load_order,
+    marker_name,
 };
 use nvdata_vfs::{ArchiveListing, ArchiveTier, Problem, SourceKind, Vfs, VfsBuilder};
 use proptest::prelude::*;
@@ -161,102 +162,59 @@ fn the_resolver_derives_the_order_of_archives_and_the_vfs_is_told_it() {
     );
 }
 
-#[test]
-fn the_override_marker_rule_is_not_in_the_vfs_and_is_put_in_front_of_it_by_vfs_order() {
-    let mut late = lod_archive("B.bsa", &["f.nif"]);
-    let listing = Listing {
-        loose: vec![],
-        archives: vec![lod_archive("A.bsa", &["f.nif"]), late.clone()],
-    };
-    let resolver = Resolver::new(
-        &listing,
-        &plugins(&["A.esm", "B.esp"]),
-        ConflictRule::OverrideMarker,
-    );
-    // Without the marker the archive loaded first wins, in both.
-    assert_eq!(
-        source_in_resolver(&resolver, &listing, "f.nif").unwrap().0,
-        "A.bsa"
-    );
-    assert_eq!(
-        source_in_vfs(&vfs_of(&listing, &resolver), "f.nif")
-            .unwrap()
-            .0,
-        "A.bsa"
-    );
-    late.has_override_marker = true;
-    let listing = Listing {
-        archives: vec![lod_archive("A.bsa", &["f.nif"]), late],
-        ..listing
-    };
-    let resolver = Resolver::new(
-        &listing,
-        &plugins(&["A.esm", "B.esp"]),
-        ConflictRule::OverrideMarker,
-    );
-    // With it the later archive wins in the resolver; the Vfs has no such rule.
-    assert_eq!(
-        source_in_resolver(&resolver, &listing, "f.nif").unwrap().0,
-        "B.bsa"
-    );
-    assert_eq!(
-        source_in_vfs(&vfs_of(&listing, &resolver), "f.nif")
-            .unwrap()
-            .0,
-        "A.bsa"
-    );
-}
-
-/// The `Vfs` of the listing with its archives given in the order `vfs_order` returns for `rule`, then the loose files.
-fn vfs_in_adapter_order(listing: &Listing, plugin_names: &[String], rule: ConflictRule) -> Vfs {
+/// The `Vfs` of the listing as [`vfs_of`] builds it, with the markers of its archives beside them. Under
+/// [`ConflictRule::FirstWins`] it leaves them out, as the resolver does.
+fn vfs_with_markers(listing: &Listing, plugin_names: &[String], rule: ConflictRule) -> Vfs {
     let mut builder = VfsBuilder::new();
-    for index in vfs_order(&listing.archives, plugin_names, rule) {
+    if rule == ConflictRule::FirstWins {
+        builder = builder.ignore_override_files();
+    }
+    for index in load_order(&listing.archives, plugin_names) {
         let archive = &listing.archives[index];
         builder = builder.archive(
             ArchiveTier::Plugin,
             &Named(archive.name.clone(), archive.paths.clone()),
         );
     }
+    let marked = listing.archives.iter().filter(|a| a.has_override_marker);
     builder
+        .loose_listing("markers", marked.map(|a| marker_name(&a.name)))
         .loose_listing("loose", listing.loose.iter().cloned())
         .build()
 }
 
 #[test]
-fn the_marker_rule_in_front_of_the_vfs_gives_the_resolvers_winner() {
+fn both_read_the_marker_of_an_archive_by_the_same_rule() {
     let marked = |name: &str, paths: &[&str], marker: bool| LodArchive {
         has_override_marker: marker,
         ..lod_archive(name, paths)
     };
-    // A holds f and g, B (marked) f, C (not marked) f and g, D (marked) g.
+    let clouds = "Meshes\\Sky\\Clouds.nif";
+    // A holds f and g, B (marked) f, C (not marked) f and g, D (marked) g. A and D have the clouds, which no marker moves.
     let listing = Listing {
         loose: vec![],
         archives: vec![
-            marked("A.bsa", &["f", "g"], false),
+            marked("A.bsa", &["f", "g", clouds], false),
             marked("B.bsa", &["f"], true),
             marked("C.bsa", &["f", "g"], false),
-            marked("D.bsa", &["g"], true),
+            marked("D.bsa", &["g", clouds], true),
         ],
     };
     let names = plugins(&["A.esm", "B.esm", "C.esm", "D.esm"]);
-    for path in ["f", "g", "h"] {
-        let resolver = Resolver::new(&listing, &names, ConflictRule::OverrideMarker);
-        let vfs = vfs_in_adapter_order(&listing, &names, ConflictRule::OverrideMarker);
-        assert_eq!(
-            source_in_resolver(&resolver, &listing, path),
-            source_in_vfs(&vfs, path),
-            "{path}"
-        );
-    }
-    // f: B (marked) replaces A and C does not replace B; g: D (marked) is the last marked one.
-    let vfs = vfs_in_adapter_order(&listing, &names, ConflictRule::OverrideMarker);
-    assert_eq!(source_in_vfs(&vfs, "f").unwrap().0, "B.bsa");
-    assert_eq!(source_in_vfs(&vfs, "g").unwrap().0, "D.bsa");
-    // Without the marker rule the order is the load order.
+    let winners = |rule: ConflictRule| {
+        let resolver = Resolver::new(&listing, &names, rule);
+        let vfs = vfs_with_markers(&listing, &names, rule);
+        ["f", "g", clouds].map(|path| {
+            let found = source_in_vfs(&vfs, path);
+            assert_eq!(source_in_resolver(&resolver, &listing, path), found);
+            found.unwrap().0
+        })
+    };
     assert_eq!(
-        vfs_order(&listing.archives, &names, ConflictRule::FirstWins),
-        [0, 1, 2, 3]
+        winners(ConflictRule::OverrideMarker),
+        ["B.bsa", "D.bsa", "A.bsa"]
     );
+    assert_eq!(winners(ConflictRule::FirstWins), ["A.bsa"; 3]);
 }
 
 #[test]
@@ -425,7 +383,7 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(256))]
 
     #[test]
-    fn with_vfs_order_the_vfs_gives_the_resolvers_winner_under_both_rules_and_any_markers(
+    fn they_pick_the_same_source_under_both_rules_and_any_markers(
         loose in proptest::collection::vec(path(), 0..3),
         archives in proptest::collection::vec((unique_in_one_archive(), any::<bool>()), 0..5),
         owners in proptest::collection::vec(0usize..4, 5),
@@ -448,7 +406,7 @@ proptest! {
         };
         let names: Vec<String> = (0..3).map(|i| format!("P{i}.esm")).collect();
         let resolver = Resolver::new(&listing, &names, rule);
-        let vfs = vfs_in_adapter_order(&listing, &names, rule);
+        let vfs = vfs_with_markers(&listing, &names, rule);
         for query in queries {
             prop_assert_eq!(
                 source_in_resolver(&resolver, &listing, &query),
@@ -457,9 +415,5 @@ proptest! {
                 query
             );
         }
-        // The order is a permutation of the archives.
-        let mut order = vfs_order(&listing.archives, &names, rule);
-        order.sort_unstable();
-        prop_assert_eq!(order, (0..listing.archives.len()).collect::<Vec<_>>());
     }
 }

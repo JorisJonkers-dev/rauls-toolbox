@@ -8,7 +8,7 @@ status: draft
 
 ## Scope
 
-The header, the folder and file records, the name block, the file data, the sort order and the byte order of an archive (BSA), as public pages state them. One page describes version 104 and says that Fallout 3 and New Vegas use it; another describes version 103 of Oblivion. Claims say which version they are about. A third page states how a path is prepared before its hash is taken; the arithmetic of the hash is not in this file (see the open questions). Which archive wins when two hold the same path is not on the pages about the format; claims C24 to C28 give what three pages about modding say about that and about how a plugin gets its archive.
+The header, the folder and file records, the name block, the file data, the sort order and the byte order of an archive (BSA), as public pages state them. One page describes version 104 and says that Fallout 3 and New Vegas use it; another describes version 103 of Oblivion. Claims say which version they are about. A third page states how a path is prepared before its hash is taken; the arithmetic of the hash is not in this file (see the open questions). Which archive wins when two hold the same path is not on the pages about the format; claims C24 to C30 give what three pages about modding say about that, about the file that turns the order round, and about how a plugin gets its archive.
 
 ## Sources
 
@@ -382,6 +382,34 @@ Two public pages contradict each other, C24 and C26. Both are kept, and the requ
 - confidence: low
 - falsified-by: A plugin without a master, and an archive that belongs to it by name and is not in sArchiveList, whose file the original uses.
 
+**The override file**
+
+Claims C24 and C25 say what the file does to the order. These two say where it does nothing.
+
+### C29
+
+- claim: An override file does not move four entries among the meshes: the model of the atmosphere and the one of the clouds in the folder of the sky (`sky/atmosphere.nif`, `sky/clouds.nif`), the model of the shaking camera (`characters/camerashake.nif`) and everything in the folder of the swaying of weapons (`characters/weaponwobbles`). The page says that they are read only from the archives of the list sArchiveList. It does not say what a loose file does for them.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=BSA_Files&oldid=39589
+- method: read; page last edited 2026-03-24, saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A setup with JIP LN and an override file next to the archive of a plugin in which that archive supplies one of these models, while an archive of sArchiveList holds it too.
+
+### C30
+
+- claim: The game does not read the override file by itself. In New Vegas the script extender plugin JIP LN does, in Fallout 3 the script extender plugin Command Extender. The file is an empty text file with the name of the archive, and its extension takes the place of that of the archive.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=BSA_Files&oldid=39589
+- method: read; page last edited 2026-03-24, saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A setup of the original without the plugin in which an override file changes which archive supplies a file.
+
 ## Open questions
 
 - The arithmetic of the 64-bit hash. The hash page states it only as program listings taken from other projects' tools, one of them under a licence notice. A listing is not documentation by the research method, so no claim is written from them here; a page that states the arithmetic in prose is wanted.
@@ -393,3 +421,4 @@ Two public pages contradict each other, C24 and C26. Both are kept, and the requ
 - Which archive flags and file-type flags does New Vegas itself act on, and does it refuse an archive without 0x1 or 0x2? The pages say only that it may.
 - Does any archive shipped with New Vegas set 0x100? The version 104 page takes its example from Skyrim.
 - How do archives rank among themselves? Claims C24 and C26 contradict each other; C25 is about archives with an override file only. The request is [archive-same-file-winner](../observations/archive-same-file-winner.md).
+- Does an override file let the archive of a plugin win over the archives of the list sArchiveList, and so over those of the game itself? Does the file have to be empty? The pages do not say. The request is [archive-override-file](../observations/archive-override-file.md).

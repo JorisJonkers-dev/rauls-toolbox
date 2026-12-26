@@ -24,7 +24,8 @@ pub enum ArchiveTier {
 ///
 /// **The rule between archives is decided here and nowhere else**: the archive that is loaded
 /// first wins, inside a tier and between tiers. `nvdata-vfs` and every other crate that ranks
-/// archives compare these values and keep no rule of their own.
+/// archives compare these values and keep no rule of their own. One thing can turn this order
+/// round, a file beside the archive, and `nvdata_vfs::override_file` has that rule for all.
 ///
 /// `[documented: geckwiki.com "BSA Files"]`, claim C24 of `specs/bsa/archive-layout.md`. Two other
 /// public pages say something else (claims C25 and C26) and nobody has observed it yet, so it is

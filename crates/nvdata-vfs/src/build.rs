@@ -4,11 +4,12 @@
 
 use std::cmp::Reverse;
 use std::collections::hash_map::Entry;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use nvdata_precedence::{ArchiveStrength, ArchiveTier, OverrideRank, SourceKind, VPath};
 
+use crate::override_file::{Packed, is_marker, marker_name, weakest_first};
 use crate::scan::walk;
 use crate::vfs::{ArchiveListing, Problem, Provider, Vfs};
 
@@ -24,6 +25,14 @@ struct Source {
     files: Vec<RawFile>,
 }
 
+/// An archive before its place among the others is known.
+struct Added {
+    usual: ArchiveStrength,
+    /// The name of its override file, folded.
+    marker: Option<VPath>,
+    source: Source,
+}
+
 /// What the caller gives to rank a file: the source's name, its kind and the folded path.
 type RankFn = Box<dyn Fn(&str, &SourceKind, &VPath) -> Option<OverrideRank>>;
 
@@ -33,15 +42,20 @@ type RankFn = Box<dyn Fn(&str, &SourceKind, &VPath) -> Option<OverrideRank>>;
 /// archives in the order they are loaded: an earlier INI entry before a later one, the archive of
 /// an earlier plugin before that of a later one; [`ArchiveStrength`] says which of them wins. The
 /// kinds themselves are ordered by [`VfsBuilder::build`], whatever order they were added in.
+///
+/// An archive with an override file beside it ([`override_file`](crate::override_file)) wins over
+/// those without one. The builder finds that file by itself among the loose files and those of the
+/// overwrite folder, whichever source has it: in the game they are all one folder.
 #[derive(Default)]
 pub struct VfsBuilder {
     ranks: Option<RankFn>,
-    archives: Vec<(ArchiveStrength, Source)>,
+    archives: Vec<Added>,
     loose: Vec<Source>,
     overwrite: Option<PathBuf>,
     overwrite_listing: Option<Source>,
     pinned: BTreeSet<String>,
     keep_native_plugins: bool,
+    ignore_override_files: bool,
     problems: Vec<Problem>,
 }
 
@@ -68,6 +82,8 @@ struct Copies {
     providers: Vec<Provider>,
     /// The place of the source that gave the last one.
     last: usize,
+    /// Whether that source is an archive that only its override file puts above the others here.
+    lifted: bool,
 }
 
 fn raw_files<P: Into<Option<PathBuf>>>(
@@ -92,14 +108,15 @@ impl VfsBuilder {
     /// Adds an archive in the given tier, loaded after the archives already added to that tier.
     #[must_use]
     pub fn archive(mut self, tier: ArchiveTier, archive: &dyn ArchiveListing) -> Self {
-        self.archives.push((
-            ArchiveStrength::new(tier, self.archives.len()),
-            Source {
+        self.archives.push(Added {
+            usual: ArchiveStrength::new(tier, self.archives.len()),
+            marker: VPath::new(&marker_name(archive.file_name())).ok(),
+            source: Source {
                 name: archive.name().to_owned(),
                 kind: SourceKind::Archive(tier),
                 files: raw_files(archive.files().into_iter().map(|spelling| (spelling, None))),
             },
-        ));
+        });
         self
     }
 
@@ -203,6 +220,14 @@ impl VfsBuilder {
         self
     }
 
+    /// Leaves the usual order of the archives as it is, whatever override file lies beside one. This
+    /// is what the original game does without the plugin that reads those files.
+    #[must_use]
+    pub fn ignore_override_files(mut self) -> Self {
+        self.ignore_override_files = true;
+        self
+    }
+
     /// Sets the overwrite folder: where run-time writes go, read above every mod. A folder
     /// that does not exist yet is fine; it has no files.
     #[must_use]
@@ -234,27 +259,62 @@ impl VfsBuilder {
         self
     }
 
+    /// The overwrite folder as a source: its listing when there is one, else what is in it.
+    fn overwrite_source(&mut self) -> Option<Source> {
+        if let Some(listing) = self.overwrite_listing.take() {
+            return Some(listing);
+        }
+        let root = self.overwrite.clone()?;
+        let files = if root.is_dir() {
+            self.scan("overwrite", &root)
+        } else {
+            Vec::new()
+        };
+        Some(Source {
+            name: "overwrite".to_owned(),
+            kind: SourceKind::Overwrite,
+            files,
+        })
+    }
+
+    /// The archives with the place that each has in the usual order (counted from 1), the weakest
+    /// first when the override files of `loose` count.
+    fn archives_weakest_first(&mut self, loose: &[Source]) -> Vec<(usize, Source)> {
+        let mut archives = std::mem::take(&mut self.archives);
+        archives.sort_by_key(|archive| archive.usual);
+        let markers: HashSet<VPath> = if self.ignore_override_files || archives.is_empty() {
+            HashSet::new()
+        } else {
+            let files = loose.iter().flat_map(|source| &source.files);
+            files
+                .filter(|file| is_marker(&file.spelling))
+                .filter_map(|file| VPath::new(&file.spelling).ok())
+                .collect()
+        };
+        let archives = (1..).zip(archives).map(|(place, archive)| {
+            let Source { name, kind, files } = archive.source;
+            Packed {
+                usual: archive.usual,
+                marked: archive.marker.is_some_and(|name| markers.contains(&name)),
+                known_by: (place, name, kind),
+                files,
+            }
+        });
+        let ordered = weakest_first(archives, |file: &RawFile| &file.spelling).into_iter();
+        ordered
+            .map(|((place, name, kind), files)| (place, Source { name, kind, files }))
+            .collect()
+    }
+
     /// Resolves the sources.
     #[must_use]
     pub fn build(mut self) -> Vfs {
-        let mut archives = std::mem::take(&mut self.archives);
-        archives.sort_by_key(|(strength, _)| *strength);
-        let mut sources: Vec<Source> = archives.into_iter().map(|(_, source)| source).collect();
-        sources.append(&mut self.loose);
-        if let Some(listing) = self.overwrite_listing.take() {
-            sources.push(listing);
-        } else if let Some(root) = self.overwrite.clone() {
-            let files = if root.is_dir() {
-                self.scan("overwrite", &root)
-            } else {
-                Vec::new()
-            };
-            sources.push(Source {
-                name: "overwrite".to_owned(),
-                kind: SourceKind::Overwrite,
-                files,
-            });
-        }
+        let mut loose = std::mem::take(&mut self.loose);
+        loose.extend(self.overwrite_source());
+        let (mut places, mut sources): (Vec<usize>, Vec<Source>) =
+            self.archives_weakest_first(&loose).into_iter().unzip();
+        places.resize(places.len() + loose.len(), 0);
+        sources.append(&mut loose);
 
         let mut problems = self.problems;
         // One map for all sources, sorted once at the end.
@@ -300,6 +360,7 @@ impl VfsBuilder {
                         place.insert(Copies {
                             providers: vec![first],
                             last: at,
+                            lifted: false,
                         });
                     }
                     Entry::Occupied(held) if held.get().last == at => {
@@ -315,26 +376,40 @@ impl VfsBuilder {
                         let next = copy(held.key(), file);
                         let copies = held.get_mut();
                         copies.providers.push(next);
+                        // Of the copies before this one, the last is the strongest without override
+                        // files, unless it is lifted itself, and then it would win over this one.
+                        copies.lifted = !loose && places[copies.last] > places[at];
                         copies.last = at;
                     }
                 }
             }
         }
         let ranked = self.ranks.is_some() || !self.pinned.is_empty();
+        let mut lifted = Vec::new();
         let mut files: Vec<(VPath, Vec<Provider>)> = files
             .into_iter()
-            .map(|(path, Copies { mut providers, .. })| {
+            .map(|(path, mut copies)| {
+                let providers = &mut copies.providers;
                 providers.shrink_to_fit();
                 if ranked {
                     // Stable: copies of one strength keep the usual order.
                     providers.sort_by_cached_key(|provider| strength(provider, &self.pinned));
+                    // A rank or a pin decided, and no override file.
+                    copies.lifted &= providers
+                        .last()
+                        .is_some_and(|winner| strength(winner, &self.pinned).0 == 0);
                 }
-                (path, providers)
+                if copies.lifted {
+                    lifted.push(path.clone());
+                }
+                (path, copies.providers)
             })
             .collect();
         files.sort_unstable_by(|(left, _), (right, _)| left.cmp(right));
+        lifted.sort_unstable();
         Vfs {
             files,
+            lifted,
             problems,
             overwrite: self.overwrite,
         }

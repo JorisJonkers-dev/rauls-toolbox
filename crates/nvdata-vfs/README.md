@@ -17,15 +17,26 @@ Strongest first.
 
 1. The overwrite folder.
 2. Loose folders, the highest mod priority first.
-3. Archives, the one loaded first at the top: those of the INI list in list order, then the patch archive, then those that belong to plugins in load order.
+3. Archives with an override file beside them, the one loaded last at the top.
+4. The other archives, the one loaded first at the top: those of the INI list in list order, then the patch archive, then those that belong to plugins in load order.
 
 - `[documented: mod manager behaviour]` Any loose file beats any archive.
+- `[documented: geckwiki.com "BSA Files"]` The override file of `My Pack.bsa` is `My Pack.override`. The original game reads it only with a plugin of the script extender; here it always counts ([below](#the-override-file-of-an-archive)).
 - `[documented: mod manager behaviour]` Among loose folders, the mod with the higher priority wins.
 - `[documented: mod manager behaviour]` Files written at run time go to an overwrite folder, which is read above every mod.
 - `[documented: https://geckwiki.com/index.php?title=BSA_Files&oldid=39589]` Of two archives that hold the same file, the one loaded first wins. The archives of the INI list load first, in list order, then those of the plugins in load order (claim C24 of `specs/bsa/archive-layout.md`).
 - `[hypothesis]` The patch archive loads after the INI list and before every plugin archive.
 
 **The rule between archives is not verified in the game.** Two other public pages say something else (claims C25 and C26). The owner chose "first loaded wins" on 2026-12-24 as the working rule until the observation `specs/observations/archive-same-file-winner.md` has run. `ArchiveStrength` in [`nvdata-precedence`](../nvdata-precedence/README.md) is the only place that decides it; `Vfs`, `lod_resolve` and `nvmod-assets` compare its values, so a correction is one line there, and the tests of every place that asks then fail until they are read again.
+
+## The override file of an archive
+
+`override_file` is the one place of this rule, and `VfsBuilder` applies it by itself: it looks for `<archive>.override` among the loose files at the top of any source and of the overwrite folder, since the game sees them all as one folder. The caller adds the archives in load order, as without it. An archive is known by the last part of its name, or by `ArchiveListing::file_name` when it has one.
+
+- The name counts, in any case of letters. A folder of that name, the file of an archive that is not there and `<archive>.bsa.override` do nothing. What is in the file does not matter, which is a `[hypothesis]`.
+- Four entries of the documentation (two models of the sky, one of the camera, and the folder of the swaying of weapons) keep the usual order whatever file is there, so they stay with the archives of the INI list.
+- `Vfs::wins_by_override_file(path)` says whether a copy wins only through the file. `VfsBuilder::ignore_override_files` gives the view of the original game without the plugin that reads it.
+- The claims are C24, C25, C29 and C30 of [archive-layout](../../specs/bsa/archive-layout.md). Whether the file also lifts an archive above those of the game itself is asked in [archive-override-file](../../specs/observations/archive-override-file.md).
 
 ## The third ordering input: override ranks
 
@@ -78,7 +89,7 @@ Refused: an empty path, an absolute path (leading separator or a drive letter), 
 
 ## Module moved from `lodwright-assets`
 
-`lod_resolve` is the loose-over-archive resolver of lodwright: given what is on disk (loose files and archive listings) and the plugin list, which source supplies a game path, with the rule for archives that hold the same path (`ConflictRule`). It is a pure function of its inputs and it is not merged with `Vfs` yet: `docs/components/nvdata.md` (section "Readers that overlap") says where the two agree. `lod_resolve::vfs_order` returns the archives in the order a `Vfs` is given them to supply every path from the archive the resolver supplies it from (the load order, and under `ConflictRule::OverrideMarker` first the archives with an `.override` marker, last loaded first, then the others in load order); `tests/readers_overlap.rs` checks that for any listing. The default rule, `ConflictRule::FirstWins`, does not read the marker: in the game only the script extender plugin JIP LN does. It takes an opened archive from `nvdata_bsa::lod_reader`. Its unit tests use `nvdata_testkit` for `covers`, `ids` and the bytes of an archive (`lod_bsa`) only, so no type of this crate crosses into the testkit.
+`lod_resolve` is the loose-over-archive resolver of lodwright: given what is on disk (loose files and archive listings) and the plugin list, which source supplies a game path, with the rule for archives that hold the same path (`ConflictRule`). It is a pure function of its inputs and it is not merged with `Vfs` yet: `docs/components/nvdata.md` (section "Readers that overlap") says where the two agree. `lod_resolve::load_order` returns the archives in the order a `Vfs` is given them; `tests/readers_overlap.rs` checks for any listing that both then supply every path from the same archive. The default rule, `ConflictRule::FirstWins`, does not read the marker, because the LOD is made for the game as it is: there only a plugin of the script extender reads it. `ConflictRule::OverrideMarker` reads it by the rule of `override_file`. It takes an opened archive from `nvdata_bsa::lod_reader`. Its unit tests use `nvdata_testkit` for `covers`, `ids` and the bytes of an archive (`lod_bsa`) only, so no type of this crate crosses into the testkit.
 
 ## Modules moved from `nvmod-formats`
 

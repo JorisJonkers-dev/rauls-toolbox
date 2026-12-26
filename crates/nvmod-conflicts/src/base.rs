@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: nvmod-rs/nvmod-conflicts
-//! The one place the conflicts of a base copy read the folder tree.
+//! The one place the conflicts of a base copy read the folder tree, and the names at the top of a folder of files.
 
 /// The base copy's files: every file, `meta.ini` and `.mohidden` names included (they are game files there).
 pub(crate) fn collect_base(
@@ -25,4 +25,16 @@ pub(crate) fn collect_base(
             out.push((name, entry.path()));
         }
     }
+}
+
+/// The `.override` files of archives that lie at the top of `dir`. Empty when it cannot be read.
+pub(crate) fn override_files_in(dir: &std::path::Path) -> Vec<String> {
+    let entries = std::fs::read_dir(dir).into_iter().flatten().flatten();
+    entries
+        .filter_map(|entry| {
+            let name = entry.file_name().into_string().ok()?;
+            let is_one = nvdata_vfs::override_file::is_marker(&name) && entry.path().is_file();
+            is_one.then_some(name)
+        })
+        .collect()
 }
