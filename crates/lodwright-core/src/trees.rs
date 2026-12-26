@@ -375,6 +375,8 @@ mod tests {
         assert_eq!(write_block(&TreeBlock::default()), vec![0, 0, 0, 0]);
         assert!(parse_block(&[1, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0]).is_err());
         assert!(parse_types(&[2, 0, 0, 0, 0]).is_err());
+        assert!(parse_block(&[1, 0, 0]).is_err() && parse_types(&[1, 0, 0]).is_err());
+        assert!(parse_block(&[]).unwrap().is_empty() && parse_types(&[]).unwrap().is_empty());
     }
 
     #[test]

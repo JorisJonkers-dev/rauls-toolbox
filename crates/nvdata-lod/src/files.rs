@@ -151,9 +151,11 @@ impl WorldFiles {
             let side = i32::try_from(level).unwrap_or(i32::MAX).max(1);
             cell.map(|along| along.rem_euclid(side))
         }
-        let sets = [&self.land, &self.trees, &self.things, &self.high_things];
+        // A square with things that are seen from very far has them in its other block too, so the two are one voice.
+        let things = self.things.union(&self.high_things);
         // One that is out of reach is taken out in any case, so it has no say.
-        let blocks = sets.into_iter().flatten().filter(|id| id.is_in_reach());
+        let blocks = self.land.iter().chain(&self.trees).chain(things);
+        let blocks = blocks.filter(|id| id.is_in_reach());
         let mut covered = BTreeMap::<(u32, [i32; 2]), u64>::new();
         let mut begins = BTreeMap::<[i32; 2], [i32; 2]>::new();
         for id in blocks {
@@ -326,6 +328,14 @@ mod tests {
         let nowhere = [40_005, 40_037, 40_069].map(|x| FarFile::Land(at(32, x, 5)));
         assert_eq!(world_of(&nowhere).corner(None), [-5, 3]);
         assert_eq!(world(&[FarFile::Trees(at(8, 3, 3))]).corner(None), [3, 3]);
+        // Three squares of things are 48 cells and not 96, also when each has a second block for very far.
+        let both = (0..3).flat_map(|x| {
+            let id = at(4, x * 4, 0);
+            [FarFile::Things(id), FarFile::HighThings(id)]
+        });
+        let land = std::iter::once(FarFile::Land(at(8, 1, 1)));
+        let files: Vec<_> = both.chain(land).collect();
+        assert_eq!(world(&files).corner(None), [1, 1]);
     }
 
     #[test]

@@ -59,10 +59,13 @@ fn f32_at(b: &[u8], at: usize) -> f32 {
 /// Read a `treetypes.lst`.
 ///
 /// # Errors
-/// [`Error::Trees`] when the file is shorter than its count says.
+/// [`Error::Trees`] when the file is shorter than its count says. A file of no bytes at all is a list without kinds.
 pub fn parse_types(bytes: &[u8]) -> Result<Vec<TreeType>, Error> {
-    if bytes.len() < 4 {
+    if bytes.is_empty() {
         return Ok(Vec::new());
+    }
+    if bytes.len() < 4 {
+        return Err(Error::Trees("a tree type list ends inside its count"));
     }
     let n = u32_at(bytes, 0) as usize;
     let end = n.checked_mul(TYPE_LEN).and_then(|v| v.checked_add(4));
@@ -159,10 +162,14 @@ pub fn write_block(block: &TreeBlock) -> Vec<u8> {
 /// Read a `.dtl` block.
 ///
 /// # Errors
-/// [`Error::Trees`] when the file ends inside a group or has bytes left over.
+/// [`Error::Trees`] when the file ends inside its count or a group, or has bytes left over. A file of no bytes at all is a
+/// block without trees.
 pub fn parse_block(bytes: &[u8]) -> Result<TreeBlock, Error> {
-    if bytes.len() < 4 {
+    if bytes.is_empty() {
         return Ok(TreeBlock::default());
+    }
+    if bytes.len() < 4 {
+        return Err(Error::Trees("a tree block ends inside its count"));
     }
     let groups = u32_at(bytes, 0) as usize;
     let mut at = 4;
