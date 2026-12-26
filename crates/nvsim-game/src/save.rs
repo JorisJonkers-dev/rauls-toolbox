@@ -232,7 +232,8 @@ impl Simulation {
     }
 
     fn first_stores(&self, changed: &Overrides) -> Stores {
-        first_stores(&self.table, changed, &self.stores, self.first_day)
+        let begins = (self.first_day, &self.rules);
+        first_stores(&self.table, changed, &self.stores, begins)
             .expect("the game started with these stores")
     }
 

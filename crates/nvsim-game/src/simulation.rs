@@ -26,7 +26,8 @@ use nvsim_time::stores::clock::begin_on;
 use crate::ground::Ground;
 use crate::parts::{Given, Kept, Phase, Uses};
 use crate::rest::{self, rests};
-use crate::{Command, Event, Models, Parts};
+use crate::settings::Settings;
+use crate::{Command, Event, GameRules, GameTable, Models, Parts};
 
 /// How many ticks events and marks are remembered before the present one: a second at the usual rate. A reader that
 /// falls further behind starts again from the present state.
@@ -62,6 +63,8 @@ pub struct Simulation {
     pub(crate) table: Arc<FormTable>,
     /// The day on which a new game begins here. One that is loaded began on that of its save.
     pub(crate) first_day: FirstDay,
+    /// The rules in which the games differ. One that is loaded goes on with these.
+    pub(crate) rules: GameRules,
     /// For every domain the function that fills its stores, for a load.
     pub(crate) stores: Vec<fn(&mut Start<'_>)>,
     /// What every domain keeps in a save.
@@ -78,8 +81,8 @@ impl Simulation {
     ///
     /// A record that gives no form is a [`FormProblem`], and the game starts without that form.
     ///
-    /// This is for a made-up world: it begins on the day of nobody, which is that of [`FirstDay::default`]. A real game
-    /// has its own ([`Simulation::start_on`]).
+    /// This is for a made-up world: it begins on the day of nobody, which is that of [`FirstDay::default`], and has only the
+    /// settings of its plugins. A real game has a table of its own ([`Simulation::start_as`]).
     ///
     /// # Errors
     ///
@@ -103,7 +106,25 @@ impl Simulation {
         setup: Setup<'_>,
         open: impl FnMut(&PluginKey) -> io::Result<R>,
     ) -> Result<(Self, Vec<FormProblem>), StartError> {
-        Self::begin(first_day, Parts::of_every_domain(), setup, open)
+        let game = GameTable {
+            first_day,
+            ..GameTable::default()
+        };
+        Self::start_as(&game, setup, open)
+    }
+
+    /// The simulation of [`Simulation::start`] for the game of this table, with the rules that follow from it and from the
+    /// plugins ([`Simulation::rules`]). A setting with a value that no rule can use is among the problems.
+    ///
+    /// # Errors
+    ///
+    /// Like [`Simulation::start`].
+    pub fn start_as<R: Read + Seek>(
+        game: &GameTable,
+        setup: Setup<'_>,
+        open: impl FnMut(&PluginKey) -> io::Result<R>,
+    ) -> Result<(Self, Vec<FormProblem>), StartError> {
+        Self::begin(game, Parts::of_every_domain(), setup, open)
     }
 
     /// The simulation of [`Simulation::start`], whose scripts call the functions of this table: those of
@@ -131,14 +152,14 @@ impl Simulation {
         setup: Setup<'_>,
         open: impl FnMut(&PluginKey) -> io::Result<R>,
     ) -> Result<(Self, Vec<FormProblem>), StartError> {
-        Self::begin(FirstDay::default(), parts, setup, open)
+        Self::begin(&GameTable::default(), parts, setup, open)
     }
 
     fn begin<R: Read + Seek>(
-        first_day: FirstDay,
+        game: &GameTable,
         mut parts: Parts,
         setup: Setup<'_>,
-        open: impl FnMut(&PluginKey) -> io::Result<R>,
+        mut open: impl FnMut(&PluginKey) -> io::Result<R>,
     ) -> Result<(Self, Vec<FormProblem>), StartError> {
         let Setup {
             order,
@@ -156,7 +177,12 @@ impl Simulation {
             }
         }
         parts.sections.sort_by_key(|section| section.comes_last);
-        let (table, problems) = FormTable::build(&parts.kinds, &order, records, schema, open)?;
+        let (table, mut problems) =
+            FormTable::build(&parts.kinds, &order, records, schema, &mut open)?;
+        let mut settings = Settings::of_table(&game.settings);
+        settings.read(&order, records, open, &mut problems);
+        problems.sort_by_key(|problem| order.slot_of(&problem.plugin));
+        let (first_day, rules) = (game.first_day, GameRules::of(&settings));
         let table = Arc::new(table);
         let forms = Forms::new(&table);
         let ground = Arc::new(Ground::of(forms));
@@ -170,7 +196,8 @@ impl Simulation {
         let made = made.filter_map(|(phase, make)| Some((*phase, make(given)?)));
         parts.systems.extend(made);
         let schedule = Schedule::new(in_order(parts.systems, systems))?;
-        let stores = first_stores(&table, &Overrides::default(), &parts.stores, first_day)?;
+        let begins = (first_day, &rules);
+        let stores = first_stores(&table, &Overrides::default(), &parts.stores, begins)?;
         let uses = parts.uses;
         let apply = move |command: &Command, change: &mut Change<'_, Event>| match command {
             Command::Actors(ActorCommand::Use(command)) => use_thing(&uses, *command, change),
@@ -187,6 +214,7 @@ impl Simulation {
             order,
             table,
             first_day,
+            rules,
             stores: parts.stores,
             sections: parts.sections,
             asleep: SaveFile::new(header),
@@ -199,6 +227,12 @@ impl Simulation {
     #[must_use]
     pub const fn order(&self) -> &LoadOrder {
         &self.order
+    }
+
+    /// The rules in which the games differ, as this game has them.
+    #[must_use]
+    pub const fn rules(&self) -> &GameRules {
+        &self.rules
     }
 
     /// The same simulation, whose things are as solid as their models. `read` gives the bytes of a file by its path in the
@@ -325,12 +359,13 @@ impl SimSystem<Event> for After {
     }
 }
 
-/// The stores before the first tick, with what follows from the plugins and from what play changed of their forms.
+/// The stores before the first tick, with what follows from the plugins and from what play changed of their forms. The game
+/// begins on this day and has these rules.
 pub fn first_stores(
     table: &Arc<FormTable>,
     overrides: &Overrides,
     domains: &[fn(&mut Start<'_>)],
-    first_day: FirstDay,
+    (first_day, rules): (FirstDay, &GameRules),
 ) -> Result<Stores, StoreTwice> {
     let mut start = Start::with_overrides(table, overrides);
     for stores in domains {
@@ -338,6 +373,7 @@ pub fn first_stores(
     }
     let mut stores = start.finish()?;
     begin_on(&mut stores, first_day);
+    rules.hand_in(&mut stores);
     Ok(stores)
 }
 

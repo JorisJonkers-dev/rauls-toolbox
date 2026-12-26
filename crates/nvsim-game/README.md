@@ -2,16 +2,31 @@
 
 The domains of the simulation joined into one, and how it starts from the plugins of a game. Everything that runs the simulation starts it here: the engine, a server without a window, and the lab.
 
-Role: `domain`. No file, no clock, no process. The crate holds registrations and no rule of the game. The design is in [engine-extension.md](../../docs/design/engine-extension.md).
+Role: `domain`. No file, no clock, no process. The crate holds registrations and no rule of the game; it reads the settings from which the domains get theirs. The design is in [engine-extension.md](../../docs/design/engine-extension.md).
 
 | Item | Is |
 | --- | --- |
 | `Command`, `Event` | One enum of the commands of every domain, and one of the events. The build joins them from the files in `src/domains/` |
 | `Setup` | What a simulation starts from: the load order, the records of its plugins and their layouts, the order of the code mods, and the `Grants` of every source of commands. Without a grant nobody may do anything, not even the player |
-| `Simulation` | The simulation of a game. `start` gives it with the list of the records that gave no form, and `start_on` does so for a game that begins on its own day. `start_with` does the same with the script functions of the caller. `with_models` tells it where the model files are, so that things hold. `sim` and `sim_mut` give the `SimLoop`, which takes commands, makes ticks and shows the world. `save` gives a `SaveFile`, and `load` goes on from one |
+| `Simulation` | The simulation of a game. `start` gives it with the list of the records that gave no form, `start_as` does so for a real game with its `GameTable`, and `start_on` for a made-up world that begins on a day of its own. `start_with` does the same with the script functions of the caller. `with_models` tells it where the model files are, so that things hold. `sim` and `sim_mut` give the `SimLoop`, which takes commands, makes ticks and shows the world. `save` gives a `SaveFile`, and `load` goes on from one |
+| `GameTable` | What somebody has to know of a game beside its plugins: the first day, and the settings that no plugin holds |
+| `GameRules` | The rules in which the games differ, made once from the plugins and the table: see [below](#the-rules-of-a-game) |
+| `used_settings` | The names of the settings that a rule follows from, for whoever keeps such a table |
 | `Models`, `ModelLeftOut` | The solid shapes of the models, each read once, and what of them was left out |
 | `MoverOf` | How the next tick would move a body, from `Simulation::mover_of`: the ground, the rules and the length of the tick, for a program that shows a body before the simulation has moved it |
 | `LoadReport` | What a load says: the sections that were damaged and left out, the plugins that are missing with the number of their forms that sleep, the sections that no part of this program knows, the forms that play changed and their plugins have changed too, and the version that a section was brought up from |
+
+## The rules of a game
+
+New Vegas and Fallout 3 differ mostly in the settings of their plugins (`GMST`). `src/settings.rs` reads them, for all domains and once, when a game starts. No domain reads one itself. A domain says which settings its rules follow from and which numbers it can use, and `GameRules` hands it the numbers.
+
+- **The name says which setting a record is**, and its first letter the type. Capitals do not count, and the id does not either: many of these records can have the id 0.
+- **The last plugin counts**, and a plugin always wins over the `GameTable`, which only fills in what no plugin holds.
+- **A value that no rule can use is left out**, with a line among the problems of the start that names the plugin and the setting. Then the value before it counts.
+- **A setting that nobody knows leaves its rule out.** No cell expires by its hours then, and a value that follows from it has no number.
+- **A setting that no rule follows from costs nothing** but a look at its name.
+
+The rules are in no save and are sent to nobody. They follow from the plugins, which are the same on every machine of a session, and they are part of the hash of the state, so two machines that differ in one find out at once. A game that goes on from a save has the rules of the plugins that are there now, also for what was begun before: a cell that was left 30 hours ago has expired when a mod says 24 hours now. `tests/rules.rs` has all of this.
 
 ## Saving
 

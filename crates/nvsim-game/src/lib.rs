@@ -7,7 +7,8 @@
 //! a game. The engine, a server without a window and the lab all start it here. [`Simulation::save`] gives a save of it,
 //! and [`Simulation::load`] goes on from one.
 //!
-//! This crate holds no rule of the game.
+//! This crate holds no rule of the game. It puts together those in which the games differ, from the settings of the plugins
+//! and from what it is told of the game ([`GameRules`]), and hands each domain its own.
 
 #![forbid(unsafe_code)]
 
@@ -23,7 +24,9 @@ mod parts;
 mod reads;
 mod report;
 mod rest;
+mod rules;
 mod save;
+mod settings;
 mod simulation;
 #[cfg(test)]
 mod testing;
@@ -34,6 +37,7 @@ pub use mover_of::MoverOf;
 use nvsim_core::{CommandSource, Grants};
 use parts::Parts;
 pub use report::LoadReport;
+pub use rules::{GameRules, GameTable, used_settings};
 pub use simulation::{Setup, Simulation, StartError};
 
 /// Lets a player play: steer their own body, use what is in reach, and take part in conversations. Whoever starts the game

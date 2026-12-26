@@ -5,10 +5,11 @@
 use nvdata_resolve::FormId;
 use nvsim_core::{Access, Change, Forms, Store, Stores};
 
-use super::worked_out::{Origin, origin};
+use super::worked_out::{LINES, Origin, origin};
 use crate::forms::person::{Person, record_of};
-use crate::stores::values::{Alteration, Altered, SETTINGS, SettingNumber, VALUES};
-use crate::{ActorValue, NoNumber};
+use crate::stores::rules::{self, RULES};
+use crate::stores::values::{Alteration, Altered, VALUES};
+use crate::{ActorValue, NoNumber, ValueRules};
 
 /// Everybody, to ask for their values. It holds nothing of its own: what the plugins say of a person and what play
 /// changed is put together in the moment when somebody asks.
@@ -16,7 +17,7 @@ use crate::{ActorValue, NoNumber};
 pub struct People<'a> {
     forms: Forms<'a>,
     values: &'a Store<Altered>,
-    settings: &'a Store<SettingNumber>,
+    rules: &'a ValueRules,
 }
 
 impl<'a> People<'a> {
@@ -26,7 +27,7 @@ impl<'a> People<'a> {
         Self {
             forms: stores.forms(),
             values: stores.get(VALUES),
-            settings: stores.get(SETTINGS),
+            rules: rules::of(stores.get(RULES)),
         }
     }
 
@@ -36,14 +37,14 @@ impl<'a> People<'a> {
         Self {
             forms: change.forms(),
             values: change.read(VALUES),
-            settings: change.read(SETTINGS),
+            rules: rules::of(change.read(RULES)),
         }
     }
 
     /// Adds the stores that a system reads which asks for values.
     #[must_use]
     pub fn reads(access: Access) -> Access {
-        access.reads(VALUES).reads(SETTINGS)
+        access.reads(VALUES).reads(RULES)
     }
 
     /// The base of a value, on which everything stands that play adds and takes away: the number that was set, or else
@@ -68,15 +69,18 @@ impl<'a> People<'a> {
         match origin(value) {
             Origin::Same(number) => Ok(number),
             Origin::Unknown => Err(NoNumber::NoFormula(value)),
-            Origin::Line { base, factor, of } => {
-                let setting = |name| {
-                    let number = self.setting(name).ok_or(NoNumber::NoSetting(value, name))?;
+            Origin::Line(at) => {
+                let line = LINES[at];
+                let [base, factor] = self.rules.line(at);
+                let known = |number: Option<f32>, name| {
+                    let number = number.ok_or(NoNumber::NoSetting(value, name))?;
                     Ok(f64::from(number))
                 };
                 // That the formula takes the attribute as a rule does, cut to its limits, is a `[hypothesis]`. The same
                 // request decides it when it sets an attribute to 12 too.
-                let of = f64::from(self.for_rules(person, of)?);
-                Ok(narrow(setting(base)? + setting(factor)? * of))
+                let of = f64::from(self.for_rules(person, line.of)?);
+                let (base, factor) = (known(base, line.base)?, known(factor, line.factor)?);
+                Ok(narrow(base + factor * of))
             }
         }
     }
@@ -137,14 +141,6 @@ impl<'a> People<'a> {
     fn record(self, person: FormId) -> Result<&'a Person, NoNumber> {
         record_of(self.forms, person).ok_or(NoNumber::Nobody(person))
     }
-
-    /// The number of a setting. Of several records with its name the one of the last plugin counts, which is a
-    /// `[hypothesis]`: two plugins that each make a record of their own for one setting would decide it.
-    fn setting(self, name: &str) -> Option<f32> {
-        let settings = self.settings.iter().map(|(_, setting)| setting);
-        let same = settings.filter(|setting| setting.name == name);
-        same.last().map(|setting| setting.number)
-    }
 }
 
 /// The nearest number with half the digits. One that is too large is the largest there is, so none is infinite.
@@ -158,7 +154,7 @@ pub fn narrow(number: f64) -> f32 {
 mod tests {
     use super::*;
     use crate::stores::values::ValueChange;
-    use crate::values::testing::{Figure, World, id, placed, setting};
+    use crate::values::testing::{Figure, World, id, placed};
 
     /// C7: every part of the body has a condition, which begins with 100. What no page says anything of begins with 0.
     #[test]
@@ -178,20 +174,17 @@ mod tests {
     fn c4_c33_c34_a_worked_out_value_is_a_setting_and_an_attribute_times_another() {
         let mut figure = Figure::new(0x10);
         figure.attributes = [2, 1, 1, 1, 1, 3, 4];
-        let mut world = World::of(&[
-            setting(0x30, "fAVDActionPointsBase", 65.0),
-            setting(0x31, "fAVDActionPointsMult", 3.0),
-            setting(0x32, "fAVDCarryWeightsBase", 150.0),
-            setting(0x33, "favdCARRYweightmult", 10.0),
-            setting(0x34, "fAVDCritLuckBase", 0.0),
-            setting(0x35, "fAVDCritLuckMult", 1.5),
-            setting(0x36, "fAVDMeleeDamageStrengthOffset", -0.5),
-            setting(0x37, "fAVDMeleeDamageStrengthMult", 0.5),
-            setting(0x38, "fMadeUp", 9.0),
-            figure.record(),
-            placed(0x20, 0x10),
+        let mut world = World::of(&[figure.record(), placed(0x20, 0x10)]);
+        world.rules(&[
+            ("fAVDActionPointsBase", 65.0),
+            ("fAVDActionPointsMult", 3.0),
+            ("fAVDCarryWeightsBase", 150.0),
+            ("fAVDCarryWeightMult", 10.0),
+            ("fAVDCritLuckBase", 0.0),
+            ("fAVDCritLuckMult", 1.5),
+            ("fAVDMeleeDamageStrengthOffset", -0.5),
+            ("fAVDMeleeDamageStrengthMult", 0.5),
         ]);
-        assert_eq!(world.problems, [""; 0]);
         let all = |world: &World| {
             [
                 ActorValue::ACTION_POINTS,
@@ -214,13 +207,12 @@ mod tests {
     /// C4, C13, C33 and C34, as far as nothing says how: nobody gets a number that somebody made up.
     #[test]
     fn what_a_value_follows_from_is_named_when_it_is_not_known() {
-        let base = [Figure::new(0x10).record(), placed(0x20, 0x10)];
-        let half = [setting(0x30, "fAVDCarryWeightsBase", 150.0)];
-        let mut world = World::with(&[("Base.esm", &[], &base), ("Half.esp", &[], &half)]);
+        let mut world = World::of(&[Figure::new(0x10).record(), placed(0x20, 0x10)]);
+        world.rules(&[("fAVDCarryWeightsBase", 150.0)]);
         let told = |world: &World, value| world.now(0x20, value).unwrap_err().to_string();
         assert_eq!(
             told(&world, ActorValue::CARRY_WEIGHT),
-            "Carry Weight follows from the setting fAVDCarryWeightMult, which no plugin has"
+            "Carry Weight follows from the setting fAVDCarryWeightMult, whose number is not known"
         );
         for value in [
             ActorValue::HEAL_RATE,
@@ -238,41 +230,6 @@ mod tests {
         }
         let changed = People::of(&world.stores).changed(id(0x20), ActorValue::HEAL_RATE);
         assert_eq!((changed.damage(), changed.added()), (3.0, 0.0));
-    }
-
-    #[test]
-    fn of_two_records_for_one_setting_that_of_the_last_plugin_counts() {
-        let base = [
-            Figure::new(0x10).record(),
-            placed(0x20, 0x10),
-            setting(0x30, "fAVDCarryWeightsBase", 150.0),
-            setting(0x31, "fAVDCarryWeightMult", 0.0),
-        ];
-        // The same record again, and another one with the same name.
-        let first = [setting(0x30, "fAVDCarryWeightsBase", 160.0)];
-        let last = [setting(0x0100_0005, "fAVDCarryWeightsBase", 170.0)];
-        let world = |plugins: &[_]| World::with(plugins).now(0x20, ActorValue::CARRY_WEIGHT);
-        let base = ("Base.esm", &[][..], &base[..]);
-        let first = ("First.esp", &["Base.esm"][..], &first[..]);
-        let last = ("Last.esp", &["Base.esm"][..], &last[..]);
-        assert_eq!(world(&[base, first]), Ok(160.0));
-        assert_eq!(world(&[base, first, last]), Ok(170.0));
-    }
-
-    #[test]
-    fn a_setting_that_is_no_number_is_a_problem_of_its_plugin() {
-        let short = nvdata_testkit::plugin_file::RecordSpec::new(b"GMST", 0x30)
-            .sub(b"EDID", b"fAVDCritLuckBase\0")
-            .sub(b"DATA", &[1, 2]);
-        let infinite = setting(0x31, "fAVDCritLuckMult", f32::INFINITY);
-        let nameless = nvdata_testkit::plugin_file::RecordSpec::new(b"GMST", 0x32);
-        let world = World::of(&[short, infinite, nameless]);
-        let expected = ["fAVDCritLuckBase", "fAVDCritLuckMult"];
-        assert_eq!(world.problems.len(), 2, "{:?}", world.problems);
-        for (problem, name) in world.problems.iter().zip(expected) {
-            let told = format!("DATA is no number for the setting {name}");
-            assert!(problem.contains(&told), "{problem}");
-        }
     }
 
     /// C24: the stored number can lie outside the limits, and only a rule cuts it.

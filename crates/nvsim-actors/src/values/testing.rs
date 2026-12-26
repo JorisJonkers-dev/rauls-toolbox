@@ -13,9 +13,10 @@ use nvsim_core::{
 use nvsim_testkit::{Plugin, Plugins, schema};
 
 use crate::commands::{change_value, join};
+use crate::stores::rules::hand_in;
 use crate::stores::values::{ValueChange, change_value};
 use crate::testing::{Game, WORLD, joins};
-use crate::{ActorCommand, ActorEvent, ActorValue, NoNumber, People};
+use crate::{ActorCommand, ActorEvent, ActorValue, NoNumber, People, ValueRules};
 
 /// The form with this local id of the first plugin.
 pub fn id(local: u32) -> FormId {
@@ -94,13 +95,6 @@ pub fn placed(local: u32, base: u32) -> RecordSpec {
     RecordSpec::new(b"ACHR", local).sub(b"NAME", &base.to_le_bytes())
 }
 
-/// The record of a setting of the game.
-pub fn setting(local: u32, name: &str, number: f32) -> RecordSpec {
-    RecordSpec::new(b"GMST", local)
-        .sub(b"EDID", &[name.as_bytes(), &[0]].concat())
-        .sub(b"DATA", &number.to_le_bytes())
-}
-
 /// The object of a body that is a person, and two people whom a plugin puts in the world. They have a health of 50.
 pub const HUMAN: u32 = 0x40;
 pub const PLACED: [u32; 2] = [0x41, 0x42];
@@ -141,7 +135,6 @@ pub fn changes(person: FormId, value: ActorValue, what: ValueChange) -> ActorCom
 /// Some plugins and what play did to them, without a game around it.
 pub struct World {
     pub stores: Stores,
-    pub problems: Vec<String>,
     events: EventLog<ActorEvent>,
     tick: Tick,
 }
@@ -160,16 +153,26 @@ impl World {
         let open = |plugin: &_| plugins.open(plugin);
         let (table, problems) =
             FormTable::build(&kinds, plugins.order(), plugins.records(), schema(), open).unwrap();
+        assert_eq!(problems, []);
         let table = Arc::new(table);
         let mut start = Start::new(&table);
         nvsim_world::stores::register(&mut start);
         crate::stores::register(&mut start);
         Self {
             stores: start.finish().unwrap(),
-            problems: problems.iter().map(ToString::to_string).collect(),
             events: EventLog::new(0, EventSeq(0)),
             tick: Tick(1),
         }
+    }
+
+    /// Hands in the rules that follow from these settings, before the first tick.
+    pub fn rules(&mut self, settings: &[(&str, f32)]) {
+        let number = |name: &str| {
+            let mut settings = settings.iter();
+            let same = settings.find(|(setting, _)| *setting == name);
+            same.map(|(_, number)| *number)
+        };
+        hand_in(&mut self.stores, ValueRules::new(number));
     }
 
     /// Does this in a tick of its own.

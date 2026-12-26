@@ -8,7 +8,6 @@ use nvdata_resolve::FormId;
 use nvsim_core::{Change, HashState, PeerId, Refusal, Start, StateHash, StoreKey};
 
 use crate::forms::person::has_field;
-use crate::forms::setting::Setting;
 use crate::stores::players::PLAYERS;
 use crate::values::narrow;
 use crate::events::out_of_health;
@@ -18,9 +17,6 @@ use crate::{ActorEvent, ActorValue, Character, NoNumber, People, ValuesRow};
 /// entry, so somebody whom nobody touched costs nothing here, in a hash and in a save.
 pub const VALUES: StoreKey<Altered> = StoreKey::new("actors.values");
 
-/// The settings of the game that a value follows from, as the plugins say them. Nothing changes them in play.
-pub(crate) const SETTINGS: StoreKey<SettingNumber> = StoreKey::new("actors.settings");
-
 /// The row of the values of every player in the world, by their body. One system of this crate writes it, in every tick, and
 /// nothing in the simulation reads it. A load puts it back.
 pub const SHOWN: StoreKey<ValuesRow> = StoreKey::new("actors.shown-values");
@@ -29,31 +25,11 @@ pub const SHOWN: StoreKey<ValuesRow> = StoreKey::new("actors.shown-values");
 pub fn register(start: &mut Start<'_>) {
     start.store(VALUES, []);
     start.store(SHOWN, []);
-    let forms = start.forms();
-    let settings = forms.ids_of::<Setting>().filter_map(|id| {
-        let (name, number) = forms.get::<Setting>(id)?.0?;
-        Some((id, SettingNumber { name, number }))
-    });
-    start.store(SETTINGS, settings);
 }
 
 /// None of it is state: all of it follows from the other stores.
 impl HashState for ValuesRow {
     fn hash_state(&self, _: &mut StateHash) {}
-}
-
-/// A setting of the game and its number.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct SettingNumber {
-    pub(crate) name: &'static str,
-    pub(crate) number: f32,
-}
-
-impl HashState for SettingNumber {
-    fn hash_state(&self, hash: &mut StateHash) {
-        hash.put(self.name);
-        hash.put(&self.number);
-    }
 }
 
 /// What play has changed in the values of one person.

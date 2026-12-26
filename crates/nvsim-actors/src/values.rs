@@ -6,6 +6,7 @@
 //! this crate builds and which it leaves out.
 
 mod people;
+mod rules;
 mod show;
 #[cfg(test)]
 pub mod testing;
@@ -17,8 +18,8 @@ use nvdata_resolve::FormId;
 
 pub use people::People;
 pub(crate) use people::narrow;
+pub use rules::ValueRules;
 pub use show::ShowValues;
-pub(crate) use worked_out::setting;
 
 /// One number of a person, by the number that the plugins and the scripts have for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -206,7 +207,7 @@ pub enum NoNumber {
     Nobody(FormId),
     /// The value follows from others, and no source says how.
     NoFormula(ActorValue),
-    /// The value follows from an attribute and two settings of the game, and no plugin has this setting.
+    /// The value follows from an attribute and two settings of the game, and nobody knows this one.
     NoSetting(ActorValue, &'static str),
 }
 
@@ -220,7 +221,7 @@ impl fmt::Display for NoNumber {
             ),
             Self::NoSetting(value, setting) => write!(
                 f,
-                "{value} follows from the setting {setting}, which no plugin has"
+                "{value} follows from the setting {setting}, whose number is not known"
             ),
         }
     }
