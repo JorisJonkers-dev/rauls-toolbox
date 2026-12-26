@@ -7,7 +7,7 @@
 //! thing that is put on the ground touches what is drawn.
 
 use super::noise::{hills, noise, smooth};
-use crate::kit::MODULE;
+use super::road;
 
 /// The way between two points of the grid, in metres: 128 units.
 pub const STEP: f32 = 128.0 / 70.0;
@@ -41,7 +41,7 @@ fn outside([x, z]: [f32; 2], west: f32, east: f32, north: f32, south: f32) -> f3
 
 /// How far a place is from the town and its roads.
 fn from_town(at: [f32; 2]) -> f32 {
-    let second = -110.0 * MODULE;
+    let second = road::SECOND;
     [
         // The lots with a little around them, and the road stop with the tower.
         outside(at, -46.0, 46.0, -222.0, 14.0),
@@ -111,7 +111,7 @@ fn on_grid(x: f32, z: f32, point: impl Fn(i16, i16) -> i16) -> f32 {
     steps * RISE
 }
 
-/// Where things stand. The streets and the lots are at 0.
+/// Where things stand beside the streets. The lots are at 0.
 pub(super) fn height(x: f32, z: f32) -> f32 {
     on_grid(x, z, point)
 }
@@ -119,10 +119,11 @@ pub(super) fn height(x: f32, z: f32) -> f32 {
 /// Whether a street covers a point of the grid, so that the land lies lower there.
 fn below_a_street(east: i16, north: i16) -> bool {
     let [x, z] = [f32::from(east) * STEP, f32::from(-north) * STEP];
-    let second = z + 110.0 * MODULE;
+    let second = z - road::SECOND;
     let alder = x.abs() < 7.4 && (-219.0..0.0).contains(&z);
     let county = x.abs() < 219.0 && z.abs() < 3.8;
-    alder || county || (x.abs() < 89.0 && second.abs() < 7.4)
+    let ditch = north.abs() == 4 && road::ditch(x, north < 0) > 0.5;
+    alder || county || ditch || (x.abs() < 89.0 && second.abs() < 7.4)
 }
 
 /// The height of a point of the grid as it is drawn, in steps of 8 units.
@@ -176,11 +177,15 @@ mod tests {
         for lot in map.lots() {
             for part in [0.0, 0.3, 0.5, 1.0] {
                 let [x, z] = [0, 1].map(|n| lot.corner[n] + lot.size[n] * part);
-                assert_eq!(map.height(x, z), 0.0, "lot {} at {part}", lot.number);
+                // The walk ends on the first steps of a lot.
+                let high = map.height(x, z);
+                assert!(
+                    (0.0..0.05).contains(&high),
+                    "lot {} at {part}: {high}",
+                    lot.number
+                );
+                assert!(height(x, z).abs() < 1e-6, "lot {} at {part}", lot.number);
             }
-        }
-        for x in [-219.0, -100.0, 0.0, 150.0] {
-            assert_eq!(map.height(x, 3.0), 0.0);
         }
         assert!(map.height(0.0, -245.0) < Map::WATER - 1.5);
     }
@@ -218,6 +223,9 @@ mod tests {
     fn the_land_below_a_street_is_lower_and_that_beside_it_is_not() {
         assert_eq!([drawn(0, 30), drawn(4, 30), drawn(5, 30)], [-3, -3, 0]);
         assert_eq!([drawn(60, 2), drawn(60, 3)], [-3, 0]);
+        // The ditch, and the yard of the road stop, which has none.
+        assert_eq!([drawn(60, 4), drawn(60, -4), drawn(20, -4)], [-3; 3]);
+        assert_eq!([drawn(20, 4), drawn(2, -5), drawn(119, 4)], [0; 3]);
     }
 
     #[test]

@@ -5,6 +5,7 @@
 
 mod land;
 pub(crate) mod noise;
+mod road;
 mod tamarisk;
 
 use crate::kit::{Frame, State};
@@ -32,15 +33,18 @@ impl Map {
         tamarisk::map()
     }
 
-    /// How high the ground is on which things stand. The streets and the lots are at 0, and the sinkhole goes below
-    /// [`Map::WATER`].
+    /// How high the ground is on which things stand. The lots are at 0, and the sinkhole goes below [`Map::WATER`].
     ///
-    /// Below a street the land that is drawn lies 0.34 metres lower, so that a road can have its thickness and a gutter: up
-    /// to 7.3 metres from the middle of a street of the town and 3.7 from that of the county road, and from there it rises
-    /// to the height of the lots within 1.8 metres.
+    /// On a street it is the height of the road or of the walk: a road is highest in its middle, a kerb is 0.14 metres high,
+    /// and a walk rises to 0.04 metres. Beside the county road lies a ditch, but not where the road stop and Alder Street
+    /// open to it.
+    ///
+    /// The land that is [drawn](Map::drawn) lies 0.34 metres lower than the lots below a street, so that the road can have
+    /// its thickness: up to 7.3 metres from the middle of a street of the town and 3.7 from that of the county road. From
+    /// there it rises to the height of the lots within 1.8 metres.
     #[must_use]
     pub fn height(&self, x: f32, z: f32) -> f32 {
-        land::height(x, z)
+        road::height(x, z).unwrap_or_else(|| land::height(x, z))
     }
 
     /// The height of a point of the land as it is drawn, in steps of 8 units of a plugin, by its number to the east and to

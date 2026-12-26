@@ -4,6 +4,7 @@
 
 use std::f32::consts::{FRAC_PI_2, PI};
 
+use super::road::{ALDER_ENDS, COUNTY_ENDS, SECOND_ENDS};
 use super::{Holds, Lot, Map, Spot, Street, View, Weather};
 use crate::kit::{Frame, MODULE, State};
 
@@ -16,7 +17,7 @@ const EAST: f32 = -FRAC_PI_2;
 /// From the middle of a street to the lots, in modules: half of 36 feet, a strip and a walk.
 const SIDE: f32 = 7.0;
 /// Where Second Street crosses Alder Street, in modules.
-const SECOND: f32 = -110.0;
+pub(super) const SECOND: f32 = -110.0;
 /// From the middle of a street to its poles, lights and signs, in metres: the middle of the strip behind the kerb.
 const STRIP: f32 = 6.25;
 /// Where the poles of the county road are, in metres to the south.
@@ -26,11 +27,15 @@ pub(super) fn map() -> Map {
     let second = SECOND * MODULE;
     Map {
         streets: vec![
-            street("County Road 7", [[-220.0, 0.0], [220.0, 0.0]], State::Worn),
-            street("Alder Street", [[0.0, 0.0], [0.0, -218.0]], State::Kept),
+            street(
+                "County Road 7",
+                [[-COUNTY_ENDS, 0.0], [COUNTY_ENDS, 0.0]],
+                State::Worn,
+            ),
+            street("Alder Street", [[0.0, 0.0], [0.0, ALDER_ENDS]], State::Kept),
             street(
                 "Second Street",
-                [[-90.0, second], [90.0, second]],
+                [[-SECOND_ENDS, second], [SECOND_ENDS, second]],
                 State::Broken,
             ),
         ],
