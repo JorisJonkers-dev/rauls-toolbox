@@ -7,7 +7,7 @@ Files of the game as engine assets. The engine gets every file from here, and no
 | `AssetPlugins` | The one plugin group of this crate. It adds Bevy's `AssetPlugin`, `ImagePlugin` and `MeshPlugin` too, so no other crate does. |
 | `Layers`, `AssetSource` | Where the files are, and the reader of them. It opens a file by its path in the game and names the mod that provides it. |
 | `GameFiles` | Resource: the `AssetSource` of the running game. The program puts it in before the first asset is loaded. |
-| `AssetLoader` | System parameter: gives a handle for a path, always |
+| `AssetLoader` | System parameter: gives a handle for a path, always. `put` gives a path an asset that code made, as long as somebody holds the handle |
 | `Converter`, `ConverterPlugin` | Turns the bytes of one file format into an asset. One file per format in `src/convert/`, one line in `AssetPlugins`. |
 | `EngineAsset` | What an asset type needs to be loaded: its uses, the placeholder for each, and what is made of it on the way in |
 | `Model`, `Part`, `Look` | What is seen of a model: parts with a mesh, a texture and the way they are drawn |

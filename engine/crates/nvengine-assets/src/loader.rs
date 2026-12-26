@@ -114,6 +114,26 @@ impl<A: EngineAsset> AssetLoader<'_, A> {
     }
 }
 
+impl<A: EngineAsset> AssetLoader<'_, A> {
+    /// Gives this path an asset that code made, so that whoever loads the path gets it and no file is read. It is there as long
+    /// as somebody holds the handle. What was loaded from there before stays with who has it, and who still waits for the file
+    /// gets this one.
+    pub fn put(&mut self, path: &str, kind: A::Kind, asset: A) -> Handle<A> {
+        let key = (one_spelling(path), kind);
+        let handle = match self.loads.known.get(&key) {
+            Some(Known::Loading(handle)) => {
+                let handle = handle.clone();
+                // The handle kept the place, so there is always one.
+                let _ = self.assets.insert(handle.id(), asset);
+                handle
+            }
+            _ => self.assets.add(asset),
+        };
+        self.loads.known.insert(key, Known::Loaded(handle.id()));
+        handle
+    }
+}
+
 /// The one spelling of a path, so that a file is loaded and reported once. A text that is no path
 /// stays as it is, and the source refuses it.
 fn one_spelling(path: &str) -> String {
@@ -346,6 +366,30 @@ mod tests {
         let again = load(&mut app, FILE, TextureKind::Colour);
         settle::<Image>(&mut app);
         assert_eq!(red(&app, &again), 20);
+    }
+
+    #[test]
+    fn an_asset_that_code_made_takes_the_place_of_the_file_while_somebody_holds_it() {
+        let dir = TempDir::new("loader-made");
+        let file = texture(10);
+        let mut app = app(&dir, &[("Game", &[(FILE, &file)])]);
+        // Who asked before that and still waits for the file gets it too.
+        let waits = load::<Image>(&mut app, FILE, TextureKind::Colour);
+        let mut made = Image::placeholder(TextureKind::Colour);
+        made.data = Some(vec![77; 4]);
+        let mut state = bevy::ecs::system::SystemState::<AssetLoader<Image>>::new(app.world_mut());
+        let mut loader = state.get_mut(app.world_mut()).unwrap();
+        let made = loader.put("Textures/Made/UP.dds", TextureKind::Colour, made);
+        settle::<Image>(&mut app);
+        assert_eq!(load(&mut app, FILE, TextureKind::Colour), made);
+        assert_eq!(waits, made);
+        assert_eq!(red(&app, &made), 77);
+
+        drop((made, waits));
+        app.update();
+        let again = load(&mut app, FILE, TextureKind::Colour);
+        settle::<Image>(&mut app);
+        assert_eq!(red(&app, &again), 10);
     }
 
     #[test]
