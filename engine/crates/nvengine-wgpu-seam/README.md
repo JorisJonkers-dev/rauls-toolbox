@@ -13,6 +13,7 @@ Role: `adapter`. The design is in [original-places.md](../../../docs/design/orig
 | `ViewBuffer` | The same on the graphics card, as one buffer that every material has among its bindings |
 | `nvengine_wgpu_seam::place` | The piece of shader that every material of a place calls: `in_place`, for the light around and the fog |
 | `nvengine_wgpu_seam::light` | The piece for a material that is lit: `lit`, for the light of the sun and of the lamps |
+| `nvengine_wgpu_seam::gloss` | The piece for a material whose files have gloss: `reflectance_of` and `roughness_of` give Bevy's `PbrInput` its numbers |
 | `SceneSun`, `SceneLamp` | The marks of the entities that are the light from one side and the lamps |
 | `CameraNeeds` | What the parts need of the camera: a picture of the depths, and colours brighter than white |
 | `alone` | An app in which a part draws into memory without the backend, for its tests |
@@ -35,9 +36,10 @@ A part is a Bevy plugin. It reads the [`Scene`](../nvengine-render) and nothing 
 | `place.wesl` | `in_place`: adds the light around, takes away what a negative lamp takes, and never goes below black. Then it lays the fog over it. Past the end of a place there is nothing but its fog. | Ours |
 | `fog.wesl` | `fog_curve`: how the fog grows from its near end to its far one, with the power of the record. A power of 1 is a straight line. | Ours, a `[hypothesis]`: the request `fog-curve` |
 | `falloff.wesl` | `lamp_falloff`: how the light of a lamp gets less, by its radius and its exponent | Ours, a `[hypothesis]`: the request `lamp-falloff` |
+| `gloss.wesl` | `reflectance_of` and `roughness_of`: how strongly and how widely a surface shines, by the gloss and the exponent of its files | Ours, a `[hypothesis]`: the request [`nif-surface-gloss`](../../../specs/observations/nif-surface-gloss.md) |
 | `light.wesl` | `lit`: the sun and every lamp that reaches the pixel. Which lamps those are, the shadows, the cone of a spot, the light of the sun and the gloss come from functions of Bevy. That a lamp follows `lamp_falloff`, that it can take light away, and that a white wall close to a white lamp is white are ours. | Both |
 
-An answer to one of the two requests changes one file.
+An answer to one of the three requests changes one file.
 
 ## Who fills it
 

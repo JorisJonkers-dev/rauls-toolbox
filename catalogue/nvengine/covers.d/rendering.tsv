@@ -12,6 +12,8 @@ engine/crates/nvengine-places/src/light/tests.rs::a_lamp_that_is_switched_is_out
 engine/crates/nvengine-places/src/light/tests.rs::a_limit_makes_far_lamps_darker_and_takes_none_away_that_is_near	rendering.lighting.lamp_fade rendering.lighting.many_lamps
 engine/crates/nvengine-places/src/light/tests.rs::a_room_has_its_light_and_its_fog_and_one_like_the_outside_has_neither	rendering.lighting.ambient_light rendering.lighting.room_light
 engine/crates/nvengine-render-wgpu/src/ground.rs::each_layer_has_its_own_colour_of_a_picture_and_the_ninth_has_none	rendering.land.land_textures
+engine/crates/nvengine-render-wgpu/src/ground.rs::each_texture_has_its_own_shine_and_a_quarter_without_directions_has_none	rendering.land.land_textures
+engine/crates/nvengine-render-wgpu/src/ground.rs::the_ground_shines_with_its_setting_and_also_what_was_there_before	rendering.land.land_textures rendering.settings.additions_off
 engine/crates/nvengine-render-wgpu/src/light/tests.rs::every_value_of_a_lamp_reaches_bevy	rendering.lighting.lamps rendering.lighting.negative_lamps rendering.lighting.spotlights
 engine/crates/nvengine-render-wgpu/src/light/tests.rs::the_light_of_a_room_takes_the_place_of_the_other_one_and_throws_no_shadow	rendering.lighting.ambient_light rendering.lighting.room_light
 engine/crates/nvengine-render-wgpu/src/sky/tests.rs::every_star_and_every_planet_has_a_square	rendering.sky.stars

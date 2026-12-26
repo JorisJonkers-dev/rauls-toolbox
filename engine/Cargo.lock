@@ -4562,6 +4562,7 @@ dependencies = [
  "nvdata-testkit",
  "nvengine-app",
  "nvengine-assets",
+ "nvengine-looks",
  "nvengine-loop",
  "nvengine-render",
  "nvengine-settings",

@@ -73,16 +73,27 @@ What is the engine's own choice here: the plain figure and its colour, the cube,
 
 ## The ground
 
-Each quarter of a cell is one mesh with 512 triangles and one material. The material is Bevy's own with other colours (`src/ground.wesl`), so the ground takes the light of the sun and the lamps, the shadows and the fog like everything else.
+Each quarter of a cell is one mesh with 512 triangles and one material. The material is Bevy's own with other colours and other directions (`src/ground.wesl`), so the ground takes the light of the sun and the lamps, the shadows and the fog like everything else.
 
 The colour of a pixel starts as the first texture of the quarter. Then each layer is mixed over it by its opacity at that place, in their order, and at the end it is multiplied by the colour of the points. The opacities of four layers are one picture with a pixel for each of the 17 by 17 points, which the graphics card mixes between them. So each point has what the plugin states. A layer that covers nothing at a pixel is not read there.
+
+**Bumps and gloss.** A texture set can name a second file, with a direction for each spot in red, green and blue and the gloss in the alpha: claims C16 to C18 of [surfaces](../../../specs/nif/surfaces.md). They are mixed by the same opacities as the colours, and then they are the direction and the shine of the pixel for the sun and for every lamp. How strong and how wide a shine is, by the gloss and by the exponent of the land texture, is in `gloss.wesl` of [the seam](../nvengine-wgpu-seam#what-the-shaders-do). A set can say that it has no gloss, and then nothing of it shines.
+
+The bumps are in every style of the picture. The ground of the game is dull, so it shines only with the setting `graphics.terrain-specular`. That is off, and the style Enhanced of [nvengine-looks](../nvengine-looks) switches it on. A quarter whose sets name no second file is drawn by a shader that knows nothing of it, so its picture is the same to the last bit as before.
+
+| What | Tag |
+| --- | --- |
+| The gloss is the alpha of the directions, and a mark of the set takes it away | `[documented]`, claim C17 |
+| A direction goes from -1 at 0 to 1 at 255. Red grows to the east and green to the south, as the places in the texture do | `[hypothesis]`, claim C18. A picture of a real place has to confirm it: where it is wrong, a bump looks like a dent. The request `nif-surface-green` asks for it, and `in_world` in `src/ground.wesl` is the one place that changes |
+| The ground of the game does not shine at all, and one mod adds it | `[documented]`, the row `land_textures` of the [catalogue](../../../catalogue/nvengine/rendering/land.toml) |
 
 What this engine chose, because nothing is known about the game:
 
 - **Eight layers for a quarter.** The editor makes no more, by claim C19 of [cell-world-land](../../../specs/records/cell-world-land.md). When a plugin has more, the first eight are drawn and the rest is left out.
 - **A texture is there once in 3.7 metres**, eight times along a side of a quarter.
+- **How strongly the ground shines**: at most as much as stone or glass, which mirror 4 of 100 parts of what comes straight at them.
 - Light is mixed, and not the numbers of the file. In the middle between two textures that is a little brighter.
-- A quarter without a texture has a plain colour, and so has a layer whose land texture names no file. That the ini file of the game names a texture for the first case is a `[hypothesis]` (claim C21), and it is not read yet. A file that is named and missing is seen as magenta and black squares, like on a model.
+- A quarter without a texture has a plain colour, and so has a layer whose land texture names no file. That the ini file of the game names a texture for the first case is a `[hypothesis]` (claim C21), and it is not read yet. A file that is named and missing is seen as magenta and black squares, like on a model. When a file of directions is missing the ground is smooth, and where it may shine it shines everywhere. `AssetReport` names the file.
 
 A cell comes and goes as four entities, four meshes, four materials and at most eight small pictures. A test flies over a hundred cells and finds no more of them than those near the camera.
 
@@ -137,9 +148,9 @@ With some drivers the shaders are most of the time of a check: Bevy compiles 45 
 
 ## What it can do
 
-`RenderCaps` says it: one material model, `Plain`, and no ray tracing. The plain material has the texture with the colours, the colours of the vertices and light that comes back in every direction alike.
+`RenderCaps` says it: one material model, `Plain`, and no ray tracing. The plain material has the texture with the colours, the colours of the vertices and light that comes back in every direction alike. The ground has its bumps too, and its shine with a setting.
 
-There is one light from one side, which is that of the sun, of the moon or of a room, one from all sides, and any number of lamps. Under the plain sky the direction and the strength of the first two are constants in `src/light.rs`, and the colour of the background is one in `src/draw.rs`. They are a choice of this engine and say nothing about the game, and there are no shadows. Smooth edges and other additions are off, and there is no setting for them yet.
+There is one light from one side, which is that of the sun, of the moon or of a room, one from all sides, and any number of lamps. Under the plain sky the direction and the strength of the first two are constants in `src/light.rs`, and the colour of the background is one in `src/draw.rs`. They are a choice of this engine and say nothing about the game, and there are no shadows. The shine of the ground is off until its setting is on. Smooth edges and other additions are off, and there is no setting for them here.
 
 ## Tests
 
@@ -154,6 +165,8 @@ Its steps with things that are turned and have a size are in `tests/picture/turn
 Its steps with light are in `tests/picture/light.rs`. Most are before a white board, and compare the light at one place with a number that is worked out by hand: a lamp at three distances with three exponents, two hundred lamps that together are as bright as one, a lamp between 1,500 others and one 600 metres away, a lamp that is switched off, one that takes light away, a spot in and out of its cone, both kinds with a shadow, the light of a room, and the fog with three powers and an end. The last step goes into two rooms of a plugin, which have the light, the fog and the lamps of their records.
 
 Its steps with the ground are in `tests/picture/ground.rs`. A ray for each of 3,000 pixels says whether the rule that made the hills has ground there. A look straight down at the corner of four cells finds no pixel of the sky. When the camera is far from the last cell, the only thing in the picture is a cube that stands before it. With a low sun the ground is dark where that rule has a hill before the sun, and light elsewhere. A chart with known opacities shows that the textures mix as they have to, in each quarter and along both axes.
+
+Its steps with bumps and gloss are in `tests/picture/shapes.rs`, on a flat cell under one lamp. Eight strips have directions that lean to eight sides, and each is as bright as its angle to the lamp says. On black ground only the shine is seen. There is none until the setting is on, and then a high exponent makes it brighter in its middle and smaller, and with the mark of the set or with an alpha of 0 there is none.
 
 Where there is no driver at all, this program has another test in its place, and the name says so: `all_left_out_because_there_is_no_graphics_driver`.
 

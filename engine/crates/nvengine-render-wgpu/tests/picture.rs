@@ -26,6 +26,8 @@ mod lit;
 mod moon;
 #[path = "picture/people.rs"]
 mod people;
+#[path = "picture/shapes.rs"]
+mod shapes;
 #[path = "picture/sky.rs"]
 mod sky;
 #[path = "picture/turned.rs"]
@@ -137,6 +139,8 @@ fn all_steps() {
     );
     step("the fog grows from its near end to its far one", light::fog);
     step("a room has the lamps of its plugin", light::of_a_plugin);
+    step("the ground leans as its textures say", shapes::leaning);
+    step("the ground shines as its textures say", shapes::shining);
     step("another backend leaves nothing", another_backend);
 }
 
@@ -194,8 +198,10 @@ impl Shown {
         let made_up = made_up.and("Lit.esp", lit::plugin());
         let made_up = made_up.and("Turned.esp", turned::plugin());
         let made_up = made_up.and("Light.esp", light::plugin());
+        let made_up = made_up.and("Shape.esp", shapes::plugin());
         let files = people::files().into_iter().chain(turned::files());
         let files = files.chain(light::files()).chain(lit::files());
+        let files = files.chain(shapes::files());
         let made_up = made_up.with_files(files);
         let folder = world::show(&mut app, target, &made_up, &Yard);
         // What `App::run` does before the first frame.

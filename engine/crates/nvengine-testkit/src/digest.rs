@@ -27,9 +27,10 @@ use bevy::math::{Mat3, Quat, Vec3};
 use nvbase_digest::Sha256;
 use nvengine_render::digest::{ANGLE, DIRECTION, Digest, Digester, LIGHT, PLACE, WIDTH};
 use nvengine_render::{
-    AirState, CellId, FigureState, GroundPoint, GroundState, InstanceId, LayerState, LightState,
-    MeshState, MilkyWayState, MoonState, PlaceFrame, PlainPart, RenderBackend, RenderCaps,
-    SceneFrame, Shape, SkinState, SkyState, StarState, StarlightState, SunState, Tracked,
+    AirState, CellId, FigureState, GroundPoint, GroundState, InstanceId, LandDirections,
+    LandTexture, LayerState, LightState, MeshState, MilkyWayState, MoonState, PlaceFrame,
+    PlainPart, RenderBackend, RenderCaps, SceneFrame, Shape, SkinState, SkyState, StarState,
+    StarlightState, SunState, Tracked,
 };
 use nvsim_core::{Precision, StateHash};
 
@@ -255,12 +256,23 @@ fn add_ground(hash: &mut StateHash, ground: &GroundState) {
         }
     }
     for quarter in quarters {
-        hash.put(quarter.base.as_deref().unwrap_or(""));
+        add_texture(hash, quarter.base.as_ref());
         hash.len(quarter.layers.len());
         for LayerState { texture, opacity } in &quarter.layers {
-            hash.put(texture.as_deref().unwrap_or(""));
+            add_texture(hash, texture.as_ref());
             hash.put(&**opacity);
         }
+    }
+}
+
+/// The directions count only where there are some, so a ground without them has the hash that it had before they were read.
+fn add_texture(hash: &mut StateHash, texture: Option<&LandTexture>) {
+    hash.put(texture.map_or("", |texture| &*texture.colours));
+    if let Some(LandDirections { file, gloss }) =
+        texture.and_then(|files| files.directions.as_ref())
+    {
+        hash.put(&**file);
+        hash.put(gloss);
     }
 }
 

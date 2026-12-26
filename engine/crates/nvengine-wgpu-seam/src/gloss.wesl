@@ -1,0 +1,17 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//
+// How the gloss of the files becomes the shine of Bevy's `StandardMaterial`. The request `nif-surface-gloss` asks how the
+// game does it, and its answer changes this file alone.
+
+/// The `reflectance` of a surface with this gloss, from 0 to 1. A full gloss mirrors 4 of 100 parts of the light that comes
+/// straight at it, as stone, glass and water do. That is a choice of this engine.
+fn reflectance_of(gloss: f32) -> f32 {
+    return 0.5 * sqrt(gloss);
+}
+
+/// The `perceptual_roughness` of a surface whose spots of light have this exponent: 1 for an exponent of 0, and less for a
+/// higher one, which makes a smaller spot. That it does is claim C27 of `specs/nif/surfaces.md`, a `[hypothesis]`. This curve
+/// is the common one that gives the spot of Bevy the width of the one with the exponent.
+fn roughness_of(exponent: f32) -> f32 {
+    return sqrt(sqrt(2.0 / (exponent + 2.0)));
+}

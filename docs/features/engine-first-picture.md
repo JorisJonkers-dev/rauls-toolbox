@@ -91,7 +91,8 @@ This draws it into memory and compares where each thing is with where it has to 
 - What is seen went the whole way: the plugin is read, the simulation starts, a placed reference becomes a thing in the
   scene, its model is read from the archive, and the renderer draws it.
 - The ground comes from the land of each cell: its heights, the direction in which it faces, its colours, and the textures
-  with how much each covers at every point.
+  with how much each covers at every point. A texture can have bumps, and it shines only with the setting
+  `graphics.terrain-specular`. The made-up ground has neither.
 - Only the cells near the camera are drawn, with what is on them. How many is the setting `world.cells-around` on the page of
   [the settings](engine-settings.md). A cell goes one cell later than it came, so nothing flickers at a border. What is far
   away goes on in the simulation.

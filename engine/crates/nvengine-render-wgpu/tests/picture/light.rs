@@ -97,7 +97,19 @@ fn square(way: Vec3, middle: Vec3, half: f32, [r, g, b]: [f32; 3]) -> ModelPart 
 
 /// Goes before the board, where nothing gives light, and takes everything away again that `step` puts into the scene.
 fn before_the_board(shown: &mut Shown, step: impl FnOnce(&mut Shown)) {
-    shown.go(Space::Inside(id(SLOT, ROOM)), south(5.0));
+    in_the_dark(shown, Space::Inside(id(SLOT, ROOM)), south(5.0), step);
+}
+
+/// Goes to a place, takes its light away, and takes everything away again that `step` puts into the scene.
+pub fn in_the_dark(
+    shown: &mut Shown,
+    space: Space,
+    camera: CameraState,
+    step: impl FnOnce(&mut Shown),
+) {
+    shown.go(space, camera);
+    // When a room with a light is left, its light is taken away in the next frame.
+    shown.app.update();
     place(shown).light = Some(DARK);
     step(shown);
     *place(shown) = Place::default();
@@ -123,7 +135,7 @@ fn place(shown: &mut Shown) -> bevy::ecs::world::Mut<'_, Place> {
 }
 
 /// Hangs these lamps and no other ones.
-fn hang(shown: &mut Shown, lamps: impl IntoIterator<Item = LampState>) {
+pub fn hang(shown: &mut Shown, lamps: impl IntoIterator<Item = LampState>) {
     let form = FormId::from_parts(0, 0x999).unwrap();
     let lamps = (0..).zip(lamps);
     place(shown).lamps = lamps
@@ -143,8 +155,14 @@ fn lamp(exponent: f32) -> LampState {
     }
 }
 
+/// The light of a lamp with an exponent of 1 that is left at a place.
+pub fn falls_to(lamp: &LampState, at: Vec3) -> Vec3 {
+    assert!((lamp.exponent - 1.0).abs() < f32::EPSILON);
+    lamp.colour * (1.0 - at.distance(lamp.place) / lamp.radius)
+}
+
 /// How bright each colour is at a place of the scene: a number for which a screen shows light, from 0 to 1.
-fn light_at(picture: &Picture, camera: &CameraState, at: Vec3) -> Vec3 {
+pub fn light_at(picture: &Picture, camera: &CameraState, at: Vec3) -> Vec3 {
     let at = seen(camera, at);
     #[allow(clippy::cast_precision_loss, reason = "a picture has few pixels")]
     let is_there = |[x, y]: [u32; 2]| at.floor() == Vec2::new(x as f32, y as f32);
@@ -156,7 +174,7 @@ fn light_at(picture: &Picture, camera: &CameraState, at: Vec3) -> Vec3 {
 
 /// Whether both are the same byte on a screen, but for how a driver rounds.
 #[track_caller]
-fn is(light: Vec3, expected: Vec3) {
+pub fn is(light: Vec3, expected: Vec3) {
     let bytes = |light: Vec3| Srgba::from(LinearRgba::from_vec3(light)).to_vec3() * 255.0;
     let off = (bytes(light) - bytes(expected)).abs().max_element();
     assert!(off <= ROUNDS, "{light} for {expected}");

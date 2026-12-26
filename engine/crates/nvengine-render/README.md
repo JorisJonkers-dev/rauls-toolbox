@@ -52,7 +52,7 @@ A cell that has a land has a `GroundState`. One without shows none, and so does 
 - **Neighbours meet without a gap.** Both have the points of their border, and the place of a point is worked out from the zero of the world in whole steps. So both cells get the same number down to the last bit. When a plugin changed the heights of one cell at its border and not those of the other, the plugins themselves have a step there, and it is shown.
 - Each square between four points is cut in two triangles, one way and the other way by turns. Which way the game cuts them is open.
 - A point without a normal gets one from the heights around it. At the border of a cell only one side of it is known, so there the light can have an edge.
-- The textures are the names of files. A backend mixes them.
+- A texture is the names of its files: the colours, and the directions with the gloss when its set has some. A backend mixes them.
 
 The quarters, the rows of the opacity and the direction of the axes are those of [cell-world-land](../../../specs/records/cell-world-land.md), and several of them are a `[hypothesis]` there.
 
