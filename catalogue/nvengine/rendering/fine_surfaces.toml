@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "rendering.fine_surfaces"
+title = "Finer surfaces"
+origin = "ours"
+notes = "What each row is for, its package, its cost and its test: docs/design/graphics.md. The public page of each technique: docs/research/graphics-of-others-2026-12-26.md. A row that is deferred has no ticket yet."
+
+[[item]]
+id = "roughness_from_gloss"
+title = "Works out how rough and how much of a metal a surface is, from the maps that the game has"
+status = "missing"
+notes = "Original: the maps hold colour and gloss and no metal or roughness [documented] GECK Wiki, GetTextureSetTexture. Ours: a rule from gloss, the mask of the surroundings and the kind of shader to the numbers that rendering.materials.physically_based needs, while the model is made ready. No file is written. Needs: rendering.materials.physically_based."
+
+[[item]]
+id = "live_reflections"
+title = "Mirrors what is around on polished floors, metal and wet ground"
+status = "missing"
+notes = "Bevy: reflections from the picture itself, only with its deferred way of drawing, and stored pictures of a place [documented] Bevy 0.20.1 documentation, ScreenSpaceReflections and LightProbe. Ours: whether the material of the game can be drawn that way is tried first. Needs: rendering.materials.environment_maps, rendering.light_around.lit_by_the_sky."
+
+[[item]]
+id = "glass"
+title = "Shows glass with what is behind it, bent and tinted"
+status = "missing"
+notes = "Bevy: light that goes through a surface, with a thickness and a bend [documented] Bevy 0.20.1 documentation, StandardMaterial. Ours: only for shapes that the file marks as glass. Needs: rendering.materials.refraction."
+
+[[item]]
+id = "wet_surfaces"
+title = "Makes roads and roofs dark and shiny while it rains"
+status = "deferred"
+reason = "Later: needs the weather in the picture and an answer on rain under a roof."
+notes = "Ours: darker colour and more gloss by how long it has rained, after Lagarde, Observe rainy world. Needs: rendering.sky.rain_and_snow, rendering.sky.rain_shelter, rendering.fine_surfaces.live_reflections."

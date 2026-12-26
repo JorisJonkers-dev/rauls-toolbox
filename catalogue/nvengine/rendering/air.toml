@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "rendering.air"
+title = "Light in the air"
+origin = "ours"
+notes = "What each row is for, its package, its cost and its test: docs/design/graphics.md. The public page of each technique: docs/research/graphics-of-others-2026-12-26.md. A row that is deferred has no ticket yet."
+
+[[item]]
+id = "god_rays"
+title = "Shows rays around the sun where a hill, a roof or a tree stands in front of it"
+status = "missing"
+notes = "Ours: one pass over the picture, from where the sun is on the screen and what the depths hide of it, after GPU Gems 3, chapter 13. It needs no shadow and no fog. Needs: rendering.sky.sun_and_moon."
+
+[[item]]
+id = "fog_banks"
+title = "Shows dust and mist that hang in a place and take the light"
+status = "missing"
+notes = "Bevy: boxes of fog that the sun lights through its shadows [documented] Bevy 0.20.1 documentation, FogVolume. Ours: together with rendering.lighting.light_shafts, which is the light in them. Needs: rendering.shadows.sun_shadows."
+
+[[item]]
+id = "fog_with_height"
+title = "Lets fog lie in valleys and thin out higher up"
+status = "deferred"
+reason = "Later: an addition of the beautiful look, and its package has no ticket yet."
+notes = "Ours: one more term in the fog that every surface of a place shares. Needs: rendering.sky.distance_fog."
+
+[[item]]
+id = "far_haze"
+title = "Tints far hills with the haze of the air and the colour of the sun"
+status = "deferred"
+reason = "Later: an addition of the beautiful look, and its package has no ticket yet."
+notes = "Bevy: a fog that takes the colour of the sun where one looks toward it, and a model of the air [documented] Bevy 0.20.1 documentation, DistanceFog and Atmosphere. Needs: rendering.sky.distance_fog, distant_lod.land.distant_terrain."
+
+[[item]]
+id = "cloud_shadows"
+title = "Lets clouds throw moving shadows on the land"
+status = "deferred"
+reason = "Later: an addition of the beautiful look, and its package has no ticket yet."
+notes = "Bevy: a picture that is laid over the light of the sun [documented] Bevy 0.20.1 documentation, DirectionalLightTexture. Ours: the layers of clouds of the weather give that picture. Needs: rendering.sky.clouds, rendering.shadows.sun_shadows."

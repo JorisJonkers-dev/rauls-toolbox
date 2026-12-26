@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "rendering.light_around"
+title = "Light from the surroundings"
+origin = "ours"
+notes = "What each row is for, its package, its cost and its test: docs/design/graphics.md. The public page of each technique: docs/research/graphics-of-others-2026-12-26.md. A row that is deferred has no ticket yet."
+
+[[item]]
+id = "glow_that_lights"
+title = "Lights the street from the signs, screens and windows that glow"
+status = "missing"
+notes = "Original: a glow is seen and lights nothing; that is a [hypothesis], settled by a sign beside a wall in a dark room. RTX: glowing signs light what is around them [documented] New Vegas RTX releases. Ours: a lamp of the colour of the glow, worked out from the shape and its glow map when the model is made ready. Needs: rendering.materials.glow, rendering.lighting.many_lamps."
+
+[[item]]
+id = "lit_by_the_sky"
+title = "Lights and mirrors the outdoors from the sky of the moment"
+status = "missing"
+notes = "Bevy: makes a picture of the surroundings while playing and lights with it [documented] Bevy 0.20.1 documentation, GeneratedEnvironmentMapLight. Ours: from the sky that is drawn, so a red evening is red on every wall. Needs: rendering.sky.sky_colours, rendering.lighting.ambient_light."
+
+[[item]]
+id = "light_from_around"
+title = "Lets light come back from the walls and the ground around"
+status = "deferred"
+reason = "Later: Bevy has no finished way for a world that changes; the first two rows of this set come first."
+notes = "Bevy: light that is stored in a grid, made ahead of time [documented] Bevy 0.20.1 documentation, IrradianceVolume; nothing in screen space. Ours: a pass in screen space first, after Ritschel and others, 2009; the traced way is rendering.ray_tracing.traced_bounce_light. Needs: rendering.lighting.ambient_occlusion."

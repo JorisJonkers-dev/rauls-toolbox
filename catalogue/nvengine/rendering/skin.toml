@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "rendering.skin"
+title = "Skin, hair and eyes up close"
+origin = "ours"
+notes = "What each row is for, its package, its cost and its test: docs/design/graphics.md. The public page of each technique: docs/research/graphics-of-others-2026-12-26.md. A row that is deferred has no ticket yet."
+
+[[item]]
+id = "light_through_skin"
+title = "Lets light go softly into skin, so that faces do not look like plaster"
+status = "missing"
+notes = "Bevy: light that goes through a thin surface [documented] Bevy 0.20.1 documentation, StandardMaterial, diffuse transmission. Ours: beside rendering.materials.skin_hair_eyes, which is the way of the original. Needs: rendering.materials.skin_hair_eyes."
+
+[[item]]
+id = "hair_shine"
+title = "Gives hair a band of shine that moves with the light, and soft ends"
+status = "missing"
+notes = "Bevy: a shine that is stretched along one direction [documented] Bevy 0.20.1 documentation, StandardMaterial, anisotropy. Needs: rendering.materials.skin_hair_eyes, rendering.sharpness.smooth_cut_outs."
+
+[[item]]
+id = "eye_depth"
+title = "Gives eyes a wet shine and a shade under the lid"
+status = "missing"
+notes = "Bevy: a second, clear layer over a surface [documented] Bevy 0.20.1 documentation, StandardMaterial, clearcoat. Needs: rendering.materials.skin_hair_eyes."

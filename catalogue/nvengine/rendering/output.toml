@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "rendering.output"
+title = "The picture on the screen"
+origin = "ours"
+notes = "What each row is for, its package, its cost and its test: docs/design/graphics.md. The public page of each technique: docs/research/graphics-of-others-2026-12-26.md. A row that is deferred has no ticket yet."
+
+[[item]]
+id = "photo_mode"
+title = "Stops the game for a photograph with a free camera"
+status = "missing"
+notes = "Ours: the world rests as in a conversation (P21), the camera is free, the display is hidden, and the picture is written beside the saves. With several players it works only where all agree. Needs: rendering.settings.two_looks."
+
+[[item]]
+id = "hdr_display"
+title = "Shows brighter light and deeper colours on an HDR screen"
+status = "deferred"
+reason = "Later: Bevy 0.20 cannot show on such a screen; its notes name it as coming."
+notes = "Bevy: named under what comes next [documented] Bevy 0.20 notes. Needs: rendering.screen.modern_tones."
+
+[[item]]
+id = "low_latency"
+title = "Shortens the time between a key and the picture"
+status = "deferred"
+reason = "Later: the kits for it belong to the makers of the cards; a limit of frames comes first."
+notes = "Ours: platform.frame.frame_limit and the choice of how frames are shown (rendering.settings.display) come first. Needs: platform.frame.frame_limit."

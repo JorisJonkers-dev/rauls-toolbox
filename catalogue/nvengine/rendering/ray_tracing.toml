@@ -75,3 +75,43 @@ title = "Traces shadows and reflections without RTX Remix"
 status = "deferred"
 reason = "Later: waits until wgpu offers ray queries on more than one graphics system."
 notes = "wgpu: ray queries are listed for Vulkan only, as an experiment [documented] wgpu documentation. Bevy: its own ray tracing is not ready for production and does not light from lamps yet [documented] Bevy 0.17 and 0.20 notes. Needs: rendering.shadows.sun_shadows, rendering.materials.physically_based."
+
+[[item]]
+id = "traced_shadows"
+title = "Traces the shadows of the sun and of every lamp, sharp near and soft far"
+status = "deferred"
+origin = "ours"
+reason = "Later: belongs to the traced picture, which waits until Bevy's own tracing lights from lamps."
+notes = "Bevy: its traced lighting has the sun, the sky and shapes that glow, and no lamps yet [documented] Bevy 0.20 notes. wgpu: rays in shaders are an experiment, on Vulkan [documented] wgpu 30 documentation, Features. Needs: rendering.ray_tracing.traced_on_any_system."
+
+[[item]]
+id = "traced_reflections"
+title = "Traces reflections of what is not on the screen"
+status = "deferred"
+origin = "ours"
+reason = "Later: belongs to the traced picture, which waits until Bevy's own tracing lights from lamps."
+notes = "Needs: rendering.ray_tracing.traced_on_any_system, rendering.fine_surfaces.live_reflections."
+
+[[item]]
+id = "traced_corner_shade"
+title = "Traces the shade in corners instead of guessing it from the picture"
+status = "deferred"
+origin = "ours"
+reason = "Later: belongs to the traced picture, which waits until Bevy's own tracing lights from lamps."
+notes = "Needs: rendering.ray_tracing.traced_on_any_system, rendering.lighting.ambient_occlusion."
+
+[[item]]
+id = "traced_bounce_light"
+title = "Traces light that comes back once from walls and ground"
+status = "deferred"
+origin = "ours"
+reason = "Later: belongs to the traced picture, which waits until Bevy's own tracing lights from lamps."
+notes = "Needs: rendering.ray_tracing.traced_on_any_system, rendering.light_around.light_from_around."
+
+[[item]]
+id = "path_traced_photo"
+title = "Takes its time for a photograph that is traced to the end"
+status = "deferred"
+origin = "ours"
+reason = "Later: belongs to the traced picture, which waits until Bevy's own tracing lights from lamps."
+notes = "Ours: the photo mode lets the tracer gather light over many frames while nothing moves. Needs: rendering.output.photo_mode, rendering.ray_tracing.traced_on_any_system."

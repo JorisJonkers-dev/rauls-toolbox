@@ -49,3 +49,35 @@ title = "Moves grass and leaves in the wind"
 status = "deferred"
 reason = "Later: looks only."
 notes = "Original: a grass has a wave period and a tree has a speed for its branches and its leaves [documented] GECK Wiki, GetGrassTraitNumeric, and fopdoc, TREE. Needs: rendering.land.grass, rendering.land.trees, rendering.sky.weather_choice."
+
+[[item]]
+id = "light_through_leaves"
+title = "Lets the sun shine through leaves and blades of grass"
+status = "deferred"
+origin = "ours"
+reason = "Later: an addition of the beautiful look, and its package has no ticket yet."
+notes = "Bevy: light that goes through a thin surface [documented] Bevy 0.20.1 documentation, StandardMaterial. Needs: rendering.land.grass, rendering.land.trees."
+
+[[item]]
+id = "grass_bends"
+title = "Bends grass where somebody walks through it"
+status = "deferred"
+origin = "ours"
+reason = "Later: an addition of the beautiful look, and its package has no ticket yet."
+notes = "Ours: looks only, on each machine for itself, from the places of the people nearby. Needs: rendering.land.plants_in_the_wind."
+
+[[item]]
+id = "land_blend_by_height"
+title = "Lets stones stand out of sand where two textures of the land meet"
+status = "deferred"
+origin = "ours"
+reason = "Later: needs height in the textures of the land, which only mods bring."
+notes = "Ours: the higher texture wins near the border. Needs: rendering.land.land_textures, rendering.materials.parallax."
+
+[[item]]
+id = "smooth_land"
+title = "Rounds the land between its points, so that hills have no edges"
+status = "deferred"
+origin = "ours"
+reason = "Later: an addition of the beautiful look, and its package has no ticket yet."
+notes = "Ours: the light is smoothed between the points first; more points only if that is not enough. Needs: rendering.land.land_surface."

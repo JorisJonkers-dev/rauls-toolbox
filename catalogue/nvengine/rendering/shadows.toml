@@ -34,10 +34,9 @@ notes = "Original: a world names a picture for this shade [documented] record la
 [[item]]
 id = "sun_shadows"
 title = "Casts shadows of buildings, rocks and land from the sun"
-status = "deferred"
-reason = "Later: an addition that starts off; the first one a player will ask for."
+status = "partial"
 origin = "ours"
-notes = "Original: has none [documented] NVIDIA tweak guide. RTX: traced for all lights [documented] New Vegas RTX README. Bevy: has shadow maps in steps of distance [documented] Bevy documentation. Needs: rendering.shadows.actor_shadows, distant_lod.land.distant_terrain."
+notes = "Built: under the real sky the one light, the sun by day and the moon at night, throws shadows of land, things and people, in three steps up to 150 metres (docs/adr/0059). Missing: a setting, and shadows under the sky of the original. Original: has none [documented] NVIDIA tweak guide. RTX: traced for all lights [documented] New Vegas RTX README. Bevy: has shadow maps in steps of distance [documented] Bevy documentation. Needs: rendering.shadows.actor_shadows, distant_lod.land.distant_terrain."
 
 [[item]]
 id = "lamp_shadows"
@@ -46,3 +45,10 @@ status = "deferred"
 reason = "Later: an addition that starts off; costs much with many lamps."
 origin = "ours"
 notes = "Original: a lamp has a flag for a shadow from a spotlight [documented] fopdoc, LIGH; that the game uses it is [hypothesis], settled by a room with one such lamp. Bevy: has shadows for lamps and spotlights [documented] Bevy documentation. Needs: rendering.lighting.spotlights, rendering.shadows.actor_shadows."
+
+[[item]]
+id = "shadow_steps"
+title = "Sets how far and how fine shadows are, from near to very far"
+status = "missing"
+origin = "ours"
+notes = "Bevy: up to four steps of distance for the sun, and the size of the pictures [documented] Bevy 0.20.1 documentation, CascadeShadowConfig. Built: three steps to 150 metres, as constants. Missing: a setting. Needs: rendering.shadows.sun_shadows."

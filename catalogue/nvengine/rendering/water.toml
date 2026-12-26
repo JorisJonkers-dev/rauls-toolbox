@@ -62,3 +62,19 @@ title = "Spreads rings around bodies in the water and where rain falls"
 status = "deferred"
 reason = "Later: looks only; nothing in the rules depends on it."
 notes = "Original: the kind of water has values for rain and for displacement [documented] GECK Wiki, GetWaterTrait. Needs: rendering.water.waves, rendering.sky.rain_and_snow."
+
+[[item]]
+id = "soft_shore"
+title = "Lets water meet the shore without a hard line"
+status = "deferred"
+origin = "ours"
+reason = "Later: an addition of the beautiful look, and its package has no ticket yet."
+notes = "Original: a mod takes the steps out of the edge of water [documented] Viva New Vegas, visuals, on High Resolution Water Fog. Ours: the surface fades by how little water is below it. Needs: rendering.water.colour_by_depth."
+
+[[item]]
+id = "light_under_water"
+title = "Throws moving light on the ground under shallow water"
+status = "deferred"
+origin = "ours"
+reason = "Later: an addition of the beautiful look, and its package has no ticket yet."
+notes = "Ours: a picture that moves with the waves, laid on what is below. Needs: rendering.water.waves, rendering.water.under_water."

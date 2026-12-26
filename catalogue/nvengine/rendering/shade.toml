@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "rendering.shade"
+title = "Shade in corners and at contact"
+origin = "ours"
+notes = "What each row is for, its package, its cost and its test: docs/design/graphics.md. The public page of each technique: docs/research/graphics-of-others-2026-12-26.md. A row that is deferred has no ticket yet."
+
+[[item]]
+id = "contact_shadows"
+title = "Shades the small gap where a thing touches the ground or a wall"
+status = "missing"
+notes = "Bevy: short rays through the picture of the depths, for each light that asks for it [documented] Bevy 0.20.1 documentation, ContactShadows. Ours: beside rendering.lighting.ambient_occlusion, which darkens corners. Needs: rendering.lighting.sunlight."
