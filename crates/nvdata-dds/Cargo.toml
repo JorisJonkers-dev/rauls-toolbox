@@ -7,7 +7,7 @@ publish.workspace = true
 rust-version.workspace = true
 license.workspace = true
 readme = "README.md"
-description = "DDS writing with legacy headers, resize, mip chains and BC1, BC3 and BC5 encoding, with a decoder for tests and a reader of block-compressed and uncompressed (16, 24, 32 bit) textures."
+description = "DDS writing with legacy headers, resize, mip chains and BC1, BC3 and BC5 encoding, and a reader of every kind of texture that a mod can ship: BC1 to BC5, BC7, colours, grey and alpha, the older header and the newer one, six sides."
 
 [package.metadata.raul]
 role = "domain"
