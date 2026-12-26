@@ -67,7 +67,7 @@ pub enum ManifestProblem {
     },
     /// A function has a name that scripts cannot write.
     BadFunctionName(String),
-    /// A function takes or returns something for which there is no value yet.
+    /// A function takes or returns something for which its version of the interface has no value.
     BadFunctionType {
         /// The function.
         function: String,
@@ -163,7 +163,8 @@ impl fmt::Display for ManifestProblem {
             ),
             Self::BadFunctionType { function, ty } => write!(
                 f,
-                "the function `{}` has a value of the type {ty:?}, which no mod can have yet",
+                "the function `{}` has a value of the type {ty:?}, which no mod for its version of the interface \
+                 can have",
                 shown(function)
             ),
             Self::BadData(problem) => write!(f, "`[data]` cannot be used: {problem}"),

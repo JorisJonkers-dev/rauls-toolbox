@@ -14,12 +14,12 @@ use crate::made_up::{Files, id, manifest};
 use crate::watched::Watched;
 
 /// Keeps a number, and a text about a form.
-const FIRST: &[u8] = b"[Keep]\ncall SetModDataInt visits input\ncall SetModDataText mood calm 16";
+const FIRST: &[u8] = b"[Keep]\ncall SetModDataInt visits input\ncall SetModDataText mood calm @16";
 
 /// What the third version declares: `visits` has another name.
 const LATER: &str = "count = { kind = \"int\" }\nwords = { kind = \"text\" }\n\
                      mood = { kind = \"text\", each = \"form\" }\n";
-const THIRD: &str = "[Read]\ncall ModDataInt count\ncall ModDataText mood 16\n[migrate]\n";
+const THIRD: &str = "[Read]\ncall ModDataInt count\ncall ModDataText mood @16\n[migrate]\n";
 const MOVES: &str = "take visits count\ntake mood mood";
 
 fn first() -> Files<'static> {

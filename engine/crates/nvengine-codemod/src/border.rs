@@ -114,6 +114,7 @@ pub fn empty(ty: ValueType) -> Value {
         ValueType::Int => Value::Int(0),
         ValueType::Float => Value::Float(0.0),
         ValueType::Text => Value::Text(String::new()),
+        ValueType::Form => Value::Form(None),
         // No function of a mod can return anything else.
         _ => Value::Nothing,
     }
@@ -186,8 +187,8 @@ mod tests {
 
     #[test]
     fn the_empty_value_has_the_type_it_stands_for() {
-        use ValueType::{Float, Int, Nothing, Text};
-        for ty in [Int, Float, Text, Nothing] {
+        use ValueType::{Float, Form, Int, Nothing, Text};
+        for ty in [Int, Float, Text, Form, Nothing] {
             assert_eq!(empty(ty).ty(), ty);
         }
     }

@@ -136,7 +136,7 @@ pub struct Call<'a, C> {
 
 impl<C> Call<'_, C> {
     /// The mod whose program runs now.
-    fn running(&self) -> usize {
+    pub fn running(&self) -> usize {
         self.frames.last().map_or(0, |frame| frame.at)
     }
 
@@ -170,12 +170,6 @@ impl<C> Call<'_, C> {
         self.check()
     }
 
-    /// The form, when it is there now.
-    fn there(&mut self, form: FormId) -> Result<FormId, BadValue> {
-        let there = self.engine.has_form(form);
-        there.then_some(form).ok_or(BadValue::NoForm(form.as_u64()))
-    }
-
     /// Whether the mod that runs has these permissions.
     fn needs<'p>(
         &self,
@@ -192,7 +186,7 @@ impl<C> Call<'_, C> {
         &mut self,
         row: &Function,
         permissions: &[Permission],
-        args: &[Value],
+        args: Vec<Value>,
     ) -> Result<Reply, Refused> {
         let writes = match row.effect {
             Effect::Reads => false,
@@ -204,6 +198,7 @@ impl<C> Call<'_, C> {
             return Err(Refused::OnlyReads);
         }
         self.needs(permissions)?;
+        let args = &self.taken(row, args)?;
         check_args(row, args).map_err(Refused::Call)?;
         let at = self.running();
         let loaded = &self.mods[at];
@@ -238,7 +233,7 @@ impl<C> Call<'_, C> {
         id: FunctionId,
         row: &Function,
         at: usize,
-        args: &[Value],
+        args: Vec<Value>,
     ) -> Result<Reply, Refused> {
         if self.frames.iter().any(|frame| frame.at == at) {
             return Err(Refused::RunsAlready);
@@ -254,6 +249,7 @@ impl<C> Call<'_, C> {
         if self.frames.len() > self.nesting {
             return Err(Refused::TooDeep);
         }
+        let args = &self.taken(row, args)?;
         check_args(row, args).map_err(Refused::Call)?;
         let Some(mut instance) = self.mods[at].instance.take() else {
             return Err(Refused::NotRunning);
@@ -273,9 +269,12 @@ impl<C> Call<'_, C> {
         let loaded = &mut self.mods[at];
         loaded.instance = Some(instance);
         loaded.dirty = true;
-        let value = checked(ran, budget)
-            .and_then(|value| cross_as(row.returns, value).map_err(Trap::BadValue));
+        let value = checked(ran, budget).and_then(|value| {
+            let value = self.given_back(at, row.returns, value, args);
+            value.map_err(Trap::BadValue)
+        });
         if let Err(trap) = &value {
+            let loaded = &mut self.mods[at];
             loaded.forget();
             let (call, trap) = (row.name.clone(), trap.clone());
             let id = &loaded.manifest().id;
@@ -302,8 +301,8 @@ impl<C> HostCalls for Call<'_, C> {
             return Err(Refused::Call(CallError::UnknownFunction(number)));
         };
         match &row.owner {
-            Owner::Engine(permissions) => self.call_engine(&row.function, permissions, &args),
-            Owner::Mod(at) => self.call_mod(function, &row.function, *at, &args),
+            Owner::Engine(permissions) => self.call_engine(&row.function, permissions, args),
+            Owner::Mod(at) => self.call_mod(function, &row.function, *at, args),
             Owner::Absent(_) => Err(Refused::NotRunning),
         }
     }

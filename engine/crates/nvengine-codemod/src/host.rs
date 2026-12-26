@@ -9,14 +9,14 @@ use nvdata_script::Function;
 use nvsim_core::{Answer, CommandEnvelope, CommandSource, Grants, ModId, Tick};
 use nvsim_script::{CallError, Value};
 
-use crate::border::{check_args, cross, cross_all, cross_as, empty};
+use crate::border::{check_args, cross, cross_all, empty};
 use crate::budget::{Budget, Cost, Limits, Usage};
 use crate::call::{Call, EngineRows, Frame, May, Owner, Row, checked};
 use crate::loaded::{Disabled, LoadedMod};
 use crate::news::{News, Ticket};
 use crate::note::{Note, Notes, What};
 use crate::open::DataState;
-use crate::runtime::{FunctionId, HookId, HostCalls, ModInstance, Ran, Trap};
+use crate::runtime::{FunctionId, HookId, ModInstance, Ran, Trap};
 
 /// What a hook made of a value.
 #[derive(Debug, Clone, PartialEq)]
@@ -168,7 +168,9 @@ impl<C> CodeModHost<C> {
             let ty = value.ty();
             let changed = self.enter(engine, at, May::Read, &call, budget, |instance, host| {
                 let ran = instance.on_hook(hook, &value, host, budget);
-                ran.and_then(|value| cross_as(ty, value).map_err(Trap::BadValue))
+                let given = std::slice::from_ref(&value);
+                let mut changed = |value| host.given_back(at, ty, value, given);
+                ran.and_then(|value| changed(value).map_err(Trap::BadValue))
             });
             match changed {
                 Some(changed) => value = changed,
@@ -217,7 +219,8 @@ impl<C> CodeModHost<C> {
         };
         let value = self.enter(engine, at, May::Write, name, budget, |instance, host| {
             let ran = instance.call_function(function, &args, host, budget);
-            ran.and_then(|value| cross_as(ty, value).map_err(Trap::BadValue))
+            let mut gave = |value| host.given_back(at, ty, value, &args);
+            ran.and_then(|value| gave(value).map_err(Trap::BadValue))
         });
         Ok(value.unwrap_or_else(|| empty(ty)))
     }
@@ -281,7 +284,7 @@ impl<C> CodeModHost<C> {
         may: May,
         call: &str,
         budget: Budget,
-        run: impl FnOnce(&mut dyn ModInstance, &mut dyn HostCalls) -> Ran<T>,
+        run: impl FnOnce(&mut dyn ModInstance, &mut Call<'_, C>) -> Ran<T>,
     ) -> Option<T> {
         let mut instance = self.mods[at].instance.take()?;
         let mut running = Call {

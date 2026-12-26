@@ -68,21 +68,21 @@ const LAMP: FormId = FormId(12);
 fn a_row_that_reads_gives_its_value_and_one_that_writes_a_ticket() {
     let mut engine = Fake::gives(Reply::Value(Value::Int(7)));
     assert_eq!(mod_data_int(&mut engine, "visits", None), Ok(7));
-    assert_eq!(mod_data_int(&mut engine, "mood", Some(12)), Ok(7));
+    assert_eq!(mod_data_int(&mut engine, "mood", Some(LAMP)), Ok(7));
     assert_eq!(example::example_add(&mut engine, 1, 2), Ok(7));
     let (visits, mood) = (Value::from("visits"), Value::from("mood"));
     let numbers = vec![Value::Int(1), Value::Int(2)];
     let calls = [
         (10, vec![visits.clone()]),
-        (10, vec![mood.clone(), Value::Int(12)]),
+        (10, vec![mood.clone(), Value::Form(LAMP)]),
         (10, numbers),
     ];
     assert_eq!(engine.calls, calls);
 
     let mut engine = Fake::gives(Reply::Ticket(Ticket(3)));
-    let kept = set_mod_data_float(&mut engine, "mood", 0.5, Some(12));
+    let kept = set_mod_data_float(&mut engine, "mood", 0.5, Some(LAMP));
     assert_eq!(kept, Ok(Ticket(3)));
-    let given = vec![mood, Value::Float(0.5), Value::Int(12)];
+    let given = vec![mood, Value::Float(0.5), Value::Form(LAMP)];
     assert_eq!(engine.calls, [(15, given)]);
 }
 

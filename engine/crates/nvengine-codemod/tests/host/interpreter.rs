@@ -11,7 +11,7 @@
 //! | `fail <words>` | Traps |
 //! | `call <row> <values>` | Calls a row by its name, or `#` and its number, and keeps its value as `last` |
 //! | `log <words>` | Logs a line |
-//! | `named <name>` | Looks for the form with this name, and keeps it as `last` |
+//! | `named <name>` | Looks for the form with this name, or with the text in `last`, and keeps it as `last` |
 //! | `name <form>` | Keeps the name of this form as `last` |
 //! | `remember` | Adds one to a number in the memory of the mod |
 //! | `give <value>` | Returns this value |
@@ -26,8 +26,8 @@
 use std::collections::BTreeMap;
 
 use nvengine_codemod::{
-    Budget, Cost, Delivery, FunctionId, HookId, HostCalls, Interface, KeptValue, MOST_TEXT_BYTES,
-    Manifest, ModInstance, ModRuntime, Names, Ran, Refused, Reply, Trap, form,
+    BadValue, Budget, Cost, Delivery, FunctionId, HookId, HostCalls, Interface, KeptValue,
+    MOST_TEXT_BYTES, Manifest, ModInstance, ModRuntime, Names, Ran, Refused, Reply, Trap, form,
 };
 use nvsim_script::Value;
 
@@ -161,23 +161,7 @@ impl MadeUpMod {
         let mut cost = Cost::default();
         let mut last = Value::Nothing;
         let mut given = Value::Nothing;
-        let value = |word: &str, last: &Value| {
-            Ok(match word {
-                "input" => input.clone(),
-                "last" => last.clone(),
-                "nothing" => Value::Nothing,
-                "nan" => Value::Float(f64::NAN),
-                "long" => Value::Text("x".repeat(MOST_TEXT_BYTES + 1)),
-                word if word.starts_with('@') => {
-                    Value::Form(Some(form(word[1..].parse().unwrap())?))
-                }
-                word => match (word.parse(), word.parse()) {
-                    (Ok(int), _) => Value::Int(int),
-                    (_, Ok(float)) => Value::Float(float),
-                    _ => Value::Text(word.to_owned()),
-                },
-            })
-        };
+        let value = |word: &str, last: &Value| value(word, input, last);
         let steps = self.parts.get(part).cloned().unwrap_or_default();
         for step in steps {
             cost.steps += 1;
@@ -223,7 +207,11 @@ impl MadeUpMod {
                 // whole call has failed.
                 ("log", Some(host)) => drop(host.log(cost.steps, rest)),
                 ("named", Some(host)) => {
-                    if let Ok(form) = host.form_named(cost.steps, rest) {
+                    let name = match (rest, &last) {
+                        ("last", Value::Text(name)) => name.clone(),
+                        (name, _) => name.to_owned(),
+                    };
+                    if let Ok(form) = host.form_named(cost.steps, &name) {
                         last = Value::Form(Some(form));
                     }
                 }
@@ -260,6 +248,23 @@ impl MadeUpMod {
         let result = Ok(given);
         Ran { cost, result }
     }
+}
+
+/// The value that a word of a program stands for.
+fn value(word: &str, input: &Value, last: &Value) -> Result<Value, BadValue> {
+    Ok(match word {
+        "input" => input.clone(),
+        "last" => last.clone(),
+        "nothing" => Value::Nothing,
+        "nan" => Value::Float(f64::NAN),
+        "long" => Value::Text("x".repeat(MOST_TEXT_BYTES + 1)),
+        word if word.starts_with('@') => Value::Form(Some(form(word[1..].parse().unwrap())?)),
+        word => match (word.parse(), word.parse()) {
+            (Ok(int), _) => Value::Int(int),
+            (_, Ok(float)) => Value::Float(float),
+            _ => Value::Text(word.to_owned()),
+        },
+    })
 }
 
 impl ModInstance for MadeUpMod {

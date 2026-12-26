@@ -18,6 +18,7 @@ use semver::{Op, Version, VersionReq};
 use serde::Deserialize;
 
 use crate::budget::AskedBudget;
+use crate::interface::Interface;
 use crate::permission::{about_data, changes_the_game, parse_permission};
 use crate::text::MOST_SHOWN;
 
@@ -363,7 +364,9 @@ fn check(written: Written) -> Result<Manifest, Vec<ManifestProblem>> {
             problems.push(ManifestProblem::twice("hook", hook.clone()));
         }
     }
-    let functions = functions(&written.id, written.functions, &mut problems);
+    // Which version is wanted is known by now, or it is one of the problems.
+    let has_forms = Interface::among(&requires).is_none_or(Interface::has_forms);
+    let functions = functions(&written.id, written.functions, has_forms, &mut problems);
     let data = data(written.data, &permissions, &mut problems);
     match (id, version) {
         (Some(id), Some(version)) if problems.is_empty() => Ok(Manifest {
@@ -471,6 +474,7 @@ fn data(
 fn functions(
     id: &str,
     written: Vec<WrittenFunction>,
+    has_forms: bool,
     problems: &mut Vec<ManifestProblem>,
 ) -> Vec<Function> {
     let mut names = BTreeSet::new();
@@ -493,7 +497,11 @@ fn functions(
             problems.push(ManifestProblem::twice("function", name));
             continue;
         }
-        let has_value = |ty| matches!(ty, ValueType::Int | ValueType::Float | ValueType::Text);
+        let has_value = |ty| match ty {
+            ValueType::Int | ValueType::Float | ValueType::Text => true,
+            ValueType::Form => has_forms,
+            _ => false,
+        };
         let bad = params
             .iter()
             .map(|param| param.ty)

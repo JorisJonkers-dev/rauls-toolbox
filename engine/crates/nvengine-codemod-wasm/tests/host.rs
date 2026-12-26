@@ -28,6 +28,8 @@ mod migrating;
 mod native;
 #[path = "../../nvengine-codemod/tests/host/nested.rs"]
 mod nested;
+#[path = "../../nvengine-codemod/tests/host/older.rs"]
+mod older;
 #[path = "host/compiled.rs"]
 mod runtime;
 #[path = "../../nvengine-codemod/tests/host/sample.rs"]

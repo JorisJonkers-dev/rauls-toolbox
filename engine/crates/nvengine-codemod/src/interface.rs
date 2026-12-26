@@ -2,8 +2,10 @@
 
 //! The versions of the interface whose mods this host runs.
 
+use std::collections::BTreeMap;
+
 use nvengine_modsdk::{INTERFACE_VERSION, PACKAGE, PREVIOUS_VERSION};
-use semver::Version;
+use semver::{Version, VersionReq};
 
 use crate::manifest::Manifest;
 
@@ -28,7 +30,12 @@ impl Interface {
     /// The one that the program of this manifest was built for.
     #[must_use]
     pub fn of(manifest: &Manifest) -> Option<Self> {
-        let wanted = manifest.requires.get(PACKAGE)?;
+        Self::among(&manifest.requires)
+    }
+
+    /// The same for the packages that a manifest requires.
+    pub(crate) fn among(requires: &BTreeMap<String, VersionReq>) -> Option<Self> {
+        let wanted = requires.get(PACKAGE)?;
         let mut newest_first = Self::ALL.into_iter().rev();
         newest_first.find(|interface| wanted.matches(&interface.version()))
     }

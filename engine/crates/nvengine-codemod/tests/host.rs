@@ -25,6 +25,8 @@ mod migrating;
 mod native;
 #[path = "host/nested.rs"]
 mod nested;
+#[path = "host/older.rs"]
+mod older;
 #[path = "host/interpreter.rs"]
 mod runtime;
 #[path = "host/sample.rs"]

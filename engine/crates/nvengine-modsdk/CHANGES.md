@@ -11,7 +11,9 @@ A mod can hold a form: a lamp, a door or a person. An engine with 0.5 still runs
 - `mod.wit#/host/form-named`: a new function. It gives the form with a name like `Made Up.esp:000801`.
 - `mod.wit#/host/form-name`: a new function. It gives the name of a form, which a mod can keep.
 
-To move a mod: build it again with this version of the SDK, write `"0.5"` in `[requires]`, and hand a form to the functions for the data of the mod where it gave the number of one.
+The rows for the data of a mod take a form where they took its number. `[[function]]` in the manifest can have the type `form`.
+
+To move a mod: build it again with this version of the SDK, write `"0.5"` in `[requires]`, and hand a `FormId` to the functions for the data of the mod where it gave a number. The numbers in `News` are a `FormId` now too.
 
 ## 0.4.0
 

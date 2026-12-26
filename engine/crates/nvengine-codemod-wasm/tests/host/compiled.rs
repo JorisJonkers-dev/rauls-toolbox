@@ -228,7 +228,14 @@ impl Code {
                  (if (i32.eqz (i32.load8_u (i32.const {REPLY}))) (then\n\
                  (i32.store8 (i32.const {LAST}) (i32.const 4))\n\
                  (i64.store (i32.const {}) (i64.load (i32.const {})))))\n",
-                self.text(rest),
+                match rest {
+                    "last" => format!(
+                        "(i32.load (i32.const {})) (i32.load (i32.const {}))",
+                        LAST + 8,
+                        LAST + 12
+                    ),
+                    name => self.text(name),
+                },
                 LAST + 8,
                 REPLY + 8,
             ),

@@ -51,12 +51,10 @@ pub fn read_data(
         "ModDataText" => Some(Kind::Text),
         _ => return None,
     };
-    let (name, form) = match args {
-        [Value::Text(name)] => (name, None),
-        [Value::Text(name), form] => (name, Some(form)),
-        _ => return Some(Err(misfit(row))),
+    let [Value::Text(name), form @ ..] = args else {
+        return Some(Err(misfit(row)));
     };
-    let read = form.map(form_of).transpose().and_then(|form| {
+    let read = about(row, form).and_then(|form| {
         let data = kept.of(caller.id);
         let data = data.filter(|data| caller.data == Some(data.schema()));
         let data = data.ok_or_else(|| CallError::Failed(NO_DATA.to_owned()))?;
@@ -93,32 +91,27 @@ pub fn change_data(row: &Function, args: &[Value]) -> Option<Result<ModDataComma
         _ => return None,
     };
     let command = match args {
-        [Value::Text(name), value, form @ ..] if sets => {
-            let form = form.first().map(form_of).transpose();
-            form.and_then(|form| {
-                let value = data_value(value).ok_or_else(|| misfit(row))?;
-                let name = name.clone();
-                Ok(set::Command { form, name, value }.into())
-            })
-        }
-        [Value::Text(name), form @ ..] if !sets => {
-            let form = form.first().map(form_of).transpose();
-            form.map(|form| {
-                let name = name.clone();
-                remove::Command { form, name }.into()
-            })
-        }
+        [Value::Text(name), value, form @ ..] if sets => about(row, form).and_then(|form| {
+            let value = data_value(value).ok_or_else(|| misfit(row))?;
+            let name = name.clone();
+            Ok(set::Command { form, name, value }.into())
+        }),
+        [Value::Text(name), form @ ..] if !sets => about(row, form).map(|form| {
+            let name = name.clone();
+            remove::Command { form, name }.into()
+        }),
         _ => Err(misfit(row)),
     };
     Some(command)
 }
 
-fn form_of(number: &Value) -> Result<FormId, CallError> {
-    let form = number.as_int().and_then(|number| {
-        let number = u64::try_from(number).ok()?;
-        FormId::from_u64(number).ok()
-    });
-    form.ok_or_else(|| CallError::Failed("this number is of no form".to_owned()))
+/// What a value is about, from the last argument of a row: a form, or the game.
+fn about(row: &Function, last: &[Value]) -> Result<Option<FormId>, CallError> {
+    match last {
+        [] => Ok(None),
+        [Value::Form(form)] => Ok(*form),
+        _ => Err(misfit(row)),
+    }
 }
 
 /// The value as a mod gets it.
@@ -176,12 +169,21 @@ mod tests {
     }
 
     #[test]
-    fn a_number_that_no_form_can_have_is_refused() {
+    fn a_value_is_about_a_form_or_about_the_game() {
         let row = data_rows().pop().unwrap();
-        for number in [-1, i64::MAX, 1 << 53] {
-            let args = [Value::Text("mood".to_owned()), Value::Int(number)];
-            let refused = change_data(&row, &args).unwrap().unwrap_err();
-            assert_eq!(refused.to_string(), "this number is of no form");
-        }
+        assert_eq!(row.name, "RemoveModData");
+        let form = FormId::from_u64(12).ok();
+        let removes = |last: &[Value]| {
+            let args = [&[Value::Text("mood".to_owned())], last].concat();
+            change_data(&row, &args).unwrap()
+        };
+        let command = |form| {
+            let name = "mood".to_owned();
+            Ok(remove::Command { form, name }.into())
+        };
+        assert_eq!(removes(&[]), command(None));
+        assert_eq!(removes(&[Value::Form(None)]), command(None));
+        assert_eq!(removes(&[Value::Form(form)]), command(form));
+        assert!(removes(&[Value::Int(12)]).is_err());
     }
 }
