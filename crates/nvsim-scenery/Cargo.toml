@@ -1,0 +1,23 @@
+[package]
+name = "nvsim-scenery"
+description = "What only looks: the forms and rows of water, grass, trees, rooms, the far land, marks and effects, in no store, hash or save"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+build = "build.rs"
+
+[package.metadata.raul]
+role = "domain"
+
+[dependencies]
+nvsim-core = { path = "../nvsim-core" }
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[build-dependencies]
+nvbase-discover = { path = "../nvbase-discover" }
+
+[lints]
+workspace = true
