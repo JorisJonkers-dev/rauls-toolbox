@@ -16,7 +16,7 @@ thread_local! {
 }
 
 /// What a test that fails says, and the line of this file on which it says so.
-fn failure(test: impl FnOnce()) -> (String, u32) {
+pub fn failure(test: impl FnOnce()) -> (String, u32) {
     static HOOK: Once = Once::new();
     HOOK.call_once(|| {
         let before = take_hook();

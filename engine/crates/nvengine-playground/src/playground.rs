@@ -5,10 +5,10 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
-use nvdata_resolve::{FormId, FormKey};
+use nvdata_resolve::{FormId, FormKey, LoadOrder};
 use nvengine_codemod::{
-    CodeModHost, GrantSet, LoadedMod, ModFiles, ModRuntime, ModStatus, News, Offer, Setup, Turn,
-    Usage, What, data_rows, parse_manifest,
+    CodeModHost, EngineRows, GrantSet, LoadedMod, ModFiles, ModRuntime, ModStatus, News, Offer,
+    Setup, Turn, Usage, What, data_rows, parse_manifest,
 };
 use nvengine_codemod_wasm::WasmRuntime;
 use nvengine_modsdk::guest::{self, Mod};
@@ -87,7 +87,21 @@ impl Scene {
     /// Returns why the engine would not load the mod.
     pub fn play_program(&self, manifest: &str, program: &[u8]) -> Result<Playground, String> {
         let mut runtime = WasmRuntime::new().map_err(|error| error.to_string())?;
-        self.start(&mut runtime, Some((manifest, program)))
+        self.play_on(&mut runtime, manifest, program)
+    }
+
+    /// The same on a runtime that is there already, such as one that knows the interpreter of a language.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the engine would not load the mod.
+    pub fn play_on(
+        &self,
+        runtime: &mut dyn ModRuntime,
+        manifest: &str,
+        program: &[u8],
+    ) -> Result<Playground, String> {
+        self.start(runtime, Some((manifest, program)))
     }
 
     /// The world without a mod. The scripts of the plugins run.
@@ -443,10 +457,23 @@ impl Playground {
     #[must_use]
     #[track_caller]
     pub fn form(&self, name: &str) -> guest::FormId {
-        match self.find(name) {
-            Ok(form) => to_guest_form(form),
+        match self.try_form(name) {
+            Ok(form) => form,
             Err(why) => panic!("`form`: {why}"),
         }
+    }
+
+    pub(crate) fn try_form(&self, name: &str) -> Result<guest::FormId, String> {
+        self.find(name).map(to_guest_form)
+    }
+
+    /// Whether this form is there now.
+    pub(crate) fn has_form(&mut self, form: FormId) -> bool {
+        self.world.has_form(form)
+    }
+
+    pub(crate) const fn plugins(&self) -> &LoadOrder {
+        self.plugins.order()
     }
 
     /// Who plays. It stands in the room and can hold things.
@@ -513,7 +540,7 @@ impl Playground {
             called.map_err(|error| error.to_string())
         };
         let value = value.map_err(|why| format!("tick {}: {asked}\nrefused: {why}", self.now()))?;
-        Ok(self.came(asked, value))
+        Ok(self.came(asked, to_guest(value)))
     }
 
     /// Calls a function of the mod. What it sends comes with the next tick.
@@ -556,13 +583,14 @@ impl Playground {
         let value = kept(self.world.stores()).get(id, form, name);
         let value = value.map_err(|problem| problem.to_string())?;
         let value = match value {
-            None => Value::Nothing,
-            Some(DataValue::Int(int)) => Value::Int(*int),
-            Some(DataValue::Float(float)) => Value::Float(*float),
-            Some(DataValue::Text(text)) => Value::Text(text.clone()),
+            None => guest::Value::Nothing,
+            Some(DataValue::Int(int)) => guest::Value::Int(*int),
+            Some(DataValue::Float(float)) => guest::Value::Float(*float),
+            Some(DataValue::Text(text)) => guest::Value::Text(text.clone()),
         };
         let of = form.map_or_else(String::new, |form| format!(" for {}", self.word(form)));
-        Ok(self.came(format!("what the mod keeps as `{name}`{of}"), value))
+        let asked = format!("what the mod keeps as `{name}`{of}");
+        Ok(self.came(asked, value))
     }
 
     /// Whether the mod runs. One that failed too often does not any more.
@@ -581,16 +609,18 @@ impl Playground {
         self.names.keys().copied()
     }
 
-    fn came(&self, asked: String, value: Value) -> Came {
+    /// What came out for a question, with everything that a failure says about it.
+    pub(crate) fn came(&self, asked: String, value: guest::Value) -> Came {
         let thing = match value {
-            Value::Form(Some(form)) => Some(self.word(form)),
+            guest::Value::Form(form) => nvengine_codemod::form(form.0).ok(),
             _ => None,
         };
+        let thing = thing.map(|form| self.word(form));
         Came {
             asked,
             tick: self.now(),
             thing,
-            value: to_guest(value),
+            value,
             said: self.said(),
         }
     }

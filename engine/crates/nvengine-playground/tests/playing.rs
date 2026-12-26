@@ -16,5 +16,7 @@ mod lamp;
 mod limits;
 #[path = "playing/program.rs"]
 mod program;
+#[path = "playing/tested.rs"]
+mod tested;
 #[path = "playing/world.rs"]
 mod world;

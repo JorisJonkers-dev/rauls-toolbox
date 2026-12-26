@@ -57,12 +57,18 @@ impl Came {
     /// before it is that of the test.
     #[track_caller]
     pub fn equals(&self, expected: impl Into<Value>) {
-        let expected = expected.into();
-        let (wanted, said) = (in_words(&expected), &self.said);
-        assert!(
-            is_same(&self.value, &expected),
-            "{self:?}\nexpected: {wanted}{said}"
-        );
+        if let Err(why) = self.is(&expected.into()) {
+            panic!("{why}");
+        }
+    }
+
+    /// The same without the end of the test: why this is something else.
+    pub(crate) fn is(&self, expected: &Value) -> Result<(), String> {
+        if is_same(&self.value, expected) {
+            return Ok(());
+        }
+        let (wanted, said) = (in_words(expected), &self.said);
+        Err(format!("{self:?}\nexpected: {wanted}{said}"))
     }
 }
 
@@ -82,7 +88,7 @@ impl fmt::Debug for Came {
 }
 
 /// Languages without a type for whole numbers write the same number for both.
-fn is_same(one: &Value, other: &Value) -> bool {
+pub fn is_same(one: &Value, other: &Value) -> bool {
     match (one, other) {
         (Value::Int(int), Value::Float(float)) | (Value::Float(float), Value::Int(int)) => {
             #[expect(

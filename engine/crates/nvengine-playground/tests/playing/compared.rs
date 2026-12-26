@@ -51,11 +51,12 @@ fn a_mod_that_remembers_something_outside_of_the_game_differs_in_the_tick_after(
     let comparison = compare(world(), world(), five_times);
     let first = comparison.first.as_ref().unwrap();
     assert_eq!(first.tick, 2);
-    assert_eq!(
-        comparison.to_string(),
-        "tick 2 is the first in which the two runs differ:\n  the radius of lamp 1: 0.0 in the first run, 5.0 in \
-         the second"
-    );
+    let words = [
+        "tick 2 is the first in which the two runs differ:",
+        "  the radius of lamp 1: 0.0 in the first run, 5.0 in the second",
+    ];
+    let said = comparison.to_string();
+    assert_eq!(said.lines().collect::<Vec<_>>(), words);
     let failed = std::panic::catch_unwind(|| comparison.must_be_same());
     assert!(failed.is_err());
 }

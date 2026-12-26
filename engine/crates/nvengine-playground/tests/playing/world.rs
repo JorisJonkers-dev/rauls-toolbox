@@ -7,7 +7,7 @@ use nvengine_modsdk::rows::{mod_data_int, set_mod_data_int, show_message};
 use nvengine_playground::{Message, Playground};
 
 /// Keeps how often it was called, and shows a message for each time.
-const COUNTER: &str = r#"
+pub const COUNTER: &str = r#"
 schema_version = 2
 id = "counter"
 name = "Counter"
@@ -33,7 +33,7 @@ schema = 1
 count = { kind = "int" }
 "#;
 
-struct Counter;
+pub struct Counter;
 
 impl Mod for Counter {
     fn on_events(engine: &mut dyn Engine, _: News) {

@@ -28,13 +28,16 @@ mod moment;
 mod native;
 mod playground;
 mod scene;
+mod tested;
 mod things;
 mod values;
 mod world;
 
 pub use came::Came;
 pub use compare::{Comparison, Difference, Differs, Late, compare, compare_twins};
-pub use nvengine_codemod::{Limits, Usage};
+pub use nvengine_codemod::{Limits, ModRuntime, Usage};
+pub use nvengine_codemod_wasm::WasmRuntime;
 pub use nvengine_modsdk::guest::{FormId, Value};
 pub use playground::{Message, Playground};
 pub use scene::Scene;
+pub use tested::{Tested, run_tests};
