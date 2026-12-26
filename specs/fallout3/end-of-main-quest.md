@@ -1,0 +1,152 @@
+---
+topic: end-of-main-quest
+system: fallout3
+status: draft
+---
+
+# Beginning, end and add-ons of Fallout 3
+
+## Scope
+
+What the main quest does with the game in Fallout 3: how it begins and ends, and what the five add-ons change. The films are in [menus/loading-and-films](../menus/loading-and-films.md), C24 and later.
+
+## Sources
+
+| Page | Address | Read or saved |
+| --- | --- | --- |
+| Wikipedia, Fallout 3 downloadable content | https://en.wikipedia.org/wiki/Fallout_3_downloadable_content | read 2026-12-26 |
+| Gamepressure, the first scenes of Fallout 3 | https://www.gamepressure.com/fallout3/baby-steps/zc1623 | read 2026-12-26 |
+| Fallout 3, the manual of the PC version | https://store.steampowered.com/manual/22300 | read 2026-12-26 |
+| Tale of Two Wastelands, questions and answers | https://thebestoftimes.moddinglinked.com/faq.html | read 2026-12-26 |
+
+## Claims
+
+### C1
+
+- claim: Fallout 3 has an end: with the last step of the main quest the game is over, and the player cannot go on in that world.
+- tag: documented
+- source: https://en.wikipedia.org/wiki/Fallout_3_downloadable_content
+- method: read 2026-12-26; the article names going on after the end as the change of one add-on; the manual says that the game ends
+- tried: rung 1
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: Fallout 3 without add-ons lets the player walk on after the last step.
+
+### C2
+
+- claim: The add-on Broken Steel changes this: the player wakes up two weeks later and goes on. If the machine is left to explode, the game ends as before.
+- tag: documented
+- source: https://en.wikipedia.org/wiki/Fallout_3_downloadable_content
+- method: read 2026-12-26
+- tried: rung 1
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: With Broken Steel the main quest ends the game when the player did the last step himself.
+
+### C3
+
+- claim: Broken Steel lets some companions do the last step in the place of the player. Without it they refuse.
+- tag: documented
+- source: https://en.wikipedia.org/wiki/Fallout_3_downloadable_content
+- method: read 2026-12-26; the refusal is on the page of Gamepressure on the endings
+- tried: rung 1
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A companion who withstands radiation does the last step in Fallout 3 without add-ons.
+
+### C4
+
+- claim: The add-ons Operation: Anchorage, The Pitt, Point Lookout and Mothership Zeta add places and quests beside the main quest and change neither the end nor the highest level.
+- tag: documented
+- source: https://en.wikipedia.org/wiki/Fallout_3_downloadable_content
+- method: read 2026-12-26
+- tried: rung 1
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: The highest level is above 20 with only one of these four.
+
+### C5
+
+- claim: New Vegas ends in the same way with the last battle, and none of its add-ons changes that.
+- tag: hypothesis
+- source: none
+- method: none; remembered; the pages that were read for New Vegas do not say it
+- tried: rung 1: the manual says nothing. rung 3: request fallout3-end-and-add-ons, not run.
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: New Vegas with all add-ons lets the player walk on after the last battle.
+
+### C6
+
+- claim: Fallout 3 begins with the birth and the youth of the player in a shelter: the sex, the face, the attributes and the marked skills are chosen in scenes of a quest, and at the way out all of it can be changed once more.
+- tag: documented
+- source: https://www.gamepressure.com/fallout3/baby-steps/zc1623
+- method: read 2026-12-26; the marked skills and the last change at the way out are on the pages Future imperfect and Escape of the same guide
+- tried: rung 1
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: Fallout 3 asks for the attributes in a menu before the first scene.
+
+### C7
+
+- claim: The game knows its first quest from the settings file (`Fallout.ini`), not from a mark in a record.
+- tag: hypothesis
+- source: none
+- method: none; the work on the table of the two games found the name of this entry and no page for it
+- tried: rung 1: no page that was read names the entry. rung 2: request fallout3-setting-records, not run.
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A new game starts the same quest after the entry in the settings file was changed.
+
+### C8
+
+- claim: The world of Fallout 3 begins in the year 2277, that of New Vegas in 2281.
+- tag: documented
+- source: https://store.steampowered.com/manual/22300
+- method: read 2026-12-26; New Vegas from the article of Wikipedia
+- tried: rung 1
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: The first day of a new game of Fallout 3 is in another year than 2277.
+
+### C9
+
+- claim: Tale of Two Wastelands brings the first end of Fallout 3 back in the hard mode only: a player who does the last step himself dies and the game is over.
+- tag: documented
+- source: https://thebestoftimes.moddinglinked.com/faq.html
+- method: read 2026-12-26
+- tried: rung 1
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: In Tale of Two Wastelands the player survives the last step in the hard mode.
+
+## Data or program
+
+Where the rule of each claim lives: in the plugins that the player owns (a record or a setting), or in the program of the game. Only what is in the plugins comes right by reading them.
+
+| Claim | Kept in | How sure |
+| --- | --- | --- |
+| C1 | script of the last quest, with a function that ends the game | [hypothesis] |
+| C2 | records of the add-on that change the last quest | [hypothesis]: an add-on is only plugins and archives |
+| C3 | lines and conditions of the plugins | [hypothesis] |
+| C4 | records of the add-ons | [hypothesis] |
+| C5 | script of the last quest | [hypothesis] |
+| C6 | quests, scripts and menus called by them; which quest is started first is in the settings file of the game | [hypothesis] |
+| C7 | the settings file of each game | [hypothesis] |
+| C8 | records GLOB (GameYear, GameMonth, GameDay) of the main file | [documented] are the names of the variables (List of Fallout 3 Global Variables); request fallout3-setting-records reads their values |
+| C9 | records and scripts of that mod | [documented] by the page of the claim |
+
+## Open questions
+
+- Which function or film ends the game, and whether the program of Fallout 3 does something of its own there (the first screen, the saved game). Request fallout3-end-and-add-ons.
+- Whether a saved game from before the add-on goes on after it was added.
+- Whether the add-on Broken Steel raises the highest level at once or only after the main quest. A page for players says at once.
