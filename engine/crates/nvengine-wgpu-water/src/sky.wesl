@@ -14,6 +14,7 @@ struct Sky {
     /// The direction, and half of the width.
     sun: vec4<f32>,
     moon: vec4<f32>,
+    /// With how bright its disc is.
     moon_glow: vec4<f32>,
 }
 

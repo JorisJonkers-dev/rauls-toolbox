@@ -14,6 +14,8 @@ use nvdata_testkit::modfolder::ModFolder;
 use nvdata_testkit::{TempDir, dds};
 use nvengine_assets::{AssetSource, GameFiles, Layers, Loads};
 use nvengine_render::place::{DomeState, WaterLook, WaveState};
+use nvengine_render::{AirState, Sky};
+use nvengine_testkit::made_up_sky;
 use nvengine_wgpu_seam::alone::SIDE;
 
 use crate::lake::{Lake, at, id, level, still};
@@ -110,6 +112,44 @@ pub fn the_sky_and_the_sun() {
         side[2] < 20 && low[2] < 20,
         "it is narrow: {side:?} {low:?}"
     );
+}
+
+/// The same light comes from the moon once and from the sun once. The path of the moon is seen, and it is darker than the moon, whose
+/// disc is white here. That of the sun is as bright as a screen can be.
+pub fn the_path_of_the_moon() {
+    let down = 20.0_f32.to_radians();
+    let to_light = Vec3::new(0.0, down.sin(), -down.cos());
+    let middle_with = |sun: Vec3, moon: Vec3| {
+        let mut look = mirror();
+        look.sun = 5000.0;
+        let mut lake = Lake::new().with(level(0.0, look));
+        let mut sky = made_up_sky();
+        sky.air = AirState {
+            overhead: Vec3::ZERO,
+            horizon: Vec3::ZERO,
+            above_glow: Vec3::ZERO,
+            glow: Vec3::ZERO,
+            glow_strength: 0.0,
+            halo: Vec3::ZERO,
+        };
+        sky.sun.direction = sun;
+        sky.moon.direction = moon;
+        sky.moon.glow = Vec3::ZERO;
+        let world = lake.0.world_mut();
+        world.insert_resource(Sky(Some(sky.into())));
+        let light = DirectionalLight {
+            illuminance: 100_000.0,
+            ..DirectionalLight::default()
+        };
+        world.spawn((light, Transform::default().looking_to(-to_light, Vec3::Y)));
+        let picture = lake.picture(Vec3::Y * 2.0, Quat::from_rotation_x(-down));
+        at(&picture, SIDE / 2, SIDE / 2)
+    };
+    let of_sun = middle_with(to_light, Vec3::NEG_Y);
+    assert_eq!(of_sun, [255; 3], "the sun");
+    // Half of the disc, which is white, is 188 on a screen.
+    let [red, ..] = middle_with(Vec3::NEG_Y, to_light);
+    assert!((60..=188).contains(&red), "the path is {red} of 255");
 }
 
 /// The picture rises evenly from its left to its right side, by one step of 255 from each of its 256 pixels to the next. The water

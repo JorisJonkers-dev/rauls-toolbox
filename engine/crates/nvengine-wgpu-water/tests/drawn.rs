@@ -43,6 +43,10 @@ const TESTS: &[(&str, fn())] = &[
         waves::the_sky_and_the_sun,
     ),
     (
+        "drawn::the_path_of_the_moon_is_darker_than_the_moon",
+        waves::the_path_of_the_moon,
+    ),
+    (
         "drawn::a_picture_of_waves_comes_from_the_files",
         waves::from_a_file,
     ),

@@ -174,6 +174,19 @@ fn share_of_mirror(across: f32) -> f32 {
     return clamp(water.mirror.a + water.above.w * pow(1.0 - across, 5.0), 0.0, 1.0);
 }
 
+/// How much of the light of the moon its path on the water has, and how bright it is at most, as a part of the disc of the moon. A wave
+/// that mirrors the moon is never brighter than the moon. But a night of the game has far more light than the disc that is drawn would
+/// give, because nobody could play in the dark otherwise, and with all of that light the path would be white.
+const MOONLIGHT: f32 = 0.03;
+const PATH_OF_MOON: f32 = 0.5;
+
+/// What is left of the light of the moon in the path on the water.
+fn below_the_moon(light: vec3<f32>) -> vec3<f32> {
+    let weak = light * MOONLIGHT;
+    let most = PATH_OF_MOON * sky.moon_glow.w;
+    return weak * most / max(most + max(weak.r, max(weak.g, weak.b)), 1.0e-6);
+}
+
 /// What the sun and the moon add: on each of the many small slopes one sees them where the slope fits.
 fn glitter(place: vec4<f32>, pixel: vec2<f32>, normal: vec3<f32>, to_eye: vec3<f32>, unseen: f32) -> vec3<f32> {
     // The narrower the light, the smoother is the water between the waves that are seen.
@@ -198,9 +211,11 @@ fn glitter(place: vec4<f32>, pixel: vec2<f32>, normal: vec3<f32>, to_eye: vec3<f
         if ((*one).flags & DIRECTIONAL_LIGHT_FLAGS_SHADOWS_ENABLED_BIT) != 0u {
             light *= fetch_directional_shadow(i, place, vec3(0.0, 1.0, 0.0), ahead, pixel);
         }
-        sum += (*one).color.rgb * light;
+        let sparks = (*one).color.rgb * light * view.exposure;
+        let is_moon = sky.moon.w > 0.0 && dot(to_light, sky.moon.xyz) > dot(to_light, sky.sun.xyz);
+        sum += select(sparks, below_the_moon(sparks), is_moon);
     }
-    return sum * view.exposure;
+    return sum;
 }
 
 /// What is seen in one direction from a place on the water: the mirror image, or the sky where there is none.

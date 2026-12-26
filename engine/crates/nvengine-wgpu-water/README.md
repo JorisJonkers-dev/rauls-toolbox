@@ -68,7 +68,7 @@ Each level water is one flat sheet, and everything on it is worked out for each 
 
 The time for all of it is in the diagnostics of Bevy as `render/water_mirror/elapsed_gpu`, and beside the setting on the page. That of the surface is `render/main_transmissive_pass_3d/elapsed_gpu`. With `low` the surface is drawn together with everything else that one can see through, so it has no time of its own.
 
-**The sun and the moon** glitter on the slopes that turn their light to the eye. The narrower the record has that light, the smoother is the water between the waves. Water in the shadow of a house or a hill does not glitter.
+**The sun and the moon** glitter on the slopes that turn their light to the eye. The narrower the record has that light, the smoother is the water between the waves. Water in the shadow of a house or a hill does not glitter. The path of the moon stays darker than the moon: a night has more light than the disc that is drawn would give, so that one can see something, and the path has only a small part of it.
 
 **In the water** everything lies behind the fog that the record has for somebody who is in it, in the colour of deep water, up to the surface and no farther. It comes as soon as one corner of the picture is in the water, over that part of the picture and no other, so there is no frame without water on the way in. The surface from below lets one see out straight above, 49 degrees to each side, and mirrors the water beside that.
 
