@@ -5,6 +5,7 @@
 //! that the plant has a side and a back too:
 //!
 //! * [`tuft()`]: a tuft of grass becomes ribbons that are bent and lean to all sides.
+//! * [`bent_card`]: a card with leaves becomes a grid that is bent.
 //!
 //! The colours stay those of the picture: every [`Corner`] says where it is in it, and also what the wind needs. A picture
 //! that does not fit is refused with a [`Reason`], and its plant keeps the cards that it has.
@@ -20,6 +21,7 @@ extern crate self as nvdata_shapes;
 
 mod blades;
 mod chance;
+pub mod leaf;
 mod mask;
 pub mod picture;
 mod ribbon;
@@ -31,6 +33,7 @@ mod web;
 #[cfg(test)]
 mod tests;
 
+pub use leaf::bent_card;
 pub use picture::{Picture, Reason, WHOLE};
 pub use shape::{Corner, Shape};
 pub use tuft::{Tuft, tuft};
