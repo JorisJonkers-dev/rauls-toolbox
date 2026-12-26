@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The features that tests outside the scanned crates show (docs/testing.md).
+test	covers
+crates/raul-jobs/src/lod/tests.rs::a_limit_for_the_memory_and_land_that_is_left_out_reach_the_generator	lod.settings.land_of_plugins, lod.settings.unseen_land
+crates/raul-jobs/src/lod/tests.rs::a_profile_without_the_memory_is_refused_with_the_number_and_goes_with_it	lod.settings.memory_limit
