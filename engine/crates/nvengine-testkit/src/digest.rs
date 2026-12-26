@@ -12,6 +12,7 @@
 //!   can still come out differently, so a test keeps clear of the edges.
 //! - A rotation counts as the two directions that it gives, ahead and up, because two sets of
 //!   numbers give the same rotation.
+//! - A shape counts once, by its points, and after that by its number. So it does not matter whether two figures share it.
 //!
 //! What changed is not part of the hash. The backend keeps the scene like one that uploads it, takes
 //! in only what the frame lists as changed, and hashes what it has then. So a backend that was there
@@ -21,12 +22,12 @@ use std::collections::BTreeMap;
 use std::fmt::Debug;
 use std::sync::{Arc, Mutex};
 
-use bevy::math::{Mat3, Vec3};
+use bevy::math::{Mat3, Quat, Vec3};
 use nvbase_digest::Sha256;
 use nvengine_render::{
-    AirState, CellId, GroundPoint, GroundState, InstanceId, LayerState, LightState, MeshState,
-    MilkyWayState, MoonState, RenderBackend, RenderCaps, SceneFrame, SkyState, StarState,
-    StarlightState, SunState, Tracked,
+    AirState, CellId, FigureState, GroundPoint, GroundState, InstanceId, LayerState, LightState,
+    MeshState, MilkyWayState, MoonState, PlainPart, RenderBackend, RenderCaps, SceneFrame, Shape,
+    SkinState, SkyState, StarState, StarlightState, SunState, Tracked,
 };
 use nvsim_core::{Precision, StateHash};
 
@@ -35,7 +36,7 @@ use nvsim_core::{Precision, StateHash};
 const PLACE: f32 = 1.0 / 1024.0;
 /// The step of the way between two ticks.
 const FRACTION: f32 = 1.0 / 1024.0;
-/// The step of a direction, whose length is 1.
+/// The step of a direction, whose length is 1, and of the turn and the size of a bone.
 const DIRECTION: f32 = 1.0 / 4096.0;
 /// The step of an angle in radians.
 const ANGLE: f32 = 1.0 / 4096.0;
@@ -49,6 +50,7 @@ const LIGHT: f32 = 1.0 / 4096.0;
 #[derive(Debug, Default)]
 pub struct DigestBackend {
     scene: BTreeMap<InstanceId, [MeshState; 2]>,
+    figures: BTreeMap<InstanceId, [FigureState; 2]>,
     ground: BTreeMap<CellId, [Arc<GroundState>; 2]>,
     digests: Digests,
 }
@@ -96,8 +98,9 @@ impl RenderBackend for DigestBackend {
     /// old state from then on.
     fn submit(&mut self, frame: &SceneFrame) {
         take_in(&mut self.scene, &frame.meshes);
+        take_in(&mut self.figures, &frame.figures);
         take_in(&mut self.ground, &frame.ground);
-        let digest = digest(frame, &self.scene, &self.ground);
+        let digest = self.digest(frame);
         self.digests.0.lock().unwrap().push(digest);
     }
 }
@@ -118,38 +121,109 @@ fn take_in<K: Ord + Copy + Debug, V: Clone + PartialEq + Debug>(
     assert_eq!(*kept, there, "the frame does not list all that changed");
 }
 
-fn digest(
-    frame: &SceneFrame,
-    meshes: &BTreeMap<InstanceId, [MeshState; 2]>,
-    ground: &BTreeMap<CellId, [Arc<GroundState>; 2]>,
-) -> Sha256 {
-    let camera = &frame.camera;
-    let mut hash = StateHash::new(Precision::Rounded);
-    hash.rounded(frame.fraction, FRACTION);
-    vector(&mut hash, camera.place, PLACE);
-    vector(&mut hash, camera.rotation * Vec3::NEG_Z, DIRECTION);
-    vector(&mut hash, camera.rotation * Vec3::Y, DIRECTION);
-    hash.rounded(camera.field_of_view, ANGLE);
-    hash.len(meshes.len());
-    for (id, states) in meshes {
-        hash.put(&id.0);
-        for state in states {
-            hash.put(&*state.model);
-            vector(&mut hash, state.place, PLACE);
-        }
-    }
-    // A scene without ground adds nothing, and nor does the plain sky.
-    if !ground.is_empty() {
-        hash.len(ground.len());
-        for (id, [_, state]) in ground {
+impl DigestBackend {
+    fn digest(&self, frame: &SceneFrame) -> Sha256 {
+        let camera = &frame.camera;
+        let mut hash = StateHash::new(Precision::Rounded);
+        hash.rounded(frame.fraction, FRACTION);
+        stands(&mut hash, camera.place, camera.rotation);
+        hash.rounded(camera.field_of_view, ANGLE);
+        hash.len(self.scene.len());
+        for (id, states) in &self.scene {
             hash.put(&id.0);
-            add_ground(&mut hash, state);
+            for state in states {
+                hash.put(&*state.model);
+                vector(&mut hash, state.place, PLACE);
+            }
+        }
+        // A scene without ground adds nothing, and nor does the plain sky or a scene without anybody.
+        if !self.ground.is_empty() {
+            hash.len(self.ground.len());
+            for (id, [_, state]) in &self.ground {
+                hash.put(&id.0);
+                add_ground(&mut hash, state);
+            }
+        }
+        if let Some(sky) = &frame.sky {
+            add_sky(&mut hash, sky);
+        }
+        if !self.figures.is_empty() {
+            hash.put("figures");
+            hash.len(self.figures.len());
+            let mut shapes = Vec::new();
+            for (id, [_, state]) in &self.figures {
+                hash.put(&id.0);
+                add_figure(&mut hash, state, &mut shapes);
+            }
+        }
+        hash.finish()
+    }
+}
+
+/// Adds a figure. `shapes` has those that were added before it.
+fn add_figure<'a>(hash: &mut StateHash, figure: &'a FigureState, shapes: &mut Vec<&'a Arc<Shape>>) {
+    let FigureState {
+        place,
+        rotation,
+        plain,
+        skin,
+    } = figure;
+    stands(hash, *place, *rotation);
+    hash.len(plain.len());
+    for part in plain.iter() {
+        let PlainPart {
+            shape,
+            place,
+            rotation,
+        } = part;
+        stands(hash, *place, *rotation);
+        let same = |known: &&Arc<Shape>| Arc::ptr_eq(known, shape) || *known == shape;
+        let known = shapes.iter().position(same);
+        hash.len(known.unwrap_or(shapes.len()));
+        if known.is_none() {
+            shapes.push(shape);
+            add_shape(hash, shape);
         }
     }
-    if let Some(sky) = &frame.sky {
-        add_sky(&mut hash, sky);
+    hash.put(&skin.is_some());
+    if let Some(skin) = skin {
+        let SkinState {
+            skeleton,
+            models,
+            bones,
+        } = skin;
+        hash.put(&**skeleton);
+        hash.len(models.len());
+        for model in models.iter() {
+            hash.put(&**model);
+        }
+        hash.len(bones.len());
+        for bone in bones.iter() {
+            vector(hash, bone.translation.into(), PLACE);
+            let turn = bone.matrix3;
+            for axis in [turn.x_axis, turn.y_axis, turn.z_axis] {
+                vector(hash, axis.into(), DIRECTION);
+            }
+        }
     }
-    hash.finish()
+}
+
+fn add_shape(hash: &mut StateHash, shape: &Shape) {
+    let Shape {
+        points,
+        normals,
+        triangles,
+    } = shape;
+    for (vectors, step) in [(points, PLACE), (normals, DIRECTION)] {
+        hash.len(vectors.len());
+        for one in vectors {
+            vector(hash, *one, step);
+        }
+    }
+    hash.len(triangles.len());
+    for corner in triangles.as_flattened() {
+        hash.put(corner);
+    }
 }
 
 fn add_ground(hash: &mut StateHash, ground: &GroundState) {
@@ -261,6 +335,13 @@ fn add_sky(hash: &mut StateHash, sky: &SkyState) {
     vector(hash, around, LIGHT);
 }
 
+/// Where something stands and how it is turned.
+fn stands(hash: &mut StateHash, place: Vec3, rotation: Quat) {
+    vector(hash, place, PLACE);
+    vector(hash, rotation * Vec3::NEG_Z, DIRECTION);
+    vector(hash, rotation * Vec3::Y, DIRECTION);
+}
+
 fn turned(hash: &mut StateHash, turn: &Mat3) {
     for direction in [turn.x_axis, turn.y_axis, turn.z_axis] {
         vector(hash, direction, DIRECTION);
@@ -329,7 +410,7 @@ pub fn made_up_sky() -> SkyState {
 
 #[cfg(test)]
 mod tests {
-    use bevy::math::Quat;
+    use bevy::math::Affine3A;
     use nvdata_resolve::FormId;
     use nvengine_render::CameraState;
 
@@ -361,6 +442,40 @@ mod tests {
         frame
     }
 
+    /// A triangle on a stick and two bones. Every number is far from the edge of its step.
+    fn figure() -> FigureState {
+        let shape = Shape {
+            points: vec![Vec3::ZERO, Vec3::X, Vec3::Y],
+            normals: vec![Vec3::Z; 3],
+            triangles: vec![[0, 1, 2]],
+        };
+        let part = PlainPart {
+            shape: Arc::new(shape),
+            place: Vec3::Y,
+            rotation: Quat::IDENTITY,
+        };
+        let bones = [Vec3::ZERO, Vec3::Y].map(Affine3A::from_translation);
+        FigureState {
+            place: Vec3::new(3.0, 0.5, -2.0),
+            rotation: Quat::from_xyzw(0.0, 0.6, 0.0, 0.8),
+            plain: [part].into(),
+            skin: Some(SkinState {
+                skeleton: "meshes\\made\\bones.nif".into(),
+                models: ["meshes\\made\\body.nif".into()].into(),
+                bones: bones.into(),
+            }),
+        }
+    }
+
+    fn with(figures: &[FigureState]) -> SceneFrame {
+        let mut frame = scene();
+        for (number, figure) in (9..).zip(figures) {
+            let id = InstanceId(id(number));
+            frame.figures.set(id, figure.clone(), figure.clone());
+        }
+        frame
+    }
+
     fn of(frame: &SceneFrame) -> Sha256 {
         let mut backend = DigestBackend::default();
         backend.submit(frame);
@@ -379,6 +494,49 @@ mod tests {
         assert_eq!(
             of(&real).to_hex(),
             "aa02a85e818905a119b361e0efd92622b8d213bdb309b1eaae9b09eef3049eba"
+        );
+    }
+
+    #[test]
+    fn every_part_of_a_figure_counts() {
+        fn shape(figure: &mut FigureState) -> &mut Shape {
+            Arc::make_mut(&mut Arc::make_mut(&mut figure.plain)[0].shape)
+        }
+        fn skin(figure: &mut FigureState) -> &mut SkinState {
+            figure.skin.as_mut().unwrap()
+        }
+        let changes: [fn(&mut FigureState); 14] = [
+            |_| {},
+            |figure| figure.place.y = 0.75,
+            |figure| figure.rotation = Quat::IDENTITY,
+            |figure| Arc::make_mut(&mut figure.plain)[0].place.x = 0.5,
+            |figure| {
+                Arc::make_mut(&mut figure.plain)[0].rotation = Quat::from_xyzw(0.6, 0.0, 0.0, 0.8);
+            },
+            |figure| figure.plain = [].into(),
+            |figure| shape(figure).points[1].x = 0.5,
+            |figure| shape(figure).normals[1] = Vec3::Y,
+            |figure| shape(figure).triangles[0] = [0, 2, 1],
+            |figure| figure.skin = None,
+            |figure| skin(figure).skeleton = "meshes\\made\\other.nif".into(),
+            |figure| skin(figure).models = [].into(),
+            |figure| Arc::make_mut(&mut skin(figure).bones)[1].translation.y = 0.5,
+            |figure| Arc::make_mut(&mut skin(figure).bones)[1].matrix3.x_axis.x = 0.5,
+        ];
+        let mut seen = vec![of(&scene())];
+        for (number, change) in changes.into_iter().enumerate() {
+            let mut other = figure();
+            change(&mut other);
+            let digest = of(&with(&[other]));
+            assert!(!seen.contains(&digest), "change {number}");
+            seen.push(digest);
+        }
+        // Whether two people share a shape makes no difference.
+        let (one, other) = (figure(), figure());
+        assert!(!Arc::ptr_eq(&one.plain[0].shape, &other.plain[0].shape));
+        assert_eq!(
+            of(&with(&[one.clone(), other])),
+            of(&with(&[one.clone(), one]))
         );
     }
 

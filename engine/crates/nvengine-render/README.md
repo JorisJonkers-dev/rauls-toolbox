@@ -7,11 +7,14 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | Item | Is |
 | --- | --- |
 | `RenderPlugins` | The one plugin group of this crate |
-| `SceneFrame` | Everything that is drawn in one frame: the camera, the meshes, the ground, and how far the frame is between two ticks. It holds no type of a graphics library. |
+| `SceneFrame` | Everything that is drawn in one frame: the camera, the meshes, the figures, the ground, and how far the frame is between two ticks. It holds no type of a graphics library. |
 | `Tracked` | The state of many things after the last two ticks, and a list of what changed since the last frame |
 | `Scene` | Resource: the `SceneFrame` of this frame, to read it |
 | `Sky`, `SkyState` | Resource: the sky, with the air, the sun, the moon, the planets, the stars, the Milky Way and the light that they give. Nothing in it is the plain sky, in which there is one colour. [nvengine-sky](../nvengine-sky) fills it. |
 | `GroundState`, `CellId` | The ground of one cell: 33 by 33 points, and for each quarter its textures with their opacity at each point |
+| `Figures`, `FigureState` | Resource: the people in the picture, each with where they stand in this frame, a plain figure and a skin. Whoever has the people fills it before `Present`. |
+| `PlainPart`, `Shape` | A part of a plain figure, and its corners and triangles, which many of them share |
+| `SkinState` | The files of a skeleton and of the models on it, and where each bone is |
 | `CameraState` | Resource: where the scene is seen from. Nothing moves it yet. |
 | `RenderBackend`, `RenderCaps` | The seam: what draws takes a `SceneFrame`, and says what it can do |
 | `MaterialModel` | A way in which a surface takes the light. A backend lists those that it has. |
@@ -28,6 +31,16 @@ Everything is in the stage `Present`, after the mirrors. The scene of the last f
 - For a backend that was just switched on, everything is new, whether it is the first or takes the place of another.
 - The sky is shared and not copied. As long as nobody made a new one, the frame has the same `Arc`, and by that a backend knows that there is nothing to do.
 - After a load every reference is new. Nothing glides from where it stood in the game before.
+
+## People
+
+`Figures` has a `FigureState` for each person, by the id of their reference. It is written anew in each frame, like the camera. It holds no handle and no entity, so any backend can use it.
+
+- **A pose belongs to its frame.** A figure has one state and not two. `place`, `rotation` and the bones are where they are in this frame, already between the last two ticks, and nothing is mixed on top of it. `Tracked` has the same state twice, and `fraction` does not count for it.
+- **Everybody has a plain figure**, also with a skin. It is what a backend shows while files are on their way or when there are none. So no backend can be left with nobody to show, and which of the two is seen is its own matter.
+- **A skin is names.** `SkinState` has the path of a skeleton, the paths of the models on it, and for each bone of the skeleton file where it is in the space of the figure: metres, feet at zero, looking along -Z. The backend loads the files and brings bones and models together.
+- **The same `Arc` is the same thing.** Shapes are compared by it and by nothing else, so one shape has to stay one `Arc`. Clothes and bones are compared by it first and then by what is in them. Who gives the same again changes nothing.
+- **Who is not near is left out**, by the same rule as a mesh. The space is that of the person's reference, and the place is that of the figure. A figure without a reference is always there, and so is one whose reference has no space.
 
 ## The ground
 
@@ -46,13 +59,13 @@ The quarters, the rows of the opacity and the direction of the axes are those of
 
 It keeps the scene as a backend that uploads does: it takes in only what the frame lists as changed, and hashes what it has then. It fails when that is not the whole scene.
 
-The hash is the SHA-256 of `StateHash` in [nvsim-core](../../../crates/nvsim-core#state-and-its-hash) and the same on every machine. The meshes come in the order of their ids. A number with a fraction counts in whole steps, because its last bit can differ between two processors:
+The hash is the SHA-256 of `StateHash` in [nvsim-core](../../../crates/nvsim-core#state-and-its-hash) and the same on every machine. The meshes come in the order of their ids, and the figures after everything else. A frame without one has the hash that it had before there were any. A number with a fraction counts in whole steps, because its last bit can differ between two processors:
 
 | Number | Step |
 | --- | --- |
-| A place | 1/1024 of a metre |
+| A place, also that of a bone and of a corner | 1/1024 of a metre |
 | `fraction` | 1/1024 |
-| The two directions that a rotation gives, ahead and up, and where the ground faces | 1/4096 |
+| The two directions that a rotation gives, ahead and up, the three axes of a bone, and where the ground or a shape faces | 1/4096 |
 | An angle | 1/4096 of a radian |
 | A direction in the sky | 1/4096, which is about a twentieth of the radius of the real moon |
 | The radius of the sun and the moon | 1/262144 of a radian |
@@ -62,7 +75,7 @@ A change that is smaller than a step can go unseen, and a number right at the ed
 
 ## One more kind of thing
 
-Lights, skins and effects join with the first crate that fills them: a field of `SceneFrame`, with the `Tracked` states when there are many of them, a line in `SceneBuilder` that fills it, and its numbers in `DigestBackend` of [nvengine-testkit](../nvengine-testkit) with their steps.
+Lights and effects join with the first crate that fills them: a field of `SceneFrame`, with the `Tracked` states when there are many of them, a line in `SceneBuilder` that fills it, and its numbers in `DigestBackend` of [nvengine-testkit](../nvengine-testkit) with their steps.
 
 ## Open
 

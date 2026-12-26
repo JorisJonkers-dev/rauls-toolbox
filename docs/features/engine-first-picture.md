@@ -1,9 +1,10 @@
 # A first picture of the engine
 
-Summary: open a window on made-up hills, a dry valley and a room that the engine draws under the real sky, and fly through them (`cargo run -p nvengine-render-wgpu --example first_picture`).
+Summary: open a window on made-up hills, a village with people and a room that the engine draws under the real sky, and fly through them (`cargo run -p nvengine-render-wgpu --example first_picture`).
 
 A program that shows what the engine can draw so far. Everything in it is made by code when it starts: the models, their
-textures, the archive that holds them and the plugin with the hills, the room and the things. No game and no file of one is needed.
+textures, the people with their bones and clothes, the archive that holds them and the plugin with the hills, the room and the
+things. No game and no file of one is needed.
 
 ## State
 
@@ -44,6 +45,14 @@ A picture of a place on the hills goes to a file like this: 60 degrees from nort
 mise exec -- cargo run -p nvengine-render-wgpu --example first_picture -- picture hills.png las-vegas 2281-10-19 14:00 60 up=-3 from=-130,-60
 ```
 
+In the village four people stand together, five walk round the street and three run. A rule in this program says where they are;
+in the game that is the simulation. `people=` puts them into the picture of a file: `stand`, `walk` and `run` are those who do
+that, `all` is everybody, `plain` is everybody as they are seen without a skin, and `forty` are forty in a square.
+
+```sh
+mise exec -- cargo run -p nvengine-render-wgpu --example first_picture -- picture people.png las-vegas 2281-10-19 09:00 20 up=-4 from=-2,-14 people=all
+```
+
 To check the middle of that world without a window:
 
 ```sh
@@ -66,6 +75,8 @@ This draws it into memory and compares where each thing is with where it has to 
 - The box moves by commands to the simulation, 60 times in a second. It is drawn between its last two places, so it goes
   smoothly at any number of pictures in a second.
 - A model that is missing or damaged is seen as a magenta cube, and a texture as magenta and black squares.
+- A person is a plain figure of two parts until the files of their body are read, and then the body with its clothes, which 18
+  bones move. Nobody is missing from a frame in between. Only while the window opens can all that is drawn take a moment.
 - A placed object without a model is seen as nothing. One is right in front of the camera when the program starts.
 
 ## Limits and known faults
@@ -76,8 +87,10 @@ This draws it into memory and compares where each thing is with where it has to 
 - The ground ends behind the last cell that is shown. There is no far view yet, and nobody stands on the ground: the camera
   flies through it.
 - One light from the sun or the moon and one from the whole sky. No smooth edges and no water.
-- Models rest. What a skeleton moves, particles and animation are left out, and so is every texture but the one with the
-  colours.
+- The things rest, and only the people move. Particles and animation inside a model are left out, and so is every texture but the
+  one with the colours.
+- The people are made up, with a head without a face. What a person of the game has beside that is listed in [the backend that
+  draws](../../engine/crates/nvengine-render-wgpu/README.md#what-a-body-of-the-game-has-and-this-leaves-out).
 - Nothing turns, and nothing has a size of its own yet. The order in which the game applies the angles of a placed object is
   still an open question.
 

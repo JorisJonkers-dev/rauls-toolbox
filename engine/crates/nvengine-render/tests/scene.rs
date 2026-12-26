@@ -11,20 +11,21 @@ use bevy::app::{App, Update};
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::ResMut;
-use bevy::math::Vec3;
+use bevy::math::{Quat, Vec3};
 use bevy::transform::components::Transform;
 use nvdata_resolve::FormId;
 use nvengine_loop::{Deltas, Frame, LoopPlugins, Stage};
 use nvengine_mirror::{MirrorIndices, MirrorPlugins};
 use nvengine_render::{
-    CameraState, CellId, GroundPoint, GroundState, InstanceId, LayerState, RenderBackend,
-    RenderCaps, RenderPlugins, Renderer, Scene, SceneFrame, Sky,
+    CameraState, CellId, FigureState, Figures, GroundPoint, GroundState, InstanceId, LayerState,
+    RenderBackend, RenderCaps, RenderPlugins, Renderer, Scene, SceneFrame, Sky,
 };
+use nvengine_testkit::person::{ARMS, Stance, person};
 use nvengine_testkit::{DigestBackend, Digests, made_up_sky};
-use nvengine_world::WorldPlugins;
+use nvengine_world::{CameraSpace, WorldPlugins};
 use nvsim_core::{EventSeq, ProjectionDelta, Tick};
-use nvsim_world::Position;
 use nvsim_world::rows::reference::ReferenceRow;
+use nvsim_world::{Position, Space};
 
 type Delta = ProjectionDelta<ReferenceRow>;
 
@@ -279,6 +280,83 @@ fn the_sky_goes_with_the_frame_and_is_the_same_one_until_somebody_changes_it() {
     app.insert_resource(Sky::default());
     assert_eq!(frame(&mut app, Vec::new(), 0.0).sky, None);
     assert_eq!(late.last(), plain);
+}
+
+/// Somebody who stands so many metres to the right, with an arm that is bent like this.
+fn somebody(metres: f32, arm: f32) -> FigureState {
+    let stance = Stance::default().with(ARMS[0] + 1, Quat::from_rotation_x(arm));
+    person(Vec3::X * metres, 0.0, &["meshes\\made\\body.nif"], &stance)
+}
+
+/// Shows a frame with these people, and gives the scene of it.
+fn with<'a>(app: &'a mut App, people: &[(u32, FigureState)]) -> &'a SceneFrame {
+    let people = people.iter().cloned();
+    let people = people.map(|(local, state)| (InstanceId(id(local)), state));
+    app.insert_resource(Figures(people.collect()));
+    frame(app, Vec::new(), 0.5)
+}
+
+fn figures(scene: &SceneFrame) -> [Vec<FormId>; 2] {
+    let changed = scene.figures.changed().map(|id| id.0).collect();
+    [changed, scene.figures.keys().map(|id| id.0).collect()]
+}
+
+#[test]
+fn everybody_is_in_the_frame_as_they_stand_in_it() {
+    let mut app = app();
+    let digests = watched(&mut app);
+    with(&mut app, &[]);
+    let empty = digests.last();
+    let (one, two) = ((1, somebody(1.0, 0.0)), (2, somebody(2.0, 0.0)));
+    let scene = with(&mut app, &[two.clone(), one.clone()]);
+    assert_eq!(figures(scene), [vec![id(1), id(2)], vec![id(1), id(2)]]);
+    let still = digests.last();
+    // Whoever makes the same pose anew in every frame changes nothing.
+    let scene = with(&mut app, &[(1, somebody(1.0, 0.0)), two.clone()]);
+    assert_eq!(figures(scene), [vec![], vec![id(1), id(2)]]);
+    assert_eq!(digests.last(), still);
+
+    // The bent arm is in the frame in which it bends, in both states: nothing lies between two of them.
+    let bent = somebody(1.0, 1.0);
+    let scene = with(&mut app, &[(1, bent.clone()), two.clone()]);
+    assert_eq!(figures(scene), [vec![id(1)], vec![id(1), id(2)]]);
+    let key = InstanceId(id(1));
+    assert_eq!(scene.figures.current(key), Some(&bent));
+    assert_eq!(scene.figures.previous(key), Some(&bent));
+    let moved = digests.last();
+    assert!(![still, empty].contains(&moved));
+    // A backend that joins now gets everybody as new.
+    let late = watched(&mut app);
+    with(&mut app, &[(1, bent), two.clone()]);
+    assert_eq!(late.last(), moved);
+
+    let scene = with(&mut app, &[two]);
+    assert_eq!(figures(scene), [vec![id(1)], vec![id(2)]]);
+    with(&mut app, &[]);
+    assert_eq!(late.last(), empty);
+}
+
+#[test]
+fn who_is_too_far_away_or_in_another_space_is_left_out() {
+    let mut app = app();
+    let [world, room] = [Space::World(id(90)), Space::Inside(id(91))];
+    let mut there = delta(&[(1, 0.0), (2, 0.0), (3, 0.0)], &[], &[]);
+    there.added[0].1.space = Some(world);
+    there.added[1].1.space = Some(room);
+    app.insert_resource(CameraSpace(Some(world)));
+    let people = |metres| [1, 2, 3].map(|local| (local, somebody(metres, 0.0)));
+    app.insert_resource(Figures(
+        people(1.0)
+            .map(|(local, state)| (InstanceId(id(local)), state))
+            .into(),
+    ));
+    let scene = frame(&mut app, vec![there], 0.0);
+    // Nobody says where the third one is, so they are always shown.
+    assert_eq!(figures(scene)[1], [id(1), id(3)]);
+    // The place counts at which the figure stands, and not the one of the reference.
+    assert_eq!(figures(with(&mut app, &people(5000.0)))[1], [id(3)]);
+    app.insert_resource(CameraSpace(Some(room)));
+    assert_eq!(figures(with(&mut app, &people(1.0)))[1], [id(2), id(3)]);
 }
 
 #[test]

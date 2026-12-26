@@ -9,7 +9,7 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | `WgpuPlugins` | The one plugin group of this crate, with the parts of Bevy that draw. It switches the backend on. |
 | `Target` | Where the pictures go: to a window, or to memory |
 | `WgpuBackend` | The `RenderBackend`. It writes down what a frame changes. |
-| `Picture` | A picture in memory, to count its pixels. `Picture::of` draws one frame and waits for it. |
+| `Picture` | A picture in memory, to count its pixels. `Picture::of` draws one frame and waits for it. `Picture::at_once` draws exactly one and does not wait for shaders, as a window does. |
 | `adapter` | The name of what there is to draw with, or nothing. Bevy stops the program when there is nothing, so a program asks here first. |
 
 [A first picture](../../../docs/features/engine-first-picture.md) says how to see it.
@@ -21,9 +21,54 @@ Bevy draws entities. The systems of this crate run after the stage `Present` and
 1. **What changed** is made, moved or removed. Nothing else is touched, so Bevy sends nothing else to the graphics card.
 2. **A thing whose model is on its way** gets its parts when the model is there. Things with one model share its meshes and materials.
 3. **What moves** stands between its places after the last two ticks, as far as `SceneFrame::fraction` says.
-4. **The camera** goes where the frame is seen from.
+4. **People** stand where the frame says, each bone too.
+5. **The camera** goes where the frame is seen from.
 
 When another backend takes its place, everything that it drew goes.
+
+## People
+
+`src/figures.rs` draws the `Figures` of the scene. Somebody is a plain figure or has a skin, and is always one of the two.
+
+- **The pose is that of the frame.** The bones are written before Bevy works out what is drawn, straight to where they are in the world. No bone waits for the one above it, and nothing of the frame before is mixed in. A test bends an arm between two frames and finds it where the pose of the second one has it.
+- **The skin takes over without a gap.** First the skeleton, all models and their textures have to be there. Then the first skin of its kind is drawn together with the plain figure until one picture had it with every shader there, because Bevy leaves out what still waits for a shader. So for some frames both are seen, and for longer while a shader of anything else is missing, because only all of them together can be asked about. Meanwhile no part of that skin is left out for being out of sight, because what is left out asks for no shader. So it is ready before the camera turns to it. Whoever comes later with the same kind of skin changes from one frame to the next. A kind is what a shader depends on: what each corner has, whether there is a texture, and how its alpha counts. A test looks at every frame of the change.
+- **Other clothes** take the place of the old ones when they are there. Until then the person goes on in the old ones. With another skeleton they are the plain figure until then, because the pose is for the new bones.
+- **What is wrong with a file stops nothing.** A model that is missing or damaged is a magenta cube at the first bone. Without a skeleton the body stands in the pose of its file and goes where the person goes. A bone without a place in the pose, or with one that is no number, is at rest. `AssetReport` of [nvengine-assets](../nvengine-assets) names each file.
+- **People with one model share** its meshes, its materials and the matrices that bind it to its bones. For themselves they have an entity, one for each part, and one for each bone that moves a part. All of it goes with them, and what they shared goes with the last one. Forty people come, change clothes and go for a thousand frames in a test, and then there is as much as before.
+
+### What a person costs
+
+For somebody whose state did not change nothing is written here. What Bevy leaves out by itself is a person that neither the camera nor the light sees: it is not drawn, and its bones are not sent to the graphics card. What is done for everybody who moves, seen or not, is to write their bones and to work out the box around their skin, from which Bevy knows whether they are seen. [nvengine-actors](../nvengine-actors) gives people more than ten metres behind the camera no new pose, and [the scene](../nvengine-render#people) has only who is near.
+
+Measured over the whole frame, with the work of the processor and the wait for the graphics card, in the street of the example. Forty people are within the noise, so there were four hundred, each with one part and 18 bones, and here is a tenth of it:
+
+| Forty people who walk | Plain sky | Real sky, with shadows |
+| --- | --- | --- |
+| before the camera | 0.2 ms | 0.3 ms |
+| behind it | 0.1 ms | 0.1 ms |
+
+That is a build for tests on a Radeon RX 7900 XTX and a Ryzen processor with 16 threads that had other work too, with 320 by 180 pixels. A person of the game has more parts, more bones and textures, and none was measured. Because so little is left to save, nothing here looks for people behind the camera by itself.
+
+### What a body of the game has and this leaves out
+
+A person is put together from the files that the records name. Of these it draws the models with their skin, the texture with the colours, the colours of the corners and the alpha. The rest is still to come. Where the data are is `[documented]` in the layouts of [nvdata-records](../../../crates/nvdata-records/layouts); what the game makes of them, and what is said here about the files `.egm`, `.egt`, `.tri` and `.lip`, is a `[hypothesis]`.
+
+| Missing | Where it is | What is seen for now |
+| --- | --- | --- |
+| The shape of the face | `FGGS` and `FGGA` of the person (`NPC_`) and of the race (`RACE`), which work on the `.egm` file beside the model of the head | The head of the race as its file has it |
+| The colour of the face and the tint of the skin | `FGTS` of both, and the `.egt` file | The colours of the texture of the head and the body |
+| Movement of the face: lips, eyes and moods | The `.tri` file beside the head, and `.lip` files | A face at rest |
+| The colour and the length of the hair | `HCLR` and `LNAM` of the person | The colours in the texture of the hair |
+| Hair, eyes and other parts of the head | `HNAM`, `ENAM` and `PNAM` of the person, with the records `HAIR`, `EYES` and `HDPT` | Those whose models are in `SkinState::models`, each with the texture that its file names |
+| Textures that a record puts in the place of those of a file | `RACE` for each part of the body (`INDX`), `EYES`, and the texture sets (`TXST`) in `MODS` of armour and parts of the head | The textures of the file |
+| Which parts of the body clothes hide | `BMDT` of `ARMO`, `ARMA` | All models of the list, also those that lie inside another one |
+| Taller, shorter, thinner and heavier people | `NAM6` and `NAM7` of the person, `DATA` of the race | What the pose and `FigureState` say. Nothing here makes anybody larger. |
+| Bumps and gloss, glow, height, and the shine of the surroundings | The other textures of the set in the `.nif` ([M5 of nvdata-nif](../../../crates/nvdata-nif/README.md)), and `TX01` to `TX05` of `TXST` | A dull surface |
+| The way in which light goes through skin and hair | The kind of shader that the part names in the `.nif` | The same light as on a wall |
+
+The files for faces get their reader with [#538](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/538), which also finds out what is public about them. A face shape is then another mesh for one person, and a colour or another texture is a part of the look beside the path of a model in `SkinState`. Neither changes how bones move a skin.
+
+What is the engine's own choice here: the plain figure and its colour, the cube, and that both are seen for some frames.
 
 ## The ground
 
@@ -63,7 +108,7 @@ The Milky Way is less than 0.1 ms of that on the same card, and 2 ms with llvmpi
 
 Under a real sky the one light throws shadows, from the sun by day and from the moon at night. Bevy draws the world for that three more times in each frame, as seen from the light: up to 15, 47 and 150 metres from the camera, each into 2048 by 2048 points. Farther away there is no shadow. When neither of the two is up nothing of it is drawn, and never under the plain sky. The direction, the colour and the strength come with the scene. The light goes out before it comes from the other one, so no shadow jumps.
 
-The street of the example takes 0.7 ms more with them on the Radeon RX 7900 XTX at 1920 by 1080 pixels, and 12 ms more with llvmpipe. That is measured over the whole frame, with the work of the processor, and with a flat plate under the street in the place of the hills. It grows with the number of things that are close, because each is drawn again. The three pictures keep 50 MB on the card. A frame at 60 pictures in a second has 16.7 ms, and shadows may take up to 2 ms of them on such a card. Nothing makes them less detailed by itself when they take longer.
+People throw shadows like everything else, the plain figures too. The street of the example takes 0.7 ms more with them on the Radeon RX 7900 XTX at 1920 by 1080 pixels, and 12 ms more with llvmpipe. That is measured over the whole frame, with the work of the processor, and with a flat plate under the street in the place of the hills. It grows with the number of things that are close, because each is drawn again. The three pictures keep 50 MB on the card. A frame at 60 pictures in a second has 16.7 ms, and shadows may take up to 2 ms of them on such a card. Nothing makes them less detailed by itself when they take longer.
 
 ## A picture in memory
 
@@ -83,6 +128,8 @@ The unit tests read the entities and need no graphics card.
 
 `tests/picture.rs` draws the made-up world of [nvengine-testkit](../nvengine-testkit), which the example shows too, into memory and looks at the numbers: where the pixels of one colour are, and whether that is where the camera has to see the thing. Drivers round differently, so the edges have room for two pixels and no test compares one pixel with a number. It runs with a driver that draws without a graphics card too, such as llvmpipe of Mesa. It is one test with several steps on one app, because each app compiles its shaders anew. Its steps with the real sky are in `tests/picture/sky.rs`: the sun, the moon and a bright star are where the almanac has them, by day, at dusk and at night, at both places. The moon of one hour of each month of 2021 is compared with NASA's table: the lit part, and how much the picture is like NASA's map on a ball that is turned as the table says. It is less like it with two degrees more or less in any way. The shadow of a post is on the side away from the sun and the moon, and as long as their height says to four pixels. A bright star is wider than a faint one, unless the setting makes them alike. The Milky Way is where the almanac has the middle of the galaxy, the galaxy in Andromeda is on the right side of it, and the moon hides a part of it.
 
+Its steps with people are in `tests/picture/people.rs`. The plain figure is where it has to be. A skin takes its place, and each frame until then is looked at. One of another kind comes behind the camera and is whole in the first frame after the camera turns. An arm bends by known angles, and each time one single frame has it where the pose of that frame says. With a missing skeleton, a missing model and a damaged one somebody is there. Forty people have their bones on the graphics card while they are in the picture, and none of them when they are behind the camera or gone. Under a real sky a person has a shadow away from the sun, and under the plain one there is none.
+
 Its steps with the ground are in `tests/picture/ground.rs`. A ray for each of 3,000 pixels says whether the rule that made the hills has ground there. A look straight down at the corner of four cells finds no pixel of the sky. When the camera is far from the last cell, the only thing in the picture is a cube that stands before it. With a low sun the ground is dark where that rule has a hill before the sun, and light elsewhere. A chart with known opacities shows that the textures mix as they have to, in each quarter and along both axes.
 
 Where there is no driver at all, this program has another test in its place, and the name says so: `all_left_out_because_there_is_no_graphics_driver`.
@@ -96,6 +143,10 @@ Where there is no driver at all, this program has another test in its place, and
 - **Nobody lists this group.** `nvengine-app` gets it with the program that plays a game.
 - A backend tells nothing after a frame, such as how long it took.
 - The moon is a smooth ball: its mountains throw no shadows.
+- [What a body of the game has](#what-a-body-of-the-game-has-and-this-leaves-out) and is not drawn yet.
+- A shader that a driver refuses for good counts as there, so nothing that needs it is seen, a skin too. Bevy writes such a refusal to the log.
+- A window does not wait for shaders. When everything needs other ones, as when the real sky is switched on, all that is drawn can be missing for some frames, and people too.
+- Somebody more than ten metres behind the camera keeps their last pose, and so does the shadow that they throw into the picture.
 - The compressed formats of textures need a graphics card that has them, as those of desktops do. What happens on one without them was not tried.
 - What an alpha mixes is drawn in the order of the distance of its middle, as Bevy does it.
 - A picture of a window is not checked by a test, because the machines of the checks have no screen.

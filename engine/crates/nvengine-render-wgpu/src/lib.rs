@@ -18,6 +18,7 @@
 mod adapter;
 mod backend;
 mod draw;
+mod figures;
 mod ground;
 mod picture;
 mod sky;
@@ -101,6 +102,7 @@ impl Plugin for BackendPlugin {
         let backend = WgpuBackend::default();
         draw::add(app, &backend);
         draw::add_view(app);
+        figures::add(app, &backend);
         sky::add(app, &backend);
         ground::add(app, &backend);
         if let Target::Memory { width, height } = self.0 {

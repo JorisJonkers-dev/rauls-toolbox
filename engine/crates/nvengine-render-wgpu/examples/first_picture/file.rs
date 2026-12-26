@@ -10,7 +10,7 @@ use bevy::image::Image;
 use bevy::math::{Mat3, Quat, UVec2, Vec2, Vec3};
 use bevy::time::TimeUpdateStrategy;
 use bevy::transform::components::Transform;
-use nvengine_assets::{Loads, Model};
+use nvengine_assets::{Loads, Model, Skeleton, SkinnedModel};
 use nvengine_render::{CameraState, Sky};
 use nvengine_render_wgpu::{Picture, Target};
 use nvengine_settings::Settings;
@@ -22,6 +22,7 @@ use nvsim_almanac::{Moment, Moon, stars, turn};
 
 use crate::clock::{Clock, MONTHS, real, seen, through_lens};
 use crate::label::Label;
+use crate::people::People;
 use crate::words::Words;
 use crate::{label, made, moon, world};
 
@@ -50,6 +51,7 @@ pub enum From {
 pub struct View {
     ahead: Ahead,
     pub from: From,
+    pub people: People,
     /// How high the middle of the picture is, in degrees, or as it fits.
     up: Option<f32>,
     /// From the lower edge to the upper one, in degrees.
@@ -66,6 +68,7 @@ impl View {
         Self {
             ahead,
             from: From::Street,
+            people: People::Nobody,
             up: None,
             wide: 50.0,
             taste: [
@@ -224,8 +227,10 @@ impl Studio {
     /// How many files are not read yet.
     fn waits(&self) -> usize {
         let world = self.app.world();
-        let models = world.resource::<Loads<Model>>().pending();
-        models + world.resource::<Loads<Image>>().pending()
+        world.resource::<Loads<Model>>().pending()
+            + world.resource::<Loads<Image>>().pending()
+            + world.resource::<Loads<Skeleton>>().pending()
+            + world.resource::<Loads<SkinnedModel>>().pending()
     }
 
     fn draw(&mut self, camera: CameraState, words: String) -> Sheet {
@@ -260,6 +265,7 @@ pub fn picture(file: &Path, clock: Clock, view: &View) -> std::io::Result<()> {
         From::Street | From::Hills(_) => Hills.space(),
     };
     studio.app.insert_resource(CameraSpace(Some(space)));
+    studio.app.insert_resource(view.people.at(0.0));
     for (name, number) in view.taste {
         let mut settings = studio.app.world_mut().resource_mut::<Settings>();
         let set = settings.set(&format!("sky.{name}"), SettingValue::Integer(number));

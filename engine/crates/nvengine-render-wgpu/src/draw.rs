@@ -238,7 +238,7 @@ fn dress(
 }
 
 /// The plain material. It has no gloss, because what a file says about gloss is not read.
-fn material(part: &Part) -> StandardMaterial {
+pub fn material(part: &Part) -> StandardMaterial {
     let look = part.look;
     StandardMaterial {
         base_color_texture: part.colour.clone(),

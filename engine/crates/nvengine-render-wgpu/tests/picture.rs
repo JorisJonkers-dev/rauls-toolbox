@@ -20,6 +20,8 @@
 mod ground;
 #[path = "../examples/first_picture/moon.rs"]
 mod moon;
+#[path = "picture/people.rs"]
+mod people;
 #[path = "picture/sky.rs"]
 mod sky;
 #[path = "../examples/first_picture/world.rs"]
@@ -34,7 +36,7 @@ use bevy::math::{Vec2, Vec3};
 use bevy::render::renderer::RenderAdapterInfo;
 use bevy::time::TimeUpdateStrategy;
 use nvdata_testkit::TempDir;
-use nvengine_assets::{AssetReport, Loads, Model};
+use nvengine_assets::{AssetReport, Loads, Model, Skeleton, SkinnedModel};
 use nvengine_loop::RunningGame;
 use nvengine_render::{CameraState, RenderBackend, RenderCaps, Renderer, SceneFrame, Sky};
 use nvengine_render_wgpu::{Picture, Target, adapter};
@@ -91,6 +93,15 @@ fn all_steps() {
     step("a hill throws its shadow on the ground", ground::shadows);
     step("each point mixes the textures by itself", ground::mixed);
     step("the room has only what is in it", ground::room);
+    step("somebody is there in every frame", people::comes_in);
+    step(
+        "a skin is ready before the camera sees it",
+        people::out_of_sight,
+    );
+    step("an arm bends in the frame of its pose", people::bends);
+    step("with wrong files somebody is there", people::wrong_files);
+    step("who is not seen has nothing on the card", people::forty);
+    step("people throw shadows", people::shadows);
     step("another backend leaves nothing", another_backend);
 }
 
@@ -145,6 +156,7 @@ impl Shown {
         };
         let made_up = MadeUpWorld::of(&[&Yard, &Hills, &Room]).size(size);
         let made_up = made_up.and("After.esp", ground::chart());
+        let made_up = made_up.with_files(people::files());
         let folder = world::show(&mut app, target, &made_up, &Yard);
         // What `App::run` does before the first frame.
         app.finish();
@@ -179,8 +191,11 @@ impl Shown {
         // The first frame asks for the models.
         self.app.update();
         let loading = |app: &App| {
-            let models = app.world().resource::<Loads<Model>>().pending();
-            models + app.world().resource::<Loads<Image>>().pending()
+            let world = app.world();
+            world.resource::<Loads<Model>>().pending()
+                + world.resource::<Loads<Image>>().pending()
+                + world.resource::<Loads<Skeleton>>().pending()
+                + world.resource::<Loads<SkinnedModel>>().pending()
         };
         while loading(&self.app) > 0 {
             self.app.update();
@@ -210,7 +225,7 @@ impl Area {
 }
 
 /// Where the pixels of one colour are.
-fn area(picture: &Picture, colour: fn([f32; 3]) -> bool) -> Option<Area> {
+fn area(picture: &Picture, colour: impl Fn([f32; 3]) -> bool) -> Option<Area> {
     let mut area: Option<Area> = None;
     for ([x, y], [r, g, b, _]) in picture.pixels() {
         if colour([r, g, b].map(f32::from)) {
@@ -276,7 +291,7 @@ fn is_block(area: &Area, camera: &CameraState, middle: Vec3, sides: Vec3) -> boo
 fn each_thing(shown: &mut Shown) {
     let picture = shown.picture();
     let camera = *shown.app.world().resource::<CameraState>();
-    let there = |colour| area(&picture, colour).unwrap();
+    let there = |colour: fn([f32; 3]) -> bool| area(&picture, colour).unwrap();
     for (area, thing) in [
         (there(red), BOX),
         (there(blue), POST),
