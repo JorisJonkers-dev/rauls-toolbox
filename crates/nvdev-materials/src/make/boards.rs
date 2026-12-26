@@ -299,12 +299,13 @@ impl Plank {
         let broken = chance(i32::from(right > 0.0), 9, self.id) > 0.7;
         let splinter = 0.0025 * spot.noise([0.4, 0.004], self.id)
             + if broken {
-                0.026 * spot.cloud([0.4, 0.030], 4, self.id + 1)
+                0.026 * spot.cloud([0.4, 0.030], 4, self.id.wrapping_add(1))
             } else {
                 0.0
             };
         let end = self.half[0] - right.abs() + splinter;
-        let side = self.half[1] - down.abs() + 0.0015 * spot.noise([0.1, 0.4], self.id + 2);
+        let side =
+            self.half[1] - down.abs() + 0.0015 * spot.noise([0.1, 0.4], self.id.wrapping_add(2));
         end.min(side)
     }
 }
@@ -433,7 +434,7 @@ pub(crate) fn floor(task: &Task) -> Surface {
         ];
         let number = ends[1..3].iter().filter(|end| along > **end).count();
         let end = (along - ends[number]).min(ends[number + 1] - along) * tile.metres[0];
-        let id = bits(row, number as i32, task.seed(2));
+        let id = bits(row, number.cast_signed() as i32, task.seed(2));
         let cut = Cut {
             spot,
             across,

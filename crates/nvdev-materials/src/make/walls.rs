@@ -17,7 +17,7 @@ pub(crate) fn brick(task: &Task) -> Surface {
     const HIGH: f32 = 8.0 / 3.0 * INCH;
     const JOINT: f32 = 0.375 * INCH;
     let (tile, wear) = (task.tile, task.wear);
-    let count = [LONG, HIGH].map(|size| size.recip());
+    let count = [LONG, HIGH].map(f32::recip);
     let count = [0, 1].map(|axis| (tile.metres[axis] * count[axis]).round() as i32);
     // Each spot: which brick, how far inside it, and where on it.
     let bricks = tile.grid(|spot| {
@@ -340,7 +340,7 @@ fn print(u: f32, v: f32) -> [f32; 2] {
 
 /// Printed paper, in strips that were glued beside each other.
 pub(crate) fn paper(task: &Task) -> Surface {
-    const STRIP: f32 = 20.25 * INCH;
+    const STRIP: f32 = 20.5 * INCH;
     const PRINT: f32 = 0.5 * STRIP;
     let (tile, wear) = (task.tile, task.wear);
     let strips = (tile.metres[0] / STRIP).round() as i32;

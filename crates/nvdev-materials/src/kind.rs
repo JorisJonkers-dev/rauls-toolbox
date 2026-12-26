@@ -105,7 +105,7 @@ kinds! {
     /// Smooth painted plaster inside, with cracks, stains, and holes down to the laths.
     Plaster: "plaster", Walls, [96.0 * INCH, 96.0 * INCH], [1, 1], [186, 193, 172], No, Both;
     /// Printed paper on a wall, with stains. It hangs down in strips where it is old.
-    Wallpaper: "wallpaper", Walls, [81.0 * INCH, 81.0 * INCH], [1, 1], [196, 182, 142], No, Both;
+    Wallpaper: "wallpaper", Walls, [82.0 * INCH, 82.0 * INCH], [1, 1], [196, 182, 142], No, Both;
     /// Glazed tiles of 4 1/4 inches, some cracked and some gone.
     WallTiles: "wall-tiles", Walls, [68.0 * INCH, 68.0 * INCH], [1, 1], [170, 203, 190], No, Both;
     /// Sheets of corrugated steel whose waves run down, with rust from the screws and the laps.
@@ -150,7 +150,7 @@ kinds! {
     Rubber: "rubber", Things, [0.5, 0.5], [1, 1], [56, 54, 52], No, Both;
 
     /// Blue twill with white threads below. A seam with two rows of stitches runs down at the left edge.
-    Denim: "denim", Cloth, [0.4, 0.4], [1, 1], [72, 92, 122], No, Both;
+    Denim: "denim", Cloth, [0.4, 0.4], [1, 1], [66, 80, 104], No, Both;
     /// Thin plain cloth of a shirt, with folds and stains.
     Cotton: "cotton", Cloth, [0.4, 0.4], [1, 1], [190, 180, 158], No, Both;
     /// Thick cloth with hair on it, for coats and hats.

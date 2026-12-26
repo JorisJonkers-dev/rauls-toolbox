@@ -1,9 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The rule of each material.
+//! The rule of each material. A rule is read from top to bottom: where things are, how high they are, and what colour
+//! they have.
 
-use crate::Order;
+#![allow(
+    clippy::too_many_lines,
+    clippy::similar_names,
+    reason = "a rule is one list of what lies on what, and its words are those of the trade: tile and tilt, hole and hold"
+)]
+
 mod boards;
+mod cloth;
 mod ground;
 mod metal;
 mod roofs;
@@ -11,10 +18,11 @@ mod things;
 mod tiles;
 mod walls;
 
-use crate::grid::{Spot, Tile};
+use crate::Order;
+use crate::grid::Tile;
 use crate::kind::{INCH, Kind};
-use crate::number::{Rgb, blend, lit, rgb};
-use crate::surface::{Dot, Finish, Surface};
+use crate::number::{Rgb, rgb};
+use crate::surface::Surface;
 
 /// What every rule is given.
 #[derive(Debug, Clone, Copy)]
@@ -28,7 +36,8 @@ pub(crate) struct Task {
 }
 
 impl Task {
-    /// A seed for one use. Two uses in a material have two numbers.
+    /// A seed for one use. Two uses in a material have two numbers. It can be any number up to the largest there is, so
+    /// a rule adds to it with `wrapping_add`.
     pub(crate) fn seed(&self, which: u32) -> u32 {
         self.seed.wrapping_mul(0x9e37).wrapping_add(which * 1009)
     }
@@ -84,7 +93,11 @@ pub(crate) fn surface(order: &Order) -> Surface {
         Kind::FootDirt => things::foot_dirt(&task),
         Kind::RustRuns => things::from_above(&task, true),
         Kind::WaterRuns => things::from_above(&task, false),
-        kind => plain(&task, kind),
+        Kind::Denim => cloth::woven(&task, cloth::DENIM),
+        Kind::Cotton => cloth::woven(&task, cloth::COTTON),
+        Kind::Wool => cloth::woven(&task, cloth::WOOL),
+        Kind::Canvas => cloth::woven(&task, cloth::CANVAS),
+        Kind::Leather => cloth::leather(&task),
     }
 }
 
@@ -100,20 +113,27 @@ fn inside_box(place: [f32; 2], half: [f32; 2], round: f32) -> f32 {
     }
 }
 
-/// Rough and stained in the right colour: what stands in for a material whose rule is not written yet.
-fn plain(task: &Task, _kind: Kind) -> Surface {
-    let size = task.tile.metres[0].min(task.tile.metres[1]) / 6.0;
-    let rough = |spot: Spot| spot.cloud([size / 8.0; 2], 4, task.seed(1));
-    Surface {
-        height: task.tile.grid(|spot| 0.004 * rough(spot)),
-        dots: task.tile.grid(|spot| {
-            let stain = spot.part([size; 2], 5, task.seed(2)) * task.wear;
-            let light = 1.0 + 0.2 * rough(spot);
-            Dot::new(
-                blend(lit(task.colour, light), rgb(92, 76, 58), 0.6 * stain),
-                0.2,
-            )
-        }),
-        finish: Finish::default(),
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What gives 1 when it is multiplied with this odd number, in 32 bits.
+    fn inverse(odd: u32) -> u32 {
+        (0..5).fold(odd, |near, _| {
+            near.wrapping_mul(2_u32.wrapping_sub(odd.wrapping_mul(near)))
+        })
+    }
+
+    #[test]
+    fn a_seed_can_be_any_number() {
+        assert_eq!(inverse(61).wrapping_mul(61), 1);
+        // Each of these orders gives one of its uses the largest seed there is, so what a rule adds goes around.
+        for kind in Kind::ALL {
+            for which in 1..=50 {
+                let own = (u32::MAX - which * 1009).wrapping_mul(inverse(0x9e37));
+                let seed = own.wrapping_sub(*kind as u32).wrapping_mul(inverse(61));
+                surface(&Order::new(*kind).size(16).seed(seed));
+            }
+        }
     }
 }

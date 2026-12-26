@@ -12,11 +12,11 @@ use crate::wear::{DIRT, DUST, dirt, runs, rust};
 /// Steel that rust has eaten: scales that lie over each other, pits, and orange powder. The height is in metres.
 fn eaten(spot: Spot, seed: u32) -> (f32, Rgb) {
     let bent = spot.pushed(0.006, 0.03, 3, seed);
-    let scale = bent.cell([0.030, 0.026], 1.0, seed + 1);
-    let small = bent.cell([0.009; 2], 1.0, seed + 2);
-    let cloud = spot.cloud([0.16; 2], 6, seed + 3);
-    let grain = spot.cloud([0.006; 2], 4, seed + 4);
-    let pit = smooth(spot.cloud([0.012; 2], 3, seed + 5), 0.28, 0.75);
+    let scale = bent.cell([0.030, 0.026], 1.0, seed.wrapping_add(1));
+    let small = bent.cell([0.009; 2], 1.0, seed.wrapping_add(2));
+    let cloud = spot.cloud([0.16; 2], 6, seed.wrapping_add(3));
+    let grain = spot.cloud([0.006; 2], 4, seed.wrapping_add(4));
+    let pit = smooth(spot.cloud([0.012; 2], 3, seed.wrapping_add(5)), 0.28, 0.75);
     let high = 0.0006 * scale.chance(1) * smooth(scale.edge, 0.0, 0.003)
         + 0.0002 * small.chance(1)
         + 0.0004 * grain
@@ -198,7 +198,7 @@ pub(crate) fn steel(task: &Task) -> Surface {
     let height = tile.grid(|spot| {
         let (rough, _) = eaten(spot, task.seed(6));
         let dent = 0.0016 * smooth(spot.cloud([0.10; 2], 2, task.seed(7)), 0.3, 1.0) * wear;
-        0.000025 * brushed.at(spot)
+        0.000_025 * brushed.at(spot)
             - dent
             - 0.00012 * smooth(scratched.at(spot), pixel, -0.4 * pixel)
             + 0.5 * spots.at(spot) * rough

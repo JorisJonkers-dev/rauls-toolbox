@@ -12,7 +12,7 @@ use crate::wear::{DIRT, DUST, dirt, stain};
 
 /// Stones that lie in or on something: how high each spot is from 0 to 1, and the number of the stone.
 fn stones(spot: Spot, size: f32, seed: u32) -> (f32, u32) {
-    let bent = spot.pushed(0.12 * size, 0.7 * size, 2, seed + 7);
+    let bent = spot.pushed(0.12 * size, 0.7 * size, 2, seed.wrapping_add(7));
     let cell = bent.cell([size; 2], 0.9, seed);
     // Not every cell has a stone of the full size.
     let large = mix(0.35, 1.0, cell.chance(2));
@@ -38,12 +38,14 @@ fn blown(height: &Grid<f32>, much: f32, seed: u32) -> Grid<f32> {
     let wide = height.hollow(0.12);
     let size = 0.3 * tile.metres[0].min(tile.metres[1]);
     tile.grid(|spot| {
-        let drift = spot
-            .pushed(0.3 * size, size, 3, seed)
-            .cloud([size, 0.7 * size], 7, seed + 1);
+        let drift = spot.pushed(0.3 * size, size, 3, seed).cloud(
+            [size, 0.7 * size],
+            7,
+            seed.wrapping_add(1),
+        );
         let low = 0.5 * smooth(near.at(spot), -0.0002, 0.0014)
             + 0.5 * smooth(wide.at(spot), -0.001, 0.005);
-        let grain = 0.10 * spot.cloud([0.008; 2], 2, seed + 2);
+        let grain = 0.10 * spot.cloud([0.008; 2], 2, seed.wrapping_add(2));
         smooth(
             0.75 * drift + 0.9 * low + grain,
             0.98 - 1.30 * much,
@@ -54,7 +56,8 @@ fn blown(height: &Grid<f32>, much: f32, seed: u32) -> Grid<f32> {
 
 /// The colour of dust with its grains.
 fn dust(spot: Spot, seed: u32) -> Rgb {
-    let grain = spot.cloud([0.006; 2], 3, seed) + 0.6 * spot.cloud([0.3; 2], 4, seed + 3);
+    let grain =
+        spot.cloud([0.006; 2], 3, seed) + 0.6 * spot.cloud([0.3; 2], 4, seed.wrapping_add(3));
     lit(
         blend(DUST, rgb(150, 124, 94), 0.5 + 0.5 * grain),
         1.0 + 0.05 * grain,
@@ -770,14 +773,24 @@ pub(crate) fn earth(task: &Task) -> Surface {
 pub(crate) fn sand(task: &Task) -> Surface {
     let (tile, wear) = (task.tile, task.wear);
     let ripples = tile.grid(|spot| {
-        // A whole number of ripples goes around the tile each way, and noise pushes them aside.
-        let across = spot.x / tile.metres[0] * 4.0 + spot.y / tile.metres[1] * 27.0;
-        let push = 1.9 * spot.cloud([0.85, 0.60], 2, task.seed(1))
-            + 0.16 * spot.noise([0.22, 0.14], task.seed(2));
-        let turn = across + push;
-        let part = turn - turn.floor();
-        // Long on the side of the wind and steep on the other one.
-        let high = smooth(part, 0.0, 0.62) * smooth(part, 1.0, 0.58);
+        // A whole number of ripples goes around the tile each way, and noise pushes them aside. Two sets of them, of
+        // which one is a little closer together: where one takes over from the other, ripples fork and end.
+        let set = |aside: f32, count: f32, seed: u32| {
+            let across = spot.x / tile.metres[0] * aside + spot.y / tile.metres[1] * count;
+            let push = 0.85 * spot.noise([0.95, 0.80], seed)
+                + 0.30 * spot.noise([0.34, 0.45], seed.wrapping_add(1))
+                + 0.07 * spot.noise([0.09, 0.10], seed.wrapping_add(2));
+            let turn = across + push;
+            let part = turn - turn.floor();
+            // Long on the side of the wind and steep on the other one.
+            smooth(part, 0.0, 0.66) * smooth(part, 1.0, 0.62)
+        };
+        let which = smooth(spot.cloud([0.55, 0.40], 2, task.seed(2)), -0.16, 0.16);
+        let high = mix(
+            set(1.0, 24.0, task.seed(1)),
+            set(2.0, 28.0, task.seed(11)),
+            which,
+        );
         let strong = smooth(spot.cloud([0.9; 2], 4, task.seed(3)), -0.55, 0.45);
         high * strong
     });

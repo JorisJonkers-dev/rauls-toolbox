@@ -96,10 +96,10 @@ impl Lines {
             // It breaks to one side and back on the way, for it goes from grain to grain.
             let out = way.jag * step * dice.between(-1.0, 1.0);
             let half = [
-                0.5 * (at[0] + next[0]) - out * heading[1],
-                0.5 * (at[1] + next[1]) + out * heading[0],
+                at[0] + 0.5 * (next[0] - at[0]) - out * heading[1],
+                at[1] + 0.5 * (next[1] - at[1]) + out * heading[0],
             ];
-            let between = 0.5 * (width + end) * dice.between(0.6, 1.2);
+            let between = (width + 0.5 * (end - width)) * dice.between(0.6, 1.2);
             self.straight(at, half, [width, between]);
             self.straight(half, next, [between, end]);
             (at, width) = (next, end);

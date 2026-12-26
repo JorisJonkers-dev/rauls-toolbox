@@ -124,9 +124,11 @@ impl Grid<f32> {
         let wrap = |at: f32, size: usize| (at as isize).rem_euclid(size.cast_signed()) as usize;
         let (x, y) = (wrap(left, wide), wrap(top, high));
         let (next, under) = ((x + 1) % wide, (y + 1) % high);
-        let [a, b, c, d] =
-            [(x, y), (next, y), (x, under), (next, under)].map(|(x, y)| self.values[y * wide + x]);
-        (a + (b - a) * right) * (1.0 - below) + (c + (d - c) * right) * below
+        let between = |row: usize| {
+            let from = self.values[row * wide + x];
+            from + (self.values[row * wide + next] - from) * right
+        };
+        between(y) * (1.0 - below) + between(under) * below
     }
 
     /// The mean of what is around each pixel, near things more than far ones. It is what three plain means after each
@@ -134,12 +136,6 @@ impl Grid<f32> {
     pub(crate) fn blur(&self, reach: f32) -> Self {
         let [across, down] = self.tile.pixel();
         self.blur_apart([reach / across, reach / down])
-    }
-
-    /// The same with another reach across than down, in metres.
-    pub(crate) fn blur_along(&self, across: f32, down: f32) -> Self {
-        let pixel = self.tile.pixel();
-        self.blur_apart([across / pixel[0], down / pixel[1]])
     }
 
     fn blur_apart(&self, [across, down]: [f32; 2]) -> Self {
@@ -198,7 +194,10 @@ impl Grid<f32> {
     pub(crate) fn spread(&self) -> (f32, f32) {
         let count = self.values.len() as f64;
         let mean = self.values.iter().map(|v| f64::from(*v)).sum::<f64>() / count;
-        let square = self.values.iter().map(|v| (f64::from(*v) - mean).powi(2));
+        let square = self.values.iter().map(|v| {
+            let far = f64::from(*v) - mean;
+            far * far
+        });
         (mean as f32, (square.sum::<f64>() / count).sqrt() as f32)
     }
 }
