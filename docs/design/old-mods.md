@@ -1,8 +1,9 @@
 # Old mods: the kinds, the functions and the order
 
 Status: draft for the owner's review, 2026-12-26, issue #631. The decisions of the
-[README](README.md#decisions) hold. A1 to A9 are choices for the owner. Graphics, HUD and menu mods are on
-[existing-mods.md](existing-mods.md), new mods on [making-mods.md](making-mods.md). `today`: it exists.
+[README](README.md#decisions) hold. The owner has answered A1 to A8, and A9 is open. Graphics, HUD and
+menu mods are on [existing-mods.md](existing-mods.md), new mods on [making-mods.md](making-mods.md).
+`today`: it exists.
 
 ## In short
 
@@ -242,8 +243,8 @@ needs no code of ours.
 
 ## Choices for the owner
 
-Until the owner answers, what is recommended holds: A1 to A8 are P54 to P61 of the
-[README](README.md#decisions-that-were-provisional).
+The owner answered A1 to A8 on 2026-12-26, each as recommended. They are P54 to P61 of the
+[README](README.md#decisions-that-were-provisional). A9 is still open.
 
 | # | Question | Recommended | What speaks against it | Change later |
 | --- | --- | --- | --- | --- |
