@@ -4666,6 +4666,21 @@ name = "nvengine-wgpu-screen"
 version = "0.0.0"
 dependencies = [
  "bevy",
+ "nvbase-discover",
+ "nvdata-testkit",
+ "nvengine-actors",
+ "nvengine-app",
+ "nvengine-assets",
+ "nvengine-looks",
+ "nvengine-loop",
+ "nvengine-render",
+ "nvengine-render-wgpu",
+ "nvengine-settings",
+ "nvengine-sky",
+ "nvengine-testkit",
+ "nvengine-wgpu-seam",
+ "nvengine-world",
+ "nvsim-core",
 ]
 
 [[package]]
