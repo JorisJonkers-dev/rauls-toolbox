@@ -25,19 +25,23 @@ use bevy::color::Color;
 use bevy::core_pipeline::CorePipelinePlugin;
 use bevy::core_pipeline::tonemapping::{DebandDither, Tonemapping};
 use bevy::diagnostic::FrameCountPlugin;
-use bevy::ecs::observer::On;
 use bevy::ecs::query::With;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, Res, ResMut, Single};
+use bevy::ecs::world::World;
 use bevy::image::Image;
 use bevy::light::LightPlugin;
 use bevy::pbr::PbrPlugin;
-use bevy::render::gpu_readback::{ReadbackComplete, ReadbackOnce};
+use bevy::render::render_asset::RenderAssets;
 use bevy::render::render_resource::{
-    CachedRenderPipelineId, PipelineCache, TextureFormat, TextureUsages,
+    BufferDescriptor, BufferUsages, CachedRenderPipelineId, CommandEncoderDescriptor, MapMode,
+    PipelineCache, PollType, TexelCopyBufferInfo, TexelCopyBufferLayout, TextureFormat,
+    TextureUsages,
 };
+use bevy::render::renderer::{RenderDevice, RenderQueue};
 use bevy::render::settings::WgpuSettings;
+use bevy::render::texture::GpuImage;
 use bevy::render::view::Msaa;
 use bevy::render::{RenderApp, RenderPlugin};
 use bevy::tasks::block_on;
@@ -56,14 +60,10 @@ use crate::{PartSystems, SceneCamera, SeamPlugins, ViewValues};
 /// How many pixels a picture has from left to right and from top to bottom.
 pub const SIDE: u32 = 128;
 
-/// The picture on which the camera draws, whether somebody wants to see it, and what was read of it.
+/// The picture on which the camera draws.
 #[derive(Resource)]
 // state: presentation
-struct Paper {
-    image: Handle<Image>,
-    wanted: bool,
-    read: Option<Vec<u8>>,
-}
+struct Paper(Handle<Image>);
 
 /// An app that draws the scene of the engine with nothing but the parts that somebody adds to it.
 pub fn app() -> App {
@@ -89,21 +89,12 @@ pub fn app() -> App {
     image.texture_descriptor.usage |= TextureUsages::COPY_SRC;
     image.asset_usage = RenderAssetUsages::RENDER_WORLD;
     let image = app.world_mut().resource_mut::<Assets<Image>>().add(image);
-    app.insert_resource(Paper {
-        image,
-        wanted: false,
-        read: None,
-    })
-    .add_observer(
-        |read: On<'_, '_, ReadbackComplete>, mut paper: ResMut<'_, Paper>| {
-            paper.read = Some(read.data.clone());
-        },
-    )
-    .add_systems(Startup, spawn)
-    .add_systems(
-        Update,
-        (fill, look, read).after(Stage::Present).before(PartSystems),
-    );
+    app.insert_resource(Paper(image))
+        .add_systems(Startup, spawn)
+        .add_systems(
+            Update,
+            (fill, look).after(Stage::Present).before(PartSystems),
+        );
     app
 }
 
@@ -115,7 +106,7 @@ fn spawn(mut commands: Commands<'_, '_>, paper: Res<'_, Paper>) {
             clear_color: ClearColorConfig::Custom(Color::BLACK),
             ..Camera::default()
         },
-        RenderTarget::Image(paper.image.clone().into()),
+        RenderTarget::Image(paper.0.clone().into()),
         // The colours go to the picture as they are.
         Tonemapping::None,
         DebandDither::Disabled,
@@ -144,13 +135,6 @@ fn look(
     });
 }
 
-/// Asks for the picture of this frame. Bevy forgets a question that was asked before the frame began.
-fn read(mut commands: Commands<'_, '_>, mut paper: ResMut<'_, Paper>) {
-    if std::mem::take(&mut paper.wanted) {
-        commands.spawn(ReadbackOnce::texture(paper.image.clone()));
-    }
-}
-
 /// What the app shows now, as a screen gets it: red, green, blue and alpha of each pixel, row by row from the top. It waits
 /// for the shaders, and not for files that are still being loaded.
 ///
@@ -168,18 +152,43 @@ pub fn picture(app: &mut App) -> Vec<[u8; 4]> {
         }
         before = after;
     }
-    app.world_mut().resource_mut::<Paper>().wanted = true;
-    for _ in 0..FRAMES {
-        app.update();
-        if let Some(bytes) = app.world_mut().resource_mut::<Paper>().read.take() {
-            return bytes.as_chunks().0.to_vec();
-        }
-    }
-    panic!("the graphics card gave no picture in {FRAMES} frames");
+    let paper = app.world().resource::<Paper>().0.clone();
+    copy(app.sub_app(RenderApp).world(), &paper)
 }
 
-/// How many frames the graphics card has for handing over a picture.
-const FRAMES: u32 = 10_000;
+/// Copies what was drawn and waits for the copy. The graphics card makes it after all that it was given before, so after
+/// the last frame. A driver that draws without a card can take a minute for that.
+fn copy(world: &World, paper: &Handle<Image>) -> Vec<[u8; 4]> {
+    let images = world.resource::<RenderAssets<GpuImage>>();
+    let image = images.get(paper).expect("the last frame drew on it");
+    let row = u32::try_from(RenderDevice::align_copy_bytes_per_row(SIDE as usize * 4)).ok();
+    assert_eq!(row, Some(SIDE * 4), "nothing stands between two rows");
+    let device = world.resource::<RenderDevice>();
+    let buffer = device.create_buffer(&BufferDescriptor {
+        label: Some("picture"),
+        size: u64::from(SIDE * SIDE * 4),
+        usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
+        mapped_at_creation: false,
+    });
+    let to = TexelCopyBufferInfo {
+        buffer: &buffer,
+        layout: TexelCopyBufferLayout {
+            bytes_per_row: row,
+            ..TexelCopyBufferLayout::default()
+        },
+    };
+    let mut encoder = device.create_command_encoder(&CommandEncoderDescriptor::default());
+    let size = image.texture_descriptor.size;
+    encoder.copy_texture_to_buffer(image.texture.as_image_copy(), to, size);
+    world.resource::<RenderQueue>().submit([encoder.finish()]);
+    let bytes = buffer.slice(..);
+    bytes.map_async(MapMode::Read, |copied| copied.expect("the copy is made"));
+    device
+        .poll(PollType::wait_indefinitely())
+        .expect("the graphics card finishes its work");
+    let bytes = bytes.get_mapped_range().expect("the copy is there");
+    bytes.as_chunks().0.to_vec()
+}
 
 /// Waits for the shaders that are being compiled. Gives the number of all shaders that were asked for, or nothing when one
 /// of them has yet to be loaded.
