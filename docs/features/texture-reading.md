@@ -54,7 +54,8 @@ let largest = nvdata_dds::decode_image(&bytes)?;   // the largest level alone
 **In the engine** blocks go to the graphics card as they are stored, with all levels, so a texture of BC7 does not flicker
 in the distance. Unpacked to 32 bits are: a texture of blocks whose width or height is no multiple of four, one of BC4
 that is used as a colour, and all plain pixels but grey of 8 bits that is used as a value. The surroundings that a part
-mirrors need all six sides; anywhere else a cube is its first side.
+mirrors need all six sides; anywhere else a cube is its first side. A texture with the newer header whose smaller levels
+are cut off or miscounted is shown by its largest level alone, and one with the older header is then refused.
 
 **What is refused** says so by name, with what was expected and the place in the file: "the DX10 header at offset 128 names
 the pixel format 95 (BC6H_UF16), which is not one that is read".
