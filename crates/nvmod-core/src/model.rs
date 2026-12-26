@@ -5,14 +5,19 @@
 //! loaders read the current and the previous version, migrate forward in memory, and refuse a newer version with
 //! a reason. Reading and writing files, and the backup before a migration, belong to `nvmod-instance`.
 
+use crate::games::{Game, is_new_vegas, new_vegas};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::fmt;
 use std::path::PathBuf;
 
-/// The schema version of `nvmod-instance.json` this build writes. Version 1 (the skeleton) is still read.
-pub const INSTANCE_SCHEMA_VERSION: u32 = 2;
+/// The newest schema version of `nvmod-instance.json` that this build reads and writes. Version 1 (the skeleton) is
+/// still read. Version 3 adds only the game, so an Instance of New Vegas is still written as version 2: an older program
+/// goes on reading it, and refuses one of Fallout 3 instead of taking it for New Vegas.
+pub const INSTANCE_SCHEMA_VERSION: u32 = 3;
+/// The version that an Instance of New Vegas is written as.
+const NEW_VEGAS_SCHEMA_VERSION: u32 = 2;
 /// The schema version of `profile.json` this build writes. Version 1 (no `picks`) is still read, as a Profile with
 /// no picks.
 pub const PROFILE_SCHEMA_VERSION: u32 = 2;
@@ -23,7 +28,7 @@ pub const PROFILE_SCHEMA_VERSION: u32 = 2;
 pub enum Storefront {
     /// Steam: `steam_api.dll` beside the executable.
     Steam,
-    /// GOG: `goggame-1454587428.info` or `goglog.ini`.
+    /// GOG: `goglog.ini`, or `goggame-<number>.info` with the number of the game.
     Gog,
     /// Epic: a `.egstore` folder. Not supported.
     Epic,
@@ -100,6 +105,9 @@ impl Target {
 pub struct Instance {
     /// Version of this file's layout; see [`INSTANCE_SCHEMA_VERSION`].
     pub schema_version: u32,
+    /// The game that the Instance is for. Absent for New Vegas, as in every file of schema 1 and 2.
+    #[serde(default = "new_vegas", skip_serializing_if = "is_new_vegas")]
+    pub game: Game,
     /// The absolute path of the base copy. Never written to.
     pub base: PathBuf,
     /// The storefront found when the Instance was made.
@@ -139,16 +147,30 @@ pub struct Executable {
 }
 
 impl Instance {
-    /// A new Instance of the current schema.
+    /// A new Instance of New Vegas.
     #[must_use]
     pub fn new(base: PathBuf, storefront: Storefront) -> Instance {
         Instance {
-            schema_version: INSTANCE_SCHEMA_VERSION,
+            schema_version: NEW_VEGAS_SCHEMA_VERSION,
+            game: Game::NewVegas,
             base,
             storefront,
             target: Target::Vanilla,
             executables: Vec::new(),
             selected_profile: None,
+        }
+    }
+
+    /// The same Instance for `game`.
+    #[must_use]
+    pub fn of(self, game: Game) -> Instance {
+        Instance {
+            schema_version: match game {
+                Game::NewVegas => NEW_VEGAS_SCHEMA_VERSION,
+                Game::Fallout3 => INSTANCE_SCHEMA_VERSION,
+            },
+            game,
+            ..self
         }
     }
 }
@@ -263,17 +285,17 @@ fn malformed(e: &serde_json::Error) -> LoadError {
     LoadError::Malformed(e.to_string())
 }
 
-/// Read an Instance document. Schema 2 is read as it is; schema 1 (which names its version `schema` and has no
+/// Read an Instance document. Schemas 2 and 3 are read as they are; schema 1 (which names its version `schema` and has no
 /// `target`) is migrated forward in memory; a newer version is refused.
 ///
 /// # Errors
 /// [`LoadError::Newer`] for a schema newer than [`INSTANCE_SCHEMA_VERSION`]; [`LoadError::Malformed`] for text that
-/// is not an Instance of schema 1 or 2.
+/// is not an Instance of schema 1 to 3.
 pub fn load_instance(text: &str) -> Result<LoadedInstance, LoadError> {
     let value: Value = serde_json::from_str(text).map_err(|e| malformed(&e))?;
     let version = version_of(&value, &["schema_version", "schema"])?;
     match version {
-        INSTANCE_SCHEMA_VERSION => Ok(LoadedInstance {
+        NEW_VEGAS_SCHEMA_VERSION..=INSTANCE_SCHEMA_VERSION => Ok(LoadedInstance {
             instance: serde_json::from_value(value).map_err(|e| malformed(&e))?,
             migrated_from: None,
         }),
@@ -333,7 +355,7 @@ pub fn load_profile(text: &str) -> Result<Profile, LoadError> {
     Ok(profile)
 }
 
-/// The JSON Schema of an Instance, as pretty JSON with a trailing newline (the text of `schemas/instance.v2.json`).
+/// The JSON Schema of an Instance, as pretty JSON with a trailing newline (the text of `schemas/instance.v3.json`).
 ///
 /// # Panics
 /// Never in practice: a generated schema always serialises.
@@ -383,7 +405,7 @@ mod tests {
     #[test]
     fn the_checked_in_instance_schema_is_the_generated_one() {
         covers(&[ids::instance::model::JSON_SCHEMAS]);
-        check_schema("instance.v2.json", &instance_schema());
+        check_schema("instance.v3.json", &instance_schema());
     }
 
     #[test]
@@ -394,7 +416,7 @@ mod tests {
 
     #[test]
     fn the_schema_files_are_named_after_their_version() {
-        assert_eq!(INSTANCE_SCHEMA_VERSION, 2);
+        assert_eq!(INSTANCE_SCHEMA_VERSION, 3);
         assert_eq!(PROFILE_SCHEMA_VERSION, 2);
     }
 
@@ -446,20 +468,56 @@ mod tests {
     fn a_newer_instance_is_refused_with_a_reason() {
         covers(&[ids::instance::model::NEWER_SCHEMA_REFUSED]);
         let why =
-            load_instance(r#"{"schema_version":3,"base":"/x","storefront":"steam"}"#).unwrap_err();
+            load_instance(r#"{"schema_version":4,"base":"/x","storefront":"steam"}"#).unwrap_err();
         assert!(
             matches!(
                 why,
                 LoadError::Newer {
-                    found: 3,
-                    supported: 2,
+                    found: 4,
+                    supported: 3,
                     ..
                 }
             ),
             "{why}"
         );
-        assert!(why.to_string().contains("schema 3"));
+        assert!(why.to_string().contains("schema 4"));
         assert!(why.to_string().contains("newer"));
+    }
+
+    /// The text of an Instance of New Vegas from before an Instance could say its game.
+    const BEFORE: &str = r#"{
+  "schema_version": 2,
+  "base": "/games/fnv",
+  "storefront": "gog",
+  "target": "vanilla"
+}"#;
+
+    #[test]
+    fn an_instance_from_before_is_one_of_new_vegas_and_is_written_as_it_was() {
+        let loaded = load_instance(BEFORE).unwrap();
+        assert_eq!(loaded.migrated_from, None);
+        assert_eq!(loaded.instance.game, Game::NewVegas);
+        let written = serde_json::to_string_pretty(&loaded.instance).unwrap();
+        assert_eq!(written, BEFORE);
+        let new = Instance::new(PathBuf::from("/games/fnv"), Storefront::Gog);
+        assert_eq!(serde_json::to_string_pretty(&new).unwrap(), BEFORE);
+    }
+
+    #[test]
+    fn an_instance_of_fallout_3_says_so_and_an_older_program_refuses_it() {
+        let new = Instance::new(PathBuf::from("/games/f3"), Storefront::Steam).of(Game::Fallout3);
+        let text = serde_json::to_string(&new).unwrap();
+        assert!(
+            text.starts_with(r#"{"schema_version":3,"game":"fallout3","#),
+            "{text}"
+        );
+        assert_eq!(load_instance(&text).unwrap().instance, new);
+        // An older program reads schema 1 and 2 only, and one of New Vegas stays that.
+        assert_eq!(new.of(Game::NewVegas).schema_version, 2);
+        // A game that comes later is refused by its name, and nothing is guessed.
+        let later = text.replace("fallout3", "later");
+        let why = load_instance(&later).unwrap_err();
+        assert!(why.to_string().contains("`later`"), "{why}");
     }
 
     #[test]

@@ -304,10 +304,7 @@ struct PluginEdit {
 
 /// The names of every plugin the base copy has: the masters it is known for and what its `Data` folder holds.
 fn base_plugins(instance: &NvmodInstance) -> Vec<String> {
-    let mut names: Vec<String> = nvmod_instance::BASE_MASTERS
-        .iter()
-        .map(|n| (*n).to_owned())
-        .collect();
+    let mut names: Vec<String> = instance.game().masters().map(str::to_owned).collect();
     if let Some(data) = find_ci(&instance.config.base, "Data") {
         names.extend(crate::lifecycle::plugins_of(&data));
     }

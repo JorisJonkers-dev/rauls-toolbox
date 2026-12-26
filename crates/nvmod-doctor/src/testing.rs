@@ -30,6 +30,9 @@ pub fn pe() -> PeReport {
     }
 }
 
+/// The version of the program of New Vegas that xNVSE is made for.
+pub const SUPPORTED_GAME_VERSION: Version4 = Version4([1, 4, 0, 525]);
+
 pub fn v(a: u16, b: u16, c: u16, d: u16) -> Version4 {
     Version4([a, b, c, d])
 }

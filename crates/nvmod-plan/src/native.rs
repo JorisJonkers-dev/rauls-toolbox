@@ -14,10 +14,28 @@
 //! run/<profile>/userdata/...        My Games/FalloutNV INIs and AppData/Local/FalloutNV plugin lists
 //! ```
 
-use nvmod_instance::{GAME_EXE, NvmodInstance, find_ci};
+use nvmod_instance::{Game, GameValues, NvmodInstance, find_ci, values};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
+
+/// The game that nv-rs runs, which is a port of New Vegas and of nothing else.
+const GAME: &GameValues = values(Game::NewVegas);
+
+/// Why nv-rs does not run this Instance: it is for another game than nv-rs is a port of.
+///
+/// # Errors
+/// The reason, in words for the player.
+pub fn nv_rs_runs(game: Game) -> Result<(), String> {
+    if game == GAME.game {
+        return Ok(());
+    }
+    Err(format!(
+        "nv-rs runs {} alone, and this Instance is for {}. Choose another engine with `raul engine use`",
+        GAME.name,
+        values(game).name
+    ))
+}
 
 /// The base copy's own default settings, which nv-rs seeds `Fallout.ini` from.
 const DEFAULT_INI: &str = "Fallout_default.ini";
@@ -47,13 +65,16 @@ pub fn my_games(userdata: &Path) -> PathBuf {
     userdata
         .join("Documents")
         .join("My Games")
-        .join("FalloutNV")
+        .join(GAME.user_folder)
 }
 
 /// `AppData/Local/FalloutNV` of the profile's user data.
 #[must_use]
 pub fn app_data(userdata: &Path) -> PathBuf {
-    userdata.join("AppData").join("Local").join("FalloutNV")
+    userdata
+        .join("AppData")
+        .join("Local")
+        .join(GAME.user_folder)
 }
 
 /// The program to start: the one named with `--viewer` (or `NV_VIEWER`). raul links the engine and names its own
@@ -142,13 +163,15 @@ fn link(_: &Path, _: &Path) -> Result<(), String> {
 /// Nothing is copied and nothing outside the Instance is written.
 ///
 /// # Errors
-/// The base copy has no game executable, or a link or folder cannot be made.
+/// The Instance is not for New Vegas, the base copy has no game executable, or a link or folder cannot be made.
 pub fn prepare_run_dir(instance: &NvmodInstance, profile: &str) -> Result<Native, String> {
+    nv_rs_runs(instance.config.game)?;
     let run = run_dir(instance, profile);
     let userdata = run.join("userdata");
-    let exe = find_ci(&instance.config.base, GAME_EXE).ok_or_else(|| {
+    let program = GAME.program();
+    let exe = find_ci(&instance.config.base, program).ok_or_else(|| {
         format!(
-            "the base copy {} has no {GAME_EXE}",
+            "the base copy {} has no {program}",
             instance.config.base.display()
         )
     })?;
@@ -156,7 +179,7 @@ pub fn prepare_run_dir(instance: &NvmodInstance, profile: &str) -> Result<Native
         std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     }
     link(&crate::data_dir(instance, profile), &run.join("Data"))?;
-    link(&exe, &run.join(GAME_EXE))?;
+    link(&exe, &run.join(program))?;
     if let Some(ini) = find_ci(&instance.config.base, DEFAULT_INI) {
         link(&ini, &run.join(DEFAULT_INI))?;
     }

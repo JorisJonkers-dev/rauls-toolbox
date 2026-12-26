@@ -5,11 +5,11 @@
 use crate::{CancelToken, ErrorKind, Event, JobError, Outcome, Progress};
 use nvmod_backup::clock;
 use nvmod_profile::Target;
+use nvmod_saves::Error;
 pub use nvmod_saves::{
     BackupReport, CheckReport, DeleteReport, KeptBackup, RestoreReport, SaveCheck, SaveInfo,
     TransferReport,
 };
-use nvmod_saves::{Error, Location};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -249,25 +249,26 @@ pub fn list(
         .prefix
         .clone()
         .unwrap_or_else(|| instance.root.join("compatdata"));
-    let target = Target::from_prefix(&prefix);
-    let Location { dir, local } = nvmod_saves::locate(&instance, &profile, target.as_ref().ok())
-        .map_err(|e| match (e, &target) {
+    let target = Target::from_prefix(&prefix, instance.config.game);
+    let location = nvmod_saves::locate(&instance, &profile, target.as_ref().ok()).map_err(|e| {
+        match (e, &target) {
             (Error::Refused(why), Err(no_prefix)) => {
                 JobError::new(ErrorKind::Refused, LIST, format!("{why}; {no_prefix}"))
             }
             (Error::Refused(why), Ok(_)) => JobError::new(ErrorKind::Refused, LIST, why),
             (Error::Corrupt(why), _) => JobError::new(ErrorKind::Corrupt, LIST, why),
             (Error::Failed(why), _) => JobError::new(ErrorKind::Failed, LIST, why),
-        })?;
+        }
+    })?;
     if cancel.is_cancelled() {
         return Ok(Outcome::Cancelled);
     }
     progress.report(&Event::step("read-saves", "saves.list.reading"));
-    let saves = nvmod_saves::list(&dir).map_err(|e| unread(LIST, e))?;
+    let saves = nvmod_saves::list(&location).map_err(|e| unread(LIST, e))?;
     Ok(Outcome::Done(ListOutput {
         profile,
-        dir,
-        local,
+        dir: location.dir,
+        local: location.local,
         saves,
     }))
 }
@@ -301,37 +302,30 @@ pub fn check(
         .prefix
         .clone()
         .unwrap_or_else(|| instance.root.join("compatdata"));
-    let target = Target::from_prefix(&prefix);
-    let Location { dir, local } = nvmod_saves::locate(&instance, &profile, target.as_ref().ok())
-        .map_err(|e| match (e, &target) {
+    let target = Target::from_prefix(&prefix, instance.config.game);
+    let location = nvmod_saves::locate(&instance, &profile, target.as_ref().ok()).map_err(|e| {
+        match (e, &target) {
             (Error::Refused(why), Err(no_prefix)) => {
                 JobError::new(ErrorKind::Refused, CHECK, format!("{why}; {no_prefix}"))
             }
             (Error::Refused(why), Ok(_)) => JobError::new(ErrorKind::Refused, CHECK, why),
             (Error::Corrupt(why), _) => JobError::new(ErrorKind::Corrupt, CHECK, why),
             (Error::Failed(why), _) => JobError::new(ErrorKind::Failed, CHECK, why),
-        })?;
+        }
+    })?;
     if cancel.is_cancelled() {
         return Ok(Outcome::Cancelled);
     }
     progress.report(&Event::step("check-saves", "saves.check.checking"));
-    let report = nvmod_saves::check(
-        &instance,
-        &profile,
-        &Location {
-            dir: dir.clone(),
-            local,
-        },
-    )
-    .map_err(|e| match e {
+    let report = nvmod_saves::check(&instance, &profile, &location).map_err(|e| match e {
         Error::Refused(why) => JobError::new(ErrorKind::Refused, CHECK, why),
         Error::Corrupt(why) => JobError::new(ErrorKind::Corrupt, CHECK, why),
         Error::Failed(why) => JobError::new(ErrorKind::Failed, CHECK, why),
     })?;
     Ok(Outcome::Done(CheckOutput {
         profile: profile.clone(),
-        dir: dir.clone(),
-        local,
+        dir: location.dir,
+        local: location.local,
         clean: report.clean,
         active: report.active,
         saves: report.saves.clone(),
@@ -359,25 +353,26 @@ pub fn checksum(
         .prefix
         .clone()
         .unwrap_or_else(|| instance.root.join("compatdata"));
-    let target = Target::from_prefix(&prefix);
-    let Location { dir, local } = nvmod_saves::locate(&instance, &profile, target.as_ref().ok())
-        .map_err(|e| match (e, &target) {
+    let target = Target::from_prefix(&prefix, instance.config.game);
+    let location = nvmod_saves::locate(&instance, &profile, target.as_ref().ok()).map_err(|e| {
+        match (e, &target) {
             (Error::Refused(why), Err(no_prefix)) => {
                 JobError::new(ErrorKind::Refused, CHECKSUM, format!("{why}; {no_prefix}"))
             }
             (Error::Refused(why), Ok(_)) => JobError::new(ErrorKind::Refused, CHECKSUM, why),
             (Error::Corrupt(why), _) => JobError::new(ErrorKind::Corrupt, CHECKSUM, why),
             (Error::Failed(why), _) => JobError::new(ErrorKind::Failed, CHECKSUM, why),
-        })?;
+        }
+    })?;
     if cancel.is_cancelled() {
         return Ok(Outcome::Cancelled);
     }
     progress.report(&Event::step("read-saves", "saves.checksum.reading"));
-    let sums = nvmod_saves::checksums(&dir).map_err(|e| unread(CHECKSUM, e))?;
+    let sums = nvmod_saves::checksums(&location.dir).map_err(|e| unread(CHECKSUM, e))?;
     Ok(Outcome::Done(ChecksumOutput {
         profile,
-        dir,
-        local,
+        dir: location.dir,
+        local: location.local,
         files: sums.clone(),
         checksums: sums,
     }))
@@ -406,16 +401,17 @@ pub fn backup(
         .prefix
         .clone()
         .unwrap_or_else(|| instance.root.join("compatdata"));
-    let target = Target::from_prefix(&prefix);
-    let Location { dir, local } = nvmod_saves::locate(&instance, &profile, target.as_ref().ok())
-        .map_err(|e| match (e, &target) {
+    let target = Target::from_prefix(&prefix, instance.config.game);
+    let location = nvmod_saves::locate(&instance, &profile, target.as_ref().ok()).map_err(|e| {
+        match (e, &target) {
             (Error::Refused(why), Err(no_prefix)) => {
                 JobError::new(ErrorKind::Refused, BACKUP, format!("{why}; {no_prefix}"))
             }
             (Error::Refused(why), Ok(_)) => JobError::new(ErrorKind::Refused, BACKUP, why),
             (Error::Corrupt(why), _) => JobError::new(ErrorKind::Corrupt, BACKUP, why),
             (Error::Failed(why), _) => JobError::new(ErrorKind::Failed, BACKUP, why),
-        })?;
+        }
+    })?;
     if cancel.is_cancelled() {
         return Ok(Outcome::Cancelled);
     }
@@ -423,24 +419,16 @@ pub fn backup(
     if cancel.is_cancelled() {
         return Ok(Outcome::Cancelled);
     }
-    let report = nvmod_saves::backup(
-        &instance,
-        &profile,
-        &Location {
-            dir: dir.clone(),
-            local,
-        },
-        clock::now(),
-    )
-    .map_err(|e| match e {
-        Error::Refused(why) => JobError::new(ErrorKind::Refused, BACKUP, why),
-        Error::Corrupt(why) => JobError::new(ErrorKind::Corrupt, BACKUP, why),
-        Error::Failed(why) => JobError::new(ErrorKind::Failed, BACKUP, why),
-    })?;
+    let report =
+        nvmod_saves::backup(&instance, &profile, &location, clock::now()).map_err(|e| match e {
+            Error::Refused(why) => JobError::new(ErrorKind::Refused, BACKUP, why),
+            Error::Corrupt(why) => JobError::new(ErrorKind::Corrupt, BACKUP, why),
+            Error::Failed(why) => JobError::new(ErrorKind::Failed, BACKUP, why),
+        })?;
     Ok(Outcome::Done(BackupOutput {
         profile,
-        dir,
-        local,
+        dir: location.dir,
+        local: location.local,
         id: report.id.clone(),
         files: report.files,
         bytes: report.bytes,
@@ -501,7 +489,7 @@ pub fn delete(
         .prefix
         .clone()
         .unwrap_or_else(|| instance.root.join("compatdata"));
-    let target = Target::from_prefix(&prefix);
+    let target = Target::from_prefix(&prefix, instance.config.game);
     let location = nvmod_saves::locate(&instance, &profile, target.as_ref().ok()).map_err(|e| {
         match (e, &target) {
             (Error::Refused(why), Err(no_prefix)) => {
@@ -607,16 +595,17 @@ pub fn restore(
         .prefix
         .clone()
         .unwrap_or_else(|| instance.root.join("compatdata"));
-    let target = Target::from_prefix(&prefix);
-    let Location { dir, local } = nvmod_saves::locate(&instance, &profile, target.as_ref().ok())
-        .map_err(|e| match (e, &target) {
+    let target = Target::from_prefix(&prefix, instance.config.game);
+    let location = nvmod_saves::locate(&instance, &profile, target.as_ref().ok()).map_err(|e| {
+        match (e, &target) {
             (Error::Refused(why), Err(no_prefix)) => {
                 JobError::new(ErrorKind::Refused, RESTORE, format!("{why}; {no_prefix}"))
             }
             (Error::Refused(why), Ok(_)) => JobError::new(ErrorKind::Refused, RESTORE, why),
             (Error::Corrupt(why), _) => JobError::new(ErrorKind::Corrupt, RESTORE, why),
             (Error::Failed(why), _) => JobError::new(ErrorKind::Failed, RESTORE, why),
-        })?;
+        }
+    })?;
     if cancel.is_cancelled() {
         return Ok(Outcome::Cancelled);
     }
@@ -624,25 +613,16 @@ pub fn restore(
     if cancel.is_cancelled() {
         return Ok(Outcome::Cancelled);
     }
-    let report = nvmod_saves::restore(
-        &instance,
-        &profile,
-        &Location {
-            dir: dir.clone(),
-            local,
-        },
-        &request.id,
-        clock::now(),
-    )
-    .map_err(|e| match e {
-        Error::Refused(why) => JobError::new(ErrorKind::Refused, RESTORE, why),
-        Error::Corrupt(why) => JobError::new(ErrorKind::Corrupt, RESTORE, why),
-        Error::Failed(why) => JobError::new(ErrorKind::Failed, RESTORE, why),
-    })?;
+    let report = nvmod_saves::restore(&instance, &profile, &location, &request.id, clock::now())
+        .map_err(|e| match e {
+            Error::Refused(why) => JobError::new(ErrorKind::Refused, RESTORE, why),
+            Error::Corrupt(why) => JobError::new(ErrorKind::Corrupt, RESTORE, why),
+            Error::Failed(why) => JobError::new(ErrorKind::Failed, RESTORE, why),
+        })?;
     Ok(Outcome::Done(RestoreOutput {
         profile,
-        dir,
-        local,
+        dir: location.dir,
+        local: location.local,
         restored: report.restored.clone(),
         pre_restore: report.pre_restore.clone(),
         files: report.files,
@@ -679,7 +659,7 @@ pub fn transfer(
         .prefix
         .clone()
         .unwrap_or_else(|| instance.root.join("compatdata"));
-    let target = Target::from_prefix(&prefix);
+    let target = Target::from_prefix(&prefix, instance.config.game);
     let from_location = nvmod_saves::locate(&instance, &request.from, target.as_ref().ok())
         .map_err(|e| match (e, &target) {
             (Error::Refused(why), Err(no_prefix)) => {

@@ -3,7 +3,8 @@
 //! The archive axes of the conflicts, and the audit of which archives the game loads (read only).
 //!
 //! Fallout: New Vegas loads the archives named in `SArchiveList` (`[Archive]` of `fallout.ini`, in that order)
-//! and, for each active plugin, the archive named like the plugin. The rules below say where each fact comes from:
+//! and, for each active plugin, the archive named like the plugin. That Fallout 3 does the same, with the same rules, is a
+//! `[hypothesis]`. The rules below say where each fact comes from:
 //!
 //! - **Plugin-named archives** (`Foo.esp` loads `Foo.bsa`, and `Foo - Main.bsa` style names): taken from the
 //!   nv-rs research note (`docs/research/nv-rs-build-and-install.md`), not read from the original engine. Only the

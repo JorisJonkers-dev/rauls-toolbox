@@ -53,7 +53,8 @@ impl Fixture {
         NvmodInstance::open(&self.scratch.path().join("inst")).unwrap()
     }
     fn target(&self) -> Target {
-        Target::from_prefix(&self.scratch.path().join("prefix")).unwrap()
+        let prefix = self.scratch.path().join("prefix");
+        Target::from_prefix(&prefix, nvmod_instance::Game::NewVegas).unwrap()
     }
     fn loc(&self, profile: &str) -> Location {
         locate(&self.instance(), profile, Some(&self.target())).unwrap()
@@ -98,7 +99,7 @@ fn saves_on_disk_are_listed_with_a_size_and_a_modification_time() {
         .build();
     f.save("A", "Save 1.fos", &good);
     f.save("A", "Save 1.nvse", b"co");
-    let saves = list(&f.loc("A").dir).unwrap();
+    let saves = list(&f.loc("A")).unwrap();
     assert_eq!(saves.len(), 1);
     assert_eq!(
         (saves[0].status, saves[0].plugins, saves[0].cosave),
@@ -170,6 +171,7 @@ fn transfer_copies_between_profile_folders_and_sees_a_linked_folder_as_the_same(
         let linked = Location {
             dir: alias,
             local: true,
+            game: nvmod_instance::Game::NewVegas,
         };
         assert!(matches!(
             transfer(("A", &f.loc("A")), ("L", &linked), true),
@@ -240,7 +242,7 @@ fn nothing_outside_the_save_folder_and_the_backup_folder_is_touched() {
     let id = backup(&f.instance(), "A", &f.loc("A"), NOW).unwrap().id;
     restore(&f.instance(), "A", &f.loc("A"), &id, NOW).unwrap();
     transfer(("A", &f.loc("A")), ("B", &f.loc("B")), true).unwrap();
-    let _ = list(&f.loc("A").dir).unwrap();
+    let _ = list(&f.loc("A")).unwrap();
     let _ = check(&f.instance(), "A", &f.loc("A")).unwrap();
     assert_eq!(snapshot(&sentinel), guarded);
     let after = snapshot(&f.instance().profile_dir("A"));

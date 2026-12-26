@@ -10,7 +10,7 @@ mod session;
 
 use crate::{CancelToken, ErrorKind, Event, JobError, Outcome, Progress};
 pub use launch::{GameIni, LaunchParts, PartsRequest, game_ini, parts};
-pub use nvmod_plan::{Platform, RunPlan, StagingAction, host_processes};
+pub use nvmod_plan::{Platform, RunPlan, StagingAction, host_processes, nv_rs_runs};
 pub use programs::{
     Executable, Patch, ProgramChange, ProgramsReport, change_programs, engine_of_title, programs,
 };

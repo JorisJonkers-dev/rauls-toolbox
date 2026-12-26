@@ -2414,6 +2414,7 @@ dependencies = [
  "nvmod-catalog",
  "nvmod-core",
  "nvmod-testkit",
+ "nvplay-install",
  "serde",
  "serde_json",
  "winapi-util",

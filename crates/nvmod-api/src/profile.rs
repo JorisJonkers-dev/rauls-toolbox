@@ -184,7 +184,7 @@ pub fn collect(
 
 /// The Wine prefix of the Instance.
 fn prefix(instance: &NvmodInstance, job: &'static str) -> Result<Target, JobError> {
-    Target::from_prefix(&instance.root.join("compatdata")).map_err(|_| {
+    Target::from_prefix(&instance.root.join("compatdata"), instance.config.game).map_err(|_| {
         let why = if cfg!(windows) {
             "there is no Wine prefix on Windows: the game reads the plugin list, the INIs and the saves of your own folders"
         } else {

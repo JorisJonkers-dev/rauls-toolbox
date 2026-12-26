@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: nvmod-rs/nvmod-saves
 //! Saves are never damaged (requirement R4). The save folder of a profile is its own `saves/` with
-//! `LocalSaves=true`, else the prefix's `My Games/FalloutNV/Saves`. This crate lists the saves (the header read is
+//! `LocalSaves=true`, else `Saves` in the folder of the game in the prefix's `My Games`. This crate lists the saves (the header read is
 //! bounded and read only), backs the folder up with a manifest of hashes, restores a backup byte for byte,
-//! transfers saves between profiles with their `.nvse` co-saves, checks the plugin list of each save against the
+//! transfers saves between profiles with their co-saves (`.nvse`, or `.fose` for Fallout 3), checks the plugin list of each save against the
 //! profile, moves saves to the trash, and guards the folders across a run. It reads and writes only the save folders,
 //! `.nvmod/saves-backup/` and `.nvmod/trash/saves/` (and the profile's `plugins.txt`, which `check` reads).
 #![forbid(unsafe_code)]
@@ -17,6 +17,7 @@ mod os;
 mod transfer;
 
 use nvbase_files::{FileSystem, Kind};
+use nvmod_instance::{Game, values};
 use nvmod_profile::Target;
 use std::path::{Path, PathBuf};
 
@@ -48,6 +49,8 @@ pub struct Location {
     pub dir: PathBuf,
     /// True when it is the profile's own `saves/` folder (`LocalSaves=true`).
     pub local: bool,
+    /// The game that the saves are of.
+    pub game: Game,
 }
 
 /// What the effects of this crate go through: the file system, the safe point between sub-steps, the check for a
@@ -89,6 +92,7 @@ pub(crate) fn decide_location(
     exists: bool,
     local_saves: bool,
     my_games: Option<&Path>,
+    game: Game,
 ) -> Result<Location, Error> {
     if !exists {
         return Err(Error::Refused(format!(
@@ -99,6 +103,7 @@ pub(crate) fn decide_location(
         return Ok(Location {
             dir: profile_dir.join("saves"),
             local: true,
+            game,
         });
     }
     let my_games = my_games.ok_or_else(|| {
@@ -109,6 +114,7 @@ pub(crate) fn decide_location(
     Ok(Location {
         dir: my_games.join("Saves"),
         local: false,
+        game,
     })
 }
 
@@ -171,12 +177,13 @@ pub(crate) fn save_files(fs: &dyn FileSystem, dir: &Path) -> Result<Vec<(String,
     Ok(out)
 }
 
-/// The name of the co-save of `save` (`X.fos` has `X.nvse`).
-pub(crate) fn cosave_name(save: &str) -> String {
+/// The name of the co-save of `save`, which the script extender of `game` writes beside it (`X.fos` has `X.nvse`, or
+/// `X.fose` in Fallout 3).
+pub(crate) fn cosave_name(save: &str, game: Game) -> String {
     let stem = Path::new(save)
         .file_stem()
         .map_or_else(|| save.to_owned(), |s| s.to_string_lossy().into_owned());
-    format!("{stem}.nvse")
+    format!("{stem}.{}", values(game).extender.save_ending)
 }
 
 /// The size and SHA-256 of the file at `path`.
@@ -204,7 +211,7 @@ pub(crate) fn copy_atomic(
 
 #[cfg(test)]
 pub(crate) mod testing {
-    use super::{Alone, Env, Error, Location};
+    use super::{Alone, Env, Error, Game, Location};
     use nvbase_files::MemFs;
     use std::path::{Path, PathBuf};
 
@@ -241,6 +248,7 @@ pub(crate) mod testing {
         Location {
             dir: PathBuf::from(dir),
             local: true,
+            game: Game::NewVegas,
         }
     }
 }
@@ -250,6 +258,17 @@ mod tests {
     use super::testing::env;
     use super::*;
     use nvbase_files::{MemFs, Op};
+
+    fn decide_location(
+        profile: &str,
+        profile_dir: &Path,
+        exists: bool,
+        local_saves: bool,
+        my_games: Option<&Path>,
+    ) -> Result<Location, Error> {
+        let game = Game::NewVegas;
+        super::decide_location(profile, profile_dir, exists, local_saves, my_games, game)
+    }
 
     #[test]
     fn a_missing_profile_is_refused_before_anything_else() {
@@ -268,7 +287,8 @@ mod tests {
                 got,
                 Location {
                     dir: PathBuf::from("/p/A/saves"),
-                    local: true
+                    local: true,
+                    game: Game::NewVegas,
                 }
             );
         }
@@ -288,7 +308,8 @@ mod tests {
             got,
             Location {
                 dir: PathBuf::from("/pfx/MG/Saves"),
-                local: false
+                local: false,
+                game: Game::NewVegas,
             }
         );
     }
@@ -355,9 +376,10 @@ mod tests {
 
     #[test]
     fn the_cosave_replaces_the_extension_and_keeps_the_rest_of_the_name() {
-        assert_eq!(cosave_name("Save 1.fos"), "Save 1.nvse");
-        assert_eq!(cosave_name("a.b.fos"), "a.b.nvse");
-        assert_eq!(cosave_name("noext"), "noext.nvse");
+        assert_eq!(cosave_name("Save 1.fos", Game::NewVegas), "Save 1.nvse");
+        assert_eq!(cosave_name("a.b.fos", Game::NewVegas), "a.b.nvse");
+        assert_eq!(cosave_name("noext", Game::NewVegas), "noext.nvse");
+        assert_eq!(cosave_name("a.b.fos", Game::Fallout3), "a.b.fose");
     }
 
     #[test]

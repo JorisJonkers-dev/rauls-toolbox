@@ -33,6 +33,10 @@ findings: 1 error(s), 0 warning(s), 1 info
   [error] nvse_1_4.dll: xNVSE is an external DLL on the vanilla target and nvse_1_4.dll is not in the base copy (extender.missing)
 ```
 
+For a copy of Fallout 3 the report names `Fallout3.exe`, the version 1.7.0.3 and the script extender FOSE in the same places. The
+ids stay the same for both games, also `pe.not-nvse-plugin` and those that begin with `nvse.`, so a script that reads them needs no
+second list. The catalogue is of plugins of xNVSE, so for Fallout 3 nothing that comes from the catalogue is said.
+
 ## What happens
 
 - `--base` checks the storefront, the game executable (its build, whether it is 32-bit, whether it is 4GB-patched, and
@@ -70,6 +74,9 @@ findings: 1 error(s), 0 warning(s), 1 info
     [Generating LOD](lod-generation.md#packed-lod-and-when-you-may-still-see-the-original-distant-land)).
   - For a Profile with the Tale of Two Wastelands main plugin, three values of its `Fallout.ini` (`ttw-ini.start-quest`,
     `ttw-ini.lip-files`, `ttw-ini.intro-movie`).
+- What the game of the Instance has decides the checks: its main file, its DLC, its archives, its extender. New Vegas loads its DLC
+  also when the Load order does not list it. Fallout 3 loads what the list names `[hypothesis]`, observation request
+  `specs/observations/fallout3-files-of-a-setup.md`, so there `loadorder.base-master-unlisted` says that the DLC is not in the game.
 - A fault is said once. When the check of the Load order says that a Profile has no lists, `profile.list-missing` does not say it
   again, and what `extender.*` or the built-in extenders of nv-rs settle is no missing requirement.
 - `--mo2` takes a folder of Mod Organizer 2. The checks of the lists, the libraries and the refused

@@ -3,7 +3,9 @@
 //! Making an Instance skeleton for a Steam or GOG base copy. The base copy is only read.
 
 use crate::{CancelToken, ErrorKind, Event, JobError, Outcome, Progress};
-use nvmod_instance::{InstanceError, NvmodInstance, detect_storefront};
+use nvmod_core::Game;
+use nvmod_core::games::is_new_vegas;
+use nvmod_instance::{InstanceError, NvmodInstance, detect_storefront, game_of};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -23,6 +25,9 @@ pub struct CreateRequest {
 pub struct CreateOutput {
     /// The Instance folder.
     pub instance: PathBuf,
+    /// The game that the Instance is for; absent in JSON for New Vegas.
+    #[serde(skip_serializing_if = "is_new_vegas")]
+    pub game: Game,
     /// The storefront the base copy came from.
     pub storefront: String,
     /// The base copy the Instance was made for.
@@ -47,6 +52,7 @@ pub fn create(
     match NvmodInstance::create(&request.instance, &request.base) {
         Ok(instance) => Ok(Outcome::Done(CreateOutput {
             instance: instance.root.clone(),
+            game: instance.config.game,
             storefront: instance.config.storefront.to_string(),
             base: instance.config.base.clone(),
         })),
@@ -60,6 +66,9 @@ pub fn create(
 pub struct PlanOutput {
     /// Where the Instance would go.
     pub instance: PathBuf,
+    /// The game that the Instance would be for; absent in JSON for New Vegas.
+    #[serde(skip_serializing_if = "is_new_vegas")]
+    pub game: Game,
     /// The storefront the base copy came from.
     pub storefront: String,
     /// The base copy the Instance would be made for.
@@ -105,6 +114,7 @@ pub fn plan(
     }
     Ok(Outcome::Done(PlanOutput {
         instance: request.instance.clone(),
+        game: game_of(&request.base),
         storefront: storefront.to_string(),
         base: request.base.clone(),
     }))
@@ -186,6 +196,7 @@ mod tests {
             panic!("no plan");
         };
         assert_eq!(planned.storefront, "GOG");
+        assert_eq!(planned.game, Game::NewVegas);
         assert!(!request.instance.exists());
         let token = CancelToken::new();
         token.cancel();
@@ -193,5 +204,26 @@ mod tests {
             plan(&request, &mut NoProgress, &token),
             Ok(Outcome::Cancelled)
         );
+    }
+
+    #[test]
+    fn the_plan_and_the_instance_say_that_the_copy_is_of_fallout_3() {
+        let temp = TempDir::new("init-fallout3");
+        let base = temp.path().join("base");
+        BaseBuilder::steam().of(Game::Fallout3).write(&base);
+        let request = CreateRequest {
+            instance: temp.path().join("f3"),
+            base,
+        };
+        let token = CancelToken::new();
+        let Ok(Outcome::Done(planned)) = plan(&request, &mut NoProgress, &token) else {
+            panic!("no plan");
+        };
+        let Ok(Outcome::Done(made)) = create(&request, &mut NoProgress, &token) else {
+            panic!("no Instance");
+        };
+        assert_eq!((planned.game, made.game), (Game::Fallout3, Game::Fallout3));
+        let said = serde_json::to_value(&made).unwrap();
+        assert_eq!(said["game"], "fallout3");
     }
 }

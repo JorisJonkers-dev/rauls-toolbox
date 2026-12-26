@@ -1,34 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: nvmod-rs/nvmod-instance
-//! The masters of the base game, which a new Profile lists: `FalloutNV.esm`, the five official DLC masters and the
-//! four pre-order and bonus pack masters. The game loads the DLC through its own `.nam` files, so they are not in
-//! any list the player wrote; the Profile lists them, because everything that reads the list (sort, the Doctor,
-//! LOD planning, save checks) would otherwise not see them.
+//! The masters of the base game, which a new Profile lists: its main file and the masters of its DLC, which for New Vegas
+//! are five and the four pre-order and bonus packs. New Vegas loads its DLC through `.nam` files of their own, so they are
+//! not in any list the player wrote; the Profile lists them, because everything that reads the list (sort, the Doctor, LOD
+//! planning, save checks) would otherwise not see them. Fallout 3 loads what its list names `[hypothesis]`, observation
+//! request `specs/observations/fallout3-files-of-a-setup.md`.
 
 use crate::find_ci;
+use nvmod_core::games::{Game, values};
 use std::collections::HashSet;
 use std::path::Path;
 
-/// The masters of the base game in the order the game loads them: `FalloutNV.esm`, then the DLC in release order,
-/// then the pack masters. `nvmod-sort` keeps the same relative order in its Tale of Two Wastelands list.
-pub const BASE_MASTERS: [&str; 10] = [
-    "FalloutNV.esm",
-    "DeadMoney.esm",
-    "HonestHearts.esm",
-    "OldWorldBlues.esm",
-    "LonesomeRoad.esm",
-    "GunRunnersArsenal.esm",
-    "CaravanPack.esm",
-    "ClassicPack.esm",
-    "MercenaryPack.esm",
-    "TribalPack.esm",
-];
-
-/// The base masters that the `Data` folder of the base copy `base` holds, in [`BASE_MASTERS`] order and spelled as
-/// that list spells them (the file name's case is ignored when looking). `FalloutNV.esm` is always the first, even
-/// when `Data` lacks it: a base copy without it is the Doctor's business, and a Profile always starts with it.
+/// The masters of `game` that the `Data` folder of the base copy `base` holds, in the order in which the game loads them
+/// and spelled as the table of the games spells them (the file name's case is ignored when looking). The main file is
+/// always the first, even when `Data` lacks it: a base copy without it is the Doctor's business, and a Profile always starts
+/// with it.
 #[must_use]
-pub fn base_masters_present(base: &Path) -> Vec<&'static str> {
+pub fn base_masters_present(game: Game, base: &Path) -> Vec<&'static str> {
     let on_disk: HashSet<String> = find_ci(base, "Data")
         .and_then(|data| std::fs::read_dir(data).ok())
         .into_iter()
@@ -37,9 +25,8 @@ pub fn base_masters_present(base: &Path) -> Vec<&'static str> {
         .filter(|e| e.path().is_file())
         .map(|e| e.file_name().to_string_lossy().to_ascii_lowercase())
         .collect();
-    BASE_MASTERS
-        .iter()
-        .copied()
+    values(game)
+        .masters()
         .enumerate()
         .filter(|(i, name)| *i == 0 || on_disk.contains(&name.to_ascii_lowercase()))
         .map(|(_, name)| name)
@@ -51,6 +38,10 @@ mod tests {
     use super::*;
     use nvdata_testkit::{TempDir, write_file};
     use nvmod_testkit::BaseBuilder;
+
+    fn base_masters_present(base: &Path) -> Vec<&'static str> {
+        super::base_masters_present(Game::NewVegas, base)
+    }
 
     fn base_with(files: &[&str]) -> TempDir {
         let base = TempDir::new("masters-base");
@@ -109,11 +100,25 @@ mod tests {
 
     #[test]
     fn all_present_come_in_the_games_order_whatever_order_they_were_written_in() {
-        let mut files = BASE_MASTERS.to_vec();
-        files.reverse();
-        let base = base_with(&files);
-        assert_eq!(base_masters_present(base.path()), BASE_MASTERS);
-        assert_eq!(BASE_MASTERS[0], "FalloutNV.esm");
-        assert_eq!(BASE_MASTERS[5], "GunRunnersArsenal.esm");
+        for game in Game::ALL {
+            let masters: Vec<_> = values(game).masters().collect();
+            let mut files = masters.clone();
+            files.reverse();
+            let base = base_with(&files);
+            assert_eq!(super::base_masters_present(game, base.path()), masters);
+        }
+    }
+
+    #[test]
+    fn a_copy_that_has_the_masters_of_both_games_gives_those_of_its_own() {
+        let base = base_with(&["Fallout3.esm", "Zeta.esm", "Anchorage.esm", "DeadMoney.esm"]);
+        assert_eq!(
+            super::base_masters_present(Game::Fallout3, base.path()),
+            ["Fallout3.esm", "Anchorage.esm", "Zeta.esm"]
+        );
+        assert_eq!(
+            base_masters_present(base.path()),
+            ["FalloutNV.esm", "DeadMoney.esm"]
+        );
     }
 }

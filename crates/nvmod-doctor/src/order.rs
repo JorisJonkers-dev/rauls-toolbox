@@ -7,7 +7,7 @@
 use nvdata_pe::{Version4, inspect_file};
 use nvmod_catalog::{Catalog, Plugin};
 use nvmod_core::{Finding, Severity};
-use nvmod_instance::{NvmodInstance, base_masters_present, find_ci};
+use nvmod_instance::{Game, GameValues, NvmodInstance, base_masters_present, find_ci};
 use nvmod_sort::{Error, Slot, empty_masterlist, load_masterlist, propose, read_slots};
 use std::path::Path;
 use std::time::SystemTime;
@@ -134,7 +134,7 @@ fn loot_finding(
 
 /// The first plugin whose file time is not later than that of the plugin before it, from the `(name, time)` of
 /// the plugins that have a file, in Load order (nv-rs orders by file time).
-fn times_finding(timed: &[(&str, SystemTime)], profile: &str) -> Option<Finding> {
+fn times_finding(timed: &[(&str, SystemTime)], profile: &str, engine: &str) -> Option<Finding> {
     timed.windows(2).find_map(|pair| {
         let ((before, before_time), (name, time)) = (pair[0], pair[1]);
         (time <= before_time).then(|| {
@@ -143,7 +143,7 @@ fn times_finding(timed: &[(&str, SystemTime)], profile: &str) -> Option<Finding>
                 Severity::Warning,
                 profile,
                 format!(
-                    "the file time of {name} is not later than that of {before}, so nv-rs would not load it after {before}; run `raul sort`"
+                    "the file time of {name} is not later than that of {before}, so {engine} would not load it after {before}; run `raul sort`"
                 ),
             )
         })
@@ -151,7 +151,13 @@ fn times_finding(timed: &[(&str, SystemTime)], profile: &str) -> Option<Finding>
 }
 
 /// The plugin files of the Staging tree must carry times that increase in Load order.
-fn times(order: &[Slot], data: &Path, profile: &str, findings: &mut Vec<Finding>) {
+fn times(
+    order: &[Slot],
+    data: &Path,
+    profile: &str,
+    game: &GameValues,
+    findings: &mut Vec<Finding>,
+) {
     let timed: Vec<(&str, SystemTime)> = order
         .iter()
         .filter_map(|slot| {
@@ -160,16 +166,22 @@ fn times(order: &[Slot], data: &Path, profile: &str, findings: &mut Vec<Finding>
             Some((slot.name.as_str(), time))
         })
         .collect();
-    findings.extend(times_finding(&timed, profile));
+    // nv-rs runs New Vegas alone. The original programs of both games sort by the file times too.
+    let engine = match game.game {
+        Game::NewVegas => "nv-rs",
+        Game::Fallout3 => "the game",
+    };
+    findings.extend(times_finding(&timed, profile, engine));
 }
 
 fn version_of(path: &Path) -> Option<Version4> {
     inspect_file(path).ok().and_then(|pe| pe.file_version)
 }
 
-/// The file names of the NVSE plugin DLLs in the Staging tree's `Data`, sorted.
-pub(crate) fn staged_dlls(data: &Path) -> Vec<String> {
-    let Ok(entries) = std::fs::read_dir(data.join("nvse").join("plugins")) else {
+/// The file names of the DLLs of the script extender's plugins in the Staging tree's `Data`, sorted.
+pub(crate) fn staged_dlls(data: &Path, game: &GameValues) -> Vec<String> {
+    let own = game.extender.folder;
+    let Ok(entries) = std::fs::read_dir(data.join(own).join("plugins")) else {
         return Vec::new();
     };
     let mut dlls: Vec<String> = entries
@@ -190,8 +202,8 @@ fn nvse_plugins(
     catalog: &Catalog,
     findings: &mut Vec<Finding>,
 ) {
-    let dlls = staged_dlls(data);
-    let xnvse = find_ci(&instance.config.base, "nvse_1_4.dll")
+    let dlls = staged_dlls(data, instance.game());
+    let xnvse = find_ci(&instance.config.base, instance.game().extender.library)
         .as_deref()
         .and_then(version_of);
     for dll in dlls {
@@ -260,34 +272,47 @@ fn requirement_findings(
     findings
 }
 
-/// A master of the base copy that the Profile does not list at all: the game loads it anyway (through its `.nam`
+/// A master of the base copy that the Profile does not list at all: New Vegas loads it anyway (through its `.nam`
 /// file), but sort, LOD planning and the save checks read the list and do not see it. A Profile made before
 /// `profile create` listed the base masters has this; it is never rewritten silently. A master that is listed but
-/// inactive is a choice, and not reported.
+/// inactive is a choice, and not reported. Fallout 3 loads only what is listed `[hypothesis]`, so there the player lacks
+/// it in the game.
 fn unlisted_base_masters(
     instance: &NvmodInstance,
     profile: &str,
     order: &[Slot],
     findings: &mut Vec<Finding>,
 ) {
-    let missing: Vec<&str> = base_masters_present(&instance.config.base)
+    let missing: Vec<&str> = base_masters_present(instance.config.game, &instance.config.base)
         .into_iter()
         .filter(|name| position(order, name).is_none())
         .collect();
-    findings.extend(base_masters_finding(profile, &missing));
+    findings.extend(base_masters_finding(
+        profile,
+        &missing,
+        instance.config.game,
+    ));
 }
 
-fn base_masters_finding(profile: &str, missing: &[&str]) -> Option<Finding> {
+fn base_masters_finding(profile: &str, missing: &[&str], game: Game) -> Option<Finding> {
     if missing.is_empty() {
         return None;
     }
     let it = if missing.len() == 1 { "it" } else { "them" };
+    let so = match game {
+        Game::NewVegas => {
+            format!("the game loads {it}, but sort, LOD planning and save checks do not see {it}")
+        }
+        Game::Fallout3 => {
+            format!("the game may not load {it}, and sort and save checks do not see {it}")
+        }
+    };
     Some(Finding::new(
         "loadorder.base-master-unlisted",
         Severity::Warning,
         profile,
         format!(
-            "the base copy has {} that this profile's plugins.txt does not list; the game loads {it}, but sort, LOD planning and save checks do not see {it}. List {it} with `raul plugins enable`: each goes to its place among the base masters, and nothing else changes",
+            "the base copy has {} that this profile's plugins.txt does not list; {so}. List {it} with `raul plugins enable`: each goes to its place among the base masters, and nothing else changes",
             missing.join(", "),
         ),
     ))
@@ -344,7 +369,7 @@ pub(crate) fn check(
         )),
     }
     differs_from_loot(instance, profile, masterlist, findings);
-    times(&order, &data, profile, findings);
+    times(&order, &data, profile, instance.game(), findings);
 }
 
 #[cfg(test)]
@@ -352,6 +377,14 @@ mod tests {
     use super::*;
     use crate::testing::{catalog, codes, entry, v};
     use std::time::Duration;
+
+    fn times_finding(timed: &[(&str, SystemTime)], profile: &str) -> Option<Finding> {
+        super::times_finding(timed, profile, "nv-rs")
+    }
+
+    fn base_masters_finding(profile: &str, missing: &[&str]) -> Option<Finding> {
+        super::base_masters_finding(profile, missing, Game::NewVegas)
+    }
 
     fn slots(list: &[(&str, bool)]) -> Vec<Slot> {
         list.iter()

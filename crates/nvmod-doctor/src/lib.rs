@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: nvmod-rs/nvmod-doctor
 //! The read-only NVSE doctor (milestone M1). It answers, without running anything and without writing anything:
-//! which NVSE plugins does this profile's merged view contain, which file wins, what does each one declare, and
-//! what is wrong around them (game executable, xNVSE files, launch target, `meta.ini` ids, profile lists).
+//! which plugins of the script extender (xNVSE, or FOSE for Fallout 3) does this profile's merged view contain, which file wins, what does each one declare, and
+//! what is wrong around them (game executable, files of the extender, launch target, `meta.ini` ids, profile lists).
 //!
 //! Facts the checks rest on that nobody has verified yet are listed in `docs/DECISIONS.md` ("Unverified
 //! assumptions"); the constants below name them.
@@ -28,14 +28,11 @@ pub use readiness::{CategoryReadiness, CommandReadiness, DataOnly, Readiness};
 pub use report::{ExeReport, GameReport, PluginReport, Report, Summary};
 pub use ttw_ini::{TTW_MASTER, TTW_SETTINGS, TtwSetting};
 
-use nvdata_pe::Version4;
 use nvmod_catalog::Catalog;
-use nvmod_core::Finding;
+use nvmod_core::{Finding, Game};
 use nvmod_mo2::{Mo2Instance, Mo2Profile};
 use std::path::Path;
 
-/// The game executable version the xNVSE of this plan targets (plan, section 6.1, item 2). Unverified.
-pub const SUPPORTED_GAME_VERSION: Version4 = Version4([1, 4, 0, 525]);
 /// The name under which files of the overwrite folder are indexed.
 pub const OVERWRITE: &str = "<overwrite>";
 /// The version of the report's JSON layout.
@@ -73,7 +70,7 @@ pub(crate) fn overlay_findings(catalog: &Catalog, dlls: &[String]) -> Vec<Findin
     found
 }
 
-/// Run every check.
+/// Run every check. The catalogue is of New Vegas, so for another game none is used.
 #[must_use]
 pub fn run(
     instance: &Mo2Instance,
@@ -82,7 +79,12 @@ pub fn run(
     catalog: &Catalog,
 ) -> Report {
     let mut findings: Vec<Finding> = Vec::new();
-    let game = game::check(instance, game_dir, &mut findings);
+    let none = Catalog::empty();
+    let game_dir = game_dir.or(instance.game_path.as_deref());
+    let of = game::game_of(instance, game_dir);
+    let known = of.game == Game::NewVegas;
+    let catalog = if known { catalog } else { &none };
+    let game = game::check(game_dir, of, &mut findings);
     findings.extend(profile::check(
         instance,
         profile,
@@ -91,10 +93,11 @@ pub fn run(
         |_| true,
     ));
     let plugins = plugins::check(
-        &plugins::mo2_view(instance, profile),
+        &plugins::mo2_view(instance, profile, of),
         &plugins::Around {
+            game: of,
             base: None,
-            say_unknown: true,
+            say_unknown: known,
             told_elsewhere: &|_| false,
         },
         catalog,
@@ -107,7 +110,8 @@ pub fn run(
             .rev()
             .map(|entry| (entry.name.as_str(), instance.mod_dir(&entry.name))),
     ));
-    findings.extend(game::launch_target(instance, &game));
+    let by_itself = game_dir.is_some_and(|dir| nvmod_instance::patched_by(of, dir).is_some());
+    findings.extend(game::launch_target(instance, &game, by_itself));
     let dlls: Vec<String> = plugins.iter().map(|p| p.dll.clone()).collect();
     findings.extend(overlay_findings(catalog, &dlls));
     let summary = Summary::of(&findings, &plugins);

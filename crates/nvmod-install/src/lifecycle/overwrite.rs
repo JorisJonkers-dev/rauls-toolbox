@@ -238,7 +238,7 @@ impl Ctx<'_> {
             path: rel_mod(name),
             files: vec![(
                 "meta.ini".to_owned(),
-                super::meta_for_new(&[("gameName", "newvegas")]),
+                super::meta_for_new(&[("gameName", self.instance.game().nexus)]),
             )],
         });
         for file in &chosen {

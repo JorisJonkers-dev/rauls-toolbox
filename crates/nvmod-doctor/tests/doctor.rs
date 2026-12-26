@@ -4,11 +4,12 @@
 
 use nvdata_testkit::{PeBuilder, TempDir, write_file};
 use nvmod_catalog::{Catalog, Kind};
-use nvmod_core::Severity;
-use nvmod_doctor::{Report, run};
+use nvmod_core::{Game, Severity};
+use nvmod_doctor::{Report, check_instance, run};
+use nvmod_instance::NvmodInstance;
 use nvmod_mo2::Mo2Instance;
 use nvmod_mo2::winpath::PathStyle;
-use nvmod_testkit::{Mo2Builder, ModSpec};
+use nvmod_testkit::{BaseBuilder, Mo2Builder, ModSpec};
 use nvmod_testkit::{covers, ids};
 use std::path::Path;
 
@@ -588,4 +589,74 @@ fn a_healthy_mod_has_no_refused_path_finding() {
     let profile = instance.load_profile("Default").unwrap();
     let report = run(&instance, &profile, None, &Catalog::builtin());
     assert!(!codes(&report).contains(&"mod.path-refused"));
+}
+
+/// A plugin of FOSE: a library that exports what FOSE looks for.
+fn fose_plugin() -> Vec<u8> {
+    PeBuilder::dll().export_code("FOSEPlugin_Load").build()
+}
+
+#[test]
+fn a_folder_of_mod_organizer_for_fallout_3_is_measured_by_the_files_of_fallout_3() {
+    let game = TempDir::new("doctor-fallout3");
+    let copy = BaseBuilder::steam().of(Game::Fallout3).with_extender();
+    copy.patched_4gb().with_backup().write(game.path());
+    let b = builder(&game)
+        .game_name("Fallout 3")
+        .mod_dir(
+            ModSpec::new("Mine")
+                .file("FOSE/Plugins/mine.dll", &fose_plugin())
+                .file("NVSE/Plugins/jip_nvse.dll", &plugin()),
+        )
+        .profile("Default", &["+Mine"], &["Fallout3.esm"]);
+    let report = diagnose(&b, None, &Catalog::builtin());
+    assert_eq!(report.findings, []);
+    let dlls: Vec<&str> = report.plugins.iter().map(|p| p.dll.as_str()).collect();
+    assert_eq!(dlls, ["mine.dll"]);
+    let text = report.to_text();
+    assert!(text.contains("game: Fallout3.exe 1.7.0.3"), "{text}");
+    assert!(text.contains("FOSE 0.1.3.2"), "{text}");
+    assert!(
+        text.contains("mine.dll <- Mine (fose plugin, not catalogued)"),
+        "{text}"
+    );
+    assert!(!text.contains("nv-rs"), "{text}");
+
+    let bare = TempDir::new("doctor-fallout3-bare");
+    BaseBuilder::steam().of(Game::Fallout3).write(bare.path());
+    let report = diagnose(&b, Some(bare.path()), &Catalog::builtin());
+    assert_eq!(
+        codes(&report),
+        ["game.not-4gb", "nvse.dll-missing", "launch.no-loader"]
+    );
+    assert_eq!(find(&report, "nvse.dll-missing").subject, "fose_1_7.dll");
+}
+
+#[test]
+fn an_instance_of_fallout_3_is_checked_as_one_and_says_which_game_it_is() {
+    let (base, scratch) = (TempDir::new("doctor-inst"), TempDir::new("doctor-inst"));
+    BaseBuilder::steam().of(Game::Fallout3).write(base.path());
+    let instance = NvmodInstance::create(&scratch.path().join("i"), base.path()).unwrap();
+    instance.create_profile("Default").unwrap();
+    let report = check_instance(&instance, None, None, &Catalog::builtin()).unwrap();
+    let said = serde_json::to_string(&report).unwrap();
+    assert!(said.contains(r#""game":"fallout3""#), "{said}");
+    assert!(
+        !said.to_lowercase().contains("nvse") && !said.contains("nv-rs"),
+        "{said}"
+    );
+    assert!(
+        report
+            .to_text()
+            .contains("executable: Fallout3.exe 1.7.0.3")
+    );
+    // The copy no longer has the program of the game that the Instance is for.
+    std::fs::rename(
+        base.path().join("Fallout3.exe"),
+        base.path().join("FalloutNV.exe"),
+    )
+    .unwrap();
+    let report = check_instance(&instance, None, None, &Catalog::builtin()).unwrap();
+    assert_eq!(report.findings[0].code, "base.exe-missing");
+    assert_eq!(report.findings[0].subject, "Fallout3.exe");
 }

@@ -34,7 +34,7 @@ pub use settings::Settings;
 pub use target::Target;
 pub use txn::Action;
 
-/// The five game INIs of Fallout: New Vegas and TTW, in MO2's order.
+/// The five game INIs of both games and of TTW, in MO2's order.
 pub const INIS: [&str; 5] = [
     "fallout.ini",
     "falloutprefs.ini",

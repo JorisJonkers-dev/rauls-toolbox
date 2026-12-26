@@ -8,12 +8,11 @@ use nvdata_pe::{PeReport, inspect_file};
 use nvdata_vfs::subtree::files_under;
 use nvdata_vfs::{Provider, Vfs, VfsBuilder};
 use nvmod_catalog::{Catalog, Kind, Plugin};
-use nvmod_core::{Finding, Severity};
+use nvmod_core::games::GameValues;
+use nvmod_core::{Finding, Game, Severity};
 use nvmod_mo2::{Mo2Instance, Mo2Profile};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
-
-const PLUGIN_DIR: &str = "nvse/plugins";
 
 /// Import names that mean the Visual C++ runtime (or its predecessors) must be in the prefix.
 fn is_vc_runtime(import: &str) -> bool {
@@ -25,7 +24,17 @@ fn is_vc_runtime(import: &str) -> bool {
     })
 }
 
-fn pe_findings(dll: &str, pe: &PeReport, findings: &mut Vec<Finding>) {
+/// Whether the script extender of `game` takes the library for one of its plugins.
+pub(crate) fn is_plugin(pe: &PeReport, game: &GameValues) -> bool {
+    match game.game {
+        Game::NewVegas => pe.nvse.is_plugin,
+        Game::Fallout3 => {
+            game.is_extender_plugin(pe.exports.iter().map(|export| export.name.as_str()))
+        }
+    }
+}
+
+fn pe_findings(dll: &str, pe: &PeReport, game: &GameValues, findings: &mut Vec<Finding>) {
     let mut add =
         |code, severity, message: String| findings.push(Finding::new(code, severity, dll, message));
     if !pe.is_x86_32bit() {
@@ -45,11 +54,17 @@ fn pe_findings(dll: &str, pe: &PeReport, findings: &mut Vec<Finding>) {
             "the DLL flag is not set".to_owned(),
         );
     }
-    if !pe.nvse.is_plugin {
+    if !is_plugin(pe, game) {
+        let extender = &game.extender;
+        let (last, others) = extender.exports.split_last().unwrap_or((&"", &[]));
         add(
             "pe.not-nvse-plugin",
             Severity::Warning,
-            "exports none of NVSEPlugin_Query, NVSEPlugin_Load or NVSEPlugin_Version: xNVSE will not treat it as a plugin (a helper library?)".to_owned(),
+            format!(
+                "exports none of {} or {last}: {} will not treat it as a plugin (a helper library?)",
+                others.join(", "),
+                extender.name
+            ),
         );
     }
     let runtimes: Vec<&str> = pe
@@ -103,11 +118,12 @@ fn shadow_finding(file_name: &str, winner: &str, shadowed: &[String]) -> Option<
 fn pe_outcome(
     file_name: &str,
     inspected: Result<PeReport, String>,
+    game: &GameValues,
     findings: &mut Vec<Finding>,
 ) -> Option<PeReport> {
     match inspected {
         Ok(pe) => {
-            pe_findings(file_name, &pe, findings);
+            pe_findings(file_name, &pe, game, findings);
             Some(pe)
         }
         Err(why) => {
@@ -153,17 +169,9 @@ fn plugin_report(
     }
 }
 
-/// Whether the file at `path` in a Mod folder can be a plugin DLL: it is below the folder `nvse`, in any case. The merged
-/// view for [`check`] needs no other file.
-pub(crate) fn is_nvse(path: &str) -> bool {
-    path.split(['/', '\\'])
-        .next()
-        .is_some_and(|folder| folder.eq_ignore_ascii_case("nvse"))
-}
-
 /// The copies of every DLL directly in the plugin folder, in path order: the strongest first, the ones it hides after.
-fn plugin_dlls(index: &Vfs) -> Vec<Vec<&Provider>> {
-    let prefix = format!("{PLUGIN_DIR}/");
+fn plugin_dlls<'a>(index: &'a Vfs, game: &GameValues) -> Vec<Vec<&'a Provider>> {
+    let prefix = format!("{}/plugins/", game.extender.folder);
     index
         .paths()
         .filter(|(path, _)| {
@@ -179,11 +187,11 @@ fn plugin_dlls(index: &Vfs) -> Vec<Vec<&Provider>> {
         .collect()
 }
 
-/// The `nvse` folders of a folder of Mod Organizer 2, merged: the Mods from the lowest priority to the highest, then
+/// The folders of the script extender in a folder of Mod Organizer 2, merged: the Mods from the lowest priority to the highest, then
 /// Overwrite.
-pub(crate) fn mo2_view(instance: &Mo2Instance, profile: &Mo2Profile) -> Vfs {
+pub(crate) fn mo2_view(instance: &Mo2Instance, profile: &Mo2Profile, game: &GameValues) -> Vfs {
     let files = |folder: &Path| -> Vec<(String, PathBuf)> {
-        files_under(folder, "nvse")
+        files_under(folder, game.extender.folder)
             .into_iter()
             .map(|file| (file.clone(), folder.join(file)))
             .collect()
@@ -198,8 +206,11 @@ pub(crate) fn mo2_view(instance: &Mo2Instance, profile: &Mo2Profile) -> Vfs {
         .build()
 }
 
-/// What is special about the merged view that [`check`] looks at.
+/// What is special about the merged view that [`check`] looks at, which needs only the files below the folder of the script
+/// extender.
 pub(crate) struct Around<'a> {
+    /// The game that the libraries are for.
+    pub(crate) game: &'a GameValues,
     /// The source in it that is no Mod: the base copy.
     pub(crate) base: Option<&'a str>,
     /// Whether a library that the catalogue does not know is worth a line.
@@ -216,7 +227,7 @@ pub(crate) fn check(
     findings: &mut Vec<Finding>,
 ) -> Vec<PluginReport> {
     let mut reports = Vec::new();
-    for providers in plugin_dlls(index) {
+    for providers in plugin_dlls(index, around.game) {
         let winner = providers[0];
         let file_name = winner
             .spelling
@@ -233,6 +244,7 @@ pub(crate) fn check(
         let pe = pe_outcome(
             &file_name,
             inspect_file(file).map_err(|why| why.to_string()),
+            around.game,
             findings,
         );
         let entry = catalog.by_dll(&file_name);
@@ -251,6 +263,7 @@ pub(crate) fn check(
     reports
 }
 
+/// The checks that a catalogue makes possible. It is of the plugins of xNVSE, so the INIs are below its folder.
 fn catalogue_checks(
     catalog: &Catalog,
     index: &Vfs,
@@ -267,7 +280,7 @@ fn catalogue_checks(
             continue;
         };
         for ini in &plugin.ini {
-            if index.winner(&format!("{PLUGIN_DIR}/{ini}")).is_none() {
+            if index.winner(&format!("nvse/plugins/{ini}")).is_none() {
                 findings.push(Finding::new(
                     "plugin.ini-missing",
                     Severity::Info,
@@ -334,6 +347,53 @@ mod tests {
         }
     }
 
+    fn new_vegas() -> &'static GameValues {
+        nvmod_core::games::values(Game::NewVegas)
+    }
+
+    fn pe_outcome(
+        file_name: &str,
+        inspected: Result<PeReport, String>,
+        findings: &mut Vec<Finding>,
+    ) -> Option<PeReport> {
+        super::pe_outcome(file_name, inspected, new_vegas(), findings)
+    }
+
+    fn pe_findings(dll: &str, pe: &PeReport, findings: &mut Vec<Finding>) {
+        super::pe_findings(dll, pe, new_vegas(), findings);
+    }
+
+    #[test]
+    fn a_library_is_a_plugin_of_fose_by_what_it_exports() {
+        let game = nvmod_core::games::values(Game::Fallout3);
+        let mut p = pe();
+        let mut found = Vec::new();
+        super::pe_findings("a.dll", &p, game, &mut found);
+        assert_eq!(codes(&found), ["pe.not-nvse-plugin"]);
+        let said = "exports none of FOSEPlugin_Query or FOSEPlugin_Load: FOSE will not treat it as a plugin (a helper library?)";
+        assert_eq!(found[0].message, said);
+        p.exports = vec![nvdata_pe::Export {
+            name: "FOSEPlugin_Query".to_owned(),
+            rva: 0x1000,
+            forwarded: false,
+        }];
+        p.nvse.is_plugin = false;
+        found.clear();
+        super::pe_findings("a.dll", &p, game, &mut found);
+        assert_eq!(found, []);
+        let view = VfsBuilder::new().keep_native_plugins().loose_listing(
+            "Mod",
+            ["FOSE/Plugins/one.dll", "nvse/plugins/two.dll"].map(str::to_owned),
+        );
+        let view = view.build();
+        let dlls = |game| -> Vec<String> {
+            let found = plugin_dlls(&view, game).into_iter();
+            found.map(|copies| copies[0].spelling.clone()).collect()
+        };
+        assert_eq!(dlls(game), ["FOSE/Plugins/one.dll"]);
+        assert_eq!(dlls(new_vegas()), ["nvse/plugins/two.dll"]);
+    }
+
     fn names(list: &[&str]) -> Vec<String> {
         list.iter().map(ToString::to_string).collect()
     }
@@ -345,7 +405,7 @@ mod tests {
             builder = builder.loose_listing(source, [(*path).to_owned()]);
         }
         let index = builder.build();
-        let reports: Vec<PluginReport> = plugin_dlls(&index)
+        let reports: Vec<PluginReport> = plugin_dlls(&index, new_vegas())
             .into_iter()
             .map(|providers| {
                 let name = providers[0].spelling.rsplit('/').next().unwrap().to_owned();

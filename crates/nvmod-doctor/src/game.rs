@@ -1,28 +1,33 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: nvmod-rs/nvmod-doctor
-//! Checks of the game folder: the executable, the xNVSE files and the launch target. Read only; the 4GB state is
+//! Checks of the game folder: the executable, the files of the script extender and the launch target. Read only; the 4GB state is
 //! detected and advised on, never changed (docs/DECISIONS.md, Q6).
 
-use crate::SUPPORTED_GAME_VERSION;
 use crate::report::{ExeReport, GameReport};
-use nvdata_pe::{PeReport, inspect_file};
+use nvdata_pe::{PeReport, Version4, inspect_file};
+use nvmod_core::games::of_organizer;
 use nvmod_core::{Finding, Severity};
+use nvmod_instance::{Game, GameValues, values};
 use nvmod_mo2::Mo2Instance;
 use std::path::Path;
 
-const EXE: &str = "FalloutNV.exe";
-const BACKUP: &str = "FalloutNV_backup.exe";
-const LOADER: &str = "nvse_loader.exe";
-const STEAM_LOADER: &str = "nvse_steam_loader.dll";
-const NVSE_DLL: &str = "nvse_1_4.dll";
+/// The game of a folder of Mod Organizer 2. For a name that Raul does not know, the copy of the game in `game_dir` says it.
+pub(crate) fn game_of(instance: &Mo2Instance, game_dir: Option<&Path>) -> &'static GameValues {
+    let copy = || game_dir.map_or(Game::NewVegas, nvmod_instance::game_of);
+    values(of_organizer(&instance.game_name).unwrap_or_else(copy))
+}
 
 pub(crate) fn check(
-    instance: &Mo2Instance,
     game_dir: Option<&Path>,
+    of: &GameValues,
     findings: &mut Vec<Finding>,
 ) -> GameReport {
-    let mut game = GameReport::default();
-    let Some(dir) = game_dir.or(instance.game_path.as_deref()) else {
+    let extender = &of.extender;
+    let mut game = GameReport {
+        game: of.game,
+        ..GameReport::default()
+    };
+    let Some(dir) = game_dir else {
         findings.push(Finding::new(
             "game.path-unusable",
             Severity::Warning,
@@ -42,73 +47,85 @@ pub(crate) fn check(
     }
     game.path = Some(dir.display().to_string());
 
-    match nvmod_instance::find_ci(dir, EXE) {
+    match nvmod_instance::find_ci(dir, of.program()) {
         None => findings.push(Finding::new(
             "game.exe-missing",
             Severity::Error,
-            EXE,
+            of.program(),
             "not found in the game folder",
         )),
-        Some(path) => game.exe = Some(check_exe(dir, &path, findings)),
+        Some(path) => game.exe = Some(check_exe(dir, &path, of, findings)),
     }
-    match nvmod_instance::find_ci(dir, NVSE_DLL) {
+    match nvmod_instance::find_ci(dir, extender.library) {
         None => findings.push(Finding::new(
             "nvse.dll-missing",
             Severity::Error,
-            NVSE_DLL,
-            "xNVSE is not installed in the game folder: no NVSE plugin can load",
+            extender.library,
+            format!(
+                "{} is not installed in the game folder: no {} plugin can load",
+                extender.name, extender.plugins
+            ),
         )),
         Some(path) => match inspect_file(&path) {
             Ok(report) => game.xnvse_version = report.file_version,
             Err(why) => findings.push(Finding::new(
                 "nvse.dll-unreadable",
                 Severity::Warning,
-                NVSE_DLL,
+                extender.library,
                 why.to_string(),
             )),
         },
     }
-    game.nvse_loader_present = nvmod_instance::find_ci(dir, LOADER).is_some();
+    game.nvse_loader_present = nvmod_instance::find_ci(dir, extender.loader).is_some();
     game
 }
 
 /// What the executable's PE report says, as the game report holds it.
-pub(crate) fn exe_report(file: String, backup_present: bool, pe: &PeReport) -> ExeReport {
+pub(crate) fn exe_report(
+    file: String,
+    backup_present: bool,
+    pe: &PeReport,
+    game: &GameValues,
+) -> ExeReport {
     ExeReport {
         file,
         file_version: pe.file_version,
         large_address_aware: pe.large_address_aware,
-        imports_nvse_steam_loader: pe
-            .imports
-            .iter()
-            .any(|i| i.eq_ignore_ascii_case(STEAM_LOADER)),
+        imports_nvse_steam_loader: game
+            .extender
+            .steam_loader
+            .is_some_and(|library| pe.imports.iter().any(|i| i.eq_ignore_ascii_case(library))),
         backup_present,
     }
 }
 
-/// What is wrong with the game executable `pe`, given whether `FalloutNV_backup.exe` is next to it.
-pub(crate) fn exe_findings(pe: &PeReport, backup_present: bool) -> Vec<Finding> {
+/// What is wrong with the game executable `pe` of `game`, given whether the copy of the common patcher is next to it.
+pub(crate) fn exe_findings(pe: &PeReport, backup_present: bool, game: &GameValues) -> Vec<Finding> {
+    let (exe, supported) = (game.program(), Version4(game.version));
     let mut findings = Vec::new();
     if !pe.is_x86_32bit() {
         findings.push(Finding::new(
             "game.exe-not-32-bit",
             Severity::Error,
-            EXE,
+            exe,
             "not a 32-bit x86 executable",
         ));
     }
     match pe.file_version {
-        Some(v) if v != SUPPORTED_GAME_VERSION => findings.push(Finding::new(
+        Some(v) if v != supported => findings.push(Finding::new(
             "game.exe-version",
             Severity::Warning,
-            EXE,
-            format!("version {v}; the xNVSE this tool knows targets {SUPPORTED_GAME_VERSION}"),
+            exe,
+            format!(
+                "version {v}; the {} this tool knows targets {supported}",
+                game.extender.name
+            ),
         )),
         Some(_) => {}
         None => findings.push(Finding::new(
             "game.exe-version-unknown",
             Severity::Info,
-            EXE,
+            exe,
             "the executable has no readable version resource",
         )),
     }
@@ -117,36 +134,37 @@ pub(crate) fn exe_findings(pe: &PeReport, backup_present: bool) -> Vec<Finding> 
             findings.push(Finding::new(
                 "game.no-backup",
                 Severity::Warning,
-                EXE,
-                format!("the executable is large address aware (patched) but {BACKUP} is not next to it; keep an unpatched copy"),
+                exe,
+                format!("the executable is large address aware (patched) but {} is not next to it; keep an unpatched copy", game.backup_program),
             ));
         }
     } else {
         findings.push(Finding::new(
             "game.not-4gb",
             Severity::Warning,
-            EXE,
+            exe,
             "not large address aware: the game is limited to 2 GiB; a 4GB patch is advised (nvmod only detects it for now)",
         ));
     }
     findings
 }
 
-fn check_exe(dir: &Path, path: &Path, findings: &mut Vec<Finding>) -> ExeReport {
-    let file = path
-        .file_name()
-        .map_or_else(|| EXE.to_owned(), |n| n.to_string_lossy().into_owned());
-    let backup_present = nvmod_instance::find_ci(dir, BACKUP).is_some();
+fn check_exe(dir: &Path, path: &Path, game: &GameValues, findings: &mut Vec<Finding>) -> ExeReport {
+    let file = path.file_name().map_or_else(
+        || game.program().to_owned(),
+        |n| n.to_string_lossy().into_owned(),
+    );
+    let backup_present = nvmod_instance::find_ci(dir, game.backup_program).is_some();
     match inspect_file(path) {
         Ok(pe) => {
-            findings.extend(exe_findings(&pe, backup_present));
-            exe_report(file, backup_present, &pe)
+            findings.extend(exe_findings(&pe, backup_present, game));
+            exe_report(file, backup_present, &pe, game)
         }
         Err(why) => {
             findings.push(Finding::new(
                 "game.exe-unreadable",
                 Severity::Error,
-                EXE,
+                game.program(),
                 why.to_string(),
             ));
             ExeReport {
@@ -160,21 +178,28 @@ fn check_exe(dir: &Path, path: &Path, findings: &mut Vec<Finding>) -> ExeReport 
     }
 }
 
-/// Whether anything launches xNVSE: an executable entry for the loader, or an executable that links the Steam stub.
-pub(crate) fn launch_target(instance: &Mo2Instance, game: &GameReport) -> Vec<Finding> {
+/// Whether anything launches the script extender: an executable entry for the loader, or an executable that links the Steam
+/// stub, or one that was patched to start the extender `by_itself`.
+pub(crate) fn launch_target(
+    instance: &Mo2Instance,
+    game: &GameReport,
+    by_itself: bool,
+) -> Vec<Finding> {
+    let of = values(game.game);
+    let extender = &of.extender;
     let launches_loader = instance.executables.iter().any(|e| {
         e.binary
             .replace('\\', "/")
             .rsplit('/')
             .next()
-            .is_some_and(|name| name.eq_ignore_ascii_case(LOADER))
+            .is_some_and(|name| name.eq_ignore_ascii_case(extender.loader))
     });
     let mut findings = Vec::new();
     if launches_loader && game.path.is_some() && !game.nvse_loader_present {
         findings.push(Finding::new(
             "nvse.loader-missing",
             Severity::Error,
-            LOADER,
+            extender.loader,
             "an MO2 executable launches the loader but it is not in the game folder",
         ));
     }
@@ -182,7 +207,7 @@ pub(crate) fn launch_target(instance: &Mo2Instance, game: &GameReport) -> Vec<Fi
         .exe
         .as_ref()
         .is_some_and(|e| e.imports_nvse_steam_loader);
-    if launches_loader || steam_stub {
+    if launches_loader || steam_stub || by_itself {
         return findings;
     }
     findings.push(match &game.exe {
@@ -190,13 +215,24 @@ pub(crate) fn launch_target(instance: &Mo2Instance, game: &GameReport) -> Vec<Fi
             "launch.unchecked",
             Severity::Info,
             "launch target",
-            "the game executable could not be read, so it is not known whether xNVSE is started",
+            format!(
+                "the game executable could not be read, so it is not known whether {} is started",
+                extender.name
+            ),
         ),
         Some(_) => Finding::new(
             "launch.no-loader",
             Severity::Warning,
             "launch target",
-            format!("no MO2 executable launches {LOADER} and {EXE} does not import {STEAM_LOADER}: started as it is, no plugin loads"),
+            format!(
+                "no MO2 executable launches {} and {} does not {}: started as it is, no plugin loads",
+                extender.loader,
+                of.program(),
+                extender.steam_loader.map_or_else(
+                    || format!("start {} by itself", extender.name),
+                    |library| format!("import {library}")
+                )
+            ),
         ),
     });
     findings
@@ -205,8 +241,23 @@ pub(crate) fn launch_target(instance: &Mo2Instance, game: &GameReport) -> Vec<Fi
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::SUPPORTED_GAME_VERSION;
     use crate::testing::{codes, pe, v};
     use nvmod_mo2::Executable;
+
+    const BACKUP: &str = "FalloutNV_backup.exe";
+
+    fn exe_findings(pe: &PeReport, backup_present: bool) -> Vec<Finding> {
+        super::exe_findings(pe, backup_present, values(Game::NewVegas))
+    }
+
+    fn launch_target(instance: &Mo2Instance, game: &GameReport) -> Vec<Finding> {
+        super::launch_target(instance, game, false)
+    }
+
+    fn exe_report(file: String, backup_present: bool, pe: &PeReport) -> ExeReport {
+        super::exe_report(file, backup_present, pe, values(Game::NewVegas))
+    }
 
     fn aware(backup: bool) -> Vec<Finding> {
         let mut p = pe();
@@ -252,6 +303,7 @@ mod tests {
 
     fn game(exe: bool, steam_stub: bool, loader: bool) -> GameReport {
         GameReport {
+            game: Game::NewVegas,
             path: Some("/g".to_owned()),
             exe: exe.then(|| ExeReport {
                 file: "FalloutNV.exe".to_owned(),
@@ -263,6 +315,40 @@ mod tests {
             xnvse_version: None,
             nvse_loader_present: loader,
         }
+    }
+
+    #[test]
+    fn a_program_of_fallout_3_that_the_patcher_changed_starts_its_extender_by_itself() {
+        let mut organizer = instance_with(&[]);
+        organizer.game_name = "Fallout 3".to_owned();
+        assert_eq!(game_of(&organizer, None).game, Game::Fallout3);
+        // The copy says it for a name that Raul does not know, and for no other.
+        let copy = nvdata_testkit::TempDir::new("doctor-copy");
+        nvmod_testkit::BaseBuilder::steam()
+            .of(Game::Fallout3)
+            .write(copy.path());
+        for (name, dir, expected) in [
+            ("Something else", None, Game::NewVegas),
+            ("Something else", Some(copy.path()), Game::Fallout3),
+            ("TTW", Some(copy.path()), Game::NewVegas),
+        ] {
+            organizer.game_name = name.to_owned();
+            assert_eq!(game_of(&organizer, dir).game, expected, "{name}");
+        }
+        let of = |by_itself: bool| {
+            let mut report = game(true, false, false);
+            report.game = Game::Fallout3;
+            super::launch_target(&instance_with(&[]), &report, by_itself)
+        };
+        assert_eq!(of(true), []);
+        let found = of(false);
+        assert_eq!(codes(&found), ["launch.no-loader"]);
+        let said = &found[0].message;
+        assert!(
+            said.contains("fose_loader.exe") && said.contains("Fallout3.exe"),
+            "{said}"
+        );
+        assert!(!said.to_lowercase().contains("nvse"), "{said}");
     }
 
     #[test]

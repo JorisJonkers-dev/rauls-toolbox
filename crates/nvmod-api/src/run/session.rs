@@ -190,7 +190,7 @@ pub fn prepare(
         staged = stage(&instance, &profile, request.staging == Staging::Again)?;
     }
     // Windows has no prefix: nothing places a Profile in its folders yet.
-    let prefix = Target::from_prefix(&instance.root.join("compatdata"));
+    let prefix = Target::from_prefix(&instance.root.join("compatdata"), instance.config.game);
     if !go_on("saves", "run.prepare.saves") {
         return Ok(Outcome::Cancelled);
     }

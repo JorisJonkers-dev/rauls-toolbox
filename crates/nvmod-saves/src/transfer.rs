@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: nvmod-rs/nvmod-saves
-//! `saves transfer`: copy the saves of one profile to another with their `.nvse` co-saves. A save without its
+//! `saves transfer`: copy the saves of one profile to another with their co-saves. A save without its
 //! partner is refused unless forced, and a file that would overwrite a different one is always refused.
 
 use crate::{Env, Error, Location, copy_atomic, cosave_name, hash_file, io, save_files};
 use nvbase_files::Kind;
+use nvmod_instance::{Game, values};
 use serde::Serialize;
 use std::path::PathBuf;
 
@@ -34,14 +35,18 @@ enum Slot {
     Different,
 }
 
-/// The files to copy for the `saves`: each save, then its co-save when it has one (`has_cosave`), and the saves
+/// The files to copy for the `saves` of `game`: each save, then its co-save when it has one (`has_cosave`), and the saves
 /// that have none.
-fn plan(saves: &[String], has_cosave: impl Fn(&str) -> bool) -> (Vec<String>, Vec<String>) {
+fn plan(
+    saves: &[String],
+    game: Game,
+    has_cosave: impl Fn(&str) -> bool,
+) -> (Vec<String>, Vec<String>) {
     let mut plan = Vec::new();
     let mut without = Vec::new();
     for name in saves {
         plan.push(name.clone());
-        let partner = cosave_name(name);
+        let partner = cosave_name(name, game);
         if has_cosave(&partner) {
             plan.push(partner);
         } else {
@@ -105,10 +110,11 @@ pub(crate) fn transfer_on(
     let is_file = |dir: &std::path::Path, name: &str| {
         fs.stat(&dir.join(name)).is_ok_and(|m| m.kind == Kind::File)
     };
-    let (plan, without) = plan(&saves, |partner| is_file(&from.1.dir, partner));
+    let (plan, without) = plan(&saves, from.1.game, |partner| is_file(&from.1.dir, partner));
     if !without.is_empty() && !force {
         return Err(Error::Refused(format!(
-            "no .nvse co-save next to: {} (use --force to copy them without)",
+            "no .{} co-save next to: {} (use --force to copy them without)",
+            values(from.1.game).extender.save_ending,
             without.join(", ")
         )));
     }
@@ -168,6 +174,29 @@ mod tests {
 
     fn names(list: &[&str]) -> Vec<String> {
         list.iter().map(ToString::to_string).collect()
+    }
+
+    fn plan(saves: &[String], has: impl Fn(&str) -> bool) -> (Vec<String>, Vec<String>) {
+        super::plan(saves, Game::NewVegas, has)
+    }
+
+    #[test]
+    fn the_saves_of_fallout_3_go_with_what_fose_wrote_beside_them() {
+        let fs = MemFs::new()
+            .file_bytes("/a/One.fos", "1")
+            .file_bytes("/a/One.fose", "f1");
+        let of = |dir| Location {
+            game: Game::Fallout3,
+            ..at(dir)
+        };
+        let report = transfer_on(&env(&fs), ("A", &of("/a")), ("B", &of("/b")), false).unwrap();
+        assert_eq!(report.copied, ["One.fos", "One.fose"]);
+        fs.remove_file(Path::new("/a/One.fose")).unwrap();
+        let refused = transfer_on(&env(&fs), ("A", &of("/a")), ("C", &of("/c")), false);
+        assert!(
+            matches!(&refused, Err(Error::Refused(why)) if why.starts_with("no .fose co-save")),
+            "{refused:?}"
+        );
     }
 
     fn run(fs: &MemFs, force: bool) -> Result<TransferReport, Error> {

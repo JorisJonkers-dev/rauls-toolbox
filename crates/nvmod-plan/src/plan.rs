@@ -9,13 +9,11 @@
 use crate::launch::LaunchSpec;
 use crate::native::{self, Native};
 use nvmod_core::Executable;
-use nvmod_instance::{NvmodInstance, launch_plan};
+use nvmod_instance::{NvmodInstance, launch_plan, steam_number};
 use serde::Serialize;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-/// The game's Steam app id (Fallout: New Vegas), used when an entry names none.
-pub const GAME_APP_ID: u32 = 22380;
 /// Built-in entry: the game through xNVSE or vanilla, as `raul verify` plans it.
 pub const ENTRY_GAME: &str = "game";
 /// Built-in entry: the installed nv-rs program with the staged Data folder.
@@ -216,6 +214,11 @@ fn proton_env(req: &Request, env: &mut BTreeMap<String, String>, app_id: u32) {
     }
 }
 
+/// The number of the game on Steam, for an entry that names none.
+fn game_number(instance: &NvmodInstance) -> u32 {
+    steam_number(instance.config.game, &instance.config.base)
+}
+
 /// Plan one run (the staging action is [`StagingAction::Current`] here; the caller sets the real one).
 ///
 /// # Errors
@@ -297,7 +300,7 @@ fn plan_game(req: &Request) -> Result<RunPlan, String> {
     env.extend(entry.env.clone());
     let mut notes = vec![launch.note.clone()];
     if via_proton {
-        proton_env(req, &mut env, GAME_APP_ID);
+        proton_env(req, &mut env, game_number(req.instance));
         notes.push(format!(
             "the game reads the base copy's Data folder; the staged Data folder is {} (NVMOD_DATA_DIR), and binding it as the game's Data waits for the overlay backend behind the Deploy design",
             data.display()
@@ -324,6 +327,7 @@ fn plan_game(req: &Request) -> Result<RunPlan, String> {
 }
 
 fn plan_nv_rs(req: &Request) -> Result<RunPlan, String> {
+    native::nv_rs_runs(req.instance.config.game)?;
     let data = data_dir(req.instance, req.profile);
     let windows = req.platform == Platform::Windows;
     let viewer = native::find_viewer(req.viewer.as_deref())?;
@@ -446,7 +450,10 @@ fn plan_program(req: &Request, kind: &'static str, entry: &Executable) -> Result
     tool_args.extend(req.args.iter().cloned());
     let mut notes = Vec::new();
     let (program, args) = if via_proton {
-        proton_env(req, &mut env, entry.steam_app_id.unwrap_or(GAME_APP_ID));
+        let number = entry
+            .steam_app_id
+            .unwrap_or_else(|| game_number(req.instance));
+        proton_env(req, &mut env, number);
         notes.push(
             "a Windows program: it runs through Proton; `%DATA%` in its arguments is the staged Data folder as Wine names it"
                 .to_owned(),
@@ -607,6 +614,7 @@ pub fn plan_staging(
 mod tests {
     use super::*;
     use nvdata_testkit::{TempDir, write_file};
+    use nvmod_core::Game;
     use nvmod_testkit::BaseBuilder;
 
     #[test]
@@ -634,6 +642,43 @@ mod tests {
                 reason: "asset-rules.toml changed after the tree was built".to_owned()
             }
         );
+    }
+
+    #[test]
+    fn an_instance_of_fallout_3_starts_its_own_program_with_its_own_number_and_never_nv_rs() {
+        let scratch = TempDir::new("plan-games");
+        for (game, number, program) in [
+            (Game::NewVegas, "22380", "FalloutNV.exe"),
+            (Game::Fallout3, "22370", "Fallout3.exe"),
+        ] {
+            let base = scratch.path().join(program).join("base");
+            BaseBuilder::steam().of(game).write(&base);
+            let instance = scratch.path().join(program).join("instance");
+            let instance = NvmodInstance::create(&instance, &base).unwrap();
+            let request = |target| Request {
+                target,
+                instance: &instance,
+                profile: "Default",
+                platform: Platform::Linux,
+                proton: None,
+                args: &[],
+                steam_client: None,
+                viewer: Some(base.join(program)),
+                via_proton: false,
+            };
+            let started = plan(&request(ENTRY_GAME)).unwrap().command;
+            assert_eq!(started.env["SteamAppId"], number);
+            assert!(started.args.iter().any(|arg| arg.ends_with(program)));
+            let on_nv_rs = plan(&request(ENTRY_NV_RS)).map(|_| ());
+            match game {
+                Game::NewVegas => assert_eq!(on_nv_rs, Ok(())),
+                Game::Fallout3 => {
+                    let why = on_nv_rs.unwrap_err();
+                    assert!(why.contains("this Instance is for Fallout 3"), "{why}");
+                    assert!(native::prepare_run_dir(&instance, "Default").is_err());
+                }
+            }
+        }
     }
 
     #[test]

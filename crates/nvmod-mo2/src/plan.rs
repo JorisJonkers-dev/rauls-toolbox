@@ -6,8 +6,11 @@ use crate::{
     EntryKind, ImportError, Mo2Instance, Mo2Profile, ModState, Request, count, disagreements,
     is_inside, map_mo2, names_in, refuse,
 };
+use nvmod_core::games::of_organizer;
 use nvmod_core::{Finding, Severity};
+use nvmod_instance::{game_of, values};
 use serde::Serialize;
+use std::path::Path;
 
 /// The lists of a profile. The import copies them; the other files of the folder stay behind.
 pub(crate) const LISTS: [&str; 3] = ["modlist.txt", "plugins.txt", "loadorder.txt"];
@@ -25,11 +28,12 @@ pub(crate) struct Reading {
 /// Opens the MO2 instance of `request`, reads the profile and checks that its files agree. Writes nothing.
 ///
 /// # Errors
-/// `Refused` for a folder that is not an MO2 instance, a profile that is missing or ambiguous, and a new Instance inside
-/// the MO2 instance; `Disagree` when the files of the profile contradict each other; `Failed` when a folder cannot be
+/// `Refused` for a folder that is not an MO2 instance or is one for another game than the copy, a profile that is missing or
+/// ambiguous, and a new Instance inside the MO2 instance; `Disagree` when the files of the profile contradict each other; `Failed` when a folder cannot be
 /// read.
 pub(crate) fn read(request: &Request<'_>) -> Result<Reading, ImportError> {
     let mo2 = Mo2Instance::open(request.mo2).map_err(|e| map_mo2(&e))?;
+    same_game(&mo2, request.base)?;
     let name = pick_profile(&mo2, request.profile)?;
     let profile = mo2.load_profile(&name).map_err(|e| map_mo2(&e))?;
     let bad = disagreements(&mo2, &profile);
@@ -48,6 +52,22 @@ pub(crate) fn read(request: &Request<'_>) -> Result<Reading, ImportError> {
         folders,
         left_out,
     })
+}
+
+/// Refuses an instance of one game for a copy of the other: its lists name the main file of the other game, and its Mods
+/// are made for it. An instance of a game that Raul does not know is taken as it is.
+fn same_game(mo2: &Mo2Instance, base: &Path) -> Result<(), ImportError> {
+    let Some(theirs) = of_organizer(&mo2.game_name).filter(|_| base.is_dir()) else {
+        return Ok(());
+    };
+    let ours = game_of(base);
+    if theirs == ours {
+        return Ok(());
+    }
+    let (theirs, ours) = (values(theirs).name, values(ours).name);
+    Err(refuse(&format!(
+        "the MO2 instance is for {theirs} and the copy of the game is {ours}; nothing was brought over. Choose a copy of {theirs}, or another MO2 instance"
+    )))
 }
 
 fn pick_profile(mo2: &Mo2Instance, wanted: Option<&str>) -> Result<String, ImportError> {
@@ -196,6 +216,8 @@ mod tests {
     use super::*;
     use crate::import;
     use nvdata_testkit::TempDir;
+    use nvmod_core::Game;
+    use nvmod_instance::NvmodInstance;
     use nvmod_testkit::{BaseBuilder, Mo2Builder, ModSpec, snapshot};
 
     fn world(plugins: &[&str]) -> TempDir {
@@ -251,6 +273,51 @@ mod tests {
             b"4|Roads||0\r\n",
             "the numbers in the Mods keep their names"
         );
+    }
+
+    #[test]
+    fn an_instance_for_one_game_is_not_brought_over_to_a_copy_of_the_other() {
+        let temp = TempDir::new("mo2-games");
+        let (one, other) = (temp.path().join("nv"), temp.path().join("f3"));
+        BaseBuilder::steam().write(&one);
+        BaseBuilder::steam().of(Game::Fallout3).write(&other);
+        let mo2 = temp.path().join("mo2");
+        let goes = |name: &str, base: &Path, main_file: &str| {
+            let _ = std::fs::remove_dir_all(&mo2);
+            let folder = Mo2Builder::new(base).game_name(name);
+            folder.profile("Default", &[], &[main_file]).write(&mo2);
+            let instance = temp.path().join("made");
+            let request = Request {
+                mo2: &mo2,
+                instance: &instance,
+                base,
+                profile: None,
+                copy_only: false,
+            };
+            let planned = plan(&request).map(|_| ());
+            let made = import(&request).map(|_| ());
+            assert_eq!(planned, made);
+            assert_eq!(instance.exists(), made.is_ok());
+            if made.is_ok() {
+                let game = NvmodInstance::open(&instance).unwrap().config.game;
+                assert_eq!(game, game_of(base));
+                std::fs::remove_dir_all(&instance).unwrap();
+            }
+            made
+        };
+        for name in ["TTW", "New Vegas", "FalloutNV", "Something else"] {
+            assert_eq!(goes(name, &one, "FalloutNV.esm"), Ok(()), "{name}");
+        }
+        assert_eq!(goes("Fallout 3", &other, "Fallout3.esm"), Ok(()));
+        for (name, base) in [("Fallout 3", &one), ("TTW", &other)] {
+            let Err(ImportError::Refused(why)) = goes(name, base, "Fallout3.esm") else {
+                panic!("not refused");
+            };
+            assert!(
+                why.contains("Fallout: New Vegas") && why.contains("Fallout 3"),
+                "{why}"
+            );
+        }
     }
 
     #[test]

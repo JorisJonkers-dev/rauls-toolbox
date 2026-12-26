@@ -653,7 +653,7 @@ impl Ctx<'_> {
             path: rel_mod(name),
             files: vec![(
                 "meta.ini".to_owned(),
-                meta_for_new(&[("gameName", "newvegas")]),
+                meta_for_new(&[("gameName", self.instance.game().nexus)]),
             )],
         });
         plan.stage = true;

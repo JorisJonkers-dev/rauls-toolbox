@@ -10,7 +10,6 @@ use nvmod_conflicts::{ConflictError, Kind, Layer};
 use nvmod_instance::{NvmodInstance, find_ci};
 use nvmod_plugins::PluginsError;
 use nvmod_profile::Settings;
-use nvmod_saves::Location;
 use std::path::{Path, PathBuf};
 
 const PARTS: &str = "run.launch-parts";
@@ -135,7 +134,8 @@ pub fn game_ini(instance: &Path, profile: &str) -> Result<GameIni, JobError> {
         let there = find_ci(&folder, GAME_INIS[0]);
         there.unwrap_or_else(|| folder.join("Fallout.ini"))
     };
-    let prefix = nvmod_profile::Target::from_prefix(&instance.root.join("compatdata"));
+    let prefix =
+        nvmod_profile::Target::from_prefix(&instance.root.join("compatdata"), instance.config.game);
     let placed = prefix.ok().map(|prefix| in_folder(prefix.my_games));
     Ok(GameIni {
         kept: if settings.local_settings {
@@ -169,9 +169,9 @@ pub fn parts(
         .prefix
         .clone()
         .unwrap_or_else(|| instance.root.join("compatdata"));
-    let prefix = nvmod_profile::Target::from_prefix(&prefix).ok();
+    let prefix = nvmod_profile::Target::from_prefix(&prefix, instance.config.game).ok();
     let settings = Settings::read(&instance.profile_dir(&profile)).map_err(refused)?;
-    let Location { dir: saves, .. } = nvmod_saves::locate(&instance, &profile, prefix.as_ref())
+    let location = nvmod_saves::locate(&instance, &profile, prefix.as_ref())
         .map_err(|_| {
             refused(format!(
                 "nothing says where the Profile `{profile}` saves: it has no saves of its own, and the Instance has no \
@@ -215,7 +215,7 @@ pub fn parts(
             .map(|p| p.name.clone())
             .collect(),
         inis: inis(&instance, &profile, settings, prefix.as_ref()),
-        saves_folder: saves,
+        saves_folder: location.dir,
         overwrite_folder: instance.root.join(nvmod_deploy::OVERWRITE_DIR),
         picks: picks
             .picks()
