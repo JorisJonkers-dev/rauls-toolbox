@@ -38,7 +38,7 @@ pub struct Texts {
     pub go_on_question: &'static str,
     pub end_question: &'static str,
     pub cancel_go_on: &'static str,
-    /// How many saves there are, or players: with the word `number`.
+    /// How many players there are: with the word `number`.
     pub here: &'static str,
     /// With the word `number`.
     pub mods_are_on: &'static str,
@@ -50,7 +50,7 @@ pub struct Texts {
     /// When something was saved by the clock of the player: with the word `clock`.
     pub saved_today: &'static str,
     pub saved_yesterday: &'static str,
-    /// With the words `days` and `clock`.
+    /// Longer ago: with the word `days`. The word `clock` can be there too.
     pub saved_before: &'static str,
     /// With the word `number`.
     pub level: &'static str,

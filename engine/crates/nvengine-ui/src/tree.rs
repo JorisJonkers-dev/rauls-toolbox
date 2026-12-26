@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use crate::model::{MenuId, NodeId, Owner, UiAction, UiModel};
-use crate::parts::{ABOUT, Kind, LOCKED, OFF, clean};
+use crate::parts::{ABOUT, BESIDE, CHANGED, FACTS, Kind, LOCKED, NOTE, OFF, clean};
 use crate::value::{Value, Values};
 
 /// How much a menu can be. A stranger writes the menus of a mod, and none of them stops the engine.
@@ -132,6 +132,7 @@ impl std::error::Error for UiProblem {}
 
 /// A part of a [`UiTree`].
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(clippy::struct_excessive_bools)] // each is true or not without the others
 pub struct Part {
     /// Its name.
     pub id: NodeId,
@@ -139,6 +140,15 @@ pub struct Part {
     pub kind: Kind,
     /// What it is for, for a player who looks at it.
     pub about: Option<String>,
+    /// A few letters beside its text, such as how many there are of what it leads to. For a bar they are its value in other
+    /// words, such as a share in percent.
+    pub note: Option<String>,
+    /// Whether its value is another one than at first, so that the player can put it back.
+    pub changed: bool,
+    /// What else there is to know about it: names with their values.
+    pub facts: Vec<[String; 2]>,
+    /// Whether it is left out where everything is below each other.
+    pub beside: bool,
     /// Whether it cannot be used now, and nobody gets to it.
     pub off: bool,
     /// Whether nothing happens with it now, although it can have the focus. So a player hears why.
@@ -162,6 +172,9 @@ impl Part {
                 | Kind::List { .. }
                 | Kind::Tabs { .. }
                 | Kind::Text { .. }
+                | Kind::Goal { .. }
+                | Kind::Moon { .. }
+                | Kind::Picture { .. }
                 | Kind::Bar { .. } => false,
                 Kind::Page { .. }
                 | Kind::Button { .. }
@@ -260,6 +273,10 @@ impl UiTree {
                 off: node.kind.values.get(OFF) == Some(&Value::Bool(true))
                     || parent.is_some_and(|at| parts[at].off),
                 locked: node.kind.values.get(LOCKED) == Some(&Value::Bool(true)),
+                note: node.kind.values.text(NOTE).map(clean),
+                changed: node.kind.values.get(CHANGED) == Some(&Value::Bool(true)),
+                beside: node.kind.values.get(BESIDE) == Some(&Value::Bool(true)),
+                facts: facts(node.kind.values.get(FACTS)),
                 action: node.action.clone(),
                 parent,
                 children: Vec::new(),
@@ -367,6 +384,18 @@ impl UiTree {
     }
 }
 
+/// Names with their values, out of a list in which each name comes before its value.
+fn facts(value: Option<&Value>) -> Vec<[String; 2]> {
+    let Some(Value::Texts(all)) = value else {
+        return Vec::new();
+    };
+    let (pairs, _) = all.as_chunks::<2>();
+    pairs
+        .iter()
+        .map(|pair| pair.each_ref().map(clean))
+        .collect()
+}
+
 /// A menu that says nothing about scrolling is all there all the same, on a small screen too. A page
 /// without a list gets one around all that is on it, so that what is beside the pages stays in its place.
 /// A menu that has no list after that is one.
@@ -391,6 +420,10 @@ fn with_lists(parts: Vec<Part>) -> Vec<Part> {
             id: format!("\0{}", part.id).into(),
             kind: Kind::List { wide: false },
             about: None,
+            note: None,
+            changed: false,
+            facts: Vec::new(),
+            beside: false,
             off: part.off,
             locked: false,
             action: None,

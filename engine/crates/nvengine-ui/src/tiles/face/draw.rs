@@ -202,6 +202,8 @@ fn drawn(seen: &Seen, solid: u8, art: &mut Art<'_>) -> Option<(Drawn, Rect, Rect
                     ..paint
                 }),
                 solid,
+                toned: false,
+                round: [0.0; 2],
             });
             Some((picture, there, there))
         }
@@ -673,7 +675,8 @@ fn lists(asked: &Asked<'_>, all: &Arrangement) -> Vec<(NodeId, Rect)> {
 }
 
 /// Puts the parts that the file does not have below each other at the lower left end, in letters of ours. Says whether there
-/// was room for them. A text that the binding knows and has no tile for is one that the file says in its own way.
+/// was room for them. A text that the binding knows and has no tile for is one that the file says in its own way, and one that
+/// only stands beside our own menu is left out.
 fn put_aside(
     asked: &Asked<'_>,
     bound: &[crate::bindings::Bound],
@@ -691,7 +694,11 @@ fn put_aside(
     let texts = (0..parts.len()).filter(|&at| {
         let id = parts[at].id.as_str();
         let is_text = matches!(&parts[at].kind, Kind::Text { text, .. } if !text.is_empty());
-        is_text && asked.tree.is_shown(at) && !bound.iter().any(|bound| bound.part == id)
+        let mut around = std::iter::once(at).chain(asked.tree.around(at));
+        is_text
+            && !around.any(|one| parts[one].beside)
+            && asked.tree.is_shown(at)
+            && !bound.iter().any(|bound| bound.part == id)
     });
     let mut aside: Vec<_> = texts.chain(usable(asked.tree)).collect();
     aside.retain(|part| !is_covered(*part));
@@ -712,18 +719,45 @@ fn put_aside(
         if top < 0.0 {
             return false;
         }
-        let place = Rect {
-            left,
-            top,
-            width: wide,
-            height: line,
+        // The file can have entries of its own there, so it is on the side where there are none, or above them.
+        let places = |top: f32| {
+            let whole = Rect {
+                left,
+                top,
+                width: wide,
+                height: line,
+            };
+            let half = Rect {
+                width: 0.5 * wide,
+                ..whole
+            };
+            let other = Rect {
+                left: left + 0.5 * wide,
+                ..half
+            };
+            [
+                (whole, Side::Start),
+                (half, Side::Start),
+                (other, Side::End),
+            ]
         };
+        let is_free = |place: Rect| {
+            let mut others = all.placed.values().filter(|other| other.rect.width > 0.0);
+            others.all(|other| common(other.rect, place).is_none())
+        };
+        let above = std::iter::successors(Some(top), |top| Some(top - line));
+        let mut places_above = above.take_while(|top| *top >= 0.0).flat_map(places);
+        // A file with an entry on every line of the screen has no such place.
+        let (place, set) = places_above
+            .find(|(place, _)| is_free(*place))
+            .unwrap_or(places(top)[0]);
+        top = place.top;
         #[expect(clippy::cast_precision_loss, reason = "no menu has so many parts")]
-        let placed = Placed {
+        let ours = Placed {
             depth: all.decor.len() as f32,
-            ..Placed::at(place).with(of_ours)
+            ..Placed::at(place).with(Letters { set, ..of_ours })
         };
-        all.placed.insert(parts[part].id.clone(), placed);
+        all.placed.insert(parts[part].id.clone(), ours);
         top -= line;
     }
     true

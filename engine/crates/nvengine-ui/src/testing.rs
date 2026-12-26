@@ -5,6 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::host::{UiAnswer, UiHost};
+use crate::keys::Keys;
 use crate::model::{Owner, PlayerId, UiChange, UiModel, UiPatch, UiRequest};
 use crate::places::{Direction, Places};
 use crate::plain::{PlainText, spoken};
@@ -26,6 +27,7 @@ pub fn as_text(menu: &UiModel) -> String {
         writing: None,
         scroll: &BTreeMap::new(),
         texts: &ENGLISH,
+        keys: &Keys::new(),
     };
     screen.draw(Some(&shown), &Theme::CALM);
     screen.text().to_owned()

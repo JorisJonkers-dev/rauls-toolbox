@@ -10,7 +10,9 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::time::Duration;
 
+use crate::keys::Keys;
 use crate::model::{MenuId, NodeId, Owner};
+use crate::moment::Moon;
 use crate::places::{Rect, Scroll, usable};
 use crate::texts::Texts;
 use crate::theme::{Colour, Theme};
@@ -89,6 +91,8 @@ pub enum Font {
     Plain,
     /// Those of the display while playing, of entries and of longer texts.
     Display,
+    /// Heavier ones of the same kind, for entries, names and values.
+    Strong,
     /// Those of headings.
     Heading,
     /// Those of computers, all equally wide.
@@ -178,6 +182,40 @@ impl Placed {
     }
 }
 
+/// How a part looks that stands in the part around it, after the one before, and so has no place of its own.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Dress {
+    /// Its letters, and those of all parts in it that have none of their own.
+    pub letters: Option<Letters>,
+    /// The room between the parts in it, in the units of the arrangement.
+    pub gap: Option<f32>,
+}
+
+/// A box that says everything about the part with the focus: a picture, its name, what it is for, its value now and what else
+/// there is to know about it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AboutBox {
+    /// Its place. It is only as high as what is in it, and never higher than this.
+    pub rect: Rect,
+    /// The picture at its upper end, and how high it is.
+    pub picture: Option<(Picture, f32)>,
+    /// The letters of the name, of the sentence, of the names of the values, and of the values.
+    pub letters: [Letters; 4],
+    /// How far what is in it stays away from its sides.
+    pub inside: f32,
+    /// How round its corners are.
+    pub round: f32,
+}
+
+/// A key and what it does, as a player reads it at the lower end of a menu.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Hint {
+    /// The names of the keys. Empty ones are left out, and without any there is no hint.
+    pub keys: Vec<String>,
+    /// What they do.
+    pub does: String,
+}
+
 /// Where a picture comes from.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Source {
@@ -226,6 +264,35 @@ pub struct Picture {
     pub tint: Option<Paint>,
     /// How solid it is, from 0 to 255.
     pub solid: u8,
+    /// Its light gets the tones of the look, from the darkest to the lightest, in place of its own colours. It counts for a
+    /// picture of this project.
+    pub toned: bool,
+    /// How round its upper and its lower corners are.
+    pub round: [f32; 2],
+}
+
+impl Picture {
+    /// A picture of this project that fills its place in the tones of the look.
+    #[must_use]
+    pub fn toned(role: &str) -> Self {
+        Self {
+            toned: true,
+            ..Self::free(role)
+        }
+    }
+
+    /// A picture with a role that fills its place in its own colours.
+    #[must_use]
+    pub fn free(role: &str) -> Self {
+        Self {
+            from: Source::Free(role.to_owned()),
+            cut: Cut::Cover([0.5, 0.5]),
+            tint: None,
+            solid: 255,
+            toned: false,
+            round: [0.0; 2],
+        }
+    }
 }
 
 /// Something that is drawn and is no part of the menu. A screen reader does not hear of it.
@@ -252,6 +319,17 @@ impl Decor {
             clip: None,
         }
     }
+
+    /// This at this place, among the parts. It is not seen any more when another menu has only the picture behind this one.
+    #[must_use]
+    pub const fn among(rect: Rect, what: Drawn) -> Self {
+        Self {
+            rect,
+            depth: 0.0,
+            what,
+            clip: None,
+        }
+    }
 }
 
 /// What a [`Decor`] is.
@@ -268,8 +346,24 @@ pub enum Drawn {
         /// Whether it goes from the left to the right.
         across: bool,
     },
+    /// It goes over from one to the next, each at its share of the way: from the top to the bottom, or from the left to the
+    /// right.
+    Shade {
+        /// The paints, each with its share of the way, from 0 to 1.
+        stops: Vec<(f32, Paint)>,
+        /// Whether it goes from the left to the right.
+        across: bool,
+    },
     /// A line around its place, this wide.
     Frame(Paint, f32),
+    /// A box as the theme has it, with corners this round.
+    Panel(f32),
+    /// A line that is full up to this share of its place, from 0 to 1.
+    Track(f32),
+    /// The moon, as large as its place.
+    Moon(Moon),
+    /// Keys and what they do, beside each other, with letters of this size.
+    Hints(Vec<Hint>, Letters),
     /// A picture.
     Picture(Picture),
     /// Several pictures, of which each stays for the first time and goes over into the next one in the second. With less motion
@@ -288,10 +382,14 @@ pub struct Arrangement {
     /// The parts that have a place. One without a place stands in the part around it, below the one before. When no part
     /// around it has a place either, it is not drawn.
     pub placed: BTreeMap<NodeId, Placed>,
+    /// How parts look that have no place. One that is not here looks like the part around it.
+    pub dress: BTreeMap<NodeId, Dress>,
     /// Everything that is no part. Of two at the same depth the later one is on top, and all are below a part at that depth.
     pub decor: Vec<Decor>,
     /// Where the sentence about the part with the focus stands. Nothing: at the lower end of the box of the menu.
     pub about: Option<Placed>,
+    /// Where the player reads everything about the part with the focus, in place of only the sentence.
+    pub about_box: Option<AboutBox>,
     /// What is seen around it of the menus below.
     pub around: Around,
 }
@@ -346,6 +444,8 @@ pub struct Asked<'a> {
     pub scroll: &'a BTreeMap<NodeId, Scroll>,
     /// What the engine says.
     pub texts: &'static Texts,
+    /// The keys that do the steps in a menu.
+    pub keys: &'a Keys,
 }
 
 /// Says where the parts of a menu stand.

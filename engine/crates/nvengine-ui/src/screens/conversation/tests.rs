@@ -216,8 +216,8 @@ fn who_leads_sees_the_votes_of_the_others() {
     let mut played = Played::three(&words, Some(ANN), ANN);
     assert_eq!(
         played.sees(),
-        "## Smith\n> [The bridge is shut.\nNobody gets over.]\nYou lead and decide.\nBob: listening\n\
-         Cat: listening\n  [End the conversation]    [Menu]"
+        "## Smith\n> [The bridge is shut.\nNobody gets over.]\nYou lead the conversation.\nBob: listening\n\
+         Cat: listening\n  [Leave conversation]    [Menu]"
     );
     assert_eq!(played.press(), Some(played.wish(What::Skip)));
     played.answers(0..3);
@@ -225,13 +225,13 @@ fn who_leads_sees_the_votes_of_the_others() {
     assert_eq!(
         played.sees(),
         "## Smith\nThe bridge is shut.\nNobody gets over.\n> [1. Since when?]\n  [2. Who shut it?]\n  [3. Good day.]\n\
-         You lead and decide.\nBob: answer 2\nCat: no vote yet\n  [End the conversation]    [Menu]\n\nNo votes yet."
+         You lead the conversation.\nBob: answer 2\nCat: no vote yet\n  [Leave conversation]    [Menu]\n\nNo votes yet."
     );
     played.votes(CAT, 1);
     played.row.enough = vec![of(CAT)];
     played.screen.go(&[Down]);
     let seen = played.frame();
-    assert!(seen.contains("Bob: answer 2\nCat: enough\n"), "{seen}");
+    assert!(seen.contains("Bob: answer 2\nCat: wants to skip\n"), "{seen}");
     assert!(seen.ends_with("\n\nVotes: Bob, Cat."), "{seen}");
     // The votes decide nothing.
     assert_eq!(played.press(), Some(played.wish(What::Choose(topic(1)))));
@@ -248,14 +248,14 @@ fn for_the_others_a_press_is_a_vote() {
     assert_eq!(
         played.sees(),
         "## Smith\n> [The bridge is shut.\nNobody gets over.]\n\
-         Ann leads and decides. What you press is your vote.\nYou: listening\nCat: listening\n\
-         \u{20} [I have enough]    [Menu]"
+         Ann leads the conversation. Your choice counts as a vote.\nYou: listening\nCat: listening\n\
+         \u{20} [Vote to skip]    [Menu]"
     );
     // Only who leads skips a line.
     assert_eq!(played.press(), None);
     played.answers(0..3);
     let seen = played.sees();
-    let vote = "This is a vote, Ann decides. No votes yet.";
+    let vote = "Your choice counts as a vote. Ann decides. No votes yet.";
     assert!(seen.ends_with(vote), "{seen}");
     played.screen.go(&[Down]);
     let wish = played.press();
@@ -270,8 +270,8 @@ fn for_the_others_a_press_is_a_vote() {
     assert_eq!(played.press(), Some(played.wish(What::Enough)));
     played.row.enough = vec![of(BOB)];
     let seen = played.frame();
-    assert!(seen.contains("You: enough"), "{seen}");
-    assert!(seen.contains("> [You have enough]"), "{seen}");
+    assert!(seen.contains("You: wants to skip"), "{seen}");
+    assert!(seen.contains("> [You voted to skip]"), "{seen}");
     assert_eq!(played.press(), None);
 }
 
@@ -279,7 +279,7 @@ fn for_the_others_a_press_is_a_vote() {
 fn without_a_leader_the_first_who_answers_leads() {
     let words = Words::bridge();
     let mut played = Played::three(&words, None, BOB);
-    assert!(played.sees().contains("Nobody leads yet."));
+    assert!(played.sees().contains("The first player to answer leads."));
     assert_eq!(played.press(), Some(played.wish(What::Skip)));
     played.answers(0..3);
     let seen = played.sees();
@@ -332,7 +332,7 @@ fn a_press_in_the_moment_of_a_change_hits_nothing() {
         forms: Forms::new(&words.0),
     };
     let menu = menu(&ENGLISH, &talk, &played.seen, played.now);
-    assert!(played.screen.show(menu).starts_with("## Somebody"));
+    assert!(played.screen.show(menu).starts_with("## Unknown"));
     assert_eq!(played.press(), None);
 }
 
@@ -459,7 +459,7 @@ fn a_text_that_is_missing_or_far_too_long_does_not_take_the_menu_away() {
     let seen = played.sees();
     let start = seen.chars().take(30).collect::<String>();
     assert!(
-        start.starts_with("## Somebody\n> [\u{e4}b \u{e4}b"),
+        start.starts_with("## Unknown\n> [\u{e4}b \u{e4}b"),
         "{start}"
     );
     // The same topic twice is one answer, and one without a text can be chosen like the others.
@@ -500,7 +500,7 @@ fn a_leader_whom_nobody_knows_leads_all_the_same() {
     // His connection is gone, and this player is the only one who is here.
     let mut played = Played::new(&words, &[(BOB, "Bob")], Some(ANN), BOB);
     let seen = played.sees();
-    assert!(seen.contains("Somebody leads and decides."), "{seen}");
+    assert!(seen.contains("Unknown leads the conversation."), "{seen}");
     assert_eq!(one(&played.screen.back()), Some(played.wish(What::Enough)));
 }
 

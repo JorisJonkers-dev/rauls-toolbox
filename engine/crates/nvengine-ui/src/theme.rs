@@ -6,7 +6,7 @@ use crate::arrange::{Font, Letters, Paint, Side, Tint};
 use crate::looks::GameLook;
 
 /// A colour: red, green, blue and how solid it is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Colour(pub [u8; 4]);
 
 impl Colour {
@@ -100,8 +100,16 @@ impl Palette {
     }
 }
 
+/// The colours of a photograph at the shares [`TONE_AT`] of its light, from black to white.
+pub type Tones = [Colour; 5];
+
+/// How light a part of a photograph is that gets each of the [`Tones`]. What is between two of them gets what is between the
+/// two colours.
+pub const TONE_AT: [f32; 5] = [0.0, 0.30, 0.58, 0.82, 1.0];
+
 /// How the menus look. All sizes are for a screen that is [`Theme::SCREEN`] high, and grow with it.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[allow(clippy::struct_excessive_bools)] // each is a switch of its own
 pub struct Theme {
     /// The look that it is of. The stand-ins of this engine follow it.
     pub look: GameLook,
@@ -156,10 +164,25 @@ pub struct Theme {
     pub bare: bool,
     /// Whether the part that has the focus has a line around it.
     pub framed: bool,
+    /// Whether it is the modern look of this project: the entry with the focus is full of `accent`, and everything else is
+    /// nearly white on nearly black.
+    pub modern: bool,
+    /// The letters on something that is full of `accent`.
+    pub on_accent: Colour,
+    /// The thin line around a box, between what is in it, and around the name of a key.
+    pub line: Colour,
+    /// What is not full of a line that says how much there is, and a switch that is off.
+    pub track: Colour,
+    /// The darkest colour, which lies behind everything.
+    pub ink: Colour,
+    /// The tones of a photograph, from its darkest part to its lightest. Nothing: they are those of the first screen's colour.
+    pub tones: Option<Tones>,
     /// Most letters.
     pub font: Font,
     /// Those of names of menus and of groups.
     pub title_font: Font,
+    /// Those of entries and of values.
+    pub strong: Font,
     /// At which side of its place a line of text stands.
     pub set: Side,
     /// The most lines of the text on a part. With 0 there are as many as it needs.
@@ -200,8 +223,15 @@ impl Theme {
         levels: [70, 70],
         bare: false,
         framed: true,
+        modern: false,
+        on_accent: Colour::solid(0x17_1C_24),
+        line: Colour::solid(0x7C_C4_E8),
+        track: Colour::solid(0x27_30_3C),
+        ink: Colour::solid(0x0A_0D_12),
+        tones: None,
         font: Font::Plain,
         title_font: Font::Plain,
+        strong: Font::Plain,
         set: Side::Start,
         lines: 0,
         still: false,
@@ -228,6 +258,18 @@ impl Theme {
     #[must_use]
     pub fn written(self, letters: &Letters) -> Self {
         let paint = letters.paint;
+        if self.modern {
+            let colour = self.palette.paint(paint);
+            return Self {
+                letters: colour,
+                bright: colour,
+                plain: letters.size,
+                font: letters.font,
+                set: letters.set,
+                lines: letters.lines,
+                ..self
+            };
+        }
         let at = |percent: u8| {
             let light = u16::from(paint.light) * u16::from(percent) / 100;
             let light = u8::try_from(light).unwrap_or(100);

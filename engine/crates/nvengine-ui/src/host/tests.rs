@@ -82,6 +82,7 @@ impl Seen {
             assert_eq!((answer.owner, answer.player), (bells(), ME));
             match answer.did {
                 Did::Used { action, value, .. } => (action.target, value),
+                Did::PutBack { action, .. } => (format!("put back {}", action.target), None),
                 Did::Closed => (format!("closed {}", answer.menu), None),
             }
         });
