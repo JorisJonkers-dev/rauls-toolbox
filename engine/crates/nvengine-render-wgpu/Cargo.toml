@@ -39,6 +39,10 @@ nvsim-physics = { path = "../../../crates/nvsim-physics" }
 nvsim-testkit = { path = "../../../crates/nvsim-testkit" }
 nvsim-world = { path = "../../../crates/nvsim-world" }
 
+[[bench]]
+name = "lamps"
+harness = false
+
 # Whether there is a graphics driver is known when it runs, and then it says which tests it has.
 [[test]]
 name = "picture"

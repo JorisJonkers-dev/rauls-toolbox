@@ -115,6 +115,20 @@ A lamp gives less light on its way by its radius and its exponent. White light f
 
 What this engine chose, because nothing is known about the game: that the curves work on light and not on the numbers of a colour, how a cone gets darker, and the colour behind a room.
 
+### What lamps cost
+
+`cargo bench -p nvengine-render-wgpu --bench lamps` draws a hall with 1,000 lamps, of which 100 flicker, and the same hall with a thing without light in the place of each lamp. These are the differences between the two halls on a Radeon RX 7900 XTX and a Ryzen 7 5800X3D. The aims are the row of the lamps in [the budget](../../../docs/design/original-places.md).
+
+| | 1920 by 1080 | 1280 by 800 | Aim, middle and small class |
+| --- | --- | --- | --- |
+| The card, with 100 lamps in view | 0.16 ms | 0.09 ms | 1.0 and 2.0 ms |
+| The card, with 800 lamps in view | 0.20 ms | 0.13 ms | |
+| The main thread, with 100 lamps in view | 0.2 ms | 0.2 ms | 0.3 and 0.6 ms |
+| The main thread, with 800 lamps in view | 0.3 ms | 0.2 ms | |
+| The main thread, with `graphics.light-distance` at 60 metres | 0.3 ms | 0.3 ms | |
+
+The card is far above both classes, and nobody has measured on one of theirs. The times of the card were the same in each run. The machine had other work, so those of the main thread go up and down by 0.1 ms, and the time in which the processor gives the work to the card by more than the lamps cost. The one frame in which 1,000 lamps come takes up to 3 ms longer than one in which 1,000 other things come.
+
 ## The sky
 
 The plain sky is one colour behind everything, with a sun and a light from the whole sky that never change. It is two constants and no entity. While the real sky is switched off nothing is made, sent or drawn for it. Its two materials stay registered with Bevy.
