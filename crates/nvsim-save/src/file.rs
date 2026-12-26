@@ -11,7 +11,7 @@ use nvdata_resolve::{FormKey, LocalId, PluginKey};
 use crate::bytes::{length, quoted};
 use crate::upgrade::brought_up;
 use crate::{
-    Damage, LeftOut, Part, SaveError, SaveSection, Section, SectionId, SectionReader,
+    Damage, LeftOut, Part, SaveCard, SaveError, SaveSection, Section, SectionId, SectionReader,
     SectionWriter, SessionKeys,
 };
 
@@ -24,6 +24,9 @@ const HEAD: usize = MAGIC.len() + 4 + 4;
 /// What a list of saves can show, and what a load compares with the present game.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SaveHeader {
+    /// Whose save it is and what the player knows it by. A save of version 1 has none, and neither has a copy of the state that
+    /// goes to another machine.
+    pub card: Option<SaveCard>,
     /// The plugins, in their order.
     pub plugins: Vec<PluginKey>,
     /// The number of the last tick that was made. The simulation goes on from the section [`SectionId::CORE`], not
@@ -32,10 +35,14 @@ pub struct SaveHeader {
 }
 
 impl SaveHeader {
-    /// The head of a save with these plugins, after this tick.
+    /// The head of a save with these plugins, after this tick. It says nothing about whose it is.
     #[must_use]
     pub const fn new(plugins: Vec<PluginKey>, tick: u64) -> Self {
-        Self { plugins, tick }
+        Self {
+            card: None,
+            plugins,
+            tick,
+        }
     }
 }
 
@@ -51,7 +58,7 @@ pub struct SaveFile {
 
 impl Contract for SaveFile {
     const NAME: &'static str = "save file";
-    /// Version 1 had the digest of the launch plan at the start of its head, which nobody read.
+    /// Version 1 had the digest of the launch plan at the start of its head, which nobody read, and no card.
     const CURRENT: u32 = 2;
     const POLICY: ReadPolicy = ReadPolicy::AllSince(1);
 }
@@ -198,6 +205,10 @@ impl SaveFile {
     /// [`SaveFile::MAX_HEAD_BYTES`] in the head.
     pub fn to_bytes(&self) -> Result<Vec<u8>, SaveError> {
         let mut head = SectionWriter::default();
+        head.bool(self.header.card.is_some());
+        if let Some(card) = &self.header.card {
+            card.write(&mut head)?;
+        }
         head.u64(self.header.tick);
         head.list(&self.header.plugins, |head, plugin| {
             head.text(plugin.as_str())
@@ -249,48 +260,13 @@ impl SaveFile {
     /// Like [`SaveFile::read`], for everything but these sections.
     pub fn read_without(bytes: &[u8], without: &[SectionId]) -> Result<Self, SaveError> {
         allowed(bytes.len())?;
-        let after_magic = bytes.strip_prefix(&MAGIC).ok_or(SaveError::NotASave)?;
-        let mut file = SectionReader::new(Part::Head, after_magic);
-        let version = file.u32()?;
-        Self::accept(version).map_err(|refused| SaveError::Version {
-            part: Part::Head,
-            refused,
-        })?;
-        let head = file.bytes()?;
-        allowed_head(head.len())?;
-        let written = Sha256::from(file.array()?);
-        check(Part::Head, &bytes[..HEAD + head.len()], written)?;
-
-        let mut head = SectionReader::new(Part::Head, head);
-        if version == 1 {
-            // The digest of the launch plan. Everything after it is as in version 2.
-            head.array::<{ nvbase_digest::LEN }>()?;
-        }
-        let header = SaveHeader {
-            tick: head.u64()?,
-            plugins: head.list(SectionReader::plugin)?,
-        };
-        let mut before: Option<SectionId> = None;
-        let listed = head.list(|head| {
-            let listed = Listed::read(head)?;
-            // One order and no section twice, so that a file is written again as it was read.
-            if before
-                .as_ref()
-                .is_some_and(|before| *before >= listed.owner)
-            {
-                return Err(head.wrong(format!(
-                    "the section `{}` is not in its place",
-                    listed.owner
-                )));
-            }
-            before = Some(listed.owner.clone());
-            Ok(listed)
-        })?;
-        head.finish()?;
-
+        let Parts {
+            header,
+            listed,
+            mut bodies,
+        } = Parts::read(bytes)?;
         let mut sections = BTreeMap::new();
         let mut left_out = Vec::new();
-        let mut bodies = file.rest();
         for Listed {
             owner,
             version,
@@ -320,6 +296,115 @@ impl SaveFile {
         save.add_left_out(left_out)?;
         Ok(save)
     }
+}
+
+/// A file whose head was read.
+struct Parts<'a> {
+    header: SaveHeader,
+    listed: Vec<Listed>,
+    /// The bytes after the head.
+    bodies: &'a [u8],
+}
+
+impl<'a> Parts<'a> {
+    fn read(bytes: &'a [u8]) -> Result<Self, SaveError> {
+        let after_magic = bytes.strip_prefix(&MAGIC).ok_or(SaveError::NotASave)?;
+        let mut file = SectionReader::new(Part::Head, after_magic);
+        let version = file.u32()?;
+        SaveFile::accept(version).map_err(|refused| SaveError::Version {
+            part: Part::Head,
+            refused,
+        })?;
+        let head = file.bytes()?;
+        allowed_head(head.len())?;
+        let written = Sha256::from(file.array()?);
+        check(Part::Head, &bytes[..HEAD + head.len()], written)?;
+
+        let mut head = SectionReader::new(Part::Head, head);
+        let card = if version == 1 {
+            // The digest of the launch plan. Everything after it is as in version 2 after the card.
+            head.array::<{ nvbase_digest::LEN }>()?;
+            None
+        } else {
+            let has_card = head.bool()?;
+            has_card.then(|| SaveCard::read(&mut head)).transpose()?
+        };
+        let header = SaveHeader {
+            card,
+            tick: head.u64()?,
+            plugins: head.list(SectionReader::plugin)?,
+        };
+        let mut before: Option<SectionId> = None;
+        let listed = head.list(|head| {
+            let listed = Listed::read(head)?;
+            // One order and no section twice, so that a file is written again as it was read.
+            if before
+                .as_ref()
+                .is_some_and(|before| *before >= listed.owner)
+            {
+                return Err(head.wrong(format!(
+                    "the section `{}` is not in its place",
+                    listed.owner
+                )));
+            }
+            before = Some(listed.owner.clone());
+            Ok(listed)
+        })?;
+        head.finish()?;
+        Ok(Self {
+            header,
+            listed,
+            bodies: file.rest(),
+        })
+    }
+}
+
+/// What the first bytes of a file say.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Head {
+    /// The head.
+    Read(SaveHeader),
+    /// The head is longer, and with so many bytes it can be read.
+    Needs(usize),
+}
+
+/// Reads the head of a file from its first bytes. The whole file has `size` bytes, so one that was cut off is seen here; whether
+/// the bytes of its sections are right is not.
+pub fn head_of(first: &[u8], size: u64) -> Result<Head, SaveError> {
+    if first.starts_with(&MAGIC)
+        && let Some(length) = first.get(HEAD - 4..HEAD)
+    {
+        let length = length
+            .iter()
+            .rev()
+            .fold(0, |all, byte| all << 8 | usize::from(*byte));
+        allowed_head(length)?;
+        let needs = HEAD + length + nvbase_digest::LEN;
+        if needs > first.len() && u64::try_from(needs).is_ok_and(|needs| needs <= size) {
+            return Ok(Head::Needs(needs));
+        }
+    }
+    let Parts {
+        header,
+        listed,
+        bodies,
+    } = Parts::read(first)?;
+    let before = u64::try_from(first.len() - bodies.len()).unwrap_or(u64::MAX);
+    let mut left = size.saturating_sub(before);
+    for Listed { owner, length, .. } in listed {
+        let length = u64::try_from(length).unwrap_or(u64::MAX);
+        left = left.checked_sub(length).ok_or(SaveError::Damaged {
+            part: Part::Section(owner),
+            damage: Damage::Short,
+        })?;
+    }
+    if left > 0 {
+        return Err(SaveError::Damaged {
+            part: Part::End,
+            damage: Damage::TooMuch(usize::try_from(left).unwrap_or(usize::MAX)),
+        });
+    }
+    Ok(Head::Read(header))
 }
 
 /// What the head says about a section.
@@ -379,7 +464,7 @@ mod committed_tests {
     use std::fmt::Write as _;
 
     use super::*;
-    use crate::fixtures::{sample, seeds};
+    use crate::fixtures::{sample, sample_with_card, seeds};
 
     /// The save of version 1, as the program wrote it that made version 1. It holds [`sample`]. Nothing writes it again.
     const VERSION_1: &str = include_str!("../saves/version-1.hex");
@@ -393,13 +478,13 @@ mod committed_tests {
         pairs.collect()
     }
 
-    /// The committed save of the present version holds [`sample`]. When this test fails, saves that players have can no
+    /// The committed save of the present version holds [`sample_with_card`]. When this test fails, saves that players have can no
     /// longer be read: a change of the layout needs a new version beside this one. `UPDATE_GOLDEN=1` writes the file anew,
     /// which is right only while no release has written version 2.
     #[test]
     fn a_save_of_version_2_is_read_and_written_as_ever() {
         let mut text = String::new();
-        for line in sample().to_bytes().unwrap().chunks(32) {
+        for line in sample_with_card().to_bytes().unwrap().chunks(32) {
             for byte in line {
                 write!(text, "{byte:02x}").unwrap();
             }
@@ -411,7 +496,10 @@ mod committed_tests {
         }
         let committed = std::fs::read_to_string(path).unwrap().replace("\r\n", "\n");
         assert_eq!(committed, text);
-        assert_eq!(SaveFile::read(&bytes_of(&committed)).unwrap(), sample());
+        assert_eq!(
+            SaveFile::read(&bytes_of(&committed)).unwrap(),
+            sample_with_card()
+        );
     }
 
     #[test]

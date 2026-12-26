@@ -333,6 +333,7 @@ fn a_head_beyond_its_limit_is_neither_read_nor_written() {
 fn sections_out_of_order_or_twice_are_refused() {
     for (first, second, accepted) in [("a", "b", true), ("b", "a", false), ("a", "a", false)] {
         let mut head = SectionWriter::default();
+        head.bool(false);
         head.u64(1);
         head.list([""; 0], |_, _| Ok(())).unwrap();
         head.list([first, second], |head, name| {
