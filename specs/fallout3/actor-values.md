@@ -18,7 +18,7 @@ The numbers of the values of a person in Fallout 3 beside those of New Vegas, wh
 | GECK wiki, Stats List | https://geckwiki.com/index.php?title=Stats_List&oldid=35783 | saved 2026-11-21 |
 | fopdoc for Fallout 3, NPC_ | https://tes5edit.github.io/fopdoc/Fallout3/Records/NPC_.html | read 2026-12-26 |
 | fopdoc for Fallout 3, Skills | https://tes5edit.github.io/fopdoc/Fallout3/Values/Skills.html | read 2026-12-26 |
-| GameBanshee on Fallout 3, attributes | http://www.gamebanshee.com/fallout3/attributes.php | read 2026-12-26 |
+| GameBanshee on Fallout 3, attributes | https://www.gamebanshee.com/fallout3/attributes.php | read 2026-12-26 |
 | Gamer Guides on Fallout 3, skills | https://www.gamerguides.com/fallout-3/guide/introduction/skills | read 2026-12-26 |
 | Gamer Guides on Fallout 3, agility | https://www.gamerguides.com/fallout-3/guide/introduction/special-attributes/agility | read 2026-12-26 |
 | Gamer Guides on Fallout 3, endurance | https://www.gamerguides.com/fallout-3/guide/introduction/special-attributes/endurance | read 2026-12-26 |
@@ -200,7 +200,7 @@ A record, a condition or an effect names a value by its number. The table gives 
 
 - claim: The attribute behind each skill in Fallout 3: Strength for Melee Weapons; Perception for Energy Weapons, Explosives and Lockpick; Endurance for Big Guns and Unarmed; Charisma for Barter and Speech; Intelligence for Medicine, Repair and Science; Agility for Small Guns and Sneak.
 - tag: documented
-- source: http://www.gamebanshee.com/fallout3/attributes.php
+- source: https://www.gamebanshee.com/fallout3/attributes.php
 - method: read 2026-12-26; the manual of the game says the same
 - tried: rung 1
 - date: 2026-12-26
@@ -272,7 +272,7 @@ A record, a condition or an effect names a value by its number. The table gives 
 
 - claim: Each point of Luck gives 1 percent critical chance, and each point of Strength gives 10 pounds of carry weight and half a point of melee damage.
 - tag: documented
-- source: http://www.gamebanshee.com/fallout3/attributes.php
+- source: https://www.gamebanshee.com/fallout3/attributes.php
 - method: read 2026-12-26
 - tried: rung 1
 - date: 2026-12-26
