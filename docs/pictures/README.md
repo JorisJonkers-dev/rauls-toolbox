@@ -11,8 +11,8 @@ Every picture opens in its full size.
 
 ## The engine
 
-It cannot play the games yet. What it does today: a first walk of our own that can be played, draw its ground and its houses, move people in it by their skeletons,
-and put the real sky over it. The sun and the moon light everything, and the shadows follow them. The people are made up, by code: those
+It cannot play the games yet. What it does today: run a first walk of our own in a made-up world, draw its ground and its
+houses, move people in it by their skeletons, and put the real sky over it. The sun and the moon light everything, and the shadows follow them. The people are made up, by code: those
 of the games come from the player's own files in a later step.
 
 ### The first walk
