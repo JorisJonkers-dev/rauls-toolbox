@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The features of the light in dust and fog that a test shows (docs/testing.md).
+test	covers
+engine/crates/nvengine-wgpu-screen/src/air/fog/numbers.rs::a_box_reaches_from_its_nearest_to_its_farthest_corner	rendering.air.fog_banks
+engine/crates/nvengine-wgpu-screen/src/air/fog/numbers.rs::only_fog_in_the_picture_is_worked_out	rendering.air.fog_banks
+engine/crates/nvengine-wgpu-screen/src/air/tests.rs::the_original_look_has_no_light_in_the_air	rendering.lighting.light_shafts

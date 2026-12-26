@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The five scenes: blocks and boxes of fog that stand high above the made-up land, so that nothing else throws a shadow there.
+//! The six scenes: blocks and boxes of fog that stand high above the made-up land, so that nothing else throws a shadow there.
 
 use std::f32::consts::PI;
 
@@ -35,7 +35,7 @@ pub struct Scene {
     pub build: fn(&mut World, Vec3) -> (Vec<Entity>, Transform),
 }
 
-pub const SCENES: [Scene; 5] = [
+pub const SCENES: [Scene; 6] = [
     Scene {
         name: "roof",
         about: "beams through a broken roof",
@@ -70,6 +70,13 @@ pub const SCENES: [Scene; 5] = [
         at: (14, 0),
         turns: 1.5,
         build: roof,
+    },
+    Scene {
+        name: "shack",
+        about: "a dark shack in a bank of fog, with the sun on its other side",
+        at: (15, 0),
+        turns: 0.0,
+        build: shack,
     },
 ];
 
@@ -175,6 +182,30 @@ fn roof(world: &mut World, _: Vec3) -> (Vec<Entity>, Transform) {
         fog(world, [0.0, 1.5, 0.0], [10.0, 3.0, 8.0], 0.08, DUST),
     ];
     (all, camera([3.8, 1.6, -3.4], [-2.6, 1.5, 3.0]))
+}
+
+/// A shack without a window but with an open door stands in a bank of fog.
+fn shack(world: &mut World, sun: Vec3) -> (Vec<Entity>, Transform) {
+    let ahead = Vec3::new(sun.x, 0.0, sun.z).normalize();
+    let turn = Transform::default().looking_to(ahead, Vec3::Y).rotation;
+    let mut walls = Blocks::default();
+    let mut wall = |middle: Vec3, half: [f32; 3]| {
+        walls.turned((turn * middle).to_array(), half, turn);
+    };
+    wall(Vec3::new(0.0, -0.1, 0.0), [20.0, 0.1, 20.0]);
+    wall(Vec3::new(0.0, 3.1, 0.0), [4.2, 0.1, 5.2]);
+    wall(Vec3::new(0.0, 1.5, 5.1), [4.2, 1.5, 0.1]);
+    wall(Vec3::new(-4.1, 1.5, 0.0), [0.1, 1.5, 5.2]);
+    wall(Vec3::new(4.1, 1.5, 0.0), [0.1, 1.5, 5.2]);
+    wall(Vec3::new(-1.6, 1.5, -5.1), [2.6, 1.5, 0.1]);
+    wall(Vec3::new(3.1, 1.5, -5.1), [1.1, 1.5, 0.1]);
+    let all = vec![
+        walls.spawn(world, [0.3, 0.27, 0.22]),
+        fog(world, [0.0, 2.0, 0.0], [40.0, 4.0, 40.0], 0.05, FOG),
+    ];
+    let eye = turn * Vec3::new(2.0, 1.6, 3.5);
+    let to = turn * Vec3::new(-1.5, 1.4, -5.0);
+    (all, camera(eye.to_array(), to.to_array()))
 }
 
 /// The camera looks across a beam between two walls, in which a post stands.

@@ -4,8 +4,8 @@
 //!
 //! - **God rays** are a pass of ours over the finished picture (`rays.rs`). They need the depths and nothing else, so they cost
 //!   little, and they are only there while the sun or the moon is in the picture or close beside it.
-//! - **Volumetric lighting** is Bevy's: it goes through a [`FogBox`] step by step and asks the shadows of the sun at each of
-//!   them (`fog.rs`). So a beam ends where the shadow of a wall begins, also when the sun is behind the camera.
+//! - **Volumetric lighting** asks the shadows of the sun in a grid of cells in front of the camera, wherever there is a [`FogBox`]
+//!   (`fog.rs`). So a beam ends where the shadow of a wall begins, also when the sun is behind the camera.
 //!
 //! Both need the real sky. The plain one has no sun that could be seen, and its light throws no shadows.
 
@@ -17,25 +17,25 @@ use nvengine_looks::{Line, add_line};
 use nvengine_settings::{SettingDef, SettingKey, SettingValue, Settings, declare};
 use nvengine_wgpu_seam::CameraNeeds;
 
-pub use fog::FogBox;
+pub use fog::{Fineness, FogBox};
 
 use crate::Effect;
 
 /// How strong the god rays are, from 0 to 100.
 pub const GOD_RAYS: SettingKey<i64> = SettingKey::new("graphics.god-rays");
 
-/// Whether light is seen in dust and fog, and how finely: one of the words of [`STEPS`].
+/// Whether light is seen in dust and fog, and how finely: one of the words of [`FINENESS`].
 pub const VOLUMETRIC_LIGHTING: SettingKey<String> = SettingKey::new("graphics.volumetric-lighting");
 
-/// At how many places on its way through a box of fog the light of a pixel is looked at.
-pub const STEPS: [(&str, Option<u32>); 3] =
-    [("off", None), ("high", Some(32)), ("ultra", Some(64))];
+/// The words of the setting, each with its grid. The times and the errors of these are those that the example `light_in_fog` says.
+const FINENESS: [(&str, Option<Fineness>); 3] = [
+    ("off", None),
+    ("high", Some(Fineness::Grid([320, 180, 64]))),
+    ("ultra", Some(Fineness::Grid([384, 216, 96]))),
+];
 
 /// The switch of the real sky. It is that of `nvengine-sky`, of which this crate knows nothing but the scene.
 const REAL_SKY: &str = "sky.real";
-
-/// How many percent of the pixels of the window the world is drawn with along each side, as `sharp` has it.
-const RENDER_SCALE: &str = "graphics.render-scale";
 
 /// The settings, their lines for the looks, and the two effects.
 pub fn register(app: &mut App) -> Vec<Effect> {
@@ -52,15 +52,15 @@ pub fn register(app: &mut App) -> Vec<Effect> {
             SettingDef::choice(
                 VOLUMETRIC_LIGHTING,
                 "Volumetric lighting",
-                "Beams of light in dust and fog, such as those through a door. They need the real sky, because without its shadows nothing says where a beam ends, and a render scale of 100 percent. Ultra is finer than high.",
-                &STEPS.map(|(word, _)| word),
-                STEPS[0].0,
+                "Beams of light in dust and fog, such as those through a door. They need the real sky, because without its shadows nothing says where a beam ends. Ultra is finer than high.",
+                &FINENESS.map(|(word, _)| word),
+                FINENESS[0].0,
             ),
         ]
         .map(SettingDef::graphics_addition),
     );
     add_line(app, Line::of(GOD_RAYS).beautiful([60; 4]));
-    let [off, high, ultra] = STEPS.map(|(word, _)| word);
+    let [off, high, ultra] = FINENESS.map(|(word, _)| word);
     let line = Line::of(VOLUMETRIC_LIGHTING).beautiful([off, off, high, ultra]);
     add_line(app, line);
     rays::add(app);
@@ -76,7 +76,7 @@ pub fn register(app: &mut App) -> Vec<Effect> {
         },
         Effect {
             switch: VOLUMETRIC_LIGHTING.name(),
-            passes: |settings| steps(settings).is_some().then_some(&[fog::PASS]),
+            passes: |settings| fineness(settings).is_some().then_some(&[fog::PASS]),
             needs: CameraNeeds::default(),
         },
     ]
@@ -92,24 +92,16 @@ fn strength(settings: &Settings) -> f32 {
     }
 }
 
-/// The steps through fog, or nothing when no light is seen in it. Under the plain sky there is none.
-///
-/// While the world has fewer pixels than the picture there is none either: Bevy's pass looks for the depths where the picture has
-/// them, so its walls would stand in the wrong places.
-fn steps(settings: &Settings) -> Option<u32> {
+/// How finely light is seen in fog, or nothing when it is not. Under the plain sky it is not.
+fn fineness(settings: &Settings) -> Option<Fineness> {
     let word = settings.get(VOLUMETRIC_LIGHTING);
-    let (_, steps) = STEPS.into_iter().find(|(name, _)| *name == word)?;
-    steps.filter(|_| has_real_sky(settings) && !is_scaled_up(settings))
+    let (_, fineness) = FINENESS.into_iter().find(|(name, _)| *name == word)?;
+    fineness.filter(|_| has_real_sky(settings))
 }
 
 /// Whether the player has the real sky on. A program without that setting has no other one to choose.
 fn has_real_sky(settings: &Settings) -> bool {
     settings.value(REAL_SKY) != Some(&SettingValue::Bool(false))
-}
-
-/// Whether the world is drawn smaller than the picture. Without that setting it never is.
-fn is_scaled_up(settings: &Settings) -> bool {
-    matches!(settings.value(RENDER_SCALE), Some(SettingValue::Integer(percent)) if *percent < 100)
 }
 
 #[cfg(test)]
