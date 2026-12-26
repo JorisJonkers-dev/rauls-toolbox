@@ -41,8 +41,6 @@ pub struct Setup<'a> {
     pub records: &'a LoadedTable,
     /// The layouts of the records.
     pub schema: &'a Schema,
-    /// The digest of the launch plan with which the game runs. Every save names it.
-    pub plan_digest: Sha256,
     /// The code mods in their order, which is the same on every machine of a session.
     pub mods: Vec<ModId>,
     /// What each source of commands may do. A code mod or a DLL that is not in it may do nothing, and neither may the
@@ -165,7 +163,6 @@ impl Simulation {
             order,
             records,
             schema,
-            plan_digest,
             mods,
             grants,
             systems,
@@ -205,7 +202,8 @@ impl Simulation {
         };
         let world = SimWorld::new(stores, schedule, apply, grants, KEEP)?;
         let header = SaveHeader {
-            plan_digest,
+            // Nobody reads it, and version 2 of the save file has none.
+            plan_digest: Sha256::from([0; nvbase_digest::LEN]),
             plugins: order.iter().cloned().collect(),
             tick: 0,
         };

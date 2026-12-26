@@ -60,7 +60,6 @@ fn game(block: Vec<Line>, others: u32, far: u32) -> Simulation {
         order: plugins.order().clone(),
         records: plugins.records(),
         schema: schema(),
-        plan_digest: [0; 32].into(),
         mods: Vec::new(),
         grants: Grants::new().with_everything(CommandSource::Lab),
         systems: Vec::new(),

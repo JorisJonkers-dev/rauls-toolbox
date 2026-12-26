@@ -191,7 +191,6 @@ fn setup(plugins: &Plugins, grants: Grants) -> Setup<'_> {
         order: plugins.order().clone(),
         records: plugins.records(),
         schema: schema(),
-        plan_digest: [7; 32].into(),
         mods: Vec::new(),
         grants,
         systems: Vec::new(),
