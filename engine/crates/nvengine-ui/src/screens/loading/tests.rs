@@ -50,7 +50,7 @@ fn it_says_which_place_comes_and_how_far_it_is() {
 #[test]
 fn a_picture_and_the_colour_of_its_letters_can_come_from_elsewhere() {
     let own = Loading {
-        picture: Some("a dry well".to_owned()),
+        picture: Some(Source::Game("textures/made up/a dry well.dds".to_owned())),
         letters: Some(Colour([1, 200, 3, 255])),
         ..road(0.5)
     };
@@ -61,10 +61,20 @@ fn a_picture_and_the_colour_of_its_letters_can_come_from_elsewhere() {
         Some(tree.parts()[part].kind.clone())
     };
     let picture = Kind::Picture {
-        role: "a dry well".to_owned(),
+        from: own.picture.clone().unwrap(),
         letters: own.letters,
     };
     assert_eq!(kind(&own), Some(picture));
+    let role = Loading {
+        picture: Some(Source::Free("the well".to_owned())),
+        letters: None,
+        ..own
+    };
+    let picture = Kind::Picture {
+        from: role.picture.clone().unwrap(),
+        letters: None,
+    };
+    assert_eq!(kind(&role), Some(picture));
     assert_eq!(kind(&road(0.5)), None);
 }
 

@@ -132,7 +132,7 @@ fn the_player_chooses_the_spinner_and_can_switch_the_hints_off() {
 fn a_screen_from_elsewhere_has_its_own_picture_text_and_colour() {
     let mut loads = Loads::new();
     let own = OwnScreen {
-        picture: Some("a dry well".to_owned()),
+        picture: Some(Source::Free("a dry well".to_owned())),
         text: Some("Made up by whoever made the place.".to_owned()),
         letters: Some(Colour::solid(0x01_C8_03)),
     };

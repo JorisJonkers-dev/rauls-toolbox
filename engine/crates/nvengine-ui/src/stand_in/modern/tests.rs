@@ -118,6 +118,18 @@ fn settings_menu() -> UiModel {
     settings::menu(&ENGLISH, Game::NewVegas, vec![setting], actions)
 }
 
+/// One of the longest texts that a loading screen from the files of the player has: about 250 letters.
+fn loading_with_a_long_text() -> UiModel {
+    let loading = Loading {
+        place: "The river".to_owned(),
+        tip: "The old bridges carry more than they seem to. ".repeat(5),
+        when: Some(when()),
+        spinner: Some(Spinner::Wheel),
+        ..Loading::default()
+    };
+    loading::menu(&ENGLISH, &loading)
+}
+
 fn loading_of(place: &str) -> UiModel {
     let loading = Loading {
         place: place.to_owned(),
@@ -152,6 +164,7 @@ fn pages() -> Vec<UiModel> {
             Duration::ZERO,
         ),
         loading_of("The river"),
+        loading_with_a_long_text(),
         loading_of(long),
         loading_of(""),
     ]
@@ -311,21 +324,6 @@ fn whoever_made_a_picture_and_wants_to_be_named_is_named_beside_it() {
     assert_eq!(named(GameLook::NewVegas), Vec::<String>::new());
 }
 
-/// How many lines a text of the loading screen needs in this room.
-fn lines(text: &str, wide: f32) -> usize {
-    let mut lines = vec![String::new()];
-    for word in text.split(' ') {
-        let line = lines.last_mut().unwrap();
-        let longer = format!("{line} {word}").trim_start().to_owned();
-        if about_as_wide(&longer, 28.0) <= wide {
-            *line = longer;
-        } else {
-            lines.push(word.to_owned());
-        }
-    }
-    lines.len()
-}
-
 #[test]
 fn no_hint_is_longer_than_two_lines_on_any_screen() {
     everywhere(|menu, theme, screen| {
@@ -339,7 +337,10 @@ fn no_hint_is_longer_than_two_lines_on_any_screen() {
             for action in actions(hint.text) {
                 text = text.replace(&format!("{{{action}}}"), "Numpad subtract");
             }
-            assert!(lines(&text, wide) <= 2, "{text}: {wide} on {screen:?}");
+            assert!(
+                loading::lines(&text, wide) <= 2,
+                "{text}: {wide} on {screen:?}"
+            );
         }
     });
 }

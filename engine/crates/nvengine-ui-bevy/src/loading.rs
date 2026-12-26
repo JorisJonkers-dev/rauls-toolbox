@@ -30,7 +30,7 @@ use nvengine_ui::screens::loading::hints::{Hints, Now};
 use nvengine_ui::screens::loading::spinner::{Spinner, WhichSpinner};
 use nvengine_ui::screens::loading::{Loading, is_next};
 use nvengine_ui::screens::pause::Company;
-use nvengine_ui::{Colour, Device, Moon, When};
+use nvengine_ui::{Colour, Device, Moon, Source, When};
 
 use crate::draw::ON_TOP;
 use crate::engine_menus::{Playing, close_loading, show_loading};
@@ -64,8 +64,8 @@ pub struct Coming {
 /// What a loading screen from elsewhere has. What it lacks is as on every other one.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct OwnScreen {
-    /// The role of its picture. [`Pictures::put`](crate::Pictures::put) gives it one.
-    pub picture: Option<String>,
+    /// Its picture: a file of the game, or a role that [`Pictures::put`](crate::Pictures::put) gave to one.
+    pub picture: Option<Source>,
     /// Its text. It stands where the hints are, and none of those is shown with it.
     pub text: Option<String>,
     /// The colour of its letters.

@@ -8,6 +8,7 @@
 //!
 //! The text on a part is its fallback text too, so an older engine shows the same words.
 
+use crate::arrange::Source;
 use crate::model::{Branch, Node, UiAction};
 use crate::moment::Moon;
 use crate::screens::loading::spinner::Spinner;
@@ -171,8 +172,8 @@ pub enum Kind {
     },
     /// A picture by its role. It is seen where somebody says its place.
     Picture {
-        /// The role. What draws knows which picture that is.
-        role: String,
+        /// A file of the game, or a role. What draws knows which picture that is.
+        from: Source,
         /// The colour of the letters that belong to it. Nothing: those of the look.
         letters: Option<Colour>,
     },
@@ -325,7 +326,7 @@ impl Kind {
                 text: text()?,
             },
             "picture" => Self::Picture {
-                role: values.text_or("role", "")?.to_owned(),
+                from: values.source()?,
                 letters: values.colour("letters")?,
             },
             "spinner" => Self::Spinner {
@@ -403,6 +404,14 @@ impl<'a> Read<'a> {
             _ => None,
         })?;
         texts.ok_or_else(|| format!("`{name}` is missing"))
+    }
+
+    /// A picture: a file, or a role when there is none.
+    fn source(&self) -> Result<Source, String> {
+        Ok(match self.text_or("file", "")? {
+            "" => Source::Free(self.text_or("role", "")?.to_owned()),
+            file => Source::Game(file.to_owned()),
+        })
     }
 
     fn colour(&self, name: &str) -> Result<Option<Colour>, String> {

@@ -69,7 +69,7 @@ The claims stand on these public pages. No sentence of any of them is in a hint.
 - [Combat and difficulty in Fallout 3](https://gq-game-mods.blogspot.com/2012/03/fallout-3-combat-and-difficulty.html), [New Vegas beside Fallout 3](https://wuphonsreach.github.io/blog/2010/10/23/fonv-new-vegas-vs-fallout-3.html) and [companions in Fallout 3](https://www.thegamer.com/fallout-3-things-companions-no-sense/)
 - The page of [a mod about noticing](https://www.nexusmods.com/newvegas/mods/66347?tab=docs)
 
-**A screen from elsewhere**, such as one from the files of the player, gives a `Loading` its own `picture`, a role that somebody gave a picture before, its text as the `tip`, and `letters`, the colour of all that is written.
+**A screen from elsewhere**, such as one from the files of the player, gives a `Loading` its own `picture`, by its path in the game or by a role that somebody gave it before, its text as the `tip`, and `letters`, the colour of all that is written. Its picture keeps its own colours, and its text gets up to six lines.
 
 ## Where the parts stand
 
@@ -132,7 +132,7 @@ The menu stays the one of `screens`, with its entries, its words and what follow
 | `bar` | `text`, `value`, `most`. A `note` stands in place of its number | |
 | `goal` | `text`, `done` | |
 | `moon` | `text`, `lit` in percent, `grows` | |
-| `picture` | `role`; `letters`, the colour of the letters that belong to it, as one number | |
+| `picture` | `role`, or `file` for one of the game; `letters`, the colour of the letters that belong to it, as one number | |
 | `spinner` | `turns`, the word of a spinner. It is seen where an arrangement says its place | |
 
 The first part can have `across` and `down`: whether the menu stands at the `start`, in the `middle` or at the `end` of the screen, from left to right and from top to bottom. Nothing draws that yet: a menu without an arrangement is in the middle.

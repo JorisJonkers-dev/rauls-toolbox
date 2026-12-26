@@ -41,6 +41,21 @@ The settings are made from the declarations in `Settings`: the kind of a setting
 
 **When a picture takes long, nothing jumps.** A spinner moves by the time that the last picture was on the screen, and by 50 ms at most. So after one of 200 ms it goes on from where it was seen, with the speed that it had, and has lost 150 ms that nobody can see. The other way, to catch up, would move the ball by a third of the wheel at once. The speed follows the share that is loaded with a delay of its own, so a bar that jumps does not make it jerk.
 
+**A screen from the files of the player** has a place and no reader yet (#703). `Coming::own` takes one: a picture by its path in the game, a text and the colour of the letters. It can be another one in every frame, and no hint is shown beside its text. `nvengine-app` fills `Coming` in `arrive.rs`, where the cell or the worldspace is known that such a screen can belong to. What the interface has to fit is this, `[observed]` by a count over the plugins and archives of both games with all add-ons on 2026-12-27:
+
+| | New Vegas | Fallout 3 |
+| --- | --- | --- |
+| Loading screens, records `LSCR` | 283, of which 75 in Dead Money and none in the other add-ons | 171, of which 6 in Operation: Anchorage and 15 in Point Lookout |
+| With a type, a record `LSCT` | all, and all the same one: a tip, letters of the colour 255, 180, 53 | none |
+| Different pictures | 35 | 68 |
+| Size of a picture | 1024x512, every one | 1024x512, every one |
+| Letters of the text, least, middle and most | 56, 123 and 248 | 30, 108 and 182 |
+| That name places | 87, with 1 to 22 places each | 53, with 1 to 18 places each |
+| Marked for the first screen | 33 | 19 |
+| That name a model | none | none |
+
+So a text can need six lines on a small screen, and `lines` in `screens/loading.rs` of nvengine-ui makes that room. A picture is twice as wide as high, and is cut at its sides on a screen of 16:9. Each game has one model in the folder `interface/loading`; what it shows was not looked at.
+
 **To add a spinner**: a line in `Spinner::ALL` of `nvengine-ui`, how it moves in `motion.rs`, and a `.wesl` file with a function that `spinner.wesl` calls. `cargo run -p nvengine-ui-bevy --example spinners` draws them into files, at any size and any moment.
 
 ## The files of a game

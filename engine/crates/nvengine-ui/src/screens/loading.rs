@@ -7,9 +7,10 @@
 //! and the colour of the letters can come from elsewhere, such as from a loading screen in the files of the player. Nobody can leave
 //! it, so a step back does nothing, and whoever opened it closes it when the world is there.
 
-use crate::arrange::{Arrangement, Asked, Decor, Drawn, Picture, Placed, Side};
+use crate::arrange::{Arrangement, Asked, Decor, Drawn, Picture, Placed, Side, Source};
+use crate::host::{Did, UiAnswer};
 use crate::looks::credit_of;
-use crate::model::{Did, MenuId, Owner, UiAction, UiAnswer, UiModel};
+use crate::model::{MenuId, Owner, UiAction, UiModel};
 use crate::moment::{Moon, When};
 use crate::parts::{self, Kind, Look, column, text};
 use crate::picture::{self, Is};
@@ -52,8 +53,9 @@ pub struct Loading {
     pub when: Option<When>,
     /// The moon of that night.
     pub moon: Option<Moon>,
-    /// The role of a picture. Nothing: that of the look. Whoever has a picture of his own gives it a role first.
-    pub picture: Option<String>,
+    /// A picture from elsewhere, in its own colours: a file of the player, or a role that somebody gave it. Nothing: that of the
+    /// look, in its tones.
+    pub picture: Option<Source>,
     /// The colour of the letters. Nothing: that of the look.
     pub letters: Option<Colour>,
     /// What turns. It can be nothing.
@@ -87,8 +89,11 @@ pub fn menu(texts: &Texts, loading: &Loading) -> UiModel {
     let bar = parts::bar("progress", texts.loading, share, ALL);
     let bar = bar.noted(&format!("{} %", share * 100 / ALL));
     let picture = (loading.picture.is_some() || loading.letters.is_some()).then(|| {
-        let role = loading.picture.as_deref().unwrap_or_default();
-        let picture = parts::picture("picture", role);
+        let picture = match &loading.picture {
+            Some(Source::Game(file)) => parts::picture("picture", "").with("file", file.as_str()),
+            Some(Source::Free(role)) => parts::picture("picture", role),
+            None => parts::picture("picture", ""),
+        };
         match loading.letters {
             Some(Colour([red, green, blue, _])) => {
                 let number = u32::from_be_bytes([0, red, green, blue]);
@@ -141,16 +146,9 @@ fn part<'a>(menu: &'a Asked<'_>, id: &str) -> Option<&'a Kind> {
 fn stand_in(menu: &Asked<'_>) -> Arrangement {
     let page = Page::of(menu);
     let mut all = page.arrangement();
-    let (role, own) = match part(menu, "picture") {
-        Some(Kind::Picture { role, letters }) => (role.as_str(), *letters),
-        _ => ("", None),
-    };
-    let role = match role {
-        "" => menu.theme.look.while_loading(),
-        role => role,
-    };
+    let (picture, letters) = behind(menu);
     let theme = &Theme {
-        letters: own.unwrap_or(menu.theme.letters),
+        letters: letters.unwrap_or(menu.theme.letters),
         ..*menu.theme
     };
     let wide = page.wide - 2.0 * page.side;
@@ -174,13 +172,17 @@ fn stand_in(menu: &Asked<'_>) -> Arrangement {
         _ => 0.0,
     };
     let words = (wide - beside.max(clock)).min(900.0);
-    let tip = match Page::words(menu, "tip") {
-        None => 0.0,
-        Some(tip) if modern::about_as_wide(&tip, 28.0) < words => 39.0,
-        Some(_) => 78.0,
+    let lines = Page::words(menu, "tip").map_or(0, |tip| lines(&tip, words));
+    let tip = 39.0 * f32::from(lines);
+    let gap = if tip > 0.0 { 14.0 } else { 0.0 };
+    // What turns has no room beside the words of a narrow screen, so it is above them.
+    let above = match turns {
+        Some((_, [_, high], _)) if !is_wide => high + 20.0,
+        _ => 0.0,
     };
     let name = Page::words(menu, "title").unwrap_or_default();
-    let most = [(wide - beside).min(1200.0), 0.42 * page.high];
+    let room = below - tip - gap - above - 20.0;
+    let most = [(wide - beside).min(1200.0), (0.42 * page.high).min(room)];
     let title = modern::title_in(theme, &name, 128.0 * page.low, most);
     // Some small letters go further down than any capital.
     let high = if theme.modern {
@@ -188,14 +190,13 @@ fn stand_in(menu: &Asked<'_>) -> Arrangement {
     } else {
         1.25 * title.high
     };
-    let gap = if tip > 0.0 { 14.0 } else { 0.0 };
     let top = below - tip - gap - high;
     let mut place = |id: &str, placed: Placed| all.placed.insert(id.into(), placed);
     let rect = Page::at(page.side, top, most[0], high);
     place("title", Placed::at(rect).with(title.letters));
     let rect = Page::at(page.side, below - tip, words, tip);
     let letters = crate::Letters {
-        lines: 2,
+        lines,
         ..modern::letters(theme, 28.0)
     };
     place("tip", Placed::at(rect).with(letters));
@@ -204,7 +205,6 @@ fn stand_in(menu: &Asked<'_>) -> Arrangement {
         let end = match (is_wide, has_clock) {
             (true, true) => below - 72.0 - 18.0,
             (true, false) => below,
-            // It has no room beside the words, so it is above them.
             (false, _) => top - 20.0,
         };
         let from = page.wide - page.side - from_the_right;
@@ -218,17 +218,21 @@ fn stand_in(menu: &Asked<'_>) -> Arrangement {
         .insert("progress".into(), Placed::shown_by_decor(rect));
     let decor = [
         Decor::below(page.all(), Drawn::Fill(modern::ours(theme.ink))),
-        Decor::below(page.all(), Drawn::Picture(Picture::toned(role))),
+        Decor::below(page.all(), Drawn::Picture(picture.clone())),
         modern::shade(menu, &shade_from(top / page.high), false),
         Decor::among(rect, Drawn::Track(share)),
     ];
     all.decor.splice(0..0, decor);
-    foot(menu, theme, &page, role, &mut all);
+    let credit = match &picture.from {
+        Source::Free(role) => credit_of(role),
+        Source::Game(_) => None,
+    };
+    foot(menu, theme, &page, credit, &mut all);
     all
 }
 
 /// Below the line: at the left the key for the next hint, and at the right who made the picture.
-fn foot(menu: &Asked<'_>, theme: &Theme, page: &Page, role: &str, all: &mut Arrangement) {
+fn foot(menu: &Asked<'_>, theme: &Theme, page: &Page, credit: Option<&str>, all: &mut Arrangement) {
     let line = page.high - LINE;
     let mut from = page.side;
     if part(menu, "next").is_some() {
@@ -239,7 +243,7 @@ fn foot(menu: &Asked<'_>, theme: &Theme, page: &Page, role: &str, all: &mut Arra
         let next = [(&[&menu.keys.confirm][..], menu.texts.next_hint)];
         all.decor.push(modern::hints_at(menu, rect, &next));
     }
-    if let Some(credit) = credit_of(role) {
+    if let Some(credit) = credit {
         let wide = page.wide - page.side - from;
         // All of it has to be there, also beside the key on a narrow screen. Then it is a little smaller.
         let size = (CREDIT * wide / modern::about_as_wide(credit, CREDIT)).min(CREDIT);
@@ -248,6 +252,43 @@ fn foot(menu: &Asked<'_>, theme: &Theme, page: &Page, role: &str, all: &mut Arra
         all.decor
             .push(Decor::among(rect, Drawn::Words(credit.to_owned(), letters)));
     }
+}
+
+/// The picture behind it, and the colour of the letters when it brings one.
+fn behind(menu: &Asked<'_>) -> (Picture, Option<Colour>) {
+    let ours = Picture::toned(menu.theme.look.while_loading());
+    match part(menu, "picture") {
+        Some(Kind::Picture { from, letters }) => match from {
+            Source::Free(role) if role.is_empty() => (ours, *letters),
+            Source::Free(role) => (Picture::free(role), *letters),
+            Source::Game(_) => {
+                let from = from.clone();
+                let own = Picture {
+                    from,
+                    ..Picture::free("")
+                };
+                (own, *letters)
+            }
+        },
+        _ => (ours, None),
+    }
+}
+
+/// How many lines a text needs in this room, six at most. A text of ours has two, and the longest in the files of the two games has
+/// 248 letters `[observed]`, by a count of all their loading screens.
+pub(crate) fn lines(text: &str, wide: f32) -> u16 {
+    let mut lines = 1;
+    let mut line = String::new();
+    for word in text.split_whitespace() {
+        let longer = format!("{line} {word}").trim_start().to_owned();
+        if line.is_empty() || modern::about_as_wide(&longer, 28.0) <= wide {
+            line = longer;
+        } else {
+            word.clone_into(&mut line);
+            lines += 1;
+        }
+    }
+    lines.min(6)
 }
 
 /// How much is loaded, from 0 to 1.
