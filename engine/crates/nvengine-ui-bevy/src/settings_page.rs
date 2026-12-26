@@ -12,6 +12,8 @@ use nvengine_ui::parts::{choice, field, slider, switch, text};
 use nvengine_ui::screens::settings::{self as page, Setting, name_of_part, page_of};
 use nvengine_ui::{Branch, Game, Look, Texts, UiAction, UiModel, Value};
 
+use crate::keys::in_words;
+
 /// Gives a setting the value that the part has.
 const SET: &str = "settings.set";
 /// Asks before every setting of a page gets its default.
@@ -97,7 +99,11 @@ fn setting(
             choice(id, label, &words, &words[at.unwrap_or_default()])
         }
         (_, SettingValue::Text(written)) => {
-            field(id, label, &short_text(written)).with("most", i64::from(LETTERS))
+            let field = field(id, label, &short_text(written)).with("most", i64::from(LETTERS));
+            match keys_of(def, written) {
+                Some(keys) => field.noted(&keys),
+                None => field,
+            }
         }
         // No setting has a value of another type than its own.
         _ => return Vec::new(),
@@ -124,7 +130,27 @@ fn setting(
         TakesEffect::NextLoad => add(texts.next_load),
         TakesEffect::NextStart => add(texts.next_start),
     }
-    let part = part.does(UiAction::new(SET).with(NAME, name));
+    let counts = match def.takes_effect {
+        TakesEffect::AtOnce => texts.counts_at_once,
+        TakesEffect::NextLoad => texts.counts_next_load,
+        TakesEffect::NextStart => texts.counts_next_start,
+    };
+    let at_first = said(texts, def, &def.setting.default);
+    // The part has what the player chose. While that waits, the value in force is another one.
+    let in_force = settings.value(name).filter(|in_force| *in_force != value);
+    let in_force = in_force.map(|in_force| said(texts, def, in_force));
+    let in_force = in_force.iter().map(|is| [texts.fact_now, is]);
+    let facts = in_force.chain([
+        [texts.fact_at_first, &at_first],
+        [texts.fact_counts, counts],
+    ]);
+    let facts: Vec<_> = facts.collect();
+    let part = part.does(UiAction::new(SET).with(NAME, name)).known(&facts);
+    let part = if *value == def.setting.default {
+        part
+    } else {
+        part.changed()
+    };
     let about = short_text(&about);
     let part = if is_open && is_whole {
         part.about(&about)
@@ -137,6 +163,34 @@ fn setting(
         text("refused", Look::Warning, &short_text(&why))
     });
     [Some(part), why].into_iter().flatten().collect()
+}
+
+/// A value of a setting as the player reads it.
+fn said(texts: &Texts, def: &SettingDef, value: &SettingValue) -> String {
+    match (&def.setting.kind, value) {
+        (_, SettingValue::Bool(on)) => if *on { texts.on } else { texts.off }.to_owned(),
+        (_, SettingValue::Integer(number)) => number.to_string(),
+        (SettingKind::Choice { options }, SettingValue::Text(chosen)) => {
+            let at = options.iter().position(|option| option == chosen);
+            words(options)[at.unwrap_or_default()].clone()
+        }
+        (_, SettingValue::Text(text)) if text.is_empty() => texts.empty.to_owned(),
+        (_, SettingValue::Text(text)) => keys_of(def, text).unwrap_or_else(|| short_text(text)),
+    }
+}
+
+/// The keys in words, when the setting has some.
+fn keys_of(def: &SettingDef, keys: &str) -> Option<String> {
+    let has_keys = def.name().starts_with("input.bind.");
+    has_keys.then(|| in_words(keys)).flatten()
+}
+
+/// Gives the setting of this action its default.
+pub fn put_back(settings: &mut Settings, action: &UiAction) {
+    if let Some(name) = action.args.text(NAME) {
+        // The name comes from a declaration.
+        let _ = settings.reset(name);
+    }
 }
 
 /// Does what the player did with a setting. It says why, when a setting does not take the value.
@@ -193,7 +247,7 @@ fn short_text(text: &str) -> String {
     text.chars().take(LETTERS.into()).collect()
 }
 
-/// The words of a choice as the player reads them: `new-vegas` is "New Vegas". When two would be the same, all stay as they
+/// The words of a choice as the player reads them: `very-easy` is "Very easy". When two would be the same, all stay as they
 /// were declared.
 fn words(options: &[String]) -> Vec<String> {
     let words: Vec<_> = options.iter().map(|option| word(option)).collect();
@@ -205,12 +259,24 @@ fn words(options: &[String]) -> Vec<String> {
     }
 }
 
+/// Words that are not written like others: abbreviations, and the names of the games.
+const WRITTEN: [&str; 13] = [
+    "FXAA", "SMAA", "TAA", "MSAA", "SSAO", "FSR", "HUD", "FPS", "FOV", "UI", "VSync", "New",
+    "Vegas",
+];
+
 fn word(option: &str) -> String {
     let words = option.split(['-', '_']).filter(|word| !word.is_empty());
-    let words = words.map(|word| {
+    let words = words.enumerate().map(|(at, word)| {
+        let written = WRITTEN.iter().find(|one| one.eq_ignore_ascii_case(word));
+        if let Some(written) = written {
+            return (*written).to_owned();
+        }
         let mut letters = word.chars();
-        let first = letters.next().into_iter().flat_map(char::to_uppercase);
-        first.chain(letters).collect::<String>()
+        let first = letters.next().filter(|_| at == 0);
+        let first = first.into_iter().flat_map(char::to_uppercase);
+        let rest = if at == 0 { letters } else { word.chars() };
+        first.chain(rest).collect::<String>()
     });
     let words: Vec<_> = words.collect();
     words.join(" ")

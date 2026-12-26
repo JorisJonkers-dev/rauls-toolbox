@@ -97,7 +97,7 @@ fn each_kind_of_setting_is_the_part_that_fits_it() {
     assert!(matches!(&find("other.word").kind, Kind::Field { value, .. } if value == "bell"));
     // What it is for, and when a new value counts.
     let about = find("example.count").about.as_deref();
-    assert_eq!(about, Some("How many. Counts from the next start."));
+    assert_eq!(about, Some("How many. Requires a restart."));
     // What has no page of its own is on that of the engine, and each mod has one.
     let pages: Vec<_> = tree
         .parts()
@@ -105,9 +105,36 @@ fn each_kind_of_setting_is_the_part_that_fits_it() {
         .filter(|part| matches!(part.kind, Kind::Page { .. }))
         .map(|part| part.kind.text())
         .collect();
-    let ours = ["Engine", "Mod: bells", "Mod: lamps"];
-    assert_eq!(pages[..4], ["Play", "Display", "Sound", "Controls"]);
-    assert_eq!(pages[4..], ours);
+    let ours = ["Advanced", "Mod: bells", "Mod: lamps"];
+    assert_eq!(
+        pages[..5],
+        ["Gameplay", "Display", "Audio", "Interface", "Controls"]
+    );
+    assert_eq!(pages[5..], ours);
+}
+
+#[test]
+fn a_value_that_waits_for_a_restart_is_not_the_one_that_it_says_is_in_force() {
+    let mut settings = settings();
+    let facts = |settings: &Settings| {
+        let tree = tree(settings, None, false);
+        let part = tree
+            .parts()
+            .iter()
+            .find(|part| part.id.as_str() == "example.count");
+        let part = part.unwrap();
+        let Kind::Slider { value, .. } = part.kind else {
+            panic!("a number is a slider");
+        };
+        let facts = part.facts.iter().map(|[what, is]| format!("{what}: {is}"));
+        (value, facts.collect::<Vec<_>>().join(", "))
+    };
+    let at_first = "Default: 40, Takes effect: After a restart";
+    assert_eq!(facts(&settings), (40, at_first.to_owned()));
+    settings
+        .set("example.count", SettingValue::Integer(80))
+        .unwrap();
+    assert_eq!(facts(&settings), (80, format!("Current: 40, {at_first}")));
 }
 
 #[test]
@@ -146,7 +173,7 @@ fn a_value_that_does_not_fit_is_refused_with_the_reason_under_its_setting() {
         .unwrap();
     assert_eq!(
         parts[at + 1].kind.text(),
-        "This does not fit: it is longer than four letters."
+        "Invalid value: it is longer than four letters."
     );
     // A part has another type than its setting only when somebody else sent the answer.
     let refused = follow(&mut settings, &word, Some(&Value::Bool(true)));
@@ -240,6 +267,9 @@ fn the_words_of_a_choice_are_written_as_people_write_them() {
     let options = |all: &[&str]| all.iter().map(|&one| one.to_owned()).collect::<Vec<_>>();
     let looks = options(&["auto", "new-vegas", "fallout-3"]);
     assert_eq!(words(&looks), ["Auto", "New Vegas", "Fallout 3"]);
+    let many = options(&["off", "fxaa", "msaa-4x", "very-easy", "16x"]);
+    let written = ["Off", "FXAA", "MSAA 4x", "Very easy", "16x"];
+    assert_eq!(words(&many), written);
     // Two that would be the same stay as they were declared.
     let same = options(&["a-b", "a_b", "c"]);
     assert_eq!(words(&same), same);
