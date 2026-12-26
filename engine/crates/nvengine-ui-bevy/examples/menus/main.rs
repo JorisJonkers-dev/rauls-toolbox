@@ -16,13 +16,10 @@ use std::sync::Arc;
 
 use bevy::a11y::AccessibilityPlugin;
 use bevy::app::{App, AppExit, Startup, Update};
-use bevy::asset::Assets;
-use bevy::ecs::change_detection::Mut;
 use bevy::ecs::message::MessageReader;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Res, ResMut};
-use bevy::image::Image;
 use bevy::math::{Quat, Vec2, Vec3};
 use bevy::window::Window;
 use bevy::winit::WinitPlugin;
@@ -205,10 +202,7 @@ fn show(target: Target, settings: &Path, look: Option<Look>, files: bool) -> Sho
     use_settings(&mut app, settings, look);
     let pictures = Path::new(env!("CARGO_MANIFEST_DIR"));
     let pictures = pictures.join("assets").join("pictures");
-    app.world_mut()
-        .resource_scope(|world, mut roles: Mut<'_, Pictures>| {
-            roles.read(&pictures, &mut world.resource_mut::<Assets<Image>>());
-        });
+    app.world_mut().resource_mut::<Pictures>().read(&pictures);
     bells::add(&mut app);
     app.add_systems(Update, goes_into_the_village.in_set(MenuSystems::Follow));
     Shown {

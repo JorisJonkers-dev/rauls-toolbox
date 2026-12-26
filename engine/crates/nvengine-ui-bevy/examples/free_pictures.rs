@@ -300,9 +300,10 @@ mod tests {
     use super::*;
 
     const FREE: [&str; 3] = ["public domain", "CC0-1.0", "CC-BY-4.0"];
-    const PLACES: [&str; 6] = [
+    const PLACES: [&str; 7] = [
         "first",
         "loading",
+        "settings",
         "las-vegas",
         "washington",
         "inside",
