@@ -2805,6 +2805,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvsim-menu"
+version = "0.0.0"
+dependencies = [
+ "nvdata-menu",
+ "nvdata-testkit",
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvsim-moddata"
 version = "0.0.0"
 dependencies = [

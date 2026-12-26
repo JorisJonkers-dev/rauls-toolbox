@@ -1,0 +1,26 @@
+[package]
+name = "nvsim-menu"
+description = "The tiles of a menu: traits that follow each other, rows from templates, and the paths by which scripts name a tile"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+
+[package.metadata.raul]
+role = "domain"
+
+[dependencies]
+nvdata-menu = { path = "../nvdata-menu" }
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+nvdata-testkit = { path = "../nvdata-testkit" }
+
+[[bench]]
+name = "settle"
+harness = false
+
+[lints]
+workspace = true
