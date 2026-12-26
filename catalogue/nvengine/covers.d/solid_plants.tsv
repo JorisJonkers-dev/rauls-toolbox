@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The features of plants with a shape that a test shows (docs/testing.md).
+test	covers
+crates/nvdata-shapes/src/leaf.rs::a_card_is_bent_and_stays_the_same_from_the_front	rendering.solid_plants.bent_leaves
+crates/nvdata-shapes/src/leaf.rs::a_crown_takes_the_light_of_a_ball	rendering.solid_plants.bent_leaves
+crates/nvdata-shapes/src/tree.rs::a_tree_has_the_outline_of_its_picture_and_stays_within_its_triangles	rendering.solid_plants.solid_trees
+crates/nvdata-shapes/src/tree.rs::a_tree_without_leaves_is_wood_alone	rendering.solid_plants.solid_trees
+crates/nvdata-shapes/src/tree.rs::the_trunk_is_round_and_as_wide_as_in_the_picture	rendering.solid_plants.solid_trees
+crates/nvdata-shapes/src/tuft.rs::a_picture_that_does_not_fit_keeps_its_cards_and_says_why	rendering.solid_plants.solid_grass
+crates/nvdata-shapes/src/tuft.rs::a_tuft_has_blades_to_all_sides	rendering.solid_plants.solid_grass
+crates/nvdata-shapes/src/tuft.rs::a_tuft_keeps_its_blades_and_its_outline_from_the_front	rendering.solid_plants.solid_grass
