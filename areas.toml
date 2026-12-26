@@ -129,6 +129,7 @@ paths = [
     "engine/crates/nvengine-ui-bevy/",
     "engine/crates/nvengine-video/",
     "notices/eso-milky-way/",
+    "notices/free-pictures/",
     "notices/nasa-svs/",
 ]
 

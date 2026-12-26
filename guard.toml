@@ -10,6 +10,8 @@ max_file_bytes = 1048576
 # NASA's map of the moon, as NASA publishes it: notices/nasa-svs/ and docs/adr/0059.
 # The Milky Way, a photograph of the whole sky by ESO/S. Brunier (CC BY 4.0), changed: notices/eso-milky-way/
 # and docs/adr/0059. It has no pixel of the game.
+# The free pictures of the menus, by public collections and photographers: each with its maker, its licence and its number in
+# engine/crates/nvengine-ui-bevy/assets/pictures.toml and in notices/free-pictures/. Each one is named here by itself (docs/adr/0059).
 # docs/pictures/: what our own programs draw from worlds and mods that code makes up, some with the sky above. The guard
 # cannot see what is in a picture, so the review looks: never one of the real game, not even one drawn by our engine.
 [images]
@@ -18,4 +20,29 @@ allow = [
     "docs/pictures/*.png",
     "engine/crates/nvengine-sky/assets/lroc_color_2k.jpg",
     "engine/crates/nvengine-sky/assets/milky_way.jpg",
+    "engine/crates/nvengine-ui-bevy/assets/pictures/bridge-with-traffic.jpg",
+    "engine/crates/nvengine-ui-bevy/assets/pictures/broken-road.jpg",
+    "engine/crates/nvengine-ui-bevy/assets/pictures/computers.jpg",
+    "engine/crates/nvengine-ui-bevy/assets/pictures/control-room.jpg",
+    "engine/crates/nvengine-ui-bevy/assets/pictures/dam.jpg",
+    "engine/crates/nvengine-ui-bevy/assets/pictures/gate-house.jpg",
+    "engine/crates/nvengine-ui-bevy/assets/pictures/joshua-tree-evening.jpg",
+    "engine/crates/nvengine-ui-bevy/assets/pictures/lost-horse-valley.jpg",
+    "engine/crates/nvengine-ui-bevy/assets/pictures/lunch-counter.jpg",
+    "engine/crates/nvengine-ui-bevy/assets/pictures/memorial-bridge.jpg",
+    "engine/crates/nvengine-ui-bevy/assets/pictures/memorial-in-the-snow.jpg",
+    "engine/crates/nvengine-ui-bevy/assets/pictures/mission-control.jpg",
+    "engine/crates/nvengine-ui-bevy/assets/pictures/new-houses.jpg",
+    "engine/crates/nvengine-ui-bevy/assets/pictures/obelisk-over-the-city.jpg",
+    "engine/crates/nvengine-ui-bevy/assets/pictures/old-store.jpg",
+    "engine/crates/nvengine-ui-bevy/assets/pictures/petrol-station.jpg",
+    "engine/crates/nvengine-ui-bevy/assets/pictures/power-line.jpg",
+    "engine/crates/nvengine-ui-bevy/assets/pictures/pump-hall.jpg",
+    "engine/crates/nvengine-ui-bevy/assets/pictures/reactor-control-room.jpg",
+    "engine/crates/nvengine-ui-bevy/assets/pictures/river-bridge.jpg",
+    "engine/crates/nvengine-ui-bevy/assets/pictures/shelter-ramp.jpg",
+    "engine/crates/nvengine-ui-bevy/assets/pictures/six-fans.jpg",
+    "engine/crates/nvengine-ui-bevy/assets/pictures/storm-over-the-desert.jpg",
+    "engine/crates/nvengine-ui-bevy/assets/pictures/street-of-signs.jpg",
+    "engine/crates/nvengine-ui-bevy/assets/pictures/two-men-in-a-tunnel.jpg",
 ]

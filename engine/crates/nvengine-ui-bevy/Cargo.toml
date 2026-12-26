@@ -36,7 +36,7 @@ nvengine-render-wgpu = { path = "../nvengine-render-wgpu" }
 serde.workspace = true
 toml.workspace = true
 
-# Makes the free pictures. Its tests run with those of the crate.
+# Makes the free pictures. Its tests compare them with the list, so they run with those of the crate.
 [[example]]
 name = "free_pictures"
 test = true

@@ -67,7 +67,10 @@ struct List {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-#[expect(dead_code, reason = "the engine reads the rest of it")]
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the engine and the tests read the rest of it")
+)]
 struct Picture {
     name: String,
     about: String,
@@ -291,7 +294,142 @@ fn mixed(number: u64) -> u64 {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
+    use std::path::PathBuf;
+
     use super::*;
+
+    const FREE: [&str; 3] = ["public domain", "CC0-1.0", "CC-BY-4.0"];
+    const PLACES: [&str; 6] = [
+        "first",
+        "loading",
+        "las-vegas",
+        "washington",
+        "inside",
+        "outside",
+    ];
+
+    fn assets() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("assets")
+    }
+
+    fn list() -> Vec<Picture> {
+        let text =
+            std::fs::read_to_string(assets().join("pictures.toml")).expect("the list is there");
+        toml::from_str::<List>(&text)
+            .expect("the list can be read")
+            .picture
+    }
+
+    #[test]
+    fn the_folder_has_the_pictures_of_the_list_and_no_others() {
+        let mut named = BTreeSet::new();
+        let mut all = 0;
+        for one in list() {
+            let file = std::fs::read(
+                assets()
+                    .join("pictures")
+                    .join(&one.name)
+                    .with_extension("jpg"),
+            )
+            .expect(&one.name);
+            assert_eq!(Sha256::of(&file).to_hex(), one.after, "{}", one.name);
+            assert!(file.len() < 400_000, "{}", one.name);
+            let picture =
+                image::load_from_memory_with_format(&file, ImageFormat::Jpeg).expect(&one.name);
+            assert_eq!(
+                (picture.width(), picture.height()),
+                (WIDTH, HEIGHT),
+                "{}",
+                one.name
+            );
+            all += file.len();
+            assert!(
+                named.insert(format!("{}.jpg", one.name)),
+                "{} is there twice",
+                one.name
+            );
+        }
+        assert!(all < 12_000_000, "all together have {all} bytes");
+        let there: BTreeSet<String> = std::fs::read_dir(assets().join("pictures"))
+            .expect("the folder is there")
+            .map(|file| {
+                file.expect("it can be read")
+                    .file_name()
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .collect();
+        assert_eq!(there, named);
+    }
+
+    #[test]
+    fn every_picture_says_whose_it_is_and_what_it_shows() {
+        for one in list() {
+            let name = &one.name;
+            assert!(
+                FREE.contains(&one.licence.as_str()),
+                "{name}: {} is not one of the free licences",
+                one.licence
+            );
+            for address in [&one.terms, &one.page, &one.file] {
+                assert!(address.starts_with("https://"), "{name}: {address}");
+            }
+            for words in [&one.about, &one.credit, &one.changed, &one.read] {
+                assert!(!words.trim().is_empty(), "{name}: an entry is empty");
+            }
+            assert!(
+                one.focus.iter().all(|part| (0.0..=1.0).contains(part)),
+                "{name}: {:?}",
+                one.focus
+            );
+            assert!(!one.fits.is_empty(), "{name} is shown nowhere");
+            for place in &one.fits {
+                assert!(PLACES.contains(&place.as_str()), "{name}: {place}");
+            }
+        }
+    }
+
+    /// Whoever passes the engine on passes the notice on with it, so it names everybody without the list.
+    #[test]
+    fn the_notice_names_every_picture() {
+        let notice =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../notices/free-pictures/NOTICE.md");
+        let notice = std::fs::read_to_string(notice).expect("the notice is there");
+        let rows = notice
+            .lines()
+            .filter(|line| line.starts_with("| [`"))
+            .count();
+        let list = list();
+        for one in &list {
+            let row = format!(
+                "| [`{}`]({}) | {} | {} |",
+                one.name, one.page, one.credit, one.licence
+            );
+            assert!(
+                notice.lines().any(|line| line == row),
+                "the notice has no row {row}"
+            );
+        }
+        assert_eq!(
+            rows,
+            list.len(),
+            "the notice names a picture that is not in the list"
+        );
+    }
+
+    /// A menu needs one for each of them, or it stays empty where the game has none.
+    #[test]
+    fn there_is_a_picture_for_every_place() {
+        let list = list();
+        for place in PLACES {
+            assert!(
+                list.iter()
+                    .any(|one| one.fits.iter().any(|fits| fits == place)),
+                "{place}"
+            );
+        }
+    }
 
     /// A picture that code makes up: light at the top, dark at the bottom, with stripes, as a file of the size that is asked for.
     fn made_up(width: u32, height: u32) -> Vec<u8> {

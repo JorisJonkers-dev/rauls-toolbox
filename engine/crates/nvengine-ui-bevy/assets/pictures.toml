@@ -1,0 +1,429 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# The free pictures of the menus: what the first screen and the loading screens show where the game has no picture of its own.
+# `examples/free_pictures.rs` makes them from the files that are named here, and its tests compare this list with the folder
+# `pictures/`. The notices are in `notices/free-pictures/`.
+#
+# name      The name of the picture. Its file is `pictures/<name>.jpg`.
+# about     What is in it, for people who cannot see it.
+# credit    The words for the credits: who made it, and its title where the licence asks for that. For a licence `CC-BY`, the credits
+#           also show `licence`, `terms` and `changed`, or they are not complete.
+# licence   `public domain`, or the licence by its short name. Only those that let everybody use and change a picture are taken:
+#           also `CC0-1.0` and `CC-BY-4.0`, which goes with the licence of this repository. None with NC, ND or SA.
+# terms     The page with these terms.
+# page      The page of the collection that has the picture, or of the photographer.
+# file      Where the file is.
+# read      The day when somebody read the page and its terms.
+# before    The SHA-256 of that file.
+# after     The SHA-256 of the picture here. The tool prints it.
+# changed   What was changed. A licence `CC-BY` asks for it.
+# cut       The part of the file that is shown: how many pixels from the left, from the top, and how wide it is. The height follows,
+#           because every picture is 16 wide and 9 high.
+# focus     The place in the finished picture that has to stay in sight on a screen of another shape: from the left and from the top,
+#           as parts of 1.
+# fits      Where it can be shown: `first` screen, `loading`, `las-vegas` and round it, `washington` and round it, `inside`, `outside`.
+#
+# To add one: read its page, load the file, write an entry with any word as `after`, run the tool for it, and write the number that
+# it prints. Look at the picture. Then name it in `guard.toml` and in `notices/free-pictures/NOTICE.md`.
+# No large face of a living person, no single trade mark as what the picture shows (a street full of old signs is fine), and nothing
+# of a game.
+
+[[picture]]
+name = "joshua-tree-evening"
+about = "A single Joshua tree, black against streaks of cloud in the evening."
+credit = "National Park Service, Brad Sutton"
+licence = "public domain"
+terms = "https://npgallery.nps.gov/AssetDetail/F7F887CE-1DD8-B71B-0B3C0172CB676FE3"
+page = "https://npgallery.nps.gov/AssetDetail/F7F887CE-1DD8-B71B-0B3C0172CB676FE3"
+file = "https://npgallery.nps.gov/GetAsset/F7F887CE-1DD8-B71B-0B3C0172CB676FE3/original.jpg"
+read = "2026-12-26"
+before = "096b63e553798cb9946c571b2a640c9552517886bd7591d625bdfd4afc7c2f45"
+after = "d1faa510c9114976e2a068705bfaec27bd5d6f2843775a12594f8753041643a8"
+changed = "cut, made smaller or larger, grey, faded, with grain"
+cut = [0, 540, 5184]
+focus = [0.68, 0.5]
+fits = ["first", "loading", "las-vegas", "outside"]
+
+[[picture]]
+name = "storm-over-the-desert"
+about = "Storm clouds pile up over a dark plain with a few Joshua trees."
+credit = "National Park Service, Cathy Bell"
+licence = "public domain"
+terms = "https://npgallery.nps.gov/AssetDetail/aad40eb3-9f7d-4158-b4e7-8939944e405f"
+page = "https://npgallery.nps.gov/AssetDetail/aad40eb3-9f7d-4158-b4e7-8939944e405f"
+file = "https://npgallery.nps.gov/GetAsset/aad40eb3-9f7d-4158-b4e7-8939944e405f/original.jpg"
+read = "2026-12-26"
+before = "7a7c8c501fbd2e8a8a8d5071ab33ad204258a3b46dc9aef86b6cde9540534cfb"
+after = "f7843f4ef45955f7526dae2e735728d81752df05097634196c1254d282cca56b"
+changed = "cut, made smaller or larger, grey, faded, with grain"
+cut = [0, 540, 5184]
+focus = [0.65, 0.6]
+fits = ["first", "loading", "las-vegas", "outside"]
+
+[[picture]]
+name = "lost-horse-valley"
+about = "A hill of bare boulders behind a plain full of Joshua trees."
+credit = "National Park Service, Brad Sutton"
+licence = "public domain"
+terms = "https://npgallery.nps.gov/AssetDetail/3552ff6e-1dd8-b71b-0b0a-351bcdc3b5e0"
+page = "https://npgallery.nps.gov/AssetDetail/3552ff6e-1dd8-b71b-0b0a-351bcdc3b5e0"
+file = "https://npgallery.nps.gov/GetAsset/3552ff6e-1dd8-b71b-0b0a-351bcdc3b5e0/original.jpg"
+read = "2026-12-26"
+before = "7bd3f3fee44b66b3018641a62e6a62ef637063626f0df77a9f7a72345175318d"
+after = "575618c7eedcc0a2297ed8b182d0fbf06ea9581aed3492a74eb6227a2f9fdf96"
+changed = "cut, made smaller or larger, grey, faded, with grain"
+cut = [0, 500, 7360]
+focus = [0.35, 0.4]
+fits = ["loading", "las-vegas", "outside"]
+
+[[picture]]
+name = "broken-road"
+about = "A flood has torn a straight desert road apart and left stones on it. Mountains stand at its end."
+credit = "National Park Service, Michael Burchett"
+licence = "public domain"
+terms = "https://npgallery.nps.gov/AssetDetail/6a8d46df-f36b-4fd7-9bff-84ef8666fbd4"
+page = "https://npgallery.nps.gov/AssetDetail/6a8d46df-f36b-4fd7-9bff-84ef8666fbd4"
+file = "https://npgallery.nps.gov/GetAsset/6a8d46df-f36b-4fd7-9bff-84ef8666fbd4/original.jpg"
+read = "2026-12-26"
+before = "6c6341158a5da1afa584d58769de75f676e7f7b2368dc32a199592b269069ddf"
+after = "f1d890834bb9fda5b31e7f17e5176fd4bcacfe26013e48fc9836a7f869948293"
+changed = "cut, made smaller or larger, grey, faded, with grain"
+cut = [0, 130, 1616]
+focus = [0.55, 0.5]
+fits = ["first", "loading", "las-vegas", "outside"]
+
+[[picture]]
+name = "shelter-ramp"
+about = "A concrete ramp leads down to the dark door of a shelter below the desert, in 1957."
+credit = "National Nuclear Security Administration / Nevada Field Office"
+licence = "public domain"
+terms = "https://commons.wikimedia.org/wiki/File:Frenchman_Flat_Underground_Garage_001.jpg"
+page = "https://web.archive.org/web/20160304122456/http://www.nv.doe.gov/library/photos/photodetails.aspx?ID=551"
+file = "https://upload.wikimedia.org/wikipedia/commons/4/4e/Frenchman_Flat_Underground_Garage_001.jpg"
+read = "2026-12-26"
+before = "e151af367e2ab9e255fad6d9fe80e6ae7ce2de1d983f91d34130287be434abef"
+after = "314c27eb98f174d633799285317876103fd736753b179d870836d70d159bb6ae"
+changed = "cut, made smaller or larger, grey, faded, with grain"
+cut = [0, 262, 1440]
+focus = [0.55, 0.4]
+fits = ["loading", "las-vegas", "outside"]
+
+[[picture]]
+name = "dam"
+about = "A great white dam closes a canyon of dark rock. Water shoots out of a tunnel into the river below."
+credit = "Ansel Adams, U.S. National Archives, 79-AAB-01"
+licence = "public domain"
+terms = "https://commons.wikimedia.org/wiki/File:Ansel_Adams_-_National_Archives_79-AAB-01.jpg"
+page = "https://commons.wikimedia.org/wiki/File:Ansel_Adams_-_National_Archives_79-AAB-01.jpg"
+file = "https://upload.wikimedia.org/wikipedia/commons/d/d9/Ansel_Adams_-_National_Archives_79-AAB-01.jpg"
+read = "2026-12-26"
+before = "c914cc4c89965ddfbe2cc476affd9e304d342ceb338e00b2345fbad38d094c44"
+after = "0852058571f04ebc3a5542689a76ed301738908b14f92651e920a276b5ec7197"
+changed = "cut, made smaller or larger, grey, faded, with grain"
+cut = [0, 200, 2964]
+focus = [0.4, 0.4]
+fits = ["first", "loading", "las-vegas", "outside"]
+
+[[picture]]
+name = "power-line"
+about = "A steel tower of a power line stands over a dark plain, with more of them before far mountains."
+credit = "Ansel Adams, U.S. National Archives, 79-AAB-03"
+licence = "public domain"
+terms = "https://commons.wikimedia.org/wiki/File:Ansel_Adams_-_National_Archives_79-AAB-03.jpg"
+page = "https://commons.wikimedia.org/wiki/File:Ansel_Adams_-_National_Archives_79-AAB-03.jpg"
+file = "https://upload.wikimedia.org/wikipedia/commons/c/ca/Ansel_Adams_-_National_Archives_79-AAB-03.jpg"
+read = "2026-12-26"
+before = "c84c5d513453bc44892e3ae33bd047244d42e571634bd1ee2067dffaab796bd4"
+after = "a4bf98024e4a29219ee28ef5d9c0db9d52148ad7e58a53839d5795d47b9953d3"
+changed = "cut, made smaller or larger, grey, faded, with grain"
+cut = [60, 480, 2880]
+focus = [0.45, 0.5]
+fits = ["loading", "las-vegas", "outside"]
+
+[[picture]]
+name = "street-of-signs"
+about = "A street in Las Vegas in 1972, crowded with the signs of motels and shops, with bare mountains behind."
+credit = "Charles O'Rear, U.S. National Archives, 553017"
+licence = "public domain"
+terms = "https://commons.wikimedia.org/wiki/File:Las_Vegas,_Clark_county,_Nevada._Documerica_Exhibition_-_NARA_-_553017.jpg"
+page = "https://commons.wikimedia.org/wiki/File:Las_Vegas,_Clark_county,_Nevada._Documerica_Exhibition_-_NARA_-_553017.jpg"
+file = "https://upload.wikimedia.org/wikipedia/commons/3/30/Las_Vegas,_Clark_county,_Nevada._Documerica_Exhibition_-_NARA_-_553017.jpg"
+read = "2026-12-26"
+before = "041abaf876751faedafd9f9e3f10bf71ccb6c8222cf8325da53a19b1b731b4ef"
+after = "1bd85d95c2ad79ea15883ac65ddfdebeb92d9c69a1b1e91cc16289045021f737"
+changed = "cut, made smaller or larger, grey, faded, with grain"
+cut = [70, 230, 2800]
+focus = [0.45, 0.6]
+fits = ["loading", "las-vegas", "outside"]
+
+[[picture]]
+name = "new-houses"
+about = "Curved streets with rows of the same low houses in the desert near Las Vegas, seen from above in 1972."
+credit = "Charles O'Rear, U.S. National Archives, 549071"
+licence = "public domain"
+terms = "https://commons.wikimedia.org/wiki/File:HOUSING_IN_LAS_VEGAS_-_NARA_-_549071.jpg"
+page = "https://commons.wikimedia.org/wiki/File:HOUSING_IN_LAS_VEGAS_-_NARA_-_549071.jpg"
+file = "https://upload.wikimedia.org/wikipedia/commons/8/82/HOUSING_IN_LAS_VEGAS_-_NARA_-_549071.jpg"
+read = "2026-12-26"
+before = "826d77acbc2e92fa2a85d8e3d0fd387ab004452cde95b5585c5ace215bd11de2"
+after = "65d9bcde55d7332005e54ae4f38f4288be187e6a7ced8ee4c72f0839e32e3e15"
+changed = "cut, made smaller or larger, grey, faded, with grain"
+cut = [70, 200, 2840]
+focus = [0.5, 0.5]
+fits = ["loading", "las-vegas", "outside"]
+
+[[picture]]
+name = "obelisk-over-the-city"
+about = "A tall white obelisk stands over a wide, low city and a bay with small boats, below an empty sky."
+credit = "National Park Service, Rachel Hendrix"
+licence = "public domain"
+terms = "https://npgallery.nps.gov/AssetDetail/2caf5633-c83d-44f5-9898-46d2fca4487b"
+page = "https://npgallery.nps.gov/AssetDetail/2caf5633-c83d-44f5-9898-46d2fca4487b"
+file = "https://npgallery.nps.gov/GetAsset/2caf5633-c83d-44f5-9898-46d2fca4487b/original.jpg"
+read = "2026-12-26"
+before = "861a7f4a350d8d071f7e544ced8c33adcda743a47bfff0ff6aa7881ca0bad79d"
+after = "01a69c3a15cdc7cde8e4d9625f613fe1799a094cf3bb5f633bcd8decac209ca1"
+changed = "cut, made smaller or larger, grey, faded, with grain"
+cut = [0, 20, 4440]
+focus = [0.8, 0.5]
+fits = ["first", "loading", "washington", "outside"]
+
+[[picture]]
+name = "memorial-in-the-snow"
+about = "A white memorial with columns stands alone in the snow at dusk, with its lights on."
+credit = "National Park Service, Victoria Stauffenberg"
+licence = "public domain"
+terms = "https://npgallery.nps.gov/AssetDetail/e0a73461-c2c5-43aa-b667-6f2df69cdfdb"
+page = "https://npgallery.nps.gov/AssetDetail/e0a73461-c2c5-43aa-b667-6f2df69cdfdb"
+file = "https://npgallery.nps.gov/GetAsset/e0a73461-c2c5-43aa-b667-6f2df69cdfdb/original.jpg"
+read = "2026-12-26"
+before = "028fddd697814782a211eef5dd3b0e81bffd4e2e347dee38ba0f8eedc151c0ed"
+after = "7cd1a137938b42f3a2f8ef8d4bf1bf22865fd202ec76a2d4788d0ca09796766b"
+changed = "cut, made smaller or larger, grey, faded, with grain"
+cut = [60, 20, 4640]
+focus = [0.5, 0.45]
+fits = ["first", "loading", "washington", "outside"]
+
+[[picture]]
+name = "memorial-bridge"
+about = "A wide stone bridge with low arches crosses a river to a wooded hill."
+credit = "National Park Service, Rachel Hendrix"
+licence = "public domain"
+terms = "https://npgallery.nps.gov/AssetDetail/f7a88ce9-c685-405e-9b15-a7ab85968dfc"
+page = "https://npgallery.nps.gov/AssetDetail/f7a88ce9-c685-405e-9b15-a7ab85968dfc"
+file = "https://npgallery.nps.gov/GetAsset/f7a88ce9-c685-405e-9b15-a7ab85968dfc/original.jpg"
+read = "2026-12-26"
+before = "a4755c15962d987bb6ebb54b8461524bb993526d6da451380018c72d5a51a40c"
+after = "93c33299e2ea762ee062f0138af8ce3396eef7c210d255c63dbf926d695e87a5"
+changed = "cut, made smaller or larger, grey, faded, with grain"
+cut = [0, 320, 3449]
+focus = [0.65, 0.55]
+fits = ["loading", "washington", "outside"]
+
+[[picture]]
+name = "river-bridge"
+about = "A long bridge on high concrete arches over a wide river, under a sky with small clouds."
+credit = "Key Bridge Georgetown waterfront Washington DC, by G. Edward Johnson"
+licence = "CC-BY-4.0"
+terms = "https://creativecommons.org/licenses/by/4.0/"
+page = "https://commons.wikimedia.org/wiki/File:Key_Bridge_Georgetown_waterfront_Washington_DC_2023-10-28_07-53-55.jpg"
+file = "https://upload.wikimedia.org/wikipedia/commons/a/a3/Key_Bridge_Georgetown_waterfront_Washington_DC_2023-10-28_07-53-55.jpg"
+read = "2026-12-26"
+before = "83a40ed6d872212e1bedb310690707886c7281cbfca27d330f5c3c76d3f62e7b"
+after = "50c5943197470f42738ae214829e52862a98bd56badf766d803afef8f27dffc4"
+changed = "cut, made smaller or larger, grey, faded, with grain"
+cut = [0, 0, 8256]
+focus = [0.65, 0.45]
+fits = ["first", "loading", "washington", "outside"]
+
+[[picture]]
+name = "bridge-with-traffic"
+about = "A bridge full of cars and a road on arches along a river in 1973, with brick houses and trees behind."
+credit = "Yoichi Okamoto, U.S. National Archives, 546573"
+licence = "public domain"
+terms = "https://commons.wikimedia.org/wiki/File:THE_KEY_BRIDGE,_BETWEEN_VIRGINIA_AND_THE_DISTRICT,_CROSSES_THE_POTOMAC_AT_GEORGETOWN_-_NARA_-_546573.jpg"
+page = "https://commons.wikimedia.org/wiki/File:THE_KEY_BRIDGE,_BETWEEN_VIRGINIA_AND_THE_DISTRICT,_CROSSES_THE_POTOMAC_AT_GEORGETOWN_-_NARA_-_546573.jpg"
+file = "https://upload.wikimedia.org/wikipedia/commons/3/37/THE_KEY_BRIDGE,_BETWEEN_VIRGINIA_AND_THE_DISTRICT,_CROSSES_THE_POTOMAC_AT_GEORGETOWN_-_NARA_-_546573.jpg"
+read = "2026-12-26"
+before = "8a390557f6b050c0a13fbe20fa2061ef3ece777bc3ddb7a27be42ef46065e38f"
+after = "311793825e065fcd17ea21cec360470a1f582471f9ed7dbaab51db9ae5c53ef3"
+changed = "cut, made smaller or larger, grey, faded, with grain"
+cut = [90, 130, 2800]
+focus = [0.5, 0.5]
+fits = ["loading", "washington", "outside"]
+
+[[picture]]
+name = "control-room"
+about = "A round control room in 1948. Dials and switches cover the whole wall, and a man sits at a desk with telephones."
+credit = "NASA"
+licence = "public domain"
+terms = "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+page = "https://images.nasa.gov/details/GRC-1948-C-21873"
+file = "https://images-assets.nasa.gov/image/GRC-1948-C-21873/GRC-1948-C-21873~orig.jpg"
+read = "2026-12-26"
+before = "475f1df411374f340ab7e81a0dae04b045955525e36c65ddda61d79cd4cf7919"
+after = "ea215b6f35032e85e885a1ba5ed2d25cfdd53faa4fcaf403bd39369706c364ae"
+changed = "cut, made smaller or larger, grey, faded, with grain"
+cut = [0, 0, 2048]
+focus = [0.6, 0.5]
+fits = ["loading", "washington", "las-vegas", "inside"]
+
+[[picture]]
+name = "reactor-control-room"
+about = "Men stand before a wall of round gauges, seen at night through the window of the control room of a reactor in 1961."
+credit = "NASA"
+licence = "public domain"
+terms = "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+page = "https://images.nasa.gov/details/GRC-1961-C-55813"
+file = "https://images-assets.nasa.gov/image/GRC-1961-C-55813/GRC-1961-C-55813~orig.jpg"
+read = "2026-12-26"
+before = "abf0f0a69da340c6d24d9ea83768e39c493940e4dc6e0d896567843a158325dc"
+after = "169d0152244bd9b493635e69b7c307a985be7887a3f537ecd01911b547e69434"
+changed = "cut, made smaller or larger, grey, faded, with grain"
+cut = [0, 120, 2048]
+focus = [0.6, 0.45]
+fits = ["first", "loading", "washington", "las-vegas", "inside"]
+
+[[picture]]
+name = "mission-control"
+about = "A large hall with rows of desks and screens in 1965, and a map of the world on the wall."
+credit = "NASA"
+licence = "public domain"
+terms = "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+page = "https://images.nasa.gov/details/s65-45280"
+file = "https://images-assets.nasa.gov/image/s65-45280/s65-45280~orig.jpg"
+read = "2026-12-26"
+before = "6654151bce00f5c2df1266ac942706717fd14d9bd6b3dfbd046358181128cdcc"
+after = "803bcf4f3b5114afd839fd80be22bfc0801147de719c23796cdcb7c844bd2310"
+changed = "cut, made smaller or larger, grey, faded, with grain"
+cut = [0, 2, 3120]
+focus = [0.55, 0.5]
+fits = ["loading", "washington", "inside"]
+
+[[picture]]
+name = "computers"
+about = "A woman works at a computer as large as a cupboard in 1947, between others like it."
+credit = "NASA"
+licence = "public domain"
+terms = "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+page = "https://images.nasa.gov/details/LRC-1947-B701_P-51532"
+file = "https://images-assets.nasa.gov/image/LRC-1947-B701_P-51532/LRC-1947-B701_P-51532~large.jpg"
+read = "2026-12-26"
+before = "a5a087f45c6d1532cc9c4a2b2a03abfbbe6e9bdd861a380cb965db4eb46f8cc3"
+after = "e4d221c0f2964b0bade5d75aac0132468875656d3279bb5b88c7d6d4563b7e52"
+changed = "cut, made smaller or larger, grey, faded, with grain"
+cut = [0, 180, 1920]
+focus = [0.35, 0.45]
+fits = ["loading", "washington", "las-vegas", "inside"]
+
+[[picture]]
+name = "two-men-in-a-tunnel"
+about = "Two men in hats and coats stand as shadows before the tall steel blades that close a huge round tunnel, in 1944."
+credit = "NASA"
+licence = "public domain"
+terms = "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+page = "https://images.nasa.gov/details/GRC-1944-C-03991"
+file = "https://images-assets.nasa.gov/image/GRC-1944-C-03991/GRC-1944-C-03991~orig.jpg"
+read = "2026-12-26"
+before = "d4a61d141c088e4fea528489ea672e1301d938707862188b3be03aa1d225a68d"
+after = "34dd1026e3c5c36cb8a900837b188a1d1bc5d9b1f68179b66531770ba7980ec1"
+changed = "cut, made smaller or larger, grey, faded, with grain"
+cut = [0, 384, 2048]
+focus = [0.55, 0.55]
+fits = ["first", "loading", "washington", "las-vegas", "inside"]
+
+[[picture]]
+name = "six-fans"
+about = "Fans as high as a house stand in two rows in a dark tunnel in 1944. A man on one of them looks tiny."
+credit = "NASA"
+licence = "public domain"
+terms = "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+page = "https://images.nasa.gov/details/ARC-1969-AAL-5993"
+file = "https://images-assets.nasa.gov/image/ARC-1969-AAL-5993/ARC-1969-AAL-5993~orig.jpg"
+read = "2026-12-26"
+before = "8085e2174cdceba9d13233fa22c6306b7ee93e5463d4467684c46a1b351747f7"
+after = "8f83078956768ef65cb71da48e07357d5f58d2a1aa58c79fdfb96723d4f5a82f"
+changed = "cut, made smaller or larger, grey, faded, with grain"
+cut = [100, 560, 3000]
+focus = [0.5, 0.6]
+fits = ["loading", "las-vegas", "washington", "inside"]
+
+[[picture]]
+name = "pump-hall"
+about = "A man works at the first of a row of huge pumps with thick bent pipes, in a high hall in 1955."
+credit = "NASA"
+licence = "public domain"
+terms = "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+page = "https://images.nasa.gov/details/GRC-1955-C-38383"
+file = "https://images-assets.nasa.gov/image/GRC-1955-C-38383/GRC-1955-C-38383~orig.jpg"
+read = "2026-12-26"
+before = "c7ac345df6db6c9da670f2cbc9f9f52bdf54428de8d80ab2d12dce1d1b66d5b4"
+after = "d8693bf439529f9a92addf2533b915fded69fea6fb70fa87e0eac2119a814639"
+changed = "cut, made smaller or larger, grey, faded, with grain"
+cut = [0, 240, 2048]
+focus = [0.35, 0.55]
+fits = ["loading", "las-vegas", "washington", "inside"]
+
+[[picture]]
+name = "gate-house"
+about = "Guards in uniform stand at a round gate house, and one speaks to the driver of an open car, in 1956."
+credit = "NASA"
+licence = "public domain"
+terms = "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+page = "https://images.nasa.gov/details/GRC-1956-C-43270"
+file = "https://images-assets.nasa.gov/image/GRC-1956-C-43270/GRC-1956-C-43270~orig.jpg"
+read = "2026-12-26"
+before = "8e4597583ab482883807eefa342bf8431f97d998fab9e624e9e2e8f37d4f8fb5"
+after = "506f3d18f7b1be62116f9057334ae4a50a8ba912359a9436045e6856cfda4027"
+changed = "cut, made smaller or larger, grey, faded, with grain"
+cut = [0, 325, 2048]
+focus = [0.55, 0.5]
+fits = ["loading", "washington", "outside"]
+
+[[picture]]
+name = "petrol-station"
+about = "Large cars drive past a wooden petrol station under tall trees, in 1963."
+credit = "National Park Service, J. L. Sperber"
+licence = "public domain"
+terms = "https://npgallery.nps.gov/AssetDetail/8468bddf-aa0d-40a3-8f8a-ca316ddd42e9"
+page = "https://npgallery.nps.gov/AssetDetail/8468bddf-aa0d-40a3-8f8a-ca316ddd42e9"
+file = "https://npgallery.nps.gov/GetAsset/8468bddf-aa0d-40a3-8f8a-ca316ddd42e9/compressed.jpg"
+read = "2026-12-26"
+before = "d7a3ec8f182cd6cab88729e4266ca2ca28d1f8d2cbf5ee6690266dc7d49f166e"
+after = "c15313058689c1143ce33c59867fdc4654a98551e2fd16c4d5dc5901c0fd950c"
+changed = "cut, made smaller or larger, grey, faded, with grain"
+cut = [330, 960, 3150]
+focus = [0.4, 0.5]
+fits = ["loading", "outside"]
+
+[[picture]]
+name = "lunch-counter"
+about = "Empty wooden seats stand along the curved counter of an old railway restaurant."
+credit = "National Park Service, Kate Blair"
+licence = "public domain"
+terms = "https://npgallery.nps.gov/AssetDetail/7d4f5607-7ed0-4bba-86ec-53af88fb9dc7"
+page = "https://npgallery.nps.gov/AssetDetail/7d4f5607-7ed0-4bba-86ec-53af88fb9dc7"
+file = "https://npgallery.nps.gov/GetAsset/7d4f5607-7ed0-4bba-86ec-53af88fb9dc7/original.jpg"
+read = "2026-12-26"
+before = "a761557fc356c83b753ade67f1eec02e204e60b4c043ad8f39956da5b5e58e03"
+after = "a8ad41bc2abbc58b75ee076f3b6caadd33c081c79a514adef49b35807afe9493"
+changed = "cut, made smaller or larger, grey, faded, with grain"
+cut = [0, 520, 4000]
+focus = [0.4, 0.5]
+fits = ["loading", "las-vegas", "inside"]
+
+[[picture]]
+name = "old-store"
+about = "An old wooden store with a tall front, empty windows and a roof that falls apart."
+credit = "National Park Service"
+licence = "public domain"
+terms = "https://npgallery.nps.gov/AssetDetail/15e2df93-c690-4048-911e-1da584aadadc"
+page = "https://npgallery.nps.gov/AssetDetail/15e2df93-c690-4048-911e-1da584aadadc"
+file = "https://npgallery.nps.gov/GetAsset/15e2df93-c690-4048-911e-1da584aadadc/original.jpg"
+read = "2026-12-26"
+before = "140fe601e05841b656b83db62f878e44c1bd094b9d7f86161049dadf618b4fc0"
+after = "3bed09945fbac827d52f43616b5e16a7eef4be4386b4a2c857e7db6d5c317859"
+changed = "cut, made smaller or larger, grey, faded, with grain"
+cut = [0, 470, 5138]
+focus = [0.7, 0.5]
+fits = ["loading", "outside"]
