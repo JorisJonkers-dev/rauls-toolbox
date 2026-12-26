@@ -80,9 +80,15 @@ fn shade(height: &Grid<f32>) -> Grid<f32> {
 /// Keeps the large patches of light and dark small. Gives what each spot is multiplied with.
 fn level(dots: &Grid<Dot>, tile: Tile, strength: f32) -> Grid<f32> {
     let light = dots.map(|dot| light_of(dot.colour));
-    let around = light.blur(0.30 * tile.metres[0].min(tile.metres[1]));
+    let small = tile.metres[0].min(tile.metres[1]);
+    let [near, wide] = [0.11, 0.32].map(|part| light.blur(part * small));
     let (mean, _) = light.spread();
-    around.map(|around| 1.0 + strength * (mean / around.max(0.02) - 1.0).clamp(-0.6, 0.9))
+    let away = |light: f32, part: f32| {
+        1.0 + part * strength * (mean / light.max(0.02) - 1.0).clamp(-0.6, 0.9)
+    };
+    tile.grid(|spot| {
+        away(wide.at(spot), 1.0) * away(near.at(spot) / wide.at(spot).max(0.02) * mean, 0.6)
+    })
 }
 
 impl Surface {
@@ -163,5 +169,9 @@ mod tests {
         assert!(red(13) < 100 && red(18) > 156);
         let light = |x| pictures.colour.pixel(x, 30).unwrap()[0];
         assert!(light(48) < light(16));
+        // The same ridge across the picture: above it green points up, and below it down.
+        let pictures = made(TILE.grid(|spot| 0.02 * ridge(spot.y)));
+        let green = |y| pictures.bumps.pixel(30, y).unwrap()[1];
+        assert!(green(13) < 100 && green(18) > 156);
     }
 }

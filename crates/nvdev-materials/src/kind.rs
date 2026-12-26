@@ -99,7 +99,7 @@ kinds! {
     /// Boards of several widths nailed over a window, along. The gaps between them are holes.
     NailedBoards: "nailed-boards", Walls, [48.0 * INCH, 48.0 * INCH], [1, 1], [150, 126, 97], Holes, Both;
     /// A wall of bricks, 8 inches long and three rows in 8 inches, with mortar that is washed out.
-    Brick: "brick", Walls, [64.0 * INCH, 64.0 * INCH], [1, 1], [146, 82, 62], No, Both;
+    Brick: "brick", Walls, [64.0 * INCH, 64.0 * INCH], [1, 1], [142, 92, 74], No, Both;
     /// Rough plaster outside. With much wear it has come off in places, down to the laths.
     Stucco: "stucco", Walls, [96.0 * INCH, 96.0 * INCH], [1, 1], [205, 185, 154], No, Both;
     /// Smooth painted plaster inside, with cracks, stains, and holes down to the laths.
@@ -113,9 +113,9 @@ kinds! {
     /// Asphalt shingles, 5 inches of each row to be seen and three tabs in a yard.
     Shingles: "shingles", Walls, [60.0 * INCH, 60.0 * INCH], [1, 1], [108, 101, 93], No, Both;
     /// A floor of narrow strips of oak, along, worn grey where people walked.
-    WoodenFloor: "wooden-floor", Walls, [72.0 * INCH, 72.0 * INCH], [1, 1], [143, 98, 58], No, Both;
+    WoodenFloor: "wooden-floor", Walls, [72.0 * INCH, 72.0 * INCH], [1, 1], [130, 98, 68], No, Both;
     /// Floor tiles of 9 inches in two colours, like the board of a game.
-    CheckedFloor: "checked-floor", Walls, [72.0 * INCH, 72.0 * INCH], [1, 1], [167, 54, 44], No, Both;
+    CheckedFloor: "checked-floor", Walls, [72.0 * INCH, 72.0 * INCH], [1, 1], [146, 60, 50], No, Both;
 
     /// The road: grey asphalt with stones, cracks, sealed cracks and patches. It is as wide as a lane, which runs down.
     Asphalt: "asphalt", Ground, [144.0 * INCH, 144.0 * INCH], [1, 1], [112, 108, 103], No, Both;

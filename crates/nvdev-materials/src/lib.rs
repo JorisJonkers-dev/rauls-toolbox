@@ -34,6 +34,8 @@ mod make;
 mod noise;
 mod number;
 mod surface;
+mod wear;
+mod wood;
 
 use nvdata_dds::{EncodeOptions, Filter, Format, Image, Quality, encode_with_threads};
 

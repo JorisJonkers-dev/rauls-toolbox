@@ -3,6 +3,11 @@
 //! The rule of each material.
 
 use crate::Order;
+mod boards;
+mod roofs;
+mod tiles;
+mod walls;
+
 use crate::grid::{Spot, Tile};
 use crate::kind::Kind;
 use crate::number::{Rgb, blend, lit, rgb};
@@ -42,7 +47,33 @@ pub(crate) fn surface(order: &Order) -> Surface {
         colour: rgb(order.colour[0], order.colour[1], order.colour[2]),
         seed: order.seed,
     };
-    plain(&task, order.kind)
+    match order.kind {
+        Kind::PaintedBoards => boards::painted(&task),
+        Kind::BareBoards => boards::bare(&task),
+        Kind::NailedBoards => boards::nailed(&task),
+        Kind::WoodenFloor => boards::floor(&task),
+        Kind::Brick => walls::brick(&task),
+        Kind::Stucco => walls::plaster(&task, true),
+        Kind::Plaster => walls::plaster(&task, false),
+        Kind::Wallpaper => walls::paper(&task),
+        Kind::WallTiles => tiles::glazed(&task),
+        Kind::CheckedFloor => tiles::checked(&task),
+        Kind::CorrugatedMetal => roofs::corrugated(&task),
+        Kind::Shingles => roofs::shingles(&task),
+        kind => plain(&task, kind),
+    }
+}
+
+/// How far inside a box with round corners a place is, in metres: less than 0 beside it. The place is counted from the
+/// middle of the box.
+fn inside_box(place: [f32; 2], half: [f32; 2], round: f32) -> f32 {
+    let [x, y] = [0, 1].map(|axis| half[axis] - place[axis].abs());
+    let (a, b) = ((round - x).max(0.0), (round - y).max(0.0));
+    if a > 0.0 && b > 0.0 {
+        round - (a * a + b * b).sqrt()
+    } else {
+        x.min(y)
+    }
 }
 
 /// Rough and stained in the right colour: what stands in for a material whose rule is not written yet.
