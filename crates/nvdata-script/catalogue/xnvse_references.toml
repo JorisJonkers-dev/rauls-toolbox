@@ -49,7 +49,7 @@ returns = "form"
 source = "https://geckwiki.com/index.php?title=GetFirstRefInCell"
 summary = "Starts a scan as GetFirstRef does, in the named cell and not in the cell of the player."
 params = [
-    { name = "Cell", type = "form" },
+    { name = "Cell", type = "form", kind = "cell" },
     { name = "FormTypeID", type = "int", optional = true },
     { name = "CellDepth", type = "int", optional = true },
     { name = "IncludeTakenRefs", type = "int", optional = true },
@@ -63,7 +63,7 @@ returns = "int"
 source = "https://geckwiki.com/index.php?title=GetNumRefsInCell"
 summary = "Returns how many references a scan of the named cell would visit."
 params = [
-    { name = "cell", type = "form" },
+    { name = "cell", type = "form", kind = "cell" },
     { name = "formtype", type = "int", optional = true },
     { name = "cellDepth", type = "int", optional = true },
     { name = "includeTakenRefs", type = "int", optional = true },
@@ -85,6 +85,7 @@ alias = "gpc"
 returns = "form"
 source = "https://geckwiki.com/index.php?title=GetParentCell"
 summary = "Called on a reference. Returns the cell it is in."
+on = "reference"
 needs = ["world"]
 effect = "reads"
 
@@ -94,6 +95,7 @@ alias = "gpw"
 returns = "form"
 source = "https://geckwiki.com/index.php?title=GetParentWorldspace"
 summary = "Called on a reference. Returns the worldspace it is in."
+on = "reference"
 needs = ["world"]
 effect = "reads"
 
@@ -102,6 +104,7 @@ name = "GetOwner"
 returns = "form"
 source = "https://geckwiki.com/index.php?title=GetOwner"
 summary = "Called on a reference. Returns its owner, which is a character or a faction."
+on = "reference"
 needs = ["world"]
 effect = "reads"
 
@@ -111,6 +114,7 @@ alias = "gbo"
 returns = "form"
 source = "https://geckwiki.com/index.php?title=GetBaseObject"
 summary = "Called on a reference. Returns its base form. For an actor made from a base form that takes its data from a levelled list, that is a form made at run time."
+on = "reference"
 needs = ["world"]
 effect = "reads"
 
@@ -120,6 +124,7 @@ alias = "gbf"
 returns = "form"
 source = "https://geckwiki.com/index.php?title=GetBaseForm"
 summary = "Called on a reference. For an actor made through a levelled list it returns the base form that was placed in the cell."
+on = "reference"
 needs = ["world"]
 effect = "reads"
 
@@ -159,6 +164,7 @@ name = "TempCloneForm"
 returns = "form"
 source = "https://geckwiki.com/index.php?title=TempCloneForm"
 summary = "Makes a new base form that copies a base form, the given one or that of the reference the function is called on, and returns it."
+on = { kind = "reference", or = "ToClone" }
 params = [
     { name = "ToClone", type = "form", optional = true },
     { name = "indexToCallingScript", type = "int", optional = true },
@@ -171,6 +177,7 @@ name = "SetName"
 returns = "nothing"
 source = "https://geckwiki.com/index.php?title=SetName"
 summary = "Sets the name of a base form: the given one, or that of the reference the function is called on."
+on = { kind = "reference", or = "form" }
 params = [
     { name = "name", type = "text" },
     { name = "form", type = "form", optional = true },
@@ -184,6 +191,7 @@ alias = "GetType"
 returns = "int"
 source = "https://geckwiki.com/index.php?title=GetObjectType"
 summary = "Returns the type code of a base form: the given one, or that of the reference the function is called on."
+on = { kind = "reference", or = "BaseForm" }
 params = [
     { name = "BaseForm", type = "form", optional = true },
 ]
@@ -195,6 +203,7 @@ name = "IsPersistent"
 returns = "int"
 source = "https://geckwiki.com/index.php?title=IsPersistent"
 summary = "Called on a reference. Returns 1 when the reference is persistent."
+on = "reference"
 needs = ["world"]
 effect = "reads"
 
@@ -203,6 +212,7 @@ name = "GetTeleportCell"
 returns = "form"
 source = "https://geckwiki.com/index.php?title=GetTeleportCell"
 summary = "Called on a door. Returns the cell the door leads to."
+on = "door"
 needs = ["world"]
 effect = "reads"
 
@@ -211,6 +221,7 @@ name = "GetLinkedDoor"
 returns = "form"
 source = "https://geckwiki.com/index.php?title=GetLinkedDoor"
 summary = "Called on a door. Returns the door it is paired with for travel in both directions."
+on = "door"
 needs = ["world"]
 effect = "reads"
 
@@ -220,5 +231,6 @@ alias = "GetKey"
 returns = "form"
 source = "https://geckwiki.com/index.php?title=GetOpenKey"
 summary = "Called on a reference that can be locked. Returns the key that opens it."
+on = "reference"
 needs = ["world"]
 effect = "reads"

@@ -18,6 +18,7 @@ params = []
 needs = ["weather"]
 effect = "reads"
 built = true
+since = 1
 
 [[function]]
 name = "GetWindDirection"
@@ -28,6 +29,7 @@ params = []
 needs = ["weather"]
 effect = "reads"
 built = true
+since = 1
 
 [[function]]
 name = "SetWindDirection"
@@ -40,6 +42,7 @@ params = [
 needs = ["weather"]
 effect = "writes"
 built = true
+since = 1
 
 [[function]]
 name = "SetWeatherTransitionTimeOverride"
@@ -52,6 +55,7 @@ params = [
 needs = ["weather"]
 effect = "writes"
 built = true
+since = 1
 
 [[function]]
 name = "TriggerLightningFX"
@@ -62,6 +66,7 @@ params = []
 needs = ["weather"]
 effect = "writes"
 built = true
+since = 1
 
 [[function]]
 name = "GetWeatherTraitNumeric"
@@ -69,12 +74,13 @@ returns = "float"
 source = "https://geckwiki.com/index.php?title=GetWeatherTraitNumeric"
 summary = "Returns a number of a weather. The page lists the numbers of the traits: the speeds of the four layers of clouds, the wind, the change, the sun, what falls, the lightning, the class and the fog."
 params = [
-    { name = "weather", type = "form" },
+    { name = "weather", type = "form", kind = "weather" },
     { name = "traitID", type = "int" },
 ]
 needs = ["weather"]
 effect = "reads"
 built = true
+since = 1
 
 [[function]]
 name = "SetWeatherTraitNumeric"
@@ -82,13 +88,14 @@ returns = "float"
 source = "https://geckwiki.com/index.php?title=SetWeatherTraitNumeric"
 summary = "Changes a number of a weather, by the traits of `GetWeatherTraitNumeric`, and returns the value."
 params = [
-    { name = "weather", type = "form" },
+    { name = "weather", type = "form", kind = "weather" },
     { name = "traitID", type = "int" },
     { name = "newValue", type = "float" },
 ]
 needs = ["weather"]
 effect = "both"
 built = true
+since = 1
 
 [[function]]
 name = "GetWeatherRGBColor"
@@ -96,7 +103,7 @@ returns = "int"
 source = "https://geckwiki.com/index.php?title=GetWeatherRGBColor"
 summary = "Returns a colour of a weather for one of ten things at one of six times of the day. The colour is one number: red times a million, green times a thousand, and blue. The layer of clouds is for the colours of clouds, and the examples leave it out."
 params = [
-    { name = "weather", type = "form" },
+    { name = "weather", type = "form", kind = "weather" },
     { name = "typeID", type = "int" },
     { name = "timeID", type = "int" },
     { name = "cloudLayer", type = "int", optional = true },
@@ -104,6 +111,7 @@ params = [
 needs = ["weather"]
 effect = "reads"
 built = true
+since = 1
 
 [[function]]
 name = "SetWeatherRGBColor"
@@ -111,7 +119,7 @@ returns = "int"
 source = "https://geckwiki.com/index.php?title=SetWeatherRGBColor"
 summary = "Changes a colour of a weather, by the numbers of `GetWeatherRGBColor`, and returns the colour."
 params = [
-    { name = "weather", type = "form" },
+    { name = "weather", type = "form", kind = "weather" },
     { name = "typeID", type = "int" },
     { name = "timeID", type = "int" },
     { name = "newColor", type = "int" },
@@ -120,6 +128,7 @@ params = [
 needs = ["weather"]
 effect = "both"
 built = true
+since = 1
 
 [[function]]
 name = "GetWeatherImageSpaceMod"
@@ -127,12 +136,13 @@ returns = "form"
 source = "https://geckwiki.com/index.php?title=GetWeatherImageSpaceMod"
 summary = "Returns the modifier of the image space that a weather has at a time of the day."
 params = [
-    { name = "weather", type = "form" },
+    { name = "weather", type = "form", kind = "weather" },
     { name = "timeID", type = "int" },
 ]
 needs = ["weather"]
 effect = "reads"
 built = true
+since = 1
 
 [[function]]
 name = "SetWeatherImageSpaceMod"
@@ -140,13 +150,14 @@ returns = "form"
 source = "https://geckwiki.com/index.php?title=SetWeatherImageSpaceMod"
 summary = "Gives a weather another modifier of the image space at a time of the day, or none, and returns it."
 params = [
-    { name = "weather", type = "form" },
+    { name = "weather", type = "form", kind = "weather" },
     { name = "timeID", type = "int" },
-    { name = "newImageSpaceMod", type = "form", optional = true },
+    { name = "newImageSpaceMod", type = "form", kind = "image_space_modifier", optional = true },
 ]
 needs = ["weather"]
 effect = "both"
 built = true
+since = 1
 
 [[function]]
 name = "GetWeatherTexture"
@@ -154,12 +165,13 @@ returns = "text"
 source = "https://geckwiki.com/index.php?title=GetWeatherTexture"
 summary = "Returns the path of the picture of a layer of clouds of a weather."
 params = [
-    { name = "weather", type = "form" },
+    { name = "weather", type = "form", kind = "weather" },
     { name = "layerIndex", type = "int" },
 ]
 needs = ["weather"]
 effect = "reads"
 built = true
+since = 1
 
 [[function]]
 name = "SetWeatherTexture"
@@ -167,13 +179,14 @@ returns = "nothing"
 source = "https://geckwiki.com/index.php?title=SetWeatherTexture"
 summary = "Gives a layer of clouds of a weather another picture. While that weather is on, it shows only after the weather was loaded again."
 params = [
-    { name = "weather", type = "form" },
+    { name = "weather", type = "form", kind = "weather" },
     { name = "layerIndex", type = "int" },
     { name = "texturePath", type = "text" },
 ]
 needs = ["weather"]
 effect = "writes"
 built = true
+since = 1
 
 [[function]]
 name = "GetWeatherPrecipitationModel"
@@ -181,11 +194,12 @@ returns = "text"
 source = "https://geckwiki.com/index.php?title=GetWeatherPrecipitationModel"
 summary = "Returns the path of the model of what falls in a weather."
 params = [
-    { name = "weather", type = "form" },
+    { name = "weather", type = "form", kind = "weather" },
 ]
 needs = ["weather"]
 effect = "reads"
 built = true
+since = 1
 
 [[function]]
 name = "SetWeatherPrecipitationModel"
@@ -193,12 +207,13 @@ returns = "nothing"
 source = "https://geckwiki.com/index.php?title=SetWeatherPrecipitationModel"
 summary = "Gives a weather another model of what falls."
 params = [
-    { name = "weather", type = "form" },
+    { name = "weather", type = "form", kind = "weather" },
     { name = "modelPath", type = "text" },
 ]
 needs = ["weather"]
 effect = "writes"
 built = true
+since = 1
 
 [[function]]
 name = "GetCurrentClimate"
@@ -209,6 +224,7 @@ params = []
 needs = ["weather"]
 effect = "reads"
 built = true
+since = 1
 
 [[function]]
 name = "SetCurrentClimate"
@@ -216,11 +232,12 @@ returns = "form"
 source = "https://geckwiki.com/index.php?title=SetCurrentClimate"
 summary = "Makes this climate the one that counts, and returns a climate. It shows at once only after `RefreshCurrentClimate`. The page lists as a fault that the climate of before is back after some seven seconds."
 params = [
-    { name = "newClimate", type = "form" },
+    { name = "newClimate", type = "form", kind = "climate" },
 ]
 needs = ["weather"]
 effect = "both"
 built = true
+since = 1
 
 [[function]]
 name = "ForceClimate"
@@ -228,11 +245,12 @@ returns = "nothing"
 source = "https://geckwiki.com/index.php?title=ForceClimate"
 summary = "Makes this climate count until the function is called without one. It shows at once only after `RefreshCurrentClimate`."
 params = [
-    { name = "climate", type = "form", optional = true },
+    { name = "climate", type = "form", kind = "climate", optional = true },
 ]
 needs = ["weather"]
 effect = "writes"
 built = true
+since = 1
 
 [[function]]
 name = "RefreshCurrentClimate"
@@ -243,6 +261,7 @@ params = []
 needs = ["weather"]
 effect = "writes"
 built = true
+since = 1
 
 [[function]]
 name = "GetClimateNumWeatherTypes"
@@ -250,11 +269,12 @@ returns = "int"
 source = "https://geckwiki.com/index.php?title=GetClimateNumWeatherTypes"
 summary = "Returns how many weathers a climate lists."
 params = [
-    { name = "climate", type = "form" },
+    { name = "climate", type = "form", kind = "climate" },
 ]
 needs = ["weather"]
 effect = "reads"
 built = true
+since = 1
 
 [[function]]
 name = "GetClimateNthWeatherType"
@@ -262,12 +282,13 @@ returns = "form"
 source = "https://geckwiki.com/index.php?title=GetClimateNthWeatherType"
 summary = "Returns the weather at a place in the list of a climate. The first place is 0."
 params = [
-    { name = "climate", type = "form" },
+    { name = "climate", type = "form", kind = "climate" },
     { name = "weatherIndex", type = "int" },
 ]
 needs = ["weather"]
 effect = "reads"
 built = true
+since = 1
 
 [[function]]
 name = "GetClimateNthWeatherChance"
@@ -275,12 +296,13 @@ returns = "int"
 source = "https://geckwiki.com/index.php?title=GetClimateNthWeatherChance"
 summary = "Returns the chance of the weather at a place in the list of a climate."
 params = [
-    { name = "climate", type = "form" },
+    { name = "climate", type = "form", kind = "climate" },
     { name = "weatherIndex", type = "int" },
 ]
 needs = ["weather"]
 effect = "reads"
 built = true
+since = 1
 
 [[function]]
 name = "GetClimateNthWeatherGlobal"
@@ -288,12 +310,13 @@ returns = "form"
 source = "https://geckwiki.com/index.php?title=GetClimateNthWeatherGlobal"
 summary = "Returns the global of the weather at a place in the list of a climate, if it has one."
 params = [
-    { name = "climate", type = "form" },
+    { name = "climate", type = "form", kind = "climate" },
     { name = "weatherIndex", type = "int" },
 ]
 needs = ["weather"]
 effect = "reads"
 built = true
+since = 1
 
 [[function]]
 name = "ClimateAddWeatherType"
@@ -301,14 +324,15 @@ returns = "int"
 source = "https://geckwiki.com/index.php?title=ClimateAddWeatherType"
 summary = "Adds a weather to a climate with a chance from 0 to 100 and perhaps a global, and returns whether it did. A weather that is in the list gets this chance and this global."
 params = [
-    { name = "climate", type = "form" },
-    { name = "weather", type = "form" },
+    { name = "climate", type = "form", kind = "climate" },
+    { name = "weather", type = "form", kind = "weather" },
     { name = "chance", type = "int" },
-    { name = "globalVar", type = "form", optional = true },
+    { name = "globalVar", type = "form", kind = "global", optional = true },
 ]
 needs = ["weather"]
 effect = "both"
 built = true
+since = 1
 
 [[function]]
 name = "ClimateRemoveWeatherType"
@@ -316,12 +340,13 @@ returns = "int"
 source = "https://geckwiki.com/index.php?title=ClimateRemoveWeatherType"
 summary = "Takes a weather out of the list of a climate, and returns whether it did."
 params = [
-    { name = "climate", type = "form" },
-    { name = "weather", type = "form" },
+    { name = "climate", type = "form", kind = "climate" },
+    { name = "weather", type = "form", kind = "weather" },
 ]
 needs = ["weather"]
 effect = "both"
 built = true
+since = 1
 
 [[function]]
 name = "GetClimateTraitNumeric"
@@ -329,12 +354,13 @@ returns = "int"
 source = "https://geckwiki.com/index.php?title=GetClimateTraitNumeric"
 summary = "Returns a number of a climate: 0 to 3 are the begin and the end of the sunrise and of the sunset in minutes, 4 is the volatility, 5 says which moons there are and 6 how many days a phase lasts."
 params = [
-    { name = "climate", type = "form" },
+    { name = "climate", type = "form", kind = "climate" },
     { name = "traitID", type = "int" },
 ]
 needs = ["weather"]
 effect = "reads"
 built = true
+since = 1
 
 [[function]]
 name = "SetClimateTraitNumeric"
@@ -342,13 +368,14 @@ returns = "int"
 source = "https://geckwiki.com/index.php?title=SetClimateTraitNumeric"
 summary = "Changes a number of a climate, by the traits of `GetClimateTraitNumeric`, and returns the value."
 params = [
-    { name = "climate", type = "form" },
+    { name = "climate", type = "form", kind = "climate" },
     { name = "traitID", type = "int" },
     { name = "newValue", type = "int" },
 ]
 needs = ["weather"]
 effect = "both"
 built = true
+since = 1
 
 [[function]]
 name = "GetClimateNightSkyModel"
@@ -356,11 +383,12 @@ returns = "text"
 source = "https://geckwiki.com/index.php?title=GetClimateNightSkyModel"
 summary = "Returns the path of the model of the night sky of a climate."
 params = [
-    { name = "climate", type = "form" },
+    { name = "climate", type = "form", kind = "climate" },
 ]
 needs = ["weather"]
 effect = "reads"
 built = true
+since = 1
 
 [[function]]
 name = "SetClimateNightSkyModel"
@@ -368,12 +396,13 @@ returns = "nothing"
 source = "https://geckwiki.com/index.php?title=SetClimateNightSkyModel"
 summary = "Gives a climate another model of the night sky."
 params = [
-    { name = "climate", type = "form" },
+    { name = "climate", type = "form", kind = "climate" },
     { name = "modelPath", type = "text" },
 ]
 needs = ["weather"]
 effect = "writes"
 built = true
+since = 1
 
 [[function]]
 name = "GetClimateSunTexture"
@@ -381,11 +410,12 @@ returns = "text"
 source = "https://geckwiki.com/index.php?title=GetClimateSunTexture"
 summary = "Returns the path of the picture of the sun of a climate."
 params = [
-    { name = "climate", type = "form" },
+    { name = "climate", type = "form", kind = "climate" },
 ]
 needs = ["weather"]
 effect = "reads"
 built = true
+since = 1
 
 [[function]]
 name = "SetClimateSunTexture"
@@ -393,12 +423,13 @@ returns = "nothing"
 source = "https://geckwiki.com/index.php?title=SetClimateSunTexture"
 summary = "Gives a climate another picture of the sun."
 params = [
-    { name = "climate", type = "form" },
+    { name = "climate", type = "form", kind = "climate" },
     { name = "texturePath", type = "text" },
 ]
 needs = ["weather"]
 effect = "writes"
 built = true
+since = 1
 
 [[function]]
 name = "GetClimateSunGlareTexture"
@@ -406,11 +437,12 @@ returns = "text"
 source = "https://geckwiki.com/index.php?title=GetClimateSunGlareTexture"
 summary = "Returns the path of the picture of the glare of the sun of a climate."
 params = [
-    { name = "climate", type = "form" },
+    { name = "climate", type = "form", kind = "climate" },
 ]
 needs = ["weather"]
 effect = "reads"
 built = true
+since = 1
 
 [[function]]
 name = "SetClimateSunGlareTexture"
@@ -418,12 +450,13 @@ returns = "nothing"
 source = "https://geckwiki.com/index.php?title=SetClimateSunGlareTexture"
 summary = "Gives a climate another picture of the glare of the sun."
 params = [
-    { name = "climate", type = "form" },
+    { name = "climate", type = "form", kind = "climate" },
     { name = "texturePath", type = "text" },
 ]
 needs = ["weather"]
 effect = "writes"
 built = true
+since = 1
 
 [[function]]
 name = "GetWorldspaceClimate"
@@ -431,11 +464,12 @@ returns = "form"
 source = "https://geckwiki.com/index.php?title=GetWorldspaceClimate"
 summary = "Returns the climate of a worldspace."
 params = [
-    { name = "worldSpace", type = "form" },
+    { name = "worldSpace", type = "form", kind = "worldspace" },
 ]
 needs = ["weather"]
 effect = "reads"
 built = true
+since = 1
 
 [[function]]
 name = "SetWorldspaceClimate"
@@ -443,12 +477,13 @@ returns = "form"
 source = "https://geckwiki.com/index.php?title=SetWorldspaceClimate"
 summary = "Gives a worldspace another climate, and returns a climate."
 params = [
-    { name = "worldSpace", type = "form" },
-    { name = "newClimate", type = "form" },
+    { name = "worldSpace", type = "form", kind = "worldspace" },
+    { name = "newClimate", type = "form", kind = "climate" },
 ]
 needs = ["weather"]
 effect = "both"
 built = true
+since = 1
 
 [[function]]
 name = "GetCellClimate"
@@ -456,11 +491,12 @@ returns = "form"
 source = "https://geckwiki.com/index.php?title=GetCellClimate"
 summary = "Returns the climate of a cell."
 params = [
-    { name = "cell", type = "form" },
+    { name = "cell", type = "form", kind = "cell" },
 ]
 needs = ["weather"]
 effect = "reads"
 built = true
+since = 1
 
 [[function]]
 name = "SetCellClimate"
@@ -468,9 +504,10 @@ returns = "nothing"
 source = "https://geckwiki.com/index.php?title=SetCellClimate"
 summary = "Gives a cell another climate."
 params = [
-    { name = "cell", type = "form" },
-    { name = "climate", type = "form" },
+    { name = "cell", type = "form", kind = "cell" },
+    { name = "climate", type = "form", kind = "climate" },
 ]
 needs = ["weather"]
 effect = "writes"
 built = true
+since = 1

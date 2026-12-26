@@ -14,8 +14,9 @@ returns = "nothing"
 source = "https://geckwiki.com/index.php?title=RefreshCurrentClimate"
 summary = "Lets this weather come where the script asks."
 params = [
-    { name = "weather", type = "form" },
+    { name = "weather", type = "form", kind = "weather" },
 ]
 needs = ["weather"]
 effect = "writes"
 built = true
+since = 1

@@ -1,0 +1,50 @@
+{
+"schema": 1,
+"table": 2,
+"languages": [
+{"id": "luau", "title": "Luau"},
+{"id": "python", "title": "Python"},
+{"id": "ruby", "title": "Ruby"},
+{"id": "rust", "title": "Rust"}
+],
+"kinds": [
+{"id": "reference", "about": "a thing that is placed in the world, or that somebody holds"},
+{"id": "actor", "about": "somebody in the world"},
+{"id": "player", "about": "the player"},
+{"id": "container", "about": "something in the world that holds things: a container, or somebody"},
+{"id": "door", "about": "a door"},
+{"id": "item", "about": "a thing that can be held"},
+{"id": "weapon", "about": "a weapon"},
+{"id": "armour", "about": "a piece of armour"},
+{"id": "npc", "about": "the base form of a person"},
+{"id": "light", "about": "a lamp"},
+{"id": "cell", "about": "a cell"},
+{"id": "worldspace", "about": "a worldspace"},
+{"id": "region", "about": "a region of a worldspace"},
+{"id": "weather", "about": "a weather"},
+{"id": "climate", "about": "a climate"},
+{"id": "lighting_template", "about": "a template from which cells take their light"},
+{"id": "image_space_modifier", "about": "a modifier of the image space"},
+{"id": "global", "about": "a global variable"},
+{"id": "quest", "about": "a quest"},
+{"id": "message", "about": "a message of a plugin"},
+{"id": "music_type", "about": "a type of music"},
+{"id": "perk", "about": "a perk"},
+{"id": "form_list", "about": "a list of forms"}
+],
+"families": [
+{"id": "glow", "title": "What glows"},
+{"id": "rest", "title": "What is left"}
+],
+"origins": [
+{"id": "made-up", "title": "The made-up extender"},
+{"id": "older", "title": "The older extender"}
+],
+"functions": [
+{"name": "madeUpCount", "also": [], "names": {"luau": "madeUpCount", "python": "made_up_count", "ruby": "made_up_count", "rust": "made_up_count"}, "family": "rest", "origins": [{"id": "made-up", "since": null}], "summary": "Returns how many values it was given.", "on": null, "params": [], "rest": {"name": "madeValue", "names": {"luau": "madeValue", "python": "made_value", "ruby": "made_value", "rust": "made_value"}, "type": "any", "kind": null, "most": 15}, "returns": "int", "effect": "reads", "permissions": [], "refused": null, "works": false, "since": null, "source": "https://docs.example.org/madeUpCount"},
+{"name": "MadeUpEnd", "also": [], "names": {"luau": "madeUpEnd", "python": "made_up_end", "ruby": "made_up_end", "rust": "made_up_end"}, "family": "rest", "origins": [{"id": "made-up", "since": null}], "summary": "Ends what was made up.", "on": null, "params": [], "rest": null, "returns": "nothing", "effect": "unsorted", "permissions": null, "refused": "unsorted", "works": false, "since": null, "source": "https://docs.example.org/MadeUpEnd"},
+{"name": "MadeUpGetGlow", "also": ["mugg", "MadeUpGlow"], "names": {"luau": "madeUpGetGlow", "python": "made_up_get_glow", "ruby": "made_up_get_glow", "rust": "made_up_get_glow"}, "family": "glow", "origins": [{"id": "older", "since": null}, {"id": "made-up", "since": "1.2 beta 3"}], "summary": "Returns how a \"lamp\" glows: the given one, or the reference the function is called on.", "on": {"kind": "reference", "or": "lampRef"}, "params": [{"name": "lampRef", "names": {"luau": "lampRef", "python": "lamp_ref", "ruby": "lamp_ref", "rust": "lamp_ref"}, "type": "form", "kind": "light", "optional": true}], "rest": null, "returns": "float", "effect": "reads", "permissions": ["light.read"], "refused": null, "works": true, "since": 2, "source": "https://docs.example.org/MadeUpGetGlow"},
+{"name": "MadeUpSetGlow", "also": [], "names": {"luau": "madeUpSetGlow", "python": "made_up_set_glow", "ruby": "made_up_set_glow", "rust": "made_up_set_glow"}, "family": "glow", "origins": [{"id": "made-up", "since": null}], "summary": "Lets somebody glow for the hours in a global.", "on": {"kind": "actor", "or": null}, "params": [{"name": "global", "names": {"luau": "global", "python": "global_", "ruby": "global", "rust": "global"}, "type": "form", "kind": "global", "optional": false}, {"name": "how", "names": {"luau": "how", "python": "how", "ruby": "how", "rust": "how"}, "type": "int", "kind": null, "optional": true}], "rest": null, "returns": "nothing", "effect": "writes", "permissions": ["light.write", "actors.write"], "refused": null, "works": true, "since": 1, "source": "https://docs.example.org/MadeUpSetGlow"},
+{"name": "MadeUpTake", "also": [], "names": {"luau": "madeUpTake", "python": "made_up_take", "ruby": "made_up_take", "rust": "made_up_take"}, "family": "rest", "origins": [{"id": "made-up", "since": null}], "summary": "Takes a thing out of a list and returns it.", "on": null, "params": [{"name": "from", "names": {"luau": "from", "python": "from_", "ruby": "from", "rust": "from"}, "type": "form", "kind": "form_list", "optional": false}], "rest": null, "returns": "form", "effect": "both", "permissions": null, "refused": "both", "works": true, "since": 1, "source": "observation:made-up-take"}
+]
+}

@@ -4,10 +4,15 @@
 
 use std::collections::BTreeSet;
 use std::fmt;
+use std::num::NonZeroU32;
 
 use serde::Deserialize;
 use serde::de::{Error as _, MapAccess, SeqAccess, Visitor, value::MapAccessDeserializer};
 use toml::Spanned;
+
+mod form_kind;
+
+pub use form_kind::{FormKind, On};
 
 /// The kind of a parameter or of a returned value.
 ///
@@ -613,6 +618,9 @@ pub struct Param {
     /// The parameter's kind.
     #[serde(rename = "type")]
     pub ty: ValueType,
+    /// The sort of form that a parameter of the type `form` takes, where the page says it. Without it, any form may fit.
+    #[serde(default)]
+    pub kind: Option<FormKind>,
     /// Whether a caller may leave the parameter out.
     #[serde(default)]
     pub optional: bool,
@@ -677,6 +685,10 @@ pub struct Function {
     /// of an extender that has an opcode must name it.
     #[serde(default)]
     pub opcode_source: Option<Source>,
+    /// What the function is called on, where the page says it. A row that says nothing may still be called on
+    /// something, because its page says nothing about it.
+    #[serde(default)]
+    pub on: Option<On>,
     /// The parameters, in order.
     #[serde(default)]
     pub params: Vec<Param>,
@@ -703,6 +715,10 @@ pub struct Function {
     /// the table that binds bodies refuses a row whose word and whose body disagree.
     #[serde(default)]
     pub built: bool,
+    /// The version of the table in which the row got its body. An engine with an older table answers a call with
+    /// `NoBody`.
+    #[serde(default)]
+    pub since: Option<NonZeroU32>,
     /// Every origin that has the function. A row that does not say has the one of its group file; a row that does
     /// names that one too.
     #[serde(default, deserialize_with = "origins")]
@@ -737,6 +753,7 @@ impl Function {
             alias: Vec::new(),
             opcode: None,
             opcode_source: None,
+            on: None,
             params: Vec::new(),
             rest: None,
             returns,
@@ -746,6 +763,7 @@ impl Function {
             needs: Vec::new(),
             effect: Effect::default(),
             built: false,
+            since: None,
             origins: vec![Origin::new(origin)],
             origin: origin.to_owned(),
             group: origin.to_owned(),
@@ -1173,5 +1191,70 @@ summary = "Counts something."
         assert!(function.is_called("MUC"));
         assert!(!function.is_called("MadeUp"));
         assert!(!row("").is_called(""));
+    }
+
+    #[test]
+    fn a_row_says_what_the_function_is_called_on_and_which_form_can_be_given_instead() {
+        assert_eq!(row("").on, None);
+        let on = |text: &str| row(&format!("on = {text}")).on;
+        let kind = FormKind::Actor;
+        assert_eq!(on("\"actor\""), Some(On { kind, or: None }));
+        assert_eq!(
+            on("{ kind = \"actor\", or = \"who\" }"),
+            Some(On {
+                kind,
+                or: Some("who".to_owned())
+            })
+        );
+    }
+
+    #[test]
+    fn every_kind_of_form_reads_back_and_only_what_is_in_the_world_is_called_on() {
+        for kind in FormKind::ALL {
+            assert_eq!(FormKind::parse(kind.name()), Some(*kind));
+        }
+        let kinds = FormKind::ALL.iter().filter(|kind| kind.is_called_on());
+        let words: Vec<&str> = kinds.map(|kind| kind.name()).collect();
+        let in_the_world = "reference actor player container door item weapon armour";
+        assert_eq!(words.join(" "), in_the_world);
+    }
+
+    #[test]
+    fn nothing_is_called_on_a_form_that_is_never_in_the_world() {
+        for (on, says) in [
+            ("\"weather\"", "no function is called on `weather`"),
+            ("{ kind = \"quest\" }", "no function is called on `quest`"),
+            ("\"somebody\"", "`somebody` is no kind of form"),
+            ("{ kind = \"actor\", instead = \"who\" }", "`instead`"),
+            ("1", "a kind of form, such as"),
+        ] {
+            let error = parse_group("g", &format!("{ROW}on = {on}\n")).expect_err(on);
+            assert!(error.message.contains(says), "{on}: {error}");
+        }
+    }
+
+    #[test]
+    fn a_form_in_a_parameter_has_a_kind_when_the_row_says_so() {
+        let function = row(
+            "params = [{ name = \"sky\", type = \"form\", kind = \"weather\" }, { name = \"any\", type = \"form\" }]",
+        );
+        let kinds: Vec<_> = function.params.iter().map(|param| param.kind).collect();
+        assert_eq!(kinds, [Some(FormKind::Weather), None]);
+        let unknown =
+            format!("{ROW}params = [{{ name = \"sky\", type = \"form\", kind = \"storm\" }}]\n");
+        let error = parse_group("g", &unknown).expect_err("no such kind");
+        assert!(
+            error.message.contains("lighting_template, "),
+            "the error names the kinds: {error}"
+        );
+    }
+
+    #[test]
+    fn a_row_says_since_which_version_of_the_table_it_has_a_body() {
+        assert_eq!(row("").since, None);
+        let since = row("built = true\nsince = 3").since;
+        assert_eq!(since.map(NonZeroU32::get), Some(3));
+        assert!(parse_group("g", &format!("{ROW}since = 0\n")).is_err());
+        assert!(parse_group("g", &format!("{ROW}since = \"3\"\n")).is_err());
     }
 }

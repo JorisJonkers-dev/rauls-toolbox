@@ -96,6 +96,7 @@ name = "GetSourceModIndex"
 returns = "mod_index"
 source = "https://geckwiki.com/index.php?title=GetSourceModIndex"
 summary = "Returns the place in the load order of the plugin a form comes from: the given base form, or the reference the function is called on."
+on = { kind = "reference", or = "item" }
 params = [
     { name = "item", type = "form", optional = true },
 ]
@@ -146,6 +147,7 @@ name = "GetLocalRefIndex"
 returns = "int"
 source = "https://geckwiki.com/index.php?title=GetLocalRefIndex"
 summary = "Returns the part of an id that is local to its plugin, without the load-order place: of the given form, or of the reference the function is called on."
+on = { kind = "reference", or = "Target" }
 params = [
     { name = "Target", type = "form", optional = true },
 ]

@@ -5,7 +5,9 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use crate::row::{BlockEvent, Function, Group, ParseError, Source, ValueType, is_id, parse_group};
+use crate::row::{
+    BlockEvent, Function, Group, Param, ParseError, Source, ValueType, is_id, parse_group,
+};
 use crate::{GROUP_FILES, SYNTHETIC_OPCODES_FROM};
 
 /// Where a row stands.
@@ -56,7 +58,8 @@ pub enum Problem {
         /// The row that has it.
         place: Place,
     },
-    /// A parameter has the type `nothing`, or a required parameter follows an optional one.
+    /// A parameter has the type `nothing`, has a kind of form without being a form, or is required after an optional
+    /// one. Or `on` names a parameter that cannot stand for what the function is called on.
     BadParams {
         /// The row's name.
         name: String,
@@ -100,6 +103,11 @@ pub enum Problem {
     },
     /// A row names evidence for an opcode that it does not have.
     OpcodeSourceWithoutOpcode {
+        /// The row's name.
+        name: String,
+    },
+    /// A row says since when it has a body, and has none.
+    SinceWithoutBody {
         /// The row's name.
         name: String,
     },
@@ -154,6 +162,10 @@ impl fmt::Display for Problem {
             Self::OpcodeSourceWithoutOpcode { name } => {
                 write!(f, "`{name}` has an `opcode_source` and no opcode")
             }
+            Self::SinceWithoutBody { name } => write!(
+                f,
+                "`{name}` says `since` and has no body: leave it out until the row says `built = true`"
+            ),
         }
     }
 }
@@ -248,6 +260,11 @@ impl Catalogue {
                     });
                 }
                 problems.extend(opcode_problems(function));
+                if function.since.is_some() && !function.built {
+                    problems.push(Problem::SinceWithoutBody {
+                        name: function.name.clone(),
+                    });
+                }
                 if let Some(opcode) = function.opcode {
                     opcodes
                         .entry(opcode)
@@ -325,6 +342,18 @@ fn param_problem(function: &Function) -> Option<&'static str> {
         .any(|param| param.ty == ValueType::Nothing)
     {
         return Some("a parameter cannot have the type `nothing`");
+    }
+    let mut params = function.params.iter();
+    if params.any(|param| param.kind.is_some() && param.ty != ValueType::Form) {
+        return Some("only a parameter of the type `form` has a `kind`");
+    }
+    if let Some(instead) = function.on.as_ref().and_then(|on| on.or.as_ref()) {
+        let mut params = function.params.iter();
+        let stands =
+            |param: &Param| param.name == *instead && param.ty == ValueType::Form && param.optional;
+        if !params.any(stands) {
+            return Some("`or` names no form among the parameters that may be left out");
+        }
     }
     let first_optional = function.params.iter().position(|param| param.optional);
     let last_required = function.params.iter().rposition(|param| !param.optional);
@@ -572,5 +601,76 @@ mod tests {
         let catalogue = Catalogue::from_groups(vec![events]);
         assert_eq!(catalogue.blocks().map(|b| b.code).collect::<Vec<_>>(), [4]);
         assert_eq!(catalogue.problems(), []);
+    }
+
+    /// What is wrong with the one row that has these keys.
+    fn reasons(extra: &str) -> Vec<Problem> {
+        Catalogue::from_groups(vec![group("one", &row("MadeUp", 0xFF10, extra))]).problems()
+    }
+
+    #[test]
+    fn only_a_form_that_may_be_left_out_stands_for_what_a_function_is_called_on() {
+        let with = |param: &str| {
+            reasons(&format!(
+                "on = {{ kind = \"actor\", or = \"who\" }}\nparams = [{param}]"
+            ))
+        };
+        let right = "{ name = \"who\", type = \"form\", optional = true }";
+        assert_eq!(with(right), []);
+        for wrong in [
+            "",
+            "{ name = \"whom\", type = \"form\", optional = true }",
+            "{ name = \"who\", type = \"int\", optional = true }",
+            "{ name = \"who\", type = \"form\" }",
+        ] {
+            let reason = "`or` names no form among the parameters that may be left out";
+            let name = "MadeUp".to_owned();
+            assert_eq!(
+                with(wrong),
+                [Problem::BadParams { name, reason }],
+                "{wrong}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_number_has_no_kind_of_form() {
+        let kind = |ty: &str| {
+            reasons(&format!(
+                "params = [{{ name = \"sky\", type = \"{ty}\", kind = \"weather\" }}]"
+            ))
+        };
+        assert_eq!(kind("form"), []);
+        let problems = kind("int");
+        assert!(
+            matches!(&problems[..], [Problem::BadParams { reason, .. }] if reason.contains("has a `kind`")),
+            "{problems:?}"
+        );
+    }
+
+    #[test]
+    fn a_row_without_a_body_has_it_since_no_version() {
+        assert_eq!(reasons("built = true\nsince = 1"), []);
+        let problems = reasons("since = 1");
+        let name = "MadeUp".to_owned();
+        assert_eq!(problems, [Problem::SinceWithoutBody { name }]);
+        assert!(problems[0].to_string().contains("built = true"));
+    }
+
+    #[test]
+    fn every_row_with_a_body_says_since_which_version_of_the_table() {
+        let catalogue = Catalogue::builtin().expect("every group file reads");
+        let rows = catalogue.functions();
+        let real: Vec<_> = rows.filter(|row| row.source != Source::Synthetic).collect();
+        let since = real.iter().filter_map(|row| row.since);
+        let newest = since.max().expect("a row with a body");
+        for row in real {
+            assert!(
+                !row.built || row.since.is_some(),
+                "{}: `{}` has a body and no `since`: write the version after {newest} there",
+                Place::of(row),
+                row.name
+            );
+        }
     }
 }

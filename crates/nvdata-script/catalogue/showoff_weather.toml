@@ -16,8 +16,9 @@ returns = "int"
 source = "https://geckwiki.com/index.php?title=IsNight"
 summary = "Returns whether it is night by the times of a climate, or without one by those of the climate that counts now."
 params = [
-    { name = "climate", type = "form", optional = true },
+    { name = "climate", type = "form", kind = "climate", optional = true },
 ]
 needs = ["weather"]
 effect = "reads"
 built = true
+since = 1

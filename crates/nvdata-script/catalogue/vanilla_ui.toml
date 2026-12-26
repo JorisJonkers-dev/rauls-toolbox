@@ -14,9 +14,10 @@ returns = "nothing"
 source = "https://geckwiki.com/index.php?title=Adding_an_Options_Menu"
 summary = "Shows a message of a plugin to the player. A value can stand in its text."
 params = [
-    { name = "message", type = "form" },
+    { name = "message", type = "form", kind = "message" },
     { name = "value", type = "float", optional = true },
 ]
 needs = ["ui"]
 effect = "writes"
 built = true
+since = 1
