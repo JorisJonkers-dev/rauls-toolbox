@@ -10,6 +10,7 @@ Role: `domain`. No file, no clock, no process. The crate holds registrations and
 | `Setup` | What a simulation starts from: the load order, the records of its plugins and their layouts, the order of the code mods, and the `Grants` of every source of commands. Without a grant nobody may do anything, not even the player |
 | `Simulation` | The simulation of a game. `start` gives it with the list of the records that gave no form, and `start_on` does so for a game that begins on its own day. `start_with` does the same with the script functions of the caller. `with_models` tells it where the model files are, so that things hold. `sim` and `sim_mut` give the `SimLoop`, which takes commands, makes ticks and shows the world. `save` gives a `SaveFile`, and `load` goes on from one |
 | `Models`, `ModelLeftOut` | The solid shapes of the models, each read once, and what of them was left out |
+| `MoverOf` | How the next tick would move a body, from `Simulation::mover_of`: the ground, the rules and the length of the tick, for a program that shows a body before the simulation has moved it |
 | `LoadReport` | What a load says: the sections that were damaged and left out, the plugins that are missing with the number of their forms that sleep, the sections that no part of this program knows, the forms that play changed and their plugins have changed too, and the version that a section was brought up from |
 
 ## Saving

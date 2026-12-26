@@ -9,7 +9,7 @@ use nvdata_resolve::FormId;
 use nvsim_ai::forms::placed;
 use nvsim_core::{Access, FormKind, Forms, Projection as _, Tick};
 use nvsim_items::CARRIED;
-use nvsim_physics::{CellKey, Contents, Rules, SolidsCache, Thing};
+use nvsim_physics::{CellKey, Contents, Rules, Solids, SolidsCache, Thing};
 use nvsim_world::forms::cell::CellForm;
 use nvsim_world::forms::land::LandForm;
 use nvsim_world::forms::reference::find;
@@ -114,6 +114,11 @@ impl Ground {
         let there = there.flat_map(|cell| cell.people.iter().copied());
         let disabled = now.store(DISABLED);
         there.filter(|id| is_enabled(disabled, *id)).collect()
+    }
+
+    /// The solids of a cell and of those around it.
+    pub fn around(&self, now: &impl Reads, cell: CellKey) -> Vec<Arc<Solids>> {
+        self.cache.around(cell, |cell| self.contents(now, cell))
     }
 
     /// What is solid in a cell.

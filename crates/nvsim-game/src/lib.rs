@@ -18,6 +18,7 @@ mod made_models;
 #[cfg(test)]
 mod made_up;
 mod models;
+mod mover_of;
 mod parts;
 mod reads;
 mod report;
@@ -29,6 +30,7 @@ mod testing;
 
 pub use domains::{Command, Event};
 pub use models::{ModelLeftOut, Models};
+pub use mover_of::MoverOf;
 use nvsim_core::{CommandSource, Grants};
 use parts::Parts;
 pub use report::LoadReport;

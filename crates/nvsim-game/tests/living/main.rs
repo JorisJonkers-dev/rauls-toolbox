@@ -8,6 +8,7 @@ mod made;
 #[path = "../place/mod.rs"]
 mod place;
 
+mod ahead;
 mod doors;
 mod people;
 mod scripts;
