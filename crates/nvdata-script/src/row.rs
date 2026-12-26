@@ -392,6 +392,36 @@ pub struct Function {
 }
 
 impl Function {
+    /// A row made in code, with what every row must state and nothing else. It is in no group file, so its group is
+    /// its origin.
+    ///
+    /// Whoever makes a row this way does not change when a row can say more.
+    #[must_use]
+    pub fn new(
+        origin: &str,
+        name: String,
+        returns: ValueType,
+        source: Source,
+        summary: String,
+    ) -> Self {
+        Self {
+            name,
+            alias: None,
+            opcode: None,
+            opcode_source: None,
+            params: Vec::new(),
+            returns,
+            trailer: Vec::new(),
+            source,
+            summary,
+            needs: Vec::new(),
+            effect: Effect::default(),
+            built: false,
+            origin: origin.to_owned(),
+            group: origin.to_owned(),
+        }
+    }
+
     /// The fewest arguments a call may pass.
     #[must_use]
     pub fn required_params(&self) -> usize {
@@ -523,6 +553,20 @@ summary = "Does nothing."
         assert_eq!(group.functions[0].origin, "example");
         assert_eq!(group.functions[0].group, "made_up");
         assert_eq!(group.functions[0].required_params(), 0);
+    }
+
+    #[test]
+    fn a_row_made_in_code_is_the_row_of_a_file_that_states_no_more() {
+        let text = ROW.replace("opcode = 0xFF10\n", "");
+        let group = parse_group("example", &text).expect("a group");
+        let made = Function::new(
+            "example",
+            "MadeUp".to_owned(),
+            ValueType::Nothing,
+            Source::Synthetic,
+            "Does nothing.".to_owned(),
+        );
+        assert_eq!(group.functions, [made]);
     }
 
     #[test]
