@@ -1,8 +1,9 @@
 # Old mods: the kinds, the functions and the order
 
-Status: draft for the owner's review, 2026-12-26, issue #631. The decisions of the
-[README](README.md#decisions) hold. A1 to A9 are choices for the owner. Graphics, HUD and menu mods are on
-[existing-mods.md](existing-mods.md), new mods on [making-mods.md](making-mods.md). `today`: it exists.
+Status: answered by the owner on 2026-12-26 except A9, issue #631. The decisions of the
+[README](README.md#decisions) hold. The owner has answered A1 to A8, and A9 is open. Graphics, HUD and
+menu mods are on [existing-mods.md](existing-mods.md), new mods on [making-mods.md](making-mods.md).
+`today`: it exists.
 
 ## In short
 
@@ -242,10 +243,10 @@ needs no code of ours.
 
 ## Choices for the owner
 
-Until the owner answers, what is recommended holds: A1 to A8 are P54 to P61 of the
-[README](README.md#decisions-that-were-provisional).
+The owner answered A1 to A8 on 2026-12-26, each as recommended. They are P54 to P61 of the
+[README](README.md#decisions-about-old-and-new-mods). Only A9 is still open.
 
-| # | Question | Recommended | What speaks against it | Change later |
+| # | Question | Decision (A9: recommended) | What speaks against it | Change later |
 | --- | --- | --- | --- | --- |
 | A1 | What a script gets from a function without a body | **The block stops for this run**, as built. A value that nobody knows is not used, so a script cannot take, give or set by a wrong number, and the save stays right | A mod shows nothing because of one small function. What stands before the missing call is done again at every run, so a counter there goes on counting: R10 names such a script first. The catalogue row `missing_function` wants "going on inside the script" | Easy in code, one place. But a save keeps what scripts wrote meanwhile |
 | A2 | From when an extender or plugin says that it is there | From its first body, with the version of the documentation it was built from. Raul says what is missing | A mod believes more than is true and takes no way round. The other answer, "there only when everything this Profile calls is built", makes many mods refuse to work | Easy: one value for each plugin |

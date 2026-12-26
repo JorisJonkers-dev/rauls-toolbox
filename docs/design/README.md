@@ -192,6 +192,15 @@ with [graphics.md](graphics.md), all of them provisional. The pages say why.
 | P51 | Where the additions through the camera live | In folders of one crate, `nvengine-wgpu-screen`, found by the build | A crate for each, with five more lines in `areas.toml` |
 | P52 | Light that comes back from surfaces | First the sky on every wall and glow that lights (G12). A pass in screen space only after a trial has shown that it holds still | Build it at once; wait for the traced way |
 | P53 | When the traced picture gets a package | When Bevy's traced lighting takes lamps, or when the owner wants RTX Remix first | Now, as a trial with the sun alone |
+
+## Decisions about old and new mods
+
+Eighteen, taken by the owner on 2026-12-26 with [old-mods.md](old-mods.md) (P54 to P61) and
+[making-mods.md](making-mods.md) (P62 to P71). Each is what the page had recommended. A9 of the first
+page is still open.
+
+| # | Question | Decision | Alternatives |
+| --- | --- | --- | --- |
 | P54 | What a script gets from a function without a body (A1 of old-mods.md) | The block stops for this run, as built, so no save is written by a wrong number | The script goes on inside with an empty value, as the catalogue row `missing_function` has it |
 | P55 | From when an extender says that it is there (A2) | From its first body, with the version of the documentation that it was built from. Raul says what is missing | Only when everything that this Profile calls is built |
 | P56 | Whether a player can give us their count of calls (A3) | Yes, as a file that they write and attach by hand. Nothing is ever sent by itself | Not at all; or sent when the player agrees once |
