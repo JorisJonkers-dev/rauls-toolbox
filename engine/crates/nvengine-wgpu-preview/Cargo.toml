@@ -1,0 +1,46 @@
+[package]
+name = "nvengine-wgpu-preview"
+description = "The real picture beside each graphics option: before and after, drawn by the engine"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[package.metadata.raul]
+role = "adapter"
+
+[dependencies]
+bevy = { workspace = true, features = ["bevy_pbr", "bevy_ui"] }
+nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
+nvengine-assets = { path = "../nvengine-assets" }
+nvengine-loop = { path = "../nvengine-loop" }
+nvengine-places = { path = "../nvengine-places" }
+nvengine-render = { path = "../nvengine-render" }
+nvengine-settings = { path = "../nvengine-settings" }
+nvengine-sky = { path = "../nvengine-sky" }
+nvengine-ui = { path = "../nvengine-ui" }
+nvengine-ui-bevy = { path = "../nvengine-ui-bevy" }
+nvengine-wgpu-screen = { path = "../nvengine-wgpu-screen" }
+nvengine-wgpu-seam = { path = "../nvengine-wgpu-seam" }
+nvengine-world = { path = "../nvengine-world" }
+nvsim-world = { path = "../../../crates/nvsim-world" }
+tracing.workspace = true
+
+[dev-dependencies]
+nvdata-testkit = { path = "../../../crates/nvdata-testkit" }
+nvengine-actors = { path = "../nvengine-actors" }
+nvengine-app = { path = "../nvengine-app" }
+nvengine-looks = { path = "../nvengine-looks" }
+nvengine-render-wgpu = { path = "../nvengine-render-wgpu" }
+nvengine-testkit = { path = "../nvengine-testkit" }
+nvengine-wgpu-water = { path = "../nvengine-wgpu-water" }
+nvsim-core = { path = "../../../crates/nvsim-core" }
+
+# Whether there is a graphics driver is known when it runs, and then it says which tests it has.
+[[test]]
+name = "drawn"
+harness = false
+
+[lints]
+workspace = true
