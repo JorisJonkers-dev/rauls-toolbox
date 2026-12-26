@@ -16,12 +16,14 @@ use std::collections::{BTreeMap, VecDeque};
 use std::fmt;
 use std::sync::Arc;
 
+use bevy::math::Vec3;
 use nvdata_resolve::FormId;
 use nvsim_actors::rows::person::PersonRow;
 use nvsim_actors::{Velocity, Walk};
 use nvsim_physics::{Body, CellKey, Motion, Rules, Solids, step_body};
 use nvsim_world::Position;
 
+use crate::eyes::leaps;
 use crate::wish::Wish;
 
 /// How many wishes without an answer move the body. After that it stands still until the simulation answers. It is as much
@@ -30,6 +32,12 @@ const MOST: usize = 30;
 /// How many wishes are kept at most: those of ten seconds, after which a session goes on without a machine that is silent.
 /// Whoever gets no answer for longer sees what the simulation says.
 const KEPT: usize = 600;
+
+/// How many ticks of its way a body can be before or behind the simulation without being moved for it. A tick of the host
+/// often has no wish of a guest and the next one has two, and that evens out by itself.
+const SLACK: f32 = 2.0;
+/// After how many answers in a row that are off by so little the body is moved all the same. Half a second.
+const PATIENCE: u32 = 30;
 
 /// The solids of a cell and of those around it, as [`SolidsCache::around`](nvsim_physics::SolidsCache::around) gives them.
 pub type Near = Vec<Arc<Solids>>;
@@ -109,6 +117,15 @@ struct Asked {
     is_new: bool,
 }
 
+/// What the picture goes on with in this frame.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Steps {
+    /// The body after each wish that is new, the oldest first.
+    pub rows: Vec<PersonRow>,
+    /// The body was put somewhere else, so the last of the rows is shown at once.
+    pub at_once: bool,
+}
+
 /// The player's own body, moved on by every wish that the simulation has not answered.
 ///
 /// When the simulation answers one, its row is compared with what was worked out for that wish. They are the same to the
@@ -120,6 +137,11 @@ pub struct Ahead {
     /// The body after the last tick that answered a wish. The first that waits goes on from here.
     from: Body,
     waiting: VecDeque<Asked>,
+    /// How many answers in a row were off by no more than [`SLACK`].
+    off: u32,
+    /// Where the body was when it was moved here last.
+    space: Option<FormId>,
+    is_elsewhere: bool,
 }
 
 impl Ahead {
@@ -129,6 +151,9 @@ impl Ahead {
             newest: *row,
             from: body_of(row),
             waiting: VecDeque::new(),
+            off: 0,
+            space: None,
+            is_elsewhere: false,
         }
     }
 
@@ -147,41 +172,57 @@ impl Ahead {
     }
 
     /// The simulation made a tick, after which the body has this row. `answered` is the highest number of this player that
-    /// the tick answered. Gives how many times the picture goes on by a tick with this row.
+    /// the tick answered, and a tick has so many seconds. Gives how many times the picture goes on by a tick with this row.
     ///
     /// A tick without an answer says nothing new about a wish that waits: the host had nothing of this player and let the
-    /// last wish go on. So it is passed over.
-    pub fn tick(&mut self, row: &PersonRow, answered: Option<u64>) -> usize {
-        self.newest = *row;
+    /// last wish go on. So it is passed over, unless it put the body somewhere else.
+    pub fn tick(&mut self, row: &PersonRow, answered: Option<u64>, seconds: f32) -> usize {
+        let before = std::mem::replace(&mut self.newest, *row);
         let now = body_of(row);
         if self.waiting.is_empty() {
             self.from = now;
             return 1;
         }
-        let Some(answered) = answered else {
+        let is_put = leaps(&before, row);
+        if answered.is_none() && !is_put {
             return 0;
-        };
-        let is_answered = |asked: &Asked| asked.number <= answered;
+        }
+        let is_answered = |asked: &Asked| answered.is_some_and(|number| asked.number <= number);
         let done = self.waiting.partition_point(is_answered);
         let (mut wanted, mut new) = (Some(self.from), 0);
         for asked in self.waiting.drain(..done) {
             wanted = asked.after;
             new += usize::from(asked.is_new);
         }
-        if wanted == Some(now) {
-            self.from = now;
-        } else {
-            self.go_from(now);
+        match wanted {
+            Some(wanted) if wanted == now => {
+                self.from = now;
+                self.off = 0;
+            }
+            Some(wanted) if !is_put && self.waits() && self.lets_be(wanted, now, seconds) => {
+                self.from = wanted;
+            }
+            _ => self.go_from(now),
         }
+        self.is_elsewhere = (self.is_elsewhere || is_put) && !self.waiting.is_empty();
         new
     }
 
     /// Everything that waits is to be worked out again, from here.
     fn go_from(&mut self, body: Body) {
         self.from = body;
+        self.off = 0;
         for asked in &mut self.waiting {
             asked.after = None;
         }
+    }
+
+    /// Whether the simulation is only a little before or behind on the way, and has not been for long.
+    fn lets_be(&mut self, wanted: Body, is: Body, seconds: f32) -> bool {
+        let [one, other] = [wanted, is].map(|body| Vec3::from(body.at));
+        let speeds = [wanted, is].map(|body| Vec3::from(body.motion.speed).length());
+        self.off += 1;
+        self.off <= PATIENCE && one.distance(other) <= SLACK * speeds[0].max(speeds[1]) * seconds
     }
 
     /// Whether the simulation has not answered something.
@@ -190,8 +231,13 @@ impl Ahead {
     }
 
     /// Moves the body on by every wish that waits.
-    /// Gives the row after each wish that is new, the oldest first.
-    pub fn go(&mut self, mover: &Mover<'_>) -> Vec<PersonRow> {
+    pub fn go(&mut self, mover: &Mover<'_>) -> Steps {
+        let before = self.space.replace(mover.space);
+        if before.is_some_and(|space| space != mover.space) {
+            self.go_from(body_of(&self.newest));
+            self.is_elsewhere = true;
+        }
+        let at_once = std::mem::take(&mut self.is_elsewhere);
         let mut near = BTreeMap::new();
         let mut at = self.from;
         let mut rows = Vec::new();
@@ -207,7 +253,10 @@ impl Ahead {
                 rows.push(with(&self.newest, at));
             }
         }
-        rows
+        if at_once {
+            rows = vec![with(&self.newest, at)];
+        }
+        Steps { rows, at_once }
     }
 }
 

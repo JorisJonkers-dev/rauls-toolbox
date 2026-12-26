@@ -163,7 +163,7 @@ impl OwnBody {
             if delta.removed.contains(id) || delta.added.iter().any(|(added, _)| added == id) {
                 self.body = None;
             } else if let Some(row) = self.played.get(id) {
-                for _ in 0..ahead.tick(row, answered) {
+                for _ in 0..ahead.tick(row, answered, seconds) {
                     eyes.tick(row, seconds);
                 }
             }
@@ -208,8 +208,13 @@ impl OwnBody {
         let Some(mover) = mover(*id) else {
             return;
         };
-        for row in ahead.go(&mover) {
-            eyes.tick(&row, seconds);
+        let steps = ahead.go(&mover);
+        for row in &steps.rows {
+            if steps.at_once {
+                *eyes = Eyes::new(row);
+            } else {
+                eyes.tick(row, seconds);
+            }
         }
     }
 

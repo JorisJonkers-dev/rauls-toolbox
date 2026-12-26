@@ -2,7 +2,7 @@
 
 //! The own body of a guest by itself. What a guest sees of it is in `src/own/late.rs`.
 
-use super::made::{FLAT, RUN, World, stands, step};
+use super::made::{FLAT, RUN, TICK, TO_THE_STEPS, World, stands, step};
 use super::*;
 
 /// The rows of somebody who runs from there, one for each tick.
@@ -38,7 +38,7 @@ fn a_wish_waits_until_a_tick_answers_its_number_or_a_higher_one() {
         (Some(6), vec![7]),
         (Some(9), vec![]),
     ] {
-        ahead.tick(&rows[0], answered);
+        ahead.tick(&rows[0], answered, TICK);
         assert_eq!(numbers(&ahead), left, "{answered:?}");
         assert_eq!(ahead.waits(), !left.is_empty());
     }
@@ -50,16 +50,18 @@ fn the_body_is_moved_on_by_every_wish_that_waits_and_by_each_only_once() {
     let rows: Vec<_> = running(&world, FLAT).take(8).collect();
     let mut ahead = Ahead::new(&rows[0]);
     ask(&mut ahead, 1..=3);
+    let steps = ahead.go(&world.mover());
     // To the bit what the simulation will say.
-    assert_eq!(ahead.go(&world.mover()), rows[1..=3]);
-    assert_eq!(ahead.go(&world.mover()), []);
+    assert_eq!(steps.rows, rows[1..=3]);
+    assert!(!steps.at_once);
+    assert_eq!(ahead.go(&world.mover()), Steps::default());
 
     // The answers are what was expected, and nothing is worked out but the next wish.
-    assert_eq!(ahead.tick(&rows[1], Some(1)), 0);
-    assert_eq!(ahead.tick(&rows[2], Some(2)), 0);
+    assert_eq!(ahead.tick(&rows[1], Some(1), TICK), 0);
+    assert_eq!(ahead.tick(&rows[2], Some(2), TICK), 0);
     ask(&mut ahead, [4]);
     let asked = world.asked.get();
-    assert_eq!(ahead.go(&world.mover()), rows[4..=4]);
+    assert_eq!(ahead.go(&world.mover()).rows, rows[4..=4]);
     assert_eq!(world.asked.get(), asked + 1);
 }
 
@@ -69,9 +71,9 @@ fn a_wish_that_is_answered_before_a_picture_goes_on_with_the_row() {
     let rows: Vec<_> = running(&world, FLAT).take(4).collect();
     let mut ahead = Ahead::new(&rows[0]);
     ask(&mut ahead, 1..=2);
-    let ticks = [1, 2].map(|number| ahead.tick(&rows[number], Some(number as u64)));
+    let ticks = [1, 2].map(|number| ahead.tick(&rows[number], Some(number as u64), TICK));
     assert_eq!(ticks, [1, 1]);
-    assert_eq!(ahead.tick(&rows[3], None), 1, "nobody waits for it");
+    assert_eq!(ahead.tick(&rows[3], None, TICK), 1, "nobody waits for it");
 }
 
 #[test]
@@ -82,10 +84,85 @@ fn what_the_simulation_says_counts_and_the_rest_is_worked_out_from_there() {
     ahead.go(&world.mover());
     // Something was in the way that a guest does not know.
     let held = stands([FLAT[0], FLAT[1] - 30.0, FLAT[2]]);
-    ahead.tick(&held, Some(1));
+    ahead.tick(&held, Some(1), TICK);
     ask(&mut ahead, [4]);
     let wanted = running(&world, held.position.xyz()).nth(3).unwrap();
-    assert_eq!(ahead.go(&world.mover()), [wanted]);
+    assert_eq!(ahead.go(&world.mover()).rows, [wanted]);
+}
+
+#[test]
+fn a_simulation_that_is_a_tick_behind_moves_nobody_unless_it_stays_so() {
+    let world = World::new();
+    let rows: Vec<_> = running(&world, FLAT).take(100).collect();
+    let mut ahead = Ahead::new(&rows[0]);
+    ask(&mut ahead, 1..=3);
+    ahead.go(&world.mover());
+    for number in 1..=40 {
+        ahead.tick(&rows[number - 1], Some(number as u64), TICK);
+        ask(&mut ahead, [number as u64 + 3]);
+        let row = ahead.go(&world.mover()).rows[0];
+        // Half a second is thirty answers.
+        let behind = usize::from(number > 30);
+        assert_eq!(row, rows[number + 3 - behind], "{number}");
+    }
+}
+
+#[test]
+fn an_answer_that_fits_again_begins_the_half_second_anew() {
+    let world = World::new();
+    let rows: Vec<_> = running(&world, FLAT).take(100).collect();
+    let mut ahead = Ahead::new(&rows[0]);
+    ask(&mut ahead, 1..=3);
+    ahead.go(&world.mover());
+    for number in 1..=60 {
+        // Every tenth tick has two wishes at once, and then the simulation is where it should be.
+        let behind = usize::from(number % 10 != 0);
+        ahead.tick(&rows[number - behind], Some(number as u64), TICK);
+        ask(&mut ahead, [number as u64 + 3]);
+        let row = ahead.go(&world.mover()).rows[0];
+        assert_eq!(row, rows[number + 3], "{number}");
+    }
+}
+
+#[test]
+fn when_everything_is_answered_even_a_small_difference_counts() {
+    let world = World::new();
+    let rows: Vec<_> = running(&world, FLAT).take(4).collect();
+    let mut ahead = Ahead::new(&rows[0]);
+    ask(&mut ahead, 1..=2);
+    ahead.go(&world.mover());
+    ahead.tick(&rows[1], Some(2), TICK);
+    ask(&mut ahead, [3]);
+    assert_eq!(ahead.go(&world.mover()).rows, [rows[2]]);
+}
+
+#[test]
+fn a_door_and_another_space_are_seen_at_once() {
+    let mut world = World::new();
+    let mut ahead = Ahead::new(&stands(FLAT));
+    ask(&mut ahead, 1..=2);
+    ahead.go(&world.mover());
+    // Another player opened the door: no wish of this one is answered with it, and no wish is new.
+    let there = stands(TO_THE_STEPS);
+    assert_eq!(ahead.tick(&there, None, TICK), 0);
+    let goes_on = |from: [f32; 3], ticks| Steps {
+        rows: vec![running(&World::new(), from).nth(ticks).unwrap()],
+        at_once: true,
+    };
+    let steps = ahead.go(&world.mover());
+    assert_eq!(steps, goes_on(TO_THE_STEPS, 2));
+    // The next space has nearly the same place.
+    let near = [TO_THE_STEPS[0] + 10.0, TO_THE_STEPS[1], TO_THE_STEPS[2]];
+    ahead.tick(&stands(near), None, TICK);
+    world.space = nvsim_testkit::id(0, 9);
+    let steps = ahead.go(&world.mover());
+    assert_eq!(steps, goes_on(near, 2));
+    ask(&mut ahead, [3]);
+    assert!(!ahead.go(&world.mover()).at_once);
+    // A door that comes with the last answer was seen with its row.
+    ahead.tick(&stands(FLAT), Some(3), TICK);
+    ask(&mut ahead, [4]);
+    assert!(!ahead.go(&world.mover()).at_once);
 }
 
 #[test]

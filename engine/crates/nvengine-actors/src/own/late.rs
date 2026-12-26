@@ -312,6 +312,46 @@ fn whoever_is_alone_sees_what_the_simulation_says_and_nobody_works_anything_out(
     }
 }
 
+/// The same play for somebody who has no host.
+fn alone(late: &Play) -> Played {
+    let alone = Play {
+        frames: late.frames,
+        ..Play::new(Link::Alone, late.start, late.wants)
+    };
+    play(&alone, true)
+}
+
+/// A guest whose messages take always the same time sees what somebody alone sees, on every way, in every frame.
+#[test]
+fn a_host_that_is_far_away_changes_no_picture() {
+    for late in plays(&[
+        Link::Late(0),
+        Link::Late(50),
+        Link::Late(150),
+        Link::Late(300),
+    ]) {
+        // With frames of other lengths the host can have two wishes for a tick. Then a jump, a turn or a step of a stair is a
+        // tick earlier in the simulation too, and with the last frames even the end of the run.
+        let is_even =
+            late.frames != FRAMES[3] && late.start != TO_THE_STEPS && !(late.wants)(50).jump;
+        if late.frames != FRAMES[0] && !is_even {
+            continue;
+        }
+        let (alone, guest) = (alone(&late), play(&late, true));
+        let pairs = alone.pictures.iter().zip(&guest.pictures);
+        for (alone, guest) in pairs.take_while(|(alone, _)| alone.at <= late.lasts) {
+            // With these two no message comes just when a batch is closed.
+            let is_steady = matches!(late.link, Link::Late(50 | 150));
+            let most = if is_steady { 0.0 } else { 0.2 };
+            let far = alone.feet.distance(guest.feet);
+            assert!(far <= most, "{late:?}: {alone:?} {guest:?}");
+        }
+        // It was worked out here, once for each wish. Those of one frame ask for the solids together.
+        let wishes = guest.pictures.last().unwrap().wish + 1;
+        assert!((wishes / 2..=wishes).contains(&guest.asked), "{late:?}");
+    }
+}
+
 /// Every play with a host, also with one that stands still for so many milliseconds, and on a machine that does. The run
 /// begins with the wish 30, in the middle of the time that is lost.
 fn all_with_a_host(stops: u32) -> Vec<Play> {
@@ -358,6 +398,59 @@ fn when_everything_is_answered_the_own_body_is_where_the_simulation_has_it() {
         assert!(is.x > late.start[0] + 250.0, "{late:?}: it ran");
         let is = <[f32; 3]>::from(is).map(f32::to_bits);
         assert_eq!(is, row.position.xyz().map(f32::to_bits), "{late:?}");
+    }
+}
+
+/// Also when messages come in clumps: a run is as even as for somebody alone, and somebody who stands does stand, at a wall
+/// too.
+#[test]
+fn nothing_trembles() {
+    for late in plays(&LINKS) {
+        let jumps = (late.wants)(50).jump;
+        if jumps && [TO_THE_SLOPE, TO_THE_STEPS].contains(&late.start) {
+            // Whoever comes down on the edge of a step or on a steep place is stopped, also alone, and with a tick less of the
+            // run it is another place. The first test with a host has these ways.
+            continue;
+        }
+        let pictures = play(&late, true).pictures;
+        let (is, wanted) = (speeds(&pictures), speeds(&alone(&late).pictures));
+        let within = |speeds: &[(u32, Vec3)], wishes: Range<u32>| -> Vec<Vec3> {
+            let speeds = speeds.iter().filter(|(wish, _)| wishes.contains(wish));
+            speeds.map(|(_, speed)| *speed).collect()
+        };
+        // Until shortly before the key is let go. At the wall the slowest is nothing.
+        let runs = 32..146;
+        let wanted = within(&wanted, runs.clone())
+            .into_iter()
+            .map(|speed| speed.x);
+        let (least, most) = wanted.fold((f32::MAX, f32::MIN), |(least, most), speed| {
+            (least.min(speed), most.max(speed))
+        });
+        // What the eyes make up for: a tick that the host had without a wish, or all of a clump.
+        let off = match late.link {
+            Link::Alone | Link::Late(_) => 70.0,
+            Link::InClumps(..) => 150.0,
+        };
+        for speed in within(&is, runs) {
+            let is_even = (least - off..most + off).contains(&speed.x);
+            assert!(is_even, "{late:?}: {speed}, and not {least} to {most}");
+        }
+        // The wall is reached with the wish 95, and the last jump ends with the wish 164. The eyes need a third of a second.
+        let is_at_a_wall = late.start == TO_THE_WALL && !jumps;
+        let stands = if is_at_a_wall { 125 } else { 200 }..210;
+        for speed in within(&is, stands) {
+            let most = if is_at_a_wall { 0.1 } else { 5.0 };
+            assert!(speed.length() < most, "{late:?}: {speed}");
+        }
+        if late.start == FLAT && jumps {
+            let in_the_air = pictures.iter().map(|picture| picture.feet.z > 5.0);
+            let in_the_air: Vec<_> = in_the_air.collect();
+            let leaves = in_the_air.windows(2).filter(|pair| !pair[0] && pair[1]);
+            assert_eq!(leaves.count(), 2, "{late:?}: a jump is one jump");
+            let highest = pictures.iter().map(|picture| picture.feet.z);
+            let highest = highest.fold(0.0, f32::max);
+            assert!((60.0..80.0).contains(&highest), "{late:?}: {highest}");
+        }
     }
 }
 
