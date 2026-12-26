@@ -6,6 +6,7 @@
 //! that read something that really is another value now. So a trait is worked out once, however many ways lead to it.
 //! Traits that depend on each other in a circle are worked out together, a few times over.
 
+use std::fmt;
 use std::sync::Arc;
 
 use nvdata_menu::Operator;
@@ -15,7 +16,7 @@ use crate::tree::{Link, NONE, TileId, TileTree, Trait};
 use crate::value::{Value, apply};
 
 /// What a settle did.
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Clone, Default, PartialEq)]
 pub struct Settled {
     /// The tiles that look different now, each once and in no order that means something: [`TileTree::seen`] says how.
     /// One that is hidden or gone is in the list too.
@@ -29,6 +30,25 @@ pub struct Settled {
     /// Traits that depend on themselves and did not come to rest. They keep the value of the last round
     /// `[hypothesis]` (C40), and each is named once in the life of the tree.
     pub circles: Vec<(TileId, Arc<str>)>,
+}
+
+impl fmt::Debug for Settled {
+    /// The circles by their tiles, so that no name of a file gets into a log.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self {
+            changed,
+            order,
+            steps,
+            unfinished,
+            circles,
+        } = self;
+        let changed = changed.len();
+        let circles: Vec<_> = circles.iter().map(|(tile, _)| tile).collect();
+        write!(
+            f,
+            "Settled({changed} changed, order {order}, {steps} steps, unfinished {unfinished}, circles {circles:?})"
+        )
+    }
 }
 
 /// What the search for the order knows of a trait.
@@ -211,9 +231,7 @@ impl TileTree {
         let mut members = circle.to_vec();
         members.sort_by_cached_key(|slot| {
             let found = &self.traits[*slot as usize];
-            let tile = self.tile(found.tile);
-            let place = tile.traits.iter().position(|(_, of)| of == slot);
-            (tile.order, place)
+            (self.tile(found.tile).order, found.place)
         });
         for _ in 0..self.limits.rounds {
             if !members

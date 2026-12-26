@@ -9,7 +9,7 @@ use std::sync::Arc;
 use nvdata_menu::{MenuDoc, Object};
 
 use crate::look::{Around, Seen};
-use crate::names::{NameId, Names, standard};
+use crate::names::{NameId, Names, TraitList, standard};
 use crate::pattern::{Maker, Pattern, TraitPattern, Wanted, Words, Work};
 use crate::settle::{Mark, Settled};
 use crate::value::Value;
@@ -18,7 +18,8 @@ use crate::value::Value;
 /// original games.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TreeLimits {
-    /// Tiles, traits and steps together, rows included. What templates hold is counted by itself, up to the same number.
+    /// Tiles, traits and steps together, rows included. What templates hold is counted by itself, up to the same number:
+    /// a file or a piece that would go beyond it is refused, and a row never is for it.
     /// A trait that a step reads and that nobody gave comes on top, so there can be twice as many at most.
     pub parts: usize,
     /// Rows from one template at one time.
@@ -45,7 +46,7 @@ impl Default for TreeLimits {
 }
 
 /// What a tree is made with, beside the file.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct Setup {
     /// The width and the height of the screen in the units of menu files (C28). Which they are for a window is not known
     /// yet, so the standard size is only one to begin with.
@@ -73,6 +74,26 @@ impl Default for Setup {
             first_child: 0,
             limits: TreeLimits::default(),
         }
+    }
+}
+
+impl fmt::Debug for Setup {
+    /// The words by their number: here and in the other types of this crate `Debug` gives numbers and lengths, so that no
+    /// text of a game gets into a log.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self {
+            screen,
+            seed,
+            words,
+            fonts,
+            first_child,
+            limits,
+        } = self;
+        let words = words.len();
+        write!(
+            f,
+            "Setup(screen {screen:?}, seed {seed}, {words} words, fonts {fonts:?}, first child {first_child}, {limits:?})"
+        )
     }
 }
 
@@ -138,8 +159,7 @@ pub(crate) struct Tile {
     pub name: Option<NameId>,
     pub parent: u32,
     pub children: Vec<u32>,
-    /// The traits by their names, in the order of the file.
-    pub traits: Vec<(NameId, u32)>,
+    pub traits: TraitList,
     /// The name of the template that it is a row of.
     row_of: Option<NameId>,
     /// The other tiles that the template made beside it. They go with the row.
@@ -164,6 +184,8 @@ pub(crate) struct Tile {
 pub(crate) struct Trait {
     pub tile: u32,
     pub name: NameId,
+    /// Its place among the traits of the tile.
+    pub place: usize,
     pub value: Value,
     /// Somebody gave it: the file, a script or the program. Otherwise it is only there because another trait reads it.
     pub given: bool,
@@ -193,7 +215,7 @@ struct Template {
 /// It is made from a [`MenuDoc`]. Values are set, rows come and go, and [`settle`](Self::settle) works out what depends
 /// on a change and says which tiles look different now. It belongs to what one player sees and not to the simulation: it
 /// is never saved, hashed or sent.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct TileTree {
     pub(crate) names: Names,
     pub(crate) tiles: Vec<Tile>,
@@ -225,12 +247,29 @@ pub struct TileTree {
     pub(crate) clicked: Vec<TileId>,
 }
 
+impl fmt::Debug for TileTree {
+    /// Only how much there is, so that no text of a game gets into a log.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let tiles = self.tiles.iter().filter(|tile| tile.alive).count();
+        let traits = self.traits.len() - self.free_traits.len();
+        write!(
+            f,
+            "TileTree({tiles} tiles, {traits} traits, {} parts, {} templates of {} parts, {} names, {} traits touched)",
+            self.parts,
+            self.templates.len(),
+            self.template_parts,
+            self.names.len(),
+            self.touched.len()
+        )
+    }
+}
+
 impl TileTree {
     /// Makes the tiles of a menu. Nothing is worked out before the first [`settle`](Self::settle).
     ///
     /// # Errors
     ///
-    /// The document is no menu, or it has more parts than a tree may have.
+    /// The document is no menu, or it or its templates have more parts than a tree may have.
     pub fn build(doc: &MenuDoc, setup: &Setup) -> Result<Self, TreeProblem> {
         let menu = doc.menu().ok_or(TreeProblem::NoMenu)?;
         let mut tree = Self {
@@ -265,6 +304,7 @@ impl TileTree {
         tree.set_screen(setup.screen.0, setup.screen.1);
         let pattern = tree.maker().tile(menu, Object::Menu);
         tree.check(pattern.parts, std::slice::from_ref(&pattern), NONE)?;
+        tree.check_templates(&pattern)?;
         let slot = tree.put(&pattern, NONE);
         debug_assert_eq!(slot, MENU);
         Ok(tree)
@@ -295,7 +335,7 @@ impl TileTree {
         self.slot(tile).map(|slot| self.tile(slot).kind)
     }
 
-    /// The name of the tile as the file writes it.
+    /// The name of the tile as the file writes it, without the blanks around it.
     #[must_use]
     pub fn name(&self, tile: TileId) -> Option<&str> {
         let name = self.tile(self.slot(tile)?).name?;
@@ -333,8 +373,7 @@ impl TileTree {
     ///
     /// Returns whether it was set: the tree has room for a value that is new.
     pub fn set_io(&mut self, name: &str, value: Value) -> bool {
-        let name = self.name_on(IO, name);
-        self.set_slot(IO, name, value)
+        self.set_named(IO, name, value)
     }
 
     /// Sets a trait of a tile, as the program does. It is there afterwards also when the file does not have it. Whatever
@@ -345,11 +384,21 @@ impl TileTree {
     ///
     /// Returns whether it was set: the tile is there, and the tree has room for a trait that is new.
     pub fn set(&mut self, tile: TileId, name: &str, value: Value) -> bool {
-        let Some(slot) = self.slot(tile) else {
-            return false;
+        self.slot(tile)
+            .is_some_and(|slot| self.set_named(slot, name, value))
+    }
+
+    fn set_named(&mut self, tile: u32, name: &str, value: Value) -> bool {
+        let name = match self.find_name_on(tile, name) {
+            Some(name) => name,
+            // A name that finds no room is not kept either.
+            None if self.parts >= self.limits.parts => return false,
+            None => {
+                self.forget_names();
+                self.new_name(name)
+            }
         };
-        let name = self.name_on(slot, name);
-        self.set_slot(slot, name, value)
+        self.set_slot(tile, name, value)
     }
 
     /// The value of a trait that somebody gave, worked out if need be.
@@ -378,9 +427,10 @@ impl TileTree {
         name: Option<&str>,
     ) -> Result<TileId, TreeProblem> {
         let into = self.slot(into).ok_or(TreeProblem::NoTile)?;
+        self.forget_names();
         let key = self
             .names
-            .find_folded(template)
+            .find_folded(template.trim())
             .ok_or(TreeProblem::NoTemplate)?;
         let found = self.templates.get(&key).ok_or(TreeProblem::NoTemplate)?;
         if found.content.inside.is_empty() {
@@ -408,7 +458,7 @@ impl TileTree {
             }
         }
         if let Some(name) = name {
-            let name = self.names.id(name);
+            let name = self.names.id(name.trim());
             self.tile_mut(row).name = Some(name);
         }
         self.tile_mut(row).row_of = Some(key);
@@ -426,14 +476,15 @@ impl TileTree {
     /// Why nothing was put in.
     pub fn insert(&mut self, into: TileId, piece: &MenuDoc) -> Result<Vec<TileId>, TreeProblem> {
         let into = self.slot(into).ok_or(TreeProblem::NoTile)?;
+        self.forget_names();
         let content = self.maker().content(piece.top(), Object::Rect);
         self.check(content.parts, &content.inside, into)?;
+        self.check_templates(&content)?;
         for (name, template) in &content.templates {
             self.keep_template(*name, template);
         }
         for of_trait in &content.traits {
-            self.take_trait(into, of_trait.name);
-            self.add_trait(into, of_trait);
+            self.change_trait(into, of_trait);
         }
         let made: Vec<_> = content
             .inside
@@ -453,10 +504,13 @@ impl TileTree {
         let mut gone = vec![slot];
         let with_it = std::mem::take(&mut self.tile_mut(slot).with_it);
         gone.extend(with_it.into_iter().filter_map(|tile| self.slot(tile)));
+        for slot in &gone {
+            self.tile_mut(*slot).alive = false;
+        }
         let parent = self.tile(slot).parent;
-        self.tile_mut(parent)
-            .children
-            .retain(|child| !gone.contains(child));
+        let mut beside = std::mem::take(&mut self.tile_mut(parent).children);
+        beside.retain(|child| self.tile(*child).alive);
+        self.tile_mut(parent).children = beside;
         while let Some(slot) = gone.pop() {
             let id = self.id(slot);
             let tile = self.tile_mut(slot);
@@ -470,7 +524,7 @@ impl TileTree {
                 self.settled.order = true;
             }
             self.parts -= parts;
-            for (_, of_trait) in traits {
+            for (_, of_trait) in traits.iter() {
                 self.free_trait(of_trait);
             }
             if let Some(template) = row_of.and_then(|name| self.templates.get_mut(&name)) {
@@ -488,13 +542,61 @@ impl TileTree {
             let depths = tiles.iter().map(|tile| 1 + depth(&tile.inside));
             depths.max().unwrap_or(0)
         }
-        if self.parts + parts > self.limits.parts || self.template_parts > self.limits.parts {
+        if self.parts + parts > self.limits.parts {
             return Err(TreeProblem::TooManyParts);
         }
         if self.ancestors(into).count() + depth(tiles) > self.limits.depth {
             return Err(TreeProblem::TooDeep);
         }
         Ok(())
+    }
+
+    /// Whether there is room for the templates of a pattern, before any of them is kept.
+    fn check_templates(&self, pattern: &Pattern) -> Result<(), TreeProblem> {
+        /// The templates that are kept with the pattern: of two with one name the last one.
+        fn list<'p>(pattern: &'p Pattern, into: &mut HashMap<NameId, &'p Pattern>) {
+            let templates = pattern.templates.iter();
+            into.extend(templates.map(|(name, template)| (*name, &**template)));
+            for inside in &pattern.inside {
+                list(inside, into);
+            }
+        }
+        let mut new = HashMap::new();
+        if pattern.template_parts > 0 {
+            list(pattern, &mut new);
+        }
+        let more: usize = new.values().map(|template| template.all_parts()).sum();
+        let old = new.keys().filter_map(|name| self.templates.get(name));
+        let less: usize = old.map(|old| old.content.all_parts()).sum();
+        if more > 0 && self.template_parts - less + more > self.limits.parts {
+            return Err(TreeProblem::TooManyParts);
+        }
+        Ok(())
+    }
+
+    /// Lets the names go that nothing uses any more, when so many came that it is worth the search. No name may be held
+    /// outside the tree then.
+    fn forget_names(&mut self) {
+        if !self.names.are_many() {
+            return;
+        }
+        let mut used = Vec::new();
+        for tile in self.tiles.iter().filter(|tile| tile.alive) {
+            used.extend(tile.name);
+            used.extend(tile.row_of);
+        }
+        for found in self.traits.iter().filter(|found| found.tile != NONE) {
+            used.push(found.name);
+            for link in &found.links {
+                used.push(link.wanted.of_trait);
+                used.extend(link.wanted.tile.name());
+            }
+        }
+        for (name, template) in &self.templates {
+            used.push(*name);
+            template.content.names(&mut used);
+        }
+        self.names.keep(&used);
     }
 
     /// The tile itself, the one around it, and so on up to the menu.
@@ -521,10 +623,13 @@ impl TileTree {
     }
 
     /// Keeps a template by its name. Of two with one name the last one counts, as of two tiles (C20) `[hypothesis]`.
+    ///
+    /// One that stands in another template is kept with the first row of that one. It is counted there and here, which is
+    /// more than it holds and never less.
     fn keep_template(&mut self, name: NameId, content: &Arc<Pattern>) {
         let old = self.templates.get(&name);
-        self.template_parts -= old.map_or(0, |old| old.content.parts);
-        self.template_parts += content.parts;
+        self.template_parts -= old.map_or(0, |old| old.content.all_parts());
+        self.template_parts += content.all_parts();
         self.templates
             .entry(name)
             .and_modify(|template| template.content = Arc::clone(content))
@@ -542,7 +647,7 @@ impl TileTree {
             name,
             parent,
             children: Vec::new(),
-            traits: Vec::new(),
+            traits: TraitList::default(),
             row_of: None,
             with_it: Vec::new(),
             parts: 1,
@@ -570,20 +675,44 @@ impl TileTree {
         slot
     }
 
-    pub(crate) fn add_trait(&mut self, tile: u32, pattern: &TraitPattern) {
-        let steps = pattern.work.as_ref().map_or(0, |work| work.size());
-        let links = pattern
-            .sources
-            .iter()
-            .map(|wanted| Link {
-                wanted: *wanted,
-                to: NONE,
-            })
-            .collect();
+    /// Gives a tile a trait of a pattern, beside those that it has.
+    fn add_trait(&mut self, tile: u32, pattern: &TraitPattern) {
         let slot = self.new_trait(tile, pattern.name, pattern.value.clone(), true);
+        self.follow_pattern(slot, pattern);
+    }
+
+    /// Gives a tile a trait of a pattern instead of the one that it has by this name.
+    pub(crate) fn change_trait(&mut self, tile: u32, pattern: &TraitPattern) {
+        let Some(place) = self.tile(tile).traits.find(pattern.name, &self.names) else {
+            return self.add_trait(tile, pattern);
+        };
+        let traits = &mut self.tile_mut(tile).traits;
+        traits.rename(place, pattern.name);
+        let slot = traits.at(place);
+        self.touch_users(slot);
+        let found = &mut self.traits[slot as usize];
+        found.name = pattern.name;
+        found.value.clone_from(&pattern.value);
+        found.given = true;
+        found.touched = false;
+        found.named = false;
+        let steps = found.work.take().map_or(0, |work| work.size());
+        self.parts -= steps;
+        self.tile_mut(tile).parts -= steps;
+        self.follow_pattern(slot, pattern);
+    }
+
+    /// Gives a trait the steps of a pattern.
+    fn follow_pattern(&mut self, slot: u32, pattern: &TraitPattern) {
+        let steps = pattern.work.as_ref().map_or(0, |work| work.size());
+        let links = pattern.sources.iter().map(|wanted| Link {
+            wanted: *wanted,
+            to: NONE,
+        });
         let made = &mut self.traits[slot as usize];
         made.work.clone_from(&pattern.work);
-        made.links = links;
+        made.links = links.collect();
+        let tile = made.tile;
         if pattern.work.is_some() {
             self.touch(slot);
         }
@@ -594,9 +723,16 @@ impl TileTree {
     }
 
     pub(crate) fn new_trait(&mut self, tile: u32, name: NameId, value: Value, given: bool) -> u32 {
+        let free = self.free_traits.pop();
+        let slot = free.unwrap_or_else(|| u32::try_from(self.traits.len()).unwrap_or(NONE));
+        let of = &mut self.tiles[tile as usize];
+        of.parts += 1;
+        let place = of.traits.push(name, slot, &self.names);
+        self.parts += 1;
         let made = Trait {
             tile,
             name,
+            place,
             value,
             given,
             work: None,
@@ -604,36 +740,11 @@ impl TileTree {
             touched: false,
             named: false,
         };
-        let slot = if let Some(slot) = self.free_traits.pop() {
-            self.traits[slot as usize] = made;
-            slot
-        } else {
-            self.traits.push(made);
-            u32::try_from(self.traits.len() - 1).unwrap_or(NONE)
-        };
-        self.parts += 1;
-        let tile = self.tile_mut(tile);
-        tile.parts += 1;
-        tile.traits.push((name, slot));
+        match self.traits.get_mut(slot as usize) {
+            Some(free) => *free = made,
+            None => self.traits.push(made),
+        }
         slot
-    }
-
-    /// Takes a trait away, so that another one can stand for it.
-    pub(crate) fn take_trait(&mut self, tile: u32, name: NameId) {
-        let Some(slot) = self.find_trait(tile, name) else {
-            return;
-        };
-        let steps = self.traits[slot as usize]
-            .work
-            .as_ref()
-            .map_or(0, |work| work.size());
-        self.parts -= 1 + steps;
-        let of = self.tile_mut(tile);
-        of.parts -= 1 + steps;
-        of.traits.retain(|(_, found)| *found != slot);
-        self.free_trait(slot);
-        self.links_old = true;
-        self.look_again(tile, name);
     }
 
     fn free_trait(&mut self, slot: u32) {
@@ -702,9 +813,10 @@ impl TileTree {
         }
     }
 
-    /// Marks a tile whose look may be another one, because one of the traits that the program knows changed.
+    /// Marks a tile whose look may be another one, because one of the traits that the program knows changed. It finds one
+    /// also when the file writes the name in upper case.
     pub(crate) fn look_again(&mut self, tile: u32, name: NameId) {
-        if name.is_of_format() && !self.tile(tile).stale {
+        if self.names.folded(name).is_of_format() && !self.tile(tile).stale {
             self.tile_mut(tile).stale = true;
             self.stale.push(tile);
         }
@@ -730,18 +842,10 @@ impl TileTree {
         (found.alive && found.generation == tile.generation).then_some(tile.slot)
     }
 
-    /// The trait of a tile with this name: as it is written, else in upper and lower case alike.
-    ///
-    /// Elements are told apart by case (C1), and a path of a script does not
-    /// (`specs/mcm/menu-protocol.md`), so the exact name goes first.
+    /// The trait of a tile with this name, as [`TraitList::find`] finds it.
     pub(crate) fn find_trait(&self, tile: u32, name: NameId) -> Option<u32> {
         let traits = &self.tile(tile).traits;
-        if let Some((_, slot)) = traits.iter().find(|(has, _)| *has == name) {
-            return Some(*slot);
-        }
-        let folded = self.names.folded(name);
-        let same = |(has, _): &&(NameId, u32)| self.names.folded(*has) == folded;
-        traits.iter().find(same).map(|(_, slot)| *slot)
+        traits.find(name, &self.names).map(|place| traits.at(place))
     }
 
     /// The value of a trait, or its standard value.
@@ -752,17 +856,15 @@ impl TileTree {
         )
     }
 
-    /// The name under which a trait would be found on this tile: a trait of the format has the name of the format, however
-    /// a script writes it.
-    fn name_on(&mut self, tile: u32, name: &str) -> NameId {
-        if let Some(found) = self.find_name_on(tile, name) {
-            return found;
-        }
+    /// The name of a trait that a tile does not have yet: one of the format has the name of the format, however a script
+    /// writes it.
+    fn new_name(&mut self, name: &str) -> NameId {
         let name = self.names.id(name);
         let folded = self.names.folded(name);
         if folded.is_of_format() { folded } else { name }
     }
 
+    /// The name under which a tile has a trait.
     pub(crate) fn find_name_on(&self, tile: u32, name: &str) -> Option<NameId> {
         let name = self
             .names

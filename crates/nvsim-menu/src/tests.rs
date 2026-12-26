@@ -23,6 +23,11 @@ fn build(menu: &Part, limits: TreeLimits) -> TileTree {
     TileTree::build(&document(menu), &setup).expect("tiles")
 }
 
+fn tree_of(text: &str) -> TileTree {
+    let doc = MenuDoc::read("a", text.as_bytes(), &mut NoIncludes, &Limits::default());
+    TileTree::build(&doc.expect("a menu"), &Setup::default()).expect("tiles")
+}
+
 fn tree(menu: &Part) -> TileTree {
     build(menu, TreeLimits::default())
 }
@@ -53,21 +58,22 @@ fn check_books(tree: &TileTree) {
     let mut parts = 0;
     for (tile, slot) in tree.tiles.iter().zip(0_u32..) {
         if !tile.alive {
-            assert!(tile.traits.is_empty() && tile.children.is_empty() && tile.seen.is_none());
+            assert!(tile.children.is_empty() && tile.seen.is_none());
+            assert_eq!(tile.traits.iter().count(), 0);
             continue;
         }
-        parts += 1 + tile.traits.len();
+        parts += 1 + tile.traits.iter().count();
         for child in &tile.children {
             assert!(tree.tile(*child).alive && tree.tile(*child).parent == slot);
         }
-        for (name, of_trait) in &tile.traits {
-            let found = &tree.traits[*of_trait as usize];
-            assert_eq!((found.tile, found.name), (slot, *name));
+        for (place, (name, of_trait)) in tile.traits.iter().enumerate() {
+            let found = &tree.traits[of_trait as usize];
+            assert_eq!((found.tile, found.name, found.place), (slot, name, place));
             parts += found.work.as_ref().map_or(0, |work| work.size());
             for link in found.links.iter().filter(|link| link.to != NONE) {
                 assert!(tree.traits[link.to as usize].tile != NONE);
                 let users = &tree.users[tree.users_of(link.to)];
-                assert!(users.contains(of_trait));
+                assert!(users.contains(&of_trait));
             }
         }
     }
@@ -518,6 +524,66 @@ fn a_path_leads_down_from_the_menu() {
 }
 
 #[test]
+fn a_path_that_is_given_leads_back_to_its_tile() {
+    let long = "long ".repeat(250);
+    let mut tree = tree(
+        &menu()
+            .put(Part::called("rect", " row "))
+            .put(Part::called("rect", "row").put(Part::called("rect", &long)))
+            .put(Part::called("rect", "a/b").put(Part::called("rect", "deep")))
+            .put(Part::called("rect", "a").put(Part::called("rect", "b")))
+            .put(Part::called("rect", "x:4"))
+            .put(Part::called("rect", "*"))
+            // The number of this one is the name of the next one.
+            .put(Part::new("rect"))
+            .put(Part::called("rect", "*:6"))
+            .works("_first", [Part::from("copy", " row:0 ", "x")])
+            .works("_row", [Part::from("copy", "row ", "_blanks")])
+            .put(Part::called("rect", " blanks ").with("_v", 3))
+            .works("_blanks", [Part::from("copy", " BLANKS", "_v")]),
+    );
+    let menu = tree.menu();
+    let paths: Vec<_> = tree.children(menu).map(|tile| tree.path(tile)).collect();
+    let paths: Vec<_> = paths.iter().map(Option::as_deref).collect();
+    assert_eq!(
+        paths,
+        [
+            Some("Menu/row:0"),
+            Some("Menu/row:1"),
+            // A name with a slash is no name in a path.
+            Some("Menu/*:2"),
+            Some("Menu/a"),
+            Some("Menu/x:4"),
+            Some("Menu/*"),
+            None,
+            Some("Menu/*:6"),
+            Some("Menu/blanks"),
+        ]
+    );
+    for (tile, path) in tree.children(menu).zip(paths) {
+        assert_eq!(path.and_then(|path| tree.find(path)), path.map(|_| tile));
+    }
+    let deep = tree.find("Menu/*:2/deep").expect("the tile");
+    assert_eq!(tree.path(deep).as_deref(), Some("Menu/*:2/deep"));
+    // Longer than a path that is looked at.
+    let row = tree.find("Menu/ row:1 ").expect("the second row");
+    let long = tree.children(row).next().expect("the tile in it");
+    assert_eq!(tree.path(long), None);
+    assert_eq!(number_of(&mut tree, "Menu/_blanks"), 3.0);
+    let named = tree.insert(menu, &piece("<template name=' t '><rect/></template>"));
+    assert_eq!(named, Ok(Vec::new()));
+    let row = tree.row("T ", menu, Some(" mine ")).expect("a row");
+    assert_eq!(tree.path(row).as_deref(), Some("Menu/mine"));
+    assert_eq!(tree.name(row), Some("mine"));
+
+    let long = format!("Menu/_{}", "x".repeat(1024));
+    assert!(!tree.write(&long, 1.0.into()) && tree.write(&long[..1000], 1.0.into()));
+    // Nothing leads to a menu without a name.
+    let nameless = tree_of("<menu><rect name='a'/></menu>");
+    assert_eq!(nameless.path(nameless.menu()), None);
+}
+
+#[test]
 fn the_first_child_of_a_path_can_be_number_one() {
     let menu = menu().put(Part::called("rect", "a").with("_v", 1));
     let setup = Setup {
@@ -602,8 +668,219 @@ fn templates_that_a_script_brings_are_counted_too() {
     };
     // The same name again takes no new room.
     assert!((0..100).all(|_| bring(0).is_ok()));
+    // Each has three parts: itself, the tile and the trait.
     let most = (1..100).find(|name| bring(*name).is_err());
-    assert!(most.is_some_and(|most| most < 40), "{most:?}");
+    assert_eq!(most, Some(20));
+}
+
+#[test]
+fn templates_that_find_no_room_are_refused_and_rows_are_not() {
+    let limits = TreeLimits {
+        parts: 40,
+        ..TreeLimits::default()
+    };
+    // A tile, a trait and the template itself for each, in tiles and in templates too.
+    let template = |name: &str, inside: &str, times| {
+        let tile = "<rect><x>1</x></rect>".repeat(times);
+        format!("<template name='{name}'>{tile}{inside}</template>")
+    };
+    let menu = |text: &str| {
+        let text = format!("<menu name='Menu'>{text}</menu>");
+        MenuDoc::read("a", text.as_bytes(), &mut NoIncludes, &Limits::default()).expect("a menu")
+    };
+    let setup = Setup {
+        limits,
+        ..Setup::default()
+    };
+    let inner = template("inner", "", 9);
+    for (text, fits) in [
+        (template("one", "", 19), true),
+        (template("one", "", 20), false),
+        (format!("<rect>{}</rect>", template("one", "", 20)), false),
+        (template("one", &inner, 10), true),
+        (template("one", &inner, 11), false),
+        // Of two with one name only the last one is kept.
+        (template("one", "", 15) + &template("one", "", 16), true),
+        (template("one", "", 15) + &template("two", "", 16), false),
+    ] {
+        let tree = TileTree::build(&menu(&text), &setup);
+        let refused = (!fits).then_some(TreeProblem::TooManyParts);
+        assert_eq!(tree.as_ref().err(), refused.as_ref(), "{text}");
+    }
+
+    // With the first row the template in the other one is counted twice, and rows are made all the same.
+    let mut tree = TileTree::build(&menu(&template("one", &inner, 1)), &setup).expect("tiles");
+    let into = tree.menu();
+    let row = |tree: &mut TileTree, name: &str| {
+        let row = tree.row(name, into, None).expect("a row");
+        assert!(tree.remove(row));
+    };
+    assert_eq!(tree.row("inner", into, None), Err(TreeProblem::NoTemplate));
+    row(&mut tree, "one");
+    row(&mut tree, "inner");
+    let mut bring = |text: &str| tree.insert(into, &piece(text)).map(|_| ());
+    assert_eq!(
+        bring(&template("two", "", 1)),
+        Err(TreeProblem::TooManyParts)
+    );
+    assert_eq!(bring("<rect/>"), Ok(()));
+    assert_eq!(bring(&template("inner", "", 1)), Ok(()));
+    assert_eq!(bring(&template("two", "", 1)), Ok(()));
+    row(&mut tree, "one");
+    row(&mut tree, "two");
+    check_books_after_settle(&mut tree);
+}
+
+#[test]
+fn of_two_templates_with_one_name_the_last_one_counts() {
+    for _ in 0..20 {
+        let mut tree = tree_of(
+            "<menu name='Menu'><template name='t'><rect name='first'/></template>\
+             <template name='T'><rect name='last'/></template></menu>",
+        );
+        let row = tree.row("t", tree.menu(), None).expect("a row");
+        assert_eq!(tree.name(row), Some("last"));
+    }
+}
+
+#[test]
+fn names_that_nothing_uses_do_not_pile_up() {
+    let limits = TreeLimits {
+        parts: 60,
+        ..TreeLimits::default()
+    };
+    let mut tree = build(&list_of(), limits);
+    let rows = tree.find("MadeUp/rows").expect("the list");
+    let stays = tree.row("row", rows, Some("Stays")).expect("a row");
+    tree.set(stays, "_Mine", 5.0.into());
+    let mut most = 0;
+    for at in 0..10_000 {
+        let row = tree.row("row", rows, Some(&format!("Row {at}")));
+        let row = row.expect("room");
+        assert!(tree.set(row, &format!("_Value{at}"), 1.0.into()));
+        assert!(tree.remove(row));
+        most = most.max(tree.names.len());
+    }
+    assert!(most < 4_000, "{most}");
+    // What is used is still there under its name.
+    assert_eq!(tree.name(stays), Some("Stays"));
+    assert_eq!(tree.value(stays, "_mine"), Some(5.0.into()));
+    assert_eq!(tree.find("MadeUp/rows/stays"), Some(stays));
+    let row = tree.row("ROW", rows, None).expect("a row");
+    let path = tree.path(row).expect("a path");
+    assert!(tree.read(&format!("{path}/name/string")).is_some());
+    check_books_after_settle(&mut tree);
+
+    // A name that finds no room is not kept.
+    while tree.set(rows, &format!("_{}", tree.parts()), 1.0.into()) {}
+    let names = tree.names.len();
+    for at in 0..100 {
+        assert!(!tree.set(rows, &format!("_more{at}"), 1.0.into()));
+        assert!(!tree.set_io(&format!("_more{at}"), 1.0.into()));
+        assert!(!tree.write(&format!("MadeUp/_more{at}"), 1.0.into()));
+    }
+    assert_eq!(tree.names.len(), names);
+}
+
+#[test]
+fn a_tile_that_goes_from_under_the_pointer_hands_it_on() {
+    let row = |name: &str| {
+        Part::called("rect", name)
+            .with("target", "&true;")
+            .with("width", 10)
+            .with("height", 10)
+    };
+    let mut tree = tree(&menu().put(row("a")).put(row("b")).put(row("c")));
+    let [a, b, c] = ["a", "b", "c"].map(|name| tree.find(&format!("Menu/{name}")).expect("a row"));
+    tree.settle();
+    // The mouse rests at one point all the time.
+    let frame = |tree: &mut TileTree| {
+        tree.point(tree.at(5.0, 5.0));
+        let over = [a, b, c].map(|tile| tree.value(tile, "mouseover").map(|value| value.number()));
+        (tree.pointed(), over)
+    };
+    assert_eq!(frame(&mut tree), (Some(c), [None, None, Some(1.0)]));
+    tree.set(c, "visible", false.into());
+    tree.settle();
+    assert_eq!(tree.pointed(), None);
+    assert_eq!(frame(&mut tree), (Some(b), [None, Some(1.0), Some(0.0)]));
+    tree.remove(b);
+    tree.settle();
+    assert_eq!(tree.pointed(), None);
+    assert_eq!(frame(&mut tree), (Some(a), [Some(1.0), None, Some(0.0)]));
+    tree.set(a, "target", false.into());
+    assert_eq!(tree.pointed(), None);
+    assert_eq!(frame(&mut tree), (None, [Some(0.0), None, Some(0.0)]));
+}
+
+#[test]
+fn a_trait_that_the_program_knows_is_followed_in_upper_case_too() {
+    let mut tree = tree_of("<menu name='Menu'><X>1</X><rect name='a'><X>2</X></rect></menu>");
+    let menu = tree.menu();
+    let a = tree.find("Menu/a").expect("the tile");
+    tree.settle();
+    tree.set(a, "x", 5.0.into());
+    assert_eq!(tree.settle().changed, [a]);
+    tree.insert(a, &piece("<x>6</x>")).expect("a piece");
+    assert_eq!(tree.settle().changed, [a]);
+    tree.insert(a, &piece("<X>7</X>")).expect("a piece");
+    assert_eq!(tree.settle().changed, [a]);
+    assert_eq!(tree.seen(a).map(|seen| seen.rect.x), Some(7.0));
+    // The menu, the tile, and the screen with its two traits and the tile of the scripts beside them.
+    assert_eq!(tree.parts(), 8);
+    tree.set(menu, "X", 8.0.into());
+    assert_eq!(tree.settle().changed, [menu]);
+    check_books(&tree);
+}
+
+#[test]
+fn a_log_gets_nothing_that_a_file_or_a_script_says() {
+    let mut tree = tree_of(
+        "<menu name='secret'><_secret><copy src='me()' trait='_secret'/><add>1</add></_secret>\
+         <text name='secret'><string>secret\nline</string><systemcolor>&secret;</systemcolor></text>\
+         <image><filename>secret/file</filename><texatlas>secret</texatlas></image>\
+         <nif><filename>secret/file</filename></nif>\
+         <template name='secret'><rect/></template></menu>",
+    );
+    tree.set(tree.menu(), "_mine", "secret".into());
+    let setup = Setup {
+        words: [("secret".to_owned(), 1.0)].into(),
+        ..Setup::default()
+    };
+    let settled = tree.settle();
+    assert_eq!((settled.changed.len(), settled.circles.len()), (4, 1));
+    let seen: Vec<_> = settled
+        .changed
+        .iter()
+        .map(|tile| tree.seen(*tile).cloned())
+        .collect();
+    let click = crate::Click {
+        tile: tree.menu(),
+        id: Some("secret".into()),
+        sound: None,
+    };
+    let of_menu = tree.menu_traits();
+    let first = tree.find("secret/secret").expect("the text");
+    let string = tree.value(first, "string");
+    for text in [
+        format!("{tree:?}"),
+        format!("{setup:?}"),
+        format!("{settled:?}"),
+        format!("{seen:?}"),
+        format!("{click:?} {of_menu:?} {string:?}"),
+        format!("{:?} {:?}", tree.tiles, tree.traits),
+    ] {
+        assert!(!text.contains("secret") && !text.contains('\n'), "{text}");
+        assert!(!text.contains("\\n"), "{text}");
+    }
+    assert_eq!(format!("{string:?}"), "Some(Text(11 bytes))");
+    assert_eq!(
+        format!("{tree:?}"),
+        format!(
+            "TileTree(6 tiles, 9 traits, 17 parts, 1 templates of 2 parts, {} names, 0 traits touched)",
+            tree.names.len()
+        )
+    );
 }
 
 #[test]

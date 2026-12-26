@@ -74,6 +74,8 @@ impl TileTree {
 
     /// Puts the pointer on a tile, or on none. The trait `mouseover` is 1 on the tile that has it and 0 on the one that
     /// had it `[documented]` (C13).
+    ///
+    /// Tiles come, go and move while the mouse rests, so ask [`at`](Self::at) and tell it here in every frame.
     pub fn point(&mut self, tile: Option<TileId>) {
         self.settle_look();
         let tile = tile.filter(|tile| self.reacts(*tile));
@@ -88,10 +90,11 @@ impl TileTree {
         }
     }
 
-    /// The tile that has the pointer.
+    /// The tile that has the pointer. None when that one is hidden, is gone or does not react since the last
+    /// [`settle`](Self::settle).
     #[must_use]
     pub fn pointed(&self) -> Option<TileId> {
-        self.pointed.filter(|tile| self.is_there(*tile))
+        self.pointed.filter(|tile| self.reacts(*tile))
     }
 
     /// Clicks a tile. When it reacts to the player and has an id, its trait `clicked` is 1 until the next
@@ -152,8 +155,7 @@ impl TileTree {
                 // The same texture again, so no other tile has to be looked at.
                 continue;
             }
-            self.take_trait(slot, name);
-            self.add_trait(
+            self.change_trait(
                 slot,
                 &TraitPattern {
                     name,
@@ -187,11 +189,9 @@ impl TileTree {
             .filter(|found| found.tile != NONE)
             .flat_map(|found| found.links.iter().map(move |link| (found.tile, link)))
             .filter(|(_, link)| link.to == NONE)
-            .filter_map(|(tile, link)| match link.wanted.tile {
-                From::Named(name) | From::Child(name) | From::Sibling(name) => {
-                    Some((self.id(tile), &**self.names.text(name)))
-                }
-                _ => None,
+            .filter_map(|(tile, link)| {
+                let name = link.wanted.tile.name()?;
+                Some((self.id(tile), &**self.names.text(name)))
             })
     }
 }

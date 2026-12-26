@@ -546,6 +546,18 @@ fn c21_every_operator_is_there_and_a_condition_is_for_the_step_before() {
                 Part::from("onlyif", "me()", "_on"),
             ],
         ),
+        (
+            "_on_then_off",
+            vec![
+                Part::step("copy", 1),
+                Part::step("copy", 2),
+                Part::from("onlyif", "me()", "_on"),
+                Part::from("onlyif", "me()", "_off"),
+                Part::step("add", 10),
+                Part::from("onlyifnot", "me()", "_off"),
+                Part::from("onlyif", "me()", "_on"),
+            ],
+        ),
         ("_rand", vec![Part::step("rand", 10)]),
     ] {
         menu = menu.works(name, steps);
@@ -558,6 +570,7 @@ fn c21_every_operator_is_there_and_a_condition_is_for_the_step_before() {
         ("_mod", 3.0),
         ("_if", 11.0),
         ("_twice", 1.0),
+        ("_on_then_off", 11.0),
     ] {
         assert_eq!(number(&mut tree, &format!("Menu/{name}")), is, "{name}");
     }

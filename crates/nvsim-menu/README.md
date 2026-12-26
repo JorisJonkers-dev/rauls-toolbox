@@ -15,7 +15,7 @@ fn one_frame(doc: &MenuDoc) -> Result<(), TreeProblem> {
     tree.set(row, "string", "a line".into());
     for tile in tree.settle().changed {
         match tree.seen(tile) {
-            Some(seen) => println!("{:?} is at {:?}", tree.path(tile), seen.rect),
+            Some(seen) => println!("{tile:?} is at {:?}", seen.rect),
             None => println!("a tile is hidden or gone"),
         }
     }
@@ -28,10 +28,11 @@ fn one_frame(doc: &MenuDoc) -> Result<(), TreeProblem> {
 | `TileTree` | The tiles of one menu |
 | `set`, `value`, `set_io`, `set_screen` | What the program sets and reads |
 | `row`, `insert`, `remove` | A row from a template, a piece that a script puts in, and taking either away |
-| `find`, `read`, `write`, `by_id`, `path` | The paths of scripts and mods: `Menu/list/*:2/string`, `Menu#5` |
+| `find`, `read`, `write`, `by_id`, `path` | The paths of scripts and mods: `Menu/list/*:2/string`, `Menu#5`. `path` gives only one that leads back to the tile |
 | `at`, `point`, `click`, `next_frame` | The pointer and clicks: `mouseover` and `clicked` |
 | `picture_size` | How large a texture is, for `filewidth` and `fileheight` |
 | `settle` | Works out what depends on a change. `Settled` names the tiles that look different, and traits that go round in a circle |
+| `Debug` of every type | Numbers and lengths only, so no text of a game gets into a log |
 | `seen`, `back_to_front` | Where a tile is, its depth, its colour, what cuts it and what is drawn in it; and which tile lies above which |
 
 ## How values follow
@@ -42,11 +43,11 @@ Which trait a name means is found when tiles come or go, for the whole tree, bec
 
 Traits that depend on themselves are worked out together at most 8 times and keep what they have then. `Settled::circles` names one that did not come to rest, once.
 
-A frame goes in this order: `next_frame`, then `at`, `point` and `click` for what the player did, then whatever the program and the scripts set, then `settle`.
+A frame goes in this order: `next_frame`, then `at` and `point`, also when the mouse rests, because the tile below it can be hidden or gone, then `click` for what the player did, then whatever the program and the scripts set, then `settle`.
 
 ## Limits and speed
 
-Aims of this engine, which say nothing about the original games: 200,000 tiles, traits and steps in a tree, 2,000 rows from one template at one time, 128 tiles in each other, 200,000 steps in one settle. What templates hold is counted by itself, up to 200,000 as well. A settle that reaches its limit comes back with `unfinished`, and the next one goes on. A property test sets, adds and takes away at random and compares the result with one that is worked out from nothing.
+Aims of this engine, which say nothing about the original games: 200,000 tiles, traits and steps in a tree, 2,000 rows from one template at one time, 128 tiles in each other, 200,000 steps in one settle. What templates hold is counted by itself, up to 200,000 as well, before any of it is kept: a file or a piece with too much is refused, and a row never is for it. Names that nothing uses any more go too, at the latest when there are twice as many as are used and 1,024 more, so a script that makes up new names for ever does no harm. A settle that reaches its limit comes back with `unfinished`, and the next one goes on. A property test sets, adds and takes away at random and compares the result with one that is worked out from nothing.
 
 `cargo bench -p nvsim-menu --bench settle`, on one thread of a Ryzen 7 5800X3D while other builds ran. The design wants the second row in at most 200 µs and the first reading of a menu in 50 ms.
 
@@ -61,7 +62,7 @@ Aims of this engine, which say nothing about the original games: 200,000 tiles, 
 | A list, 1,999 rows made and settled | 2.4 ms | 2.9 ms | 3.8 ms |
 | One row more in that list | 0.25 ms | 0.31 ms | 0.31 ms |
 
-The machine was doing other work in every measurement. When all its cores were busy, the middles of the frames stayed within a tenth of these, 99 of 100 in the second row stayed below 330 µs, single frames took up to 3 ms, and the largest menu opened in 15 ms. The worst shapes that a file within the limits can have, 9,999 traits in one tile that form one chain or one circle, are read and settled in 0.3 s.
+The machine was doing other work in every measurement. When all its cores were busy, the middles of the frames stayed within a tenth of these, 99 of 100 in the second row stayed below 330 µs, single frames took up to 3 ms, and the largest menu opened in 15 ms. The worst shapes of 20,000 elements are all of them in one tile or in one trait: traits that read nothing, that form one chain or one circle, or one trait that reads 19,998 others. They are the last lines of the benchmark. The worst one is opened in 12 ms, 15 ms at the longest, and put into the same tile twice more in 11 ms.
 
 The menus are made up by `nvdata-testkit` and as large as the limits of `nvdata-menu` allow. The menus of the games were not measured.
 
@@ -93,6 +94,7 @@ Each stands in one place, so a measurement changes one line.
 | `not` without a content turns the value so far around | `apply` |
 | A name that several tiles have means the last one in the smallest tile around that holds any | `find_tile` in `src/link.rs` |
 | A tile in one without `locus` counts from where that one counts from (`specs/script/xnvse-ui.md`, C16), and not from the screen as C9 says it in short | `see` in `src/look.rs` |
+| The blanks around the name of a tile do not count, in the file, in a source and in a path | `Maker::tile` in `src/pattern.rs` |
 | Around the menu itself is the screen | `find_tile` in `src/link.rs` |
 | A value that a script sets stands until something changes that the trait is worked out from | `TileTree::set` |
 | A trait that depends on itself is worked out 8 times (C40) | `TreeLimits::rounds` |
@@ -106,7 +108,6 @@ Each stands in one place, so a measurement changes one line.
 ## What is missing
 
 - No real menu file was tried: neither game is on the machine where this was written.
-- Each different name is kept as long as the tree is there. A script that makes up new names for ever makes the tree grow slowly.
 - The numbers that entities stand for, other than true and false. They can be given with `Setup::words`.
 - Which id and which trait of a menu the program fills. That is data of its own, menu by menu (request `menu-bound-traits`).
 - How wide and high a text is. What draws knows its fonts, and sets `width` and `height`.

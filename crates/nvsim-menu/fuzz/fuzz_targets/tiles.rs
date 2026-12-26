@@ -74,7 +74,9 @@ fuzz_target!(|data: &[u8]| {
             let seen = tree.seen(tile).expect("a tile that is seen");
             let rect = seen.rect;
             assert!(!(rect.x + rect.y + rect.width + rect.height + seen.depth).is_nan());
-            assert!(tree.path(tile).is_some());
+            if let Some(path) = tree.path(tile) {
+                assert_eq!(tree.find(&path), Some(tile));
+            }
         }
     }
     let mut rounds = 0;

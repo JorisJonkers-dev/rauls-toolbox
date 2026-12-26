@@ -4,7 +4,7 @@
 //!
 //! The display that the design has its aim for, 1,000 tiles of which 10 change in each frame, and the largest menu that
 //! the limits allow, 20,000 elements, with one value changed in each frame. Then what a menu costs when it is opened,
-//! and a list as long as one may be. Each line gives the middle of the runs, what 99 of 100 stay below, and the longest
+//! and a list as long as one may be, and the worst files that the limits let through. Each line gives the middle of the runs, what 99 of 100 stay below, and the longest
 //! one, which is often the machine doing something else. Not run in CI (docs/testing.md); the numbers in the README
 //! come from here.
 
@@ -17,6 +17,7 @@ use nvsim_menu::{Setup, TileTree, Value};
 
 const FRAMES: usize = 2_000;
 const OPENED: usize = 60;
+const WORST: usize = 9;
 
 fn read(menu: &[u8]) -> MenuDoc {
     MenuDoc::read("made up.xml", menu, &mut NoIncludes, &Limits::default()).expect("a menu")
@@ -59,6 +60,63 @@ fn frames(what: &str, menu: &Part, mut change: impl FnMut(&mut TileTree, usize))
         changed / FRAMES
     );
     say(what, times, &more);
+}
+
+/// Files that hold as many elements as one may, all of them in one tile or in one trait.
+fn worst() {
+    const MOST: usize = 19_998;
+    let menu = || Part::called("menu", "MadeUp");
+    let from = |name: String| Part::from("copy", "me()", &name);
+    let each = |names: usize, reads: &dyn Fn(usize) -> String| {
+        (0..names).fold(menu(), |menu, at| {
+            menu.works(&format!("_t{at}"), [from(reads(at))])
+        })
+    };
+    let half = MOST / 2;
+    let steps = (0..MOST).map(|at| from(format!("_s{at}")));
+    for (what, menu) in [
+        (
+            "traits that read nothing",
+            (0..MOST).fold(menu(), |menu, at| menu.with(&format!("_t{at}"), 1)),
+        ),
+        (
+            "traits in one chain",
+            each(half, &|at| format!("_t{}", at + 1)),
+        ),
+        (
+            "traits in one circle",
+            each(half, &|at| format!("_t{}", (at + 1) % half)),
+        ),
+        (
+            "traits that are read in upper case",
+            each(half, &|at| format!("_T{}", at / 2)),
+        ),
+        ("sources of one trait", menu().works("_all", steps)),
+    ] {
+        let bytes = menu.bytes();
+        // What stands in the menu, as a script puts it into a tile.
+        let first = bytes.iter().position(|byte| *byte == b'>');
+        let last = bytes.iter().rposition(|byte| *byte == b'<');
+        let inside = &bytes[first.expect("a tag") + 1..last.expect("a tag")];
+        let piece = MenuDoc::read_piece("made up", inside, &mut NoIncludes, &Limits::default());
+        let piece = piece.expect("a piece");
+        let (mut opened, mut again) = (Vec::new(), Vec::new());
+        for _ in 0..WORST {
+            let start = Instant::now();
+            let doc = read(&bytes);
+            let mut tree = build(&doc);
+            black_box(tree.settle());
+            opened.push(start.elapsed());
+            let start = Instant::now();
+            for _ in 0..2 {
+                tree.insert(tree.menu(), &piece).expect("room");
+            }
+            black_box(tree.settle());
+            again.push(start.elapsed());
+        }
+        say(&format!("{what}, opened"), opened, "");
+        say(&format!("{what}, put in twice more"), again, "");
+    }
 }
 
 fn main() {
@@ -148,4 +206,6 @@ fn main() {
     }
     say("a list, 1,999 rows made and settled", all, "");
     say("the same, one row more", one, "");
+
+    worst();
 }

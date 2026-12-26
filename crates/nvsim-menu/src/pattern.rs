@@ -6,6 +6,7 @@
 //! made, so a thousand rows share the steps of their traits.
 
 use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 use std::sync::Arc;
 
 use nvdata_menu::{Content, Element, Kind, Object, Operator, Source};
@@ -25,6 +26,8 @@ pub(crate) struct Pattern {
     pub templates: Vec<(NameId, Arc<Pattern>)>,
     /// How many tiles, traits and steps it makes.
     pub parts: usize,
+    /// How many the templates in it have, those in templates too.
+    pub template_parts: usize,
 }
 
 #[derive(Debug, Clone)]
@@ -56,14 +59,14 @@ pub(crate) enum Operand {
 }
 
 /// A trait of another tile as the file names it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct Wanted {
     pub tile: From,
     pub of_trait: NameId,
 }
 
 /// The forms of a source (C20). Names are in lower case.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum From {
     Named(NameId),
     Me,
@@ -73,6 +76,33 @@ pub(crate) enum From {
     Child(NameId),
     Screen,
     Io,
+}
+
+impl From {
+    /// The name of the tile, for the forms that have one.
+    pub fn name(self) -> Option<NameId> {
+        match self {
+            Self::Named(name) | Self::Sibling(name) | Self::Child(name) => Some(name),
+            Self::Me | Self::Parent | Self::Before | Self::Screen | Self::Io => None,
+        }
+    }
+}
+
+/// The traits that one trait reads, each once.
+#[derive(Default)]
+struct Sources {
+    all: Vec<Wanted>,
+    places: HashMap<Wanted, usize>,
+}
+
+impl Sources {
+    /// The place of a source, a new one when it was not there.
+    fn place(&mut self, wanted: Wanted) -> usize {
+        *self.places.entry(wanted).or_insert_with(|| {
+            self.all.push(wanted);
+            self.all.len() - 1
+        })
+    }
 }
 
 /// The numbers that somebody gave to words of the program, by the name of the word.
@@ -87,7 +117,8 @@ impl Maker<'_> {
     /// The pattern of an object and everything in it.
     pub fn tile(&mut self, element: Element<'_>, kind: Object) -> Pattern {
         let mut pattern = self.content(element.children(), kind);
-        pattern.name = element.called().map(|name| self.names.id(name));
+        // The blanks around a name do not count, here and where a source or a path names the tile [hypothesis].
+        pattern.name = element.called().map(|name| self.names.id(name.trim()));
         pattern
     }
 
@@ -104,30 +135,37 @@ impl Maker<'_> {
             inside: Vec::new(),
             templates: Vec::new(),
             parts: 1,
+            template_parts: 0,
         };
+        let mut places = HashMap::new();
         for element in elements {
             match element.kind() {
                 Kind::Object(Object::Template) => {
                     // Without a name nothing can ask for it.
                     if let Some(name) = element.called() {
-                        let name = self.names.id(name);
+                        let name = self.names.id(name.trim());
                         let name = self.names.folded(name);
                         let content = self.content(element.children(), Object::Template);
+                        pattern.template_parts += content.all_parts();
                         pattern.templates.push((name, Arc::new(content)));
                     }
                 }
                 Kind::Object(kind) => {
                     let inside = self.tile(element, kind);
                     pattern.parts += inside.parts;
+                    pattern.template_parts += inside.template_parts;
                     pattern.inside.push(inside);
                 }
                 Kind::Trait => {
                     let (made, steps) = self.of_trait(element);
                     pattern.parts += 1 + steps;
                     // The last one counts (C6).
-                    match pattern.traits.iter_mut().find(|old| old.name == made.name) {
-                        Some(old) => *old = made,
-                        None => pattern.traits.push(made),
+                    match places.entry(made.name) {
+                        Entry::Occupied(old) => pattern.traits[*old.get()] = made,
+                        Entry::Vacant(new) => {
+                            new.insert(pattern.traits.len());
+                            pattern.traits.push(made);
+                        }
                     }
                 }
                 Kind::Operator(_) | Kind::Unknown => {}
@@ -139,7 +177,7 @@ impl Maker<'_> {
     /// A trait, and how many steps work it out.
     fn of_trait(&mut self, element: Element<'_>) -> (TraitPattern, usize) {
         let name = self.names.id(element.name());
-        let mut sources = Vec::new();
+        let mut sources = Sources::default();
         let mut steps = 0;
         let operand = self.operand(element, &mut sources, &mut steps);
         let (value, work) = match operand {
@@ -160,7 +198,7 @@ impl Maker<'_> {
             name,
             value,
             work: work.map(Arc::new),
-            sources: sources.into(),
+            sources: sources.all.into(),
         };
         (made, steps)
     }
@@ -170,17 +208,11 @@ impl Maker<'_> {
     fn operand(
         &mut self,
         element: Element<'_>,
-        sources: &mut Vec<Wanted>,
+        sources: &mut Sources,
         count: &mut usize,
     ) -> Operand {
         let start = match self.source(element) {
-            Some(wanted) => {
-                let known = sources.iter().position(|known| *known == wanted);
-                Operand::Source(known.unwrap_or_else(|| {
-                    sources.push(wanted);
-                    sources.len() - 1
-                }))
-            }
+            Some(wanted) => Operand::Source(sources.place(wanted)),
             None => self.value(element.content()),
         };
         let steps: Vec<_> = element
@@ -246,6 +278,32 @@ impl Maker<'_> {
                 Value::Word(Word::Other(name.into(), number))
             }
         })
+    }
+}
+
+impl Pattern {
+    /// How many parts it has with everything in the templates in it.
+    pub fn all_parts(&self) -> usize {
+        self.parts + self.template_parts
+    }
+
+    /// Lists every name that it uses.
+    pub fn names(&self, into: &mut Vec<NameId>) {
+        into.extend(self.name);
+        for of_trait in &self.traits {
+            into.push(of_trait.name);
+            for wanted in &*of_trait.sources {
+                into.push(wanted.of_trait);
+                into.extend(wanted.tile.name());
+            }
+        }
+        for inside in &self.inside {
+            inside.names(into);
+        }
+        for (name, template) in &self.templates {
+            into.push(*name);
+            template.names(into);
+        }
     }
 }
 

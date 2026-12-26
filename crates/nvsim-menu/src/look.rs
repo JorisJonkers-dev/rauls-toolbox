@@ -2,13 +2,14 @@
 
 //! What is seen of each tile: where it is, what lies above what, its colour, and what is drawn in it.
 
+use std::fmt;
 use std::sync::Arc;
 
 use nvdata_menu::Object;
 
 use crate::names::NameId;
 use crate::tree::{HEIGHT, MENU, NONE, TileId, TileTree, WIDTH};
-use crate::value::Value;
+use crate::value::{Length, Value};
 
 /// A rectangle in the units of menu files. The corner is the upper left one, and y goes down.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -71,7 +72,7 @@ pub enum Tint {
 }
 
 /// What is drawn for a tile.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub enum What {
     /// Nothing: a region, or the menu itself (C4).
     Nothing,
@@ -83,8 +84,20 @@ pub enum What {
     Model(Arc<str>),
 }
 
+impl fmt::Debug for What {
+    /// Without the path of the model, so that no name of a file gets into a log.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Nothing => f.write_str("Nothing"),
+            Self::Picture(picture) => write!(f, "{picture:?}"),
+            Self::Words(words) => write!(f, "{words:?}"),
+            Self::Model(file) => write!(f, "Model({:?})", Length(file)),
+        }
+    }
+}
+
 /// A picture in a tile `[documented]` (C14).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct Picture {
     /// The path of the texture below the folder of textures, as it is written.
     pub file: Arc<str>,
@@ -98,6 +111,24 @@ pub struct Picture {
     pub from: [f32; 2],
 }
 
+impl fmt::Debug for Picture {
+    /// Without the paths, so that no name of a file gets into a log.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self {
+            file,
+            atlas,
+            zoom,
+            repeat,
+            from,
+        } = self;
+        let (file, atlas) = (Length(file), Length(atlas));
+        write!(
+            f,
+            "Picture(file {file:?}, atlas {atlas:?}, zoom {zoom:?}, repeat {repeat}, from {from:?})"
+        )
+    }
+}
+
 /// How large a picture is drawn.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Zoom {
@@ -108,7 +139,7 @@ pub enum Zoom {
 }
 
 /// A text in a tile `[documented]` (C15).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct Words {
     /// What is shown.
     pub text: Arc<str>,
@@ -120,6 +151,24 @@ pub struct Words {
     pub wrap: Option<f32>,
     /// The most lines that are shown.
     pub lines: Option<u32>,
+}
+
+impl fmt::Debug for Words {
+    /// Without the text, so that no text of a game gets into a log.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self {
+            text,
+            font,
+            justify,
+            wrap,
+            lines,
+        } = self;
+        let text = Length(text);
+        write!(
+            f,
+            "Words(text {text:?}, font {font}, justify {justify:?}, wrap {wrap:?}, lines {lines:?})"
+        )
+    }
 }
 
 /// Where a text begins from the x of its tile.

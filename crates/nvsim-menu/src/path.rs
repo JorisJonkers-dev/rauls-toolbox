@@ -11,7 +11,7 @@ use crate::names::{NameId, Names};
 use crate::tree::{MENU, TileId, TileTree};
 use crate::value::{Value, equal};
 
-/// The longest path that is looked at.
+/// The longest path that is looked at, and the longest name of a trait at its end.
 const LONGEST: usize = 1024;
 
 const ID: NameId = NameId::of_format("id");
@@ -59,7 +59,7 @@ impl TileTree {
     pub fn read(&mut self, path: &str) -> Option<Value> {
         let (tile, name) = path.rsplit_once(['/', '\\'])?;
         let tile = self.find(tile)?;
-        self.value(tile, name)
+        self.value(tile, name.trim())
     }
 
     /// Sets the trait that a path names, as a script does.
@@ -73,7 +73,8 @@ impl TileTree {
         let Some((tile, name)) = path.rsplit_once(['/', '\\']) else {
             return false;
         };
-        let Some(tile) = self.find(tile) else {
+        let name = name.trim();
+        let Some(tile) = self.find(tile).filter(|_| name.len() <= LONGEST) else {
             return false;
         };
         let known = name.starts_with('_')
@@ -100,34 +101,45 @@ impl TileTree {
     }
 
     /// The path of a tile, in the form that [`find`](Self::find) takes. A tile that shares its name with others beside it
-    /// has its number.
+    /// has its number, and one that no name leads to has its number among all.
+    ///
+    /// None when the tile is gone, and when no path leads to it: the menu has no name, or the path would be too long.
     #[must_use]
     pub fn path(&self, tile: TileId) -> Option<String> {
         let mut segments = Vec::new();
         for slot in self.ancestors(self.slot(tile)?) {
-            let tile = self.tile(slot);
-            let name = tile.name.map(|name| &**self.names.text(name));
+            let name = self.tile(slot).name;
             if slot == MENU {
-                segments.push(name.unwrap_or_default().to_owned());
+                segments.push(self.names.text(name?).to_string());
                 break;
             }
-            let beside = &self.tile(tile.parent).children;
-            let same = |other: &&u32| match tile.name {
-                Some(name) => self.has_name(**other, self.names.folded(name)),
-                None => true,
-            };
-            let number = beside.iter().filter(same).position(|other| *other == slot);
-            let count = beside.iter().filter(same).count();
-            segments.push(match (name, number) {
-                (Some(name), _) if count == 1 => name.to_owned(),
-                (name, Some(number)) => {
-                    format!("{}:{}", name.unwrap_or("*"), number + self.first_child)
-                }
-                (_, None) => return None,
-            });
+            segments.push(self.segment(slot, name)?);
         }
         segments.reverse();
-        Some(segments.join("/"))
+        let path = segments.join("/");
+        (self.find(&path) == Some(tile)).then_some(path)
+    }
+
+    /// The segment that means a tile and no other one beside it.
+    fn segment(&self, slot: u32, name: Option<NameId>) -> Option<String> {
+        let parent = self.tile(slot).parent;
+        let beside = &self.tile(parent).children;
+        let means = |text: &String| {
+            let mut fitting = Vec::new();
+            self.fitting(parent, &Segment::of(text), &mut fitting);
+            fitting == [slot] && !text.contains(['/', '\\'])
+        };
+        let named = name.and_then(|name| {
+            let (text, folded) = (self.names.text(name), self.names.folded(name));
+            let mut same = beside.iter().filter(|other| self.has_name(**other, folded));
+            let number = same.position(|other| *other == slot)? + self.first_child;
+            let mut forms = [text.to_string(), format!("{text}:{number}")].into_iter();
+            forms.find(means)
+        });
+        named.or_else(|| {
+            let number = beside.iter().position(|other| *other == slot)? + self.first_child;
+            Some(format!("*:{number}")).filter(means)
+        })
     }
 
     fn find_below(&self, path: &str) -> Option<u32> {

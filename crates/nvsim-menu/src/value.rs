@@ -3,12 +3,13 @@
 //! What a trait holds, and what each operator does with it.
 
 use std::cmp::Ordering;
+use std::fmt;
 use std::sync::Arc;
 
 use nvdata_menu::{Operator, number};
 
 /// The value of a trait `[documented]` (C6): a number, a text or a word of the program.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub enum Value {
     /// A number. A tree keeps no infinite one and nothing that is no number.
     Number(f32),
@@ -19,7 +20,7 @@ pub enum Value {
 }
 
 /// A word of the program, which a file writes as an entity `[documented]` (C2).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub enum Word {
     /// True, which stands for the number 2 (C22).
     True,
@@ -27,6 +28,37 @@ pub enum Word {
     False,
     /// Any other. It is kept by its name, and has a number only when somebody gave one.
     Other(Arc<str>, Option<f32>),
+}
+
+/// How long a text is, for a log, which must not hold the text of a game.
+pub(crate) struct Length<'a>(pub &'a str);
+
+impl fmt::Debug for Length<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} bytes", self.0.len())
+    }
+}
+
+impl fmt::Debug for Value {
+    /// Without the text, so that no text of a game gets into a log.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Number(number) => write!(f, "Number({number})"),
+            Self::Text(text) => write!(f, "Text({:?})", Length(text)),
+            Self::Word(word) => write!(f, "Word({word:?})"),
+        }
+    }
+}
+
+impl fmt::Debug for Word {
+    /// Without the name of a word that this crate does not know.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::True => f.write_str("True"),
+            Self::False => f.write_str("False"),
+            Self::Other(name, number) => write!(f, "Other({:?}, {number:?})", Length(name)),
+        }
+    }
 }
 
 impl Word {
@@ -259,6 +291,12 @@ mod tests {
         }
         let large = Value::Number(f32::MAX);
         assert_eq!(apply(Operator::Mul, &large, Some(&large), || 0.0), None);
+        // A chance is below 1 and no value counts as an infinite number, so `rand` always has a result.
+        let word = Value::Word(Word::Other("far".into(), Some(f32::INFINITY)));
+        for (most, is) in [(large, f32::MAX * 0.5), (word, 0.0), ("1e99".into(), 0.5)] {
+            let result = apply(Operator::Rand, &7.0.into(), Some(&most), || 0.5);
+            assert_eq!(result, Some(Value::Number(is)));
+        }
         for operator in [Operator::Copy, Operator::Add, Operator::Mul, Operator::Rand] {
             assert_eq!(apply(operator, &7.0.into(), None, || 0.0), None);
         }
