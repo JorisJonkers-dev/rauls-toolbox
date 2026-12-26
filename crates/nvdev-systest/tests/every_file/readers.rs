@@ -403,6 +403,7 @@ const fn stored_as(layout: &Layout) -> &'static str {
         Layout::Masked(masks) if masks.is_grey() => "grey without blocks",
         Layout::Masked(masks) if masks.red == 0 => "alpha alone without blocks",
         Layout::Masked(masks) => match masks.bits {
+            8 => "one channel of 8 bits without blocks",
             16 => "colours of 16 bits without blocks",
             24 => "colours of 24 bits without blocks",
             _ => "colours of 32 bits without blocks",
