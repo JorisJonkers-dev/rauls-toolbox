@@ -373,3 +373,36 @@ fn many_systems_that_share_one_large_block_are_refused() {
     let read = read(&file);
     assert_eq!((read.systems.len(), read.left_out.len()), (8, 0));
 }
+
+#[test]
+fn a_file_with_changed_words_is_read_and_written_back_the_same_or_refused() {
+    covers(&[ids::formats::meshes_and_images::NIF_PARTICLES_HOSTILE_INPUT]);
+    let sound = particle::model(34, 0).file.build();
+    let mut rng = nvdata_testkit::rng::Rng::new(590);
+    let places = u32::try_from(sound.len() - 4).unwrap();
+    let mut read = 0;
+    for _ in 0..4000 {
+        let mut bytes = sound.clone();
+        for _ in 0..=rng.below(3) {
+            let at = usize::try_from(rng.below(places)).unwrap();
+            let word = match rng.below(4) {
+                0 => u32::MAX,
+                1 => 0x7fc0_0000,
+                2 => 0x7f7f_ffff,
+                // The number of a block, of a text, or of something in a short list.
+                _ => rng.below(140),
+            };
+            bytes[at..at + 4].copy_from_slice(&word.to_le_bytes());
+        }
+        let Ok(particles) = Particles::read(&bytes) else {
+            continue;
+        };
+        let file = particles.to_file().unwrap();
+        let again = Particles::of(&file).unwrap();
+        // A number that is none is never like another.
+        assert_eq!(again.objects, particles.objects);
+        assert_eq!(again.systems, particles.systems);
+        read += 1;
+    }
+    assert!(read > 1000, "{read}");
+}

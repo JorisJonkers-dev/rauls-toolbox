@@ -2,7 +2,9 @@
 //! The blocks of a surface, for a file that is being made.
 
 use super::motion::Home;
-use super::{AlphaRule, Changes, Material, Shader, ShaderKind, Surface, SurfaceMotion, Textures};
+use super::{
+    AlphaRule, Changes, Material, Shader, ShaderKind, Surface, SurfaceMotion, Textures, Timing,
+};
 use crate::block::{Body, NiAlphaProperty, NiMaterialProperty, NiZBufferProperty, names};
 use crate::error::{NifError, Result};
 use crate::io::{put_f32s, put_i32, put_i32s_counted, put_sized_string, put_u16, put_u32};
@@ -225,14 +227,7 @@ impl Blocks {
             Some(movement) => add_movement(self, movement)?,
             None => -1,
         };
-        let time = motion.timing;
-        let mut out = Vec::new();
-        put_i32(&mut out, next);
-        put_u16(&mut out, time.flags);
-        put_f32s(&mut out, &[time.frequency, time.phase]);
-        put_f32s(&mut out, &[time.start.unwrap_or(f32::MAX)]);
-        put_f32s(&mut out, &[time.stop.unwrap_or(f32::MIN)]);
-        put_i32(&mut out, property);
+        let mut out = controller(next, motion.timing, property);
         put_i32(&mut out, interpolator);
         let kind: &[u8] = match motion.changes {
             Changes::Texture {
@@ -263,6 +258,18 @@ impl Blocks {
         };
         self.add(kind, Body::Opaque(out))
     }
+}
+
+/// The fields that every controller begins with (claim C40).
+pub(crate) fn controller(next: i32, time: Timing, of: i32) -> Vec<u8> {
+    let mut out = Vec::new();
+    put_i32(&mut out, next);
+    put_u16(&mut out, time.flags);
+    put_f32s(&mut out, &[time.frequency, time.phase]);
+    put_f32s(&mut out, &[time.start.unwrap_or(f32::MAX)]);
+    put_f32s(&mut out, &[time.stop.unwrap_or(f32::MIN)]);
+    put_i32(&mut out, of);
+    out
 }
 
 /// The fields that every property begins with, all empty.

@@ -13,6 +13,7 @@ mod modifiers;
 mod pass;
 mod read;
 mod system;
+mod write;
 
 use crate::file::NifFile;
 use crate::links::Result;

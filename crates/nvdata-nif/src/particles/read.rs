@@ -18,7 +18,7 @@ use crate::model::{HIDDEN, ModelError, Transform, Walk, Why, finite, misfit};
 use crate::motion::{Curve, LARGEST, Movement, read::colours};
 use crate::surface::read::{CONTROLLER, Look, chain, curve, shown, shows};
 
-const MASTER: &[u8] = b"BSMasterParticleSystem";
+pub(super) const MASTER: &[u8] = b"BSMasterParticleSystem";
 
 /// The most controllers of one system. There is one for each number of each modifier that changes.
 const MAX_CONTROLLERS: usize = 1024;

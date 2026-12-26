@@ -354,6 +354,13 @@ fn put_curve<const N: usize>(out: &mut Vec<u8>, curve: Option<&Curve<N>>) -> Res
     }
 }
 
+/// Adds a block with the keys of a colour.
+pub(crate) fn add_colours(out: &mut Blocks, curve: &Curve<4>) -> Result<i32> {
+    let mut data = Vec::new();
+    put_curve(&mut data, Some(curve))?;
+    out.add(b"NiColorData", Body::Opaque(data))
+}
+
 fn put_turning(out: &mut Vec<u8>, curve: Option<&Turning>) -> Result<()> {
     match curve {
         None => put_keys(out, 0, &[], put_plain::<4>),
