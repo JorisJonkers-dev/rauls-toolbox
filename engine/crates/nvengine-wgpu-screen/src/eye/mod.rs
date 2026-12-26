@@ -2,19 +2,23 @@
 
 //! The eye: what becomes of the light of the picture before it is on a screen.
 //!
-//! All numbers are at the top of the shaders.
+//! All numbers are at the top of `values.rs` and of the shaders.
 
 mod camera;
 mod passes;
+mod values;
 
 use bevy::app::{App, Update};
 use bevy::ecs::schedule::IntoScheduleConfigs;
+use bevy::post_process::auto_exposure::AutoExposurePlugin;
 use nvengine_looks::{Line, add_line};
 use nvengine_settings::{SettingDef, SettingKey, declare};
 use nvengine_wgpu_seam::{CameraNeeds, PartSystems};
 
 use crate::Effect;
 
+/// Whether the eye adapts to dark and bright places.
+pub const AUTO_EXPOSURE: SettingKey<bool> = SettingKey::new("graphics.auto-exposure");
 /// What becomes of colours that are brighter than a screen can show.
 pub const TONE_MAPPING: SettingKey<String> = SettingKey::new("graphics.tone-mapping");
 
@@ -29,6 +33,9 @@ const NEEDS: CameraNeeds = CameraNeeds {
 
 /// Adds the settings, what the looks make of them, and what draws them.
 pub fn register(app: &mut App) -> Vec<Effect> {
+    if !app.is_plugin_added::<AutoExposurePlugin>() {
+        app.add_plugins(AutoExposurePlugin);
+    }
     passes::add(app);
     settings(app);
     app.add_systems(Update, camera::equip.in_set(PartSystems));
@@ -37,25 +44,49 @@ pub fn register(app: &mut App) -> Vec<Effect> {
 
 /// What each setting switches.
 fn effects() -> Vec<Effect> {
-    vec![Effect {
-        switch: TONE_MAPPING.name(),
-        passes: |settings| (settings.get(TONE_MAPPING) == FILMIC).then_some(&[passes::FILM]),
-        needs: NEEDS,
-    }]
+    vec![
+        Effect {
+            switch: AUTO_EXPOSURE.name(),
+            passes: |settings| {
+                settings
+                    .get(AUTO_EXPOSURE)
+                    .then_some(&["auto_exposure", BEVYS])
+            },
+            needs: NEEDS,
+        },
+        Effect {
+            switch: TONE_MAPPING.name(),
+            passes: |settings| (settings.get(TONE_MAPPING) == FILMIC).then_some(&[passes::FILM]),
+            needs: NEEDS,
+        },
+    ]
 }
+
+/// Bevy's step for the exposure and the colours, by the name under which it is timed.
+const BEVYS: &str = "tonemapping";
 
 /// Declares the settings, each with its line for the looks where it has one.
 fn settings(app: &mut App) {
     declare(
         app,
-        [SettingDef::choice(
-            TONE_MAPPING,
-            "Tone mapping",
-            "What is brighter than your screen can show turns white with Original, and keeps its colour with Filmic.",
-            &[ORIGINAL, FILMIC],
-            ORIGINAL,
-        )],
+        [
+            SettingDef::switch(
+                AUTO_EXPOSURE,
+                "Eye adaptation",
+                "After a while in the dark you see more, and in bright light the picture is not dazzling for long.",
+                false,
+            )
+            .graphics_addition(),
+            SettingDef::choice(
+                TONE_MAPPING,
+                "Tone mapping",
+                "What is brighter than your screen can show turns white with Original, and keeps its colour with Filmic.",
+                &[ORIGINAL, FILMIC],
+                ORIGINAL,
+            ),
+        ],
     );
+    add_line(app, Line::of(AUTO_EXPOSURE).beautiful([true; 4]));
     add_line(app, Line::of(TONE_MAPPING).beautiful([FILMIC; 4]));
 }
 

@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! What the eye makes of pictures of which every pixel is known: ramps.
+//! What the eye makes of pictures of which every pixel is known: cards and ramps.
 //!
 //! Joins this crate with the passes of Bevy and a graphics driver. What a shader does is nowhere else.
 
 use std::f32::consts::FRAC_PI_2;
+use std::time::Duration;
 
 use bevy::app::App;
 use bevy::asset::{Assets, RenderAssetUsages};
@@ -13,12 +14,13 @@ use bevy::ecs::entity::Entity;
 use bevy::ecs::query::With;
 use bevy::mesh::{Indices, Mesh, Mesh3d, PrimitiveTopology};
 use bevy::pbr::{MeshMaterial3d, StandardMaterial};
+use bevy::time::TimeUpdateStrategy;
 use nvengine_looks::{LOOK, Look, LooksPlugins};
 use nvengine_render::CameraState;
-use nvengine_render::place::Place;
+use nvengine_render::place::{BloomState, CoverState, EyeState, Place, ScreenState};
 use nvengine_settings::{SettingValue, Settings};
 use nvengine_wgpu_screen::ScreenPlugins;
-use nvengine_wgpu_screen::eye::TONE_MAPPING;
+use nvengine_wgpu_screen::eye::{AUTO_EXPOSURE, TONE_MAPPING};
 use nvengine_wgpu_seam::alone::{self, SIDE};
 
 type Light = [f32; 3];
@@ -34,6 +36,7 @@ impl Shown {
     fn new() -> Self {
         let mut app = alone::app();
         app.add_plugins((LooksPlugins, ScreenPlugins))
+            .insert_resource(TimeUpdateStrategy::ManualDuration(FRAME))
             .insert_resource(CameraState {
                 field_of_view: FRAC_PI_2,
                 ..CameraState::default()
@@ -59,7 +62,7 @@ impl Shown {
 
     /// Puts all of these back to what a new player has, and takes away what a place says.
     fn all_off(&mut self) {
-        for name in [LOOK.name(), TONE_MAPPING.name()] {
+        for name in [LOOK.name(), AUTO_EXPOSURE.name(), TONE_MAPPING.name()] {
             choose(&mut self.0, name, None);
         }
         self.0.insert_resource(Place::default());
@@ -96,6 +99,18 @@ impl Shown {
     fn picture(&mut self) -> Vec<[u8; 4]> {
         alone::picture(&mut self.0)
     }
+
+    /// The light of one pixel in the middle after seven and a half seconds, when the eye is almost at rest.
+    fn at_rest(&mut self) -> f32 {
+        for _ in 0..30 {
+            self.0.update();
+        }
+        self.middle()
+    }
+
+    fn middle(&mut self) -> f32 {
+        light(self.picture()[at(SIDE / 2, SIDE / 2)][1])
+    }
 }
 
 /// Sets a value as the player does, or puts back that of a new player.
@@ -111,6 +126,9 @@ fn choose(app: &mut App, name: &str, value: Option<SettingValue>) {
 fn text(word: &str) -> SettingValue {
     SettingValue::Text(word.to_owned())
 }
+
+/// So much time goes by from one picture to the next.
+const FRAME: Duration = Duration::from_millis(250);
 
 fn pixels() -> impl Iterator<Item = (u32, u32)> {
     (0..SIDE).flat_map(|y| (0..SIDE).map(move |x| (x, y)))
@@ -150,6 +168,7 @@ pub fn drawn() {
     for (name, step) in [
         ("nothing stays when all is off", nothing_stays as fn(&mut _)),
         ("a film cuts nothing and keeps a colour", film),
+        ("the eye comes to rest", eye),
     ] {
         println!("{name}");
         step(&mut shown);
@@ -168,6 +187,7 @@ fn nothing_stays(shown: &mut Shown) {
     assert!(before[at(SIDE / 4 - 1, 0)][0] < 255);
     assert_eq!(before[at(SIDE / 4, 0)][0], 255, "white is cut");
     shown.word(LOOK.name(), Look::Beautiful.name());
+    let _ = shown.at_rest();
     assert!(differ(&shown.picture(), &before) > 0);
     shown.all_off();
     assert_eq!(differ(&shown.picture(), &before), 0, "something stayed");
@@ -209,4 +229,68 @@ fn film(shown: &mut Shown) {
     shown.show(|x, _| [if x % 2 == 0 { f32::INFINITY } else { 0.5 }, 0.0, 0.0]);
     let lamp = shown.picture()[at(2, 2)];
     assert!(lamp[0] == 255 && lamp[1] > 200, "{lamp:?}");
+}
+
+/// What a place says about the screen.
+fn place(shown: &mut Shown, eye: EyeState, bloom: BloomState) {
+    let nothing = CoverState {
+        colour: [0.0; 3].into(),
+        share: 0.0,
+    };
+    let mut place = shown.0.world_mut().resource_mut::<Place>();
+    place.screen = Some(ScreenState {
+        eye,
+        bloom,
+        saturation: 1.0,
+        contrast: 1.0,
+        contrast_middle: 0.5,
+        brightness: 1.0,
+        tint: nothing.clone(),
+        fade: nothing,
+        blur: 0.0,
+        double: 0.0,
+        from_middle: None,
+        focus: None,
+    });
+}
+
+const EYE: EyeState = EyeState {
+    speed: 1.0,
+    goal: 0.18,
+    most: 1.0,
+};
+const PLACE_GLOW: BloomState = BloomState {
+    radius: 1.0,
+    from: 0.5,
+    strength: 0.3,
+};
+
+fn eye(shown: &mut Shown) {
+    shown.set(AUTO_EXPOSURE.name(), SettingValue::Bool(true));
+    // A dark card is half as bright again afterwards, and a bright one keeps more than half.
+    for (card, least, most) in [(0.02, 1.35, 1.55), (0.177, 0.9, 1.1), (0.8, 0.6, 0.72)] {
+        shown.show(|_, _| [card; 3]);
+        let seen = shown.at_rest() / card;
+        println!("  a card of {card} is seen {seen} times as bright");
+        assert!(seen > least && seen < most, "{card}: {seen}");
+    }
+
+    // A place says to which brightness, and how fast.
+    let seconds = [1.0, 4.0].map(|speed| {
+        place(shown, EyeState { speed, ..EYE }, PLACE_GLOW);
+        shown.show(|_, _| [1.0; 3]);
+        let bright = shown.at_rest();
+        shown.show(|_, _| [0.02; 3]);
+        let mut frames = 0;
+        while shown.middle() < 0.15 {
+            frames += 1;
+            assert!(frames < 80, "it comes to rest");
+        }
+        let dark = shown.at_rest();
+        println!("  a place with 0.18: {bright} for white, {dark} for a card of 0.02");
+        assert!((bright - 0.18).abs() < 0.03 && (dark - 0.18).abs() < 0.03);
+        FRAME.as_secs_f32() * part(frames) / part(1)
+    });
+    println!("  from white to 0.02 in {seconds:?} seconds with a speed of 1 and of 4");
+    assert!(seconds[0] > 3.0 * seconds[1] && seconds[0] < 10.0);
 }

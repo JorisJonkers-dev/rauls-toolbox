@@ -2,16 +2,22 @@
 
 //! What the settings and the place make of the camera of the scene.
 
+use bevy::asset::Assets;
+use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::query::With;
-use bevy::ecs::system::{Commands, Query, Res};
+use bevy::ecs::system::{Commands, Query, Res, ResMut};
+use bevy::post_process::auto_exposure::{AutoExposure, AutoExposureCompensationCurve};
 use bevy::render::RenderApp;
 use bevy::render::extract_component::ExtractComponent;
+use bevy::render::sync_world::{RenderEntity, SyncToRenderWorld};
+use nvengine_render::{Scene, SceneFrame};
 use nvengine_settings::Settings;
 use nvengine_wgpu_seam::SceneCamera;
 
-use super::{FILMIC, TONE_MAPPING};
+use super::values::Adapting;
+use super::{AUTO_EXPOSURE, FILMIC, TONE_MAPPING};
 
 /// What the eye does now. It is on the camera only while there is something to do.
 #[derive(Component, ExtractComponent, Debug, Clone, Copy, PartialEq, Default)]
@@ -20,12 +26,25 @@ use super::{FILMIC, TONE_MAPPING};
 pub struct Eye {
     /// What is bright is rounded off as on a film, and not cut.
     pub filmic: bool,
+    adapting: Option<Adapting>,
 }
 
 impl Eye {
-    fn of(settings: &Settings) -> Self {
+    fn of(settings: &Settings, frame: &SceneFrame) -> Self {
+        let place = frame.place.screen.as_ref();
+        let adapting = settings.get(AUTO_EXPOSURE);
         Self {
             filmic: settings.get(TONE_MAPPING) == FILMIC,
+            adapting: adapting.then(|| Adapting::of(place.map(|place| &place.eye))),
+        }
+    }
+
+    /// Bevy's step after the glow works out the exposure. Without one it is left out.
+    fn tonemapping(&self) -> Tonemapping {
+        if self.adapting.is_some() {
+            Tonemapping::Linear
+        } else {
+            Tonemapping::None
         }
     }
 }
@@ -37,16 +56,37 @@ impl Eye {
 )]
 pub fn equip(
     mut commands: Commands<'_, '_>,
+    mut curves: ResMut<'_, Assets<AutoExposureCompensationCurve>>,
     cameras: Query<'_, '_, (Entity, Option<&Eye>), With<SceneCamera>>,
     settings: Res<'_, Settings>,
+    scene: Res<'_, Scene>,
 ) {
-    let eye = Eye::of(&settings);
+    let eye = Eye::of(&settings, scene.frame());
     for (camera, before) in &cameras {
         let before = before.copied().unwrap_or_default();
         if eye == before {
             continue;
         }
         let mut camera = commands.entity(camera);
+        if eye.tonemapping() != before.tonemapping() {
+            camera.insert(eye.tonemapping());
+        }
+        match eye.adapting {
+            Some(adapting) if before.adapting != eye.adapting => {
+                camera.insert(AutoExposure {
+                    compensation_curve: curves.add(adapting.curve()),
+                    ..adapting.meter()
+                });
+            }
+            // Bevy leaves something of it in the render world, and goes on to measure and to change the exposure. So the
+            // camera gets a new place there.
+            None if before.adapting.is_some() => {
+                camera
+                    .remove::<(AutoExposure, SyncToRenderWorld, RenderEntity)>()
+                    .insert(SyncToRenderWorld::default());
+            }
+            _ => {}
+        }
         if eye == Eye::default() {
             camera.remove::<Eye>();
         } else {
@@ -58,7 +98,6 @@ pub fn equip(
 #[cfg(test)]
 mod tests {
     use bevy::app::App;
-    use bevy::core_pipeline::tonemapping::Tonemapping;
     use bevy::ecs::system::RunSystemOnce;
     use nvengine_settings::SettingValue;
 
@@ -68,6 +107,8 @@ mod tests {
     fn app() -> (App, Entity) {
         let mut app = App::new();
         super::super::settings(&mut app);
+        app.init_resource::<Assets<AutoExposureCompensationCurve>>()
+            .init_resource::<Scene>();
         let camera = (SceneCamera, Tonemapping::None);
         let camera = app.world_mut().spawn(camera).id();
         (app, camera)
@@ -89,15 +130,27 @@ mod tests {
             let camera = app.world().entity(camera);
             (
                 camera.contains::<Eye>(),
+                camera.contains::<AutoExposure>(),
                 *camera.get::<Tonemapping>().unwrap(),
             )
         };
         app.world_mut().run_system_once(equip).unwrap();
-        assert_eq!(has(&app), (false, Tonemapping::None));
+        let nothing = (false, false, Tonemapping::None);
+        assert_eq!(has(&app), nothing);
         let filmic = SettingValue::Text(FILMIC.to_owned());
-        set(&mut app, TONE_MAPPING.name(), filmic);
-        assert_eq!(has(&app), (true, Tonemapping::None));
-        set(&mut app, TONE_MAPPING.name(), None);
-        assert_eq!(has(&app), (false, Tonemapping::None));
+        let on = SettingValue::Bool(true);
+        for (name, value, want) in [
+            (
+                TONE_MAPPING.name(),
+                filmic,
+                (true, false, Tonemapping::None),
+            ),
+            (AUTO_EXPOSURE.name(), on, (true, true, Tonemapping::Linear)),
+        ] {
+            set(&mut app, name, value);
+            assert_eq!(has(&app), want, "{name}");
+            set(&mut app, name, None);
+            assert_eq!(has(&app), nothing, "{name} is off again");
+        }
     }
 }
