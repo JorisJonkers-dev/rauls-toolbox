@@ -103,11 +103,13 @@ Anything else is refused with "there is nothing to do with it". While the world 
 
 The simulation does not read placed people (`ACHR`) yet. Until then a reference (`REFR`) with a person as its object stands for one, and that is how the tests place them.
 
+Nobody acts for another. `Use` and `Steer` name no body: `in_reach` in `nvsim-actors/src/reach.rs` and `src/stores/wishes.rs` there take the one of the sender, whom the host knows from the link. The commands of a conversation can name a player, for the console and code mods. `commands::by` in `nvsim-dialogue/src/lib.rs` does not look at that name when a player sends one, and takes the sender.
+
 `plays` is what a player may do: steer the own body, use a thing, and choose, go on and end in a conversation. Who comes and goes, what moves the world, and the command that begins a conversation from anywhere are for the host alone.
 
 ## What a condition asks
 
-`Parts::answer` adds the functions that a condition of a quest or a line can ask, each with its name and its number. Every domain adds those about itself in its own file: the hour, how many of a thing somebody holds, and how far a quest and its objectives are. A function that nobody has added gives no answer, and the quest or the conversation says so in an event. What somebody holds who was never looked into is drawn at the first look, and a question changes nothing, so there is no answer until then either.
+`Parts::answer` adds the functions that a condition of a quest or a line can ask, each with its name and its number. Every domain adds those about itself in its own file: the hour, how many of a thing somebody holds, and how far a quest and its objectives are. A function that nobody has added gives no answer, and the quest or the conversation says so in an event. How many things somebody holds is known before anybody has looked, unless it takes luck: a question changes nothing and draws no random number, so there is no answer until the first look then. A person whom a player talks to is looked into before the greeting is chosen. One who begins to talk by a command or a script is not, yet.
 
 ## The scripts
 
@@ -115,7 +117,7 @@ The simulation does not read placed people (`ACHR`) yet. Until then a reference 
 
 `src/domains/quests.rs` runs the script of a stage and of a line when the quest or the conversation comes to it, with the same functions. Such a script means everyone who is here when it gives something to the player, and the one who acted when it takes something (P9).
 
-A script that sets a stage puts the script of that stage behind itself, in the same tick. That goes 100 deep; then the stage is refused, and the script stops there. So stages that set each other end, and they end at the same place on every machine.
+A script that sets a stage puts the script of that stage behind itself, in the same tick. That goes 100 deep; then the stage is refused, and the script stops there. So stages that set each other end, and they end at the same place on every machine. Each of these scripts has the 50,000 steps of any script, and none of them counts towards the 100,000 that the scripts of the world share in a tick. A chain of long ones therefore makes one long tick.
 
 ## The time in the globals
 

@@ -6,16 +6,22 @@
 mod place;
 
 use nvdata_resolve::FormId;
+use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
 use nvsim_actors::commands::{change_value, leave, use_};
 use nvsim_actors::stores::values::ValueChange;
 use nvsim_actors::{ActorCommand, ActorValue};
 use nvsim_core::{CommandSource, PeerId};
-use nvsim_dialogue::DialogueCommand;
-use nvsim_dialogue::commands::{start, stop};
+use nvsim_dialogue::commands::{choose, enough, over, start, stop};
 use nvsim_dialogue::stores::talks::TALKS;
+use nvsim_dialogue::{DialogueCommand, Now};
 use nvsim_items::stores::held::HELD;
-use nvsim_testkit::records::{joins, players};
-use nvsim_testkit::village::{LOST, MILL, RING, SMITH, VISITOR, functions, gate, village};
+use nvsim_testkit::records::{
+    GOODBYE, Topic, Whom, asks, healthy, holder, joins, line, players, quest, topics, world,
+};
+use nvsim_testkit::village::{
+    COIN, ERRAND, LOST, MILL, RING, SMITH, VISITOR, functions, gate, village,
+};
+use nvsim_testkit::{Plugins, placed};
 use nvsim_world::WorldCommand;
 use nvsim_world::commands::move_;
 
@@ -82,6 +88,114 @@ fn a_person_talks_to_whoever_uses_them_when_alive_and_free() {
     }));
     // The other player is a person as well, and says nothing by himself.
     assert_eq!(uses(&mut game, &two, ann), [format!("{ann} is a player")]);
+}
+
+#[test]
+fn a_player_who_names_another_does_not_act_for_them() {
+    let (mut game, [one, two]) = at_the_smith();
+    let speaker = of(SMITH);
+    assert_eq!(uses(&mut game, &one, speaker), Vec::<String>::new());
+    let ann = game.body(0).unwrap();
+    let talk = game.stores().get(TALKS).get(speaker).unwrap().clone();
+    let (player, turn, topic) = (Some(ann), talk.turn, speaker);
+    let acts: [DialogueCommand; 3] = [
+        choose::Command {
+            speaker,
+            player,
+            turn,
+            topic,
+        }
+        .into(),
+        over::Command {
+            speaker,
+            player,
+            turn,
+        }
+        .into(),
+        stop::Command { speaker, player }.into(),
+    ];
+    for act in acts {
+        game.send(two.clone(), act);
+        let leads = format!("{ann} leads this conversation, and the others vote");
+        assert_eq!(game.tick(), [leads]);
+        assert_eq!(game.stores().get(TALKS).get(speaker), Some(&talk));
+    }
+    // The vote is his own, and not one of the leader, who has none.
+    let vote = enough::Command {
+        speaker,
+        player,
+        turn,
+    };
+    game.send(two, DialogueCommand::from(vote));
+    game.ticks(1);
+    assert!(game.stores().get(TALKS).is_empty());
+}
+
+#[test]
+fn the_first_greeting_knows_what_everybody_has() {
+    const GREETING: u32 = 0x100;
+    let asks = |whom, count| asks(whom, 47, [COIN, 0], count);
+    let greets = Topic::new(
+        GREETING,
+        "GREETING",
+        [
+            line(GREETING + 1, ERRAND, GOODBYE, &[asks(Whom::Speaker, 21.0)]),
+            line(
+                GREETING + 2,
+                ERRAND,
+                GOODBYE,
+                &[asks(Whom::Speaker, 20.0), asks(Whom::Player, 1.0)],
+            ),
+            line(
+                GREETING + 3,
+                ERRAND,
+                GOODBYE,
+                &[asks(Whom::Speaker, 20.0), asks(Whom::Player, 0.0)],
+            ),
+            line(GREETING + 4, ERRAND, GOODBYE, &[]),
+        ],
+    );
+    let records = [
+        quest(ERRAND, true),
+        RecordSpec::new(b"MISC", COIN),
+        healthy(RecordSpec::new(b"NPC_", VISITOR), 100),
+        healthy(holder(*b"NPC_", 9, COIN, 20), 50),
+    ];
+    let others = records
+        .into_iter()
+        .fold(GroupSpec::top(b"MISC"), GroupSpec::record);
+    let smith = placed(SMITH, 9, [1000.0, 1500.0, 300.0]);
+    let file = PluginFile::new().group(others).group(topics([greets]));
+    let plugins = Plugins::from_files(&[("Base.esm", file.group(world([vec![smith]])))]);
+
+    let speaker = of(SMITH);
+    let begins: [(CommandSource, nvsim_game::Command); 2] = [
+        (
+            players(1).remove(0),
+            ActorCommand::from(use_::Command { thing: speaker }).into(),
+        ),
+        // Nobody has looked at what he has then.
+        (
+            CommandSource::Lab,
+            DialogueCommand::from(start::Command {
+                speaker,
+                player: None,
+                topic: None,
+            })
+            .into(),
+        ),
+    ];
+    for (source, command) in begins {
+        let mut game = Played::start(&plugins, functions());
+        game.lab(joins(0, VISITOR, [1000.0, 1400.0, 300.0]));
+        game.send(source, command);
+        game.ticks(1);
+        let talk = game.stores().get(TALKS).get(speaker).unwrap();
+        let Now::Saying { line, .. } = &talk.now else {
+            panic!("{talk:?}");
+        };
+        assert_eq!(*line, of(GREETING + 3));
+    }
 }
 
 #[test]
