@@ -5,7 +5,7 @@
 //! The files are free, and `notices/free-fonts` and `notices/free-pictures` have their makers. The letters are in the
 //! program. The pictures are files beside it, because they are large.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use bevy::app::App;
@@ -137,6 +137,8 @@ pub struct Pictures {
     files: BTreeMap<(PathBuf, Option<Tones>), Handle<Image>>,
     reading: Vec<Reading>,
     moons: BTreeMap<(u8, bool), Handle<Image>>,
+    /// The roles that got another picture, or none, since the boxes were looked at.
+    changed: BTreeSet<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -155,10 +157,31 @@ struct Reading {
 }
 
 impl Pictures {
-    /// Gives a role its picture, of which this point stays in sight. It takes the place of the one before.
+    /// Gives a role its picture, of which this point stays in sight. It takes the place of the one before, also in a menu that
+    /// is open.
     pub fn put(&mut self, role: &str, picture: Handle<Image>, stays: [f32; 2]) {
+        let old = self.roles.get(role);
+        if old.is_none_or(|(from, _)| !matches!(from, From::Picture(old) if *old == picture)) {
+            self.changed.insert(role.to_owned());
+        }
         self.roles
             .insert(role.to_owned(), (From::Picture(picture), stays));
+    }
+
+    /// A role has no picture any more, so what lies behind it is seen.
+    pub fn take_away(&mut self, role: &str) {
+        if self.roles.remove(role).is_some() {
+            self.changed.insert(role.to_owned());
+        }
+    }
+
+    /// The roles that got another picture since the last time that somebody asked.
+    pub(crate) fn take_changed(&mut self) -> BTreeSet<String> {
+        std::mem::take(&mut self.changed)
+    }
+
+    pub(crate) fn has_changed(&self) -> bool {
+        !self.changed.is_empty()
     }
 
     /// The pictures of this project are in this folder. One that is not there stays away, and the log says so.
