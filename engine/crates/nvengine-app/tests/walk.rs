@@ -15,18 +15,20 @@ mod saltwell;
 mod walk;
 
 use bevy::app::App;
+use bevy::ecs::world::Mut;
 use bevy::input::keyboard::KeyCode;
 use bevy::math::Vec3;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow, Window};
 use nvdata_testkit::TempDir;
 use nvengine_app::{Names, Notes};
+use nvengine_loop::{RunningGame, Saves};
 use nvengine_testkit::places::village::{
     ASKED, CLAPPER, COIN, DONE, FOUND, ODO, QUEST, REWARD, TESSA, Village, talk,
 };
 use nvengine_testkit::places::{Place as _, Size};
 use nvengine_ui::screens::{conversation, pause, start};
-use nvengine_ui::{Moon, When};
-use nvengine_ui_bevy::Playing;
+use nvengine_ui::{ENGLISH, Moon, When};
+use nvengine_ui_bevy::{LoadingScreen, Playing};
 use nvengine_world::CameraSpace;
 use nvsim_actors::stores::players::{PLAYERS, body_of};
 use nvsim_core::PeerId;
@@ -108,6 +110,7 @@ fn the_quest_can_be_played_from_the_first_screen_to_its_end() {
 
     // A save, and the way back to the first screen.
     walk::pauses_and(&mut hands, "save");
+    hands.waits_for_the_saves();
     hands.waits_until("the game is saved", |app| is_told(app, "Game saved"));
     hands.presses(KeyCode::Escape);
     walk::pauses_and(&mut hands, "first-screen");
@@ -145,6 +148,116 @@ fn the_quest_can_be_played_from_the_first_screen_to_its_end() {
     let now = hour(&hands);
     hands.waits(60);
     assert!(hour(&hands) > now);
+}
+
+/// The number of the character that the game is about.
+fn plays(hands: &Hands) -> u64 {
+    let stores = hands.game().unwrap().world().stores();
+    let players = stores.get(PLAYERS);
+    let body = body_of(players, PeerId(0)).unwrap();
+    players.get(body).unwrap().id.0
+}
+
+/// The names of the characters and their saves, as the page shows them.
+fn shelf(hands: &Hands) -> Vec<(String, Vec<String>)> {
+    let playing = hands.app.world().resource::<Playing>();
+    let all = playing.characters.iter().map(|one| {
+        let saves = one.saves.iter().map(|save| format!("{:?}", save.made));
+        (one.called(&ENGLISH), saves.collect())
+    });
+    all.collect()
+}
+
+/// Saves with the key, or loads.
+fn uses_key(hands: &mut Hands, key: KeyCode) {
+    hands.presses(key);
+    hands.waits(2);
+    hands.waits_for_the_saves();
+}
+
+fn goes_to_the_first_screen(hands: &mut Hands) {
+    walk::pauses_and(hands, "first-screen");
+    hands.waits(30);
+    hands.chooses("leave");
+    let first = start::id().to_string();
+    hands.waits_until("the first screen is there", |app| Hands::is_in(app, &first));
+}
+
+#[test]
+fn every_character_goes_on_with_its_own_saves() {
+    let home = TempDir::new("walk-characters");
+    let (mut hands, _village) = begin(&home);
+    let of = |name: &str, saves: &[&str]| {
+        let saves = saves.iter().map(|save| (*save).to_owned()).collect();
+        (name.to_owned(), saves)
+    };
+
+    walk::begins(&mut hands, "new-game");
+    let first = plays(&hands);
+    hands.walks_to(TESSA.feet + Vec3::new(0.3, 0.0, 1.8));
+    uses_key(&mut hands, KeyCode::F5);
+    assert_eq!(shelf(&hands), [of("Character 1", &["Quick(1)"])]);
+    let there = hands.feet();
+    goes_to_the_first_screen(&mut hands);
+    walk::begins(&mut hands, "new-game");
+    let second = plays(&hands);
+    assert_ne!(first, second);
+    for _ in 0..4 {
+        uses_key(&mut hands, KeyCode::F5);
+    }
+    // As many as the setting says, and none of them is one of the other character.
+    let two = [
+        of("Character 2", &["Quick(1)", "Quick(3)", "Quick(2)"]),
+        of("Character 1", &["Quick(1)"]),
+    ];
+    assert_eq!(shelf(&hands), two);
+
+    // The key loads what belongs to the one who plays.
+    hands.walks_to(TESSA.feet + Vec3::new(0.3, 0.0, 1.8));
+    let from = hands.feet();
+    hands.presses(KeyCode::F9);
+    let is_loading = |app: &App| app.world().resource::<LoadingScreen>().is_there();
+    hands.waits_until("the loading screen comes", is_loading);
+    assert!(hands.feet().distance(from) < 0.1);
+    hands.waits_until("it is gone", |app| !is_loading(app));
+    assert_eq!(plays(&hands), second);
+    assert!(hands.feet().distance(Village::gate().feet) < 0.1);
+    // Another one is loaded while the game runs, and then he is the first one of the page.
+    walk::pauses_and(&mut hands, "load");
+    hands.chooses(&format!("character {first:016x}"));
+    hands.chooses("save");
+    hands.waits(30);
+    hands.chooses("load");
+    hands.waits_until("the menus are gone", |app| Hands::is_in(app, ""));
+    hands.waits(5);
+    assert_eq!(plays(&hands), first);
+    assert!(hands.feet().distance(there) < 0.1);
+    assert_eq!(shelf(&hands)[0].0, "Character 1");
+
+    // A save from before there were characters goes on as one of its own.
+    let old = "newest".parse().unwrap();
+    hands
+        .app
+        .world_mut()
+        .resource_scope(|world, mut saves: Mut<'_, Saves>| {
+            saves.save(world.resource::<RunningGame>(), old).unwrap();
+        });
+    hands.waits_for_the_saves();
+    let seen = shelf(&hands);
+    let nobody = of("Unknown character", &["Unknown"]);
+    assert!(seen.contains(&nobody), "{seen:?}");
+    walk::pauses_and(&mut hands, "load");
+    hands.chooses("character nobody");
+    hands.chooses("save");
+    hands.waits(30);
+    hands.chooses("load");
+    hands.waits_until("the menus are gone", |app| Hands::is_in(app, ""));
+    hands.waits(5);
+    let third = plays(&hands);
+    assert!(![first, second].contains(&third));
+    uses_key(&mut hands, KeyCode::F5);
+    assert_eq!(shelf(&hands)[0], of("Character 3", &["Quick(1)"]));
+    assert_eq!(shelf(&hands).len(), 4);
 }
 
 #[test]

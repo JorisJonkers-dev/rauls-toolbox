@@ -11,15 +11,19 @@ use std::sync::Arc;
 
 use bevy::a11y::AccessibilityPlugin;
 use bevy::app::{App, PluginGroup, PluginGroupBuilder, Startup};
+use bevy::core_pipeline::Core3d;
 use bevy::ecs::resource::Resource;
+use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Res, ResMut};
+use bevy::render::RenderApp;
+use bevy::ui_render::ui_pass;
 use bevy::winit::WinitPlugin;
 use nvdata_resolve::FormId;
 use nvengine_actors::{ActorPlugins, FilesOfPeople};
 use nvengine_assets::{AssetPlugins, AssetSource, GameFiles, Layers};
 use nvengine_audio::AudioPlugins;
 use nvengine_loop::Saves;
-use nvengine_render_wgpu::{Target, WgpuPlugins};
+use nvengine_render_wgpu::{TakesShot, Target, WgpuPlugins};
 use nvengine_settings::{SettingValue, Settings, SettingsFile, use_file};
 use nvengine_ui::tiles::{self, FontFiles};
 use nvengine_ui::{Game, PlayerId};
@@ -83,7 +87,7 @@ pub struct Play {
     pub settings: Option<PathBuf>,
     /// The settings that whoever starts the program chose for the player.
     pub chosen: BTreeMap<String, SettingValue>,
-    /// The folder of the saves of this game. It is made with the first one.
+    /// The folder of the saves of this game. It is made with the first one, and each character has one in it.
     pub saves: PathBuf,
     /// The folder with the pictures behind the first screen. Without one, what lies behind it is seen.
     pub pictures: Option<PathBuf>,
@@ -151,6 +155,10 @@ pub fn play(play: Play, target: Option<Target>) -> App {
         app.add_plugins((WgpuPlugins(target), ParticlesPlugins, PlantsPlugins));
     }
     app.add_plugins(GamePlugins { is_drawn });
+    if let Some(draws) = app.get_sub_app_mut(RenderApp) {
+        // The picture of a save has no menu in it.
+        draws.configure_sets(Core3d, TakesShot.before(ui_pass));
+    }
     give(&mut app, play);
     app.add_systems(
         Startup,
