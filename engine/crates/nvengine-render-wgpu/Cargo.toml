@@ -13,8 +13,11 @@ role = "adapter"
 [dependencies]
 bevy = { workspace = true, features = ["bevy_pbr", "jpeg", "multi_threaded"] }
 nvengine-assets = { path = "../nvengine-assets" }
+nvengine-looks = { path = "../nvengine-looks" }
 nvengine-loop = { path = "../nvengine-loop" }
 nvengine-render = { path = "../nvengine-render" }
+nvengine-settings = { path = "../nvengine-settings" }
+nvengine-wgpu-seam = { path = "../nvengine-wgpu-seam" }
 wgpu.workspace = true
 
 [dev-dependencies]
@@ -25,16 +28,20 @@ nvdata-nif = { path = "../../../crates/nvdata-nif" }
 nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
 nvdata-testkit = { path = "../../../crates/nvdata-testkit" }
 nvengine-app = { path = "../nvengine-app" }
-nvengine-settings = { path = "../nvengine-settings" }
 nvengine-sky = { path = "../nvengine-sky" }
 nvengine-testkit = { path = "../nvengine-testkit" }
 nvengine-world = { path = "../nvengine-world" }
 nvplay-contract = { path = "../../../crates/nvplay-contract" }
+nvsim-actors = { path = "../../../crates/nvsim-actors" }
 nvsim-almanac = { path = "../../../crates/nvsim-almanac" }
 nvsim-core = { path = "../../../crates/nvsim-core" }
 nvsim-physics = { path = "../../../crates/nvsim-physics" }
 nvsim-testkit = { path = "../../../crates/nvsim-testkit" }
 nvsim-world = { path = "../../../crates/nvsim-world" }
+
+[[bench]]
+name = "lamps"
+harness = false
 
 # Whether there is a graphics driver is known when it runs, and then it says which tests it has.
 [[test]]

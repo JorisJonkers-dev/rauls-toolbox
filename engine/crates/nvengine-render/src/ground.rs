@@ -2,11 +2,10 @@
 
 //! The ground of a frame.
 
-use std::sync::Arc;
-
 use bevy::math::Vec3;
 use nvdata_resolve::FormId;
 use nvengine_world::axes::{direction_to_bevy, to_bevy};
+pub use nvsim_world::forms::land_texture::{LandDirections, LandTexture};
 use nvsim_world::rows::cell::LandRow;
 use nvsim_world::{Ground, Quarter};
 
@@ -48,9 +47,9 @@ pub struct GroundPoint {
 /// What a quarter is covered with.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct QuarterState {
-    /// The file with the texture that covers all of it, by its path in the game. Without one the
-    /// quarter has a plain colour that the backend chooses.
-    pub base: Option<Arc<str>>,
+    /// The texture that covers all of it. Without one the quarter has a plain colour that the backend
+    /// chooses.
+    pub base: Option<LandTexture>,
     /// The textures on it, each on top of those before it.
     pub layers: Vec<LayerState>,
 }
@@ -58,8 +57,8 @@ pub struct QuarterState {
 /// A texture that covers a part of a quarter.
 #[derive(Debug, Clone, PartialEq)]
 pub struct LayerState {
-    /// The file with the texture. Without one it is the plain colour here too.
-    pub texture: Option<Arc<str>>,
+    /// The texture. Without one it is the plain colour here too.
+    pub texture: Option<LandTexture>,
     /// How much it covers of what is below it at each point, from 0 to 255:
     /// [`GroundState::QUARTER_SIDE`] rows from the south, each from the west.
     pub opacity: Box<[u8]>,
@@ -83,14 +82,14 @@ impl GroundState {
                 .map_or_else(|| slope(ground, [x, y]), direction_to_bevy),
             colour: ground.colour(x, y),
         });
-        let file = |texture: Option<FormId>| texture.and_then(|id| land.file(id)).cloned();
+        let files = |texture: Option<FormId>| texture.and_then(|id| land.files(id)).cloned();
         let quarter = |quarter: &Quarter| QuarterState {
-            base: file(quarter.base),
+            base: files(quarter.base),
             layers: quarter
                 .layers
                 .iter()
                 .map(|layer| LayerState {
-                    texture: file(layer.texture),
+                    texture: files(layer.texture),
                     opacity: layer.opacity.clone(),
                 })
                 .collect(),

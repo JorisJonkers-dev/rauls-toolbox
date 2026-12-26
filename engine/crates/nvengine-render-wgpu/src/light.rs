@@ -1,0 +1,267 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! From the light of a frame to the lights of Bevy, and to the values that every surface shares.
+//!
+//! There is one light from one side, which is that of the sun, of the moon or of a room, and one light of Bevy for each lamp.
+//! Bevy sorts the lamps into the small boxes of the picture that each one reaches, on the graphics card, so a surface goes
+//! through few of them and none is left out for being one too many. What a lamp does to a surface is `light.wesl` of the
+//! seam.
+
+#![allow(
+    clippy::needless_pass_by_value,
+    reason = "Bevy hands a system its parameters by value"
+)]
+
+use std::collections::HashMap;
+use std::f32::consts::{FRAC_PI_4, PI};
+
+use bevy::app::{App, Startup, Update};
+use bevy::color::{Color, LinearRgba};
+use bevy::ecs::entity::Entity;
+use bevy::ecs::query::With;
+use bevy::ecs::resource::Resource;
+use bevy::ecs::schedule::IntoScheduleConfigs;
+use bevy::ecs::system::{Commands, Query, Res, ResMut};
+use bevy::light::cluster::{ClusterConfig, ClusterFarZMode, ClusterZConfig, GlobalClusterSettings};
+use bevy::light::{
+    CascadeShadowConfig, CascadeShadowConfigBuilder, DirectionalLight, GlobalAmbientLight,
+    PointLight, SpotLight,
+};
+use bevy::math::{EulerRot, Quat, Vec3};
+use bevy::transform::components::Transform;
+use nvengine_loop::Stage;
+use nvengine_render::LightState;
+use nvengine_render::place::{LampState, SourceId};
+use nvengine_wgpu_seam::{PartSystems, SceneLamp, SceneSun, ViewValues};
+
+use crate::backend::{Inbox, WgpuBackend};
+use crate::draw::{FAR, NEAR};
+
+/// The sun in lux and the light of the sky in candela per square metre. They are a choice of this
+/// engine and say nothing about the game. Together they show a white surface that faces the sun as
+/// nearly white.
+const SUN: f32 = 2000.0;
+pub const SKY: f32 = 300.0;
+/// How much of the light of a sky a white surface gives back. The strength of the plain sky and of the real one were chosen
+/// under Bevy's own light around, of which a rough surface gives back this share. So a place outside looks as it did there.
+/// The light of a room is that of its record, and a white wall gives back all of it.
+pub const OF_A_SKY: f32 = 0.452_4;
+
+/// The widest cone that Bevy can have, in radians from its middle to its side. That is 170 degrees from side to side.
+const WIDEST: f32 = 85.0 / 180.0 * PI;
+/// From this part of the way to the side of its cone on a spot gets darker. That is a choice of this engine.
+const EVEN: f32 = 0.8;
+
+/// How the picture is cut into boxes for the lamps: 24 along the way from the camera, each half as deep again as the one
+/// before it, and as many across as Bevy allows. They go as far as the camera sees, because past the last one is no lamp.
+const BOXES: ClusterConfig = ClusterConfig::FixedZ {
+    total: 4096,
+    z_slices: 24,
+    z_config: ClusterZConfig {
+        first_slice_depth: 2.0,
+        far_z_mode: ClusterFarZMode::Constant(FAR),
+    },
+    dynamic_resizing: false,
+};
+/// How many places there are in the two lists of lamps in boxes. Bevy makes them larger when they are too small, and until
+/// then some lamps are missing for a few frames. So they begin with enough for 1,000 lamps in the picture of which each reaches
+/// a quarter of all boxes, and that is 4 MB.
+const PLACES: [usize; 2] = [1 << 15, 1 << 20];
+
+/// The lights that are there.
+#[derive(Resource)]
+// state: presentation
+struct Lights {
+    inbox: Inbox,
+    /// The light from one side, and whether it throws shadows.
+    sun: Option<(LightState, bool)>,
+    /// Each lamp, and whether it is a spot.
+    lamps: HashMap<SourceId, (Entity, bool)>,
+}
+
+/// Adds the systems that keep the lights up to date with this backend.
+pub fn add(app: &mut App, backend: &WgpuBackend) {
+    app.insert_resource(Lights {
+        inbox: backend.inbox(),
+        sun: None,
+        lamps: HashMap::new(),
+    })
+    .add_systems(
+        Update,
+        (shine, hang, share)
+            .after(Stage::Present)
+            .before(PartSystems),
+    );
+}
+
+/// Adds the one light from one side. The light from all sides is not Bevy's: the shared piece of shader adds it.
+pub fn add_sun(app: &mut App) {
+    app.insert_resource(GlobalAmbientLight::NONE).add_systems(
+        Startup,
+        |mut commands: Commands<'_, '_>| {
+            commands.spawn((SceneSun, plain_sun(), shadows()));
+        },
+    );
+}
+
+/// How the camera finds the lamps.
+pub fn boxes() -> ClusterConfig {
+    BOXES
+}
+
+/// Makes room for many lamps. The resource is there when Bevy knows the graphics card.
+pub fn make_room(app: &mut App) {
+    if let Some(mut settings) = app.world_mut().get_resource_mut::<GlobalClusterSettings>()
+        && let Some(places) = &mut settings.gpu_clustering
+    {
+        [
+            places.initial_z_slice_list_capacity,
+            places.initial_index_list_capacity,
+        ] = PLACES;
+    }
+}
+
+/// The sun of the plain sky, which is not seen itself. It shines over the shoulder of a camera that looks
+/// north.
+fn plain_sun() -> (DirectionalLight, Transform) {
+    let down = Quat::from_euler(EulerRot::YXZ, -FRAC_PI_4 / 2.0, -FRAC_PI_4, 0.0);
+    let light = DirectionalLight {
+        illuminance: SUN,
+        shadow_maps_enabled: false,
+        ..DirectionalLight::default()
+    };
+    (light, Transform::from_rotation(down))
+}
+
+/// How the shadows of the one light are drawn, when it has any: with so much detail close to the camera, and
+/// with less up to the farthest that has one.
+fn shadows() -> CascadeShadowConfig {
+    let shadows = CascadeShadowConfigBuilder {
+        num_cascades: 3,
+        minimum_distance: NEAR,
+        first_cascade_far_bound: 15.0,
+        maximum_distance: 150.0,
+        overlap_proportion: 0.2,
+    };
+    shadows.build()
+}
+
+/// Turns the one light to where it comes from, when it is another one than before.
+fn shine(
+    mut lights: ResMut<'_, Lights>,
+    mut suns: Query<'_, '_, (&mut DirectionalLight, &mut Transform), With<SceneSun>>,
+) {
+    let now = lights.inbox.with(|news| news.sun);
+    if lights.sun == now {
+        return;
+    }
+    lights.sun = now;
+    let sun = now.map_or_else(plain_sun, |(light, has_shadows)| {
+        let (color, illuminance) = apart(light.direct);
+        let sun = DirectionalLight {
+            color,
+            illuminance,
+            shadow_maps_enabled: has_shadows && illuminance > 0.0,
+            ..DirectionalLight::default()
+        };
+        // Light goes along -Z of the light.
+        let way = Transform::default().looking_to(-light.from, light.from.any_orthonormal_vector());
+        (sun, way)
+    });
+    for (mut light, mut way) in &mut suns {
+        (*light, *way) = sun;
+    }
+}
+
+/// A colour of which the largest part is 1, and how strong it is.
+fn apart(light: Vec3) -> (Color, f32) {
+    let strength = light.max_element();
+    let colour = if strength > 0.0 {
+        light / strength
+    } else {
+        Vec3::ONE
+    };
+    (linear(colour), strength)
+}
+
+fn linear(colour: Vec3) -> Color {
+    LinearRgba::rgb(colour.x, colour.y, colour.z).into()
+}
+
+/// Hangs up, changes and takes away the lamps that a frame names, and touches no other.
+fn hang(mut commands: Commands<'_, '_>, mut lights: ResMut<'_, Lights>) {
+    let (changes, off) = lights
+        .inbox
+        .with(|news| (std::mem::take(&mut news.lamps), news.off));
+    if off {
+        for (_, (lamp, _)) in lights.lamps.drain() {
+            commands.entity(lamp).despawn();
+        }
+        return;
+    }
+    for (id, state) in changes {
+        let known = lights.lamps.remove(&id);
+        let is_spot = state.as_ref().is_some_and(|state| state.spot.is_some());
+        let same = known.filter(|(_, was_spot)| state.is_some() && *was_spot == is_spot);
+        if let (Some((before, _)), None) = (known, same) {
+            commands.entity(before).despawn();
+        }
+        let Some(state) = state else { continue };
+        let lamp = same.map_or_else(|| commands.spawn(SceneLamp(id)).id(), |(lamp, _)| lamp);
+        let mut entity = commands.entity(lamp);
+        match spot(&state) {
+            Some(spot) => entity.insert(spot),
+            None => entity.insert(bulb(&state)),
+        };
+        lights.lamps.insert(id, (lamp, is_spot));
+    }
+}
+
+/// The strength of a lamp for Bevy. It counts a lamp by the light that goes to all sides, and spreads that over them.
+const ALL_SIDES: f32 = 4.0 * PI * LampState::WHITE;
+
+/// A lamp that shines to all sides.
+///
+/// Its exponent stands where Bevy has the size of a lamp, because `light.wesl` has nothing else from this side. Bevy itself
+/// uses the size for gloss and for soft shadows, and neither is on.
+fn bulb(lamp: &LampState) -> (PointLight, Transform) {
+    let light = PointLight {
+        color: linear(lamp.colour),
+        intensity: ALL_SIDES,
+        range: lamp.radius,
+        radius: lamp.exponent,
+        shadow_maps_enabled: lamp.shadow,
+        ..PointLight::default()
+    };
+    (light, Transform::from_translation(lamp.place))
+}
+
+/// A lamp that shines in a cone. Nothing for one that does not.
+fn spot(lamp: &LampState) -> Option<(SpotLight, Transform)> {
+    let cone = lamp.spot.as_ref()?;
+    let outer_angle = (cone.angle / 2.0).min(WIDEST);
+    let light = SpotLight {
+        color: linear(lamp.colour),
+        intensity: ALL_SIDES,
+        range: lamp.radius,
+        radius: lamp.exponent,
+        shadow_maps_enabled: lamp.shadow,
+        outer_angle,
+        inner_angle: outer_angle * EVEN,
+        ..SpotLight::default()
+    };
+    let any = cone.direction.any_orthonormal_vector();
+    let way = Transform::from_translation(lamp.place).looking_to(cone.direction, any);
+    Some((light, way))
+}
+
+/// Writes what every surface shares, before a part reads it.
+fn share(lights: Res<'_, Lights>, mut values: ResMut<'_, ViewValues>) {
+    let now = lights.inbox.with(|news| news.view);
+    if *values != now {
+        *values = now;
+    }
+}
+
+#[cfg(test)]
+mod tests;

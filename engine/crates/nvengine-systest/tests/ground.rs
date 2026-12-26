@@ -18,7 +18,9 @@ use nvdata_land::write::{Heights, encode_atxt, encode_btxt, encode_vhgt, encode_
 use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
 use nvengine_app::EnginePlugins;
 use nvengine_loop::RunningGame;
-use nvengine_render::{CameraState, CellId, GroundState, InstanceId, Scene, SceneFrame};
+use nvengine_render::{
+    CameraState, CellId, GroundState, InstanceId, LandTexture, Scene, SceneFrame,
+};
 use nvengine_settings::{SettingValue, Settings};
 use nvengine_world::axes::to_bevy;
 use nvengine_world::{CELLS_AROUND, CameraSpace};
@@ -160,11 +162,17 @@ fn the_ground_and_the_things_of_near_cells_are_in_the_scene() {
     let point = [2.0 * 128.0, 128.0, height(2, 1)];
     assert_eq!(first.points[SIDE + 2].place, to_bevy(point));
     let quarter = &first.quarters[2];
-    assert_eq!(quarter.base.as_deref(), Some("textures\\made\\sand.dds"));
+    let colours = |texture: &Option<LandTexture>| {
+        let files = texture.as_ref();
+        files.map(|files| files.colours.to_string())
+    };
+    let base = colours(&quarter.base);
+    assert_eq!(base.as_deref(), Some("textures\\made\\sand.dds"));
     let [layer] = &quarter.layers[..] else {
         panic!("{quarter:?}")
     };
-    assert_eq!(layer.texture.as_deref(), Some("textures\\made\\rock.dds"));
+    let on_it = colours(&layer.texture);
+    assert_eq!(on_it.as_deref(), Some("textures\\made\\rock.dds"));
     assert_eq!(layer.opacity.iter().filter(|part| **part > 0).count(), 1);
     assert_eq!(first.quarters[0].base, None);
 

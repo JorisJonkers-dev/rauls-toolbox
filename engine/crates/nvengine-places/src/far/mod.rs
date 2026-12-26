@@ -50,7 +50,7 @@ use nvengine_loop::{RunningGame, Stage};
 use nvengine_render::{CameraState, Place};
 use nvengine_settings::{Settings, declare};
 use nvengine_world::axes::{to_bevy, to_plugin};
-use nvengine_world::{CELLS_AROUND, CameraSpace, Near, Spot};
+use nvengine_world::{CELLS_AROUND, CameraSpace, CameraSystems, Near, Spot};
 use nvsim_scenery::far::far_world;
 use nvsim_world::Space;
 
@@ -210,10 +210,7 @@ impl Eye<'_> {
     }
 }
 
-/// Writes the square of the near cells.
-///
-/// Whoever moves the camera between the stages `Mirror` and `Present` can do so after this. Then the square is that of the
-/// frame before for one frame.
+/// Writes the square of the near cells. It runs after whoever moves the camera, so the square is that of this frame.
 fn frame(eye: Eye<'_>, mut place: ResMut<'_, Place>) {
     place.near = eye.near().map(square);
 }
@@ -306,6 +303,7 @@ pub fn register(app: &mut App) {
                 .run_if(resource_exists::<Loads<Model>>),
         )
             .after(Stage::Mirror)
+            .after(CameraSystems)
             .before(Stage::Present),
     );
 }

@@ -171,8 +171,11 @@ fn ground(numbers: &mut Numbers<'_>, part: &Part, rows: Vec<(impl Sized, CellRow
             let layers = quarter.layers.iter().map(|layer| &layer.texture);
             std::iter::once(&quarter.base).chain(layers)
         });
-        let named = textures.flatten();
-        let missing = named.filter(|path| part.source.provider(path).is_none());
+        let files = textures.flatten().flat_map(|texture| {
+            let directions = texture.directions.as_ref();
+            std::iter::once(&texture.colours).chain(directions.map(|directions| &directions.file))
+        });
+        let missing = files.filter(|path| part.source.provider(path).is_none());
         missing.count() as u64
     });
     numbers.is("cells whose ground the engine makes", lands.len());

@@ -72,12 +72,13 @@ impl Drawing {
         let backend = WgpuBackend::default();
         app.add_plugins(AssetPlugins)
             .add_plugins(FrameCountPlugin)
-            .init_asset::<StandardMaterial>()
+            .init_asset::<SurfaceMaterial>()
+            .insert_resource(ViewBuffer(Handle::default()))
             .insert_resource(GameFiles(Arc::new(AssetSource::mount(&layers))));
         add(&mut app, &backend);
         let eye = app
             .world_mut()
-            .spawn((Eye, VisibleEntities::default()))
+            .spawn((SceneCamera, VisibleEntities::default()))
             .id();
         Self {
             app,
@@ -168,7 +169,7 @@ impl Drawing {
         [
             usize::try_from(world.entities().count_spawned()).unwrap(),
             world.resource::<Assets<Mesh>>().len(),
-            world.resource::<Assets<StandardMaterial>>().len(),
+            world.resource::<Assets<SurfaceMaterial>>().len(),
             world
                 .resource::<Assets<SkinnedMeshInverseBindposes>>()
                 .len(),

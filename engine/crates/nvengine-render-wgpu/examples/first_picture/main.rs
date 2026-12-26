@@ -9,6 +9,7 @@ mod clock;
 mod file;
 mod fly;
 mod label;
+mod lit;
 mod moon;
 mod people;
 mod turned;
@@ -44,7 +45,9 @@ fn made() -> MadeUpWorld {
     });
     world
         .and("Turned.esp", turned::corner())
+        .and("Lit.esp", lit::plugin())
         .with_files(people::files())
+        .with_files(lit::files())
 }
 
 const HELP: &str = "\
@@ -56,8 +59,9 @@ A place is las-vegas or washington, a date is 2281-10-19, a time is 13:00 (the s
 place), and ahead is sun, moon, or degrees from north over the east. More are any of these, with other
 numbers: up=20 (degrees), wide=50 (degrees from the lower edge to the upper one), sun=5 and moon=5 (times
 the real size), stars=200 and milky-way=100 (percent), lens=1 (the moon through a lens, in a corner),
-real=0 (the plain sky), from=room, from=80,-60 (a place on the hills, metres to the east and to the
-north of the street), and people=stand, walk, run, all, plain (without a skin) or forty.";
+real=0 (the plain sky), from=room, from=house and from=cellar (rooms with lamps), from=80,-60 (a place on
+the hills, metres to the east and to the north of the street), and people=stand, walk, run, all, plain
+(without a skin), forty or room (three in a room).";
 
 fn main() -> ExitCode {
     let Some(adapter) = adapter() else {
@@ -114,6 +118,8 @@ fn to_file(words: &[String]) -> Option<std::io::Result<()>> {
                 if name == "from" {
                     view.from = match number {
                         "room" => From::Room,
+                        "house" => From::House,
+                        "cellar" => From::Cellar,
                         metres => From::Hills(two(metres)?.into()),
                     };
                     continue;
@@ -152,7 +158,10 @@ fn window() -> ExitCode {
     println!(
         "W, A, S, D, Q and E fly, Shift flies faster, the right mouse button turns, Escape closes."
     );
-    println!("{}\nI goes into the room and out again.", clock::KEYS);
+    println!(
+        "{}\nI goes into a room, then into two with lamps, and out again.",
+        clock::KEYS
+    );
     let window = Window {
         title: "A made-up world".to_owned(),
         ..Window::default()
@@ -166,6 +175,11 @@ fn window() -> ExitCode {
         place: 0,
         civil: civil("2281-10-19", "13:00").expect("it is a date"),
     };
+    // Somebody is in both rooms from the start. So their lamps are there in the frame in which the camera comes in.
+    let mut game = app.world_mut().resource_mut::<RunningGame>();
+    for room in [lit::house(), lit::cellar()] {
+        lit::somebody_comes_in(&mut game, room);
+    }
     app.insert_resource(start).add_systems(
         Update,
         (fly::fly, fly::go_in, clock::run, push, people::go)

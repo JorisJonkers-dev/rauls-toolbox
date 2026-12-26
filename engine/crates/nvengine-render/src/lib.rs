@@ -29,7 +29,9 @@ pub use backend::{MaterialModel, RenderBackend, RenderCaps, Renderer};
 pub use builder::Scene;
 pub use figure::{FigureState, Figures, PlainPart, Shape, SkinState};
 pub use frame::{CameraState, InstanceId, MeshState, SceneFrame, Tracked};
-pub use ground::{CellId, GroundPoint, GroundState, LayerState, QuarterState};
+pub use ground::{
+    CellId, GroundPoint, GroundState, LandDirections, LandTexture, LayerState, QuarterState,
+};
 pub use place::{Place, PlaceFrame};
 pub use sky::{
     AirState, LightState, MilkyWayState, MoonState, Sky, SkyState, StarState, StarlightState,

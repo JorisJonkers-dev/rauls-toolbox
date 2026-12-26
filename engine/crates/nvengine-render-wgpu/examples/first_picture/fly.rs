@@ -13,6 +13,9 @@ use bevy::time::{Real, Time};
 use nvengine_render::CameraState;
 use nvengine_testkit::places::{Hills, Place, Room};
 use nvengine_world::CameraSpace;
+use nvsim_world::Space;
+
+use crate::lit;
 
 /// Metres in a second, and how much faster it is with the shift key.
 const SPEED: f32 = 3.0;
@@ -61,28 +64,38 @@ pub fn fly(
     camera.place += step;
 }
 
-/// The I key goes into the room, and back to where the camera was outside and to what it saw there.
+/// The rooms, in the order in which the I key goes through them.
+const ROOMS: [fn() -> Space; 3] = [|| Room.space(), lit::house, lit::cellar];
+
+/// The I key goes into the first room, then into the next one, and at the end back to where the camera was outside and to
+/// what it saw there.
 #[expect(
     clippy::needless_pass_by_value,
     reason = "Bevy hands a system its parameters by value"
 )]
 pub fn go_in(
     keys: Res<'_, ButtonInput<KeyCode>>,
-    mut outside: Local<'_, Option<CameraState>>,
+    mut next: Local<'_, usize>,
+    mut outside: Local<'_, CameraState>,
     mut camera: ResMut<'_, CameraState>,
     mut inside: ResMut<'_, CameraSpace>,
 ) {
-    if keys.just_pressed(KeyCode::KeyI) {
-        let space = if let Some(back) = outside.take() {
-            *camera = back;
-            Hills.space()
-        } else {
-            *outside = Some(*camera);
-            let comes_in = Room.stands()[0].camera();
-            camera.place = comes_in.place;
-            camera.rotation = comes_in.rotation * Quat::from_rotation_x(-0.1);
-            Room.space()
-        };
-        *inside = CameraSpace(Some(space));
+    if !keys.just_pressed(KeyCode::KeyI) {
+        return;
     }
+    if *next == 0 {
+        *outside = *camera;
+    }
+    let space = if let Some(room) = ROOMS.get(*next) {
+        let comes_in = Room.stands()[0].camera();
+        camera.place = comes_in.place;
+        camera.rotation = comes_in.rotation * Quat::from_rotation_x(-0.1);
+        *next += 1;
+        room()
+    } else {
+        *camera = *outside;
+        *next = 0;
+        Hills.space()
+    };
+    *inside = CameraSpace(Some(space));
 }

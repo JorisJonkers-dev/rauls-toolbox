@@ -16,8 +16,8 @@ evidence = ["engine/crates/nvengine-render-wgpu/tests/picture/ground.rs#fn hills
 id = "land_textures"
 title = "Blends the painted textures of the land"
 status = "partial"
-notes = "Original: each quarter of a cell has a base texture and more layers with an opacity per point [documented] fopdoc, LAND; land had no shine, and its fog was computed per corner [documented] Viva New Vegas, bugfix, on Vanilla Plus Terrain. Built: up to eight layers of a quarter are mixed over its base texture by their opacity, in an example with a made-up world. Missing: a program that plays a game. Needs: rendering.land.land_surface."
-evidence = ["engine/crates/nvengine-render-wgpu/tests/picture/ground.rs#fn mixed"]
+notes = "Original: each quarter of a cell has a base texture and more layers with an opacity per point [documented] fopdoc, LAND; land had no shine, and its fog was computed per corner [documented] Viva New Vegas, bugfix, on Vanilla Plus Terrain. Built: up to eight layers of a quarter are mixed over its base texture by their opacity, in an example with a made-up world, and so are their bumps. Which way a bump goes is a [hypothesis]. The ground shines by the gloss of its textures only with the setting graphics.terrain-specular, which the style Enhanced switches on. Missing: a program that plays a game. Needs: rendering.land.land_surface."
+evidence = ["engine/crates/nvengine-render-wgpu/tests/picture/ground.rs#fn mixed", "engine/crates/nvengine-render-wgpu/tests/picture/shapes.rs#fn leaning", "engine/crates/nvengine-render-wgpu/tests/picture/shapes.rs#fn shining"]
 
 [[item]]
 id = "hidden_quarters"

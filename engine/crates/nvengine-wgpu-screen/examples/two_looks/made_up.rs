@@ -6,11 +6,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use bevy::app::{App, PluginGroup, PostStartup};
-use bevy::camera::Camera3d;
-use bevy::ecs::entity::Entity;
-use bevy::ecs::query::With;
-use bevy::ecs::system::{Commands, Query};
+use bevy::app::{App, PluginGroup};
 use bevy::image::Image;
 use bevy::time::TimeUpdateStrategy;
 use nvdata_testkit::TempDir;
@@ -25,7 +21,6 @@ use nvengine_sky::{Civil, SkyTime};
 use nvengine_testkit::places::{Hills, Place, Size, Village};
 use nvengine_testkit::{MadeUpWorld, person};
 use nvengine_wgpu_screen::ScreenPlugins;
-use nvengine_wgpu_seam::{SceneCamera, SeamPlugins};
 use nvengine_world::CameraSpace;
 use nvsim_core::{CommandSource, Grants};
 
@@ -132,13 +127,5 @@ fn people() -> FilesOfPeople {
 
 /// Adds the two looks and what they put on the picture.
 pub fn looks(app: &mut App) {
-    app.add_plugins((LooksPlugins, SeamPlugins, ScreenPlugins))
-        .add_systems(PostStartup, mark);
-}
-
-/// The backend does not mark its camera yet, because no part is linked to it so far.
-fn mark(mut commands: Commands<'_, '_>, cameras: Query<'_, '_, Entity, With<Camera3d>>) {
-    for camera in &cameras {
-        commands.entity(camera).insert(SceneCamera);
-    }
+    app.add_plugins((LooksPlugins, ScreenPlugins));
 }

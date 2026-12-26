@@ -1,0 +1,205 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! The systems without a graphics card: what they make is read from the entities.
+
+use nvdata_resolve::FormId;
+use nvengine_render::place::{FogState, SpotState};
+use nvengine_render::{RenderBackend, SceneFrame};
+
+use super::*;
+
+/// The lights of an app, the frame that it shows, and the backend between them.
+struct Lighting {
+    app: App,
+    backend: WgpuBackend,
+    frame: SceneFrame,
+}
+
+impl Lighting {
+    fn new() -> Self {
+        let mut app = App::new();
+        let backend = WgpuBackend::default();
+        app.init_resource::<ViewValues>();
+        add(&mut app, &backend);
+        add_sun(&mut app);
+        let frame = SceneFrame::default();
+        Self {
+            app,
+            backend,
+            frame,
+        }
+    }
+
+    fn frame(&mut self, change: impl FnOnce(&mut SceneFrame)) {
+        self.frame.place.lamps.begin();
+        change(&mut self.frame);
+        self.backend.submit(&self.frame);
+        self.app.update();
+    }
+
+    /// Every lamp by its number: its entity, and whether it is a bulb and a spot.
+    fn lamps(&mut self) -> Vec<(u16, Entity, [bool; 2])> {
+        let world = self.app.world_mut();
+        let mut lamps =
+            world.query::<(&SceneLamp, Entity, Option<&PointLight>, Option<&SpotLight>)>();
+        let lamps = lamps.iter(world);
+        let mut lamps: Vec<_> = lamps
+            .map(|(lamp, entity, bulb, spot)| {
+                (lamp.0.number, entity, [bulb.is_some(), spot.is_some()])
+            })
+            .collect();
+        lamps.sort_unstable();
+        lamps
+    }
+
+    /// The one light from one side: its strength, where it comes from, and whether it throws shadows.
+    fn sun(&mut self) -> (f32, Vec3, bool) {
+        let world = self.app.world_mut();
+        let mut suns = world.query::<(&DirectionalLight, &Transform)>();
+        let (sun, place) = suns.single(world).unwrap();
+        let from = place.back().as_vec3();
+        (sun.illuminance, from, sun.shadow_maps_enabled)
+    }
+}
+
+fn id(number: u16) -> SourceId {
+    let form = FormId::from_parts(0, 1).unwrap();
+    SourceId { form, number }
+}
+
+fn lamp(radius: f32) -> LampState {
+    LampState {
+        place: Vec3::X,
+        colour: Vec3::new(0.5, -0.25, 2.0),
+        radius,
+        exponent: 1.5,
+        shadow: false,
+        spot: None,
+    }
+}
+
+fn cone(angle: f32) -> LampState {
+    LampState {
+        shadow: true,
+        spot: Some(SpotState {
+            direction: Vec3::NEG_Y,
+            angle,
+        }),
+        ..lamp(4.0)
+    }
+}
+
+fn set(frame: &mut SceneFrame, number: u16, state: LampState) {
+    frame.place.lamps.set(id(number), state.clone(), state);
+}
+
+#[test]
+fn shadows_go_as_far_as_the_readme_says() {
+    let far = shadows().bounds.into_iter().map(f32::round);
+    assert_eq!(far.collect::<Vec<_>>(), [15.0, 47.0, 150.0]);
+}
+
+#[test]
+fn a_lamp_is_one_entity_for_as_long_as_it_is_there() {
+    let mut lighting = Lighting::new();
+    lighting.frame(|frame| (0..300).for_each(|number| set(frame, number, lamp(4.0))));
+    let before = lighting.lamps();
+    assert_eq!(before.len(), 300);
+    // One changes and one goes, and nobody touches the others.
+    lighting.frame(|frame| {
+        set(frame, 7, lamp(5.0));
+        frame.place.lamps.remove(id(8));
+    });
+    let mut expected = before;
+    expected.remove(8);
+    assert_eq!(lighting.lamps(), expected);
+    let world = lighting.app.world();
+    let changed = world.get::<PointLight>(expected[7].1).unwrap();
+    assert_eq!(changed.range, 5.0);
+
+    // Another backend takes all of them away.
+    lighting.backend = WgpuBackend::default();
+    lighting.app.update();
+    assert_eq!(lighting.lamps(), []);
+}
+
+#[test]
+fn a_lamp_that_becomes_a_spot_is_no_bulb_any_more() {
+    let mut lighting = Lighting::new();
+    lighting.frame(|frame| set(frame, 1, lamp(4.0)));
+    assert_eq!(lighting.lamps()[0].2, [true, false]);
+    lighting.frame(|frame| set(frame, 1, cone(1.0)));
+    let lamps = lighting.lamps();
+    assert_eq!((lamps.len(), lamps[0].2), (1, [false, true]));
+    lighting.frame(|frame| set(frame, 1, lamp(4.0)));
+    let lamps = lighting.lamps();
+    assert_eq!((lamps.len(), lamps[0].2), (1, [true, false]));
+}
+
+#[test]
+fn every_value_of_a_lamp_reaches_bevy() {
+    let (light, place) = bulb(&lamp(4.0));
+    // A colour below 0 stays there: such a lamp takes light away.
+    assert_eq!(light.color, Color::linear_rgb(0.5, -0.25, 2.0));
+    assert!((light.intensity / 4.0 / PI - LampState::WHITE).abs() < 0.01);
+    assert_eq!((light.range, light.radius), (4.0, 1.5));
+    assert!(!light.shadow_maps_enabled);
+    assert_eq!(place.translation, Vec3::X);
+    assert_eq!(spot(&lamp(4.0)).map(|_| ()), None);
+
+    let (light, place) = spot(&cone(1.0)).unwrap();
+    assert_eq!((light.range, light.radius), (4.0, 1.5));
+    assert!(light.shadow_maps_enabled);
+    assert!((light.outer_angle - 0.5).abs() < 1e-6 && light.inner_angle < light.outer_angle);
+    assert!(place.forward().distance(Vec3::NEG_Y) < 1e-6);
+    // Bevy has no cone that is wider than half a ball.
+    assert!(spot(&cone(6.0)).unwrap().0.outer_angle < PI / 2.0);
+}
+
+#[test]
+fn the_light_of_a_room_takes_the_place_of_the_other_one_and_throws_no_shadow() {
+    let mut lighting = Lighting::new();
+    lighting.frame(|_| {});
+    let plain = lighting.sun();
+    let around = |lighting: &Lighting| lighting.app.world().resource::<ViewValues>().around;
+    assert_eq!((plain.0, plain.2), (SUN, false));
+    assert_eq!(around(&lighting), Vec3::splat(SKY * OF_A_SKY));
+
+    let light = LightState {
+        from: Vec3::X,
+        direct: Vec3::new(100.0, 50.0, 0.0),
+        around: Vec3::new(1.0, 2.0, 3.0),
+    };
+    lighting.frame(|frame| frame.place.light = Some(light));
+    let (strength, from, has_shadows) = lighting.sun();
+    assert_eq!((strength, has_shadows), (100.0, false));
+    assert!(from.distance(Vec3::X) < 1e-6);
+    assert_eq!(around(&lighting), light.around);
+
+    lighting.frame(|frame| frame.place.light = None);
+    assert_eq!(lighting.sun(), plain);
+    assert_eq!(around(&lighting), Vec3::splat(SKY * OF_A_SKY));
+}
+
+#[test]
+fn a_part_finds_the_values_of_its_frame() {
+    let mut lighting = Lighting::new();
+    let fog = FogState {
+        colour: Vec3::ONE,
+        near: 1.0,
+        far: 2.0,
+        power: 1.0,
+        end: None,
+    };
+    lighting.frame(|frame| frame.place.fog = Some(fog));
+    let values = lighting.app.world().resource::<ViewValues>();
+    assert_eq!(values.fog, Some(fog));
+}
+
+#[test]
+fn light_is_a_colour_and_a_strength() {
+    let (colour, strength) = apart(Vec3::new(50.0, 100.0, 25.0));
+    assert_eq!(strength, 100.0);
+    assert_eq!(colour, LinearRgba::rgb(0.5, 1.0, 0.25).into());
+    assert_eq!(apart(Vec3::ZERO).1, 0.0);
+}

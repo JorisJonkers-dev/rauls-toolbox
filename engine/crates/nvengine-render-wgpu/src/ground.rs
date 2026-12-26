@@ -2,8 +2,8 @@
 
 //! From the ground of a frame to what Bevy draws of it.
 //!
-//! Each quarter of a cell is one mesh with one material. The material is Bevy's own with the colours of `ground.wesl`, so
-//! the ground takes the light and the shadows like everything else, and throws its own.
+//! Each quarter of a cell is one mesh with one material. The material is Bevy's own with the colours and the shape of
+//! `ground.wesl`, so the ground takes the light and the shadows like everything else, and throws its own.
 
 #![allow(
     clippy::needless_pass_by_value,
@@ -11,7 +11,6 @@
 )]
 
 use std::collections::HashMap;
-use std::sync::Arc;
 
 use bevy::app::{App, Update};
 use bevy::asset::{Asset, Assets, Handle, RenderAssetUsages, embedded_asset};
@@ -19,20 +18,34 @@ use bevy::color::{ColorToComponents, LinearRgba, Srgba};
 use bevy::ecs::entity::Entity;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
-use bevy::ecs::system::{Commands, ParamSet, ResMut};
+use bevy::ecs::system::{Commands, ParamSet, Res, ResMut};
 use bevy::image::{Image, ImageAddressMode, ImageSampler, ImageSamplerDescriptor};
-use bevy::mesh::{Indices, Mesh, Mesh3d, PrimitiveTopology};
+use bevy::math::Vec4;
+use bevy::mesh::{Indices, Mesh, Mesh3d, MeshVertexBufferLayoutRef, PrimitiveTopology};
 use bevy::pbr::{
-    ExtendedMaterial, MaterialExtension, MaterialPlugin, MeshMaterial3d, StandardMaterial,
+    ExtendedMaterial, MaterialExtension, MaterialExtensionKey, MaterialExtensionPipeline,
+    MaterialPlugin, MeshMaterial3d, StandardMaterial,
 };
 use bevy::reflect::TypePath;
-use bevy::render::render_resource::{AsBindGroup, Extent3d, TextureDimension, TextureFormat};
+use bevy::render::render_resource::{
+    AsBindGroup, Extent3d, RenderPipelineDescriptor, ShaderType, SpecializedMeshPipelineError,
+    TextureDimension, TextureFormat,
+};
+use bevy::render::storage::ShaderBuffer;
 use bevy::shader::ShaderRef;
 use nvengine_assets::{AssetLoader, TextureKind};
+use nvengine_looks::{Line, add_line};
 use nvengine_loop::Stage;
-use nvengine_render::{CellId, GroundState, LayerState, QuarterState};
+use nvengine_render::{CellId, GroundState, LandTexture, LayerState, QuarterState};
+use nvengine_settings::{SettingDef, SettingKey, Settings, declare};
+use nvengine_wgpu_seam::ViewBuffer;
 
 use crate::backend::{Inbox, WgpuBackend};
+use crate::surface;
+
+/// Whether the ground shines where its textures say so. It is off in the original style, because the ground of the game does
+/// not shine: `[documented]` by the guide Viva New Vegas, which has a mod for it.
+pub const SPECULAR: SettingKey<bool> = SettingKey::new("graphics.terrain-specular");
 
 /// The most textures on top of the first that a quarter is drawn with. The editor of the game makes no more: claim C19
 /// of `specs/records/cell-world-land.md`.
@@ -46,11 +59,12 @@ const SAMPLES_ALONG: u16 = 8;
 /// The colour of a quarter without a texture.
 const PLAIN: [u8; 4] = [126, 118, 102, 255];
 
-/// Bevy's own material, with the colours of the ground.
+/// Bevy's own material, with the colours and the shape of the ground.
 pub type GroundMaterial = ExtendedMaterial<StandardMaterial, Cover>;
 
 /// What a quarter is covered with. The numbers are those in `ground.wesl`.
 #[derive(Asset, TypePath, AsBindGroup, Debug, Clone)]
+#[bind_group_data(CoverKey)]
 pub struct Cover {
     /// How every texture of the ground is read. Only its sampler is used: one for all of them, because some graphics
     /// cards take no more than 16 in one material.
@@ -82,11 +96,91 @@ pub struct Cover {
     /// The same of the last four.
     #[texture(112)]
     opacity_4: Handle<Image>,
+    /// The values of the view.
+    #[storage(114, read_only)]
+    values: Handle<ShaderBuffer>,
+    #[uniform(115)]
+    shines: Shines,
+    /// The directions of each texture, with the gloss in the alpha. One without them has no picture here, and its shine says
+    /// so.
+    #[texture(116)]
+    base_way: Option<Handle<Image>>,
+    #[texture(117)]
+    way_0: Option<Handle<Image>>,
+    #[texture(118)]
+    way_1: Option<Handle<Image>>,
+    #[texture(119)]
+    way_2: Option<Handle<Image>>,
+    #[texture(120)]
+    way_3: Option<Handle<Image>>,
+    #[texture(121)]
+    way_4: Option<Handle<Image>>,
+    #[texture(122)]
+    way_5: Option<Handle<Image>>,
+    #[texture(123)]
+    way_6: Option<Handle<Image>>,
+    #[texture(124)]
+    way_7: Option<Handle<Image>>,
+}
+
+/// How each texture shines, the first one and those on it: 1 if it has directions, 1 if they have a gloss, and the exponent.
+#[derive(ShaderType, Debug, Clone, Copy, PartialEq, Default)]
+struct Shines {
+    each: [Vec4; LAYERS + 1],
+    /// 1 with [`SPECULAR`], and 0 without it.
+    strength: f32,
+}
+
+impl Shines {
+    fn new(quarter: &QuarterState, strength: f32) -> Self {
+        let mut shines = Self {
+            strength,
+            ..Self::default()
+        };
+        for (shine, texture) in shines.each.iter_mut().zip(textures(quarter)) {
+            if let Some(directions) = texture.and_then(|files| files.directions.as_ref()) {
+                let gloss = directions.gloss.map(f32::from);
+                let has_gloss = f32::from(u8::from(gloss.is_some()));
+                *shine = Vec4::new(1.0, has_gloss, gloss.unwrap_or_default(), 0.0);
+            }
+        }
+        shines
+    }
+}
+
+/// By what the shader of a quarter differs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct CoverKey {
+    /// One of its textures has directions. Without one the shader does not know of them, so the picture is to the last bit
+    /// the one that it was before directions were read.
+    directions: bool,
+}
+
+impl From<&Cover> for CoverKey {
+    fn from(cover: &Cover) -> Self {
+        Self {
+            directions: cover.shines.each != Shines::default().each,
+        }
+    }
 }
 
 impl MaterialExtension for Cover {
     fn fragment_shader() -> ShaderRef {
         "embedded://nvengine_render_wgpu/ground.wesl".into()
+    }
+
+    fn specialize(
+        _: &MaterialExtensionPipeline,
+        descriptor: &mut RenderPipelineDescriptor,
+        _: &MeshVertexBufferLayoutRef,
+        key: MaterialExtensionKey<Self>,
+    ) -> Result<(), SpecializedMeshPipelineError> {
+        if let Some(fragment) = &mut descriptor.fragment
+            && key.bind_group_data.directions
+        {
+            fragment.shader_defs.push("DIRECTIONS".into());
+        }
+        Ok(())
     }
 }
 
@@ -100,13 +194,22 @@ struct Laid {
     plain: Handle<Image>,
     /// For a quarter with fewer layers than there is room for.
     nothing: Handle<Image>,
+    /// How strongly the ground shines: [`Shines::strength`] of every material.
+    strength: f32,
 }
 
 /// Adds the shader and the system that keeps the ground up to date with this backend.
 pub fn add(app: &mut App, backend: &WgpuBackend) {
     embedded_asset!(app, "ground.wesl");
     app.add_plugins(MaterialPlugin::<GroundMaterial>::default());
+    add_line(app, Line::of(SPECULAR).beautiful([true; 4]));
     add_systems(app, backend);
+}
+
+fn def() -> SettingDef {
+    let about = "The ground shines where its textures have gloss, as with a mod for the original game. Without it the ground is \
+                 dull.";
+    SettingDef::switch(SPECULAR, "Terrain specular", about, false).graphics_addition()
 }
 
 fn add_systems(app: &mut App, backend: &WgpuBackend) {
@@ -116,9 +219,27 @@ fn add_systems(app: &mut App, backend: &WgpuBackend) {
         cells: HashMap::new(),
         plain: images.add(plain()),
         nothing: images.add(opacity(&[])),
+        strength: 0.0,
     };
+    declare(app, [def()]);
     app.insert_resource(laid)
-        .add_systems(Update, lay.after(Stage::Present));
+        .add_systems(Update, (polish, lay).chain().after(Stage::Present));
+}
+
+/// Follows [`SPECULAR`]. The ground that is there already gets the other strength too.
+fn polish(
+    settings: Res<'_, Settings>,
+    mut laid: ResMut<'_, Laid>,
+    mut materials: ResMut<'_, Assets<GroundMaterial>>,
+) {
+    let strength = f32::from(u8::from(settings.get(SPECULAR)));
+    if (strength - laid.strength).abs() < f32::EPSILON {
+        return;
+    }
+    laid.strength = strength;
+    for (_, material) in materials.iter_mut() {
+        material.extension.shines.strength = strength;
+    }
 }
 
 /// Lays and takes away what a frame names, and touches nothing else.
@@ -128,6 +249,7 @@ fn lay(
     mut meshes: ResMut<'_, Assets<Mesh>>,
     mut materials: ResMut<'_, Assets<GroundMaterial>>,
     mut images: ParamSet<'_, '_, (ResMut<'_, Assets<Image>>, AssetLoader<'_, Image>)>,
+    values: Res<'_, ViewBuffer>,
 ) {
     let (changes, off) = laid
         .inbox
@@ -149,13 +271,15 @@ fn lay(
         let quarters = [0, 1, 2, 3].map(|quarter| {
             let opacities = opacities(&state.quarters[quarter]);
             let opacities = opacities.map(|image| image.map(|image| images.p0().add(image)));
-            let cover = cover(&laid, &state.quarters[quarter], opacities, &mut images.p1());
+            let cover = cover(
+                &laid,
+                &state.quarters[quarter],
+                opacities,
+                &values,
+                &mut images.p1(),
+            );
             let material = GroundMaterial {
-                base: StandardMaterial {
-                    perceptual_roughness: 1.0,
-                    reflectance: 0.0,
-                    ..StandardMaterial::default()
-                },
+                base: surface::plain(),
                 extension: cover,
             };
             let parts = (
@@ -197,33 +321,70 @@ fn mesh(ground: &GroundState, quarter: usize) -> Mesh {
     .with_inserted_indices(Indices::U16(triangles))
 }
 
-/// What a quarter is covered with. More layers than there is room for are left out, from the last one down.
+/// The textures of a quarter: the one that covers all of it and those on it. More than there is room for are left out, from
+/// the last one down.
+fn textures(quarter: &QuarterState) -> impl Iterator<Item = Option<&LandTexture>> {
+    let layers = quarter.layers.iter().map(|layer| layer.texture.as_ref());
+    std::iter::once(quarter.base.as_ref()).chain(layers.take(LAYERS))
+}
+
+/// What a quarter is covered with.
 fn cover(
     laid: &Laid,
     quarter: &QuarterState,
     [opacity_0, opacity_4]: [Option<Handle<Image>>; 2],
+    values: &ViewBuffer,
     loader: &mut AssetLoader<'_, Image>,
 ) -> Cover {
-    let mut texture = |file: &Option<Arc<str>>| match file {
-        Some(file) => loader.load(file, TextureKind::Colour),
-        None => laid.plain.clone(),
-    };
-    let base = texture(&quarter.base);
-    let mut layers = quarter.layers.iter().map(|layer| texture(&layer.texture));
-    // The fields are filled in the order in which they stand here.
+    let mut both = textures(quarter).map(|texture| {
+        let Some(files) = texture else {
+            return (laid.plain.clone(), None);
+        };
+        let directions = files.directions.as_ref();
+        (
+            loader.load(&files.colours, TextureKind::Colour),
+            directions.map(|directions| loader.load(&directions.file, TextureKind::Values)),
+        )
+    });
+    let (base, base_way) = both.next().expect("every quarter has a first texture");
+    let mut layers = [const { (None, None) }; LAYERS];
+    for (layer, (colours, way)) in layers.iter_mut().zip(both) {
+        *layer = (Some(colours), way);
+    }
+    let [
+        (layer_0, way_0),
+        (layer_1, way_1),
+        (layer_2, way_2),
+        (layer_3, way_3),
+        (layer_4, way_4),
+        (layer_5, way_5),
+        (layer_6, way_6),
+        (layer_7, way_7),
+    ] = layers;
     Cover {
         plain: laid.plain.clone(),
         base,
-        layer_0: layers.next(),
-        layer_1: layers.next(),
-        layer_2: layers.next(),
-        layer_3: layers.next(),
-        layer_4: layers.next(),
-        layer_5: layers.next(),
-        layer_6: layers.next(),
-        layer_7: layers.next(),
+        layer_0,
+        layer_1,
+        layer_2,
+        layer_3,
+        layer_4,
+        layer_5,
+        layer_6,
+        layer_7,
         opacity_0: opacity_0.unwrap_or_else(|| laid.nothing.clone()),
         opacity_4: opacity_4.unwrap_or_else(|| laid.nothing.clone()),
+        values: values.0.clone(),
+        shines: Shines::new(quarter, laid.strength),
+        base_way,
+        way_0,
+        way_1,
+        way_2,
+        way_3,
+        way_4,
+        way_5,
+        way_6,
+        way_7,
     }
 }
 
@@ -271,13 +432,33 @@ fn image(side: u32, format: TextureFormat, pixels: Vec<u8>) -> Image {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
     use bevy::asset::AssetApp;
     use bevy::math::Vec3;
     use nvdata_resolve::FormId;
     use nvengine_assets::AssetPlugins;
-    use nvengine_render::{GroundPoint, RenderBackend, SceneFrame};
+    use nvengine_render::{GroundPoint, LandDirections, RenderBackend, SceneFrame};
+    use nvengine_settings::SettingValue;
 
     use super::*;
+
+    /// A texture without directions.
+    fn smooth(number: u8) -> LandTexture {
+        LandTexture {
+            colours: format!("textures/made/{number}.dds").into(),
+            directions: None,
+        }
+    }
+
+    /// One with directions, and with this exponent for their gloss.
+    fn rough(gloss: Option<u8>) -> LandTexture {
+        let file = "textures/made/rough_n.dds".into();
+        LandTexture {
+            directions: Some(LandDirections { file, gloss }),
+            ..smooth(20)
+        }
+    }
 
     /// A flat cell whose quarters have so many layers. The layer with the number `n` has the opacity `n + 1` at the point
     /// `n`, and nothing elsewhere.
@@ -286,7 +467,7 @@ mod tests {
             let mut opacity = vec![0; GroundState::QUARTER_SIDE * GroundState::QUARTER_SIDE];
             opacity[usize::from(number)] = number + 1;
             LayerState {
-                texture: Some(format!("textures/made/{number}.dds").into()),
+                texture: Some(smooth(number)),
                 opacity: opacity.into(),
             }
         };
@@ -319,7 +500,9 @@ mod tests {
         fn new() -> Self {
             let mut app = App::new();
             let backend = WgpuBackend::default();
-            app.add_plugins(AssetPlugins).init_asset::<GroundMaterial>();
+            app.add_plugins(AssetPlugins)
+                .init_asset::<GroundMaterial>()
+                .insert_resource(ViewBuffer(Handle::default()));
             add_systems(&mut app, &backend);
             app.update();
             let frame = SceneFrame::default();
@@ -422,5 +605,63 @@ mod tests {
             opacities(&state(4).quarters[0]).map(|image| image.is_some()),
             [true, false]
         );
+    }
+
+    #[test]
+    fn each_texture_has_its_own_shine_and_a_quarter_without_directions_has_none() {
+        let mut quarter = state(9).quarters[0].clone();
+        assert_eq!(Shines::new(&quarter, 0.0), Shines::default());
+        quarter.base = Some(rough(Some(30)));
+        quarter.layers[1].texture = Some(rough(None));
+        quarter.layers[2].texture = None;
+        quarter.layers[7].texture = Some(rough(Some(0)));
+        // There is no room for this one.
+        quarter.layers[8].texture = Some(rough(Some(9)));
+        let mut expected = [Vec4::ZERO; 9];
+        expected[0] = Vec4::new(1.0, 1.0, 30.0, 0.0);
+        expected[2] = Vec4::new(1.0, 0.0, 0.0, 0.0);
+        expected[8] = Vec4::new(1.0, 1.0, 0.0, 0.0);
+        assert_eq!(Shines::new(&quarter, 0.0).each, expected);
+    }
+
+    #[test]
+    fn the_ground_shines_with_its_setting_and_also_what_was_there_before() {
+        let mut laying = Laying::new();
+        let ground = Arc::new(state(1));
+        let strengths = |laying: &Laying| {
+            let materials = laying.app.world().resource::<Assets<GroundMaterial>>();
+            let strengths = materials
+                .iter()
+                .map(|(_, one)| one.extension.shines.strength);
+            strengths.collect::<Vec<_>>()
+        };
+        laying.frame(|frame| {
+            let ground = Arc::clone(&ground);
+            frame.ground.set(cell(1), Arc::clone(&ground), ground);
+        });
+        assert_eq!(strengths(&laying), [0.0; 4]);
+        let mut settings = laying.app.world_mut().resource_mut::<Settings>();
+        let on = SettingValue::Bool(true);
+        settings.set(SPECULAR.name(), on).unwrap();
+        laying.frame(|frame| frame.ground.set(cell(2), Arc::clone(&ground), ground));
+        assert_eq!(strengths(&laying), [1.0; 8]);
+    }
+
+    #[test]
+    fn only_a_quarter_with_directions_is_drawn_by_the_shader_that_knows_of_them() {
+        let mut laying = Laying::new();
+        let mut state = state(1);
+        state.quarters[2].layers[0].texture = Some(rough(None));
+        let state = Arc::new(state);
+        laying.frame(|frame| frame.ground.set(cell(1), Arc::clone(&state), state));
+        let materials = laying.app.world().resource::<Assets<GroundMaterial>>();
+        let knows = |quarter: Entity| {
+            let material = laying.app.world().entity(quarter);
+            let material = material.get::<MeshMaterial3d<GroundMaterial>>().unwrap();
+            let cover = &materials.get(&material.0).unwrap().extension;
+            CoverKey::from(cover).directions
+        };
+        let quarters = laying.app.world().resource::<Laid>().cells[&cell(1)];
+        assert_eq!(quarters.map(knows), [false, false, true, false]);
     }
 }

@@ -16,16 +16,17 @@ use std::sync::Arc;
 use bevy::app::{App, Update};
 use bevy::asset::{Asset, Assets, Handle, RenderAssetUsages, embedded_asset};
 use bevy::camera::visibility::{NoFrustumCulling, Visibility};
-use bevy::color::{Color, LinearRgba};
+use bevy::ecs::change_detection::DetectChangesMut;
+use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
+use bevy::ecs::query::With;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
-use bevy::ecs::system::{Commands, Query, ResMut};
+use bevy::ecs::system::{Commands, Query, Res, ResMut};
 use bevy::image::{
     CompressedImageFormats, Image, ImageAddressMode, ImageFilterMode, ImageSampler,
     ImageSamplerDescriptor, ImageType,
 };
-use bevy::light::{DirectionalLight, GlobalAmbientLight};
 use bevy::material::AlphaMode;
 use bevy::math::{Mat3, Vec2, Vec3, Vec4};
 use bevy::mesh::{Indices, Mesh, Mesh3d, MeshVertexBufferLayoutRef, PrimitiveTopology};
@@ -39,7 +40,6 @@ use bevy::transform::components::Transform;
 use nvengine_render::{SkyState, StarState};
 
 use crate::backend::{Inbox, WgpuBackend};
-use crate::draw;
 
 /// The planets have the last squares. Their directions change every day, so they are not in the squares.
 const PLANETS: usize = 5;
@@ -202,11 +202,30 @@ pub fn add(app: &mut App, backend: &WgpuBackend) {
         sky: None,
         parts: None,
     })
-    .add_systems(Update, paint.after(nvengine_loop::Stage::Present));
+    .add_systems(
+        Update,
+        (paint, hide).chain().after(nvengine_loop::Stage::Present),
+    );
+}
+
+/// The mark of the two entities of a real sky.
+#[derive(Component, Clone)]
+// state: presentation
+struct Overhead;
+
+/// In a room nothing of the sky is seen. It is kept, because whoever goes out sees it again at once.
+fn hide(painted: Res<'_, Painted>, mut parts: Query<'_, '_, &mut Visibility, With<Overhead>>) {
+    let seen = if painted.inbox.with(|news| news.in_a_room) {
+        Visibility::Hidden
+    } else {
+        Visibility::Inherited
+    };
+    for mut part in &mut parts {
+        part.set_if_neq(seen);
+    }
 }
 
 /// Changes the picture when the sky is another one than before, and does nothing when it is the same.
-#[allow(clippy::too_many_arguments, reason = "Bevy hands them in one by one")]
 fn paint(
     mut commands: Commands<'_, '_>,
     mut painted: ResMut<'_, Painted>,
@@ -214,8 +233,6 @@ fn paint(
     mut stars: ResMut<'_, Assets<StarMaterial>>,
     mut meshes: ResMut<'_, Assets<Mesh>>,
     mut images: ResMut<'_, Assets<Image>>,
-    mut around: ResMut<'_, GlobalAmbientLight>,
-    mut suns: Query<'_, '_, (&mut DirectionalLight, &mut Transform)>,
 ) {
     let painted = &mut *painted;
     let sky = painted.inbox.with(|news| news.sky.clone());
@@ -232,10 +249,6 @@ fn paint(
         if let Some(Parts { air, stars }) = painted.parts.take() {
             commands.entity(air.0).despawn();
             commands.entity(stars.0).despawn();
-        }
-        *around = draw::plain_around();
-        for (mut light, mut place) in &mut suns {
-            (*light, *place) = draw::plain_sun();
         }
         return;
     };
@@ -256,7 +269,12 @@ fn paint(
         let points = stars.add(StarMaterial {
             numbers: StarNumbers::default(),
         });
-        let always = (Transform::IDENTITY, Visibility::default(), NoFrustumCulling);
+        let always = (
+            Overhead,
+            Transform::IDENTITY,
+            Visibility::default(),
+            NoFrustumCulling,
+        );
         let triangle = (Mesh3d(meshes.add(triangle)), MeshMaterial3d(air.clone()));
         Parts {
             air: (commands.spawn((triangle, always.clone())).id(), air),
@@ -288,33 +306,6 @@ fn paint(
     if let Some(mut stars) = stars.get_mut(&parts.stars.1) {
         stars.numbers = star_numbers(&sky);
     }
-    let light = &sky.light;
-    let (colour, strength) = apart(light.around);
-    *around = GlobalAmbientLight {
-        color: colour,
-        brightness: strength,
-        ..GlobalAmbientLight::default()
-    };
-    for (mut sun, mut place) in &mut suns {
-        let (colour, strength) = apart(light.direct);
-        sun.color = colour;
-        sun.illuminance = strength;
-        sun.shadow_maps_enabled = strength > 0.0;
-        // Light goes along -Z of the light.
-        *place = Transform::default().looking_to(-light.from, light.from.any_orthonormal_vector());
-    }
-}
-
-/// A colour of which the largest part is 1, and how strong it is.
-fn apart(light: Vec3) -> (Color, f32) {
-    let strength = light.max_element();
-    let colour = if strength > 0.0 {
-        light / strength
-    } else {
-        Vec3::ONE
-    };
-    let colour = LinearRgba::rgb(colour.x, colour.y, colour.z);
-    (colour.into(), strength)
 }
 
 fn air_numbers(sky: &SkyState) -> AirNumbers {

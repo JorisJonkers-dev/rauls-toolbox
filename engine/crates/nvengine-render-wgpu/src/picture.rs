@@ -14,14 +14,15 @@ use bevy::image::Image;
 use bevy::render::RenderApp;
 use bevy::render::render_asset::RenderAssets;
 use bevy::render::render_resource::{
-    BufferDescriptor, BufferUsages, CachedRenderPipelineId, CommandEncoderDescriptor, MapMode,
-    PipelineCache, PollType, TexelCopyBufferInfo, TexelCopyBufferLayout, TextureFormat,
-    TextureUsages,
+    BufferDescriptor, BufferUsages, CachedPipelineState, CachedRenderPipelineId,
+    CommandEncoderDescriptor, MapMode, PipelineCache, PollType, TexelCopyBufferInfo,
+    TexelCopyBufferLayout, TextureFormat, TextureUsages,
 };
 use bevy::render::renderer::{RenderDevice, RenderQueue};
 use bevy::render::texture::GpuImage;
+use bevy::shader::ShaderCacheError;
+use nvengine_wgpu_seam::SceneCamera;
 
-use crate::draw::Eye;
 use crate::figures;
 
 /// What was drawn into memory.
@@ -40,7 +41,7 @@ impl Picture {
     ///
     /// # Panics
     /// When the pictures of the app do not go to [`Target::Memory`](crate::Target::Memory), when it
-    /// draws in another thread (`PipelinedRenderingPlugin`), and when the graphics card stops.
+    /// draws in another thread (`PipelinedRenderingPlugin`), when a shader cannot be compiled, and when the graphics card stops.
     #[must_use]
     pub fn of(app: &mut App) -> Self {
         Self::after(app, |app| {
@@ -119,7 +120,7 @@ pub fn add(app: &mut App, width: u32, height: u32) {
 fn turn(
     mut commands: Commands<'_, '_>,
     paper: Res<'_, Paper>,
-    eye: Single<'_, '_, Entity, With<Eye>>,
+    eye: Single<'_, '_, Entity, With<SceneCamera>>,
 ) {
     let target = RenderTarget::Image(paper.image.clone().into());
     commands.entity(*eye).insert(target);
@@ -129,7 +130,7 @@ fn turn(
     clippy::needless_pass_by_value,
     reason = "Bevy hands a system its parameters by value"
 )]
-fn look(paper: Res<'_, Paper>, mut eye: Single<'_, '_, &mut Camera, With<Eye>>) {
+fn look(paper: Res<'_, Paper>, mut eye: Single<'_, '_, &mut Camera, With<SceneCamera>>) {
     eye.is_active = paper.wanted;
 }
 
@@ -142,6 +143,16 @@ fn shaders(app: &mut App) -> Option<usize> {
     for id in &waiting {
         // It waits for any kind. Bevy has this function under the name of one kind only.
         cache.block_on_render_pipeline(CachedRenderPipelineId::new(*id));
+    }
+    for pipeline in cache.pipelines() {
+        if let CachedPipelineState::Err(
+            error @ (ShaderCacheError::ProcessShaderError(_)
+            | ShaderCacheError::CreateShaderModule(_)),
+        ) = &pipeline.state
+        {
+            // What it draws would be missing from the picture, without a word.
+            panic!("{error}");
+        }
     }
     waiting.is_empty().then(|| cache.pipelines().count())
 }

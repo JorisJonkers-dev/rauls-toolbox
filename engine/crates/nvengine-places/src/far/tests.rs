@@ -380,6 +380,24 @@ fn a_walk_over_32_cells_leaves_no_gap_in_any_frame() {
     assert_eq!(made.far().problems(), []);
 }
 
+/// The body of the player moves the camera between the stages `Mirror` and `Present` too. This one is added last, so without
+/// an order it would come after the far land.
+#[test]
+fn a_camera_that_goes_on_in_the_frame_has_the_far_land_of_that_frame() {
+    let mut made = Made::new(&world(), &Vec::new());
+    made.go(1, [10, 20]);
+    made.settle(|_| ());
+    let third = to_bevy([CELL / 3.0, 0.0, 0.0]);
+    let go_on = move |mut camera: ResMut<'_, CameraState>| camera.place += third;
+    made.app.add_systems(Update, go_on.in_set(CameraSystems));
+    let before = made.place().near;
+    for _ in 0..6 {
+        made.app.update();
+        is_whole(&made.app);
+    }
+    assert_ne!(made.place().near, before);
+}
+
 #[test]
 fn a_worldspace_shows_the_far_land_of_its_parent_or_says_that_it_has_none() {
     let mut made = Made::new(&world(), &Vec::new());

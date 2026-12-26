@@ -15,45 +15,45 @@ notes = "Original: the weather gives a sunlight colour for six times of the day 
 [[item]]
 id = "ambient_light"
 title = "Fills the shade with the ambient colour of the weather or the room"
-status = "missing"
-notes = "Original: [documented] GECK Wiki, GetWeatherRGBColor and GetInteriorLightingTraitNumeric. Needs: rendering.lighting.sunlight."
+status = "partial"
+notes = "Original: [documented] GECK Wiki, GetWeatherRGBColor and GetInteriorLightingTraitNumeric. Built: a room has the light around of its own record, and everything outside that of the real sky. Missing: the colours of the weather. Needs: rendering.lighting.sunlight."
 
 [[item]]
 id = "room_light"
 title = "Lights a room from its own settings or from a shared template"
-status = "missing"
-notes = "Original: a room has an ambient colour, a directed light and fog, and so has a template [documented] GECK Wiki, GetInteriorLightingTraitNumeric and GetLightingTemplateTraitNumeric; a flag for each value says whether the template gives it [documented] record layout CELL. Needs: world_streaming.worlds.cell_settings."
+status = "partial"
+notes = "Original: a room has an ambient colour, a directed light and fog, and so has a template [documented] GECK Wiki, GetInteriorLightingTraitNumeric and GetLightingTemplateTraitNumeric; a flag for each value says whether the template gives it [documented] record layout CELL. Built: the ambient and the directed light and the fog of the record of a room or its template, in the picture. From where the directed light comes and how the fog grows is [hypothesis], and settled by the requests room-shadows and fog-curve. Missing: a program that plays a game. Needs: world_streaming.worlds.cell_settings."
 
 [[item]]
 id = "lamps"
 title = "Lights surfaces from lamps with a radius, a colour and a falloff"
-status = "missing"
-notes = "Original: [documented] GECK Wiki, GetLightTraitNumeric. RTX: lamps of the game become traced lights, and a lamp inside its fixture lights the room [documented] New Vegas RTX README and releases. Needs: rendering.materials.colour_and_shape_maps."
+status = "partial"
+notes = "Original: [documented] GECK Wiki, GetLightTraitNumeric. RTX: lamps of the game become traced lights, and a lamp inside its fixture lights the room [documented] New Vegas RTX README and releases. Built: the lamps of a cell light things, people and the ground by their radius, colour, falloff exponent and fade. The curve is [hypothesis], and settled by the request lamp-falloff. Missing: the glow that a lamp can have beside its light. Needs: rendering.materials.colour_and_shape_maps."
 
 [[item]]
 id = "many_lamps"
 title = "Keeps every lamp near a surface lit, without lights that switch off as others come close"
-status = "missing"
+status = "implemented"
 origin = "ours"
-notes = "Original: each lamp on a piece of geometry about doubles its cost [documented] GECK Wiki, Bethsoft Tutorial Lighting; land took at most 3 lamps, and a mod raises that to 24 [documented] Viva New Vegas, bugfix, on Vanilla Plus Terrain. Bevy: sorts lamps by place on the graphics card, so that their number matters little [documented] Bevy 0.19 notes. Needs: rendering.lighting.lamps."
+notes = "Original: each lamp on a piece of geometry about doubles its cost [documented] GECK Wiki, Bethsoft Tutorial Lighting; land took at most 3 lamps, and a mod raises that to 24 [documented] Viva New Vegas, bugfix, on Vanilla Plus Terrain. Bevy: sorts lamps by place on the graphics card, so that their number matters little [documented] Bevy 0.19 notes. Built: every lamp of a room, and outside every lamp of the cells that are shown and one more all around. None is left out by their number. Needs: rendering.lighting.lamps."
 
 [[item]]
 id = "spotlights"
 title = "Lights a cone in front of a spotlight"
-status = "missing"
-notes = "Original: a lamp can be a spotlight with an angle [documented] fopdoc, LIGH. Needs: rendering.lighting.lamps."
+status = "partial"
+notes = "Original: a lamp can be a spotlight with an angle [documented] fopdoc, LIGH. Built: a cone by the angle of the record, and a shadow for a spot that is marked for one. Which way a spot shines that is not turned is [hypothesis], and settled by the request lamp-falloff. Needs: rendering.lighting.lamps."
 
 [[item]]
 id = "flicker_and_pulse"
 title = "Makes lamps flicker and pulse, fast or slowly"
-status = "missing"
-notes = "Original: [documented] GECK Wiki, GetLightFlag. Needs: rendering.lighting.lamps."
+status = "partial"
+notes = "Original: [documented] GECK Wiki, GetLightFlag. Built: both, fast and slow, the same for the same lamp at the same moment on every machine. How fast and how deep is [hypothesis], and settled by the request lamp-flicker. Needs: rendering.lighting.lamps."
 
 [[item]]
 id = "negative_lamps"
 title = "Darkens a place with a lamp that takes light away"
-status = "missing"
-notes = "Original: a lamp can be negative [documented] GECK Wiki, GetLightFlag. RTX: light cannot be negative in a path tracer, so this needs a rule of its own [hypothesis]. Needs: rendering.lighting.lamps."
+status = "partial"
+notes = "Original: a lamp can be negative [documented] GECK Wiki, GetLightFlag. RTX: light cannot be negative in a path tracer, so this needs a rule of its own [hypothesis]. Built: it takes light from the lamps, from the sun and from the light around, and never more than there is. That it takes as much as it would give is [hypothesis]. Needs: rendering.lighting.lamps."
 
 [[item]]
 id = "moving_lamps"
@@ -70,8 +70,8 @@ notes = "Original: the light stays or goes out when the player changes cell, dep
 [[item]]
 id = "lamp_fade"
 title = "Fades distant lamps out without a jump"
-status = "missing"
-notes = "Original: a slider sets the distance [documented] NVIDIA tweak guide, Light Fade. Needs: rendering.lighting.lamps, rendering.settings.draw_distances."
+status = "implemented"
+notes = "Original: a slider sets the distance [documented] NVIDIA tweak guide, Light Fade. Built: the setting graphics.light-distance, off as long as nobody turns it on. A lamp gets darker on the last fifth of the way. Needs: rendering.lighting.lamps, rendering.settings.draw_distances."
 
 [[item]]
 id = "light_at_a_point"

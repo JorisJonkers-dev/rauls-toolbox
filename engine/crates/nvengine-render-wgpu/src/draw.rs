@@ -8,14 +8,13 @@
 )]
 
 use std::collections::HashMap;
-use std::f32::consts::FRAC_PI_4;
 use std::sync::Arc;
 
 use bevy::app::{App, Startup, Update};
 use bevy::asset::{AssetEvent, AssetId, Assets, Handle};
 use bevy::camera::visibility::Visibility;
 use bevy::camera::{Camera, Camera3d, ClearColorConfig, PerspectiveProjection, Projection};
-use bevy::color::Color;
+use bevy::color::{Color, ColorToComponents, LinearRgba};
 use bevy::core_pipeline::tonemapping::{DebandDither, Tonemapping};
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
@@ -24,32 +23,26 @@ use bevy::ecs::query::With;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, Query, Res, ResMut};
-use bevy::light::{
-    CascadeShadowConfig, CascadeShadowConfigBuilder, DirectionalLight, GlobalAmbientLight,
-};
-use bevy::material::AlphaMode;
-use bevy::math::{EulerRot, Quat, Vec3};
+use bevy::math::Vec3;
 use bevy::mesh::{Mesh, Mesh3d};
-use bevy::pbr::{MeshMaterial3d, StandardMaterial};
-use bevy::render::render_resource::Face;
+use bevy::pbr::MeshMaterial3d;
 use bevy::render::view::Msaa;
 use bevy::transform::components::Transform;
-use nvengine_assets::{AlphaUse, AssetLoader, Model, Part};
+use nvengine_assets::{AssetLoader, Model, Part};
 use nvengine_loop::Stage;
+use nvengine_render::place::FogState;
 use nvengine_render::{InstanceId, MeshState};
+use nvengine_wgpu_seam::{SceneCamera, ViewBuffer};
 
-use crate::backend::{Inbox, WgpuBackend};
+use crate::backend::{Inbox, News, WgpuBackend};
+use crate::surface::SurfaceMaterial;
+use crate::{light, surface};
 
-/// The sun in lux and the light of the sky in candela per square metre. They are a choice of this
-/// engine and say nothing about the game. Together they show a white surface that faces the sun as
-/// nearly white.
-const SUN: f32 = 2000.0;
-const SKY: f32 = 300.0;
-/// What is seen where nothing is drawn.
+/// What is seen where nothing is drawn, under a plain sky.
 const BACKGROUND: Color = Color::srgb(0.42, 0.55, 0.68);
 /// The nearest and the farthest that is drawn, in metres. Nothing asks for less yet.
-const NEAR: f32 = 0.1;
-const FAR: f32 = 10_000.0;
+pub const NEAR: f32 = 0.1;
+pub const FAR: f32 = 10_000.0;
 
 /// The entities of the backend.
 #[derive(Resource)]
@@ -62,7 +55,7 @@ struct Drawn {
     models: HashMap<AssetId<Model>, Vec<DrawnPart>>,
 }
 
-type DrawnPart = (Handle<Mesh>, Handle<StandardMaterial>);
+type DrawnPart = (Handle<Mesh>, Handle<SurfaceMaterial>);
 
 struct Thing {
     entity: Entity,
@@ -85,11 +78,6 @@ struct Waits;
 // state: presentation
 struct Moves([Transform; 2]);
 
-/// The camera.
-#[derive(Component)]
-// state: presentation
-pub struct Eye;
-
 /// Adds the systems that keep the entities up to date with this backend.
 pub fn add(app: &mut App, backend: &WgpuBackend) {
     app.insert_resource(Drawn {
@@ -103,16 +91,16 @@ pub fn add(app: &mut App, backend: &WgpuBackend) {
     );
 }
 
-/// Adds the camera and the lights.
+/// Adds the camera.
 pub fn add_view(app: &mut App) {
-    app.insert_resource(plain_around())
-        .add_systems(Startup, spawn_view);
+    app.add_systems(Startup, spawn_view);
 }
 
 fn spawn_view(mut commands: Commands<'_, '_>) {
     commands.spawn((
-        Eye,
+        SceneCamera,
         Camera3d::default(),
+        light::boxes(),
         Camera {
             clear_color: ClearColorConfig::Custom(BACKGROUND),
             ..Camera::default()
@@ -123,40 +111,6 @@ fn spawn_view(mut commands: Commands<'_, '_>) {
         // To smooth edges is an addition, so it starts off.
         Msaa::Off,
     ));
-    commands.spawn((plain_sun(), shadows()));
-}
-
-/// The sun of the plain sky, which is not seen itself. It shines over the shoulder of a camera that looks
-/// north.
-pub fn plain_sun() -> (DirectionalLight, Transform) {
-    let down = Quat::from_euler(EulerRot::YXZ, -FRAC_PI_4 / 2.0, -FRAC_PI_4, 0.0);
-    let light = DirectionalLight {
-        illuminance: SUN,
-        shadow_maps_enabled: false,
-        ..DirectionalLight::default()
-    };
-    (light, Transform::from_rotation(down))
-}
-
-/// How the shadows of the one light are drawn, when it has any: with so much detail close to the camera, and
-/// with less up to the farthest that has one.
-fn shadows() -> CascadeShadowConfig {
-    let shadows = CascadeShadowConfigBuilder {
-        num_cascades: 3,
-        minimum_distance: NEAR,
-        first_cascade_far_bound: 15.0,
-        maximum_distance: 150.0,
-        overlap_proportion: 0.2,
-    };
-    shadows.build()
-}
-
-/// The light that the plain sky gives from all sides.
-pub fn plain_around() -> GlobalAmbientLight {
-    GlobalAmbientLight {
-        brightness: SKY,
-        ..GlobalAmbientLight::default()
-    }
 }
 
 /// Where a thing stands, how it is turned and how large it is. Its parts hang from it, so Bevy works out with the turned and
@@ -222,7 +176,8 @@ fn dress(
     mut drawn: ResMut<'_, Drawn>,
     waiting: Query<'_, '_, (Entity, &Shows), With<Waits>>,
     models: Res<'_, Assets<Model>>,
-    mut materials: ResMut<'_, Assets<StandardMaterial>>,
+    mut materials: ResMut<'_, Assets<SurfaceMaterial>>,
+    values: Res<'_, ViewBuffer>,
     mut events: MessageReader<'_, '_, AssetEvent<Model>>,
 ) {
     for event in events.read() {
@@ -235,7 +190,12 @@ fn dress(
             continue;
         };
         let parts = drawn.models.entry(handle.id()).or_insert_with(|| {
-            let part = |part: &Part| (part.mesh.clone(), materials.add(material(part)));
+            let part = |part: &Part| {
+                (
+                    part.mesh.clone(),
+                    materials.add(surface::of_part(part, &values)),
+                )
+            };
             model.parts.iter().map(part).collect()
         });
         commands
@@ -246,25 +206,6 @@ fn dress(
                     thing.spawn((Mesh3d(mesh.clone()), MeshMaterial3d(material.clone())));
                 }
             });
-    }
-}
-
-/// The plain material. It has no gloss, because what a file says about gloss is not read.
-pub fn material(part: &Part) -> StandardMaterial {
-    let look = part.look;
-    StandardMaterial {
-        base_color_texture: part.colour.clone(),
-        perceptual_roughness: 1.0,
-        reflectance: 0.0,
-        unlit: look.unlit,
-        double_sided: look.double_sided,
-        cull_mode: (!look.double_sided).then_some(Face::Back),
-        alpha_mode: match look.alpha {
-            AlphaUse::Opaque => AlphaMode::Opaque,
-            AlphaUse::Cut(below) => AlphaMode::Mask(below),
-            AlphaUse::Blend => AlphaMode::Blend,
-        },
-        ..StandardMaterial::default()
     }
 }
 
@@ -280,22 +221,29 @@ fn glide(drawn: Res<'_, Drawn>, mut moving: Query<'_, '_, (&Moves, &mut Transfor
     }
 }
 
-/// Puts the camera where the frame is seen from.
+/// Puts the camera where the frame is seen from. It sees as far as the place goes, and what is behind everything is its fog.
 fn look(
     drawn: Res<'_, Drawn>,
-    mut eyes: Query<'_, '_, (&mut Transform, &mut Projection), With<Eye>>,
+    mut eyes: Query<'_, '_, (&mut Transform, &mut Projection, &mut Camera), With<SceneCamera>>,
 ) {
-    let Some(camera) = drawn.inbox.with(|news| news.camera.take()) else {
+    let news = |news: &mut News| (news.camera.take(), news.view.fog, news.in_a_room);
+    let (Some(camera), fog, in_a_room) = drawn.inbox.with(news) else {
         return;
     };
-    for (mut transform, mut projection) in &mut eyes {
+    let behind = match fog {
+        Some(FogState { colour, .. }) => LinearRgba::from_vec3(colour).into(),
+        None if in_a_room => Color::BLACK,
+        None => BACKGROUND,
+    };
+    for (mut transform, mut projection, mut eye) in &mut eyes {
         *transform = Transform::from_translation(camera.place).with_rotation(camera.rotation);
         *projection = Projection::Perspective(PerspectiveProjection {
             fov: camera.field_of_view,
             near: NEAR,
-            far: FAR,
+            far: fog.and_then(|fog| fog.end).map_or(FAR, |end| end.min(FAR)),
             ..PerspectiveProjection::default()
         });
+        eye.clear_color = ClearColorConfig::Custom(behind);
     }
 }
 
@@ -305,17 +253,12 @@ mod tests {
     use bevy::ecs::change_detection::{DetectChanges, Tick};
     use bevy::ecs::hierarchy::Children;
     use bevy::ecs::world::Ref;
+    use bevy::math::Quat;
     use nvdata_resolve::FormId;
     use nvengine_assets::{AssetPlugins, Loads};
     use nvengine_render::{RenderBackend, SceneFrame};
 
     use super::*;
-
-    #[test]
-    fn shadows_go_as_far_as_the_readme_says() {
-        let far = shadows().bounds.into_iter().map(f32::round);
-        assert_eq!(far.collect::<Vec<_>>(), [15.0, 47.0, 150.0]);
-    }
 
     /// The systems without a graphics card: what they make is read from the entities.
     struct Drawing {
@@ -331,7 +274,8 @@ mod tests {
             let mut app = App::new();
             let backend = WgpuBackend::default();
             app.add_plugins(AssetPlugins)
-                .init_asset::<StandardMaterial>();
+                .init_asset::<SurfaceMaterial>()
+                .insert_resource(ViewBuffer(Handle::default()));
             add(&mut app, &backend);
             let frame = SceneFrame::default();
             Self {
@@ -417,7 +361,7 @@ mod tests {
         drawing.load();
         assert_eq!(drawing.things(), [(1.0, 1), (2.0, 1)]);
         // Both are drawn with the same mesh and the same material.
-        let materials = drawing.app.world().resource::<Assets<StandardMaterial>>();
+        let materials = drawing.app.world().resource::<Assets<SurfaceMaterial>>();
         assert_eq!(materials.len(), 1);
     }
 
@@ -505,7 +449,7 @@ mod tests {
         }
         let drawn = drawing.app.world().resource::<Drawn>();
         assert!(drawn.models.is_empty() && drawn.things.is_empty());
-        let materials = drawing.app.world().resource::<Assets<StandardMaterial>>();
+        let materials = drawing.app.world().resource::<Assets<SurfaceMaterial>>();
         assert_eq!(materials.len(), 0);
     }
 

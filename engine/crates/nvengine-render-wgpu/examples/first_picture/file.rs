@@ -11,6 +11,7 @@ use bevy::math::{Mat3, Quat, UVec2, Vec2, Vec3};
 use bevy::time::TimeUpdateStrategy;
 use bevy::transform::components::Transform;
 use nvengine_assets::{Loads, Model, Skeleton, SkinnedModel};
+use nvengine_loop::RunningGame;
 use nvengine_render::{CameraState, Sky};
 use nvengine_render_wgpu::{Picture, Target};
 use nvengine_settings::Settings;
@@ -19,12 +20,13 @@ use nvengine_testkit::places::{Hills, Place, Room, Street, hills};
 use nvengine_world::CameraSpace;
 use nvplay_contract::describe::SettingValue;
 use nvsim_almanac::{Moment, Moon, stars, turn};
+use nvsim_world::Space;
 
 use crate::clock::{Clock, MONTHS, real, seen, through_lens};
 use crate::label::Label;
 use crate::people::People;
 use crate::words::Words;
-use crate::{label, made, moon, world};
+use crate::{label, lit, made, moon, world};
 
 /// Where the camera looks.
 #[derive(Debug, Clone, Copy)]
@@ -42,6 +44,10 @@ pub enum From {
     Street,
     /// In the room.
     Room,
+    /// In the house with lamps.
+    House,
+    /// In the cellar.
+    Cellar,
     /// On the hills, so many metres to the east and to the north of the street, at the height of the eyes.
     Hills(Vec2),
 }
@@ -224,6 +230,20 @@ impl Studio {
         }
     }
 
+    /// Somebody comes in, and the game goes on for a few ticks. Then it knows what is near them.
+    fn come_in(&mut self, space: Space) {
+        // The first frame of an app takes no time, whatever it is told.
+        self.app.update();
+        let mut game = self.app.world_mut().resource_mut::<RunningGame>();
+        lit::somebody_comes_in(&mut game, space);
+        for time in [100, 0] {
+            let time = Duration::from_millis(time);
+            self.app
+                .insert_resource(TimeUpdateStrategy::ManualDuration(time));
+            self.app.update();
+        }
+    }
+
     /// How many files are not read yet.
     fn waits(&self) -> usize {
         let world = self.app.world();
@@ -262,9 +282,14 @@ pub fn picture(file: &Path, clock: Clock, view: &View) -> std::io::Result<()> {
     );
     let space = match view.from {
         From::Room => Room.space(),
+        From::House => lit::house(),
+        From::Cellar => lit::cellar(),
         From::Street | From::Hills(_) => Hills.space(),
     };
     studio.app.insert_resource(CameraSpace(Some(space)));
+    if matches!(view.from, From::House | From::Cellar) {
+        studio.come_in(space);
+    }
     studio.app.insert_resource(view.people.at(0.0));
     for (name, number) in view.taste {
         let mut settings = studio.app.world_mut().resource_mut::<Settings>();
@@ -286,7 +311,7 @@ pub fn picture(file: &Path, clock: Clock, view: &View) -> std::io::Result<()> {
         place: match view.from {
             // With the things of the world ahead.
             From::Street => around * Vec3::new(0.0, 1.7, 13.0),
-            From::Room => Room.stands()[0].camera().place,
+            From::Room | From::House | From::Cellar => Room.stands()[0].camera().place,
             From::Hills(at) => Vec3::new(at.x, hills::height(at) + 1.7, -at.y),
         },
         rotation: around * Quat::from_rotation_x(up.to_radians()),

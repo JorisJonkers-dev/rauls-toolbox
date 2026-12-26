@@ -17,8 +17,9 @@ use nvdata_resolve::FormId;
 use nvengine_loop::{Deltas, Frame, LoopPlugins, Stage};
 use nvengine_mirror::{MirrorIndices, MirrorPlugins};
 use nvengine_render::{
-    CameraState, CellId, FigureState, Figures, GroundPoint, GroundState, InstanceId, LayerState,
-    RenderBackend, RenderCaps, RenderPlugins, Renderer, Scene, SceneFrame, Sky,
+    CameraState, CellId, FigureState, Figures, GroundPoint, GroundState, InstanceId,
+    LandDirections, LandTexture, LayerState, RenderBackend, RenderCaps, RenderPlugins, Renderer,
+    Scene, SceneFrame, Sky,
 };
 use nvengine_testkit::person::{ARMS, Stance, person};
 use nvengine_testkit::{DigestBackend, Digests, made_up_sky};
@@ -427,6 +428,19 @@ fn the_scene_is_seen_from_where_the_camera_is_in_this_frame() {
     assert_eq!(frame(&mut app, Vec::new(), 0.0).camera, camera);
 }
 
+fn sand(directions: Option<LandDirections>) -> LandTexture {
+    let colours = "textures\\made\\sand.dds".into();
+    LandTexture {
+        colours,
+        directions,
+    }
+}
+
+fn ripples(gloss: Option<u8>) -> LandDirections {
+    let file = "textures\\made\\sand_n.dds".into();
+    LandDirections { file, gloss }
+}
+
 #[test]
 fn the_ground_of_a_cell_is_in_the_digest_and_no_ground_is_not() {
     let hash = |ground: Option<GroundState>| {
@@ -451,12 +465,15 @@ fn the_ground_of_a_cell_is_in_the_digest_and_no_ground_is_not() {
             quarters: Default::default(),
         }
     };
-    let changes: [fn(&mut GroundState); 6] = [
+    let changes: [fn(&mut GroundState); 9] = [
         |_| {},
         |ground| ground.points[7].place.y = 1.0,
         |ground| ground.points[7].normal = Vec3::X,
         |ground| ground.points[7].colour = [255, 254, 255],
-        |ground| ground.quarters[1].base = Some("textures\\made\\sand.dds".into()),
+        |ground| ground.quarters[1].base = Some(sand(None)),
+        |ground| ground.quarters[1].base = Some(sand(Some(ripples(None)))),
+        |ground| ground.quarters[1].base = Some(sand(Some(ripples(Some(0))))),
+        |ground| ground.quarters[1].base = Some(sand(Some(ripples(Some(30))))),
         |ground| {
             let opacity = vec![9; GroundState::QUARTER_SIDE * GroundState::QUARTER_SIDE];
             ground.quarters[1].layers.push(LayerState {

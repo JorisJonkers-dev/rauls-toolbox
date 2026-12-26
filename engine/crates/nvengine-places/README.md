@@ -9,6 +9,7 @@ Each kind has a folder of its own, so that several can be built side by side wit
 | Kind | Writes |
 | --- | --- |
 | [`far`](#the-far-land) | `far_land`, `far_things`, `far_trees` and `near` of the place |
+| [`light`](#the-light) | `light`, `fog` and `lamps` of the place |
 
 ## One kind of thing
 
@@ -20,7 +21,7 @@ pub fn register(app: &mut App)
 
 which adds the systems of the kind. They run after the stage `Mirror` and before `Present`, as those of [nvengine-sky](../nvengine-sky) do. They read rows of the simulation, and write their own field of [`Place`](../nvengine-render#the-place) and no other one. What is too far away they leave out.
 
-The rows are those of [nvsim-scenery](../../../crates/nvsim-scenery) and [nvsim-world](../../../crates/nvsim-world), and of the crates `nvsim-light` and `nvsim-weather` that the design plans. A rule of the game belongs there and not here.
+The rows are those of [nvsim-scenery](../../../crates/nvsim-scenery), [nvsim-world](../../../crates/nvsim-world) and [nvsim-light](../../../crates/nvsim-light), and of the crate `nvsim-weather` that the design plans. A rule of the game belongs there and not here.
 
 `cargo fmt` does not find these folders, because only made code names them: `rustfmt --edition 2024 <file>` does it.
 
@@ -48,3 +49,19 @@ All of them count while playing. The numbers, and that the finer land is the nea
 | A worldspace that takes the far land of its parent has the same positions as the parent | `[hypothesis]` |
 | The blocks for very far are seen further than the others, and what is in one is in the other block of its square too | `[documented]`, rows `fnv-lod-object-block-names` and `fnv-lod-folders` of the [provenance records](../../../notices/lodwright-rs/README.md). How much further is a choice of this engine |
 | The picture of far trees, by the name of the worldspace | `[documented]`, row `xedit-tree-lod-files` |
+
+## The light
+
+`src/light/` shows the light and the fog of a room and the lamps around the camera, from the rows of [nvsim-light](../../../crates/nvsim-light). What the numbers of a record mean is in [rooms-and-lamps.md](../../../specs/light/rooms-and-lamps.md), and most of it is a `[hypothesis]`.
+
+**The room.** It is the one in which the camera is, in the same frame in which the camera comes through a door. A room that states no light and one that behaves like the outside write nothing, so there the light of the sky counts.
+
+**The lamps.** Every lamp of a room is in the scene when it is on, and outside every lamp of the cells that are shown and of one more all around. None is ever left out because there are too many. Only the lamps that are other ones now are written again. One that is switched off is out in the frame that shows its tick.
+
+**Flicker and pulse** are functions of the time of the game and of the id of the lamp. So a lamp looks the same on every machine and after a load, and it rests while the game does. They are in [`flicker.rs`](src/light/flicker.rs), which the request `lamp-flicker` will change and nothing else.
+
+| Setting | Says | Default |
+| --- | --- | --- |
+| `graphics.light-distance` | How many metres away lamps still give light. A lamp gets darker on the last fifth of the way and never goes out at once. With 0 every lamp gives light | 0 |
+
+What is a choice of this engine: that a colour of a record is stored like one of a texture, the speed and the depth of flicker and pulse, that a falloff exponent of 0 or less counts as 1, that a spot without an angle has one of 90 degrees, and that a fog whose far end is not behind its near one is none.

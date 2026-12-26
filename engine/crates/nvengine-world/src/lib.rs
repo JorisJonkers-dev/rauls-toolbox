@@ -13,6 +13,7 @@
 #![forbid(unsafe_code)]
 
 pub mod axes;
+mod camera;
 mod cells;
 mod near;
 mod reference;
@@ -23,6 +24,7 @@ use nvengine_loop::Stage;
 use nvengine_mirror::MirrorPlugin;
 use nvengine_settings::declare;
 
+pub use camera::CameraSystems;
 pub use cells::Cells;
 pub use near::{CELLS_AROUND, CameraSpace, Near, Spot, Things};
 pub use reference::{PlacedReference, ReferenceMirror};
@@ -35,9 +37,11 @@ pub struct CellsPlugin;
 impl Plugin for CellsPlugin {
     fn build(&self, app: &mut App) {
         declare(app, near::defs());
+        let camera = CameraSystems.after(Stage::Mirror).before(Stage::Present);
         app.init_resource::<Cells>()
             .init_resource::<CameraSpace>()
             .init_resource::<Near>()
+            .configure_sets(Update, camera)
             .add_systems(Update, cells::ask.in_set(Stage::Mirror));
     }
 }

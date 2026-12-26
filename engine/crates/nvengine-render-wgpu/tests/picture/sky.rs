@@ -25,7 +25,7 @@ use nvsim_almanac::{Moment, Moon, refracted, turn};
 use super::{BOARD, BOX, HEIGHT, POST, Shown, WIDTH, moon, seen};
 
 impl Shown {
-    fn set(&mut self, name: &str, value: SettingValue) {
+    pub fn set(&mut self, name: &str, value: SettingValue) {
         let mut settings = self.app.world_mut().resource_mut::<Settings>();
         settings.set(name, value).unwrap();
     }

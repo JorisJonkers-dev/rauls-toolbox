@@ -11,7 +11,7 @@ use nvsim_core::Forms;
 use crate::Space;
 use crate::forms::cell::CellForm;
 use crate::forms::land::LandForm;
-use crate::forms::land_texture;
+use crate::forms::land_texture::{self, LandTexture};
 use crate::ground::Ground;
 
 /// A cell, for whoever shows it.
@@ -31,17 +31,16 @@ pub struct CellRow {
 pub struct LandRow {
     /// The surface. It is shared and not copied, because it is large.
     pub ground: Arc<Ground>,
-    /// The file with the colours of each land texture that the ground names, by its path in the game. A texture that is not
-    /// here has no file.
-    pub textures: Vec<(FormId, Arc<str>)>,
+    /// The files of each land texture that the ground names. A texture that is not here has none.
+    pub textures: Vec<(FormId, LandTexture)>,
 }
 
 impl LandRow {
-    /// The file with the colours of a land texture.
+    /// The files of a land texture.
     #[must_use]
-    pub fn file(&self, texture: FormId) -> Option<&Arc<str>> {
+    pub fn files(&self, texture: FormId) -> Option<&LandTexture> {
         let mut textures = self.textures.iter();
-        textures.find_map(|(id, file)| (*id == texture).then_some(file))
+        textures.find_map(|(id, files)| (*id == texture).then_some(files))
     }
 }
 
@@ -62,9 +61,9 @@ pub fn cells(forms: Forms<'_>) -> Vec<(FormId, CellRow)> {
         let CellForm { space, grid } = *forms.get(id)?;
         let land = lands.get(&id).map(|ground| {
             let textures = ground.textures().into_iter();
-            let file = |id| Some((id, land_texture::colours(forms, id)?));
+            let files = |id| Some((id, land_texture::files(forms, id)?));
             LandRow {
-                textures: textures.filter_map(file).collect(),
+                textures: textures.filter_map(files).collect(),
                 ground: Arc::clone(ground),
             }
         });
@@ -102,9 +101,12 @@ mod tests {
         );
         let land = first.land.unwrap();
         assert_eq!(land.ground.height(3, 4), 80.0);
-        let sand = "textures\\made\\sand.dds";
-        assert_eq!(land.textures, [(id(0, 0x50), sand.into())]);
-        assert_eq!(land.file(id(0, 0x59)), None);
+        let sand = LandTexture {
+            colours: "textures\\made\\sand.dds".into(),
+            directions: None,
+        };
+        assert_eq!(land.textures, [(id(0, 0x50), sand)]);
+        assert_eq!(land.files(id(0, 0x59)), None);
         assert_eq!((row(0x21).grid, row(0x21).land), (Some([3, -1]), None));
         assert_eq!(row(3).space, Space::Inside(id(0, 3)));
         // Every cell has a row, also the one that stands for the whole worldspace.

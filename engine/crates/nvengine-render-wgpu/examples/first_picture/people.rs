@@ -26,6 +26,8 @@ pub enum People {
     Forty,
     /// All of them as they are seen without a skin.
     Plain,
+    /// Three on the floor of a room.
+    Room,
 }
 
 impl People {
@@ -39,6 +41,7 @@ impl People {
             ("all", Self::All),
             ("forty", Self::Forty),
             ("plain", Self::Plain),
+            ("room", Self::Room),
         ];
         all.iter()
             .find(|(known, _)| *known == name)
@@ -57,6 +60,9 @@ impl People {
         }
         if has(Self::Run) {
             people.extend(RUNNERS.map(|goer| goer.at(seconds)));
+        }
+        if self == Self::Room {
+            people.extend(in_a_room(seconds));
         }
         if self == Self::Forty {
             people.extend(forty(seconds));
@@ -153,6 +159,20 @@ fn standing(seconds: f32) -> [FigureState; 4] {
         let to = middle - at;
         let along = (seconds / 7.0 + number_of * 0.29).fract();
         somebody(at, (-to.x).atan2(-to.y), number, &Stance::stands(along))
+    })
+}
+
+/// Three who stand in a room, around its table.
+fn in_a_room(seconds: f32) -> [FigureState; 3] {
+    let places = [
+        (Vec2::new(1.5, 1.7), 0.9, 1),
+        (Vec2::new(-1.4, 0.3), 4.2, 2),
+        (Vec2::new(2.3, -0.9), 1.9, 5),
+    ];
+    places.map(|(at, towards, clothes)| {
+        let along = (seconds / 7.0 + towards).fract();
+        let feet = Vec3::new(at.x, 0.0, at.y);
+        person(feet, towards, &[MODELS[clothes]], &Stance::stands(along))
     })
 }
 
