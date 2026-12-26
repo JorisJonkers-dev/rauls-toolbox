@@ -86,7 +86,7 @@ why_off = "not in this game"
 [[mods]]                           # a Mod that you add, as in every list
 id = "my-lamps"
 name = "My lamps"
-after = "raul-small-lamp-glow"     # right behind this Mod; without it, behind all others
+after = "raul-small-lamp-glow"     # right behind this Mod
 source = { type = "manual", url = "https://example.org/lamps" }
 ```
 
@@ -94,10 +94,11 @@ source = { type = "manual", url = "https://example.org/lamps" }
 below, with yours on top. `show` names what each list adds, and `show`, `plan` and `install` say from which list a Mod is.
 
 - **Order.** A Mod that goes in later wins a file conflict. What a list adds goes behind everything below, or right behind the
-  Mod that `after` names; an empty `after` puts it first. An `after` in `[[overrides]]` moves a Mod.
-- **Two lists below.** A Mod that both have is there once. When one of them changed it or took it out and the other did not,
-  that counts. When both say something of their own, such as two different files, the later one in `based_on` counts and Raul
-  says so. At the same place, the Mods of the later one go behind those of the earlier one.
+  Mod that `after` names; an empty `after` puts it first. Without `after` it goes behind the one that your list adds before it.
+  An `after` in `[[overrides]]` moves a Mod.
+- **Two lists below.** A Mod that both have is there once. When one of them changed it, moved it or took it out and the other
+  did not, that counts. When both say something of their own, such as two different files, the later one in `based_on` counts and
+  Raul says so. Two different Mods that only share an `id` both stay: that of the later list gets another `id`, and Raul names it. At the same place, the Mods of the later one go behind those of the earlier one.
 - **The same folder name.** A Mod of your list with the `id` or the folder name of a Mod below takes its place.
 - **Answers for an installer** in `[[overrides]]` replace all answers that the lists below have for that Mod.
 - **What is gone.** When a newer Raul no longer has a Mod that your list changes or takes out, the rest of your list still

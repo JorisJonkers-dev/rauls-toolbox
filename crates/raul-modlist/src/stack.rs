@@ -4,18 +4,20 @@
 //! The rules, from the lowest list up. Of several lists in `based_on`, the Mods that only a later one has go behind those
 //! that only an earlier one has at the same place, so the later one wins a file conflict. A Mod that both have is there
 //! once: with what the list says that changed it, and when both say something of their own, with what the later one says.
-//! A Mod that one of them takes out is out, unless the other one says something of its own about it. Then the list itself
-//! takes out, changes and adds, and has the last word.
+//! To take a Mod out and to give it another place are words of that kind, too. Then the list itself takes out, changes and
+//! adds, and has the last word.
 //!
 //! A Mod that a list changes, takes out or goes behind may be gone from the lists below, because Raul comes with a newer
 //! one. That breaks nothing: the rest counts, and [`Stack::notes`] says what does nothing any more.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::error::Error;
 use crate::graphics::Graphics;
 use crate::layer::{Layer, Placed};
 use crate::model::{Game, Group, ListPick, ModEntry, ModList, PluginOrder, Target};
+
+mod join;
 
 /// A whole list, and what each list below it brought.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -63,7 +65,7 @@ pub struct TakenOut {
 }
 
 /// The lists that an entry is from, by their ids: the one that brings the Mod, then those that change what it says.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Trail(Vec<String>);
 
 impl Trail {
@@ -77,6 +79,11 @@ impl Trail {
     #[must_use]
     pub fn changed_by(&self) -> &[String] {
         &self.0[1..]
+    }
+
+    /// The last list that says something of it.
+    fn last(&self) -> &str {
+        self.0.last().map_or("", String::as_str)
     }
 
     /// Whether what `later` says goes on from here, or is the same.
@@ -105,6 +112,55 @@ impl Stack {
 struct Row {
     entry: ModEntry,
     trail: Trail,
+    /// The lists that gave it another place, the lowest first.
+    places: Vec<String>,
+    names: Names,
+}
+
+/// The names of a Mod or a heading that stay when its id changes: each list that brings it, and its id there. More than one
+/// when several lists bring the same.
+type Names = BTreeSet<(String, String)>;
+
+/// A heading on the way up.
+#[derive(Debug, Clone)]
+struct Head {
+    group: Group,
+    trail: Trail,
+    names: Names,
+}
+
+/// A Mod that a list took out, as it was then.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+struct Gone {
+    names: Names,
+    trail: Trail,
+    places: Vec<String>,
+    /// The list that took it out.
+    by: String,
+}
+
+impl Gone {
+    /// Whether it is `row` that is out. A Mod that another list brings as well is not out by that.
+    fn is(&self, row: &Row) -> bool {
+        row.names.is_subset(&self.names)
+    }
+
+    /// Whether the list that took it out knew all that `row` says.
+    fn knew(&self, row: &Row) -> bool {
+        row.trail.leads_to(&self.trail) && self.places.starts_with(&row.places)
+    }
+}
+
+impl Row {
+    /// What stays of it when the list `by` takes it out.
+    fn gone(self, by: &str) -> Gone {
+        Gone {
+            names: self.names,
+            trail: self.trail,
+            places: self.places,
+            by: by.to_owned(),
+        }
+    }
 }
 
 /// The lists up to one of them, put together.
@@ -115,11 +171,11 @@ struct Whole {
     plugins: Option<PluginOrder>,
     requires: Vec<String>,
     graphics: Graphics,
-    groups: Vec<Group>,
+    heads: Vec<Head>,
     rows: Vec<Row>,
     picks: Vec<ListPick>,
-    /// What was taken out, as it was then.
-    gone: BTreeMap<String, Trail>,
+    /// What was taken out.
+    gone: BTreeSet<Gone>,
 }
 
 /// Something with an id.
@@ -127,9 +183,9 @@ trait Known {
     fn id(&self) -> &str;
 }
 
-impl Known for Group {
+impl Known for Head {
     fn id(&self) -> &str {
-        &self.id
+        &self.group.id
     }
 }
 
@@ -149,30 +205,6 @@ fn behind<T: Known>(all: &[T], after: &str) -> Option<usize> {
         return Some(0);
     }
     find(all, after).map(|at| at + 1)
-}
-
-/// Puts what only `later` has among `all`: behind what is before it in `later`, and behind what only `all` has there.
-fn weave<T: Known>(all: &mut Vec<T>, later: Vec<T>, is_out: impl Fn(&T) -> bool) {
-    let shared: Vec<bool> = later
-        .iter()
-        .map(|one| find(all, one.id()).is_some())
-        .collect();
-    let ids: Vec<String> = later.iter().map(|one| one.id().to_owned()).collect();
-    let mut at = 0;
-    for (one, is_shared) in later.into_iter().zip(shared) {
-        if is_shared {
-            at = find(all, one.id()).map_or(at, |there| there + 1);
-            continue;
-        }
-        if is_out(&one) {
-            continue;
-        }
-        while at < all.len() && !ids.iter().any(|id| id == all[at].id()) {
-            at += 1;
-        }
-        all.insert(at, one);
-        at += 1;
-    }
 }
 
 /// The names of the lists that wait for this one, to find a circle.
@@ -216,8 +248,17 @@ pub fn below<E>(
 /// [`Error::Stack`] when a list that one builds on is not there, lists build on each other in a circle, or they are for
 /// different games. [`Error::Invalid`] when the whole list breaks a rule of the format.
 pub fn resolve(top: &Layer, lists: &BTreeMap<String, Layer>) -> Result<Stack, Error> {
+    // A list goes by the name that others know it by, also when its file says another one.
+    let named = lists.iter().map(|(id, layer)| {
+        let layer = Layer {
+            id: id.clone(),
+            ..layer.clone()
+        };
+        (id.clone(), layer)
+    });
+    let lists = named.collect();
     let mut builder = Builder {
-        lists,
+        lists: &lists,
         done: BTreeMap::new(),
         layers: Vec::new(),
         notes: Vec::new(),
@@ -237,7 +278,7 @@ pub fn resolve(top: &Layer, lists: &BTreeMap<String, Layer>) -> Result<Stack, Er
         target: whole.target.unwrap_or(Target::Vanilla),
         plugins: whole.plugins.unwrap_or(PluginOrder::Loot),
         requires: whole.requires,
-        groups: whole.groups,
+        groups: whole.heads.into_iter().map(|head| head.group).collect(),
         mods,
         picks: whole.picks,
     };
@@ -289,73 +330,13 @@ impl<'a> Builder<'a> {
         Ok(whole)
     }
 
-    /// `earlier` and `later` side by side. `named` are the lists that they are of, for a person.
-    fn join(&mut self, earlier: Whole, later: Whole, named: &[String]) -> Result<Whole, Error> {
-        if earlier.game != later.game {
-            return Err(Error::Stack(format!(
-                "the Mod lists {} are for different games, so no list can build on them together",
-                quoted(named)
-            )));
-        }
-        let mut whole = earlier;
-        // What the later one takes out, unless the other brings it by itself.
-        for (id, was) in &later.gone {
-            let is_same = |row: &Row| row.entry.id == *id && row.trail.leads_to(was);
-            if let Some(at) = whole.rows.iter().position(is_same)
-                && find(&later.rows, id).is_none()
-            {
-                whole.rows.remove(at);
-            }
-        }
-        for row in &later.rows {
-            let id = &row.entry.id;
-            let Some(at) = find(&whole.rows, id).or_else(|| whole.named(&row.entry.name)) else {
-                continue;
-            };
-            let here = &whole.rows[at];
-            if row.trail.leads_to(&here.trail) {
-                continue;
-            }
-            if !here.trail.leads_to(&row.trail) && here.entry != row.entry {
-                self.notes.push(format!(
-                    "the lists {} say different things about the Mod `{}`; what `{}` says counts",
-                    quoted(named),
-                    row.entry.name,
-                    row.trail.0.last().map_or("", String::as_str)
-                ));
-            }
-            whole.rows[at] = row.clone();
-        }
-        let gone = std::mem::take(&mut whole.gone);
-        weave(&mut whole.rows, later.rows, |row| {
-            gone.get(&row.entry.id)
-                .is_some_and(|was| row.trail.leads_to(was))
-        });
-        weave(&mut whole.groups, later.groups, |_| false);
-        whole.gone = gone.into_iter().chain(later.gone).collect();
-        let rows = &whole.rows;
-        whole.gone.retain(|id, _| find(rows, id).is_none());
-        whole.target = match (whole.target, later.target) {
-            (Some(Target::Ttw), _) | (_, Some(Target::Ttw)) => Some(Target::Ttw),
-            (target, _) => target,
-        };
-        for game in later.requires {
-            if !whole.requires.contains(&game) {
-                whole.requires.push(game);
-            }
-        }
-        whole.graphics = later.graphics.over(whole.graphics);
-        whole.pick(later.picks);
-        Ok(whole)
-    }
-
     /// `layer` on top of `whole`.
     fn lay(&mut self, mut whole: Whole, layer: &Layer) -> Result<Whole, Error> {
         if let (Some(below), Some(own)) = (whole.game, layer.game)
             && below != own
         {
             return Err(Error::Stack(format!(
-                "the Mod list `{}` is for {}, and what it builds on is for {}",
+                "the Mod list `{}` is for {}, and what it is based on is for {}",
                 layer.id,
                 own.values().name,
                 below.values().name
@@ -393,12 +374,12 @@ impl<'a> Builder<'a> {
                 continue;
             };
             let row = whole.rows.remove(at);
-            whole.gone.insert(out.mod_id.clone(), row.trail);
             info.removes.push(TakenOut {
                 id: out.mod_id.clone(),
-                name: row.entry.name,
+                name: row.entry.name.clone(),
                 why: out.why.clone(),
             });
+            whole.gone.insert(row.gone(&layer.id));
         }
     }
 
@@ -423,12 +404,9 @@ impl<'a> Builder<'a> {
             }
             if let Some(after) = &own.after {
                 let row = whole.rows.remove(at);
-                let to = behind(&whole.rows, after).unwrap_or_else(|| {
-                    self.not_below(layer, "puts a Mod behind", after);
-                    at
-                });
-                whole.rows.insert(to, row);
+                self.put(whole, layer, row, at, after);
             }
+            self.one_folder(whole, layer, &own.mod_id);
         }
         Ok(())
     }
@@ -447,21 +425,18 @@ impl<'a> Builder<'a> {
             if let Some(at) = there {
                 let was = whole.rows.remove(at);
                 if was.entry.id != item.id {
-                    self.notes.push(format!(
-                        "the list `{}` has the Mod `{}` in the place of `{}`, which has the same folder name",
-                        layer.id, item.id, was.entry.id
-                    ));
+                    self.in_place_of(layer, &item.id, &was.entry.id);
                 }
                 row.trail.0.clone_from(&was.trail.0);
                 row.trail.0.push(layer.id.clone());
+                row.places = was.places;
+                row.names = was.names;
                 info.changes.push(item.id.clone());
-                let to = after.as_deref().map(|after| {
-                    behind(&whole.rows, after).unwrap_or_else(|| {
-                        self.not_below(layer, "puts a Mod behind", after);
-                        at
-                    })
-                });
-                whole.rows.insert(to.unwrap_or(at), row);
+                match after {
+                    Some(after) => self.put(whole, layer, row, at, after),
+                    None => whole.rows.insert(at, row),
+                }
+                self.one_folder(whole, layer, &item.id);
                 continue;
             }
             let at = self.place(&whole.rows, layer, after.as_deref(), next.as_deref());
@@ -471,23 +446,64 @@ impl<'a> Builder<'a> {
         }
     }
 
+    /// Puts `row`, which stood at `at`, behind `after`.
+    fn put(&mut self, whole: &mut Whole, layer: &Layer, mut row: Row, at: usize, after: &str) {
+        let to = behind(&whole.rows, after);
+        if to.is_some() {
+            row.places.push(layer.id.clone());
+        } else {
+            self.not_below(layer, "puts a Mod behind", after);
+        }
+        whole.rows.insert(to.unwrap_or(at), row);
+    }
+
+    /// A folder is of one Mod. The Mod `id`, of which `layer` said something, takes the place of another one with its folder.
+    fn one_folder(&mut self, whole: &mut Whole, layer: &Layer, id: &str) {
+        let Some(own) = find(&whole.rows, id) else {
+            return;
+        };
+        let name = whole.rows[own].entry.name.clone();
+        let is_other = |row: &Row| row.entry.id != id && row.entry.name.eq_ignore_ascii_case(&name);
+        while let Some(at) = whole.rows.iter().position(is_other) {
+            let was = whole.rows.remove(at);
+            self.in_place_of(layer, id, &was.entry.id);
+            whole.gone.insert(was.gone(&layer.id));
+        }
+    }
+
+    fn in_place_of(&mut self, layer: &Layer, id: &str, was: &str) {
+        self.notes.push(format!(
+            "the list `{}` has the Mod `{id}` in the place of `{was}`, which has the same folder name",
+            layer.id
+        ));
+    }
+
     /// The headings of `layer`.
     fn head(&mut self, whole: &mut Whole, layer: &Layer) {
+        let head = |group: &Group| Head {
+            group: group.clone(),
+            trail: Trail(vec![layer.id.clone()]),
+            names: names(&group.id, layer),
+        };
         if layer.based_on.is_empty() {
-            whole.groups = layer.groups.iter().map(|one| one.item.clone()).collect();
+            whole.heads = layer.groups.iter().map(|one| head(&one.item)).collect();
             return;
         }
         let mut next = None;
         for Placed { after, item } in &layer.groups {
-            let there = find(&whole.groups, &item.id);
+            let mut own = head(item);
+            let there = find(&whole.heads, &item.id);
             if let Some(at) = there {
-                whole.groups.remove(at);
+                let mut was = whole.heads.remove(at);
+                was.trail.0.append(&mut own.trail.0);
+                own.trail = was.trail;
+                own.names = was.names;
             }
             let at = match (there, after) {
                 (Some(at), None) => at,
-                _ => self.place(&whole.groups, layer, after.as_deref(), next.as_deref()),
+                _ => self.place(&whole.heads, layer, after.as_deref(), next.as_deref()),
             };
-            whole.groups.insert(at, item.clone());
+            whole.heads.insert(at, own);
             if there.is_none() {
                 next = Some(item.id.clone());
             }
@@ -505,9 +521,9 @@ impl<'a> Builder<'a> {
                 }
                 is_there
             });
-            let groups = &whole.groups;
+            let heads = &whole.heads;
             for row in &mut whole.rows {
-                let is_gone = |id: &mut String| find(groups, id).is_none();
+                let is_gone = |id: &mut String| find(heads, id).is_none();
                 if let Some(id) = row.entry.group.take_if(is_gone) {
                     self.not_below(layer, "puts a Mod under the heading", &id);
                 }
@@ -545,7 +561,14 @@ fn new(entry: &ModEntry, layer: &Layer) -> Row {
     Row {
         entry: entry.clone(),
         trail: Trail(vec![layer.id.clone()]),
+        places: Vec::new(),
+        names: names(&entry.id, layer),
     }
+}
+
+/// The name of what `layer` brings with the id `id`.
+fn names(id: &str, layer: &Layer) -> Names {
+    Names::from([(layer.id.clone(), id.to_owned())])
 }
 
 fn quoted(names: &[String]) -> String {

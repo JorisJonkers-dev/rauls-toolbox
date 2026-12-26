@@ -59,6 +59,8 @@ fn label_of(name: &str) -> &str {
 pub fn plan_groups(list: &ModList, entries: &[Entry], movable: &[String]) -> Vec<Step> {
     let mut steps = Vec::new();
     let mut previous: Option<String> = None;
+    // Two headings of a list can have one title: then they share the separator that the first one makes.
+    let mut made: Vec<String> = Vec::new();
     for group in &list.groups {
         // The Mods of the group that may move, highest priority first: the list has the lowest first.
         let wanted: Vec<&str> = list
@@ -81,14 +83,18 @@ pub fn plan_groups(list: &ModList, entries: &[Entry], movable: &[String]) -> Vec
         let present = entries
             .iter()
             .find(|e| e.separator && label_of(&e.name).eq_ignore_ascii_case(&group.title));
-        let separator = match present {
-            Some(e) => e.name.clone(),
-            None if wanted.is_empty() => continue,
-            None => {
+        let mut before = made.iter();
+        let before = before.find(|title| title.eq_ignore_ascii_case(&group.title));
+        let separator = match (present, before) {
+            (Some(e), _) => e.name.clone(),
+            (None, _) if wanted.is_empty() => continue,
+            (None, Some(title)) => format!("{title}{SEPARATOR_SUFFIX}"),
+            (None, None) => {
                 steps.push(Step::AddSeparator {
                     label: group.title.clone(),
                     after: previous.clone(),
                 });
+                made.push(group.title.clone());
                 format!("{}{SEPARATOR_SUFFIX}", group.title)
             }
         };
@@ -194,6 +200,20 @@ source = { type = "manual" }
                 mv("Beta", "Fixes_separator"),
             ],
             "highest priority first, so the lowest ends last in its group"
+        );
+    }
+
+    #[test]
+    fn two_headings_with_one_title_share_one_separator() {
+        let list = ModList::parse(&LIST.replace("\"Fixes\"", "\"Essential mods\"")).unwrap();
+        let entries = [m("Gamma", None), m("Beta", None), m("Alpha", None)];
+        let steps = plan_groups(&list, &entries, &names(&["Alpha", "Beta", "Gamma"]));
+        let label = "Essential mods_separator";
+        assert_eq!(steps.len(), 4);
+        assert!(matches!(&steps[0], Step::AddSeparator { label, .. } if label == "Essential mods"));
+        assert_eq!(
+            steps[1..],
+            [mv("Gamma", label), mv("Alpha", label), mv("Beta", label)]
         );
     }
 

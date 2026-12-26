@@ -134,6 +134,45 @@ fn what_the_profile_has_otherwise_is_in_the_list_and_nothing_else() {
 }
 
 #[test]
+fn the_same_file_in_other_words_is_no_change_and_another_file_of_that_page_is() {
+    let with = |version: &str, more: &str| {
+        let entry = format!(
+            "version = \"{version}\"\nsource = {{ type = \"nexus\", game = \"newvegas\", mod = 8{more} }}\n"
+        );
+        let text = BASE.replace(
+            "source = { type = \"nexus\", game = \"newvegas\", mod = 8 }\n",
+            &entry,
+        );
+        resolve(&Layer::parse(&text).unwrap(), &BTreeMap::new()).unwrap()
+    };
+    let changes = |below: &Stack, own: &Stack| {
+        let list = profile(own.list.mods[..3].to_vec());
+        on_top_of(below, list, "out").overrides.len()
+    };
+    // Mod Organizer 2 has four parts in a version.
+    assert_eq!(changes(&with("1.0", ""), &with("1.0.0.0", "")), 0);
+    assert_eq!(changes(&with("1.0", ""), &with("1.0.1.0", "")), 1);
+    let named = |name: &str| with("1.0", &format!(", file_name = \"{name}\""));
+    assert_eq!(
+        changes(&named("Roads-8-1-0.7z"), &named("roads-8-1-0.7z")),
+        0
+    );
+    assert_eq!(
+        changes(&named("Roads-8-1-0.7z"), &named("Roads small-8-1-0.7z")),
+        1
+    );
+    let at = |time: u32, version: &str| with(version, &format!(", uploaded = {time}"));
+    assert_eq!(
+        changes(&at(1_700_000_000, "1.0"), &at(1_700_000_001, "1.0")),
+        1
+    );
+    assert_eq!(
+        changes(&at(1_700_000_000, "1.0"), &at(1_700_000_000, "1.0a")),
+        0
+    );
+}
+
+#[test]
 fn a_heading_with_the_same_title_is_the_same_and_another_one_comes_along() {
     let mut list = profile(vec![of("Alpha"), of("Beta"), of("Gamma")]);
     for (id, title) in [("looks", "Looks"), ("looks-2", "Mine")] {

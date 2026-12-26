@@ -98,7 +98,12 @@ pub fn on_top_of(base: &Stack, whole: ModList, why: &str) -> Layer {
         game: None,
         target: (whole.target != base.list.target).then_some(whole.target),
         plugins: None,
-        requires: Vec::new(),
+        // Another base game needs other games.
+        requires: if whole.target == base.list.target {
+            Vec::new()
+        } else {
+            whole.requires
+        },
         graphics: None,
         groups,
         removes: removes.collect(),
@@ -176,20 +181,64 @@ fn changes(below: &ModEntry, entry: &ModEntry, group: Option<&String>) -> toml::
     fields
 }
 
-/// Whether both come from Nexus Mods and from different files there.
+/// The parts of a version without the zeros at its end: Mod Organizer 2 writes `1.0` as `1.0.0.0`.
+fn parts(version: &str) -> Vec<&str> {
+    let mut parts: Vec<&str> = version.trim().split('.').collect();
+    while let [_, .., last] = parts[..]
+        && last.bytes().all(|digit| digit == b'0')
+    {
+        parts.pop();
+    }
+    parts
+}
+
+/// Whether both come from Nexus Mods and from different files there. The number of the file says it best, then the time
+/// when it was put there, then its name, and the version at last.
 fn is_other_file(below: &ModEntry, entry: &ModEntry) -> bool {
+    let (
+        Source::Nexus {
+            mod_id: number,
+            file: Some(file),
+            ..
+        },
+        Source::Nexus {
+            mod_id: own_number,
+            file: Some(own),
+            ..
+        },
+    ) = (&below.source, &entry.source)
+    else {
+        return is_other_archive(below, entry);
+    };
+    (number, file) != (own_number, own)
+}
+
+/// The same when one of them does not say the number of its file.
+fn is_other_archive(below: &ModEntry, entry: &ModEntry) -> bool {
     let of = |entry: &ModEntry| match &entry.source {
-        Source::Nexus { mod_id, file, .. } => Some((*mod_id, *file)),
+        Source::Nexus {
+            mod_id,
+            uploaded,
+            file_name,
+            ..
+        } => Some((*mod_id, *uploaded, file_name.clone())),
         _ => None,
     };
-    let (Some((number, file)), Some((own_number, own_file))) = (of(below), of(entry)) else {
+    let (Some((number, time, name)), Some((own_number, own_time, own_name))) =
+        (of(below), of(entry))
+    else {
         return false;
     };
-    number != own_number
-        || match (file, own_file) {
-            (Some(file), Some(own)) => file != own,
-            _ => matches!((&below.version, &entry.version), (Some(was), Some(is)) if was != is),
-        }
+    if number != own_number {
+        return true;
+    }
+    if let (Some(time), Some(own)) = (time, own_time) {
+        return time != own;
+    }
+    if let (Some(name), Some(own)) = (name, own_name) {
+        return !name.eq_ignore_ascii_case(&own);
+    }
+    matches!((&below.version, &entry.version), (Some(was), Some(is)) if parts(was) != parts(is))
 }
 
 /// The Mods of `base` that stand in another place in `order`, each with the one of `base` that it goes behind there. As few
@@ -239,6 +288,15 @@ fn longest_rise(all: &[usize]) -> BTreeSet<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_version_is_the_same_with_zeros_behind_it() {
+        assert_eq!(parts("1.0"), parts("1.0.0.0"));
+        assert_eq!(parts("1.10"), ["1", "10"]);
+        assert_eq!(parts("0.0"), ["0"]);
+        assert_ne!(parts("1.0.1"), parts("1.0"));
+        assert_eq!(parts(""), [""]);
+    }
 
     #[test]
     fn as_few_as_possible_move() {

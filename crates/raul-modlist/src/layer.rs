@@ -261,7 +261,7 @@ impl Layer {
     /// Every rule of the layers that this list breaks, one sentence each.
     fn problems(&self) -> Vec<String> {
         let own = self.mods.len() + self.overrides.len() + self.removes.len();
-        let entries = own + self.groups.len() + self.picks.len();
+        let entries = own + self.groups.len() + self.picks.len() + self.based_on.len();
         if entries > MOST {
             return vec![format!(
                 "the list has {entries} entries, and a Mod list has {MOST} at most"
@@ -288,6 +288,12 @@ impl Layer {
             say(
                 !self.removes.is_empty(),
                 "the list takes Mods out (`removes`) and does not say of which list (`based_on`)",
+            );
+            let is_placed = self.mods.iter().any(|one| one.after.is_some())
+                || self.groups.iter().any(|one| one.after.is_some());
+            say(
+                is_placed,
+                "the list puts something behind another one (`after`) and does not say in which list (`based_on`)",
             );
             say(
                 !self.overrides.is_empty(),
