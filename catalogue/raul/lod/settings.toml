@@ -54,3 +54,20 @@ id = "applies_next_run"
 title = "Change an option during a run, for the next run"
 status = "implemented"
 notes = "The run keeps the settings it began with, and the answer says that the change is for the next one."
+
+[[item]]
+id = "memory_limit"
+title = "Set a memory limit for the LOD run, and get the number that is enough when it is too low"
+status = "implemented"
+notes = "A run that needs more is refused before it starts."
+
+[[item]]
+id = "land_of_plugins"
+title = "Leave the land of chosen plugins out of the LOD"
+status = "implemented"
+
+[[item]]
+id = "unseen_land"
+title = "Leave out land that nobody sees"
+status = "implemented"
+notes = "It needs all four levels of land, which Raul always builds."
