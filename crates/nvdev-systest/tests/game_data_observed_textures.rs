@@ -4,7 +4,7 @@
 //! observation request under `specs/observations/` and keeps its verdict.
 //!
 //! The header of every texture entry of every archive is read here by counting the bytes the pages describe, and
-//! the reader of `nvdata-dds` (both kinds of layout, every mip level decoded) is run next to it, so the two can be
+//! the reader of `nvdata-dds` (both headers, every layout, every mip level decoded) is run next to it, so the two can be
 //! compared, and its refusals are counted by error kind. Only counts, header numbers and four-letter format tags are
 //! printed; no path and no byte of content leaves the process.
 
@@ -37,9 +37,9 @@ fn refusal_kind(error: &nvdata_dds::DdsError) -> &'static str {
     match error {
         DdsError::Truncated { .. } => "truncated",
         DdsError::BadHeader { .. } => "bad_header",
-        DdsError::Dx10Header => "dx10_header",
         DdsError::UnsupportedDxgiFormat(_) => "unsupported_dxgi_format",
         DdsError::UnsupportedFormat(_) => "unsupported_format",
+        DdsError::UnsupportedShape(_) => "unsupported_shape",
         DdsError::UnsupportedPixelLayout { .. } => "unsupported_pixel_layout",
         DdsError::BadMipCount { .. } => "bad_mip_count",
         DdsError::BadDimensions { .. } => "bad_dimensions",
@@ -81,12 +81,14 @@ fn texture_facts(source: &Source) -> Findings {
                 .strip_prefix("textures\\")
                 .is_some_and(|rest| rest.starts_with("interface\\"));
             header_facts(&data, interface, &mut table);
-            match nvdata_dds::read_texture_header(&data) {
-                Ok(header) => {
+            match nvdata_dds::Texture::read(&data) {
+                Ok(texture) => {
+                    let header = texture.header();
                     bump(&mut table, "reader_of_nvdata_dds.reads_the_header");
                     let layout = match header.layout {
                         nvdata_dds::Layout::Block(_) => "block_compressed",
                         nvdata_dds::Layout::Masked(masks) => match masks.bits {
+                            8 => "uncompressed_8_bit",
                             16 => "uncompressed_16_bit",
                             24 => "uncompressed_24_bit",
                             _ => "uncompressed_32_bit",
@@ -94,8 +96,15 @@ fn texture_facts(source: &Source) -> Findings {
                     };
                     bump(&mut table, format!("reader_of_nvdata_dds.reads.{layout}"));
                     // every level of what it read must decode, whatever the layout
-                    match nvdata_dds::decode_texture(&data) {
-                        Ok(levels) if levels.len() == header.mip_count as usize => {}
+                    let sides = if texture.sides() == nvdata_dds::Sides::Six {
+                        6
+                    } else {
+                        1
+                    };
+                    let levels = |side| texture.decode(side).map(|levels| levels.len());
+                    let all: Result<Vec<usize>, _> = (0..sides).map(levels).collect();
+                    match all {
+                        Ok(all) if all.iter().all(|one| *one == header.mip_count as usize) => {}
                         Ok(_) => bump(&mut table, "reader_of_nvdata_dds.decodes_wrong_level_count"),
                         Err(_) => {
                             bump(&mut table, "reader_of_nvdata_dds.reads_but_does_not_decode");

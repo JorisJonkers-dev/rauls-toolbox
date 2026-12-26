@@ -41,7 +41,11 @@ its folder. The same text is in the window.
 - **How the parts of the models look**: how many parts have each property, each flag of a shader and a texture in each
   place, how many turn with the camera, and of how many a picture of the engine shows all that the file says. A part is one
   shape of a model that is not hidden, and it counts once in a row. These rows count parts and no loss. A texture that no
-  file has is in another table.
+  file has is in another table. The same table has the systems of particles, their modifiers and their controllers by their
+  type, and counts what the guesses on them rest on (`specs/observations/particle-files.md`).
+- **How the textures are stored**: how many are of each kind, such as DXT1 or BC7, how many have a longer side of up to so many
+  pixels, how many have every smaller size, some or none, how many have six sides, and how many the engine has to unpack
+  because a side is no multiple of four.
 - **What the engine makes of the files**: pictures of models, models that bones move, skeletons, animations, textures,
   sounds and the tiles of menus. A texture that a part mirrors counts once more there, because it needs six sides. After it
   stands what the engine does not use of files that it reads, with each thing that a picture does not show of a part, and why
