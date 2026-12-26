@@ -90,14 +90,19 @@ pub struct Staleness {
 /// wording stays what `classify` says and a rewording cannot pass for another reason.
 pub const REASON_SETTINGS: &str = "The LOD settings changed since the last run.";
 
+/// `limits.memory_cap_mib` is left out, as in lodwright's own digest of the request: it changes no file.
 fn settings_digest(request: &Value) -> String {
+    let mut limits = request["limits"].clone();
+    if let Some(limits) = limits.as_object_mut() {
+        limits.remove("memory_cap_mib");
+    }
     let parts = json!({
         "worlds": request["worlds"],
         "terrain": request["terrain"],
         "objects": request["objects"],
         "trees": request["trees"],
         "inclusion": request["inclusion"],
-        "limits": request["limits"],
+        "limits": limits,
     });
     sha256_digest(parts.to_string().as_bytes())
 }
@@ -409,6 +414,14 @@ mod tests {
         assert_eq!(settings_digest(&loose), settings_digest(&packed));
         let old = r#"{"schema_version":1,"request_digest":"d","settings_digest":"s","plugins":[]}"#;
         assert!(!serde_json::from_str::<Fingerprint>(old).unwrap().pack);
+    }
+
+    #[test]
+    fn the_limit_for_the_memory_stays_out_of_the_settings_digest_and_the_wish_does_not() {
+        let digest = |limits: Value| settings_digest(&json!({ "limits": limits }));
+        let none = digest(json!({}));
+        assert_eq!(none, digest(json!({ "memory_cap_mib": 4096 })));
+        assert_ne!(none, digest(json!({ "memory_mib": 4096 })));
     }
 
     #[test]

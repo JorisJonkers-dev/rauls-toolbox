@@ -8,7 +8,7 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use lodwright_api::{CancelToken, GenerateOutcome, GenerateRequest};
+use lodwright_api::{CancelToken, GenerateOutcome, GenerateRequest, MemoryNeed};
 use lodwright_contract::{Request as LodwrightRequest, Status as LodwrightStatus, WARNINGS_FILE};
 use nvmod_install::lifecycle::{self, Action};
 use nvmod_install::mods::{Change, ModsError, Place};
@@ -20,7 +20,7 @@ use serde_json::Value;
 use super::history::{self, LevelSetting, RunRecord, StepTime};
 use super::inproc::{self, Tell};
 use super::marker::{self, LEGACY_MOD_NAME, META_FILE, Marker, mod_name};
-use super::run_lock::RunLock;
+use super::run_lock::lock_run;
 use super::stale::{self, Fingerprint};
 use super::{
     CONTRACT, LodError, LodErrorCode, LodResult, MANIFEST_FILE, SCHEMA_VERSION, SHARED_OUTPUT_DIR,
@@ -62,6 +62,8 @@ pub struct LodOutcome {
     pub exit_code: u8,
     /// Whether the Instance was changed.
     pub changed: bool,
+    /// What the run needs when it was refused for its memory.
+    pub memory: Option<MemoryNeed>,
 }
 
 impl LodOutcome {
@@ -122,6 +124,7 @@ fn done(result: LodResult, changed: bool) -> LodOutcome {
         exit_code: exit_code(result.status),
         result,
         changed,
+        memory: None,
     }
 }
 
@@ -595,7 +598,7 @@ pub fn generate_in_folder(
     tell: &mut Tell<'_>,
 ) -> Result<GenerateOutcome, lodwright_api::Error> {
     let stopped = || cancel.is_cancelled();
-    let run = inproc::generate_with_events(job, cancel, Stop::Run(&stopped), timeout, tell);
+    let run = inproc::generate_with_events(job, None, cancel, Stop::Run(&stopped), timeout, tell);
     match run.answer {
         Ok(GenerateOutcome::Cancelled) if run.timed_out => Err(lodwright_api::Error::new(
             "timed_out",
@@ -645,19 +648,26 @@ fn generate_stopped(
         return fail(r, Status::Refused, LodErrorCode::PlanRefused, None, why);
     }
     // One run per Profile: held until this run ends, released by the system if the process dies.
-    let _run = if req.dry_run {
+    let locked = || {
+        lock_run(&instance.root, &profile).map_err(|e| {
+            if e.code == "output_busy" {
+                let why = format!(
+                    "a LOD run of this Profile is already going; this one did not start and nothing changed: {}",
+                    e.line()
+                );
+                (Status::Refused, LodErrorCode::RunInProgress, why)
+            } else {
+                let why = format!("{}; nothing changed", e.line());
+                (Status::Failed, LodErrorCode::ToolFailed, why)
+            }
+        })
+    };
+    let mut lock = if req.dry_run {
         None
     } else {
-        match RunLock::try_acquire(&instance.root, &profile) {
-            Ok(Some(lock)) => Some(lock),
-            Ok(None) => {
-                let why = "a LOD run of this Profile is already going; this one did not start; nothing changed";
-                return fail(r, Status::Refused, LodErrorCode::RunInProgress, None, why);
-            }
-            Err(e) => {
-                let why = format!("{}: {e}", RunLock::path(&instance.root, &profile).display());
-                return fail(r, Status::Failed, LodErrorCode::ToolFailed, None, why);
-            }
+        match locked() {
+            Ok(lock) => Some(lock),
+            Err((status, code, why)) => return fail(r, status, code, None, why),
         }
     };
     // The settings are read once, here: a change made while the run goes applies to the next run.
@@ -688,6 +698,12 @@ fn generate_stopped(
             let why = format!("{}: {e}", shared.display());
             return fail(r, Status::Failed, LodErrorCode::ToolFailed, None, why);
         }
+        // The folder may be a link to another disk, and then the output has the lock of the place it leads to.
+        drop(lock);
+        lock = match locked() {
+            Ok(lock) => Some(lock),
+            Err((status, code, why)) => return fail(r, status, code, None, why),
+        };
     }
     // The folder above the output holds the output and, after a run, the Mod's copy; it is lodwright's work folder.
     let work = plan
@@ -733,8 +749,13 @@ fn generate_stopped(
         tell(Event::Warning { message }, None);
     }
     // What lodwright's plan says for these settings is worked out beside the run (it reads the plugins and plans the
-    // worlds, which takes seconds), so that the record of the run can say how much the plan was off.
-    let model = {
+    // worlds, which takes seconds), so that the record of the run can say how much the plan was off. That holds memory
+    // of its own, so a run with a limit only takes what is known already: the plan that somebody agreed to made it.
+    let limited = job.request.limits.memory_cap_mib.is_some();
+    let model = if limited {
+        let known = super::estimate::known(&instance, &profile, &plan);
+        std::thread::spawn(|| known.ok_or_else(String::new))
+    } else {
         let (root, profile, worlds, allow) = (
             instance.root.clone(),
             profile.clone(),
@@ -747,7 +768,7 @@ fn generate_stopped(
         })
     };
     let began = Instant::now();
-    let run = inproc::generate_with_events(&job, cancel, stop, req.timeout, tell);
+    let run = inproc::generate_with_events(&job, lock.as_mut(), cancel, stop, req.timeout, tell);
     // What comes after the generator has no blocks.
     let emit: &mut dyn FnMut(Event) = &mut |event| tell(event, None);
     if run.panicked {
@@ -775,13 +796,17 @@ fn generate_stopped(
                 None => e.summary.clone(),
             };
             let why = format!("{why}; {MOD_UNTOUCHED}");
-            return fail(
-                r,
-                Status::Failed,
-                LodErrorCode::LodwrightFailed,
-                Some(e.code.to_owned()),
-                why,
-            );
+            // Too little memory is a refusal: the run says so before it writes a file, or keeps what is finished.
+            let status = if e.memory.is_some() {
+                Status::Refused
+            } else {
+                Status::Failed
+            };
+            let code = Some(e.code.to_owned());
+            return LodOutcome {
+                memory: e.memory,
+                ..fail(r, status, LodErrorCode::LodwrightFailed, code, why)
+            };
         }
     };
     if let Some(t) = &mut r.tool {

@@ -84,6 +84,8 @@ pub mod catalogue {
     /// An inclusion rule names a plugin that is not active.
     pub const PLUGIN_NOT_ACTIVE: &str =
         "This plugin is not active in this Profile, so building LOD stops with an error.";
+    /// The rules for the land leave no plugin.
+    pub const NO_LAND_LEFT: &str = "Every plugin in Only the land of these plugins is also left out, so there is no distant land to build.";
     /// The inclusion rules leave no plugin for object LOD.
     pub const NO_OBJECT_LEFT: &str =
         "Every plugin in Only these plugins is also left out, so no object enters object LOD.";
@@ -141,10 +143,14 @@ pub mod catalogue {
     pub const THREADS: &str = "Workers";
     /// Workers, explained.
     pub const THREADS_HELP: &str = "How many parts are built at once. Unset lets the machine decide. It never changes the result.";
-    /// Memory budget.
-    pub const MEMORY: &str = "Memory budget (MiB)";
-    /// Memory budget, explained.
-    pub const MEMORY_HELP: &str = "An estimate checked before the build starts: a build expected to need more is refused. Measured on Linux, best effort elsewhere.";
+    /// Memory limit.
+    pub const MEMORY_CAP: &str = "Memory limit (MiB)";
+    /// Memory limit, explained.
+    pub const MEMORY_CAP_HELP: &str = "The most memory that a whole build may use. A build that needs more is refused before it writes anything, and says how much is enough. Any other build stays below the limit by building fewer parts at once, so it can take longer. It never changes the result. Empty sets no limit. The memory in use is measured on Linux and estimated elsewhere.";
+    /// The memory that the land may use.
+    pub const MEMORY: &str = "Memory for the land (MiB)";
+    /// The memory that the land may use, explained.
+    pub const MEMORY_HELP: &str = "A wish and not a limit: fewer blocks of distant land are built at once to stay near this number, and the rest of a build may use more. To hold a whole build to a number, set the memory limit instead. A build is refused when its plugins alone are expected to need more. Empty lets the machine decide. It never changes the result.";
     /// Allow a git folder.
     pub const ALLOW_IN_REPO: &str = "Allow output in a git folder";
     /// Allow a git folder, explained.
@@ -180,6 +186,18 @@ pub mod catalogue {
     pub const TERRAIN_DROP_UNDER_WATER: &str = "Leave out land faces deep under the water";
     /// Drop terrain faces under the water, explained.
     pub const TERRAIN_DROP_UNDER_WATER_HELP: &str = "Distant land loses the faces that lie at least this far below the water, in game units, which nobody sees through it. The files get smaller. Empty keeps every face.";
+    /// The land of these plugins is left out.
+    pub const TERRAIN_EXCLUDE_PLUGINS: &str = "Leave out the land of plugins";
+    /// The land of these plugins is left out, explained.
+    pub const TERRAIN_EXCLUDE_PLUGINS_HELP: &str = "Distant land leaves out what these plugins change: it looks there as the plugins before them left it. Their buildings and other objects stay; the setting for leaving out plugins is about those.";
+    /// Only the land of these plugins.
+    pub const TERRAIN_ONLY_PLUGINS: &str = "Only the land of these plugins";
+    /// Only the land of these plugins, explained.
+    pub const TERRAIN_ONLY_PLUGINS_HELP: &str = "When not empty, distant land is built from the land of these plugins alone. Name the plugin that the world comes from too, or the rest of that world has no distant land.";
+    /// Drop terrain faces that nobody sees.
+    pub const TERRAIN_DROP_UNSEEN: &str = "Leave out land that nobody sees";
+    /// Drop terrain faces that nobody sees, explained.
+    pub const TERRAIN_DROP_UNSEEN_HELP: &str = "Distant land loses the faces behind other land that no eye can see. The number says how far above the ground an eye can be, in game units; a higher number keeps more faces. The files get a little smaller, and the build takes longer. It needs all four levels of distant land, 4, 8, 16 and 32, and Raul always builds all four. Empty keeps every face.";
     /// How often a land texture repeats.
     pub const TEXTURE_SCALES: &str = "How often a land texture repeats";
     /// Texture scales, explained.
@@ -321,7 +339,7 @@ macro_rules! level_rows {
 
 const LEVEL_ROWS: [Descriptor; 24] = level_rows!("4", "8", "16", "32");
 
-const BASE_ROWS: [Descriptor; 27] = [
+const BASE_ROWS: [Descriptor; 31] = [
     row(
         "worlds",
         1,
@@ -427,8 +445,16 @@ const BASE_ROWS: [Descriptor; 27] = [
         catalogue::THREADS_HELP,
     ),
     row(
-        "memory_mib",
+        "memory_cap_mib",
         1,
+        Kind::Count,
+        (Some(1.0), None),
+        catalogue::MEMORY_CAP,
+        catalogue::MEMORY_CAP_HELP,
+    ),
+    row(
+        "memory_mib",
+        2,
         Kind::Count,
         (Some(1.0), None),
         catalogue::MEMORY,
@@ -502,6 +528,30 @@ const BASE_ROWS: [Descriptor; 27] = [
         catalogue::TERRAIN_DROP_UNDER_WATER_HELP,
     ),
     row(
+        "terrain.drop_unseen",
+        3,
+        Kind::Number,
+        (Some(512.0), Some(100_000.0)),
+        catalogue::TERRAIN_DROP_UNSEEN,
+        catalogue::TERRAIN_DROP_UNSEEN_HELP,
+    ),
+    row(
+        "terrain.exclude_plugins",
+        3,
+        Kind::Names,
+        NONE,
+        catalogue::TERRAIN_EXCLUDE_PLUGINS,
+        catalogue::TERRAIN_EXCLUDE_PLUGINS_HELP,
+    ),
+    row(
+        "terrain.only_plugins",
+        3,
+        Kind::Names,
+        NONE,
+        catalogue::TERRAIN_ONLY_PLUGINS,
+        catalogue::TERRAIN_ONLY_PLUGINS_HELP,
+    ),
+    row(
         "terrain.water_walls",
         3,
         Kind::Switch,
@@ -544,8 +594,8 @@ const BASE_ROWS: [Descriptor; 27] = [
 ];
 
 /// Every option, in the order a view lists them: tier 1, then the advanced ones.
-pub const OPTIONS: [Descriptor; 51] = {
-    let mut all = [BASE_ROWS[0]; 51];
+pub const OPTIONS: [Descriptor; 55] = {
+    let mut all = [BASE_ROWS[0]; 55];
     let mut i = 0;
     while i < BASE_ROWS.len() {
         all[i] = BASE_ROWS[i];
@@ -579,6 +629,9 @@ fn generator_key(key: &str) -> Option<String> {
         | "objects.drop_under_water"
         | "objects.far_glow"
         | "terrain.drop_under_water"
+        | "terrain.drop_unseen"
+        | "terrain.exclude_plugins"
+        | "terrain.only_plugins"
         | "terrain.water_walls"
         | "terrain.water_shared_vertices"
         | "terrain.water_polygons"
@@ -595,6 +648,7 @@ fn generator_key(key: &str) -> Option<String> {
         "output.objects" => "objects.enabled".to_owned(),
         "output.trees" => "trees.enabled".to_owned(),
         "threads" => "limits.threads".to_owned(),
+        "memory_cap_mib" => "limits.memory_cap_mib".to_owned(),
         "memory_mib" => "limits.memory_mib".to_owned(),
         _ => {
             let rest = key.strip_prefix("levels.")?;
@@ -626,7 +680,7 @@ pub fn listed_in(table: &lodwright_contract::Defaults, d: &Descriptor) -> bool {
 }
 
 /// The value an option takes when the file does not set it. `null` means the generator decides (workers) or there is
-/// none (memory budget).
+/// none (the limit for the memory).
 ///
 /// This is the generator's own answer (`request_defaults`), so a better default reaches every Profile that did not
 /// change it with the next bump of the generator; the Toolbox holds no copy. What its table does not have is off or
@@ -779,6 +833,8 @@ pub enum WarningCode {
     PluginNotActive,
     /// Every plugin in `only_plugins` is also in `exclude_plugins`: no object is left.
     NoObjectLeft,
+    /// The same for the land: every plugin in `terrain.only_plugins` is also in `terrain.exclude_plugins`.
+    NoLandLeft,
 }
 
 /// The warnings of `settings` for a Profile whose active plugins are `plugins` (`None` when they cannot be read)
@@ -800,6 +856,7 @@ pub fn warnings(
             WarningCode::WorldsUnchecked => catalogue::WORLDS_UNCHECKED,
             WarningCode::PluginNotActive => catalogue::PLUGIN_NOT_ACTIVE,
             WarningCode::NoObjectLeft => catalogue::NO_OBJECT_LEFT,
+            WarningCode::NoLandLeft => catalogue::NO_LAND_LEFT,
         }
         .to_owned(),
         reason: reason.map(str::to_owned),
@@ -828,22 +885,32 @@ pub fn warnings(
         }
     }
     let i = &settings.inclusion;
+    let land = &settings.terrain;
     if let Some(active) = plugins {
         for (key, list) in [
             ("inclusion.exclude_plugins", &i.exclude_plugins),
             ("inclusion.only_plugins", &i.only_plugins),
             ("inclusion.include_rules", &named_in_rules),
+            ("terrain.exclude_plugins", &land.exclude_plugins),
+            ("terrain.only_plugins", &land.only_plugins),
         ] {
             for p in list.iter().filter(|p| !active.iter().any(|a| same(a, p))) {
                 out.push(warn(WarningCode::PluginNotActive, key, Some(p), None));
             }
         }
     }
-    if !i.only_plugins.is_empty()
-        && i.only_plugins
-            .iter()
-            .all(|o| i.exclude_plugins.iter().any(|e| same(e, o)))
-    {
+    let nothing_left = |only: &[String], exclude: &[String]| {
+        !only.is_empty() && only.iter().all(|o| exclude.iter().any(|e| same(e, o)))
+    };
+    if nothing_left(&land.only_plugins, &land.exclude_plugins) {
+        out.push(warn(
+            WarningCode::NoLandLeft,
+            "terrain.only_plugins",
+            None,
+            None,
+        ));
+    }
+    if nothing_left(&i.only_plugins, &i.exclude_plugins) {
         out.push(warn(
             WarningCode::NoObjectLeft,
             "inclusion.only_plugins",
@@ -1549,7 +1616,7 @@ pub fn document(
         options: Vec::new(),
         restore_point: at.and_then(ProfileSettings::restore_point),
         warnings: Vec::new(),
-        run_in_progress: at.is_some_and(|a| super::RunLock::in_progress(instance, &a.profile)),
+        run_in_progress: at.is_some_and(|a| super::run_in_progress(instance, &a.profile)),
         change: None,
         error: None,
     };
@@ -1902,6 +1969,84 @@ mod tests {
         assert_eq!(back, none);
     }
 
+    /// The limit for the memory leads and the wish comes after it; neither it nor a rule for the land is there unless
+    /// somebody sets it, and a restore gives the request of before back.
+    #[test]
+    fn the_memory_limit_and_the_rules_for_the_land_are_unset_and_restore_the_request() {
+        let dir = TempDir::new("raul-lodset-memory-land");
+        let at = at(&dir);
+        let none = super::super::request_parts(&Settings::default());
+        assert_eq!(none["limits"], json!({}));
+        let at_key = |key: &str| OPTIONS.iter().position(|d| d.key == key).unwrap();
+        assert!(at_key("memory_cap_mib") < at_key("memory_mib"));
+        for (key, tier, unset, value, section, field) in [
+            (
+                "memory_cap_mib",
+                1,
+                Value::Null,
+                json!(4096),
+                "limits",
+                "memory_cap_mib",
+            ),
+            (
+                "memory_mib",
+                2,
+                Value::Null,
+                json!(512),
+                "limits",
+                "memory_mib",
+            ),
+            (
+                "terrain.drop_unseen",
+                3,
+                Value::Null,
+                json!(2048.0),
+                "terrain",
+                "drop_unseen",
+            ),
+            (
+                "terrain.exclude_plugins",
+                3,
+                json!([]),
+                json!(["Hill.esp"]),
+                "terrain",
+                "exclude_plugins",
+            ),
+            (
+                "terrain.only_plugins",
+                3,
+                json!([]),
+                json!(["Hill.esp"]),
+                "terrain",
+                "only_plugins",
+            ),
+        ] {
+            let d = descriptor(key).unwrap();
+            assert_eq!(d.tier, tier, "{key}");
+            assert!(listed_in(generator(), d), "{key}");
+            assert_eq!(default_value(key), Some(unset), "{key}");
+            assert!(none[section].get(field).is_none(), "{key}");
+            set(&at, key, &value).unwrap();
+            let on = super::super::request_parts(&Settings::load_file(&at.file).unwrap());
+            assert_eq!(on[section][field], value, "{key}");
+            reset(&at, false).unwrap();
+            let back =
+                super::super::request_parts(&Settings::load_file(&at.file).unwrap_or_default());
+            assert_eq!(back, none, "{key}");
+        }
+        for (key, wrong) in [
+            ("memory_cap_mib", json!(0)),
+            ("terrain.drop_unseen", json!(511.0)),
+            ("terrain.drop_unseen", json!(100_001.0)),
+        ] {
+            let refused = set(&at, key, &wrong).unwrap_err();
+            assert_eq!(refused.code, RefusalCode::OutOfRange, "{key} {wrong}");
+        }
+        // it is said beside the setting, before a run
+        let help = descriptor("terrain.drop_unseen").unwrap().help;
+        assert!(help.contains("all four levels of distant land, 4, 8, 16 and 32"));
+    }
+
     /// The two experimental water switches are tier 3, off by default, written to the request only when set and
     /// gone from it again after a restore.
     #[test]
@@ -2166,6 +2311,31 @@ mod tests {
             ]
         );
         s.inclusion.only_plugins.push("Base.esm".to_owned());
+        assert_eq!(warnings(&s, None, Ok(&[])), [], "Base.esm is left");
+    }
+
+    #[test]
+    fn rules_for_the_land_that_name_an_inactive_plugin_or_leave_no_land_are_warnings() {
+        let mut s = Settings::default();
+        s.terrain.only_plugins = names(&["A.esp"]);
+        s.terrain.exclude_plugins = names(&["a.ESP", "Gone.esp"]);
+        let w = warnings(&s, Some(&names(&["Base.esm", "A.esp"])), Ok(&[]));
+        let told: Vec<(WarningCode, &str, Option<&str>)> = w
+            .iter()
+            .map(|w| (w.code, w.key.as_str(), w.value.as_deref()))
+            .collect();
+        assert_eq!(
+            told,
+            [
+                (
+                    WarningCode::PluginNotActive,
+                    "terrain.exclude_plugins",
+                    Some("Gone.esp")
+                ),
+                (WarningCode::NoLandLeft, "terrain.only_plugins", None)
+            ]
+        );
+        s.terrain.only_plugins.push("Base.esm".to_owned());
         assert_eq!(warnings(&s, None, Ok(&[])), [], "Base.esm is left");
     }
 

@@ -3,7 +3,8 @@
 //! What a LOD run is expected to write and take, from lodwright's plan: the terrain blocks the Profile's settings give
 //! the worlds, counted by [`lodwright_contract::Estimate`]. The figures cover terrain only (lodwright's plan does not
 //! know object or tree LOD), so the answer says what it covers and a reader must not take it for the size of the
-//! whole output.
+//! whole output. Land of plugins that the settings leave out is not counted. Land that nobody sees is
+//! (`terrain.drop_unseen`), because finding it is a large part of a build: then the figures are a little too high.
 //!
 //! The plan's figures are then scaled by what the builds recorded on this machine ([`history`]); with no record they are
 //! scaled by built-in factors read from a measured build, and the estimate says it is a first estimate.
@@ -258,12 +259,8 @@ pub fn raw(
     let mods = enabled_mods(instance, profile);
     let key = cache_key(&plan, &mods);
     let file = cache_file(&instance.root, profile);
-    if let Some(hit) = std::fs::read_to_string(&file)
-        .ok()
-        .and_then(|t| serde_json::from_str::<Cached>(&t).ok())
-        .filter(|c| c.key == key)
-    {
-        return Ok(hit.raw);
+    if let Some(raw) = kept(&file, &key) {
+        return Ok(raw);
     }
     let raw = compute(&plan, &mods)?;
     if let Ok(text) = serde_json::to_string(&Cached {
@@ -278,6 +275,19 @@ pub fn raw(
     Ok(raw)
 }
 
+/// The figures in `file`, when they were made from what `key` says.
+fn kept(file: &std::path::Path, key: &str) -> Option<Raw> {
+    let text = std::fs::read_to_string(file).ok()?;
+    let cached: Cached = serde_json::from_str(&text).ok()?;
+    (cached.key == key).then_some(cached.raw)
+}
+
+/// [`raw`] for `plan`, when the figures are kept already. Nothing is read or planned for it.
+pub(super) fn known(instance: &NvmodInstance, profile: &str, plan: &super::Plan) -> Option<Raw> {
+    let key = cache_key(plan, &enabled_mods(instance, profile));
+    kept(&cache_file(&instance.root, profile), &key)
+}
+
 fn compute(plan: &super::Plan, mods: &[std::path::PathBuf]) -> Result<Raw, String> {
     let request: Request = serde_json::from_value(plan.request.clone())
         .map_err(|e| format!("the request could not be read: {e}"))?;
@@ -286,8 +296,11 @@ fn compute(plan: &super::Plan, mods: &[std::path::PathBuf]) -> Result<Raw, Strin
     }
     let settings = terrain_settings(&request);
     let threads = threads_of(&request);
-    let loaded = lodwright_api::load::load_plugins(&plan.data_folder, &plan.plugins)
+    let mut loaded = lodwright_api::load::load_plugins(&plan.data_folder, &plan.plugins)
         .map_err(|e| e.summary)?;
+    loaded
+        .leave_out_land(&request.terrain)
+        .map_err(|e| e.line())?;
     let worlds = Worldspace::from_load_order(&loaded.plugins).map_err(|e| e.to_string())?;
     let chosen: Vec<_> = worlds
         .iter()
