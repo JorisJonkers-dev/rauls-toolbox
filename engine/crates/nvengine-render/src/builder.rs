@@ -2,7 +2,7 @@
 
 //! From the components of the mirrors to the scene of a frame.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use bevy::ecs::change_detection::DetectChanges;
@@ -13,7 +13,7 @@ use bevy::ecs::resource::Resource;
 use bevy::ecs::system::{Local, Query, Res, ResMut, SystemParam};
 use bevy::transform::components::Transform;
 use nvdata_resolve::FormId;
-use nvengine_loop::Frame;
+use nvengine_loop::{Frame, RunningGame};
 use nvengine_mirror::RowHistory;
 use nvengine_settings::Settings;
 use nvengine_world::axes::{to_bevy, to_plugin, turn_to_bevy};
@@ -42,6 +42,19 @@ impl Scene {
     }
 }
 
+/// A small place that code made, which is shown while no game runs, such as that beside the settings of the first screen.
+///
+/// Its lamps, its fog and everything else that is no thing are in [`Place`], its time of the day is that of the sky, and
+/// [`CameraState`] says from where it is seen, as in a game. With a game it is not shown.
+#[derive(Resource, Debug, Clone, Default)]
+// state: presentation
+pub struct SceneStage {
+    /// Its things.
+    pub things: BTreeMap<InstanceId, MeshState>,
+    /// Its ground.
+    pub ground: BTreeMap<CellId, Arc<GroundState>>,
+}
+
 /// Makes a [`SceneFrame`] from what the mirrors show. It can only read what they wrote.
 #[derive(SystemParam)]
 pub struct SceneBuilder<'w, 's> {
@@ -65,6 +78,10 @@ pub struct SceneBuilder<'w, 's> {
     things: Local<'s, Things>,
     /// The cells whose ground is in the scene.
     ground: Local<'s, HashMap<Spot, CellId>>,
+    stage: Option<Res<'w, SceneStage>>,
+    game: Option<Res<'w, RunningGame>>,
+    /// The scene has what is on the stage.
+    is_on_stage: Local<'s, bool>,
 }
 
 impl SceneBuilder<'_, '_> {
@@ -74,8 +91,22 @@ impl SceneBuilder<'_, '_> {
         scene.camera = *self.camera;
         scene.sky.clone_from(&self.sky.0);
         scene.place.follow(&self.place);
-        scene.meshes.begin();
-        scene.ground.begin();
+        let stage = self.stage.as_deref().filter(|_| self.game.is_none());
+        if stage.is_some() || *self.is_on_stage {
+            *self.is_on_stage = stage.is_some();
+            let nothing = SceneStage::default();
+            let SceneStage { things, ground } = stage.unwrap_or(&nothing);
+            // Nothing of a game is there, so nothing of one is lost.
+            scene.meshes.follow(things);
+            scene.ground.follow(ground);
+            scene.figures.follow(&BTreeMap::new());
+            if stage.is_some() {
+                return;
+            }
+        } else {
+            scene.meshes.begin();
+            scene.ground.begin();
+        }
         // A load gives a reference a new entity, so the old one goes first.
         for entity in self.gone.read() {
             if let Some(id) = self.shown.remove(&entity) {

@@ -9,7 +9,7 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | `WgpuPlugins` | The one plugin group of this crate, with the parts of Bevy that draw. It switches the backend on. |
 | `Target` | Where the pictures go: to a window, or to memory |
 | `WgpuBackend` | The `RenderBackend`. It writes down what a frame changes. |
-| `Picture` | A picture in memory, to count its pixels. `Picture::of` draws one frame and waits for it. `Picture::at_once` draws exactly one and does not wait for shaders, as a window does. |
+| `Picture` | A picture in memory, to count its pixels. `Picture::of` draws one frame and waits for it. `Picture::at_once` draws exactly one and does not wait for shaders, as a window does. `Picture::copy_of` copies any other picture that a camera drew, such as one for a menu. |
 | `adapter` | The name of what there is to draw with, or nothing. Bevy stops the program when there is nothing, so a program asks here first. |
 
 [A first picture](../../../docs/features/engine-first-picture.md) says how to see it.

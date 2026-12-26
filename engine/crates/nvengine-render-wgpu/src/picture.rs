@@ -71,6 +71,16 @@ impl Picture {
         Self::after(app, App::update)
     }
 
+    /// Copies a picture as the last update left it, such as one that a camera drew for a menu.
+    ///
+    /// # Panics
+    /// When it is not on the graphics card, when it has another format than four bytes for a pixel, and when the graphics card
+    /// stops.
+    #[must_use]
+    pub fn copy_of(app: &App, image: &Handle<Image>) -> Self {
+        copy(app.sub_app(RenderApp).world(), image)
+    }
+
     /// The picture that the last of these updates draws.
     fn after(app: &mut App, updates: impl FnOnce(&mut App)) -> Self {
         app.world_mut().resource_mut::<Paper>().wanted = true;
