@@ -8,7 +8,8 @@
 use crate::problem::{Fault, Notes, Why};
 
 /// One piece of a file.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(test, derive(Debug))]
 pub(crate) enum Piece<'a> {
     /// An element begins.
     Open {

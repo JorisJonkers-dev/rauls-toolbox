@@ -2,7 +2,7 @@
 
 //! From the bytes of a file to a document, with the files that it puts in.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use crate::Limits;
 use crate::doc::{ContentAt, FileOfMenu, Kind, MenuDoc, Node, Span, number};
@@ -120,6 +120,7 @@ struct Reader<'l> {
     files: Vec<FileOfMenu>,
     /// The files that are being read, each in the one before it.
     chain: Vec<usize>,
+    /// The bytes that were read, also those of files that were left out.
     bytes: usize,
     other_attributes: usize,
     deepest: usize,
@@ -147,6 +148,9 @@ impl Reader<'_> {
             nested: self.chain.len(),
             left_out: false,
         });
+        // What was read is spent, whatever becomes of it. Of a file that is too large no more than one byte beyond the
+        // limit had to be read.
+        self.bytes += bytes.len().min(self.limits.file_bytes.saturating_add(1));
         if bytes.len() > self.limits.file_bytes {
             return Err(problem(
                 0,
@@ -156,7 +160,6 @@ impl Reader<'_> {
                 },
             ));
         }
-        self.bytes += bytes.len();
         if self.bytes > self.limits.all_bytes {
             let most = self.limits.all_bytes;
             return Err(problem(0, Why::TooLargeTogether { most }));
@@ -278,10 +281,7 @@ impl Reader<'_> {
             let start = self.text.len();
             scan::letters(value, &mut self.text);
             // The last one counts, as of two traits (C6) [hypothesis].
-            if place.replace(span(start, self.text.len())).is_some() {
-                let fault = Fault::TwiceGiven(key.into());
-                self.notes.add(scanner.file, scanner.line, fault);
-            }
+            *place = Some(span(start, self.text.len()));
         }
         let start = self.text.len();
         self.nodes.push(node);
@@ -300,8 +300,13 @@ impl Reader<'_> {
 
     /// The attributes of a tag, with a note for each that is written otherwise than XML has it.
     fn attributes<'a>(&mut self, text: &'a str, scanner: &Scanner<'_>) -> Vec<(&'a str, &'a str)> {
+        let mut names = HashSet::new();
         Attributes(text)
             .map(|(name, value, quoted)| {
+                if !name.is_empty() && !names.insert(name) {
+                    let fault = Fault::TwiceGiven(name.into());
+                    self.notes.add(scanner.file, scanner.line, fault);
+                }
                 if !quoted {
                     let fault = Fault::BareAttribute(name.into());
                     self.notes.add(scanner.file, scanner.line, fault);
@@ -322,9 +327,13 @@ impl Reader<'_> {
     ) -> Open<'static> {
         let mut name = String::new();
         for (key, value) in self.attributes(attributes, scanner) {
-            if key == "src" {
-                name.clear();
-                scan::letters(value.trim_matches(blank), &mut name);
+            match key {
+                "src" => {
+                    name.clear();
+                    scan::letters(value.trim_matches(blank), &mut name);
+                }
+                "name" | "trait" => {}
+                _ => self.other_attributes += 1,
             }
         }
         if name.is_empty() {
@@ -338,7 +347,6 @@ impl Reader<'_> {
                 self.notes.more,
                 self.other_attributes,
                 self.deepest,
-                self.bytes,
             );
             let file = self.files.len();
             if let Err(problem) = self.put_in(&name, around, depth, scanner.file) {
@@ -348,7 +356,6 @@ impl Reader<'_> {
                 self.notes.more = before.3;
                 self.other_attributes = before.4;
                 self.deepest = before.5;
-                self.bytes = before.6;
                 for file in &mut self.files[file..] {
                     file.left_out = true;
                 }
@@ -390,7 +397,9 @@ impl Reader<'_> {
             return Err(problem(Why::TooManyFiles { most }));
         }
         let from = &self.files[from].name;
-        let bytes = self.includes.open(name, from, self.limits.file_bytes);
+        let left = self.limits.all_bytes.saturating_sub(self.bytes);
+        let most = self.limits.file_bytes.min(left);
+        let bytes = self.includes.open(name, from, most);
         let Some(bytes) = bytes else {
             self.files.push(FileOfMenu {
                 name: name.to_owned(),

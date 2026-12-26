@@ -10,7 +10,7 @@ use nvdata_menu::{Kind, Limits, MenuDoc, MenuProblem, NoIncludes};
 fn traits(name: &str, bytes: &[u8]) -> Result<usize, MenuProblem> {
     let doc = MenuDoc::read(name, bytes, &mut NoIncludes, &Limits::default())?;
     for note in doc.notes() {
-        println!("{}, line {}: {}", doc.files()[note.file].name, note.line, note.what);
+        println!("{}, line {}: {}", doc.files()[note.file], note.line, note.what);
     }
     Ok(doc.elements().filter(|element| element.kind() == Kind::Trait).count())
 }
@@ -25,6 +25,7 @@ fn traits(name: &str, bytes: &[u8]) -> Result<usize, MenuProblem> {
 | `Source` | The forms of `src`: a name, `me()`, `parent()`, `sibling()`, `child()`, `screen()`, `io()` |
 | `Includes` | Where the files come from that a menu puts in |
 | `Limits` | See below |
+| `MenuProblem`, `Note` | Why a file is refused, and what was found in one that is not. `Display` is for the person who can mend the file: it names the file and the element, as one line. `Debug` of every type gives numbers and lengths only, so no text of a game gets into a log |
 | `Inventory` | What the menu files of an installation are made of, as counts: the answer to the request `menu-folder-inventory`. It gives out words that stand in this crate and numbers, and nothing else of a file |
 
 ## What happens with a fault
@@ -49,7 +50,7 @@ Files of mods are written by hand. [The spec](../../specs/menus/menu-files.md) s
 | A trait or an entity that nobody knows | It is kept. It may be one that the public pages leave out |
 | Bytes that are no UTF-8 | The file is read as Windows-1252 |
 
-A piece is put in whole or not at all, and what was noted in one that is left out goes with it. The limits count what is put in, so a menu can also be refused for what stands behind a large piece.
+A piece is put in whole or not at all, and what was noted in one that is left out goes with it. Its elements then do not count. Its bytes do, because they were read: a menu that puts in one damaged file after the other comes to the end of its bytes, and what it puts in after that is left out. A menu can also be refused for what stands behind a large piece.
 
 Every row but the refusals, the document type and the last two leaves a `Note` with the file and the line.
 
@@ -60,11 +61,13 @@ Aims of this engine, which say nothing about the original games. Each is checked
 | What | At most |
 | --- | --- |
 | One file | 2 MiB |
-| All files of a menu together | 16 MiB |
+| All files of a menu together, those that were left out too | 16 MiB |
 | Elements of a menu with all its files | 20,000 |
 | Elements in each other | 64 |
 | Files that a menu puts in | 64, and 8 in each other |
 | Notes | 100; further ones are counted |
+
+16 MiB of what costs the most, attributes without a value, are read in 0.4 s on one thread of a Ryzen 7 5800X3D.
 
 A caller can set others. Above 256 elements in each other, 64 files in each other, 10,000 files and 256 MiB they have no effect.
 

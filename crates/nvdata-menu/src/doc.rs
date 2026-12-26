@@ -2,8 +2,10 @@
 
 //! A menu file that was read, with the files that it puts in.
 
+use std::fmt;
+
 use crate::names::{Object, Operator};
-use crate::problem::{MenuProblem, Note};
+use crate::problem::{Length, MenuProblem, Note, Short};
 use crate::read::{self, Includes};
 use crate::{Limits, Source};
 
@@ -21,7 +23,7 @@ pub enum Kind {
 }
 
 /// What stands in an element before the elements in it.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq)]
 pub enum Content<'a> {
     /// Nothing, or only blanks.
     Empty,
@@ -31,6 +33,18 @@ pub enum Content<'a> {
     Text(&'a str),
     /// A word of the program, without its marks.
     Entity(&'a str),
+}
+
+impl fmt::Debug for Content<'_> {
+    /// Without the text, so that no text of a game gets into a log.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Empty => f.write_str("Empty"),
+            Self::Number(number, text) => write!(f, "Number({number}, {:?})", Length(text)),
+            Self::Text(text) => write!(f, "Text({:?})", Length(text)),
+            Self::Entity(name) => write!(f, "Entity({:?})", Length(name)),
+        }
+    }
 }
 
 /// A place in the text of a document.
@@ -58,8 +72,8 @@ pub(crate) struct Node {
     pub file: u16,
 }
 
-/// One file of a menu.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// One file of a menu. `Display` gives its name as one line, however the file that puts it in writes it.
+#[derive(Clone, PartialEq, Eq)]
 pub struct FileOfMenu {
     /// The name under which it was opened.
     pub name: String,
@@ -73,8 +87,32 @@ pub struct FileOfMenu {
     pub left_out: bool,
 }
 
+impl fmt::Display for FileOfMenu {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", Short(&self.name))
+    }
+}
+
+impl fmt::Debug for FileOfMenu {
+    /// Without the name, so that no text of a game gets into a log.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self {
+            name,
+            bytes,
+            from,
+            nested,
+            left_out,
+        } = self;
+        let name = Length(name);
+        write!(
+            f,
+            "FileOfMenu(name {name:?}, {bytes} bytes, from {from:?}, nested {nested}, left out {left_out})"
+        )
+    }
+}
+
 /// A menu file with the files that it puts in, or a piece that a script puts into a menu.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct MenuDoc {
     pub(crate) nodes: Vec<Node>,
     pub(crate) text: String,
@@ -84,6 +122,20 @@ pub struct MenuDoc {
     pub(crate) more_notes: usize,
     pub(crate) other_attributes: usize,
     pub(crate) deepest: usize,
+}
+
+impl fmt::Debug for MenuDoc {
+    /// Only how much there is, so that no text of a game gets into a log.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "MenuDoc({} elements, {} files, {} notes, text {:?})",
+            self.nodes.len(),
+            self.files.len(),
+            self.notes.len() + self.more_notes,
+            Length(&self.text)
+        )
+    }
 }
 
 impl MenuDoc {
@@ -195,10 +247,22 @@ impl MenuDoc {
 }
 
 /// One element of a document.
-#[derive(Debug, Clone, Copy)]
+#[derive(Clone, Copy)]
 pub struct Element<'a> {
     doc: &'a MenuDoc,
     at: u32,
+}
+
+impl fmt::Debug for Element<'_> {
+    /// Without names and texts, so that no text of a game gets into a log.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let node = self.node();
+        write!(
+            f,
+            "Element({}, {:?}, line {})",
+            self.at, node.kind, node.line
+        )
+    }
 }
 
 impl PartialEq for Element<'_> {

@@ -2,8 +2,12 @@
 
 //! The forms of the attribute `src` of an operator.
 
+use std::fmt;
+
+use crate::problem::Length;
+
 /// Which element an operator reads from `[documented]` (C20).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Source<'a> {
     /// The element with this name.
     Named(&'a str),
@@ -21,6 +25,24 @@ pub enum Source<'a> {
     Io,
     /// Something with brackets that the tutorial does not have.
     Other(&'a str),
+}
+
+impl fmt::Debug for Source<'_> {
+    /// Without the name, so that no text of a game gets into a log.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let (form, name) = match self {
+            Self::Named(name) => ("Named", name),
+            Self::Sibling(Some(name)) => ("Sibling", name),
+            Self::Child(name) => ("Child", name),
+            Self::Other(text) => ("Other", text),
+            Self::Me => return f.write_str("Me"),
+            Self::Parent => return f.write_str("Parent"),
+            Self::Sibling(None) => return f.write_str("Sibling"),
+            Self::Screen => return f.write_str("Screen"),
+            Self::Io => return f.write_str("Io"),
+        };
+        write!(f, "{form}({:?})", Length(name))
+    }
 }
 
 impl<'a> Source<'a> {
@@ -66,6 +88,20 @@ mod tests {
             ("io()", Source::Io),
         ] {
             assert_eq!(Source::of(text), is, "{text}");
+        }
+    }
+
+    #[test]
+    fn a_log_gets_the_form_and_not_the_name() {
+        for (text, is) in [
+            ("secret", "Named(6 bytes)"),
+            ("sibling(secret)", "Sibling(6 bytes)"),
+            ("sibling()", "Sibling"),
+            ("child(secret)", "Child(6 bytes)"),
+            ("secret(x)", "Other(9 bytes)"),
+            ("me()", "Me"),
+        ] {
+            assert_eq!(format!("{:?}", Source::of(text)), is);
         }
     }
 

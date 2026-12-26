@@ -2,7 +2,9 @@
 
 use std::collections::BTreeMap;
 
-use crate::{Content, Element, Fault, Kind, Limits, MenuDoc, MenuProblem, NoIncludes, Object, Why};
+use crate::{
+    Content, Element, Fault, Includes, Kind, Limits, MenuDoc, MenuProblem, NoIncludes, Object, Why,
+};
 
 fn read(text: &str) -> Result<MenuDoc, MenuProblem> {
     MenuDoc::read(
@@ -253,6 +255,45 @@ fn of_two_attributes_with_one_name_the_last_counts() {
     let doc = read("<menu><rect name='a' name='b' other='c'/></menu>").expect("a menu");
     assert_eq!(first(&doc).called(), Some("b"));
     assert_eq!(doc.other_attributes(), 1);
+    assert_eq!(faults(&doc), [(1, "attribute twice")]);
+    // Also one that nothing uses, and one of the element that puts a file in.
+    let doc = with(
+        "<menu><rect other='1' other='2'/><include src='gone' src='b.xml' other='3'/></menu>",
+        &[("b.xml", "<image/>")],
+    );
+    assert_eq!(shape(&doc), "menu(rect image)");
+    assert_eq!(doc.other_attributes(), 3);
+    assert_eq!(faults(&doc), [(1, "attribute twice"); 2]);
+    assert!(doc.notes().iter().all(|note| note.what.is_against_xml()));
+}
+
+#[test]
+fn a_log_gets_nothing_that_the_file_says() {
+    let doc = with(
+        "<menu name='secret'>\n<_secret>secret</_secret><x>5</x><include src='secret\n1'/></menu>",
+        &[("secret\n1", "<string>&secret;</string>")],
+    );
+    let all: Vec<_> = doc
+        .elements()
+        .map(|element| format!("{element:?} {:?}", element.content()))
+        .collect();
+    assert_eq!(
+        all,
+        [
+            "Element(0, Object(Menu), line 1) Empty",
+            "Element(1, Trait, line 2) Text(6 bytes)",
+            "Element(2, Trait, line 2) Number(5, 1 bytes)",
+            "Element(3, Trait, line 1) Entity(6 bytes)",
+        ]
+    );
+    let long = format!("{doc:?} {:?}", doc.files());
+    assert_eq!(
+        long,
+        "MenuDoc(4 elements, 2 files, 0 notes, text 37 bytes) \
+         [FileOfMenu(name 5 bytes, 86 bytes, from None, nested 0, left out false), \
+         FileOfMenu(name 8 bytes, 25 bytes, from Some(0), nested 1, left out false)]"
+    );
+    assert_eq!(doc.files()[1].to_string(), "secret 1");
 }
 
 #[test]
@@ -428,20 +469,53 @@ fn only_so_many_notes_are_kept() {
 }
 
 #[test]
-fn a_piece_that_is_left_out_gives_its_room_back() {
+fn a_piece_that_is_left_out_gives_its_elements_back_and_its_bytes_not() {
     let limits = Limits {
-        all_bytes: 150,
+        elements: 4,
+        all_bytes: 300,
         ..Limits::default()
     };
-    let large = format!("<rect>{}</rect>", " ".repeat(75));
-    let menu = "<menu><include src='large'/><include src='small'/></menu>";
-    let files = [("large", &*large), ("small", "<image/>")];
-    assert!(menu.len() + large.len() < 150);
-    let bad = large.replace("</rect>", "</rext>");
-    for (large, holds) in [(&*large, "menu(rect)"), (&bad, "menu(image)")] {
-        let files = [("large", large), files[1]];
-        let doc = with_limits(menu, &files, &limits).expect("a menu");
-        assert_eq!(shape(&doc), holds);
+    let menu = |bad: usize| {
+        let bad = "<include src='bad'/>".repeat(bad);
+        format!("<menu>{bad}<include src='good'/></menu>")
+    };
+    let bad = format!("<x/><y/><rect>{}", " ".repeat(26));
+    let files = [("bad", &*bad), ("good", "<a/><b/><c/>")];
+    let read = |times| {
+        let doc = with_limits(&menu(times), &files, &limits).expect("a menu");
+        (shape(&doc), doc.notes().len())
+    };
+    // The elements of the pieces that were left out make no difference.
+    assert_eq!(read(4), ("menu(a b c)".to_owned(), 4));
+    // Their bytes do: each time the file was read.
+    assert_eq!(read(5), ("menu".to_owned(), 6));
+}
+
+#[test]
+fn no_more_is_read_than_what_is_left() {
+    /// A reader of files that writes down how much it was asked for.
+    struct Asked(Vec<usize>, usize);
+    impl Includes for Asked {
+        fn open(&mut self, _: &str, _: &str, most: usize) -> Option<Vec<u8>> {
+            self.0.push(most);
+            Some(vec![b' '; self.1.min(most + 1)])
+        }
+    }
+    let menu = format!("<menu>{}</menu>", "<include src='1'/>".repeat(5));
+    let limits = Limits {
+        file_bytes: 200,
+        all_bytes: menu.len() + 450,
+        ..Limits::default()
+    };
+    for (size, asked, left_out) in [
+        // Too large each: what was read of them is spent all the same.
+        (1000, [200, 200, 48, 0, 0], 5),
+        (150, [200, 200, 150, 0, 0], 2),
+    ] {
+        let mut files = Asked(Vec::new(), size);
+        let doc = MenuDoc::read("a.xml", menu.as_bytes(), &mut files, &limits).expect("a menu");
+        assert_eq!(files.0, asked);
+        assert_eq!(doc.notes().len(), left_out);
     }
 }
 

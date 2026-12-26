@@ -10,7 +10,7 @@
 pub struct Limits {
     /// Bytes of one file.
     pub file_bytes: usize,
-    /// Bytes of all files of the menu together.
+    /// Bytes of all files of the menu together, those that were read and left out counted too.
     pub all_bytes: usize,
     /// Elements of the menu with all its files.
     pub elements: usize,

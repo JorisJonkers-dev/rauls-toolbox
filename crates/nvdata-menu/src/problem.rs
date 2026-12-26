@@ -5,7 +5,10 @@
 use std::fmt;
 
 /// A file that is refused, with the line.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// `Display` says it to the person who can mend the file, and names the file and the element. `Debug`, here and in the
+/// other types of this crate, holds nothing that a file says, so that no text of a game gets into a log.
+#[derive(Clone, PartialEq, Eq)]
 pub struct MenuProblem {
     /// The file, by the name under which it was opened.
     pub file: String,
@@ -27,8 +30,15 @@ impl fmt::Display for MenuProblem {
     }
 }
 
+impl fmt::Debug for MenuProblem {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let (file, line, why) = (Length(&self.file), self.line, &self.why);
+        write!(f, "MenuProblem(file {file:?}, line {line}: {why:?})")
+    }
+}
+
 /// What makes a file one that is not read.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub enum Why {
     /// The file has more bytes than one may have.
     TooLarge {
@@ -175,8 +185,24 @@ impl fmt::Display for Why {
     }
 }
 
+impl fmt::Debug for Why {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NotClosed { name } | Self::NeverOpened { name } => {
+                write!(f, "{}: {:?}", self.kind(), Length(name))
+            }
+            Self::Crossed { closed, open, line } => {
+                let (closed, open) = (Length(closed), Length(open));
+                write!(f, "crossed: {closed:?}, {open:?} from line {line}")
+            }
+            // The others say only numbers.
+            _ => write!(f, "{self}"),
+        }
+    }
+}
+
 /// Something in a file that is wrong or unknown and that did not stop the reading.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Note {
     /// The place of the file in [`MenuDoc::files`](crate::MenuDoc::files).
     pub file: usize,
@@ -186,8 +212,15 @@ pub struct Note {
     pub what: Fault,
 }
 
+impl fmt::Debug for Note {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self { file, line, what } = self;
+        write!(f, "Note(file {file}, line {line}: {what:?})")
+    }
+}
+
 /// What was found, and what became of it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub enum Fault {
     /// A file that is put in was left out.
     LeftOut(Box<MenuProblem>),
@@ -293,8 +326,33 @@ impl fmt::Display for Fault {
     }
 }
 
-/// A name from a file for a message: not too long and without marks that move the cursor.
-struct Short<'a>(&'a str);
+impl fmt::Debug for Fault {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::LeftOut(problem) => write!(f, "file left out: {problem:?}"),
+            Self::BesideMenu(name)
+            | Self::NoOperator(name)
+            | Self::TwiceGiven(name)
+            | Self::BareAttribute(name) => write!(f, "{}: {:?}", self.kind(), Length(name)),
+            Self::NoFileName | Self::LooseText | Self::BareMark | Self::HyphensInComment => {
+                f.write_str(self.kind())
+            }
+        }
+    }
+}
+
+/// How long a text from a file is, for a log, which must not hold the text itself.
+pub(crate) struct Length<'a>(pub &'a str);
+
+impl fmt::Debug for Length<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} bytes", self.0.len())
+    }
+}
+
+/// A name from a file for a message: not too long, and without marks that move the cursor, begin a line or turn the
+/// direction of the text round.
+pub(crate) struct Short<'a>(pub &'a str);
 
 impl fmt::Display for Short<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -303,7 +361,9 @@ impl fmt::Display for Short<'_> {
             if at == MOST {
                 return write!(f, "...");
             }
-            write!(f, "{}", if letter.is_control() { ' ' } else { letter })?;
+            let moves = letter.is_control()
+                || matches!(letter, '\u{200e}' | '\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}');
+            write!(f, "{}", if moves { ' ' } else { letter })?;
         }
         Ok(())
     }
@@ -329,7 +389,7 @@ impl Notes {
 
 #[cfg(test)]
 mod tests {
-    use super::{Fault, MenuProblem, Why};
+    use super::{Fault, MenuProblem, Note, Why};
 
     #[test]
     fn a_message_names_the_file_and_the_line_and_never_more_than_a_line_of_text() {
@@ -350,6 +410,66 @@ mod tests {
                 .to_string()
                 .starts_with("menus/made up.xml: the element")
         );
+    }
+
+    #[test]
+    fn a_name_cannot_move_the_cursor_or_begin_a_line() {
+        for mark in [
+            '\n', '\r', '\u{1b}', '\u{9b}', '\u{2028}', '\u{202e}', '\u{2067}',
+        ] {
+            let problem = MenuProblem {
+                file: format!("made{mark}up"),
+                line: 0,
+                why: Why::NoEnd,
+            };
+            assert!(problem.to_string().starts_with("made up: "), "{mark:?}");
+        }
+    }
+
+    #[test]
+    fn a_log_gets_nothing_that_a_file_says() {
+        let secret = || "secret\nname".to_owned();
+        let problem = |why| MenuProblem {
+            file: secret(),
+            line: 3,
+            why,
+        };
+        for (why, is) in [
+            (Why::NotClosed { name: secret() }, "not closed: 11 bytes"),
+            (
+                Why::NeverOpened { name: secret() },
+                "never opened: 11 bytes",
+            ),
+            (
+                Why::Crossed {
+                    closed: secret(),
+                    open: "xy".into(),
+                    line: 2,
+                },
+                "crossed: 11 bytes, 2 bytes from line 2",
+            ),
+            (Why::Missing, "the file is not there"),
+        ] {
+            let is = format!("MenuProblem(file 11 bytes, line 3: {is})");
+            assert_eq!(format!("{:?}", problem(why.clone())), is);
+            let what = Fault::LeftOut(Box::new(problem(why)));
+            let note = Note {
+                file: 1,
+                line: 4,
+                what,
+            };
+            let is = format!("Note(file 1, line 4: file left out: {is})");
+            assert_eq!(format!("{note:?}"), is);
+        }
+        for (fault, is) in [
+            (Fault::BesideMenu(secret()), "beside the menu: 11 bytes"),
+            (Fault::NoOperator(secret()), "no operator: 11 bytes"),
+            (Fault::TwiceGiven(secret()), "attribute twice: 11 bytes"),
+            (Fault::BareAttribute(secret()), "bare attribute: 11 bytes"),
+            (Fault::BareMark, "bare mark"),
+        ] {
+            assert_eq!(format!("{fault:?}"), is);
+        }
     }
 
     #[test]
