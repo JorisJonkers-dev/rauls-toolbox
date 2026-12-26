@@ -3,23 +3,30 @@
 //! What is seen of each setting, in a small place of a few shapes.
 
 use std::collections::BTreeSet;
-use std::f32::consts::FRAC_PI_2;
+use std::f32::consts::{FRAC_PI_2, PI};
 
 use bevy::app::App;
 use bevy::asset::{Assets, RenderAssetUsages};
+use bevy::camera::MainPassResolutionOverride;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::query::With;
+use bevy::ecs::system::{Commands, Query};
 use bevy::image::{Image, ImageAddressMode, ImageSampler, ImageSamplerDescriptor};
 use bevy::material::AlphaMode;
-use bevy::math::Vec3;
+use bevy::math::{Quat, UVec2, Vec2, Vec3};
 use bevy::mesh::{Indices, Mesh, Mesh3d, PrimitiveTopology};
 use bevy::pbr::{MeshMaterial3d, StandardMaterial};
+use bevy::render::camera::ExtractedCamera;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
+use bevy::render::{ExtractSchedule, RenderApp};
 use nvengine_looks::LooksPlugins;
 use nvengine_render::CameraState;
 use nvengine_settings::{SettingValue, Settings};
+use nvengine_testkit::places::Street;
 use nvengine_wgpu_screen::ScreenPlugins;
 use nvengine_wgpu_seam::alone::{SIDE, app, picture};
+
+use crate::made_up::{MadeUp, looks};
 
 /// How many pixels the textures here have along each side.
 const PIXELS: u32 = 64;
@@ -36,6 +43,8 @@ pub fn drawn() {
     a_floor_stays_sharp_at_a_slant(&mut app);
     a_slanted_edge_is_smooth(&mut app);
     a_fence_is_smooth(&mut app);
+    drop(app);
+    the_sun_is_in_its_place_in_a_smaller_picture();
 }
 
 /// Chooses a value, as the player does.
@@ -246,5 +255,39 @@ fn a_fence_is_smooth(app: &mut App) {
             off.1
         );
         assert_eq!(seen("off"), off, "after {value}");
+    }
+}
+
+/// How many pixels the picture of the whole engine has here.
+const STREET: UVec2 = UVec2::new(320, 180);
+
+/// Where the middle of the sun is, in pixels from the left and from the top. Nothing else is as light as it is.
+fn sun(app: &mut MadeUp) -> Vec2 {
+    let picture = app.picture();
+    let white = picture.pixels().filter(|(_, pixel)| *pixel == [255; 4]);
+    let (sum, count) = white.fold((Vec2::ZERO, 0.0), |(sum, count), (place, _)| {
+        (sum + UVec2::from(place).as_vec2() + 0.5, count + 1.0)
+    });
+    assert!(count > 9.0, "{count} pixels of the sun are in the picture");
+    sum / count
+}
+
+/// The sky works out for each pixel where it looks, and for that it has to know how large the picture is that is drawn. Here that
+/// is a quarter of the whole, at the upper left.
+fn the_sun_is_in_its_place_in_a_smaller_picture() {
+    let mut app = MadeUp::new(STREET.into(), &Street, looks);
+    let mut camera = app.app.world_mut().resource_mut::<CameraState>();
+    camera.rotation = Quat::from_rotation_y(PI) * Quat::from_rotation_x(0.6);
+    let whole = sun(&mut app);
+    let render = app.app.sub_app_mut(RenderApp);
+    render.add_systems(ExtractSchedule, halve);
+    let small = sun(&mut app) * 2.0;
+    assert!(small.distance(whole) < 2.0, "{small} and not {whole}");
+}
+
+fn halve(mut commands: Commands<'_, '_>, cameras: Query<'_, '_, Entity, With<ExtractedCamera>>) {
+    for camera in &cameras {
+        let half = MainPassResolutionOverride(STREET / 2);
+        commands.entity(camera).insert(half);
     }
 }

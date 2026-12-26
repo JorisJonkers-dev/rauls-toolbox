@@ -73,7 +73,7 @@ fn vertex(
         out.position = vec4(0.0, 0.0, 0.0, 1.0);
         return out;
     }
-    let size = view.viewport.zw;
+    let size = view.main_pass_viewport.zw;
     // A bright one is larger, because a screen has nothing that is brighter than white.
     let larger = 1.0 + stars.light.w * log2(1.0 + light);
     let spread = SPREAD * max(size.y / 1000.0, 1.0) * larger;
