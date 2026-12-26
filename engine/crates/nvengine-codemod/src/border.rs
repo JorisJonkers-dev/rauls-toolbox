@@ -101,8 +101,8 @@ pub fn empty(ty: ValueType) -> Value {
         ValueType::Int => Value::Int(0),
         ValueType::Float => Value::Float(0.0),
         ValueType::Text => Value::Text(String::new()),
-        // No function of a mod can return a form or a place in the load order.
-        ValueType::Form | ValueType::ModIndex | ValueType::Nothing => Value::Nothing,
+        // No function of a mod can return anything else.
+        _ => Value::Nothing,
     }
 }
 
