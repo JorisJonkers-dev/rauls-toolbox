@@ -11,7 +11,8 @@
 //! bound to the row by `nvsim-script`. A row says `built` when it has one. [`overview`] writes the page that
 //! lists every row with that word.
 //!
-//! [`names`] is the list of every documented function, also of those that have no row yet.
+//! [`names`] is the list of every documented function, also of those that have no row yet. [`pairing`] counts which
+//! functions the scripts of mods call, and finds the numbers of their names.
 //!
 //! The decoder (`decode`, `ir`, `table`, `unit`, `decompile`, `resolve`) reads bytes only and names no form id
 //! type: units are generic over it.
@@ -24,6 +25,7 @@ pub mod decompile;
 pub mod ir;
 pub mod names;
 mod overview;
+pub mod pairing;
 pub mod resolve;
 mod row;
 pub mod surface;
