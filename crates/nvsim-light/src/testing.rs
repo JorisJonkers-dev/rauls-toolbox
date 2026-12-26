@@ -193,3 +193,94 @@ pub fn systems(players: &Hands, forms: Forms<'_>) -> Schedule<WorldEvent> {
     let attend: Box<dyn SimSystem<WorldEvent>> = Box::new(Attend::new(players.clone(), forms));
     Schedule::new([attend, Box::new(NearLight::new(forms))]).unwrap()
 }
+
+/// The functions of the light, called as a script calls them.
+pub mod scripts {
+    use std::cell::RefCell;
+
+    use nvdata_script::Catalogue;
+    use nvdata_testkit::plugin_file::{GroupSpec, PluginFile};
+    use nvsim_core::{Origin, Stores};
+    use nvsim_script::capabilities::{NullLog, WITH_A_TRAIT};
+    use nvsim_script::{BindProblem, BodyCtx, FunctionTable, Value};
+    use nvsim_testkit::{CellSpec, Plugins, inner_cells, object, worldspace};
+
+    use super::{
+        Game, RecordSpec, at, cell, id, lamp, light, like, placed, room, shines, template,
+    };
+    use crate::ScriptLight;
+
+    /// A room that takes the light around from the template, with a lamp and a stone in it.
+    pub const ROOM: u32 = 0x10;
+    pub const HANGS: u32 = 0x30;
+    pub const STONE: u32 = 0x31;
+    pub const LAMP: u32 = 0x40;
+    pub const TEMPLATE: u32 = 0x50;
+    /// A cell of a worldspace.
+    pub const OUTSIDE: u32 = 0x20;
+
+    fn game() -> Game {
+        let at = |local, base| placed(local, base, [0.0; 3]);
+        let inside = vec![at(HANGS, LAMP), at(STONE, 0x7)];
+        let hall = CellSpec::new(like(room(ROOM, &light(1)), TEMPLATE, 1), inside);
+        let bare = |record| CellSpec::new(record, Vec::new());
+        let world = worldspace(
+            RecordSpec::new(b"WRLD", 1),
+            bare(RecordSpec::new(b"CELL", 2)),
+            vec![bare(cell(OUTSIDE, Some([0, 0])))],
+        );
+        let file = PluginFile::new()
+            .group(GroupSpec::top(b"STAT").record(object(0x7)))
+            .group(GroupSpec::top(b"LGTM").record(template(TEMPLATE, &light(100))))
+            .group(GroupSpec::top(b"LIGH").record(lamp(LAMP, &shines(512.0))))
+            .group(inner_cells(vec![hall]))
+            .group(world);
+        Game::new(&Plugins::from_files(&[("Base.esm", file)]))
+    }
+
+    fn functions() -> FunctionTable {
+        let mut table = FunctionTable::new(Catalogue::builtin().unwrap(), &WITH_A_TRAIT);
+        crate::functions::register(&mut table);
+        table
+    }
+
+    /// Checks that every row of a catalogue file has its body in this crate, and every body here its row.
+    pub fn every_row_has_a_body(file: &str) {
+        let table = functions();
+        let mut groups = table.catalogue().groups().iter();
+        let rows = &groups.find(|group| group.name == file).unwrap().functions;
+        assert!(rows.iter().all(|row| table.is_built(&row.name)));
+        let problems = table.problems();
+        let mut others = problems.iter();
+        assert!(
+            others.all(|problem| matches!(problem, BindProblem::RowWithoutBody(_))),
+            "{problems:?}"
+        );
+    }
+
+    /// Calls these functions one after the other in one tick: the name, the form in the first place, and the other
+    /// arguments. The functions for a radius are called on that form. Gives what each gave, and the stores after them.
+    pub fn calls(calls: &[(&str, u32, &[Value])]) -> (Vec<String>, Stores) {
+        let (table, origin) = (functions(), Origin::Script(id(0, 0x12)));
+        let mut stores = game().stores();
+        let gave = at(&mut stores, 1, |change| {
+            let script = RefCell::new(change.for_script(id(0, 0x12)));
+            let gave = calls.iter().map(|(name, form, args)| {
+                let (mut light, mut log) = (ScriptLight::new(&script), NullLog);
+                let form = id(0, *form);
+                let ctx = BodyCtx::new(&mut log, &origin).with_light(&mut light);
+                let is_called_on = name.ends_with("Radius");
+                let first = (!is_called_on).then_some(Value::Form(Some(form)));
+                let args: Vec<_> = first.into_iter().chain(args.iter().cloned()).collect();
+                match table.call(&mut ctx.on(form), name, &args) {
+                    Ok(Value::Int(number)) => number.to_string(),
+                    Ok(Value::Float(number)) => number.to_string(),
+                    Ok(value) => format!("{value:?}"),
+                    Err(why) => why.to_string(),
+                }
+            });
+            gave.collect()
+        });
+        (gave, stores)
+    }
+}

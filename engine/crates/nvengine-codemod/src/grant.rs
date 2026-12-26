@@ -103,8 +103,12 @@ fn title(permission: Permission) -> &'static str {
         Capability::Sound => "plays sounds",
         Capability::Actors | Capability::Inventory if sees => "sees characters and what they carry",
         Capability::Actors | Capability::Inventory => "changes characters and what they carry",
-        Capability::World | Capability::Forms | Capability::Time if sees => "sees the world",
-        Capability::World | Capability::Forms | Capability::Time => "changes the world",
+        Capability::World | Capability::Forms | Capability::Light | Capability::Time if sees => {
+            "sees the world"
+        }
+        Capability::World | Capability::Forms | Capability::Light | Capability::Time => {
+            "changes the world"
+        }
         Capability::Quests if sees => "sees quests",
         Capability::Quests => "changes quests",
         Capability::Input if sees => "sees which keys and buttons you press",

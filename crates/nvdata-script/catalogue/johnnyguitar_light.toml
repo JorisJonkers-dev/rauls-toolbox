@@ -1,0 +1,88 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# The light of inner cells and of templates of light, of JohnnyGuitar NVSE.
+#
+# Every row comes from the page of the public reference that its `source` names, read as a saved copy
+# (docs/source-archive.md), and says it in the words of this project. No row has an opcode: the pages state none. The
+# bodies are in `crates/nvsim-light/src/functions/`.
+
+origin = "johnnyguitar"
+
+[[function]]
+name = "GetInteriorLightingTraitNumeric"
+returns = "float"
+source = "https://geckwiki.com/index.php?title=GetInteriorLightingTraitNumeric"
+summary = "Returns a number of the light of an inner cell: 0 to 2 the light around, 3 to 5 the directed light, 6 and 7 its direction, 8 its fade, 9 to 11 the fog, 12 and 13 where it begins and ends, 14 its power, 15 where drawing ends."
+params = [
+    { name = "interiorCell", type = "form" },
+    { name = "traitID", type = "int" },
+]
+needs = ["light"]
+effect = "reads"
+built = true
+
+[[function]]
+name = "SetInteriorLightingTraitNumeric"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SetInteriorLightingTraitNumeric"
+summary = "Sets a number of the light of an inner cell, with the numbers of GetInteriorLightingTraitNumeric."
+params = [
+    { name = "interiorCell", type = "form" },
+    { name = "traitID", type = "int" },
+    { name = "newValue", type = "float" },
+]
+needs = ["light"]
+effect = "writes"
+built = true
+
+[[function]]
+name = "GetLightingTemplateTraitNumeric"
+returns = "float"
+source = "https://geckwiki.com/index.php?title=GetLightingTemplateTraitNumeric"
+summary = "Returns a number of a template of light: 1 to 3 the light around, 4 to 6 the directed light, 7 to 9 the fog, 10 and 11 where it begins and ends, 12 and 13 the direction of the directed light, 14 its fade, 15 where drawing ends, 16 the power of the fog."
+params = [
+    { name = "lightTemplate", type = "form" },
+    { name = "traitID", type = "int" },
+]
+needs = ["light"]
+effect = "reads"
+built = true
+
+[[function]]
+name = "SetLightingTemplateTraitNumeric"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SetLightingTemplateTraitNumeric"
+summary = "Sets a number of a template of light, with the numbers of GetLightingTemplateTraitNumeric."
+params = [
+    { name = "lightTemplate", type = "form" },
+    { name = "traitID", type = "int" },
+    { name = "newValue", type = "float" },
+]
+needs = ["light"]
+effect = "writes"
+built = true
+
+[[function]]
+name = "GetLightingTemplateCell"
+returns = "form"
+source = "https://geckwiki.com/index.php?title=GetLightingTemplateCell"
+summary = "Returns the cell whose values a template of light copies."
+params = [
+    { name = "lightTemplate", type = "form" },
+]
+needs = ["light"]
+effect = "reads"
+built = true
+
+[[function]]
+name = "SetLightingTemplateCell"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SetLightingTemplateCell"
+summary = "Sets the cell whose values a template of light copies."
+params = [
+    { name = "lightTemplate", type = "form" },
+    { name = "cell", type = "form" },
+]
+needs = ["light"]
+effect = "writes"
+built = true

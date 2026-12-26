@@ -17,6 +17,8 @@ Role: `domain`. No file, no clock, no process, and nothing is drawn. The claims 
 | `src/near.rs`, `src/stores/near.rs` | The system `light.near`: the light of the rooms in which a player is, and every lamp near a player |
 | `src/rows/` | Both of them as rows, for whoever draws |
 | `src/commands.rs` | The types of the commands and the events of this domain. There is none of either yet: only a script changes a light |
+| `src/bridge.rs` | `ScriptLight`: what a script gets of this crate |
+| `src/functions/`, `src/args.rs` | The bodies of the script functions, one file for each file of the catalogue |
 | `src/section.rs` | The section `light` of a save |
 | `src/marks.rs`, `src/numbered.rs` | The marks by number, and the names of the single numbers |
 
@@ -38,7 +40,7 @@ Role: `domain`. No file, no clock, no process, and nothing is drawn. The claims 
 - **A row is made again in the tick in which something of it changes**: a value, a mark, a template, a switch, a place, or a player who goes into another cell. A row that stays as it is is not touched, so nobody is told of it.
 - **A lamp that is off has a row** that says so. So switching one on changes a row and adds none.
 - **A room without a light has a row** without one. Whoever draws chooses what is seen then.
-- **A room that is like the outside says so**, and its row has its own light. The light of the weather is not joined yet.
+- **A room that is like the outside says so.** Its row has the light that the room and its template state, because the light of the weather is not joined yet.
 - **Nothing here is saved.** A load works it out again from where everything is. So the section `light` is restored after every section that puts a reference somewhere or takes one out of the world.
 - **Nobody draws these rows yet.**
 
@@ -55,6 +57,16 @@ Role: `domain`. No file, no clock, no process, and nothing is drawn. The claims 
 | Outside, a player goes into the next cell of 22,500 | 50 | 0.28 ms | 3.7 ms |
 
 Making the list of 46,000 lamps by their cells, once at the start, takes 14 ms. The high numbers on the right are those of a machine that did other work.
+
+## Script functions
+
+Every row of `catalogue/jip_light.toml` and `catalogue/johnnyguitar_light.toml` has its body here. A body goes through the capability `light` of [`nvsim-script`](../nvsim-script/README.md#capabilities), and `ScriptLight` calls the functions of `src/stores/`.
+
+- **The two extenders count the numbers of a light in their own ways**, and a template in another way than a cell. Each file has the list of its pages.
+- **Reading a cell gives the value of the cell itself**, also where its template counts.
+- **A form that is not there, a number that is not there and a mark that says nothing of the light are errors** with the reason. Nothing is changed then. No page says what an extender does there.
+- **Of the marks of a cell a script sets those that say something of its light**: 7, and 8 to 16. It reads 0 to 16.
+- `GetLightAmountAtPoint` and `GetActorLightAmount` have no row. They ask how bright it is somewhere, and nobody works that out.
 
 ## In a save
 

@@ -6,12 +6,12 @@ A row says that a function exists, what it takes and what it returns. **Body** s
 
 | Origin | Rows | With a body | With an opcode | Sorted by effect |
 | --- | ---: | ---: | ---: | ---: |
-| jip-ln | 25 | 0 | 0 | 25 |
-| johnnyguitar | 6 | 0 | 0 | 6 |
+| jip-ln | 35 | 10 | 0 | 35 |
+| johnnyguitar | 12 | 6 | 0 | 12 |
 | showoff | 3 | 0 | 0 | 3 |
 | vanilla | 21 | 13 | 0 | 20 |
 | xnvse | 132 | 0 | 0 | 131 |
-| **All** | 187 | 13 | 0 | 185 |
+| **All** | 203 | 29 | 0 | 201 |
 
 ## `jip_auxiliary_variables` (jip-ln, 10 rows)
 
@@ -27,6 +27,21 @@ A row says that a function exists, what it takes and what it returns. **Body** s
 | `AuxiliaryVariableGetType`, also `AuxVarType` | `varName: text`, `[index: int]`, `[baseForm: form]` | int | Returns the kind of one element of an auxiliary variable as a number. The variable belongs to the given form, or to the reference the function is called on. | mod_data | reads | no | [page](https://geckwiki.com/index.php?title=AuxiliaryVariableGetType) |
 | `AuxiliaryVariableErase`, also `AuxVarErase` | `varName: text`, `[index: int]`, `[baseForm: form]` | int | Removes one element of an auxiliary variable and returns how many elements are left. Without an index, or with -1, it removes the whole variable: here -1 does not stand for the last element, as it does in the functions that read. The variable belongs to the given form, or to the reference the function is called on. | mod_data | both | no | [page](https://geckwiki.com/index.php?title=AuxiliaryVariableErase) |
 | `AuxiliaryVariableEraseAll`, also `AuxVarEraseAll` | `varClass: int`, `[baseForm: form]` | nothing | Removes every auxiliary variable of one class, 0 to 3, from a form: the given one, or the reference the function is called on. | mod_data | writes | no | [page](https://geckwiki.com/index.php?title=AuxiliaryVariableEraseAll) |
+
+## `jip_light` (jip-ln, 10 rows)
+
+| Function | Parameters | Returns | What it does | Needs | Effect | Body | Source |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `GetLightFlag` | `light: form`, `flagID: int` | int | Returns 1 when a lamp has a mark, and else 0. The marks have numbers from 0 to 31. | light | reads | yes | [page](https://geckwiki.com/index.php?title=GetLightFlag) |
+| `SetLightFlag` | `light: form`, `flagID: int`, `newValue: int` | int | Sets a mark of a lamp with 1 and takes it away with 0. Returns the value of the mark. | light | both | yes | [page](https://geckwiki.com/index.php?title=SetLightFlag) |
+| `GetLightTraitNumeric` | `light: form`, `traitID: int` | float | Returns a number of a lamp: 0 the radius, 1 to 3 the colour, 4 the exponent of its falloff, 5 the angle of view, 6 the fade. | light | reads | yes | [page](https://geckwiki.com/index.php?title=GetLightTraitNumeric) |
+| `SetLightTraitNumeric` | `light: form`, `traitID: int`, `newValue: float` | float | Sets a number of a lamp, with the numbers of GetLightTraitNumeric, and returns it. | light | both | yes | [page](https://geckwiki.com/index.php?title=SetLightTraitNumeric) |
+| `GetRadius` | `[light: form]` | float | Returns the radius of a lamp: of the given one, or of the reference the function is called on. | light | reads | yes | [page](https://geckwiki.com/index.php?title=GetRadius) |
+| `SetRadius` | `radius: float`, `[light: form]` | nothing | Sets the radius of a lamp: of the given one, or of the reference the function is called on, which then has one of its own. | light | writes | yes | [page](https://geckwiki.com/index.php?title=SetRadius) |
+| `GetCellFlag` | `cell: form`, `flagID: int` | int | Returns 1 when a cell has a mark, and else 0. The marks from 0 to 7 are those of the cell itself, and those from 8 to 16 say what of its light comes from its template. | light | reads | yes | [page](https://geckwiki.com/index.php?title=GetCellFlag) |
+| `SetCellFlag` | `cell: form`, `flagID: int`, `doSet: int` | nothing | Sets a mark of a cell with 1 and takes it away with 0, with the numbers of GetCellFlag. | light | writes | yes | [page](https://geckwiki.com/index.php?title=SetCellFlag) |
+| `GetCellLightingTemplate` | `cell: form` | form | Returns the template from which a cell takes values of its light. | light | reads | yes | [page](https://geckwiki.com/index.php?title=GetCellLightingTemplate) |
+| `SetCellLightingTemplate` | `cell: form`, `lightingTemplate: form` | nothing | Gives a cell the template from which it takes values of its light. | light | writes | yes | [page](https://geckwiki.com/index.php?title=SetCellLightingTemplate) |
 
 ## `jip_misc` (jip-ln, 15 rows)
 
@@ -47,6 +62,17 @@ A row says that a function exists, what it takes and what it returns. **Body** s
 | `GetEquippedItemRef` | `equipSlotID: int` | form | Called on an actor. Returns the inventory reference of the item worn in an equipment slot, 0 to 19. | actors, inventory | reads | no | [page](https://geckwiki.com/index.php?title=GetEquippedItemRef) |
 | `GetKiller` | none | form | Called on an actor. Returns the actor that killed it, when there is one. | actors | reads | no | [page](https://geckwiki.com/index.php?title=GetKiller) |
 | `ClearActiveQuest` | none | nothing | Clears the active quest of the player, and with it the quest targets on the map and the compass. | quests | writes | no | [page](https://geckwiki.com/index.php?title=ClearActiveQuest) |
+
+## `johnnyguitar_light` (johnnyguitar, 6 rows)
+
+| Function | Parameters | Returns | What it does | Needs | Effect | Body | Source |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `GetInteriorLightingTraitNumeric` | `interiorCell: form`, `traitID: int` | float | Returns a number of the light of an inner cell: 0 to 2 the light around, 3 to 5 the directed light, 6 and 7 its direction, 8 its fade, 9 to 11 the fog, 12 and 13 where it begins and ends, 14 its power, 15 where drawing ends. | light | reads | yes | [page](https://geckwiki.com/index.php?title=GetInteriorLightingTraitNumeric) |
+| `SetInteriorLightingTraitNumeric` | `interiorCell: form`, `traitID: int`, `newValue: float` | nothing | Sets a number of the light of an inner cell, with the numbers of GetInteriorLightingTraitNumeric. | light | writes | yes | [page](https://geckwiki.com/index.php?title=SetInteriorLightingTraitNumeric) |
+| `GetLightingTemplateTraitNumeric` | `lightTemplate: form`, `traitID: int` | float | Returns a number of a template of light: 1 to 3 the light around, 4 to 6 the directed light, 7 to 9 the fog, 10 and 11 where it begins and ends, 12 and 13 the direction of the directed light, 14 its fade, 15 where drawing ends, 16 the power of the fog. | light | reads | yes | [page](https://geckwiki.com/index.php?title=GetLightingTemplateTraitNumeric) |
+| `SetLightingTemplateTraitNumeric` | `lightTemplate: form`, `traitID: int`, `newValue: float` | nothing | Sets a number of a template of light, with the numbers of GetLightingTemplateTraitNumeric. | light | writes | yes | [page](https://geckwiki.com/index.php?title=SetLightingTemplateTraitNumeric) |
+| `GetLightingTemplateCell` | `lightTemplate: form` | form | Returns the cell whose values a template of light copies. | light | reads | yes | [page](https://geckwiki.com/index.php?title=GetLightingTemplateCell) |
+| `SetLightingTemplateCell` | `lightTemplate: form`, `cell: form` | nothing | Sets the cell whose values a template of light copies. | light | writes | yes | [page](https://geckwiki.com/index.php?title=SetLightingTemplateCell) |
 
 ## `johnnyguitar_misc` (johnnyguitar, 6 rows)
 

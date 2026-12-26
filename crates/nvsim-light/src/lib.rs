@@ -10,6 +10,8 @@
 
 #![forbid(unsafe_code)]
 
+mod args;
+mod bridge;
 mod changed;
 mod commands;
 mod marks;
@@ -20,6 +22,7 @@ mod section;
 #[cfg(test)]
 mod testing;
 
+pub use bridge::ScriptLight;
 pub use changed::Changed;
 pub use commands::{LightCommand, LightEvent};
 pub use forms::lamp::{Lamp, LampValue};
@@ -37,6 +40,11 @@ pub mod forms {
 /// The state of this domain, with the functions that change it: one module per file of `src/stores/`.
 pub mod stores {
     include!(concat!(env!("OUT_DIR"), "/stores.rs"));
+}
+
+/// The bodies of the script functions about light: one module per file of `src/functions/`.
+pub mod functions {
+    include!(concat!(env!("OUT_DIR"), "/functions.rs"));
 }
 
 /// What readers outside the simulation can subscribe to: one module per file of `src/rows/`.
