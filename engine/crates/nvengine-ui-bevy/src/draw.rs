@@ -32,12 +32,13 @@ use nvengine_ui::{Places, Rect, Shown, Side, Theme, UiRenderer};
 
 use crate::art::{self, Fitted};
 use crate::free::{self, Fonts};
+use crate::loading;
 use crate::menus::{MenuSystems, Menus, ThemeOfMenus};
 use crate::pieces::{Piece, Spot, pieces};
 use crate::spinner::{self, Spinning};
 
 /// The menus are drawn over everything else.
-const ON_TOP: i32 = 1_000;
+pub const ON_TOP: i32 = 1_000;
 /// How long the boxes of a closed menu stay. The same one is often opened again.
 const STAY: Duration = Duration::from_secs(10);
 /// How many of them go in one frame.
@@ -87,6 +88,7 @@ struct Where(Spot);
 /// Adds the systems that draw. They need `UiPlugin` and `TextPlugin` of Bevy.
 pub fn add(app: &mut App) {
     free::add(app);
+    loading::draw(app);
     app.init_resource::<Drawing>()
         .init_resource::<Spinning>()
         .add_systems(

@@ -6,6 +6,7 @@
 use bevy::input::keyboard::KeyCode;
 use bevy::math::Vec3;
 use nvengine_app::InFront;
+use nvengine_loop::RunningGame;
 use nvengine_testkit::places::village::{CLAPPER, Item, Villager, talk};
 use nvengine_ui::screens::{conversation, pause, start};
 use nvsim_testkit::id;
@@ -21,6 +22,11 @@ pub fn begins(hands: &mut Hands, entry: &str) {
     let first = start::id().to_string();
     hands.waits_until("the first screen is there", |app| Hands::is_in(app, &first));
     hands.chooses(entry);
+    hands.waits_until("the game runs", |app| {
+        app.world().contains_resource::<RunningGame>()
+    });
+    // The loading screen stays until the place is there.
+    hands.waits_for_files();
     hands.waits_until("the menus are gone", |app| Hands::is_in(app, ""));
     // The player comes in with the first tick, and the camera is at the eyes in the picture after it.
     hands.waits(5);

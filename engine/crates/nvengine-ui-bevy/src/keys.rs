@@ -58,6 +58,29 @@ pub fn keys(settings: &Settings, device: Device) -> Keys {
     }
 }
 
+/// What the player reads for the key of this action, on the device that he has in his hands. Nothing when it has none there. A
+/// menu shows a key as a box with a sign in it; this is for the middle of a sentence.
+pub fn named(settings: &Settings, device: Device, action: &'static str) -> Option<String> {
+    let name = ActionId::new(action).setting_name();
+    let Some(SettingValue::Text(keys)) = settings.value(&name) else {
+        return None;
+    };
+    let bindings = read_bindings(keys, ActionKind::Button)
+        .or_else(|_| read_bindings(keys, ActionKind::Axis))
+        .ok()?;
+    let is_pad = device == Device::Pad;
+    let mut here = bindings.into_iter().filter(|binding| {
+        let of_the_pad = binding.control.device() == nvengine_input::Device::Pad;
+        of_the_pad == is_pad
+    });
+    let binding = here.next()?;
+    Some(if is_pad {
+        on_it(binding.control)
+    } else {
+        in_a_word(binding)
+    })
+}
+
 /// What is on a key or on a button. The names of the buttons of a controller are by their place, because what is on them is not
 /// the same on each; the letters are those of the ones that most players of a computer have.
 fn on_it(control: Control) -> String {

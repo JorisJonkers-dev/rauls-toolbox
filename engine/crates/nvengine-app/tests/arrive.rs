@@ -1,0 +1,246 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! The loading screen of a made-up game: when it begins, and at a door between two places.
+//!
+//! Joins every plugin group that [`nvengine_app::play`] wires, because what is loaded is known by one crate, where the player is by
+//! another one, and what is on the screen by a third. Nothing is drawn. So what draws has a stand-in here, which asks for the files
+//! of a place at the same moment, and the door is one, too: it says that the camera is elsewhere.
+
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Bevy hands a system its parameters by value"
+)]
+
+#[path = "../examples/first_walk/hands.rs"]
+#[expect(dead_code, reason = "some of it is for pictures")]
+mod hands;
+#[path = "../examples/first_walk/saltwell.rs"]
+mod saltwell;
+#[path = "../examples/first_walk/walk.rs"]
+#[expect(dead_code, reason = "this test does not play the quest")]
+mod walk;
+
+use bevy::app::{App, Update};
+use bevy::asset::Handle;
+use bevy::ecs::resource::Resource;
+use bevy::ecs::schedule::IntoScheduleConfigs;
+use bevy::ecs::system::{Res, ResMut};
+use bevy::image::Image;
+use nvdata_testkit::TempDir;
+use nvengine_app::{Names, Notes};
+use nvengine_assets::{AssetLoader, Loads, TextureKind};
+use nvengine_input::ActionId;
+use nvengine_loop::Stage;
+use nvengine_settings::{SettingValue, Settings};
+use nvengine_testkit::places::village::Village;
+use nvengine_testkit::places::{Place as _, Size};
+use nvengine_ui::screens::loading::hints::{HINTS, actions};
+use nvengine_ui::screens::{loading, start};
+use nvengine_ui::{PlainText, Theme};
+use nvengine_ui_bevy::{LoadingScreen, Menus};
+use nvengine_world::{CameraSpace, CameraSystems};
+use nvsim_testkit::id;
+use nvsim_world::Space;
+
+use hands::Hands;
+use saltwell::{Saltwell, saltwell};
+
+/// A cellar that is made up. Nothing of it is in the simulation.
+fn cellar() -> Space {
+    Space::Inside(id(0, 0x7C0))
+}
+
+/// The place behind the door, while the camera is there.
+#[derive(Resource, Default)]
+struct Behind(Option<Space>);
+
+/// The files of the places that were seen. They stay, so they are known when somebody comes back.
+#[derive(Resource, Default)]
+struct Seen(Vec<Handle<Image>>);
+
+fn go(behind: Res<'_, Behind>, mut camera: ResMut<'_, CameraSpace>) {
+    if let Some(space) = behind.0 {
+        camera.0 = Some(space);
+    }
+}
+
+fn ask(
+    camera: Res<'_, CameraSpace>,
+    mut pictures: AssetLoader<'_, Image>,
+    mut seen: ResMut<'_, Seen>,
+) {
+    let files: &[&str] = match camera.0 {
+        None => return,
+        Some(Space::Inside(_)) => &["textures/land/rock.dds", "textures/land/there is none.dds"],
+        Some(_) => &["textures/land/grass.dds"],
+    };
+    for file in files {
+        let picture = pictures.load(file, TextureKind::Colour);
+        if !seen.0.contains(&picture) {
+            seen.0.push(picture);
+        }
+    }
+}
+
+fn begin(home: &TempDir) -> (Hands, Saltwell) {
+    let small = Size {
+        cells_around: 1,
+        pixels: 16,
+    };
+    let mut village = saltwell(small, Village::MORNING, home.path());
+    let Names(names) = &mut village.play.names;
+    for (space, name) in [(Village.space(), "Saltwell"), (cellar(), "The dry cellar")] {
+        let (Space::World(form) | Space::Inside(form)) = space;
+        names.insert(form, name.to_owned());
+    }
+    let mut hands = Hands::on(village.play.clone(), None);
+    hands
+        .app
+        .init_resource::<Behind>()
+        .init_resource::<Seen>()
+        .add_systems(
+            Update,
+            (
+                go.after(CameraSystems).before(Stage::Present),
+                ask.after(Stage::Present),
+            ),
+        );
+    (hands, village)
+}
+
+/// The loading screen as text, when it is there. The menus say only what is new, so it is asked once for each.
+fn screen(app: &mut App) -> Option<String> {
+    let mut text = PlainText::default();
+    let mut menus = app.world_mut().resource_mut::<Menus>();
+    if menus.0.top().map(|(_, menu)| menu) != Some(&loading::id()) {
+        return None;
+    }
+    menus.0.show(&mut text, &Theme::CALM);
+    Some(text.text().to_owned())
+}
+
+fn pending(app: &App) -> usize {
+    app.world().resource::<Loads<Image>>().pending()
+}
+
+/// Lets frames pass until the loading screen is gone, however long the disk takes, and says for how many it was there.
+fn until_it_is_gone(hands: &mut Hands) -> u32 {
+    let mut frames = 0;
+    while screen(&mut hands.app).is_some() {
+        hands.waits(1);
+        frames += 1;
+        std::thread::yield_now();
+    }
+    // It went because everything is there, and only now the world comes out of the dark.
+    assert_eq!(pending(&hands.app), 0);
+    hands.waits_until("nothing of it is left", |app| {
+        !app.world().resource::<LoadingScreen>().is_there()
+    });
+    frames
+}
+
+fn begins(hands: &mut Hands, entry: &str) {
+    let first = start::id().to_string();
+    hands.waits_until("the first screen is there", |app| Hands::is_in(app, &first));
+    hands.chooses(entry);
+}
+
+#[test]
+fn a_new_game_begins_behind_the_loading_screen() {
+    let home = TempDir::new("arrive-new");
+    let (mut hands, _village) = begin(&home);
+    begins(&mut hands, "new-game");
+    let shown = screen(&mut hands.app).unwrap();
+    assert!(shown.contains("# Saltwell"), "{shown}");
+    assert!(shown.contains("Next hint"), "{shown}");
+    // Nothing that takes long begins before the player can see it.
+    assert!(hands.game().is_none());
+    let frames = until_it_is_gone(&mut hands);
+    assert!(hands.game().is_some());
+    assert!(Hands::is_in(&hands.app, ""));
+    // Half a second at least.
+    assert!(frames >= 30, "{frames}");
+}
+
+#[test]
+fn a_door_opens_the_loading_screen_until_the_place_behind_it_is_there() {
+    let home = TempDir::new("arrive-door");
+    let (mut hands, _village) = begin(&home);
+    begins(&mut hands, "new-game");
+    until_it_is_gone(&mut hands);
+    hands.waits(60);
+    assert_eq!(screen(&mut hands.app), None);
+
+    let go = |hands: &mut Hands, space| {
+        hands.app.world_mut().resource_mut::<Behind>().0 = space;
+        // It is dark in the frame in which the door opens, and the screen is there in the next one.
+        hands.waits(1);
+        assert_eq!(screen(&mut hands.app), None);
+        let is_there = hands.app.world().resource::<LoadingScreen>().is_there();
+        hands.waits(1);
+        let shown = screen(&mut hands.app);
+        assert_eq!(shown.is_some(), is_there);
+        shown
+    };
+    let shown = go(&mut hands, Some(cellar())).unwrap();
+    assert!(shown.contains("# The dry cellar"), "{shown}");
+    assert!(shown.contains("January 2000"), "{shown}");
+    until_it_is_gone(&mut hands);
+
+    // Its files are known now, and so are those of the village: both places are there at once.
+    assert_eq!(go(&mut hands, None), None);
+    assert_eq!(go(&mut hands, Some(cellar())), None);
+}
+
+#[test]
+fn a_save_that_cannot_be_read_leads_back_to_the_first_screen() {
+    let home = TempDir::new("arrive-broken");
+    let (mut hands, _village) = begin(&home);
+    begins(&mut hands, "new-game");
+    until_it_is_gone(&mut hands);
+    walk::pauses_and(&mut hands, "save");
+    hands.waits_until("the game is saved", |app| {
+        let notes = app.world().resource::<Notes>();
+        notes.texts().any(|text| text.contains("Game saved"))
+    });
+    drop(hands);
+    for file in std::fs::read_dir(home.path().join("saves")).unwrap() {
+        std::fs::write(file.unwrap().path(), "no save").unwrap();
+    }
+
+    let (mut hands, _village) = begin(&home);
+    begins(&mut hands, "load");
+    assert!(screen(&mut hands.app).is_some());
+    until_it_is_gone(&mut hands);
+    assert!(Hands::is_in(&hands.app, &start::id().to_string()));
+    assert!(hands.game().is_none());
+    let notes = hands.app.world().resource::<Notes>();
+    assert!(
+        notes.texts().any(|text| text.contains("cannot be loaded")),
+        "{notes:?}"
+    );
+}
+
+#[test]
+fn every_action_and_every_setting_of_a_hint_is_there_in_a_game() {
+    let home = TempDir::new("arrive-hints");
+    let (hands, _village) = begin(&home);
+    let settings = hands.app.world().resource::<Settings>();
+    let all: Vec<_> = HINTS.iter().flat_map(|hint| actions(hint.text)).collect();
+    assert!(all.len() >= 4, "{all:?}");
+    for action in all {
+        let keys = settings.value(&ActionId::new(action).setting_name());
+        // Whoever changes the name of an action changes the hint, or no player ever sees it.
+        assert!(
+            matches!(keys, Some(SettingValue::Text(keys)) if keys.contains("key:")),
+            "{action}: {keys:?}"
+        );
+    }
+    // And a hint about a setting is there only when a player can find that setting.
+    let of_a_setting = HINTS.iter().map(|hint| hint.from);
+    let of_a_setting = of_a_setting.filter(|from| from.contains('.') && !from.contains('/'));
+    let none: Vec<_> = of_a_setting
+        .filter(|name| settings.value(name).is_none())
+        .collect();
+    assert_eq!(none, Vec::<&str>::new());
+}

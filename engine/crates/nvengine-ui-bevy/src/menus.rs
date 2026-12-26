@@ -25,6 +25,7 @@ use nvengine_ui::{Owner, PlayerId, StandIns, Theme, UiAnswer, UiHost, UiModel, U
 use crate::engine_menus::{self, Playing};
 use crate::files::{self, BindingsOfMenus, ColoursOfTheGame};
 use crate::keys::put_back_action;
+use crate::loading::{self, LoadingScreen};
 use crate::{hear, settings};
 
 /// The menus of the player at this machine. Whoever has one gives it a [`UiRequest`], and hears in an
@@ -74,6 +75,7 @@ impl Plugin for MenusPlugin {
             .init_resource::<Playing>()
             .init_resource::<BindingsOfMenus>()
             .init_resource::<ColoursOfTheGame>()
+            .init_resource::<LoadingScreen>()
             // What draws has it too. Without that the menus work all the same.
             .init_resource::<UiScale>()
             .add_message::<Answered>()
@@ -92,6 +94,7 @@ impl Plugin for MenusPlugin {
                     engine_menus::follow.in_set(MenuSystems::Follow),
                     (
                         (choose_theme, files::follow_the_tiles).before(MenuSystems::Draw),
+                        loading::follow.before(MenuSystems::Draw).before(enter),
                         enter,
                     )
                         .after(MenuSystems::Follow)

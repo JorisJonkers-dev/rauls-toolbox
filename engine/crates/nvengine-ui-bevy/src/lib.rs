@@ -23,6 +23,7 @@ mod files;
 mod free;
 mod hear;
 mod keys;
+mod loading;
 mod measure;
 mod menus;
 mod pieces;
@@ -42,6 +43,7 @@ use nvengine_ui::PlayerId;
 pub use engine_menus::{Playing, close_loading, open_pause, open_start, show_loading};
 pub use files::{BindingsOfMenus, ColoursOfTheGame};
 pub use free::{Fonts, Pictures};
+pub use loading::{Coming, DarkSystems, LoadingScreen, OwnScreen};
 pub use menus::{Answered, MenuSystems, Menus, MenusPlugin, ThemeOfMenus, open};
 pub use settings::{CLEAR_COLOURS, COLOUR, HINTS, LESS_MOTION, LOOK, MENU_FILES, SIZE, SPINNER};
 
