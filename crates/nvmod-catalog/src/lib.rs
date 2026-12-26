@@ -167,6 +167,9 @@ pub struct Plugin {
     /// What provides it on each target.
     #[serde(default)]
     pub provided_by: ProvidedBy,
+    /// How it stands with `nvengine`, the engine of this project. Every shipped entry says it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nvengine: Option<Stand>,
     /// The game executable version (`a.b.c.d`) the plugin requires. Absent means nobody recorded it: the Doctor
     /// says "unknown" and never guesses.
     #[serde(default)]
@@ -322,6 +325,9 @@ fn check_plugin(p: &Plugin) -> Result<(), CatalogError> {
     }
     check_provenance(&format!("plugin {}", p.id), &p.provenance)?;
     check_provided(&p.id, &p.provided_by)?;
+    if let Some(stand) = &p.nvengine {
+        stand.check(&format!("plugin {}", p.id))?;
+    }
     for (field, value) in [
         ("game_version", &p.game_version),
         ("min_xnvse", &p.min_xnvse),

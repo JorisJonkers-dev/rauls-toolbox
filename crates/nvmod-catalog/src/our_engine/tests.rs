@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The rules of the table with made-up rows.
+//! The rules of the table with made-up rows, and the shipped rows against the feature catalogue of the engine.
 
 use super::*;
+use crate::Catalog;
+use std::path::{Path, PathBuf};
 
 /// A verdict as a file has it, with `more` lines.
 fn verdict(word: &str, more: &str) -> String {
@@ -219,4 +221,174 @@ fn the_shipped_table_is_valid_and_knows_the_tools_beside_the_game_by_their_files
         table.sign_of("menus/main/hud_main_menu.xml"),
         Some(Sign::MenuFiles)
     );
+}
+
+/// The root of the repository.
+fn root() -> PathBuf {
+    let own = Path::new(env!("CARGO_MANIFEST_DIR"));
+    own.parent().and_then(Path::parent).unwrap().to_owned()
+}
+
+#[derive(Deserialize)]
+struct RowsOfASet {
+    group: Group,
+    #[serde(default)]
+    item: Vec<Item>,
+}
+
+#[derive(Deserialize)]
+struct Group {
+    id: String,
+}
+
+#[derive(Deserialize)]
+struct Item {
+    id: String,
+    status: String,
+}
+
+/// Every row of the feature catalogue of the engine with its state.
+fn rows() -> BTreeMap<String, String> {
+    let mut rows = BTreeMap::new();
+    let folders = std::fs::read_dir(root().join("catalogue").join("nvengine")).unwrap();
+    for folder in folders.map(|entry| entry.unwrap().path()) {
+        let Ok(files) = std::fs::read_dir(&folder) else {
+            continue;
+        };
+        for file in files.map(|entry| entry.unwrap().path()) {
+            if file.extension().is_none_or(|ending| ending != "toml") {
+                continue;
+            }
+            let set: RowsOfASet = toml::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+            let rows_of_it = set.item.into_iter();
+            rows.extend(rows_of_it.map(|row| (format!("{}.{}", set.group.id, row.id), row.status)));
+        }
+    }
+    rows
+}
+
+/// What is wrong with `stand` beside the rows of the catalogue, whose states are `rows`.
+fn wrong_with(stand: &Stand, rows: &BTreeMap<String, String>) -> Vec<String> {
+    let done = matches!(stand.verdict, Verdict::BuiltIn | Verdict::Works);
+    let wrong = |row: &String| match rows.get(row).map(String::as_str) {
+        None => Some(format!("there is no row {row}")),
+        Some(state) if done && state != "implemented" => Some(format!(
+            "{} hangs on {row}, which is {state}",
+            stand.verdict.words()
+        )),
+        Some("n/a") if stand.is_planned() => Some(format!("{row} is not planned")),
+        Some(_) => None,
+    };
+    let mut found: Vec<String> = stand.rows.iter().filter_map(wrong).collect();
+    let is_done = |row: &String| rows.get(row).is_some_and(|state| state == "implemented");
+    if stand.is_planned() && stand.rows.iter().all(is_done) {
+        found.push("it says that the engine has not finished it, and every row is done".to_owned());
+    }
+    found
+}
+
+/// Every verdict that is shipped, with the name of its row.
+fn shipped() -> Vec<(String, Stand)> {
+    let table = EngineMods::builtin();
+    let ways = table.ways.into_iter().map(|way| (way.id, way.nvengine));
+    let mods = table.mods.into_iter().map(|one| (one.id, one.stand));
+    let plugins = Catalog::builtin().plugins.into_iter();
+    let plugins = plugins.map(|plugin| {
+        let stand = plugin
+            .nvengine
+            .unwrap_or_else(|| panic!("{}: a shipped plugin says how it stands", plugin.id));
+        (plugin.id, stand)
+    });
+    ways.chain(mods).chain(plugins).collect()
+}
+
+#[test]
+fn a_verdict_that_says_built_in_fails_while_its_row_is_not_done() {
+    let rows: BTreeMap<String, String> = [
+        ("a.b.done", "implemented"),
+        ("a.b.half", "partial"),
+        ("a.b.never", "n/a"),
+    ]
+    .map(|(row, state)| (row.to_owned(), state.to_owned()))
+    .into();
+    let with =
+        |word: &str, row: &str| one(&verdict(word, &format!("rows = [\"a.b.done\", \"{row}\"]")));
+    assert_eq!(wrong_with(&with("built-in", "a.b.done"), &rows), [""; 0]);
+    assert_eq!(
+        wrong_with(&with("built-in", "a.b.half"), &rows),
+        ["built in hangs on a.b.half, which is partial"]
+    );
+    assert_eq!(wrong_with(&with("works", "a.b.half"), &rows).len(), 1);
+    assert_eq!(
+        wrong_with(&with("works-in-part", "a.b.half"), &rows),
+        [""; 0]
+    );
+    assert_eq!(
+        wrong_with(&with("only-original", "a.b.gone"), &rows),
+        ["there is no row a.b.gone"]
+    );
+    assert_eq!(
+        wrong_with(&with("only-original", "a.b.half"), &rows),
+        [""; 0]
+    );
+    assert_eq!(
+        wrong_with(&with("only-original", "a.b.done"), &rows),
+        ["it says that the engine has not finished it, and every row is done"]
+    );
+    assert_eq!(
+        wrong_with(&with("only-original", "a.b.never"), &rows),
+        ["a.b.never is not planned"]
+    );
+}
+
+#[test]
+fn no_shipped_verdict_says_more_than_the_catalogue_and_each_proof_is_there() {
+    let rows = rows();
+    assert!(rows.len() > 500, "{}", rows.len());
+    let mut wrong = Vec::new();
+    for (id, stand) in shipped() {
+        let about = wrong_with(&stand, &rows).into_iter();
+        wrong.extend(about.map(|what| format!("{id}: {what}")));
+        if let Some(proof) = &stand.proof {
+            let file = proof.split('/').fold(root(), |path, part| path.join(part));
+            assert!(file.is_file(), "{id}: {proof} is not there");
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "change the verdict in nvengine-mods.toml or nvse-plugins.toml, so that it says what is there: {wrong:#?}"
+    );
+}
+
+#[test]
+fn each_shipped_setting_is_one_that_the_engine_has() {
+    let page = root()
+        .join("docs")
+        .join("features")
+        .join("engine-settings.md");
+    let page = std::fs::read_to_string(page).unwrap();
+    for (id, stand) in shipped() {
+        for setting in &stand.settings {
+            assert!(page.contains(&format!("| `{setting}`")), "{id}: {setting}");
+        }
+    }
+}
+
+#[test]
+fn the_packs_and_the_display_mods_that_people_ask_for_have_a_verdict() {
+    let mods = EngineMods::builtin();
+    for (name, words) in [
+        ("SALVO 2", "works in part"),
+        ("NMC's Texture Pack", "works in part"),
+        ("JAM - Just Assorted Mods", "only with the original game"),
+        ("Vanilla UI Plus", "only with the original game"),
+        ("ENB", "only with the original game"),
+        ("DXVK", "not needed"),
+    ] {
+        let found = mods.by_name(name).unwrap_or_else(|| panic!("{name}"));
+        assert_eq!(found.stand.verdict.words(), words, "{name}");
+    }
+    for (game, number) in [("newvegas", 43135), ("fallout3", 12056)] {
+        assert_eq!(mods.by_number(game, number).unwrap().id, "nmc");
+    }
 }

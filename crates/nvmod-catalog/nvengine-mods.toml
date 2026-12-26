@@ -196,3 +196,580 @@ verdict = "not-needed"
 reason = "it lets the original program use more memory, and the engine is a 64-bit program of its own. It does no harm and may stay for the original game"
 source = "https://vivanewvegas.moddinglinked.com/utilities.html"
 tag = "documented"
+
+# Textures and models
+
+[[mod]]
+id = "salvo-2"
+name = "SALVO 2"
+nexus = { newvegas = 95649 }
+way = "textures"
+source = "https://wastelandsurvival.guide/docs/ambience"
+tag = "hypothesis"
+
+[[mod]]
+id = "salvo"
+name = "SALVO"
+nexus = { newvegas = 89044 }
+way = "textures"
+source = "https://www.nexusmods.com/newvegas/mods/89044"
+tag = "hypothesis"
+
+[[mod]]
+id = "nmc"
+name = "NMC's Texture Pack"
+also = ["NMC Texture Pack", "NMCs New Vegas Texture Pack", "NMCs Texture Pack for New Vegas"]
+nexus = { newvegas = 43135, fallout3 = 12056 }
+way = "textures"
+source = "https://www.nexusmods.com/newvegas/mods/43135"
+tag = "hypothesis"
+
+[[mod]]
+id = "charge"
+name = "Charge's HD Texture Packs"
+also = ["Charge HD Texture Pack", "Charge's HD Texture Pack"]
+nexus = { newvegas = 66368 }
+way = "textures"
+source = "https://www.nexusmods.com/newvegas/mods/66368"
+tag = "hypothesis"
+
+[[mod]]
+id = "poco-bueno"
+name = "Poco Bueno Texture Pack"
+also = ["Poco Bueno"]
+nexus = { newvegas = 42028 }
+way = "textures"
+source = "https://www.nexusmods.com/newvegas/mods/42028"
+tag = "hypothesis"
+
+[[mod]]
+id = "weapon-textures-from-heaven"
+name = "Weapon Textures from Heaven"
+nexus = { newvegas = 69837 }
+way = "textures"
+source = "https://wastelandsurvival.guide/docs/ambience"
+tag = "documented"
+
+[[mod]]
+id = "rock-textures"
+name = "More Consistent Vanilla Rock Textures"
+also = ["More Consistent Vanilla Rock Textures (Less Green Clifftops)"]
+nexus = { newvegas = 83515 }
+way = "textures"
+source = "https://vivanewvegas.moddinglinked.com/visuals.html"
+tag = "documented"
+
+[[mod]]
+id = "nvmim"
+name = "New Vegas Mesh Improvement Mod"
+also = ["NVMIM"]
+nexus = { newvegas = 74295 }
+way = "textures"
+source = "https://vivanewvegas.moddinglinked.com/bugfix.html"
+tag = "documented"
+
+[[mod]]
+id = "mac-ten"
+name = "MAC-TEN"
+also = ["Meshes and Collision - Totally Enhanced Nifs"]
+nexus = { newvegas = 83815 }
+way = "textures"
+source = "https://vivanewvegas.moddinglinked.com/bugfix.html"
+tag = "documented"
+
+[[mod]]
+id = "item"
+name = "ITEM"
+also = ["Items Transformed - Enhanced Meshes"]
+nexus = { newvegas = 85622 }
+way = "textures"
+source = "https://vivanewvegas.moddinglinked.com/bugfix.html"
+tag = "documented"
+
+[[mod]]
+id = "caffeine"
+name = "Caffeine NVR"
+nexus = { newvegas = 92111 }
+
+[mod.nvengine]
+verdict = "works-in-part"
+reason = "its textures and models are used, and not its maps for the light of New Vegas Reloaded, which it is made for"
+rows = ["rendering.materials.colour_and_shape_maps", "rendering.materials.physically_based"]
+source = "https://www.nexusmods.com/newvegas/mods/92111"
+tag = "hypothesis"
+
+[[mod]]
+id = "awrp"
+name = "aWRP"
+nexus = { newvegas = 82558 }
+
+[mod.nvengine]
+verdict = "only-original"
+reason = "it puts its weapons into the game with text files of script, and the engine does not run such files yet"
+rows = ["scripting.extender_events.start_files"]
+source = "https://wastelandsurvival.guide/docs/ambience"
+tag = "documented"
+
+[[mod]]
+id = "base-object-swapper"
+name = "Base Object Swapper"
+nexus = { newvegas = 83934 }
+
+[mod.nvengine]
+verdict = "only-original"
+reason = "it exchanges placed things by text files, which the engine does not read"
+source = "https://www.nexusmods.com/newvegas/mods/83934"
+tag = "hypothesis"
+
+# Weather, light and sky
+
+[[mod]]
+id = "nevada-skies"
+name = "Nevada Skies"
+nexus = { newvegas = 35998 }
+way = "weathers"
+source = "https://www.nexusmods.com/newvegas/mods/35998"
+tag = "hypothesis"
+
+[[mod]]
+id = "desert-natural-weathers"
+name = "Desert Natural Weathers"
+also = ["Desert Natural Weathers - TTW"]
+nexus = { newvegas = 75437 }
+way = "weathers"
+source = "https://wastelandsurvival.guide/docs/ambience"
+tag = "documented"
+
+[[mod]]
+id = "sunshine"
+name = "Sunshine On My Shoulders"
+nexus = { newvegas = 96215 }
+way = "weathers"
+source = "https://vivanewvegas.moddinglinked.com/visuals.html"
+tag = "documented"
+
+[[mod]]
+id = "true-weathers"
+name = "True Weathers"
+nexus = { fallout3 = 26122 }
+way = "weathers"
+source = "https://thebestoftimes.moddinglinked.com/fo3.html"
+tag = "documented"
+
+[[mod]]
+id = "atmospheric-lighting"
+name = "Atmospheric Lighting Tweaks"
+also = ["Interior Lighting for FNV and TTW"]
+nexus = { newvegas = 79378 }
+
+[mod.nvengine]
+verdict = "only-original"
+reason = "it changes the light and the colours of rooms, and the engine does not light a room from its own settings yet"
+rows = ["rendering.lighting.room_light", "rendering.screen.colour_grading"]
+source = "https://vivanewvegas.moddinglinked.com/visuals.html"
+tag = "documented"
+
+[[mod]]
+id = "3d-rain"
+name = "3D Rain"
+nexus = { newvegas = 79652 }
+
+[mod.nvengine]
+verdict = "only-original"
+reason = "it brings another rain, and no rain falls in the engine yet"
+rows = ["rendering.sky.rain_and_snow"]
+source = "https://vivanewvegas.moddinglinked.com/visuals.html"
+tag = "documented"
+
+[[mod]]
+id = "climate-control-rain"
+name = "Climate Control - Rain"
+nexus = { newvegas = 79661 }
+
+[mod.nvengine]
+verdict = "only-original"
+reason = "it repairs and changes the rain, and no rain falls in the engine yet"
+rows = ["rendering.sky.rain_and_snow"]
+source = "https://vivanewvegas.moddinglinked.com/visuals.html"
+tag = "documented"
+
+[[mod]]
+id = "vanilla-plus-tonemapper"
+name = "Vanilla Plus Tonemapper"
+nexus = { newvegas = 91500 }
+
+[mod.nvengine]
+verdict = "only-original"
+reason = "it keeps the colour of very bright places with a shader of the original program"
+rows = ["rendering.screen.modern_tones"]
+source = "https://vivanewvegas.moddinglinked.com/visuals.html"
+tag = "documented"
+
+[[mod]]
+id = "vanilla-plus-particles"
+name = "Vanilla Plus Particles"
+nexus = { newvegas = 94073 }
+
+[mod.nvengine]
+verdict = "only-original"
+reason = "it softens smoke where it touches a wall or the ground, with a shader of the original program"
+rows = ["rendering.effects.soft_particles"]
+source = "https://vivanewvegas.moddinglinked.com/visuals.html"
+tag = "documented"
+
+[[mod]]
+id = "parallax-terrain"
+name = "Parallax Shaders for the ground"
+nexus = { newvegas = 92708 }
+
+[mod.nvengine]
+verdict = "only-original"
+reason = "it gives the ground depth with shaders of the original program"
+rows = ["rendering.materials.parallax"]
+source = "https://www.nexusmods.com/newvegas/mods/92708"
+tag = "hypothesis"
+
+[[mod]]
+id = "parallax-objects"
+name = "Parallax Shaders for things"
+nexus = { newvegas = 89445 }
+
+[mod.nvengine]
+verdict = "only-original"
+reason = "it gives stones and bricks depth with shaders of the original program"
+rows = ["rendering.materials.parallax"]
+source = "https://www.nexusmods.com/newvegas/mods/89445"
+tag = "hypothesis"
+
+[[mod]]
+id = "blood-decal-flashing-fix"
+name = "Blood Decal Flashing Fix"
+nexus = { newvegas = 87830 }
+
+[mod.nvengine]
+verdict = "not-needed"
+reason = "it repairs a fault in the drawing of the original program, which the engine does not run"
+source = "https://vivanewvegas.moddinglinked.com/bugfix.html"
+tag = "documented"
+
+# Grass and far land
+
+[[mod]]
+id = "wfto"
+name = "Wasteland Flora and Terrain Overhaul"
+also = ["Wasteland Flora Overhaul", "WFTO"]
+nexus = { newvegas = 39856 }
+
+[mod.nvengine]
+verdict = "works-in-part"
+reason = "its textures of the ground are used, and the engine grows no grass and draws no trees yet"
+rows = ["rendering.land.land_textures", "rendering.land.grass", "rendering.land.trees"]
+source = "https://www.nexusmods.com/newvegas/mods/39856"
+tag = "hypothesis"
+
+[[mod]]
+id = "upscaled-grass"
+name = "Simply Upscaled Grass"
+nexus = { newvegas = 79716 }
+
+[mod.nvengine]
+verdict = "only-original"
+reason = "it brings finer grass, and no grass grows in the engine yet"
+rows = ["rendering.land.grass"]
+source = "https://wastelandsurvival.guide/docs/ambience"
+tag = "documented"
+
+[[mod]]
+id = "much-needed-lod"
+name = "Much Needed LOD"
+nexus = { newvegas = 64805 }
+way = "far-land"
+source = "https://wastelandsurvivalguide.github.io/docs/intro"
+tag = "documented"
+
+[[mod]]
+id = "ttw-fallout-3-lod"
+name = "TTW Fallout 3 LOD"
+nexus = { newvegas = 90327 }
+way = "far-land"
+source = "https://wastelandsurvivalguide.github.io/docs/intro"
+tag = "documented"
+
+[[mod]]
+id = "lod-noise"
+name = "Special Series - LOD Noise Texture"
+also = ["LOD Noise Texture"]
+nexus = { newvegas = 92875 }
+way = "far-land"
+source = "https://vivanewvegas.moddinglinked.com/visuals.html"
+tag = "documented"
+
+# People and animations
+
+[[mod]]
+id = "type-4"
+name = "Type 4 body"
+also = ["Type 4"]
+nexus = { newvegas = 66903 }
+way = "people"
+source = "https://wastelandsurvivalguide.github.io/docs/intro"
+tag = "documented"
+
+[[mod]]
+id = "simple-character-expansions"
+name = "Simple Character Expansions"
+nexus = { newvegas = 87763 }
+way = "people"
+source = "https://vivanewvegas.moddinglinked.com/visuals.html"
+tag = "documented"
+
+[[mod]]
+id = "two-wastelands-redesigned"
+name = "Two Wastelands Redesigned"
+nexus = { newvegas = 73667 }
+way = "people"
+source = "https://wastelandsurvivalguide.github.io/docs/intro"
+tag = "documented"
+
+[[mod]]
+id = "skinned-mesh-improvement"
+name = "Skinned Mesh Improvement Mod"
+nexus = { newvegas = 82042 }
+way = "people"
+source = "https://vivanewvegas.moddinglinked.com/bugfix.html"
+tag = "documented"
+
+[[mod]]
+id = "compatibility-skeleton"
+name = "NV Compatibility Skeleton"
+nexus = { newvegas = 68776 }
+way = "people"
+source = "https://vivanewvegas.moddinglinked.com/visuals.html"
+tag = "documented"
+
+[[mod]]
+id = "animation-overhaul-guns"
+name = "New Vegas Animation Overhaul - Guns"
+also = ["New Vegas Animation Overhaul"]
+nexus = { newvegas = 86354 }
+way = "animations"
+source = "https://wastelandsurvival.guide/docs/ambience"
+tag = "documented"
+
+[[mod]]
+id = "animation-overhaul-melee"
+name = "New Vegas Animation Overhaul - Melee"
+nexus = { newvegas = 88830 }
+way = "animations"
+source = "https://wastelandsurvival.guide/docs/ambience"
+tag = "documented"
+
+[[mod]]
+id = "enhanced-locomotion"
+name = "Enhanced Locomotion"
+nexus = { newvegas = 88446 }
+way = "animations"
+source = "https://wastelandsurvival.guide/docs/ambience"
+tag = "documented"
+
+[[mod]]
+id = "anniversary-anim-pack"
+name = "Anniversary Anim Pack"
+nexus = { newvegas = 70158 }
+way = "animations"
+source = "https://vivanewvegas.moddinglinked.com/visuals.html"
+tag = "documented"
+
+[[mod]]
+id = "weapon-inertia"
+name = "B42 Weapon Inertia"
+nexus = { newvegas = 64335 }
+
+[mod.nvengine]
+verdict = "only-original"
+reason = "it moves the weapon in the hand by scripts, and the engine draws neither hands nor a weapon yet"
+rows = ["rendering.scene.first_person_view", "scripting.extender_families.known_numbers"]
+source = "https://vivanewvegas.moddinglinked.com/visuals.html"
+tag = "documented"
+
+[[mod]]
+id = "optics"
+name = "B42 Optics"
+also = ["B42 Optics - ESPless"]
+nexus = { newvegas = 81641 }
+
+[mod.nvengine]
+verdict = "only-original"
+reason = "it shows a second picture inside a scope, which the engine does not draw yet"
+rows = ["rendering.scene.working_scopes"]
+source = "https://vivanewvegas.moddinglinked.com/visuals.html"
+tag = "documented"
+
+# Menus and display (HUD)
+
+[[mod]]
+id = "jam"
+name = "JAM - Just Assorted Mods"
+also = ["JAM", "Just Assorted Mods"]
+nexus = { newvegas = 66666 }
+way = "menu-pieces"
+source = "https://vivanewvegas.moddinglinked.com/gameplay.html"
+tag = "documented"
+
+[[mod]]
+id = "ohud"
+name = "One HUD"
+also = ["oHUD", "One HUD - oHUD"]
+nexus = { newvegas = 44757 }
+way = "menu-pieces"
+source = "https://www.nexusmods.com/newvegas/mods/44757"
+tag = "hypothesis"
+
+[[mod]]
+id = "vanilla-ui-plus"
+name = "Vanilla UI Plus"
+also = ["Vanilla UI Plus New Vegas", "Vanilla UI Plus Fallout 3", "VUI+"]
+way = "menu-files"
+source = "https://vivanewvegas.moddinglinked.com/hud.html"
+tag = "documented"
+
+[[mod]]
+id = "darnified-ui"
+name = "DarNified UI"
+also = ["DarNified UI Unofficial", "DUI"]
+nexus = { newvegas = 93955 }
+way = "menu-files"
+source = "https://www.nexusmods.com/newvegas/mods/93955"
+tag = "hypothesis"
+
+[[mod]]
+id = "clean-vanilla-hud"
+name = "Clean Vanilla HUD"
+nexus = { newvegas = 70001 }
+way = "menu-pictures"
+source = "https://vivanewvegas.moddinglinked.com/hud.html"
+tag = "documented"
+
+[[mod]]
+id = "clean-companion-wheel"
+name = "Clean Companion Wheel"
+nexus = { newvegas = 70486 }
+way = "menu-pictures"
+source = "https://vivanewvegas.moddinglinked.com/hud.html"
+tag = "documented"
+
+[[mod]]
+id = "main-menu-redone"
+name = "Main Menu Redone"
+also = ["Main Menu Redone TTW", "Main Menu Redone TTW AIO"]
+nexus = { newvegas = 76352 }
+way = "menu-pictures"
+source = "https://wastelandsurvivalguide.github.io/docs/intro"
+tag = "documented"
+
+[[mod]]
+id = "vanilla-fonts-revisited"
+name = "Vanilla Fonts Revisited"
+nexus = { newvegas = 85136 }
+
+[mod.nvengine]
+verdict = "only-original"
+reason = "it brings other letters for the menus, and the engine shows its own"
+rows = ["ui_menus.text.game_fonts"]
+source = "https://wastelandsurvivalguide.github.io/docs/intro"
+tag = "documented"
+
+[[mod]]
+id = "uio-fallout-3"
+name = "UIO for Fallout 3"
+nexus = { fallout3 = 20867 }
+way = "menu-pieces"
+source = "https://www.nexusmods.com/fallout3/mods/20867"
+tag = "hypothesis"
+
+[[mod]]
+id = "visual-objectives"
+name = "Visual Objectives"
+nexus = { fallout3 = 25322 }
+way = "menu-pieces"
+source = "https://www.nexusmods.com/fallout3/mods/25322"
+tag = "hypothesis"
+
+[[mod]]
+id = "mcm-extender"
+name = "MCM Extender"
+nexus = { newvegas = 93642 }
+
+[mod.nvengine]
+verdict = "only-original"
+reason = "it adds to the settings pages of Mods, and the engine has such pages and no way yet for these Mods to fill them"
+rows = ["modding.settings_of_mods.mod_pages"]
+source = "https://vivanewvegas.moddinglinked.com/hud.html"
+tag = "documented"
+
+[[mod]]
+id = "mapmo"
+name = "MAPMO"
+nexus = { newvegas = 74365 }
+way = "menu-pieces"
+source = "https://wastelandsurvivalguide.github.io/docs/intro"
+tag = "hypothesis"
+
+[[mod]]
+id = "elmo"
+name = "ELMO"
+nexus = { newvegas = 94708 }
+way = "menu-pieces"
+source = "https://wastelandsurvivalguide.github.io/docs/intro"
+tag = "hypothesis"
+
+[[mod]]
+id = "ysi"
+name = "ySI"
+also = ["ySI - Sorting Icons"]
+nexus = { newvegas = 74358 }
+way = "menu-pieces"
+source = "https://wastelandsurvivalguide.github.io/docs/intro"
+tag = "hypothesis"
+
+[[mod]]
+id = "ui-improvements"
+name = "UI Improvements"
+nexus = { newvegas = 96240 }
+way = "menu-pieces"
+source = "https://vivanewvegas.moddinglinked.com/hud.html"
+tag = "hypothesis"
+
+[[mod]]
+id = "pipboy-ui-tweaks"
+name = "PipBoy UI Tweaks"
+nexus = { newvegas = 85343 }
+way = "menu-pieces"
+source = "https://vivanewvegas.moddinglinked.com/hud.html"
+tag = "hypothesis"
+
+[[mod]]
+id = "menu-search"
+name = "Menu Search"
+also = ["lStewieAl - Menu Search"]
+nexus = { newvegas = 81743 }
+way = "menu-pieces"
+source = "https://vivanewvegas.moddinglinked.com/hud.html"
+tag = "hypothesis"
+
+[[mod]]
+id = "improved-recipe-menu"
+name = "JIP Improved Recipe Menu"
+also = ["JIP Improved Recipe Menu ESPless"]
+nexus = { newvegas = 75920 }
+way = "menu-pieces"
+source = "https://vivanewvegas.moddinglinked.com/hud.html"
+tag = "hypothesis"
+
+[[mod]]
+id = "sleep-wait-hardcore-needs"
+name = "Sleep Wait Hardcore Needs"
+nexus = { newvegas = 85148 }
+way = "menu-pieces"
+source = "https://vivanewvegas.moddinglinked.com/hud.html"
+tag = "hypothesis"
