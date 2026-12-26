@@ -16,6 +16,7 @@ use crate::row::parse_group;
 use crate::table::FunctionTable;
 use crate::unit::{VarDecl, VarType};
 
+mod count;
 mod places;
 
 const FAMILIES: &str = r#"

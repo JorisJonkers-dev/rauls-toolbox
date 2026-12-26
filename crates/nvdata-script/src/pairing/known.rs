@@ -33,6 +33,9 @@ const RANGES: &[(&str, u16, u16)] = &[
     ("knvse", 0x3911, 0x3960),
     ("showoff", 0x3C93, 0x3D74),
 ];
+/// It has a number of the game that the game does not use: `[documented]`,
+/// `https://geckwiki.com/index.php?title=GetNVSEVersionFull`.
+const OUT_OF_RANGE: &str = "getnvseversionfull";
 
 const CONDITIONS: &str = include_str!("conditions.toml");
 
@@ -65,6 +68,8 @@ pub struct Known {
     places: HashMap<String, usize>,
     /// The functions that a condition can name, by their numbers.
     conditions: BTreeMap<u16, String>,
+    /// The ids and titles of the families, in the order in which they are built.
+    pub(super) families: Vec<(String, String)>,
     pub(super) table: FunctionTable,
 }
 
@@ -80,6 +85,11 @@ impl Known {
             functions: Vec::new(),
             places: HashMap::new(),
             conditions: BTreeMap::new(),
+            families: names
+                .families
+                .iter()
+                .map(|one| (one.id.clone(), one.title.clone()))
+                .collect(),
             table: FunctionTable::from_catalogue(catalogue)?,
         };
         for row in catalogue
@@ -134,10 +144,23 @@ impl Known {
         self.functions.get(*place)
     }
 
+    /// Every function whose row has a number.
+    pub(super) fn numbered(&self) -> impl Iterator<Item = (u16, &str)> {
+        let functions = self.functions.iter();
+        functions.filter_map(|function| Some((function.number?, &*function.name)))
+    }
+
     /// The name of the function that a condition names by this number.
     #[must_use]
     pub fn condition(&self, number: u16) -> Option<&str> {
         self.conditions.get(&number).map(String::as_str)
+    }
+
+    /// The number by which a condition names a function.
+    pub(super) fn number_in_conditions(&self, name: &str) -> Option<u16> {
+        let mut all = self.conditions.iter();
+        all.find(|(_, own)| own.eq_ignore_ascii_case(name))
+            .map(|(number, _)| *number)
     }
 
     /// Whose number it is, by the ranges that a page states. No page that was read states those of Fallout 3.
@@ -149,5 +172,21 @@ impl Known {
             .find(has)
             .filter(|_| self.game == Game::NewVegas)?;
         Some(range.0)
+    }
+
+    /// Whether a function of the list can have this number, by those ranges. Nothing is known against one that is not on
+    /// the list or whose origin has no range.
+    pub(super) fn can_have(&self, name: &str, number: u16) -> bool {
+        if self.game == Game::Fallout3 || name.eq_ignore_ascii_case(OUT_OF_RANGE) {
+            return true;
+        }
+        let Some(function) = self.get(name) else {
+            return true;
+        };
+        let mut origins = function.origins.iter();
+        origins.any(|origin| {
+            let range = RANGES.iter().find(|(own, ..)| own == origin);
+            range.is_none_or(|(_, first, last)| (*first..=*last).contains(&number))
+        })
     }
 }

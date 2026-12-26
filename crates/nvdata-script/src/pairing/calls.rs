@@ -57,7 +57,7 @@ impl Scripts {
 }
 
 /// Everything that one mod calls, or the game itself. It holds words of scripts that may be no functions, so nothing of
-/// it is given out before they are sorted.
+/// it is given out before [`Tally::count`](super::Tally::count) has sorted them.
 #[derive(Clone, Default)]
 pub struct Calls {
     /// The compiled scripts.

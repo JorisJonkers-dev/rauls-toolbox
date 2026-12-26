@@ -7,16 +7,20 @@
 //! compared for the whole script, statement by statement, and a script whose text differs anywhere pairs nothing. A wrong
 //! pair is worse than none, so a name with two numbers is told and not paired either.
 //!
-//! [`Calls`] holds what one mod calls. Nothing here reads a file.
+//! [`Calls`] holds what one mod calls. [`Tally`] joins the mods, pairs the names with the numbers and gives a [`Count`],
+//! which has names of functions and numbers and nothing else of a script. Nothing here reads a file.
 
 mod calls;
+mod count;
 mod fit;
 mod known;
+mod page;
 mod words;
 
 #[cfg(test)]
 mod tests;
 
 pub use calls::{Calls, Script, Scripts};
+pub use count::{Called, Count, Doubt, Tally, Unnamed, Unpaired, Uses};
 pub use fit::Misfit;
 pub use known::{Game, Known, KnownFunction};
