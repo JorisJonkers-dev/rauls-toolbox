@@ -26,7 +26,7 @@ macro_rules! export_mod {
                         types::Value::Int(int) => Self::Int(int),
                         types::Value::Float(float) => Self::Float(float),
                         types::Value::Text(text) => Self::Text(text),
-                        types::Value::Form(_) => Self::Nothing,
+                        types::Value::Form(form) => Self::Form(guest::FormId(form)),
                     }
                 }
             }
@@ -38,6 +38,7 @@ macro_rules! export_mod {
                         guest::Value::Int(int) => Self::Int(int),
                         guest::Value::Float(float) => Self::Float(float),
                         guest::Value::Text(text) => Self::Text(text),
+                        guest::Value::Form(form) => Self::Form(form.0),
                     }
                 }
             }
@@ -78,12 +79,21 @@ macro_rules! export_mod {
                 fn hook_number(&mut self, name: &str) -> Option<u32> {
                     host::hook_number(name)
                 }
+
+                fn form_named(&mut self, name: &str) -> Result<guest::FormId, String> {
+                    host::form_named(name).map(guest::FormId)
+                }
+
+                fn form_name(&mut self, form: guest::FormId) -> Result<String, String> {
+                    host::form_name(form.0)
+                }
             }
 
             impl From<types::Answer> for guest::Answer {
                 fn from(answer: types::Answer) -> Self {
                     match answer {
                         types::Answer::Applied(types::Applied { tick, created }) => {
+                            let created = created.map(guest::FormId);
                             Self::Applied { tick, created }
                         }
                         types::Answer::Refused(why) => Self::Refused(why),
@@ -98,12 +108,12 @@ macro_rules! export_mod {
                     let events = news.events.into_iter().map(|event| guest::Event {
                         kind: event.kind,
                         tick: event.tick,
-                        about: event.about,
+                        about: event.about.map(guest::FormId),
                         values: values(event.values),
                     });
                     let changes = news.changes.into_iter().map(|row| guest::RowChange {
                         kind: row.kind,
-                        form: row.form,
+                        form: guest::FormId(row.form),
                         added: row.added,
                         values: row.values.map(values),
                     });

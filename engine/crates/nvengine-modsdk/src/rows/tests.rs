@@ -51,7 +51,18 @@ impl Engine for Fake {
     fn hook_number(&mut self, _: &str) -> Option<u32> {
         None
     }
+
+    fn form_named(&mut self, _: &str) -> Result<FormId, String> {
+        Ok(LAMP)
+    }
+
+    fn form_name(&mut self, form: FormId) -> Result<String, String> {
+        Ok(form.to_string())
+    }
 }
+
+/// The form of these tests.
+const LAMP: FormId = FormId(12);
 
 #[test]
 fn a_row_that_reads_gives_its_value_and_one_that_writes_a_ticket() {
@@ -73,6 +84,28 @@ fn a_row_that_reads_gives_its_value_and_one_that_writes_a_ticket() {
     assert_eq!(kept, Ok(Ticket(3)));
     let given = vec![mood, Value::Float(0.5), Value::Int(12)];
     assert_eq!(engine.calls, [(15, given)]);
+}
+
+/// A row that gives a form has none to give now and then. That is a value, and no reason.
+#[test]
+fn a_form_is_a_value_of_its_own_and_so_is_none() {
+    assert_eq!(<Option<FormId>>::of(Value::Form(LAMP)), Some(Some(LAMP)));
+    assert_eq!(<Option<FormId>>::of(Value::Nothing), Some(None));
+    assert_eq!(<Option<FormId>>::of(Value::Int(12)), None);
+    assert_eq!(i64::of(Value::Form(LAMP)), None);
+    assert_eq!(LAMP.to_string(), "0000000C");
+}
+
+/// The functions of the game that work on a form are the ones that a mod is for.
+#[test]
+fn a_row_that_takes_a_form_has_a_function() {
+    let mut engine = Fake::gives(Reply::Value(Value::Float(100.0)));
+    assert_eq!(get_radius(&mut engine, Some(LAMP)), Ok(100.0));
+    let mut writes = Fake::gives(Reply::Ticket(Ticket(1)));
+    assert_eq!(set_radius(&mut writes, 150.0, Some(LAMP)), Ok(Ticket(1)));
+    assert_eq!(engine.calls, [(9, vec![Value::Form(LAMP)])]);
+    let given = vec![Value::Float(150.0), Value::Form(LAMP)];
+    assert_eq!(writes.calls, [(9, given)]);
 }
 
 #[test]

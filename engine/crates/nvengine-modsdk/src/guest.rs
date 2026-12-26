@@ -6,10 +6,32 @@
 //! Nothing here belongs to WebAssembly, so a mod can be tested like any other Rust code. The macro
 //! [`export_mod!`](crate::export_mod) makes the program out of it.
 
+use std::fmt;
+
+/// A form or a reference of this session: a lamp, a door or a person.
+///
+/// A mod gets one from the engine and hands it to the functions that take one. It has to be there at
+/// that moment. When it is gone, or its number was made up, the function gives the reason and the mod
+/// goes on. A hook or a function of the mod cannot give one like that either, but what it was given it
+/// can give back in the same call, also when that is gone by now. The functions for the data of the
+/// mod take a form that is gone, so that it can read and remove what it kept for it.
+///
+/// The number is not for keeping, because it can be another form after a load. What lasts is a value
+/// that the mod keeps for the form, and the text that [`Engine::form_name`] gives.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct FormId(pub u64);
+
+/// The number as the tools for plugins show it.
+impl fmt::Display for FormId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{:08X}", self.0)
+    }
+}
+
 /// A value that crosses the border. NaN never does, and `-0.0` arrives as `0.0`.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub enum Value {
-    /// Nothing.
+    /// Nothing. It stands for no form too, in both directions.
     #[default]
     Nothing,
     /// A whole number.
@@ -18,6 +40,8 @@ pub enum Value {
     Float(f64),
     /// Text.
     Text(String),
+    /// A form.
+    Form(FormId),
 }
 
 impl From<i64> for Value {
@@ -35,6 +59,12 @@ impl From<f64> for Value {
 impl From<&str> for Value {
     fn from(text: &str) -> Self {
         Self::Text(text.to_owned())
+    }
+}
+
+impl From<FormId> for Value {
+    fn from(form: FormId) -> Self {
+        Self::Form(form)
     }
 }
 
@@ -59,7 +89,7 @@ pub enum Answer {
         /// The tick in which it was applied.
         tick: u64,
         /// The form that it made, when it made one.
-        created: Option<u64>,
+        created: Option<FormId>,
     },
     /// It was refused, and this is why.
     Refused(String),
@@ -74,8 +104,8 @@ pub struct Event {
     pub kind: u32,
     /// The tick in which it happened.
     pub tick: u64,
-    /// The form that it is about.
-    pub about: Option<u64>,
+    /// The form that it is about. It can be gone by now.
+    pub about: Option<FormId>,
     /// What there is to say about it.
     pub values: Vec<Value>,
 }
@@ -86,7 +116,7 @@ pub struct RowChange {
     /// Its kind: a number that [`Engine::row_number`] gives.
     pub kind: u32,
     /// The form that it is about.
-    pub form: u64,
+    pub form: FormId,
     /// Whether the row is new.
     pub added: bool,
     /// The row as it is now. Without values it is gone.
@@ -152,6 +182,21 @@ pub trait Engine {
 
     /// The number of a hook that the manifest names.
     fn hook_number(&mut self, name: &str) -> Option<u32>;
+
+    /// The form with this name, such as `Made Up.esp:000801`: the plugin, and the last six digits of
+    /// the id. It is the same form in every load order.
+    ///
+    /// # Errors
+    ///
+    /// Returns that the plugin is not loaded or has no such form.
+    fn form_named(&mut self, name: &str) -> Result<FormId, String>;
+
+    /// The name of a form, to keep it as a text or to show it.
+    ///
+    /// # Errors
+    ///
+    /// Returns that the form is not there, or was made in play and has no name.
+    fn form_name(&mut self, form: FormId) -> Result<String, String>;
 }
 
 /// What a mod has. A mod writes the functions that its manifest names, and the others do nothing.

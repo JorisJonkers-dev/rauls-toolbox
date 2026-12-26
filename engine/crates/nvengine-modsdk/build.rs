@@ -76,7 +76,7 @@ fn function(row: &Function) -> Option<String> {
         none if none.is_empty() => "no permission".to_owned(),
         needs => needs,
     };
-    let summary = row.summary.replace('[', "\\[");
+    let summary = in_docs(&row.summary);
     Some(format!(
         "/// {summary}\n///\n/// {what}. It needs {needs}.\n///\n/// # Errors\n///\n\
          /// Returns why the engine refused the call.\n\
@@ -87,16 +87,34 @@ fn function(row: &Function) -> Option<String> {
     ))
 }
 
-/// The Rust type of a value that a mod gets or gives. There is none for a form yet, nor for a list
-/// or another kind: no value holds one. A row that reads and gives nothing has nothing to say.
+/// The Rust type of a value that a mod gets or gives. A row that gives a form can have none to give.
+/// There is no type yet for a list or another kind: no value holds one. A row that reads and gives
+/// nothing has nothing to say.
 fn rust_type(ty: ValueType, owned: bool) -> Option<&'static str> {
     Some(match ty {
         ValueType::Int => "i64",
         ValueType::Float => "f64",
         ValueType::Text if owned => "String",
         ValueType::Text => "&str",
+        ValueType::Form if owned => "Option<FormId>",
+        ValueType::Form => "FormId",
         _ => return None,
     })
+}
+
+/// The summary of a row as the text of a function: a name such as `GetUIString` stands in backticks.
+fn in_docs(summary: &str) -> String {
+    let word = |word: &str| {
+        let plain = word.trim_matches(|c: char| !c.is_alphanumeric());
+        let mut letters = plain.chars().zip(plain.chars().skip(1));
+        if letters.any(|(before, letter)| before.is_lowercase() && letter.is_uppercase()) {
+            word.replace(plain, &format!("`{plain}`"))
+        } else {
+            word.replace('[', "\\[")
+        }
+    };
+    let words = summary.split(' ').map(word);
+    words.collect::<Vec<_>>().join(" ")
 }
 
 /// `GetUIString` is `get_ui_string`. A word that means something in Rust gets a line behind it.

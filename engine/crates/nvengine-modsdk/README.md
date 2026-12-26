@@ -9,7 +9,7 @@ How to write a mod, from the first line to the program: [docs/features/code-mods
 | `wit/mod.wit`, `WIT`, `INTERFACE_VERSION`, `PREVIOUS_VERSION` | The interface, its version and the one before it |
 | `guest::Mod` | What a mod has. An author writes the functions that the manifest names |
 | `guest::Engine` | What the engine offers |
-| `guest::Value`, `News`, `Answer`, `Ticket` ... | The types of the interface as those of Rust |
+| `guest::Value`, `FormId`, `News`, `Answer`, `Ticket` ... | The types of the interface as those of Rust |
 | `rows` | A function for each row of the function table that a mod can call |
 | `export_mod!` | Makes the program out of a mod |
 | `examples/visits.rs` | A small mod |
@@ -36,9 +36,27 @@ It is one sample package. It is split into one for each capability when the firs
 
 `build.rs` makes them from the function table and from the rows for the data of a mod. Nobody keeps a list here, and a new row changes no file of this crate. A row that reads gives its value, and one that writes gives a `Ticket`, so an author sees the difference in the type.
 
-A row has no function here when a mod could not call it: it has no body yet, it reads and writes, nobody sorted it, or it takes or gives a form, for which there is no value yet.
+A row has no function here when a mod could not call it: it has no body yet, it reads and writes, nobody sorted it, or it takes or gives a place in the load order, for which there is no value.
+
+A form is a `guest::FormId`. A row that can do without one takes an `Option<FormId>`, and one that gives a form gives such an `Option` too: `None` means that there is none. A number does not fit where a form belongs.
 
 The build script reads files of two other crates. That has to change before this crate is published.
+
+## A form in each language
+
+A lamp, a door or a person is one value of the interface, and its rules are those of the host ([README](../nvengine-codemod/README.md#forms)). Every language shows the same value. Rust has it. The other three are planned, and this is how they will show it:
+
+| | Rust | Luau | Python | Ruby |
+| --- | --- | --- | --- | --- |
+| The type | `FormId` | `Form`, and no `number`: that holds only 53 bits | `Form` | `Form` |
+| No form | `None` | `nil` | `None` | `nil` |
+| The same form | `==`, and a key of a map | `==` | `==`, and a key of a `dict` | `==`, and a key of a `Hash` |
+| Its number as text | `to_string()` | `tostring(lamp)` | `str(lamp)` | `lamp.to_s` |
+| The form with a name | `engine.form_named("Lamps.esp:000801")` | `game.formNamed("Lamps.esp:000801")` | `form_named("Lamps.esp:000801")` | `Game.form_named("Lamps.esp:000801")` |
+| Its name | `engine.form_name(lamp)` | `game.formName(lamp)` | `form_name(lamp)` | `Game.form_name(lamp)` |
+| It is not there | `Err` with the reason | `error` | an exception | an exception |
+
+Only Rust lets a mod write a number and call it a form, which its tests need. In the other languages forms come from the engine alone. The rule for a number that is of no form holds for all of them, because a program can hand in any bits.
 
 ## The guest side
 
