@@ -3,16 +3,22 @@
 //! Where Bevy puts the parts. Bevy measures the letters and lays out the boxes without a graphics card,
 //! so this runs everywhere.
 
+use std::collections::BTreeSet;
+use std::time::Duration;
+
 use bevy::app::TaskPoolPlugin;
 use bevy::asset::AssetPlugin;
+use bevy::camera::visibility::InheritedVisibility;
 use bevy::camera::{Camera2d, CameraPlugin, ComputedCameraValues, RenderTargetInfo};
+use bevy::ecs::query::With;
 use bevy::image::ImagePlugin;
 use bevy::math::UVec2;
 use bevy::mesh::MeshPlugin;
 use bevy::sprite::SpritePlugin;
 use bevy::text::TextPlugin;
+use bevy::time::TimeUpdateStrategy;
 use bevy::transform::TransformPlugin;
-use bevy::ui::{IsDefaultUiCamera, UiPlugin};
+use bevy::ui::{IsDefaultUiCamera, Node, UiPlugin};
 use bevy::window::{ExitCondition, WindowPlugin};
 use nvengine_input::InputPlugins;
 use nvengine_loop::LoopPlugins;
@@ -20,14 +26,12 @@ use nvengine_settings::{SettingValue, Settings, SettingsPlugins};
 use nvengine_ui::parts::{
     bar, button, choice, column, field, list, page, row, slider, switch, tabs, text,
 };
-use nvengine_ui::{
-    Branch, Device, Direction, Look, NodeId, Owner, PlayerId, UiAction, UiModel, UiRequest,
-};
+use nvengine_ui::{Branch, Device, Direction, Look, Owner, PlayerId, UiAction, UiModel, UiRequest};
 
 use super::*;
 use crate::DrawMenusPlugin;
 use crate::menus::MenusPlugin;
-use crate::settings::SIZE;
+use crate::settings::{LOOK, SIZE};
 
 const PLAYER: PlayerId = PlayerId(0);
 
@@ -36,8 +40,19 @@ struct Laid {
 }
 
 impl Laid {
-    /// This menu on a screen of this size.
-    fn new([width, height]: [u32; 2], menu: Branch) -> Self {
+    /// This menu in the plain look on a screen of this size.
+    fn new(size: [u32; 2], menu: Branch) -> Self {
+        let mut laid = Self::empty(size);
+        laid.set(LOOK.name(), SettingValue::Text("plain".to_owned()));
+        let open = UiRequest::Open(PLAYER, UiModel::new("menu", menu));
+        laid.menus().handle(&Owner::Engine, open).unwrap();
+        laid.menus().use_device(Device::Pad);
+        laid.settle();
+        laid
+    }
+
+    /// A screen of this size without a menu.
+    fn empty([width, height]: [u32; 2]) -> Self {
         let mut app = App::new();
         app.add_plugins((SettingsPlugins, LoopPlugins, InputPlugins))
             .add_plugins((
@@ -57,7 +72,8 @@ impl Laid {
                 TextPlugin,
                 UiPlugin,
             ))
-            .add_plugins((MenusPlugin { player: PLAYER }, DrawMenusPlugin));
+            .add_plugins((MenusPlugin { player: PLAYER }, DrawMenusPlugin))
+            .insert_resource(frames_of(Duration::from_millis(16)));
         app.finish();
         app.cleanup();
         // The renderer tells a camera how large its picture is, and there is none here.
@@ -74,12 +90,12 @@ impl Laid {
             ..Camera::default()
         };
         app.world_mut().spawn((Camera2d, camera, IsDefaultUiCamera));
-        let mut laid = Self { app };
-        let open = UiRequest::Open(PLAYER, UiModel::new("menu", menu));
-        laid.menus().handle(&Owner::Engine, open).unwrap();
-        laid.menus().use_device(Device::Pad);
-        laid.settle();
-        laid
+        Self { app }
+    }
+
+    fn set(&mut self, name: &str, value: SettingValue) {
+        let mut settings = self.app.world_mut().resource_mut::<Settings>();
+        settings.set(name, value).unwrap();
     }
 
     fn menus(&mut self) -> &mut nvengine_ui::UiHost {
@@ -105,14 +121,28 @@ impl Laid {
 
     /// Where a part is, in the unit of the theme.
     fn place(&mut self, id: &str) -> Rect {
+        self.spot(&Spot::Part(id.into()))
+    }
+
+    /// Where the arrow is that leads to the word before the one that is chosen.
+    fn before(&mut self, id: &str) -> Rect {
+        self.spot(&Spot::Before(id.into()))
+    }
+
+    fn spot(&mut self, wanted: &Spot) -> Rect {
         let world = self.app.world_mut();
         let mut all = world.query::<(&Where, &ComputedNode, &UiGlobalTransform)>();
-        let id = NodeId::from(id);
-        let mut all = all
-            .iter(world)
-            .filter(|(Where(spot), ..)| *spot == Spot::Part(id.clone()));
+        let mut all = all.iter(world).filter(|(Where(spot), ..)| spot == wanted);
         let (_, node, transform) = all.next().expect("the part is there");
         place(node, transform)
+    }
+
+    /// All boxes that there are, and how many of them are seen.
+    fn boxes(&mut self) -> (BTreeSet<Entity>, usize) {
+        let world = self.app.world_mut();
+        let mut all = world.query_filtered::<(Entity, &InheritedVisibility), With<Node>>();
+        let seen = all.iter(world).filter(|(_, seen)| seen.get()).count();
+        (all.iter(world).map(|(entity, _)| entity).collect(), seen)
     }
 
     /// How large the screen is, in the unit of the theme.
@@ -124,6 +154,11 @@ impl Laid {
             ..Rect::default()
         }
     }
+}
+
+/// From now on each frame takes this long, whatever the clock says.
+fn frames_of(time: Duration) -> TimeUpdateStrategy {
+    TimeUpdateStrategy::ManualDuration(time)
 }
 
 fn act(name: &str) -> UiAction {
@@ -252,9 +287,7 @@ fn a_menu_stays_on_the_screen_however_large_it_is_and_scrolls_to_the_focus() {
         ),
     );
     for percent in [100, 200] {
-        let mut settings = laid.app.world_mut().resource_mut::<Settings>();
-        let percent = SettingValue::Integer(percent);
-        settings.set(SIZE.name(), percent).unwrap();
+        laid.set(SIZE.name(), SettingValue::Integer(percent));
         laid.settle();
         let screen = laid.screen([1280.0, 720.0]);
         for id in ["title", "list", "last"] {
@@ -337,6 +370,90 @@ fn a_menu_that_looks_like_the_one_before_hears_where_its_parts_are() {
 }
 
 #[test]
+fn a_menu_that_opens_again_has_its_boxes_already() {
+    let menu = |second: &str| {
+        let entries = [("first", "First"), ("second", second)];
+        let entries = entries.map(|(id, text)| button(id, text, UiAction::new("use")));
+        UiModel::new("menu", column("all", entries))
+    };
+    let mut laid = Laid::empty([1280, 720]);
+    let asks = |laid: &mut Laid, request: UiRequest| {
+        laid.menus().handle(&Owner::Engine, request).unwrap();
+        laid.settle();
+    };
+    asks(&mut laid, UiRequest::Open(PLAYER, menu("Second")));
+    let (before, seen) = laid.boxes();
+    assert_eq!(seen, before.len());
+    asks(&mut laid, UiRequest::Close("menu".into()));
+    assert_eq!(laid.boxes(), (before.clone(), 0));
+    // Nothing of it can be pressed while it is closed.
+    laid.menus().press([640.0, 360.0]);
+    assert_eq!(laid.menus().answers(), []);
+    asks(&mut laid, UiRequest::Open(PLAYER, menu("Another")));
+    assert_eq!(laid.boxes(), (before.clone(), before.len()));
+    let world = laid.app.world_mut();
+    let mut words = world.query::<&Text>();
+    let words = words.iter(world).map(|text| text.as_str());
+    assert_eq!(
+        words
+            .filter(|text| !text.is_empty())
+            .collect::<BTreeSet<_>>(),
+        BTreeSet::from(["First", "Another"])
+    );
+    // One with other boxes takes its place, and nothing of the first one is left.
+    asks(&mut laid, UiRequest::Close("menu".into()));
+    let other = UiModel::new("other", column("all", [text("one", Look::Plain, "One")]));
+    asks(&mut laid, UiRequest::Open(PLAYER, other));
+    let (after, seen) = laid.boxes();
+    assert_eq!(seen, after.len());
+    assert!(after.is_disjoint(&before));
+}
+
+#[test]
+fn the_boxes_of_a_closed_menu_go_after_a_while_and_not_all_in_one_frame() {
+    let menu = || {
+        UiModel::new(
+            "menu",
+            column("all", (0..GO).map(|at| press(&at.to_string()))),
+        )
+    };
+    let mut laid = Laid::empty([1280, 720]);
+    let ask = |laid: &mut Laid, request: UiRequest| {
+        laid.menus().handle(&Owner::Engine, request).unwrap();
+        laid.app.update();
+    };
+    // A frame of a second for every second that they stay.
+    laid.app.insert_resource(frames_of(Duration::from_secs(1)));
+    let close = || UiRequest::Close("menu".into());
+    ask(&mut laid, UiRequest::Open(PLAYER, menu()));
+    laid.settle();
+    let all = laid.boxes().0;
+    assert!(all.len() > 2 * GO);
+    ask(&mut laid, close());
+    for _ in 2..STAY.as_secs() {
+        laid.app.update();
+    }
+    assert_eq!(laid.boxes(), (all.clone(), 0));
+    laid.app.update();
+    assert_eq!(laid.boxes().0.len(), all.len() - GO);
+    // It is whole again when it opens in the middle of that.
+    ask(&mut laid, UiRequest::Open(PLAYER, menu()));
+    laid.settle();
+    assert_eq!(laid.boxes().1, all.len());
+    ask(&mut laid, close());
+    for _ in 0..STAY.as_secs() {
+        laid.app.update();
+    }
+    for _ in 0..all.len() / GO {
+        laid.app.update();
+    }
+    assert_eq!(laid.boxes(), (BTreeSet::new(), 0));
+    ask(&mut laid, UiRequest::Open(PLAYER, menu()));
+    laid.settle();
+    assert_eq!(laid.boxes().1, all.len());
+}
+
+#[test]
 fn only_what_is_other_than_before_is_touched() {
     let mut laid = Laid::new([1600, 900], every_kind());
     let entities = |laid: &Laid| {
@@ -356,8 +473,7 @@ fn only_what_is_other_than_before_is_touched() {
     assert_ne!(entities(&laid), before);
     laid.menus().back();
     laid.settle();
-    assert_eq!(entities(&laid), []);
-    let world = laid.app.world_mut();
-    let left = world.query::<&BackgroundColor>().iter(world).count();
-    assert_eq!(left, 0);
+    assert_eq!(laid.boxes().1, 0);
 }
+
+mod arranged;

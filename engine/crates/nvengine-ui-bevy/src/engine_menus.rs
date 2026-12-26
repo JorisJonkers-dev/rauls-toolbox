@@ -1,0 +1,280 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! The menus of the engine itself: it opens them, does what the player wants there, and keeps them as things are now.
+//!
+//! What they are is in the screens of `nvengine-ui`. What only the owner of the games can do, such as to begin one or to
+//! save, is an [`Answered`] like that of any menu, and he follows it.
+
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Bevy hands a system its parameters by value"
+)]
+
+use std::time::Duration;
+
+use bevy::app::AppExit;
+use bevy::ecs::change_detection::DetectChanges;
+use bevy::ecs::message::{MessageReader, MessageWriter};
+use bevy::ecs::resource::Resource;
+use bevy::ecs::system::{Local, Res, ResMut};
+use bevy::time::{Real, Time};
+use nvengine_loop::RunningGame;
+use nvengine_settings::Settings;
+use nvengine_ui::looks::UNSAID;
+use nvengine_ui::screens::pause::{self, Company, Leaving, Saved};
+use nvengine_ui::screens::{MOMENT, settings, start};
+use nvengine_ui::{
+    Did, Game, MenuId, Owner, Texts, UiAnswer, UiChange, UiModel, UiPatch, UiRequest,
+};
+
+use crate::menus::{Answered, Menus, ask, open};
+use crate::settings_page::{self, Refused};
+
+/// What the menus of the engine say about the game and what the player can do there. Whoever has the games keeps it as things
+/// are.
+#[derive(Resource, Debug, Clone, PartialEq, Eq)]
+// state: presentation
+pub struct Playing {
+    /// Which game it is. It decides the look of the menus and the options on the page for play.
+    pub game: Game,
+    /// The name on the first screen: that of a made-up world. When it is empty, it is that of the engine.
+    pub name: String,
+    /// With whom the player plays.
+    pub company: Company,
+    /// How much of what he did is saved.
+    pub saved: Saved,
+    /// What he can do in the first screen.
+    pub at_the_start: start::Can,
+    /// What he can do in the pause.
+    pub in_the_pause: pause::Can,
+}
+
+impl Default for Playing {
+    fn default() -> Self {
+        Self {
+            game: UNSAID,
+            name: String::new(),
+            company: Company::default(),
+            saved: Saved::Never,
+            at_the_start: start::Can::default(),
+            in_the_pause: pause::Can::default(),
+        }
+    }
+}
+
+/// Opens the first screen for the player at this machine.
+pub fn open_start(menus: &mut Menus, playing: &Playing) {
+    let texts = menus.0.texts();
+    open(menus, start_menu(texts, playing));
+}
+
+/// Opens the pause for the player at this machine.
+pub fn open_pause(menus: &mut Menus, playing: &Playing) {
+    let texts = menus.0.texts();
+    open(menus, pause_menu(texts, playing));
+}
+
+fn start_menu(texts: &Texts, playing: &Playing) -> UiModel {
+    start::menu(texts, &playing.name, playing.at_the_start)
+}
+
+fn pause_menu(texts: &Texts, playing: &Playing) -> UiModel {
+    pause::menu(texts, playing.company, playing.in_the_pause)
+}
+
+/// A question that is open.
+#[derive(Debug, Clone, Copy)]
+pub struct Question {
+    about: About,
+    /// When it came up, by the time of the app.
+    since: Duration,
+    /// Whether its answers count.
+    counts: bool,
+}
+
+#[derive(Debug, Clone, Copy)]
+enum About {
+    Start(start::About),
+    Leaving(Leaving),
+}
+
+impl Question {
+    const fn new(about: About, now: Duration) -> Self {
+        Self {
+            about,
+            since: now,
+            counts: false,
+        }
+    }
+
+    fn id(&self) -> MenuId {
+        match self.about {
+            About::Start(_) => start::id_of_question(),
+            About::Leaving(_) => pause::id_of_question(),
+        }
+    }
+
+    fn menu(&self, texts: &Texts, playing: &Playing) -> UiModel {
+        let open_for = if self.counts { MOMENT } else { Duration::ZERO };
+        match self.about {
+            About::Start(about) => start::question(texts, about, open_for),
+            About::Leaving(leaving) => {
+                pause::question(texts, leaving, playing.company, playing.saved, open_for)
+            }
+        }
+    }
+}
+
+/// What the settings show: the [`Settings::revision`], what was refused, and whether a game runs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Page {
+    revision: u64,
+    refused: Option<Refused>,
+    game_runs: bool,
+}
+
+/// Follows what the player did in the menus of the engine, and shows there what is other than before.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "what the menus of the engine show comes from many sides"
+)]
+pub fn follow(
+    mut answers: MessageReader<'_, '_, Answered>,
+    mut menus: ResMut<'_, Menus>,
+    mut settings: ResMut<'_, Settings>,
+    playing: Res<'_, Playing>,
+    game: Option<Res<'_, RunningGame>>,
+    time: Option<Res<'_, Time<Real>>>,
+    mut page: Local<'_, Option<Page>>,
+    mut question: Local<'_, Option<Question>>,
+    mut exit: MessageWriter<'_, AppExit>,
+) {
+    let texts = menus.0.texts();
+    // Without a time nobody presses twice, and the answers count at once.
+    let now = time.map_or(Duration::MAX, |time| time.elapsed());
+    let mut asks = None;
+    let mut opens_settings = false;
+    let mut refused = None;
+    let mut touched = false;
+    for Answered(answer) in answers.read() {
+        if let Some(wish) = start::Wish::of(answer) {
+            match wish {
+                start::Wish::Ask(about) => asks = Some(About::Start(about)),
+                start::Wish::Stay | start::Wish::GoOn => close(&mut menus, start::id_of_question()),
+                start::Wish::Settings => opens_settings = true,
+                start::Wish::End => {
+                    exit.write(AppExit::Success);
+                }
+                start::Wish::NewGame
+                | start::Wish::Load
+                | start::Wish::Credits
+                | start::Wish::AddedContent => {}
+            }
+        } else if let Some(wish) = pause::Wish::of(answer) {
+            match wish {
+                pause::Wish::GoOn => close(&mut menus, pause::id()),
+                pause::Wish::Settings => opens_settings = true,
+                pause::Wish::Ask(leaving) => asks = Some(About::Leaving(leaving)),
+                pause::Wish::Stay => close(&mut menus, pause::id_of_question()),
+                pause::Wish::Leave(Leaving::ToFirstScreen) => {
+                    close(&mut menus, pause::id_of_question());
+                    close(&mut menus, pause::id());
+                    open_start(&mut menus, &playing);
+                }
+                pause::Wish::Leave(Leaving::End) => {
+                    exit.write(AppExit::Success);
+                }
+                pause::Wish::Save
+                | pause::Wish::Load
+                | pause::Wish::Help
+                | pause::Wish::AddedContent => {}
+            }
+        } else if let Some((action, value)) = in_the_settings(answer) {
+            if action.target == settings_page::BACK {
+                close(&mut menus, settings::id());
+            } else {
+                refused = settings_page::follow(&mut settings, action, value);
+                touched = true;
+            }
+        }
+    }
+    if let Some(about) = asks {
+        let new = Question::new(about, now);
+        open(&mut menus, new.menu(texts, &playing));
+        *question = Some(new);
+    }
+    let is_changed = playing.is_changed() && !playing.is_added();
+    if is_changed {
+        update(&mut menus, &start::id(), || start_menu(texts, &playing));
+        update(&mut menus, &pause::id(), || pause_menu(texts, &playing));
+    }
+    if let Some(open) = &mut *question {
+        let counts =
+            open.counts || now == Duration::MAX || now.saturating_sub(open.since) >= MOMENT;
+        if counts != open.counts || is_changed {
+            open.counts = counts;
+            update(&mut menus, &open.id(), || open.menu(texts, &playing));
+        }
+        if !menus.0.has(&Owner::Engine, &open.id()) {
+            *question = None;
+        }
+    }
+    let game_runs = game.is_some();
+    let menu = |settings: &Settings, refused: Option<&Refused>| {
+        settings_page::menu(settings, texts, playing.game, refused, game_runs)
+    };
+    if opens_settings {
+        open(&mut menus, menu(&settings, None));
+    }
+    if !menus.0.has(&Owner::Engine, &settings::id()) {
+        *page = None;
+        return;
+    }
+    // A setting can be changed from elsewhere while they are open.
+    let before = page.take();
+    let refused = if touched {
+        refused
+    } else {
+        before.as_ref().and_then(|page| page.refused.clone())
+    };
+    let new = Page {
+        revision: settings.revision(),
+        refused,
+        game_runs,
+    };
+    if !opens_settings && (before.as_ref() != Some(&new) || touched || is_changed) {
+        update(&mut menus, &settings::id(), || {
+            menu(&settings, new.refused.as_ref())
+        });
+    }
+    *page = Some(new);
+}
+
+/// What the player did in the settings.
+fn in_the_settings(
+    answer: &UiAnswer,
+) -> Option<(&nvengine_ui::UiAction, Option<&nvengine_ui::Value>)> {
+    let Did::Used { action, value, .. } = &answer.did else {
+        return None;
+    };
+    let is_here = answer.owner == Owner::Engine && answer.menu == settings::id();
+    is_here.then_some((action, value.as_ref()))
+}
+
+/// Closes a menu of the engine, when it is open.
+fn close(menus: &mut Menus, menu: MenuId) {
+    if menus.0.has(&Owner::Engine, &menu) {
+        ask(menus, UiRequest::Close(menu));
+    }
+}
+
+/// Shows a menu of the engine as it is now, when it is open.
+fn update(menus: &mut Menus, id: &MenuId, menu: impl FnOnce() -> UiModel) {
+    if menus.0.has(&Owner::Engine, id) {
+        let patch = UiPatch(vec![UiChange::Put(menu().nodes)]);
+        ask(menus, UiRequest::Update(id.clone(), patch));
+    }
+}
+
+#[cfg(test)]
+mod tests;

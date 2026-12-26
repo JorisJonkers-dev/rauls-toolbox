@@ -8,19 +8,21 @@
     reason = "Bevy hands a system its parameters by value"
 )]
 
-use bevy::app::{App, AppExit, Plugin, Update};
-use bevy::ecs::message::{Message, MessageReader, MessageWriter};
+use std::sync::Arc;
+
+use bevy::app::{App, Plugin, Update};
+use bevy::ecs::message::{Message, MessageWriter};
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::{IntoScheduleConfigs, SystemSet};
 use bevy::ecs::system::{Local, Res, ResMut};
 use bevy::ui::UiScale;
 use nvengine_input::{ActionDef, ActionId, Controls, InputContext, MenuStep, declare_actions};
-use nvengine_loop::{RunningGame, Stage};
+use nvengine_loop::Stage;
 use nvengine_settings::{Settings, declare};
-use nvengine_ui::{Did, Owner, PlayerId, Theme, UiAnswer, UiHost, UiModel, UiPatch, UiRequest};
+use nvengine_ui::{Owner, PlayerId, StandIns, Theme, UiAnswer, UiHost, UiModel, UiRequest};
 
-use crate::settings_page::Refused;
-use crate::{hear, pause, settings, settings_page};
+use crate::engine_menus::{self, Playing};
+use crate::{hear, settings};
 
 /// The menus of the player at this machine. Whoever has one gives it a [`UiRequest`], and hears in an
 /// [`Answered`] what the player did.
@@ -49,7 +51,7 @@ pub enum MenuSystems {
     Draw,
 }
 
-/// Has the menus, and the pause menu and the settings page of the engine. It draws nothing.
+/// Has the menus, and those of the engine itself: the first screen, the pause and the settings. It draws nothing.
 #[derive(Debug, Clone, Copy)]
 pub struct MenusPlugin {
     /// Who plays at this machine.
@@ -59,8 +61,11 @@ pub struct MenusPlugin {
 impl Plugin for MenusPlugin {
     fn build(&self, app: &mut App) {
         let order = (MenuSystems::Hear, MenuSystems::Follow, MenuSystems::Draw);
-        app.insert_resource(Menus(UiHost::new(self.player)))
+        let mut menus = UiHost::new(self.player);
+        menus.use_faces(Arc::new(StandIns::default()));
+        app.insert_resource(Menus(menus))
             .init_resource::<ThemeOfMenus>()
+            .init_resource::<Playing>()
             // What draws has it too. Without that the menus work all the same.
             .init_resource::<UiScale>()
             .add_message::<Answered>()
@@ -69,7 +74,7 @@ impl Plugin for MenusPlugin {
                 Update,
                 (
                     (hear::hear, answer).chain().in_set(MenuSystems::Hear),
-                    follow.in_set(MenuSystems::Follow),
+                    engine_menus::follow.in_set(MenuSystems::Follow),
                     (choose_theme.before(MenuSystems::Draw), enter)
                         .after(MenuSystems::Follow)
                         .in_set(Stage::Present),
@@ -114,74 +119,16 @@ pub fn open(menus: &mut Menus, menu: UiModel) {
     ask(menus, UiRequest::Open(player, menu));
 }
 
-/// What the settings page shows: the [`Settings::revision`], what was refused, and whether a game
-/// runs.
-type Page = (u64, Option<Refused>, bool);
-
-/// Follows what the player did in the menus of the engine.
-fn follow(
-    mut answers: MessageReader<'_, '_, Answered>,
-    mut menus: ResMut<'_, Menus>,
-    mut settings: ResMut<'_, Settings>,
-    game: Option<Res<'_, RunningGame>>,
-    mut page: Local<'_, Option<Page>>,
-    mut exit: MessageWriter<'_, AppExit>,
-) {
-    let texts = menus.0.texts();
-    let game_runs = game.is_some();
-    let mut refused = None;
-    let mut touched = false;
-    for Answered(answer) in answers.read() {
-        let (Owner::Engine, Did::Used { action, value, .. }) = (&answer.owner, &answer.did) else {
-            continue;
-        };
-        match action.target.as_str() {
-            pause::GO_ON => ask(&mut menus, UiRequest::Close(pause::id())),
-            pause::SETTINGS => {
-                *page = Some((settings.revision(), None, game_runs));
-                open(
-                    &mut menus,
-                    settings_page::menu(&settings, texts, None, game_runs),
-                );
-            }
-            pause::LEAVE => {
-                exit.write(AppExit::Success);
-            }
-            settings_page::BACK => ask(&mut menus, UiRequest::Close(settings_page::id())),
-            _ => {
-                refused = settings_page::follow(&mut settings, action, value.as_ref());
-                touched = true;
-            }
-        }
-    }
-    if !menus.0.has(&Owner::Engine, &settings_page::id()) {
-        *page = None;
-        return;
-    }
-    // A setting can be changed from elsewhere while the page is open.
-    let is_known = page.is_some();
-    let (revision, before, ran) = page.get_or_insert((settings.revision(), None, game_runs));
-    if is_known && !touched && *revision == settings.revision() && *ran == game_runs {
-        return;
-    }
-    if touched {
-        *before = refused;
-    }
-    (*revision, *ran) = (settings.revision(), game_runs);
-    let menu = settings_page::menu(&settings, texts, before.as_ref(), game_runs);
-    let patch = UiPatch(vec![nvengine_ui::UiChange::Put(menu.nodes)]);
-    ask(&mut menus, UiRequest::Update(settings_page::id(), patch));
-}
-
 /// Makes the menus look as the player chose. While the mouse holds a slider they stay as they are, or
 /// the slider for the size would run away from it.
 fn choose_theme(
     settings: Res<'_, Settings>,
+    playing: Res<'_, Playing>,
     menus: Res<'_, Menus>,
     mut theme: ResMut<'_, ThemeOfMenus>,
 ) {
     if !menus.0.is_held() {
-        let new = settings::theme(&settings);
+        let new = settings::theme(&settings, playing.game);
         if theme.0 != new {
             theme.0 = new;
         }
@@ -204,12 +151,6 @@ fn enter(
     if last.replace(now) != Some(now) {
         controls.enter(now);
     }
-}
-
-/// Opens the pause menu.
-pub fn pause(menus: &mut Menus) {
-    let texts = menus.0.texts();
-    open(menus, pause::menu(texts));
 }
 
 #[cfg(test)]

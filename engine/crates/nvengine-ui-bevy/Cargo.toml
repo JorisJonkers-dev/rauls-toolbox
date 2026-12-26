@@ -16,7 +16,8 @@ role = "adapter"
 controller = ["bevy/bevy_gilrs"]
 
 [dependencies]
-bevy = { workspace = true, features = ["bevy_ui_render"] }
+bevy = { workspace = true, features = ["bevy_ui_render", "jpeg"] }
+nvengine-assets = { path = "../nvengine-assets" }
 nvengine-input = { path = "../nvengine-input" }
 nvengine-loop = { path = "../nvengine-loop" }
 nvengine-settings = { path = "../nvengine-settings" }
@@ -31,8 +32,11 @@ image = { version = "0.25.10", default-features = false, features = ["jpeg"] }
 nvbase-digest = { path = "../../../crates/nvbase-digest" }
 nvdata-testkit = { path = "../../../crates/nvdata-testkit" }
 nvengine-app = { path = "../nvengine-app" }
-nvengine-assets = { path = "../nvengine-assets" }
 nvengine-render-wgpu = { path = "../nvengine-render-wgpu" }
+# The village behind the menus of the example.
+nvengine-sky = { path = "../nvengine-sky" }
+nvengine-testkit = { path = "../nvengine-testkit" }
+nvengine-world = { path = "../nvengine-world" }
 serde.workspace = true
 toml.workspace = true
 
@@ -40,6 +44,11 @@ toml.workspace = true
 [[example]]
 name = "free_pictures"
 test = true
+
+# How long a frame takes with a menu of thousands of parts.
+[[bench]]
+name = "arrangement"
+harness = false
 
 # Whether there is a graphics driver is known when it runs, and then it says which test it has.
 [[test]]

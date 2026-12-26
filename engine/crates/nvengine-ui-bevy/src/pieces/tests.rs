@@ -7,6 +7,8 @@ use nvengine_ui::{Branch, ENGLISH, Limits, UiAction, UiModel, UiTree};
 
 use super::*;
 
+const SCREEN: [f32; 2] = [1600.0, 900.0];
+
 /// The boxes of this menu with the focus on a part, and what is written.
 fn drawn(menu: Branch, focus: Option<&str>, writing: Option<&str>) -> Vec<Piece> {
     scrolled(menu, focus, writing, &BTreeMap::new())
@@ -25,12 +27,14 @@ fn scrolled(
     let shown = Shown {
         of_mod: None,
         tree: &tree,
+        arrangement: None,
+        below: &[],
         focus,
         writing,
         scroll,
         texts,
     };
-    let pieces = pieces(&shown, &Theme::CALM);
+    let pieces = pieces(&shown, &Theme::CALM, SCREEN);
     // Bevy makes them in this order, each in one that is there.
     for (at, piece) in pieces.iter().enumerate() {
         assert_eq!(piece.within.is_none(), at == 0);
@@ -88,12 +92,14 @@ fn the_name_of_a_mod_stands_above_its_menu() {
     let shown = Shown {
         of_mod: Some("bells"),
         tree: &UiTree::check(&model, &Limits::OF_A_MOD).unwrap(),
+        arrangement: None,
+        below: &[],
         focus: None,
         writing: None,
         scroll: &BTreeMap::new(),
         texts: &ENGLISH,
     };
-    let pieces = pieces(&shown, &Theme::CALM);
+    let pieces = pieces(&shown, &Theme::CALM, SCREEN);
     assert_eq!(texts(&pieces), ["Mod: bells", "Settings"]);
 }
 
