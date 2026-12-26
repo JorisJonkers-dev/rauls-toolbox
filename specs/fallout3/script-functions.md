@@ -83,7 +83,7 @@ Which functions the scripts and conditions of Fallout 3 can use, counted and com
 
 ### C5
 
-- claim: The saved pages of the wiki label 207 functions as added by FOSE, and all 207 as in the script extender of New Vegas (NVSE) as well. The three functions of FOSE that tell its version are not among them.
+- claim: The saved pages of the wiki label 207 functions as added by FOSE, and all 207 as in the script extender of New Vegas (NVSE) as well. The three functions of FOSE that tell its version are not among them. So the labels and the list of C4 do not agree: the wiki has at least 22 more.
 - tag: documented
 - source: https://geckwiki.com/index.php?title=Function&oldid=35672
 - method: read; page saved 2026-11-21; counted over the labels of the saved pages of the same wiki; the page of the claim links the lists
@@ -107,7 +107,7 @@ Which functions the scripts and conditions of Fallout 3 can use, counted and com
 
 ### C7
 
-- claim: Two more plugins of the extender of Fallout 3 add 132 and 167 functions (ButcherPete FOSE and Command Extender), 297 different ones together. New Vegas has each of these too, from its extender or from one of its plugins.
+- claim: Two more plugins of the extender of Fallout 3 add 132 and 167 functions (ButcherPete FOSE and Command Extender), 297 different ones together, because two are in both. New Vegas has each of these too, from its extender or from one of its plugins.
 - tag: documented
 - source: https://geckwiki.com/index.php?title=Function&oldid=35672
 - method: read; page saved 2026-11-21; counted over the labels of the saved pages of the same wiki
@@ -229,7 +229,7 @@ Which functions the scripts and conditions of Fallout 3 can use, counted and com
 
 ## Data or program
 
-Where the rule of each claim lives: in the plugins that the player owns (a record or a setting), or in the program of the game. Only what is in the plugins comes right by reading them.
+Where the rule of each claim lives: in the plugins that the player owns (a record or a setting), or in the program of the game. Only what is in the plugins comes right by reading them. The last column says how sure the place is, not how sure the claim is.
 
 | Claim | Kept in | How sure |
 | --- | --- | --- |
@@ -246,7 +246,7 @@ Where the rule of each claim lives: in the plugins that the player owns (a recor
 | C11 | the program | [hypothesis]: no page that was read names a record or a setting for it |
 | C12 | the list of numbers is in the program | [hypothesis]: no page that was read names a record or a setting for it |
 | C13 | record REFR and MSET | [documented]: the page of the format lists the field |
-| C14 | scripts (SCPT, and the scripts in quests and lines) hold numbers after compiling | [documented]: the page of the format lists the field for the numbers |
+| C14 | scripts (SCPT, and the scripts in quests and lines) hold numbers after compiling; which name stands for which number is in the program | [hypothesis] |
 | C15 | scripts (SCPT, SCDA) hold the number, the program the meaning | [hypothesis] |
 | C16 | scripts call it, the program does it | [documented]: the page of the format lists the field for the call |
 

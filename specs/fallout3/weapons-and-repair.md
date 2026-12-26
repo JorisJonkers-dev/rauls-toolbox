@@ -51,7 +51,7 @@ What a weapon and its ammunition are in Fallout 3 where the record or the use di
 - claim: The number for the grip of the hand differs. In Fallout 3 the grips 1, 2 and 3 are 171, 172 and 173; in New Vegas they are 230, 231 and 232, and there are three more up to 235.
 - tag: documented
 - source: https://tes5edit.github.io/fopdoc/Fallout3/Records/WEAP.html
-- method: read 2026-12-26
+- method: read 2026-12-26; compared with the page of New Vegas
 - tried: rung 1
 - date: 2026-12-26
 - by: JorisJonkers-dev
@@ -63,7 +63,7 @@ What a weapon and its ammunition are in Fallout 3 where the record or the use di
 - claim: The number for the animation of the attack differs too. In Fallout 3 placing a mine is 97 and 103, and throwing is 109, 115, 121, 127 and 133. In New Vegas placing is 102 and 108, and throwing is 114, 120, 126, 132 and 138; it has more kinds up to 162.
 - tag: documented
 - source: https://tes5edit.github.io/fopdoc/Fallout3/Records/WEAP.html
-- method: read 2026-12-26
+- method: read 2026-12-26; compared with the page of New Vegas
 - tried: rung 1
 - date: 2026-12-26
 - by: JorisJonkers-dev
@@ -75,7 +75,7 @@ What a weapon and its ammunition are in Fallout 3 where the record or the use di
 - claim: The animations for reloading end at K (number 10) in Fallout 3. New Vegas goes on from L.
 - tag: documented
 - source: https://tes5edit.github.io/fopdoc/Fallout3/Records/WEAP.html
-- method: read 2026-12-26
+- method: read 2026-12-26; compared with the page of New Vegas
 - tried: rung 1
 - date: 2026-12-26
 - by: JorisJonkers-dev
@@ -234,7 +234,7 @@ What a weapon and its ammunition are in Fallout 3 where the record or the use di
 
 ## Data or program
 
-Where the rule of each claim lives: in the plugins that the player owns (a record or a setting), or in the program of the game. Only what is in the plugins comes right by reading them.
+Where the rule of each claim lives: in the plugins that the player owns (a record or a setting), or in the program of the game. Only what is in the plugins comes right by reading them. The last column says how sure the place is, not how sure the claim is.
 
 | Claim | Kept in | How sure |
 | --- | --- | --- |

@@ -133,7 +133,7 @@ What happens in Fallout 3 after a theft or an attack, where New Vegas does somet
 
 ## Data or program
 
-Where the rule of each claim lives: in the plugins that the player owns (a record or a setting), or in the program of the game. Only what is in the plugins comes right by reading them.
+Where the rule of each claim lives: in the plugins that the player owns (a record or a setting), or in the program of the game. Only what is in the plugins comes right by reading them. The last column says how sure the place is, not how sure the claim is.
 
 | Claim | Kept in | How sure |
 | --- | --- | --- |

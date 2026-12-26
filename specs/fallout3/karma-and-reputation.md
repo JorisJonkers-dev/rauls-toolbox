@@ -149,7 +149,7 @@ What karma is and does in Fallout 3, and what New Vegas has instead of it or bes
 
 ## Data or program
 
-Where the rule of each claim lives: in the plugins that the player owns (a record or a setting), or in the program of the game. Only what is in the plugins comes right by reading them.
+Where the rule of each claim lives: in the plugins that the player owns (a record or a setting), or in the program of the game. Only what is in the plugins comes right by reading them. The last column says how sure the place is, not how sure the claim is.
 
 | Claim | Kept in | How sure |
 | --- | --- | --- |

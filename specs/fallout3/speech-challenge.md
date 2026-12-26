@@ -145,14 +145,14 @@ How an answer that tries to persuade is decided in Fallout 3, and what New Vegas
 
 ## Data or program
 
-Where the rule of each claim lives: in the plugins that the player owns (a record or a setting), or in the program of the game. Only what is in the plugins comes right by reading them.
+Where the rule of each claim lives: in the plugins that the player owns (a record or a setting), or in the program of the game. Only what is in the plugins comes right by reading them. The last column says how sure the place is, not how sure the claim is.
 
 | Claim | Kept in | How sure |
 | --- | --- | --- |
 | C1 | record INFO holds the step of difficulty; the chance is in the program | [documented]: the page of the format lists the field for the step |
 | C2 | conditions of the lines (CTDA) in the plugins | [documented]: the page of the format lists the field |
 | C3 | record INFO, field DNAM and flag 0x80 | [documented]: the page of the format lists the field |
-| C4 | record INFO | [documented]: the page of the format lists the field |
+| C4 | record INFO has the field in both games; whether a file of New Vegas uses it is not known | [hypothesis] |
 | C5 | settings for each step and the program | [hypothesis]: the names of the settings could not be read |
 | C6 | the program | [hypothesis]: no page that was read names a record or a setting for it |
 | C7 | the program, which has to keep it for each person in the saved game | [hypothesis]: no page that was read names a record or a setting for it |

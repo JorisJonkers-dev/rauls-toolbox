@@ -131,11 +131,11 @@ Who can come along in Fallout 3, how many, what they do, and what New Vegas adde
 - date: 2026-12-26
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: No script in the files of Fallout 3 uses this command.
+- falsified-by: After a companion of Fallout 3 is hit once by accident he attacks the player, or the condition that asks for it says no for each companion.
 
 ## Data or program
 
-Where the rule of each claim lives: in the plugins that the player owns (a record or a setting), or in the program of the game. Only what is in the plugins comes right by reading them.
+Where the rule of each claim lives: in the plugins that the player owns (a record or a setting), or in the program of the game. Only what is in the plugins comes right by reading them. The last column says how sure the place is, not how sure the claim is.
 
 | Claim | Kept in | How sure |
 | --- | --- | --- |
