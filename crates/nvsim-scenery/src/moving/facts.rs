@@ -134,7 +134,7 @@ impl Facts {
     pub fn new(figure: &Figure, solid: Option<&SolidModel>, motion: Option<&Motion>) -> Self {
         let places = figure.places(|_, node| node.transform);
         let part = |part: &FigurePart| {
-            let above = part.node.map(|node| places[node]);
+            let above = part.node.and_then(|node| places.get(node));
             let place = above.map_or(part.part.transform, |above| {
                 above.after(&part.part.transform)
             });
@@ -161,11 +161,14 @@ impl Facts {
 
     /// The parts that are shown and whose name, or that of a node above them, fits.
     pub(super) fn named(&self, fits: impl Fn(&str) -> bool) -> Vec<usize> {
-        let mut below = Vec::with_capacity(self.nodes.len());
+        let mut below: Vec<bool> = Vec::with_capacity(self.nodes.len());
+        let is_below = |below: &[bool], node: Option<usize>| {
+            node.and_then(|node| below.get(node)) == Some(&true)
+        };
         for (name, above) in &self.nodes {
-            below.push(fits(name) || above.is_some_and(|above| below[above]));
+            below.push(fits(name) || is_below(&below, *above));
         }
-        self.shown(|part| fits(&part.name) || part.node.is_some_and(|node| below[node]))
+        self.shown(|part| fits(&part.name) || is_below(&below, part.node))
     }
 
     /// The parts that are shown and fit.
@@ -199,7 +202,12 @@ impl Part {
         let [_, _, height] = bounds.size();
         let mut faces = Faces::default();
         for corners in &shape.triangles {
-            faces.add(corners.map(|corner| points[usize::from(corner)]));
+            let [Some(first), Some(second), Some(third)] =
+                corners.map(|corner| points.get(usize::from(corner)))
+            else {
+                continue;
+            };
+            faces.add([*first, *second, *third]);
         }
         let shader = shape
             .surface
@@ -386,7 +394,7 @@ impl Body {
                 .iter()
                 .map(around)
                 .fold(Bounds::NOTHING, |all, one| all.with(&one)),
-            free: body.mass > 0.0 && matches!(body.motion, 1..=5 | 8),
+            free: can_be_pushed(body),
             wind: body.wind.moves() == Some(true),
             cloth: body.shapes.iter().any(made_of(&["cloth"])),
             hard: body.filter.layer != NOT_SOLID && !body.shapes.iter().all(soft),
@@ -397,6 +405,12 @@ impl Body {
             tree: body.filter.layer == TREES,
         }
     }
+}
+
+/// Whether something can push a body, by its mass and its kind of motion. What nothing can push stays where it is.
+#[must_use]
+pub fn can_be_pushed(body: &SolidBody) -> bool {
+    body.mass > 0.0 && matches!(body.motion, 1..=5 | 8)
 }
 
 /// The joints of all bodies. One of a body that is not there is not taken: a reader gives none, but a model can be made.

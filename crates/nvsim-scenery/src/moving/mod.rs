@@ -21,7 +21,7 @@ use std::fmt;
 
 use nvsim_core::{FormKind, FormKinds};
 
-pub use facts::Facts;
+pub use facts::{Facts, can_be_pushed};
 pub use fastened::Fastened;
 pub use marks::{Mark, MarkFile, MarkProblem, Marks, VERSION, Won};
 pub use rule::what_moves;
