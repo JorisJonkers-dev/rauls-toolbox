@@ -2917,6 +2917,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvsim-scenery"
+version = "0.0.0"
+dependencies = [
+ "nvbase-discover",
+ "nvsim-core",
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvsim-script"
 version = "0.0.0"
 dependencies = [

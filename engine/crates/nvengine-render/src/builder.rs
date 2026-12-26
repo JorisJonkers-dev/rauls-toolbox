@@ -25,6 +25,7 @@ use nvsim_world::rows::reference::ReferenceRow;
 use crate::figure::Figures;
 use crate::frame::{CameraState, InstanceId, MeshState, SceneFrame};
 use crate::ground::{CellId, GroundState};
+use crate::place::Place;
 use crate::sky::Sky;
 
 /// The scene of this frame, to read it. It is made in
@@ -48,6 +49,7 @@ pub struct SceneBuilder<'w, 's> {
     camera: Res<'w, CameraState>,
     figures: Res<'w, Figures>,
     sky: Res<'w, Sky>,
+    place: Res<'w, Place>,
     /// The mirror writes the place of a reference whenever its last two rows are others than
     /// before. Between two ticks it does so too, and then the scene sees that both are the same.
     placed: Query<'w, 's, (Entity, &'static PlacedReference), Changed<Transform>>,
@@ -71,6 +73,7 @@ impl SceneBuilder<'_, '_> {
         scene.fraction = self.frame.fraction;
         scene.camera = *self.camera;
         scene.sky.clone_from(&self.sky.0);
+        scene.place.follow(&self.place);
         scene.meshes.begin();
         scene.ground.begin();
         // A load gives a reference a new entity, so the old one goes first.

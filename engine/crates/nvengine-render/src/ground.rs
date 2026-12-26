@@ -10,9 +10,17 @@ use nvengine_world::axes::{direction_to_bevy, to_bevy};
 use nvsim_world::rows::cell::LandRow;
 use nvsim_world::{Ground, Quarter};
 
+use crate::digest::{Digest, Digester};
+
 /// The cell whose ground it is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct CellId(pub FormId);
+
+impl Digest for CellId {
+    fn digest(&self, step: f32, to: &mut dyn Digester) {
+        self.0.digest(step, to);
+    }
+}
 
 /// The ground of one cell: a grid of points, and what each quarter of it is covered with.
 #[derive(Debug, Clone, PartialEq)]

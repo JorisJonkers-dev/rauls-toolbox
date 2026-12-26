@@ -8,10 +8,11 @@
 //!   something lies in memory.
 //! - Numbers with a fraction count in whole steps, as [`StateHash::rounded`] does it for two machines
 //!   in one session, because the last bit of a turn or of a product can differ between two
-//!   processors. The steps are next to their names below. A number that lies at the edge of a step
+//!   processors. The steps are next to their names in [`nvengine_render::digest`]. A number that lies at the edge of a step
 //!   can still come out differently, so a test keeps clear of the edges.
 //! - A rotation counts as the two directions that it gives, ahead and up, because two sets of
 //!   numbers give the same rotation.
+//! - What a place consists of beside that says itself what it is made of, in [`nvengine_render::place`].
 //! - A shape counts once, by its points, and after that by its number. So it does not matter whether two figures share it.
 //!
 //! What changed is not part of the hash. The backend keeps the scene like one that uploads it, takes
@@ -24,27 +25,16 @@ use std::sync::{Arc, Mutex};
 
 use bevy::math::{Mat3, Quat, Vec3};
 use nvbase_digest::Sha256;
+use nvengine_render::digest::{ANGLE, DIRECTION, Digest, Digester, LIGHT, PLACE, WIDTH};
 use nvengine_render::{
     AirState, CellId, FigureState, GroundPoint, GroundState, InstanceId, LayerState, LightState,
-    MeshState, MilkyWayState, MoonState, PlainPart, RenderBackend, RenderCaps, SceneFrame, Shape,
-    SkinState, SkyState, StarState, StarlightState, SunState, Tracked,
+    MeshState, MilkyWayState, MoonState, PlaceFrame, PlainPart, RenderBackend, RenderCaps,
+    SceneFrame, Shape, SkinState, SkyState, StarState, StarlightState, SunState, Tracked,
 };
 use nvsim_core::{Precision, StateHash};
 
-/// The step of a place in metres, about a millimetre. Up to 4096 metres from the middle the last bit
-/// of a number is worth a quarter of it at most.
-const PLACE: f32 = 1.0 / 1024.0;
 /// The step of the way between two ticks.
 const FRACTION: f32 = 1.0 / 1024.0;
-/// The step of a direction, whose length is 1, and of the turn and the size of a bone.
-const DIRECTION: f32 = 1.0 / 4096.0;
-/// The step of an angle in radians.
-const ANGLE: f32 = 1.0 / 4096.0;
-/// The step of half the width of the sun and of the moon, in radians. They are about 1/215.
-const WIDTH: f32 = 1.0 / 262_144.0;
-/// The step of a colour, of which 1 is the white of the screen, of a magnitude, and of what else says how
-/// bright something is.
-const LIGHT: f32 = 1.0 / 4096.0;
 
 /// A backend that draws nothing and hashes every frame. [`DigestBackend::digests`] stays with the test when the engine takes the backend.
 #[derive(Debug, Default)]
@@ -52,6 +42,7 @@ pub struct DigestBackend {
     scene: BTreeMap<InstanceId, [MeshState; 2]>,
     figures: BTreeMap<InstanceId, [FigureState; 2]>,
     ground: BTreeMap<CellId, [Arc<GroundState>; 2]>,
+    place: PlaceFrame,
     digests: Digests,
 }
 
@@ -100,10 +91,14 @@ impl RenderBackend for DigestBackend {
         take_in(&mut self.scene, &frame.meshes);
         take_in(&mut self.figures, &frame.figures);
         take_in(&mut self.ground, &frame.ground);
+        self.place.take_in(&frame.place);
+        assert_eq!(self.place, frame.place, "{NOT_LISTED}");
         let digest = self.digest(frame);
         self.digests.0.lock().unwrap().push(digest);
     }
 }
+
+const NOT_LISTED: &str = "the frame does not list all that changed";
 
 /// Takes in what the frame lists as changed.
 fn take_in<K: Ord + Copy + Debug, V: Clone + PartialEq + Debug>(
@@ -118,7 +113,7 @@ fn take_in<K: Ord + Copy + Debug, V: Clone + PartialEq + Debug>(
         };
     }
     let there: BTreeMap<_, _> = tracked.keys().map(|id| (id, states(id).unwrap())).collect();
-    assert_eq!(*kept, there, "the frame does not list all that changed");
+    assert_eq!(*kept, there, "{NOT_LISTED}");
 }
 
 impl DigestBackend {
@@ -156,7 +151,26 @@ impl DigestBackend {
                 add_figure(&mut hash, state, &mut shapes);
             }
         }
+        self.place.digest(0.0, &mut Pieces(&mut hash));
         hash.finish()
+    }
+}
+
+/// Puts the pieces of a place into the hash.
+struct Pieces<'a>(&'a mut StateHash);
+
+impl Digester for Pieces<'_> {
+    fn number(&mut self, number: f32, step: f32) {
+        assert!(step > 0.0, "a number has no step");
+        self.0.rounded(number, step);
+    }
+
+    fn whole(&mut self, number: u64) {
+        self.0.put(&number);
+    }
+
+    fn text(&mut self, text: &str) {
+        self.0.put(text);
     }
 }
 
@@ -488,6 +502,10 @@ mod tests {
     fn a_scene_has_the_same_digest_on_every_machine() {
         let expected = "8d217737326b5e3abc9949f427ee35d92a44a1d014c1cb21253d424bc4f22ef8";
         assert_eq!(of(&scene()).to_hex(), expected);
+        assert_eq!(
+            of(&SceneFrame::default()).to_hex(),
+            "0cde48cb29d1cd860f6b295f6733833069d6f593b533059ecd90cd270ee62e3f"
+        );
         // The plain sky adds nothing to it, and the real one is a part of the scene.
         let mut real = scene();
         real.sky = Some(Arc::new(made_up_sky()));

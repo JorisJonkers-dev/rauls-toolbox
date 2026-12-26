@@ -9,8 +9,10 @@ use bevy::ecs::resource::Resource;
 use bevy::math::{Quat, Vec3};
 use nvdata_resolve::FormId;
 
+use crate::digest::{Digest, Digester};
 use crate::figure::FigureState;
 use crate::ground::{CellId, GroundState};
+use crate::place::PlaceFrame;
 use crate::sky::SkyState;
 
 /// Everything that is drawn in one frame.
@@ -36,6 +38,8 @@ pub struct SceneFrame {
     /// What is behind everything. Nothing is the plain sky. As long as it is the same `Arc`, nothing in
     /// it changed.
     pub sky: Option<Arc<SkyState>>,
+    /// Everything else that the place consists of, such as its lamps, its fog and its water.
+    pub place: PlaceFrame,
 }
 
 impl SceneFrame {
@@ -49,6 +53,7 @@ impl SceneFrame {
             figures: self.figures.all_new(),
             ground: self.ground.all_new(),
             sky: self.sky.clone(),
+            place: self.place.all_new(),
         }
     }
 }
@@ -56,6 +61,12 @@ impl SceneFrame {
 /// One thing in the scene. It keeps its id for as long as it is there.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct InstanceId(pub FormId);
+
+impl Digest for InstanceId {
+    fn digest(&self, step: f32, to: &mut dyn Digester) {
+        self.0.digest(step, to);
+    }
+}
 
 /// How a mesh is drawn after one tick.
 #[derive(Debug, Clone, PartialEq)]
@@ -161,14 +172,63 @@ impl<K: Ord + Copy, V: PartialEq> Tracked<K, V> {
         }
     }
 
+    /// Whether nothing is there.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.states.is_empty()
+    }
+
+    /// Begins a frame with what is there now. Its state is that of the frame, so both of the states here become the same.
+    pub fn follow(&mut self, now: &BTreeMap<K, V>)
+    where
+        V: Clone,
+    {
+        self.begin();
+        let gone: Vec<_> = self.keys().filter(|key| !now.contains_key(key)).collect();
+        for key in gone {
+            self.remove(key);
+        }
+        for (key, state) in now {
+            let there = self.states.get(key);
+            if there.is_none_or(|[previous, current]| previous != state || current != state) {
+                self.set(*key, state.clone(), state.clone());
+            }
+        }
+    }
+
+    /// Takes in what `news` lists as changed and nothing else.
+    pub fn take_in(&mut self, news: &Self)
+    where
+        V: Clone,
+    {
+        self.changed.clone_from(&news.changed);
+        for key in &news.changed {
+            match news.states.get(key) {
+                Some(states) => self.states.insert(*key, states.clone()),
+                None => self.states.remove(key),
+            };
+        }
+    }
+
     /// The same, with everything as new and nothing as gone.
-    fn all_new(&self) -> Self
+    pub(crate) fn all_new(&self) -> Self
     where
         V: Clone,
     {
         Self {
             states: self.states.clone(),
             changed: self.keys().collect(),
+        }
+    }
+}
+
+/// It counts the state after the last tick. What changed does not count.
+impl<K: Digest, V: Digest> Digest for Tracked<K, V> {
+    fn digest(&self, step: f32, to: &mut dyn Digester) {
+        to.whole(self.states.len() as u64);
+        for (key, [_, current]) in &self.states {
+            key.digest(step, to);
+            current.digest(step, to);
         }
     }
 }
@@ -216,5 +276,41 @@ mod tests {
         assert_eq!(changed(&tracked.all_new()), [2]);
         tracked.begin();
         assert_eq!(changed(&tracked), [0; 0]);
+    }
+    #[test]
+    fn it_follows_what_is_there_and_lists_only_what_is_other() {
+        let mut tracked = Tracked::default();
+        tracked.follow(&[(1, 'a'), (2, 'a')].into());
+        assert_eq!(changed(&tracked), [1, 2]);
+        tracked.follow(&[(1, 'a'), (2, 'b')].into());
+        assert_eq!(changed(&tracked), [2]);
+        assert_eq!(tracked.previous(2), Some(&'b'));
+        tracked.follow(&[(2, 'b'), (3, 'a')].into());
+        assert_eq!(changed(&tracked), [1, 3]);
+        assert_eq!(tracked.current(1), None);
+        // A state that lay between two ticks is at rest now.
+        tracked.set(2, 'a', 'b');
+        tracked.follow(&[(2, 'b'), (3, 'a')].into());
+        assert_eq!(changed(&tracked), [2]);
+    }
+
+    #[test]
+    fn who_takes_in_only_what_is_listed_has_the_same() {
+        let mut tracked = Tracked::default();
+        let mut kept = Tracked::default();
+        for now in [
+            &[(1, 'a'), (2, 'a')][..],
+            &[(2, 'b')],
+            &[(2, 'b'), (3, 'a')],
+        ] {
+            tracked.follow(&now.iter().copied().collect());
+            kept.take_in(&tracked);
+            assert_eq!(kept, tracked);
+        }
+        // What nobody lists is not taken in.
+        tracked.set(3, 'b', 'b');
+        tracked.begin();
+        kept.take_in(&tracked);
+        assert_ne!(kept, tracked);
     }
 }

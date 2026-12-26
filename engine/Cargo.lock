@@ -4365,6 +4365,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvengine-places"
+version = "0.0.0"
+dependencies = [
+ "bevy",
+ "nvbase-discover",
+]
+
+[[package]]
 name = "nvengine-render"
 version = "0.0.0"
 dependencies = [
@@ -4523,6 +4531,20 @@ dependencies = [
  "serde",
  "toml",
  "tracing",
+]
+
+[[package]]
+name = "nvengine-wgpu-seam"
+version = "0.0.0"
+dependencies = [
+ "bevy",
+ "nvdata-resolve",
+ "nvengine-assets",
+ "nvengine-loop",
+ "nvengine-mirror",
+ "nvengine-render",
+ "nvengine-world",
+ "wgpu",
 ]
 
 [[package]]

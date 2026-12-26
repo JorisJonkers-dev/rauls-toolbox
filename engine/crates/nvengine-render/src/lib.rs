@@ -14,9 +14,11 @@
 
 mod backend;
 mod builder;
+pub mod digest;
 mod figure;
 mod frame;
 mod ground;
+pub mod place;
 mod sky;
 
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, Update};
@@ -28,6 +30,7 @@ pub use builder::Scene;
 pub use figure::{FigureState, Figures, PlainPart, Shape, SkinState};
 pub use frame::{CameraState, InstanceId, MeshState, SceneFrame, Tracked};
 pub use ground::{CellId, GroundPoint, GroundState, LayerState, QuarterState};
+pub use place::{Place, PlaceFrame};
 pub use sky::{
     AirState, LightState, MilkyWayState, MoonState, Sky, SkyState, StarState, StarlightState,
     SunState,
@@ -42,6 +45,7 @@ impl Plugin for ScenePlugin {
         let present = (builder::build, backend::submit).chain();
         app.init_resource::<CameraState>()
             .init_resource::<Figures>()
+            .init_resource::<Place>()
             .init_resource::<Scene>()
             .init_resource::<Sky>()
             .init_resource::<Renderer>()

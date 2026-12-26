@@ -7,7 +7,7 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | Item | Is |
 | --- | --- |
 | `RenderPlugins` | The one plugin group of this crate |
-| `SceneFrame` | Everything that is drawn in one frame: the camera, the meshes, the figures, the ground, and how far the frame is between two ticks. It holds no type of a graphics library. |
+| `SceneFrame` | Everything that is drawn in one frame: the camera, the meshes, the figures, the ground, the sky, what else is in the place, and how far the frame is between two ticks. It holds no type of a graphics library. |
 | `Tracked` | The state of many things after the last two ticks, and a list of what changed since the last frame |
 | `Scene` | Resource: the `SceneFrame` of this frame, to read it |
 | `Sky`, `SkyState` | Resource: the sky, with the air, the sun, the moon, the planets, the stars, the Milky Way and the light that they give. Nothing in it is the plain sky, in which there is one colour. [nvengine-sky](../nvengine-sky) fills it. |
@@ -15,6 +15,8 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | `Figures`, `FigureState` | Resource: the people in the picture, each with where they stand in this frame, a plain figure and a skin. Whoever has the people fills it before `Present`. |
 | `PlainPart`, `Shape` | A part of a plain figure, and its corners and triangles, which many of them share |
 | `SkinState` | The files of a skeleton and of the models on it, and where each bone is |
+| `Place`, `PlaceFrame` | Resource: what else the place consists of, [kind by kind](#the-place). Whoever knows a kind fills its field before `Present`. In the frame it is `SceneFrame::place`, with what changed. |
+| `digest` | What a state is made of, for a digest: `Digest`, and the steps in which numbers count |
 | `CameraState` | Resource: where the scene is seen from. Nothing moves it yet. |
 | `RenderBackend`, `RenderCaps` | The seam: what draws takes a `SceneFrame`, and says what it can do |
 | `MaterialModel` | A way in which a surface takes the light. A backend lists those that it has. |
@@ -53,29 +55,57 @@ A cell that has a land has a `GroundState`. One without shows none, and so does 
 
 The quarters, the rows of the opacity and the direction of the axes are those of [cell-world-land](../../../specs/records/cell-world-land.md), and several of them are a `[hypothesis]` there.
 
+## The place
+
+A place consists of more than meshes, people and the ground. [original-places.md](../../../docs/design/original-places.md) says what the files of the games have, and each kind of it is one field of `Place` and one file in `src/place/`:
+
+| Field | Is |
+| --- | --- |
+| `time` | How long the place has been there. What moves by itself goes by it. |
+| `light`, `lamps`, `glows` | The light of a room, each lamp that is on, and the things whose glow comes from outside, such as a window by day |
+| `fog`, `wind` | The fog and the wind, one of each for everything |
+| `clouds`, `dome` | The layers of clouds with the light of a lightning, and the sky of the original for when the real one is off |
+| `screen` | What is done to the whole picture: the image space of the place with its modifiers |
+| `waters` | The surface of each water, and its look, which all water of one kind shares |
+| `emitters` | Fire, smoke, steam, rain and snow: a file, a seed and when it began. The particles are not here. |
+| `marks`, `effects` | Marks on surfaces, and what effects do to the figure of somebody |
+| `grasses`, `trees` | The grass of each cell, and the trees that are flat pictures |
+| `far_land`, `far_things`, `far_trees`, `near` | The far land in blocks, and the square of near cells along which it is cut |
+
+**Nothing of it is drawn yet, and nobody fills it.** The fields are there so that those who read the records and those who draw can work side by side.
+
+- **Whoever knows a kind writes its field** before `Present` and leaves the others alone. What is not in it any more is gone. Everything in it is in the frame, so the writer leaves out what is too far away.
+- **All of it belongs to its frame**, like a figure: nothing lies between two ticks. A lamp that flickers has another colour in each frame.
+- **Files are paths**, as for a mesh. A backend loads them.
+- **What is long is a `Shared`**: the tufts of a cell, the trees, the look of a water. The same `Arc` is the same thing, and nobody looks inside. So whoever has nothing new gives the one of before again.
+- **Numbers of a record come as the record has them** where nobody knows yet what the original makes of them: the exponent of a lamp, the power of a fog, most of `screen` and of the look of a water. What the engine makes of them is one rule in the backend.
+
+Rooms and portals and what is behind a door have no field: they decide what is in the others. What the numbers of an image space say about a sun, grass, trees and skin that are to be darker is left out, because no part of the design draws it.
+
 ## A test of what is drawn
 
 `DigestBackend` of [nvengine-testkit](../nvengine-testkit) hashes a frame in the place of drawing it. Only tests and examples link that crate. The tests of this one that use it are in `tests/scene.rs`.
 
 It keeps the scene as a backend that uploads does: it takes in only what the frame lists as changed, and hashes what it has then. It fails when that is not the whole scene.
 
-The hash is the SHA-256 of `StateHash` in [nvsim-core](../../../crates/nvsim-core#state-and-its-hash) and the same on every machine. The meshes come in the order of their ids, and the figures after everything else. A frame without one has the hash that it had before there were any. A number with a fraction counts in whole steps, because its last bit can differ between two processors:
+The hash is the SHA-256 of `StateHash` in [nvsim-core](../../../crates/nvsim-core#state-and-its-hash) and the same on every machine. The meshes come in the order of their ids, and the figures after everything else. A frame without one has the hash that it had before there were any. After them comes [the place](#the-place), each kind with its name, and a kind of which nothing is there adds nothing. A number with a fraction counts in whole steps, because its last bit can differ between two processors:
 
 | Number | Step |
 | --- | --- |
-| A place, also that of a bone and of a corner | 1/1024 of a metre |
+| A place, also that of a bone and of a corner, a size and a distance | 1/1024 of a metre |
 | `fraction` | 1/1024 |
 | The two directions that a rotation gives, ahead and up, the three axes of a bone, and where the ground or a shape faces | 1/4096 |
 | An angle | 1/4096 of a radian |
 | A direction in the sky | 1/4096, which is about a twentieth of the radius of the real moon |
-| The radius of the sun and the moon | 1/262144 of a radian |
-| A brightness, a colour and a magnitude | 1/4096 |
+| The radius of the sun and the moon, and of what else is on the sky | 1/262144 of a radian |
+| A brightness, a colour, a magnitude, a share, and every other number of a place | 1/4096 |
+| The time of a place | It counts exactly, because it is whole nanoseconds. |
 
 A change that is smaller than a step can go unseen, and a number right at the edge of a step can still give two hashes, so a test keeps clear of both. One test holds the hash of a made-up scene, which shows on every system that they agree.
 
 ## One more kind of thing
 
-Lights and effects join with the first crate that fills them: a field of `SceneFrame`, with the `Tracked` states when there are many of them, a line in `SceneBuilder` that fills it, and its numbers in `DigestBackend` of [nvengine-testkit](../nvengine-testkit) with their steps.
+A kind of thing of a place is a file in `src/place/` with its state and, below it, one line with `digest!` that names each field and its step. `src/place.rs` names every kind: in `Place`, in `PlaceFrame` and in its four functions. One more field of a kind that is there changes the file of that kind alone. It does not compile until `digest!` names the field too, and `tests/place.rs` has a line for each number, so that one with a wrong step is seen.
 
 ## Open
 
