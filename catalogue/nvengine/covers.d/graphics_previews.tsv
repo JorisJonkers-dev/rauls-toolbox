@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The preview beside a graphics option, that a test shows (docs/testing.md).
+test	covers
+engine/crates/nvengine-settings/src/settings.rs::a_tried_value_is_in_force_and_nobody_chose_it	rendering.settings.previews
+engine/crates/nvengine-ui-bevy/src/engine_menus/tests.rs::leaving_the_settings_without_applying_leaves_the_game_as_it_was	rendering.settings.previews
