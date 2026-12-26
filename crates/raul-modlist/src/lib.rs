@@ -19,6 +19,7 @@ pub mod difference;
 mod error;
 mod export;
 pub mod fomod;
+pub mod graphics;
 pub mod groups;
 pub mod install;
 pub mod installed;

@@ -99,6 +99,7 @@ pub fn on_top_of(base: &Stack, whole: ModList, why: &str) -> Layer {
         target: (whole.target != base.list.target).then_some(whole.target),
         plugins: None,
         requires: Vec::new(),
+        graphics: None,
         groups,
         removes: removes.collect(),
         overrides,

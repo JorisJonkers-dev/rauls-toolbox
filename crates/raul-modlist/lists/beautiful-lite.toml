@@ -5,6 +5,7 @@ id = "beautiful-lite"
 name = "Beautiful Lite"
 description = "Essentials plus lighting, weather and the visual improvements of Beautiful, without the large texture packs and the world overhauls."
 based_on = ["essentials"]
+graphics = { style = "enhanced" }
 
 [[groups]]
 id = "visual-improvements"

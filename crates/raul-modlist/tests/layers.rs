@@ -405,3 +405,33 @@ fn the_lists_that_raul_carries_build_on_each_other_and_name_nothing_that_is_gone
     );
     assert_eq!(whole.from_below("jip-ln-nvse-plugin"), Some("essentials"));
 }
+
+#[test]
+fn a_list_names_the_settings_of_the_picture_and_the_lists_below_fill_in_what_it_does_not_say() {
+    covers(&[ids::mods::modlist::GRAPHICS]);
+    let below = head("base") + "[graphics]\nstyle = \"enhanced\"\npreset = \"low\"\n";
+    let own = on("own", &["base"]) + "[graphics]\npreset = \"ultra\"\n";
+    let whole = stack(&[&below, &own]);
+    assert_eq!(
+        whole.graphics.to_string(),
+        "graphics.style = enhanced, graphics.preset = ultra"
+    );
+    let read = Layer::parse(&own).unwrap();
+    assert_eq!(Layer::parse(&read.to_toml().unwrap()).unwrap(), read);
+    for (wrong, says) in [
+        ("[graphics]\n", "says neither"),
+        (
+            "[graphics]\nstyle = \"pretty\"\n",
+            "unknown variant `pretty`",
+        ),
+        (
+            "[graphics]\nshadows = \"high\"\n",
+            "unknown field `shadows`",
+        ),
+    ] {
+        let why = Layer::parse(&(on("own", &["base"]) + wrong))
+            .unwrap_err()
+            .to_string();
+        assert!(why.contains(says), "{why}");
+    }
+}

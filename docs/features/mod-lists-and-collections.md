@@ -104,6 +104,35 @@ below, with yours on top. `show` names what each list adds, and `show`, `plan` a
 - **An older Raul** (before 26 December 2026) refuses a list with `based_on`. It says that it does not know that field, and
   installs nothing. A list without the new fields is as before for every Raul.
 
+## With our own engine
+
+When the Instance is played with `nvengine` ([`raul engine use nvengine`](launch-and-run.md)), `show` puts the verdict behind
+each Mod that Raul knows, and `plan` also says why and what to do:
+
+| It says | What it means for the list |
+| --- | --- |
+| built in, not needed | the engine does it itself, or has no need of it: you can leave the Mod out |
+| works, works in part | the engine reads the files of the Mod. Without the Mod it is not there |
+| only with the original game | this engine cannot run it. `raul play --engine original` plays the Profile with the original game |
+| not known | nobody has read or tried it |
+
+Raul says nothing about a Mod that is not in its data, such as most quests, places and sounds, and gives their number. The
+verdicts are those of the [Doctor](doctor.md), from the same data. A list knows only the numbers and names of the Mods, so the
+Doctor, which reads the files that are there, can say more. `show` looks at the current Instance, or at the one that
+`--instance` names.
+
+A list can name the graphics that it is made for, with the names of [the settings of the engine](graphics.md):
+
+```toml
+[graphics]
+style = "enhanced"     # or original
+preset = "ultra"       # or low, medium, high
+```
+
+Beautiful Lite and Beautiful are made for `graphics.style = enhanced`. `show` and `plan` say so. Raul does not set it, because
+the engine keeps its settings itself: choose it there. The original game does not know these settings. A list that is based on
+others takes over what it does not say itself.
+
 ## What happens
 
 - `list`, `show`, `plan` and `masters` read only, and ask no server. A name that no list has is refused (exit 2) with the names

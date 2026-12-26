@@ -40,6 +40,18 @@ status = "implemented"
 notes = "A list names the lists that it is based on. The whole list is made of them by fixed rules, and says from which list each Mod is."
 
 [[item]]
+id = "graphics"
+title = "Name the graphics style and preset that a mod list is made for"
+status = "implemented"
+notes = "graphics.style and graphics.preset of nvengine. Beautiful and Beautiful Lite are made for Enhanced. Raul says it and does not set it."
+
+[[item]]
+id = "with_nvengine"
+title = "Say of each Mod of a list how it stands with nvengine"
+status = "implemented"
+notes = "raul modlist show and plan, for an Instance that is played with nvengine. The verdicts are those of raul doctor."
+
+[[item]]
 id = "layer_from_profile"
 title = "Write what a Profile has otherwise than a mod list as a list on top of it"
 status = "implemented"

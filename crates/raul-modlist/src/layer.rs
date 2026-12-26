@@ -12,6 +12,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::error::Error;
 use crate::export::with_head;
+use crate::graphics::Graphics;
 use crate::model::{Game, Group, ListPick, ModEntry, ModList, PluginOrder, SCHEMA, Source, Target};
 use crate::parse::is_slug;
 
@@ -175,6 +176,9 @@ pub struct Layer {
     /// The games a person must own. Without them, those of the lists below.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub requires: Vec<String>,
+    /// The settings of the engine of this project that it is made for. The original game does not know them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub graphics: Option<Graphics>,
     /// The headings that it adds.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub groups: Vec<Placed<Group>>,
@@ -204,6 +208,7 @@ impl From<ModList> for Layer {
             target: Some(list.target),
             plugins: Some(list.plugins),
             requires: list.requires,
+            graphics: None,
             groups: list.groups.into_iter().map(Placed::from).collect(),
             removes: Vec::new(),
             overrides: Vec::new(),
@@ -263,6 +268,9 @@ impl Layer {
             )];
         }
         let mut out = Vec::new();
+        if self.graphics.is_some_and(Graphics::is_empty) {
+            out.push("`graphics` says neither `style` nor `preset`".to_owned());
+        }
         if self.based_on.is_empty() {
             let mut say = |is_wrong: bool, why: &str| {
                 if is_wrong {

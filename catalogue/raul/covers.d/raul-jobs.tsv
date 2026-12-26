@@ -36,6 +36,8 @@ crates/raul-jobs/src/lod/tests.rs::the_generated_mod_is_listed_with_its_state	lo
 crates/raul-jobs/src/modlist/tests.rs::a_plan_says_what_is_there_and_where_to_get_the_rest	mods.modlist.command_plan
 crates/raul-jobs/src/modlist/tests.rs::a_profile_becomes_a_list_that_can_be_read_back_and_the_instance_stays_as_it_is	mods.modlist.command_export
 crates/raul-jobs/src/modlist/tests/choices.rs::the_questions_of_a_mod_are_shown_as_they_follow_from_the_answers	mods.fomod.choices
+crates/raul-jobs/src/modlist/tests/engine.rs::a_list_for_the_look_of_our_engine_says_which_setting_it_is_made_for	mods.modlist.graphics
+crates/raul-jobs/src/modlist/tests/engine.rs::each_mod_says_how_it_stands_with_our_engine_when_the_instance_is_played_with_it	mods.modlist.with_nvengine
 crates/raul-jobs/src/modlist/tests/install.rs::a_list_goes_in_after_a_plan_that_says_all_of_it	mods.fomod.recommended, mods.fomod.unanswered, mods.install.from_downloads
 crates/raul-jobs/src/modlist/tests/install.rs::a_list_with_tale_of_two_wastelands_is_refused_without_it_and_lists_it_when_it_is_there	mods.collections.ttw_enabled, mods.collections.ttw_refused
 crates/raul-jobs/src/modlist/tests/install.rs::a_mod_that_waited_goes_in_when_the_person_answered	mods.fomod.edit

@@ -13,6 +13,7 @@
 use std::collections::BTreeMap;
 
 use crate::error::Error;
+use crate::graphics::Graphics;
 use crate::layer::{Layer, Placed};
 use crate::model::{Game, Group, ListPick, ModEntry, ModList, PluginOrder, Target};
 
@@ -21,6 +22,8 @@ use crate::model::{Game, Group, ListPick, ModEntry, ModList, PluginOrder, Target
 pub struct Stack {
     /// The whole list, under the name of the list on top.
     pub list: ModList,
+    /// The settings of the engine of this project that the list is made for. Empty when none of its lists says any.
+    pub graphics: Graphics,
     /// Every list that it is made of, the lowest first and the list itself last.
     pub layers: Vec<LayerInfo>,
     /// The lists that each Mod is from, by its id.
@@ -111,6 +114,7 @@ struct Whole {
     target: Option<Target>,
     plugins: Option<PluginOrder>,
     requires: Vec<String>,
+    graphics: Graphics,
     groups: Vec<Group>,
     rows: Vec<Row>,
     picks: Vec<ListPick>,
@@ -243,6 +247,7 @@ pub fn resolve(top: &Layer, lists: &BTreeMap<String, Layer>) -> Result<Stack, Er
     }
     Ok(Stack {
         list,
+        graphics: whole.graphics,
         layers: builder.layers,
         from,
         notes: builder.notes,
@@ -338,6 +343,7 @@ impl<'a> Builder<'a> {
                 whole.requires.push(game);
             }
         }
+        whole.graphics = later.graphics.over(whole.graphics);
         whole.pick(later.picks);
         Ok(whole)
     }
@@ -357,6 +363,7 @@ impl<'a> Builder<'a> {
         whole.game = layer.game.or(whole.game).or(Some(Game::default()));
         whole.target = layer.target.or(whole.target);
         whole.plugins = layer.plugins.or(whole.plugins);
+        whole.graphics = layer.graphics.unwrap_or_default().over(whole.graphics);
         if !layer.requires.is_empty() {
             whole.requires.clone_from(&layer.requires);
         }

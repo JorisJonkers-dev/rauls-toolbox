@@ -2,20 +2,25 @@
 
 //! `raul modlist list`, `show`, `plan` and `masters`: what is known, and what would happen. They read only.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use nvbase_jobs::{CancelToken, Failure, Outcome as Ended, ProgressSink};
 use nvmod_api::uniform::failure_of;
 use nvmod_api::{Outcome, plugins};
 use raul_job::{Entry, Job, JobSpec, SpecError, Verdict};
+use raul_modlist::graphics::Graphics;
 use raul_modlist::library::Origin;
-use raul_modlist::plan::{self as rules, Acquire, Counts, NoResolver, State};
-use raul_modlist::stack::{LayerInfo, Stack};
+use raul_modlist::plan::{self as rules, Counts, NoResolver, State};
+use raul_modlist::stack::Stack;
 use raul_modlist::{Game, ModEntry, Target, masters as waits};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+mod parts;
+
+use self::parts::{Get, ListLayer};
+use super::engine::{self, Known, ListWithOurEngine, WithOurEngine};
 use super::{
     PAGE, done, fits_the_game, library, maybe_stack, mods_of, names_list, present, stack_for,
     stack_of, with_list,
@@ -37,6 +42,9 @@ pub struct ShowRequest {
     pub list: Option<String>,
     /// A file with the list, in the place of its name.
     pub file: Option<PathBuf>,
+    /// The name of the Instance that the list is for. When it is played with the engine of this project, each Mod says how
+    /// it stands with that one. Without it, the current Instance, when there is one.
+    pub instance: Option<String>,
 }
 
 /// What `modlist plan` and `modlist masters` are asked.
@@ -178,10 +186,14 @@ pub struct ListedMod {
     pub how: Option<String>,
     /// Whether the list answers the questions of its installer.
     pub choices: bool,
+    /// How it stands with the engine of this project, for an Instance that is played with it. None for a Mod that Raul knows
+    /// nothing about.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub engine: Option<WithOurEngine>,
 }
 
 impl ListedMod {
-    fn of(stack: &Stack, position: usize, entry: &ModEntry) -> Self {
+    fn of(stack: &Stack, known: Option<&Known>, position: usize, entry: &ModEntry) -> Self {
         let group = stack
             .list
             .groups
@@ -203,6 +215,7 @@ impl ListedMod {
             get: rules::acquire(&entry.source, &NoResolver).into(),
             how: entry.how.clone(),
             choices: entry.fomod.is_some(),
+            engine: known.and_then(|known| known.standing(entry)),
         }
     }
 }
@@ -213,182 +226,11 @@ impl ListedMod {
         let from = self.from.as_ref();
         from.map_or_else(String::new, |list| format!(" (from `{list}`)"))
     }
-}
 
-/// Which way a Mod is got.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
-#[serde(rename_all = "lowercase")]
-pub enum GetKind {
-    /// From Nexus Mods.
-    Nexus,
-    /// From an address.
-    Link,
-    /// The person has to find it.
-    Manual,
-    /// A Component makes it from the game files of the person.
-    Tool,
-    /// A Component makes it when the other Mods are in.
-    Generated,
-    /// Raul makes it.
-    Addon,
-}
-
-/// Where a Mod comes from.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
-pub struct Get {
-    /// Which way it is got.
-    pub how: GetKind,
-    /// The page or the address to open.
-    pub page: Option<String>,
-    /// The number of the file at Nexus Mods, as text.
-    pub file_id: Option<String>,
-    /// The name of the archive.
-    pub file_name: Option<String>,
-    /// Its size in bytes.
-    pub size: Option<u64>,
-    /// What to know before.
-    pub note: Option<String>,
-    /// The Component or the add-on that makes it.
-    pub maker: Option<String>,
-}
-
-impl From<Acquire> for Get {
-    fn from(from: Acquire) -> Self {
-        let only = |how| Self {
-            how,
-            page: None,
-            file_id: None,
-            file_name: None,
-            size: None,
-            note: None,
-            maker: None,
-        };
-        let made = |how, by| Self {
-            maker: Some(by),
-            ..only(how)
-        };
-        match from {
-            Acquire::Nexus {
-                page,
-                file_id,
-                file_name,
-                size,
-            } => Self {
-                page: Some(page),
-                file_id: file_id.map(|id| id.to_string()),
-                file_name,
-                size,
-                ..only(GetKind::Nexus)
-            },
-            Acquire::Link {
-                url,
-                file_name,
-                note,
-            } => Self {
-                page: Some(url),
-                file_name,
-                note,
-                ..only(GetKind::Link)
-            },
-            Acquire::Manual { file_name, note } => Self {
-                file_name,
-                note,
-                ..only(GetKind::Manual)
-            },
-            Acquire::Tool { tool } => made(GetKind::Tool, tool),
-            Acquire::Generated { tool } => made(GetKind::Generated, tool),
-            Acquire::Addon { id } => made(GetKind::Addon, id),
-        }
-    }
-}
-
-impl Get {
-    /// The same for a person.
-    fn text(&self) -> String {
-        let by = self.maker.as_deref().unwrap_or_default();
-        let from = match self.how {
-            GetKind::Nexus | GetKind::Link | GetKind::Manual => self
-                .page
-                .as_deref()
-                .unwrap_or("find it yourself; the list knows no page")
-                .to_owned(),
-            GetKind::Tool => format!("{by} makes it from your own game files"),
-            GetKind::Generated => format!("{by} makes it when the other Mods are in"),
-            GetKind::Addon => format!("Raul makes it (the add-on {by})"),
-        };
-        let file = self
-            .file_name
-            .iter()
-            .map(|name| format!(", the file {name}"));
-        let note = self.note.iter().map(|note| format!(" ({note})"));
-        std::iter::once(from).chain(file).chain(note).collect()
-    }
-}
-
-/// A Mod that a list takes out.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
-pub struct ListTakesOut {
-    /// Its name in the list below.
-    pub id: String,
-    /// The name of its folder in an Instance.
-    pub name: String,
-    /// Why it is out.
-    pub why: String,
-}
-
-/// What one of the lists does that a list is made of.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
-pub struct ListLayer {
-    /// The name that the commands take.
-    pub id: String,
-    /// The name for a person.
-    pub name: String,
-    /// The lists that it is based on.
-    pub based_on: Vec<String>,
-    /// How many Mods it adds.
-    pub adds: usize,
-    /// The Mods of the lists below that it says something else of, by their ids.
-    pub changes: Vec<String>,
-    /// How many Mods of the lists below it only gives another place.
-    pub moves: usize,
-    /// The Mods of the lists below that it takes out.
-    pub removes: Vec<ListTakesOut>,
-}
-
-impl From<LayerInfo> for ListLayer {
-    fn from(layer: LayerInfo) -> Self {
-        let removes = layer.removes.into_iter().map(|out| ListTakesOut {
-            id: out.id,
-            name: out.name,
-            why: out.why,
-        });
-        Self {
-            removes: removes.collect(),
-            id: layer.id,
-            name: layer.name,
-            based_on: layer.based_on,
-            adds: layer.adds,
-            changes: layer.changes,
-            moves: layer.moves,
-        }
-    }
-}
-
-impl ListLayer {
-    /// What it does, for a person.
-    fn lines(&self) -> Vec<String> {
-        let mut does = vec![format!("adds {} Mods", self.adds)];
-        if !self.changes.is_empty() {
-            does.push(format!("changes {}", self.changes.join(", ")));
-        }
-        if self.moves > 0 {
-            does.push(format!("puts {} in another place", self.moves));
-        }
-        let head = format!("  {} ({}): {}", self.name, self.id, does.join(", "));
-        let out = self.removes.iter();
-        std::iter::once(head)
-            .chain(out.map(|out| format!("    without {}: {}", out.name, out.why)))
-            .collect()
+    /// The verdict with the engine of this project, for a person. Empty when there is none.
+    fn stands(&self) -> String {
+        let stand = self.engine.as_ref();
+        stand.map_or_else(String::new, |stand| format!(" [{}]", stand.words))
     }
 }
 
@@ -410,6 +252,12 @@ pub struct ListShown {
     pub layers: Vec<ListLayer>,
     /// What the list says of Mods that the lists below it do not have any more, and where two of those differ.
     pub notes: Vec<String>,
+    /// The settings of the engine of this project that the list is made for. The player sets them in the engine.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub graphics: Option<Graphics>,
+    /// How its Mods stand with that engine, when the Instance is played with it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub engine: Option<ListWithOurEngine>,
     /// The Mods, in the order in which they go in.
     pub mods: Vec<ListedMod>,
 }
@@ -441,6 +289,8 @@ fn list_text(list: &ListShown) -> String {
         lines.extend(list.layers.iter().flat_map(ListLayer::lines));
     }
     lines.extend(list.notes.iter().cloned());
+    lines.extend(list.graphics.and_then(engine::to_set));
+    lines.extend(list.engine.iter().map(ListWithOurEngine::line));
     for entry in &list.mods {
         let version = entry
             .version
@@ -451,10 +301,11 @@ fn list_text(list: &ListShown) -> String {
             _ => String::new(),
         };
         lines.push(format!(
-            "{:>4}. {}{version}{}{off}",
+            "{:>4}. {}{version}{}{off}{}",
             entry.position,
             entry.name,
-            entry.whence()
+            entry.whence(),
+            entry.stands()
         ));
     }
     lines.join("\n")
@@ -465,8 +316,9 @@ pub(super) fn show(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = with_list(JobSpec::of::<ShowRequest, ListShown>(
         &["modlist", "show"],
         "Show what a Mod list holds.",
-        "Shows the Mods of a list in the order in which they go in, and what the list needs. With --json it also says \
-         where each one comes from. It reads only.",
+        "Shows the Mods of a list in the order in which they go in, and what the list needs. For an Instance that is \
+         played with `nvengine` it says of each Mod what is known about it with that engine. With --json it also says where \
+         each one comes from. It reads only.",
         PAGE,
     ))
     .finish()?;
@@ -474,30 +326,12 @@ pub(super) fn show(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     Ok(Arc::new(Entry::new(
         spec,
         move |request: ShowRequest, _: &mut dyn ProgressSink, _: &CancelToken| {
-            let shown = stack_of(&env, &request).map(|stack| (mods_in(&stack), stack));
-            let shown = shown.map(
-                |(
-                    mods,
-                    Stack {
-                        list,
-                        layers,
-                        notes,
-                        ..
-                    },
-                )| ListShown {
-                    mods,
-                    layers: layers.into_iter().map(ListLayer::from).collect(),
-                    notes,
-                    ttw: list.target == Target::Ttw,
-                    id: list.id,
-                    name: list.name,
-                    description: list.description,
-                    requires: match list.game {
-                        Game::Fo3 if list.requires.is_empty() => vec![list.game.word().to_owned()],
-                        _ => list.requires,
-                    },
-                },
-            );
+            let instance = env.resolve_instance(request.instance.as_deref());
+            if let (Some(_), Err(failure)) = (&request.instance, &instance) {
+                return Ended::Failed(failure.clone());
+            }
+            let folder = instance.ok().map(|instance| instance.folder.as_path());
+            let shown = stack_of(&env, &request).map(|stack| shown(stack, folder));
             Ended::from_result(shown.map_err(|error| failure_of(&error)))
         },
         list_text,
@@ -505,10 +339,49 @@ pub(super) fn show(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     )))
 }
 
-fn mods_in(stack: &Stack) -> Vec<ListedMod> {
+/// `stack` for a reply, for the Instance in `folder` when there is one.
+fn shown(stack: Stack, folder: Option<&Path>) -> ListShown {
+    let known = folder.and_then(|folder| known_in(&stack, folder));
+    let mods = mods_in(&stack, known.as_ref());
+    let engine = known.map(|known| known.counted(&stack.list));
+    let Stack {
+        list,
+        graphics,
+        layers,
+        notes,
+        ..
+    } = stack;
+    ListShown {
+        mods,
+        engine,
+        graphics: said(graphics),
+        layers: layers.into_iter().map(ListLayer::from).collect(),
+        notes,
+        ttw: list.target == Target::Ttw,
+        id: list.id,
+        name: list.name,
+        description: list.description,
+        requires: match list.game {
+            Game::Fo3 if list.requires.is_empty() => vec![list.game.word().to_owned()],
+            _ => list.requires,
+        },
+    }
+}
+
+/// `graphics`, when it says anything.
+fn said(graphics: Graphics) -> Option<Graphics> {
+    (!graphics.is_empty()).then_some(graphics)
+}
+
+/// What is known of the Mods of `stack` with the engine of this project, when the Instance in `folder` is played with it.
+fn known_in(stack: &Stack, folder: &Path) -> Option<Known> {
+    engine::is_ours(folder).then(|| Known::of(stack.list.game))
+}
+
+fn mods_in(stack: &Stack, known: Option<&Known>) -> Vec<ListedMod> {
     let entries = stack.list.mods.iter().enumerate();
     entries
-        .map(|(at, entry)| ListedMod::of(stack, at + 1, entry))
+        .map(|(at, entry)| ListedMod::of(stack, known, at + 1, entry))
         .collect()
 }
 
@@ -533,6 +406,12 @@ pub struct ListPlan {
     pub counts: Counts,
     /// What the list says of Mods that the lists below it do not have any more, and where two of those differ.
     pub notes: Vec<String>,
+    /// The settings of the engine of this project that the list is made for. The player sets them in the engine.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub graphics: Option<Graphics>,
+    /// How its Mods stand with that engine, when the Instance is played with it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub engine: Option<ListWithOurEngine>,
     /// The Mods, in the order in which they go in.
     pub mods: Vec<PlannedMod>,
 }
@@ -548,6 +427,10 @@ fn plan_text(plan: &ListPlan) -> String {
         plan.profile, plan.list
     )];
     lines.extend(plan.notes.iter().cloned());
+    lines.extend(plan.graphics.and_then(engine::to_set));
+    if let Some(engine) = &plan.engine {
+        lines.extend(engine.lines(plan.mods.iter().map(|row| &row.entry)));
+    }
     let missing = plan.mods.iter().filter(|row| row.state == State::Missing);
     for row in missing {
         let ListedMod {
@@ -596,14 +479,17 @@ pub(super) fn plan(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
                         cancel
                     )?);
                     let plan = rules::plan(&stack.list, &present(&rows.mods), &NoResolver);
+                    let known = known_in(&stack, folder);
                     let states = plan.items.iter().map(|item| item.state);
                     Ok(Outcome::Done(ListPlan {
                         counts: plan.counts(),
                         mods: states
-                            .zip(mods_in(&stack))
+                            .zip(mods_in(&stack, known.as_ref()))
                             .map(|(state, entry)| PlannedMod { state, entry })
                             .collect(),
                         notes: stack.notes,
+                        graphics: said(stack.graphics),
+                        engine: known.map(|known| known.counted(&stack.list)),
                         list: stack.list.id,
                         profile: rows.profile,
                     }))
@@ -750,19 +636,4 @@ pub(super) fn masters(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
             }
         },
     )))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_file_that_comes_from_a_link_keeps_its_name() {
-        let get = Get::from(Acquire::Link {
-            url: "https://example.invalid/roads".to_owned(),
-            file_name: Some("Roads.zip".to_owned()),
-            note: None,
-        });
-        assert_eq!(get.file_name.as_deref(), Some("Roads.zip"));
-    }
 }
