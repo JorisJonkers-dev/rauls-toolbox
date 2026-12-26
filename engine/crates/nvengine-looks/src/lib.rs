@@ -140,7 +140,7 @@ fn tell_faults(looks: Res<'_, Looks>, settings: Res<'_, Settings>) {
 
 /// The action that shows the other look.
 fn other_look() -> ActionId {
-    ActionId::new("picture.other-look")
+    ActionId::new("graphics.toggle-style")
 }
 
 /// Declares the two settings and the key, and gives the other settings what the table says: before the first frame, and in each

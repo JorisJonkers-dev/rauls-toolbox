@@ -76,7 +76,7 @@ fn original() {
             });
         assert!(land * 4 > all, "{land} of {all} pixels show the street");
         assert_eq!(differ(&with.picture(), &want), 0, "at {hours}");
-        with.set(LOOK.name(), text("beautiful")).unwrap();
+        with.set(LOOK.name(), text("enhanced")).unwrap();
         let _ = with.picture();
         with.set(LOOK.name(), text("original")).unwrap();
         assert_eq!(differ(&with.picture(), &want), 0, "it left something");

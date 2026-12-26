@@ -7,8 +7,8 @@ Role: `adapter`. The design is in [graphics.md](../../../docs/design/graphics.md
 | Item | Is |
 | --- | --- |
 | `LooksPlugins` | The one plugin group of this crate |
-| `Look`, `Quality` | `original` and `beautiful`; `low`, `medium`, `high` and `very-high` |
-| `LOOK`, `QUALITY` | The settings `picture.look` and `picture.quality`. They start as `original` and `high`, which is the picture without this crate. |
+| `Look`, `Quality` | `original` and `enhanced`; `low`, `medium`, `high` and `ultra` |
+| `LOOK`, `QUALITY` | The settings `graphics.style` and `graphics.preset`. They start as `original` and `high`, which is the picture without this crate. |
 | `Line`, `add_line` | The line of one setting in the table, from the crate that declares it |
 | `Table::faults` | Everything that is wrong with the table, for a test |
 | `Looks` | Which look and step are shown now. `switch` shows the other look and changes no setting; the key F8 does the same. |
@@ -21,7 +21,7 @@ declare(app, [SettingDef::number(GLOW, "Glow", "How strong bright things glow.",
 add_line(app, Line::of(GLOW).beautiful([30, 40, 50, 50]));
 ```
 
-The values are those for low, medium, high and very high. Where a look has none, the setting has its default. So nobody edits this crate for a new effect, and a look never names a setting that is not there.
+The values are those for low, medium, high and ultra. Where a look has none, the setting has its default. So nobody edits this crate for a new effect, and a look never names a setting that is not there.
 
 - **An addition to the picture has no value in the original look.** `Table::faults` finds one that has.
 - **A setting of the game, and one that counts later, cannot be in the table**, because a look changes nothing in the game and is seen at once.
@@ -39,7 +39,7 @@ The table goes to the settings with `Settings::give` ([nvengine-settings](../nve
 
 ## Before and after
 
-The key F8, or another one that the player chose for `picture.other-look`, shows the other look while playing, and the next time the first one again. Nothing is written, so the next start has the look of the settings. Who chooses another look on the page of settings meanwhile sees that one.
+The key F8, or another one that the player chose for `graphics.toggle-style`, shows the other look while playing, and the next time the first one again. Nothing is written, so the next start has the look of the settings. Who chooses another look on the page of settings meanwhile sees that one.
 
 The step stays the same, and so does every single change. Both looks have it.
 

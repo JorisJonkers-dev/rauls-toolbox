@@ -174,14 +174,14 @@ fn an_addition_starts_off_and_a_look_puts_it_on_and_off_again() {
     app.update();
     assert_eq!(shown(&app), (Look::Original, Quality::High));
     assert_eq!(values(&app), (0, false, 4));
-    set(&mut app, LOOK.name(), "beautiful");
+    set(&mut app, LOOK.name(), "enhanced");
     assert_eq!(values(&app), (50, true, 4));
     set(&mut app, QUALITY.name(), "low");
     assert_eq!(shown(&app), (Look::Beautiful, Quality::Low));
     assert_eq!(values(&app), (30, false, 2));
     set(&mut app, LOOK.name(), "original");
     assert_eq!(values(&app), (0, false, 2));
-    set(&mut app, QUALITY.name(), "very-high");
+    set(&mut app, QUALITY.name(), "ultra");
     assert_eq!(values(&app), (0, false, 6));
 }
 
@@ -238,7 +238,7 @@ fn the_key_shows_the_other_look_and_changes_no_setting() {
     assert_eq!(shown(&next).0, Look::Original);
 
     // Who chooses a look during a comparison sees the one that they chose.
-    set(&mut playing, LOOK.name(), "beautiful");
+    set(&mut playing, LOOK.name(), "enhanced");
     assert_eq!(shown(&playing).0, Look::Beautiful);
     assert!(!playing.world().resource::<Looks>().compares());
     // The key does nothing in a menu.
