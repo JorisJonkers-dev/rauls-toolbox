@@ -91,6 +91,13 @@ notes = "A file gives its sequences with a track for each thing they move, for e
 evidence = ["crates/nvdata-nif/src/motion.rs"]
 
 [[item]]
+id = "nif_surfaces"
+title = "Read how each part of a mesh looks"
+status = "implemented"
+notes = "A part gives its shader with all flags and numbers, its textures by their place, how it is mixed and cut, its colours, its light of its own, what hides it, the directions that a normal map needs, whether it turns with the camera and what of it changes with the time. It is written and read back equal, but for two colours that only files below stream 26 have. A damaged property is named and costs no part, unless it is a shader that ends before its textures or a damaged set of textures: those refuse the file. What several fields do in the games is a hypothesis with open observation requests (specs/nif/surfaces.md)."
+evidence = ["crates/nvdata-nif/src/surface.rs"]
+
+[[item]]
 id = "nif_track_values"
 title = "Tell where an animated part is at any time, the same on every system"
 status = "implemented"

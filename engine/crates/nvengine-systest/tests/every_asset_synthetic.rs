@@ -13,13 +13,15 @@ use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use every_asset::{
-    MADE_ROWS, PROBLEM_ROWS, Part, RECORD_ROWS, REFUSED_ROWS, START_ROWS, Seen, UNUSED_ROWS,
+    MADE_ROWS, PART_ROWS, PROBLEM_ROWS, Part, RECORD_ROWS, REFUSED_ROWS, START_ROWS, Seen,
+    UNUSED_ROWS,
 };
 use nvdata_land::heights::SIDE;
 use nvdata_land::write::{Heights, encode_btxt, encode_vhgt};
 use nvdata_nif::figure::{Bone, Figure, FigurePart, Node, Skin};
 use nvdata_nif::model::{Model, ModelPart, Transform};
 use nvdata_nif::motion::{Channel, Motion, Movement, Sequence, Target, Track, TransformTrack};
+use nvdata_nif::surface::{Shader, ShaderFlag, Surface};
 use nvdata_testkit::dds::{Layout, masked_file};
 use nvdata_testkit::game_data::{Findings, RootKind, Roots, Row};
 use nvdata_testkit::lod_bsa::BsaBuilder;
@@ -268,10 +270,7 @@ fn the_numbers_are_those_of_the_files_that_were_put_in() {
         "the engine does not use it yet",
         "no file of the game has it",
     );
-    assert_eq!(
-        unused("a texture that is not the colours", not_yet, "nif"),
-        [2, 2]
-    );
+    assert_eq!(unused("directions by a texture", not_yet, "nif"), [2, 2]);
     assert_eq!(
         unused("an animation after the first one", not_yet, "kf"),
         [1, 1]
@@ -279,10 +278,92 @@ fn the_numbers_are_those_of_the_files_that_were_put_in() {
     assert_eq!(unused("a track that moves no bone", not_yet, "kf"), [1, 1]);
     let ground = "a texture of the ground";
     assert_eq!(unused(ground, nobody, "the ground of a cell"), [1, 1]);
-    assert_eq!(unused("the texture of a part", nobody, "nif"), [0, 0]);
+    let colours = "the texture with the colours of a part";
+    assert_eq!(unused(colours, nobody, "nif"), [0, 0]);
+    let directions = "the texture with the directions of a part";
+    assert_eq!(unused(directions, nobody, "nif"), [2, 2]);
+
+    let shown = |shown| {
+        let row = [PART_ROWS, "what a picture of the engine shows", shown, ""];
+        [number(row, "files"), number(row, "parts")]
+    };
+    // Those with a skin have no texture, so nothing is missing from them.
+    assert_eq!(shown("all that its file says"), [2, 2]);
+    assert_eq!(shown("less than its file says"), [2, 2]);
 
     let of_mod = [MADE_ROWS, "the picture of a model", "nif", ""];
     assert_eq!(table.number(RootKind::Mods, of_mod, "made"), 1);
+}
+
+#[test]
+fn a_texture_that_a_part_mirrors_needs_six_sides() {
+    /// The bits for a texture with six sides and for each of them.
+    const SIX: u32 = 0xFE00;
+    let world = TempDir::new("every-asset-surroundings");
+    let data = world.path().join("fnv").join("Data");
+    let with = |file: &str, flag: Option<ShaderFlag>| {
+        let usual = Shader::default();
+        let shader = Shader {
+            flags: flag.map_or(usual.flags, |flag| usual.flags.with(flag)),
+            ..usual
+        };
+        let mut textures = vec![String::new(); 4];
+        textures.push(format!("textures\\{file}.dds"));
+        model(ModelPart {
+            textures,
+            surface: Some(Surface {
+                shader: Some(shader),
+                ..Surface::default()
+            }),
+            ..part()
+        })
+    };
+    let mirror = Some(ShaderFlag::ENVIRONMENT);
+    let mut six = texture();
+    six[112..116].copy_from_slice(&SIX.to_le_bytes());
+    let side = six[128..].to_vec();
+    let mut five = six.clone();
+    (0..4).for_each(|_| five.extend_from_slice(&side));
+    let mut no_picture = six.clone();
+    no_picture.truncate(100);
+    six = [&five[..], &side[..]].concat();
+    for (name, file, texture) in [
+        ("whole", with("whole", mirror), &six),
+        ("five", with("five", mirror), &five),
+        ("one", with("one", mirror), &texture()),
+        ("damaged", with("damaged", mirror), &no_picture),
+    ] {
+        write_file(&data, &format!("meshes/{name}.nif"), &file);
+        write_file(&data, &format!("textures/{name}.dds"), texture);
+    }
+    // The same texture by another name counts once, and one that no part looks at does not.
+    write_file(&data, "meshes/again.nif", &with("WHOLE", mirror));
+    write_file(&data, "meshes/nowhere.nif", &with("nowhere", mirror));
+    write_file(&data, "meshes/plain.nif", &with("there", None));
+    write_file(&data, "textures/there.dds", &texture());
+    let Seen { findings, table } = looked_at(&Roots {
+        game: data,
+        fallout3: None,
+        mods: None,
+    });
+    assert_eq!(findings.failures(), []);
+    let number = |row: Row, column| table.number(GAME, row, column);
+    let mirrored = "the surroundings that a part mirrors";
+    let made = [MADE_ROWS, mirrored, "dds", ""];
+    assert_eq!([number(made, "made"), number(made, "refused")], [1, 3]);
+    let why = |why| number([REFUSED_ROWS, mirrored, why, ""], "files");
+    assert_eq!(why("it has one side and not six"), 1);
+    assert_eq!(why("it is cut off before its sixth side"), 1);
+    assert_eq!(why("the reader of its format refuses it"), 1);
+    let missing = "the texture with the surroundings of a part";
+    let missing = [UNUSED_ROWS, missing, "no file of the game has it", "nif"];
+    assert_eq!(number(missing, "times"), 1);
+    // As textures of any other kind they are all made but for the damaged one.
+    let texture = [MADE_ROWS, "a texture", "dds", ""];
+    assert_eq!(
+        [number(texture, "made"), number(texture, "refused")],
+        [4, 1]
+    );
 }
 
 #[test]

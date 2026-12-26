@@ -35,8 +35,14 @@ its folder. The same text is in the window.
   or not at all. A kind that nobody reads yet is in it with its number and size.
 - **What is left out** of the files that are read in part, by the type of the block and the reason.
 - **Why files are refused.**
+- **How the parts of the models look**: how many parts have each property, each flag of a shader and a texture in each
+  place, how many turn with the camera, and of how many a picture of the engine shows all that the file says. A part is one
+  shape of a model that is not hidden, and it counts once in a row. These rows count parts and no loss. A texture that no
+  file has is in another table.
 - **What the engine makes of the files**: pictures of models, models that bones move, skeletons, animations, textures and
-  sounds. After it stands what the engine does not use of files that it reads, and why it makes nothing of others.
+  sounds. A texture that a part mirrors counts once more there, because it needs six sides. After it stands what the engine
+  does not use of files that it reads, with each thing that a picture does not show of a part, and why it makes nothing of
+  others.
 - **The start of the game** from its own plugins: how many things stand in the world and how many of them have a model that
   the engine makes, the ground of the cells, the time and the memory. Then for each type of record how many of them the
   game uses, and what is wrong with the plugins.
@@ -100,6 +106,10 @@ The task sets `NVENGINE_GAME_DATA_REQUIRED=1` itself.
   search your own folder for a file of that size.
 - `report.md` says what the readers and the engine get out of a file, not whether the picture or the sound is right. The
   engine opens no window and no sound device for it.
+- Whether a texture that a part mirrors has six sides is only asked where the model and the texture are in the same game or
+  the same mod.
+- That a picture shows all of a part means that the engine looks at everything that the file says of it. Nobody compared
+  such a picture with the original game.
 - The engine hears a damaged piece of a sound as silence and tells nobody, so such a sound counts as made.
 - The report starts a game with its own plugins alone. The mods folder says no order for the plugins in it, so no game is
   started with them. Fallout 3 is started by the rules of New Vegas, as the engine does it today.

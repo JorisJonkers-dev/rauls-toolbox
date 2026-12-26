@@ -12,15 +12,16 @@ use bevy::ecs::system::SystemState;
 use bevy::reflect::TypePath;
 use nvdata_nif::NifFile;
 use nvdata_nif::figure::Figure;
-use nvdata_nif::model::{COLOUR_SLOT, Model, Why};
+use nvdata_nif::model::{Model, Why};
 use nvdata_nif::motion::{Motion, Movement};
 use nvdata_nif::solid::SolidModel;
 use nvdata_testkit::{TempDir, write_file};
 use nvdata_vfs::VPath;
+use nvengine_assets::material::TextureRole;
 use nvengine_assets::{
     AssetLoader, AssetPlugins, AssetSource, ConvertCtx, Converter, ConverterPlugin, DdsConverter,
-    EngineAsset, GameFiles, KfConverter, Layers, NifConverter, SkeletonConverter, SkinConverter,
-    TextureKind,
+    DrawnFeatures, EngineAsset, GameFiles, KfConverter, Layers, Material, NifConverter,
+    SkeletonConverter, SkinConverter, TextureKind,
 };
 use nvengine_audio::SoundConverter;
 
@@ -62,6 +63,12 @@ const KINDS: [Kind; 6] = [
     },
 ];
 
+/// A texture that a part mirrors. Besides being a texture as any other it has to have six sides.
+pub const SURROUNDINGS: Kind = Kind {
+    extension: "dds",
+    what: "the surroundings that a part mirrors",
+};
+
 /// The kind of a file, when the engine makes something of it.
 pub fn kind_of(path: &VPath) -> Option<Kind> {
     let (_, extension) = path.as_str().rsplit_once('.')?;
@@ -82,8 +89,32 @@ pub struct Looked {
     /// What is in the file and the engine does not use, and why, with how many times. None of it is an error, and the
     /// engine tells nobody.
     pub unused: BTreeMap<(&'static str, &'static str), u64>,
-    /// The textures that its parts name.
-    pub textures: Vec<String>,
+    /// How much of its parts a picture shows, with how many of them.
+    pub parts: BTreeMap<&'static str, u64>,
+    /// The textures that its parts name and look at.
+    pub textures: Vec<Texture>,
+}
+
+/// A texture of a part.
+#[derive(Debug)]
+pub struct Texture {
+    pub path: String,
+    /// What it is for, in words of this program.
+    pub what: &'static str,
+    pub kind: TextureKind,
+}
+
+const fn purpose(role: TextureRole) -> &'static str {
+    match role {
+        TextureRole::Colour => "the texture with the colours of a part",
+        TextureRole::Direction => "the texture with the directions of a part",
+        TextureRole::Glow => "the texture with the glow of a part",
+        TextureRole::Skin => "the texture with the skin of a part",
+        TextureRole::Hair => "the texture with the hair of a part",
+        TextureRole::Height => "the texture with the height of a part",
+        TextureRole::Surroundings => "the texture with the surroundings of a part",
+        TextureRole::MirrorMask => "the texture with the mask of the surroundings of a part",
+    }
 }
 
 const NOT_YET: &str = "the engine does not use it yet";
@@ -118,6 +149,13 @@ const REASONS: &[(&str, Refused)] = &[
     ),
     ("cannot be decoded", "its kind of sound is not known"),
     ("the sound is longer than", "it is too long"),
+    ("it has one side", "it has one side and not six"),
+    ("some of the six sides", "some of its six sides are missing"),
+    ("are not square", "its sides are not square"),
+    (
+        "ends before the sixth side",
+        "it is cut off before its sixth side",
+    ),
 ];
 
 fn reason(text: &str, read: bool) -> Refused {
@@ -133,7 +171,8 @@ fn reason(text: &str, read: bool) -> Refused {
 #[derive(Debug, Clone, Copy)]
 pub struct Contexts {
     plain: ConvertCtx<()>,
-    colours: ConvertCtx<TextureKind>,
+    textures: ConvertCtx<TextureKind>,
+    surroundings: ConvertCtx<TextureKind>,
 }
 
 /// A converter of this test that keeps what the engine gives it.
@@ -163,14 +202,14 @@ macro_rules! asks {
 }
 
 asks!(Plain, (), "plain");
-asks!(Colours, TextureKind, "colours");
+asks!(Texel, TextureKind, "texture");
 
 impl Contexts {
     /// Lets the engine load two made-up files with converters of this test, without a window.
     pub fn get() -> Self {
         let dir = TempDir::new("every-asset");
         write_file(dir.path(), "made.plain", b"made up");
-        write_file(dir.path(), "made.colours", b"made up");
+        write_file(dir.path(), "made.texture", b"made up");
         let source = AssetSource::mount(&Layers {
             folders: vec![("made".to_owned(), dir.path().to_path_buf())],
             ..Layers::default()
@@ -178,16 +217,28 @@ impl Contexts {
         let mut app = App::new();
         app.add_plugins(AssetPlugins)
             .add_plugins(ConverterPlugin::<Plain>::default())
-            .add_plugins(ConverterPlugin::<Colours>::default())
+            .add_plugins(ConverterPlugin::<Texel>::default())
             .insert_resource(GameFiles(Arc::new(source)));
         let plain = loaded::<Plain>(&mut app, "made.plain", ());
-        let colours = loaded::<Colours>(&mut app, "made.colours", TextureKind::Colour);
-        let assets = app.world();
-        let plain = assets.resource::<Assets<Plain>>().get(&plain);
-        let colours = assets.resource::<Assets<Colours>>().get(&colours);
+        let plain = app.world().resource::<Assets<Plain>>().get(&plain);
+        let plain = plain.unwrap().0.expect("the engine read the file");
+        let mut texture = |kind| {
+            let handle = loaded::<Texel>(&mut app, "made.texture", kind);
+            let made = app.world().resource::<Assets<Texel>>().get(&handle);
+            made.unwrap().0.expect("the engine read the file")
+        };
         Self {
-            plain: plain.unwrap().0.expect("the engine read the file"),
-            colours: colours.unwrap().0.expect("the engine read the file"),
+            plain,
+            textures: texture(TextureKind::Colour),
+            surroundings: texture(TextureKind::Surroundings),
+        }
+    }
+
+    /// The same, for textures that a part mirrors.
+    pub const fn of_surroundings(self) -> Self {
+        Self {
+            textures: self.surroundings,
+            ..self
         }
     }
 }
@@ -221,6 +272,28 @@ impl Looked {
     fn unused(&mut self, what: &'static str, why: &'static str, times: usize) {
         *self.unused.entry((what, why)).or_insert(0) += times as u64;
     }
+
+    /// Counts what a picture shows of a part, and what the part has besides that.
+    fn part(&mut self, material: &Material) {
+        // What the renderer of the game sets when it draws more than a plain picture has to stand here too.
+        let left = material.features().without(DrawnFeatures::default().0);
+        let shown = if left.is_empty() {
+            "all that its file says"
+        } else {
+            "less than its file says"
+        };
+        *self.parts.entry(shown).or_insert(0) += 1;
+        for feature in left.iter() {
+            self.unused(feature.name(), NOT_YET, 1);
+        }
+        let textures = material.textures.iter();
+        let textures = textures.filter(|texture| material.looks_at(texture.role));
+        self.textures.extend(textures.map(|texture| Texture {
+            path: texture.path.clone(),
+            what: purpose(texture.role),
+            kind: texture.kind,
+        }));
+    }
 }
 
 pub fn look(kind: Kind, path: &VPath, bytes: &[u8], contexts: Contexts) -> Looked {
@@ -230,8 +303,12 @@ pub fn look(kind: Kind, path: &VPath, bytes: &[u8], contexts: Contexts) -> Looke
         "nif" => model(&mut looked, kind, path, bytes, plain),
         "kf" => animation(&mut looked, kind, bytes, plain),
         "dds" => {
-            let made = DdsConverter::convert(bytes, &contexts.colours);
-            looked.add(kind.what, made, false);
+            let made = DdsConverter::convert(bytes, &contexts.textures);
+            // Only the engine asks for the surroundings, so what names them is not said by the reader.
+            let sides = made
+                .as_ref()
+                .is_err_and(|text| text.contains("surroundings"));
+            looked.add(kind.what, made, sides);
         }
         "wav" => looked.add(kind.what, SoundConverter::<0>::convert(bytes, &plain), true),
         "ogg" => looked.add(kind.what, SoundConverter::<1>::convert(bytes, &plain), true),
@@ -247,7 +324,8 @@ fn model(looked: &mut Looked, kind: Kind, path: &VPath, bytes: &[u8], plain: Con
     let has_skin = model.as_ref().is_some_and(has_skin);
     let is_skeleton = is_skeleton(path);
     let figure = file.as_ref().filter(|_| has_skin || is_skeleton);
-    let figure = figure.is_some_and(|file| Figure::of(file).is_ok());
+    let skins = figure.and_then(|file| Figure::of(file).ok());
+    let figure = skins.is_some();
 
     let made = NifConverter::convert(bytes, &plain);
     looked.add(kind.what, made, model.is_some() && (figure || !has_skin));
@@ -260,13 +338,11 @@ fn model(looked: &mut Looked, kind: Kind, path: &VPath, bytes: &[u8], plain: Con
         looked.add("a skeleton, in a file named so", made, figure);
     }
 
-    for part in model.iter().flat_map(|model| &model.parts) {
-        let textures = part.textures.iter().enumerate();
-        let others = textures.filter(|(slot, path)| *slot != COLOUR_SLOT && !path.is_empty());
-        looked.unused("a texture that is not the colours", NOT_YET, others.count());
-        looked
-            .textures
-            .extend(part.texture(COLOUR_SLOT).map(str::to_owned));
+    let skinned = skins.iter().flat_map(|figure| &figure.parts);
+    let skinned = skinned.filter(|part| part.skin.is_some() && !part.hidden);
+    let parts = model.iter().flat_map(|model| &model.parts);
+    for part in parts.chain(skinned.map(|part| &part.part)) {
+        looked.part(&Material::of(part));
     }
     if let Some(file) = &file {
         let bodies = SolidModel::of(file).map_or(0, |solid| solid.bodies.len());

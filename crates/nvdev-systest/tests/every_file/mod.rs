@@ -27,6 +27,7 @@ use readers::Outcome;
 pub const KIND_ROWS: &str = "kinds";
 pub const REFUSED_ROWS: &str = "refused";
 pub const LEFT_OUT_ROWS: &str = "left out";
+pub const PART_ROWS: &str = "parts";
 pub const WALK_ROWS: &str = "walk";
 pub const TIME_ROWS: &str = "time";
 
@@ -278,7 +279,7 @@ fn look(
             table.add(root, row(kind), "refused", 1);
             table.add(root, [REFUSED_ROWS, kind.extension, why, ""], "files", 1);
         }
-        Outcome::Read(left) => {
+        Outcome::Read(left, parts) => {
             let whole = if left.keys().all(|(_, why)| readers::is_no_loss(why)) {
                 "whole"
             } else {
@@ -289,6 +290,11 @@ fn look(
                 let row = [LEFT_OUT_ROWS, what, why, kind.extension];
                 table.add(root, row, "files", 1);
                 table.add(root, row, "times", times);
+            }
+            for ((what, which), parts) in parts {
+                let row = [PART_ROWS, what, which, ""];
+                table.add(root, row, "files", 1);
+                table.add(root, row, "parts", parts);
             }
         }
     }

@@ -11,9 +11,10 @@ mod every_file;
 
 use std::path::Path;
 
-use every_file::{Files, KIND_ROWS, LEFT_OUT_ROWS, REFUSED_ROWS};
+use every_file::{Files, KIND_ROWS, LEFT_OUT_ROWS, PART_ROWS, REFUSED_ROWS};
 use nvdata_nif::figure::{Bone, Figure, FigurePart, Node, Skin};
-use nvdata_nif::model::{Model, ModelPart};
+use nvdata_nif::model::{Model, ModelPart, Tangents};
+use nvdata_nif::surface::{Shader, ShaderFlag, Stencil, Surface};
 use nvdata_nif::{Block, Body, NifFile};
 use nvdata_testkit::game_data::{Findings, RootKind, Roots, Table};
 use nvdata_testkit::lod_bsa::BsaBuilder;
@@ -244,6 +245,113 @@ fn a_model_with_a_damaged_skin_is_read_in_part_when_something_else_is_in_it() {
     assert_eq!(table.number(GAME, skin, "times"), 1, "{}", table.text());
 }
 
+/// A triangle whose file says much about how it looks.
+fn looks() -> ModelPart {
+    let mut shader = Shader::default();
+    let unnamed = [62, 63].map(|number| ShaderFlag::new(number).unwrap());
+    for flag in [ShaderFlag::SPECULAR].into_iter().chain(unnamed) {
+        shader.flags = shader.flags.with(flag);
+    }
+    let slots = ["made\\up.dds", "", "", "", "made\\up.dds"];
+    ModelPart {
+        normals: Some(vec![[0.0, 0.0, 1.0]; 3]),
+        tangents: Some(Tangents {
+            across: vec![[1.0, 0.0, 0.0]; 3],
+            down: vec![[0.0, 1.0, 0.0]; 3],
+        }),
+        textures: slots.map(str::to_owned).to_vec(),
+        // The usual stencil says so.
+        double_sided: true,
+        surface: Some(Surface {
+            shader: Some(shader),
+            stencil: Some(Stencil::default()),
+            wireframe: Some(1),
+            ..Surface::default()
+        }),
+        ..triangle()
+    }
+}
+
+#[test]
+fn the_parts_of_models_are_counted_by_how_they_look() {
+    let world = TempDir::new("every-file-parts");
+    let data = world.path().join("fnv").join("Data");
+    let standing = |part, hidden| FigurePart {
+        part,
+        hidden,
+        ..FigurePart::default()
+    };
+    let skinned = |hidden| FigurePart {
+        skin: Some(Skin {
+            root: Some(0),
+            bones: vec![Bone {
+                weights: vec![(0, 1.0), (1, 1.0), (2, 1.0)],
+                ..Bone::default()
+            }],
+            ..Skin::default()
+        }),
+        ..standing(looks(), hidden)
+    };
+    let figure = Figure {
+        nodes: vec![Node::default()],
+        // What is hidden does not count, with a skin or without one.
+        parts: vec![
+            standing(looks(), false),
+            standing(triangle(), false),
+            standing(looks(), true),
+            skinned(false),
+            skinned(true),
+        ],
+        ..Figure::default()
+    };
+    let mut file = figure.to_file().unwrap();
+    write_file(&data, "whole.nif", &file.write().unwrap());
+    let (_, table) = looked_at(world.path());
+    // Of everything that a surface has, nothing is left out.
+    assert_eq!(numbers(&table, GAME, "nif"), [1, 0, 1, 0, 0]);
+    let row = |what, which| [PART_ROWS, what, which, ""];
+    let parts = |what, which| table.number(GAME, row(what, which), "parts");
+    assert_eq!(parts("a part", "every one that is read"), 3);
+    assert_eq!(parts("a part", "it has the directions of its texture"), 2);
+    assert_eq!(parts("a part", "it turns with the camera"), 0);
+    assert_eq!(parts("a property", "NiStencilProperty"), 2);
+    assert_eq!(parts("a property", "NiWireframeProperty"), 2);
+    assert_eq!(parts("a flag of the shader", "specular light"), 2);
+    // Two such flags in one part are one part.
+    let unknown = "one without a known meaning";
+    assert_eq!(parts("a flag of the shader", unknown), 2);
+    assert_eq!(parts("a texture", "the colours"), 2);
+    assert_eq!(parts("a texture", "the height"), 0);
+    assert_eq!(parts("a texture", "the surroundings"), 2);
+    let files = table.number(GAME, row("a part", "every one that is read"), "files");
+    assert_eq!(files, 1);
+
+    // One byte too many in a property is said, and costs no part, also when the part has a skin.
+    let is_stencil = |kind: &Vec<u8>| kind == b"NiStencilProperty";
+    let stencil = file.header.block_types.iter().position(is_stencil).unwrap();
+    for block in &mut file.blocks {
+        if let Body::Opaque(bytes) = &mut block.body
+            && usize::from(block.type_index) == stencil
+        {
+            bytes.push(0);
+        }
+    }
+    write_file(&data, "whole.nif", &file.write().unwrap());
+    let (_, table) = looked_at(world.path());
+    assert_eq!(numbers(&table, GAME, "nif"), [1, 0, 0, 1, 0]);
+    let damaged = "it says how something looks or moves, and is damaged";
+    let damaged = [LEFT_OUT_ROWS, "NiStencilProperty", damaged, "nif"];
+    assert!(
+        table.number(GAME, damaged, "times") >= 2,
+        "{}",
+        table.text()
+    );
+    assert_eq!(
+        table.number(GAME, row("a part", "every one that is read"), "parts"),
+        3
+    );
+}
+
 #[test]
 fn a_texture_with_the_newer_header_is_whole_when_it_has_no_smaller_levels() {
     let world = TempDir::new("every-file-newer");
@@ -271,7 +379,14 @@ fn no_name_and_no_text_of_a_file_is_in_anything_that_is_written() {
     install(world.path());
     let of_mod = world.path().join("mods").join(SECRET);
     let data = world.path().join("fnv").join("Data");
-    let mut file = model();
+    let of_part = Model {
+        parts: vec![ModelPart {
+            textures: vec![format!("textures\\{SECRET}.dds"); 6],
+            ..triangle()
+        }],
+        left_out: Vec::new(),
+    };
+    let mut file = of_part.to_file().unwrap();
     file.header.strings.push(SECRET.as_bytes().to_vec());
     hang(&mut file, SECRET.as_bytes());
     let bytes = file.write().unwrap();
@@ -308,6 +423,8 @@ fn no_name_and_no_text_of_a_file_is_in_anything_that_is_written() {
         }
     }
     assert_eq!(numbers(&table, RootKind::Mods, "other"), [1, 1, 0, 0, 0]);
+    let colours = [PART_ROWS, "a texture", "the colours", ""];
+    assert_eq!(table.number(RootKind::Mods, colours, "parts"), 2);
 }
 
 #[test]
