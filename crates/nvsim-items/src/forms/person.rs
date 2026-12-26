@@ -9,8 +9,8 @@ use nvsim_world::Space;
 const BASE: [u8; 4] = *b"NAME";
 
 /// What a plugin says about one person or creature in the world. `KIND` is the type of its record as a number, because
-/// Rust takes no text there: `ACHR` for a person and `ACRE` for a creature. Neither is a reference of `nvsim-world`,
-/// which does not place people yet.
+/// Rust takes no text there: `ACHR` for a person and `ACRE` for a creature. Where they stand is in the reference
+/// that `nvsim-world` makes from the same record.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Person<const KIND: u32> {
     /// Who it is, which several in the world can share.

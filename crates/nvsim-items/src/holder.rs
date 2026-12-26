@@ -6,6 +6,7 @@ use nvdata_resolve::FormId;
 use nvsim_core::{Change, FormKind, Forms, Store};
 use nvsim_world::forms::reference::ReferenceForm;
 use nvsim_world::stores::positions::POSITIONS;
+use nvsim_world::stores::spaces::{self, SPACES};
 use nvsim_world::{Position, Space};
 
 use crate::draw::draw;
@@ -59,10 +60,12 @@ pub fn count_of<E>(change: &Change<'_, E>, holder: FormId, item: FormId) -> Opti
     (after == before).then(|| contents.count_of(&item))
 }
 
-/// The space in which a container or a person is. Nothing for one that its plugin has in no cell.
-pub(crate) fn space_of(forms: Forms<'_>, id: FormId) -> Option<Space> {
-    let reference = |id| forms.get::<ReferenceForm>(id)?.space;
-    person::space(forms, id).or_else(|| reference(id))
+/// The space in which a container or a person is now. Nothing for one that its plugin has in no cell.
+pub(crate) fn space_of<E>(change: &Change<'_, E>, id: FormId) -> Option<Space> {
+    let forms = change.forms();
+    let space = spaces::space_of(forms, change.read(SPACES), id);
+    // Somebody whose record says no place is not in the world, and holds things still.
+    space.or_else(|| person::space(forms, id))
 }
 
 #[cfg(test)]

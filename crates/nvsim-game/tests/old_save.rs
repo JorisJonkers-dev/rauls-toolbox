@@ -73,9 +73,10 @@ fn a_save_from_before_the_players_loads_and_goes_on() {
     used.ticks(5);
     for mut game in [fresh, used] {
         let report = game.game.load(SaveFile::read(&bytes).unwrap()).unwrap();
-        // The time has another layout since. A section that was not there yet starts as in a new game.
+        // Both have another layout since. A section that was not there yet starts as in a new game.
         let brought_up: Vec<_> = report.brought_up.iter().collect();
-        assert_eq!(brought_up, [(&SectionId::new("time"), &1)]);
+        let (time, world) = (SectionId::new("time"), SectionId::new("world"));
+        assert_eq!(brought_up, [(&time, &1), (&world, &2)]);
         assert_eq!((report.left_out.len(), report.outdated.len()), (0, 0));
         assert_eq!(game.now(), Tick(23));
         // 22 ticks after 20:00, at 30 seconds of the game for one.

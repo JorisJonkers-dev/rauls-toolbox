@@ -4,7 +4,7 @@
 
 use nvdata_resolve::FormId;
 
-use crate::{Position, Space};
+use crate::{Position, Space, Turn};
 
 /// The reference was made and stands here.
 #[derive(Debug, Clone, PartialEq)]
@@ -17,4 +17,6 @@ pub struct Event {
     pub space: Space,
     /// Where it stands.
     pub at: Position,
+    /// How it is turned.
+    pub turn: Turn,
 }

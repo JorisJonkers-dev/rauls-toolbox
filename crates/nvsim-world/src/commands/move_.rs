@@ -9,7 +9,7 @@ use nvsim_save::{SaveError, SectionReader, SectionWriter, SessionKeys};
 use crate::WorldEvent;
 use crate::stores::positions::move_reference;
 
-/// The reference shall stand here from now on.
+/// The reference shall stand here from now on. It keeps its turn.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Command {
     /// Which one.
@@ -101,7 +101,11 @@ mod tests {
             seq: EventSeq(0),
             cause: None,
             origin,
-            event: WorldEvent::Moved(moved::Event { reference, to }),
+            event: WorldEvent::Moved(moved::Event {
+                reference,
+                to,
+                turn: None,
+            }),
         };
         assert_eq!(said, [moved]);
     }

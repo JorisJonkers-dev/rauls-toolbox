@@ -7,8 +7,8 @@ use nvsim_core::{Form, FormError, FormKind, FormKinds, FormRecord};
 
 const BASE: [u8; 4] = *b"NAME";
 
-/// What a plugin says about one person in the world (`ACHR`). It is no reference of `nvsim-world`, which places no people
-/// yet.
+/// What a plugin says about one person in the world (`ACHR`). Where they stand is in the reference that `nvsim-world` makes
+/// from the same record.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Placed {
     /// Who it is, which several in the world can share.

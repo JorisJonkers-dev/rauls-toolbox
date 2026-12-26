@@ -15,12 +15,13 @@ use crate::form::made::{Numbers, RunTimeForms};
 use crate::form::{ChangeableForm, Creator, Form, FormTable, Forms, Overrides};
 use crate::hash::{HashState, Precision, StateHash};
 use crate::ids::{StoreId, Tick};
-use crate::store::{Store, StoreKey};
+use crate::store::{Changes, Store, StoreKey};
 
 /// What every store can do without its type being known.
 trait AnyStore: Any + Send + Sync {
     fn digest(&self, precision: Precision) -> Sha256;
     fn forget_through(&mut self, tick: Tick);
+    fn changed_since(&self, tick: Tick) -> Changes;
 }
 
 impl<T: HashState + Send + Sync + 'static> AnyStore for Store<T> {
@@ -30,6 +31,10 @@ impl<T: HashState + Send + Sync + 'static> AnyStore for Store<T> {
 
     fn forget_through(&mut self, tick: Tick) {
         Store::forget_through(self, tick);
+    }
+
+    fn changed_since(&self, tick: Tick) -> Changes {
+        Store::changed_since(self, tick)
     }
 }
 
@@ -189,7 +194,10 @@ impl Stores {
     /// that puts the world together.
     #[must_use]
     pub fn get<T: 'static>(&self, key: StoreKey<T>) -> &Store<T> {
-        let store: &dyn Any = &**self.by_name.get(&key.id()).unwrap_or_else(|| missing(key));
+        let store: &dyn Any = &**self
+            .by_name
+            .get(&key.id())
+            .unwrap_or_else(|| missing(key.id()));
         store.downcast_ref().unwrap_or_else(|| other_type(key))
     }
 
@@ -202,7 +210,7 @@ impl Stores {
         let store: &mut dyn Any = &mut **self
             .by_name
             .get_mut(&key.id())
-            .unwrap_or_else(|| missing(key));
+            .unwrap_or_else(|| missing(key.id()));
         store.downcast_mut().unwrap_or_else(|| other_type(key))
     }
 
@@ -231,6 +239,17 @@ impl Stores {
         Some(self.by_name.get(&id)?.digest(precision))
     }
 
+    /// What changed in the store with this name after the end of `tick`. Nothing without a tick, but the store has to be
+    /// there all the same.
+    ///
+    /// # Panics
+    ///
+    /// Panics when no store has this name, like [`Stores::get`].
+    pub(crate) fn changed_since(&self, id: StoreId, tick: Option<Tick>) -> Option<Changes> {
+        let store = self.by_name.get(&id).unwrap_or_else(|| missing(id));
+        tick.map(|tick| store.changed_since(tick))
+    }
+
     /// One digest of what is in no store: the forms that were made in play with the numbers that are left for more, and
     /// the forms that play changed.
     pub(crate) fn digest_of_forms(&self, precision: Precision) -> Sha256 {
@@ -249,8 +268,8 @@ impl Stores {
     }
 }
 
-fn missing<T, S>(key: StoreKey<T>) -> S {
-    panic!("no store was added under `{}`", key.id())
+fn missing<S>(id: StoreId) -> S {
+    panic!("no store was added under `{id}`")
 }
 
 fn other_type<T, S>(key: StoreKey<T>) -> S {

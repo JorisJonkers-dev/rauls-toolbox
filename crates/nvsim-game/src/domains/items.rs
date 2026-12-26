@@ -10,16 +10,16 @@ use nvsim_core::{Access, Change};
 use nvsim_items::stores::lying::take_reference;
 use nvsim_items::{CARRIED, ItemsSection, count_of};
 use nvsim_world::CellPlace;
-use nvsim_world::forms::reference::ReferenceForm;
 use nvsim_world::stores::attended::ATTENDED;
 use nvsim_world::stores::positions::POSITIONS;
+use nvsim_world::stores::spaces::{SPACES, space_of};
 
 use crate::Parts;
 use crate::parts::{Kept, Phase};
 
 /// The cell in which a reference stands, when it is near a player. No other cell is reset, so nobody asks for one.
 fn cell_of(change: &Change<'_, crate::Event>, id: FormId) -> Option<FormId> {
-    let space = change.forms().get::<ReferenceForm>(id)?.space?;
+    let space = space_of(change.forms(), change.read(SPACES), id)?;
     let place = CellPlace::at(space, *change.read(POSITIONS).get(id)?)?;
     let mut near = change.read(ATTENDED).iter();
     near.find_map(|(cell, there)| (*there == place).then_some(cell))
@@ -44,7 +44,10 @@ pub fn register(parts: &mut Parts) {
     nvsim_items::functions::register(&mut parts.functions);
     nvsim_items::forms::register(&mut parts.kinds);
     parts.stores.push(nvsim_items::stores::register);
-    let knows = Access::new().reads(POSITIONS).reads(ATTENDED);
+    let knows = Access::new()
+        .reads(POSITIONS)
+        .reads(ATTENDED)
+        .reads(SPACES);
     for system in nvsim_items::systems(knows, cell_of) {
         parts.systems.push((Phase::Refill, system));
     }

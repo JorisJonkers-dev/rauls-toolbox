@@ -25,7 +25,7 @@ use nvengine_testkit::{DigestBackend, Digests, made_up_sky};
 use nvengine_world::{CameraSpace, WorldPlugins};
 use nvsim_core::{EventSeq, ProjectionDelta, Tick};
 use nvsim_world::rows::reference::ReferenceRow;
-use nvsim_world::{Position, Space};
+use nvsim_world::{Position, Space, Turn};
 
 type Delta = ProjectionDelta<ReferenceRow>;
 
@@ -67,7 +67,9 @@ fn at(local: u32, metres: f32) -> (FormId, ReferenceRow) {
         base: id(7),
         model: Some("meshes\\made\\up.nif".into()),
         position,
+        turn: Turn::NONE,
         space: None,
+        is_disabled: false,
     };
     (id(local), row)
 }

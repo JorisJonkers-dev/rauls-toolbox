@@ -6,7 +6,7 @@
 //! `specs/records/placed-reference.md`. In Bevy X points to the right, Y up and Z towards the
 //! viewer, and here one unit of it is one metre.
 
-use bevy::math::Vec3;
+use bevy::math::{Quat, Vec3};
 
 /// Where the axes X, Y and Z of a plugin file point in Bevy, when east is to the right and north is
 /// away from the viewer.
@@ -45,9 +45,45 @@ pub fn to_plugin(place: Vec3) -> [f32; 3] {
     AXES.map(|axis| axis.dot(place) * UNITS_PER_METRE)
 }
 
+/// The turn in Bevy of a thing with these angles about X, Y and Z, in radians, as a plugin file has them.
+///
+/// The angles are applied about the axes of the world, first the one about Z, then the one about Y, last the one about X,
+/// and each turns clockwise, seen from the positive end of its axis. The signs are claims C6 to C9 of
+/// `specs/records/placed-reference.md` and the order is C10, a `[hypothesis]`. The observation request
+/// `specs/observations/placed-rotation-order.md` settles it, and then this function changes together with
+/// [`Turn::axes`](nvsim_world::Turn::axes), which says the same to the simulation.
+#[must_use]
+pub fn turn_to_bevy([x, y, z]: [f32; 3]) -> Quat {
+    // A turn of Bevy goes the other way round, and what stands on the right is applied first.
+    let [about_x, about_y, about_z] = [(AXES[0], x), (AXES[1], y), (AXES[2], z)]
+        .map(|(axis, angle)| Quat::from_axis_angle(axis, -angle));
+    about_x * about_y * about_z
+}
+
 #[cfg(test)]
 mod tests {
+    use nvsim_world::Turn;
+
     use super::*;
+
+    #[test]
+    fn the_picture_and_the_simulation_turn_a_thing_to_the_same_side() {
+        let angles = [-3.1, -1.5, -0.3, 0.0, 0.7, 1.6, 2.9, 7.5];
+        for x in angles {
+            for y in angles {
+                for z in angles {
+                    let turn = turn_to_bevy([x, y, z]);
+                    let own = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+                    let there = Turn::new([x, y, z]).unwrap().axes();
+                    for (own, there) in own.into_iter().zip(there) {
+                        let shown = turn * direction_to_bevy(own);
+                        let off = shown.distance(direction_to_bevy(there));
+                        assert!(off < 1e-5, "{x}, {y}, {z}: {shown} and {there:?}");
+                    }
+                }
+            }
+        }
+    }
 
     #[test]
     fn east_is_right_north_is_away_and_up_is_up() {
