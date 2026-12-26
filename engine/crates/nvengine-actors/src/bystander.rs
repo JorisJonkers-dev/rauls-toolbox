@@ -74,14 +74,15 @@ impl Bystanders {
     }
 }
 
-/// An angle from north over the east in the steps of a [`Look`].
+/// An angle from north over the east in the steps of a [`Look`], to the nearest one: the arc tangents of the platforms
+/// differ in the last bit.
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     reason = "a turn has 65,536 steps, and more than one turn is one again"
 )]
 fn steps(radians: f32) -> u16 {
-    (radians / std::f32::consts::TAU * 65_536.0) as i64 as u16
+    (radians / std::f32::consts::TAU * 65_536.0).round() as i64 as u16
 }
 
 /// How somebody at the first place is turned who looks at the second, when that is near.
