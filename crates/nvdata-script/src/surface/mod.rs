@@ -4,7 +4,7 @@
 //! language are written.
 //!
 //! [`Surface::of`] makes it from the rows and from the list of names. [`Surface::json`] writes it as `api.json`, for
-//! programs that are not written in Rust. Whoever writes a library reads one of the two and never a row, so a new
+//! programs that are not written in Rust, and [`files`] writes it with the pages for readers. Whoever writes a library reads one of the two and never a row, so a new
 //! language costs one writer.
 
 use std::collections::BTreeSet;
@@ -15,10 +15,12 @@ use crate::row::{Capability, Effect, Function, On, Origin, Source, ValueType};
 
 mod json;
 pub mod name;
+mod page;
 #[cfg(test)]
 mod tests;
 
 use name::InEachLanguage;
+pub use page::{LIMIT, files};
 
 /// The version of the form of `api.json`. A change after which an older reader goes wrong makes it higher; a new key
 /// does not.

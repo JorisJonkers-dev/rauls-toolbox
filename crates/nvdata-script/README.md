@@ -6,6 +6,7 @@ A script function is one row: its name, its parameters, what it returns, what it
 
 **Which functions have a row, and which have a body: [FUNCTIONS.md](FUNCTIONS.md).** That page is written from the rows.
 **Every documented function, also without a row: [EVERY-FUNCTION.md](EVERY-FUNCTION.md)** ([below](#every-function-by-name)).
+**For authors of mods: [the reference](../../docs/reference/README.md)**, with the name of every function in each language ([below](#the-reference)).
 
 | Item | Purpose |
 | --- | --- |
@@ -18,6 +19,9 @@ A script function is one row: its name, its parameters, what it returns, what it
 | `Names`, `every_function` | The list of every documented function, and its page |
 | `names::state` | How far a function is: no row, a row, a body |
 | `names::progress` | `progress.toml`, the counts from which the site draws a bar for each origin |
+| `surface::Surface` | What the rows offer to the author of a mod, as one description for every language |
+| `surface::files` | The pages of the reference and `api.json`, written from that description |
+| `surface::name` | The name of a function in each language, and the names that clash |
 
 The body of a row, the code that runs, lives in the crate of its domain and is bound to the row by `nvsim-script`.
 
@@ -121,7 +125,7 @@ on = { kind = "reference", or = "thing" }
 params = [{ name = "thing", type = "form", kind = "item", optional = true }]
 ```
 
-`kind` says the same of a form in a parameter: a weather, a cell, a quest. One list of words serves both, and `FormKind::about` explains each. Only what can be in the world stands under `on`: a reference, an actor, the player, a container, a door, an item, a weapon or a piece of armour.
+`kind` says the same of a form in a parameter: a weather, a cell, a quest. One list of words serves both, and [the reference](../../docs/reference/README.md#kinds-of-forms) explains each. Only what can be in the world stands under `on`: a reference, an actor, the player, a container, a door, an item, a weapon or a piece of armour.
 
 A row has the two words only when the page in its `source` says or shows them. Where the page takes any form, or leaves the question open, the row says nothing.
 
@@ -195,6 +199,14 @@ Where the names come from:
 | The game | The functions that [a condition of New Vegas can name](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html), and those of our rows. Their family is ours, read from the name. The game has more: the page of the wiki that lists them is not saved, and neither are most of their own pages |
 
 For this list only the titles and the families of the pages were read, not what they say about a function.
+
+## The reference
+
+`surface::Surface::of` makes one description from the rows and the list of names: for each function its name in Luau, Python, Ruby and Rust, what it is called on, its parameters, its result, the permission that a code mod needs, whether it works and its page. [docs/reference/](../../docs/reference/README.md) is written from it, for readers and as [api.json](../../docs/reference/api.json) for programs. So will be the library of each language ([the design](../../docs/design/making-mods.md#one-table-behind-all)): whoever writes one reads the description and never a row.
+
+A name in a language follows from the old name by one rule, in `surface::name`. A test fails when two functions would have the same name in one of the languages, and it looks at the functions without a row too.
+
+A page is at most about 100 KB long. A family with more goes on in a second page.
 
 ## The decoder
 
@@ -274,7 +286,7 @@ Not in yet, and why:
 
 `catalogue/example.toml` holds the synthetic rows. Synthetic rows use opcodes from `SYNTHETIC_OPCODES_FROM` upward; that range is this project's own convention and says nothing about the game. The set of kinds of values is provisional and grows with the first documented function that needs another one.
 
-How to add a row: the skill `add-script-function`, and [docs/extension-points.md](../../docs/extension-points.md). After a change to a row or to a list of names, write the pages again: `UPDATE_GOLDEN=1 cargo nextest run -p nvdata-script the_overview_page_is_up_to_date`.
+How to add a row: the skill `add-script-function`, and [docs/extension-points.md](../../docs/extension-points.md). After a change to a row or to a list of names, write the pages again: `UPDATE_GOLDEN=1 cargo nextest run -p nvdata-script the_overview_page_is_up_to_date`. The same command writes the reference.
 
 ## Fuzzing
 
