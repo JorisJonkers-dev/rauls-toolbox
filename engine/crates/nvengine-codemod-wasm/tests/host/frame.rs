@@ -11,12 +11,7 @@ const FRAME: &str = include_str!("frame.wat");
 /// The same for the interface 0.4, as it was then.
 const OLD_FRAME: &str = include_str!("frame-0.4.wat");
 
-/// A component whose module has this body and starts with so many pages of memory.
-pub fn component(pages: u32, heap: u32, body: &str) -> Vec<u8> {
-    parse(&text(pages, heap, body))
-}
-
-/// The same as text.
+/// The text of a component whose module has this body and starts with so many pages of memory.
 pub fn text(pages: u32, heap: u32, body: &str) -> String {
     fill(FRAME, pages, heap, body)
 }

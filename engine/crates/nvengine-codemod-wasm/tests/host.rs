@@ -18,6 +18,8 @@ mod forms;
 mod frame;
 #[path = "../../nvengine-modsdk/examples/lamps.rs"]
 mod lamps;
+#[path = "host/layout.rs"]
+mod layout;
 #[path = "../../nvengine-codemod/tests/host/limits.rs"]
 mod limits;
 #[path = "../../nvengine-codemod/tests/host/loading.rs"]

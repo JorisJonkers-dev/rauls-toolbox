@@ -4400,6 +4400,7 @@ dependencies = [
 name = "nvengine-codemod-wasm"
 version = "0.0.0"
 dependencies = [
+ "nvbase-digest",
  "nvdata-resolve",
  "nvdata-script",
  "nvengine-codemod",

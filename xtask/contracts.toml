@@ -32,6 +32,13 @@ changes = "engine/crates/nvengine-modsdk/CHANGES.md"
 path = "engine/crates/nvengine-modsdk/wit/*.wit"
 
 [[contract]]
+name = "interpreter-interface"
+changes = "engine/crates/nvengine-codemod-wasm/CHANGES.md"
+
+[[contract.files]]
+path = "engine/crates/nvengine-codemod-wasm/wit/*.wit"
+
+[[contract]]
 name = "run-log"
 changes = "crates/nvdiag-contract/CHANGES.md"
 

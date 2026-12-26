@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//
+// What an interpreter that the engine brings has, next to everything that a mod has.
+//
+// It is a component like a mod. To the engine it is one, with the interface of `mod.wit` and no other.
+// This package only adds how it reads the text of a mod, and how what came of that is kept as a
+// picture of its memory. The README of `nvengine-codemod-wasm` says how the engine uses it.
+
+package nvengine:interpreter@0.1.0;
+
+interface picture {
+    /// Makes the interpreter ready and reads a mod. Each file has its path inside the mod, with `/`
+    /// between the parts, and its bytes. The first one is the program. Gives the reason in words, for
+    /// the author, when the mod cannot be read. There is no game now: a call of the engine stops the
+    /// interpreter. Afterwards a new instance gets the picture and not this call, so everything that is
+    /// needed later has to be in the memory. A global of the program is not in the picture.
+    read: func(files: list<tuple<string, list<u8>>>) -> result<_, string>;
+
+    /// All of the memory, from the first byte to the last.
+    take: func() -> list<u8>;
+
+    /// Makes the memory at least so many pages of 64 KiB large, and says where the next piece of a
+    /// picture goes. After it, `cabi_realloc` has to give this place once, so that the engine puts the
+    /// piece there and nowhere else.
+    place: func(pages: u32, at: u32);
+
+    /// The piece is there. The interpreter forgets what `place` told it, and does nothing else.
+    lay: func(piece: list<u8>);
+}

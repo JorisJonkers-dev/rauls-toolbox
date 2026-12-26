@@ -9,8 +9,9 @@ use nvengine_codemod::{
 };
 use nvsim_script::Value;
 
-use crate::frame::component;
-use crate::guest::{BUDGET, HEAP, Loaded, Row, body, call, hook, int, load, loaded, trap};
+use crate::guest::{
+    BUDGET, HEAP, Loaded, Row, body, call, component, hook, int, load, loaded, trap,
+};
 
 const STEPS: Trap = over(Limit::Steps, BUDGET.steps);
 const MEMORY: Trap = over(Limit::Memory, BUDGET.memory_bytes);

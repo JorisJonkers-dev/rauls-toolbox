@@ -10,14 +10,21 @@
 //! - the same call gives the same result and the same cost on every machine;
 //! - it forgets everything when the host says so.
 //!
+//! A mod can also be a text. Its program is then an [`Interpreter`] that the engine brings, and the mod
+//! itself is a picture: what the memory of the interpreter holds after it has read the text.
+//!
 //! The README says how each of them is kept, and where the limits of that are.
 
 #![forbid(unsafe_code)]
 
 mod instance;
+mod interpreter;
+mod picture;
 mod program;
 mod runtime;
 mod state;
 mod values;
 
+pub use interpreter::{Interpreter, InterpreterLimits, MadePicture, NotBrought, SourceFile};
+pub use program::CompileLimits;
 pub use runtime::{NoRuntime, WasmRuntime};

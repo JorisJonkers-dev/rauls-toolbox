@@ -5,6 +5,7 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
+use std::num::NonZeroU64;
 use std::sync::Arc;
 
 use nvengine_codemod::{Budget, Limit, Names, Over, Trap};
@@ -18,7 +19,10 @@ const TABLE_ELEMENT_BYTES: usize = 8;
 const MOST_PARTS: usize = 64;
 
 /// So many bytes that the engine copies for a program cost it one step.
-const BYTES_PER_STEP: u64 = 8;
+pub const BYTES_PER_STEP: u64 = 8;
+
+/// The steps for a call from one side to the other, next to those for the values that cross.
+pub const CALL_STEPS: u64 = 64;
 
 /// What Wasmtime says when a program hands over more than it may. It has no type for that error, so a
 /// test looks at these words again with every new version.
@@ -56,21 +60,41 @@ impl From<&Names<'_>> for Numbers {
 /// What the engine keeps for one instance of a program.
 #[derive(Debug)]
 pub struct State {
-    pub numbers: Arc<Numbers>,
+    /// What the program can look up. Nothing while an interpreter only reads a mod: there is no game
+    /// then.
+    pub numbers: Option<Arc<Numbers>>,
     /// What the call that runs now may cost.
     pub budget: Budget,
+    /// The instructions that count as one step of the budget: one, or as many as an interpreter
+    /// has in its [`InterpreterLimits`](crate::InterpreterLimits).
+    pub instructions: NonZeroU64,
     pub held: Held,
+}
+
+impl State {
+    /// The instructions for all steps of the budget.
+    pub const fn all_instructions(&self) -> u64 {
+        self.budget.steps.saturating_mul(self.instructions.get())
+    }
 }
 
 /// The memory of a program: that of its memories and tables together. It never gets less, because a
 /// program cannot give back what it has.
 #[derive(Debug, Default)]
 pub struct Held {
+    /// The most that the mod may hold.
     pub most: u64,
+    /// What its interpreter takes for itself, on top of that.
+    pub free: u64,
     pub bytes: u64,
 }
 
 impl Held {
+    /// The bytes that the mod answers for.
+    pub const fn of_the_mod(&self) -> u64 {
+        self.bytes.saturating_sub(self.free)
+    }
+
     /// Lets a memory or a table grow. Over the limit the program is stopped, and is not told that it
     /// cannot have more: it would only fail in a way of its own.
     fn grow(&mut self, more: usize, maximum: Option<usize>, desired: usize) -> Result<bool> {
@@ -79,7 +103,7 @@ impl Held {
         }
         let more = u64::try_from(more).unwrap_or(u64::MAX);
         let bytes = self.bytes.saturating_add(more);
-        if bytes > self.most {
+        if bytes > self.most.saturating_add(self.free) {
             return Err(over(Limit::Memory, self.most));
         }
         self.bytes = bytes;
@@ -149,8 +173,9 @@ pub fn over(limit: Limit, most: u64) -> wasmtime::Error {
 
 /// The steps that the program took so far in this call.
 pub fn steps(store: &StoreContextMut<'_, State>) -> Result<u64> {
-    let steps = store.data().budget.steps;
-    Ok(steps.saturating_sub(store.get_fuel()?))
+    let state = store.data();
+    let instructions = state.all_instructions().saturating_sub(store.get_fuel()?);
+    Ok(instructions.div_ceil(state.instructions.get()))
 }
 
 /// What the engine charges for bytes that it copies.
@@ -165,6 +190,16 @@ pub fn charge(store: &mut StoreContextMut<'_, State>, steps: u64) -> Result<()> 
     left.map_or_else(|| Err(WasmTrap::OutOfFuel.into()), |_| Ok(()))
 }
 
+/// Takes the steps for a call of the engine with so many bytes. An interpreter that only reads a mod
+/// can make none.
+pub fn enter(store: &mut StoreContextMut<'_, State>, bytes: u64) -> Result<()> {
+    if store.data().numbers.is_none() {
+        let words = "it calls the engine while it is read, and there is no game then";
+        return Err(Stop(Trap::Failed(words.to_owned())).into());
+    }
+    charge(store, CALL_STEPS + price(bytes))
+}
+
 /// Why the program stopped, in words that its author can use.
 pub fn why(error: &wasmtime::Error, budget: Budget) -> Trap {
     if let Some(Stop(trap)) = error.downcast_ref() {
@@ -174,6 +209,8 @@ pub fn why(error: &wasmtime::Error, budget: Budget) -> Trap {
     let failed = |words: &str| Trap::Failed(words.to_owned());
     match error.downcast_ref() {
         Some(WasmTrap::OutOfFuel) => most(Limit::Steps, budget.steps),
+        // What an interpreter throws has a memory of its own, which could not grow further.
+        Some(WasmTrap::AllocationTooLarge) => most(Limit::Memory, budget.memory_bytes),
         Some(WasmTrap::StackOverflow) => failed("its functions call each other too deep"),
         Some(WasmTrap::UnreachableCodeReached) => {
             failed("the program gave up, as it does after a panic (`unreachable`)")
