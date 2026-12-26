@@ -13,6 +13,7 @@ role = "adapter"
 
 [dependencies]
 bevy.workspace = true
+nvdata-lod = { path = "../../../crates/nvdata-lod" }
 
 [build-dependencies]
 nvbase-discover = { path = "../../../crates/nvbase-discover" }
