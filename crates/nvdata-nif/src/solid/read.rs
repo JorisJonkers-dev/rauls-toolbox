@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Reads the blocks of a body and of its shapes.
 
-use super::{Filter, Form, LARGEST, MAX_DEPTH, Material, SolidBody, SolidShape, UNITS};
+use super::joints::Joints;
+use super::{Filter, Form, LARGEST, MAX_DEPTH, Material, SolidBody, SolidShape, UNITS, WindFlags};
 use crate::block::{AvObject, Body};
 use crate::io::Reader;
 use crate::links::{Links, Result, Wrong, ended, wrong};
@@ -30,9 +31,11 @@ fn fields<'a, T>(
     all.map_err(|what| what.at(block))
 }
 
-/// The body that hangs from a node or a drawn shape, when there is one with a shape (claims C1 to C10).
+/// The body that hangs from a node or a drawn shape, when there is one with a shape (claims C1 to C10). It gets this
+/// number, and its joints wait for the other bodies.
 pub(super) fn body(
     links: &mut Links<'_>,
+    (number, joints): (usize, &mut Joints),
     from: usize,
     av: &AvObject,
     outer: &Transform,
@@ -72,23 +75,22 @@ pub(super) fn body(
     let bytes = links.look_at(block, kind)?;
     links.spend(block, bytes.len())?;
     let body = fields(block, bytes, |r| BodyFields::read(r, kind.ends_with(b"T")))?;
-    for joint in &body.joints {
-        links.leave_out_link(block, *joint, Why::Joint)?;
-    }
     let Some(place) = body.place else {
         links.leave_out(block, Why::Place);
-        return Ok(None);
+        return no_joints(links, block, &body.joints);
     };
+    let place = outer.after(&place);
     let mut shapes = Shapes {
         links,
         found: Vec::new(),
         above: Vec::new(),
     };
-    shapes.link(block, body.shape, &outer.after(&place))?;
+    shapes.link(block, body.shape, &place)?;
     let shapes = shapes.found;
     if shapes.is_empty() {
-        return Ok(None);
+        return no_joints(links, block, &body.joints);
     }
+    joints.of_body(links, (block, number, place), &body.joints)?;
     Ok(Some(SolidBody {
         node: links.text(from, av.net.name)?,
         hidden,
@@ -97,8 +99,18 @@ pub(super) fn body(
         motion: body.motion,
         quality: body.quality,
         mass: body.mass,
+        wind: body.wind,
         shapes,
+        joints: Vec::new(),
     }))
+}
+
+/// Names the joints of a body that is not read.
+fn no_joints(links: &mut Links<'_>, body: usize, joints: &[i32]) -> Result<Option<SolidBody>> {
+    for joint in joints {
+        links.leave_out_link(body, *joint, Why::Joint)?;
+    }
+    Ok(None)
 }
 
 /// The fields of a body that are taken (claim C3).
@@ -111,6 +123,7 @@ struct BodyFields {
     motion: u8,
     quality: u8,
     joints: Vec<i32>,
+    wind: WindFlags,
 }
 
 impl BodyFields {
@@ -132,7 +145,7 @@ impl BodyFields {
         r.take(12)?;
         let count = r.count32("joints", 4)?;
         let joints = r.i32s(count)?;
-        r.u32()?; // whether the wind moves it
+        let wind = WindFlags(r.u32()?);
         let place = if placed {
             turned(turn, lengths([move_x, move_y, move_z], UNITS)?)?
         } else {
@@ -146,6 +159,7 @@ impl BodyFields {
             motion,
             quality,
             joints,
+            wind,
         })
     }
 }
@@ -175,7 +189,7 @@ fn filter(r: &mut Reader<'_>) -> Read<Filter> {
     })
 }
 
-fn number(n: f32) -> Read<f32> {
+pub(super) fn number(n: f32) -> Read<f32> {
     if n.abs() <= LARGEST {
         Ok(n)
     } else {
@@ -192,7 +206,7 @@ fn size(n: f32) -> Read<f32> {
 }
 
 /// A place or a way, and what each of its numbers is worth.
-fn lengths(numbers: [f32; 3], unit: f32) -> Read<[f32; 3]> {
+pub(super) fn lengths(numbers: [f32; 3], unit: f32) -> Read<[f32; 3]> {
     let [x, y, z] = numbers.map(number);
     Ok([x? * unit, y? * unit, z? * unit])
 }

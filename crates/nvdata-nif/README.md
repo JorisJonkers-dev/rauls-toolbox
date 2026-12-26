@@ -84,7 +84,7 @@ What is known and what is a guess is in [the spec](../../specs/nif/particles.md)
 
 ## The solid shapes of a model
 
-`solid::SolidModel::read` gives what a body bumps into: the bodies of a model with their shapes. A body has the name of its node, its layer, how it may move, what it weighs, and whether its node is hidden. All of that is passed on as the file has it, and what follows from it is the business of whoever moves bodies. A shape is a box, a ball, a capsule, a hull as its points, or a mesh of triangles, with its place in the space of the model and one name for what it is made of (`Material::name`). Nothing is united, and no triangles are made out of a hull.
+`solid::SolidModel::read` gives what a body bumps into: the bodies of a model with their shapes. A body has the name of its node, its layer, how it may move, what it weighs, whether the wind moves it, and whether its node is hidden. A body that names joints has them with the two bodies that each holds, the point on each at rest, and the line of a hinge. All of that is passed on as the file has it, and what follows from it is the business of whoever moves bodies. A shape is a box, a ball, a capsule, a hull as its points, or a mesh of triangles, with its place in the space of the model and one name for what it is made of (`Material::name`). Nothing is united, and no triangles are made out of a hull.
 
 **The unit.** All lengths are units of the plugin files, like the places of drawn vertices. The blocks of solid shapes have a unit of their own, and the reader multiplies every length in them by 7 (`solid::UNITS`): places, sizes, radii and points. That is claim C11 of [the spec](../../specs/nif/solid-shapes.md), a `[hypothesis]` that the request [nif-solid-unit](../../specs/observations/nif-solid-unit.md) puts to the player's files. One kind of mesh, `bhkNiTriStripsShape`, uses the block of drawn meshes for its points, and those stay as they are (C34, `[hypothesis]`). A place has one scale, that of the nodes. It is not in the lengths, so they still have to go through it.
 
@@ -97,7 +97,9 @@ What is known and what is a guess is in [the spec](../../specs/nif/particles.md)
 | Several balls in one block | Read. Each is a shape of its own |
 | Lists, turned shapes, search trees | Read: the shapes in them. The tree itself is passed over |
 | Packed meshes and meshes of strips | Read. Each piece of a packed mesh is a shape with its own material and filter |
-| The bodies of bones, joints | Left out: `Why::Ragdoll` and `Why::Joint` |
+| Joints: balls, hinges, slides, springs, ragdoll joints, chains, and those that break or give way | Read. A damaged one is named with `Why::Damaged`, and the bodies are there without it |
+| Other kinds of joints, and those of a body that is not read | Left out: `Why::Joint` |
+| The bodies of bones | Left out: `Why::Ragdoll` |
 | Bodies that only notice what enters them | Left out: `Why::Region` |
 | Cylinders, planes, and every kind that is not known | Left out: `Why::Unknown`. The rest of the model is there |
 | Points in a shorter form that no page settles | Left out: `Why::Packed` |
@@ -108,7 +110,7 @@ What is known and what is a guess is in [the spec](../../specs/nif/particles.md)
 
 What moves by itself is there at rest: a controller on a node is named with `Why::Movement`, and its body stands where the file puts it.
 
-What it reads rests on the claims C1 to C38 of the spec. 16 of them are hypotheses with twelve observation requests: the unit, which way turns go, whether the thin skin of a box lies outside of it, which of several materials counts, and others.
+What it reads rests on the claims C1 to C44 of the spec. 19 of them are hypotheses with thirteen observation requests: the unit, which way turns go, whether the thin skin of a box lies outside of it, which of several materials counts, and others.
 
 `SolidModel::to_file` makes a file from shapes that were made in code. It is for tests: a hull is written without its planes and a mesh with an empty search tree, and nobody has tried such a file in the game.
 

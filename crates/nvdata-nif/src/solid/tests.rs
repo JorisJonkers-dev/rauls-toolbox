@@ -11,6 +11,7 @@ use crate::model::{Model, ModelError, ModelPart};
 
 mod files;
 mod hostile;
+mod joints;
 
 /// A quarter turn about Z: X goes to Y.
 const QUARTER: [[f32; 3]; 3] = [[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]];
@@ -99,6 +100,7 @@ fn model() -> SolidModel {
                     },
                     shape(turned, 0, wall),
                 ],
+                ..SolidBody::default()
             },
         ],
         left_out: Vec::new(),

@@ -143,10 +143,11 @@ fn ragdolls_regions_and_joints_are_named() {
     let mut made = Made::default();
     let cuboid = made.cuboid();
     let hinge = made.block(b"bhkLimitedHingeConstraint", &[vec![1]]);
+    let rope = made.block(b"MadeUpJoint", &[vec![1]]);
     let body = made.body(
         cuboid,
         Stand {
-            joints: &[hinge, -1],
+            joints: &[hinge, -1, rope],
             ..STILL
         },
     );
@@ -173,7 +174,8 @@ fn ragdolls_regions_and_joints_are_named() {
     let read = SolidModel::of(&made.0.file(vec![root])).unwrap();
     assert_eq!(read.bodies.len(), 1);
     let expected = [
-        ("bhkLimitedHingeConstraint", Why::Joint),
+        ("bhkLimitedHingeConstraint", Why::Damaged),
+        ("MadeUpJoint", Why::Joint),
         ("bhkSimpleShapePhantom", Why::Region),
         ("MadeUpBody", Why::Unknown),
         ("bhkCollisionObject", Why::Empty),
