@@ -11,11 +11,16 @@ Role: `adapter`. The design is in [engine-extension.md](../../../docs/design/eng
 | `ReferenceMirror` | The mirror. It writes `PlacedReference` and Bevy's `Transform`. |
 | `Cells` | Resource: the land of every cell that has one, by its place |
 | `Near`, `Things`, `Spot` | Which cells are shown, what is in each of them, and the place of a cell |
-| `CameraSpace` | Resource: the worldspace or the inner cell in which the camera is. Nothing in the game sets it yet. |
+| `CameraSpace` | Resource: the worldspace or the inner cell in which the camera is |
+| `CameraSystems` | The set of the systems that say where the camera is, between the stages `Mirror` and `Present` |
 | `CELLS_AROUND` | The setting `world.cells-around`: how many cells are shown on each side of the camera, 1 to 16, at first 4 |
 | `axes` | `to_bevy`, `direction_to_bevy` and `to_plugin`: from the axes and the unit of a plugin file to those of Bevy, and back. `turn_to_bevy`: the same for the three angles of a thing |
 
 The `Transform` stands between the last two places of the reference, as far as the frame is between the last two ticks, and it is turned between the last two turns, the short way round. Its scale is the size of the reference, which nothing in play changes yet. One that went into another space in that tick, as through a door, is there at once. In Bevy X points to the right, Y up and Z towards the viewer. One unit is one metre here.
+
+## Where the camera is
+
+[nvengine-actors](../nvengine-actors) writes `CameraSpace` and the place of the camera, from the body of the player, in the set `CameraSystems`. These read them: [nvengine-sky](../nvengine-sky) and the kinds of [nvengine-places](../nvengine-places) after that set, and [nvengine-render](../nvengine-render) in the stage `Present`. Another reader between the two stages says `.after(CameraSystems)` too. Otherwise a frame can show the place on the other side of a door in the light of this one.
 
 ## What is near
 

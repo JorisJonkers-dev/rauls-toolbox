@@ -99,8 +99,8 @@ pub fn follow(
     if let (Some(game), Some(space)) = (game, space.0) {
         sky.look(game, space);
     }
-    // In the frame in which a game begins the camera can still be where the one before it was: whoever moves it has no
-    // order with this. So what is seen counts from the next frame on.
+    // In the frame in which a game begins the camera can still be where the one before it was, when a program moves it that
+    // has no body for the player. So what is seen counts from the next frame on.
     sky.is_seen &= !begins;
 }
 

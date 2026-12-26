@@ -35,7 +35,7 @@ use nvengine_loop::{Stage, follow};
 use nvengine_mirror::MirrorPlugin;
 use nvengine_render::CameraState;
 use nvengine_settings::declare;
-use nvengine_world::CameraSpace;
+use nvengine_world::{CameraSpace, CameraSystems};
 use nvsim_actors::rows::person::PersonRow;
 
 pub use bystander::{BystanderPlugin, Bystanders};
@@ -69,6 +69,7 @@ impl Plugin for OwnBodyPlugin {
                     own::steer.after(Stage::Input).before(Stage::Step),
                     (own::hear_back, own::see, own::be_there)
                         .chain()
+                        .in_set(CameraSystems)
                         .after(Stage::Mirror)
                         .before(Stage::Present),
                 ),

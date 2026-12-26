@@ -34,7 +34,7 @@ use nvengine_mirror::{MirrorIndices, MirrorPlugins};
 use nvengine_render::{CameraState, RenderPlugins, Scene};
 use nvengine_settings::{SettingValue, Settings};
 use nvengine_world::axes::to_bevy;
-use nvengine_world::{PlacedReference, WorldPlugins};
+use nvengine_world::{CameraSpace, CameraSystems, PlacedReference, WorldPlugins};
 use nvsim_actors::rows::person::PersonRow;
 use nvsim_actors::{FIRST, Look, Velocity};
 use nvsim_core::{
@@ -45,7 +45,7 @@ use nvsim_physics::Rules;
 use nvsim_testkit::{Plugins, id, object, placed, schema};
 use nvsim_world::commands::move_;
 use nvsim_world::rows::reference::ReferenceRow;
-use nvsim_world::{Position, Size, Turn, WorldCommand};
+use nvsim_world::{Position, Size, Space, Turn, WorldCommand};
 
 use super::*;
 
@@ -129,10 +129,18 @@ fn hand_in(
 
 /// The engine as far as this crate needs it, without a game.
 pub fn app() -> App {
+    app_with(|app| {
+        app.add_plugins(ActorPlugins);
+    })
+}
+
+/// The same, with the plugins of this crate added by `add`.
+fn app_with(add: impl FnOnce(&mut App)) -> App {
     let mut app = App::new();
     app.add_plugins((LoopPlugins, InputPlugins, MirrorPlugins, AssetPlugins))
-        .add_plugins((WorldPlugins, RenderPlugins, ActorPlugins))
-        .init_resource::<Next>()
+        .add_plugins((WorldPlugins, RenderPlugins));
+    add(&mut app);
+    app.init_resource::<Next>()
         .add_systems(Update, hand_in.after(Stage::Step).before(Stage::Mirror));
     app.world_mut()
         .resource_mut::<Controls>()
@@ -370,6 +378,65 @@ fn the_picture_is_seen_from_the_eyes_of_the_own_body() {
     let seen = camera(&app);
     assert!(seen.place.distance(Vec3::new(-9.0, 2.0, 0.0)) < 1e-4);
     assert!(seen.rotation.angle_between(looks(row.look)) < 1e-3);
+}
+
+/// Where the camera was for somebody who asks between the stages `Mirror` and `Present`, as the light and the sky do.
+#[derive(Resource, Default)]
+// state: presentation
+struct Asked(Option<Space>, Vec3);
+
+fn ask(space: Res<'_, CameraSpace>, camera: Res<'_, CameraState>, mut asked: ResMut<'_, Asked>) {
+    *asked = Asked(space.0, camera.place);
+}
+
+/// The first frame behind a door has to be seen in the light of the room behind it, so whoever makes that light has to know
+/// the room. Bevy says by itself who comes first by the order in which the plugins are added, so both orders are tried.
+#[test]
+fn who_asks_where_the_camera_is_knows_it_in_the_frame_of_a_door() {
+    let [street, room] = [Space::World(id(0, 0x100)), Space::Inside(id(0, 0x200))];
+    let reference = |space| ReferenceRow {
+        base: id(0, 7),
+        model: None,
+        position: Position::new([0.0; 3]).unwrap(),
+        turn: Turn::NONE,
+        size: Size::ONE,
+        space: Some(space),
+        is_disabled: false,
+    };
+    let mine = |x: f32| vec![played(FIRST, person(ANNA, [x * METRE, 0.0, 0.0], 0))];
+    let system = || {
+        ask.after(Stage::Mirror)
+            .after(CameraSystems)
+            .before(Stage::Present)
+    };
+    for actors_first in [true, false] {
+        let mut app = app_with(|app| {
+            app.init_resource::<Asked>();
+            if actors_first {
+                app.add_plugins(ActorPlugins).add_systems(Update, system());
+            } else {
+                app.add_systems(Update, system()).add_plugins(ActorPlugins);
+            }
+        });
+        app.insert_resource(Next {
+            people: vec![come(mine(0.0))],
+            references: vec![delta(vec![(id(0, ANNA), reference(street))], Vec::new())],
+            fraction: 0.0,
+        });
+        app.update();
+        let asked = |app: &App| {
+            let Asked(space, place) = *app.world().resource::<Asked>();
+            (space, place.x)
+        };
+        assert_eq!(asked(&app), (Some(street), 0.0));
+        app.insert_resource(Next {
+            people: vec![go_on(mine(50.0))],
+            references: vec![delta(Vec::new(), vec![(id(0, ANNA), reference(room))])],
+            fraction: 0.5,
+        });
+        app.update();
+        assert_eq!(asked(&app), (Some(room), 50.0), "first: {actors_first}");
+    }
 }
 
 #[test]

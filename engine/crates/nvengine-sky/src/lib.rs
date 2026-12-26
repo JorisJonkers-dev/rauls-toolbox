@@ -28,7 +28,7 @@ use bevy::ecs::system::{Local, Res, ResMut};
 use nvengine_loop::{Stage, follow as follow_rows};
 use nvengine_render::{CameraState, Sky, SkyState, StarState};
 use nvengine_settings::{SettingDef, SettingKey, Settings, declare};
-use nvengine_world::CameraSpace;
+use nvengine_world::{CameraSpace, CameraSystems};
 pub use nvsim_almanac::{Civil, Place};
 use nvsim_time::rows::clock::ClockRow;
 pub use state::GALAXY;
@@ -220,7 +220,13 @@ impl Plugin for RealSkyPlugin {
             .init_resource::<GameSky>()
             .init_resource::<CameraSpace>()
             .init_resource::<Sky>()
-            .add_systems(Update, systems.after(Stage::Mirror).before(Stage::Present));
+            .add_systems(
+                Update,
+                systems
+                    .after(Stage::Mirror)
+                    .after(CameraSystems)
+                    .before(Stage::Present),
+            );
     }
 }
 
