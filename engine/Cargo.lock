@@ -4364,6 +4364,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvengine-places"
+version = "0.0.0"
+dependencies = [
+ "bevy",
+ "nvbase-discover",
+]
+
+[[package]]
 name = "nvengine-render"
 version = "0.0.0"
 dependencies = [
