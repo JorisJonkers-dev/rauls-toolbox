@@ -14,8 +14,9 @@ name = "GetRace"
 returns = "form"
 source = "https://geckwiki.com/index.php?title=GetRace"
 summary = "Returns the race of a character: of the given form, or of the actor the function is called on."
+on = { kind = "actor", or = "Actor" }
 params = [
-    { name = "Actor", type = "form", optional = true },
+    { name = "Actor", type = "form", kind = "npc", optional = true },
 ]
 needs = ["actors"]
 effect = "reads"
@@ -25,8 +26,9 @@ name = "GetPerkRank"
 returns = "int"
 source = "https://geckwiki.com/index.php?title=GetPerkRank"
 summary = "Called on the player only. Returns the rank of a perk, counted from 1, or 0 without the perk. It returns -1 when the perk or the calling reference is empty."
+on = "player"
 params = [
-    { name = "Target", type = "form" },
+    { name = "Target", type = "form", kind = "perk" },
 ]
 needs = ["actors"]
 effect = "reads"
@@ -36,8 +38,9 @@ name = "GetAltPerkRank"
 returns = "int"
 source = "https://geckwiki.com/index.php?title=GetAltPerkRank"
 summary = "Called on the player only. Returns the rank of a perk among the perks that the companions of the player get. It returns -1 when the perk or the calling reference is empty."
+on = "player"
 params = [
-    { name = "Target", type = "form" },
+    { name = "Target", type = "form", kind = "perk" },
 ]
 needs = ["actors"]
 effect = "reads"
@@ -49,7 +52,7 @@ returns = "int"
 source = "https://geckwiki.com/index.php?title=GetQuestObjectiveCount"
 summary = "Returns how many objectives a quest has."
 params = [
-    { name = "Quest", type = "form" },
+    { name = "Quest", type = "form", kind = "quest" },
 ]
 needs = ["quests"]
 effect = "reads"
@@ -69,7 +72,7 @@ returns = "nothing"
 source = "https://geckwiki.com/index.php?title=SetCurrentQuest"
 summary = "Makes a quest the active quest."
 params = [
-    { name = "quest", type = "form" },
+    { name = "quest", type = "form", kind = "quest" },
 ]
 needs = ["quests"]
 effect = "writes"

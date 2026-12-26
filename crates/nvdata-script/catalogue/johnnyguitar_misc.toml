@@ -59,6 +59,7 @@ name = "GetLifeState"
 returns = "int"
 source = "https://geckwiki.com/index.php?title=GetLifeState"
 summary = "Called on an actor. Returns its life state as a number: 0 alive, 1 dying, 2 dead, 3 unconscious, 4 reanimated, 5 restrained, 6 unconscious and essential."
+on = "actor"
 needs = ["actors"]
 effect = "reads"
 

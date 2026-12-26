@@ -15,7 +15,7 @@ returns = "int"
 source = "https://geckwiki.com/index.php?title=ListGetCount"
 summary = "Returns the number of entries of a form list."
 params = [
-    { name = "formlist", type = "form" },
+    { name = "formlist", type = "form", kind = "form_list" },
 ]
 needs = ["forms"]
 effect = "reads"
@@ -26,7 +26,7 @@ returns = "form"
 source = "https://geckwiki.com/index.php?title=ListGetNthForm"
 summary = "Returns the entry at a place of a form list. Places count from 0."
 params = [
-    { name = "formlist", type = "form" },
+    { name = "formlist", type = "form", kind = "form_list" },
     { name = "index", type = "int" },
 ]
 needs = ["forms"]
@@ -38,7 +38,7 @@ returns = "int"
 source = "https://geckwiki.com/index.php?title=ListGetFormIndex"
 summary = "Returns the place of exactly this form in a form list, or -1 when the list does not hold it."
 params = [
-    { name = "formlist", type = "form" },
+    { name = "formlist", type = "form", kind = "form_list" },
     { name = "form", type = "form" },
 ]
 needs = ["forms"]
@@ -50,7 +50,7 @@ returns = "int"
 source = "https://geckwiki.com/index.php?title=ListAddForm"
 summary = "Adds a form to a form list at a place, or at the end without a place or with -2, and returns where it went, or -1 when nothing was done. With checkForDupes a form that is in the list is not added again."
 params = [
-    { name = "formlist", type = "form" },
+    { name = "formlist", type = "form", kind = "form_list" },
     { name = "formToAdd", type = "form" },
     { name = "index", type = "int", optional = true },
     { name = "checkForDupes", type = "int", optional = true },
@@ -64,8 +64,9 @@ alias = "ListAddRef"
 returns = "int"
 source = "https://geckwiki.com/index.php?title=ListAddReference"
 summary = "Called on a reference. Adds that reference to a form list by the rules of ListAddForm and returns the place, or -1."
+on = "reference"
 params = [
-    { name = "formlist", type = "form" },
+    { name = "formlist", type = "form", kind = "form_list" },
     { name = "index", type = "int", optional = true },
     { name = "checkForDupes", type = "int", optional = true },
 ]
@@ -78,7 +79,7 @@ returns = "int"
 source = "https://geckwiki.com/index.php?title=ListRemoveForm"
 summary = "Removes a form from a form list and returns the place it had."
 params = [
-    { name = "formlist", type = "form" },
+    { name = "formlist", type = "form", kind = "form_list" },
     { name = "form", type = "form" },
 ]
 needs = ["forms"]
@@ -91,7 +92,7 @@ returns = "form"
 source = "https://geckwiki.com/index.php?title=ListRemoveNthForm"
 summary = "Removes the entry at a place of a form list. The page gives a form as the result."
 params = [
-    { name = "formlist", type = "form" },
+    { name = "formlist", type = "form", kind = "form_list" },
     { name = "index", type = "int" },
 ]
 needs = ["forms"]
@@ -103,7 +104,7 @@ returns = "int"
 source = "https://geckwiki.com/index.php?title=ListReplaceForm"
 summary = "Puts one form in the place of another in a form list. The page gives a whole number as the result and does not say what it means."
 params = [
-    { name = "formlist", type = "form" },
+    { name = "formlist", type = "form", kind = "form_list" },
     { name = "replaceWith", type = "form" },
     { name = "formToReplace", type = "form" },
 ]
@@ -117,7 +118,7 @@ returns = "form"
 source = "https://geckwiki.com/index.php?title=ListReplaceNthForm"
 summary = "Puts a form in a place of a form list. The page gives a form as the result and does not say which one."
 params = [
-    { name = "formlist", type = "form" },
+    { name = "formlist", type = "form", kind = "form_list" },
     { name = "replaceWith", type = "form" },
     { name = "formIndex", type = "int" },
 ]
@@ -130,7 +131,7 @@ returns = "nothing"
 source = "https://geckwiki.com/index.php?title=ListClear"
 summary = "Removes every entry of a form list."
 params = [
-    { name = "ToClear", type = "form" },
+    { name = "ToClear", type = "form", kind = "form_list" },
 ]
 needs = ["forms"]
 effect = "writes"
@@ -141,7 +142,7 @@ returns = "int"
 source = "https://geckwiki.com/index.php?title=IsRefInList"
 summary = "Returns the place of a form in a form list, or -1. It looks for the exact form first, and then for an entry that is the base form of the given reference or the levelled form it was made from."
 params = [
-    { name = "ToCheck", type = "form" },
+    { name = "ToCheck", type = "form", kind = "form_list" },
     { name = "For", type = "form" },
 ]
 needs = ["forms"]

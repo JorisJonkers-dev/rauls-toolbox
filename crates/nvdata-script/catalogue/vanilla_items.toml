@@ -15,6 +15,7 @@ name = "GetItemCount"
 returns = "int"
 source = "https://geckwiki.com/index.php?title=Adding_an_Options_Menu"
 summary = "Called on a container or on somebody. Returns how many of a thing are held."
+on = "container"
 params = [
     { name = "item", type = "form" },
 ]
@@ -22,12 +23,14 @@ needs = ["inventory"]
 # It works out what a container starts with when nobody has looked into it before, so it can change something.
 effect = "both"
 built = true
+since = 1
 
 [[function]]
 name = "AddItem"
 returns = "nothing"
 source = "https://geckwiki.com/index.php?title=How_to_give_an_NPC_random_but_persistent_clothing"
 summary = "Called on a container or on somebody. Gives so many of a thing, or what a levelled list gives. With 1 at the end the player sees no message."
+on = "container"
 params = [
     { name = "item", type = "form" },
     { name = "count", type = "int" },
@@ -36,12 +39,14 @@ params = [
 needs = ["inventory"]
 effect = "writes"
 built = true
+since = 1
 
 [[function]]
 name = "RemoveItem"
 returns = "nothing"
 source = "https://geckwiki.com/index.php?title=RemoveItemTarget"
 summary = "Called on a container or on somebody. Destroys so many of a thing that are held. With 1 at the end the player sees no message."
+on = "container"
 params = [
     { name = "item", type = "form" },
     { name = "count", type = "int" },
@@ -50,3 +55,4 @@ params = [
 needs = ["inventory"]
 effect = "writes"
 built = true
+since = 1

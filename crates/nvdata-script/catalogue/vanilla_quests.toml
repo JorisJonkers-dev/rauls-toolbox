@@ -15,11 +15,12 @@ returns = "int"
 source = "https://geckwiki.com/index.php?title=SetStageAlt"
 summary = "Returns the highest stage of a quest that was ever set."
 params = [
-    { name = "quest", type = "form" },
+    { name = "quest", type = "form", kind = "quest" },
 ]
 needs = ["quests"]
 effect = "reads"
 built = true
+since = 1
 
 [[function]]
 name = "SetStage"
@@ -27,12 +28,13 @@ returns = "nothing"
 source = "https://geckwiki.com/index.php?title=Bethsoft_Tutorial_Basic_Quest"
 summary = "Sets a stage of a quest, which starts the quest and does what the stage holds."
 params = [
-    { name = "quest", type = "form" },
+    { name = "quest", type = "form", kind = "quest" },
     { name = "stage", type = "int" },
 ]
 needs = ["quests"]
 effect = "writes"
 built = true
+since = 1
 
 [[function]]
 name = "StartQuest"
@@ -40,11 +42,12 @@ returns = "nothing"
 source = "https://geckwiki.com/index.php?title=Quest_scripts"
 summary = "Starts a quest."
 params = [
-    { name = "quest", type = "form" },
+    { name = "quest", type = "form", kind = "quest" },
 ]
 needs = ["quests"]
 effect = "writes"
 built = true
+since = 1
 
 [[function]]
 name = "StopQuest"
@@ -52,11 +55,12 @@ returns = "nothing"
 source = "https://geckwiki.com/index.php?title=Quest_scripts"
 summary = "Stops a quest. Its script runs no more."
 params = [
-    { name = "quest", type = "form" },
+    { name = "quest", type = "form", kind = "quest" },
 ]
 needs = ["quests"]
 effect = "writes"
 built = true
+since = 1
 
 [[function]]
 name = "GetObjectiveDisplayed"
@@ -64,12 +68,13 @@ returns = "int"
 source = "https://geckwiki.com/index.php?title=DecompileScript"
 summary = "Returns 1 when an objective of a quest is shown to the player, and 0 when it is not."
 params = [
-    { name = "quest", type = "form" },
+    { name = "quest", type = "form", kind = "quest" },
     { name = "objective", type = "int" },
 ]
 needs = ["quests"]
 effect = "reads"
 built = true
+since = 1
 
 [[function]]
 name = "GetObjectiveCompleted"
@@ -77,12 +82,13 @@ returns = "int"
 source = "https://geckwiki.com/index.php?title=DecompileScript"
 summary = "Returns 1 when an objective of a quest is completed, and 0 when it is not."
 params = [
-    { name = "quest", type = "form" },
+    { name = "quest", type = "form", kind = "quest" },
     { name = "objective", type = "int" },
 ]
 needs = ["quests"]
 effect = "reads"
 built = true
+since = 1
 
 [[function]]
 name = "SetObjectiveDisplayed"
@@ -90,13 +96,14 @@ returns = "nothing"
 source = "https://geckwiki.com/index.php?title=Quest_and_Dialogue_Tutorial"
 summary = "Shows an objective of a quest to the player with 1, which starts the quest, and hides it with 0."
 params = [
-    { name = "quest", type = "form" },
+    { name = "quest", type = "form", kind = "quest" },
     { name = "objective", type = "int" },
     { name = "displayed", type = "int" },
 ]
 needs = ["quests"]
 effect = "writes"
 built = true
+since = 1
 
 [[function]]
 name = "SetObjectiveCompleted"
@@ -104,10 +111,11 @@ returns = "nothing"
 source = "https://geckwiki.com/index.php?title=Quest_and_Dialogue_Tutorial"
 summary = "Marks an objective of a quest as completed with 1, and takes that back with 0."
 params = [
-    { name = "quest", type = "form" },
+    { name = "quest", type = "form", kind = "quest" },
     { name = "objective", type = "int" },
     { name = "completed", type = "int" },
 ]
 needs = ["quests"]
 effect = "writes"
 built = true
+since = 1

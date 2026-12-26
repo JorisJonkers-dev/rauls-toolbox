@@ -10,7 +10,7 @@ A script function is one row: its name, its parameters, what it returns, what it
 | Item | Purpose |
 | --- | --- |
 | `Catalogue` | Every row of every group; lookup by any name of a function (without regard to case) and by opcode; `problems()` lists every rule that is broken, with the file and the line where two rows want one name |
-| `Function`, `Param`, `Rest`, `ValueType`, `Origin` | One row and its parts |
+| `Function`, `On`, `Param`, `Rest`, `ValueType`, `FormKind`, `Origin` | One row and its parts |
 | `Source` | The evidence for a row |
 | `Capability`, `Effect` | What the body of a row asks for, and whether the function reads or writes |
 | `parse_group` | Reads one group file |
@@ -28,7 +28,8 @@ The body of a row, the code that runs, lives in the crate of its domain and is b
 | `name` | yes | The name scripts use. Letters, digits and `_`; case does not count |
 | `alias` | no | The other names of the same function, where the documentation gives them: one name, or a list of names. No other row may have one of them |
 | `origins` | no | Every origin that has the function, and the version that brought it (below). Without it, the row has the origin of its file |
-| `params` | no | The parameters in order: `name`, `type` (a kind of value, below), and `optional = true` for one that may be left out |
+| `on` | no | What the function is called on ([below](#what-a-function-is-called-on-and-which-form-it-takes)) |
+| `params` | no | The parameters in order: `name`, `type` (a kind of value, below), `kind` for a form (below), and `optional = true` for one that may be left out |
 | `rest` | no | The values that a call may give after the parameters: `name`, `type` and `most`, the most there may be |
 | `returns` | yes | The kind of the result (below) |
 | `source` | yes | The evidence for the row (below) |
@@ -36,6 +37,7 @@ The body of a row, the code that runs, lives in the crate of its domain and is b
 | `needs`, `effect` | no | What the body asks for, and whether the function reads or writes (below) |
 | `opcode`, `opcode_source` | no | The number in compiled scripts, and the evidence for that number |
 | `built` | no | `true` when a body is bound to the row |
+| `since` | with `built` | The version of the table in which the row got its body ([below](#a-row-without-a-body)) |
 | `trailer`, and `encoding` on a parameter | no | How a call is laid out in compiled bytes, where it is not the usual way |
 
 ### Kinds of values
@@ -105,6 +107,24 @@ params = [{ name = "called", type = "function" }]
 rest = { name = "value", type = "any", most = 15 }
 ```
 
+### What a function is called on, and which form it takes
+
+`on` is the sort of thing before the point of a call: `on = "actor"`. Many functions of the extenders answer for that thing or for a form that they are given. Such a row names the parameter too, which is a form that may be left out:
+
+```toml
+[[function]]
+name = "MadeUpWeigh"
+returns = "float"
+source = "synthetic"
+summary = "Returns the weight of a thing: of the given one, or of the reference the function is called on."
+on = { kind = "reference", or = "thing" }
+params = [{ name = "thing", type = "form", kind = "item", optional = true }]
+```
+
+`kind` says the same of a form in a parameter: a weather, a cell, a quest. One list of words serves both, and `FormKind::about` explains each. Only what can be in the world stands under `on`: a reference, an actor, the player, a container, a door, an item, a weapon or a piece of armour.
+
+A row has the two words only when the page in its `source` says or shows them. Where the page takes any form, or leaves the question open, the row says nothing.
+
 ### Several origins
 
 A group file starts with its `origin`: `vanilla`, or the id of an extender. That is the origin of every row in it, and the one that `source` is about. A function that more than one origin has is still one row. It names all of them, the one of its file too:
@@ -138,6 +158,8 @@ A row may be all that exists of a function. Such a row leaves `built` out. `nvsi
 - a row that says `built = true` and has no body is a problem;
 - a body for a row that does not say `built = true` is a problem too, and that body does not run (`NotBuilt`), so the word cannot stay behind when the body arrives;
 - a row that says nothing and has no body is no problem. A script that calls it gets the error `NoBody`.
+
+A row with a body also says since when it has one: `since = 1`. That number is a version of this table, and the highest one in the rows is the version of the whole. A change that gives rows a body writes the next number on them, or the highest that is there when that has not been in a release. With it `raul mod check` will tell an author that a mod calls a function which the engine of a player does not have yet.
 
 So a row counts as built only when its word and the bodies of the engine agree, and the engine's own test (`nvengine-systest`, `no_row_counts_as_built_without_a_body_in_the_engine`) checks it for every row.
 

@@ -27,7 +27,7 @@ returns = "nothing"
 source = "https://geckwiki.com/index.php?title=SetQuestDelay"
 summary = "Sets how many seconds pass between two runs of the script of a quest; 0 stands for the default. The change is kept in the save."
 params = [
-    { name = "quest", type = "form" },
+    { name = "quest", type = "form", kind = "quest" },
     { name = "questDelay", type = "float" },
 ]
 needs = ["quests"]
@@ -38,6 +38,7 @@ name = "GetWeaponAnimType"
 returns = "int"
 source = "https://geckwiki.com/index.php?title=GetWeaponAnimType"
 summary = "Called on an actor. Returns the number of the animation type of the weapon the actor holds."
+on = "actor"
 needs = ["actors"]
 effect = "reads"
 
@@ -47,7 +48,7 @@ returns = "nothing"
 source = "https://geckwiki.com/index.php?title=PlayMusic"
 summary = "Plays a music type."
 params = [
-    { name = "musicName", type = "form" },
+    { name = "musicName", type = "form", kind = "music_type" },
 ]
 needs = ["sound"]
 effect = "writes"

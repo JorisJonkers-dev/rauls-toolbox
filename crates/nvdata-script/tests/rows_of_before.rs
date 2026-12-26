@@ -69,6 +69,7 @@ fn in_the_model(row: RowOfBefore, origin: &str, group: &str, line: usize) -> Fun
     let params = row.params.into_iter().map(|param| Param {
         name: param.name,
         ty: param.ty.today(),
+        kind: None,
         optional: param.optional,
         encoding: Encoding::Value,
     });

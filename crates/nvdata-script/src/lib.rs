@@ -33,8 +33,8 @@ pub use catalogue::{Catalogue, Place, Problem};
 pub use names::{Names, every_function};
 pub use overview::{Counts, counts, overview};
 pub use row::{
-    BlockEvent, Capability, Effect, Encoding, Function, Group, Origin, Param, ParseError, Rest,
-    Source, Trailer, ValueType, parse_group,
+    BlockEvent, Capability, Effect, Encoding, FormKind, Function, Group, On, Origin, Param,
+    ParseError, Rest, Source, Trailer, ValueType, parse_group,
 };
 
 include!(concat!(env!("OUT_DIR"), "/groups.rs"));
