@@ -4,8 +4,9 @@
 // of them. A material imports it as `nvengine_wgpu_seam::place` and has the values among its bindings:
 //
 //     @group(constants::MATERIAL_BIND_GROUP) @binding(0) var<storage, read> values: ViewValues;
-//
-// It changes nothing yet.
+
+import bevy_pbr::render::mesh_view_bindings::view;
+import nvengine_wgpu_seam::fog::fog_curve;
 
 /// The values of a view. The order is that of `ViewValues::numbers` in `view.rs`.
 struct ViewValues {
@@ -31,7 +32,18 @@ struct Pixel {
     place: vec3<f32>,
 }
 
-/// The colour of the pixel as it is seen from the camera.
+/// The colour of the pixel as it is seen from the camera: with the light around, and behind the fog.
+///
+/// A lamp that takes light away takes it from the light around too, and never more than there is.
 fn in_place(pixel: Pixel, camera: vec3<f32>, values: ViewValues) -> vec3<f32> {
-    return pixel.colour;
+    let around = values.around.rgb * view.exposure * pixel.gives_back;
+    let colour = max(pixel.colour + around, vec3(0.0));
+    let range = values.fog_range;
+    if range.w == 0.0 {
+        return colour;
+    }
+    let away = distance(pixel.place, camera);
+    // Past the end nothing is seen, however thin the fog is there.
+    let share = select(fog_curve(away, range.x, range.y, values.fog.w), 1.0, away >= range.z);
+    return mix(colour, values.fog.rgb, share);
 }

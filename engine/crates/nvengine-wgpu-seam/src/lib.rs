@@ -19,6 +19,7 @@
 
 pub mod alone;
 mod camera;
+mod light;
 mod view;
 
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, PostUpdate, Update};
@@ -28,6 +29,7 @@ use bevy::shader::load_shader_library;
 use nvengine_loop::Stage;
 
 pub use camera::{CameraNeeds, SceneCamera};
+pub use light::{SceneLamp, SceneSun};
 pub use view::{ViewBuffer, ViewValues};
 
 /// The systems of the parts, in [`Update`]. The scene of this frame is in when they run, and so are its [`ViewValues`].
@@ -40,6 +42,9 @@ pub struct SeamPlugin;
 
 impl Plugin for SeamPlugin {
     fn build(&self, app: &mut App) {
+        load_shader_library!(app, "falloff.wesl");
+        load_shader_library!(app, "fog.wesl");
+        load_shader_library!(app, "light.wesl");
         load_shader_library!(app, "place.wesl");
         app.init_resource::<CameraNeeds>()
             .init_resource::<ViewValues>()
