@@ -55,7 +55,7 @@ fn settings() -> Settings {
 }
 
 fn tree(settings: &Settings, refused: Option<&Refused>, game_runs: bool) -> UiTree {
-    let menu = menu(settings, &ENGLISH, refused, game_runs);
+    let menu = menu(settings, &ENGLISH, Game::NewVegas, refused, game_runs);
     // What the engine itself opens has more room than a mod gets, and the page needs none of it.
     UiTree::check(&menu, &Limits::OF_A_MOD).unwrap()
 }
@@ -98,14 +98,16 @@ fn each_kind_of_setting_is_the_part_that_fits_it() {
     // What it is for, and when a new value counts.
     let about = find("example.count").about.as_deref();
     assert_eq!(about, Some("How many. Counts from the next start."));
-    // Two groups that no table names have the first word as their title, and each mod has its own.
+    // What has no page of its own is on that of the engine, and each mod has one.
     let pages: Vec<_> = tree
         .parts()
         .iter()
         .filter(|part| matches!(part.kind, Kind::Page { .. }))
         .map(|part| part.kind.text())
         .collect();
-    assert_eq!(pages, ["Example", "Other", "Mod: bells", "Mod: lamps"]);
+    let ours = ["Engine", "Mod: bells", "Mod: lamps"];
+    assert_eq!(pages[..4], ["Play", "Display", "Sound", "Controls"]);
+    assert_eq!(pages[4..], ours);
 }
 
 #[test]
@@ -117,7 +119,10 @@ fn a_setting_of_a_saved_game_can_be_used_when_a_game_runs() {
             .parts()
             .iter()
             .find(|part| part.id.as_str() == "example.hard");
-        assert_eq!(hard.unwrap().off, !game_runs);
+        let hard = hard.unwrap();
+        assert_eq!(hard.locked, !game_runs);
+        let about = hard.about.as_deref().unwrap();
+        assert_eq!(about.contains(ENGLISH.of_a_saved_game), !game_runs);
     }
 }
 
@@ -162,22 +167,32 @@ fn every_setting_can_be_changed_and_its_group_set_back() {
     for (name, value) in [
         ("example.lamps", Value::Bool(true)),
         ("example.count", Value::Int(60)),
-        ("example.mist", Value::Text("thick".to_owned())),
+        ("example.mist", Value::Text("Thick".to_owned())),
         (long.as_str(), Value::Text("new".to_owned())),
     ] {
-        let set = action(&shown, &short(name));
+        let set = action(&shown, &name_of_part(name));
         assert_eq!(follow(&mut settings, &set, Some(&value)), None);
         assert!(settings.is_chosen(name), "{name}");
     }
-    let other = Value::Text("bird".to_owned());
-    follow(&mut settings, &action(&shown, "other.word"), Some(&other));
-    let reset = action(&shown, "reset example");
+    assert_eq!(settings.get(MIST), "thick");
+    let other = Value::Text("Bea".to_owned());
+    let of_a_mod = action(&shown, "mod.bells.name");
+    follow(&mut settings, &of_a_mod, Some(&other));
+    // The button only asks, and the answer does it.
+    let asks = action(&shown, "reset engine");
+    assert_eq!(follow(&mut settings, &asks, None), None);
+    assert!(settings.is_chosen("example.lamps"));
+    assert_eq!(asks_about(&of_a_mod), None);
+    let page = asks_about(&asks).unwrap();
+    let question = question(&ENGLISH, page, nvengine_ui::screens::MOMENT);
+    let question = UiTree::check(&question, &Limits::OF_A_MOD).unwrap();
+    let reset = action(&question, "reset");
     assert_eq!(follow(&mut settings, &reset, None), None);
     let chosen: Vec<_> = names
         .iter()
         .filter(|name| settings.is_chosen(name))
         .collect();
-    assert_eq!(chosen, ["other.word"]);
+    assert_eq!(chosen, ["mod.bells.name"]);
 }
 
 #[test]
@@ -217,5 +232,15 @@ fn what_somebody_declares_or_writes_never_takes_the_page_away() {
     let cut: Vec<_> = tree.parts().iter().filter(is_long).collect();
     // It is a setting of the player and open, but whoever kept it would lose the rest of the text.
     assert_eq!(cut.len(), 1);
-    assert!(!cut[0].is_used());
+    assert!(cut[0].locked);
+}
+
+#[test]
+fn the_words_of_a_choice_are_written_as_people_write_them() {
+    let options = |all: &[&str]| all.iter().map(|&one| one.to_owned()).collect::<Vec<_>>();
+    let looks = options(&["auto", "new-vegas", "fallout-3"]);
+    assert_eq!(words(&looks), ["Auto", "New Vegas", "Fallout 3"]);
+    // Two that would be the same stay as they were declared.
+    let same = options(&["a-b", "a_b", "c"]);
+    assert_eq!(words(&same), same);
 }

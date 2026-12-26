@@ -256,6 +256,18 @@ impl Branch {
     pub fn off(self) -> Self {
         self.with(crate::parts::OFF, true)
     }
+
+    /// The part, with which nothing happens now, although it can have the focus. This sentence says why.
+    #[must_use]
+    pub fn locked(self, why: &str) -> Self {
+        self.with(crate::parts::LOCKED, true).about(why)
+    }
+
+    /// The part, which has the focus when the menu opens.
+    #[must_use]
+    pub fn starts(self) -> Self {
+        self.with(crate::parts::STARTS, true)
+    }
 }
 
 /// Changes of a menu that is open, made one after the other. Either all of them count or none.

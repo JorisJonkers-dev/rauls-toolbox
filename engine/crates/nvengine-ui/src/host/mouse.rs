@@ -43,7 +43,20 @@ impl UiHost {
             return;
         };
         let part = &open.tree.parts()[part];
-        if matches!(part.kind, Kind::Slider { .. }) {
+        if part.locked {
+            return;
+        }
+        let before = self.places.before.get(&part.id);
+        if let Kind::Choice {
+            options, chosen, ..
+        } = &part.kind
+            && before.is_some_and(|arrow| arrow.has(at))
+        {
+            if let Some(option) = chosen.checked_sub(1).and_then(|before| options.get(before)) {
+                let option = option.clone();
+                self.change(option.into());
+            }
+        } else if matches!(part.kind, Kind::Slider { .. }) {
             // Beside the line it only gets the focus. The knob is wider than an end of the line.
             let line = self.places.lines.get(&part.id);
             let room = self
@@ -94,12 +107,15 @@ impl UiHost {
         self.change(value.into());
     }
 
-    /// The wheel of the mouse turned at this point, so the list there goes down this far.
+    /// The wheel of the mouse turned at this point, so the innermost list there that can goes down this far.
     pub fn wheel(&mut self, at: [f32; 2], down: f32) {
         let Some(open) = self.front() else { return };
-        if let Some(list) = self.places.list_at(&open.tree, at) {
+        for list in self.places.lists_at(&open.tree, at) {
             self.reveal = false;
-            self.scroll(list, down);
+            // One that is at its end leaves the way to the one around it.
+            if self.scroll(list, down) {
+                return;
+            }
         }
     }
 }

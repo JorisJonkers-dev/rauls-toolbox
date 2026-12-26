@@ -2,18 +2,26 @@
 
 //! The way from a key to a setting, without anything that draws.
 
+use std::time::Duration;
+
 use bevy::ecs::entity::Entity;
 use bevy::input::ButtonState;
 use bevy::input::gamepad::{GamepadButton, GamepadButtonChangedEvent, GamepadEvent};
 use bevy::input::keyboard::{Key, KeyCode, KeyboardInput};
+use bevy::time::TimeUpdateStrategy;
 use nvdata_testkit::TempDir;
 use nvengine_input::InputPlugins;
-use nvengine_loop::LoopPlugins;
+use nvengine_loop::{LoopPlugins, RunningGame};
 use nvengine_settings::{SettingValue, SettingsFile, SettingsPlugins, use_file};
+use nvengine_testkit::MadeUpWorld;
+use nvengine_testkit::places::Hills;
 use nvengine_ui::PlainText;
+use nvengine_ui::screens::start;
 
 use super::*;
+use crate::engine_menus::{Playing, open_start};
 use crate::settings::SIZE;
+use crate::settings_page;
 
 const PLAYER: PlayerId = PlayerId(3);
 
@@ -23,9 +31,23 @@ struct Played {
     screen: PlainText,
 }
 
+/// A game in made-up hills.
+fn game() -> RunningGame {
+    RunningGame::new(MadeUpWorld::of(&[&Hills]).start())
+}
+
 impl Played {
+    /// While a game runs.
     fn new(folder: &TempDir) -> Self {
+        let mut played = Self::without_a_game(folder);
+        played.app.insert_resource(game());
+        played
+    }
+
+    fn without_a_game(folder: &TempDir) -> Self {
         let mut app = App::new();
+        let tenth = TimeUpdateStrategy::ManualDuration(Duration::from_millis(100));
+        app.insert_resource(tenth);
         app.add_plugins((SettingsPlugins, LoopPlugins, InputPlugins));
         app.add_plugins(MenusPlugin { player: PLAYER });
         use_file(&mut app, SettingsFile::new(folder.path()));
@@ -79,6 +101,26 @@ impl Played {
         self.sees()
     }
 
+    /// Goes down until this part has the focus.
+    fn down_to(&mut self, part: &str) -> String {
+        for _ in 0..60 {
+            let menus = &self.app.world().resource::<Menus>().0;
+            if menus.focus().is_some_and(|focus| focus.as_str() == part) {
+                return self.sees();
+            }
+            self.keys(&[ArrowDown]);
+        }
+        panic!("{part} is not below");
+    }
+
+    /// Opens the settings from the pause, and turns so many pages.
+    fn settings(&mut self, pages: usize) -> String {
+        self.keys(&[Escape]);
+        self.down_to("settings");
+        self.keys(&[Enter]);
+        self.keys(&vec![PageDown; pages])
+    }
+
     fn sees(&mut self) -> String {
         let mut menus = self.app.world_mut().resource_mut::<Menus>();
         menus.0.show(&mut self.screen, &Theme::CALM);
@@ -107,23 +149,22 @@ fn a_setting_that_was_changed_on_the_page_is_there_after_a_restart() {
         ("", InputContext::Play)
     );
     // The same with a controller as with a keyboard.
-    let pause = "# Paused\n> [Go on]\n  [Settings]\n  [Leave the game]";
-    assert_eq!(played.pad(Start), pause);
+    let pause = played.pad(Start);
+    assert!(pause.starts_with("# Paused\n> [Go on]\n  [Save] (cannot be used now)\n"));
     assert_eq!(played.context(), InputContext::Menu);
     assert_eq!(played.pad(East), "");
     assert_eq!(played.key(Escape, ""), pause);
-    played.pad(DPadDown);
+    for _ in 0..3 {
+        played.pad(DPadDown);
+    }
     let page = played.pad(South);
-    assert!(
-        page.starts_with("# Settings\n  [Menus*]    [Speed]    [Keys]\n"),
-        "{page}"
-    );
-    // The settings of a page are in the order of their names.
-    assert!(
-        page.contains("> Clear colours: Off\n  Size of the menus: 100"),
-        "{page}"
-    );
-    played.pad(DPadDown);
+    let names = "> [Play*]    [Display]    [Sound]    [Controls]    [Engine]\n";
+    assert!(page.starts_with(&format!("# Settings\n{names}")), "{page}");
+    // Those of ours are in the order of their names, below the options of the original.
+    let page = played.keys(&[PageDown]);
+    let ours = "\n## Added by this engine\n  Clear colours: Off\n  Less motion: Off\n  Look of the menus: Auto (";
+    assert!(page.contains(ours), "{page}");
+    played.down_to(SIZE.name());
     let page = played.pad(DPadRight);
     assert!(page.contains("> Size of the menus: 105"), "{page}");
     assert_eq!(played.setting(SIZE.name()), SettingValue::Integer(105));
@@ -134,12 +175,25 @@ fn a_setting_that_was_changed_on_the_page_is_there_after_a_restart() {
 
     let mut again = Played::new(&folder);
     assert_eq!(again.setting(SIZE.name()), SettingValue::Integer(105));
-    // Back to the default with the button of the page.
-    again.keys(&[Escape, ArrowDown, Enter, ArrowDown, ArrowDown]);
-    let page = again.keys(&[Enter]);
+    // Back to the default with the button of the page. It asks first, and does not hear whoever presses twice.
+    again.settings(1);
+    again.down_to("reset display");
+    for early in [Enter, ArrowDown] {
+        let question = again.keys(&[Enter, early, Enter]);
+        assert!(
+            question.starts_with("# Use the defaults of this page?\n"),
+            "{question}"
+        );
+        assert!(again.keys(&[Escape]).contains("> [Use the defaults]"));
+        assert_eq!(again.setting(SIZE.name()), SettingValue::Integer(105));
+    }
+    again.keys(&[Enter]);
+    (0..5).for_each(|_| again.app.update());
+    let page = again.keys(&[ArrowDown, Enter]);
     assert!(page.contains("  Size of the menus: 100"), "{page}");
     assert_eq!(again.setting(SIZE.name()), SettingValue::Integer(100));
-    // Out again, step by step.
+    // Out again, step by step: to the name of the page, out of the settings and out of the pause.
+    assert!(again.keys(&[Escape]).contains("> [Display*]"));
     assert!(again.keys(&[Escape]).contains("> [Settings]"));
     assert_eq!(again.keys(&[Escape]), "");
     assert_eq!(again.context(), InputContext::Play);
@@ -149,10 +203,10 @@ fn a_setting_that_was_changed_on_the_page_is_there_after_a_restart() {
 fn a_key_is_written_and_one_that_does_not_fit_is_refused_with_the_reason() {
     let folder = TempDir::new("menus-keys");
     let mut played = Played::new(&folder);
-    played.keys(&[Escape, ArrowDown, Enter]);
-    let page = played.keys(&[PageDown, PageDown]);
-    assert!(page.contains("[Keys*]"), "{page}");
-    // It begins with the first action in the order of the names.
+    let page = played.settings(3);
+    assert!(page.contains("[Controls*]"), "{page}");
+    // Each action has its key, in the order of the names.
+    let page = played.down_to("input.bind.menu.back");
     assert!(page.contains("> Back: key:Escape pad:East"), "{page}");
     played.keys(&[Enter]);
     assert_eq!(played.context(), InputContext::Text);
@@ -168,7 +222,7 @@ fn a_key_is_written_and_one_that_does_not_fit_is_refused_with_the_reason() {
     played.keys(&[Enter, Backspace]);
     // Escape leaves the field and not the page.
     let page = played.keys(&[Escape]);
-    assert!(page.contains("[Keys*]"), "{page}");
+    assert!(page.contains("[Controls*]"), "{page}");
     played.keys(&[Enter]);
     for _ in 0.." pad:East".len() {
         played.keys(&[Backspace]);
@@ -183,7 +237,7 @@ fn a_key_is_written_and_one_that_does_not_fit_is_refused_with_the_reason() {
 fn a_setting_that_changes_elsewhere_changes_on_the_page() {
     let folder = TempDir::new("menus-elsewhere");
     let mut played = Played::new(&folder);
-    played.keys(&[Escape, ArrowDown, Enter]);
+    played.settings(1);
     let mut settings = played.app.world_mut().resource_mut::<Settings>();
     settings
         .set(SIZE.name(), SettingValue::Integer(150))
@@ -191,9 +245,11 @@ fn a_setting_that_changes_elsewhere_changes_on_the_page() {
     played.app.update();
     assert!(played.sees().contains("  Size of the menus: 150"));
     // One of a saved game cannot be changed without a game.
-    let page = played.keys(&[PageDown]);
-    assert!(page.contains("(cannot be used now)"), "{page}");
-    assert!(page.contains("[Speed*]"), "{page}");
+    played.app.world_mut().remove_resource::<RunningGame>();
+    let page = played.keys(&[PageDown, PageDown, PageDown]);
+    assert!(page.contains("[Engine*]"), "{page}");
+    let page = played.key(ArrowDown, "");
+    assert!(page.contains("It belongs to a saved game."), "{page}");
     played.keys(&[ArrowRight]);
     // The menu of a mod below hears nothing of all this.
     let menus = &mut played.app.world_mut().resource_mut::<Menus>().0;
@@ -201,24 +257,51 @@ fn a_setting_that_changes_elsewhere_changes_on_the_page() {
 }
 
 #[test]
+fn the_pause_opens_only_while_a_game_runs_and_never_from_the_first_screen() {
+    let folder = TempDir::new("menus-first-screen");
+    let mut played = Played::without_a_game(&folder);
+    assert_eq!(played.keys(&[Escape]), "");
+    let playing = played.app.world().resource::<Playing>().clone();
+    let mut menus = played.app.world_mut().resource_mut::<Menus>();
+    open_start(&mut menus, &playing);
+    played.app.update();
+    let first = played.sees();
+    assert!(first.starts_with("# nvengine\n"), "{first}");
+    // It stays however often the player steps back: the question about the end comes and goes.
+    for _ in 0..3 {
+        let question = played.keys(&[Escape]);
+        assert!(question.starts_with("# End the program?\n"), "{question}");
+        assert_eq!(played.keys(&[Escape]), first);
+    }
+    // Its owner closes it, and the game is still loading.
+    let mut menus = played.app.world_mut().resource_mut::<Menus>();
+    let closes = UiRequest::Close(start::id());
+    menus.0.handle(&Owner::Engine, closes).unwrap();
+    played.app.update();
+    assert_eq!(played.keys(&[Escape]), "");
+    assert_eq!(played.pad(Start), "");
+    played.app.insert_resource(game());
+    assert!(played.keys(&[Escape]).starts_with("# Paused\n"));
+}
+
+#[test]
 fn a_settings_page_that_somebody_opens_changes_like_that_of_the_pause_menu() {
     let folder = TempDir::new("menus-opened");
     let mut played = Played::new(&folder);
     let settings = played.app.world().resource::<Settings>();
-    let page = settings_page::menu(settings, &nvengine_ui::ENGLISH, None, false);
+    let page = settings_page::menu(
+        settings,
+        &nvengine_ui::ENGLISH,
+        nvengine_ui::Game::NewVegas,
+        None,
+        false,
+    );
     open(&mut played.app.world_mut().resource_mut::<Menus>(), page);
     played.app.update();
+    played.keys(&[PageDown]);
     let mut settings = played.app.world_mut().resource_mut::<Settings>();
     let size = SettingValue::Integer(150);
     settings.set(SIZE.name(), size).unwrap();
     played.app.update();
     assert!(played.sees().contains("  Size of the menus: 150"));
-}
-
-#[test]
-fn leaving_ends_the_engine() {
-    let folder = TempDir::new("menus-leave");
-    let mut played = Played::new(&folder);
-    played.keys(&[Escape, ArrowDown, ArrowDown, Enter]);
-    assert_eq!(played.app.should_exit(), Some(AppExit::Success));
 }

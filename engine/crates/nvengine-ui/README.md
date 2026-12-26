@@ -11,9 +11,12 @@ Role: `domain`. It holds rules over plain values and knows no Bevy, no device an
 | `UiTree`, `Limits`, `UiProblem` | A menu that was checked, what a stranger can send at most, and why one is refused |
 | `UiHost` | What is open for one player: `handle` does what an owner asks for, `navigate`, `turn`, `activate` and `back` are the steps of a player, `point`, `press`, `release` and `wheel` are the mouse, `write` and `erase` the letters of a keyboard |
 | `UiAnswer` | What the player did, with the owner, the menu and the player |
+| `Arrangement`, `Faces` | Where the parts of a menu stand, with the fills, pictures and words that are no part of it. Whoever says that for a menu is a `Faces`; today this engine itself, later the menu files of the game. |
 | `UiRenderer`, `Shown`, `Places` | The seam for what draws. It says where the parts are, and the focus moves by that. |
 | `PlainText`, `spoken` | A menu as lines of text, and the sentence for the part with the focus |
-| `Theme`, `Texts` | Sizes and colours, and the engine's own texts, a table for each language |
+| `Theme`, `GameLook`, `DisplayColour` | Sizes and colours, the looks of the two games and a plain one, and the colour that the player chose |
+| `Game`, `looks` | Which game is played, by the word of `nvplay-contract`, and all that depends on it in a menu: the look, the page for play, and the pictures of the first screen. No other file here asks which game it is |
+| `Texts` | The engine's own texts, a table for each language |
 | `screens` | The screens of the engine, one file each in `src/screens/` |
 
 ## The screens
@@ -22,15 +25,31 @@ A screen is a pure function: what the simulation says and what the player chose 
 
 | File | Shows | Its owner gives it |
 | --- | --- | --- |
-| `in_front.rs` | What the player can use: one line, or nothing. It is no menu and stands beside the world | The thing in front of the player, and what the line was about in the frame before |
+| `in_front.rs` | What the player can use: one line, or nothing. It is no menu and stands beside the world, in every look without a box | The thing in front of the player, and what the line was about in the frame before |
 | `conversation.rs` | Who speaks, the line, and then the answers. In a session also who leads, what each would answer, and how to get out. For who does not lead a press is a vote | The row of the conversation, the votes, the names of who is here, and a `Seen` that it calls in every frame |
+| `start.rs` | The first screen: the name of the game or of the made-up world, the entries, and behind them a picture | The name, and what the player can do there |
 | `pause.rs` | The pause with its entries, and as a second menu on top of it the question before the player leaves | Whether he plays alone, as the host or as a guest; whether he can save and load; what is saved; how long the question is there |
+| `settings.rs` | The pages of the original with its options, and those of ours below them; and the question before a page gets its defaults | Each setting that the engine has, with its part, and the game that is played |
 
 **Its owner calls it in every frame** and keeps the last answer. When the new menu is another one, it gives the `UiHost` an `Update` with all of its parts, and only at first an `Open`: that one puts a menu on top of others, such as the pause. A part keeps its name as long as it means the same, so the focus stays where the player put it.
+
+**What the engine cannot do yet is grey** and stays where the original has it. It can have the focus, so a player and a screen reader hear why. `May` says it for an entry; for an option of the settings it is enough that nobody declares the setting.
 
 **The picture is a table** at the top of each file, `PICTURE`: for each part where it stands and how it looks. What a screen has and the order of it follow the menus of the original, as far as its manual and our specs say; the rest is marked `[hypothesis]`. What this engine adds, such as who leads and the votes, stands below that. The words are our own.
 
 **A new one** is a file in that folder, which the build finds, and its words in `src/texts.rs`. No list changes. Its tests, in `src/screens/<name>/tests.rs`, read it as plain text. `cargo fmt` does not find these files, so format them with `rustfmt --edition 2024 <file>`.
+
+## Where the parts stand
+
+A menu says what is in it, and an arrangement where that stands. The host asks its `Faces` for one whenever a menu, the theme or the shape of the screen changes. Without an arrangement, as in the plain look, a menu is a card in the middle and what draws lays it out.
+
+- **An arrangement has a screen of its own**, `units`, such as 1280 by 960, and what draws makes it as large as the real one. So a place is the same number on every screen, and the size of the menus changes the letters.
+- **A part without a place stands in the one around it**, and is laid out there. A stand-in gives a place to a list and none to its lines; a menu file of the game can give one to each part.
+- **Pictures and letters are named by what they are for**: `Source::Game` is a path among the files of the player, `Source::Free` a role such as `first screen new-vegas`, and `Font::Display` the letters of the display. Which file that is, one table in `nvengine-ui-bevy` says.
+- **A colour is a tint with a brightness**, `Paint`, so it follows the colour that the player chose. The text of the first screen and of the pause has a tint of its own.
+- **What is seen around a menu** is `Around`: nothing of what is open below, only its pictures, or everything, as with a question over the pause.
+
+`src/stand_in.rs` arranges the menus of this engine until something reads those of the game, by the shares of the screen in [the spec](../../../specs/menus/start-pause-settings.md). Each of those shares is a `[hypothesis]` that request `menu-layout-start-pause-settings` measures, and all of them are in `Shares`. The first screen, the pause, the settings, a question, the conversation and the keyboard have their own; every other menu, also that of a mod, is a box with a thin frame.
 
 ## The parts
 
@@ -38,7 +57,7 @@ A screen is a pure function: what the simulation says and what the player chose 
 | --- | --- | --- |
 | `column`, `row` | `wide` of a column, for a menu that needs more room; `even` of a row, for parts that are equally wide | |
 | `list` | `wide` | Scrolls to what has the focus. A page without a list gets one, and a menu without any is one. |
-| `tabs`, `page` | `shown`, the name of a page; `text`, the name on the page | The shoulder buttons turn the pages. The names are a row above, and the one with the focus is shown. |
+| `tabs`, `page` | `shown`, the name of a page; `text`, the name on the page; `steps`, when a step back leads from a page to its name | The shoulder buttons turn the pages. The names are a row above, or stand where the arrangement says, and the one with the focus is shown. |
 | `text` | `text`, `look`: `title`, `heading`, `plain`, `quiet`, `warning` | |
 | `button` | `text` | Confirm presses it |
 | `switch` | `text`, `on` | Confirm turns it |
@@ -47,9 +66,9 @@ A screen is a pure function: what the simulation says and what the player chose 
 | `field` | `text`, `value`, `most` letters | Confirm shows a keyboard on the screen. With a real keyboard one writes into the field itself. |
 | `bar` | `text`, `value`, `most` | |
 
-The first part can have `across` and `down`: whether the menu stands at the `start`, in the `middle` or at the `end` of the screen, from left to right and from top to bottom. Nothing draws that yet: every menu is in the middle.
+The first part can have `across` and `down`: whether the menu stands at the `start`, in the `middle` or at the `end` of the screen, from left to right and from top to bottom. Nothing draws that yet: a menu without an arrangement is in the middle.
 
-Every part can have `about`, a sentence that is shown while it has the focus, and `off`, when it cannot be used now, with all that is in it. Without `text` the fallback text counts. A value that nobody knows is no fault.
+Every part can have `about`, a sentence that is shown while it has the focus, `off`, when it cannot be used now, with all that is in it, and `locked`, a sentence that says why it cannot be used: such a part can have the focus and does nothing. With `starts` a part has the focus when its menu or its page opens. Without `text` the fallback text counts. A value that nobody knows is no fault.
 
 A kind that this engine does not know shows its fallback text with the parts in it below, and is a button when it has an action.
 
@@ -77,5 +96,5 @@ A kind that this engine does not know shows its fallback text with the parts in 
 
 - The name of a mod is its id. A name from its manifest can come with the calls for mods.
 - `PlayerId` is here until the simulation knows the players of a session.
-- There is one table of texts, the English one.
+- There is one table of texts, the English one. The name of the engine on the first screen is a placeholder.
 - The keyboard on the screen has the letters of English only.

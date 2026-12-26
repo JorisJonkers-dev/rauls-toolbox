@@ -1,30 +1,29 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The settings page of the engine. It is made from the declarations of the settings, so a setting has
-//! its place here as soon as a crate declares it.
+//! The rows of the settings. They are made from the declarations, so a setting has its place as soon as a crate declares it.
+//! [`nvengine_ui::screens::settings`] says on which page each one is and what else is there.
+
+use std::time::Duration;
 
 use nvengine_settings::{
     NotSet, Owner, SettingDef, SettingKind, SettingValue, Settings, TakesEffect,
 };
-use nvengine_ui::parts::{
-    button, choice, column, field, list, page, row, slider, switch, tabs, text,
-};
-use nvengine_ui::{Branch, Look, MenuId, Texts, UiAction, UiModel, Value};
+use nvengine_ui::parts::{choice, field, slider, switch, text};
+use nvengine_ui::screens::settings::{self as page, Setting, name_of_part, page_of};
+use nvengine_ui::{Branch, Game, Look, Texts, UiAction, UiModel, Value};
 
 /// Gives a setting the value that the part has.
 const SET: &str = "settings.set";
+/// Asks before every setting of a page gets its default.
+const ASK_RESET: &str = "settings.ask-reset";
 /// Gives every setting of a page its default.
-const RESET: &str = "settings.reset";
-/// Closes the page.
+pub const RESET: &str = "settings.reset";
+/// The question goes, and nothing happens.
+pub const STAY: &str = "settings.stay";
+/// Closes the settings.
 pub const BACK: &str = "settings.back";
-/// The value of an action with the name of a setting, or of a group of them.
+/// The value of an action with the name of a setting, or of a page of them.
 const NAME: &str = "name";
-
-/// The name of the menu.
-#[must_use]
-pub fn id() -> MenuId {
-    "settings".into()
-}
 
 /// Why a setting did not take what the player gave it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -38,68 +37,36 @@ pub struct Refused {
 /// The most letters of a text on the page.
 const LETTERS: u16 = 900;
 
-/// What the names of the settings of a mod begin with, before the id of the mod.
-const OF_A_MOD: &str = "mod.";
-
-/// The group of a setting: the first word of its name, and for a mod the id of the mod too.
-fn group(name: &str) -> &str {
-    let before = name.strip_prefix(OF_A_MOD).map_or(0, |_| OF_A_MOD.len());
-    let word = name[before..].split('.').next().unwrap_or_default();
-    &name[..before + word.len()]
-}
-
-/// The page with all settings, a group on each page of it. Below the one that did not take a value it
-/// says why. A setting of a saved game can be changed when a game runs.
+/// The menu with all settings, and with the options of the game that is played. Below the setting that did not take a value it
+/// says why. One of a saved game can be changed when a game runs.
 #[must_use]
 pub fn menu(
     settings: &Settings,
     texts: &Texts,
+    game: Game,
     refused: Option<&Refused>,
     game_runs: bool,
 ) -> UiModel {
-    let known = [
-        ("ui", texts.group_ui),
-        ("sky", texts.group_sky),
-        ("loop", texts.group_loop),
-        ("input", texts.group_input),
-    ];
-    let mut groups: Vec<_> = known.map(|(group, _)| group).to_vec();
-    let defs: Vec<_> = settings.defs().iter().collect();
-    for def in &defs {
-        if !groups.contains(&group(def.name())) {
-            groups.push(group(def.name()));
-        }
-    }
-    // The mods come after everything of the engine.
-    groups.sort_by_key(|group| group.starts_with(OF_A_MOD));
-    let pages = groups.iter().filter_map(|&name| {
-        let of_it = defs.iter().filter(|def| group(def.name()) == name);
-        let mut rows: Vec<_> = of_it
-            .flat_map(|def| setting(settings, texts, def, refused, game_runs))
-            .collect();
-        if rows.is_empty() {
-            return None;
-        }
-        let reset = UiAction::new(RESET).with(NAME, name);
-        // The id of a mod can be longer than the name of a part.
-        let id = short(name);
-        let reset = button(&format!("reset {id}"), texts.use_defaults, reset);
-        rows.push(reset.about(texts.use_defaults_about));
-        let title = known.iter().find(|(group, _)| *group == name);
-        let title = match (title, name.strip_prefix(OF_A_MOD)) {
-            (Some((_, title)), _) => (*title).to_owned(),
-            (None, Some(of_mod)) => format!("{}: {of_mod}", texts.of_mod),
-            (None, None) => capital(name),
-        };
-        let rows = list(&format!("list {id}"), rows);
-        Some(page(&format!("page {id}"), &title, [rows]))
+    let all = settings.defs().iter().map(|def| Setting {
+        name: def.name().to_owned(),
+        parts: setting(settings, texts, def, refused, game_runs),
     });
-    let all = [
-        text("title", Look::Title, texts.settings),
-        tabs("groups", pages),
-        row("last", [button(BACK, texts.back, UiAction::new(BACK))]),
-    ];
-    UiModel::new(id(), column("all", all).with("wide", true))
+    let reset = |page: &str| UiAction::new(ASK_RESET).with(NAME, page);
+    page::menu(texts, game, all.collect(), (reset, UiAction::new(BACK)))
+}
+
+/// The page about which this action asks, when it does.
+#[must_use]
+pub fn asks_about(action: &UiAction) -> Option<&str> {
+    let asks = action.target == ASK_RESET;
+    asks.then(|| action.args.text(NAME)).flatten()
+}
+
+/// The question before every setting of this page gets its default. It is open for so long.
+#[must_use]
+pub fn question(texts: &Texts, page: &str, open_for: Duration) -> UiModel {
+    let reset = UiAction::new(RESET).with(NAME, page);
+    page::question(texts, [UiAction::new(STAY), reset], open_for)
 }
 
 /// The part for a setting, and below it why it did not take a value.
@@ -112,7 +79,7 @@ fn setting(
 ) -> Vec<Branch> {
     let name = def.name();
     // The name of a setting of a mod can be longer than that of a part.
-    let id = &short(name);
+    let id = &name_of_part(name);
     let label = &short_text(&def.setting.label);
     let value = settings.chosen(name).unwrap_or(&def.setting.default);
     let part = match (&def.setting.kind, value) {
@@ -125,7 +92,9 @@ fn setting(
             text(id, Look::Plain, &format!("{label}: {number}"))
         }
         (SettingKind::Choice { options }, SettingValue::Text(chosen)) => {
-            choice(id, label, options, chosen)
+            let words = words(options);
+            let at = options.iter().position(|option| option == chosen);
+            choice(id, label, &words, &words[at.unwrap_or_default()])
         }
         (_, SettingValue::Text(written)) => {
             field(id, label, &short_text(written)).with("most", i64::from(LETTERS))
@@ -155,13 +124,12 @@ fn setting(
         TakesEffect::NextLoad => add(texts.next_load),
         TakesEffect::NextStart => add(texts.next_start),
     }
-    let part = part
-        .about(&short_text(&about))
-        .does(UiAction::new(SET).with(NAME, name));
+    let part = part.does(UiAction::new(SET).with(NAME, name));
+    let about = short_text(&about);
     let part = if is_open && is_whole {
-        part
+        part.about(&about)
     } else {
-        part.off()
+        part.locked(&about)
     };
     let refused = refused.filter(|refused| refused.name == name);
     let why = refused.map(|Refused { why, .. }| {
@@ -171,7 +139,7 @@ fn setting(
     [Some(part), why].into_iter().flatten().collect()
 }
 
-/// Does what the player did on the page. It says why, when a setting does not take the value.
+/// Does what the player did with a setting. It says why, when a setting does not take the value.
 pub fn follow(
     settings: &mut Settings,
     action: &UiAction,
@@ -183,7 +151,7 @@ pub fn follow(
             let value = match value? {
                 Value::Bool(on) => SettingValue::Bool(*on),
                 Value::Int(number) => SettingValue::Integer(*number),
-                Value::Text(text) => SettingValue::Text(text.clone()),
+                Value::Text(text) => SettingValue::Text(chosen(settings, name, text)),
                 Value::Texts(_) => return None,
             };
             let why = match settings.set(name, value) {
@@ -198,7 +166,7 @@ pub fn follow(
             let of_it = settings
                 .defs()
                 .iter()
-                .filter(|def| group(def.name()) == name && def.owner == Owner::Player);
+                .filter(|def| page_of(def.name()) == name && def.owner == Owner::Player);
             let of_it: Vec<_> = of_it.map(|def| def.name().to_owned()).collect();
             for name in of_it {
                 // Every name comes from a declaration.
@@ -225,23 +193,37 @@ fn short_text(text: &str) -> String {
     text.chars().take(LETTERS.into()).collect()
 }
 
-/// The name of a part for a setting.
-fn short(name: &str) -> String {
-    use std::hash::{DefaultHasher, Hash, Hasher};
-    if name.len() <= 60 {
-        return name.to_owned();
+/// The words of a choice as the player reads them: `new-vegas` is "New Vegas". When two would be the same, all stay as they
+/// were declared.
+fn words(options: &[String]) -> Vec<String> {
+    let words: Vec<_> = options.iter().map(|option| word(option)).collect();
+    let is_one = |(at, word): (usize, &String)| !words[..at].contains(word);
+    if words.iter().enumerate().all(is_one) {
+        words
+    } else {
+        options.to_vec()
     }
-    let mut hash = DefaultHasher::new();
-    name.hash(&mut hash);
-    let start: String = name.chars().take(20).collect();
-    format!("{start} {:x}", hash.finish())
 }
 
-/// A word with a capital letter in front.
-fn capital(word: &str) -> String {
-    let mut letters = word.chars();
-    let first = letters.next().into_iter().flat_map(char::to_uppercase);
-    first.chain(letters).collect()
+fn word(option: &str) -> String {
+    let words = option.split(['-', '_']).filter(|word| !word.is_empty());
+    let words = words.map(|word| {
+        let mut letters = word.chars();
+        let first = letters.next().into_iter().flat_map(char::to_uppercase);
+        first.chain(letters).collect::<String>()
+    });
+    let words: Vec<_> = words.collect();
+    words.join(" ")
+}
+
+/// The option that a player means who chose this word, or the text as it is.
+fn chosen(settings: &Settings, name: &str, text: &str) -> String {
+    let of = settings.defs().get(name).map(|def| &def.setting.kind);
+    let Some(SettingKind::Choice { options }) = of else {
+        return text.to_owned();
+    };
+    let at = words(options).iter().position(|word| word == text);
+    at.map_or(text, |at| &options[at]).to_owned()
 }
 
 #[cfg(test)]

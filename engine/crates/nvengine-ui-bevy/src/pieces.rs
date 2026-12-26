@@ -3,13 +3,19 @@
 //! A menu as boxes with a colour and text in them, which is what Bevy draws. It is plain data, so a
 //! test can read it, and only what is other than before goes to Bevy.
 
+mod placed;
+
 use bevy::color::Color;
 use bevy::text::FontWeight;
 use bevy::ui::{
     AlignItems, BorderRadius, FlexDirection, JustifyContent, Node, Overflow, PositionType, UiRect,
     Val, percent, px,
 };
-use nvengine_ui::{Colour, Kind, Look, NodeId, Part, Scroll, Shown, Theme};
+use nvengine_ui::{
+    Arrangement, Colour, Font, Kind, Look, NodeId, Part, Scroll, Shown, Side, Theme,
+};
+
+use crate::art::Shows;
 
 /// One box.
 #[derive(Debug, Clone, PartialEq)]
@@ -20,6 +26,10 @@ pub struct Piece {
     pub node: Node,
     pub ground: Color,
     pub border: Color,
+    /// The colours from its top to its bottom, or from its left to its right, instead of one ground.
+    pub fade: Option<([Color; 2], bool)>,
+    /// The picture in it.
+    pub shows: Option<Shows>,
     /// The text in it. Such a box holds no other.
     pub words: Option<Words>,
     /// How far what is in it is scrolled.
@@ -32,9 +42,14 @@ pub struct Piece {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Words {
     pub text: String,
+    pub font: Font,
     pub size: f32,
     pub weight: FontWeight,
     pub colour: Color,
+    /// At which side of the box its lines stand.
+    pub set: Side,
+    /// Whether it goes on in the next line when there is no more room.
+    pub breaks: bool,
 }
 
 /// What a box is of the menu.
@@ -43,24 +58,17 @@ pub enum Spot {
     Part(NodeId),
     /// The line of a slider.
     Line(NodeId),
+    /// The arrow of a choice that leads to the word before.
+    Before(NodeId),
 }
 
-/// The boxes of what is on the screen.
-pub fn pieces(shown: &Shown<'_>, theme: &Theme) -> Vec<Piece> {
-    let tree = shown.tree;
-    let mut has_list = vec![false; tree.parts().len()];
-    for (at, part) in tree.parts().iter().enumerate() {
-        if matches!(part.kind, Kind::List { .. }) {
-            tree.around(at).for_each(|outer| has_list[outer] = true);
-        }
+/// The boxes of what is on the screen. `screen` is how wide and how high that is, in the unit of the theme.
+pub fn pieces(shown: &Shown<'_>, theme: &Theme, screen: [f32; 2]) -> Vec<Piece> {
+    let mut build = Build::new(shown, theme);
+    match shown.arrangement {
+        Some(arrangement) => build.arranged(arrangement, screen),
+        None => build.menu(),
     }
-    let mut build = Build {
-        shown,
-        theme,
-        has_list,
-        pieces: Vec::new(),
-    };
-    build.menu();
     build.pieces
 }
 
@@ -90,19 +98,44 @@ fn beside(gap: f32) -> Node {
 
 struct Build<'a> {
     shown: &'a Shown<'a>,
-    theme: &'a Theme,
+    /// How everything looks that is drawn next.
+    theme: Theme,
+    /// Where the parts stand, when they have places.
+    arrangement: Option<&'a Arrangement>,
+    /// Whether nobody asks where the parts are, because nobody can use them.
+    is_below: bool,
     /// Of each part, whether a list is in it.
     has_list: Vec<bool>,
     pieces: Vec<Piece>,
 }
 
-impl Build<'_> {
+impl<'a> Build<'a> {
+    fn new(shown: &'a Shown<'a>, theme: &Theme) -> Self {
+        let tree = shown.tree;
+        let mut has_list = vec![false; tree.parts().len()];
+        for (at, part) in tree.parts().iter().enumerate() {
+            if matches!(part.kind, Kind::List { .. }) {
+                tree.around(at).for_each(|outer| has_list[outer] = true);
+            }
+        }
+        Self {
+            shown,
+            theme: *theme,
+            arrangement: None,
+            is_below: false,
+            has_list,
+            pieces: Vec::new(),
+        }
+    }
+
     fn put(&mut self, within: Option<usize>, node: Node) -> usize {
         self.pieces.push(Piece {
             within,
             node,
             ground: Color::NONE,
             border: Color::NONE,
+            fade: None,
+            shows: None,
             words: None,
             down: 0.0,
             spot: None,
@@ -121,11 +154,33 @@ impl Build<'_> {
         let at = self.put(Some(within), Node::DEFAULT);
         self.pieces[at].words = Some(Words {
             text: text.to_owned(),
+            font: self.theme.font,
             size,
             weight: FontWeight::NORMAL,
             colour: colour(letters),
+            set: self.theme.set,
+            breaks: self.theme.lines != 1,
         });
         at
+    }
+
+    /// A round corner, in a look that has any.
+    fn round(&self, by: f32) -> BorderRadius {
+        BorderRadius::all(px(if self.theme.round > 0.0 { by } else { 0.0 }))
+    }
+
+    /// The letters of what is on a part that can be used.
+    fn letters_of(&self, at: usize) -> Colour {
+        let part = &self.shown.tree.parts()[at];
+        let has_focus = self.shown.focus == Some(at);
+        match (part.off || part.locked, has_focus) {
+            (false, false) => self.theme.letters,
+            (false, true) => self.theme.bright,
+            (true, false) => self.theme.faint,
+            // It is seen where the focus is, and that nothing happens with it.
+            (true, true) if self.theme.bare => self.theme.bright.dimmed(62),
+            (true, true) => self.theme.quiet_letters,
+        }
     }
 
     fn bold(&mut self, at: usize) {
@@ -134,11 +189,18 @@ impl Build<'_> {
         }
     }
 
+    fn heading(&mut self, at: usize) {
+        self.bold(at);
+        let font = self.theme.title_font;
+        if let Some(words) = &mut self.pieces[at].words {
+            words.font = font;
+        }
+    }
+
     /// The veil over the world, the ground of the menu, the menu, and what the part with the focus is
     /// for.
     fn menu(&mut self) {
         let theme = self.theme;
-        let parts = self.shown.tree.parts();
         let veil = Node {
             position_type: PositionType::Absolute,
             width: percent(100),
@@ -149,6 +211,7 @@ impl Build<'_> {
         };
         let veil = self.put(None, veil);
         self.pieces[veil].ground = colour(theme.veil);
+        let parts = self.shown.tree.parts();
         let is_wide = matches!(
             parts[0].kind,
             Kind::Column { wide: true } | Kind::List { wide: true }
@@ -162,13 +225,35 @@ impl Build<'_> {
             height: if has_pages { px(theme.high) } else { Val::Auto },
             max_width: percent(94),
             max_height: percent(90),
+            ..Node::DEFAULT
+        };
+        self.ground(veil, &ground);
+    }
+
+    /// The box of the whole menu, with the mod whose menu it is, the menu, and what the part with the focus is for.
+    fn ground(&mut self, within: usize, node: &Node) {
+        let theme = self.theme;
+        let parts = self.shown.tree.parts();
+        let ground = Node {
             // However long a word of a mod is, it ends with the menu.
             overflow: Overflow::clip(),
             padding: UiRect::axes(px(3.2 * theme.gap), px(2.8 * theme.gap)),
-            border_radius: BorderRadius::all(px(1.8 * theme.round)),
+            border: UiRect::all(px(if theme.bare { LINE } else { 0.0 })),
+            border_radius: self.round(1.8 * theme.round),
+            flex_shrink: 1.0,
+            min_height: px(0),
             ..below(1.6 * theme.gap)
         };
-        let ground = self.filled(veil, ground, theme.ground);
+        let ground = Node {
+            width: node.width,
+            height: node.height,
+            max_width: node.max_width,
+            max_height: node.max_height,
+            flex_grow: node.flex_grow,
+            ..ground
+        };
+        let ground = self.filled(within, ground, theme.ground);
+        self.pieces[ground].border = colour(theme.accent);
         if let Some(name) = self.shown.of_mod {
             let line = format!("{}: {name}", self.shown.texts.of_mod);
             let line = self.words(ground, &line, theme.quiet, theme.quiet_letters);
@@ -178,7 +263,8 @@ impl Build<'_> {
         self.part(ground, 0);
         // A menu that is higher than what is in it has its last parts at the lower end.
         self.pieces[first].node.flex_grow = 1.0;
-        if parts.iter().any(|part| part.about.is_some()) {
+        let elsewhere = self.arrangement.is_some_and(|all| all.about.is_some());
+        if parts.iter().any(|part| part.about.is_some()) && !elsewhere {
             // It keeps its room, so nothing jumps when the focus goes to a part that has none.
             let about = Node {
                 min_height: px(2.6 * theme.quiet),
@@ -186,11 +272,31 @@ impl Build<'_> {
                 ..Node::DEFAULT
             };
             let about_box = self.put(Some(ground), about);
-            let focus = self.shown.focus.map(|part| &parts[part]);
-            let about = focus.and_then(|part| part.about.as_deref());
-            let about = about.unwrap_or_default();
-            self.words(about_box, about, theme.quiet, theme.quiet_letters);
+            self.words(about_box, self.about(), theme.quiet, theme.quiet_letters);
         }
+    }
+
+    /// The sentence about the part with the focus.
+    fn about(&self) -> &'a str {
+        let focus = self.shown.focus.map(|part| &self.shown.tree.parts()[part]);
+        let about = focus.and_then(|part| part.about.as_deref());
+        about.unwrap_or_default()
+    }
+
+    /// Whether a part has a place of its own, so that it is not drawn where the part around it is.
+    fn is_placed(&self, at: usize) -> bool {
+        let id = &self.shown.tree.parts()[at].id;
+        self.arrangement
+            .is_some_and(|all| all.placed.contains_key(id))
+    }
+
+    /// A part below or beside those before it, unless it stands elsewhere.
+    fn part_inside(&mut self, within: usize, at: usize) -> bool {
+        let is_here = !self.is_placed(at);
+        if is_here {
+            self.part(within, at);
+        }
+        is_here
     }
 
     fn part(&mut self, within: usize, at: usize) {
@@ -207,7 +313,9 @@ impl Build<'_> {
                 let row = self.put(Some(within), beside(theme.gap));
                 for &child in &part.children {
                     let first = self.pieces.len();
-                    self.part(row, child);
+                    if !self.part_inside(row, child) {
+                        continue;
+                    }
                     let node = &mut self.pieces[first].node;
                     if *even {
                         node.flex_grow = 1.0;
@@ -217,6 +325,7 @@ impl Build<'_> {
                         // middle.
                         if matches!(shown.tree.parts()[child].kind, Kind::Button { .. }) {
                             node.justify_content = JustifyContent::Center;
+                            node.padding = UiRect::axes(px(0.4 * theme.gap), node.padding.top);
                             self.pieces[first + 1].node.flex_grow = 0.0;
                         }
                     } else {
@@ -224,26 +333,10 @@ impl Build<'_> {
                     }
                 }
             }
-            Kind::List { .. } => self.list(within, part),
-            Kind::Tabs { shown: page } => {
-                // A line under the pages sets apart what is below them.
-                let node = Node {
-                    flex_grow: 1.0,
-                    padding: UiRect::bottom(px(1.6 * theme.gap)),
-                    margin: UiRect::bottom(px(0.6 * theme.gap)),
-                    border: UiRect::bottom(px(1)),
-                    ..below(1.4 * theme.gap)
-                };
-                let tabs = self.put(Some(within), self.shrinks(at, node));
-                self.pieces[tabs].border = colour(theme.quiet_letters.at(70));
-                let names = self.put(Some(tabs), beside(theme.gap));
-                for (number, &child) in part.children.iter().enumerate() {
-                    self.name_of_page(names, child, number == *page);
-                }
-                let page = part.children[*page];
-                let inside = self.put(Some(tabs), self.shrinks(page, below(theme.gap)));
-                self.inside(inside, &shown.tree.parts()[page]);
+            Kind::List { .. } => {
+                self.list(within, part, |build, inside| build.inside(inside, part));
             }
+            Kind::Tabs { shown: page, .. } => self.tabs(within, at, *page),
             // The tabs draw their pages.
             Kind::Page { .. } => {}
             Kind::Text { text, look } => {
@@ -259,7 +352,7 @@ impl Build<'_> {
                 node.flex_shrink = 0.0;
                 if matches!(look, Look::Title | Look::Heading) {
                     node.margin = UiRect::bottom(px(0.6 * theme.gap));
-                    self.bold(words);
+                    self.heading(words);
                 }
             }
             Kind::Button { text } => {
@@ -271,8 +364,10 @@ impl Build<'_> {
                 value, least, most, ..
             } => {
                 let control = self.control(within, at);
-                self.line(control, Some(&part.id), [*least, *value, *most]);
-                self.value(control, &value.to_string());
+                self.line(control, at, [*least, *value, *most]);
+                let ends = [least, most].map(|end| end.to_string().len());
+                // Most go up to 100 or a little more, so those with less have as much room.
+                self.number(control, at, &value.to_string(), ends[0].max(ends[1]).max(3));
             }
             Kind::Choice {
                 options, chosen, ..
@@ -280,20 +375,27 @@ impl Build<'_> {
             Kind::Field { value, .. } => self.field(within, at, value),
             Kind::Bar { value, most, .. } => {
                 let control = self.control(within, at);
-                self.line(control, None, [0, *value, *most]);
-                self.value(control, &format!("{value} / {most}"));
+                self.line(control, at, [0, *value, *most]);
+                let longest = format!("{most} / {most}").len();
+                self.number(control, at, &format!("{value} / {most}"), longest);
             }
         }
         // What is in a part that is not known stands below its button and is no piece of it.
         let is_button = matches!(part.kind, Kind::Unknown { .. }) && part.action.is_some();
-        if let Some(piece) = self.pieces.get_mut(first + usize::from(is_button)) {
-            piece.spot = Some(Spot::Part(part.id.clone()));
+        self.told(first + usize::from(is_button), at);
+    }
+
+    /// This box is what somebody hears who asks where the part is.
+    fn told(&mut self, piece: usize, at: usize) {
+        let id = &self.shown.tree.parts()[at].id;
+        if let Some(piece) = self.pieces.get_mut(piece).filter(|_| !self.is_below) {
+            piece.spot = Some(Spot::Part(id.clone()));
         }
     }
 
     fn inside(&mut self, within: usize, part: &Part) {
         for &child in &part.children {
-            self.part(within, child);
+            self.part_inside(within, child);
         }
     }
 
@@ -309,8 +411,8 @@ impl Build<'_> {
         }
     }
 
-    /// A list, with a mark at its side that says where in it the player is.
-    fn list(&mut self, within: usize, part: &Part) {
+    /// A list with this in it, and with a mark at its side that says where in it the player is.
+    fn list(&mut self, within: usize, part: &Part, fill: impl FnOnce(&mut Self, usize)) {
         let theme = self.theme;
         let scroll = self.shown.scroll.get(&part.id).copied();
         let Scroll { down, view, all } = scroll.unwrap_or_default();
@@ -329,7 +431,7 @@ impl Build<'_> {
             ..below(theme.gap)
         };
         let inside = self.put(Some(list), inside);
-        self.inside(inside, part);
+        fill(self, inside);
         if is_long {
             // The mark scrolls along with the list, so it goes down by that much more.
             let mark = Node {
@@ -338,7 +440,7 @@ impl Build<'_> {
                 top: px(down + down * view / all),
                 width: px(0.6 * theme.gap),
                 height: px(view * view / all),
-                border_radius: BorderRadius::all(px(0.3 * theme.gap)),
+                border_radius: self.round(0.3 * theme.gap),
                 ..Node::DEFAULT
             };
             self.filled(list, mark, theme.quiet_letters.at(110));
@@ -350,14 +452,22 @@ impl Build<'_> {
         let theme = self.theme;
         let part = &self.shown.tree.parts()[at];
         let has_focus = self.shown.focus == Some(at);
+        // Without a frame around the one with the focus every line begins where the title begins.
+        let [across, down] = match (theme.bare, theme.framed) {
+            (true, false) => [0.0, 0.1],
+            (true, true) => [0.8, 0.1],
+            (false, _) => [1.8, 0.6],
+        };
         let node = Node {
             min_height: px(theme.row),
-            padding: UiRect::axes(px(1.8 * theme.gap), px(0.6 * theme.gap)),
-            border: UiRect::all(px(2)),
-            border_radius: BorderRadius::all(px(theme.round)),
+            padding: UiRect::axes(px(across * theme.gap), px(down * theme.gap)),
+            border: UiRect::all(px(LINE)),
+            border_radius: self.round(theme.round),
             ..beside(2.0 * theme.gap)
         };
-        let ground = if has_focus {
+        let ground = if theme.bare {
+            theme.part.at(0)
+        } else if has_focus {
             theme.focus
         } else if part.is_used() {
             theme.part
@@ -365,16 +475,20 @@ impl Build<'_> {
             // A bar looks like nothing that one can press, and what is off nearly so.
             theme.part.at(if part.off { 110 } else { 0 })
         };
+        let ground = if part.locked && !theme.bare && !has_focus {
+            theme.part.at(110)
+        } else {
+            ground
+        };
         let row = self.filled(within, node, ground);
         // The box is as large without the line as with it.
-        let line = if has_focus { theme.accent } else { ground };
-        self.pieces[row].border = colour(line);
-        let letters = if part.off {
-            theme.quiet_letters
+        let line = if has_focus && theme.framed {
+            theme.accent
         } else {
-            theme.letters
+            ground
         };
-        let words = self.words(row, text, theme.plain, letters);
+        self.pieces[row].border = colour(line);
+        let words = self.words(row, text, theme.plain, self.letters_of(at));
         self.pieces[words].node.flex_grow = 1.0;
         row
     }
@@ -384,7 +498,10 @@ impl Build<'_> {
         let theme = self.theme;
         let text = self.shown.tree.parts()[at].kind.text();
         let row = self.usable(within, at, text);
-        // The text takes the room that the value leaves.
+        // The text takes the room that the value leaves, and begins at the left also where other lines do not.
+        if let Some(words) = &mut self.pieces[row + 1].words {
+            words.set = Side::Start;
+        }
         let words = &mut self.pieces[row + 1].node;
         words.flex_basis = px(0);
         words.min_width = px(0);
@@ -396,10 +513,77 @@ impl Build<'_> {
         self.put(Some(row), control)
     }
 
-    /// The letters of a value.
-    fn value(&mut self, within: usize, text: &str) -> usize {
-        let letters = self.theme.letters;
+    /// The letters of the value of a part.
+    fn value(&mut self, within: usize, at: usize, text: &str) -> usize {
+        let letters = self.letters_of(at);
         self.words(within, text, self.theme.plain, letters)
+    }
+
+    /// The same for a number beside a line. It has room for so many letters, so the lines below each other are equally long.
+    fn number(&mut self, within: usize, at: usize, text: &str, letters: usize) {
+        /// How wide a digit is, as a part of how high the letters are. No font here has wider ones.
+        const WIDE: f32 = 0.52;
+        let words = self.value(within, at, text);
+        let letters = f32::from(u8::try_from(letters).unwrap_or(u8::MAX));
+        self.pieces[words].node.min_width = px(WIDE * letters * self.theme.plain);
+        if let Some(words) = &mut self.pieces[words].words {
+            words.set = Side::End;
+        }
+    }
+
+    /// The names of the pages, and what is on this one.
+    fn tabs(&mut self, within: usize, at: usize, page: usize) {
+        let theme = self.theme;
+        let parts = self.shown.tree.parts();
+        let names = &parts[at].children;
+        let page = names[page];
+        // Names that have a place stand below each other in it, and what is on the page has a place too.
+        if self.is_placed(at) {
+            self.list(within, &parts[at], |build, inside| {
+                for &name in names {
+                    build.entry_of_page(inside, name, name == page);
+                }
+                build.inside(inside, &parts[page]);
+            });
+            return;
+        }
+        // A line under the pages sets apart what is below them.
+        let node = Node {
+            flex_grow: 1.0,
+            padding: UiRect::bottom(px(1.6 * theme.gap)),
+            margin: UiRect::bottom(px(0.6 * theme.gap)),
+            border: UiRect::bottom(px(1)),
+            ..below(1.4 * theme.gap)
+        };
+        let tabs = self.put(Some(within), self.shrinks(at, node));
+        self.pieces[tabs].border = colour(theme.quiet_letters.at(70));
+        let row = self.put(Some(tabs), beside(theme.gap));
+        for &name in names {
+            self.name_of_page(row, name, name == page);
+        }
+        let inside = self.put(Some(tabs), self.shrinks(page, below(theme.gap)));
+        self.inside(inside, &parts[page]);
+    }
+
+    /// The name of a page as an entry in a column.
+    fn entry_of_page(&mut self, within: usize, at: usize, is_shown: bool) {
+        let part = &self.shown.tree.parts()[at];
+        let first = self.usable(within, at, part.kind.text());
+        let has_focus = self.shown.focus == Some(at);
+        if is_shown && !has_focus {
+            let theme = self.theme;
+            // It says which page is seen while the focus is on that page.
+            let line = if theme.bare {
+                theme.part.at(0)
+            } else {
+                theme.quiet_letters
+            };
+            self.pieces[first].border = colour(line);
+            if let Some(words) = &mut self.pieces[first + 1].words {
+                words.colour = colour(theme.accent);
+            }
+        }
+        self.told(first, at);
     }
 
     fn name_of_page(&mut self, within: usize, at: usize, is_shown: bool) {
@@ -409,21 +593,23 @@ impl Build<'_> {
         let has_focus = self.shown.focus == Some(at);
         let node = Node {
             padding: UiRect::axes(px(1.6 * theme.gap), px(0.7 * theme.gap)),
-            border: UiRect::all(px(2)),
-            border_radius: BorderRadius::all(px(theme.round)),
+            border: UiRect::all(px(LINE)),
+            border_radius: self.round(theme.round),
             ..below(0.5 * theme.gap)
         };
-        let ground = if has_focus {
+        let ground = if has_focus && !theme.bare {
             theme.focus.at(255)
         } else {
             theme.part.at(0)
         };
         let name = self.filled(within, node, ground);
-        if has_focus {
+        if has_focus && theme.framed {
             self.pieces[name].border = colour(theme.accent);
         }
-        self.pieces[name].spot = Some(Spot::Part(part.id.clone()));
-        let letters = if is_shown {
+        self.told(name, at);
+        let letters = if has_focus {
+            theme.bright
+        } else if is_shown {
             theme.letters
         } else {
             theme.quiet_letters
@@ -434,7 +620,7 @@ impl Build<'_> {
         }
         let line = Node {
             height: px(3),
-            border_radius: BorderRadius::all(px(1.5)),
+            border_radius: self.round(1.5),
             ..Node::DEFAULT
         };
         let shown = if is_shown {
@@ -450,13 +636,34 @@ impl Build<'_> {
         let texts = self.shown.texts;
         let control = self.control(within, at);
         let words = if on { texts.on } else { texts.off };
-        self.words(control, words, theme.plain, theme.letters);
+        self.value(control, at, words);
+        if theme.bare {
+            // A small box, which is full when it is on.
+            let side = 0.8 * theme.plain;
+            let hole = Node {
+                width: px(side),
+                height: px(side),
+                padding: UiRect::all(px(0.16 * side)),
+                border: UiRect::all(px(LINE)),
+                ..beside(0.0)
+            };
+            let hole = self.put(Some(control), hole);
+            let letters = self.letters_of(at);
+            self.pieces[hole].border = colour(letters);
+            let full = Node {
+                flex_grow: 1.0,
+                height: percent(100),
+                ..Node::DEFAULT
+            };
+            self.filled(hole, full, if on { letters } else { letters.at(0) });
+            return;
+        }
         let height = 0.56 * theme.row;
         let hole = Node {
             width: px(1.85 * height),
             height: px(height),
             padding: UiRect::all(px(0.14 * height)),
-            border_radius: BorderRadius::all(px(height / 2.0)),
+            border_radius: self.round(height / 2.0),
             justify_content: if on {
                 JustifyContent::End
             } else {
@@ -473,7 +680,7 @@ impl Build<'_> {
         let knob = Node {
             width: px(0.72 * height),
             height: px(0.72 * height),
-            border_radius: BorderRadius::all(px(0.36 * height)),
+            border_radius: self.round(0.36 * height),
             ..Node::DEFAULT
         };
         let knob_colour = if on {
@@ -485,14 +692,15 @@ impl Build<'_> {
     }
 
     /// A line that is full up to the value. That of a slider has a knob, and it is told where it is.
-    fn line(&mut self, within: usize, slider: Option<&NodeId>, [least, value, most]: [i64; 3]) {
+    fn line(&mut self, within: usize, at: usize, [least, value, most]: [i64; 3]) {
         let theme = self.theme;
+        let part = &self.shown.tree.parts()[at];
         let full = percent(100.0 * part_of(value, least, most));
-        let knob = 1.1 * theme.plain;
+        let high = 1.1 * theme.plain;
         // The box is as high as the knob, so the mouse has something to aim at.
         let node = Node {
             flex_grow: 1.0,
-            height: px(knob),
+            height: px(high),
             ..beside(0.0)
         };
         let all = self.put(Some(within), node);
@@ -500,42 +708,77 @@ impl Build<'_> {
             position_type: PositionType::Absolute,
             left: px(0),
             width,
-            top: px(0.38 * knob),
-            height: px(0.24 * knob),
-            border_radius: BorderRadius::all(px(0.12 * knob)),
+            top: px(0.38 * high),
+            height: px(0.24 * high),
+            border_radius: self.round(0.12 * high),
             ..Node::DEFAULT
         };
-        self.filled(all, line(percent(100)), theme.quiet_letters.at(90));
-        self.filled(all, line(full), theme.accent);
-        if let Some(id) = slider {
-            self.pieces[all].spot = Some(Spot::Line(id.clone()));
+        let [empty, filled] = [line(percent(100)), line(full)];
+        let (letters, accent) = if theme.bare {
+            (self.letters_of(at), self.letters_of(at))
+        } else if part.off || part.locked {
+            (theme.faint, theme.faint)
+        } else {
+            (theme.letters, theme.accent)
+        };
+        let track = if part.off || part.locked {
+            theme.faint
+        } else {
+            theme.quiet_letters
+        };
+        self.filled(all, empty, track.at(90));
+        self.filled(all, filled, accent);
+        if matches!(part.kind, Kind::Slider { .. }) {
+            if !self.is_below {
+                self.pieces[all].spot = Some(Spot::Line(part.id.clone()));
+            }
+            // Where nothing is round, a narrow bar.
+            let wide = if theme.round > 0.0 { high } else { 0.36 * high };
             let node = Node {
                 position_type: PositionType::Absolute,
                 left: full,
-                width: px(knob),
-                height: px(knob),
-                margin: UiRect::left(px(-knob / 2.0)),
-                border_radius: BorderRadius::all(px(knob / 2.0)),
+                width: px(wide),
+                height: px(high),
+                margin: UiRect::left(px(-wide / 2.0)),
+                border_radius: self.round(high / 2.0),
                 ..Node::DEFAULT
             };
-            self.filled(all, node, theme.letters);
+            self.filled(all, node, letters);
         }
     }
 
     fn choice(&mut self, within: usize, at: usize, options: &[String], chosen: usize) {
         let theme = self.theme;
+        let part = &self.shown.tree.parts()[at];
         let control = self.control(within, at);
+        let is_used = !part.off && !part.locked;
+        let accent = if theme.bare {
+            self.letters_of(at)
+        } else {
+            theme.accent
+        };
         let arrow = |is_there: bool| {
-            if is_there {
-                theme.accent
+            if is_there && is_used {
+                accent
             } else {
                 theme.quiet_letters.at(70)
             }
         };
-        self.words(control, "\u{2039}", theme.heading, arrow(chosen > 0));
-        self.value(control, &options[chosen]);
+        let before = self.words(control, "\u{2039}", 1.1 * theme.plain, arrow(chosen > 0));
+        self.value(control, at, &options[chosen]);
         let is_there = chosen + 1 < options.len();
-        self.words(control, "\u{203a}", theme.heading, arrow(is_there));
+        let after = self.words(control, "\u{203a}", 1.1 * theme.plain, arrow(is_there));
+        for arrow in [before, after] {
+            // Not every font has them.
+            if let Some(words) = &mut self.pieces[arrow].words {
+                words.font = Font::Plain;
+            }
+            // There is more to hit than the few points of the arrow.
+            self.pieces[arrow].node.padding = UiRect::axes(px(0.5 * theme.gap), px(0));
+        }
+        if !self.is_below {
+            self.pieces[before].spot = Some(Spot::Before(part.id.clone()));
+        }
     }
 
     fn field(&mut self, within: usize, at: usize, value: &str) {
@@ -550,21 +793,34 @@ impl Build<'_> {
             min_height: px(0.7 * theme.row),
             padding: UiRect::axes(px(theme.gap), px(0.4 * theme.gap)),
             border: UiRect::all(px(1)),
-            border_radius: BorderRadius::all(px(0.6 * theme.round)),
+            border_radius: self.round(0.6 * theme.round),
             ..beside(0.0)
         };
-        let hole = self.filled(control, node, theme.veil.at(255));
+        let ground = if theme.bare {
+            theme.veil.at(0)
+        } else {
+            theme.veil.at(255)
+        };
+        let hole = self.filled(control, node, ground);
         if writing.is_some() {
             self.pieces[hole].border = colour(theme.accent);
         }
-        match writing {
-            Some(writing) => self.value(hole, &format!("{writing}|")),
+        let quiet = if theme.bare { theme.plain } else { theme.quiet };
+        let words = match writing {
+            Some(writing) => self.value(hole, at, &format!("{writing}|")),
             None if value.is_empty() => {
                 let empty = self.shown.texts.empty;
-                self.words(hole, empty, theme.quiet, theme.quiet_letters)
+                self.words(hole, empty, quiet, theme.quiet_letters)
             }
-            None => self.words(hole, value, theme.quiet, theme.letters),
+            None => self.words(hole, value, quiet, self.letters_of(at)),
         };
+        if theme.bare {
+            // Every value ends at the same side.
+            self.pieces[words].node.flex_grow = 1.0;
+            if let Some(words) = &mut self.pieces[words].words {
+                words.set = Side::End;
+            }
+        }
     }
 
     /// A part that this engine does not know: its text or a button with it, and what is in it below.
@@ -580,6 +836,9 @@ impl Build<'_> {
         self.inside(column, part);
     }
 }
+
+/// How wide the line around a part and around a box is.
+const LINE: f32 = 2.0;
 
 /// How far a value is on its way from the least to the most: between 0 and 1.
 #[expect(

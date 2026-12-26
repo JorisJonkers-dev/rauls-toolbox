@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use std::collections::BTreeMap;
+use std::time::Duration;
 
 use nvengine_ui::parts::{bar, button, choice, column, field, list, slider, switch, text};
-use nvengine_ui::{Branch, ENGLISH, Limits, UiAction, UiModel, UiTree};
+use nvengine_ui::{
+    Arrangement, Branch, Cut, Decor, Drawn, ENGLISH, Limits, Picture, Source, UiAction, UiModel,
+    UiTree,
+};
 
 use super::*;
+
+const SCREEN: [f32; 2] = [1600.0, 900.0];
 
 /// The boxes of this menu with the focus on a part, and what is written.
 fn drawn(menu: Branch, focus: Option<&str>, writing: Option<&str>) -> Vec<Piece> {
@@ -25,12 +31,14 @@ fn scrolled(
     let shown = Shown {
         of_mod: None,
         tree: &tree,
+        arrangement: None,
+        below: &[],
         focus,
         writing,
         scroll,
         texts,
     };
-    let pieces = pieces(&shown, &Theme::CALM);
+    let pieces = pieces(&shown, &Theme::CALM, SCREEN);
     // Bevy makes them in this order, each in one that is there.
     for (at, piece) in pieces.iter().enumerate() {
         assert_eq!(piece.within.is_none(), at == 0);
@@ -88,12 +96,14 @@ fn the_name_of_a_mod_stands_above_its_menu() {
     let shown = Shown {
         of_mod: Some("bells"),
         tree: &UiTree::check(&model, &Limits::OF_A_MOD).unwrap(),
+        arrangement: None,
+        below: &[],
         focus: None,
         writing: None,
         scroll: &BTreeMap::new(),
         texts: &ENGLISH,
     };
-    let pieces = pieces(&shown, &Theme::CALM);
+    let pieces = pieces(&shown, &Theme::CALM, SCREEN);
     assert_eq!(texts(&pieces), ["Mod: bells", "Settings"]);
 }
 
@@ -197,4 +207,47 @@ fn a_line_is_full_by_the_part_of_the_way() {
     assert_eq!(parts, [0.0, 0.5, 1.0, 0.5, 1.0]);
     // The ends of what a number can be.
     assert!((part_of(0, i64::MIN, i64::MAX) - 0.5).abs() < 0.01);
+}
+
+#[test]
+fn pictures_that_take_turns_share_a_number_only_with_those_of_their_place() {
+    let picture = || Picture {
+        from: Source::Free("one".to_owned()),
+        cut: Cut::Whole,
+        tint: None,
+        solid: 255,
+    };
+    let turns = |many: usize| {
+        let all = (0..many).map(|_| picture()).collect();
+        let second = Duration::from_secs(1);
+        Decor::below(
+            nvengine_ui::Rect::default(),
+            Drawn::Turns(all, second, second),
+        )
+    };
+    let arrangement = Arrangement {
+        units: SCREEN,
+        decor: vec![turns(3), turns(2)],
+        ..Arrangement::default()
+    };
+    let model = UiModel::new("menu", text("title", Look::Title, "Settings"));
+    let shown = Shown {
+        of_mod: None,
+        tree: &UiTree::check(&model, &Limits::OF_THE_ENGINE).unwrap(),
+        arrangement: Some(&arrangement),
+        below: &[],
+        focus: None,
+        writing: None,
+        scroll: &BTreeMap::new(),
+        texts: &ENGLISH,
+    };
+    let pieces = pieces(&shown, &Theme::CALM, SCREEN);
+    let turns = pieces.iter().filter_map(|piece| piece.shows.as_ref()?.turn);
+    let turns: Vec<_> = turns.collect();
+    let numbers: Vec<_> = turns.iter().map(|turn| turn.number).collect();
+    assert_eq!(numbers, [0, 1, 2, 0, 1]);
+    let places: Vec<_> = turns.iter().map(|turn| turn.place).collect();
+    assert_eq!(places[..3], [places[0]; 3]);
+    assert_eq!(places[3..], [places[3]; 2]);
+    assert_ne!(places[0], places[3]);
 }

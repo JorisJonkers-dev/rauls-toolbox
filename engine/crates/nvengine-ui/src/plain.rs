@@ -96,7 +96,7 @@ impl PlainText {
                 let down = block.cut(scroll.unwrap_or_default().down, self.lines);
                 block.places.scroll.insert(part.id.clone(), down);
             }
-            Kind::Tabs { shown: page } => {
+            Kind::Tabs { shown: page, .. } => {
                 for &page in &part.children {
                     block.beside(self.block(shown, page));
                 }
@@ -140,7 +140,7 @@ fn line(shown: &Shown<'_>, part: &Part, at: usize) -> String {
         Kind::Button { text } | Kind::Unknown { text } => format!("[{text}]"),
         kind => format!("{}: {}", kind.text(), stands(shown, part, at)),
     };
-    if part.off {
+    if part.off || part.locked {
         return format!("{own} ({})", shown.texts.cannot_be_used);
     }
     own
@@ -186,7 +186,12 @@ pub fn spoken(shown: &Shown<'_>) -> Option<String> {
         _ => "",
     };
     let stands = stands(shown, part, at);
-    let said = [part.kind.text(), what, &stands];
+    let locked = if part.locked {
+        texts.cannot_be_used
+    } else {
+        ""
+    };
+    let said = [part.kind.text(), what, &stands, locked];
     let said: Vec<_> = said.into_iter().filter(|said| !said.is_empty()).collect();
     let about = part.about.as_ref().map(|about| format!(" {about}"));
     Some(format!("{}.{}", said.join(", "), about.unwrap_or_default()))

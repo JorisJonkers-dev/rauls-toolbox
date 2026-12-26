@@ -15,6 +15,11 @@ use crate::value::{Value, Values};
 pub const ABOUT: &str = "about";
 /// The value of any part that says that it cannot be used now.
 pub const OFF: &str = "off";
+/// The value of any part that says that nothing happens with it now. Unlike one that is off it can have the focus, so its
+/// sentence says why.
+pub const LOCKED: &str = "locked";
+/// The value of the part that has the focus when the menu opens. Without one it is the first that can have it.
+pub const STARTS: &str = "starts";
 
 /// How a text looks.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -68,6 +73,8 @@ pub enum Kind {
     Tabs {
         /// Which of the parts in it is shown.
         shown: usize,
+        /// Whether a step back from what is on a page leads to the name of the page first.
+        steps: bool,
     },
     /// One page of tabs.
     Page {
@@ -196,6 +203,7 @@ impl Kind {
                 let at = node.children.iter().position(|id| id.as_str() == shown);
                 Self::Tabs {
                     shown: at.unwrap_or_default(),
+                    steps: values.bool("steps")?,
                 }
             }
             "page" => Self::Page { title: text()? },

@@ -24,10 +24,12 @@ use nvsim_dialogue::rows::talk::TalkRow;
 use nvsim_dialogue::{Answer, Votes};
 
 use super::MOMENT;
+use crate::arrange::Side;
 use crate::host::{Did, UiAnswer};
 use crate::model::{Branch, MenuId, Owner, UiAction, UiModel};
 use crate::parts::{Look, button, column, list, row, text};
 use crate::picture::{Is, Picture};
+use crate::stand_in::{StandIns, boxed};
 use crate::texts::{Texts, filled, short};
 use crate::tree::Limits;
 use crate::value::{Value, Values};
@@ -52,6 +54,11 @@ const PICTURE: &Picture = &[
 #[must_use]
 pub fn id() -> MenuId {
     "conversation".into()
+}
+
+/// Where it stands in the look of a game: in a box at the lower end, and the world stays to be seen.
+pub(crate) fn stand_ins(all: &mut StandIns) {
+    all.add(id(), |menu| boxed(menu, Side::End, 60));
 }
 
 /// The conversation that goes on, as the player at this machine is in it.

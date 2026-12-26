@@ -1,0 +1,255 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+use super::*;
+use crate::places::Direction::Down;
+use crate::testing::{Screen, as_text};
+use crate::texts::ENGLISH;
+use crate::tree::{Limits, UiTree};
+
+fn setting(name: &str) -> Setting {
+    let part = switch(name, name, true).does(UiAction::new("set"));
+    Setting {
+        name: name.to_owned(),
+        parts: vec![part],
+    }
+}
+
+fn of(played: Game, settings: &[&str]) -> UiModel {
+    let settings = settings.iter().map(|name| setting(name)).collect();
+    let reset = |page: &str| UiAction::new("reset").with("page", page);
+    menu(&ENGLISH, played, settings, (reset, UiAction::new("back")))
+}
+
+fn tree(menu: &UiModel) -> UiTree {
+    UiTree::check(menu, &Limits::OF_THE_ENGINE).unwrap()
+}
+
+/// The names of the pages, each with the names of its settings. The row below them gives them their defaults.
+fn pages(menu: &UiModel) -> Vec<(String, Vec<String>)> {
+    let tree = tree(menu);
+    let parts = tree.parts();
+    let pages = (0..parts.len()).filter(|&at| matches!(parts[at].kind, Kind::Page { .. }));
+    let rows = |page: usize| {
+        let list = &parts[parts[page].children[0]];
+        let rows = list.children.iter().map(|&row| parts[row].id.to_string());
+        let mut rows: Vec<_> = rows.collect();
+        let defaults = rows.pop().unwrap();
+        assert!(defaults.starts_with("reset "), "{defaults}");
+        rows
+    };
+    pages
+        .map(|page| (parts[page].kind.text().to_owned(), rows(page)))
+        .collect()
+}
+
+#[test]
+fn the_pages_of_the_original_come_first_and_the_page_for_play_is_that_of_the_game() {
+    let new_vegas = pages(&of(Game::NewVegas, &[]));
+    let names: Vec<_> = new_vegas.iter().map(|(name, _)| name.as_str()).collect();
+    assert_eq!(names, ["Play", "Display", "Sound", "Controls"]);
+    assert_eq!(
+        new_vegas[0].1,
+        [
+            "game.kill-camera",
+            "game.needs",
+            "game.difficulty",
+            "save.on-rest",
+            "save.on-wait",
+            "save.on-travel",
+            "game.aim-along-sights",
+        ]
+    );
+    let fallout_3 = pages(&of(Game::Fallout3, &[]));
+    assert_eq!(fallout_3[0].1[0], "game.difficulty");
+    assert_eq!(fallout_3[0].1.len(), 4);
+    assert_eq!(fallout_3[1..], new_vegas[1..]);
+}
+
+#[test]
+fn an_option_that_the_engine_does_not_have_is_there_and_says_so() {
+    let mut screen = Screen::with_lists_of(99);
+    screen.show(of(Game::NewVegas, &["audio.volume"]));
+    // The names of the pages are first, and the first page is behind the first name.
+    assert_eq!(screen.focus(), "page play");
+    assert_eq!(screen.go(&[Down]), "game.kill-camera");
+    assert_eq!(screen.press(), []);
+    assert!(screen.sees().contains(ENGLISH.not_built));
+    assert_eq!(screen.go(&[Down, Down]), "game.difficulty");
+    assert_eq!(
+        screen.says(),
+        "Difficulty, choice, Normal (Very easy, Easy, Normal, Hard, Very hard), cannot be used now. \
+         The engine does not have this yet."
+    );
+    // The one that the engine has is at its place, and nothing says that it could not be used.
+    screen.turn();
+    screen.turn();
+    assert_eq!(screen.focus(), "audio.volume");
+    assert_eq!(screen.says(), "audio.volume, switch, On.");
+}
+
+#[test]
+fn a_colour_that_cannot_be_chosen_yet_is_that_of_the_game() {
+    for (played, colour) in [(Game::NewVegas, "Amber"), (Game::Fallout3, "Green")] {
+        let mut screen = Screen::with_lists_of(99);
+        screen.show(of(played, &[]));
+        screen.turn();
+        while screen.focus() != "ui.colour.wrist" {
+            let before = screen.focus().to_owned();
+            assert_ne!(screen.go(&[Down]), before);
+        }
+        let says = format!("Colour of the wrist computer, choice, {colour} (");
+        assert!(screen.says().starts_with(&says), "{}", screen.says());
+    }
+}
+
+#[test]
+fn our_settings_come_after_those_of_the_original_on_the_page_of_their_first_word() {
+    let ours = [
+        "ui.size",
+        "view.field-of-view",
+        "sky.stars",
+        "audio.interface-volume",
+        "input.bind.jump",
+        "input.dead-zone",
+        "session.name",
+        "mod.bells.loud",
+        "mod.bells.night",
+        "sim.speed",
+        "view.inverted",
+    ];
+    let pages = pages(&of(Game::NewVegas, &ours));
+    let names: Vec<_> = pages.iter().map(|(name, _)| name.as_str()).collect();
+    assert_eq!(
+        names,
+        [
+            "Play",
+            "Display",
+            "Sound",
+            "Controls",
+            "Session",
+            "Engine",
+            "Mod: bells"
+        ]
+    );
+    let end_of = |page: usize, rows: usize| {
+        let all = &pages[page].1;
+        all[all.len() - rows..].to_vec()
+    };
+    assert_eq!(end_of(0, 2), ["additions play", "sim.speed"]);
+    assert_eq!(end_of(1, 3), ["additions display", "ui.size", "sky.stars"]);
+    assert_eq!(end_of(2, 2), ["additions sound", "audio.interface-volume"]);
+    // The keys are of the original, and so is a setting that is one of its options.
+    assert_eq!(
+        pages[3].1,
+        [
+            "view.mouse-speed",
+            "view.inverted",
+            "input.bind.jump",
+            "additions controls",
+            "input.dead-zone"
+        ]
+    );
+    // A page that is all ours says it by its name.
+    assert_eq!(pages[4].1, ["session.name"]);
+    assert_eq!(pages[5].1, ["view.field-of-view"]);
+    assert_eq!(pages[6].1, ["mod.bells.loud", "mod.bells.night"]);
+}
+
+#[test]
+fn everything_is_reached_and_every_page_goes_back_to_its_defaults() {
+    let mut screen = Screen::with_lists_of(4);
+    let menu = of(Game::NewVegas, &["ui.size", "mod.bells.loud"]);
+    screen.show(menu.clone());
+    screen.reaches_everything();
+    let tree = tree(&menu);
+    for page in ["play", "display", "mod.bells"] {
+        let part = tree.find(&format!("reset {page}").as_str().into()).unwrap();
+        let action = tree.parts()[part].action.as_ref().unwrap();
+        assert_eq!(action.args.text("page"), Some(page));
+    }
+}
+
+#[test]
+fn a_step_back_leads_to_the_name_of_the_page_and_then_out() {
+    let mut screen = Screen::with_lists_of(99);
+    screen.show(of(Game::NewVegas, &["save.on-rest"]));
+    screen.turn();
+    assert_eq!(screen.go(&[Down]), "ui.colour.wrist");
+    assert_eq!(screen.back(), []);
+    assert_eq!(screen.focus(), "page display");
+    let answers = screen.back();
+    assert_eq!(answers.len(), 1, "it closes, and the owner hears it");
+}
+
+#[test]
+fn letters_of_four_bytes_in_the_name_of_a_mod_do_not_take_the_page_away() {
+    // The first is as long as a name can be without a cut, and the others are longer.
+    for letters in [
+        "\u{1f514}".repeat(10),
+        "\u{1f514}".repeat(60),
+        "\u{436}".repeat(90),
+    ] {
+        let name = format!("mod.{letters}.loud");
+        let short = name_of_part(&name);
+        assert!(short.len() <= 50, "{short}: {}", short.len());
+        let mut screen = Screen::with_lists_of(99);
+        let part = switch(&short, "Loud", true).does(UiAction::new("set"));
+        let parts = vec![part];
+        let reset = |_: &str| UiAction::new("reset");
+        let actions = (reset, UiAction::new("back"));
+        let menu = menu(
+            &ENGLISH,
+            Game::NewVegas,
+            vec![Setting { name, parts }],
+            actions,
+        );
+        // It has the way to every row, so no name of a part is too long.
+        screen.show(menu);
+        screen.reaches_everything();
+    }
+}
+
+#[test]
+fn the_defaults_of_a_page_come_after_a_question_that_keeps_all_first() {
+    let actions = || [UiAction::new("stay"), UiAction::new("reset")];
+    let wants = |answers: Vec<crate::UiAnswer>| {
+        let targets = answers.into_iter().map(|answer| match answer.did {
+            crate::Did::Used { action, .. } => action.target,
+            crate::Did::Closed => "closed".to_owned(),
+        });
+        targets.collect::<Vec<_>>()
+    };
+    let mut screen = Screen::with_lists_of(99);
+    screen.show(question(&ENGLISH, actions(), Duration::ZERO));
+    // Whoever presses twice does not answer it, and a step back counts at once.
+    assert_eq!(wants(screen.press()), [""; 0]);
+    assert_eq!(wants(screen.back()), ["stay"]);
+    screen.show(question(&ENGLISH, actions(), crate::screens::MOMENT));
+    screen.reaches_everything();
+    assert_eq!(wants(screen.press()), ["stay"]);
+    screen.go(&[Down]);
+    assert_eq!(wants(screen.press()), ["reset"]);
+}
+
+#[test]
+fn a_long_name_of_a_mod_is_the_name_of_a_part_all_the_same() {
+    let name = format!("mod.{}.loud", "a".repeat(200));
+    let short = name_of_part(&name);
+    assert!(short.len() < 50, "{short}");
+    assert_ne!(short, name_of_part(&format!("{name}er")));
+    assert_eq!(name_of_part("ui.size"), "ui.size");
+    assert_eq!(page_of(&name).len(), 204);
+    let part = switch(&short, "Loud", true);
+    let settings = vec![Setting {
+        name,
+        parts: vec![part],
+    }];
+    let reset = |_: &str| UiAction::new("reset");
+    let menu = menu(
+        &ENGLISH,
+        Game::Fallout3,
+        settings,
+        (reset, UiAction::new("back")),
+    );
+    assert!(as_text(&menu).contains("Mod: aaa"));
+}

@@ -2,7 +2,7 @@
 
 //! Showing what is open, and scrolling to what has the focus.
 
-use super::UiHost;
+use super::{Drawn, UiHost};
 use crate::model::Owner;
 use crate::parts::Kind;
 use crate::places::{Direction, Places, Scroll, usable};
@@ -17,8 +17,12 @@ impl UiHost {
         // A renderer that knows at once where the parts are gets a second look, because the part with
         // the focus may have to come into view.
         for _ in 0..2 {
-            let number = self.front().map(|open| open.number);
-            if self.drawn.is_none_or(|(drawn, _)| drawn != number) {
+            let now = Drawn {
+                menu: self.front().map(|open| open.number),
+                theme: *theme,
+                screen: on.screen(),
+            };
+            if self.drawn.is_none_or(|drawn| drawn.menu != now.menu) {
                 self.places = Places::new();
             } else {
                 // They are told only when something moved, and the focus moves without that.
@@ -27,11 +31,12 @@ impl UiHost {
                 }
                 self.show_focus();
             }
-            if !self.changed && self.drawn == Some((number, *theme)) {
+            if !self.changed && self.drawn == Some(now) {
                 return;
             }
             self.changed = false;
-            self.drawn = Some((number, *theme));
+            self.drawn = Some(now);
+            self.arrange(theme, now.screen);
             on.draw(self.shown().as_ref(), theme);
         }
     }
@@ -50,6 +55,9 @@ impl UiHost {
         });
         Some(Shown {
             tree: &open.tree,
+            // What was asked for the last picture says nothing about what changed since then.
+            arrangement: self.face.on_top.as_ref().filter(|_| !self.changed),
+            below: if self.changed { &[] } else { &self.face.below },
             of_mod,
             focus: open.focus,
             writing: writing.map(|writing| writing.text.as_str()),
@@ -64,7 +72,12 @@ impl UiHost {
         let tree = open.tree.clone();
         let wanted = open.scroll.clone();
         self.places = places;
-        let is_list = |part: &usize| matches!(tree.parts()[*part].kind, Kind::List { .. });
+        let is_list = |part: &usize| {
+            matches!(
+                tree.parts()[*part].kind,
+                Kind::List { .. } | Kind::Tabs { .. }
+            )
+        };
         let lists: Vec<_> = (0..tree.parts().len()).filter(is_list).collect();
         for &list in &lists {
             let id = &tree.parts()[list].id;
@@ -91,15 +104,13 @@ impl UiHost {
         let Some(open) = self.front() else { return };
         let Some(focus) = open.focus else { return };
         let tree = open.tree.clone();
-        for list in tree.around(focus) {
-            if !matches!(tree.parts()[list].kind, Kind::List { .. }) {
-                continue;
-            }
+        for list in tree.scrolled_by(focus) {
             let place = |part: usize| self.places.parts.get(&tree.parts()[part].id);
             let (Some(view), Some(rect)) = (place(list), place(focus)) else {
                 continue;
             };
-            let mut inside = usable(&tree).filter(|&part| tree.around(part).any(|one| one == list));
+            let scrolls = |part: usize| tree.scrolled_by(part).any(|one| one == list);
+            let mut inside = usable(&tree).filter(|&part| scrolls(part));
             let below = rect.bottom() - view.bottom();
             let by = if inside.next() == Some(focus) {
                 // What stands above the first one is its heading, so as much of it is seen as there is
@@ -173,10 +184,17 @@ impl UiHost {
         moved
     }
 
-    /// Scrolls a list down, as far as it goes.
-    pub(super) fn scroll(&mut self, list: usize, down: f32) {
+    /// Scrolls a list down, as far as it goes, and says whether that was anywhere.
+    pub(super) fn scroll(&mut self, list: usize, down: f32) -> bool {
+        let far = |host: &Self| {
+            let open = host.front()?;
+            let scroll = open.scroll.get(&open.tree.parts()[list].id);
+            Some(scroll.map_or(0.0, |scroll| scroll.down))
+        };
+        let before = far(self);
         let places = std::mem::take(&mut self.places);
         self.places = self.scrolled(places, list, down);
+        far(self) != before
     }
 
     fn scrolled(&mut self, mut places: Places, list: usize, down: f32) -> Places {
@@ -189,7 +207,7 @@ impl UiHost {
         };
         let before = open.scroll.get(&id).copied();
         let now = before.unwrap_or_default().down;
-        let inside = open.tree.inside(list);
+        let inside = open.tree.moved_by(list);
         let inside = inside.filter_map(|part| places.parts.get(&open.tree.parts()[part].id));
         let end = inside.map(|rect| rect.bottom() + now).fold(0.0, f32::max);
         let all = (end - view.top).max(view.height);
@@ -214,6 +232,5 @@ impl UiHost {
 
 /// The nearest list around a part.
 fn list_around(tree: &UiTree, part: usize) -> Option<usize> {
-    let is_list = |at: &usize| matches!(tree.parts()[*at].kind, Kind::List { .. });
-    tree.around(part).find(is_list)
+    tree.scrolled_by(part).next()
 }

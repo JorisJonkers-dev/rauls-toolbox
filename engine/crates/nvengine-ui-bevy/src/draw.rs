@@ -7,9 +7,11 @@
     reason = "Bevy hands a system its parameters by value"
 )]
 
+use std::time::Duration;
+
 use bevy::app::{App, PostUpdate, Update};
-use bevy::asset::{Assets, Handle};
 use bevy::camera::Camera;
+use bevy::camera::visibility::Visibility;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
@@ -18,30 +20,38 @@ use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, EntityCommands, Query, Res, ResMut};
 use bevy::math::Vec2;
-use bevy::text::{Font, FontSize, TextColor, TextFont};
-use bevy::ui::widget::Text;
+use bevy::text::{FontSize, Justify, LineBreak, TextColor, TextFont, TextLayout};
+use bevy::time::{Real, Time};
+use bevy::ui::widget::{ImageNode, Text};
 use bevy::ui::{
-    BackgroundColor, BorderColor, ComputedNode, GlobalZIndex, ScrollPosition, UiGlobalTransform,
-    UiScale, UiSystems,
+    BackgroundColor, BackgroundGradient, BorderColor, ColorStop, ComputedNode, GlobalZIndex,
+    LinearGradient, ScrollPosition, UiGlobalTransform, UiScale, UiSystems,
 };
 use nvengine_loop::Stage;
-use nvengine_ui::{Places, Rect, Shown, Theme, UiRenderer};
+use nvengine_ui::{Places, Rect, Shown, Side, Theme, UiRenderer};
 
+use crate::art::{self, Fitted};
+use crate::free::{self, Fonts};
 use crate::menus::{MenuSystems, Menus, ThemeOfMenus};
 use crate::pieces::{Piece, Spot, pieces};
 
-/// The letters of every menu. The notice is beside the file.
-const INTER: &[u8] = include_bytes!("../font/InterVariable.ttf");
 /// The menus are drawn over everything else.
 const ON_TOP: i32 = 1_000;
+/// How long the boxes of a closed menu stay. The same one is often opened again.
+const STAY: Duration = Duration::from_secs(10);
+/// How many of them go in one frame.
+const GO: usize = 500;
 
 /// What was drawn, and what has to be drawn.
 #[derive(Resource, Debug, Default)]
 // state: presentation
 struct Drawing {
-    font: Handle<Font>,
-    /// The boxes that are there, each with its entity.
+    /// How wide and how high the screen is, in the unit of the theme.
+    screen: Option<[f32; 2]>,
+    /// The boxes that are there, each with its entity. Those of the menu that was closed last stay for a while.
     there: Vec<(Entity, Piece)>,
+    /// How long nobody sees them already.
+    hidden_for: Option<Duration>,
     /// The boxes that have to be there, when they are others.
     wanted: Option<Vec<Piece>>,
     /// Where the parts are, until somebody asks.
@@ -51,8 +61,13 @@ struct Drawing {
 }
 
 impl UiRenderer for Drawing {
+    fn screen(&self) -> Option<[f32; 2]> {
+        self.screen
+    }
+
     fn draw(&mut self, shown: Option<&Shown<'_>>, theme: &Theme) {
-        let wanted = shown.map(|shown| pieces(shown, theme));
+        let screen = self.screen.unwrap_or([Theme::SCREEN; 2]);
+        let wanted = shown.map(|shown| pieces(shown, theme, screen));
         self.wanted = Some(wanted.unwrap_or_default());
         self.places = None;
         self.is_new = true;
@@ -70,20 +85,16 @@ struct Where(Spot);
 
 /// Adds the systems that draw. They need `UiPlugin` and `TextPlugin` of Bevy.
 pub fn add(app: &mut App) {
-    let mut fonts = app.world_mut().resource_mut::<Assets<Font>>();
-    let font = fonts.add(Font::from_bytes(INTER.to_vec()));
-    app.insert_resource(Drawing {
-        font,
-        ..Drawing::default()
-    })
-    .add_systems(
-        Update,
-        (scale, show, bring_up_to_date)
-            .chain()
-            .in_set(Stage::Present)
-            .in_set(MenuSystems::Draw),
-    )
-    .add_systems(PostUpdate, find_places.after(UiSystems::Layout));
+    free::add(app);
+    app.init_resource::<Drawing>()
+        .add_systems(
+            Update,
+            (scale, show, bring_up_to_date, let_go, art::systems())
+                .chain()
+                .in_set(Stage::Present)
+                .in_set(MenuSystems::Draw),
+        )
+        .add_systems(PostUpdate, find_places.after(UiSystems::Layout));
 }
 
 /// Makes the menus grow with the screen, and with what the player chose.
@@ -91,17 +102,22 @@ fn scale(
     cameras: Query<'_, '_, &Camera>,
     theme: Res<'_, ThemeOfMenus>,
     mut scale: ResMut<'_, UiScale>,
+    mut drawing: ResMut<'_, Drawing>,
 ) {
-    let heights = cameras
-        .iter()
-        .filter_map(Camera::logical_target_size)
-        .map(|size| size.y);
-    let height = heights.fold(0.0, f32::max);
-    if height > 0.0 {
-        let new = height / Theme::SCREEN * f32::from(theme.0.percent) / 100.0;
-        if (new - scale.0).abs() > 0.001 {
-            scale.0 = new;
-        }
+    let sizes = cameras.iter().filter_map(Camera::logical_target_size);
+    let Some(size) = sizes.max_by(|one, other| one.y.total_cmp(&other.y)) else {
+        return;
+    };
+    if size.x <= 0.0 || size.y <= 0.0 {
+        return;
+    }
+    let new = size.y / Theme::SCREEN * f32::from(theme.0.percent) / 100.0;
+    if (new - scale.0).abs() > 0.001 {
+        scale.0 = new;
+    }
+    let screen = Some((size / scale.0).to_array());
+    if drawing.screen != screen {
+        drawing.screen = screen;
     }
 }
 
@@ -114,18 +130,42 @@ fn show(
 }
 
 /// Makes the entities what they have to be. As long as the boxes are in each other as before, only
-/// those that are other than before are touched.
-fn bring_up_to_date(mut commands: Commands<'_, '_>, mut drawing: ResMut<'_, Drawing>) {
+/// those that are other than before are touched. So a menu that opens again needs no letters measured and nothing laid out.
+fn bring_up_to_date(
+    mut commands: Commands<'_, '_>,
+    mut drawing: ResMut<'_, Drawing>,
+    fonts: Res<'_, Fonts>,
+) {
     let Some(wanted) = drawing.wanted.take() else {
         return;
     };
-    let shape = |piece: &Piece| (piece.within, piece.words.is_some());
+    let hides = wanted.is_empty();
+    if hides != drawing.hidden_for.is_some()
+        && let Some((first, _)) = drawing.there.first()
+    {
+        let seen = if hides {
+            Visibility::Hidden
+        } else {
+            Visibility::Inherited
+        };
+        commands.entity(*first).insert(seen);
+    }
+    if hides {
+        drawing.hidden_for.get_or_insert_default();
+        return;
+    }
+    drawing.hidden_for = None;
+    let shape = |piece: &Piece| (piece.within, piece.words.is_some(), piece.shows.is_some());
     let there = drawing.there.iter().map(|(_, piece)| shape(piece));
     if there.eq(wanted.iter().map(shape)) {
-        let font = drawing.font.clone();
         for ((entity, old), new) in drawing.there.iter_mut().zip(wanted) {
             if *old != new {
-                dress(&mut commands.entity(*entity), &new, &font);
+                dress(
+                    &mut commands.entity(*entity),
+                    &new,
+                    old.fade.is_some(),
+                    &fonts,
+                );
                 *old = new;
             }
         }
@@ -141,13 +181,34 @@ fn bring_up_to_date(mut commands: Commands<'_, '_>, mut drawing: ResMut<'_, Draw
             Some(outer) => entity.insert(ChildOf(there[outer].0)),
             None => entity.insert(GlobalZIndex(ON_TOP)),
         };
-        dress(&mut entity, &piece, &drawing.font);
+        dress(&mut entity, &piece, false, &fonts);
         there.push((entity.id(), piece));
     }
     drawing.there = there;
 }
 
-fn dress(entity: &mut EntityCommands<'_>, piece: &Piece, font: &Handle<Font>) {
+/// Lets the boxes of a menu go that is closed for a while. They cost time in every frame, and then the player plays.
+fn let_go(
+    mut commands: Commands<'_, '_>,
+    mut drawing: ResMut<'_, Drawing>,
+    time: Option<Res<'_, Time<Real>>>,
+) {
+    let drawing = &mut *drawing;
+    let Some(hidden_for) = &mut drawing.hidden_for else {
+        return;
+    };
+    *hidden_for += time.map_or(STAY, |time| time.delta());
+    if *hidden_for >= STAY {
+        // Those that are in another one come after it, so they go before it.
+        let left = drawing.there.len().saturating_sub(GO);
+        for (entity, _) in drawing.there.drain(left..).rev() {
+            commands.entity(entity).despawn();
+        }
+    }
+}
+
+/// Makes an entity this box, whatever it was before.
+fn dress(entity: &mut EntityCommands<'_>, piece: &Piece, had_a_fade: bool, fonts: &Fonts) {
     entity.insert((
         piece.node.clone(),
         BackgroundColor(piece.ground),
@@ -158,13 +219,40 @@ fn dress(entity: &mut EntityCommands<'_>, piece: &Piece, font: &Handle<Font>) {
         entity.insert((
             Text(words.text.clone()),
             TextFont {
-                font: font.clone().into(),
+                font: fonts.of(words.font).into(),
                 font_size: FontSize::Px(words.size),
                 weight: words.weight,
                 ..TextFont::default()
             },
             TextColor(words.colour),
+            TextLayout {
+                justify: match words.set {
+                    Side::Start => Justify::Left,
+                    Side::Middle => Justify::Center,
+                    Side::End => Justify::Right,
+                },
+                linebreak: if words.breaks {
+                    LineBreak::WordBoundary
+                } else {
+                    LineBreak::NoWrap
+                },
+            },
         ));
+    }
+    if let Some((fade, across)) = piece.fade {
+        let stops = fade.map(ColorStop::auto).to_vec();
+        let fade = if across {
+            LinearGradient::to_right(stops)
+        } else {
+            LinearGradient::to_bottom(stops)
+        };
+        entity.insert(BackgroundGradient::from(fade));
+    } else if had_a_fade {
+        entity.remove::<BackgroundGradient>();
+    }
+    // Its box has the size that it has without the picture, so that is put into it again.
+    if let Some(shows) = &piece.shows {
+        entity.insert(shows.clone()).remove::<(Fitted, ImageNode)>();
     }
     match &piece.spot {
         Some(spot) => entity.insert(Where(spot.clone())),
@@ -191,6 +279,9 @@ fn find_places(
         match spot {
             Spot::Line(id) => {
                 places.lines.insert(id.clone(), rect);
+            }
+            Spot::Before(id) => {
+                places.before.insert(id.clone(), rect);
             }
             Spot::Part(id) => {
                 places.parts.insert(id.clone(), rect);

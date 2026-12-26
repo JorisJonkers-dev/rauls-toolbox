@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::host::{UiAnswer, UiHost};
 use crate::model::{Owner, PlayerId, UiChange, UiModel, UiPatch, UiRequest};
 use crate::places::{Direction, Places};
-use crate::plain::PlainText;
+use crate::plain::{PlainText, spoken};
 use crate::renderer::{Shown, UiRenderer};
 use crate::texts::ENGLISH;
 use crate::theme::Theme;
@@ -19,6 +19,8 @@ pub fn as_text(menu: &UiModel) -> String {
     let mut screen = PlainText::default();
     let shown = Shown {
         tree: &tree,
+        arrangement: None,
+        below: &[],
         of_mod: None,
         focus: None,
         writing: None,
@@ -77,6 +79,17 @@ impl Screen {
         self.focus()
     }
 
+    /// Turns to the next page.
+    pub fn turn(&mut self) {
+        self.host.turn(true);
+        self.sees();
+    }
+
+    /// What somebody hears who does not see the part with the focus.
+    pub fn says(&self) -> String {
+        spoken(&self.host.shown().unwrap()).unwrap()
+    }
+
     /// Uses the part with the focus, and gives what the owner hears.
     pub fn press(&mut self) -> Vec<UiAnswer> {
         self.host.activate();
@@ -124,7 +137,7 @@ impl Screen {
                 }
                 let focus = there.focus().to_owned();
                 if reached.insert(focus.clone()) {
-                    assert!(there.sees().contains("> ["), "{focus} is out of view");
+                    assert!(there.sees().contains("> "), "{focus} is out of view");
                     next.push(there);
                 }
             }
@@ -132,17 +145,46 @@ impl Screen {
         assert_eq!(reached, all, "with the directions");
         let mut reached = BTreeSet::new();
         let mut mouse = self.clone();
-        for _ in 0..=mouse.lines().len() {
+        // The names of the pages can be pressed, and each page is another one to go through.
+        let mut pages: Vec<_> = all.iter().filter(|id| id.starts_with("page ")).collect();
+        for _ in 0..=mouse.lines().len() * (1 + pages.len()) {
             for (at, line) in mouse.sees().lines().enumerate() {
                 for left in 0..line.chars().count() {
                     mouse.host.point([small(left), small(at)]);
                     reached.insert(mouse.focus().to_owned());
                 }
             }
-            // The list is at the top of every screen that has one.
-            mouse.host.wheel([0.0, 0.0], 1.0);
+            // The list is at the top of every screen that has one, below the title.
+            let before = mouse.sees();
+            for at in 0..before.lines().count() {
+                mouse.host.wheel([0.0, small(at)], 1.0);
+                if mouse.sees() != before {
+                    break;
+                }
+            }
+            if mouse.sees() == before && !pages.is_empty() {
+                mouse.presses(pages.remove(0));
+            }
         }
         assert_eq!(reached, all, "with the mouse");
+    }
+
+    /// Presses this part with the mouse, wherever it is seen.
+    fn presses(&mut self, part: &str) {
+        let lines: Vec<_> = self
+            .sees()
+            .lines()
+            .map(|line| line.chars().count())
+            .collect();
+        let places = lines.iter().enumerate();
+        let mut places = places.flat_map(|(at, wide)| (0..*wide).map(move |left| [left, at]));
+        let place = places.find(|place| {
+            self.host.point(place.map(small));
+            self.focus() == part
+        });
+        let place = place.unwrap_or_else(|| panic!("{part} is out of view"));
+        self.host.press(place.map(small));
+        self.host.release();
     }
 
     /// Every line of the menu, however far a list is scrolled. What says what the focus is for is not among them.

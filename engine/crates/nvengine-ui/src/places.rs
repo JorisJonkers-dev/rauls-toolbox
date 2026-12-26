@@ -106,6 +106,8 @@ pub struct Places {
     pub parts: BTreeMap<NodeId, Rect>,
     /// The line of a slider on which its knob goes.
     pub lines: BTreeMap<NodeId, Rect>,
+    /// The arrow of a choice that leads to the word before.
+    pub before: BTreeMap<NodeId, Rect>,
     /// How far each list was scrolled when they were there.
     pub scroll: BTreeMap<NodeId, f32>,
 }
@@ -117,6 +119,7 @@ impl Places {
         Self {
             parts: BTreeMap::new(),
             lines: BTreeMap::new(),
+            before: BTreeMap::new(),
             scroll: BTreeMap::new(),
         }
     }
@@ -126,8 +129,8 @@ impl Places {
         if down.abs() < 0.001 {
             return;
         }
-        for part in tree.inside(list) {
-            for places in [&mut self.parts, &mut self.lines] {
+        for part in tree.moved_by(list) {
+            for places in [&mut self.parts, &mut self.lines, &mut self.before] {
                 if let Some(rect) = places.get_mut(&tree.parts()[part].id) {
                     rect.top += down;
                 }
@@ -140,9 +143,10 @@ impl Places {
     fn seen(&self, tree: &UiTree, part: usize, within: Option<usize>) -> Option<Rect> {
         let parts = tree.parts();
         let mut rect = *self.parts.get(&parts[part].id)?;
-        for outer in tree.around(part) {
-            let same = within.is_some_and(|within| tree.around(within).any(|one| one == outer));
-            if matches!(parts[outer].kind, Kind::List { .. }) && !same {
+        for outer in tree.scrolled_by(part) {
+            let same =
+                within.is_some_and(|within| tree.scrolled_by(within).any(|one| one == outer));
+            if !same {
                 rect = rect.common(self.parts.get(&parts[outer].id)?)?;
             }
         }
@@ -170,15 +174,28 @@ impl Places {
         used.last()
     }
 
-    /// The list at a point.
-    pub(crate) fn list_at(&self, tree: &UiTree, point: [f32; 2]) -> Option<usize> {
-        let mut lists = (0..tree.parts().len()).filter(|&part| {
+    /// What can scroll at a point, the innermost one first.
+    pub(crate) fn lists_at(&self, tree: &UiTree, point: [f32; 2]) -> Vec<usize> {
+        let lists = (0..tree.parts().len()).filter(|&part| {
             let rect = || self.seen(tree, part, None);
-            matches!(tree.parts()[part].kind, Kind::List { .. })
-                && tree.is_shown(part)
+            matches!(
+                tree.parts()[part].kind,
+                Kind::List { .. } | Kind::Tabs { .. }
+            ) && tree.is_shown(part)
                 && rect().is_some_and(|rect| rect.has(point))
         });
-        lists.next_back()
+        lists.rev().collect()
+    }
+
+    /// Whether the names of these pages stand below each other. Then the way down from a name leads to the next one, and
+    /// otherwise into the page.
+    pub(crate) fn is_column(&self, tree: &UiTree, tabs: usize) -> bool {
+        let place = |part: &usize| self.parts.get(&tree.parts()[*part].id);
+        let mut names = tree.parts()[tabs].children.iter().filter_map(place);
+        let (first, second) = (names.next(), names.next());
+        first
+            .zip(second)
+            .is_some_and(|(first, second)| second.top >= first.top + first.height / 2.0)
     }
 
     /// The part that is next to this one in a direction. What is in the same list comes first, however
@@ -193,9 +210,15 @@ impl Places {
                 }
             };
         };
-        let is_list = |outer: usize| matches!(tree.parts()[outer].kind, Kind::List { .. });
-        let lists = tree.around(from).filter(|&outer| is_list(outer));
-        let list_of = |part: usize| tree.around(part).find(|&outer| is_list(outer));
+        // From one of the names of pages that stand below each other, up and down lead only to what is straight above or below:
+        // the page itself is beside them.
+        let parent = tree.parts()[from].parent;
+        let is_name = matches!(tree.parts()[from].kind, Kind::Page { .. });
+        let is_straight = matches!(direction, Direction::Up | Direction::Down)
+            && is_name
+            && parent.is_some_and(|tabs| self.is_column(tree, tabs));
+        let lists = tree.scrolled_by(from);
+        let list_of = |part: usize| tree.scrolled_by(part).next();
         let in_view = usable(tree).filter(|&part| self.seen(tree, part, Some(from)).is_some());
         let shows: BTreeSet<_> = in_view.filter_map(list_of).collect();
         // A list that shows only text now, because its other parts are scrolled away, is there all the
@@ -211,12 +234,15 @@ impl Places {
         lists.chain([0]).find_map(|outer| {
             let towards = start.towards(direction);
             let ahead = usable(tree).filter_map(|part| {
-                let inside = outer == 0 || tree.around(part).any(|one| one == outer);
+                let inside = outer == 0 || tree.scrolled_by(part).any(|one| one == outer);
                 if part == from || !inside {
                     return None;
                 }
                 let seen = self.seen(tree, part, Some(from)).map(|rect| (rect, 0.0));
                 let (rect, away) = seen.or_else(|| scrolled_away(part))?;
+                if is_straight && (rect.left >= start.right() || rect.right() <= start.left) {
+                    return None;
+                }
                 Some((part, how_far(&towards, &rect.towards(direction))? + away))
             });
             let nearest = ahead.min_by(|(_, one), (_, other)| one.total_cmp(other));
