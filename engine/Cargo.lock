@@ -4427,8 +4427,14 @@ dependencies = [
  "nvengine-loop",
  "nvengine-render",
  "nvengine-settings",
+ "nvengine-world",
  "nvplay-contract",
  "nvsim-almanac",
+ "nvsim-core",
+ "nvsim-game",
+ "nvsim-testkit",
+ "nvsim-time",
+ "nvsim-world",
 ]
 
 [[package]]

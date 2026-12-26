@@ -15,12 +15,18 @@ bevy.workspace = true
 nvengine-loop = { path = "../nvengine-loop" }
 nvengine-render = { path = "../nvengine-render" }
 nvengine-settings = { path = "../nvengine-settings" }
+nvengine-world = { path = "../nvengine-world" }
+nvplay-contract = { path = "../../../crates/nvplay-contract" }
 nvsim-almanac = { path = "../../../crates/nvsim-almanac" }
+nvsim-time = { path = "../../../crates/nvsim-time" }
+nvsim-world = { path = "../../../crates/nvsim-world" }
 
 [dev-dependencies]
 image = { version = "0.25.10", default-features = false, features = ["jpeg"] }
 nvbase-digest = { path = "../../../crates/nvbase-digest" }
-nvplay-contract = { path = "../../../crates/nvplay-contract" }
+nvsim-core = { path = "../../../crates/nvsim-core" }
+nvsim-game = { path = "../../../crates/nvsim-game" }
+nvsim-testkit = { path = "../../../crates/nvsim-testkit" }
 
 [lints]
 workspace = true

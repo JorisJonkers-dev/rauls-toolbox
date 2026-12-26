@@ -209,6 +209,20 @@ impl Place {
         longitude: -115.14,
         hours_from_utc: -8.0,
     };
+
+    /// The places that have a name, each with the word that a setting and the table of the games
+    /// (`nvplay-contract`) write for it.
+    pub const NAMED: [(&'static str, Self); 2] = [
+        ("las-vegas", Self::LAS_VEGAS),
+        ("washington", Self::WASHINGTON),
+    ];
+
+    /// The place with this word.
+    #[must_use]
+    pub fn named(word: &str) -> Option<Self> {
+        let mut all = Self::NAMED.into_iter();
+        all.find_map(|(name, place)| (name == word).then_some(place))
+    }
 }
 
 /// A moment, as the turning of the Earth (Universal Time) and as the even time by which the planets move (Terrestrial

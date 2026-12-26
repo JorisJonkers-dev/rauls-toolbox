@@ -4,12 +4,12 @@ Summary: the engine shows the sun, the moon, the planets and the stars where the
 
 The sky is worked out for a date, a time and a place on Earth: how high the sun is, how much of the moon is lit and which way
 it leans, and which stars are up. The moon has the face that NASA photographed, and the Milky Way is a true photograph too. The
-places are the two cities of the games.
+date and the place are those of the game: Las Vegas for New Vegas, and Washington for Fallout 3.
 
 ## State
 
-Partly built. The engine draws the sky, and an example shows it with a clock that you can turn. Missing: a program that
-plays a game with it, and the date of that game. Until then the sky is seen in the example only.
+Partly built. The engine draws the sky and takes the date, the hour and the place from the game that runs. Missing: a program
+that plays a game with it. Until then the sky is seen in an example with a clock that you can turn.
 
 ## How to use it
 
@@ -53,7 +53,7 @@ In a program of the engine there are six [settings](engine-settings.md):
 | Setting | Values | Default |
 | --- | --- | --- |
 | `sky.real`: whether the sky is the real one | on, off | on |
-| `sky.place`: from where it is seen | `las-vegas`, `washington` | `las-vegas` |
+| `sky.place`: from where it is seen. `game` is where the game is set | `game`, `las-vegas`, `washington` | `game` |
 | `sky.sun-size`: how many times its real size the sun is drawn | 1 to 10 | 5 |
 | `sky.moon-size`: the same for the moon | 1 to 10 | 5 |
 | `sky.stars`: how strong the stars are, in percent. With 100 all are equally wide, and with more the bright ones get larger | 0 to 400 | 200 |
@@ -61,6 +61,18 @@ In a program of the engine there are six [settings](engine-settings.md):
 
 ## What happens
 
+- **A game begins on its own day.** New Vegas begins on 13 October 2281 and Tale of Two Wastelands on 17 August 2277,
+  because they count their days from there
+  ([`GetGameDaysPassed`](https://geckwiki.com/index.php?title=GetGameDaysPassed&oldid=40378)) `[documented]`. That Fallout 3
+  begins on 17 August 2277 too is a guess `[hypothesis]`: it begins with scenes of the years before, and nobody has looked
+  yet what its calendar says there.
+- **A saved game keeps its date.** So does one of New Vegas that was saved before each game had a day of its own. One of
+  another game from that time counted from the day of New Vegas, and counts from its own after it is loaded. Whoever joins a game
+  of somebody else has the date of that game.
+- **A save of another game is not loaded.** The engine says of which game it is and which one runs, and nothing changes.
+- **The place is that of the game.** Tale of Two Wastelands has both: the sky of Washington over the lands of Fallout 3,
+  and that of Las Vegas over those of New Vegas and over a land that a mod adds. In a house the sky stays that of the land
+  outside. With `sky.place` you choose one of the two cities for good.
 - **The time is the standard time of the place**, the whole year. There is no summer time.
 - **Sun and moon are drawn five times as large as they are.** The real size, half a degree, looks lost on a screen. Only the disc is
   larger: its middle, its phase, its lean and the light on the ground stay. With 1 in the settings they have their real size.

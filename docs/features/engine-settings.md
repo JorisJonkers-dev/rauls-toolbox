@@ -37,7 +37,7 @@ The settings that are there now:
 | `loop.most-ticks-per-frame`: how many of those steps it may catch up on between two pictures | 1 to 60 | 5 | at once |
 | `world.cells-around`: how many cells of the ground, and the things on it, are shown on each side of the camera | 1 to 16 | 4 | at once |
 | `sky.real`: whether the sky is [the real one](engine-sky.md) | on or off | on | at once |
-| `sky.place`: from where the real sky is seen | `las-vegas`, `washington` | `las-vegas` | at once |
+| `sky.place`: from where the real sky is seen. `game` is where the game is set | `game`, `las-vegas`, `washington` | `game` | at once |
 | `sky.sun-size`, `sky.moon-size`: how many times their real size the sun and the moon are drawn | 1 to 10 | 5 | at once |
 | `sky.stars`, `sky.milky-way`: how strong the stars and the Milky Way are, in percent | 0 to 400, 0 to 300 | 200, 100 | at once |
 | `input.bind.menu.confirm`, `back`, `up`, `down`, `left`, `right`, `next`, `previous` | keys and buttons | Enter, Escape, the arrows, Page Down and Page Up; on a controller the lower and the right button, the directions and the left stick, and the shoulder buttons | at once |

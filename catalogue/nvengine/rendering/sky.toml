@@ -16,7 +16,7 @@ notes = "Original: a weather gives ten kinds of colour, among them the upper and
 id = "sun_and_moon"
 title = "Moves the sun and the moon across the sky by the clock"
 status = "partial"
-notes = "Original: a climate gives the hours of sunrise and sunset, which moons there are and how long a phase lasts [documented] GECK Wiki, GetClimateTraitNumeric. NUMOS: draws moon phases [documented] NUMOS README. Built: in an example, the sun and the moon stand where the date, the hour and the place put them, and the moon has its phase. Missing: the clock of the game and the climate of the plugins. Needs: rendering.sky.sky_colours."
+notes = "Original: a climate gives the hours of sunrise and sunset, which moons there are and how long a phase lasts [documented] GECK Wiki, GetClimateTraitNumeric. NUMOS: draws moon phases [documented] NUMOS README. Built: the sun and the moon stand where the clock of the game and the place in which it is set put them, and the moon has its phase. Missing: the climate of the plugins and a program that plays a game. Needs: rendering.sky.sky_colours."
 evidence = ["engine/crates/nvengine-render-wgpu/tests/picture/sky.rs#fn bodies"]
 
 [[item]]
