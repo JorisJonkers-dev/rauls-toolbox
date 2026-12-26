@@ -7,7 +7,7 @@ use std::fs::File;
 use std::time::Instant;
 
 use nvdata_records::table::{Fault, Limits, LoadedTable, TableLoader, scan_plugin};
-use nvdata_resolve::{LoadOrder, RecordKind};
+use nvdata_resolve::{FormId, LoadOrder, RecordKind};
 use nvdata_testkit::TempDir;
 use nvdata_testkit::game_data::{RootKind, Table, par_map, peak_resident_kib};
 use nvdata_vfs::VPath;
@@ -19,7 +19,7 @@ use nvsim_world::rows::cell::{CellRow, LandRow, cells};
 use nvsim_world::rows::reference::ReferenceRow;
 
 use super::convert::is_model;
-use super::{PROBLEM_ROWS, Part, Placed, RECORD_ROWS, START_ROWS, UNUSED_ROWS};
+use super::{PROBLEM_ROWS, Part, Placed, RECORD_ROWS, START_ROWS, UNUSED_ROWS, far_land};
 
 /// The types of records with a layout in `nvdata-records`.
 const RECORDS: &[&str] = &[
@@ -95,7 +95,8 @@ pub fn start(part: &Part, table: &mut Table) -> Placed {
 
     let world = simulation.sim().world();
     let forms = world.stores().forms();
-    records(&mut numbers, part, forms);
+    let worldspaces = records(&mut numbers, part, forms);
+    far_land::worldspaces(part, worldspaces.into_iter(), forms, numbers.table);
     ground(&mut numbers, part, cells(forms));
     let (_, things) = world.subscribe::<ReferenceRow>();
     placed(&mut numbers, part, &things.added)
@@ -121,10 +122,12 @@ fn placed(numbers: &mut Numbers<'_>, part: &Part, things: &[(impl Sized, Referen
     models
 }
 
-/// Which records of the plugins became a form, by their type. A type without one is not in the simulation yet.
-fn records(numbers: &mut Numbers<'_>, part: &Part, forms: Forms<'_>) {
+/// Which records of the plugins became a form, by their type. A type without one is not in the simulation yet. Gives the
+/// worldspaces among them.
+fn records(numbers: &mut Numbers<'_>, part: &Part, forms: Forms<'_>) -> Vec<FormId> {
+    let mut worldspaces = Vec::new();
     let Ok(order) = LoadOrder::from_names(&part.plugins) else {
-        return;
+        return worldspaces;
     };
     let all = every_record(part, &order);
     for record in all.table.winners() {
@@ -139,7 +142,11 @@ fn records(numbers: &mut Numbers<'_>, part: &Part, forms: Forms<'_>) {
         numbers.table.add(numbers.root, row, "used", used);
         let left = 1 - used;
         numbers.table.add(numbers.root, row, "unused", left);
+        if RecordKind::signature(record.kind) == *b"WRLD" {
+            worldspaces.push(record.id);
+        }
     }
+    worldspaces
 }
 
 /// The same table that the start made and does not give out.

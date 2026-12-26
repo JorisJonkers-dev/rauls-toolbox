@@ -13,11 +13,14 @@ use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use every_asset::{
-    MADE_ROWS, PART_ROWS, PROBLEM_ROWS, Part, RECORD_ROWS, REFUSED_ROWS, START_ROWS, Seen,
-    UNUSED_ROWS,
+    FAR_ROWS, MADE_ROWS, PART_ROWS, PROBLEM_ROWS, Part, RECORD_ROWS, REFUSED_ROWS, START_ROWS,
+    Seen, UNUSED_ROWS,
 };
 use nvdata_land::heights::SIDE;
 use nvdata_land::write::{Heights, encode_btxt, encode_vhgt};
+use nvdata_lod::block::CELL_UNITS;
+use nvdata_lod::names::{BlockId, FarFile};
+use nvdata_lod::trees::{TreeBlock, write_block};
 use nvdata_nif::figure::{Bone, Figure, FigurePart, Node, Skin};
 use nvdata_nif::model::{Model, ModelPart, Transform};
 use nvdata_nif::motion::{Channel, Motion, Movement, Sequence, Target, Track, TransformTrack};
@@ -560,4 +563,94 @@ fn no_name_and_no_text_of_a_file_is_in_anything_that_is_written() {
         assert_ne!(text, "");
         assert!(!text.to_lowercase().contains("planted"), "{text}");
     }
+}
+
+#[test]
+fn the_far_land_is_counted_for_each_worldspace_that_has_some() {
+    let world = TempDir::new("every-asset-far-land");
+    let data = world.path().join("fnv").join("Data");
+    let side = 4.0 * CELL_UNITS;
+    let square = |east: f32, picture: Option<&str>| {
+        model(ModelPart {
+            positions: vec![[east, 0.0, 0.0], [east + side, 0.0, 0.0], [east, side, 0.0]],
+            triangles: vec![[0, 1, 2]],
+            textures: picture.into_iter().map(str::to_owned).collect(),
+            ..ModelPart::default()
+        })
+    };
+    let at = |x| BlockId { level: 4, x, y: 0 };
+    let far = |name: &str, file: FarFile, bytes: &[u8]| {
+        write_file(&data, &file.path(name).unwrap(), bytes);
+    };
+    let picture = texture();
+    write_file(&data, &format!("textures/{SECRET}/far.dds"), &picture);
+    let named = format!("Data\\Textures\\{SECRET}\\Far.dds");
+    far(SECRET, FarFile::Land(at(0)), &square(0.0, Some(&named)));
+    far(SECRET, FarFile::Land(at(4)), &square(side, Some(&named)));
+    // It is where another block is, one is damaged, and one lies on no grid of the others.
+    far(SECRET, FarFile::Land(at(8)), &square(0.0, Some(&named)));
+    far(SECRET, FarFile::Land(at(12)), SECRET.as_bytes());
+    far(SECRET, FarFile::Land(at(17)), &square(0.0, Some(&named)));
+    far(
+        SECRET,
+        FarFile::Things(at(0)),
+        &square(0.0, Some("textures\\nowhere.dds")),
+    );
+    let blocks = TreeBlock { groups: Vec::new() };
+    far(
+        "other",
+        FarFile::Trees(BlockId {
+            level: 8,
+            x: 0,
+            y: 0,
+        }),
+        &write_block(&blocks),
+    );
+
+    let named = |id: u32, name: &str| {
+        RecordSpec::new(b"WRLD", id).sub(b"EDID", format!("{name}\0").as_bytes())
+    };
+    let below = named(2, "Below")
+        .sub(b"WNAM", &1_u32.to_le_bytes())
+        .sub(b"PNAM", &[2, 0]);
+    let worlds = GroupSpec::top(b"WRLD")
+        .record(named(1, SECRET))
+        .record(below)
+        .record(named(3, "Alone"));
+    let plugin = PluginFile::new().group(worlds).build();
+    write_file(&data, &format!("{SECRET}.esm"), &plugin);
+
+    let Seen { findings, table } = looked_at(&Roots {
+        game: data,
+        fallout3: None,
+        mods: None,
+    });
+    assert_eq!(findings.failures(), []);
+    let numbers = |world, what| {
+        let row = [FAR_ROWS, world, what, ""];
+        ["read", "refused", "without", "bytes"].map(|column| table.number(GAME, row, column))
+    };
+    // Three corners of 32 bytes and one triangle of 6 for each block, and the picture once.
+    let block = 3 * 32 + 6;
+    let picture = picture.len() as u64;
+    assert_eq!(numbers("01", "land"), [2, 3, 0, 2 * block + picture]);
+    assert_eq!(numbers("01", "things"), [1, 0, 1, block]);
+    assert_eq!(numbers("02", "trees"), [1, 0, 1, 0]);
+    let why = |why| {
+        let row = [REFUSED_ROWS, "a block of far land", why, ""];
+        table.number(GAME, row, "files")
+    };
+    assert_eq!(why("its land is not where its name says"), 1);
+    assert_eq!(why("the reader of its format refuses it"), 1);
+    assert_eq!(why("it is not on the grid of its worldspace"), 1);
+
+    let start = |what| table.number(GAME, [START_ROWS, what, "", ""], "number");
+    assert_eq!(start("worldspaces"), 3);
+    assert_eq!(
+        start("worldspaces that show the far land of another one"),
+        1
+    );
+    let none = "worldspaces without a file of far land, which `raul lod generate` can make";
+    assert_eq!(start(none), 1);
+    assert!(!table.text().contains(SECRET), "{}", table.text());
 }
