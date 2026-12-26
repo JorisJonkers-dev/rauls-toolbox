@@ -1,0 +1,200 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! What swings in the wind: whether a model moves, how, and which of its parts.
+//!
+//! [`what_moves`] answers from the files of the player ([`Facts`]). It gives a [`Reason`] with every answer. The design is `docs/design/wind-and-plants.md`. How a thing moves in
+//! the picture is not decided here, and nothing of it is in a hash, in a save or on the way to another player.
+//!
+//! No page says which models of the games swing. So the whole rule is a `[hypothesis]`, and so is each of its numbers, but for
+//! what a file says of itself: the material of a solid, the number for the wind, the joints and the controllers are
+//! `[documented]` (`specs/nif/solid-shapes.md`, C3, C12, C39 and C40). The request `wind-model-counts` counts the answers in
+//! the player's files.
+
+mod facts;
+mod rule;
+mod words;
+
+use std::fmt;
+
+use nvsim_core::{FormKind, FormKinds};
+
+pub use facts::Facts;
+pub use rule::what_moves;
+
+/// Adds the forms of this kind: there are none, because the rule reads models and no records. The build calls it.
+pub const fn register(_: &mut FormKinds) {}
+
+/// How something moves in the wind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Moves {
+    /// Each blade bends from its root.
+    Grass,
+    /// The whole bends a little from its foot, and the leaves flutter.
+    Bush,
+    /// The trunk sways, the branches follow, and the leaves flutter.
+    Tree,
+    /// A wave runs from the fastened edge to the free one.
+    Cloth,
+    /// It swings about the point from which it hangs.
+    Hanging,
+    /// It sways in its middle, between two fixed ends.
+    Line,
+    /// Its file moves it, so the wind does not.
+    OwnMovement,
+    /// The wind does not move it.
+    Nothing,
+}
+
+impl Moves {
+    /// Every kind.
+    pub const ALL: [Self; 8] = [
+        Self::Grass,
+        Self::Bush,
+        Self::Tree,
+        Self::Cloth,
+        Self::Hanging,
+        Self::Line,
+        Self::OwnMovement,
+        Self::Nothing,
+    ];
+
+    /// The word for it, which is also the one in a file with marks.
+    #[must_use]
+    pub const fn word(self) -> &'static str {
+        match self {
+            Self::Grass => "grass",
+            Self::Bush => "bush",
+            Self::Tree => "tree",
+            Self::Cloth => "cloth",
+            Self::Hanging => "hanging",
+            Self::Line => "line",
+            Self::OwnMovement => "own movement",
+            Self::Nothing => "still",
+        }
+    }
+}
+
+/// What kind of record names a model.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Record {
+    /// A grass record.
+    Grass,
+    /// A tree record.
+    Tree,
+    /// Any other, or none.
+    #[default]
+    Other,
+}
+
+impl From<FormKind> for Record {
+    fn from(kind: FormKind) -> Self {
+        match kind {
+            _ if kind == FormKind::new(*b"GRAS") => Self::Grass,
+            _ if kind == FormKind::new(*b"TREE") => Self::Tree,
+            _ => Self::Other,
+        }
+    }
+}
+
+/// Whether and how a model moves in the wind.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Answer {
+    /// How.
+    pub moves: Moves,
+    /// From 0 for silk to 1 for a board.
+    pub stiff: f32,
+    /// Which parts move, by their numbers in [`Figure::parts`](nvdata_nif::figure::Figure::parts). None when the wind does not
+    /// move the model.
+    pub parts: Vec<usize>,
+    /// Why.
+    pub reason: Reason,
+}
+
+/// Why a model moves or does not.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Reason {
+    /// Its file moves it.
+    OwnMovement,
+    /// A grass record names it.
+    GrassRecord,
+    /// A tree record names it.
+    TreeRecord,
+    /// A solid part of it is of cloth.
+    Cloth,
+    /// It hangs from a joint, and its body says that the wind moves it.
+    Wind,
+    /// It hangs from a joint.
+    Joint,
+    /// It has leaves, and its solid is in the layer of the trees.
+    TreeLayer,
+    /// It has leaves around a narrow trunk of wood.
+    Trunk,
+    /// Its surface is that of leaves or of tall grass.
+    Leaves,
+    /// Its surface is cut out of a texture and stands in several directions, and nothing hard is in it.
+    Cards,
+    /// This word of our own list is in the name of the model or of its parts.
+    Word(&'static str),
+    /// It is of cloth, but thick.
+    ThickCloth,
+    /// It is of cloth, but lies flat and is seen from above only.
+    FlatCloth,
+    /// It is of cloth, but lies loose.
+    LooseCloth,
+    /// It has joints, but nothing that stays where it is holds one.
+    LooseJoint,
+    /// What its joint holds turns about an upright line.
+    Upright,
+    /// What its joint holds stands on it, or slides.
+    NotHanging,
+    /// Its surface is cut out of a texture, but something hard is in it.
+    HardCards,
+    /// Its surface is cut out of a texture, but is one flat card.
+    OneCard,
+    /// Nothing in the file says so.
+    NoSign,
+}
+
+impl Reason {
+    /// The reason in words of this program. Nothing of a file is in it.
+    #[must_use]
+    pub const fn words(&self) -> &'static str {
+        match self {
+            Self::OwnMovement => "its file has a movement of its own",
+            Self::GrassRecord => "a grass record names it",
+            Self::TreeRecord => "a tree record names it",
+            Self::Cloth => "a solid part of it is of cloth",
+            Self::Wind => "it hangs from a joint, and its file says that the wind moves it",
+            Self::Joint => "it hangs from a joint",
+            Self::TreeLayer => "it has leaves, and its solid is in the layer of the trees",
+            Self::Trunk => "it has leaves around a narrow trunk of wood",
+            Self::Leaves => "its surface is that of leaves or of tall grass",
+            Self::Cards => "it is made of cut-out cards, and nothing hard is in it",
+            Self::Word(_) => "a word in a name says so",
+            Self::ThickCloth => "it is of cloth, but thick, as a chair is",
+            Self::FlatCloth => "it is of cloth, but lies flat, as a carpet does",
+            Self::LooseCloth => "it is of cloth, but lies loose and can be pushed",
+            Self::LooseJoint => "it has joints, but nothing that stays holds them",
+            Self::Upright => "its hinge is upright, as that of a door",
+            Self::NotHanging => "it has a joint, but does not hang from it",
+            Self::HardCards => "it is made of cut-out cards, but something hard is in it",
+            Self::OneCard => "it is one flat cut-out card",
+            Self::NoSign => "nothing in its file says that it moves",
+        }
+    }
+}
+
+impl fmt::Display for Reason {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.words())?;
+        match self {
+            Self::Word(word) => write!(f, ": {word}"),
+            _ => Ok(()),
+        }
+    }
+}
+
+#[cfg(test)]
+mod testing;
+#[cfg(test)]
+mod tests;
