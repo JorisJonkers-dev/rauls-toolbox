@@ -2,6 +2,7 @@
 // Ported-From: nvmod-rs/nvmod-doctor
 //! The doctor on instances and game folders built in code.
 
+use nvdata_testkit::plugin_builder::PluginBuilder;
 use nvdata_testkit::{PeBuilder, TempDir, write_file};
 use nvmod_catalog::{Catalog, Kind};
 use nvmod_core::{Game, Severity};
@@ -659,6 +660,51 @@ fn an_instance_of_fallout_3_is_checked_as_one_and_says_which_game_it_is() {
     let report = check_instance(&instance, None, None, &Catalog::builtin()).unwrap();
     assert_eq!(report.findings[0].code, "base.exe-missing");
     assert_eq!(report.findings[0].subject, "Fallout3.exe");
+}
+
+/// A plugin that needs `master`.
+fn needs(master: &str) -> Vec<u8> {
+    PluginBuilder::new().requires(master).build()
+}
+
+#[test]
+fn an_active_mod_of_the_other_game_is_named_in_an_instance_and_in_a_folder_of_mod_organizer() {
+    let game = healthy_game();
+    let b = builder(&game)
+        .mod_dir(ModSpec::new("On").file("Lamps.esp", &needs("Fallout3.esm")))
+        .mod_dir(ModSpec::new("Off").file("Rugs.esp", &needs("Fallout3.esm")))
+        .profile("Default", &["+On", "-Off"], &["FalloutNV.esm"]);
+    let report = diagnose(&b, None, &Catalog::builtin());
+    assert_eq!(find(&report, "mod.other-game").subject, "On");
+
+    let (base, scratch) = (TempDir::new("doctor-other"), TempDir::new("doctor-other"));
+    BaseBuilder::steam().write(base.path());
+    let instance = NvmodInstance::create(&scratch.path().join("i"), base.path()).unwrap();
+    instance.create_profile("Default").unwrap();
+    write_file(&instance.root, "mods/On/Lamps.esp", &needs("Fallout3.esm"));
+    write_file(&instance.root, "mods/Off/Rugs.esp", &needs("Fallout3.esm"));
+    let list = |name: &str, text: &str| {
+        write_file(
+            &instance.root,
+            &format!("profiles/Default/{name}"),
+            text.as_bytes(),
+        );
+    };
+    list("modlist.txt", "+On\r\n-Off\r\n");
+    let named = || -> Vec<String> {
+        let report = check_instance(&instance, None, None, &Catalog::builtin()).unwrap();
+        let of_mods = report
+            .findings
+            .into_iter()
+            .filter(|f| f.code == "mod.other-game");
+        of_mods.map(|f| f.subject).collect()
+    };
+    assert_eq!(named(), ["On"]);
+    list(
+        "plugins.txt",
+        "FalloutNV.esm\r\nFallout3.esm\r\nTaleOfTwoWastelands.esm\r\n",
+    );
+    assert_eq!(named(), [""; 0]);
 }
 
 #[test]

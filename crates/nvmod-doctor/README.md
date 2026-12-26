@@ -2,9 +2,9 @@
 
 The read-only NVSE doctor: composes PE inspection, the catalogue and the MO2 import into one report.
 
-Role: service. It composes PE inspection, the catalogue and the MO2 readers into one report; `game.rs`, `order.rs`, `readiness.rs` and `ttw_ini.rs` read files.
+Role: service. It composes PE inspection, the catalogue and the MO2 readers into one report; `game.rs`, `order.rs`, `other_game.rs`, `readiness.rs` and `ttw_ini.rs` read files.
 
-Edge files: `src/game.rs`, `src/order.rs`, `src/readiness.rs`, `src/ttw_ini.rs`.
+Edge files: `src/game.rs`, `src/order.rs`, `src/other_game.rs`, `src/readiness.rs`, `src/ttw_ini.rs`.
 
 ## To tighten
 

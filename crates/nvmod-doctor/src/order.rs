@@ -6,6 +6,7 @@
 
 use nvdata_pe::{Version4, inspect_file};
 use nvmod_catalog::{Catalog, Plugin};
+use nvmod_core::games::{of_master, values};
 use nvmod_core::{Finding, Severity};
 use nvmod_instance::{Game, GameValues, NvmodInstance, base_masters_present, find_ci};
 use nvmod_sort::{Error, Slot, empty_masterlist, load_masterlist, propose, read_slots};
@@ -17,8 +18,8 @@ fn position(order: &[Slot], name: &str) -> Option<usize> {
 }
 
 /// What is wrong with the masters of the active plugin `order[index]`: each must be in the Load order, active and
-/// earlier.
-fn master_findings(order: &[Slot], index: usize, masters: &[String]) -> Vec<Finding> {
+/// earlier. One that came with another game than `own` is named as such.
+fn master_findings(order: &[Slot], index: usize, masters: &[String], own: Game) -> Vec<Finding> {
     let slot = &order[index];
     let mut findings = Vec::new();
     for master in masters {
@@ -28,24 +29,27 @@ fn master_findings(order: &[Slot], index: usize, masters: &[String]) -> Vec<Find
             Some(at) if at > index => "loads after it",
             Some(_) => continue,
         };
+        let of_the_other = of_master(master).filter(|game| *game != own);
+        let origin =
+            of_the_other.map_or_else(String::new, |game| format!(" of {}", values(game).name));
         findings.push(Finding::new(
             "loadorder.missing-master",
             Severity::Error,
             slot.name.clone(),
-            format!("its master {master} {problem}"),
+            format!("its master {master}{origin} {problem}"),
         ));
     }
     findings
 }
 
 /// A plugin that is active needs every master of its header active and earlier in the Load order.
-fn missing_masters(order: &[Slot], data: &Path, findings: &mut Vec<Finding>) {
+fn missing_masters(order: &[Slot], data: &Path, own: Game, findings: &mut Vec<Finding>) {
     for (index, slot) in order.iter().enumerate().filter(|(_, s)| s.active) {
         let Some(path) = nvmod_sort::staged_file(data, &slot.name) else {
             continue;
         };
         match nvmod_sort::masters_of(&path) {
-            Ok(masters) => findings.extend(master_findings(order, index, &masters)),
+            Ok(masters) => findings.extend(master_findings(order, index, &masters, own)),
             Err(why) => findings.push(Finding::new(
                 "loadorder.plugin-unreadable",
                 Severity::Warning,
@@ -360,7 +364,7 @@ pub(crate) fn check(
             return;
         }
     };
-    missing_masters(&order, &data, findings);
+    missing_masters(&order, &data, instance.config.game, findings);
     match nvmod_sort::read_locks(&instance.profile_dir(profile)) {
         Ok(locks) => findings.extend(nvmod_sort::lock_findings(&order, &locks, Some(&data))),
         Err(Error::Refused(why) | Error::Failed(why)) => findings.push(Finding::new(
@@ -410,6 +414,32 @@ mod tests {
     }
 
     #[test]
+    fn a_missing_master_of_the_other_game_is_named_as_one() {
+        let order = slots(&[("Lamps.esp", true)]);
+        for (own, master, says) in [
+            (
+                Game::NewVegas,
+                "zeta.esm",
+                "its master zeta.esm of Fallout 3 is not in the Load order",
+            ),
+            (
+                Game::Fallout3,
+                "Zeta.esm",
+                "its master Zeta.esm is not in the Load order",
+            ),
+            (
+                Game::Fallout3,
+                "FalloutNV.esm",
+                "its master FalloutNV.esm of Fallout: New Vegas is not in the Load order",
+            ),
+        ] {
+            let found = master_findings(&order, 0, &masters(&[master]), own);
+            assert_eq!(codes(&found), ["loadorder.missing-master"]);
+            assert_eq!(found[0].message, says);
+        }
+    }
+
+    #[test]
     fn a_name_is_found_in_the_order_without_regard_to_case() {
         let order = slots(&[("A.esm", true), ("B.esp", false)]);
         assert_eq!(position(&order, "b.ESP"), Some(1));
@@ -420,16 +450,16 @@ mod tests {
     fn masters_that_are_active_and_earlier_are_fine() {
         let order = slots(&[("A.esm", true), ("B.esm", true), ("C.esp", true)]);
         assert_eq!(
-            master_findings(&order, 2, &masters(&["a.esm", "B.esm"])),
+            master_findings(&order, 2, &masters(&["a.esm", "B.esm"]), Game::NewVegas),
             []
         );
-        assert_eq!(master_findings(&order, 2, &[]), []);
+        assert_eq!(master_findings(&order, 2, &[], Game::NewVegas), []);
     }
 
     #[test]
     fn a_master_that_is_not_in_the_load_order_is_an_error_naming_the_plugin_and_the_master() {
         let order = slots(&[("C.esp", true)]);
-        let f = master_findings(&order, 0, &masters(&["Gone.esm"]));
+        let f = master_findings(&order, 0, &masters(&["Gone.esm"]), Game::NewVegas);
         assert_eq!(codes(&f), ["loadorder.missing-master"]);
         assert_eq!(
             (f[0].severity, f[0].subject.as_str()),
@@ -441,7 +471,7 @@ mod tests {
     #[test]
     fn a_master_that_is_listed_but_inactive_is_reported_as_inactive() {
         let order = slots(&[("A.esm", false), ("C.esp", true)]);
-        let f = master_findings(&order, 1, &masters(&["A.esm"]));
+        let f = master_findings(&order, 1, &masters(&["A.esm"]), Game::NewVegas);
         assert_eq!(
             f[0].message,
             "its master A.esm is in the Load order but not active"
@@ -451,14 +481,19 @@ mod tests {
     #[test]
     fn a_master_that_loads_after_the_plugin_is_reported() {
         let order = slots(&[("C.esp", true), ("A.esm", true)]);
-        let f = master_findings(&order, 0, &masters(&["A.esm"]));
+        let f = master_findings(&order, 0, &masters(&["A.esm"]), Game::NewVegas);
         assert_eq!(f[0].message, "its master A.esm loads after it");
     }
 
     #[test]
     fn each_bad_master_is_its_own_finding_in_the_order_of_the_header() {
         let order = slots(&[("C.esp", true), ("L.esm", true)]);
-        let f = master_findings(&order, 0, &masters(&["X.esm", "L.esm", "Y.esm"]));
+        let f = master_findings(
+            &order,
+            0,
+            &masters(&["X.esm", "L.esm", "Y.esm"]),
+            Game::NewVegas,
+        );
         let said: Vec<&str> = f.iter().map(|f| f.message.as_str()).collect();
         assert_eq!(
             said,

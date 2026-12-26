@@ -317,6 +317,13 @@ fn check_mods(
         );
     }
     let enabled: Vec<_> = lists.modlist.enabled_mods().collect();
+    findings.extend(crate::other_game::check(
+        enabled
+            .iter()
+            .map(|entry| (entry.name.as_str(), instance.mod_dir(&entry.name))),
+        instance.config.game,
+        lists.plugins.as_deref().unwrap_or_default(),
+    ));
     findings.extend(crate::refused::check(
         enabled
             .iter()
