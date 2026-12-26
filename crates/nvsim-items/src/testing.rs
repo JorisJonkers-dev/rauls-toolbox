@@ -11,7 +11,7 @@ use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
 use nvsim_core::{
     Access, Answer, Change, CommandEnvelope, CommandSource, CoreSection, DomainSection, EventSeq,
     FormKinds, FormProblem, FormTable, Grants, Guarded, PeerId, Permission, Precision, Refusal,
-    SaveCommand, Schedule, SimLoop, SimSystem, SimWorld, Start, Stores, TickClock,
+    SaveCommand, Schedule, SimLoop, SimSystem, SimWorld, Start, Stores, Tick, TickClock,
 };
 use nvsim_save::{
     SaveError, SaveFile, SaveHeader, SaveSection as _, Section, SectionReader, SectionWriter,
@@ -347,6 +347,19 @@ impl Game {
 
     /// Goes on from a save, from its bytes and in the same order as `nvsim-game`.
     pub fn load(&mut self, save: &SaveFile) {
+        self.load_with(save, |_| ());
+    }
+
+    /// Takes a body out of the world and leaves the rest, as `nvsim-actors` does when its player leaves. No domain of
+    /// these tests has players, so it happens between two ticks.
+    pub fn takes_out(&mut self, body: FormId) {
+        self.load_with(&self.save(), |stores| {
+            let mut positions = stores.get_mut(POSITIONS).at(Tick(0), &Start::ORIGIN);
+            assert!(positions.remove(body).is_some(), "{body} is not there");
+        });
+    }
+
+    fn load_with(&mut self, save: &SaveFile, changes: impl FnOnce(&mut Stores)) {
         let mut save = SaveFile::read(&save.to_bytes().unwrap()).unwrap();
         let keys = SessionKeys::new(self.plugins.order());
         let core = save.get::<CoreSection<Command>>(&keys).unwrap().unwrap();
@@ -354,6 +367,7 @@ impl Game {
         restore::<WorldSection>(&mut save, &mut stores, keys);
         restore::<TimeSection>(&mut save, &mut stores, keys);
         restore::<ItemsSection>(&mut save, &mut stores, keys);
+        changes(&mut stores);
         // No number of a command is used twice, also not after many loads.
         self.sent = 1000 * (save.header.tick + 1);
         save.header = self.asleep.header.clone();

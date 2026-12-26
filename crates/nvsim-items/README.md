@@ -26,7 +26,7 @@ Role: `domain`. No file, no clock, no process. The rules are in [stacks](../../s
 - **A holder has room for 2,147,483,647 of one base form**, all stacks together, so every count is a number that a script can hold. Nothing else limits a holder yet.
 - **What lies in the world is a reference** of `nvsim-world`. Whoever takes it gets all that it stands for, and it is not in the world any more. What is dropped is a new reference for the whole count, with its details.
 - **The first command wins.** Two players who take one thing in one tick are served in the order of the commands. The second gets a refusal, like somebody who comes a minute late.
-- **The save holds only what somebody has looked into.** A thing whose plugin is missing sleeps in the save, and so does everything of a holder that is missing. A thing whose owner is missing is there and belongs to nobody.
+- **The save holds only what somebody has looked into.** A thing whose plugin is missing sleeps in the save, and so does everything of a holder that is missing. A thing whose owner is missing is there and belongs to nobody. A player who has left is not missing: what they hold stays in the state, before a load and after it, and is theirs when they come back.
 - **The section is restored after that of `nvsim-world`**, because it takes the references out of the world again that somebody has taken.
 
 ## What a container starts with
