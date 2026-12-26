@@ -1,0 +1,13 @@
+exampleorigin = "example"
+
+[[function]]
+name = "MadeUp"
+returns = "text_map"
+source = "synthetic"
+summary = "Does nothing."
+params = [
+    { name = "a", type = "format" },
+    { name = "b", type = "text_var" },
+    { name = "c", type = "function", optional = true },
+]
+rest = { name = "d", type = "pair", most = 20 }

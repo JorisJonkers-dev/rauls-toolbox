@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use crate::catalogue::Catalogue;
-use crate::row::{Function, Group, Source, ValueType};
+use crate::row::{Function, Group, Source};
 
 /// How many rows a part of the catalogue has, and how many of them say more than that they exist.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -52,17 +52,6 @@ fn real_rows(catalogue: &Catalogue) -> impl Iterator<Item = &Function> {
         .filter(|function| function.source != Source::Synthetic)
 }
 
-fn type_word(ty: ValueType) -> &'static str {
-    match ty {
-        ValueType::Int => "int",
-        ValueType::Float => "float",
-        ValueType::Text => "text",
-        ValueType::Form => "form",
-        ValueType::ModIndex => "mod_index",
-        ValueType::Nothing => "nothing",
-    }
-}
-
 /// Text for one cell of a table: no line break, and no bar that would end the cell.
 fn cell(text: &str) -> String {
     text.replace('|', "\\|").replace(['\n', '\r'], " ")
@@ -76,7 +65,7 @@ fn params(function: &Function) -> String {
         .params
         .iter()
         .map(|param| {
-            let text = format!("{}: {}", param.name, type_word(param.ty));
+            let text = format!("{}: {}", param.name, param.ty);
             if param.optional {
                 format!("`[{text}]`")
             } else {
@@ -113,7 +102,7 @@ fn row(out: &mut String, function: &Function) {
         out,
         "| {name} | {} | {} | {} | {needs} | {} | {} | {} |",
         cell(&params(function)),
-        type_word(function.returns),
+        function.returns,
         cell(&function.summary),
         function.effect,
         if function.built { "yes" } else { "no" },

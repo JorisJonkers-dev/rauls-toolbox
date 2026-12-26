@@ -6,12 +6,11 @@ use std::fmt;
 
 use serde::Deserialize;
 
-/// The type of a parameter or of a returned value.
+/// The kind of a parameter or of a returned value.
 ///
-/// The set is provisional: it holds what the synthetic rows need. A type is added together
-/// with the first documented row that needs it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
-#[serde(rename_all = "lowercase")]
+/// The set is provisional: a kind is added together with the first documented function that needs it. The kinds from
+/// [`ValueType::List`] on are those of the script extender's language, and each names a function that needs it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ValueType {
     /// A whole number.
     Int,
@@ -23,10 +22,136 @@ pub enum ValueType {
     /// be an id".
     Form,
     /// A place in the load order (the "mod index" of a plugin), as wide as a place is (ADR 0049).
-    #[serde(rename = "mod_index")]
     ModIndex,
     /// Nothing; only valid as a return type.
     Nothing,
+    /// An array whose keys are the whole numbers from 0 on, without a gap. `Ar_Append` takes one.
+    List,
+    /// An array with keys of its own: all of them numbers, or all of them texts. `Ar_Map` returns one.
+    Map,
+    /// A map whose keys are texts. `DispatchEvent` takes one.
+    TextMap,
+    /// An array of any kind: a list or a map. `Ar_Size` takes one.
+    Array,
+    /// The key of a value in an array: a number or a text. `Ar_First` returns one.
+    Key,
+    /// The keys of an array from one to another, both included, as one argument. `Ar_Find` takes them. Where a page
+    /// lets one key stand there too, the summary of the row says so.
+    Keys,
+    /// A key and the value that belongs to it, as one argument. `Ar_Map` takes them.
+    Pair,
+    /// A variable that holds text, and not only the text in it: the function may change it. `Sv_Erase` takes one.
+    TextVar,
+    /// A text with places in it, and after it in the call one value for each place. `Sv_Construct` takes one.
+    ///
+    /// The text says how many values there are, so the next parameter of the row begins after the last of them.
+    Format,
+    /// A function that a script wrote, by its name or in place. `Call` takes one.
+    Function,
+    /// An expression that the function works out itself, so that a failure in it is not a failure of the call.
+    /// `TestExpr` takes one.
+    Expression,
+    /// A value of any kind that a variable can hold. `Ar_FindWhere` returns one.
+    Any,
+}
+
+impl ValueType {
+    /// Every kind, in the order the README lists them.
+    pub const ALL: &'static [Self] = &[
+        Self::Int,
+        Self::Float,
+        Self::Text,
+        Self::Form,
+        Self::ModIndex,
+        Self::Nothing,
+        Self::List,
+        Self::Map,
+        Self::TextMap,
+        Self::Array,
+        Self::Key,
+        Self::Keys,
+        Self::Pair,
+        Self::TextVar,
+        Self::Format,
+        Self::Function,
+        Self::Expression,
+        Self::Any,
+    ];
+
+    /// The word a row writes for the kind.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Int => "int",
+            Self::Float => "float",
+            Self::Text => "text",
+            Self::Form => "form",
+            Self::ModIndex => "mod_index",
+            Self::Nothing => "nothing",
+            Self::List => "list",
+            Self::Map => "map",
+            Self::TextMap => "text_map",
+            Self::Array => "array",
+            Self::Key => "key",
+            Self::Keys => "keys",
+            Self::Pair => "pair",
+            Self::TextVar => "text_var",
+            Self::Format => "format",
+            Self::Function => "function",
+            Self::Expression => "expression",
+            Self::Any => "any",
+        }
+    }
+
+    /// Reads a kind as a row writes it.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        Self::ALL.iter().copied().find(|kind| kind.name() == text)
+    }
+
+    /// What a row writes under `returns` instead of a kind that only an argument can have. `None` for a kind that a
+    /// function can return.
+    #[must_use]
+    pub fn returned_as(self) -> Option<Self> {
+        match self {
+            Self::Keys => Some(Self::List),
+            Self::Pair => Some(Self::Map),
+            Self::TextVar | Self::Format => Some(Self::Text),
+            Self::Function => Some(Self::Form),
+            Self::Expression => Some(Self::Any),
+            _ => None,
+        }
+    }
+}
+
+impl fmt::Display for ValueType {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+impl<'de> Deserialize<'de> for ValueType {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        Self::parse(&text).ok_or_else(|| {
+            let known: Vec<&str> = Self::ALL.iter().map(|kind| kind.name()).collect();
+            serde::de::Error::custom(format!(
+                "`{text}` is no kind of value: use one of {}",
+                known.join(", ")
+            ))
+        })
+    }
+}
+
+/// Reads the kind of what a function returns.
+fn returned<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<ValueType, D::Error> {
+    let kind = ValueType::deserialize(deserializer)?;
+    match kind.returned_as() {
+        Some(instead) => Err(serde::de::Error::custom(format!(
+            "`{kind}` is a kind of parameter, and no function returns it: use `{instead}`"
+        ))),
+        None => Ok(kind),
+    }
 }
 
 /// How a parameter is stored in the bytes of a compiled script, where that is not the tagged value that most
@@ -333,7 +458,7 @@ impl<'de> Deserialize<'de> for Effect {
 pub struct Param {
     /// The parameter's name, for documentation and error messages.
     pub name: String,
-    /// The parameter's type.
+    /// The parameter's kind.
     #[serde(rename = "type")]
     pub ty: ValueType,
     /// Whether a caller may leave the parameter out.
@@ -342,6 +467,44 @@ pub struct Param {
     /// How the parameter is stored in compiled bytes. Tagged value unless the row says otherwise.
     #[serde(default)]
     pub encoding: Encoding,
+}
+
+/// The values that a call may give after the parameters, all of them under one name and of one kind.
+///
+/// `Call` hands them to the function that it calls, and `Ar_List` makes a list of them.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Rest {
+    /// The name of each value, for documentation and error messages.
+    pub name: String,
+    /// The kind of each value.
+    #[serde(rename = "type", deserialize_with = "again_and_again")]
+    pub ty: ValueType,
+    /// The most values that a call may give. It may always give fewer, and none.
+    #[serde(deserialize_with = "at_least_one")]
+    pub most: usize,
+}
+
+/// Reads the kind of each value of a [`Rest`].
+fn again_and_again<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<ValueType, D::Error> {
+    let kind = ValueType::deserialize(deserializer)?;
+    if matches!(kind, ValueType::Nothing | ValueType::Format) {
+        return Err(serde::de::Error::custom(format!(
+            "`{kind}` cannot be given again and again: use the kind of one value, or `any`"
+        )));
+    }
+    Ok(kind)
+}
+
+fn at_least_one<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<usize, D::Error> {
+    match usize::deserialize(deserializer)? {
+        0 => Err(serde::de::Error::custom(
+            "`most` is at least 1: leave `rest` out when nothing can follow the parameters",
+        )),
+        most => Ok(most),
+    }
 }
 
 /// One row: a script function.
@@ -364,7 +527,11 @@ pub struct Function {
     /// The parameters, in order.
     #[serde(default)]
     pub params: Vec<Param>,
-    /// The type of the returned value.
+    /// The values that a call may give after the parameters. Most functions take none.
+    #[serde(default)]
+    pub rest: Option<Rest>,
+    /// The kind of the returned value.
+    #[serde(deserialize_with = "returned")]
     pub returns: ValueType,
     /// What follows the parameters in compiled bytes; most functions have nothing.
     #[serde(default)]
@@ -410,6 +577,7 @@ impl Function {
             opcode: None,
             opcode_source: None,
             params: Vec::new(),
+            rest: None,
             returns,
             trailer: Vec::new(),
             source,
@@ -499,7 +667,7 @@ impl std::error::Error for ParseError {}
 /// # Errors
 ///
 /// Returns a [`ParseError`] when the text is not a group file: a key is unknown or missing, a
-/// type is unknown, or a source has none of the allowed forms.
+/// word is unknown, or a source has none of the allowed forms.
 pub fn parse_group(name: &str, text: &str) -> Result<Group, ParseError> {
     let file: GroupFile = toml::from_str(text).map_err(|error| ParseError {
         group: name.to_owned(),
