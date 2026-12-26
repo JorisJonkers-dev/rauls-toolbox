@@ -33,6 +33,9 @@ const FROM: [(&str, &str); 3] = [
 ];
 const BESIDE: &str = "a file that is put in, from beside the file that asks";
 
+/// More than one of these places has another file by this name, so this one does not say which place is right.
+const SEVERAL: &str = "a file that is put in, that more than one of these folders has";
+
 /// A menu that is not worked out yet is gone on with this many times. The tree stops each time after a number of steps.
 const ROUNDS: usize = 8;
 
@@ -57,11 +60,16 @@ impl Includes for Pieces<'_> {
         let source = &self.part.source;
         let beside = self.found.get(from).map(|(folder, _)| folder.clone());
         let beside = beside.as_deref().map(|folder| (folder, BESIDE));
-        let mut folders = FROM.into_iter().chain(beside);
-        let (path, how) = folders.find_map(|(folder, how)| {
+        let mut folders = FROM.into_iter().chain(beside).filter_map(|(folder, how)| {
             let path = VPath::new(&format!("{folder}{name}")).ok()?;
             source.provider(path.as_str()).map(|_| (path, how))
-        })?;
+        });
+        let (path, how) = folders.next()?;
+        let how = if folders.any(|(other, _)| other != path) {
+            SEVERAL
+        } else {
+            how
+        };
         let Ok(bytes) = source.open(path.as_str()) else {
             self.unreadable.insert(name.to_owned());
             return None;

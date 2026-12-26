@@ -452,6 +452,34 @@ fn every_menu_is_worked_out_and_what_is_left_out_of_it_is_counted() {
 }
 
 #[test]
+fn a_name_that_two_folders_have_says_nothing_about_the_folder() {
+    let world = TempDir::new("every-asset-twice");
+    let data = world.path().join("Data");
+    let menu = Element::called("menu", SECRET)
+        .put(Element::include("both.xml"))
+        .put(Element::include("one.xml"));
+    write_file(&data, "menus/made.xml", &menu.bytes());
+    let piece = Element::called("rect", SECRET).bytes();
+    for file in ["both.xml", "prefabs/both.xml", "one.xml"] {
+        write_file(&data, &format!("menus/{file}"), &piece);
+    }
+    let Seen { table, .. } = looked_at(&Roots {
+        game: data,
+        fallout3: None,
+        mods: None,
+    });
+    let found = |place| {
+        let row = [MADE_ROWS, place, "xml", ""];
+        table.number(GAME, row, "made")
+    };
+    let several = "a file that is put in, that more than one of these folders has";
+    assert_eq!(found(several), 1, "{}", table.text());
+    // The folder of menus is also the one beside the file that asks: that is one place and not two.
+    assert_eq!(found("a file that is put in, out of menus"), 1);
+    assert_eq!(found("a file that is put in, out of menus/prefabs"), 0);
+}
+
+#[test]
 fn a_piece_that_does_not_come_out_of_its_archive_is_not_called_missing() {
     let world = TempDir::new("every-asset-packed");
     let data = world.path().join("Data");
