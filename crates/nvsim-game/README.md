@@ -86,7 +86,7 @@ Whoever runs the session sends `Join` and `Leave` of [`nvsim-actors`](../nvsim-a
 
 - `src/domains/actors.rs` tells the quests, so a reward goes to everybody who is here, and lets somebody look into what a new player has.
 - `src/domains/world.rs` tells which cells are near a player, and `src/domains/time.rs` that somebody is in them. So a cell can expire only while nobody is near it, and it is reset in the tick in which somebody comes near it again.
-- `src/domains/physics.rs` moves the bodies that are near a player over the land. Whoever is far from every player stands still. Things hold nobody yet, because the shapes in their models are not read.
+- `src/domains/physics.rs` moves the bodies that are near a player over the land. Whoever is far from every player stands still. Things hold nobody yet: `nvsim-physics` can hold a body by the shapes inside their models, and nobody hands them over here yet.
 
 A body is moved by a sixtieth of a second in every tick, also when the rate of the save is another one: `nvsim-physics` does not ask for the rate yet.
 
