@@ -17,11 +17,13 @@ mod look;
 mod names;
 mod path;
 mod pattern;
+mod pointer;
 mod settle;
 mod tree;
 mod value;
 
 pub use look::{Justify, Picture, Rect, Seen, Tint, What, Words, Zoom};
+pub use pointer::{Click, MenuTraits};
 pub use settle::Settled;
 pub use tree::{Setup, TileId, TileTree, TreeLimits, TreeProblem};
 pub use value::{Value, Word};

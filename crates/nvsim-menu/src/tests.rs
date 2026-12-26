@@ -74,7 +74,7 @@ fn check_books(tree: &TileTree) {
     assert_eq!(parts, tree.parts());
 }
 
-/// Sets, rows and pieces at random, as scripts and the program do them in any order.
+/// Sets, rows, clicks and pieces at random, as scripts and the program do them in any order.
 fn change(tree: &mut TileTree, rng: &mut Rng) {
     let mut tiles = vec![tree.menu()];
     let mut at = 0;
@@ -86,7 +86,7 @@ fn change(tree: &mut TileTree, rng: &mut Rng) {
     let name = MADE_UP_NAMES[rng.below(8) as usize];
     #[allow(clippy::cast_precision_loss, reason = "a small number")]
     let number = rng.below(300) as f32 - 100.0;
-    match rng.below(7) {
+    match rng.below(9) {
         0..=2 => {
             let of_trait = ["x", "_value", "visible", "locus", "depth", "_Other"];
             let of_trait = of_trait[rng.below(6) as usize];
@@ -109,10 +109,18 @@ fn change(tree: &mut TileTree, rng: &mut Rng) {
             tree.set_io("_value", number.into());
             tree.set_screen(number.abs() + 1.0, 500.0);
         }
-        _ => {
+        6 => {
+            tree.point(Some(tile));
+            tree.click(tile);
+        }
+        7 => {
             let own = ["x", "visible", "locus", "_value"][rng.below(4) as usize];
             let text = format!("<{own}>{number}</{own}><rect name='{name}'><x>5</x></rect>");
             tree.insert(tile, &piece(&text)).expect("room for a piece");
+        }
+        _ => {
+            tree.next_frame();
+            tree.picture_size(tile, number.abs(), 20.0);
         }
     }
 }
@@ -405,6 +413,8 @@ fn a_name_means_the_nearest_tile_that_has_it() {
     // A step that reads a tile that is not there is left out, and as a condition it does not hold.
     assert_eq!(number_of(&mut tree, "Menu/_none"), 9.0);
     assert_eq!(number_of(&mut tree, "Menu/_not"), 0.0);
+    let gone: Vec<_> = tree.names_without_a_tile().collect();
+    assert_eq!(gone, [(tree.menu(), "gone"); 2]);
 
     // The tile comes, and what looked for it finds it.
     let menu = tree.menu();
@@ -628,6 +638,7 @@ fn a_tile_that_is_gone_is_named_by_nothing() {
     let rows = tree.find("MadeUp/rows").expect("the list");
     let first = tree.row("row", rows, None).expect("a row");
     tree.settle();
+    tree.point(Some(first));
     tree.remove(first);
     assert!(tree.settle().changed.contains(&first));
     // The next row takes the room of the first one and is another tile.
@@ -635,8 +646,9 @@ fn a_tile_that_is_gone_is_named_by_nothing() {
     let second = tree.row("row", rows, None).expect("a row");
     assert_eq!(tree.tiles.len(), room);
     assert_ne!(second, first);
-    assert_eq!(tree.seen(first), None);
+    assert_eq!((tree.pointed(), tree.seen(first)), (None, None));
     assert_eq!(tree.name(first), None);
+    assert_eq!(tree.click(first), None);
     assert!(!tree.set(first, "x", 5.0.into()) && !tree.remove(first));
     assert!(!tree.remove(tree.menu()));
     assert_eq!(tree.tile(MENU).children.len(), 1);
@@ -715,4 +727,37 @@ fn a_word_has_a_number_when_somebody_gives_it_one() {
     assert_eq!(number_of(&mut tree, "Menu/_sum"), 42.0);
     assert_eq!(&*tree.read("Menu/_word").expect("a word").text(), "made_up");
     assert_ne!(tree.read("Menu/_word"), Some(Value::from("made_up")));
+}
+
+/// The inputs of the fuzz target `tiles`: a menu, a path, and three bytes for each act, with a byte 0 between them.
+fn seeds() -> Vec<Vec<u8>> {
+    let acts: Vec<u8> = (0..33_u8).flat_map(|at| [at, at / 11, 90 + at]).collect();
+    let mut seeds = vec![Vec::new(), b"<menu/>".to_vec()];
+    for (menu, path) in [
+        (list_of(), "MadeUp/rows/row"),
+        (list_of(), "MadeUp/rows/*:1/name/string"),
+        (made_up(1, 60), "MadeUp/*/row"),
+        (made_up(2, 60), "MadeUp/frame:0/_value"),
+        (made_up(3, 60), "MadeUp#1/label"),
+    ] {
+        seeds.push([&menu.bytes(), &b"\0"[..], path.as_bytes(), b"\0", &acts].concat());
+    }
+    seeds
+}
+
+#[test]
+fn the_committed_fuzz_seeds_are_the_generated_ones() {
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("fuzz")
+        .join("seeds")
+        .join("tiles");
+    for (number, bytes) in seeds().into_iter().enumerate() {
+        let path = folder.join(format!("{number:02}"));
+        if std::env::var_os("UPDATE_GOLDEN").is_some() {
+            std::fs::create_dir_all(&folder).expect("a folder for the seeds");
+            std::fs::write(&path, &bytes).expect("a seed is written");
+        }
+        let committed = std::fs::read(&path).expect("a committed seed");
+        assert!(committed == bytes, "seed {number:02}");
+    }
 }

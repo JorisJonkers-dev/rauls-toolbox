@@ -8,7 +8,8 @@ use std::collections::BTreeMap;
 use nvdata_menu::{Limits, MenuDoc};
 use nvdata_testkit::menu::{Part, list_of};
 use nvsim_menu::{
-    Justify, Picture, Rect, Setup, TileId, TileTree, Tint, TreeProblem, Value, What, Word, Zoom,
+    Justify, Picture, Rect, Settled, Setup, TileId, TileTree, Tint, TreeProblem, Value, What, Word,
+    Zoom,
 };
 
 fn tree_with(menu: &Part, files: &[(&str, &str)]) -> TileTree {
@@ -146,7 +147,7 @@ fn c9_locus_says_where_the_tiles_in_a_tile_count_from() {
 }
 
 #[test]
-fn c10_a_hidden_tile_hides_what_is_in_it() {
+fn c10_a_hidden_tile_hides_what_is_in_it_and_takes_no_pointer() {
     let mut tree = tree(
         &menu().put(
             rect("outer").put(
@@ -160,12 +161,15 @@ fn c10_a_hidden_tile_hides_what_is_in_it() {
         ),
     );
     let inner = tile(&tree, "Menu/outer/inner");
+    assert_eq!(tree.at(5.0, 5.0), Some(inner));
     assert_eq!(tree.seen(inner).map(|seen| seen.alpha), Some(100));
     assert_eq!(tree.seen(tree.menu()).map(|seen| seen.alpha), Some(255));
 
     tree.write("Menu/outer/visible", 0.0.into());
     assert_eq!(tree.settle().changed.len(), 2);
     assert_eq!(tree.seen(inner), None);
+    assert_eq!(tree.at(5.0, 5.0), None);
+    assert_eq!(tree.click(inner), None);
     // A script can still use it.
     assert!(tree.write("Menu/outer/inner/alpha", 255.0.into()));
     tree.write("Menu/outer/visible", 1.0.into());
@@ -220,6 +224,8 @@ fn c11_depth_says_what_lies_above_and_a_window_cuts_what_is_in_it() {
     assert_eq!(tree.seen(cut).and_then(|seen| seen.cut), Some(window));
     let whole = tile(&tree, "Menu/window/whole");
     assert_eq!(tree.seen(whole).and_then(|seen| seen.cut), None);
+    assert_eq!(tree.at(40.0, 10.0), Some(cut));
+    assert_eq!(tree.at(60.0, 10.0), None);
 }
 
 #[test]
@@ -250,7 +256,59 @@ fn c12_a_tile_takes_the_colour_of_the_interface_from_the_tile_around_it() {
 }
 
 #[test]
-fn c14_a_picture_says_what_is_drawn() {
+fn c13_the_pointer_and_a_click_set_a_trait_of_a_target() {
+    let target = |name: &str| {
+        rect(name)
+            .with("target", "&true;")
+            .with("width", 10)
+            .with("height", 10)
+    };
+    let mut tree = tree(
+        &menu()
+            .put(target("a").with("id", 7).with("clicksound", 3))
+            .put(target("b").with("x", 20).with("clicksound", 4))
+            .put(
+                rect("c")
+                    .with("id", 8)
+                    .with("width", 500)
+                    .with("height", 500),
+            ),
+    );
+    let (a, b, c) = (
+        tile(&tree, "Menu/a"),
+        tile(&tree, "Menu/b"),
+        tile(&tree, "Menu/c"),
+    );
+    // The last one lies above and is no target, so the pointer goes through it.
+    let there = tree.at(25.0, 5.0);
+    tree.point(there);
+    assert_eq!(tree.pointed(), Some(b));
+    assert_eq!(number(&mut tree, "Menu/b/mouseover"), 1.0);
+    tree.point(tree.at(5.0, 5.0));
+    assert_eq!(number(&mut tree, "Menu/a/mouseover"), 1.0);
+    assert_eq!(number(&mut tree, "Menu/b/mouseover"), 0.0);
+    tree.point(Some(c));
+    assert_eq!(
+        (tree.pointed(), tree.read("Menu/c/mouseover")),
+        (None, None)
+    );
+
+    let click = tree.click(a).expect("a target");
+    assert_eq!((click.id, click.sound), (Some(7.0.into()), Some(3.0)));
+    assert_eq!(number(&mut tree, "Menu/a/clicked"), 1.0);
+    tree.settle();
+    assert_eq!(number(&mut tree, "Menu/a/clicked"), 1.0);
+    tree.next_frame();
+    assert_eq!(number(&mut tree, "Menu/a/clicked"), 0.0);
+    // Without an id nothing is set and nothing is heard, and a script may still listen.
+    let click = tree.click(b).expect("a target");
+    assert_eq!((click.id, click.sound), (None, None));
+    assert_eq!(tree.read("Menu/b/clicked"), None);
+    assert_eq!(tree.click(c), None);
+}
+
+#[test]
+fn c14_a_picture_says_what_is_drawn_and_hears_how_large_it_is() {
     let mut tree = tree(
         &menu()
             .put(
@@ -284,7 +342,23 @@ fn c14_a_picture_says_what_is_drawn() {
     };
     assert_eq!((plain.zoom, plain.repeat), (Zoom::Percent(100.0), false));
 
+    // Without a zoom it is the size of the texture, and the same size again is no change.
+    let plain = tile(&tree, "Menu/plain");
+    assert!(tree.picture_size(plain, 200.0, 80.0));
+    assert_eq!(number(&mut tree, "Menu/plain/filewidth"), 200.0);
+    tree.settle();
+    assert!(tree.picture_size(plain, 200.0, 80.0));
+    assert_eq!(tree.settle(), Settled::default());
+
+    let a = tile(&tree, "Menu/a");
+    assert!(tree.picture_size(a, 200.0, 80.0));
+    assert_eq!(number(&mut tree, "Menu/a/filewidth"), 100.0);
+    assert_eq!(number(&mut tree, "Menu/a/fileheight"), 40.0);
+    assert_eq!(number(&mut tree, "Menu/a/width"), 101.0);
+    tree.write("Menu/a/zoom", 200.0.into());
+    assert_eq!(number(&mut tree, "Menu/a/width"), 401.0);
     tree.write("Menu/a/zoom", (-1.0).into());
+    assert_eq!(number(&mut tree, "Menu/a/width"), 1.0);
     tree.settle();
     let What::Picture(fitted) = what(&tree, "Menu/a") else {
         panic!("no picture")
@@ -337,6 +411,22 @@ fn c16_a_trait_that_the_program_does_not_know_is_kept() {
     assert_eq!(tree.read("Menu/a/somepage"), Some(4.0.into()));
     assert!(tree.write("Menu/a/somepage", 5.0.into()));
     assert_eq!(number(&mut tree, "Menu/a/somepage"), 5.0);
+}
+
+#[test]
+fn c17_a_menu_with_a_class_that_nobody_knows_opens() {
+    let mut tree = tree(
+        &menu()
+            .with("class", 4711)
+            .with("stackingtype", "&alone;")
+            .with("menufade", 0.25)
+            .put(rect("a")),
+    );
+    let traits = tree.menu_traits();
+    assert_eq!(traits.class, 4711.0.into());
+    assert_eq!(&*traits.stacking.text(), "alone");
+    assert_eq!(traits.fade, 0.25);
+    assert_eq!(tree.back_to_front().len(), 2);
 }
 
 #[test]

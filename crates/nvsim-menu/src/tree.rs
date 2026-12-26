@@ -221,6 +221,8 @@ pub struct TileTree {
     pub(crate) search: u32,
     /// What the next settle will say.
     pub(crate) settled: Settled,
+    pub(crate) pointed: Option<TileId>,
+    pub(crate) clicked: Vec<TileId>,
 }
 
 impl TileTree {
@@ -253,6 +255,8 @@ impl TileTree {
             marks: Vec::new(),
             search: 0,
             settled: Settled::default(),
+            pointed: None,
+            clicked: Vec::new(),
         };
         for place in [SCREEN, IO] {
             let slot = tree.new_tile(Object::Rect, None, NONE);

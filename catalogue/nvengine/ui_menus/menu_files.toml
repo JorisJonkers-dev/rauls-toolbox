@@ -63,5 +63,6 @@ notes = "Later. [documented] docs/PLAN.md 18. [hypothesis] Two mods that change 
 [[item]]
 id = "menu_scripts"
 title = "Let scripts read and change a menu"
-status = "missing"
-notes = "Later. [documented] specs/script/xnvse-ui.md C1, C2, C3, C6, C7, C9; specs/mcm/menu-protocol.md C15."
+status = "partial"
+notes = "Later. [documented] specs/script/xnvse-ui.md C1, C2, C3, C6, C7, C9; specs/mcm/menu-protocol.md C15. Built: the paths by which scripts name a tile or a trait, reading and setting it, rows, pieces and clicks. Missing: the script functions that call them."
+evidence = ["crates/nvsim-menu/src/tests.rs#fn a_path_leads_down_from_the_menu"]

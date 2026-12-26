@@ -29,6 +29,8 @@ fn one_frame(doc: &MenuDoc) -> Result<(), TreeProblem> {
 | `set`, `value`, `set_io`, `set_screen` | What the program sets and reads |
 | `row`, `insert`, `remove` | A row from a template, a piece that a script puts in, and taking either away |
 | `find`, `read`, `write`, `by_id`, `path` | The paths of scripts and mods: `Menu/list/*:2/string`, `Menu#5` |
+| `at`, `point`, `click`, `next_frame` | The pointer and clicks: `mouseover` and `clicked` |
+| `picture_size` | How large a texture is, for `filewidth` and `fileheight` |
 | `settle` | Works out what depends on a change. `Settled` names the tiles that look different, and traits that go round in a circle |
 | `seen`, `back_to_front` | Where a tile is, its depth, its colour, what cuts it and what is drawn in it; and which tile lies above which |
 
@@ -39,6 +41,8 @@ fn one_frame(doc: &MenuDoc) -> Result<(), TreeProblem> {
 Which trait a name means is found when tiles come or go, for the whole tree, because a name can mean another tile then.
 
 Traits that depend on themselves are worked out together at most 8 times and keep what they have then. `Settled::circles` names one that did not come to rest, once.
+
+A frame goes in this order: `next_frame`, then `at`, `point` and `click` for what the player did, then whatever the program and the scripts set, then `settle`.
 
 ## Limits and speed
 
@@ -63,12 +67,13 @@ The menus are made up by `nvdata-testkit` and as large as the limits of `nvdata-
 
 ## What it takes from the claims
 
-The claims are those of [the spec](../../specs/menus/menu-files.md). `tests/claims.rs` has one test for each from C6 to C24, but for C13 and C17.
+The claims are those of [the spec](../../specs/menus/menu-files.md). `tests/claims.rs` has one test for each from C6 to C24.
 
 | Claim | Where |
 | --- | --- |
 | C6 to C8, C19, C21 | `src/pattern.rs`, `src/settle.rs`, `src/value.rs` |
 | C9 to C12, C14, C15 | `src/look.rs` |
+| C13, C14 (the size of a picture), C17 | `src/pointer.rs` |
 | C18, C34, and `specs/script/xnvse-ui.md` C1 to C3 | `src/path.rs` |
 | C20 | `src/link.rs` |
 | C23 | `nvdata-menu` |

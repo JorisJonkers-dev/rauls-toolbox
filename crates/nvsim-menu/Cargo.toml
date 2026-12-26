@@ -1,6 +1,6 @@
 [package]
 name = "nvsim-menu"
-description = "The tiles of a menu: traits that follow each other, rows from templates, and the paths by which scripts name a tile"
+description = "The tiles of a menu: traits that follow each other, rows from templates, the pointer, and the paths by which scripts name a tile"
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
