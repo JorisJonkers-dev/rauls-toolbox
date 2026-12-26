@@ -3,17 +3,23 @@
 //! A machine whose state differs is put right.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 use std::time::Duration;
 
 use nvdata_resolve::FormId;
-use nvsim_core::{Place, ShardId, Tick};
+use nvsim_core::{Access, Change, Place, ShardId, SimSystem, SystemId, Tick};
+use nvsim_game::Event;
 use nvsim_net::{Copied, Hashes, Message, Piece, RepairRequest, ShardName, Wanted, WhyOver};
+use nvsim_physics::{
+    Body, CellKey, Contents, Motion, Rules, Solids, Thing, Wish, seconds_per_tick, step_body,
+};
 use nvsim_testkit::{Weather, systems};
+use nvsim_world::Position;
 use nvsim_world::stores::positions::POSITIONS;
 
 use crate::testing::{
-    Pair, REFERENCES, Table, Wrong, at, busy_game, first_place, game, hosts, joins, moved,
-    reference, state, tell,
+    Pair, REFERENCES, ROOM, Table, Wrong, at, busy_game, first_place, game, hosts, id, joins,
+    moved, reference, state, tell,
 };
 use crate::{HostSetup, Numbers, Outcome, Repair, Repaired, SessionEvent};
 
@@ -233,6 +239,93 @@ fn a_shard_that_is_wrong_again_and_again_is_named_with_the_number_of_its_repairs
             .to_string()
             .ends_with("in the cell 0, 0 (repaired 4 times)")
     );
+}
+
+/// A reference that walks east over a floor until a wall holds it, by the rules of `nvsim-physics`.
+struct Walks {
+    solids: [Arc<Solids>; 1],
+}
+
+impl Walks {
+    /// `wall` is where the mesh of the wall begins on this machine.
+    fn to(wall: f32) -> Self {
+        let box_of = |number, low, high| Thing {
+            id: reference(number),
+            at: [0.0; 3],
+            turn: [0.0, 0.0, 0.0, 1.0],
+            low,
+            high,
+            shapes: None,
+        };
+        let floor = box_of(1, [-500.0, -500.0, -10.0], [500.0, 500.0, 0.0]);
+        let wall = box_of(2, [wall, -500.0, 0.0], [wall + 10.0, 500.0, 300.0]);
+        let room = CellKey {
+            space: id(0, ROOM),
+            grid: None,
+        };
+        let contents = Contents {
+            land: None,
+            things: vec![floor, wall].into(),
+        };
+        let solids = [Arc::new(Solids::of(room, contents))];
+        Self { solids }
+    }
+}
+
+impl SimSystem<Event> for Walks {
+    fn id(&self) -> SystemId {
+        SystemId("test.walks")
+    }
+
+    fn access(&self) -> Access {
+        Access::new().writes(POSITIONS)
+    }
+
+    fn run(&self, change: &mut Change<'_, Event>) {
+        let mut positions = change.write(POSITIONS);
+        let at = positions.get(reference(0)).unwrap().xyz();
+        let motion = Motion {
+            on_ground: true,
+            ..Motion::default()
+        };
+        let east = Wish {
+            walk: [1.0, 0.0],
+            jump: false,
+        };
+        let (body, rules) = (Body { at, motion }, Rules::default());
+        let body = step_body(body, east, &rules, seconds_per_tick(), &self.solids);
+        positions.insert(reference(0), Position::new(body.at).unwrap());
+    }
+}
+
+/// The door compares the plugins and not the files of the pictures. When the mesh of a wall is another one on two
+/// machines, so is what is solid, and nobody is told before they play. Then the same shard is repaired again and again
+/// from the moment in which somebody touches that wall, and the line for the run log counts it.
+#[test]
+fn a_wall_with_another_mesh_shows_in_repairs_of_one_place_that_do_not_end() {
+    let with_wall = |at| game(vec![Box::new(Walks::to(at))]);
+    let mut table = Table::new(17, Weather::FINE, with_wall(300.0), hosts());
+    let same = table.add(with_wall(300.0));
+    let other = table.add(with_wall(340.0));
+    table.run(Duration::from_secs(8));
+
+    let of_host = table.seats[0].session.simulation();
+    let [stands, ..] = at(of_host, reference(0)).unwrap();
+    assert!((270.0..300.0).contains(&stands), "{stands}");
+    assert_eq!(repairs(&table.seats[same].said), []);
+    let repairs = repairs(&table.seats[other].said);
+    // The session goes on, and the wall stands where the host has it.
+    assert!(repairs.len() >= 4, "{repairs:?}");
+    assert!(repairs[0].tick > Tick(45), "{}", repairs[0]);
+    for (repair, times) in repairs.iter().zip(1..) {
+        let Repaired::Shards { shards, .. } = &repair.what else {
+            panic!("{repair}");
+        };
+        assert_eq!(*shards, [(cell(0), times)].into());
+    }
+    let last = repairs.last().unwrap().to_string();
+    let counted = format!("(repaired {} times)", repairs.len());
+    assert!(last.ends_with(&counted), "{last}");
 }
 
 /// Requests of a program that is not this one: they cost the host nothing but the look at them.
