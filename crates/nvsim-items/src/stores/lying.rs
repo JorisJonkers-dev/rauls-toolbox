@@ -6,6 +6,7 @@ use nvdata_resolve::FormId;
 use nvsim_core::{Change, HashState, Refusal, Start, StateHash, StoreKey};
 use nvsim_world::WorldEvent;
 use nvsim_world::forms::reference::ReferenceForm;
+use nvsim_world::stores::disabled::{DISABLED, is_enabled};
 use nvsim_world::stores::positions::{POSITIONS, place_reference};
 
 use super::held::{Open, impossible, not_zero, put, take};
@@ -73,6 +74,9 @@ pub fn take_reference<E: From<ItemEvent>>(
             "there is no placed reference with the id {reference}"
         ))
     })?;
+    if !is_enabled(change.read(DISABLED), reference) {
+        return Err(impossible(format!("{reference} is switched off")));
+    }
     if !can_be_taken(change.forms(), base) {
         return Err(impossible(format!("{reference} cannot be carried")));
     }
@@ -119,7 +123,7 @@ pub fn drop_things<E: From<ItemEvent> + From<WorldEvent>>(
     let mut contents = open.holder(change, holder)?;
     let thing = thing.tidy(change.forms());
     take(&mut contents, holder, thing, count)?;
-    let space = space_of(change.forms(), holder).ok_or_else(|| {
+    let space = space_of(change, holder).ok_or_else(|| {
         impossible(format!(
             "{holder} is in no space, so nothing can lie beside it"
         ))

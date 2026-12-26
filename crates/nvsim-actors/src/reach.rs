@@ -4,8 +4,9 @@
 
 use nvdata_resolve::FormId;
 use nvsim_core::{Change, Origin, Refusal};
-use nvsim_world::forms::reference::ReferenceForm;
+use nvsim_world::forms::reference;
 use nvsim_world::stores::positions::POSITIONS;
+use nvsim_world::stores::spaces::{SPACES, space_of};
 
 use crate::player_of;
 use crate::stores::players::{PLAYERS, body_of, no_body};
@@ -50,13 +51,14 @@ pub fn in_reach<E>(change: &Change<'_, E>, thing: FormId) -> Result<Used, Refusa
     let body = body_of(change.read(PLAYERS), player).ok_or_else(no_body)?;
     let positions = change.read(POSITIONS);
     let find = |id| {
-        let form = change.forms().get::<ReferenceForm>(id)?;
-        Some((form, positions.get(id)?.xyz()))
+        let form = reference::find(change.forms(), id)?;
+        let space = space_of(change.forms(), change.read(SPACES), id);
+        Some((form.base, space, positions.get(id)?.xyz()))
     };
-    let (own, from) = find(body).ok_or_else(no_body)?;
-    let (form, to) =
+    let (_, own, from) = find(body).ok_or_else(no_body)?;
+    let (base, space, to) =
         find(thing).ok_or_else(|| impossible(format!("{thing} is not in the world")))?;
-    if form.space != own.space {
+    if space != own {
         return Err(impossible(format!("{thing} is somewhere else")));
     }
     let [x, y, z] = [0, 1, 2].map(|axis| to[axis] - from[axis]);
@@ -64,11 +66,7 @@ pub fn in_reach<E>(change: &Change<'_, E>, thing: FormId) -> Result<Used, Refusa
     if x * x + y * y + z * z > REACH * REACH {
         return Err(impossible(format!("{thing} is out of reach")));
     }
-    Ok(Used {
-        body,
-        thing,
-        base: form.base,
-    })
+    Ok(Used { body, thing, base })
 }
 
 const fn impossible(reason: String) -> Refusal {

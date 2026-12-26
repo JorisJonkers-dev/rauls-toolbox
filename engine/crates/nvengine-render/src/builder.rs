@@ -198,7 +198,13 @@ fn spot(row: &ReferenceRow) -> Option<Spot> {
 
 /// Puts a thing into the scene, or its states when it is there.
 fn show(rows: &Rows, scene: &mut SceneFrame, id: InstanceId) {
-    let states = [rows.previous(id.0), rows.current(id.0)].map(|row| {
+    let current = rows.current(id.0);
+    // From one space to another there is no way in between, and what was just switched on had nothing to see before.
+    let previous = rows.previous(id.0).map(|row| match current {
+        Some(now) if now.space != row.space || row.model.is_none() => now,
+        _ => row,
+    });
+    let states = [previous, current].map(|row| {
         let row = row?;
         let (model, place) = (row.model.clone()?, to_bevy(row.position.xyz()));
         Some(MeshState { model, place })

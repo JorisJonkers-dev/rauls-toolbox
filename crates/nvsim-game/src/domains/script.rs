@@ -17,8 +17,9 @@ use nvsim_script::capabilities::{Inventory, Quests, World};
 use nvsim_script::stores::globals::take_constants_back;
 use nvsim_script::{Around, CallError, GameMode, Players, ScriptSection};
 use nvsim_world::Space;
-use nvsim_world::forms::reference::ReferenceForm;
+use nvsim_world::forms::reference::{all, find};
 use nvsim_world::stores::positions::{POSITIONS, move_reference};
+use nvsim_world::stores::spaces::{SPACES, space_of};
 
 use crate::Parts;
 use crate::parts::{Kept, Phase};
@@ -30,11 +31,11 @@ impl Around for References {
     type Event = crate::Event;
 
     fn base(forms: Forms<'_>, reference: FormId) -> Option<FormId> {
-        forms.get::<ReferenceForm>(reference).map(|form| form.base)
+        find(forms, reference).map(|form| form.base)
     }
 
     fn references(forms: Forms<'_>) -> impl Iterator<Item = FormId> {
-        forms.ids_of::<ReferenceForm>()
+        all(forms).map(|(id, _)| id)
     }
 
     fn is_placed(change: &Change<'_, crate::Event>, reference: FormId) -> bool {
@@ -86,8 +87,8 @@ fn place(
     reference: FormId,
 ) -> Option<([f32; 3], Option<Space>)> {
     let stands = change.read(POSITIONS).get(reference)?;
-    let form = change.forms().get::<ReferenceForm>(reference)?;
-    Some((stands.xyz(), form.space))
+    let space = space_of(change.forms(), change.read(SPACES), reference);
+    Some((stands.xyz(), space))
 }
 
 /// What a save keeps of the scripts of this world.

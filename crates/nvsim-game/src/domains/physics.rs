@@ -16,9 +16,9 @@ use nvsim_physics::{
 use nvsim_world::Space;
 use nvsim_world::forms::cell::CellForm;
 use nvsim_world::forms::land::LandForm;
-use nvsim_world::forms::reference::ReferenceForm;
 use nvsim_world::stores::attended::{CENTRES, Near, SIDE};
 use nvsim_world::stores::positions::{POSITIONS, move_reference};
+use nvsim_world::stores::spaces::{SPACES, space_of};
 
 use crate::Parts;
 use crate::parts::{Kept, Phase};
@@ -53,17 +53,17 @@ fn cells(forms: Forms<'_>) -> BTreeMap<CellKey, Contents> {
 impl Around<crate::Event> for World {
     fn access(&self, access: Access) -> Access {
         let access = access.writes(POSITIONS).reads(WISHES);
-        access.reads(CENTRES).reads(SIDE)
+        access.reads(CENTRES).reads(SIDE).reads(SPACES)
     }
 
     /// Whoever is far from every player stands still.
     fn bodies(&self, change: &Change<'_, crate::Event>) -> Option<Vec<Moving>> {
-        let forms = change.forms();
+        let (forms, spaces) = (change.forms(), change.read(SPACES));
         let near = Near::of(change.read(CENTRES), change.read(SIDE));
         let bodies = wishes::bodies(change).into_iter();
         let moving = bodies.filter_map(|(id, at, wish)| {
             // A body in no space stands nowhere, so nothing can hold it.
-            let space = forms.get::<ReferenceForm>(id)?.space?;
+            let space = space_of(forms, spaces, id)?;
             if !near.holds(space, at) {
                 return None;
             }
