@@ -40,8 +40,7 @@ and every other menu of theirs. A question, and the list of the saved games, are
 
 [The loading screen](loading-screens.md) opens in every game that the engine plays. What the simulation does not have is left out and never made up:
 in a game that the engine runs, the pause menu shows the day, the clock, the moon, health and action points, and no level and no quest.
-The main menu shows no card of the last save there, because a save does not say yet where it was made. The example shows all of it, for a
-world that has it.
+The card of the last save in the main menu has no moon and no level. The example shows all of it, for a world that has it.
 
 ## How to use it
 
@@ -71,9 +70,9 @@ you have, the menus are those of that game; nothing is written there.
 | Leave a text as it was, leave the menu | Escape | Back | right button |
 | Open the menu again | Escape | | Start |
 
-**New game** leads into the village, and there Escape opens the pause menu. **Settings** is in both. **Resume** in the pause menu opens
+**New game** and **Load game** lead into the village, and there Escape opens the pause menu. **Settings** is in both. **Resume** in the pause menu opens
 the menu of a made-up mod about bells, with a part in it that the engine does not know. There is no game in this program, so nothing is
-saved or loaded.
+saved. **Load game** has three made-up characters, and [what you do with them](characters-and-saves.md) is forgotten when the program ends.
 
 For a controller, start it with `--features controller` after `-p nvengine-ui-bevy`. On Linux that needs the package with the
 headers of libudev (`libudev-dev` or `systemd-devel`) and `pkg-config`.

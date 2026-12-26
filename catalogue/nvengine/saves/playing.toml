@@ -15,14 +15,16 @@ evidence = ["crates/nvsim-game/tests/save.rs#fn a_saved_and_loaded_game_has_the_
 [[item]]
 id = "quick"
 title = "Save and load with one key"
-status = "missing"
-notes = "First version. [documented] official manual page 2; specs/original-faults/engine-bugs-tweaks-menus.md C27."
+status = "implemented"
+notes = "First version. [documented] official manual page 2; specs/original-faults/engine-bugs-tweaks-menus.md C27. Built: F5 saves and F9 loads the newest save of the character that is played."
+evidence = ["engine/crates/nvengine-app/tests/walk.rs#fn every_character_goes_on_with_its_own_saves"]
 
 [[item]]
 id = "by_itself"
 title = "Save by itself when resting, waiting and travelling"
-status = "missing"
-notes = "First version. [documented] official manual page 24; specs/tweaks/settings-saving.md C1."
+status = "partial"
+notes = "First version. [documented] official manual page 24; specs/tweaks/settings-saving.md C1. Built: a save after a door. Missing: resting, waiting and travelling, which the engine cannot do yet."
+evidence = ["engine/crates/nvengine-app/src/session.rs#fn the_game_saves_by_itself_once_for_each_door_and_not_where_it_begins"]
 
 [[item]]
 id = "without_stop"
@@ -35,8 +37,9 @@ evidence = ["engine/crates/nvengine-loop/src/saves/tests.rs#fn the_game_goes_on_
 [[item]]
 id = "describe"
 title = "Show name, level, place, time and a picture of a save"
-status = "missing"
-notes = "First version. [hypothesis] The original keeps these in the head of the file."
+status = "partial"
+notes = "First version. [hypothesis] The original keeps these in the head of the file. Built: the name, the place, the time and a picture. Missing: the level, because the simulation has none yet."
+evidence = ["crates/nvsim-save/src/list/tests.rs#fn a_title_and_a_picture_stay_with_their_save"]
 
 [[item]]
 id = "own_folder"
