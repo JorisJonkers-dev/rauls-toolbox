@@ -51,14 +51,18 @@ fn text(word: &str) -> SettingValue {
     SettingValue::Text(word.to_owned())
 }
 
+/// So many of the 57,600 pixels may differ between two programs that draw the same. On the macOS runner two did, where two
+/// surfaces are equally far away and the driver takes now one and now the other. An effect that is on changes thousands.
+const BY_THE_DRIVER: usize = 8;
+
 /// How many pixels of two pictures are not the same to the last bit.
 fn differ(one: &Picture, other: &Picture) -> usize {
     let both = one.pixels().zip(other.pixels());
     both.filter(|(one, other)| one != other).count()
 }
 
-/// The picture of an app with the looks and this crate is that of an app without them to the last bit. After the beautiful look
-/// it is so again.
+/// The picture of an app with the looks and this crate is that of an app without them, but for what a [driver](BY_THE_DRIVER)
+/// does by itself. After the beautiful look it is so again.
 fn original() {
     let mut without = MadeUp::new(SIZE, &Street, |_| ());
     let mut with = MadeUp::new(SIZE, &Street, looks);
@@ -75,15 +79,22 @@ fn original() {
                     .count()
             });
         assert!(land * 4 > all, "{land} of {all} pixels show the street");
-        assert_eq!(differ(&with.picture(), &want), 0, "at {hours}");
+        let is_same = |picture: &Picture, when: &str| {
+            let other = differ(picture, &want);
+            assert!(
+                other <= BY_THE_DRIVER,
+                "{other} pixels differ at {hours} {when}"
+            );
+        };
+        is_same(&with.picture(), "from the start");
         with.set(LOOK.name(), text("enhanced")).unwrap();
         let _ = with.picture();
         with.set(LOOK.name(), text("original")).unwrap();
-        assert_eq!(differ(&with.picture(), &want), 0, "it left something");
+        is_same(&with.picture(), "after the enhanced look");
     }
     // Two pictures can differ.
     without.at(13, 0);
-    assert!(differ(&without.picture(), &with.picture()) > 0);
+    assert!(differ(&without.picture(), &with.picture()) > 100 * BY_THE_DRIVER);
 }
 
 /// Smooth edges of Bevy, which some folder may bring too. Nothing of them is measured here but their time.
