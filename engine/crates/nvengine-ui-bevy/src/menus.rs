@@ -26,7 +26,7 @@ use crate::engine_menus::{self, Playing};
 use crate::files::{self, BindingsOfMenus, ColoursOfTheGame, FontsOfTheGame};
 use crate::keys::{apply_action, preview_action, put_back_action};
 use crate::loading::{self, LoadingScreen};
-use crate::{OptionPreview, hear, settings};
+use crate::{OptionPreview, hear, load_menus, settings};
 
 /// The menus of the player at this machine. Whoever has one gives it a [`UiRequest`], and hears in an
 /// [`Answered`] what the player did.
@@ -93,7 +93,9 @@ impl Plugin for MenusPlugin {
                     )
                         .chain()
                         .in_set(MenuSystems::Hear),
-                    engine_menus::follow.in_set(MenuSystems::Follow),
+                    (engine_menus::follow, load_menus::follow)
+                        .chain()
+                        .in_set(MenuSystems::Follow),
                     (
                         (choose_theme, files::follow_the_tiles).before(MenuSystems::Draw),
                         loading::follow.before(MenuSystems::Draw).before(enter),

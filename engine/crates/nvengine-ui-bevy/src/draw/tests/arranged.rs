@@ -279,12 +279,15 @@ fn the_entries_stand_in_the_lower_half_of_the_right_third_and_the_sentence_besid
     }
 }
 
+/// This again and again, until it has so many letters.
+pub(super) fn spelled(word: &str, letters: usize) -> String {
+    let all = word.chars().cycle().take(letters);
+    all.collect::<String>().trim().to_owned()
+}
+
 /// Everything that there can be, with names of so many letters.
 fn with_names_of(letters: usize, game: Game) -> Playing {
-    let name = |word: &str| {
-        let all = word.chars().cycle().take(letters);
-        all.collect::<String>().trim().to_owned()
-    };
+    let name = |word: &str| spelled(word, letters);
     let when = When {
         year: 2281,
         month: 9,
@@ -305,6 +308,7 @@ fn with_names_of(letters: usize, game: Game) -> Playing {
         mods: Some(1_280),
         saves: Some(1_204),
         last_save: Some(LastSave {
+            name: "Ada".to_owned(),
             picture: None,
             place: name("Saltwell, the square "),
             when: Some(when),
@@ -367,7 +371,7 @@ fn no_text_is_cut_off_or_leaves_its_box() {
 }
 
 /// Whether the letters of the two are on top of each other by more than the room around letters.
-fn is_over(one: &Written, other: &Written) -> bool {
+pub(super) fn is_over(one: &Written, other: &Written) -> bool {
     let [one, other] = [one.seen, other.seen];
     let across = one.right().min(other.right()) - one.left.max(other.left);
     let down = one.bottom().min(other.bottom()) - one.top.max(other.top);

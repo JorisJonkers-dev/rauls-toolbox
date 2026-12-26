@@ -15,10 +15,10 @@ Role: `adapter`, because it binds Bevy. The design is in [engine-side.md](../../
 | `DarkSystems` | The dark over everything while the loading screen comes and goes. Whoever opens it at the end of a frame runs before this set. |
 | `show_loading`, `close_loading` | They show the menu of the loading screen as it is given, and take it away: for who draws one without a game, such as the example. |
 | `open_start`, `open_pause` | They open the first screen and the pause. What a player does there and what this crate can do itself, it does: open the settings, ask before he leaves, end the program. The rest is an `Answered` for whoever has the games, and `start::Wish` and `pause::Wish` read it. |
-| `Playing` | What those menus say: which game it is, the name, with whom the player plays, where he is and how he stands, what is saved, and what he can do. Whoever has the games keeps it as things are, and leaves out what nobody knows. |
+| `Playing` | What those menus say: which game it is, the name, the characters with their saves, with whom the player plays, where he is and how he stands, what is saved, and what he can do. Whoever has the games keeps it as things are, and leaves out what nobody knows. |
 | `ColoursOfTheGame` | The colours that the settings files of the game say, as `nvengine_ui::tiles::palette` reads them. Whoever knows where those files are puts them here; nothing does yet. |
 | `BindingsOfMenus` | Which part of a menu is which tile, for a game that is made up |
-| `Pictures` | The pictures of our own, each by its role, such as `first screen new-vegas`. A role without one shows what lies behind it. |
+| `Pictures` | The pictures of our own, each by its role, such as `first screen new-vegas`. A role without one shows what lies behind it. `put_saves` gives it the pictures beside the saves; it reads one when it is seen, and keeps the last 16. |
 | `OptionPreview` | The preview beside an option of the picture: which option has the focus, where the line is, and what each picture costs. The page that was drawn last says in `place` how large it is, in our own look or in that of a file. Whoever draws it, such as [nvengine-wgpu-preview](../nvengine-wgpu-preview), sets `is_drawn` while there is such a place. Then an option of the picture is only tried until the player applies it; without a preview it counts at once |
 | `SIZE`, `CLEAR_COLOURS`, `LOOK`, `COLOUR`, `MENU_FILES`, `LESS_MOTION`, `SPINNER`, `HINTS` | The settings of the menus |
 
@@ -64,6 +64,10 @@ So a text can need six lines on a small screen, and `lines` in `screens/loading.
 `files.rs` makes the menus of the engine anew when `GameFiles` or the game in `Playing` is another one, and hands them the files of `nvengine-assets`, where the copy that wins is the one that every model and sound has too. Whether a menu is shown out of its file says the setting `ui.menu-files`: with `game`, the default, whenever there is a file that can be used, and with `mods` only when a mod brings the file or a piece of it. `AssetSource::is_of_a_mod` knows that. The run log has one line for each menu out of a file, and one for each that should be and cannot, with the reason.
 
 A menu file and its pieces are read when the menu opens for the first time, in that frame, and never again as long as the same files are mounted. Its pictures come later, on another thread, as all do. A press reaches the tile of a part before anything else follows from it, and the tile knows it for one frame.
+
+## Characters and saves
+
+`load_menus.rs` knows which of the pages of `nvengine_ui::screens::load` is open and for whom, and shows them anew when `characters` in `Playing` is another list. It opens them when the player chooses **Load game** or **New game**. To load, begin, rename and delete is for whoever has the games: he hears the same `Answered`, reads a `load::Wish` out of it, and closes all pages with `close_load` when a game is there.
 
 ## Pictures
 

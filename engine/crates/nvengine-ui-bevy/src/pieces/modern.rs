@@ -29,6 +29,9 @@ pub const BETWEEN: f32 = drawn(3.0);
 pub const FRAME: f32 = drawn(2.0);
 /// The line around a box and between what is in it.
 pub const LINE: f32 = drawn(1.0);
+/// The line between what is said about a part and what is known about it. On a screen that is 720 high it is one whole pixel, because a
+/// thinner one is gone wherever its two ends come onto the same pixel.
+const RULE: f32 = drawn(1.5);
 /// How high a line of text is, as a part of its letters.
 const LINE_OF_TEXT: f32 = 1.35;
 /// The room between a label and its control.
@@ -773,6 +776,15 @@ impl Build<'_> {
         }
     }
 
+    /// The colour of the line around a box. The look like the original has one colour for everything.
+    pub(super) const fn line_of_a_box(&self) -> Colour {
+        if self.theme.modern {
+            self.theme.line
+        } else {
+            self.theme.accent
+        }
+    }
+
     /// A box with a thin line around it.
     pub(super) fn panel(&mut self, within: usize, node: Node, round: f32, ground: Colour) -> usize {
         let panel = self.panel_without_lines(within, node, round, ground);
@@ -800,7 +812,7 @@ impl Build<'_> {
         if self.theme.worn {
             self.lines(panel, FRAME, self.theme.line);
         } else {
-            self.pieces[panel].border = colour(self.theme.line);
+            self.pieces[panel].border = colour(self.line_of_a_box());
         }
     }
 
@@ -871,7 +883,7 @@ impl Build<'_> {
             return;
         }
         let rule = Node {
-            height: px(LINE),
+            height: px(RULE),
             margin: UiRect::vertical(px(0.6875 * inside)),
             flex_shrink: 0.0,
             ..Node::DEFAULT
@@ -879,7 +891,7 @@ impl Build<'_> {
         if theme.worn {
             self.rule(all, rule);
         } else {
-            self.filled(all, rule, theme.line);
+            self.filled(all, rule, self.line_of_a_box());
         }
         let row = Node {
             align_items: AlignItems::Start,

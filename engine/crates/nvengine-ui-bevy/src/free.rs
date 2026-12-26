@@ -5,7 +5,7 @@
 //! The files are free, and `notices/free-fonts` and `notices/free-pictures` have their makers. The letters are in the
 //! program. The pictures are files beside it, because they are large.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
 
 use bevy::app::App;
@@ -80,6 +80,9 @@ const PICTURES: [(&str, &str, [f32; 2]); 15] = [
     ("settings of a mod", "old-store", [0.7, 0.5]),
 ];
 
+/// So many pictures of saves stay in the memory. One of them has about a megabyte.
+const OF_SAVES: usize = 16;
+
 /// The fonts of the menus. Whoever draws letters beside the world takes them from here too, so that both look the same.
 #[derive(Resource, Debug)]
 // state: presentation
@@ -136,6 +139,8 @@ pub struct Pictures {
     /// Those that were read, or that are read now, with their tones.
     files: BTreeMap<(PathBuf, Option<Tones>), Handle<Image>>,
     reading: Vec<Reading>,
+    /// The roles of the pictures of saves, and the files of those that were read, the last one at the end.
+    of_saves: (BTreeSet<String>, VecDeque<PathBuf>),
     moons: BTreeMap<(u8, bool), Handle<Image>>,
     /// The roles that got another picture, or none, since the boxes were looked at.
     changed: BTreeSet<String>,
@@ -197,6 +202,36 @@ impl Pictures {
         }
     }
 
+    /// The pictures of the saves are these files, each with its role. They take the place of those from the call before. A role
+    /// stands for one picture for ever, so a file that was written anew comes with another one.
+    pub fn put_saves(&mut self, all: impl IntoIterator<Item = (String, PathBuf)>) {
+        let mut before = std::mem::take(&mut self.of_saves.0);
+        for (role, file) in all {
+            if !before.remove(&role) {
+                self.files.retain(|(read, _), _| *read != file);
+                self.roles
+                    .insert(role.clone(), (From::File(file), [0.5, 0.5]));
+                self.changed.insert(role.clone());
+            }
+            self.of_saves.0.insert(role);
+        }
+        for role in before {
+            self.take_away(&role);
+        }
+    }
+
+    /// Notes that the picture of a save is seen, and forgets the one that was not seen for the longest time.
+    fn sees_save(&mut self, file: &Path) {
+        let seen = &mut self.of_saves.1;
+        seen.retain(|one| one != file);
+        seen.push_back(file.to_owned());
+        if seen.len() > OF_SAVES
+            && let Some(last) = seen.pop_front()
+        {
+            self.files.retain(|(read, _), _| *read != last);
+        }
+    }
+
     /// The picture of a role and the point of it that stays in sight. One out of a file gets these tones. It is in its place as
     /// soon as it was read.
     pub(crate) fn of(
@@ -211,6 +246,9 @@ impl Pictures {
             From::File(file) => file.clone(),
         };
         let stays = *stays;
+        if self.of_saves.0.contains(role) {
+            self.sees_save(&file);
+        }
         let key = (file, tones.copied());
         if let Some(image) = self.files.get(&key) {
             return Some((image.clone(), stays));
@@ -330,6 +368,30 @@ mod tests {
             let size = picture(&file, None).unwrap().size();
             assert!(size.x >= 1600 && size.y >= 900, "{role}: {size}");
         }
+    }
+
+    #[test]
+    fn a_save_that_was_written_anew_has_its_new_picture_and_few_stay_in_the_memory() {
+        let mut pictures = Pictures::default();
+        let mut images = Assets::default();
+        let file = |at: usize| (format!("save {at}"), folder().join(format!("{at}.jpg")));
+        pictures.put_saves((0..OF_SAVES + 5).map(file));
+        let mut of = |pictures: &mut Pictures, role: &str| pictures.of(role, None, &mut images);
+        let first = of(&mut pictures, "save 0").unwrap();
+        assert_eq!(of(&mut pictures, "save 0").unwrap(), first);
+        for at in 1..OF_SAVES + 5 {
+            of(&mut pictures, &format!("save {at}")).unwrap();
+        }
+        assert_eq!(pictures.files.len(), OF_SAVES);
+        // Another save has the file of the first one now, and all others are gone.
+        let anew = [("save 0 anew".to_owned(), file(0).1)];
+        let before = of(&mut pictures, "save 0").unwrap();
+        pictures.put_saves(anew);
+        assert_ne!(of(&mut pictures, "save 0 anew").unwrap(), before);
+        assert_eq!(of(&mut pictures, "save 0"), None);
+        // A page that is open looks at these again.
+        assert_eq!(pictures.take_changed().len(), OF_SAVES + 6);
+        assert_eq!(of(&mut pictures, "save 3"), None);
     }
 
     #[test]

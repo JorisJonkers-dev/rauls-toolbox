@@ -9,6 +9,7 @@
 mod bells;
 mod made_up;
 mod pictures;
+mod saves;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -17,7 +18,6 @@ use std::time::Duration;
 
 use bevy::a11y::AccessibilityPlugin;
 use bevy::app::{App, AppExit, Startup, Update};
-use bevy::ecs::message::MessageReader;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Res, ResMut};
@@ -35,10 +35,8 @@ use nvengine_testkit::MadeUpWorld;
 use nvengine_testkit::places::{Hills, Place, Size, Street, hills};
 use nvengine_ui::screens::pause::{self, Here, May, Quest, Saved};
 use nvengine_ui::screens::start::{self, LastSave, SavedAt};
-use nvengine_ui::{Game, Moon, Owner, PlayerId, UiRequest, When};
-use nvengine_ui_bevy::{
-    Answered, LOOK, MenuSystems, Menus, Pictures, Playing, UiPlugins, open_start,
-};
+use nvengine_ui::{Game, Moon, PlayerId, When};
+use nvengine_ui_bevy::{LOOK, MenuSystems, Menus, Pictures, Playing, UiPlugins, open_start};
 use nvengine_world::CameraSpace;
 
 const HELP: &str = "\
@@ -133,27 +131,6 @@ impl Words {
     }
 }
 
-/// Whoever begins or loads a game is in the village. There is only that one here.
-fn goes_into_the_village(
-    mut answers: MessageReader<'_, '_, Answered>,
-    mut menus: ResMut<'_, Menus>,
-) {
-    for Answered(answer) in answers.read() {
-        let wish = start::Wish::of(answer);
-        let goes = matches!(
-            wish,
-            Some(start::Wish::GoOn | start::Wish::NewGame | start::Wish::Load)
-        );
-        if goes
-            && let Err(why) = menus
-                .0
-                .handle(&Owner::Engine, UiRequest::Close(start::id()))
-        {
-            eprintln!("The first screen: {why}");
-        }
-    }
-}
-
 /// When it is in the village.
 fn morning() -> Civil {
     Civil::new(2281, 10, 19, 9.5 * 3600.0).expect("it is a date")
@@ -202,6 +179,7 @@ fn playing(played: Game) -> Playing {
         level: Some((14, [3_400, 5_100])),
     };
     let last_save = LastSave {
+        name: "Ada Brook".to_owned(),
         picture: None,
         place: "Saltwell, the bell tower".to_owned(),
         when: here.when,
@@ -220,6 +198,7 @@ fn playing(played: Game) -> Playing {
         mods: Some(2),
         saves: Some(12),
         last_save: Some(last_save),
+        characters: saves::characters(when(morning())).into(),
         saved: Saved::Until(Duration::from_mins(12)),
         here,
         at_the_start: start::Can {
@@ -301,7 +280,7 @@ fn show(target: Target, settings: &Path, look: Option<Look>, from: &From) -> Sho
     let pictures = pictures.join("assets").join("pictures");
     app.world_mut().resource_mut::<Pictures>().read(&pictures);
     bells::add(&mut app);
-    app.add_systems(Update, goes_into_the_village.in_set(MenuSystems::Follow));
+    app.add_systems(Update, saves::follow.in_set(MenuSystems::Follow));
     Shown {
         app,
         _folders: [folder, of_a_mod],
@@ -329,10 +308,15 @@ fn use_settings(app: &mut App, folder: &Path, look: Option<Look>) {
 
 /// From the hill south of the village, in the morning.
 fn looks_at_the_village() -> impl Resource {
+    looks([-4.0, -92.0], 5.0, 0.12)
+}
+
+/// From so far to the east and to the north, with the eyes so high above the ground, and turned so far to the left.
+fn looks(from: [f32; 2], high: f32, turned: f32) -> impl Resource {
     let mut camera = Street.stands()[0].camera();
-    let from = Vec2::new(-4.0, -92.0);
-    camera.place = Vec3::new(from.x, hills::height(from) + 5.0, -from.y);
-    camera.rotation = Quat::from_rotation_y(0.12) * Quat::from_rotation_x(0.03);
+    let from = Vec2::from(from);
+    camera.place = Vec3::new(from.x, hills::height(from) + high, -from.y);
+    camera.rotation = Quat::from_rotation_y(turned) * Quat::from_rotation_x(0.03);
     camera.field_of_view = 50.0_f32.to_radians();
     camera
 }
