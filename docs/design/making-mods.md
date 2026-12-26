@@ -1,8 +1,8 @@
 # Making mods: languages, one table and the kit
 
-Status: draft for the owner's review, 2026-12-26, Task #631. The D, S and P rows of the
-[README](README.md#decisions) hold; where this page would change one, the
-[choices](#choices-for-the-owner) say so. The mods that exist are on [old-mods.md](old-mods.md) and
+Status: the owner answered its [choices](#choices-for-the-owner) on 2026-12-26, Task #631, and the
+[trials](#what-the-trials-say) were measured on the same day, Task #639. The D, S and P rows of the
+[README](README.md#decisions) hold. The mods that exist are on [old-mods.md](old-mods.md) and
 [existing-mods.md](existing-mods.md). A name marked `today` exists in the code; every other name is a proposal.
 
 ## In short
@@ -12,9 +12,10 @@ Status: draft for the owner's review, 2026-12-26, Task #631. The D, S and P rows
    one writer and one way to run it.
 2. **Luau first, in the game** (D3). Rust for libraries. Python first **outside**, as a library
    over our readers of plugins. Inside, Python and Ruby run as an interpreter that the engine
-   brings, in today's sandbox; no page says whether that fits the limits, so it must be tried.
+   brings. Both were tried in the sandbox: they work, and need [limits of their own](#what-the-trials-say).
 3. **The sandbox gives** the budget (D26), the same result everywhere (D27) and the forgetting
-   (P1) for nothing. An interpreter of ours in the engine (Luau) has to show each of them.
+   (P1) for nothing. An interpreter of ours in the engine (Luau) has to show each of them;
+   the trials say what that takes.
 4. **Old and new together.** A new mod calls rows and user functions and hears events by name; an
    old script reaches a new mod by an event it can already send; a manifest names the scripts a
    mod stands in for, so one download works in the original game and here.
@@ -23,7 +24,8 @@ Status: draft for the owner's review, 2026-12-26, Task #631. The D, S and P rows
 6. **Blocking today**: a mod has no value for a form (W2), and the engine loads no mods (W6).
 7. **Licence**: a mod that is only text holds nothing of ours; the [question](#licence) is open.
 
-`[documented n]` names a page in [Sources](#sources), `[repo]` a file of this repository, and
+`[documented n]` names a page in [Sources](#sources), `[repo]` a file of this repository, `[trial]` a
+result of the [trials](../research/languages-in-the-sandbox-2026-12-26.md), and
 `[hypothesis]` what no page says. Nothing here was read from the code of another project.
 
 ## Who makes mods, and with what
@@ -57,14 +59,14 @@ no sandbox, and a tool may use any library.
 | --- | --- | --- |
 | Luau | Its home | Little use |
 | Rust | Works in a test `[repo: docs/features/code-mods.md]` | Raul itself |
-| Python | Heavy: an interpreter of tens of MiB against limits of 16 and 32 `[hypothesis]` | **Its home.** Mod Organizer 2 takes plugins in Python already, and people who work with tables of data know it |
-| Ruby | As Python, lighter with mruby `[hypothesis]` | No community asks for it |
+| Python | Works in limits of its own, for 1.6 ms a tick for each mod `[trial]` | **Its home.** Mod Organizer 2 takes plugins in Python already, and people who work with tables of data know it |
+| Ruby | As Python, and with mruby for 0.24 ms `[trial]` | No community asks for it |
 
 So Python matters most outside. A package for Python over `nvdata-esm`, `nvdata-loadorder`,
 `nvdata-resolve` and `nvmod-conflicts` (all `today`) serves it, built with PyO3, which is under
 Apache-2.0 or MIT and takes CPython from 3.9 `[documented 12]`. It reads first, and writes when the
 writer of patches of [old-mods.md](old-mods.md) exists. Raul starts such a tool like any external
-tool (D41). Python in the game is worth a trial, and is no promise.
+tool (D41). Python in the game was tried and works, and is no promise.
 
 ## Languages
 
@@ -76,10 +78,10 @@ or a clock, that has code which runs at load, or that has more than 32 MiB or 4 
 
 | Language | Ways to run it safely | Size, start and memory | Budget (D26) | Same on every machine (D27) | Licence | Who would use it |
 | --- | --- | --- | --- | --- | --- | --- |
-| **Luau** (planned) | In the engine, through `mlua` 0.12: sandbox mode, an interrupt, a limit on memory `[documented 14]`. Or the interpreter in a component; no page names a tool | Small `[hypothesis]`. A new state in every tick (P1) is not measured | The interrupt comes at calls and loops, at some time `[documented 3]`: it is no count of steps. One long library call is not interrupted `[documented 3]` | No page says in which order a table with tables as keys is walked. Factorio changed its Lua for that `[documented 1]`. Maths from one library of ours ([code-mods.md](code-mods.md)). The native compiler `[documented 3]` stays off | MIT `[hypothesis]`, the site names none | People from Roblox, and from the Lua of other games |
+| **Luau** (planned) | In the engine, through `mlua` 0.12: sandbox mode, an interrupt, a limit on memory `[documented 14]`. Or the interpreter in a component, which works too `[trial]` | A new state in every tick (P1) with 300 functions of the engine: 0.30 ms and 0.7 MiB in the engine, 0.21 ms and 0.7 MiB in a component of 1.3 MiB `[trial]` | The interrupt comes at calls and loops, at some time `[documented 3]`. They are a count of steps when the collector never runs in a state, and else not `[trial]`. One long library call is not interrupted `[documented 3]`, but a search with a pattern is `[trial]` | A table with tables, functions, threads or buffers as keys is walked in another order in each run on x86-64, one with texts or numbers in the same `[trial]`. Factorio changed its Lua for that `[documented 1]`. Maths from one library of ours ([code-mods.md](code-mods.md)). The native compiler `[documented 3]` stays off | MIT `[documented 21]` | People from Roblox, and from the Lua of other games |
 | **Rust** (works in a test) | A component | 1.1 MiB, 20 µs in a tick `[repo]` | Steps of the sandbox | By construction | Ours | Few: authors of libraries, and of what DLLs did |
-| **Python** | (a) CPython in a component, by `componentize-py` 0.26 of 9 December 2026, which has `--stub-wasi` `[documented 15]`. (b) RustPython, which says of itself that it is not for production and has half of the library `[documented 16]`. (c) A small Python; not looked at | The tool's own download is about 25 MB `[documented 15]`; the size of what it makes is on no page. Over our limits `[hypothesis]` | Steps count the interpreter, not the lines: a factor per language is needed | In a component by construction: the seed of text hashes is part of the picture, and a dictionary keeps the order of insertion. Imports are fixed at build time `[documented 15]` | PSF licence; RustPython MIT `[documented 16]` | The largest group. Most of it wants the tools outside |
-| **Ruby** (low priority) | (a) CRuby 3.3 to 4.1 for WASI preview 1; no component on its page, no threads `[documented 17]`. (b) mruby 4.1.1 of 10 December 2026, a subset of the standard, made to be linked into a program `[documented 18]`, in a component | Not on a page. mruby is the small one `[hypothesis]` | As Python | As Python; a hash keeps the order of insertion | CRuby: Ruby licence; mruby: MIT `[hypothesis]`, its page names none | The owner, and Ruby people who play |
+| **Python** | (a) CPython in a component, by `componentize-py` 0.26 of 9 December 2026, which has `--stub-wasi` `[documented 15]`. (b) RustPython, which says of itself that it is not for production and has half of the library `[documented 16]`. (c) A small Python; not looked at | CPython: 16.5 MiB, 10.9 MiB of memory, 1.6 ms for a new instance. RustPython: 15.0 MiB, 8.0 MiB and 0.6 ms without its library, about half as fast at work. Both over our limits `[trial]` | Steps count the interpreter, not the lines: a factor per language is needed. It is 83 in a loop and 2.6 with texts for CPython `[trial]` | In a component by construction: the seed of text hashes is part of the picture, and a dictionary keeps the order of insertion. But CPython's tool takes another seed at each making, so the component is made once and handed out `[trial]`. Imports are fixed at build time `[documented 15]` | PSF licence `[documented 22]`; RustPython MIT `[documented 16]` | The largest group. Most of it wants the tools outside |
+| **Ruby** (low priority) | (a) CRuby 3.3 to 4.1 for WASI preview 1, no threads `[documented 17]`; as a component it works with every import closed `[trial]`. (b) mruby 4.1.1 of 10 December 2026, a subset of the standard, made to be linked into a program `[documented 18]`, in a component | mruby: 1.4 MiB, 0.4 MiB of memory, 0.24 ms for a new instance. CRuby: 8.0 MiB, 23 to 30 MiB of memory, 1.2 ms. Both over our limits `[trial]` | As Python; 173 in a loop and 5 with texts for mruby `[trial]` | As Python; a hash keeps the order of insertion | CRuby: two-clause BSD or its own terms `[documented 23]`; mruby: MIT `[documented 24]` | The owner, and Ruby people who play |
 | JavaScript, TypeScript | A component by `jco` `[documented 19]`, with an engine inside | Large `[hypothesis]` | As Python | By construction | | Web developers; the best stubs of all |
 | C#, Go | Named for components `[documented 19]`. Go has code that runs at load, which the host refuses `[repo]` | | | | | People from RimWorld and Unity; few for Go |
 | C, C++ | `wit-bindgen` `[documented 19]`. C++ with global objects is refused for the same reason `[repo]` | Small | Steps of the sandbox | By construction | | Authors of plugin DLLs: their way to a mod that runs everywhere |
@@ -99,7 +101,8 @@ mod, as text.
 **What it costs.** A new instance is charged 10,000 steps, one for each 8 bytes of data and one for
 each 256 bytes of memory `[repo]`. A picture with 16 MiB of data is 2.1 million steps, twice the
 limit of one call. A program with 12.5 MiB of memory takes 140 µs in a tick `[repo]`. So an
-interpreter in a component needs limits of its own (B9), and P1 has to be measured for it.
+interpreter in a component needs limits of its own (B9). P1 was measured for each language: from 0.2 ms
+for a small mod in Luau to 1.6 ms in Python, in every tick in which the mod is called `[trial]`.
 
 ### Who brings the interpreter
 
@@ -113,16 +116,22 @@ interpreter in a component needs limits of its own (B9), and P1 has to be measur
 The recommendation is the left column for the three text languages (B2). Raul fetches an
 interpreter when the first mod needs it, so nobody downloads Python for nothing.
 
-### What must be tried, because no page says it
+### What the trials say
 
-| # | Question | Decides |
-| --- | --- | --- |
-| T1 | Luau, the budget: do interrupts come at the same places on two kinds of processor, so that they can be counted as steps? What does a new state in every tick cost? Which functions of the library can run long in one call, and does a limit on what goes into them hold them? | B1, P1 |
-| T2 | Luau, the order: is a table with tables or functions as keys walked in the same order on two machines? Has the hash of a text a seed? | B1 |
-| T3 | `componentize-py --stub-wasi`: does the result ask for nothing? Its size, code, functions, memory at rest, and the time of a new instance in our host | B3, B9 |
-| T4 | RustPython for a target without a system: does it build, how large is it, which library is missing? | B3 |
-| T5 | Ruby: mruby in a component, its size and whether it has code that runs at load; CRuby for WASI preview 1 as a component with every import closed | B4 |
-| T6 | One compiled interpreter for many mods: the time to compile it once, and to make a picture per mod | B2 |
+Measured in Task #639 on one machine, with the limits of the host of today and with higher ones. The numbers, and how to
+repeat them, are in the [note](../research/languages-in-the-sandbox-2026-12-26.md).
+
+| # | Asked | Found | For |
+| --- | --- | --- | --- |
+| T1 | Luau, the budget: are interrupts a count of steps, and what does a new state in every tick cost? | A count, the same in a build for x86-64 and one for wasm32, when the collector never runs in a state and the version and level of the compiler are fixed. Both ran on one processor. A new state: 0.30 ms, and 0.53 ms for a mod of 100 KiB. Searches with a pattern can be stopped. Other long calls of the library cannot, and need a price: a plain search for 100 KB in 4 MiB runs for 5.9 seconds | B1, P1 |
+| T2 | Luau, the order | Texts, numbers and vectors as keys: one order, no seed. Tables, functions, threads and buffers as keys: another order in each run on x86-64, by their address, and one more on wasm32 | B1 |
+| T3 | CPython by `componentize-py --stub-wasi` | It asks for nothing outside, and for two names that hold only types. 16.5 MiB, 10.9 MiB of memory, 1.6 ms and 2.5 million steps for a new instance. The same mod made twice differs, so it is made once and handed out | B3, B9 |
+| T4 | RustPython without a system | It builds, with five crates set back by hand and a sixth for its library. Without its library it has no `math`; with it, it is over the memory of today, and `random` and `dataclasses` do not load | B3 |
+| T5 | Ruby | mruby: 1.4 MiB, 0.24 ms for a new instance, no code at load; it needs exceptions of WebAssembly. CRuby works with every import closed, and needs more than 16 MiB of memory; 24 are enough to start | B4 |
+| T6 | One compiled interpreter for many mods | Works for mruby, Luau, RustPython and CRuby: 1.3 to 14 seconds to compile, once; then 0.5 ms for the picture of a mod in Luau or mruby, 12 ms in RustPython and 132 ms in CRuby. CPython was not tried in this way. The host has to learn to take a picture as data | B2 |
+
+The host of today refuses all of them, first for the number of branches in one function. No processor but x86-64 was at
+hand.
 
 ## One table behind all
 
@@ -386,7 +395,7 @@ a command of Raul belongs to a package of another area, it is a second, small pu
 | --- | --- | --- | --- | --- | --- |
 | W1 | The surface and the reference: `on`, the kind of a form and `since` on a row; the model `api.json`; the name rule; the reference pages | nvdata: `nvdata-script` | | An author of old or new mods finds every function, its name in each language, its permission and whether it works | Made-up rows; a golden page; no two rows with one name |
 | W2 | A form as a value of a mod: interface 0.5, host and SDK | nvengine: `nvengine-modsdk`, `nvengine-codemod`, `nvengine-codemod-wasm` | | A mod in Rust calls the rows with a body | The suite of the host, in both runtimes |
-| W3 | The trials T1 to T6, each a note with numbers under `docs/research/`; no product code | docs | | B1 to B4 and B9 are decided on numbers | The trials are the test |
+| W3 | Done: the trials T1 to T6, [one note](../research/languages-in-the-sandbox-2026-12-26.md); no product code | docs | | There are numbers for B1 to B4 and B9 | The trials are the test |
 | W4 | Raul's library knows a code mod: the manifest in the root workspace, read by the engine from there; the checks, the packing, the templates | nvmod: a new `nvmod-codemod` | W1 | Nothing yet for an author; W5 shows it | Made-up manifests and programs; the template builds |
 | W5 | `raul mod new`, `check`, `find`, `pack`; the question to the player about permissions, and the file of grants | raul: `raul-cli`, `raul` | W4 | An author starts a mod with one command and is told what is wrong before playing | The commands over made-up folders |
 | W6 | The engine starts the host from the file of grants | nvengine: `nvengine` | W2, W5 | A player uses a code mod | The engine's own test, with a made-up mod |
@@ -405,15 +414,24 @@ W1, W2, W3 and W14 can start today, side by side. W16 proves that a language cos
 
 ## Choices for the owner
 
-Until the owner answers, what is recommended holds: B1 to B10 are P62 to P71 of the
-[README](README.md#decisions-that-were-provisional).
+The owner answered B1 to B10 on 2026-12-26, each as recommended. They are P62 to P71 of the
+[README](README.md#decisions-that-were-provisional). Five of the answers wait for numbers, and the
+[trials](#what-the-trials-say) say:
+
+| Answer | Its condition | Met? |
+| --- | --- | --- |
+| P62, B1 | Luau in the engine when T1 and T2 pass | **Not as Luau comes.** T1 passes with two rules and prices for the library, T2 fails for tables, functions, threads and buffers as keys. With all memory of a state at one address 100 runs on one machine gave one order; no other way was tried, and no second kind of processor. The other way of the answer, the interpreter in a component, works and costs about the same in a tick |
+| P63, B2 | The engine brings one fixed interpreter | **Yes for Luau, Ruby and RustPython, with work on the host**: it has to take the picture of a mod as data beside the interpreter. **Open for CPython**, where each mod brings its own: 16.5 MiB and 9.7 seconds to compile |
+| P64, B3 | Python inside only when T3 or T4 fits | **Not in the limits of today, yes in limits of its own** (P70). T3 has the whole library and is faster at work; T4 is the one that many mods can share as measured |
+| P65, B4 | Ruby after Python, with mruby | **On the numbers, yes, when its turn comes**: mruby works in limits of its own. Its new instance takes a sixth of the time of Python's; a loop then takes six times as long and texts three times. It needs exceptions of WebAssembly in the host |
+| P70, B9 | Limits and a factor for each language, both measured | **The limits yes. One fixed factor serves badly**: within one language it is 13 to 45 times higher in a loop than with texts |
 
 | # | Question | Recommendation | Against it | To change later |
 | --- | --- | --- | --- | --- |
 | B1 | How Luau runs | In the engine, as planned, when T1 and T2 pass. Otherwise as an interpreter in a component | Two runtimes must count and behave alike for ever; a walk in the order of addresses would make peers differ | Middling: the text of a mod stays, its cost changes |
 | B2 | Who brings the interpreter of a text language | The engine, pinned by digest, fetched by Raul at first need | The engine keeps old interpreters alive (D25); more to download | Hard: mods come to depend on the version |
 | B3 | Python | Outside first (W14). Inside only when T3 or T4 fits | People expect Python in the game; two packages for Python confuse | Easy |
-| B4 | Ruby | After Python's way inside is proven, with mruby | mruby is a subset and has no gems; full Ruby is heavy `[hypothesis]` | Easy: nothing depends on it |
+| B4 | Ruby | After Python's way inside is proven, with mruby | mruby is a subset and has no gems; full Ruby needs more than 16 MiB of memory `[trial]` | Easy: nothing depends on it |
 | B5 | Names in a language | By one rule from the old name; an object layer later, as a library mod | Plainer than the interfaces of Roblox or OpenMW | Additions are easy, a rename is hard |
 | B6 | The result of a user function that a mod calls | It comes with the answer to the ticket. This adds a value to `Applied` of S10 | One tick late; a change to S10 | Hard after 1.0 |
 | B7 | `[[replaces]]` | Yes | Two versions of one behaviour can drift; the twin test is the guard | Easy |
@@ -427,10 +445,9 @@ Until the owner answers, what is recommended holds: B1 to B10 are P62 to P71 of 
   many requests, three times. `https://www.blender.org/about/license/` and the page on licences in
   Blender's manual, on add-ons that use its Python API: refused. The pages of Godot on native
   extensions and of TinyGo on components: not found at the address.
-- On no page that was read: the size of a component from `componentize-py`; CRuby as a component;
-  the licence of Luau and of mruby; how Luau walks a table; what Skyrim's script extender promises
-  between versions; the block `OnActivate` on the GECK wiki. Said without a page read today: the
-  order of a dictionary in Python and of a hash in Ruby, and the licences of CPython and CRuby.
+- On no page that was read: what Skyrim's script extender promises between versions; the block
+  `OnActivate` on the GECK wiki. Said without a page read today: the order of a dictionary in Python and
+  of a hash in Ruby.
 
 ## Sources
 
@@ -457,3 +474,7 @@ Read on 2026-12-26.
 18. mruby: https://mruby.org/about/
 19. The component model, languages: https://component-model.bytecodealliance.org/language-support.html
 20. Wasmtime, the same result: https://docs.wasmtime.dev/examples-deterministic-wasm-execution.html
+21. Luau, licence: https://github.com/luau-lang/luau/blob/master/LICENSE.txt
+22. Python, licence: https://docs.python.org/3/license.html
+23. Ruby, licence: https://www.ruby-lang.org/en/about/license.txt
+24. mruby, licence: https://github.com/mruby/mruby/blob/master/LICENSE
