@@ -16,7 +16,7 @@ use crate::io::Reader;
 use crate::links::{Links, Result};
 use crate::model::{HIDDEN, ModelError, Transform, Walk, Why, finite, misfit};
 use crate::motion::{Curve, LARGEST, Movement, read::colours};
-use crate::surface::read::{CONTROLLER, Look, chain, curve};
+use crate::surface::read::{CONTROLLER, Look, chain, curve, shown, shows};
 
 const MASTER: &[u8] = b"BSMasterParticleSystem";
 
@@ -257,10 +257,11 @@ impl<'a> Reading<'a> {
         let transform = Transform::of(av);
         let above = parent.map_or_else(Transform::default, |parent| self.places[parent]);
         let place = finite(block, above.after(&transform))?;
-        if kind != ObjectKind::System {
-            self.links()
-                .leave_out_link(block, av.net.controller, Why::Movement)?;
-        }
+        // Those of a system are read with the system.
+        let shown = match kind {
+            ObjectKind::System => Vec::new(),
+            _ => shown(self.links(), block, av.net.controller)?,
+        };
         let name = self.links().text(block, av.net.name)?;
         let number = self.objects.len();
         self.objects.push(Object {
@@ -268,6 +269,7 @@ impl<'a> Reading<'a> {
             parent,
             transform,
             hidden: av.flags & HIDDEN != 0,
+            shown,
             in_model,
             kind,
         });
@@ -328,7 +330,7 @@ impl<'a> Reading<'a> {
         if self.links().leave_out_link(block, skin, Why::Skin).is_err() {
             self.damaged(block);
         }
-        let controllers = self.controllers(block, controller);
+        let controllers = self.controllers(block, object, controller);
         let data = self.data(block, data)?;
         let (modifiers, listed) = self.modifiers(block, &modifiers)?;
         Ok(System {
@@ -344,7 +346,7 @@ impl<'a> Reading<'a> {
         })
     }
 
-    fn controllers(&mut self, block: usize, first: i32) -> Vec<Controller> {
+    fn controllers(&mut self, block: usize, object: usize, first: i32) -> Vec<Controller> {
         let mut steps = Vec::new();
         chain(
             &mut self.walk.links,
@@ -357,6 +359,10 @@ impl<'a> Reading<'a> {
         );
         let mut all = Vec::new();
         for step in steps {
+            if let Some(motion) = shows(self.links(), &step) {
+                self.objects[object].shown.push(motion);
+                continue;
+            }
             let kind = self.links().kind(step.block);
             let Some(mut drives) = Drives::usual(kind) else {
                 self.links().leave_out(step.block, Why::Movement);

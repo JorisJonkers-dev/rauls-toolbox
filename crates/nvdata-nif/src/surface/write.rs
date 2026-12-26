@@ -5,7 +5,7 @@ use super::motion::Home;
 use super::{AlphaRule, Changes, Material, Shader, ShaderKind, Surface, SurfaceMotion, Textures};
 use crate::block::{Body, NiAlphaProperty, NiMaterialProperty, NiZBufferProperty, names};
 use crate::error::{NifError, Result};
-use crate::io::{put_f32s, put_i32, put_sized_string, put_u16, put_u32};
+use crate::io::{put_f32s, put_i32, put_i32s_counted, put_sized_string, put_u16, put_u32};
 use crate::model::Alpha;
 use crate::model::write::{Blocks, net};
 use crate::motion::write::add_movement;
@@ -84,6 +84,8 @@ impl Blocks {
             Home::Alpha => surface.alpha.is_none(),
             Home::Material => surface.material.is_none(),
             Home::Other => true,
+            // The shape adds those.
+            Home::Shape => false,
         };
         if surface.motions.iter().any(homeless) {
             return Err(NifError::Inconsistent(
@@ -184,8 +186,41 @@ impl Blocks {
         self.add(b"BSShaderTextureSet", Body::Opaque(set))
     }
 
+    /// Adds what shows and hides something, and gives the link to the first controller.
+    pub(crate) fn shown(&mut self, motions: &[SurfaceMotion], of: i32) -> Result<i32> {
+        let motions = motions.iter().rev();
+        let mut motions = motions.filter(|motion| motion.changes == Changes::Shown);
+        motions.try_fold(-1, |next, motion| self.controller(motion, of, next))
+    }
+
+    /// The pictures of a row (claim C43 of the particles).
+    fn pictures(&mut self, paths: &[String]) -> Result<Vec<i32>> {
+        let mut links = Vec::new();
+        for path in paths {
+            if path.is_empty() {
+                links.push(-1);
+                continue;
+            }
+            let mut out = shared();
+            out.push(1);
+            put_i32(&mut out, self.text(path)?);
+            put_i32(&mut out, -1);
+            // The usual kind of picture.
+            for ask in [6, 2, 3] {
+                put_u32(&mut out, ask);
+            }
+            out.extend([1, 1, 0]);
+            links.push(self.add(b"NiSourceTexture", Body::Opaque(out))?);
+        }
+        Ok(links)
+    }
+
     /// Claims C40 and C41.
     fn controller(&mut self, motion: &SurfaceMotion, property: i32, next: i32) -> Result<i32> {
+        let row = matches!(motion.changes, Changes::Picture { .. });
+        if !row && !motion.pictures.is_empty() {
+            return Err(NifError::Inconsistent("pictures of what is no row of them"));
+        }
         let interpolator = match &motion.movement {
             Some(movement) => add_movement(self, movement)?,
             None => -1,
@@ -214,6 +249,12 @@ impl Blocks {
                 put_u16(&mut out, colour as u16);
                 b"NiMaterialColorController"
             }
+            Changes::Picture { slot } => {
+                put_u32(&mut out, slot);
+                put_i32s_counted(&mut out, &self.pictures(&motion.pictures)?, "pictures")?;
+                b"NiFlipController"
+            }
+            Changes::Shown => b"NiVisController",
             Changes::RefractionStrength => b"BSRefractionStrengthController",
             Changes::RefractionPeriod => b"BSRefractionFirePeriodController",
             Changes::Alpha => b"NiAlphaController",

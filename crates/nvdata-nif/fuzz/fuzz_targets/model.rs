@@ -12,7 +12,7 @@ use libfuzzer_sys::fuzz_target;
 use nvdata_nif::model::{
     Alpha, AlphaTest, MAX_TRIANGLES, MAX_VERTICES, Model, ModelPart, Tangents, Transform,
 };
-use nvdata_nif::motion::{Channel, Curve, Key, Movement};
+use nvdata_nif::motion::{Channel, Curve, Key, Movement, Switch};
 use nvdata_nif::surface::{
     Billboard, BillboardKind, Changes, Depth, Edges, Material, MaterialColour, ShaderKind, Surface,
     SurfaceMotion, TextureChange, Timing, VertexColours,
@@ -33,11 +33,21 @@ fn rich(mut part: ModelPart, kind: ShaderKind) -> ModelPart {
         Changes::Alpha,
         Changes::GlowScale,
         Changes::AlphaThreshold,
+        Changes::Picture { slot: 0 },
+        Changes::Shown,
     ];
     let key = |time| Key {
         time,
         value: [time],
     };
+    let number = Movement::Number(Channel {
+        rest: Some([0.5]),
+        curve: Some(Curve::Linear(vec![key(0.0), key(2.0)])),
+    });
+    let switch = Movement::Switch(Switch {
+        rest: Some(true),
+        keys: vec![(0.0, true), (1.0, false)],
+    });
     let motion = |changes| SurfaceMotion {
         changes,
         timing: Timing {
@@ -45,10 +55,15 @@ fn rich(mut part: ModelPart, kind: ShaderKind) -> ModelPart {
             stop: Some(2.0),
             ..Timing::default()
         },
-        movement: Some(Movement::Number(Channel {
-            rest: Some([0.5]),
-            curve: Some(Curve::Linear(vec![key(0.0), key(2.0)])),
-        })),
+        movement: Some(if changes == Changes::Shown {
+            switch.clone()
+        } else {
+            number.clone()
+        }),
+        pictures: match changes {
+            Changes::Picture { .. } => ["one.dds", "two.dds"].map(str::to_owned).to_vec(),
+            _ => Vec::new(),
+        },
     };
     let mut surface = Surface {
         material: Some(Material::default()),

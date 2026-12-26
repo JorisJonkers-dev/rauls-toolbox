@@ -3,7 +3,7 @@
 
 use crate::motion::{Movement, Repeat, Value};
 
-/// Something of a surface that changes (claim C40).
+/// Something of a surface that changes (claim C40), or whether it is seen at all.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SurfaceMotion {
     /// What changes.
@@ -13,6 +13,9 @@ pub struct SurfaceMotion {
     /// How. Nothing when the file has no curve here, or one that a sequence of the file gives, or one that does not
     /// read, which is then left out by name.
     pub movement: Option<Movement>,
+    /// The paths of a row of [pictures](Changes::Picture), and nothing for every other change. One that does not read
+    /// is empty and named, so the others keep their numbers.
+    pub pictures: Vec<String>,
 }
 
 /// What a controller of a surface changes (claim C41).
@@ -39,6 +42,15 @@ pub enum Changes {
     GlowScale,
     /// What the alpha is compared with: `BSNiAlphaPropertyTestRefController`.
     AlphaThreshold,
+    /// Which of [`SurfaceMotion::pictures`] a texture is: `NiFlipController` (claims C41 to C43 of
+    /// `specs/nif/particles.md`). Its number is the number of the picture, from 0 on.
+    Picture {
+        /// The number of the slot, 0 for the first texture.
+        slot: u32,
+    },
+    /// Whether the part is seen: `NiVisController` of the part itself, or of a node above it (claims C39 and C40 of
+    /// `specs/nif/particles.md`). The outermost comes first, and the part is seen when all of them say so.
+    Shown,
 }
 
 /// The property that a controller hangs from, in the order in which their motions are listed.
@@ -49,16 +61,20 @@ pub(super) enum Home {
     Alpha,
     /// One that nothing is known to change.
     Other,
+    /// None: the controller hangs from the shape.
+    Shape,
 }
 
 impl Changes {
     pub(super) const fn home(self) -> Home {
         match self {
-            Self::Texture { .. } | Self::RefractionStrength | Self::RefractionPeriod => {
-                Home::Shader
-            }
+            Self::Texture { .. }
+            | Self::RefractionStrength
+            | Self::RefractionPeriod
+            | Self::Picture { .. } => Home::Shader,
             Self::Colour(_) | Self::Alpha | Self::GlowScale => Home::Material,
             Self::AlphaThreshold => Home::Alpha,
+            Self::Shown => Home::Shape,
         }
     }
 }

@@ -37,13 +37,13 @@ What it reads that way rests on these claims. The rows are those of [notices/lod
 
 `ModelPart::surface` holds every property of a shape with every field, as the file has it: the shader with its number, its 64 flags and the fields of its type, the material, the alpha, the stencil, the depth, the colours of the vertices and the four small switches. `surface::Surface` says what the numbers mean: which flag has which name, what a colour is multiplied with before it is mixed, which sides are drawn, whether a texture goes on beyond its edges. The paths of the textures stay in `ModelPart::textures`, by their slot, and `ModelPart::tangents` has the two directions of a vertex that a normal map needs.
 
-What changes with the time is in `Surface::motions`: a texture that moves, a colour, the alpha, the strength of the glow or of the refraction, each with its curve, its times and `SurfaceMotion::at` for its value after some seconds of the game. A part below a node that turns with the camera has that node with its place in `ModelPart::billboard`.
+What changes with the time is in `Surface::motions`: a texture that moves or is one of a row of pictures (`Changes::Picture`), a colour, the alpha, the strength of the glow or of the refraction, and whether the part is seen at all (`Changes::Shown`), each with its curve, its times and `SurfaceMotion::at` for its value after some seconds of the game. What shows and hides a node counts for every part below it, so each of them has it, the outermost first. A part that the file hides stays out of a `Model`, also when something would show it later; `Figure` has it with `hidden`. A part below a node that turns with the camera has that node with its place in `ModelPart::billboard`.
 
 The three fields `unlit`, `double_sided` and `alpha` of a part are the short form of the same and mean what they did. A shape of the sky, of the menus or of tall grass now has its texture, and the sky is unlit. A part that is made in code needs no surface: it gets a plain one from them.
 
 **Nothing is dropped in silence.** A property or a controller that is not known is named in `left_out` with `Why::Property` or `Why::Movement`, and one that is known but has more or less than its fields, or a number that is none, with `Why::Damaged`. What reads of it is there, the rest is as usual, and the part is there in every case. Only what was refused before is still refused: a shader with light, or one without, that ends before its textures, and a link to something that is no set of textures.
 
-How the game makes a picture of all this is on no page. What is known and what is a guess is in [the spec](../../specs/nif/surfaces.md) with 50 claims and ten observation requests. Neither game was at hand.
+How the game makes a picture of all this is on no page. What is known and what is a guess is in [the spec](../../specs/nif/surfaces.md) with 50 claims and ten observation requests. The row of pictures and what shows a part are the claims C39 to C43 of [the spec of particles](../../specs/nif/particles.md). Neither game was at hand.
 
 ## A model that moves
 
@@ -72,7 +72,7 @@ How a sequence repeats, how fast it runs and how several are mixed is the busine
 
 `particles::Particles::read` gives the systems of particles of a model: `NiParticleSystem`, `NiMeshParticleSystem` and `BSStripParticleSystem`, each with its surface and its textures (as a shape has them), its data, its modifiers in the order of its list, and its controllers with their curves. A modifier is one of the 33 kinds that the description of the format gives to these games: what makes the particles, what ages, turns, colours, pushes and stops them, and what they bump into. Every field has the value that the file has. Where a file has one of a few numbers, the number stays and a list says what each means (`Emission::ALL`, `Decay::ALL` and others).
 
-A block of particles names things of the model: the node that a box stands on, the mesh that sparks leave, the model of a splinter. So the reader gives the tree too, as `Particles::objects`, and each such field is a number in that list. The triangles of a shape are there when particles leave it or look like it.
+A block of particles names things of the model: the node that a box stands on, the mesh that sparks leave, the model of a splinter. So the reader gives the tree too, as `Particles::objects`, and each such field is a number in that list. The triangles of a shape are there when particles leave it or look like it. What shows and hides an object is in `Object::shown`, for the object where it hangs.
 
 **Nothing is worked out.** Modifiers are not sorted by their order, angles are not turned into directions, and no particle moves. That is the business of whoever moves them.
 

@@ -147,7 +147,13 @@ impl Blocks {
             shader_property: -1,
             alpha_property: -1,
         };
-        self.add(names::TRI_SHAPE, Body::TriShape(shape))
+        let link = self.add(names::TRI_SHAPE, Body::TriShape(shape))?;
+        let place = self.list.len() - 1;
+        let controller = self.shown(&surface.motions, link)?;
+        if let Body::TriShape(shape) = &mut self.list[place].body {
+            shape.av.net.controller = controller;
+        }
+        Ok(link)
     }
 
     /// The same for a shape below a node that turns with the camera, and that node.
