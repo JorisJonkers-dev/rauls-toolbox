@@ -3029,7 +3029,11 @@ name = "nvsim-scenery"
 version = "0.0.0"
 dependencies = [
  "nvbase-discover",
+ "nvdata-records",
+ "nvdata-resolve",
+ "nvdata-testkit",
  "nvsim-core",
+ "nvsim-testkit",
  "workspace-hack",
 ]
 
