@@ -29,7 +29,7 @@ const SECTIONS = [
 const site = useSite()
 const main = useTemplateRef<HTMLElement>('main')
 
-/* a new page starts at its top, or at the heading that the address names, and a screen reader goes on there */
+/* a new page starts at its top, or at what the address names, and a screen reader goes on there */
 const route = useRoute(() => {
   void nextTick(() => {
     main.value?.focus({ preventScroll: true })
@@ -37,9 +37,13 @@ const route = useRoute(() => {
   })
 })
 function show(): void {
-  const [first, , heading] = route.value
-  const at = first === 'guide' && heading
-    ? document.getElementById(headingId(heading))
+  /* a page of the guide has headings, and a part of a track has groups and features */
+  const [first, , heading, row] = route.value
+  const id = first === 'guide'
+    ? heading && headingId(heading)
+    : row
+  const at = id
+    ? document.getElementById(id)
     : null
   if (at) at.scrollIntoView()
   else scrollTo(0, 0)
@@ -58,7 +62,11 @@ function current(id: string): 'page' | 'true' | undefined {
 const page = computed(() => {
   const [, first, second, ...more] = route.value
   const missing = { is: MissingPage, props: {} }
-  if (more.length) return missing
+  if (more.length > (section.value === 'progress'
+    ? 1
+    : 0)) {
+    return missing
+  }
   if (section.value === 'progress') {
     return first && second
       ? {

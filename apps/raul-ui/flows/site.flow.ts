@@ -11,6 +11,7 @@ const PAGES = [
   'progress',
   'progress/raul',
   'progress/raul/mods',
+  'progress/engine',
   'sources',
   'roadmap',
   'guide',
@@ -69,6 +70,19 @@ it('the sources are reached from the progress, and their features open with the 
   await browser.type('\uE007')
   await browser.shows('Install a mod from a zip file', 'details[open]')
   assert.equal(await browser.run(() => document.querySelectorAll('details[open]').length), 1)
+})
+
+it('the bar of a group leads to its features, also when the address is opened directly', async () => {
+  const high = (): number => document.getElementById('demo.mods.list')?.getBoundingClientRect().top ?? 0
+  await browser.go(`${site.url}#/progress/raul/mods`)
+  const before = await browser.run(high)
+  await browser.click('.s-sets a', 'The list')
+  await browser.until('the group is further up', () => scrollY > 0)
+  const after = await browser.run(high)
+  assert.ok(after < before, `${after} of ${before}`)
+  await browser.shows('Manage mods', 'h1')
+  await browser.go(`${site.url}#/progress/raul/mods/demo.mods.list`)
+  await browser.until('the group is further up', () => scrollY > 0)
 })
 
 it('no page is wider than its window, wide or narrow, light or dark', async () => {

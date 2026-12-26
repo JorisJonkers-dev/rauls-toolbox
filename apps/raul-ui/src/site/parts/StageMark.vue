@@ -14,16 +14,21 @@ defineProps<{ stage: Stage; words?: string | undefined }>()
 <style>
 .s-mark {
   display: inline-flex;
-  gap: 8px;
+  gap: 7px;
   align-items: baseline;
 
   &::before {
     flex: none;
     width: 10px;
     height: 10px;
-    border-radius: var(--ui-r-mark);
+    border-radius: 50%;
     background: var(--s-stage);
     content: "";
+  }
+
+  /* its colour is close to that of the page, so it has an edge */
+  &.s-is-not_built::before {
+    box-shadow: inset 0 0 0 1px var(--muted);
   }
 }
 </style>
