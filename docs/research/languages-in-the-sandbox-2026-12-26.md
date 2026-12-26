@@ -20,6 +20,7 @@ page, `[repo]` a file of this repository, `[hypothesis]` a reason that was not t
 | T4, RustPython | **Builds, and asks for nothing.** 15.0 MiB and 8.0 MiB of memory without its library, 26.8 MiB and 16.8 MiB with it. 0.6 ms for a new instance, and about twice as slow as CPython at work. With the library `random`, `dataclasses` and three more still do not load |
 | T5, mruby | **Works.** 1.4 MiB, 0.44 MiB of memory, 0.24 ms for a new instance, no code that runs at load. It needs exceptions of WebAssembly, and higher limits on branches and pieces of data |
 | T5, CRuby | **Works, with every import closed.** 8.0 MiB, 1.2 ms for a new instance, and 23 to 30 MiB of memory by what it is given; 16 are too few. No exceptions. It is over today's limits on branches, code, pieces of data and memory |
+| T6, one interpreter for many mods | **Works** for mruby, Luau, RustPython and CRuby: compiled once, and then the picture of a mod is made in 0.5 to 132 ms. CPython was not tried in this way. The host has to take a picture as data, which it cannot today |
 
 Today's host takes the mod in Rust and refuses every interpreter, each time first for "functions with too many branches
 to compile".
@@ -356,6 +357,74 @@ closed.
 - CRuby is the faster one, almost five times in a loop and almost twice in a table. It costs almost five times as much
   in each tick, and needs more than the memory of today's limit.
 
+## One interpreter for many mods (T6)
+
+A component holds the picture inside the program. So each mod is a program of its own, and each has to be compiled: the
+column "Load and compile" above, for every mod. This trial took the interpreter as a plain module instead, compiled it
+once, and kept the picture of each mod as data beside it. It was a program of its own on Wasmtime, with the same
+settings as the host: a new instance, the picture copied into its memory, one call.
+
+| Milliseconds | mruby, with its library | Luau | RustPython, no library | CRuby |
+| --- | --- | --- | --- | --- |
+| Compile once, 5 times | 1,532 / 1,594 / 1,632 | 1,337 / 1,341 / 1,423 | 12,837 / 13,108 / 13,530 | 10,946 / 11,229 / 11,519 |
+| Machine code on the disk | 4.2 MiB | 3.8 MiB | 34.3 MiB | 26.2 MiB |
+| Load it from the disk, 20 times | 0.20 / 0.21 / 0.28 | 0.19 / 0.30 / 0.40 | 0.73 / 0.74 / 1.1 | 0.35 / 0.39 / 0.58 |
+| Make the picture of a mod, 20 times | 0.46 / 0.47 / 0.66 | 0.42 / 0.43 / 0.64 | 11 / 12 / 17 | 104 / 132 / 136 |
+| Memory, and how much of it the picture changes | 448 KiB, 136 KiB | 640 KiB, 228 KiB | 8,128 KiB, 1,964 KiB | 286 MiB, 1,724 KiB |
+| A new instance, its picture, and a call that does nothing | 0.13 / 0.14 / 0.32 | 0.13 / 0.14 / 0.26 | 0.96 / 1.0 / 1.5 | 1.4 / 1.4 / 1.8 |
+
+- **Compile once** and keep the machine code: an install needs the seconds one time for each interpreter, and a start of
+  the game takes about a millisecond at most.
+- **A picture for each mod** at install is short, and was the same in every making. Luau had two functions of the engine
+  here. CRuby had no limit on its memory, and took 286 MiB.
+- **What the host lacks**: it takes a whole component today. It would take an interpreter by its digest, and a picture
+  that is only bytes of memory and a few numbers. The module needs no import but the interface.
+- CPython from `componentize-py` was not tried in this way. It is 38 modules with memories, tables and values of their
+  own, and its picture is not the same twice.
+- Compiling was on one thread, as the host does it.
+
+### What it means for P63
+
+- For the engine as the one that brings it: one compile and one file for all mods; a mod stays a text. This is shown for
+  Luau, mruby, RustPython and CRuby. For CPython it is open.
+- Against it: without a picture as data, "the engine brings it" saves the download but not the compile, 1.7 to 14
+  seconds for each mod. So the picture as data is the first thing that W15 needs from the host.
+
+## Limits of their own (P70)
+
+The smallest limits under which each language would run, from the tables above:
+
+| | Work in branches, one function / all | Code | Pieces of data | Instances | Memory | Steps for the new instance | Exceptions |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Today | 50 M / 500 M | 4 MiB | 4,000 | 16 | 16 MiB | in the 1 M of a call | off |
+| Luau | 105 M / 240 M | as today | 10,004 | as today | as today | as today | on |
+| mruby | 210 M / 422 M | as today | 7,033 | as today | as today | as today | on |
+| CPython | 681 M / 1,427 M | 6.5 MiB | as today | 39 | as today | 2.5 M | off |
+| RustPython, no library | 920 M / 1,918 M | 10.6 MiB | 10,004 | as today | as today | as today | off |
+| CRuby | 2,021 M / 7,134 M | 6.0 MiB | 14,284 | as today | above 16, 24 MiB is enough to start | as today | off |
+
+How many times the steps of Rust one call takes, without the new instance:
+
+| | a loop | a table | the lamp |
+| --- | --- | --- | --- |
+| Luau | 23 | 1.8 | 1.7 |
+| CPython | 83 | 2.6 | 46 |
+| RustPython | 221 | 4.9 | 54 |
+| mruby | 173 | 5.1 | 5 |
+| CRuby | 102 | 4.7 | 4.3 |
+
+- **One factor for a language is a rough thing.** Within one language it is 13 to 45 times higher in a loop than with
+  texts. For CPython it is 83 and 2.6: a factor that serves the loop gives a mod that works with texts thirty times what
+  it needs. A budget in time is no way out, as it is not the same on every machine (D27).
+- **A step is not a step.** A million steps took 0.06 ms in the loop of Luau, 0.09 ms in that of CPython, 0.10 in CRuby,
+  0.08 in RustPython and 0.27 in mruby. So a higher number of steps for CPython costs the machine less than its factor
+  says.
+- **The new instance is a cost of its own.** It is nothing an author can change, and could be counted apart from the
+  steps of a call.
+- **Copy on write** makes the new instance of Luau, mruby and RustPython 5 to 7 times cheaper, and that of CPython
+  twice. It is off because the host counts the bytes that Wasmtime says it copied. If the host took the size of the data
+  from the program instead, that reason would be gone `[hypothesis]`.
+
 ## Not tried
 
 - A processor of another kind, such as arm64, or another system than Linux.
@@ -383,3 +452,5 @@ Take the tools of the table, check their checksums, and put everything into a fo
 5. Ruby: `MRUBY_CONFIG=<file> ruby minirake` with `conf.toolchain :wasi` and the gems named above; link with `-lsetjmp`.
    CRuby: link `libruby-static.a` of the archive, `wasm-opt --asyncify -O3 --pass-arg=asyncify-ignore-imports`, start it
    with `--disable=gems`, and give `wasmtime wizer` the flag `-W max-memory-size=67108864`.
+6. One interpreter: the module before `wizer`, with `Module::deserialize_file` for the second start, and the bytes of
+   its memory that differ from a fresh one as the picture.
