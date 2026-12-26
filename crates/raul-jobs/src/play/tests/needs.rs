@@ -136,14 +136,26 @@ fn an_engine_is_told_which_game_it_plays() {
     std::fs::rename(program(Game::NewVegas), program(Game::Fallout3)).unwrap();
     assert_eq!(played(), [Game::Fallout3]);
 
-    // Without a program nobody guesses, and the engine is not asked.
-    std::fs::remove_file(program(Game::Fallout3)).unwrap();
-    let Outcome::Failed(failure) = world.run(PLAY, json!({"engine": "nvengine"})) else {
-        panic!("the game was played")
+    let refused = || {
+        let Outcome::Failed(failure) = world.run(PLAY, json!({"engine": "nvengine"})) else {
+            panic!("the game was played")
+        };
+        assert_eq!(
+            engine.asked.lock().unwrap().len(),
+            0,
+            "the engine is not asked"
+        );
+        failure.summary
     };
+    // Both in one runs with the program of New Vegas, so the other one is the wrong copy.
+    world.ok(&["mods", "enable"], json!({"mods": ["Alpha"]}));
+    let why = "TaleOfTwoWastelands.esm is active and needs FalloutNV.exe, but the copy of the game has only Fallout3.exe";
+    assert!(refused().contains(why), "{}", refused());
+
+    // Without a program nobody guesses.
+    std::fs::remove_file(program(Game::Fallout3)).unwrap();
     let why = "the copy of the game has no FalloutNV.exe and no Fallout3.exe, so Raul cannot tell which game it is";
-    assert!(failure.summary.contains(why), "{}", failure.summary);
-    assert_eq!(engine.asked.lock().unwrap().len(), 0);
+    assert!(refused().contains(why), "{}", refused());
 }
 
 /// Makes `addon` one that the Profile needs.

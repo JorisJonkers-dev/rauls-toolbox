@@ -114,7 +114,10 @@ fn typed(key: &KeyboardInput) -> Option<Typed> {
         Key::Enter => (!key.repeat).then_some(Typed::Keep),
         Key::Escape => (!key.repeat).then_some(Typed::Leave),
         Key::Backspace => Some(Typed::Erase),
-        _ => key.text.as_ref().map(|text| Typed::Text(text.to_string())),
+        _ => key
+            .text
+            .as_ref()
+            .map(|text| Typed::Text(text.as_str().to_owned())),
     }
 }
 

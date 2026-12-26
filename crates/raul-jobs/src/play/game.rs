@@ -191,13 +191,23 @@ fn fits(name: EngineName, engine: &Description, plugins: usize) -> Result<(), Fa
 }
 
 /// What is played: the program in the copy of the game says which game that is, and the active `plugins` whether it is
-/// both in one. Nothing is guessed for a copy without a program, because the engine would read it as another game.
+/// both in one. Nothing is guessed for a copy without a program, or with the program of the other game than such a
+/// plugin needs, because the engine would read the plugins as another game.
 fn games(parts: &LaunchParts, plugins: &[String]) -> Result<Vec<Game>, String> {
     let copy = parts.data_folders.first().and_then(|data| data.parent());
     let (game, _) = copy.and_then(executable_of).ok_or_else(|| {
         let programs = Game::ALL.map(Game::executable_name).join(" and no ");
         format!("the copy of the game has no {programs}, so Raul cannot tell which game it is")
     })?;
+    let is_active = |name: &str| plugins.iter().any(|file| file.eq_ignore_ascii_case(name));
+    for row in game::PLAYED.iter().filter(|row| row.runs() != game) {
+        if let Some(plugin) = row.known_by.filter(|name| is_active(name)) {
+            let (needs, has) = (row.runs().executable_name(), game.executable_name());
+            return Err(format!(
+                "{plugin} is active and needs {needs}, but the copy of the game has only {has}"
+            ));
+        }
+    }
     Ok(game::Played::with(game, plugins).games.to_vec())
 }
 
