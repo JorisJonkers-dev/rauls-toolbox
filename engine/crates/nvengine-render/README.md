@@ -17,6 +17,7 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | `SkinState` | The files of a skeleton and of the models on it, and where each bone is |
 | `Place`, `PlaceFrame` | Resource: what else the place consists of, [kind by kind](#the-place). Whoever knows a kind fills its field before `Present`. In the frame it is `SceneFrame::place`, with what changed. |
 | `digest` | What a state is made of, for a digest: `Digest`, and the steps in which numbers count |
+| `SceneStage` | Resource: things and ground that are shown while no game runs, such as the place of a preview. They become meshes and ground of the frame as those of a game do, and go with the resource. |
 | `CameraState` | Resource: where the scene is seen from. Nothing moves it yet. |
 | `RenderBackend`, `RenderCaps` | The seam: what draws takes a `SceneFrame`, and says what it can do |
 | `MaterialModel` | A way in which a surface takes the light. A backend lists those that it has. |
