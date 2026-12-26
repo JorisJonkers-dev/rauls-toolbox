@@ -65,6 +65,7 @@ fn it_says_what_is_known_about_the_last_save_and_nothing_else() {
         minute: 30,
     };
     let save = LastSave {
+        name: String::new(),
         picture: Some("last save".to_owned()),
         place: "Saltwell, the square".to_owned(),
         when: Some(when),
@@ -97,6 +98,14 @@ fn it_says_what_is_known_about_the_last_save_and_nothing_else() {
     let known = "Saltwell, the square\n19 October 2281, 09:30\nMoon: 38% lit\nLevel 7  14 h 22 min played  Saved \
                  today, 08:51\n1 mod enabled";
     assert!(seen.ends_with(known), "{seen}");
+    // It says whose it is, above the place.
+    let named = LastSave {
+        name: "Ada".to_owned(),
+        ..save.clone()
+    };
+    let seen = screen.show(menu(&ENGLISH, &start(&named, None)));
+    let known = "Ada\nSaltwell, the square\n19 October 2281, 09:30\n";
+    assert!(seen.contains(known), "{seen}");
     // Somebody only knows where it is.
     let save = LastSave {
         place: "Saltwell".to_owned(),

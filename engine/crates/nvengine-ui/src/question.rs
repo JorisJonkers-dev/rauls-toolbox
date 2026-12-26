@@ -22,15 +22,15 @@ const PICTURE: &Picture = &[
 /// at once and is `back`.
 ///
 /// All of it is in a list, so on a small screen with large letters nothing is out of reach.
-pub fn menu(
+pub fn menu<'a>(
     id: MenuId,
     title: &str,
     known: impl IntoIterator<Item = Branch>,
-    answers: [(&str, &str, UiAction); 2],
+    answers: impl IntoIterator<Item = (&'a str, &'a str, UiAction)>,
     back: UiAction,
     open_for: Duration,
 ) -> UiModel {
-    let answers = answers.map(|(id, on_it, action)| {
+    let answers = answers.into_iter().map(|(id, on_it, action)| {
         if open_for < MOMENT {
             Branch::new(id, "button", on_it)
         } else {
