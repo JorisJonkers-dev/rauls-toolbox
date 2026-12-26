@@ -11,6 +11,7 @@ use nvdata_resolve::FormId;
 use nvsim_actors::CharacterId;
 use nvsim_actors::stores::players::PLAYERS;
 use nvsim_core::{Answer, Answered, CommandSource, PeerId, ShardHashes, ShardId, ShardMap, Tick};
+use nvsim_dialogue::stores::talks::{TALKS, rests};
 use nvsim_game::{Command, Simulation};
 use nvsim_net::{
     Arrived, Batch, Channel, Commands, Copied, Hello, Incoming, LinkId, Message, ModPin, Ordered,
@@ -25,6 +26,7 @@ use crate::journal::{BatchJournal, Closed, read, written};
 use crate::numbers::Numbers;
 use crate::pace::{Awake, Pace};
 use crate::shards::shards;
+use crate::waiting::{Dropped, Most, Open, Waiting};
 
 /// How a host starts a session.
 pub struct HostSetup {
@@ -69,10 +71,10 @@ pub struct Host {
     awake: Awake,
     /// The batches that are closed and whose tick is not made.
     journal: BatchJournal,
-    /// The commands that wait for a batch, in the order in which they came.
-    open: VecDeque<Open>,
+    /// The commands that wait for a batch.
+    waiting: Waiting,
     /// The commands that the next batches name as dropped.
-    dropped: VecDeque<(PeerId, u64)>,
+    dropped: VecDeque<Dropped>,
     /// The number of the last command of this machine.
     seq: u64,
     /// What the commands of this machine are for that have no answer yet.
@@ -88,14 +90,6 @@ pub struct Host {
     last_peer: PeerId,
     over: bool,
     events: Vec<SessionEvent>,
-}
-
-/// A command that waits for a batch.
-struct Open {
-    peer: PeerId,
-    seq: u64,
-    command: Command,
-    bytes: Vec<u8>,
 }
 
 /// What a command of the host is for.
@@ -155,13 +149,6 @@ enum Character {
     Here(Option<FormId>),
 }
 
-/// How many bytes a command takes in a batch beside its own: the player, the number and the length.
-const AROUND_A_COMMAND: usize = 2 + 8 + 4;
-
-/// How many bytes the commands of a batch can have, so that the rest of it fits as well: its head and every dropped
-/// command.
-const BATCH_BYTES: usize = limits::MESSAGE_BYTES - 64 - limits::DROPPED_PER_BATCH * (2 + 8);
-
 impl fmt::Debug for Host {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let players = self.guests.values().map(|guest| guest.peer);
@@ -207,6 +194,8 @@ impl Host {
             }
         }
         let clock = sim.clock();
+        let mut waiting = Waiting::default();
+        waiting.made(sim.world().tick(), is_at_rest(&simulation));
         let rules = Rules {
             played: played.digest(),
             gameplay_mods,
@@ -229,7 +218,7 @@ impl Host {
             rules,
             characters,
             journal: BatchJournal::default(),
-            open: VecDeque::new(),
+            waiting,
             dropped: VecDeque::new(),
             seq,
             mine: BTreeMap::new(),
@@ -256,7 +245,6 @@ impl Host {
         self.simulation
     }
 
-    /// How many copies of the state each machine got.
     /// How many ticks lie between the oldest and the newest state that a newcomer can still be compared with.
     #[cfg(test)]
     pub(crate) fn digest_span(&self) -> Option<u64> {
@@ -265,6 +253,7 @@ impl Host {
         Some(newest.0 - oldest.0)
     }
 
+    /// How many copies of the state each machine got.
     #[cfg(test)]
     pub(crate) fn copies(&self) -> BTreeMap<PeerId, u32> {
         let guests = self.guests.values();
@@ -334,12 +323,14 @@ impl Host {
         self.seq += 1;
         let seq = self.seq;
         self.mine.insert(seq, Mine::Player);
-        self.take_in(Open {
+        let command = Open {
             peer: HOST,
             seq,
+            made: self.tick(),
             command: command.clone(),
             bytes,
-        });
+        };
+        self.take_in(command);
         Ok(seq)
     }
 
@@ -379,17 +370,34 @@ impl Host {
 
     /// Puts a command among those that wait, unless its player has too many there.
     fn take_in(&mut self, command: Open) {
-        let of_player = self.open.iter().filter(|open| open.peer == command.peer);
-        if of_player.count() < self.numbers.commands_waiting {
-            self.open.push_back(command);
-        } else if command.peer == HOST {
-            self.mine.remove(&command.seq);
-            self.events.push(SessionEvent::Answered {
-                seq: command.seq,
-                outcome: Outcome::Answer(Answer::Dropped),
-            });
-        } else {
-            self.dropped.push_back((command.peer, command.seq));
+        let dropped = self.waiting.add(command, self.most());
+        self.not_done(dropped);
+    }
+
+    /// How many commands of a player can wait. No wish waits longer than a batch can.
+    fn most(&self) -> Most {
+        Most {
+            commands: self.numbers.commands_waiting,
+            wishes: self
+                .numbers
+                .wishes_waiting
+                .clamp(1, self.rules.max_delay.into()),
+            unneeded: self.numbers.unneeded_after,
+        }
+    }
+
+    /// Answers the commands that are in no batch: at once for the player at this machine, and with the next batch for the
+    /// others.
+    fn not_done(&mut self, dropped: impl IntoIterator<Item = Dropped>) {
+        for (peer, seq) in dropped {
+            if peer != HOST {
+                self.dropped.push_back((peer, seq));
+            } else if self.mine.remove(&seq).is_some() {
+                self.events.push(SessionEvent::Answered {
+                    seq,
+                    outcome: Outcome::Answer(Answer::Dropped),
+                });
+            }
         }
     }
 
@@ -404,9 +412,10 @@ impl Host {
         self.seq += 1;
         let seq = self.seq;
         self.mine.insert(seq, what);
-        self.open.push_back(Open {
+        self.waiting.push(Open {
             peer: HOST,
             seq,
+            made: self.tick(),
             command,
             bytes,
         });
@@ -593,12 +602,14 @@ impl Host {
             }
             guest.seq = numbered.seq;
             let command = read(numbered.command.clone(), self.simulation.keys()).ok()?;
-            self.take_in(Open {
+            let command = Open {
                 peer,
                 seq: numbered.seq,
+                made: commands.made,
                 command,
                 bytes: numbered.command,
-            });
+            };
+            self.take_in(command);
         }
         Some(())
     }
@@ -706,7 +717,7 @@ impl Host {
         if guest.arriving.is_some() {
             return;
         }
-        self.open.retain(|open| open.peer != guest.peer);
+        self.waiting.forget(guest.peer);
         self.dropped.retain(|(peer, _)| *peer != guest.peer);
         if let Character::Here(form) = guest.character
             && let Some(command) = self.characters.leave(guest.peer, form)
@@ -729,6 +740,8 @@ impl Host {
         let answers = answers.expect("every number is higher than the one before");
         self.journal.drop_through(next);
         self.answered(answers);
+        let dropped = self.waiting.made(next, is_at_rest(&self.simulation));
+        self.not_done(dropped);
         if is_compared(next, self.rules.hash_every) && !self.guests.is_empty() {
             let hashes = self.shards.hashes(self.simulation.sim().world().stores());
             self.keep_digest(next, &hashes);
@@ -768,32 +781,26 @@ impl Host {
         u16::try_from(ticks).unwrap_or(most).clamp(1, most)
     }
 
-    /// Closes the batch of the next tick that has none and sends it to everybody. What does not fit waits for the one
-    /// after it.
+    /// Closes the batch of the next tick that has none and sends it to everybody.
     fn close_batch(&mut self, delay: u16, link: &mut dyn Transport) {
         let tick = self.closed().next();
-        let (mut bytes, mut fits) = (0, 0);
-        for open in &self.open {
-            bytes += open.bytes.len() + AROUND_A_COMMAND;
-            if bytes > BATCH_BYTES || fits == limits::COMMANDS_PER_BATCH {
-                break;
-            }
-            fits += 1;
-        }
+        let (commands, skipped) = self.waiting.close(self.most());
+        self.not_done(skipped);
         let named = self.dropped.len().min(limits::DROPPED_PER_BATCH);
         let mut closed = Closed {
             tick,
             delay,
-            commands: Vec::with_capacity(fits),
+            commands: Vec::with_capacity(commands.len()),
             dropped: self.dropped.drain(..named).collect(),
         };
-        let mut ordered = Vec::with_capacity(fits);
-        for open in self.open.drain(..fits) {
+        let mut ordered = Vec::with_capacity(commands.len());
+        for open in commands {
             let Open {
                 peer,
                 seq,
                 command,
                 bytes,
+                ..
             } = open;
             closed.commands.push((peer, seq, command));
             ordered.push(Ordered {
@@ -891,6 +898,11 @@ impl Host {
             self.lose(from, WhyOver::Behind, link);
         }
     }
+}
+
+/// Whether nobody moves after the last tick, as in a conversation.
+fn is_at_rest(simulation: &Simulation) -> bool {
+    rests(simulation.sim().world().stores().get(TALKS))
 }
 
 /// Sends a message whose lists were kept within the limits by whoever made it.

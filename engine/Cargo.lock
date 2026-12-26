@@ -4696,6 +4696,7 @@ dependencies = [
  "nvdata-resolve",
  "nvsim-actors",
  "nvsim-core",
+ "nvsim-dialogue",
  "nvsim-game",
  "nvsim-net",
  "nvsim-physics",

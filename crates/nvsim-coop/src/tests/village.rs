@@ -19,7 +19,7 @@ use nvsim_testkit::{Weather, schema};
 use crate::testing::{Table, id, played, tick};
 use crate::{Bodies, HOST, HostSetup, SessionEvent};
 
-fn game() -> Simulation {
+pub fn game() -> Simulation {
     let plugins = village();
     let players = nvsim_game::plays(Grants::new(), &CommandSource::Input);
     let setup = Setup {
@@ -37,20 +37,28 @@ fn game() -> Simulation {
     game
 }
 
+/// Everybody has a body and begins at the gate.
+pub fn bodies() -> Bodies {
+    Bodies {
+        base: id(0, VISITOR),
+        space: space(),
+        at: gate(HOST),
+        around: 0,
+    }
+}
+
+/// How a host starts whose players have these bodies.
+pub fn hosts() -> HostSetup {
+    HostSetup {
+        characters: Box::new(bodies()),
+        ..HostSetup::new(played(game().keys().order()))
+    }
+}
+
 #[test]
 fn the_errand_is_done_over_a_bad_link_and_every_machine_has_the_same_game() {
     for guests in [1, 3] {
-        let bodies = || Bodies {
-            base: id(0, VISITOR),
-            space: space(),
-            at: gate(HOST),
-            around: 0,
-        };
-        let setup = HostSetup {
-            characters: Box::new(bodies()),
-            ..HostSetup::new(played(game().keys().order()))
-        };
-        let mut table = Table::new(40 + guests, Weather::STORM, game(), setup);
+        let mut table = Table::new(40 + guests, Weather::STORM, game(), hosts());
         let joins = bodies().joins(HOST, CharacterId(70));
         table.host().send(&joins).unwrap();
         for guest in 1..=guests {

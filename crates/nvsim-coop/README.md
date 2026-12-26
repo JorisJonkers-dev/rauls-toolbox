@@ -17,11 +17,35 @@ Role: `domain`. No socket, no file, no clock: the time and a `Transport` of [nvs
 
 ## One order
 
-A machine sends a command at once, with the number that its player gave it. The host puts every command into the batch that it closes next, in the order in which they came. It closes a batch a few ticks before its tick: as many as a message to the slowest machine takes, and one more. All machines, the host too, make a tick only from its batch. Within a tick the inbox of the simulation puts the commands in one order, by the number of the player and then of the command, so nobody has to agree about that.
+A machine sends a command at once, with the number that its player gave it. The host puts every command into the batch that it closes next, in the order in which they came, and of the wishes to move [one of each player](#one-wish-for-each-tick). It closes a batch a few ticks before its tick: as many as a message to the slowest machine takes, and one more. All machines, the host too, make a tick only from its batch. Within a tick the inbox of the simulation puts the commands in one order, by the number of the player and then of the command, so nobody has to agree about that.
 
-Every command that was sent has one answer: what the simulation said, `Dropped` when its player had too many waiting, or `Lost` when the session was over before its tick.
+Every command that was sent has one answer: what the simulation said, `Dropped` when its player had too many waiting or a wish to move was skipped, or `Lost` when the session was over for them before its tick.
 
 A peer without a batch waits and does not guess. When more batches wait than the host keeps ahead, the peer is behind, and makes several ticks in one call. The host does not wait for anybody.
+
+## One wish for each tick
+
+A machine sends one wish to move for each of its ticks, and a link can deliver three of them at once and then none for two ticks. A batch has one wish of a player, so the host does in one tick what the player did in one, and the body goes the way that the player saw. The others wait for the next batches, and so does whatever that player sent after them. `src/waiting.rs` does this, and it counts batches and no time, so the same messages always give the same batches.
+
+**How many wait is what the link needs, and the link shows it.** Nothing is asked for beforehand. A batch that finds no wish of a player leaves one more for later:
+
+| When | Then |
+| --- | --- |
+| The link is steady | Every wish is in the next batch, as without a store |
+| Wishes come late and the body **stood** | All of them are done, one in each batch. From then on that many are there when the link is late again. Nobody sees that, because nobody moved |
+| Wishes come late and the body **moved** | It went on with its last wish, as the simulation lets it for 30 ticks. So as many of the late ones are skipped as batches had none, and it does not go that way twice |
+| The same for the third time in 60 ticks | They are kept, also for a body that moves: it goes too far once, and not each time |
+| One more than needed was there after every batch for 300 ticks | One is skipped, and after 60 such ticks the next. So nobody stays late after a bad moment, and the wishes of a clock that is one percent fast are skipped one by one, about 36 in a minute. More than 1.6 percent fills the store |
+| 15 are there and another comes | The oldest that is no jump is skipped |
+| No wish came for 15 batches or more, also when the body stood | Only the newest is done, after the jumps: nobody runs the way of a long pause later |
+
+**15 is a quarter of a second** at the usual rate (`Numbers::wishes_waiting`), and never more than `max_delay` of the rules. A message that was lost and sent again comes about one and a half round trips later, so this evens it out for a round trip of up to about 150 ms. The machine of a player moves its body on by itself for 30 ticks, and way there, batch and way back are in these too, so all of them would be too many. Every wish that waits lets the others see this player a tick later, and the player waits a tick longer for what else they do, such as opening a door.
+
+A **jump** is never skipped for being late, nor is the newest wish. In the **first moments** nothing waits, because a new body stands. Who **leaves** takes their wishes along, and who comes back begins anew.
+
+While the world **rests** in a conversation, nobody moves, and every wish is dropped at once. After it, a wish counts when the machine that sent it had made the tick in which the world goes on. So nobody walks off with what they pressed meanwhile. A machine can be a few ticks ahead of the host, and its wish waits until the host has made those ticks and knows. Only the few batches that were closed before the host knew of the rest still have a wish. It moves nobody, unless the conversation is over within half a second.
+
+**Who sends too many** wishes, far ahead or in one lump, has 15 waiting and an answer for each of the others. Beside them 64 other commands of a player can wait.
 
 ## Joining
 

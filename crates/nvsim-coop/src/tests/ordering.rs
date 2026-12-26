@@ -27,7 +27,7 @@ fn a_party(seed: u64, time: Duration) -> Table {
 }
 
 /// The answers that a machine got, by the number of the command.
-fn answers(said: &[SessionEvent]) -> BTreeMap<u64, Outcome> {
+pub fn answers(said: &[SessionEvent]) -> BTreeMap<u64, Outcome> {
     let mut answers = BTreeMap::new();
     for event in said {
         if let SessionEvent::Answered { seq, outcome } = event {

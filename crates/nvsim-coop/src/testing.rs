@@ -384,11 +384,16 @@ pub struct Pair {
 impl Pair {
     /// The other machine has not said anything yet.
     pub fn new(setup: HostSetup, joins: JoinSetup) -> Self {
+        Self::with([game(Vec::new()), game(Vec::new())], setup, joins)
+    }
+
+    /// The same with the games of the host and the other machine.
+    pub fn with([ours, theirs]: [Simulation; 2], setup: HostSetup, joins: JoinSetup) -> Self {
         let (here, there) = loopback();
         Self {
-            host: Host::new(game(Vec::new()), setup),
+            host: Host::new(ours, setup),
             here,
-            other: Session::join(game(Vec::new()), Loopback::LINK, joins),
+            other: Session::join(theirs, Loopback::LINK, joins),
             there,
             now: Duration::ZERO,
         }
@@ -396,13 +401,17 @@ impl Pair {
 
     /// The other machine plays already.
     pub fn playing(setup: HostSetup, joins: JoinSetup) -> Self {
-        let mut pair = Self::new(setup, joins);
+        Self::new(setup, joins).plays()
+    }
+
+    /// Goes on until the other machine plays.
+    pub fn plays(mut self) -> Self {
         for _ in 0..100 {
-            let (_, said) = pair.frame();
+            let (_, said) = self.frame();
             if matches!(said[..], [SessionEvent::Offered(_)]) {
-                pair.other.accept(&mut pair.there);
+                self.other.accept(&mut self.there);
             } else if matches!(said[..], [SessionEvent::Joined(_)]) {
-                return pair;
+                return self;
             }
         }
         panic!("the other machine does not play");

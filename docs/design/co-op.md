@@ -123,7 +123,17 @@ of one host and five peers runs in one test, over `ChaosTransport`.
 A peer sends its commands at once. The host closes the batch of tick N+k when tick N starts, where
 k covers the slowest link up to `max_delay`. A command that arrives after its batch was closed goes
 into the next one, and the answer to each command names the tick it got (`Applied { tick, created }`,
-S10). A peer that has no batch
+S10).
+
+A machine makes one wish to move for each tick, and a batch has one of each player, so the host does in
+one tick what the player did in one, also when the link delivers several ticks at once. The others wait
+for the next batches, with whatever the player sent after them. How many wait follows from the batches
+that found none, up to a limit. When more wait than the link needs, the oldest is skipped and answered
+with `Dropped`. While the world rests in a conversation none waits, and none from that time is done after
+it. The rule and its numbers are in the
+[README of nvsim-coop](../../crates/nvsim-coop/README.md#one-wish-for-each-tick).
+
+A peer that has no batch
 for the next tick waits, shows the last state and says so after a moment. A peer that is behind
 steps several ticks in one frame until it has caught up. It predicts only up to `max_delay` ahead,
 so its player stands still when nothing arrives. A peer that stays behind longer than `drop_after`
@@ -317,6 +327,8 @@ and time (P10).
 
 - A simulator runs a host and peers for thousands of ticks over a link with delay, loss and changed
   order, and compares hashes at the end.
+- A link delivers three ticks at once, and the player wants something else in each: the body goes the same
+  way on the host as over a steady link.
 - One value on one peer is changed by hand: it is found and repaired, no event is emitted, and
   nothing else changes.
 - Two computers with other folders and the same plugins play together. One with another version of a plugin
