@@ -15,8 +15,9 @@
 //!   Any other archive that belongs to no listed plugin comes last: the resolver does not see the INI, so it cannot
 //!   know that the game loads such an archive, and the archive must not win over one that does load.
 //! * Conflicts between archives: [`ConflictRule::FirstWins`] (the default) orders them by [`ArchiveStrength`], the
-//!   one place that decides it: the archive loaded first wins. [`ConflictRule::OverrideMarker`] adds the exception of
-//!   the script extender plugin JIP LN: a later archive replaces an earlier one when it has the `.override` marker.
+//!   one place that decides it: the archive loaded first wins. [`ConflictRule::OverrideMarker`] adds the rule of
+//!   [`crate::override_file`], which the script extender plugin JIP LN brings to the game: a later archive replaces an
+//!   earlier one when it has the `.override` marker.
 
 use std::collections::HashMap;
 
@@ -24,18 +25,8 @@ use nvdata_bsa::lod_path::normalise;
 use nvdata_bsa::lod_reader::Archive;
 use nvdata_precedence::{ArchiveStrength, ArchiveTier};
 
-/// The file of JIP LN, the script extender plugin that reads the marker of an archive, below the data folder. The
-/// marker needs that plugin: [documented: geckwiki.com "BSA Files"]. Its folder and base name are those of its settings
-/// file: [documented: geckwiki.com, `SetOptionalPatch`].
-pub const MARKER_READER: &str = "NVSE/Plugins/jip_nvse.dll";
-
-/// The name of the marker of the archive `archive`: `Made up - Textures.override` for `Made up - Textures.bsa`. The
-/// `.bsa` is left out, as in the examples of the page: [documented: geckwiki.com "BSA Files", as edited on
-/// 2026-03-24].
-#[must_use]
-pub fn marker_name(archive: &str) -> String {
-    format!("{}.override", stem(archive))
-}
+pub use crate::override_file::{MARKER_READER, marker_name};
+use crate::override_file::{Strength, keeps_usual_order};
 
 /// An archive as the resolver sees it: a name, the paths inside, and whether its marker exists.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -168,36 +159,14 @@ fn strength(position: usize) -> ArchiveStrength {
     ArchiveStrength::new(ArchiveTier::Plugin, position)
 }
 
-/// Indexes of `archives`, `loaded` in load order, from the weakest to the strongest under `rule`. A marked archive
-/// is above every one without a marker, and of two marked ones the later is the stronger.
+/// Indexes of `archives`, `loaded` in load order, from the weakest to the strongest under `rule`.
 fn weakest_first(archives: &[ArchiveListing], loaded: &[usize], rule: ConflictRule) -> Vec<usize> {
     let mut order: Vec<(usize, usize)> = loaded.iter().copied().enumerate().collect();
     order.sort_by_key(|&(position, index)| {
         let marked = rule == ConflictRule::OverrideMarker && archives[index].has_override_marker;
-        (marked.then_some(position), strength(position))
+        Strength::new(strength(position), marked)
     });
     order.into_iter().map(|(_, index)| index).collect()
-}
-
-/// Indexes of `archives` in the order a [`crate::Vfs`] should be given them (all in one tier), so that the `Vfs`
-/// supplies every path from the archive that a [`Resolver`] built with the same `rule` supplies it from. Under
-/// [`ConflictRule::FirstWins`] this is the load order of [`load_order`]. Under [`ConflictRule::OverrideMarker`] it
-/// puts the marker rule, which the `Vfs` does not have, in front of it.
-#[must_use]
-pub fn vfs_order(
-    archives: &[ArchiveListing],
-    plugins: &[String],
-    rule: ConflictRule,
-) -> Vec<usize> {
-    let mut order = load_order(archives, plugins);
-    let by_rule = weakest_first(archives, &order, rule);
-    // The places of the `Vfs`, weakest first: each takes the archive that is as strong here.
-    let mut places: Vec<usize> = (0..order.len()).collect();
-    places.sort_by_key(|&position| strength(position));
-    for (place, index) in places.into_iter().zip(by_rule) {
-        order[place] = index;
-    }
-    order
 }
 
 impl Resolver {
@@ -209,15 +178,22 @@ impl Resolver {
         let weakest_first = weakest_first(&listing.archives, &order, rule);
 
         let mut winners: HashMap<String, Location> = HashMap::new();
+        let mut supply = |index: usize, path: &String| {
+            let path = path.clone();
+            let (key, archive) = (normalise(&path), index);
+            winners.insert(key, Location::Archive { archive, path });
+        };
         for &index in &weakest_first {
             for path in &listing.archives[index].paths {
-                winners.insert(
-                    normalise(path),
-                    Location::Archive {
-                        archive: index,
-                        path: path.clone(),
-                    },
-                );
+                supply(index, path);
+            }
+        }
+        if rule == ConflictRule::OverrideMarker {
+            for &index in order.iter().rev() {
+                let paths = listing.archives[index].paths.iter();
+                for path in paths.filter(|path| keeps_usual_order(path)) {
+                    supply(index, path);
+                }
             }
         }
         // source: fnv-archive-loading
@@ -256,7 +232,7 @@ impl Resolver {
 
 #[cfg(test)]
 mod tests {
-    use super::{ArchiveListing, ConflictRule, Listing, Location, Resolver, load_order, vfs_order};
+    use super::{ArchiveListing, ConflictRule, Listing, Location, Resolver, load_order};
     use nvdata_testkit::{covers, ids};
 
     fn archive(name: &str, paths: &[&str], marker: bool) -> ArchiveListing {
@@ -448,26 +424,6 @@ mod tests {
             [1, 0, 2, 3]
         );
         assert_eq!(load_order(&[], &plugins(&["A.esm"])), Vec::<usize>::new());
-    }
-
-    #[test]
-    fn the_vfs_order_puts_the_marker_rule_in_front_of_a_first_wins_consumer() {
-        let archives = [
-            archive("A.bsa", &[], false),
-            archive("B.bsa", &[], true),
-            archive("C.bsa", &[], false),
-            archive("D.bsa", &[], true),
-        ];
-        let names = plugins(&["A.esm", "B.esm", "C.esm", "D.esm"]);
-        assert_eq!(
-            vfs_order(&archives, &names, ConflictRule::FirstWins),
-            [0, 1, 2, 3]
-        );
-        // The marked archives last loaded first, then the unmarked ones in load order.
-        assert_eq!(
-            vfs_order(&archives, &names, ConflictRule::OverrideMarker),
-            [3, 1, 0, 2]
-        );
     }
 
     #[test]

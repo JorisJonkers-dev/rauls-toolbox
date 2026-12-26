@@ -9,6 +9,7 @@
 mod build;
 pub mod limited;
 pub mod lod_resolve;
+pub mod override_file;
 mod scan;
 pub mod subtree;
 mod vfs;

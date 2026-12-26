@@ -12,6 +12,13 @@ use nvdata_precedence::{OverrideRank, PathRefused, SourceKind, VPath, parts};
 pub trait ArchiveListing {
     /// The archive's own name, for reports.
     fn name(&self) -> &str;
+    /// The file name of the archive in the data folder, which gives its override file its name
+    /// ([`override_file`](crate::override_file)). Without an answer of its own it is the last part of
+    /// [`ArchiveListing::name`], so that a name may be a whole path.
+    fn file_name(&self) -> &str {
+        let name = self.name();
+        name.rsplit(['/', '\\']).next().unwrap_or(name)
+    }
     /// The paths of the files inside the archive, as the archive spells them.
     fn files(&self) -> Vec<String>;
 }
@@ -106,15 +113,18 @@ pub enum WriteRefused {
 pub struct Vfs {
     /// Every path with its copies, sorted by path.
     pub(crate) files: Vec<(VPath, Vec<Provider>)>,
+    /// The paths of which [`Vfs::wins_by_override_file`] is true, sorted.
+    pub(crate) lifted: Vec<VPath>,
     pub(crate) problems: Vec<Problem>,
     pub(crate) overwrite: Option<PathBuf>,
 }
 
 impl Vfs {
     /// Every source's copy of the path, weakest first. The last one wins. Without override ranks
-    /// this is the usual order (archives by [`ArchiveStrength`](nvdata_precedence::ArchiveStrength), then loose folders in the order
-    /// added, then the overwrite folder); with them, see [`OverrideRank`]. Empty when
-    /// no source has the path, or when the path is refused.
+    /// this is the usual order (archives by [`ArchiveStrength`](nvdata_precedence::ArchiveStrength),
+    /// those with an [override file](crate::override_file) above the others, then loose folders in
+    /// the order added, then the overwrite folder); with them, see [`OverrideRank`]. Empty when no
+    /// source has the path, or when the path is refused.
     #[must_use]
     pub fn providers(&self, path: &str) -> &[Provider] {
         VPath::new(path)
@@ -131,6 +141,14 @@ impl Vfs {
     #[must_use]
     pub fn winner(&self, path: &str) -> Option<&Provider> {
         self.providers(path).last()
+    }
+
+    /// Whether the copy that is used comes from an archive that wins here only through its
+    /// [override file](crate::override_file): without those files another archive would supply it.
+    #[must_use]
+    pub fn wins_by_override_file(&self, path: &str) -> bool {
+        !self.lifted.is_empty()
+            && VPath::new(path).is_ok_and(|path| self.lifted.binary_search(&path).is_ok())
     }
 
     /// Every path with every source's copy of it, weakest first, sorted by path.

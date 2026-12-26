@@ -34,6 +34,12 @@ title = "Read any damaged archive without a crash"
 status = "implemented"
 
 [[item]]
+id = "override_file"
+title = "Let an archive win through its .override file"
+status = "implemented"
+notes = "The file has the name of the archive with .override in place of .bsa. Such an archive wins over every one without it, and of two with it the one loaded later wins [documented] geckwiki.com \"BSA Files\" and \"Packing Assets in BSA Tutorial\". A loose file still wins over all. Whether it also wins over the archives of the game is a [hypothesis]: specs/observations/archive-override-file.md. The rule is in `crates/nvdata-vfs/src/override_file.rs`, for the engine and for Raul."
+
+[[item]]
 id = "packing"
 title = "Pack the loose files of a Mod into an archive"
 status = "n/a"

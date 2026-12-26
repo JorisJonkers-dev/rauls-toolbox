@@ -16,7 +16,7 @@ use std::time::Instant;
 use nvdata_bsa::lod_reader::Archive;
 use nvdata_testkit::game_data::{self, Findings, RootKind, Roots, Source, guarded, walk};
 use nvdata_vfs::lod_resolve::{
-    ArchiveListing as LodArchive, ConflictRule, Listing, Location, Resolver, vfs_order,
+    ArchiveListing as LodArchive, ConflictRule, Listing, Location, Resolver, load_order,
 };
 use nvdata_vfs::{ArchiveListing, ArchiveTier, Problem, SourceKind, Vfs, VfsBuilder};
 
@@ -245,7 +245,7 @@ fn precedence_inner(findings: &mut Findings, source: &Source) {
     let (loose, dlls) = loose_files(data);
     findings.count("loose.native_plugins_not_mounted", dlls as u64);
     let listing = Listing { loose, archives };
-    let order = vfs_order(&listing.archives, &plugins, ConflictRule::FirstWins);
+    let order = load_order(&listing.archives, &plugins);
     let mut builder = VfsBuilder::new();
     for index in order {
         let archive = &listing.archives[index];
