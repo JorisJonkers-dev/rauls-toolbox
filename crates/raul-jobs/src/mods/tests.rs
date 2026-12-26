@@ -514,6 +514,48 @@ fn the_text_of_the_conflicts_has_the_archives_with_their_files_and_who_wins() {
 }
 
 #[test]
+fn the_text_of_the_conflicts_says_which_archive_wins_through_its_override_file() {
+    let world = made_up();
+    let archive = |file: &str| {
+        nvdata_testkit::lod_bsa::BsaBuilder::new()
+            .file(file, b"made up")
+            .build()
+    };
+    world.write("mods/Alpha/Alpha.bsa", &archive("textures\\packed.txt"));
+    world.write("mods/Beta/Beta.bsa", &archive("textures\\packed.txt"));
+    let conflicts = |request| world.ok(&["mods", "conflicts"], request);
+    let usual = conflicts(json!({"archives": true}));
+    let line = "  textures/packed.txt: Beta (Beta.bsa) over Alpha (Alpha.bsa)";
+    assert!(usual.text.contains(line), "{}", usual.text);
+
+    world.write("mods/Alpha/Alpha.override", b"");
+    let turned = conflicts(json!({"archives": true}));
+    let line = "  textures/packed.txt: Alpha (Alpha.bsa) wins through its .override file over Beta (Beta.bsa)";
+    assert!(turned.text.contains(line), "{}", turned.text);
+    let rows = &turned.value["report"]["archives"];
+    assert_eq!(rows["conflicts"][0]["rule"], "override-file");
+    let needs =
+        "the original game reads .override files only with the script extender plugin JIP LN";
+    let named = "lose what they win here through theirs: Alpha.bsa of Alpha (1 file(s))";
+    for words in [needs, named] {
+        assert!(turned.text.contains(words), "{words}\n{}", turned.text);
+    }
+
+    // The engine of this project reads the file by itself.
+    world.ok(&["engine", "use"], json!({"engine": "nvengine"}));
+    let ours = conflicts(json!({"archives": true}));
+    assert!(ours.text.contains(line), "{}", ours.text);
+    assert!(!ours.text.contains(needs), "{}", ours.text);
+    world.ok(&["engine", "use"], json!({"engine": "original"}));
+
+    // With the plugin nothing is left to say.
+    world.write("mods/Beta/nvse/plugins/jip_nvse.dll", b"made up");
+    let read = conflicts(json!({"archives": true}));
+    assert!(read.text.contains(line), "{}", read.text);
+    assert!(!read.text.contains(needs), "{}", read.text);
+}
+
+#[test]
 fn the_text_of_the_conflicts_says_when_the_asset_rules_of_the_player_are_not_used() {
     let world = made_up();
     world.write("asset-rules.toml", b"not [ rules");

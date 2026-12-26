@@ -35,6 +35,12 @@ Tall Walls: 3 file(s), wins 0, loses 1
   textures/roadkit/stone.dds: Tall Walls (Tall Walls.bsa) over Better Roads (Better Roads.bsa)
 ```
 
+When an archive wins only because of the `.override` file beside it, its line says so:
+
+```
+  textures/roadkit/stone.dds: Better Roads (Better Roads.bsa) wins through its .override file over Tall Walls (Tall Walls.bsa)
+```
+
 ## What happens
 
 - The layers, from the highest priority: Overwrite, the enabled Mods in `modlist.txt` order (the first line wins; `nvdata-vfs` decides), and
@@ -91,7 +97,10 @@ That the file also wins over the archives of the game itself is a `[hypothesis]`
 
 **The original game needs a plugin for it.** By itself it does not read the file: in New Vegas the script extender plugin
 JIP LN does, in Fallout 3 the plugin Command Extender `[documented: geckwiki.com "BSA Files"]`. The engine of this project
-reads the file without any plugin. This view counts the file in every case. 
+reads the file without any plugin. This view counts the file in every case. When the Instance starts the original game and
+JIP LN is not in the Profile, the last lines name the archives that would lose there, and how many files each. For Fallout
+3 Raul cannot tell whether Command Extender is there, and says so.
+
 ## Limits and known faults
 
 - Archive rules are unverified. When `bInvalidateOlderFiles` is off, the engine compares file times; that is not

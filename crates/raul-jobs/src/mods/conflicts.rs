@@ -73,13 +73,19 @@ fn found(request: &ConflictsRequest, output: nvmod_api::conflicts::ReportOutput)
                 .iter()
                 .map(|loser| source(&loser.name, loser.archive.as_deref()))
                 .collect();
+            let how = if contested.wins_by_override_file() {
+                " wins through its .override file"
+            } else {
+                ""
+            };
             lines.push(format!(
-                "  {}: {} over {}",
+                "  {}: {}{how} over {}",
                 contested.path,
                 source(&contested.winner.name, contested.winner.archive.as_deref()),
                 losers.join(", ")
             ));
         }
+        lines.extend(archives.unread_override_files());
         if !archives.conflicts.is_empty() && archives.invalidate_older_files != Some(true) {
             lines.push(
                 "the INI files of the Profile do not turn on bInvalidateOlderFiles, so a loose file may lose to an \
