@@ -72,6 +72,8 @@ pub enum InputContext {
     Text,
     /// In the console.
     Console,
+    /// In front of a film. No menu hears a key meanwhile.
+    Film,
 }
 
 /// An action, as the crate that needs it declares it.

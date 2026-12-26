@@ -1,0 +1,49 @@
+[package]
+name = "nvengine-video"
+description = "Films on the whole screen: the one interface of a film, the player with the clock of its sound, and films of pictures and words"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[package.metadata.raul]
+role = "adapter"
+
+[features]
+# The sound device of the machine, for the example. It needs the audio library of the system to build (ALSA on Linux).
+device = ["nvengine-audio/device"]
+
+[dependencies]
+bevy = { workspace = true, features = ["bevy_ui_render", "jpeg"] }
+nvengine-assets = { path = "../nvengine-assets" }
+nvengine-audio = { path = "../nvengine-audio" }
+nvengine-input = { path = "../nvengine-input" }
+nvengine-loop = { path = "../nvengine-loop" }
+nvengine-settings = { path = "../nvengine-settings" }
+nvengine-ui-bevy = { path = "../nvengine-ui-bevy" }
+nvsim-core = { path = "../../../crates/nvsim-core" }
+nvsim-time = { path = "../../../crates/nvsim-time" }
+serde.workspace = true
+toml.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+# The window of the example. No program of the engine gets a window from here.
+bevy = { workspace = true, features = ["bevy_winit", "gamepad", "keyboard", "mouse", "x11"] }
+nvdata-testkit = { path = "../../../crates/nvdata-testkit" }
+nvengine-app = { path = "../nvengine-app" }
+nvengine-mirror = { path = "../nvengine-mirror" }
+nvengine-render-wgpu = { path = "../nvengine-render-wgpu" }
+nvengine-ui = { path = "../nvengine-ui" }
+nvengine-world = { path = "../nvengine-world" }
+nvsim-game = { path = "../../../crates/nvsim-game" }
+nvsim-testkit = { path = "../../../crates/nvsim-testkit" }
+
+# Whether there is a graphics driver is known when it runs, and then it says which test it has.
+[[test]]
+name = "drawn"
+harness = false
+
+[lints]
+workspace = true

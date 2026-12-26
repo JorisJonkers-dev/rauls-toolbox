@@ -117,7 +117,7 @@ fn a_group_never_takes_the_voices_of_another() {
         of_group.count()
     };
     // The effects have what the others leave.
-    assert_eq!(Group::ALL.map(count), [8, 4, 8, MOST_VOICES - 20]);
+    assert_eq!(Group::ALL.map(count), [8, 2, 4, 8, MOST_VOICES - 22]);
 }
 
 #[test]
@@ -206,7 +206,7 @@ fn a_pause_holds_the_world_and_not_the_music_or_the_menus() {
 }
 
 #[test]
-fn the_end_of_a_game_stops_everything_but_the_menus() {
+fn the_end_of_a_game_stops_everything_but_the_menus_and_films() {
     let mut room = Room::default();
     let mut play = |group| {
         let request = SoundRequest::new("sound/made/up.wav", group);
@@ -218,10 +218,11 @@ fn the_end_of_a_game_stops_everything_but_the_menus() {
     room.sounds.end_game();
     let new = room.sounds.play(effect(0.0));
     let told = room.frame();
-    let stopped = [Told::Stop(ids[1]), Told::Stop(ids[2]), Told::Stop(ids[3])];
+    let stopped = [2, 3, 4].map(|at| Told::Stop(ids[at]));
     assert_eq!(told[..3], stopped);
     assert!(matches!(told[3..], [Told::Start(id, ..)] if id == new));
-    assert!(room.sounds.is_on(ids[0]) && !room.sounds.is_on(asked));
+    assert!(ids[..2].iter().all(|id| room.sounds.is_on(*id)));
+    assert!(!room.sounds.is_on(asked));
 }
 
 #[test]

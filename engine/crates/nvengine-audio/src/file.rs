@@ -12,6 +12,7 @@ use kira::Frame;
 use nvengine_assets::{ConvertCtx, Converter, EngineAsset};
 
 use crate::decode::{LONGEST, Piece, Reader};
+use crate::live::LiveSound;
 
 /// The formats that are read, by the extension of their files. [`AudioPlugins`](crate::AudioPlugins)
 /// has a line for each.
@@ -43,6 +44,8 @@ pub enum Content {
         length: usize,
         bytes: Arc<[u8]>,
     },
+    /// Somebody makes it while it plays.
+    Live(Arc<dyn LiveSound>),
 }
 
 impl fmt::Debug for SoundFile {
@@ -51,6 +54,7 @@ impl fmt::Debug for SoundFile {
             Content::Nothing => ("Nothing", 0, 0),
             Content::Short { rate, samples } => ("Short", *rate, samples.len()),
             Content::Long { rate, length, .. } => ("Long", *rate, *length),
+            Content::Live(sound) => ("Live", sound.rate(), 0),
         };
         f.debug_struct(kind)
             .field("rate", &rate)
@@ -102,10 +106,20 @@ impl SoundFile {
         }
     }
 
+    /// What makes the sound while it plays, when it is such a one. A backend of a test takes the samples from it, as a sound
+    /// device would.
+    #[must_use]
+    pub const fn live(&self) -> Option<&Arc<dyn LiveSound>> {
+        match &self.0 {
+            Content::Live(sound) => Some(sound),
+            Content::Nothing | Content::Short { .. } | Content::Long { .. } => None,
+        }
+    }
+
     /// How much memory it takes.
     pub(crate) fn size(&self) -> usize {
         match &self.0 {
-            Content::Nothing => 0,
+            Content::Nothing | Content::Live(_) => 0,
             Content::Short { samples, .. } => samples.len() * size_of::<Frame>(),
             Content::Long { bytes, .. } => bytes.len(),
         }

@@ -67,6 +67,8 @@ pub enum Place {
 pub enum Group {
     /// Menus and messages.
     Interface,
+    /// The sound of a film.
+    Films,
     /// Music.
     Music,
     /// What somebody says.
@@ -92,7 +94,13 @@ pub const MOST_VOICES: usize = 56;
 
 impl Group {
     /// Every group. When there are too many sounds in all, those of an earlier one go first.
-    pub const ALL: [Self; 4] = [Self::Interface, Self::Music, Self::Voices, Self::Effects];
+    pub const ALL: [Self; 5] = [
+        Self::Interface,
+        Self::Films,
+        Self::Music,
+        Self::Voices,
+        Self::Effects,
+    ];
 
     /// What it is allowed. All of these numbers are a choice of this engine and say nothing about a
     /// game.
@@ -100,6 +108,8 @@ impl Group {
     pub const fn rules(self) -> GroupRules {
         let (voices, pauses, outlives_the_game) = match self {
             Self::Interface => (8, false, true),
+            // One that ends and the next one.
+            Self::Films => (2, false, true),
             Self::Music => (4, false, false),
             Self::Voices => (8, true, false),
             Self::Effects => (48, true, false),

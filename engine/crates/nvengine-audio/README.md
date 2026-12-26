@@ -9,7 +9,7 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | `AudioPlugins` | The one plugin group of this crate |
 | `SoundRequest` | One sound that somebody wants to hear: which file, where, how loud, in which group, how important, and whether it repeats |
 | `Place` | Where it comes from: from everywhere, from a place, or from a placed reference |
-| `Group`, `GroupRules` | Interface, music, voices and effects, and what each may do |
+| `Group`, `GroupRules` | Interface, films, music, voices and effects, and what each may do |
 | `Falloff` | How a sound gets quieter with the distance. It is the only place that knows the rule. |
 | `Sounds` | Resource: every sound that is not over. It decides which of them have a voice. |
 | `Ear` | Resource: where the sounds are heard from |
@@ -17,6 +17,9 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | `SoundBackend`, `Speaker` | The seam to what plays the sounds, and the resource with the one that is switched on. There is none at first. |
 | `SoundFiles` | The seam to the files, so that choosing the voices needs none |
 | `SoundForms` | The sounds that the plugins describe, and the request for each |
+| `LiveSound` | A sound that somebody makes while it plays, such as that of a film |
+| `SoundSamples` | The samples of a sound file, for whoever makes one |
+| `SoundSystems` | What this crate does in a frame, so that somebody can come after it |
 | `SoundFile`, `SoundConverter` | A sound that was read, and what reads it for the loader of [nvengine-assets](../nvengine-assets) |
 
 ## From the simulation to the ear
@@ -44,7 +47,7 @@ A sound that is heard once and gets no voice is over. One that repeats waits, an
 
 | Limit | Is |
 | --- | --- |
-| Voices | 56 in all, and of these at most 8 for the interface, 4 for music, 8 for voices and 48 for effects |
+| Voices | 56 in all, and of these at most 8 for the interface, 2 for films, 4 for music, 8 for voices and 48 for effects |
 | Sounds that repeat | 1024, heard or not. More are not taken, and the run log says so once. |
 | Quietest sound that begins | A thousandth of its loudness, 60 decibels down |
 | Waiting for the file | One second for a sound that has a place and is heard once. After that it would come too late. |
@@ -54,13 +57,20 @@ All of these are choices of this engine and say nothing about a game.
 ## A pause, a load and a new game
 
 - **`Sounds::pause`** holds effects and voices where they are. Music and menus go on. What is asked for in between begins after the pause.
-- **`Sounds::end_game`** stops everything but the interface. A load, a new game and the end of a game all do this by themselves.
+- **`Sounds::alone`** lets one group be heard and holds all others, the music too. A film does it. What is asked for once in between is not heard, because it would come too late.
+- **`Sounds::end_game`** stops everything but the interface and films. A load, a new game and the end of a game all do this by themselves.
 
 The engine has no pause yet, so nothing calls `Sounds::pause`. A save holds no sounds: what repeated before a load is silent after it, until something asks for it again.
 
 ## A lasting sound
 
 Set `repeats` in the request. It plays until `Sounds::stop` gets the `VoiceId` that `Sounds::play` gave, until its place is gone, or until the game ends. It costs no voice while it is out of earshot.
+
+## A sound that is made while it plays
+
+`Sounds::play_live` takes a `LiveSound` in the place of a file. It is asked for its samples on a thread of its own, up to about half a second before they are heard. Where there are none yet it stands still, and none is lost.
+
+`Sounds::position` says how far it got, so whoever shows pictures to it follows its clock. The device tells its position once for each piece that it plays, so the number goes in steps of some hundredths of a second, and what is heard at that moment is a little behind it. After its last sample such a sound is silent and goes on, until somebody stops it.
 
 ## Which file a sound is
 

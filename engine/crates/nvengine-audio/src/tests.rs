@@ -5,6 +5,7 @@
 mod files;
 mod forms;
 mod game;
+mod live;
 mod made;
 mod output;
 mod voices;

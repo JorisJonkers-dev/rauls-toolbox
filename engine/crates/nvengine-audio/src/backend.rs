@@ -3,6 +3,7 @@
 //! What plays the sounds that are heard.
 
 use std::fmt;
+use std::time::Duration;
 
 use bevy::ecs::resource::Resource;
 use bevy::math::{Quat, Vec3};
@@ -67,6 +68,9 @@ pub trait SoundBackend: Send + Sync + 'static {
     /// The sounds that came to their end since it was last asked, each once. One that was stopped is
     /// not among them.
     fn ended(&mut self) -> Vec<VoiceId>;
+
+    /// How far a sound got, when it plays: which moment of it is heard next. It stands still where the sound does.
+    fn position(&self, voice: VoiceId) -> Option<Duration>;
 
     /// Moves the ear.
     fn listen(&mut self, ear: Ear);

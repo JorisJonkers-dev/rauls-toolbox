@@ -12,7 +12,8 @@ use bevy::math::Vec3;
 use nvdata_resolve::FormId;
 
 use crate::backend::{Ear, SoundBackend, Speaker, VoiceId, VoiceState};
-use crate::file::{Answer, SoundFiles};
+use crate::file::{Answer, Content, SoundFile, SoundFiles};
+use crate::live::LiveSound;
 use crate::request::{Group, MOST_VOICES, Place, SoundRequest};
 use crate::settings::Volumes;
 
@@ -39,21 +40,35 @@ const LATEST: Duration = Duration::from_secs(1);
 #[derive(Resource, Debug, Default)]
 // state: presentation
 pub struct Sounds {
-    asked: Vec<(VoiceId, SoundRequest)>,
+    asked: Vec<Asked>,
     kept: BTreeMap<VoiceId, Kept>,
     stopped: Vec<VoiceId>,
     next: u64,
     paused: bool,
+    /// The only group that is heard, when there is one.
+    alone: Option<Group>,
     /// The files that the backend could not play, which the run log knows of.
     told: BTreeSet<Arc<str>>,
     /// Whether the run log knows that there were too many that repeat.
     told_too_many: bool,
 }
 
+/// A sound that somebody asked for since the last frame.
+#[derive(Debug)]
+struct Asked {
+    id: VoiceId,
+    request: SoundRequest,
+    live: Option<SoundFile>,
+}
+
 /// A sound that is not over.
 #[derive(Debug)]
 struct Kept {
     request: SoundRequest,
+    /// The sound itself, when somebody makes it while it plays.
+    live: Option<SoundFile>,
+    /// How far a live sound got.
+    position: Option<Duration>,
     place: Option<Vec3>,
     /// How loud it is where the ear is, without the volumes of the player.
     here: f32,
@@ -80,22 +95,46 @@ impl Sounds {
     /// soon as it is. It may never be heard: when it is too far away, when others are more important,
     /// or when there is no such file.
     pub fn play(&mut self, request: SoundRequest) -> VoiceId {
+        self.ask(request, None)
+    }
+
+    /// Asks for a sound that is made while it plays. The path in the request is only its name in the run log, and it never
+    /// begins again.
+    ///
+    /// It lasts until somebody stops it. Without something that plays sounds it is over at once.
+    pub fn play_live(&mut self, request: SoundRequest, sound: Arc<dyn LiveSound>) -> VoiceId {
+        let request = SoundRequest {
+            repeats: false,
+            ..request
+        };
+        self.ask(request, Some(SoundFile(Content::Live(sound))))
+    }
+
+    fn ask(&mut self, request: SoundRequest, live: Option<SoundFile>) -> VoiceId {
         let id = VoiceId(self.next);
         self.next += 1;
-        self.asked.push((id, request));
+        self.asked.push(Asked { id, request, live });
         id
+    }
+
+    /// How far a sound got that was asked for with [`Sounds::play_live`], as of this frame. There is nothing before it begins
+    /// and when it is over.
+    #[must_use]
+    pub fn position(&self, id: VoiceId) -> Option<Duration> {
+        let kept = self.kept.get(&id)?;
+        kept.position.filter(|_| !self.stopped.contains(&id))
     }
 
     /// Stops a sound. One that is over already stays so.
     pub fn stop(&mut self, id: VoiceId) {
-        self.asked.retain(|(asked, _)| *asked != id);
+        self.asked.retain(|asked| asked.id != id);
         self.stopped.push(id);
     }
 
     /// Stops what belongs to a game, because the game ended or another one was loaded.
     pub fn end_game(&mut self) {
         let ends = |request: &SoundRequest| !request.group.rules().outlives_the_game;
-        self.asked.retain(|(_, request)| !ends(request));
+        self.asked.retain(|asked| !ends(&asked.request));
         let kept = self.kept.iter().filter(|(_, kept)| ends(&kept.request));
         self.stopped.extend(kept.map(|(id, _)| *id));
     }
@@ -106,10 +145,22 @@ impl Sounds {
         self.paused = paused;
     }
 
+    /// Lets only this group be heard, or every group again. The others stand still and go on from where they were. What is asked
+    /// for once in between is not heard, because it would come too late.
+    pub const fn alone(&mut self, group: Option<Group>) {
+        self.alone = group;
+    }
+
+    /// Whether the sounds of this group stand still.
+    fn rests(&self, group: Group) -> bool {
+        let gives_way = self.alone.is_some_and(|alone| alone != group);
+        gives_way || self.paused && group.rules().pauses
+    }
+
     /// Whether a sound is not over yet. It may be without a voice.
     #[must_use]
     pub fn is_on(&self, id: VoiceId) -> bool {
-        let known = self.kept.contains_key(&id) || self.asked.iter().any(|(asked, _)| *asked == id);
+        let known = self.kept.contains_key(&id) || self.asked.iter().any(|asked| asked.id == id);
         known && !self.stopped.contains(&id)
     }
 
@@ -157,6 +208,11 @@ impl Sounds {
             }
         }
         self.take_in();
+        if let Some(alone) = self.alone {
+            self.kept.retain(|_, kept| {
+                kept.request.group == alone || kept.heard.is_some() || kept.request.repeats
+            });
+        }
         self.kept.retain(|id, kept| {
             let stays = kept.follow(now);
             if !stays {
@@ -183,7 +239,7 @@ impl Sounds {
     fn take_in(&mut self) {
         let repeating = self.kept.values().filter(|kept| kept.request.repeats);
         let mut repeating = repeating.count();
-        for (id, request) in std::mem::take(&mut self.asked) {
+        for Asked { id, request, live } in std::mem::take(&mut self.asked) {
             if request.repeats {
                 if repeating == MOST_REPEATING {
                     if !std::mem::replace(&mut self.told_too_many, true) {
@@ -198,6 +254,8 @@ impl Sounds {
             }
             let kept = Kept {
                 request,
+                live,
+                position: None,
                 place: None,
                 here: 0.0,
                 waited: Duration::ZERO,
@@ -244,6 +302,7 @@ impl Sounds {
         files: &mut dyn SoundFiles,
         backend: &mut dyn SoundBackend,
     ) {
+        let rests = Group::ALL.map(|group| self.rests(group));
         for id in chosen {
             let Some(kept) = self.kept.get_mut(id) else {
                 continue;
@@ -251,12 +310,15 @@ impl Sounds {
             let state = VoiceState {
                 loudness: kept.here * now.volumes.of(kept.request.group),
                 place: kept.place,
-                paused: self.paused && kept.request.group.rules().pauses,
+                paused: rests[kept.request.group.index()],
             };
             if let Some(before) = &mut kept.heard {
                 if *before != state {
                     *before = state;
                     backend.change(*id, state);
+                }
+                if kept.live.is_some() {
+                    kept.position = backend.position(*id);
                 }
                 continue;
             }
@@ -264,7 +326,8 @@ impl Sounds {
                 continue;
             }
             let file = &kept.request.file;
-            match files.get(file) {
+            let answer = kept.live.clone().map(Answer::Ready);
+            match answer.unwrap_or_else(|| files.get(file)) {
                 Answer::Loading => {
                     kept.waited += now.passed;
                     if kept.place.is_none() || kept.request.repeats || kept.waited <= LATEST {

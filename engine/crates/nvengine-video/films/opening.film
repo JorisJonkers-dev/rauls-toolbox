@@ -1,0 +1,149 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# The opening of the engine: what is shown where the player has no film for the start. The pictures are free, and
+# notices/free-pictures/ has their makers. The sound is made by code from the notes below.
+#
+# docs/features/engine-films.md says what each word means.
+
+size = [1600, 900]
+
+[[slide]]
+picture = "/pictures/joshua-tree-evening.jpg"
+seconds = 5.5
+fade = 2.0
+keep = [0.68, 0.5]
+words = "A desert keeps what it is given."
+
+[[slide]]
+picture = "/pictures/dam.jpg"
+seconds = 5.5
+fade = 1.5
+words = "Somebody built here, for a hundred years to come."
+
+[[slide]]
+picture = "/pictures/reactor-control-room.jpg"
+seconds = 5.5
+fade = 1.5
+keep = [0.6, 0.45]
+words = "Somebody watched the dials."
+
+[[slide]]
+picture = "/pictures/broken-road.jpg"
+seconds = 5.5
+fade = 1.5
+words = "Then nobody came to mend the road."
+
+[[slide]]
+picture = "/pictures/storm-over-the-desert.jpg"
+seconds = 6.0
+fade = 1.5
+keep = [0.65, 0.6]
+words = "It is still there. So are you."
+
+[[slide]]
+seconds = 2.0
+fade = 1.6
+
+# A low tone that goes on, and four slow chords over it.
+
+[[note]]
+at = 0.0
+lasts = 16.0
+hertz = 55.0
+loud = 0.34
+
+[[note]]
+at = 11.0
+lasts = 19.0
+hertz = 55.0
+loud = 0.34
+
+[[note]]
+at = 1.0
+lasts = 8.0
+hertz = 164.81
+loud = 0.16
+
+[[note]]
+at = 1.4
+lasts = 8.0
+hertz = 220.0
+loud = 0.15
+
+[[note]]
+at = 1.8
+lasts = 8.0
+hertz = 261.63
+loud = 0.13
+
+[[note]]
+at = 6.5
+lasts = 8.0
+hertz = 174.61
+loud = 0.16
+
+[[note]]
+at = 6.9
+lasts = 8.0
+hertz = 220.0
+loud = 0.15
+
+[[note]]
+at = 7.3
+lasts = 8.0
+hertz = 349.23
+loud = 0.1
+
+[[note]]
+at = 12.0
+lasts = 8.0
+hertz = 146.83
+loud = 0.16
+
+[[note]]
+at = 12.4
+lasts = 8.0
+hertz = 220.0
+loud = 0.15
+
+[[note]]
+at = 12.8
+lasts = 8.0
+hertz = 293.66
+loud = 0.12
+
+[[note]]
+at = 17.5
+lasts = 7.0
+hertz = 164.81
+loud = 0.16
+
+[[note]]
+at = 17.9
+lasts = 7.0
+hertz = 246.94
+loud = 0.14
+
+[[note]]
+at = 22.5
+lasts = 7.4
+hertz = 110.0
+loud = 0.2
+
+[[note]]
+at = 22.9
+lasts = 7.0
+hertz = 164.81
+loud = 0.16
+
+[[note]]
+at = 23.3
+lasts = 6.6
+hertz = 277.18
+loud = 0.13
+
+[[note]]
+at = 23.9
+lasts = 6.0
+hertz = 440.0
+loud = 0.08

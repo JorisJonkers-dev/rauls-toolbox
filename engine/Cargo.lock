@@ -4536,6 +4536,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvengine-video"
+version = "0.0.0"
+dependencies = [
+ "bevy",
+ "nvdata-testkit",
+ "nvengine-app",
+ "nvengine-assets",
+ "nvengine-audio",
+ "nvengine-input",
+ "nvengine-loop",
+ "nvengine-mirror",
+ "nvengine-render-wgpu",
+ "nvengine-settings",
+ "nvengine-ui",
+ "nvengine-ui-bevy",
+ "nvengine-world",
+ "nvsim-core",
+ "nvsim-game",
+ "nvsim-testkit",
+ "nvsim-time",
+ "serde",
+ "toml",
+ "tracing",
+]
+
+[[package]]
 name = "nvengine-wgpu-seam"
 version = "0.0.0"
 dependencies = [

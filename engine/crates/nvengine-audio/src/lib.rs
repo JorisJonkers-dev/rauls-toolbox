@@ -21,6 +21,11 @@ mod falloff;
 mod file;
 mod form;
 mod frame;
+#[cfg_attr(
+    not(any(test, feature = "device")),
+    expect(dead_code, reason = "only a device plays")
+)]
+mod live;
 #[cfg(any(test, feature = "device"))]
 mod output;
 #[cfg(test)]
@@ -36,7 +41,7 @@ mod voices;
 
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, Update};
 use bevy::asset::AssetApp;
-use bevy::ecs::schedule::IntoScheduleConfigs;
+use bevy::ecs::schedule::{IntoScheduleConfigs, SystemSet};
 use nvengine_assets::ConverterPlugin;
 use nvengine_loop::{Stage, follow};
 use nvengine_settings::declare;
@@ -46,6 +51,7 @@ pub use backend::{Ear, SoundBackend, Speaker, VoiceId, VoiceState};
 pub use falloff::{Falloff, STRAIGHT};
 pub use file::{Answer, EXTENSIONS, LARGEST, SHORT, SoundConverter, SoundFile, SoundFiles};
 pub use form::{SoundForm, SoundForms};
+pub use live::{Live, LiveSound, SoundSamples};
 pub use request::{Group, GroupRules, MOST_VOICES, Place, SoundRequest};
 pub use settings::{GROUP_VOLUMES, VOLUME, Volumes};
 pub use voices::{MOST_REPEATING, Sounds, Surroundings};
@@ -65,6 +71,10 @@ impl Plugin for SoundFilesPlugin {
     }
 }
 
+/// What this crate does in [`Stage::Present`]. Who needs to know how far a sound is in this frame comes after it.
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct SoundSystems;
+
 /// Holds the sounds and what plays them, declares the volumes, and in [`Stage::Present`] lets what
 /// happened in the frame be heard.
 #[derive(Debug, Clone, Copy, Default)]
@@ -80,7 +90,10 @@ impl Plugin for SoundsPlugin {
             .init_resource::<SoundForms>()
             .init_resource::<Sounds>()
             .init_resource::<Speaker>()
-            .add_systems(Update, present.chain().in_set(Stage::Present));
+            .add_systems(
+                Update,
+                present.chain().in_set(SoundSystems).in_set(Stage::Present),
+            );
     }
 }
 

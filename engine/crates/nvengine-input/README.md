@@ -9,7 +9,7 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | `RawInput` | What a device tells: a button goes down or up, a stick stands somewhere else, the mouse moved, or the device is gone |
 | `Control`, `Binding` | A key, a button or an axis, and what of it does an action |
 | `ActionDef` | An action, as the crate that needs it declares it: its name, when it can be done, whether it is pressed or moved, its words for the player, and its default keys |
-| `InputContext` | What the player is doing: playing, in a menu, in a field that takes text, or in the console. A key can do another action in each. |
+| `InputContext` | What the player is doing: playing, in a menu, in a field that takes text, in the console, or in front of a film. A key can do another action in each. |
 | `InputMap` | Which key does which action, made from the declarations and the settings of the player |
 | `InputBridge` | The one place where actions become commands or steps in a menu. It is a plain value without a window, a device or a clock. |
 | `MenuStep`, `menu_actions` | The steps that every menu needs, and the actions for them: confirm, back, the four directions, next page and previous page |
