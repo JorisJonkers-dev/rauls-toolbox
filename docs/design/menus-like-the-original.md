@@ -37,8 +37,8 @@ page says how the engine gets there.
    files are the exception since P22 changed: the game's own are drawn only when the setting asks.
 3. **Our own menu, called the stand-in on this page, is the default.** It has the same menus and the
    same options as the two games, in the colour of the game that is played, with free letters, in a
-   modern arrangement of its own. A mod's file wins for the menu that it brings. A file that is
-   refused or that the engine cannot fill yet leaves ours in place (P25).
+   modern arrangement of its own. A mod's file wins for the menu that it brings, unless the
+   setting says `ours`. A file that is refused or that the engine cannot fill yet leaves ours in place (P25).
 4. **A menu has one logic and two faces**, the file and the stand-in. The logic says what is in the
    menu and what the player may do, and it is the same for both.
 5. **There is one tree of parts and one host**, as [engine-side.md](engine-side.md#menus) says. The

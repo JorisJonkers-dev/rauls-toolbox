@@ -25,7 +25,8 @@ has to be built, in which order. How the engine draws the files of a game is in
    goes to the sandboxed host or to the original game
    ([ADR 0050](../adr/0050-plugin-dlls-in-a-sandboxed-host.md)).
 5. **Our own menus and our own display are the default.** When a mod brings the file that wins for a
-   menu, that file is shown. A setting forces ours or the files.
+   menu, that file is shown. With the setting `ours` every menu that the game has is ours, and only a
+   menu that a mod adds comes out of its file. With `files` they all come out of files.
 6. **The original look comes first.** What a mod or this engine adds to it is an addition that can be
    switched off.
 7. **Nothing of a mod is in this repository**: no file, no picture, no list of its files. Tests use
@@ -81,7 +82,7 @@ group or ticket that has it already.
 | # | Way | Example | In this engine | What is missing |
 | --- | --- | --- | --- | --- |
 | W1 | Loose files that replace others | NMC's, NVMIM | By design: `nvdata-vfs`, `nvengine-assets`, `today` | The picture shows the colours only. Directions, gloss, glow and surroundings are read and not drawn (second half of #556). Some kinds of texture: E2. Large packs in memory: E3 |
-| W2 | Files in archives | SALVO 2 | Read, `today` (`nvdata-bsa`) | The archive that loads first wins `[documented]` GECK, and those of the game load first. A pack turns that round with an empty file `<archive>.override` beside its archive, which JIP LN reads `[documented]` GECK. Our general rule does not know that file: E1 |
+| W2 | Files in archives | SALVO 2 | Read, `today` (`nvdata-bsa`) | The archive that loads first wins `[documented]` GECK, and those of the game load first. A pack turns that round with an empty file `<archive>.override` beside its archive, which JIP LN reads `[documented]` GECK, page "BSA Files". Our general rule does not know that file: E1 |
 | W3 | Records in a plugin: weathers, light of rooms, image spaces, grass, texture sets | Nevada Skies, Atmospheric Lighting Tweaks | By design: the record that wins is the form | What the records mean on the screen: V1 to V4, V6, V9 |
 | W4 | A whole new set of menu files | Vanilla UI Plus, DarNified UI, MTUI | The files are read `today`; drawing them is #555 | Which tile is which part of a menu (`menu-bound-traits`), the menus one by one (M9 to M14) |
 | W5 | Pieces that are added to menu files of others | JAM, oHUD, everything on UIO | Planned as M15; row `mod_menus` is missing | The list of pieces, extra operators: E4. How they stand beside our display: E5 |
@@ -173,8 +174,9 @@ when a mod is of the other game (#560).
 ## Mods that change the original program
 
 None of these can work as it is. Raul says so without blame, with what the player has instead. The
-sentence begins with the name of the mod and ends with where the setting is. "Built in" is said only
-when the row of the catalogue is done; until then Raul says that it is planned.
+sentence begins with the name of the mod and ends with where the setting is. The last column is what Raul
+says once the counterpart is there. "Built in" is said only when the row of the catalogue is done; until then
+Raul says that it is planned.
 
 | Mod | What the player gets from it | Our counterpart | What Raul says |
 | --- | --- | --- | --- |
@@ -256,9 +258,11 @@ flowchart TD
   B -- files --> F[The file that wins]
   B -- auto --> C{What do mods bring?}
   C -- the whole file --> F
-  C -- only added pieces --> P[Our own menu, with the added tiles over it]
+  C -- only added pieces --> P[Our own menu, with the added tiles over it, and without what they hide or at the place to which they move it]
   C -- nothing --> O
-  F -- damaged, or a needed part is missing --> O
+  F -- damaged, or a needed part is missing --> E{Is there one of ours?}
+  E -- yes --> O
+  E -- no --> N[No menu. Raul names the mod and the reason]
 ```
 
 ## Work packages
@@ -303,7 +307,7 @@ The recommended answer is the choice until the owner says otherwise.
 | # | Question | Recommended | Alternatives |
 | --- | --- | --- | --- |
 | P40 | Whether the `.override` file counts without JIP LN in the list | Yes, always. The maker put it there for that, and this engine stands in for JIP LN | Only when the plugin is installed |
-| P41 | What a small addition to the display does with `auto` | Our display stays, and the added tiles are drawn over it | The whole display comes out of the file, as #555 does today |
+| P41 | What a small addition to the display does with `auto` | Our display stays, and the added tiles are drawn over it. A part of ours is hidden or moved when the mod hides or moves the tile that it is bound to | The whole display comes out of the file, as #555 does today |
 | P42 | Whether the choice between ours and the files is one or one for each menu | One for all, and an exception for each menu behind it | One only |
 | P43 | What happens at the start with a mod that cannot work | The game starts. Raul says it once for a Profile, before the first start, and lists it afterwards | Ask every time; refuse |
 | P44 | Whether settings of an ENB preset are read | No. Its numbers belong to another program. We offer presets of our own | Read those with a clear meaning |
