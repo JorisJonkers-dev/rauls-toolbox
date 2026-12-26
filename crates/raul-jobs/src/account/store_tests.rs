@@ -550,3 +550,25 @@ fn a_window_that_stops_or_goes_ends_the_sign_in_and_no_request_carries_an_answer
         "it has a call of its own"
     );
 }
+
+#[test]
+fn play_remembers_the_time_and_asks_the_store_beside_the_engine_of_this_project_only() {
+    let mut machine = machine(&[Game::NewVegas]);
+    machine.signed_in();
+    machine.days_later(24);
+    let trouble = StoreError::NoConnection("made up".to_owned());
+    machine.stores.0.steam.fails(trouble);
+    let engine = crate::engine::tests::MadeUp::new("nvengine");
+    let world = std::mem::replace(&mut machine.world, World::empty());
+    (machine.world, _) = crate::engine::tests::with_nvengine(world, engine);
+    let local = json!({"switch": "local-saves", "value": "on"});
+    machine.world.ok(&["profile", "set"], local);
+    let done = machine.world.ok(&["play"], json!({"engine": "nvengine"}));
+    assert!(done.text.contains("until 2027-02-14"), "{}", done.text);
+    let record = machine.world.root().join("data").join("ownership.json");
+    let ownership = Ownership::from_json(&std::fs::read_to_string(record).unwrap()).unwrap();
+    assert_eq!(
+        ownership.latest_time_seen,
+        1_800_000_000 + 24 * 24 * 60 * 60
+    );
+}

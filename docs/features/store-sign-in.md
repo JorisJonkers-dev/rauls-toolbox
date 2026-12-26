@@ -39,8 +39,10 @@ to both.
 - The answer is in `ownership.json` in the folder with Raul's own data: the store, the games, the time, the copy of the game,
   and a hash of the number of your account. The hash needs the number in the file `account-salt` beside the settings, so nobody
   can find your account with `ownership.json` alone.
-- An answer counts for 30 days, also without a connection. After a week the window asks again by itself. In the last week
-  you read until which day the game starts.
+- An answer counts for 30 days, also without a connection. After a week the window asks again by itself, and so does `raul play` when it
+  starts the engine of this project, beside the game. In the last week you read until which day the game starts. The other
+  engines need no answer.
+- When you sign in with another account, the answer for the earlier one goes, also when the store cannot be asked at once.
 - `status` asks no store. It and `renew` exit with 1 when an Instance would not start.
 - `logout` removes the session and the answer of that store, so that its games start again only after the next sign-in. Saves
   and settings stay. Steam is told to end the session; at GOG you can end it on the page of your account.
@@ -60,7 +62,6 @@ to both.
 
 - Not tried with a real account: the QR code, the password with each kind of Steam Guard, the page of GOG, a shared game, and how
   long the sessions of the stores last.
-- `raul play` does not ask again by itself yet; `raul account renew` and the window do.
 - A copy of the game is known by the name, the size and the start of its main file. The files are not held against the
   list of the store yet.
 - The record is a readable file without a signature. Whoever edits it gets past the question.

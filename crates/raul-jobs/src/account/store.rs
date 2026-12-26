@@ -589,10 +589,6 @@ fn logout(env: &Env, store: Store, cancel: &CancelToken) -> Outcome<SignedOut, F
 /// A check that goes on while the game runs. It is asked to stop when this is dropped, which waits for it: it may be
 /// keeping a new session, and the store takes the earlier one no more.
 #[derive(Debug, Default)]
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "`play` calls this in the next change")
-)]
 pub(crate) struct Beside {
     cancel: CancelToken,
     thread: Option<JoinHandle<()>>,
@@ -610,10 +606,6 @@ impl Drop for Beside {
 /// What `play` does about the check before the engine starts `instance`: it remembers the time, and checks again when that
 /// is due. A start waits for the store only when it would not be allowed without it. Whether the engine starts is for the
 /// engine to say. Gives the notice for the player, and the check that goes on beside the game.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "`play` calls this in the next change")
-)]
 pub(crate) fn before_start(
     env: &Env,
     instance: &str,

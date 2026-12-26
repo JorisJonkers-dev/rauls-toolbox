@@ -73,7 +73,7 @@ The Instance in the folder of `storage.root` has the name `default`, and `raul i
 - `raul game space --game` does not try whether it may write in the folder that it offers. When it may not, the setup stops in its
   first step and leaves nothing; choose another folder then.
 - Only one New Vegas version is marked supported. Fallout 3 copies are never marked.
-- No store sign-in and no download of the game exist yet.
+- There is no download of the game yet. [Signing in to a store](store-sign-in.md) shows that you own it and fetches nothing.
 - Paths of the search come from the home folder and the environment of the process. The Windows places are read from the
   program-files variables.
 

@@ -27,7 +27,7 @@ use crate::family::Family;
 use crate::instance::clean;
 
 pub use asking::Answers;
-pub(crate) use store::login_for_window;
+pub(crate) use store::{Beside, before_start, login_for_window};
 
 const PAGE: &str = "nexus-key";
 
