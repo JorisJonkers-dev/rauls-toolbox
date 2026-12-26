@@ -16,6 +16,7 @@ nvengine-assets = { path = "../nvengine-assets" }
 nvengine-looks = { path = "../nvengine-looks" }
 nvengine-render = { path = "../nvengine-render" }
 nvengine-settings = { path = "../nvengine-settings" }
+nvengine-wgpu-screen = { path = "../nvengine-wgpu-screen" }
 nvengine-wgpu-seam = { path = "../nvengine-wgpu-seam" }
 
 [dev-dependencies]

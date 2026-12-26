@@ -61,16 +61,16 @@ pub fn on_the_way_in() {
     );
 }
 
-/// Through 5 m of water that is thickest at 10 m, half of the wall is hidden. The light is 0.8 and level ahead the water has its
-/// colour of deep water, so the picture has 0.7 / 2 of red, which is 160 on a screen, 0.8 * 0.1 / 2 of green, which is 56, and
-/// 0.8 * 0.5 / 2 of blue, which is 124.
+/// Through 5 m of water that is thickest at 10 m, 0.5 (2 - 0.5) = 3/4 of the wall is hidden. The light is 0.8 and level ahead the
+/// water has its colour of deep water, so the picture has 0.7 / 4 of red, which is 116 on a screen, 0.8 * 0.1 * 3/4 of green,
+/// which is 69, and 0.8 * 0.5 * 3/4 of blue, which is 149.
 pub fn through_the_fog() {
     let mut lake = lake();
     let picture = lake.picture(Vec3::new(0.0, -20.0, -3.0), Quat::IDENTITY);
     let seen = at(&picture, SIDE / 2, SIDE / 2);
     let near = seen
         .iter()
-        .zip([160, 56, 124])
+        .zip([116, 69, 149])
         .all(|(a, b)| a.abs_diff(b) <= 3);
     assert!(near, "{seen:?}");
 }

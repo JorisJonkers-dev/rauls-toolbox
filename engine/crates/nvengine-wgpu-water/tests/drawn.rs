@@ -29,6 +29,7 @@ const TESTS: &[(&str, fn())] = &[
         colours::by_depth,
     ),
     ("drawn::the_shore_has_no_edge", colours::at_the_shore),
+    ("drawn::water_bends_what_lies_in_it", colours::bent),
     (
         "drawn::the_waves_go_by_the_time_of_the_scene_alone",
         waves::by_the_time_alone,
@@ -53,6 +54,10 @@ const TESTS: &[(&str, fn())] = &[
         "drawn::people_are_mirrored_when_everything_is",
         mirror::of_people,
     ),
+    (
+        "drawn::shadows_are_mirrored_when_the_water_is_fine_enough",
+        mirror::of_a_shadow,
+    ),
     ("drawn::waves_bend_the_mirror_image", mirror::in_waves),
     (
         "drawn::on_the_way_into_the_water_no_frame_is_without_it",
@@ -65,6 +70,10 @@ const TESTS: &[(&str, fn())] = &[
     (
         "drawn::from_in_the_water_one_sees_out_straight_above",
         below::from_below,
+    ),
+    (
+        "drawn::the_mirror_image_takes_time_only_when_it_is_wanted",
+        mirror::timed,
     ),
 ];
 

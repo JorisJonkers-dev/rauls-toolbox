@@ -54,9 +54,11 @@ const SMALLER: f32 = 3.7;
 const LOWER: f32 = 0.2;
 const ASIDE: vec2<f32> = vec2(0.565, 0.825);
 
-/// How far the water is on its way from shallow to deep, from 0 to 1, when one looks through so many metres of it.
+/// How far the water is on its way from shallow to deep, from 0 to 1, when one looks through so many metres of it. It gets there
+/// slowly, because a line would be seen around the deep water otherwise.
 fn depth_of(fog: vec4<f32>, way: f32) -> f32 {
-    return clamp((way - fog.x) / max(fog.y - fog.x, 1.0e-3), 0.0, 1.0);
+    let part = clamp((way - fog.x) / max(fog.y - fog.x, 1.0e-3), 0.0, 1.0);
+    return part * (2.0 - part);
 }
 
 /// How much of what is behind so many metres of water is hidden, from 0 to 1.

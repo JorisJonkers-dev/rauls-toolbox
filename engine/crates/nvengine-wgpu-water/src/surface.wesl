@@ -2,11 +2,15 @@
 //
 // The surface of a water.
 
-import bevy_pbr::render::{forward_io::VertexOutput, mesh_view_bindings::{lights, view}};
+import bevy_pbr::render::forward_io::VertexOutput;
+import bevy_pbr::render::mesh_view_bindings::{lights, view, view_transmission_sampler, view_transmission_texture};
+import bevy_pbr::render::mesh_view_types::DIRECTIONAL_LIGHT_FLAGS_SHADOWS_ENABLED_BIT;
+import bevy_pbr::render::shadows::fetch_directional_shadow;
+import bevy_pbr::render::view_transformations::{position_ndc_to_world, uv_to_ndc};
 import bevy_pbr::prepass::utils::prepass_depth;
 import nvengine_wgpu_seam::place::{Pixel, ViewValues, in_place};
 import nvengine_wgpu_water::sky::{Sky, colour_of_sky};
-import nvengine_wgpu_water::water::{DEEPEST, PI, Ruffle, Water, around_in_water, depth_of, hides, light_on_level, ruffle};
+import nvengine_wgpu_water::water::{CLEAR, DEEPEST, PI, Ruffle, Water, around_in_water, depth_of, hides, light_on_level, ruffle};
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var<storage, read> values: ViewValues;
 @group(constants::MATERIAL_BIND_GROUP) @binding(1) var<storage, read> water: Water;
@@ -21,6 +25,10 @@ struct Mirror {
     height: f32,
     /// 1 when there is one, and 0 otherwise.
     is_there: f32,
+    /// In so many places a pixel looks into it.
+    looks: f32,
+    /// In so many steps the light is followed down to the ground.
+    steps: f32,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(5) var<storage, read> mirror: Mirror;
@@ -34,18 +42,126 @@ const FAR: f32 = 40.0;
 const DENSE: f32 = 1.33;
 /// The mirror image comes in over so many metres of water, because it would have an edge at the shore otherwise.
 const EDGE: f32 = 0.04;
+/// What is over the water, and not more than this over the light in it, belongs to the shore, in metres. A long step goes far under
+/// the shore, so its length is added.
+const BANK: f32 = 0.3;
 
-/// How deep the ground is below the surface in the direction in which the pixel looks.
-fn depth_below(place: vec3<f32>, position: vec4<f32>) -> f32 {
-    @if(DEPTH_PREPASS) {
-        let ground = prepass_depth(position, 0u);
-        if ground > 0.0 {
-            // The depth in the picture is one over the distance, so the two give how much longer the way to the ground is.
-            let longer = position.z / ground - 1.0;
-            return clamp((view.world_position.y - place.y) * longer, 0.0, DEEPEST);
-        }
+/// What is below the surface in one pixel.
+struct Ground {
+    /// How deep it lies, in metres.
+    deep: f32,
+    /// Through how much water the light comes from there.
+    way: f32,
+    /// Where it is in the picture.
+    pixel: vec2<f32>,
+}
+
+/// Where a place is in the picture or beside it, and its depth there.
+fn on_picture(place: vec3<f32>) -> vec3<f32> {
+    let clip = view.clip_from_world * vec4(place, 1.0);
+    let part = vec2(clip.x, -clip.y) / clip.w * 0.5 + 0.5;
+    return vec3(view.viewport.xy + part * view.viewport.zw, clip.z / clip.w);
+}
+
+/// The nearest pixel to a place on the picture or beside it.
+fn inside(pixel: vec2<f32>) -> vec2<f32> {
+    let first = view.viewport.xy;
+    return clamp(pixel, first + 0.5, first + view.viewport.zw - 0.5);
+}
+
+@if(DEPTH_PREPASS)
+/// The place that is seen in a pixel, when there is anything.
+fn seen_at(pixel: vec2<f32>, depth: f32) -> vec3<f32> {
+    let part = (pixel - view.viewport.xy) / view.viewport.zw;
+    return position_ndc_to_world(vec3(uv_to_ndc(part), depth));
+}
+
+@if(DEPTH_PREPASS)
+/// Whether the light would come from below the ground here. What stands far before the water is no ground: somebody who looks over a
+/// lake does not make it shallow. The dry beach is.
+fn is_below_ground(light: vec3<f32>, height: f32, step: f32) -> bool {
+    let at = on_picture(light);
+    let pixel = inside(at.xy);
+    let depth = prepass_depth(vec4(pixel, at.z, 1.0), 0u);
+    if depth <= at.z {
+        return false;
     }
-    return DEEPEST;
+    let ground = seen_at(pixel, depth);
+    return ground.y < height || ground.y - light.y < BANK + 2.0 * step;
+}
+
+@if(DEPTH_PREPASS)
+/// Whether what is seen in a pixel lies below this height.
+fn is_lower(pixel: vec2<f32>, height: f32) -> bool {
+    let depth = prepass_depth(vec4(pixel, 0.0, 1.0), 0u);
+    return depth > 0.0 && seen_at(pixel, depth).y < height;
+}
+
+@if(DEPTH_PREPASS)
+/// A place in the picture where nothing but what lies in the water is seen: this one, the middle of its pixel or, when neither will
+/// do, the other one. A colour between four pixels has a part of each, and one of them may show somebody before the water.
+fn in_water(at: vec2<f32>, other: vec2<f32>, height: f32) -> vec2<f32> {
+    let first = floor(at - 0.5) + 0.5;
+    let above = is_lower(first, height) && is_lower(first + vec2(1.0, 0.0), height);
+    if above && is_lower(first + vec2(0.0, 1.0), height) && is_lower(first + 1.0, height) {
+        return at;
+    }
+    let nearest = floor(at) + 0.5;
+    return select(other, nearest, is_lower(nearest, height));
+}
+
+/// The end of the way on the picture from one pixel to another. It gets shorter near the side of the picture, because past that there
+/// is nothing: it never goes more than half as far as there is room.
+fn within(start: vec2<f32>, to: vec2<f32>) -> vec2<f32> {
+    let way = to - start;
+    let first = view.viewport.xy;
+    let room = 0.5 * select(start - first, first + view.viewport.zw - start, way > vec2(0.0));
+    let part = way / max(room, vec2(0.5));
+    let square = part * part;
+    return start + way / sqrt(sqrt(1.0 + square * square));
+}
+
+/// Follows the light that comes out of the surface back to the ground. The direction is the one in which it is seen in the water.
+fn ground_below(place: vec3<f32>, position: vec4<f32>, to: vec3<f32>) -> Ground {
+    // After so many metres the water hides what it can.
+    let longest = max(water.above.y, 4.0 * CLEAR);
+    var found = Ground(longest * -to.y, longest, position.xy);
+    @if(DEPTH_PREPASS) {
+        var over = 0.0;
+        var under = 0.0;
+        for (var i = 1.0; i <= mirror.steps && under == 0.0; i += 1.0) {
+            let part = i / mirror.steps;
+            let way = longest * part * part;
+            if is_below_ground(place + to * way, place.y, way - over) {
+                under = way;
+            } else {
+                over = way;
+            }
+        }
+        if under == 0.0 {
+            let end = on_picture(place + to * longest);
+            let straight = prepass_depth(position, 0u);
+            if straight > 0.0 && prepass_depth(vec4(inside(end.xy), end.z, 1.0), 0u) > end.z {
+                // Something before the water is in the way. So it is taken to be as deep as where one looks to.
+                let deep = min(place.y - seen_at(position.xy, straight).y, found.deep);
+                return Ground(deep, deep / -to.y, position.xy);
+            }
+            return found;
+        }
+        // The ground is between the two. Each time the half is taken in which it is.
+        for (var i = 0; i < 5; i++) {
+            let half_way = 0.5 * (over + under);
+            if is_below_ground(place + to * half_way, place.y, under - over) {
+                under = half_way;
+            } else {
+                over = half_way;
+            }
+        }
+        let way = 0.5 * (over + under);
+        let at = within(position.xy, on_picture(place + to * way).xy);
+        found = Ground(way * -to.y, way, in_water(at, position.xy, place.y));
+    }
+    return found;
 }
 
 /// A colour of the surface as it is seen from the camera.
@@ -59,9 +175,10 @@ fn share_of_mirror(across: f32) -> f32 {
 }
 
 /// What the sun and the moon add: on each of the many small slopes one sees them where the slope fits.
-fn glitter(normal: vec3<f32>, to_eye: vec3<f32>, unseen: f32) -> vec3<f32> {
+fn glitter(place: vec4<f32>, pixel: vec2<f32>, normal: vec3<f32>, to_eye: vec3<f32>, unseen: f32) -> vec3<f32> {
     // The narrower the light, the smoother is the water between the waves that are seen.
     let rough = unseen + 2.0 / (water.deep.a + 2.0);
+    let ahead = (view.view_from_world * place).z;
     var sum = vec3(0.0);
     for (var i = 0u; i < lights.n_directional_lights; i++) {
         let one = &lights.directional_lights[i];
@@ -77,7 +194,11 @@ fn glitter(normal: vec3<f32>, to_eye: vec3<f32>, unseen: f32) -> vec3<f32> {
         let slopes = exp((square - 1.0) / (square * rough)) / (PI * rough * square * square);
         let from_side = max(up, max(dot(normal, to_eye), 0.0));
         let share = share_of_mirror(max(dot(half_way, to_eye), 0.0));
-        sum += (*one).color.rgb * (slopes * share * up / (4.0 * from_side));
+        var light = slopes * share * up / (4.0 * from_side);
+        if ((*one).flags & DIRECTIONAL_LIGHT_FLAGS_SHADOWS_ENABLED_BIT) != 0u {
+            light *= fetch_directional_shadow(i, place, vec3(0.0, 1.0, 0.0), ahead, pixel);
+        }
+        sum += (*one).color.rgb * light;
     }
     return sum * view.exposure;
 }
@@ -96,6 +217,28 @@ fn seen_in(place: vec3<f32>, to: vec3<f32>) -> vec3<f32> {
     // It has the fog of the whole way in it already.
     let things = textureSampleLevel(mirror_image, mirror_sampler, on_picture, 0.0).rgb;
     return mix(sky, things, share);
+}
+
+/// What a pixel of the surface mirrors, with all the waves that are too small to be seen in it. They are taken in the direction in
+/// which one looks, because there they draw the image out.
+fn mirrored_in(place: vec3<f32>, to_eye: vec3<f32>, surface: Ruffle) -> vec3<f32> {
+    let along = to_eye.xz / max(length(to_eye.xz), 1.0e-3);
+    let steep = sqrt(0.5 * surface.unseen);
+    var sum = vec4(0.0);
+    for (var i = 0.5; i < mirror.looks; i += 1.0) {
+        // Slopes of the same number each, when they are spread as those of water are.
+        let part = i / mirror.looks;
+        let more = steep * log(part / (1.0 - part)) / 1.7;
+        let slope = surface.slope + along * more;
+        let normal = normalize(vec3(-slope.x, 1.0, -slope.y));
+        var to_sky = reflect(-to_eye, normal);
+        // What a wave throws down comes up again from the next one.
+        to_sky.y = abs(to_sky.y);
+        // The more a wave turns to the eye, the more one sees of it.
+        let seen = max(dot(normal, to_eye), 1.0e-3);
+        sum += vec4(seen_in(place, to_sky), 1.0) * seen;
+    }
+    return sum.rgb / sum.a;
 }
 
 /// The surface seen from in the water. Straight up one sees through it. Farther to the side than 49 degrees it mirrors all light, and
@@ -118,30 +261,31 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let right = dpdx(place.xz);
     let down = dpdy(place.xz);
     let to_eye = normalize(view.world_position - place);
-    let deep = depth_below(place, in.position);
-    // Light goes steeper through water than through the air.
-    let aslant = (1.0 - to_eye.y * to_eye.y) / (DENSE * DENSE);
-    let way = deep / sqrt(1.0 - aslant);
-    let hidden = hides(water.shallow.a, water.above, way);
-    let colour = mix(water.shallow.rgb, water.deep.rgb, depth_of(water.above, way));
+    let surface = ruffle(water, noise, noise_sampler, place.xz, right, down);
+    if to_eye.y < 0.0 {
+        return from_below(place, to_eye, surface);
+    }
+    let normal = normalize(vec3(-surface.slope.x, 1.0, -surface.slope.y));
+    let ground = ground_below(place, in.position, refract(-to_eye, normal, 1.0 / DENSE));
+    let hidden = hides(water.shallow.a, water.above, ground.way);
+    let colour = mix(water.shallow.rgb, water.deep.rgb, depth_of(water.above, ground.way));
     let lit = from_here(colour * light_on_level(values.around.rgb), place);
 
-    if to_eye.y < 0.0 {
-        return from_below(place, to_eye, ruffle(water, noise, noise_sampler, place.xz, right, down));
-    }
-    let surface = ruffle(water, noise, noise_sampler, place.xz, right, down);
-    let normal = normalize(vec3(-surface.slope.x, 1.0, -surface.slope.y));
     // From far away one looks at the sides of waves that turn to the eye, and not along the water.
     let across = max(dot(normal, to_eye), 0.0);
     let share = share_of_mirror(min(sqrt(across * across + 0.5 * surface.unseen), 1.0));
-    let at_shore = 1.0 - exp(-deep / EDGE);
+    let at_shore = 1.0 - exp(-ground.deep / EDGE);
     let mirrored = share * at_shore;
-    var to_sky = reflect(-to_eye, normal);
-    // What a wave throws down comes up again from the next one.
-    to_sky.y = abs(to_sky.y);
-    let above = seen_in(place, to_sky) * water.mirror.rgb;
-    let sparks = from_here(glitter(normal, to_eye, surface.unseen), place) - from_here(vec3(0.0), place);
+    let above = mirrored_in(place, to_eye, surface) * water.mirror.rgb;
+    let sparks = glitter(in.world_position, in.position.xy, normal, to_eye, surface.unseen);
+    let sparks_here = from_here(sparks, place) - from_here(vec3(0.0), place);
 
-    let seen = above * mirrored + sparks * at_shore + lit * hidden * (1.0 - mirrored);
-    return vec4(seen, 1.0 - (1.0 - mirrored) * (1.0 - hidden));
+    let seen = above * mirrored + sparks_here * at_shore + lit * hidden * (1.0 - mirrored);
+    let through = (1.0 - mirrored) * (1.0 - hidden);
+    @if(BENDS) {
+        let part = (ground.pixel - view.viewport.xy) / view.viewport.zw;
+        let behind = textureSampleLevel(view_transmission_texture, view_transmission_sampler, part, 0.0).rgb;
+        return vec4(seen + behind * through, 1.0);
+    }
+    return vec4(seen, 1.0 - through);
 }

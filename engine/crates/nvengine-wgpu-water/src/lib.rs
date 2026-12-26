@@ -31,6 +31,7 @@ use bevy::asset::embedded_asset;
 use bevy::camera::CameraUpdateSystems;
 use bevy::camera::visibility::VisibilitySystems;
 use bevy::ecs::schedule::IntoScheduleConfigs;
+use bevy::light::SimulationLightSystems;
 use bevy::pbr::MaterialPlugin;
 use bevy::render::RenderApp;
 use bevy::shader::load_shader_library;
@@ -64,7 +65,11 @@ impl Plugin for WaterPlugin {
                         .before(CameraUpdateSystems)
                         .before(TransformSystems::Propagate),
                     below::follow.before(VisibilitySystems::VisibilityPropagate),
+                    mirror::equip,
                     mirror::leave_out.after(VisibilitySystems::CheckVisibility),
+                    mirror::without_shadows
+                        .after(SimulationLightSystems::UpdateDirectionalLightCascades)
+                        .before(SimulationLightSystems::UpdateLightFrusta),
                 ),
             );
         if let Some(app) = app.get_sub_app_mut(RenderApp) {

@@ -3,12 +3,24 @@
 //! The mirror image.
 
 use bevy::app::App;
+use bevy::asset::Assets;
 use bevy::camera::Camera;
+use bevy::diagnostic::{Diagnostic, DiagnosticPath, DiagnosticsStore};
+use bevy::light::DirectionalLight;
 use bevy::math::{Quat, Rect, Vec2, Vec3};
+use bevy::mesh::{Mesh, Mesh3d};
+use bevy::pbr::{MeshMaterial3d, StandardMaterial};
+use bevy::platform::time::Instant;
+use bevy::render::RenderApp;
+use bevy::render::renderer::RenderDevice;
+use bevy::render::settings::WgpuFeatures;
+use bevy::shape::Cuboid;
+use bevy::transform::components::Transform;
+use nvengine_looks::{Cost, Costs};
 use nvengine_render::place::{DomeState, WaterFog, WaterLook, WaterSurface, WaveState};
 use nvengine_wgpu_seam::alone::SIDE;
 
-use crate::lake::{Lake, at, id, level, still};
+use crate::lake::{Lake, QUALITIES, QUALITY, at, id, level, still};
 
 const REFLECTIONS: &str = "graphics.water-reflections";
 
@@ -97,6 +109,7 @@ pub fn of_a_post() {
     );
 
     lake.set(REFLECTIONS, "land-and-buildings");
+    lake.set(QUALITY, "medium");
     let with = lake.picture(eye, down());
     assert_eq!(cameras(&mut lake.0), 2);
     let near = |place: u32, expected: f32| {
@@ -136,6 +149,7 @@ pub fn of_a_post() {
     lake.picture(eye, down());
     assert_eq!(cameras(&mut lake.0), 2, "again");
     lake.set(REFLECTIONS, "sky-only");
+    lake.set(QUALITY, "low");
     assert!(lake.picture(eye, down()) == without, "as it was before");
     assert_eq!(cameras(&mut lake.0), 1, "by the setting");
 }
@@ -183,6 +197,50 @@ pub fn of_people() {
     assert!(person > 30 && image > 28, "{person} {image}");
 }
 
+/// A white wall stands behind the lake, and the sun throws the shadow of a red post on it. The post stands so far to the left that
+/// the shadow is ahead. It is in the mirror image only when the water is fine enough.
+pub fn of_a_shadow() {
+    let mut lake = Lake::new().with(level(0.0, mirror()));
+    lake.set(REFLECTIONS, "land-and-buildings");
+    let sun = DirectionalLight {
+        illuminance: 10_000.0,
+        shadow_maps_enabled: true,
+        ..DirectionalLight::default()
+    };
+    let sun = (
+        sun,
+        Transform::default().looking_to(Vec3::new(1.0, -0.1, -1.0), Vec3::Y),
+    );
+    let world = lake.0.world_mut();
+    world.spawn(sun);
+    let wall = world
+        .resource_mut::<Assets<Mesh>>()
+        .add(Cuboid::new(60.0, 20.0, 0.1));
+    let white = world
+        .resource_mut::<Assets<StandardMaterial>>()
+        .add(StandardMaterial::default());
+    let place = Transform::from_xyz(0.0, 0.0, -9.0);
+    world.spawn((Mesh3d(wall), MeshMaterial3d(white), place));
+    let post = Transform::from_xyz(-3.0, 0.0, -6.0);
+    lake.block(Vec3::new(0.5, 20.0, 0.5), post, RED);
+    let mut dark = |quality: &str| {
+        lake.set(QUALITY, quality);
+        let picture = lake.picture(Vec3::Y * 2.0, down());
+        // The wall comes out of the water 12.5 degrees down, which is row 43.
+        let count = |rows: std::ops::Range<u32>| {
+            let row = |row: u32| at(&picture, 64, row)[1] < 80;
+            rows.filter(|number| row(*number)).count()
+        };
+        (count(10..40), count(50..120))
+    };
+    for quality in QUALITIES {
+        let (shadow, image) = dark(quality);
+        assert_eq!(shadow, 30, "{quality}: the shadow itself");
+        let is_there = quality == "high" || quality == "ultra";
+        assert_eq!(image, if is_there { 70 } else { 0 }, "{quality}");
+    }
+}
+
 /// Waves turn the light and the image with it, and more so where they are steeper.
 pub fn in_waves() {
     let mut lake = Lake::new();
@@ -210,4 +268,53 @@ pub fn in_waves() {
     };
     let (little, much) = (bent(0.01), bent(0.08));
     assert!(little > 20 && much > 2 * little, "{little} {much}");
+}
+
+/// The newest time of the graphics card for the mirror image.
+fn newest(lake: &Lake) -> Option<Instant> {
+    let times = lake.0.world().resource::<DiagnosticsStore>();
+    let path = DiagnosticPath::from_components(["render", "water_mirror", "elapsed_gpu"]);
+    let time = times.get(&path).and_then(Diagnostic::measurement);
+    time.map(|time| time.time)
+}
+
+/// The mirror image has its time beside its setting, and takes none when the setting is off or no water is there.
+pub fn timed() {
+    let mut lake = Lake::measured().with(level(0.0, mirror()));
+    lake.post(0.5, 0.0, 2.0, RED);
+    let device = lake.0.sub_app(RenderApp).world().resource::<RenderDevice>();
+    let has_a_clock = device
+        .features()
+        .contains(WgpuFeatures::TIMESTAMP_QUERY | WgpuFeatures::TIMESTAMP_QUERY_INSIDE_ENCODERS)
+        && !cfg!(target_os = "macos");
+    let cost = |lake: &Lake| lake.0.world().resource::<Costs>().beside(REFLECTIONS);
+    // The times come some frames later.
+    let some_frames = |lake: &mut Lake| {
+        for _ in 0..10 {
+            lake.picture(Vec3::Y * 2.0, down());
+        }
+    };
+    some_frames(&mut lake);
+    assert_eq!((cost(&lake), newest(&lake)), (None, None), "it is off");
+
+    lake.set(REFLECTIONS, "everything");
+    some_frames(&mut lake);
+    let measured = cost(&lake).expect("it is on");
+    println!("the mirror image: {measured}");
+    assert_eq!(matches!(measured, Cost::Measured(_)), has_a_clock);
+    assert_eq!(newest(&lake).is_some(), has_a_clock);
+
+    let no_time_after = |lake: &mut Lake, why: &str| {
+        some_frames(lake);
+        let last = newest(lake);
+        some_frames(lake);
+        assert_eq!(newest(lake), last, "{why}");
+    };
+    lake.place().waters.remove(&id(1));
+    no_time_after(&mut lake, "no water is there");
+    let mut lake = lake.with(level(0.0, mirror()));
+    some_frames(&mut lake);
+    lake.set(REFLECTIONS, "sky-only");
+    no_time_after(&mut lake, "it is off");
+    assert_eq!(cost(&lake), None);
 }

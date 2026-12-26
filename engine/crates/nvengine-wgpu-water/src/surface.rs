@@ -29,9 +29,11 @@ use bevy::transform::components::Transform;
 use nvengine_assets::{AssetLoader, TextureKind};
 use nvengine_render::Scene;
 use nvengine_render::place::{PlaceFrame, Shared, WaterId, WaterLook, WaterState, WaterSurface};
+use nvengine_settings::Settings;
 use nvengine_wgpu_seam::ViewBuffer;
 
 use crate::mirror::{Mirror, NotMirrored};
+use crate::settings::Fineness;
 use crate::sky::SkyBuffer;
 use crate::{noise, numbers};
 
@@ -55,18 +57,22 @@ pub struct SurfaceMaterial {
     mirror_image: Handle<Image>,
     /// Whether the noise is a picture with nothing but heights.
     heights: bool,
+    /// Whether it bends what is behind it.
+    bends: bool,
 }
 
 /// What needs a shader of its own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Kinds {
     heights: bool,
+    bends: bool,
 }
 
 impl From<&SurfaceMaterial> for Kinds {
     fn from(material: &SurfaceMaterial) -> Self {
         Self {
             heights: material.heights,
+            bends: material.bends,
         }
     }
 }
@@ -78,6 +84,11 @@ impl Material for SurfaceMaterial {
 
     fn alpha_mode(&self) -> AlphaMode {
         AlphaMode::Premultiplied
+    }
+
+    /// Then it is drawn after all things that one cannot see through, and gets a copy of the picture with them.
+    fn reads_view_transmission_texture(&self) -> bool {
+        self.bends
     }
 
     /// The picture of the depths has to show what is below.
@@ -101,10 +112,13 @@ impl Material for SurfaceMaterial {
         if let Some(depth) = &mut descriptor.depth_stencil {
             depth.depth_write_enabled = Some(true);
         }
-        if let Some(fragment) = &mut descriptor.fragment
-            && key.bind_group_data.heights
-        {
-            fragment.shader_defs.push("HEIGHTS".into());
+        let Kinds { heights, bends } = key.bind_group_data;
+        if let Some(fragment) = &mut descriptor.fragment {
+            let names = [("HEIGHTS", heights), ("BENDS", bends)];
+            let names = names.into_iter().filter(|(_, is_on)| *is_on);
+            fragment
+                .shader_defs
+                .extend(names.map(|(name, _)| name.into()));
         }
         Ok(())
     }
@@ -166,18 +180,21 @@ impl Waters {
     }
 }
 
-/// Gives all water the picture of the mirror image when it is another one.
+/// Gives all water the picture of the mirror image when it is another one, and tells it when it has to bend what is behind it.
 pub fn hold(
     mirror: Res<'_, Mirror>,
+    settings: Res<'_, Settings>,
     waters: Res<'_, Waters>,
     mut materials: ResMut<'_, Assets<SurfaceMaterial>>,
 ) {
+    let bends = Fineness::chosen(&settings).bends;
     for kind in &waters.kinds {
         let old = materials.get(&kind.material);
-        if old.is_some_and(|old| old.mirror_image != mirror.picture)
+        if old.is_some_and(|old| old.mirror_image != mirror.picture || old.bends != bends)
             && let Some(mut material) = materials.get_mut(&kind.material)
         {
             material.mirror_image = mirror.picture.clone();
+            material.bends = bends;
         }
     }
 }
@@ -224,6 +241,8 @@ pub fn lay(
                 mirror: mirror.buffer.clone(),
                 mirror_image: mirror.picture.clone(),
                 heights: noise.is_some(),
+                // It is told in the same frame.
+                bends: false,
             });
             waters.kinds.push(Kind {
                 look: look.clone(),

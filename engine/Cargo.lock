@@ -4784,6 +4784,7 @@ dependencies = [
  "nvengine-render",
  "nvengine-render-wgpu",
  "nvengine-settings",
+ "nvengine-wgpu-screen",
  "nvengine-wgpu-seam",
 ]
 

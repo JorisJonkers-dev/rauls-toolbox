@@ -15,11 +15,13 @@ use bevy::pbr::{MeshMaterial3d, StandardMaterial};
 use bevy::shape::Cuboid;
 use bevy::transform::components::Transform;
 use nvdata_resolve::FormId;
+use nvengine_looks::LooksPlugins;
 use nvengine_render::place::{
     Place, Shared, WaterFog, WaterId, WaterLook, WaterState, WaterSurface, WaveState,
 };
 use nvengine_render::{CameraState, CellId, LightState};
 use nvengine_settings::{SettingValue, Settings};
+use nvengine_wgpu_screen::ScreenPlugins;
 use nvengine_wgpu_seam::alone::{self, SIDE};
 use nvengine_wgpu_water::WaterPlugins;
 
@@ -60,6 +62,10 @@ pub fn still() -> WaterLook {
     }
 }
 
+/// The setting for how fine water is, and its words.
+pub const QUALITY: &str = "graphics.water-quality";
+pub const QUALITIES: [&str; 4] = ["low", "medium", "high", "ultra"];
+
 pub fn id(number: u32) -> WaterId {
     WaterId::Cell(CellId(FormId::from_parts(0, number).unwrap()))
 }
@@ -78,7 +84,19 @@ pub fn level(height: f32, look: WaterLook) -> WaterState {
 impl Lake {
     /// No water yet, and nothing else.
     pub fn new() -> Self {
+        Self::beside(|_| ())
+    }
+
+    /// The same with what measures the times of the graphics card.
+    pub fn measured() -> Self {
+        Self::beside(|app| {
+            app.add_plugins((LooksPlugins, ScreenPlugins));
+        })
+    }
+
+    fn beside(parts: impl FnOnce(&mut App)) -> Self {
         let mut app = alone::app();
+        parts(&mut app);
         app.add_plugins(WaterPlugins);
         app.finish();
         app.cleanup();

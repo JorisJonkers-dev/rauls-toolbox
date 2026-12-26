@@ -24,9 +24,10 @@ use bevy::ecs::schedule::ScheduleLabel;
 use bevy::ecs::system::{Commands, Query, Res, ResMut};
 use bevy::ecs::world::{FromWorld, World};
 use bevy::image::Image;
-use bevy::light::AmbientLight;
+use bevy::light::{AmbientLight, Cascades};
 use bevy::math::{UVec2, Vec2};
 use bevy::mesh::skinning::SkinnedMesh;
+use bevy::pbr::ScreenSpaceTransmission;
 use bevy::render::camera::CameraRenderGraph;
 use bevy::render::diagnostic::{DiagnosticsRecorder, RecordDiagnostics};
 use bevy::render::render_resource::{CommandEncoder, CommandEncoderDescriptor, TextureFormat};
@@ -38,7 +39,7 @@ use nvengine_settings::Settings;
 use nvengine_wgpu_seam::SceneCamera;
 
 use crate::eye::{Eye, chosen};
-use crate::settings::Reflections;
+use crate::settings::{Fineness, Reflections};
 use crate::surface::Sheet;
 
 /// Under this name the time is found that the graphics card needs for the whole mirror image.
@@ -46,8 +47,6 @@ pub const TIMED: &str = "water_mirror";
 
 /// The mirror image shows a little more than the picture, because waves look over its sides.
 const MORE: f32 = 1.08;
-/// How large the mirror image is beside the picture, along each side.
-const SMALLER: f32 = 0.5;
 
 /// The mark of the second camera.
 #[derive(Component)]
@@ -68,6 +67,8 @@ pub struct Mirror {
     size: UVec2,
     /// The numbers of `Mirror` in `surface.wesl`.
     pub buffer: Handle<ShaderBuffer>,
+    /// How fine it was when they were written.
+    fineness: Option<Fineness>,
     /// What it shows in this frame, or nothing when no water has it.
     shows: Option<Shows>,
 }
@@ -89,7 +90,8 @@ impl FromWorld for Mirror {
         Self {
             picture,
             size,
-            buffer: buffers.add(buffer(None)),
+            buffer: buffers.add(ShaderBuffer::default()),
+            fineness: None,
             shows: None,
         }
     }
@@ -102,12 +104,13 @@ fn paper(size: UVec2) -> Image {
     image
 }
 
-fn buffer(shows: Option<Shows>) -> ShaderBuffer {
-    let numbers = shows.map(|Shows { from, height }| {
-        let [a, b, c, d] = from.picture_from_world().to_cols_array_2d();
-        [a, b, c, d, [height, 1.0, 0.0, 0.0]]
-    });
-    let numbers = numbers.unwrap_or_default().to_vec();
+fn buffer(shows: Option<Shows>, fineness: Fineness) -> ShaderBuffer {
+    let from = shows.map(|shows| shows.from.picture_from_world());
+    let [a, b, c, d] = from.unwrap_or_default().to_cols_array_2d();
+    let is_there = if shows.is_some() { 1.0 } else { 0.0 };
+    let height = shows.map_or(0.0, |shows| shows.height);
+    let (looks, steps) = (f32::from(fineness.looks), f32::from(fineness.steps));
+    let numbers = vec![a, b, c, d, [height, is_there, looks, steps]];
     ShaderBuffer::new(numbers, RenderAssetUsages::default())
 }
 
@@ -134,6 +137,7 @@ pub fn look(
     mut images: ResMut<'_, Assets<Image>>,
     mut buffers: ResMut<'_, Assets<ShaderBuffer>>,
 ) {
+    let fineness = Fineness::chosen(&settings);
     let is_on = Reflections::chosen(&settings) != Reflections::SkyOnly;
     let first = firsts.iter().find(|first| is_on && first.0.is_active);
     let shows = first.and_then(|(camera, at, lens, ..)| {
@@ -144,7 +148,7 @@ pub fn look(
         let before = mirror.shows.map(|shows| shows.height);
         let height = chosen(before, shares)?;
         let size = camera.physical_target_size()?.as_vec2();
-        let small = (size * SMALLER).ceil().max(Vec2::ONE);
+        let small = (size * fineness.smaller).ceil().max(Vec2::ONE);
         let from = Eye {
             half: Vec2::new(small.x / small.y, 1.0) * eye.half.y * MORE,
             ..eye.mirrored(height)
@@ -158,11 +162,12 @@ pub fn look(
         mirror.picture = images.add(paper(size));
     }
     let shows = shows.map(|(shows, _)| shows);
-    if shows.is_some() || mirror.shows.is_some() {
+    if shows.is_some() || mirror.shows.is_some() || mirror.fineness != Some(fineness) {
         buffers
-            .insert(&mirror.buffer, buffer(shows))
+            .insert(&mirror.buffer, buffer(shows, fineness))
             .expect("the buffer is there for as long as the water");
     }
+    mirror.fineness = Some(fineness);
     mirror.shows = shows;
 }
 
@@ -235,6 +240,46 @@ pub fn follow(
     }
     if let Some(around) = around {
         second.insert(around.clone());
+    }
+}
+
+/// Lets the first camera, and the second one with it, keep a copy of the picture for the water that bends what lies in it. The copy is
+/// made only when such water is seen.
+pub fn equip(
+    mut commands: Commands<'_, '_>,
+    cameras: Query<'_, '_, (Entity, Has<ScreenSpaceTransmission>), AnyCamera>,
+    settings: Res<'_, Settings>,
+) {
+    let bends = Fineness::chosen(&settings).bends;
+    for (camera, has_it) in cameras {
+        if bends && !has_it {
+            commands
+                .entity(camera)
+                .insert(ScreenSpaceTransmission::default());
+        } else if !bends && has_it {
+            commands.entity(camera).remove::<ScreenSpaceTransmission>();
+        }
+    }
+}
+
+/// The first camera or the second.
+type AnyCamera = Or<(With<SceneCamera>, With<MirrorCamera>)>;
+
+/// Takes the shadows out of the mirror image when they are not wanted, and with them the work for them.
+pub fn without_shadows(
+    second: Query<'_, '_, Entity, With<MirrorCamera>>,
+    mut lights: Query<'_, '_, &mut Cascades>,
+    settings: Res<'_, Settings>,
+) {
+    if Fineness::chosen(&settings).shadows {
+        return;
+    }
+    for camera in second {
+        for mut light in &mut lights {
+            if let Some(cascades) = light.cascades.get_mut(&camera) {
+                cascades.clear();
+            }
+        }
     }
 }
 
