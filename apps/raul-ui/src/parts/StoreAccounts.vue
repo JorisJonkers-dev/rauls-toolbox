@@ -9,6 +9,7 @@ import SignInDialog from '../dialogs/SignInDialog.vue'
 import { isBusy, plainText, useRun, useSignIn } from '../service'
 import { UiAvatar, UiButton, UiMore, UiNotice, UiRow, UiStatus, UiTag } from '../ui'
 import { changes } from './change'
+import { GAMES } from './games'
 import { endOf } from './jobRun'
 import { useRead } from './reads'
 import { STORES } from './stores'
@@ -19,7 +20,6 @@ const PARTS: RowParts = {
   acts: 'max-content',
   menu: true,
 }
-const GAMES = { 'new-vegas': 'Fallout: New Vegas', 'fallout3': 'Fallout 3' }
 const status = useRead('account_status', () => ({}))
 const renew = useRun('account_renew')
 const busy = computed(() => isBusy(renew.value.phase))
@@ -28,7 +28,7 @@ const open = ref<StoreName | null>(null)
 const day = (seconds: number): string => new Date(seconds * 1000).toLocaleDateString([], { dateStyle: 'medium' })
 type One = NonNullable<typeof status.value>['stores'][number]
 function lineOf(one: One): string {
-  const games = one.check?.games.map((game) => GAMES[game])
+  const games = one.check?.games.map((game) => GAMES[game].name)
   const owns = one.check && games
     ? `The account owns ${games.join(' and ') || 'neither game'}. The check of ${day(one.check.checked_at)} counts until ${day(one.check.valid_until)}.`
     : one.signed_in

@@ -17,7 +17,7 @@ import { UiFolder, UiGroup, UiPage, UiPageBar, UiRow, UiSeg, UiSwitch } from '..
 
 const GAMES = [
   ['game.newvegas', 'Fallout: New Vegas', 'Not set: every instance names its own'],
-  ['game.fallout3', 'Fallout 3 · For TTW', 'Not set: Raul looks for it'],
+  ['game.fallout3', 'Fallout 3', 'Not set: Raul looks for it'],
 ] as const
 const LOC: RowParts = { lead: '24px', acts: '112px' }
 const MORE: RowParts = { acts: 'max-content', sw: true }

@@ -248,7 +248,7 @@ it('a collection of Nexus Mods becomes a list, and the profile is exported as on
 async function firstTime(): Promise<void> {
   await browser.go('about:blank')
   await go('#first')
-  await browser.shows('get New Vegas ready')
+  await browser.shows('get your game ready')
 }
 async function next(label = 'Next'): Promise<void> {
   await browser.click('[data-test="setup-next"]', label)
@@ -298,6 +298,38 @@ it('the first setup asks its questions, runs while another page is open, and end
   await browser.shows('Old Lamps', '.ui-row')
 })
 
+it('the folder of Fallout 3 is named as that, and only its own engine is offered', async () => {
+  await firstTime()
+  await next('Start')
+  await browser.shows('Fallout: New Vegas', '[role="radio"][aria-checked="true"]')
+  await browser.click('#setupGame')
+  await browser.type(`/games/Fallout 3${ENTER}`)
+  await browser.shows('This is Fallout 3')
+  await browser.click('[role="radio"]', 'Fallout: New Vegas')
+  await browser.shows('Fallout: New Vegas', '[role="radio"][aria-checked="true"]')
+  await browser.click('#setupGame')
+  await browser.type(`/empty${ENTER}`)
+  await browser.shows('There is no game in this folder')
+  await next()
+  await browser.shows('There is no game in this folder')
+  await browser.click('[role="radio"]', 'Fallout: New Vegas')
+  await browser.click('#setupGame')
+  await browser.type('/games/Fallout 3')
+  await next()
+  await browser.until('an instance is offered', () => !!document.querySelector<HTMLInputElement>('#setupFolder')?.value)
+  await next()
+  await browser.shows('No mods', '[role="radio"]')
+  await next()
+  await browser.shows('nv-rs plays Fallout: New Vegas only')
+  assert.deepEqual(await browser.run(() => [
+    ...document.querySelectorAll<HTMLElement>('[role="radio"]'),
+  ].length), 1)
+  await browser.keep('setup-fallout3')
+  await next()
+  await browser.shows('Fallout 3, in /games/Fallout 3', '.ui-kv')
+  assert.ok(!(await browser.text()).includes('Wastelands'))
+})
+
 it('a setup that is stopped goes on where it was, and starting over removes what it made', async () => {
   const stop = async (): Promise<void> => {
     await next('Start')
@@ -334,7 +366,7 @@ it('a setup that is stopped goes on where it was, and starting over removes what
   await browser.click('button', 'Start over')
   await browser.shows('remove the Instance main', DIALOG)
   await yes('Remove it')
-  await browser.shows('get New Vegas ready')
+  await browser.shows('get your game ready')
   await browser.click('button', 'Not now')
   await openPage('mods')
   await browser.shows('No profile is open')

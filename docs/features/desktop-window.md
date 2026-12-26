@@ -25,8 +25,10 @@ Partly built. It has the pages that work on the jobs:
 - **Settings** has the folders of the game, the free space, the stores that sold the game, to which you [sign in](store-sign-in.md), and the account of Nexus Mods, for which it [saves the key](nexus-key.md). Under More are how the
   window looks, whether Raul [backs up a Profile](backups.md) before a change, and whether it looks for a new version when the window opens.
 
-On a computer without an Instance the window opens the first setup. It finds the copy of the game and offers a name and a folder for the
-Instance, asks what goes in, shows the plan, and makes the Instance once you agree ([what a setup does](setup-pipeline.md#what-happens)).
+On a computer without an Instance the window opens the first setup. It finds the copies of Fallout: New Vegas and Fallout 3, offers a
+name and a folder for the Instance, asks what goes in, shows the plan, and makes the Instance once you agree
+([what a setup does](setup-pipeline.md#what-happens)). For Fallout 3 it offers the game's own engine only, and asks nothing about Tale
+of Two Wastelands.
 
 Three pages of [the design demo](front-end-demo.md) have no job yet and show invented data, so the window leaves them out: Side by side, Benchmarks and Stability.
 

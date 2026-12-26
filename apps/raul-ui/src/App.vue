@@ -16,7 +16,7 @@ import { wearLooks } from './parts/looks'
 import { useOpened } from './parts/opened'
 import { playButton } from './parts/play'
 import ProfileParts from './parts/ProfileParts.vue'
-import { step, STEPS, useFirstSetup } from './parts/setup/setup'
+import { draft, step, stepsOf, useFirstSetup } from './parts/setup/setup'
 import { checkStores } from './parts/stores'
 import ToastLayer from './parts/ToastLayer.vue'
 import { tell } from './parts/toasts'
@@ -44,6 +44,7 @@ if (!madeUp) {
 }
 /* the profile chip of the top bar, while its menu is open */
 const chip = shallowRef<HTMLElement | null>(null)
+const steps = computed(() => stepsOf(draft.value))
 const view = computed(() => {
   tick()
   const { U } = G
@@ -52,7 +53,7 @@ const view = computed(() => {
     return {
       mode: 'setup' as const,
       at,
-      cur: STEPS.findIndex(([id]) => id === at),
+      cur: steps.value.findIndex(([id]) => id === at),
     }
   }
   const page: Component | null = PAGES_VUE[U.page] ?? null
@@ -74,7 +75,7 @@ const view = computed(() => {
 const setup = useRun('setup')
 const settingUp = computed(() => isBusy(setup.value.phase))
 function goStep(i: number): void {
-  const id = STEPS[i]?.[0]
+  const id = steps.value[i]?.[0]
   if (id && !settingUp.value) step.value = id
 }
 </script>
@@ -86,7 +87,7 @@ function goStep(i: number): void {
     <main id="main" class="main ui-main ui-main-setup" aria-label="Setup">
       <UiSetupLayout :welcome="view.at === 'welcome'">
         <template v-if="view.at !== 'welcome'" #stepper>
-          <UiStepper :steps="STEPS.map(([, label]) => label)" :cur="view.cur" @go="goStep" />
+          <UiStepper :steps="steps.map(([, label]) => label)" :cur="view.cur" @go="goStep" />
         </template>
         <component :is="SETUP[view.at]" />
       </UiSetupLayout>
