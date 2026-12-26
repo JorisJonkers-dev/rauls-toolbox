@@ -112,8 +112,11 @@ fn nothing_of_a_sign_in_is_in_the_output_the_log_or_a_file() {
     assert_eq!(raul("status --json", &[]).0, 0);
     assert_eq!(raul("renew", &[]).0, 0);
     assert_eq!(raul("logout --steam --dry-run", &[]).0, 0);
+    // The log is read at the end: Windows gives nobody a file that is still written.
     let mut found = Vec::new();
-    told(temp.path(), &mut found);
+    for folder in [&config, &temp.path().join("data")] {
+        told(folder, &mut found);
+    }
     found.sort_unstable();
     let kept = [
         format!("gog-session: {KEPT}"),

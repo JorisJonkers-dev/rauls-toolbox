@@ -18,7 +18,7 @@ use std::process::{Command, Output, Stdio};
 
 use raul_store_testkit::PASSWORD;
 
-/// The program, with nothing of the machine's environment: a made-up home and a configuration folder inside it.
+/// The program, with nothing of the machine's environment: a made-up home and its folders inside it.
 fn program(home: &Path) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_raul"));
     command
@@ -26,6 +26,7 @@ fn program(home: &Path) -> Command {
         .env("HOME", home)
         .env("USERPROFILE", home)
         .env("RAUL_CONFIG_DIR", home.join("config"))
+        .env("RAUL_DATA_DIR", home.join("data"))
         .env("NVMOD_STATE_DIR", home.join("state"));
     command
 }
