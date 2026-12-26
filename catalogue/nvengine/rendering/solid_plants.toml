@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "rendering.solid_plants"
+title = "Plants with a shape"
+origin = "ours"
+notes = "The design, the packages and the costs: docs/design/wind-and-plants.md."
+
+[[item]]
+id = "solid_grass"
+title = "Makes solid blades from the flat picture of a grass, near the player"
+status = "missing"
+notes = "Ours: made on the machine of the player from the files of the player, and with the colours of a texture mod. Packages N5 and N6. Needs: rendering.land.grass."
+
+[[item]]
+id = "bent_leaves"
+title = "Gives leaves and twigs of bushes a shape and round light"
+status = "missing"
+notes = "Ours. Packages N5 and N6. Needs: rendering.land.grass."
+
+[[item]]
+id = "solid_trees"
+title = "Makes a tree with a trunk and a crown from the picture of the whole tree"
+status = "missing"
+notes = "Ours, until a tree file can be read. Packages N5 and N6. Needs: rendering.land.trees."

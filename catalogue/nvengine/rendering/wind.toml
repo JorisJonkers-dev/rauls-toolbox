@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "rendering.wind"
+title = "Things in the wind"
+origin = "ours"
+notes = "The design, the packages and the costs: docs/design/wind-and-plants.md."
+
+[[item]]
+id = "one_wind"
+title = "Lets everything that swings follow one wind with gusts"
+status = "missing"
+notes = "Ours: one rule for the wind at a place and a time, from the weather that is on. Package N1. Needs: rendering.sky.weather_choice."
+
+[[item]]
+id = "own_movement"
+title = "Plays models whose shape changes, as mods for flags and cloth have them"
+status = "missing"
+notes = "Original: a controller in a model changes the places of its corners [documented] PyFFI, the list of blocks. Package N2. Needs: rendering.scene.view_culling."
+
+[[item]]
+id = "cloth_and_flags"
+title = "Moves flags, banners, curtains and tents in the wind"
+status = "missing"
+notes = "Ours: a wave from the fastened edge to the free one, for models whose solid is of cloth or that a file with marks names. Packages N3 and N4. Needs: rendering.wind.one_wind."
+
+[[item]]
+id = "hanging_things"
+title = "Swings signs, lamps and chains that hang, and the light of a lamp with it"
+status = "missing"
+notes = "Ours: about the point from which a thing hangs. Packages N3 and N4. Needs: rendering.wind.one_wind."
+
+[[item]]
+id = "marks_of_mods"
+title = "Takes files of players and mods that say which model swings and how"
+status = "missing"
+notes = "Ours: a small text file; those of several mods are stacked in the order of the mods. Package N3."
