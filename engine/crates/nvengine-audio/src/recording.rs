@@ -2,7 +2,9 @@
 
 //! A backend that keeps what it is told in the place of playing it.
 
+use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::Duration;
 
 use crate::backend::{Ear, SoundBackend, VoiceId, VoiceState};
 use crate::file::SoundFile;
@@ -24,6 +26,7 @@ pub struct RecordingBackend(Arc<Mutex<Record>>);
 struct Record {
     told: Vec<Told>,
     ended: Vec<VoiceId>,
+    positions: BTreeMap<VoiceId, Duration>,
     ear: Ear,
     refuses: bool,
 }
@@ -54,6 +57,11 @@ impl RecordingBackend {
     /// Lets these sounds come to their end.
     pub fn end(&self, ids: &[VoiceId]) {
         self.lock().ended.extend(ids);
+    }
+
+    /// Says that this sound got so far.
+    pub fn reach(&self, id: VoiceId, position: Duration) {
+        self.lock().positions.insert(id, position);
     }
 
     /// Lets it play nothing from now on.
@@ -88,6 +96,10 @@ impl SoundBackend for RecordingBackend {
 
     fn ended(&mut self) -> Vec<VoiceId> {
         std::mem::take(&mut self.lock().ended)
+    }
+
+    fn position(&self, voice: VoiceId) -> Option<Duration> {
+        self.lock().positions.get(&voice).copied()
     }
 
     fn listen(&mut self, ear: Ear) {

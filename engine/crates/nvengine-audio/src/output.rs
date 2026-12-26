@@ -17,7 +17,9 @@ use kira::track::{SpatialTrackBuilder, SpatialTrackHandle};
 use kira::{AudioManager, AudioManagerSettings, Capacities, Decibels, Tween};
 
 use crate::backend::{Ear, SoundBackend, VoiceId, VoiceState};
+use crate::decode::RATES;
 use crate::file::{Content, SoundFile};
+use crate::live::{LiveStream, Stopped, Stops};
 use crate::request::MOST_VOICES;
 use crate::stream::Stream;
 
@@ -54,14 +56,19 @@ struct Playing {
 enum Handle {
     Short(StaticSoundHandle),
     Long(StreamingSoundHandle<Infallible>),
+    Live(
+        StreamingSoundHandle<Stopped>,
+        #[expect(dead_code, reason = "it ends the sound when it goes")] Stops,
+    ),
 }
 
-/// Does the same to both kinds of handle, which share no trait.
+/// Does the same to every kind of handle. They share no trait.
 macro_rules! on_handle {
     ($handle:expr, $sound:ident => $do:expr) => {
         match $handle {
             Handle::Short($sound) => $do,
             Handle::Long($sound) => $do,
+            Handle::Live($sound, _) => $do,
         }
     };
 }
@@ -174,6 +181,16 @@ impl<B: Backend + Send + Sync + 'static> SoundBackend for KiraOutput<B> {
                 let (sound, track) = self.play(sound, state.place)?;
                 (Handle::Long(sound), track)
             }
+            Content::Live(sound) => {
+                let rate = sound.rate();
+                if !RATES.contains(&rate) {
+                    return Err(format!("the sound has {rate} samples per second"));
+                }
+                let (stream, stops) = LiveStream::new(Arc::clone(sound));
+                let sound = StreamingSoundData::from_decoder(stream).volume(volume);
+                let (sound, track) = self.play(sound, state.place)?;
+                (Handle::Live(sound, stops), track)
+            }
         };
         let begun = VoiceState {
             paused: false,
@@ -222,6 +239,12 @@ impl<B: Backend + Send + Sync + 'static> SoundBackend for KiraOutput<B> {
             on_handle!(&playing.sound, sound => sound.state()) == PlaybackState::Stopped
         });
         over.map(|(voice, _)| voice).collect()
+    }
+
+    fn position(&self, voice: VoiceId) -> Option<Duration> {
+        let playing = self.voices.get(&voice)?;
+        let seconds = on_handle!(&playing.sound, sound => sound.position());
+        Duration::try_from_secs_f64(seconds).ok()
     }
 
     fn listen(&mut self, ear: Ear) {

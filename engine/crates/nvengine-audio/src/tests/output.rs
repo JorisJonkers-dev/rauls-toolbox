@@ -5,6 +5,7 @@
 use bevy::math::Quat;
 use kira::backend::{Backend, Renderer};
 
+use super::live::Tap;
 use super::made::{tone, wav};
 use super::*;
 use crate::output::KiraOutput;
@@ -175,6 +176,54 @@ fn a_long_sound_is_heard_and_comes_to_its_end() {
         std::thread::yield_now();
     }
     assert!((0.4..0.6).contains(&loudest), "{loudest}");
+}
+
+#[test]
+fn a_live_sound_waits_for_its_samples_and_its_position_is_that_of_what_was_heard() {
+    let mut player = Player::new();
+    let tap = Arc::new(Tap::default());
+    let weak = Arc::downgrade(&tap);
+    let sound = SoundFile(Content::Live(Arc::clone(&tap) as _));
+    player.start(&sound, heard(1.0), false);
+    let at = |player: &Player| player.0.position(ONE).unwrap();
+    for _ in 0..5 {
+        close(player.play(), [0.0, 0.0]);
+    }
+    assert_eq!(at(&player), Duration::ZERO, "nothing was heard yet");
+
+    // Half a second. Another thread takes it, and nobody knows when.
+    *tap.samples.lock().unwrap() = vec![[0.5, 0.25]; 4000];
+    while at(&player) == Duration::ZERO {
+        player.play();
+        std::thread::yield_now();
+    }
+    close(player.play(), [0.5, 0.25]);
+    for _ in 0..20 {
+        player.play();
+        std::thread::yield_now();
+    }
+    // It never goes on without samples. kira keeps the last one or two back.
+    let half = Duration::from_millis(500);
+    assert!(at(&player) <= half, "{:?}", at(&player));
+
+    // After the end there is silence, and the time goes on.
+    tap.over.store(true, std::sync::atomic::Ordering::Relaxed);
+    while at(&player) <= half * 2 {
+        player.play();
+        std::thread::yield_now();
+    }
+    close(player.play(), [0.0, 0.0]);
+    assert_eq!(player.0.ended(), []);
+
+    // Nobody holds it after it was stopped, also when it has no samples to give.
+    tap.over.store(false, std::sync::atomic::Ordering::Relaxed);
+    player.0.stop(ONE);
+    assert_eq!(player.0.position(ONE), None);
+    drop((tap, sound));
+    while weak.strong_count() > 0 {
+        player.play();
+        std::thread::yield_now();
+    }
 }
 
 #[test]

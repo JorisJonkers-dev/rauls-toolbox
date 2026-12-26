@@ -23,7 +23,7 @@ use symphonia::core::packet::Packet;
 pub const LONGEST: Duration = Duration::from_hours(4);
 
 /// The rates that make sense, in samples per second.
-const RATES: std::ops::RangeInclusive<u32> = 1_000..=192_000;
+pub const RATES: std::ops::RangeInclusive<u32> = 1_000..=192_000;
 
 /// The most samples of one packet. A packet of Vorbis, which has the largest, has at most 8192.
 const MOST_IN_PACKET: u64 = 16_384;

@@ -12,6 +12,7 @@ pub const VOLUME: SettingKey<i64> = SettingKey::new("audio.volume");
 /// How loud each group is, in percent, in the order of [`Group::ALL`].
 pub const GROUP_VOLUMES: [SettingKey<i64>; Group::ALL.len()] = [
     SettingKey::new("audio.interface-volume"),
+    SettingKey::new("audio.films-volume"),
     SettingKey::new("audio.music-volume"),
     SettingKey::new("audio.voices-volume"),
     SettingKey::new("audio.effects-volume"),
@@ -21,6 +22,7 @@ pub const GROUP_VOLUMES: [SettingKey<i64>; Group::ALL.len()] = [
 pub fn defs() -> impl Iterator<Item = SettingDef> {
     let words = [
         ("Volume of menus", "How loud menus and messages are."),
+        ("Volume of films", "How loud films are."),
         ("Volume of music", "How loud the music is."),
         ("Volume of voices", "How loud people are when they speak."),
         (
@@ -96,6 +98,6 @@ mod tests {
         }
         let volumes = Volumes::read(&settings);
         let loud = Group::ALL.map(|group| volumes.of(group));
-        assert_eq!(loud, [0.5, 0.125, 0.5, 0.5]);
+        assert_eq!(loud, [0.5, 0.5, 0.125, 0.5, 0.5]);
     }
 }
