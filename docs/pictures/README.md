@@ -11,11 +11,15 @@ Every picture opens in its full size.
 
 ## The engine
 
-It cannot play the game yet. What it does today: load a world, draw its ground and houses, and put the real sky over it. The sun and
-the moon light everything, and the shadows follow them.
+It cannot play the game yet. What it does today: load a world, draw its ground, its houses and its people, and put the real sky over it.
+The sun and the moon light everything, and the shadows follow them.
 
 | | |
 | --- | --- |
+| [![Four people in different clothes stand together on a village square](people-standing.jpg)](people-standing.jpg) | [![Two people walk side by side, and three more behind them](people-walking.jpg)](people-walking.jpg) |
+| People in the village, 19 October 2281, 09:15. Their bodies and clothes are made up, by code | They walk, 09:30 |
+| [![Two people run, with long steps and bent arms](people-running.jpg)](people-running.jpg) | [![The same people at night, with soft shadows](people-in-the-moonlight.jpg)](people-in-the-moonlight.jpg) |
+| They run, 10:00 | With nothing but the full moon, 27 October, 20:30 |
 | [![A small village of white houses and two water towers in a valley, with long shadows](village-in-the-morning.jpg)](village-in-the-morning.jpg) | [![A street with houses under a full moon, with two rocks in front](street-in-the-moonlight.jpg)](street-in-the-moonlight.jpg) |
 | Morning, 19 October 2281, 07:15 | The same village with nothing but the full moon, 27 October, 20:30 |
 | [![The village far away between grass, sand and gravel](hills-by-day.jpg)](hills-by-day.jpg) | [![The sun stands just above a ridge, and the valley is dark already](low-sun.jpg)](low-sun.jpg) |
