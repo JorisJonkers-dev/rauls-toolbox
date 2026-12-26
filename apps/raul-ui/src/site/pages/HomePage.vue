@@ -3,12 +3,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useSite } from '../data'
-import StageBar from '../parts/StageBar.vue'
+import StageCard from '../parts/StageCard.vue'
 import { to } from '../route'
-import { nOfM } from '../words'
 
 const site = useSite()
-const tracks = computed(() => (site.progress?.tracks ?? []).filter((track) => track.counts.total > 0))
+const tracks = computed(() => site.progress?.tracks ?? [])
 /* the next version of each product that has one */
 const next = computed(() => (site.roadmap?.products ?? []).flatMap((product) => {
   const version = product.versions.find((one) => !one.finished)
@@ -21,10 +20,10 @@ const next = computed(() => (site.roadmap?.products ?? []).flatMap((product) => 
 </script>
 
 <template>
-  <h1>Mods and a new engine for Fallout: New Vegas</h1>
+  <h1>Mods and a new engine for Fallout: New Vegas and Fallout 3</h1>
   <p class="s-lead">
     Raul is a mod manager and launcher: it finds your copy of the game, installs and sorts mods, builds the distant land
-    and starts the game. Next to it grows a new engine that will play the game from your own files, on Windows, macOS
+    and starts the game. Next to it grows a new engine that will play both games from your own files, on Windows, macOS
     and Linux.
   </p>
   <p class="s-actions">
@@ -36,14 +35,13 @@ const next = computed(() => (site.roadmap?.products ?? []).flatMap((product) => 
 
   <section v-if="tracks.length">
     <h2>How far it is</h2>
-    <ul class="s-sets">
-      <li v-for="track in tracks" :key="track.id">
-        <a :href="to('progress', track.id)">{{ track.title }}</a>
-        <StageBar :counts="track.counts" :of="track.title" />
-        <span class="s-num">{{ nOfM(track.counts) }}</span>
-      </li>
-    </ul>
-    <p class="s-quiet">
+    <div class="s-tracks">
+      <StageCard
+        v-for="track in tracks" :key="track.id" :counts="track.counts" :of="track.title" :title="track.title"
+        :summary="track.summary" :href="to('progress', track.id)" under
+      />
+    </div>
+    <p class="s-quiet s-gap">
       Features that are built, of all that are on the list. <a :href="to('progress')">See every one of them</a>.
     </p>
   </section>

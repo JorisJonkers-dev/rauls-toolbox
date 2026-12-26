@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The colours of the progress pictures: four stages and two text colours, for a light and for a dark page.
+//! The colours of the progress pictures: a card with its line, two text colours and the four stages, for a light and
+//! for a dark page.
 //!
-//! The stages have an order, so they go from grey for not built over three steps of one blue to the colour that
-//! stands out most for proven. The pictures have no background of their own. The tests compute that every colour can
-//! be seen on the pages the pictures are shown on, and that two stages next to each other can be told apart, also
-//! with a colour blindness and without any colour.
+//! The stages have an order, so they are steps of one colour. What is proven has the vivid colour of Raul's own window,
+//! tested and built are quieter steps of it, and what is still to build is the empty track of the bar. Only what is
+//! proven has to stand out from the card; the number and the name of every stage stand beside its colour. The tests
+//! compute that every text can be read, and that two stages next to each other can be told apart, also with a colour
+//! blindness and without any colour. The site has the same stages (`apps/raul-ui/src/site/site.css`).
 
 use crate::stage::Stage;
 
@@ -31,14 +33,32 @@ impl Theme {
     #[must_use]
     pub fn stage(self, stage: Stage) -> &'static str {
         match (self, stage) {
-            (Theme::Light, Stage::NotBuilt) => "#878f99",
-            (Theme::Light, Stage::Built) => "#2a72c6",
-            (Theme::Light, Stage::Tested) => "#154a8e",
-            (Theme::Light, Stage::Proven) => "#071f42",
-            (Theme::Dark, Stage::NotBuilt) => "#6a717c",
-            (Theme::Dark, Stage::Built) => "#4b91ea",
-            (Theme::Dark, Stage::Tested) => "#92c1fa",
-            (Theme::Dark, Stage::Proven) => "#e4f0ff",
+            (Theme::Light, Stage::NotBuilt) => "#E8EEF4",
+            (Theme::Light, Stage::Built) => "#86CCC3",
+            (Theme::Light, Stage::Tested) => "#3AA499",
+            (Theme::Light, Stage::Proven) => "#087A70",
+            (Theme::Dark, Stage::NotBuilt) => "#2A313B",
+            (Theme::Dark, Stage::Built) => "#1B645D",
+            (Theme::Dark, Stage::Tested) => "#27998D",
+            (Theme::Dark, Stage::Proven) => "#3DD6C6",
+        }
+    }
+
+    /// The card that a picture is drawn on.
+    #[must_use]
+    pub fn card(self) -> &'static str {
+        match self {
+            Theme::Light => "#FFFFFF",
+            Theme::Dark => "#14181D",
+        }
+    }
+
+    /// The edge of a card, and the thin lines on it.
+    #[must_use]
+    pub fn line(self) -> &'static str {
+        match self {
+            Theme::Light => "#D8DEE6",
+            Theme::Dark => "#2B323C",
         }
     }
 
@@ -46,26 +66,17 @@ impl Theme {
     #[must_use]
     pub fn text(self) -> &'static str {
         match self {
-            Theme::Light => "#1f2328",
-            Theme::Dark => "#f0f6fc",
+            Theme::Light => "#1A1E24",
+            Theme::Dark => "#EEF1F4",
         }
     }
 
-    /// The page of the progress site. A picture has no background, so it can also be on another page.
-    #[must_use]
-    pub fn page(self) -> &'static str {
-        match self {
-            Theme::Light => "#ffffff",
-            Theme::Dark => "#0d1117",
-        }
-    }
-
-    /// Footnotes, legends and dates.
+    /// What stands beside them: a line about a track, the names of the stages, dates.
     #[must_use]
     pub fn quiet(self) -> &'static str {
         match self {
-            Theme::Light => "#59636e",
-            Theme::Dark => "#9aa4af",
+            Theme::Light => "#5A6470",
+            Theme::Dark => "#A3ACB7",
         }
     }
 }
@@ -77,15 +88,6 @@ mod tests {
 
     type Rgb = [f64; 3];
     type Matrix = [Rgb; 3];
-
-    /// The pages the pictures are shown on: the site, the grey of a table row and two other dark pages.
-    fn backgrounds(theme: Theme) -> Vec<&'static str> {
-        let others: &[&str] = match theme {
-            Theme::Light => &["#f6f8fa"],
-            Theme::Dark => &["#161b22", "#1f1f1f"],
-        };
-        [&[theme.page()], others].concat()
-    }
 
     /// What someone with each kind of colour blindness sees, as a matrix on linear RGB at full strength (Machado,
     /// Oliveira and Fernandes, "A Physiologically-based Model for Simulation of Color Vision Deficiency", 2009).
@@ -167,18 +169,16 @@ mod tests {
     }
 
     #[test]
-    fn every_stage_and_text_can_be_seen_on_every_page() {
+    fn every_text_and_what_is_proven_stand_out_from_the_card() {
         covers(&[ids::pictures::look::CONTRAST]);
         for theme in Theme::ALL {
-            for page in backgrounds(theme) {
-                for stage in Stage::ALL {
-                    let c = contrast(theme.stage(stage), page);
-                    assert!(c >= 3.0, "{theme:?} {stage:?} on {page}: {c:.2}");
-                }
-                for text in [theme.text(), theme.quiet()] {
-                    let c = contrast(text, page);
-                    assert!(c >= 4.5, "{theme:?} {text} on {page}: {c:.2}");
-                }
+            for (colour, least) in [
+                (theme.text(), 4.5),
+                (theme.quiet(), 4.5),
+                (theme.stage(Stage::Proven), 3.0),
+            ] {
+                let c = contrast(colour, theme.card());
+                assert!(c >= least, "{theme:?} {colour}: {c:.2}");
             }
         }
     }

@@ -89,7 +89,10 @@ fn a_picture_names_its_rows_and_no_id() {
     assert!(sets.contains(">Sorting rules<"), "{sets}");
     assert!(!sets.contains("rules.list"), "{sets}");
     let engine = r.read("site/progress/engine-dark.svg");
-    assert!(engine.contains(">0 of 0<"), "{engine}");
+    assert!(
+        engine.contains(">The list of features is being made<"),
+        "{engine}"
+    );
 }
 
 /// "Name: n of m." of every bar, as the description of a picture has them.
@@ -122,6 +125,15 @@ fn every_bar_has_the_numbers_of_the_report() {
     let list = |rows: &Value| -> Vec<String> { rows.as_array().unwrap().iter().map(bar).collect() };
     for t in v["tracks"].as_array().unwrap() {
         let id = t["id"].as_str().unwrap();
+        if t["counts"]["total"] == 0 {
+            // A track without a feature has no bar.
+            let said = bars(&r, id);
+            assert!(
+                said[0].starts_with("Engine: The list of features is being made"),
+                "{said:?}"
+            );
+            continue;
+        }
         assert_eq!(bars(&r, id), [bar(t)]);
         for c in t["capabilities"].as_array().unwrap() {
             let name = format!("{id}/{}/feature-sets", c["id"].as_str().unwrap());
@@ -175,7 +187,15 @@ fn the_history_goes_on_from_the_last_site_and_the_trend_shows_it() {
         ids::pictures::trend::DAYS,
     ]);
     let r = repo();
+    assert_eq!(site(&r, &["--date", "2026-12-22"]).0, 0);
     assert_eq!(site(&r, &["--date", "2026-12-23"]).0, 0);
+    // Two days are too few to see a change, so neither the picture nor its place on the page is there.
+    let trend = "site/progress/raul/trend-light.svg";
+    let over_time = |r: &Repo| {
+        r.read("site/progress/raul/index.html")
+            .contains("Over time")
+    };
+    assert!(!r.path(trend).exists() && !over_time(&r));
     let live = r.path("site/progress/history.json");
     let live = live.to_string_lossy().into_owned();
     // One more feature on the next day.
@@ -196,13 +216,18 @@ fn the_history_goes_on_from_the_last_site_and_the_trend_shows_it() {
     assert_eq!(
         h,
         json!({"schema": "tally-history.v1", "days": [
+            {"date": "2026-12-22", "results": false, "tracks": raul(2, 2)},
             {"date": "2026-12-23", "results": false, "tracks": raul(2, 2)},
             {"date": "2026-12-24", "results": false, "tracks": raul(3, 1)},
         ]})
     );
-    let trend = r.read("site/progress/raul/trend-light.svg");
-    assert!(trend.contains(">23 December 2026<"), "{trend}");
-    assert!(trend.contains(">4 of 5<"), "{trend}");
+    assert!(over_time(&r));
+    let trend = r.read(trend);
+    assert!(trend.contains(">22 December 2026<"), "{trend}");
+    assert!(
+        trend.contains("Raul: 4 of 5.") && trend.contains(">80%<"),
+        "{trend}"
+    );
     assert!(!r.path("site/progress/engine/trend-light.svg").exists());
 }
 
@@ -336,6 +361,12 @@ fn every_link_is_relative_and_leads_to_a_file_of_the_site() {
                 !link.starts_with('/') && !link.contains(':'),
                 "{page}: {link}"
             );
+            let (link, section) = link.split_once('#').unwrap_or((link, ""));
+            if link.is_empty() {
+                let id = format!("id=\"{section}\"");
+                assert!(html.contains(&id), "{page}: #{section}");
+                continue;
+            }
             let mut at: Vec<&str> = page.split('/').collect();
             at.pop();
             for part in link.split('/') {
@@ -348,11 +379,34 @@ fn every_link_is_relative_and_leads_to_a_file_of_the_site() {
             if link.ends_with('/') {
                 at.push("index.html");
             }
-            assert!(all.contains(&at.join("/")), "{page}: {link}");
+            // The header leads to the first page of the site, which is not one of tally's.
+            let at = at.join("/");
+            assert!(
+                at == "index.html" || section.is_empty() && all.contains(&at),
+                "{page}: {link}"
+            );
             count += 1;
         }
     }
-    assert!(count > 30, "{count}");
+    assert!(count > 50, "{count}");
+}
+
+#[test]
+fn the_same_catalogues_give_the_same_site() {
+    covers(&[ids::cmd::cli::SITE]);
+    let r = repo();
+    with_a_tool(&r);
+    site(&r, &[]);
+    let all = written(&r);
+    let read = |r: &Repo| -> Vec<String> {
+        let one = |f: &String| r.read(&format!("site/{f}"));
+        all.iter().map(one).collect()
+    };
+    let before = read(&r);
+    std::fs::remove_dir_all(r.path("site")).unwrap();
+    site(&r, &[]);
+    assert_eq!(written(&r), all);
+    assert_eq!(read(&r), before);
 }
 
 #[test]

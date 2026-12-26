@@ -3,7 +3,7 @@ import type { Feature } from './data'
 import assert from 'node:assert/strict'
 import { it } from 'node:test'
 import { parts, to } from './route'
-import { day, hints, inOrder, plainTitle, size, stageOf } from './words'
+import { day, describe, hints, inOrder, percent, plainTitle, size, stageOf } from './words'
 
 function feature(more: Partial<Feature>): Feature {
   return {
@@ -31,7 +31,7 @@ it('the title of an issue loses what only its tools read', () => {
   assert.equal(plainTitle(''), '')
 })
 
-it('features that are not built come first, and stay in order inside a stage', () => {
+it('features that are still to build come first, and stay in order inside a stage', () => {
   const set = {
     id: 'a.b',
     catalogue: 'x',
@@ -53,15 +53,34 @@ it('features that are not built come first, and stay in order inside a stage', (
       feature({ title: '4' }),
     ],
   }
-  assert.deepEqual(inOrder([set]).map((row) => row.feature.title), ['2', '4', '3', '1'])
+  assert.deepEqual(inOrder(set.features).map((one) => one.title), ['2', '4', '3', '1'])
 })
 
 it('the stage of a feature has the words of the pages of tally', () => {
-  assert.equal(stageOf(feature({ later: true })), 'Not built, later')
+  assert.equal(stageOf(feature({ later: true })), 'Still to build, later')
   assert.deepEqual(hints(feature({ works_another_way: true })), ['Works another way'])
   assert.deepEqual(hints(feature({ works_another_way: true, reach: 'old programs' })), ['Works in the old programs'])
   assert.deepEqual(hints(feature({ stage: 'built', needs_game: true })), ['Needs the game to prove'])
   assert.deepEqual(hints(feature({})), [])
+})
+
+it('the counts are a percentage that is rounded down, and words that say all of them', () => {
+  const counts = {
+    total: 1000,
+    not_built: 1,
+    built: 2,
+    tested: 3,
+    proven: 994,
+    usable: 999,
+    works_another_way: 1,
+    needs_game: 2,
+  }
+  assert.equal(percent(counts), 99)
+  assert.equal(percent({ ...counts, usable: 1 }), 0)
+  assert.equal(percent({ ...counts, usable: 1000 }), 100)
+  assert.equal(percent({ ...counts, total: 0, usable: 0 }), 0)
+  assert.equal(describe('Raul', counts), 'Raul: 999 of 1000. 994 proven on Linux, Windows and macOS, 3 tested, 2 built, '
+  + '1 still to build, 2 need the game to prove, 1 works another way.')
 })
 
 it('days and sizes are for people', () => {

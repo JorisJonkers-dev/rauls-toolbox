@@ -6,12 +6,12 @@ origin = "ours"
 
 [[item]]
 id = "themes"
-title = "Every picture has a light and a dark variant and no background"
+title = "Every picture is a card in a light and a dark variant"
 status = "implemented"
 
 [[item]]
 id = "contrast"
-title = "Every stage and text colour has enough contrast on light and dark pages"
+title = "Every text and what is proven have enough contrast on their card, and a quiet stage has its number and name beside it"
 status = "implemented"
 
 [[item]]

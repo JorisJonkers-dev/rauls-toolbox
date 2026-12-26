@@ -53,7 +53,7 @@ title = "Update Raul"
 [[track]]
 id = "engine"
 title = "Engine"
-summary = "A new engine that runs the game from your own copy of its files."
+summary = "Plays the games from your own files."
 
 [[track.capability]]
 id = "rendering"

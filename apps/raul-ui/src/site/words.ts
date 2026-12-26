@@ -3,7 +3,7 @@
    comes from one to the other reads the same thing. */
 import type { Block, Capability, Counts, Feature, FeatureSet, GuidePage, Inline, Stage, Track } from './data'
 
-/* from what is not there to what is proven, the order of a legend and of a table */
+/* from what is not there to what is proven, the order of a table; a bar and a legend have the most done first */
 export const STAGES: readonly Stage[] = [
   'not_built',
   'built',
@@ -11,22 +11,51 @@ export const STAGES: readonly Stage[] = [
   'proven',
 ]
 
+export const MOST_DONE_FIRST: readonly Stage[] = [...STAGES].reverse()
+
 export const STAGE_WORDS: Record<Stage, string> = {
-  not_built: 'Not built',
+  not_built: 'Still to build',
   built: 'Built',
   tested: 'Tested',
-  proven: 'Proven on Linux, Windows and macOS',
+  proven: 'Proven',
 }
+
+/* a stage inside a sentence, complete for somebody who sees no legend */
+const IN_WORDS: Record<Stage, string> = {
+  not_built: 'still to build',
+  built: 'built',
+  tested: 'tested',
+  proven: 'proven on Linux, Windows and macOS',
+}
+
+/* what stands in the place of the numbers of a track that has no feature */
+export const NO_LIST = 'The list of features is being made'
 
 export const STAGE_MEANS: Record<Stage, string> = {
   not_built: 'You cannot use it here yet. Some of these features work another way, for example in an older program of the project; a note counts them.',
   built: 'You can use it. No automatic test checks it yet.',
   tested: 'You can use it, and an automatic test checks it.',
-  proven: 'Its tests passed on all three systems.',
+  proven: 'Its tests passed on Linux, Windows and macOS.',
 }
 
 export function nOfM(counts: Counts): string {
   return `${counts.usable} of ${counts.total}`
+}
+
+/* rounded down, so 100 is all of them */
+export function percent(counts: Counts): number {
+  return counts.total
+    ? Math.floor(counts.usable * 100 / counts.total)
+    : 0
+}
+
+/* the counts in words, for somebody who does not see them */
+export function describe(name: string, counts: Counts): string {
+  const parts = [
+    ...MOST_DONE_FIRST.map((stage) => `${counts[stage]} ${IN_WORDS[stage]}`),
+    ...notes(counts),
+  ]
+  return `${name}: ${nOfM(counts)}. ${parts.join(', ')}.`
 }
 
 /* what stands under a bar, when there is something to say */
@@ -61,9 +90,9 @@ function byStage<T extends { feature: Feature }>(rows: T[]): T[] {
   return STAGES.flatMap((stage) => rows.filter((row) => row.feature.stage === stage))
 }
 
-/* the features of all sets */
-export function inOrder(sets: FeatureSet[]): { set: FeatureSet; feature: Feature }[] {
-  return byStage(sets.flatMap((set) => set.features.map((feature) => ({ set, feature }))))
+/* the features of a group */
+export function inOrder(features: Feature[]): Feature[] {
+  return byStage(features.map((feature) => ({ feature }))).map((row) => row.feature)
 }
 
 /* the features of the tracks whose code came from a source, each with its part; no id asks for the project's own work */
