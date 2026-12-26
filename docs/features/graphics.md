@@ -20,13 +20,13 @@ too. They are counted anew with every change.
 | Group | Today | Comes |
 | --- | --- | --- |
 | Sharpness | The ground stays sharp at a slant | The same for every texture, in steps from 1 to 16; smooth edges in several kinds; sharpening; a smaller inner picture that is scaled up, on every graphics card |
-| Light | The sun by day and the moon at night, with shadows of land, things and people, under [the real sky](engine-sky.md) | The light of each room; every lamp with its colour, its reach and its flicker; shadows from lamps; shade in corners and where things touch; signs that light the street |
+| Light | The sun by day and the moon at night, with shadows of land, things and people, under [the real sky](engine-sky.md) | The light of each room; every lamp with its colour, its reach and its flicker; shadows from lamps; shade in corners and where things touch; signs that light the street, also from far away; a dim light from the stars |
 | Air | The air of the real sky | The fog and the clouds of the weather; god rays; light that is seen in dust; fog that lies in valleys; clouds that throw shadows |
 | Surfaces | The colours of land, things and people | Bumps, gloss and glow as the files have them; then reflections, glass, wet roads, and finer skin, hair and eyes |
 | Water | nothing | The surface with its waves and colours, the sky in it; later things in the reflection and a soft shore |
 | Plants | nothing | Grass and trees, moving in the wind; later light through leaves |
 | Effects | nothing | Fire, smoke, sparks and marks of shots; later smoke that takes the light of the place |
-| The eye | nothing | The look of each place as the game has it; the eye that adapts; bloom; depth of field, blur of motion and grain, each with a switch |
+| The eye | nothing | The look of each place as the game has it; the eye that adapts; bloom; night skies and fog without bands; your own brightness, warmth, saturation and contrast; depth of field, blur of motion and grain, each with a switch |
 | Far land | nothing | Land, buildings and trees to the horizon, from the files that Raul makes |
 | Ray tracing | nothing | Later, and never needed for a good picture |
 
@@ -38,6 +38,9 @@ Nothing yet. When it is there, two settings choose the picture:
   the same place with the additions of the table above.
 - **The quality**, from low to very high. It says how fine each thing is drawn, and so what it
   costs.
+
+One key changes between the two looks while you play, so that you can compare them, and each effect shows
+what it costs.
 
 A change of a single effect stays when you change the look or the quality. The settings will be on
 the page of settings of the engine ([engine-settings.md](engine-settings.md)).

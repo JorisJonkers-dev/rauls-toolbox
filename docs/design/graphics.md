@@ -12,7 +12,8 @@ rays, proper light sources and more, and that the graphics mods that exist shall
 [original-places.md](original-places.md) says how a place is drawn as its files have it, and
 `existing-mods.md` (Task #597) what mods need. This page says what comes **on top**: every
 graphical feature that a player would name, what of it is there, which package brings it, what it
-costs, and in which order. The wishes are [the owner's list of 26 December](../research/graphics-of-others-2026-12-26.md).
+costs, and in which order. The wishes are [the owner's list of 26 December](../research/graphics-of-others-2026-12-26.md)
+and [what the owner's fork has today](../research/graphics-of-others-2026-12-26.md#what-the-owners-fork-has-today).
 
 ## The rules
 
@@ -47,7 +48,7 @@ finest.
 | --- | --- | --- |
 | What is drawn | Everything that the records and files of the game say, and nothing else | The same, and the additions of the table below |
 | Sharpness | Textures at a slant and smooth edges as the player sets them: both are settings of the original | 16 steps for textures, smooth edges over time, a light sharpening |
-| Light | The light of the place, its lamps, the shadows that its records mark | Shadows from the nearest lamps too, shade in corners and at contact, glow that lights, the light of the sky on every wall |
+| Light | The light of the place, its lamps, the shadows that its records mark | Shadows from the nearest lamps too, shade in corners and at contact, glow that lights, the light of the sky on every wall, starlight, lamps that light from far away |
 | Air | The fog and the clouds of the weather | God rays, light in dust and fog, later fog with height and shadows of clouds |
 | Surfaces | Colour, normal and gloss as the files have them | Roughness and metal worked out from them, reflections, finer skin, hair and eyes |
 | The eye | The image space of the place, with the glow and the adapting of its numbers | The same numbers, with a finer glow and tones that keep colour in bright light |
@@ -170,6 +171,9 @@ as values with a type and a range (D40, package E10 of existing-mods.md).
 | Shade at contact | `shade.contact_shadows` | — | no | G6 | 0.3 ms | `light.contact-shade` | off | a length |
 | Glow that lights | `light_around.glow_that_lights` | — | no | G12 | with the lamps | `light.glow-lights` | off | a strength |
 | The sky on every wall | `light_around.lit_by_the_sky` | — | no | G12 | 0.2 ms | `light.sky-light` | off | nothing |
+| Starlight | `light_around.starlight` | — | no | G12 | with the sky | `light.starlight`: 0 to 100 | 0 | a strength |
+| Shade that stays readable | `light_around.balanced_fill` | an even light from all sides | no | G12 | 0 | follows the sky light and the shade in corners | the even light as the files say | nothing |
+| Lamps and signs that light from far away | `light_around.lamps_from_afar` | — | no | #592 for the setting, G12 for the soft coming in | in the frame | `light.lamp-distance` | the distance of the files | nothing |
 | Light from surfaces around | `light_around.light_from_around` | — | no | none: P52 | 1.2 ms | `light.around` | off | a strength |
 | Light in dust, and god rays | below, under Air | | | | | | | |
 
@@ -218,11 +222,15 @@ as values with a type and a range (D40, package E10 of existing-mods.md).
 | The eye adapts | `screen.eye_adaptation` | numbers of the image space | no | G3 | 0.1 ms | `eye.adapting` | by the numbers | records; a speed |
 | Bloom | `screen.bloom` | numbers of the image space, at a quarter of the size | no | G3 | 0.3 ms | `eye.glow`: off, as the place says, fine; 0 to 100 | as the place says | records; a strength |
 | Tones | `screen.modern_tones` | bright places burn out | none | G3 | 0.05 ms | `eye.tones`: as the game, soft | as the game, when V4 has measured it | a curve by name |
+| Skies and fog without bands | `output.smooth_gradients` | — | no | G3 | 0.05 ms | `eye.smooth-gradients` | off | nothing |
+| The player's own brightness, warmth, saturation and contrast | `output.own_colours` | — | no | G3 | 0.05 ms | `eye.brightness`, `eye.warmth`, `eye.saturation`, `eye.contrast`: −100 to 100 | 0 | values |
 | Colour of a place, timed effects | `screen.colour_grading`, `timed_effects` | image spaces and modifiers | no | V4 | in the frame | none | all | records |
 | Depth of field | `screen.depth_of_field` | in a modifier | no | G9 | 0.4 ms | `eye.focus-blur`: off, as the game says, always | as the game says | a strength |
 | Blur of motion | `screen.motion_blur` | in a modifier | no | G9 | 0.3 ms | `eye.motion-blur`: off, as the game says, always | as the game says | a strength |
 | Grain, flares, fringes, dark corners | `lens.film_grain`, `lens.lens_effects` | — | no | G9 | 0.1 ms | `eye.grain`, `eye.lens`: 0 to 100 each | 0 | strengths |
 | Two looks, presets, a switch for each | `settings.two_looks`, `presets`, `effect_switches` | presets from low to ultra | no | G1 | 0 | `picture.look`, `picture.quality` | | a look as data (`look_by_place`, later) |
+| One key for before and after | `settings.look_key` | — | no | G1 | 0 | a key; it changes no setting | works | nothing |
+| What each effect costs | `settings.effect_cost` | — | no | G1 | 0 | beside each switch | works | nothing |
 | A photograph | `output.photo_mode` | — | no | G13 | 0 | a key | works | nothing |
 | An HDR screen, less delay | `output.hdr_display`, `low_latency` | — | no | none | | | | nothing |
 
@@ -257,9 +265,9 @@ in the first two steps.
 
 | # | Ticket | Goal | Folder of its own | Waits for | Size |
 | --- | --- | --- | --- | --- | --- |
-| G1 | #603 | The two looks and the four presets as one table; the crate of the screen with folders that the build finds; an example that draws the made-up village in both looks | `nvengine-looks/`, `nvengine-wgpu-screen/` without `src/*/` | none | S |
+| G1 | #603 | The two looks and the four presets as one table; the crate of the screen with folders that the build finds, each timed by its name; a key for before and after; an example that draws the made-up village in both looks | `nvengine-looks/`, `nvengine-wgpu-screen/` without `src/*/` | none | S |
 | G2 | #604 | Textures sharp at a slant, smooth edges by samples and by a filter, sharpening, a smaller inner picture, sharp menus | `nvengine-wgpu-screen/src/sharp/` | G1 | M |
-| G3 | #605 | The eye adapts, bright things glow, and tones keep colour | `nvengine-wgpu-screen/src/eye/` | G1 | M |
+| G3 | #605 | The eye adapts, bright things glow, tones keep colour, skies have no bands, and the player has four colour settings of their own | `nvengine-wgpu-screen/src/eye/` | G1 | M |
 | G4 | #606 | God rays, and light that is seen in dust and fog | `nvengine-wgpu-screen/src/air/` | G1 | M |
 | G5 | #607 | The seam gives a part the normals and the movement of a picture, and marks the sun and each lamp | `nvengine-wgpu-seam/` | #592 | S |
 | G6 | #608 | Shade in corners and where things touch | `nvengine-wgpu-screen/src/shade/` | G1, G5 | M |
@@ -268,7 +276,7 @@ in the first two steps.
 | G9 | #611 | The lens: depth of field, blur of motion, grain, flares | `nvengine-wgpu-screen/src/lens/` | G3, G5 | M |
 | G10 | #612 | Metal, glass and polished floors mirror what is around them | `nvengine-render-wgpu/src/surface/fine/` | #556, #592 | L |
 | G11 | #613 | Skin, hair and eyes take the light as they should | `nvengine-render-wgpu/src/surface/skin/` | #504, #556, G10 | M |
-| G12 | #614 | Signs that glow light the street, and the sky lights every wall | `nvengine-places/src/glow/`, `nvengine-wgpu-screen/src/around/` | G1, #592 | M |
+| G12 | #614 | Signs that glow light the street, also from far away; the sky and the stars light every wall, and shade stays readable | `nvengine-places/src/glow/`, `nvengine-wgpu-screen/src/around/` | G1, #592 | M |
 | G13 | #615 | A photo mode | `nvengine-wgpu-screen/src/photo/` | G1, #569 | S |
 
 **What other tickets bring, so that none is built twice.** #571: things stand turned and in their
@@ -286,7 +294,7 @@ The scenes are made by code; no model, texture or name comes from a game.
 | --- | --- | --- |
 | G1 | For each look and preset: every setting that it names exists, and its value is one of the setting. With `Original` the digest of the scene and the picture are the same to the last bit as with no look at all | The village in both looks, side by side |
 | G2 | A floor of stripes to the horizon: the contrast of the stripes at a tenth of the height of the picture, for 1 and for 16 steps. A slanted edge of black on white: the number of grey levels along it, for each kind of smoothing. At 50 % the menus have the sharpness of 100 % | The floor, in four steps |
-| G3 | A grey card of known brightness in, a number out, after the eye has come to rest; the time that it takes. A white square on black: how wide its glow is, and that the sum of light stays. A ramp from dark to four times white: no step and no loss of colour with the soft tones | A lamp at night, with and without |
+| G3 | A slow ramp of one colour: with smooth gradients no step wider than a few pixels, and a value that a screen can show stays as it is. With the four colour settings at 0 the picture is the same to the last bit. A grey card of known brightness in, a number out, after the eye has come to rest; the time that it takes. A white square on black: how wide its glow is, and that the sum of light stays. A ramp from dark to four times white: no step and no loss of colour with the soft tones | A lamp at night, with and without |
 | G4 | A pole before a low sun: the rays lie on the lines from the sun, are there on the side away from it, and are gone when the sun is behind the camera or below the horizon. A box of fog in a beam: bright in the beam and dark in the shadow | The pole at sunset |
 | G5 | A made-up part draws the normals and the movement as colours: a box that turns has the colours that its turn gives | none |
 | G6 | A box on a floor: the pixels beside its foot are darker than those a step away, by a share that is worked out by hand; a floor alone stays as it was | The corner of a room |
@@ -294,7 +302,7 @@ The scenes are made by code; no model, texture or name comes from a game.
 | G8 | A camera that moves along a fence for 60 frames: the brightness of a pixel on the fence changes by less than a share between frames. A picture at 67 % scaled up, against the same at 100 %: SSIM of at least an aim | The fence in motion, as a strip of frames |
 | G9 | Two cards at two distances: the far one is blurred by the width that the numbers give. A box that moves by a known way is smeared along it. With every strength at 0 the picture is the same to the last bit | A face before a far street |
 | G10, G11 | The material wall of the map, one tile for each kind: a ball of metal shows the lamp beside it; a point of the floor shows the colour of the wall that it mirrors. An ear before a lamp is redder than a cheek | The wall; a head |
-| G12 | A red sign beside a white wall in a dark room: the wall is red near it and by the square of the distance less far away. A wall under a red sky is red without a lamp | A street of signs at night |
+| G12 | The made-up village at noon and at night, in both looks: the mean brightness of the shaded walls stays within a share of the original look, so that the beautiful one is neither washed out nor black. A red sign beside a white wall in a dark room: the wall is red near it and by the square of the distance less far away. A wall under a red sky is red without a lamp | A street of signs at night |
 | G13 | The world does not step while the mode is on, and the hash of the simulation is the same before and after | none |
 
 Every drawing test runs on the software driver too, and a package that has a bench runs it on the
@@ -361,5 +369,6 @@ The recommended answer is the choice until the owner says otherwise.
 
 Also read: original-places.md, engine-side.md, existing-mods.md, ADR 0059, the rendering map, the
 catalogue of the engine, the READMEs of `nvengine-render-wgpu` and `nvengine-wgpu-seam`, and the
-tickets #556, #571, #591 to #594. Not read: the project that the list of names comes from, the code
+tickets #556, #571, #591 to #594. Of the owner's fork only its page of features and the
+notes on its own graphics settings were read, no code and no page on the game's program. Not read: the code
 of any other engine, of a graphics mod or of an extender, no shader of a game, and no file of a game.

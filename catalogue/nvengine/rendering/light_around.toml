@@ -23,3 +23,24 @@ title = "Lets light come back from the walls and the ground around"
 status = "deferred"
 reason = "Later: Bevy has no finished way for a world that changes; the first two rows of this set come first."
 notes = "Bevy: light that is stored in a grid, made ahead of time [documented] Bevy 0.20.1 documentation, IrradianceVolume; nothing in screen space. Ours: a pass in screen space first, after Ritschel and others, 2009; the traced way is rendering.ray_tracing.traced_bounce_light. Needs: rendering.lighting.ambient_occlusion."
+
+[[item]]
+id = "starlight"
+title = "Gives a night without a moon a dim light from the stars"
+status = "missing"
+origin = "ours"
+notes = "Ours: a small light from above under the real sky, less behind clouds. The owner's fork has it: docs/research/graphics-of-others-2026-12-26.md. Needs: rendering.sky.stars, rendering.light_around.lit_by_the_sky."
+
+[[item]]
+id = "balanced_fill"
+title = "Keeps shaded places readable, neither washed out nor black"
+status = "missing"
+origin = "ours"
+notes = "Ours: the even light of a place gets less by what the light of the sky and the shade in corners give instead, so that the sum stays. The owner's fork has it: docs/research/graphics-of-others-2026-12-26.md. Needs: rendering.light_around.lit_by_the_sky, rendering.lighting.ambient_occlusion."
+
+[[item]]
+id = "lamps_from_afar"
+title = "Shows street lamps and lit signs lighting their surroundings from far away"
+status = "missing"
+origin = "ours"
+notes = "Ours: the distance from which a lamp lights is a setting, and a lamp comes in softly. The owner's fork has it: docs/research/graphics-of-others-2026-12-26.md. Needs: rendering.lighting.many_lamps."

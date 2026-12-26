@@ -11,8 +11,11 @@ more", and named a project of his own as the place where the wishes are written 
 project this note has **names only**: 93 names of graphical features in 12 groups, handed over as a
 plain list (one row of the last table holds two of them). It is called **the owner's list of 26 December** here.
 
-- **Nothing of that project was opened** for this note: no file, no page, no issue, no release. Some
-  of its pages hold facts about the program of the original games, which the build side must not see
+- **The names came first, without any page of that project.** Later the same day the owner allowed
+  its feature list and its own graphics work to be used, and
+  [the table below](#what-the-owners-fork-has-today) was added from its page of features and its notes
+  on its own graphics settings. Before anybody read a page, a script dropped every one that holds an address, a
+  name out of the game's program or a word about its analysis. No code of the project was opened
   ([LEGAL.md](../../LEGAL.md), rules 2, 3 and 7).
 - **A name is a wish and no claim.** It says nothing about what the original games do, and nothing
   here is tagged from it. What the original does is in the notes of the catalogue rows, each with its
@@ -181,6 +184,39 @@ Raul (#600).
 What the three names with "by its name" do was not looked up. The answer is the same whatever
 they do, because each works on the original program or on files that the engine reads as they are.
 
+## What the owner's fork has today
+
+The fork ([JorisJonkers-dev/nv-rs](https://github.com/JorisJonkers-dev/nv-rs), the stopgap of
+[ADR 0053](../adr/0053-nv-rs-as-the-stopgap-engine.md)) has a preset `modern` of its own effects. They are
+additions of the owner and say nothing about the original games. All of them come here:
+
+| In the fork | Here |
+| --- | --- |
+| Three presets: `original` by default, `modern`, `performance` | `settings.two_looks` and `settings.presets` |
+| A panel over the game that lists every setting, says where its value comes from, and changes it in the next frame | `settings.display`, `settings.effect_switches`; the page of settings is #594 |
+| A key that changes the new light while playing, without writing a setting | `settings.look_key` |
+| Shade in corners, with levels and a strength | `lighting.ambient_occlusion` |
+| Shadows from the sun and the moon, with levels | `shadows.sun_shadows`, `shadows.shadow_steps` |
+| Light balance: less even light where shade and sky take its place. A first version was too dark, so the brightness of shade is a test here | `light_around.balanced_fill` |
+| Light from the sky by the direction of a surface | `light_around.lit_by_the_sky` |
+| Light of the moon by its phase and height, and a dim starlight | `lighting.moonlight` with the real sky, `light_around.starlight` |
+| Glossy things catch the moon | No row: here every light shines on gloss, `materials.colour_and_shape_maps` |
+| Lamps and lit signs light from further away | `light_around.lamps_from_afar` |
+| Every lake and river mirrors the land and the buildings, not only the sky | `water.object_reflections` |
+| Textures sharp at a slant, up to 16 steps | `sharpness.anisotropic_filtering` |
+| Smooth gradients: the picture is finer than 8 bits until it is shown | `output.smooth_gradients` |
+| Smooth edges by a filter (SMAA) | `sharpness.edges_by_filter` |
+| Sharpening (CAS) | `sharpness.sharpening` |
+| Brightness, warmth, saturation, contrast | `output.own_colours` |
+| Dark corners and grain | `lens.lens_effects`, `lens.film_grain` |
+| How frames are shown, and a limit of frames | `settings.display`, `platform.frame.frame_limit` |
+| The time of each effect by its name | `settings.effect_cost` |
+
+**Its code.** The owner allows the fork's own effects to be taken over. Bevy has most of them already:
+smooth edges, sharpening, the step against bands and the colour settings, so those are used first. Where Bevy
+lacks one, such as grain, a piece may be ported after the upstream scan has marked it clear, with an
+entry in the ledger ([ADR 0048](../adr/0048-third-party-code.md)).
+
 ## What was read
 
 | Source | Address | Read |
@@ -194,6 +230,6 @@ they do, because each works on the original program or on files that the engine 
 
 The papers, talks and book chapters of the third column are named so that whoever builds a row
 finds the technique. They were **not opened** for this note; each package reads its own before it
-starts, and writes what it took into its pull request. Not read at all: the project that the names
-come from, the code of any other engine, of a graphics mod or of an extender, a shader of a game,
+starts, and writes what it took into its pull request. Of the fork: its page of features and nine notes
+on its own graphics settings, 2026-12-26. Not read at all: the code of any engine, of a graphics mod or of an extender, a shader of a game,
 and a file of a game.
