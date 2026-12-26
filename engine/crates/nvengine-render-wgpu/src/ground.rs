@@ -18,7 +18,7 @@ use bevy::color::{ColorToComponents, LinearRgba, Srgba};
 use bevy::ecs::entity::Entity;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
-use bevy::ecs::system::{Commands, ParamSet, Res, ResMut};
+use bevy::ecs::system::{Commands, Local, ParamSet, Res, ResMut};
 use bevy::image::{Image, ImageAddressMode, ImageSampler, ImageSamplerDescriptor};
 use bevy::math::Vec4;
 use bevy::mesh::{Indices, Mesh, Mesh3d, MeshVertexBufferLayoutRef, PrimitiveTopology};
@@ -222,8 +222,28 @@ fn add_systems(app: &mut App, backend: &WgpuBackend) {
         strength: 0.0,
     };
     declare(app, [def()]);
-    app.insert_resource(laid)
-        .add_systems(Update, (polish, lay).chain().after(Stage::Present));
+    app.insert_resource(laid).add_systems(
+        Update,
+        (read_again, polish, lay).chain().after(Stage::Present),
+    );
+}
+
+/// Makes the materials again when the textures of the ground are read in another way, which a setting changes while the engine
+/// runs. A material is drawn as they were read when it was made.
+fn read_again(
+    laid: Res<'_, Laid>,
+    images: Res<'_, Assets<Image>>,
+    mut materials: ResMut<'_, Assets<GroundMaterial>>,
+    mut last: Local<'_, Option<u16>>,
+) {
+    let plain = images.get(&laid.plain).map(|image| &image.sampler);
+    let Some(ImageSampler::Descriptor(sampler)) = plain else {
+        return;
+    };
+    let now = sampler.anisotropy_clamp;
+    if last.replace(now).is_some_and(|last| last != now) {
+        materials.iter_mut().for_each(drop);
+    }
 }
 
 /// Follows [`SPECULAR`]. The ground that is there already gets the other strength too.

@@ -52,7 +52,7 @@ fn vertex(@location(0) corner: vec3<f32>) -> Corner {
 
 /// The direction in which this place of the picture looks.
 fn looks_to(place: vec2<f32>) -> vec3<f32> {
-    let part = (place - view.viewport.xy) / view.viewport.zw;
+    let part = (place - view.main_pass_viewport.xy) / view.main_pass_viewport.zw;
     let clip = vec2(part.x * 2.0 - 1.0, 1.0 - part.y * 2.0);
     let ahead = vec3(clip.x / view.clip_from_view[0][0], clip.y / view.clip_from_view[1][1], -1.0);
     let turned = view.world_from_view * vec4(ahead, 0.0);

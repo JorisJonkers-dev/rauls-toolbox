@@ -41,15 +41,17 @@ notes = "Original: one slider for each [documented] NVIDIA tweak guide, fade sli
 [[item]]
 id = "sharp_edges"
 title = "Smooths edges and keeps slanted textures sharp"
-status = "missing"
-notes = "Original: 2, 4 or 8 samples and up to 15 steps for textures, with a choice for see-through surfaces [documented] NVIDIA tweak guide. RTX: switches the smoothing of the game off [documented] New Vegas RTX README. Bevy: has several kinds [documented] Bevy documentation. Needs: rendering.scene.frame_drawing."
+status = "partial"
+notes = "Original: 2, 4 or 8 samples and up to 15 steps for textures, with a choice for see-through surfaces [documented] NVIDIA tweak guide. RTX: switches the smoothing of the game off [documented] New Vegas RTX README. Bevy: has several kinds [documented] Bevy documentation. Built: one setting for anti-aliasing, with FXAA, SMAA and MSAA of 2, 4 or 8 samples, and one for anisotropic filtering up to 16x. A number of samples that the card does not have becomes the next one that it has. Missing: a program with which one plays does not have it yet. Needs: rendering.scene.frame_drawing."
+evidence = ["engine/crates/nvengine-wgpu-screen/src/sharp/drawn.rs#fn a_slanted_edge_is_smooth", "engine/crates/nvengine-wgpu-screen/src/sharp/drawn.rs#fn a_floor_stays_sharp_at_a_slant"]
 
 [[item]]
 id = "scaled_picture"
 title = "Draws at a lower resolution and scales the picture up"
-status = "missing"
+status = "partial"
 origin = "ours"
-notes = "Bevy: DLSS on RTX cards under Windows and Linux [documented] Bevy 0.17 notes. Needs: rendering.settings.sharp_edges."
+notes = "Bevy: DLSS on RTX cards under Windows and Linux [documented] Bevy 0.17 notes. Built: a render scale from 50 to 100 percent of the window, scaled up by mixing the four nearest pixels (bilinear), on every card. Missing: a finer way to scale up, a scale that belongs to a preset, and a program with which one plays. Needs: rendering.settings.sharp_edges."
+evidence = ["engine/crates/nvengine-wgpu-screen/src/sharp/drawn.rs#fn a_menu_stays_sharp_over_a_smaller_picture", "engine/crates/nvengine-wgpu-screen/src/sharp/drawn.rs#fn the_sun_is_in_its_place_in_a_smaller_picture"]
 
 [[item]]
 id = "two_looks"
@@ -61,9 +63,9 @@ notes = "Ours: the original look draws what the files say and nothing more. The 
 [[item]]
 id = "effect_switches"
 title = "Gives every effect on the picture a switch and a strength of its own"
-status = "missing"
+status = "partial"
 origin = "ours"
-notes = "Ours: a single change stays when the look or the preset changes, as rendering.settings.presets says. Needs: rendering.settings.two_looks."
+notes = "Ours: a single change stays when the look or the preset changes, as rendering.settings.presets says. Built: for what makes the picture sharp. Missing: the other effects. Needs: rendering.settings.two_looks."
 
 [[item]]
 id = "look_by_place"
