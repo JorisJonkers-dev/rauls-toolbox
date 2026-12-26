@@ -27,10 +27,19 @@ tracing.workspace = true
 # The window of the example, and the devices as the tests stand in for them. No program of the engine gets a window from
 # here.
 bevy = { workspace = true, features = ["bevy_winit", "gamepad", "keyboard", "mouse", "x11"] }
+image = { version = "0.25.10", default-features = false, features = ["jpeg"] }
+nvbase-digest = { path = "../../../crates/nvbase-digest" }
 nvdata-testkit = { path = "../../../crates/nvdata-testkit" }
 nvengine-app = { path = "../nvengine-app" }
 nvengine-assets = { path = "../nvengine-assets" }
 nvengine-render-wgpu = { path = "../nvengine-render-wgpu" }
+serde.workspace = true
+toml.workspace = true
+
+# Makes the free pictures. Its tests compare them with the list, so they run with those of the crate.
+[[example]]
+name = "free_pictures"
+test = true
 
 # Whether there is a graphics driver is known when it runs, and then it says which test it has.
 [[test]]
