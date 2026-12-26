@@ -2,12 +2,13 @@
 
 //! The rule: which sign counts, and what looks like one and is none.
 
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 
 use nvdata_nif::solid::{Joint, JointKind};
 
 use super::facts::{Body, Bounds, Faces, Facts, Leaf, Part};
 use super::fastened::{self, Fastened};
+use super::marks::{Marks, Won};
 use super::words::{self, Word};
 use super::{Answer, Moves, Reason, Record};
 
@@ -29,11 +30,14 @@ type Sign = Result<Answer, Reason>;
 
 /// Whether and how a model moves in the wind.
 ///
-/// `model` is the path of its file, of which only the name counts. The signs count in this order: its own movement, the
+/// `model` is the path of its file below `meshes`. A mark for it always counts. Else the signs count in this order: its own movement, the
 /// record that names it, cloth in its solid, joints, a tree, leaves, and at last a word in a name. What only looks like a sign
 /// gives the reason why the model stays still.
 #[must_use]
-pub fn what_moves(model: &str, record: Record, facts: &Facts) -> Answer {
+pub fn what_moves(model: &str, record: Record, facts: &Facts, marks: &Marks) -> Answer {
+    if let Some(won) = marks.of(model) {
+        return marked(&won, facts);
+    }
     if !facts.movers().is_empty() {
         return Answer::none(Moves::OwnMovement, Reason::OwnMovement);
     }
@@ -84,6 +88,42 @@ impl Answer {
     }
 }
 
+/// What a mark says. The model says the rest: which parts move and where they are held.
+fn marked(won: &Won<'_>, facts: &Facts) -> Answer {
+    let (mark, from, line) = (won.mark, won.from.to_owned(), won.mark.line);
+    let moves = mark.moves;
+    let reason = Reason::Mark { from, line };
+    if moves == Moves::Nothing {
+        return Answer::none(moves, reason);
+    }
+    let on_joints = (moves == Moves::Hanging)
+        .then(|| hanging(facts).ok())
+        .flatten();
+    let mut parts = if !mark.parts.is_empty() {
+        let names = mark.parts.iter().map(|name| name.to_ascii_lowercase());
+        let names: HashSet<String> = names.collect();
+        facts.named(|name| names.contains(&name.to_ascii_lowercase()))
+    } else if let Some(answer) = &on_joints {
+        answer.parts.clone()
+    } else if moves == Moves::Cloth {
+        facts.shown(|part| part.is_sheet() && !part.lies())
+    } else {
+        Vec::new()
+    };
+    if parts.is_empty() {
+        if !mark.parts.is_empty() {
+            let from = won.from.to_owned();
+            return Answer::none(Moves::Nothing, Reason::LostParts { from, line });
+        }
+        parts = facts.shown(|_| true);
+    }
+    let mut answer = Answer::new(moves, facts, parts, reason);
+    let by_joints = on_joints.and_then(|answer| answer.fastened);
+    answer.fastened = mark.fastened.or(by_joints).or(answer.fastened);
+    answer.stiff = mark.stiff.unwrap_or(STIFF);
+    answer
+}
+
 /// Where parts are held that move so, by their shape.
 fn held(moves: Moves, facts: &Facts, parts: &[usize]) -> Option<Fastened> {
     let own: Vec<&Part> = parts.iter().map(|part| &facts.parts[*part]).collect();
@@ -117,6 +157,13 @@ fn share_of(facts: &Facts, share: f64, parts: Vec<usize>) -> Option<Vec<usize>> 
     (!parts.is_empty() && area(facts, &parts) >= share * all).then_some(parts)
 }
 
+/// The parts that are shown on the nodes of these bodies. One node without a name is as good as another, so it has none.
+fn parts_of<'a>(facts: &Facts, bodies: impl Iterator<Item = &'a Body>) -> Vec<usize> {
+    let names = bodies.map(|body| body.node.as_str());
+    let names: HashSet<&str> = names.filter(|name| !name.is_empty()).collect();
+    facts.named(|name| names.contains(name))
+}
+
 /// A solid of cloth, and a sheet that hangs.
 fn cloth(facts: &Facts) -> Sign {
     let cloth: Vec<&Body> = facts.bodies().iter().filter(|body| body.cloth).collect();
@@ -126,8 +173,7 @@ fn cloth(facts: &Facts) -> Sign {
     if cloth.iter().all(|body| body.free) {
         return Err(Reason::LooseCloth);
     }
-    let is_cloth = |name: &str| cloth.iter().any(|body| !body.free && body.node == name);
-    let mut sheets = facts.named(is_cloth);
+    let mut sheets = parts_of(facts, cloth.iter().filter(|body| !body.free).copied());
     sheets.retain(|part| facts.parts[*part].is_sheet());
     if sheets.is_empty() {
         sheets = facts.shown(Part::is_sheet);
@@ -203,8 +249,7 @@ fn hanging(facts: &Facts) -> Sign {
     } else {
         Reason::Joint
     };
-    let mut parts =
-        facts.named(|name| !name.is_empty() && hang.iter().any(|body| body.node == name));
+    let mut parts = parts_of(facts, hang.iter().copied());
     if parts.is_empty() {
         parts = facts.shown(|_| true);
     }

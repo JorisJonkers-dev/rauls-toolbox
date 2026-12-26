@@ -14,6 +14,7 @@ use super::testing::{
 use super::*;
 
 mod fastened;
+mod marks;
 
 /// How a model moves, why, and which of its parts.
 fn said(made: &Made) -> (Moves, Reason, Vec<usize>) {
@@ -196,7 +197,7 @@ fn a_bush_is_made_of_cards_and_nothing_hard() {
     // When the solids do not read, nobody knows that there are none.
     let made = bush(crossed_cards());
     let facts = Facts::new(&made.figure, None, Some(&made.motion));
-    let answer = what_moves("", Record::Other, &facts);
+    let answer = what_moves("", Record::Other, &facts, &Marks::default());
     assert_eq!(answer.reason, Reason::NoSign);
 }
 
@@ -324,7 +325,7 @@ fn a_record_of_grass_or_of_a_tree_says_it_of_every_model() {
         (*b"TREE", Moves::Tree, Reason::TreeRecord),
         (*b"STAT", Moves::Nothing, Reason::NoSign),
     ] {
-        let answer = what_moves("", FormKind::new(kind).into(), &stone);
+        let answer = what_moves("", FormKind::new(kind).into(), &stone, &Marks::default());
         assert_eq!((answer.moves, answer.reason), (moves, reason));
     }
 }
@@ -347,7 +348,7 @@ fn a_file_is_read_and_what_it_hides_does_not_count() {
         ..Figure::default()
     };
     let facts = Facts::read(&figure.to_file().unwrap()).unwrap();
-    let answer = what_moves("made/up.nif", Record::Other, &facts);
+    let answer = what_moves("made/up.nif", Record::Other, &facts, &Marks::default());
     assert_eq!((answer.moves, answer.parts), (Moves::Bush, vec![1]));
     // A file with solids alone has nothing that can move.
     let post = flag_on_a_pole(CLOTH).solid;
@@ -356,7 +357,10 @@ fn a_file_is_read_and_what_it_hides_does_not_count() {
         left_out: Vec::new(),
     };
     let facts = Facts::read(&solids.to_file().unwrap()).unwrap();
-    assert_eq!(what_moves("", Record::Other, &facts).moves, Moves::Nothing);
+    assert_eq!(
+        what_moves("", Record::Other, &facts, &Marks::default()).moves,
+        Moves::Nothing
+    );
 }
 
 #[test]

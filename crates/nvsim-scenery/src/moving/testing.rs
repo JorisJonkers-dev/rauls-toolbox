@@ -10,7 +10,7 @@ use nvdata_nif::solid::{
 };
 use nvdata_nif::surface::{Shader, ShaderKind, Surface};
 
-use super::{Answer, Facts, Record, what_moves};
+use super::{Answer, Facts, Marks, Record, what_moves};
 
 pub const STONE: u32 = 0;
 pub const CLOTH: u32 = 1;
@@ -106,7 +106,11 @@ impl Made {
     }
 
     pub fn named(&self, file: &str) -> Answer {
-        what_moves(file, Record::Other, &self.facts())
+        self.marked(file, &Marks::default())
+    }
+
+    pub fn marked(&self, file: &str, marks: &Marks) -> Answer {
+        what_moves(file, Record::Other, &self.facts(), marks)
     }
 }
 

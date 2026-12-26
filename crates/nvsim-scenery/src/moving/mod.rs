@@ -2,7 +2,8 @@
 
 //! What swings in the wind: whether a model moves, how, which of its parts, and where it is fastened.
 //!
-//! [`what_moves`] answers from the files of the player ([`Facts`]). It gives a [`Reason`] with every answer. The design is `docs/design/wind-and-plants.md`. How a thing moves in
+//! [`what_moves`] answers from the files of the player ([`Facts`]) and from the files with marks that players and mods bring
+//! ([`Marks`]). It gives a [`Reason`] with every answer. The design is `docs/design/wind-and-plants.md`. How a thing moves in
 //! the picture is not decided here, and nothing of it is in a hash, in a save or on the way to another player.
 //!
 //! No page says which models of the games swing. So the whole rule is a `[hypothesis]`, and so is each of its numbers, but for
@@ -12,6 +13,7 @@
 
 mod facts;
 mod fastened;
+mod marks;
 mod rule;
 mod words;
 
@@ -21,6 +23,7 @@ use nvsim_core::{FormKind, FormKinds};
 
 pub use facts::Facts;
 pub use fastened::Fastened;
+pub use marks::{Mark, MarkFile, MarkProblem, Marks, VERSION, Won};
 pub use rule::what_moves;
 
 /// Adds the forms of this kind: there are none, because the rule reads models and no records. The build calls it.
@@ -60,7 +63,7 @@ impl Moves {
         Self::Nothing,
     ];
 
-    /// The word for it, which is also the one in a file with marks.
+    /// The word for it, as in a file with marks.
     #[must_use]
     pub const fn word(self) -> &'static str {
         match self {
@@ -117,6 +120,20 @@ pub struct Answer {
 /// Why a model moves or does not.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Reason {
+    /// A file with marks says so.
+    Mark {
+        /// The name of the file.
+        from: String,
+        /// The line of the mark.
+        line: usize,
+    },
+    /// A file with marks names parts of it, and the model has none of them.
+    LostParts {
+        /// The name of the file.
+        from: String,
+        /// The line of the mark.
+        line: usize,
+    },
     /// Its file moves it.
     OwnMovement,
     /// A grass record names it.
@@ -164,6 +181,8 @@ impl Reason {
     #[must_use]
     pub const fn words(&self) -> &'static str {
         match self {
+            Self::Mark { .. } => "a file with marks says so",
+            Self::LostParts { .. } => "a file with marks names parts that it does not have",
             Self::OwnMovement => "its file has a movement of its own",
             Self::GrassRecord => "a grass record names it",
             Self::TreeRecord => "a tree record names it",
@@ -193,6 +212,9 @@ impl fmt::Display for Reason {
         f.write_str(self.words())?;
         match self {
             Self::Word(word) => write!(f, ": {word}"),
+            Self::Mark { from, line } | Self::LostParts { from, line } => {
+                write!(f, ": {from}, line {line}")
+            }
             _ => Ok(()),
         }
     }
