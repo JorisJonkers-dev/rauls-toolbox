@@ -7,6 +7,7 @@
 
 mod large;
 mod made_up;
+pub mod screens;
 
 use std::fmt::Write as _;
 
