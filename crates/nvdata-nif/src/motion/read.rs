@@ -218,6 +218,13 @@ pub(crate) fn movement(links: &mut Links<'_>, block: usize) -> Result<Option<Mov
     }))
 }
 
+/// The keys of a colour, for one who names them without an interpolator.
+pub(crate) fn colours(links: &mut Links<'_>, block: usize) -> Result<Option<Curve<4>>> {
+    let mut r = Reader::new(links.bytes_of(block, b"NiColorData")?);
+    let read = curve(&mut r).and_then(|curve| ended(&r).map(|()| curve));
+    read.map_err(|what| what.at(block))
+}
+
 fn finite(number: f32) -> Read<f32> {
     if number.is_finite() {
         Ok(number)

@@ -19,6 +19,7 @@ pub mod lod_bsa;
 pub mod menu;
 pub mod modfolder;
 pub mod nif;
+pub mod particle;
 pub mod pe;
 pub mod plugin;
 pub mod plugin_builder;

@@ -2,10 +2,14 @@
 // Ported-From: lodwright-rs/lodwright-testkit
 //! Synthetic shape sets for NIF tests: plain data (no NIF types), built from a seed.
 //!
-//! The NIF crate turns these into files; the testkit stays free of format code so that the crate under test
-//! does not depend on its own fixtures. Values are multiples of 1/16 so every float is exact.
+//! The NIF crate turns these into files; the testkit stays free of the code of that crate so that the crate under test
+//! does not depend on its own fixtures. Values are multiples of 1/16 so every float is exact. [`NifBuilder`] is a
+//! container of its own, for blocks whose bytes are made here from their description.
+
+mod file;
 
 use crate::rng::Rng;
+pub use file::{Bytes, NifBuilder};
 
 /// One synthetic triangle mesh.
 #[derive(Debug, Clone, PartialEq)]

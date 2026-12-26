@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Reads the properties of a shape and their controllers.
 
+use std::collections::HashSet;
+
 use super::motion::Home;
 use super::{
     AlphaRule, Changes, Depth, Edges, Fade, Lighting, Material, MaterialColour, Shader,
@@ -8,8 +10,9 @@ use super::{
 };
 use crate::block::{Body, read_net};
 use crate::error::NifError;
+use crate::fields::{Fields, number};
 use crate::io::Reader;
-use crate::links::{Links, Result, Wrong, wrong};
+use crate::links::{Links, Result, wrong};
 use crate::model::{ModelError, Why};
 use crate::motion::{LARGEST, read::movement};
 use crate::object::MAX_TEXTURE_PATH;
@@ -21,7 +24,7 @@ const SLOTS: usize = 6;
 const MAX_CONTROLLERS: usize = 64;
 
 /// The fields that every controller of a surface has (claim C40), in bytes.
-const CONTROLLER: usize = 26;
+pub(crate) const CONTROLLER: usize = 26;
 
 /// What the properties of a shape say.
 #[derive(Default)]
@@ -240,68 +243,6 @@ fn shader_kind(kind: &[u8]) -> Option<ShaderKind> {
     all.into_iter().find(|one| one.block().as_bytes() == kind)
 }
 
-/// The fields of a block that may be damaged: what is not there, or is no number, is what is usual there.
-struct Fields<'a> {
-    r: Reader<'a>,
-    /// All was there up to here, and every number was one.
-    sound: bool,
-    /// All was there up to here.
-    whole: bool,
-}
-
-impl<'a> Fields<'a> {
-    fn new(bytes: &'a [u8]) -> Self {
-        Self {
-            r: Reader::new(bytes),
-            sound: true,
-            whole: true,
-        }
-    }
-
-    fn or<T>(
-        &mut self,
-        usual: T,
-        read: impl FnOnce(&mut Reader<'a>) -> crate::error::Result<T>,
-    ) -> T {
-        // Behind a field that is not there, nothing is at its place.
-        if self.whole {
-            if let Ok(read) = read(&mut self.r) {
-                return read;
-            }
-            (self.whole, self.sound) = (false, false);
-        }
-        usual
-    }
-
-    fn number(&mut self, usual: f32) -> f32 {
-        let read = self.or(usual, Reader::f32);
-        number(read, usual, &mut self.sound)
-    }
-
-    /// Whether every field was there and sound, and nothing is behind them.
-    fn ended(&self) -> bool {
-        self.sound && self.r.remaining() == 0
-    }
-
-    /// Refuses the file when a field was not there.
-    fn needed(&self, block: usize) -> Result<()> {
-        if self.whole {
-            Ok(())
-        } else {
-            Err(Wrong::from(NifError::Inconsistent("a property")).at(block))
-        }
-    }
-}
-
-/// The number, or what is usual when it is none or too large to be meant.
-fn number(read: f32, usual: f32, sound: &mut bool) -> f32 {
-    if read.abs() <= LARGEST {
-        return read;
-    }
-    *sound = false;
-    usual
-}
-
 /// The paths of a texture set, the empty ones at the end left out.
 ///
 /// source: nif-texture-set
@@ -338,30 +279,41 @@ fn path(r: &mut Reader<'_>) -> crate::error::Result<String> {
     Ok(String::from_utf8_lossy(&bytes[..end.unwrap_or(bytes.len())]).into_owned())
 }
 
-/// Goes along the controllers of a property. Whatever is wrong with them, the property itself is there.
-fn controllers(
-    links: &mut Links<'_>,
-    property: usize,
+/// One of the controllers that hang from a block.
+pub(crate) struct Step<'a> {
+    pub block: usize,
+    pub timing: Timing,
+    /// Whether every number of its time is one.
+    pub sound: bool,
+    pub bytes: &'a [u8],
+}
+
+/// Goes along the controllers of a block. Whatever is wrong with the way is named, and costs nothing but what is behind
+/// it.
+pub(crate) fn chain<'a>(
+    links: &mut Links<'a>,
+    home: usize,
     first: i32,
-    home: Home,
-    motions: &mut Vec<SurfaceMotion>,
+    most: usize,
+    mut each: impl FnMut(&mut Links<'a>, Step<'a>),
 ) {
-    let (mut from, mut link, mut seen) = (property, first, Vec::new());
-    for _ in 0..MAX_CONTROLLERS {
+    let (mut from, mut link, mut seen) = (home, first, HashSet::new());
+    for _ in 0..most {
         let block = match links.link(from, link) {
             Ok(Some(block)) => block,
             Ok(None) => return,
             Err(_) => return links.leave_out(from, Why::Damaged),
         };
-        let kind = links.kind(block);
-        if !kind.ends_with(b"Controller") || seen.contains(&block) {
+        if !links.kind(block).ends_with(b"Controller") && !links.kind(block).ends_with(b"Ctlr") {
+            return links.leave_out(from, Why::Damaged);
+        }
+        if !seen.insert(block) {
             return links.leave_out(from, Why::Damaged);
         }
         // Many shapes can name one property.
         if links.spend(block, size_of::<SurfaceMotion>()).is_err() {
             return links.leave_out(block, Why::Damaged);
         }
-        seen.push(block);
         // Every controller has these fields, so the way goes on behind one that is not known.
         let Ok(bytes) = links.bytes(block) else {
             return links.leave_out(block, Why::Damaged);
@@ -372,23 +324,48 @@ fn controllers(
         if !f.whole {
             return links.leave_out(block, Why::Damaged);
         }
-        match changes(kind, home, bytes) {
-            Ok((changes, interpolator)) => {
-                if !f.sound {
-                    links.leave_out(block, Why::Damaged);
-                }
-                let movement = curve(links, block, interpolator);
-                motions.push(SurfaceMotion {
-                    changes,
-                    timing,
-                    movement,
-                });
-            }
-            Err(why) => links.leave_out(block, why),
-        }
+        let sound = f.sound;
+        each(
+            links,
+            Step {
+                block,
+                timing,
+                sound,
+                bytes,
+            },
+        );
         (from, link) = (block, next);
     }
-    links.leave_out(property, Why::Damaged);
+    links.leave_out(home, Why::Damaged);
+}
+
+/// The controllers of a property. Whatever is wrong with them, the property itself is there.
+fn controllers(
+    links: &mut Links<'_>,
+    property: usize,
+    first: i32,
+    home: Home,
+    motions: &mut Vec<SurfaceMotion>,
+) {
+    chain(
+        links,
+        property,
+        first,
+        MAX_CONTROLLERS,
+        |links, step| match changes(links.kind(step.block), home, step.bytes) {
+            Ok((changes, interpolator)) => {
+                if !step.sound {
+                    links.leave_out(step.block, Why::Damaged);
+                }
+                motions.push(SurfaceMotion {
+                    changes,
+                    timing: step.timing,
+                    movement: curve(links, step.block, interpolator),
+                });
+            }
+            Err(why) => links.leave_out(step.block, why),
+        },
+    );
 }
 
 /// Claim C40.
@@ -449,7 +426,11 @@ fn colour(r: &mut Reader<'_>) -> Option<Changes> {
 }
 
 /// The curve of a controller. One that does not read is left out by name.
-fn curve(links: &mut Links<'_>, from: usize, link: i32) -> Option<crate::motion::Movement> {
+pub(crate) fn curve(
+    links: &mut Links<'_>,
+    from: usize,
+    link: i32,
+) -> Option<crate::motion::Movement> {
     let Ok(block) = links.link(from, link) else {
         links.leave_out(from, Why::Damaged);
         return None;

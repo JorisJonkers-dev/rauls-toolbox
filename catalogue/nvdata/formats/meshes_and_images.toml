@@ -124,3 +124,17 @@ title = "Refuse damaged solid shapes in a mesh with the reason"
 status = "implemented"
 notes = "A shape that contains itself, a corner or a piece that is not there, a number that is none and a count beyond the file are typed errors, never a panic, memory has a limit, and a kind of block that is not known is named and leaves the rest readable."
 evidence = ["crates/nvdata-nif/src/solid/read.rs"]
+
+[[item]]
+id = "nif_particles"
+title = "Read the fire, smoke, steam and dust of a mesh"
+status = "implemented"
+notes = "A model gives its systems of particles with their data, every modifier, what makes the particles, what they bump into and what changes with the time, each field as the file has it, and the things of the model that they name. How particles move is not worked out. It is written and read back equal, but for the lists that only files below stream 34 have. Several meanings are hypotheses with an open observation request (specs/nif/particles.md)."
+evidence = ["crates/nvdata-nif/src/particles.rs"]
+
+[[item]]
+id = "nif_particles_hostile_input"
+title = "Name a damaged block of particles and read the rest of the mesh"
+status = "implemented"
+notes = "A block that is too short, too long, of an unknown type, or with a number that is none is named and costs only itself. Rings of modifiers, of colliders and of controllers end, and a number that a file claims never decides how much memory is taken."
+evidence = ["crates/nvdata-nif/src/particles/read.rs"]

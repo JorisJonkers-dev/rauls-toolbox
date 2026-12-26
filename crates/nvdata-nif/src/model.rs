@@ -365,6 +365,11 @@ impl<'a> Walk<'a> {
         }
     }
 
+    /// Whether the way came to a block.
+    pub(crate) fn was_at(&self, block: usize) -> bool {
+        self.seen.contains(&block)
+    }
+
     /// The fields that a block of this type begins with, when it is a node that only groups.
     pub(crate) fn node(&self, block: usize) -> Result<Option<Cow<'a, NiNode>>> {
         let profile = self.links.profile();
@@ -573,7 +578,7 @@ impl<'a> Walk<'a> {
     }
 
     /// What the properties of a shape say.
-    fn look(&mut self, block: usize, shape: &NiTriShape) -> Result<Look> {
+    pub(crate) fn look(&mut self, block: usize, shape: &NiTriShape) -> Result<Look> {
         let mut look = Look::default();
         if shape.av.properties.len() > MAX_PROPERTIES {
             return Err(wrong(block, "has more properties than are read"));
@@ -590,7 +595,7 @@ impl<'a> Walk<'a> {
     }
 }
 
-fn finite(block: usize, transform: Transform) -> Result<Transform> {
+pub(crate) fn finite(block: usize, transform: Transform) -> Result<Transform> {
     if transform.is_finite() {
         Ok(transform)
     } else {
@@ -598,7 +603,7 @@ fn finite(block: usize, transform: Transform) -> Result<Transform> {
     }
 }
 
-const fn misfit(block: usize) -> ModelError {
+pub(crate) const fn misfit(block: usize) -> ModelError {
     wrong(block, "does not have the fields of its type")
 }
 

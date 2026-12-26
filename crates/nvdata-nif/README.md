@@ -68,6 +68,20 @@ Which kind of key gives which curve is in the claims C22 to C37 of the spec. The
 
 How a sequence repeats, how fast it runs and how several are mixed is the business of whoever plays it. `Sequence` only says what the file asks for.
 
+## Fire, smoke and dust
+
+`particles::Particles::read` gives the systems of particles of a model: `NiParticleSystem`, `NiMeshParticleSystem` and `BSStripParticleSystem`, each with its surface and its textures (as a shape has them), its data, its modifiers in the order of its list, and its controllers with their curves. A modifier is one of the 33 kinds that the description of the format gives to these games: what makes the particles, what ages, turns, colours, pushes and stops them, and what they bump into. Every field has the value that the file has. Where a file has one of a few numbers, the number stays and a list says what each means (`Emission::ALL`, `Decay::ALL` and others).
+
+A block of particles names things of the model: the node that a box stands on, the mesh that sparks leave, the model of a splinter. So the reader gives the tree too, as `Particles::objects`, and each such field is a number in that list. The triangles of a shape are there when particles leave it or look like it.
+
+**Nothing is worked out.** Modifiers are not sorted by their order, angles are not turned into directions, and no particle moves. That is the business of whoever moves them.
+
+`Model` and `Figure` are as they were: they name a system of particles in `left_out` and go on.
+
+**Damage costs only itself.** A block that is too short, too long, or has a number that is none or a link to the wrong thing is there as far as it reads and is named in `Particles::left_out`; one of an unknown type is named and is not there. Two modifiers that name each other end the way, and so does a chain that comes back to itself. The file is refused only for what `Model` refuses too: a tree that contains itself, a node or a shape without its fields, a place that is no number; and when all that is read of it would take more than `MAX_BYTES`, which many systems can reach by naming one large block.
+
+What is known and what is a guess is in [the spec](../../specs/nif/particles.md), and the request [particle-files](../../specs/observations/particle-files.md) counts in the games' files what the guesses rest on.
+
 ## The solid shapes of a model
 
 `solid::SolidModel::read` gives what a body bumps into: the bodies of a model with their shapes. A body has the name of its node, its layer, how it may move, what it weighs, and whether its node is hidden. All of that is passed on as the file has it, and what follows from it is the business of whoever moves bodies. A shape is a box, a ball, a capsule, a hull as its points, or a mesh of triangles, with its place in the space of the model and one name for what it is made of (`Material::name`). Nothing is united, and no triangles are made out of a hull.
