@@ -30,6 +30,7 @@ mod shards;
 mod testing;
 #[cfg(test)]
 mod tests;
+mod waiting;
 
 pub use bodies::Bodies;
 pub use event::{Characters, HOST, NotSent, Outcome, SessionEvent};

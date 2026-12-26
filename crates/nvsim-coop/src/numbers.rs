@@ -28,8 +28,14 @@ pub struct Numbers {
     pub repairs_of_a_shard: u32,
     /// How many bytes of a copy wait for the link at once.
     pub copy_ahead: usize,
-    /// How many commands of one player can wait for a batch. Those over that are dropped.
+    /// How many commands of one player can wait for a batch, wishes to move not counted. Those over that are dropped.
     pub commands_waiting: usize,
+    /// How many wishes to move of one player can wait, that of the next batch counted. With more, the oldest is skipped.
+    /// It is never more than `max_delay`. The README says why it is a quarter of a second.
+    pub wishes_waiting: usize,
+    /// For how many ticks one more wish than needed has to wait until one is skipped. After a fifth of that time the next
+    /// one is, so this keeps up with a clock that is 1.6 percent fast.
+    pub unneeded_after: u32,
     /// How many dropped commands of one player can wait until a batch names them. Who sends more is out.
     pub dropped_waiting: usize,
     /// How many batches a machine keeps: those whose tick it has not made, and those after its last checkpoint. With more
@@ -74,6 +80,8 @@ impl Default for Numbers {
             repairs_of_a_shard: 3,
             copy_ahead: 128 * 1024,
             commands_waiting: 64,
+            wishes_waiting: 15,
+            unneeded_after: 300,
             dropped_waiting: 4096,
             batches_kept: 7200,
             checkpoint_every: 1800,

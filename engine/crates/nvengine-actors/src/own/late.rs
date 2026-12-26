@@ -49,6 +49,8 @@ struct Play {
     start: [f32; 3],
     /// What the player wants in each tick, counted from 1.
     wants: fn(u32) -> Wish,
+    /// How many wishes the host does in one tick. That of `nvsim-coop` does one, and the others wait.
+    at_once: usize,
     /// From and to when the machine of the host stands still, and that of the guest, in milliseconds.
     host_stops: Range<u32>,
     guest_stops: Range<u32>,
@@ -65,6 +67,7 @@ impl Play {
             frames: &[7],
             start,
             wants,
+            at_once: usize::MAX,
             host_stops: 0..0,
             guest_stops: 0..0,
             rests: 0..0,
@@ -171,11 +174,9 @@ fn play(play: &Play, numbered: bool) -> Played {
         }
         // The host closes a batch for each of its ticks.
         let mut take = |until: u32| {
-            let mut batch = Vec::new();
-            while let Some((_, number, wish)) = to_host.pop_front_if(|(at, ..)| *at <= until) {
-                batch.push((number, wish));
-            }
-            batch
+            let next = || to_host.pop_front_if(|(at, ..)| *at <= until);
+            let batch = std::iter::from_fn(next).map(|(_, number, wish)| (number, wish));
+            batch.take(play.at_once).collect()
         };
         if let Link::Alone = link {
             for _ in 0..due {
@@ -349,6 +350,32 @@ fn a_host_that_is_far_away_changes_no_picture() {
         // It was worked out here, once for each wish. Those of one frame ask for the solids together.
         let wishes = guest.pictures.last().unwrap().wish + 1;
         assert!((wishes / 2..=wishes).contains(&guest.asked), "{late:?}");
+    }
+}
+
+/// With a host that does one wish in each tick, clumps are like a link that is a little slower: while the player still
+/// stands, as many wishes begin to wait there as it needs. So nothing is put right after that.
+#[test]
+fn clumps_change_no_picture_when_the_host_does_one_wish_in_each_tick() {
+    for late in plays(&[
+        Link::InClumps(50, 60),
+        Link::InClumps(150, 100),
+        Link::InClumps(300, 60),
+    ]) {
+        let guest = Play {
+            at_once: 1,
+            ..late.clone()
+        };
+        let (alone, guest) = (alone(&late), play(&guest, true));
+        // Beside the other frames the clumps come at another moment each time. So the link can need one wish more when the
+        // player runs already, and that tick of the way is put right once.
+        let is_known = [FRAMES[0], FRAMES[2]].contains(&late.frames);
+        let most = if is_known { 0.01 } else { 10.0 };
+        let pairs = alone.pictures.iter().zip(&guest.pictures);
+        for (alone, guest) in pairs.take_while(|(alone, _)| alone.at <= late.lasts) {
+            let far = alone.feet.distance(guest.feet);
+            assert!(far <= most, "{late:?}: {alone:?} {guest:?}");
+        }
     }
 }
 

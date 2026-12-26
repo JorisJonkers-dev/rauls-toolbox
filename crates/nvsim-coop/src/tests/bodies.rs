@@ -34,7 +34,7 @@ fn leaves(player: PeerId) -> Command {
 }
 
 /// A game in which a player steers, and only the host says who plays.
-fn game() -> Simulation {
+pub fn game() -> Simulation {
     let records = [object(1), cell(ROOM, None)];
     let plugins = Plugins::new(&[("Base.esm", &[], &records)]);
     let setup = Setup {
@@ -53,7 +53,7 @@ fn game() -> Simulation {
 }
 
 /// The host and two players, each with a character of their own.
-fn table() -> (Table, usize, usize) {
+pub fn table() -> (Table, usize, usize) {
     let mut setup = HostSetup {
         characters: Box::new(bodies()),
         ..hosts()

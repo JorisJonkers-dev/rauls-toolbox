@@ -9,3 +9,4 @@ mod losing;
 mod ordering;
 mod repairing;
 mod village;
+mod wishes;
