@@ -26,6 +26,7 @@ pub mod names;
 mod overview;
 pub mod resolve;
 mod row;
+pub mod surface;
 pub mod table;
 pub mod unit;
 
