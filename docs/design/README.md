@@ -26,6 +26,8 @@ the owner confirms a page, the decisions on it that pass the test in
 | [sign-in.md](sign-in.md) | Signing in to Steam or GOG: what a player does, what is kept, what goes wrong, and the choices for the owner |
 | [existing-mods.md](existing-mods.md) | The mods for graphics, HUD and menus that people already use: by which means each works, what of that the engine does, what "AIO" means, how a HUD mod stands beside our own display, what Raul says of mods that cannot work, and the packages of work |
 | [graphics.md](graphics.md) | Everything that makes the picture more beautiful than the original: two looks, Original and Beautiful, four steps of quality, every feature with its row, its cost, its setting and its package, and the order of the thirteen packages |
+| [old-mods.md](old-mods.md) | The kinds of old mods, the families of script functions and their counted order, what a missing function does, plugin DLLs, and the packages R1 to R14 |
+| [making-mods.md](making-mods.md) | New mods: who makes mods elsewhere, languages in the game and outside, one generator from the function table, old and new together, the kit, the licence question, and the packages W1 to W16 |
 
 Lessons from the structure of other projects are in
 [research/upstream-structure-2026-12-22.md](../research/upstream-structure-2026-12-22.md).
@@ -190,3 +192,21 @@ with [graphics.md](graphics.md), all of them provisional. The pages say why.
 | P51 | Where the additions through the camera live | In folders of one crate, `nvengine-wgpu-screen`, found by the build | A crate for each, with five more lines in `areas.toml` |
 | P52 | Light that comes back from surfaces | First the sky on every wall and glow that lights (G12). A pass in screen space only after a trial has shown that it holds still | Build it at once; wait for the traced way |
 | P53 | When the traced picture gets a package | When Bevy's traced lighting takes lamps, or when the owner wants RTX Remix first | Now, as a trial with the sun alone |
+| P54 | What a script gets from a function without a body (A1 of old-mods.md) | The block stops for this run, as built, so no save is written by a wrong number | The script goes on inside with an empty value, as the catalogue row `missing_function` has it |
+| P55 | From when an extender says that it is there (A2) | From its first body, with the version of the documentation that it was built from. Raul says what is missing | Only when everything that this Profile calls is built |
+| P56 | Whether a player can give us their count of calls (A3) | Yes, as a file that they write and attach by hand. Nothing is ever sent by itself | Not at all; or sent when the player agrees once |
+| P57 | How a script of the extended language runs (A4) | From its text, compiled by us, when the plugin holds a text that fits. Plain scripts run from their bytes. Decided for good after the count of package R2 | Both from their bytes, after somebody has observed the compiled form |
+| P58 | When the host for plugin DLLs is built (A5) | After the functions that our lists need, and after the count of ADR 0050 | Sooner, beside the functions |
+| P59 | Values that an extender keeps beside a save of the original (A6) | Not read at first | Read as soon as a page or an observation says how they lie |
+| P60 | Bashed and merged patches (A7) | Used as they are. Later Raul builds one of ours from the tags of the sorting list | The engine merges records itself |
+| P61 | Whether a code mod may give the body for a function that has none (A8) | Yes, marked as a stand-in, and ours wins when it comes | No: only the engine gives bodies |
+| P62 | How Luau runs (B1 of making-mods.md) | In the engine, when the trials T1 and T2 pass. Otherwise as an interpreter in a component | In a component from the start |
+| P63 | Who brings the interpreter of a text language (B2) | The engine, pinned by its digest, fetched by Raul at first need | Each mod brings its own |
+| P64 | Python (B3) | Outside the game first, as a library over our readers. Inside only when T3 or T4 fits the limits | In the game from the start |
+| P65 | Ruby (B4) | After Python's way inside is proven, with mruby | Beside Python; or not at all |
+| P66 | Names of functions in a language (B5) | By one rule from the old name. An object layer later, as a library mod | An object layer from the start |
+| P67 | The result of a user function that a mod calls (B6) | It comes with the answer to the ticket, which adds a value to `Applied` of S10 | No result, and the old script sends an event |
+| P68 | Whether a mod can stand in for the scripts of a plugin, `[[replaces]]` (B7) | Yes | No: an author ships two downloads |
+| P69 | The values of old scripts (B8) | In the mod data store, shared by `shares` | In a store of their own that no mod reads |
+| P70 | Limits for an interpreter in a component (B9) | A second set of limits and a fixed factor for each language, both measured. P1 stays | The same limits for all, and so no Python inside |
+| P71 | The licence of a mod that is only text (B10) | The same rule for every language, a GPL-compatible licence in the manifest, as a rule of the project | Any licence for a mod that holds nothing of ours, when the legal review says so |
