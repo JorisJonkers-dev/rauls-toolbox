@@ -33,7 +33,7 @@ A package is a folder below `src/`, such as `src/eye/`. The build finds it, so i
    ```
 
    - **The settings.** An addition is a `graphics_addition()`, so it starts off: `false`, `off` or 0.
-   - **Its line for the looks**, for low, medium, high and very high, right after the declaration ([nvengine-looks](../nvengine-looks)). A strength that the player set by hand counts before it. The original look has no line for an addition.
+   - **Its line for the looks**, for low, medium, high and ultra, right after the declaration ([nvengine-looks](../nvengine-looks)). A strength that the player set by hand counts before it. The original look has no line for an addition.
    - **Its systems**, in `PartSystems`. They read the setting with `Settings::get` and put a component of Bevy on the entity with `SceneCamera`, or take it off. When the effect is off nothing of it may be left on the camera.
    - **Its effects**, one for each switch. `passes` has the names under which the passes are timed: `fxaa`, `smaa`, `contrast_adaptive_sharpening`, `bloom` and `auto_exposure` are Bevy's. A pass of your own gets a name with `time_span` of `RenderContext::diagnostic_recorder`, once in a frame. No other effect uses that name, because a time is known by the name alone. Nothing means that the effect is off, and an empty list that it has no pass of its own. `needs` is what the camera must have while it is on, such as depths or colours brighter than white.
 2. **`drawn.rs` with the function `drawn`**, when it needs a test that draws. It has the name `drawn::<folder>` and runs as a program of its own. `crate::made_up::MadeUp` is the whole engine with a made-up place, `looks` adds this crate, and `alone` of [nvengine-wgpu-seam](../nvengine-wgpu-seam) is a small app without the backend. Tests without a picture stand in the folder as everywhere.
@@ -45,7 +45,7 @@ What is shared stays out of it:
 - **No line of a manifest.** The parts of Bevy for G2 to G4 are in [Cargo.toml](Cargo.toml), each with what it is for.
 - **`Hdr` and `DepthPrepass` are lent.** This crate gives them to the camera while an effect needs them and takes them back with the last one. So no folder removes one, and none sets the resource `CameraNeeds`, which holds for good. Bevy adds some by itself, such as `Hdr` with `Bloom`, so an effect that uses one has to name it in `needs`.
 - **Every other component of the camera has one owner:** `Msaa` and the size of the inner picture `sharp`, `Tonemapping`, `DebandDither`, `ColorGrading` and the exposure `eye`.
-- **The original look is the picture without this crate to the last bit**, also after the beautiful one: with the step `high`, and as long as the player switched no effect on by hand. `tests/drawn.rs` looks at that with every folder.
+- **The original look is the picture without this crate to the last bit**, also after the enhanced one: with the step `high`, and as long as the player switched no effect on by hand. `tests/drawn.rs` looks at that with every folder.
 - `cargo fmt` does not find these folders, because only made code names them: `rustfmt --edition 2024 <file>` does it. `embedded_asset!` finds a shader beside `mod.rs`.
 
 ## What an effect costs
@@ -63,7 +63,7 @@ A time that was not measured is never shown as a zero, and the time of the proce
 
 ## Tests
 
-`tests/drawn.rs` draws the made-up street of [nvengine-testkit](../nvengine-testkit) with the whole engine and the backend. With the original look the picture is the same to the last bit with and without this crate, by day and with a low sun, before and after the beautiful look. A made-up folder is timed under its name while it is on. Each test is a run of its own, and `drawn.rs` of a folder adds one.
+`tests/drawn.rs` draws the made-up street of [nvengine-testkit](../nvengine-testkit) with the whole engine and the backend. With the original look the picture is the same to the last bit with and without this crate, by day and with a low sun, before and after the enhanced look. A made-up folder is timed under its name while it is on. Each test is a run of its own, and `drawn.rs` of a folder adds one.
 
 A test takes `Street` and not `Village`. In the village the wall of a house meets the ground in one row of pixels where both are equally far away, and there a driver without a graphics card draws now one and now the other, also without this crate.
 
@@ -76,7 +76,7 @@ cd engine
 mise exec -- cargo run -p nvengine-wgpu-screen --example two_looks -- <folder>
 ```
 
-It writes the village in both looks as `original.png` and `beautiful.png`, and says what each folder costs. `at=17:30`, `side=250` and `up=5` choose the time and where the camera looks, and `eye.glow=80` or any other setting has the value that follows.
+It writes the village in both looks as `original.png` and `enhanced.png`, and says what each folder costs. `at=17:30`, `side=250` and `up=5` choose the time and where the camera looks, and `graphics.bloom=80` or any other setting has the value that follows.
 
 ## Open
 

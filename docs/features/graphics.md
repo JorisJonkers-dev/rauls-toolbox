@@ -1,6 +1,6 @@
 # Graphics of the engine
 
-Summary: see what the new engine draws today, what it will draw, and how its two looks, Original and Beautiful, are meant.
+Summary: see what the new engine draws today, what it will draw, and how its two looks, Original and Enhanced, are meant.
 
 The new engine draws the places of the game from your own files. On top of that it can make the
 picture more beautiful than the original was: sharper, with better light, with air that takes the
@@ -40,9 +40,9 @@ No program of the engine that you can play has it yet. When one does, two settin
 
 | Setting | Values | Default | A new value counts |
 | --- | --- | --- | --- |
-| `picture.look`: what is drawn. `original` is what the files of the game say, and nothing more. `beautiful` is the same place with the additions of the table above | `original`, `beautiful` | `original` | at once |
-| `picture.quality`: how fine it is drawn, and so what it costs | `low`, `medium`, `high`, `very-high` | `high` | at once |
-| `input.bind.picture.other-look`: the key that shows the other look | keys and buttons | F8 | at once |
+| `graphics.style`: what is drawn. `original` is what the files of the game say, and nothing more. `enhanced` is the same place with the additions of the table above | `original`, `enhanced` | `original` | at once |
+| `graphics.preset`: how fine it is drawn, and so what it costs | `low`, `medium`, `high`, `ultra` | `high` | at once |
+| `input.bind.graphics.toggle-style`: the key that shows the other look | keys and buttons | F8 | at once |
 
 They will be on the page of settings of the engine ([engine-settings.md](engine-settings.md)).
 
@@ -62,7 +62,7 @@ mise exec -- cargo run -p nvengine-wgpu-screen --example two_looks -- <folder>
 ```
 
 `at=17:30`, `side=250` and `up=5` after the folder choose the time of the day and where you look, and a
-setting with its value, such as `picture.quality=low`, changes that one.
+setting with its value, such as `graphics.preset=low`, changes that one.
 
 ### What an effect costs
 

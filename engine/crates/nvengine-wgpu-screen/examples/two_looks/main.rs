@@ -25,11 +25,11 @@ const SIZE: [u32; 2] = [1600, 900];
 
 const HELP: &str = "\
 two_looks <folder> [<word>=<value>]...
-Writes original.png and beautiful.png into the folder, and says what each effect of the beautiful look costs.
+Writes original.png and enhanced.png into the folder, and says what each effect of the enhanced style costs.
 at=13:00          the time of the day, on 19 October 2281 in Las Vegas
 side=0            where the camera looks, in degrees from north over the east
 up=0              how far above the horizon, in degrees
-picture.quality=low, or any other setting of the engine with its value";
+graphics.preset=low, or any other setting of the engine with its value";
 
 fn main() -> ExitCode {
     let words: Vec<String> = std::env::args().skip(1).collect();
@@ -92,7 +92,7 @@ fn draw(folder: &Path, words: &[String]) -> Result<(), Box<dyn Error>> {
     let costs = made_up.app.world().resource::<Costs>();
     let mut parts = costs.parts().peekable();
     if parts.peek().is_none() {
-        println!("The beautiful look has no effect on the screen that is on.");
+        println!("The enhanced style has no effect on the screen that is on.");
     }
     for (name, cost) in parts {
         println!("{name}: {cost}");

@@ -19,7 +19,7 @@ and [what the owner's fork has today](../research/graphics-of-others-2026-12-26.
 
 1. **The original look stays whole.** What the files say is drawn as they say it, by the groups V0
    to V14. Nothing on this page changes a number of a record or replaces a part of that work.
-2. **Two looks, chosen in one step.** `Original` is what the files give. `Beautiful` is the same
+2. **Two looks, chosen in one step.** `Original` is what the files give. `Enhanced` is the same
    place with a named set of additions. Whatever compares a picture with the original game, or with
    an earlier picture, runs with `Original`, as it runs with the real sky off (ADR 0059).
 3. **An addition still starts off by itself** ([PLAN.md](../PLAN.md) 8.7). A look is a table that
@@ -41,11 +41,14 @@ and [what the owner's fork has today](../research/graphics-of-others-2026-12-26.
 
 ## The two looks and the four presets
 
-`picture.look` chooses what is drawn, `picture.quality` how fine. They are two settings, so that a
-weak machine can have the beautiful look at a low cost and a strong one the original look at its
+The names of the settings are those that players know from other games, on the screen and in the file: the owner asked for
+that on 2026-12-26. All of them stand on the page Graphics and begin with `graphics.`.
+
+`graphics.style` chooses what is drawn, `graphics.preset` how fine. They are two settings, so that a
+weak machine can have the enhanced look at a low cost and a strong one the original look at its
 finest.
 
-| | `Original` | `Beautiful` |
+| | `Original` | `Enhanced` |
 | --- | --- | --- |
 | What is drawn | Everything that the records and files of the game say, and nothing else | The same, and the additions of the table below |
 | Sharpness | Textures at a slant and smooth edges as the player sets them: both are settings of the original | 16 steps for textures, smooth edges over time, a light sharpening |
@@ -55,7 +58,7 @@ finest.
 | The eye | The image space of the place, with the glow and the adapting of its numbers | The same numbers, with a finer glow and tones that keep colour in bright light |
 | Compared with the original | always in this look | never |
 
-| Step of `Beautiful` | Low | Medium | High | Very high |
+| Step of `Enhanced` | Low | Medium | High | Ultra |
 | --- | --- | --- | --- | --- |
 | Steps for textures | 4 | 8 | 16 | 16 |
 | Smooth edges | by filter, fast | by filter, fine | over time | over time |
@@ -67,14 +70,14 @@ finest.
 | Lamps with a shadow | 0 | 2 | 4 | 8 |
 | Shadows of the sun | 2 steps, 1024 | 3 steps, the far one at half | 3 steps, 2048 | 4 steps, soft edges |
 | Glow that lights, sky on walls | sky only | both | both | both |
-| Reflections | off | off | on the screen | on the screen; in water once V6 has its package |
+| Reflections | off | off | on the screen | on the screen; in water by #657 |
 | Aim, card of the middle class at 1920 by 1080 | 8.3 ms | 8.3 ms | 13.3 ms | 16.6 ms |
 | Aim, small machine at 1280 by 800 | 16.6 ms | not meant | not meant | not meant |
 
 The steps of `Original` are those of [original-places.md](original-places.md#limits): its table is
 the budget of this look, and its presets take things away in the order that the page gives.
 
-**The budget of `Beautiful` is its own.** The frame of the original look is full: 8.3 ms with 0.1
+**The budget of `Enhanced` is its own.** The frame of the original look is full: 8.3 ms with 0.1
 kept free. So `High` has an aim of 13.3 ms for half of all frames on the card of the middle class,
 which is 75 pictures in a second, and the additions together may take 5.0 ms. `Low` and `Medium` stay
 at 8.3 ms by drawing fewer pixels: at 77 % of each side the card fills six tenths of them, which
@@ -129,13 +132,13 @@ has landed.
 
 | Place there | Change |
 | --- | --- |
-| Rule 6 | An addition starts off by itself; the look `Beautiful` puts a named set on at once (rule 3 here) |
+| Rule 6 | An addition starts off by itself; the look `Enhanced` puts a named set on at once (rule 3 here) |
 | Parts, and "After V0 only V1 edits the seam" | Then package G5 once: the normals, the movement, the marks |
 | The row of `nvengine-wgpu-screen`, and V4 | The crate is made by G1. V4 keeps its forms, its mirror and its pass of plain sums, in the folder `image_space/`. Adapting, glow and depth of field are built by G3 and G9 and take the numbers of V4 from `ScreenState` |
 | "Not used at first" under what Bevy gives | Fog with volume, dark corners, shadows of contact and shadows from lamps are packages G4, G6 and G7 |
-| Limits | Its table is the budget of the look `Original`. That of `Beautiful` is here |
+| Limits | Its table is the budget of the look `Original`. That of `Enhanced` is here |
 | Files that several want, the backend | The queue is #504, #556, V1, then G7, V3, V10, then G10 and G11. Each of the G adds one folder and one line where the plugin lists its systems |
-| P38 | Stays: a shadow from a lamp without the mark is an addition. `Beautiful` puts it on for a number of lamps |
+| P38 | Stays: a shadow from a lamp without the mark is an addition. `Enhanced` puts it on for a number of lamps |
 
 ## Every feature
 
@@ -150,17 +153,17 @@ as values with a type and a range (D40, package E10 of existing-mods.md).
 
 | What a player sees | Row | Original | Built | Package | Aim | Setting and steps | In `Original` | A mod can say |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Textures sharp at a slant | `sharpness.anisotropic_filtering` | up to 15 steps | the ground, 8 steps, fixed | G2 | 0.1 ms | `picture.texture-steps`: 1, 2, 4, 8, 16 | the player's steps | nothing |
-| Smooth edges by several samples | `settings.sharp_edges` | 2, 4 or 8 samples | off, fixed | G2 | 0.6 ms at 4 | `picture.edges`: off, 2, 4, 8, filter-fast, filter-fine, over-time | the player's choice | nothing |
+| Textures sharp at a slant | `sharpness.anisotropic_filtering` | up to 15 steps | the ground, 8 steps, fixed | G2 | 0.1 ms | `graphics.anisotropic-filtering`: 1, 2, 4, 8, 16 | the player's steps | nothing |
+| Smooth edges by several samples | `settings.sharp_edges` | 2, 4 or 8 samples | off, fixed | G2 | 0.6 ms at 4 | `graphics.anti-aliasing`: off, 2, 4, 8, filter-fast, filter-fine, over-time | the player's choice | nothing |
 | Smooth edges by a filter | `sharpness.edges_by_filter` | — | no | G2 | 0.3 ms | the same setting | off | nothing |
 | Smooth fences, leaves and hair | `sharpness.smooth_cut_outs` | a choice of its own | no | G2 | with the samples | on with several samples | with the samples | nothing |
 | Smooth in motion | `upscaling.edges_over_time` | — | no | G8 | 0.4 ms | the same setting | off | nothing |
-| Sharpening | `sharpness.sharpening` | — | no | G2 | 0.1 ms | `picture.sharpen`: 0 to 100 | 0 | a strength |
-| A smaller inner picture | `settings.scaled_picture` | — | no | G2 | saves time | `picture.scale`: 50 to 100 % | 100 % | nothing |
-| Upscaling on every card | `upscaling.upscaling_any_card` | — | no | G8 | 0.5 ms | `picture.upscale`: plain, fine | plain | nothing |
-| The upscaler of the card's maker | `upscaling.upscaling_by_maker` | — | no | none: P50 | | `picture.upscale`: maker | off | nothing |
+| Sharpening | `sharpness.sharpening` | — | no | G2 | 0.1 ms | `graphics.sharpening`: 0 to 100 | 0 | a strength |
+| A smaller inner picture | `settings.scaled_picture` | — | no | G2 | saves time | `graphics.render-scale`: 50 to 100 % | 100 % | nothing |
+| Upscaling on every card | `upscaling.upscaling_any_card` | — | no | G8 | 0.5 ms | `graphics.upscaling`: plain, fine | plain | nothing |
+| The upscaler of the card's maker | `upscaling.upscaling_by_maker` | — | no | none: P50 | | `graphics.upscaling`: maker | off | nothing |
 | Frames in between | `upscaling.made_up_frames` | — | no | none | | | off | nothing |
-| A larger inner picture | `sharpness.finer_picture` | — | no | none | | `picture.scale` above 100 % | 100 % | nothing |
+| A larger inner picture | `sharpness.finer_picture` | — | no | none | | `graphics.render-scale` above 100 % | 100 % | nothing |
 | Sharp menus | `sharpness.sharp_interface` | — | no | G2 | 0 | always | always | nothing |
 
 ### Light
@@ -168,19 +171,19 @@ as values with a type and a range (D40, package E10 of existing-mods.md).
 | What a player sees | Row | Original | Built | Package | Aim | Setting and steps | In `Original` | A mod can say |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Sun, moon, the light of a room | `lighting.sunlight`, `moonlight`, `room_light`, `ambient_light` | the light at night came from where the sun is | sun and moon under the real sky | #577, #592, V3 | in the frame | none | as the files say | records |
-| Lamps as true sources: colour, radius, fade, flicker | `lighting.lamps`, `spotlights`, `flicker_and_pulse`, `negative_lamps` | as the record says | no | #577, #592 | in the frame | `light.lamp-distance` | all | records |
+| Lamps as true sources: colour, radius, fade, flicker | `lighting.lamps`, `spotlights`, `flicker_and_pulse`, `negative_lamps` | as the record says | no | #577, #592 | in the frame | `graphics.light-distance` | all | records |
 | Many lamps on one surface | `lighting.many_lamps` | the land took 3 | no | #592 | in the frame | none | all of them, as a correction | nothing |
-| Shadows of the sun and the moon | `shadows.sun_shadows`, `shadow_steps` | none of the world | 3 steps to 150 m | G7 for the steps | 1.1 ms in the frame | `light.sun-shadows`: off, 2, 3, 4 steps | on with the real sky | nothing |
-| Shadows from lamps | `shadows.lamp_shadows` | a mark on a spot | no | #592 for the mark, G7 for more | 0.2 ms a lamp | `light.lamp-shadows`: 0 to 8 | only the marked ones | nothing |
-| Soft edges of shadows | `shadows.soft_edges` | a setting | plain | G7 | 0.2 ms | `light.shadow-edges`: plain, soft, by distance | plain | nothing |
-| Shade in corners | `lighting.ambient_occlusion` | — | no | G6 | 0.6 ms | `light.corner-shade`: off, low, high, highest | off | a strength, a radius |
-| Shade at contact | `shade.contact_shadows` | — | no | G6 | 0.3 ms | `light.contact-shade` | off | a length |
-| Glow that lights | `light_around.glow_that_lights` | — | no | G12 | with the lamps | `light.glow-lights` | off | a strength |
-| The sky on every wall | `light_around.lit_by_the_sky` | — | no | G12 | 0.2 ms | `light.sky-light` | off | nothing |
-| Starlight | `light_around.starlight` | — | no | G12 | with the sky | `light.starlight`: 0 to 100 | 0 | a strength |
+| Shadows of the sun and the moon | `shadows.sun_shadows`, `shadow_steps` | none of the world | 3 steps to 150 m | G7 for the steps | 1.1 ms in the frame | `graphics.shadow-quality`: off, 2, 3, 4 steps | on with the real sky | nothing |
+| Shadows from lamps | `shadows.lamp_shadows` | a mark on a spot | no | #592 for the mark, G7 for more | 0.2 ms a lamp | `graphics.local-light-shadows`: 0 to 8 | only the marked ones | nothing |
+| Soft edges of shadows | `shadows.soft_edges` | a setting | plain | G7 | 0.2 ms | `graphics.soft-shadows`: plain, soft, by distance | plain | nothing |
+| Shade in corners | `lighting.ambient_occlusion` | — | no | G6 | 0.6 ms | `graphics.ambient-occlusion`: off, low, high, highest | off | a strength, a radius |
+| Shade at contact | `shade.contact_shadows` | — | no | G6 | 0.3 ms | `graphics.contact-shadows` | off | a length |
+| Glow that lights | `light_around.glow_that_lights` | — | no | G12 | with the lamps | `graphics.emissive-lighting` | off | a strength |
+| The sky on every wall | `light_around.lit_by_the_sky` | — | no | G12 | 0.2 ms | `graphics.sky-lighting` | off | nothing |
+| Starlight | `light_around.starlight` | — | no | G12 | with the sky | `graphics.starlight`: 0 to 100 | 0 | a strength |
 | Shade that stays readable | `light_around.balanced_fill` | an even light from all sides (`lighting.ambient_light`) | no | G12 | 0 | follows the sky light and the shade in corners | the even light as the files say | nothing |
-| Lamps and signs that light from far away | `light_around.lamps_from_afar` | — | no | #592 for the setting, G12 for the soft coming in | in the frame | `light.lamp-distance` | the distance of the files | nothing |
-| Light from surfaces around | `light_around.light_from_around` | — | no | none: P52 | 1.2 ms | `light.around` | off | a strength |
+| Lamps and signs that light from far away | `light_around.lamps_from_afar` | — | no | #592 for the setting, G12 for the soft coming in | in the frame | `graphics.light-distance` | the distance of the files | nothing |
+| Light from surfaces around | `light_around.light_from_around` | — | no | none: P52 | 1.2 ms | `graphics.global-illumination` | off | a strength |
 | Light in dust, and god rays | below, under Air | | | | | | | |
 
 ### Surfaces
@@ -188,53 +191,53 @@ as values with a type and a range (D40, package E10 of existing-mods.md).
 | What a player sees | Row | Original | Built | Package | Aim | Setting and steps | In `Original` | A mod can say |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Normal, gloss, glow, the mirror of the surroundings | `materials.colour_and_shape_maps`, `glow`, `environment_maps` | maps and a mask | read, colours drawn | #556 | in the frame | none | all | files |
-| Height | `materials.parallax` | two flags | read | E11 of existing-mods.md | 0.3 ms | `surface.height` | off, on with a mod for it (P45) | a height map |
-| Roughness and metal | `materials.physically_based`, `fine_surfaces.roughness_from_gloss` | colour and gloss only | no | G10 | 0.3 ms | `surface.fine` | off | a material as data |
-| Reflections of what is around | `fine_surfaces.live_reflections` | a fixed picture | no | G10 | 0.8 ms | `surface.reflections`: off, screen | the fixed picture | nothing |
-| Glass | `fine_surfaces.glass`, `materials.refraction` | a shape can bend what is behind | no | G10 | 0.2 ms | with `surface.fine` | see-through | nothing |
-| Wet ground | `fine_surfaces.wet_surfaces` | — | no | none: after V3 | 0.1 ms | `surface.wet` | off | a strength |
-| Skin, hair, eyes | `materials.skin_hair_eyes`, `skin.light_through_skin`, `hair_shine`, `eye_depth` | kinds of shader of their own | read | #556, then G11 | 0.3 ms | `surface.skin` | the way of the original | nothing |
+| Height | `materials.parallax` | two flags | read | E11 of existing-mods.md | 0.3 ms | `graphics.parallax-mapping` | off, on with a mod for it (P45) | a height map |
+| Roughness and metal | `materials.physically_based`, `fine_surfaces.roughness_from_gloss` | colour and gloss only | no | G10 | 0.3 ms | `graphics.enhanced-materials` | off | a material as data |
+| Reflections of what is around | `fine_surfaces.live_reflections` | a fixed picture | no | G10 | 0.8 ms | `graphics.reflections`: off, screen | the fixed picture | nothing |
+| Glass | `fine_surfaces.glass`, `materials.refraction` | a shape can bend what is behind | no | G10 | 0.2 ms | with `graphics.enhanced-materials` | see-through | nothing |
+| Wet ground | `fine_surfaces.wet_surfaces` | — | no | none: after V3 | 0.1 ms | `graphics.wet-surfaces` | off | a strength |
+| Skin, hair, eyes | `materials.skin_hair_eyes`, `skin.light_through_skin`, `hair_shine`, `eye_depth` | kinds of shader of their own | read | #556, then G11 | 0.3 ms | `graphics.skin-shading` | the way of the original | nothing |
 
 ### Air
 
 | What a player sees | Row | Original | Built | Package | Aim | Setting and steps | In `Original` | A mod can say |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Fog by distance, clouds, rain, lightning | `sky.distance_fog`, `clouds`, `rain_and_snow`, `lightning` | as the weather says | no | #592, #575, V3, V8b | in the frame | none | all | records |
-| God rays | `air.god_rays` | — | no | G4 | 0.2 ms | `air.sun-rays`: 0 to 100 | off | a strength, a length |
-| Light in dust and fog | `lighting.light_shafts`, `air.fog_banks` | — | no | G4 | 1.0 ms | `air.light-in-fog`: off, 32, 64 steps | off | a density |
-| Fog with height, haze | `air.fog_with_height`, `air.far_haze` | — | no | none: after #592 and V3 | 0.1 ms | `air.height-fog` | off | two numbers |
-| Clouds that throw shadows | `air.cloud_shadows` | — | no | none: after V3 | 0.1 ms | `air.cloud-shadows` | off | nothing |
+| God rays | `air.god_rays` | — | no | G4 | 0.2 ms | `graphics.god-rays`: 0 to 100 | off | a strength, a length |
+| Light in dust and fog | `lighting.light_shafts`, `air.fog_banks` | — | no | G4 | 1.0 ms | `graphics.volumetric-lighting`: off, 32, 64 steps | off | a density |
+| Fog with height, haze | `air.fog_with_height`, `air.far_haze` | — | no | none: after #592 and V3 | 0.1 ms | `graphics.height-fog` | off | two numbers |
+| Clouds that throw shadows | `air.cloud_shadows` | — | no | none: after V3 | 0.1 ms | `graphics.cloud-shadows` | off | nothing |
 | A sky worked out from the air, clouds with depth | `sky.modern_sky` | — | the air of the real sky | none | open | | the real sky, or that of the game | nothing |
 
 ### Water, plants, effects, far land
 
 | What a player sees | Row | Original | Built | Package | Aim | Setting and steps | In `Original` | A mod can say |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| The surface, waves, colour by depth, the sky in it | the set `water` | as the kind of water says | no | V6 | 0.4 ms in the frame | none | all | records |
-| Things in the reflection, bent light, rings, a soft shore, light below | `water.object_reflections`, `refraction`, `ripples`, `soft_shore`, `light_under_water` | marks for the first two | no | none: after V6 | 0.5 ms | `water.fine`: steps | the marked ones | nothing |
-| Grass, trees | `land.grass`, `trees` | as the records say | no | V9 | 0.5 ms in the frame | `land.grass-distance` | all | records |
-| Wind, light through leaves, grass that bends | `land.plants_in_the_wind`, `light_through_leaves`, `grass_bends` | a wave of the grass | no | V9 for wind; the rest after it | 0.2 ms | `land.fine-plants` | wind | nothing |
-| Land without edges, stones out of sand | `land.smooth_land`, `land_blend_by_height` | — | no | none | 0.1 ms | `land.fine` | off | a height map |
+| The surface, waves, colour by depth, the sky in it | the set `water` | as the kind of water says | no | #657, #658 | 0.4 ms in the frame | none | all | records |
+| Things in the reflection, bent light, rings, a soft shore, light below | `water.object_reflections`, `refraction`, `ripples`, `soft_shore`, `light_under_water` | marks for the first two | no | #657 for the first two and the soft shore; the rest after it | 0.5 ms | `graphics.water-reflections`: steps | the marked ones | nothing |
+| Grass, trees | `land.grass`, `trees` | as the records say | no | V9 | 0.5 ms in the frame | `graphics.grass-distance` | all | records |
+| Wind, light through leaves, grass that bends | `land.plants_in_the_wind`, `light_through_leaves`, `grass_bends` | a wave of the grass | no | V9 for wind; the rest after it | 0.2 ms | `graphics.foliage-quality` | wind | nothing |
+| Land without edges, stones out of sand | `land.smooth_land`, `land_blend_by_height` | — | no | none | 0.1 ms | `graphics.terrain-quality` | off | a height map |
 | Fire, smoke, sparks, marks | the sets `effects`, `decals` | as the models say | no | #590, V8b, V10 | in the frame | none | all | files |
-| Smoke that takes light, soft where it touches | `effects.lit_particles`, `soft_particles` | — | no | none: after V8b | 0.2 ms | `effects.fine` | off | nothing |
+| Smoke that takes light, soft where it touches | `effects.lit_particles`, `soft_particles` | — | no | none: after V8b | 0.2 ms | `graphics.particle-quality` | off | nothing |
 | Warm air | `materials.refraction` | a shape can bend | no | with G10 | with glass | | as the file says | nothing |
 | Far land, things and trees | the capability `distant_lod` | blocks in four levels | read by #591 | #591, then the part that draws | 1.5 ms in the frame | three distances | all | files |
-| A soft change, far shadows, lit windows at night | `distant_lod.distance.soft_change`, `distant_lod.land.far_shadows`, `distant_lod.objects.lights_at_night` | — | no | none: after V5 | 0.3 ms | `far.fine` | off | nothing |
+| A soft change, far shadows, lit windows at night | `distant_lod.distance.soft_change`, `distant_lod.land.far_shadows`, `distant_lod.objects.lights_at_night` | — | no | none: after V5 | 0.3 ms | `graphics.distant-detail` | off | nothing |
 
 ### The eye, and the picture on the screen
 
 | What a player sees | Row | Original | Built | Package | Aim | Setting and steps | In `Original` | A mod can say |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| The eye adapts | `screen.eye_adaptation` | numbers of the image space | no | G3 | 0.1 ms | `eye.adapting` | by the numbers | records; a speed |
-| Bloom | `screen.bloom` | numbers of the image space, at a quarter of the size | no | G3 | 0.3 ms | `eye.glow`: off, as the place says, fine; 0 to 100 | as the place says | records; a strength |
-| Tones | `screen.modern_tones` | bright places burn out | none | G3 | 0.05 ms | `eye.tones`: as the game, soft | as the game, when V4 has measured it | a curve by name |
-| Skies and fog without bands | `output.smooth_gradients` | — | no | G3 | 0.05 ms | `eye.smooth-gradients` | off | nothing |
-| The player's own brightness, warmth, saturation and contrast | `output.own_colours` | — | no | G3 | 0.05 ms | `eye.brightness`, `eye.warmth`, `eye.saturation`, `eye.contrast`: −100 to 100 | 0 | values |
+| The eye adapts | `screen.eye_adaptation` | numbers of the image space | no | G3 | 0.1 ms | `graphics.auto-exposure` | by the numbers | records; a speed |
+| Bloom | `screen.bloom` | numbers of the image space, at a quarter of the size | no | G3 | 0.3 ms | `graphics.bloom`: off, as the place says, fine; 0 to 100 | as the place says | records; a strength |
+| Tones | `screen.modern_tones` | bright places burn out | none | G3 | 0.05 ms | `graphics.tone-mapping`: as the game, soft | as the game, when V4 has measured it | a curve by name |
+| Skies and fog without bands | `output.smooth_gradients` | — | no | G3 | 0.05 ms | `graphics.dithering` | off | nothing |
+| The player's own brightness, warmth, saturation and contrast | `output.own_colours` | — | no | G3 | 0.05 ms | `graphics.brightness`, `graphics.colour-temperature`, `graphics.saturation`, `graphics.contrast`: −100 to 100 | 0 | values |
 | Colour of a place, timed effects | `screen.colour_grading`, `timed_effects` | image spaces and modifiers | no | V4 | in the frame | none | all | records |
-| Depth of field | `screen.depth_of_field` | in a modifier | no | G9 | 0.4 ms | `eye.focus-blur`: off, as the game says, always | as the game says | a strength |
-| Blur of motion | `screen.motion_blur` | in a modifier | no | G9 | 0.3 ms | `eye.motion-blur`: off, as the game says, always | as the game says | a strength |
-| Grain, flares, fringes, dark corners | `lens.film_grain`, `lens.lens_effects` | — | no | G9 | 0.1 ms | `eye.grain`, `eye.lens`: 0 to 100 each | 0 | strengths |
-| Two looks, presets, a switch for each | `settings.two_looks`, `presets`, `effect_switches` | presets from low to ultra | no | G1 | 0 | `picture.look`, `picture.quality` | | a look as data (`look_by_place`, later) |
+| Depth of field | `screen.depth_of_field` | in a modifier | no | G9 | 0.4 ms | `graphics.depth-of-field`: off, as the game says, always | as the game says | a strength |
+| Blur of motion | `screen.motion_blur` | in a modifier | no | G9 | 0.3 ms | `graphics.motion-blur`: off, as the game says, always | as the game says | a strength |
+| Grain, flares, fringes, dark corners | `lens.film_grain`, `lens.lens_effects` | — | no | G9 | 0.1 ms | `graphics.film-grain`, `graphics.lens-effects`: 0 to 100 each | 0 | strengths |
+| Two looks, presets, a switch for each | `settings.two_looks`, `presets`, `effect_switches` | presets from low to ultra | no | G1 | 0 | `graphics.style`, `graphics.preset` | | a look as data (`look_by_place`, later) |
 | One key for before and after | `settings.look_key` | — | no | G1 | 0 | a key; it changes no setting | works | nothing |
 | What each effect costs | `settings.effect_cost` | — | no | G1 | 0 | beside each switch | works | nothing |
 | A photograph | `output.photo_mode` | — | no | G13 | 0 | a key | works | nothing |
@@ -312,7 +315,7 @@ The scenes are made by code; no model, texture or name comes from a game.
 | G8 | A camera that moves along a fence for 60 frames: the brightness of a pixel on the fence changes by less than a share between frames. A picture at 67 % scaled up, against the same at 100 %: SSIM of at least an aim | The fence in motion, as a strip of frames |
 | G9 | Two cards at two distances: the far one is blurred by the width that the numbers give. A box that moves by a known way is smeared along it. With every strength at 0 the picture is the same to the last bit | A face before a far street |
 | G10, G11 | The material wall of the map, one tile for each kind: a ball of metal shows the lamp beside it; a point of the floor shows the colour of the wall that it mirrors. An ear before a lamp is redder than a cheek | The wall; a head |
-| G12 | The made-up village at noon and at night, in both looks: the mean brightness of the shaded walls stays within a share of the original look, so that the beautiful one is neither washed out nor black. A red sign beside a white wall in a dark room: the wall is red near it and by the square of the distance less far away. A wall under a red sky is red without a lamp | A street of signs at night |
+| G12 | The made-up village at noon and at night, in both looks: the mean brightness of the shaded walls stays within a share of the original look, so that the enhanced one is neither washed out nor black. A red sign beside a white wall in a dark room: the wall is red near it and by the square of the distance less far away. A wall under a red sky is red without a lamp | A street of signs at night |
 | G13 | The world does not step while the mode is on, and the hash of the simulation is the same before and after | none |
 
 Every drawing test runs on the software driver too, and a package that has a bench runs it on the
@@ -320,9 +323,9 @@ scenes "Lamp field", "Crowded cell" and "Day in a minute" of the map, before and
 
 ## Limits
 
-- **The small machine gets `Beautiful` at `Low` only**, about 1 ms on top of its frame: textures,
+- **The small machine gets `Enhanced` at `Low` only**, about 1 ms on top of its frame: textures,
   edges by a filter, glow and god rays on the screen.
-- **What goes first when a frame is late**, in `Beautiful`: light in fog, reflections, shade at
+- **What goes first when a frame is late**, in `Enhanced`: light in fog, reflections, shade at
   contact, shadows of lamps, shade in corners. Then the order of original-places.md. Nothing steps
   down by itself at first, as there.
 - **A card without what an effect needs**: reflections on the screen need Bevy's second way of
@@ -346,9 +349,9 @@ The recommended answer is the choice until the owner says otherwise.
 
 | # | Question | Recommended | Alternatives |
 | --- | --- | --- | --- |
-| P47 | Which look a new installation has | `Original`, and the first screen asks once, with both pictures. It is one constant, so it is the easiest to change | `Beautiful` from the start, which changes rule 6 of original-places.md and PLAN 8.7 as the real sky did |
-| P48 | Whether a look is one setting or two | Two: the look, and the step of quality | One list from "original, low" to "beautiful, very high" |
-| P49 | The budget of `Beautiful` on the card of the middle class | 13.3 ms at `High`, 8.3 ms at `Low` and `Medium` by a smaller inner picture | 8.3 ms always, with fewer additions; 16.6 ms |
+| P47 | Which look a new installation has | `Original`, and the first screen asks once, with both pictures. It is one constant, so it is the easiest to change | `Enhanced` from the start, which changes rule 6 of original-places.md and PLAN 8.7 as the real sky did |
+| P48 | Whether a look is one setting or two | Two: the look, and the step of quality | One list from "original, low" to "enhanced, ultra" |
+| P49 | The budget of `Enhanced` on the card of the middle class | 13.3 ms at `High`, 8.3 ms at `Low` and `Medium` by a smaller inner picture | 8.3 ms always, with fewer additions; 16.6 ms |
 | P50 | The upscalers of NVIDIA and Intel | Not built. Their kits are closed programs, and whether a program under the GPL may load them is for the legal review (#51). The upscaler of ours works on every card | Build them as an optional feature that a release leaves out |
 | P51 | Where the additions through the camera live | In folders of one crate, `nvengine-wgpu-screen`, found by the build | A crate for each, with five more lines in `areas.toml` |
 | P52 | Light that comes back from surfaces | First the sky on every wall and glow that lights (G12). A pass in screen space only after a trial has shown that it holds still | Build it at once; wait for the traced way |
@@ -358,7 +361,7 @@ The recommended answer is the choice until the owner says otherwise.
 
 1. **Which look does a new player get (P47)?** Recommended: the first screen asks once, and
    `Original` is what counts until then. The other way is one constant and one sentence in PLAN 8.7.
-2. **Is 75 pictures a second enough for `Beautiful` at `High` on a card of the middle class (P49)?**
+2. **Is 75 pictures a second enough for `Enhanced` at `High` on a card of the middle class (P49)?**
    Recommended: yes; whoever wants 120 takes `Medium`.
 3. **May the engine ever load the closed upscalers of NVIDIA and Intel (P50)?** Recommended: not
    before the legal review.

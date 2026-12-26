@@ -5,9 +5,9 @@
 use nvengine_settings::{SettingDef, SettingKey, Settings};
 
 /// Which look the player wants, by the name of a [`Look`].
-pub const LOOK: SettingKey<String> = SettingKey::new("picture.look");
+pub const LOOK: SettingKey<String> = SettingKey::new("graphics.style");
 /// How fine the picture is, by the name of a [`Quality`].
-pub const QUALITY: SettingKey<String> = SettingKey::new("picture.quality");
+pub const QUALITY: SettingKey<String> = SettingKey::new("graphics.preset");
 
 /// The look of a new installation (P47 of docs/design/graphics.md, which waits for the owner).
 const FIRST_LOOK: Look = Look::Original;
@@ -47,7 +47,7 @@ impl Look {
     pub const fn name(self) -> &'static str {
         match self {
             Self::Original => "original",
-            Self::Beautiful => "beautiful",
+            Self::Beautiful => "enhanced",
         }
     }
 
@@ -78,7 +78,7 @@ impl Quality {
             Self::Low => "low",
             Self::Medium => "medium",
             Self::High => "high",
-            Self::VeryHigh => "very-high",
+            Self::VeryHigh => "ultra",
         }
     }
 
@@ -93,15 +93,15 @@ pub fn defs() -> [SettingDef; 2] {
     [
         SettingDef::choice(
             LOOK,
-            "Look of the picture",
-            "`original` shows what the files of the game say. `beautiful` shows the same place with additions, such as light \
+            "Graphics style",
+            "`original` shows what the files of the game say. `enhanced` shows the same place with additions, such as light \
              and air that the original does not have. What you change by yourself stays with both.",
             &Look::ALL.map(Look::name),
             FIRST_LOOK.name(),
         ),
         SettingDef::choice(
             QUALITY,
-            "Quality of the picture",
+            "Graphics preset",
             "How fine everything is drawn. A higher step needs a faster graphics card. What you change by yourself stays with \
              every step.",
             &Quality::ALL.map(Quality::name),
