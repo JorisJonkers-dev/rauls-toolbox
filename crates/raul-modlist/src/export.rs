@@ -11,6 +11,8 @@ use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use nvmod_core::games::{of_organizer, values};
+
 use crate::model::{Game, Group, ModEntry, ModList, PluginOrder, SCHEMA, Source, Target};
 
 /// What to export and how to name the list.
@@ -86,24 +88,65 @@ pub(crate) fn with_head(body: &str) -> String {
     )
 }
 
-/// Export the Profile of the Instance at `instance` as a Mod list.
+/// What the `meta.ini` of a Mod says about where it came from.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Meta {
+    /// The game that its number counts in, by the name that the program which wrote it has for that game.
+    pub game: Option<String>,
+    /// Its number at Nexus Mods.
+    pub mod_id: Option<u64>,
+    /// The number of the file at Nexus Mods.
+    pub file: Option<u64>,
+    /// The archive that it was installed from, with or without its folder.
+    pub archive: Option<String>,
+    /// Its version.
+    pub version: Option<String>,
+}
+
+/// The files that a Profile is read from.
+pub struct ProfileFiles<'a> {
+    /// The folder with the folders of the Mods.
+    pub mods: &'a Path,
+    /// The folder with the folders of the Profiles.
+    pub profiles: &'a Path,
+    /// What the `meta.ini` in this folder of a Mod says.
+    pub meta: &'a dyn Fn(&Path) -> Meta,
+}
+
+/// Export the Profile of the Instance at `instance` as a Mod list, as [`export_profile`] does.
+///
+/// # Errors
+/// Those of [`export_profile`].
+pub fn export_modlist(instance: &Path, options: &ExportOptions) -> Result<ModList, ExportError> {
+    let files = ProfileFiles {
+        mods: &instance.join("mods"),
+        profiles: &instance.join("profiles"),
+        meta: &|folder| read_meta(&folder.join("meta.ini")),
+    };
+    export_profile(&files, options)
+}
+
+/// Export a Profile as a Mod list.
 ///
 /// Mods keep the Profile's order, lowest priority first (`modlist.txt` has the highest first). A Mod with a Nexus id becomes a `nexus`
 /// source; one without becomes `manual` with a note. Separators become groups.
 ///
 /// # Errors
 /// [`ExportError`] when the Instance or Profile cannot be read, or the result would break a rule of the format.
-pub fn export_modlist(instance: &Path, options: &ExportOptions) -> Result<ModList, ExportError> {
-    let profile = pick_profile(instance, options.profile.as_deref())?;
-    let profile_dir = ci_child(&instance.join("profiles"), &profile)
+pub fn export_profile(
+    files: &ProfileFiles<'_>,
+    options: &ExportOptions,
+) -> Result<ModList, ExportError> {
+    let profile = pick_profile(files.profiles, options.profile.as_deref())?;
+    let profile_dir = ci_child(files.profiles, &profile)
         .ok_or_else(|| ExportError::Profile(format!("the Profile `{profile}` has no folder")))?;
     let order = read_text(&profile_dir.join("modlist.txt"))?;
     let plugin_text = fs::read(profile_dir.join("plugins.txt"))
         .ok()
         .map(|b| String::from_utf8_lossy(&b).into_owned());
     let active = plugin_text.as_deref().map(profile_plugins);
-    let mods_dir = instance.join("mods");
-    let folders = folder_names(&mods_dir);
+    let mods_dir = files.mods;
+    let folders = folder_names(mods_dir);
 
     let mut groups: Vec<Group> = Vec::new();
     let mut group_ids = BTreeSet::new();
@@ -123,7 +166,7 @@ pub fn export_modlist(instance: &Path, options: &ExportOptions) -> Result<ModLis
         let folder = folders.get(&name.to_lowercase()).map(|f| mods_dir.join(f));
         let meta = folder
             .as_ref()
-            .map_or_else(BTreeMap::new, |f| read_meta(&f.join("meta.ini")));
+            .map_or_else(Meta::default, |f| (files.meta)(f));
         let plugins = folder
             .as_deref()
             .map_or_else(Vec::new, |f| mod_plugins(f, active.as_ref()));
@@ -181,9 +224,8 @@ fn read_text(path: &Path) -> Result<String, ExportError> {
 }
 
 /// The Profile to export: the one named, else the Instance's only one.
-fn pick_profile(instance: &Path, wanted: Option<&str>) -> Result<String, ExportError> {
-    let dir = instance.join("profiles");
-    let mut found: Vec<String> = fs::read_dir(&dir)
+fn pick_profile(dir: &Path, wanted: Option<&str>) -> Result<String, ExportError> {
+    let mut found: Vec<String> = fs::read_dir(dir)
         .map_err(|e| ExportError::Io(format!("could not read {}: {e}", dir.display())))?
         .filter_map(Result::ok)
         .filter(|e| e.path().is_dir())
@@ -286,9 +328,9 @@ fn mod_plugins(folder: &Path, active: Option<&BTreeMap<String, String>>) -> Vec<
 }
 
 /// The keys of `meta.ini` this export reads, from `[General]`, keys lower-cased.
-fn read_meta(path: &Path) -> BTreeMap<String, String> {
+fn read_meta(path: &Path) -> Meta {
     let Ok(bytes) = fs::read(path) else {
-        return BTreeMap::new();
+        return Meta::default();
     };
     let text = String::from_utf8_lossy(&bytes);
     let mut section = String::new();
@@ -306,44 +348,45 @@ fn read_meta(path: &Path) -> BTreeMap<String, String> {
             );
         }
     }
-    out
+    let number = |key: &str| out.get(key).and_then(|value| value.parse().ok());
+    Meta {
+        mod_id: number("modid"),
+        file: number("fileid"),
+        game: out.remove("gamename"),
+        archive: out.remove("installationfile"),
+        version: out.remove("version"),
+    }
 }
 
 /// The source and the version a person reads for one Mod.
 /// `game` is where its Mod number counts when `meta` does not say it.
-fn source_of(
-    meta: &BTreeMap<String, String>,
-    has_folder: bool,
-    game: Game,
-) -> (Source, Option<String>) {
+fn source_of(meta: &Meta, has_folder: bool, game: Game) -> (Source, Option<String>) {
     let archive = meta
-        .get("installationfile")
+        .archive
+        .as_ref()
         .map(|f| f.rsplit(['/', '\\']).next().unwrap_or(f).trim().to_string())
         .filter(|f| !f.is_empty());
-    let mod_id = meta
-        .get("modid")
-        .and_then(|v| v.parse::<u64>().ok())
-        .filter(|id| *id > 0);
+    let mod_id = meta.mod_id.filter(|id| *id > 0);
     let from_name = mod_id
         .zip(archive.as_deref())
         .map(|(id, a)| archive_parts(a, id));
     let meta_version = meta
-        .get("version")
+        .version
+        .as_ref()
         .map(|v| v.trim().to_string())
         .filter(|v| !v.is_empty() && !is_placeholder(v));
     let version = meta_version.or_else(|| from_name.as_ref().and_then(|p| p.version.clone()));
     let source = match mod_id {
         Some(mod_id) => Source::Nexus {
-            game: meta
-                .get("gamename")
-                .filter(|g| !g.is_empty())
-                .cloned()
-                .unwrap_or_else(|| game.values().nexus.to_string()),
+            game: match meta.game.as_deref().filter(|name| !name.is_empty()) {
+                // Mod Organizer 2 has names of its own for the games.
+                Some(name) => of_organizer(name)
+                    .map_or(name, |game| values(game).nexus)
+                    .to_owned(),
+                None => game.values().nexus.to_owned(),
+            },
             mod_id,
-            file: meta
-                .get("fileid")
-                .and_then(|v| v.parse::<u64>().ok())
-                .filter(|f| *f > 0),
+            file: meta.file.filter(|file| *file > 0),
             file_name: archive,
             file_pattern: None,
             size: None,

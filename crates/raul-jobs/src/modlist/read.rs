@@ -75,7 +75,7 @@ pub struct ListLine {
     /// Whether Raul carries it. The others were saved on this machine.
     pub bundled: bool,
     /// The names of the lists that it is based on. Their Mods are in its number.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub based_on: Vec<String>,
     /// Why the list cannot be read, when it cannot.
     pub problem: Option<String>,
@@ -172,7 +172,7 @@ pub struct ListedMod {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub from: Option<String>,
     /// The lists that say something else of it than the one that brings it, the lowest first.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub changed_by: Vec<String>,
     /// Whether the list wants it. One that it does not want is listed with the reason.
     pub enabled: bool,
@@ -249,8 +249,10 @@ pub struct ListShown {
     pub requires: Vec<String>,
     /// The lists that it is made of, the lowest first and the list itself last. Only the list itself when it is based on no
     /// other one.
+    #[serde(default)]
     pub layers: Vec<ListLayer>,
     /// What the list says of Mods that the lists below it do not have any more, and where two of those differ.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notes: Vec<String>,
     /// The settings of the engine of this project that the list is made for. The player sets them in the engine.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -405,6 +407,7 @@ pub struct ListPlan {
     /// How many Mods are in each state.
     pub counts: Counts,
     /// What the list says of Mods that the lists below it do not have any more, and where two of those differ.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notes: Vec<String>,
     /// The settings of the engine of this project that the list is made for. The player sets them in the engine.
     #[serde(skip_serializing_if = "Option::is_none")]

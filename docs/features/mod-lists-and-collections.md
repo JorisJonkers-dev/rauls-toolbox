@@ -3,9 +3,10 @@
 Summary: read, plan, export, get and install a Mod list or a Nexus collection with `raul modlist`.
 
 A Mod list is a file (`raul-modlist/1`) that names Mods in the order they go in, where to get each one and, for a Mod
-with an installer, the choices to answer. It is for one game: `game = "fnv"` for New Vegas, `"fo3"` for Fallout 3. Raul carries four lists and reads others from a file. A list can be
-based on other lists and then holds only what it adds, changes or takes out. Raul says what a Profile has and lacks, and
-writes a Profile as a list. A list holds names, numbers and pages, and never a file of a Mod.
+with an installer, the choices to answer. It is for one game: `game = "fnv"` for New Vegas, `"fo3"` for Fallout 3. Raul
+carries four lists, and takes others from a file and from a Profile of Mod Organizer 2. A list can be based on other lists and
+then holds only what it adds, changes or takes out. Raul says what a Profile has and lacks, and writes a Profile as a list. A
+list holds names, numbers and pages, and never a file of a Mod.
 
 ## State
 
@@ -22,6 +23,8 @@ raul modlist masters essentials                      # plugins that wait for one
 raul modlist export --output my-list.toml            # write the active Profile as a list; without --output it is printed
 raul modlist export --output my-list.toml --id my-list --name "My list" --notes essentials
 raul modlist export --output mine.toml --id mine --based-on beautiful   # only what the Profile has otherwise than Beautiful
+raul modlist import my-list.toml                     # save the list of another person on this machine
+raul modlist import --from-mo2 /games/mo2 --profile Evening   # a Profile of Mod Organizer 2 as a list, without an Instance
 raul modlist nexus https://www.nexusmods.com/newvegas/collections/made-up-slug --save   # a collection as a list; no download
 raul modlist delete made-up-slug                      # delete a list that --save saved; the Mods from it stay
 raul modlist restore made-up-slug                     # bring it back
@@ -104,6 +107,37 @@ below, with yours on top. `show` names what each list adds, and `show`, `plan` a
 - **An older Raul** (before 26 December 2026) refuses a list with `based_on`. It says that it does not know that field, and
   installs nothing. A list without the new fields is as before for every Raul.
 
+## Lists from other mod managers
+
+`raul modlist import` saves a list on this machine, and the other commands take its name from then on. It makes no Instance and
+copies no Mod. What it cannot find out it says, in the plan and in the answer.
+
+| From | How | What the list has |
+| --- | --- | --- |
+| a list of another person | `raul modlist import <file>` | all that is in the file. A list that it is based on has to be here |
+| Mod Organizer 2 | `raul modlist import --from-mo2 <folder>` | the Mods of one Profile in their order, whether they are on, the separators as groups, and for each Mod its page, version, archive and, when it came from one file, the number of that file |
+| a collection of Nexus Mods | `raul modlist nexus <link> --save` | what the collection says on Nexus Mods |
+| Vortex | through a collection | Raul does not read the files of Vortex, see below |
+| Wabbajack | through Mod Organizer 2 | Raul does not read a `.wabbajack` file, see below |
+
+- **Mod Organizer 2.** The folder is the one with `ModOrganizer.ini`; the folders for Mods and Profiles are read where that file
+  puts them. The answer names the Mods without a page at Nexus Mods, those without a folder, those with a page and no exact file,
+  what Mod Organizer 2 does not manage, and files in the overwrite folder. A list never has a Load order or your answers to the
+  installers from there: Raul sorts the plugins and asks the installers again. To take over the Mods themselves, make an Instance
+  with [`raul instance import-mo2`](mo2-import.md).
+- **`--based-on beautiful`** writes only what that Profile has otherwise than the list, as `export` does. The answers of the list
+  for the installers count then.
+- **Vortex.** Its public pages name the folder with the unpacked Mods and the folder with its own data, and do not say how that
+  data is written, nor where the order of the Mods stands `[documented]`
+  <https://github.com/Nexus-Mods/Vortex/wiki/MODDINGWIKI-Users-General-Moving-Vortex-to-a-new-PC>,
+  <https://github.com/Nexus-Mods/Vortex/wiki/MODDINGWIKI-Users-General-Managing-File-Conflicts>. So Raul does not guess. Make a
+  collection of your Mods in Vortex, publish it, and take it with `raul modlist nexus`.
+- **Wabbajack.** Its pages do not say how a `.wabbajack` file is built, only that it holds the changes to files and not the files
+  `[documented]` <https://wiki.wabbajack.org/modlist_author_documentation/Pre-Compilation.html>. An installed list is a folder
+  with Mod Organizer 2 in it, as the readme of such a list says `[documented]`
+  <https://github.com/wabbajack-tools/mod-lists/blob/master/noir/README.md>: let Wabbajack install it, and import that folder with
+  `--from-mo2`.
+
 ## With our own engine
 
 When the Instance is played with `nvengine` ([`raul engine use nvengine`](launch-and-run.md)), `show` puts the verdict behind
@@ -143,6 +177,8 @@ others takes over what it does not say itself.
   Mod it prints the page or the address, the name of the file, and what the list says about getting it.
 - `masters` names each plugin that an active plugin needs and that is not there or not active, and with a list the Mod that
   brings it.
+- `import` saves the list beside the settings, in the place of an earlier one with that name, which the plan says. With `--output` it
+  writes a file. `--id` and `--name` give it another name. A name that Raul carries itself is refused.
 - `export` writes a Profile as a list for the game of the Instance: the Mods in order, whether they are on, their plugins and, from `meta.ini`, the numbers
   of Nexus Mods. A Mod without such a number is one that a person has to find, and the command names those. A Mod with an installer
   carries its answers; `--notes <list>` keeps what the list that the Profile came from says about them. When the
@@ -221,5 +257,8 @@ others takes over what it does not say itself.
 
 - Component page: [raul](../components/raul.md); see also [mod-install.md](mod-install.md) and [downloads.md](downloads.md).
 - Crates: [`raul-jobs`](../../crates/raul-jobs/src/modlist.rs) (`modlist`), [`raul-modlist`](../../crates/raul-modlist/), [`raul-core`](../../crates/raul-core/) (`nexus`).
-- Tests: `crates/raul-jobs/src/modlist/tests.rs` and the folder beside it;
-  unit tests of `raul-modlist`.
+- How lists are put together: `raul-modlist`, `src/stack.rs` (the whole list from its layers) and `src/difference.rs` (the way
+  back, from a Profile). The verdicts with `nvengine` are in [`nvmod-catalog`](../../crates/nvmod-catalog/). Mod Organizer 2 is
+  read by [`nvmod-mo2`](../../crates/nvmod-mo2/), through `nvmod-api`.
+- Tests: `crates/raul-jobs/src/modlist/tests.rs` and the folder beside it; `crates/raul-modlist/tests/`, where `first_raul.rs`
+  keeps the lists of the first Raul whole.

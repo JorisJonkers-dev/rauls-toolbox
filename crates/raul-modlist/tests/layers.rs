@@ -299,11 +299,11 @@ fn a_circle_and_a_list_that_is_not_there_are_refused_with_the_names() {
     let why = tried(&[&a, &b, &c]).unwrap_err().to_string();
     assert_eq!(
         why,
-        "these Mod lists build on each other in a circle: c -> a -> b -> c"
+        "these Mod lists are based on each other in a circle: c -> a -> b -> c"
     );
     let why = tried(&[&a]).unwrap_err().to_string();
     assert!(
-        why.starts_with("the Mod list `a` builds on `b`, and there is no list of that name here"),
+        why.starts_with("the Mod list `a` is based on `b`, and there is no list of that name here"),
         "{why}"
     );
     assert_eq!(ModList::parse(&a).unwrap_err().to_string(), why);
@@ -322,7 +322,7 @@ fn the_rules_of_the_layers_are_checked_when_the_file_is_read() {
             + "[[removes]]\nmod = \"x\"\nwhy = \" \"\n[[overrides]]\nmod = \"y\"\n"),
     );
     for rule in [
-        "builds on itself",
+        "is based on itself",
         "names `b` twice",
         "`../c`, which is not the id",
         "Mod id `x` is used twice",

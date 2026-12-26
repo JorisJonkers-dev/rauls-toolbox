@@ -11,6 +11,7 @@ use nvbase_digest::Sha256;
 use serde::{Deserialize, Serialize};
 
 use crate::layer::Layer;
+use crate::parse::is_slug;
 use crate::stack::{Stack, below, resolve};
 use crate::{BUNDLED_IDS, ModList, bundled_layer};
 
@@ -275,22 +276,39 @@ impl Library {
     /// [`LibraryError::NotSaved`] when this machine has no folder for lists, Raul carries a list with this id, or the
     /// list breaks a rule of the format.
     pub fn place(&self, list: &ModList) -> Result<PathBuf, LibraryError> {
+        let path = self.file_for(&list.id)?;
+        match list.problems().first() {
+            None => Ok(path),
+            Some(why) => Err(LibraryError::NotSaved(format!(
+                "the list is not saved: {why}"
+            ))),
+        }
+    }
+
+    /// The file that a list with this `id` is saved in.
+    ///
+    /// # Errors
+    /// [`LibraryError::NotSaved`] when this machine has no folder for lists, Raul carries a list with this id, or it is not
+    /// the id of a list.
+    pub fn file_for(&self, id: &str) -> Result<PathBuf, LibraryError> {
         let not_saved =
             |why: String| LibraryError::NotSaved(format!("the list is not saved: {why}"));
         let folder = self
             .folder
             .as_ref()
             .ok_or_else(|| not_saved("this machine has no folder for the settings".to_owned()))?;
-        if BUNDLED_IDS.contains(&list.id.as_str()) {
+        if BUNDLED_IDS.contains(&id) {
             return Err(not_saved(format!(
-                "Raul carries a list called `{}` already",
-                list.id
+                "Raul carries a list called `{id}` already"
             )));
         }
-        if let Some(problem) = list.problems().first() {
-            return Err(not_saved(problem.clone()));
+        // It becomes the name of a file.
+        if !is_slug(id) {
+            return Err(not_saved(format!(
+                "the list id `{id}` may only have a-z, 0-9 and -"
+            )));
         }
-        Ok(folder.join(format!("{}.{ENDING}", list.id)))
+        Ok(folder.join(format!("{id}.{ENDING}")))
     }
 
     /// Saves `list` under its id, in the place of an earlier one with that id, and returns the file.
@@ -298,14 +316,24 @@ impl Library {
     /// # Errors
     /// [`LibraryError::NotSaved`] as [`Library::place`], or when the file cannot be written.
     pub fn save(&self, list: &ModList) -> Result<PathBuf, LibraryError> {
-        let path = self.place(list)?;
+        self.place(list)?;
+        self.save_text(&list.id, &list.to_text())
+    }
+
+    /// Saves `text`, a list that was read already, under `id`, in the place of an earlier one with that id, and returns the
+    /// file.
+    ///
+    /// # Errors
+    /// [`LibraryError::NotSaved`] as [`Library::file_for`], or when the file cannot be written.
+    pub fn save_text(&self, id: &str, text: &str) -> Result<PathBuf, LibraryError> {
+        let path = self.file_for(id)?;
         let not_saved =
             |why: String| LibraryError::NotSaved(format!("the list is not saved: {why}"));
         if let Some(folder) = path.parent() {
             std::fs::create_dir_all(folder)
                 .map_err(|error| not_saved(format!("{}: {error}", folder.display())))?;
         }
-        write_text(&path, &list.to_text()).map_err(|error| not_saved(error.to_string()))?;
+        write_text(&path, text).map_err(|error| not_saved(error.to_string()))?;
         Ok(path)
     }
 }

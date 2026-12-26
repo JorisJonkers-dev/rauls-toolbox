@@ -303,7 +303,7 @@ impl Layer {
                 ));
             }
             if *id == self.id {
-                out.push(format!("the list `{id}` builds on itself"));
+                out.push(format!("the list `{id}` is based on itself"));
             }
             if !below.insert(id) {
                 out.push(format!("`based_on` names `{id}` twice"));

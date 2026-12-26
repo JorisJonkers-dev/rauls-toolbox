@@ -27,6 +27,7 @@ mod export;
 mod fetch;
 mod fill;
 mod get;
+mod import;
 mod install;
 mod nexus;
 mod read;
@@ -47,6 +48,7 @@ pub(crate) fn family(env: &Env) -> Result<Family, SpecError> {
         .job(read::plan(env)?)
         .job(read::masters(env)?)
         .job(export::export(env)?)
+        .job(import::import(env)?)
         .job(choices::choices(env)?)
         .job(nexus::nexus(env)?)
         .job(shelf::delete(env)?)

@@ -265,13 +265,14 @@ impl<'a> Builder<'a> {
             if path.contains(&id.as_str()) {
                 let circle: Vec<&str> = path.iter().copied().chain([id.as_str()]).collect();
                 return Err(Error::Stack(format!(
-                    "these Mod lists build on each other in a circle: {}",
+                    "these Mod lists are based on each other in a circle: {}",
                     circle.join(" -> ")
                 )));
             }
             let below = self.lists.get(id).ok_or_else(|| {
                 Error::Stack(format!(
-                    "the Mod list `{}` builds on `{id}`, and there is no list of that name here",
+                    "the Mod list `{}` is based on `{id}`, and there is no list of that name here; `raul modlist import` brings \
+                     one in from a file",
                     layer.id
                 ))
             })?;

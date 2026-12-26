@@ -58,6 +58,18 @@ status = "implemented"
 notes = "raul modlist export --based-on names the list. That list itself does not change."
 
 [[item]]
+id = "import_file"
+title = "Bring in a mod list from a file under a name of this machine"
+status = "implemented"
+notes = "raul modlist import. A list that goes out with export comes in as it was."
+
+[[item]]
+id = "import_mo2"
+title = "Bring in a Profile of Mod Organizer 2 as a mod list without an Instance"
+status = "implemented"
+notes = "raul modlist import --from-mo2. The answer names what Mod Organizer 2 does not say. The files of Vortex and Wabbajack are not read: no public page says how they are written."
+
+[[item]]
 id = "layers_refused"
 title = "Refuse lists that build on each other in a circle, or on one that is not there"
 status = "implemented"

@@ -95,7 +95,7 @@ fn a_player_puts_a_layer_on_a_list_that_raul_carries() {
 
     std::fs::write(&file, text.replace("essentials", "nobody")).unwrap();
     let why = world.refused(SHOW, json!({"file": file}));
-    assert!(why.contains("builds on `nobody`"), "{why}");
+    assert!(why.contains("is based on `nobody`"), "{why}");
 }
 
 #[test]

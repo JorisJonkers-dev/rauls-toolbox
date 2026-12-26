@@ -43,5 +43,5 @@ pub mod way;
 
 pub use bundled::{BUNDLED_IDS, bundled, bundled_layer};
 pub use error::Error;
-pub use export::{ExportError, ExportOptions, export_modlist};
+pub use export::{ExportError, ExportOptions, Meta, ProfileFiles, export_modlist, export_profile};
 pub use model::{Game, Group, ListPick, ModEntry, ModList, PluginOrder, SCHEMA, Source, Target};

@@ -17,6 +17,7 @@ mod choices;
 mod engine;
 mod fill;
 mod get;
+mod import;
 mod install;
 mod layers;
 mod nexus;
