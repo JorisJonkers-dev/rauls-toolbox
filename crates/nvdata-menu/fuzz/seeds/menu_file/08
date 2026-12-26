@@ -1,0 +1,1 @@
+<!DOCTYPE menu [<!ENTITY a "b">]><menu a=1 name='x' name='y'>1<x>&true;2<add/>&#51;</x><!-- -- --></menu><x/>

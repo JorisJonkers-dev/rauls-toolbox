@@ -1,0 +1,60 @@
+<menu name="MadeUp">
+  <class>1</class>
+  <template name="Top">
+    <string>
+      <mod src="me()" trait="_Other"/>
+    </string>
+    <string>
+      <max>a &amp; b &lt; c</max>
+      <onlyif>
+        <or src="parent()" trait="locus"/>
+        <max src="sibling()" trait="user0"/>
+        <eq src="row" trait="height"/>
+      </onlyif>
+      <min src="me()" trait="y"/>
+    </string>
+    <visible>
+      <neq>&false;</neq>
+    </visible>
+    <user1>&true;</user1>
+    <user1>&true;</user1>
+  </template>
+  <hotrect name="side">
+    <image name="frame">
+      <hotrect name="inner box">
+        <rect/>
+        <systemcolor>
+          <max src="io()" trait="zoom"/>
+          <lt>&false;</lt>
+          <copy>0</copy>
+        </systemcolor>
+        <_Other>
+          <not src="parent()" trait="filename"/>
+        </_Other>
+        <zoom>
+          <or src="sibling(row)" trait="_value"/>
+        </zoom>
+        <string>245</string>
+      </hotrect>
+      <visible>
+        <mul>
+          <div>é中</div>
+          <gte>149</gte>
+          <sub src="screen()" trait="_step"/>
+        </mul>
+        <mod>
+          <and src="sibling(label)" trait="user1"/>
+          <add>
+            <neq>
+              <min>-20</min>
+            </neq>
+            <neq src="parent()" trait="height"/>
+            <and>&true;</and>
+          </add>
+        </mod>
+        <and src="sibling(mark)" trait="user1"/>
+        <neq src="sibling()" trait="_Other"/>
+      </visible>
+    </image>
+  </hotrect>
+</menu>

@@ -1,0 +1,36 @@
+<menu name="MadeUp">
+  <class>1</class>
+  <locus>&true;</locus>
+  <width>
+    <copy src="screen()" trait="width"/>
+  </width>
+  <height>
+    <copy src="screen()" trait="height"/>
+  </height>
+  <rect name="rows">
+    <locus>&true;</locus>
+    <x>40</x>
+    <y>100</y>
+  </rect>
+  <template name="row">
+    <hotrect name="one row">
+      <locus>&true;</locus>
+      <target>&true;</target>
+      <width>300</width>
+      <height>30</height>
+      <y>
+        <copy src="sibling()" trait="y"/>
+        <add src="sibling()" trait="height"/>
+      </y>
+      <text name="name">
+        <x>10</x>
+        <string>made up</string>
+        <alpha>
+          <copy src="parent()" trait="mouseover"/>
+          <mul>100</mul>
+          <add>155</add>
+        </alpha>
+      </text>
+    </hotrect>
+  </template>
+</menu>

@@ -8,26 +8,30 @@ notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2
 [[item]]
 id = "draw_files"
 title = "Draw a menu from a file of parts"
-status = "missing"
-notes = "First version. [documented] GECK wiki 'Tutorial: Understanding XML'."
+status = "partial"
+notes = "First version. [documented] GECK wiki 'Tutorial: Understanding XML'. Built: a menu file is read with its lines and limits, and place, size, order, colour and text of each part are worked out from it, on made-up files (crates/nvdata-menu, crates/nvsim-menu). Missing: drawing it, and a try with files of the games."
+evidence = ["crates/nvdata-menu/src/read/tests.rs#fn a_menu_is_read_with_the_line_of_each_element", "crates/nvsim-menu/tests/claims.rs#fn c9_locus_says_where_the_tiles_in_a_tile_count_from"]
 
 [[item]]
 id = "values_follow"
 title = "Move and resize parts when something they depend on changes"
-status = "missing"
-notes = "First version. [documented] GECK wiki 'Tutorial: Understanding XML'."
+status = "partial"
+notes = "First version. [documented] GECK wiki 'Tutorial: Understanding XML'. Built: every operator and every form of a source; only what depends on a change is worked out again, and a circle comes to an end. Missing: drawing it."
+evidence = ["crates/nvsim-menu/tests/claims.rs#fn c7_whatever_uses_a_value_follows_it_at_once", "crates/nvsim-menu/src/tests.rs#fn only_what_reads_something_new_is_worked_out"]
 
 [[item]]
 id = "templates"
 title = "Repeat a part for each row of a list"
-status = "missing"
-notes = "First version. [documented] GECK wiki 'Tutorial: Understanding XML'. [hypothesis] A template is made once for each entry of a list."
+status = "partial"
+notes = "First version. [documented] GECK wiki 'Tutorial: Understanding XML'. [hypothesis] A template is made once for each entry of a list. Built: rows are made from a template, stand below each other and go again. Missing: which list of which menu uses which template, and drawing it."
+evidence = ["crates/nvsim-menu/tests/claims.rs#fn c24_a_template_is_not_shown_and_makes_a_row_each_time_it_is_asked_for"]
 
 [[item]]
 id = "shared_pieces"
 title = "Put pieces of other files into a menu"
-status = "missing"
-notes = "First version. [documented] GECK wiki 'Tutorial: Understanding XML'; specs/mcm/menu-protocol.md C11."
+status = "partial"
+notes = "First version. [documented] GECK wiki 'Tutorial: Understanding XML'; specs/mcm/menu-protocol.md C11. Built: a file is put in where the element stands, and one that is missing or damaged costs the menu that piece only. Missing: where the path of the file counts from."
+evidence = ["crates/nvdata-menu/src/read/tests.rs#fn a_file_is_put_in_where_the_element_stands"]
 
 [[item]]
 id = "pictures"
@@ -59,5 +63,6 @@ notes = "Later. [documented] docs/PLAN.md 18. [hypothesis] Two mods that change 
 [[item]]
 id = "menu_scripts"
 title = "Let scripts read and change a menu"
-status = "missing"
-notes = "Later. [documented] specs/script/xnvse-ui.md C1, C2, C3, C6, C7, C9; specs/mcm/menu-protocol.md C15."
+status = "partial"
+notes = "Later. [documented] specs/script/xnvse-ui.md C1, C2, C3, C6, C7, C9; specs/mcm/menu-protocol.md C15. Built: the paths by which scripts name a tile or a trait, reading and setting it, rows, pieces and clicks. Missing: the script functions that call them."
+evidence = ["crates/nvsim-menu/src/tests.rs#fn a_path_leads_down_from_the_menu"]

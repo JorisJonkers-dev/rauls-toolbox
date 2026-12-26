@@ -1,0 +1,57 @@
+<menu name="MadeUp">
+  <class>1</class>
+  <_Other>
+    <not src="sibling(Top)" trait="depth"/>
+    <eq>&false;</eq>
+  </_Other>
+  <template name="Top">
+    <_value>178</_value>
+    <target>
+      <lt>
+        <add>&true;</add>
+      </lt>
+    </target>
+  </template>
+  <rect name="mark">
+    <id>
+      <max>
+        <and src="me()" trait="width"/>
+        <lte src="sibling()" trait="_step"/>
+        <sub src="child(Top)" trait="clips"/>
+      </max>
+      <not>168</not>
+      <add src="Top" trait="user0"/>
+    </id>
+    <nif name="last">
+      <template name="inner box">
+        <zoom>&left;</zoom>
+        <_value>
+          <onlyifnot>200</onlyifnot>
+          <and>&a_word;</and>
+          <mod src="sibling()" trait="filename"/>
+        </_value>
+        <hotrect name="last">
+          <clips>
+            <lt src="frame" trait="string"/>
+            <min src="last" trait="id"/>
+          </clips>
+        </hotrect>
+        <x>157</x>
+        <_step>
+          <mod src="child(label)" trait="depth"/>
+        </_step>
+        <rect name="inner box"/>
+      </template>
+      <width>
+        <onlyifnot src="io()" trait="user0"/>
+        <add src="sibling(Top)" trait="height"/>
+        <rand>
+          <mul src="me()" trait="_shown"/>
+          <mul src="me()" trait="_step"/>
+        </rand>
+        <not>177</not>
+      </width>
+      <wrapwidth>a &amp; b &lt; c</wrapwidth>
+    </nif>
+  </rect>
+</menu>

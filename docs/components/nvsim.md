@@ -16,6 +16,7 @@ Game simulation, one crate per game system, written from `specs/`. Never Bevy, n
 | [`nvsim-net`](../../crates/nvsim-net/) | domain | The seam between a session and a link: channels, a loopback, and the messages with their version and their limits. |
 | [`nvsim-moddata`](../../crates/nvsim-moddata/) | domain | What code mods keep in the simulation: declared values for each mod, with limits and a part of the save for each mod. |
 | [`nvsim-almanac`](../../crates/nvsim-almanac/) | domain | Where the sun, the moon, the planets and the stars are for a date, a time and a place on Earth. The simulation does not use it: the engine draws its sky from it. |
+| [`nvsim-menu`](../../crates/nvsim-menu/) | domain | The tiles of a menu from its file: traits that follow each other, rows from templates, the pointer, and the paths by which scripts name a tile. The simulation does not use it: a tree is what one player sees. |
 | [`nvsim-testkit`](../../crates/nvsim-testkit/) | testkit | What the tests share: generated plugins, and whole games with their commands from a seed. |
 | [`nvsim-script`](../../crates/nvsim-script/) | domain | The scripts: the interpreter, the system that runs them in every tick, what their variables and the globals hold, and the table that binds script functions to their bodies and to the capabilities that those are given. |
 
@@ -26,7 +27,7 @@ A crate here meets the outside only through small traits, one for each purpose. 
 ## Tests
 
 ```
-cargo nextest run --locked -p nvsim-almanac -p nvsim-coop -p nvsim-core -p nvsim-game -p nvsim-items -p nvsim-moddata -p nvsim-net -p nvsim-save -p nvsim-script -p nvsim-testkit -p nvsim-time -p nvsim-world
+cargo nextest run --locked -p nvsim-almanac -p nvsim-coop -p nvsim-core -p nvsim-game -p nvsim-items -p nvsim-menu -p nvsim-moddata -p nvsim-net -p nvsim-save -p nvsim-script -p nvsim-testkit -p nvsim-time -p nvsim-world
 ```
 
 The layout is described in [docs/architecture.md](../architecture.md) and [ADR 0047](../adr/0047-flat-crates-folder.md); where each old repository went is in [docs/where-things-go.md](../where-things-go.md).

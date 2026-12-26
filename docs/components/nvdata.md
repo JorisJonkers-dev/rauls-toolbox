@@ -6,11 +6,12 @@ The game's file formats and their resolution. Headless: it reads plugins, load-o
 
 | Crate | Role | Does |
 | --- | --- | --- |
-| [`nvdata-testkit`](../../crates/nvdata-testkit/) | testkit | Generators for synthetic game-format files, for tests: plugins, load order, NIF shape sets, images, PE files, BSA archives, saves, temporary folders; it also generates the `covers` and `ids` of `catalogue/nvdata/`. |
+| [`nvdata-testkit`](../../crates/nvdata-testkit/) | testkit | Generators for synthetic game-format files, for tests: plugins, load order, NIF shape sets, images, PE files, BSA archives, menu files, saves, temporary folders; it also generates the `covers` and `ids` of `catalogue/nvdata/`. |
 | [`nvdata-dds`](../../crates/nvdata-dds/) | domain | DDS writing with legacy headers, resize, mip chains and BC1, BC3 and BC5 encoding, with a decoder for tests and a reader of block-compressed and uncompressed (16, 24, 32 bit) textures. |
 | [`nvdata-esm`](../../crates/nvdata-esm/) | domain | Reader and writer for the plugin container: the header of an ESM or ESP file; the whole file as records, groups and subrecords with compressed bodies and a byte-exact writer (modules `container`, `plugin`, from NVForever, ledger `nvforever-esm-container`); and (module `scripts`) the compiled scripts of a plugin and the opcodes they call; module `script_units` reads the script units of each record (ledger `nvforever-script-decode`). One header reader (`read_header`) with the choices of its callers: `Encoding` and `Rules`. Modules from tools: `header`, `synthetic`, `loot_records` (loot), `lod_stub` (lodwright). |
 | [`nvdata-fos`](../../crates/nvdata-fos/) | service (1 edge file) | The original game's save format (`.fos`), read only: header and plugin list. |
 | [`nvdata-land`](../../crates/nvdata-land/) | domain | The ground of a cell: the `LAND` record, and the fields of `CELL` and `WRLD` that place it, from the payloads of their subrecords; a writer for tests behind the feature `writer`. Moved from lodwright (ledger `ports/ledger/lodwright-rs/lodwright-land.toml`). |
+| [`nvdata-menu`](../../crates/nvdata-menu/) | domain | The menu files of the game as documents: elements with their lines, the files that a menu puts into itself, limits, and what happens with each fault; also what the menu files of an installation are made of, as counts. Fuzz target in `crates/nvdata-menu/fuzz/`. |
 | [`nvdata-inflate`](../../crates/nvdata-inflate/) | domain | zlib decoding with a report of the trailer (missing, wrong, extra bytes), a prefix reader and a stored-block encoder; ported from NVForever (ledger `ports/ledger/nvforever/nvforever-inflate.toml`). |
 | [`nvdata-ini`](../../crates/nvdata-ini/) | domain | Read-only INI reader for Qt `QSettings` files. |
 | [`nvdata-text`](../../crates/nvdata-text/) | domain | Decodes text files: UTF-8 or Windows-1252, and lines. |
@@ -72,7 +73,7 @@ Raw 32-bit form id types in moved code: none. The keys of `sorter_index` and `lo
 ## Tests
 
 ```
-cargo nextest run --locked -p nvdata-testkit -p nvdata-dds -p nvdata-esm -p nvdata-inflate -p nvdata-land -p nvdata-loadorder -p nvdata-resolve -p nvdata-nif -p nvdata-records -p nvdata-script -p nvdata-vfs -p nvdata-pe -p nvdata-bsa -p nvdata-text -p nvdata-ini -p nvdata-fos
+cargo nextest run --locked -p nvdata-testkit -p nvdata-dds -p nvdata-esm -p nvdata-inflate -p nvdata-land -p nvdata-loadorder -p nvdata-menu -p nvdata-resolve -p nvdata-nif -p nvdata-records -p nvdata-script -p nvdata-vfs -p nvdata-pe -p nvdata-bsa -p nvdata-text -p nvdata-ini -p nvdata-fos
 ```
 
 The layout is described in [docs/architecture.md](../architecture.md) and [ADR 0047](../adr/0047-flat-crates-folder.md); where each old repository went is in [docs/where-things-go.md](../where-things-go.md).
