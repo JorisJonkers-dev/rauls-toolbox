@@ -7,7 +7,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use nvdata_loadorder::pluginlist::parse_plugin_list;
+use nvdata_loadorder::pluginlist::{is_plugin_name, parse_plugin_list};
 
 use crate::failure::{Failure, guarded};
 use crate::loaded::PluginFile;
@@ -21,7 +21,7 @@ pub fn plugins_in(folder: &Path) -> Result<Vec<PathBuf>, Failure> {
     let mut found = Vec::new();
     for entry in fs::read_dir(folder).map_err(failed)? {
         let path = entry.map_err(failed)?.path();
-        if is_plugin(&path) && path.is_file() {
+        if is_plugin_name(&name_of(&path)) && path.is_file() {
             let time = fs::metadata(&path).and_then(|about| about.modified());
             let time = time.map_err(|error| Failure::system(&path, error))?;
             found.push((time, path));
@@ -29,14 +29,6 @@ pub fn plugins_in(folder: &Path) -> Result<Vec<PathBuf>, Failure> {
     }
     found.sort();
     Ok(found.into_iter().map(|(_, path)| path).collect())
-}
-
-fn is_plugin(path: &Path) -> bool {
-    path.extension().is_some_and(|ending| {
-        ["esm", "esp"]
-            .iter()
-            .any(|known| ending.eq_ignore_ascii_case(known))
-    })
 }
 
 pub(crate) fn name_of(path: &Path) -> Cow<'_, str> {
