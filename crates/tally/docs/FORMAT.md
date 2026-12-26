@@ -147,7 +147,7 @@ Each feature is in exactly one stage, so the four counts add up to the total:
 
 | Stage | States | JSON |
 | --- | --- | --- |
-| Not built | missing (also when it works another way), deferred, built in the old programs only | `not_built` |
+| Still to build | missing (also when it works another way), deferred, built in the old programs only | `not_built` |
 | Built | implemented, gated without a test | `built` |
 | Tested | tagged, passing, gated with a test | `tested` |
 | Proven on Linux, Windows and macOS | covered | `proven` |

@@ -25,7 +25,7 @@ In a test, tag what it proves with the ids module that `build.rs` makes from the
 compile. Add a feature by adding an item to a group file `catalogue/<product>/<area>/<group>.toml`. The format is
 [FORMAT.md](../../crates/tally/docs/FORMAT.md); the commands are in [USAGE.md](../../crates/tally/docs/USAGE.md).
 A feature that works only in the old program `raul-legacy`, which drives the engine nv-rs until `raul play` can, gets
-`reach = "old programs"`: it then counts as not built on the progress pages, and its status, tests and evidence stay as
+`reach = "old programs"`: it then counts as still to build on the progress pages, and its status, tests and evidence stay as
 they are.
 
 ## What happens
@@ -39,7 +39,7 @@ they are.
   test passed on all three systems.
 - `tally site` writes the progress pages into a folder: one page for the tracks, one per track, one per capability with a
   table of its features, and one for the project's own tools. They need no script, and every link is relative, so the
-  folder can stand under any address. A bar shows how many features are not built, built, tested and proven, and "n of m"
+  folder can stand under any address. A card shows how many features are proven, tested, built and still to build, and "n of m"
   counts the ones that are built or further. The command also keeps the counts of each day in a file, and draws for every
   track how they changed, as shares of the features that are known today. The files and the data are described in
   [SITE.md](../../crates/tally/docs/SITE.md).

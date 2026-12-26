@@ -137,7 +137,7 @@ watchEffect(() => {
       </p>
       <p>
         Unofficial. Not affiliated with, endorsed by or sponsored by Bethesda Softworks, ZeniMax Media, Obsidian
-        Entertainment or Microsoft. It contains no game content: you need your own copy of Fallout: New Vegas.
+        Entertainment or Microsoft. It contains no game content: you need your own copy of the game that you play.
       </p>
     </div>
   </footer>

@@ -1,6 +1,6 @@
 # 0057: Progress is shown by track, capability and feature, in four stages, one picture per question
 
-- Status: Accepted. Partly supersedes [0016](0016-progress-with-tally-rendered-to-pages.md): the bars per kind of work and per source in its Decision. The rest of 0016 stands, including its history storage.
+- Status: Accepted. Point 12 is superseded by [0061](0061-progress-pictures-are-cards-in-rauls-colours.md). Partly supersedes [0016](0016-progress-with-tally-rendered-to-pages.md): the bars per kind of work and per source in its Decision. The rest of 0016 stands, including its history storage.
 - Date: 2026-12-15
 - Plan: decision 4 (its bars per source project move to a later page); section 15. This record does not change the plan; Task #89 does.
 - Related: [0016](0016-progress-with-tally-rendered-to-pages.md), [0033](0033-tally-ids-from-the-family-testkit.md), [0056](0056-one-interface-raul.md)
