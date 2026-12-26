@@ -61,7 +61,14 @@ fn open_with(playing: Playing, size: [u32; 2], percent: i64, look: &str, screen:
         Screen::Settings => {
             open_start(&mut world.resource_mut::<Menus>(), &playing);
             let all = world.resource::<Settings>();
-            let menu = settings_page::menu(all, &ENGLISH, played, None, false);
+            let menu = settings_page::menu(
+                all,
+                &ENGLISH,
+                played,
+                None,
+                false,
+                &crate::OptionPreview::default(),
+            );
             menus(&mut laid, menu);
         }
     }

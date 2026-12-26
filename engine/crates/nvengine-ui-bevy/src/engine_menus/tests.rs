@@ -229,3 +229,121 @@ fn what_becomes_possible_is_so_in_a_menu_that_is_open() {
     let last = answers.drain().last().expect("the player pressed it");
     assert_eq!(pause::Wish::of(&last.0), Some(pause::Wish::Save));
 }
+
+/// An option of the picture, made up.
+const RAYS: nvengine_settings::SettingKey<i64> =
+    nvengine_settings::SettingKey::new("graphics.a-made-up");
+
+/// The player is in the settings, on an option of the picture that somebody draws a preview for.
+fn at_the_option() -> Player {
+    let mut player = Player::new(Playing::default());
+    let def = nvengine_settings::SettingDef::number(RAYS, "Made up", "How strong.", 0..=100, 0);
+    nvengine_settings::declare(&mut player.app, [def.graphics_addition()]);
+    player
+        .app
+        .world_mut()
+        .resource_mut::<OptionPreview>()
+        .is_drawn = true;
+    player.opens(open_start);
+    player.uses("settings");
+    for _ in 0..200 {
+        let host = &mut player.app.world_mut().resource_mut::<Menus>().0;
+        if host
+            .focus()
+            .is_some_and(|focus| focus.as_str() == RAYS.name())
+        {
+            player.after(2);
+            return player;
+        }
+        // Down the page, and at its end to the next one.
+        let before = host.focus().cloned();
+        host.navigate(Direction::Down);
+        if host.focus().cloned() == before
+            || before.is_some_and(|id| id.as_str().starts_with("reset"))
+        {
+            host.turn(true);
+        }
+        player.after(1);
+    }
+    panic!("nothing leads to the option");
+}
+
+impl Player {
+    fn goes_right(&mut self) {
+        self.app
+            .world_mut()
+            .resource_mut::<Menus>()
+            .0
+            .navigate(Direction::Right);
+        self.after(2);
+    }
+
+    /// The value in force, and whether somebody chose it.
+    fn rays(&self) -> (i64, bool) {
+        let settings = self.app.world().resource::<Settings>();
+        (settings.get(RAYS), settings.is_chosen(RAYS.name()))
+    }
+
+    fn preview(&self) -> OptionPreview {
+        self.app.world().resource::<OptionPreview>().clone()
+    }
+}
+
+#[test]
+fn leaving_the_settings_without_applying_leaves_the_game_as_it_was() {
+    let mut player = at_the_option();
+    assert_eq!(player.preview().option.as_deref(), Some(RAYS.name()));
+    player.goes_right();
+    assert_eq!(player.rays(), (2, false));
+    // The first step back leads to the names of the pages, where it is still tried, and the second one out of the settings.
+    player.back();
+    assert_eq!(player.rays(), (2, false));
+    player.back();
+    player.after(1);
+    assert_eq!(player.rays(), (0, false));
+    let preview = player.preview();
+    assert!(!preview.is_open && preview.option.is_none());
+}
+
+#[test]
+fn one_key_shows_the_preview_on_the_whole_screen_and_leads_back() {
+    let mut player = at_the_option();
+    let presses = |player: &mut Player| {
+        let host = &mut player.app.world_mut().resource_mut::<Menus>().0;
+        host.use_button(&settings::WHOLE.into());
+        player.after(2);
+        player.preview()
+    };
+    let preview = presses(&mut player);
+    assert!(preview.is_whole && preview.is_open);
+    assert_eq!(preview.option.as_deref(), Some(RAYS.name()));
+    // The keys move the line there, and the option keeps its value.
+    player.goes_right();
+    assert_eq!(player.preview().split, 52);
+    assert_eq!(player.rays(), (0, false));
+    let preview = presses(&mut player);
+    assert!(!preview.is_whole && preview.is_open);
+    assert_eq!(preview.option.as_deref(), Some(RAYS.name()));
+    // Escape leads back to the option as well, and not out of the settings.
+    assert!(presses(&mut player).is_whole);
+    player.app.world_mut().resource_mut::<Menus>().0.back();
+    player.after(2);
+    let preview = player.preview();
+    assert!(!preview.is_whole && preview.is_open);
+    assert_eq!(preview.option.as_deref(), Some(RAYS.name()));
+}
+
+#[test]
+fn what_is_applied_stays() {
+    let mut player = at_the_option();
+    player.goes_right();
+    // The key does it, wherever the focus is.
+    let host = &mut player.app.world_mut().resource_mut::<Menus>().0;
+    host.use_button(&settings::APPLY.into());
+    player.after(2);
+    assert_eq!(player.rays(), (2, true));
+    player.back();
+    player.back();
+    assert!(!player.preview().is_open);
+    assert_eq!(player.rays(), (2, true));
+}

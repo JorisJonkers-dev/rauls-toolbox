@@ -27,6 +27,7 @@ mod loading;
 mod measure;
 mod menus;
 mod pieces;
+mod preview;
 mod settings;
 pub mod settings_page;
 mod spinner;
@@ -45,6 +46,7 @@ pub use files::{BindingsOfMenus, ColoursOfTheGame};
 pub use free::{Fonts, Pictures};
 pub use loading::{Coming, DarkSystems, LoadingScreen, OwnScreen};
 pub use menus::{Answered, MenuSystems, Menus, MenusPlugin, ThemeOfMenus, open};
+pub use preview::OptionPreview;
 pub use settings::{CLEAR_COLOURS, COLOUR, HINTS, LESS_MOTION, LOOK, MENU_FILES, SIZE, SPINNER};
 
 /// Draws the menu on top.

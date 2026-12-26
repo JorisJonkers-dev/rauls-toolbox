@@ -55,7 +55,14 @@ fn settings() -> Settings {
 }
 
 fn tree(settings: &Settings, refused: Option<&Refused>, game_runs: bool) -> UiTree {
-    let menu = menu(settings, &ENGLISH, Game::NewVegas, refused, game_runs);
+    let menu = menu(
+        settings,
+        &ENGLISH,
+        Game::NewVegas,
+        refused,
+        game_runs,
+        &OptionPreview::default(),
+    );
     // What the engine itself opens has more room than a mod gets, and the page needs none of it.
     UiTree::check(&menu, &Limits::OF_A_MOD).unwrap()
 }
@@ -159,7 +166,7 @@ fn a_value_that_does_not_fit_is_refused_with_the_reason_under_its_setting() {
     let shown = tree(&settings, None, false);
     let word = action(&shown, "other.word");
     let long = Value::Text("longer".to_owned());
-    let refused = follow(&mut settings, &word, Some(&long)).unwrap();
+    let refused = follow(&mut settings, &word, Some(&long), false).unwrap();
     assert_eq!(refused.why, "it is longer than four letters");
     assert_eq!(
         settings.chosen("other.word"),
@@ -176,9 +183,9 @@ fn a_value_that_does_not_fit_is_refused_with_the_reason_under_its_setting() {
         "Invalid value: it is longer than four letters."
     );
     // A part has another type than its setting only when somebody else sent the answer.
-    let refused = follow(&mut settings, &word, Some(&Value::Bool(true)));
+    let refused = follow(&mut settings, &word, Some(&Value::Bool(true)), false);
     assert!(refused.is_some());
-    assert_eq!(follow(&mut settings, &word, None), None);
+    assert_eq!(follow(&mut settings, &word, None, false), None);
 }
 
 #[test]
@@ -198,23 +205,23 @@ fn every_setting_can_be_changed_and_its_group_set_back() {
         (long.as_str(), Value::Text("new".to_owned())),
     ] {
         let set = action(&shown, &name_of_part(name));
-        assert_eq!(follow(&mut settings, &set, Some(&value)), None);
+        assert_eq!(follow(&mut settings, &set, Some(&value), false), None);
         assert!(settings.is_chosen(name), "{name}");
     }
     assert_eq!(settings.get(MIST), "thick");
     let other = Value::Text("Bea".to_owned());
     let of_a_mod = action(&shown, "mod.bells.name");
-    follow(&mut settings, &of_a_mod, Some(&other));
+    follow(&mut settings, &of_a_mod, Some(&other), false);
     // The button only asks, and the answer does it.
     let asks = action(&shown, "reset engine");
-    assert_eq!(follow(&mut settings, &asks, None), None);
+    assert_eq!(follow(&mut settings, &asks, None, false), None);
     assert!(settings.is_chosen("example.lamps"));
     assert_eq!(asks_about(&of_a_mod), None);
     let page = asks_about(&asks).unwrap();
     let question = question(&ENGLISH, page, nvengine_ui::screens::MOMENT);
     let question = UiTree::check(&question, &Limits::OF_A_MOD).unwrap();
     let reset = action(&question, "reset");
-    assert_eq!(follow(&mut settings, &reset, None), None);
+    assert_eq!(follow(&mut settings, &reset, None, false), None);
     let chosen: Vec<_> = names
         .iter()
         .filter(|name| settings.is_chosen(name))
@@ -273,4 +280,139 @@ fn the_words_of_a_choice_are_written_as_people_write_them() {
     // Two that would be the same stay as they were declared.
     let same = options(&["a-b", "a_b", "c"]);
     assert_eq!(words(&same), same);
+}
+
+/// Two settings of which one is seen, with a preview beside them.
+fn seen() -> (Settings, OptionPreview) {
+    let mut settings = settings();
+    let rays = SettingKey::new("graphics.made-up");
+    let def = SettingDef::number(rays, "Made up", "How strong.", 0..=100, 0);
+    settings.declare(def.graphics_addition()).unwrap();
+    let preview = OptionPreview {
+        is_drawn: true,
+        is_open: true,
+        option: Some("graphics.made-up".to_owned()),
+        split: 50,
+        ..OptionPreview::default()
+    };
+    (settings, preview)
+}
+
+fn page(settings: &Settings, preview: &OptionPreview) -> UiTree {
+    let menu = menu(settings, &ENGLISH, Game::NewVegas, None, false, preview);
+    UiTree::check(&menu, &Limits::OF_A_MOD).unwrap()
+}
+
+#[test]
+fn with_a_preview_an_option_of_the_picture_is_tried_until_it_is_applied() {
+    let (mut settings, preview) = seen();
+    let part = |tree: &UiTree, id: &str| tree.find(&id.into()).map(|at| tree.parts()[at].clone());
+    let shown = page(&settings, &preview);
+    assert!(part(&shown, "preview apply").is_none());
+    let set = action(&shown, "graphics.made-up");
+    assert_eq!(
+        follow(&mut settings, &set, Some(&Value::Int(60)), true),
+        None
+    );
+    assert!(!settings.is_chosen("graphics.made-up"));
+
+    // The page has the new value, says which one was there before, and has a way to keep it.
+    let shown = page(&settings, &preview);
+    let row = part(&shown, "graphics.made-up").unwrap();
+    assert!(
+        matches!(row.kind, Kind::Slider { value: 60, .. }),
+        "{row:?}"
+    );
+    let now = [ENGLISH.fact_now, "0"].map(str::to_owned);
+    assert!(row.facts.contains(&now), "{:?}", row.facts);
+    let counts = |part: &Part| {
+        part.facts
+            .iter()
+            .any(|[what, _]| what == ENGLISH.fact_counts)
+    };
+    let lamps = part(&shown, "example.lamps").unwrap();
+    assert!(!counts(&row) && counts(&lamps), "{:?}", row.facts);
+    assert!(part(&shown, "preview apply").is_some());
+
+    // The same for the way back to the default: what the player had is still there until he applies it.
+    settings
+        .set("graphics.made-up", SettingValue::Integer(30))
+        .unwrap();
+    put_back(&mut settings, &set, true);
+    let row = part(&page(&settings, &preview), "graphics.made-up").unwrap();
+    assert!(matches!(row.kind, Kind::Slider { value: 0, .. }), "{row:?}");
+    assert!(settings.is_chosen("graphics.made-up"));
+    put_back(&mut settings, &set, false);
+    assert!(!settings.is_chosen("graphics.made-up"));
+
+    // Everything else counts at once, as without a preview.
+    let lamps = action(&shown, "example.lamps");
+    follow(&mut settings, &lamps, Some(&Value::Bool(true)), true);
+    assert!(settings.is_chosen("example.lamps"));
+}
+
+#[test]
+fn what_the_preview_costs_stands_beside_its_option_alone() {
+    let (mut settings, mut preview) = seen();
+    preview.costs = [Some(Duration::from_micros(1200)), None];
+    let cost = |settings: &Settings, preview: &OptionPreview, id: &str| {
+        let page = page(settings, preview);
+        let part = &page.parts()[page.find(&id.into()).unwrap()];
+        let fact = part.facts.iter().find(|[what, _]| what == ENGLISH.gpu_time);
+        fact.map(|[_, is]| is.clone())
+    };
+    let made_up = "graphics.made-up";
+    assert_eq!(cost(&settings, &preview, made_up).unwrap(), "1.20 ms");
+    assert_eq!(cost(&settings, &preview, "example.lamps"), None);
+    settings
+        .try_out(made_up, SettingValue::Integer(60))
+        .unwrap();
+    // Until the new picture was measured nothing is said, and never a zero.
+    assert_eq!(cost(&settings, &preview, made_up), None);
+    preview.costs[1] = Some(Duration::from_micros(1931));
+    assert_eq!(
+        cost(&settings, &preview, made_up).unwrap(),
+        "1.20 ms to 1.93 ms"
+    );
+}
+
+#[test]
+fn an_option_that_needs_another_one_says_which_and_how() {
+    let (settings, mut preview) = seen();
+    let said = |preview: &OptionPreview, id: &str| {
+        let page = page(&settings, preview);
+        let part = &page.parts()[page.find(&id.into()).unwrap()];
+        let mut facts = part.facts.iter();
+        let fact = facts.find(|[what, _]| what == ENGLISH.requires);
+        fact.map(|[_, is]| is.clone())
+    };
+    assert_eq!(said(&preview, "graphics.made-up"), None);
+    let lamps = ("example.lamps".to_owned(), SettingValue::Bool(true));
+    preview.needs = Some(lamps);
+    assert_eq!(said(&preview, "graphics.made-up").unwrap(), "Lamps: On");
+    assert_eq!(said(&preview, "example.count"), None);
+}
+
+#[test]
+fn the_memory_is_said_only_where_the_option_changes_it() {
+    let (mut settings, mut preview) = seen();
+    let made_up = "graphics.made-up";
+    settings
+        .try_out(made_up, SettingValue::Integer(60))
+        .unwrap();
+    let mut said = |memory: [Option<u64>; 2], id: &str| {
+        preview.memory = memory;
+        let page = page(&settings, &preview);
+        let part = &page.parts()[page.find(&id.into()).unwrap()];
+        let fact = part
+            .facts
+            .iter()
+            .find(|[what, _]| what == ENGLISH.gpu_memory);
+        fact.map(|[_, is]| is.clone())
+    };
+    let more = [Some(400_000_000), Some(431_600_000)];
+    assert_eq!(said(more, made_up).unwrap(), "400 MB to 432 MB");
+    assert_eq!(said(more, "example.lamps"), None);
+    assert_eq!(said([Some(400_000_000), Some(400_900_000)], made_up), None);
+    assert_eq!(said([Some(400_000_000), None], made_up), None);
 }
