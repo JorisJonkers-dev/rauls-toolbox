@@ -9,14 +9,12 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use nvbase_digest::Sha256;
 use nvdata_records::table::{
     Limits, LoadedTable, Problem, TableLoader, scan_plugin, unreadable_plugin,
 };
 use nvdata_records::{Game as Layouts, Schema};
 use nvdata_resolve::{LoadOrder, PluginKey};
 use nvdata_vfs::{ArchiveTier, Vfs, VfsBuilder};
-use nvplay_contract::digest::ALGORITHM;
 use nvplay_contract::game::{Day, Game, Played};
 use nvplay_contract::plan::{LaunchPlan, PlanProblem};
 use nvsim_core::{FormProblem, Grants, ModId};
@@ -36,7 +34,6 @@ pub struct PluginFiles {
     /// What holds a body is in the models.
     models: Arc<ModelFiles>,
     played: &'static Played,
-    plan_digest: Sha256,
 }
 
 /// Why the plugins of a launch plan cannot be used. What is wrong inside one of them is a
@@ -96,10 +93,6 @@ impl PluginFiles {
     ///
     /// Returns [`PluginFilesError`] when the plan is for no game that there is, the names are no load
     /// order or a plugin is not there.
-    ///
-    /// # Panics
-    ///
-    /// Never: a plan always writes a digest that can be read.
     pub fn find(plan: &LaunchPlan) -> Result<Self, PluginFilesError> {
         let played = plan.played();
         let played = played.ok_or_else(|| PluginFilesError::Games(plan.games.clone()))?;
@@ -120,15 +113,11 @@ impl PluginFiles {
         if !missing.is_empty() {
             return Err(PluginFilesError::Missing(missing));
         }
-        let digest = plan.compute_digest();
-        let digest = digest.trim_start_matches(ALGORITHM).trim_start_matches(':');
-        let plan_digest = digest.parse().expect("the digest was just written");
         Ok(Self {
             order,
             files,
             models: Arc::new(ModelFiles::of(folders, archives)),
             played,
-            plan_digest,
         })
     }
 
@@ -208,7 +197,6 @@ impl PluginFiles {
             order: self.order.clone(),
             records: &records,
             schema: &schema,
-            plan_digest: self.plan_digest,
             mods,
             grants,
             systems: Vec::new(),
@@ -533,18 +521,5 @@ mod tests {
         let error = PluginFiles::find(&plan_for(&root, &[], &games)).unwrap_err();
         assert_eq!(error, PluginFilesError::Games(games.to_vec()));
         assert!(error.to_string().contains("[fallout3, new-vegas]"));
-    }
-
-    #[test]
-    fn a_save_names_the_plan() {
-        let root = TempDir::new("engine-plugins-plan");
-        write_file(root.path(), "game/Base.esm", &plugin(&[], &[]));
-        let plan = plan(&root, &["Base.esm"]);
-        let plugins = PluginFiles::find(&plan).unwrap();
-        let grants = Grants::new().with_everything(CommandSource::Lab);
-        let (simulation, _) = plugins.start(Vec::new(), grants).unwrap();
-        assert_eq!(simulation.sim().world().tick(), Tick(0));
-        let header = simulation.save().unwrap().header;
-        assert_eq!(format!("sha256:{}", header.plan_digest), plan.digest);
     }
 }

@@ -352,7 +352,6 @@ fn a_list_that_is_too_long_for_a_message_keeps_nobody_out() {
             order: plugins.order().clone(),
             records: plugins.records(),
             schema: schema(),
-            plan_digest: [7; 32].into(),
             mods: Vec::new(),
             grants: Grants::new(),
             systems: Vec::new(),

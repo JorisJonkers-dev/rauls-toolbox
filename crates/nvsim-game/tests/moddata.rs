@@ -33,7 +33,6 @@ fn game(mods: &[&str]) -> Simulation {
         order: plugins.order().clone(),
         records: plugins.records(),
         schema: schema(),
-        plan_digest: [0; 32].into(),
         mods,
         grants,
         systems: Vec::new(),

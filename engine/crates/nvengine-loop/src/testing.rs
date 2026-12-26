@@ -40,7 +40,6 @@ fn start(plugins: &[Plugin<'_>], systems: Vec<Box<dyn SimSystem<GameEvent>>>) ->
         order: plugins.order().clone(),
         records: plugins.records(),
         schema: schema(),
-        plan_digest: [7; 32].into(),
         mods: Vec::new(),
         grants: Grants::new().with_everything(CommandSource::Lab),
         systems,

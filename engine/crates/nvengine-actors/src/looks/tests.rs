@@ -33,7 +33,6 @@ fn game(records: Vec<RecordSpec>) -> RunningGame {
         order: plugins.order().clone(),
         records: plugins.records(),
         schema: schema(),
-        plan_digest: [7; 32].into(),
         mods: Vec::new(),
         grants: Grants::new(),
         systems: Vec::new(),

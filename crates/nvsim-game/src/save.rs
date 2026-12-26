@@ -2,7 +2,6 @@
 
 //! Saving a game and going on from it.
 
-use nvbase_digest::Sha256;
 use nvsim_core::{
     CoreSection, Overrides, OverridesSection, RepairReport, RestoredOverrides, ShardMap,
     ShardSnapshot, Stores,
@@ -27,12 +26,6 @@ impl Simulation {
     #[must_use]
     pub const fn keys(&self) -> SessionKeys<'_> {
         SessionKeys::new(&self.order)
-    }
-
-    /// The digest of the launch plan with which the game runs.
-    #[must_use]
-    pub const fn plan_digest(&self) -> &Sha256 {
-        &self.asleep.header.plan_digest
     }
 
     /// The present state as a save, which is a copy: the game can go on while it is written. It is the state at the end
@@ -286,7 +279,7 @@ mod tests {
     use std::num::NonZeroU32;
 
     use super::*;
-    use crate::testing::{made, moved, one_object, room, setup, simulation, two_places};
+    use crate::testing::{made, moved, one_object, room, simulation, two_places};
     use nvdata_resolve::FormId;
     use nvsim_core::{
         Answer, CommandEnvelope, CommandSource, Creator, NotTaken, Precision, Refusal, Tick,
@@ -704,12 +697,10 @@ mod tests {
     }
 
     #[test]
-    fn a_save_names_its_plan_its_plugins_and_its_tick() {
-        let plugins = two_places();
-        let mut played = simulation(&plugins);
+    fn a_save_names_its_plugins_and_its_tick() {
+        let mut played = simulation(&two_places());
         played.sim_mut().run(4, |_| ());
         let header = played.save().unwrap().header;
-        assert_eq!(header.plan_digest, setup(&plugins).plan_digest);
         assert_eq!(header.plugins.len(), 1);
         assert_eq!(header.tick, 4);
     }
