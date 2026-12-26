@@ -36,12 +36,26 @@ The program addresses a tile by the number in its id trait, sets the text of tex
 
 The unchanged New Vegas with xNVSE and the extension that has the documented functions for reading a trait by its path, for Fallout 3 the same where such functions exist, and an installation of both games in one for the menus whose files differ from those of New Vegas by request menu-folder-inventory. For the menu in question: from request menu-folder-inventory the paths of all tiles with an id and of all numbered traits of the file's own. A script of the test reads every such trait once each frame into a table while a person does one thing at a time in the menu: opens it, moves the focus one entry, changes one value, leaves. Recorded is which trait changed after which act and to which kind of value. The content of a text is not recorded, only that it changed and how many letters it has. One file of results for each menu and game; the menus in the order of the groups of the design.
 
+The first menus are the first screen, the pause and the settings, because the engine has everything for them but this answer. For each of their parts the engine needs the tile, by its id or its path below the menu, and the traits that its text and its value go into. The parts are those in `engine/crates/nvengine-ui/src/bindings/<game>/{start,pause,settings}.toml`, and each part there without a tile is one that is asked for here:
+
+- the first screen and the pause: the name, each entry, and what of the two menus is seen or hidden when one file serves both;
+- the settings: the names of the pages, the way back, the sentence about an option, the tile into which the rows of a page go, and for a row with a word, a number, a key and a heading the template that it is made from, with the traits of its name and its value.
+
+What menu mods add to the format of a menu file matters here too, because a menu of a mod is shown as its maker meant it. The public pages known so far, none of which gives the details:
+
+- <https://portmod.gitlab.io/fallout-nv/ui/uio/> on User Interface Organizer says that it manages the extensions of the interface that several mods add, and not how: neither a folder nor a file name. The page of that mod, <https://www.nexusmods.com/newvegas/mods/57174>, is said to have its documentation. It was not opened here; a person has to save it.
+- A web search on 2026-12-26 shows a page of a mod that names `menus/prefabs/includes_StartMenu.xml` beside the file of the first screen. So mods seem to share one piece that the menu puts in `[hypothesis]`; the page itself was not opened.
+- <https://cs.uesp.net/wiki/Oblivion_XML_Reference> describes the format of an older game that this one grew from.
+
+For each mod that a player has, recorded are the names of the traits, the operators and the entities that neither the unchanged files nor the tutorial have, and the folders that its includes count from. They are read from the menu files of the mod as data, never from its program.
+
 ## Recorded values
 
 | Name | Type | Unit | Meaning |
 | --- | --- | --- | --- |
 | game | enum | none | new-vegas, fallout-3, both-in-one |
 | menu_number | int | none | Number of the menu |
+| part | id | none | The part of the menu of the engine that the tile is, by its name in the file of bindings, when it is one |
 | tile_id | int | none | The id of the tile |
 | tile_path_depth | count | none | How deep the tile lies below the menu |
 | trait_name | id | none | Name of the trait as the file writes it |
@@ -50,6 +64,9 @@ The unchanged New Vegas with xNVSE and the extension that has the documented fun
 | value_kind | enum | none | number, text, true or false |
 | value | float | none | The new value, when it is a number |
 | letters | count | none | Length of the new value, when it is a text |
+| template | id | none | Name of the template that a new row is made from, when one is |
+| new_trait | id | none | Name of a trait, an operator or an entity that only the menu files of a mod have |
+| include_folder | id | none | Folder that the path of an include of a mod counts from |
 | rows_made | count | none | Tiles that appear under a list after the act |
 | clicked_by_program | bool | none | The act set the trait for a click on this tile |
 
