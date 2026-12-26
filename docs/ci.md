@@ -17,13 +17,14 @@ reasons are in section 11 of [PLAN.md](PLAN.md).
 | `workflows/merge-queue.yml` | The merge queue | Every workspace in full, test levels T0 to T2, on Linux, macOS and Windows, and the front end |
 | `workflows/nightly.yml` | Nightly, or by hand | Full tests on three platforms, fuzzing, mutation testing, unused dependencies |
 | `workflows/caches.yml` | A push to `main` that changes a lock file or how caches are made, or by hand | Fills the Cargo caches again when a merge brought many new dependencies; see [Caches](#caches) |
-| `workflows/advisories.yml` | Daily, or by hand | `cargo deny check advisories` on the lock files of the three workspaces; its own workflow so that a new advisory does not hold back the Pages deploy |
+| `workflows/advisories.yml` | Daily, or by hand | `cargo deny check advisories` on the lock files of the four workspaces; its own workflow so that a new advisory does not hold back the Pages deploy |
 | `workflows/pages.yml` | A push to `main`, daily at 05:17 UTC, a change of a release, or by hand | Builds and deploys [the site](features/site.md); see [The site](#the-site). It does not use `workflow_run`, which zizmor refuses. |
 | `workflows/release.yml` | Weekly, or by hand | Opens one combined release pull request |
 | `workflows/release-labels.yml` | An issue gets or loses a milestone | Copies the milestone to the label `release:<product>-<version>`: `Raul 0.1` becomes `release:raul-0.1`. Any other `release:` label is taken off. It checks out nothing and may write issues only |
 | `actions/graphics` | Used by the engine tests | A software graphics driver on Linux; see [The tests that draw](#the-tests-that-draw) |
 | `actions/setup` | Used by the others | Pinned tools, the Cargo cache, and the compiler cache for a job that asks for it |
 | `actions/window` | Pull requests and the merge queue | Format, Clippy and tests of Raul's window, and with `program` the window itself |
+| `actions/python` | Pull requests and the merge queue | Format, Clippy and tests of the [library for Python](features/python-library.md), then the module is built and tested in Python |
 | `rulesets/main.json` | Applied on 2026-12-15 | The rules for `main` |
 
 `claims.yml` answers `/claim`, `/release` and `/handoff` on issues. Its `issue_comment` trigger is the one entry in `.github/zizmor.yml` (owner's decision, 2026-12-14): the job acts only for the author associations OWNER, MEMBER and COLLABORATOR (checked in the job condition and again in `.github/scripts/claims.js`), checks out the default branch and nothing from the event, has only the permissions it uses, and puts no comment text in a `run:`.
@@ -54,7 +55,7 @@ starts the workflow again on `main`. When a run fails, the site stays as it was,
 
 1. **Plan.** `cargo xtask affected --base <rev> --github-output` compares the pull request with
    its base and writes job flags: `rust`, `root`, `engine`, `root_filter`, `engine_filter`,
-   `deny`, `fuzz`, `front_end` and `window`.
+   `deny`, `fuzz`, `front_end`, `window` and `python`.
 2. **Guard.** Always runs. It holds every check that protects the rules: game data and images,
    the sign-off, the upstream scan of the diff, the ledger, naming and file rules, the family
    dependency rules, the two workspaces staying in step, CODEOWNERS, the feature page index, the version rule of the
@@ -90,12 +91,17 @@ starts the workflow again on `main`. When a run fails, the site stays as it was,
    The job runs format, Clippy and the tests of its library with `--locked`, on Linux. They need no screen and no web view,
    and a lock file that a manifest left behind stops here. A change of the front end alone does not start it, because the
    job above builds the front end for the window too. With the label `all-os` the job does what the merge queue does.
-8. **Licences and advisories.** Only when a manifest or a lock file changed.
-9. **Workflow security and secrets.** Always. `actionlint` and `zizmor --offline` (configuration
+8. **Library for Python.** Only when `python` is true: a file of `python/` or the page of the library changed, or a
+   crate that it is built from is affected. It is a workspace with a lock file of its own, like the window. The job runs on
+   Linux, and with the label `all-os` on all three systems. It ends with `python/check.py`, which builds the module and
+   runs the tests in Python, with the oldest Python that the library promises. `python/mise.toml` pins that Python and
+   maturin, the build tool.
+9. **Licences and advisories.** Only when a manifest or a lock file changed.
+10. **Workflow security and secrets.** Always. `actionlint` and `zizmor --offline` (configuration
    `.github/zizmor.yml`) read the workflow files; `gitleaks git` (configuration `.gitleaks.toml`)
    scans the commits of the pull request. Both tools are pinned in `mise.toml`. Neither takes a
    secret or a permission beyond `contents: read`.
-10. **Pipeline Complete.** Fails when any job failed or was cancelled. A skipped job passes: the
+11. **Pipeline Complete.** Fails when any job failed or was cancelled. A skipped job passes: the
    plan decided the change cannot affect it. This is the only required check, so the list of
    required checks never needs editing when a job is added.
 
@@ -106,7 +112,7 @@ job.
 
 | Run | Linux | macOS and Windows |
 | --- | --- | --- |
-| Pull request | Clippy, and the tests of the affected crates; for the window its library | Clippy, from Linux. With the label `all-os`: the tests of the affected crates, and the window |
+| Pull request | Clippy, and the tests of the affected crates; for the window its library; the library for Python | Clippy, from Linux. With the label `all-os`: the tests of the affected crates, the window, and the library for Python |
 | Merge queue | Clippy and every test, also in the opened window | Clippy, from Linux, every test, and the window is built; [our own crates without optimisation](#our-own-crates-without-optimisation) |
 | Nightly | Every test, also in the opened window | Every test, and the window is built |
 
@@ -264,9 +270,9 @@ start. GitHub takes it out only when `Pipeline Complete` is red, and that waits 
 | 51696169016 (#365) | after 12 min | after 20 min | 13 |
 | The six others | after 9 to 14 min | after 13 to 17 min | 0 to 6 |
 
-So the tests, the window and the front end are one matrix of jobs, and the first that fails stops the others.
-`Pipeline Complete` is red as before, only sooner. What is lost is a part of the report: a job that was stopped does not say
-what else would have failed. Its own tests a job runs to the end. To see everything at once, set the label `all-os` and run
+So the tests, the window, the library for Python and the front end are one matrix of jobs, and the first that fails stops
+the others. `Pipeline Complete` is red as before, only sooner. What is lost is a part of the report: a job that was stopped
+does not say what else would have failed. Its own tests a job runs to the end. To see everything at once, set the label `all-os` and run
 all jobs of the pull request again. Clippy and Guard stop nothing. They end within 9 minutes, and in none of the ten runs was
 it one of them that failed.
 
@@ -500,8 +506,8 @@ Code mods and the renderer (#442 and #449, 25 December 2026) were such changes o
 | macOS, after the renderer | 238 | 17 min 20 s | 14 s | 51806687072 |
 
 The nightly run saves such a cache, but it is up to a day away. So `caches.yml` runs on every push to `main` that changes a
-lock file of the root workspace, the engine or the window. It counts the packages of others that must be compiled again: the
-new and changed ones, and those that depend on them. From 20 on it builds that workspace on all three systems and saves the
+lock file of the root workspace, the engine, the window or the library for Python. It counts the packages of others that
+must be compiled again: the new and changed ones, and those that depend on them. From 20 on it builds that workspace on all three systems and saves the
 result, which costs one macOS machine for each workspace. Of the 60 merges before #463 four were that large, among them
 #442 (132 packages) and #449 (78). A change of the toolchain or of the setup action can give every cache a new name, so
 then all are filled. It can also be started by hand, on `main`. The front end builds a part of the root workspace on Linux

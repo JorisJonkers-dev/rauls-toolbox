@@ -96,11 +96,13 @@ jobs:
     name: >-
       ${{ matrix.slice.workspace == 'front-end' && 'Front end'
       || matrix.slice.workspace == 'window' && format('Window ({0})', matrix.os)
+      || matrix.slice.workspace == 'python' && format('Library for Python ({0})', matrix.os)
       || format('Tests ({0} {1} of {2}, {3})', matrix.slice.workspace, matrix.slice.part, matrix.slice.parts, matrix.os) }}
     runs-on: ${{ matrix.os }}
     strategy:
       # One failure and the pull request drops out, and every group behind it is built anew. That should not wait for macOS
-      # machines. So the first failure stops the others, and that is why the window and the front end are in this matrix too.
+      # machines. So the first failure stops the others, and that is why the window, the library for Python and the front end are
+      # in this matrix too.
       fail-fast: true
       matrix:
         # Windows needs the most time to build and run the root tests, so they have three parts there.
@@ -119,6 +121,9 @@ jobs:
           - { os: ubuntu-latest, slice: { workspace: window } }
           - { os: macos-latest, slice: { workspace: window } }
           - { os: windows-latest, slice: { workspace: window } }
+          - { os: ubuntu-latest, slice: { workspace: python } }
+          - { os: macos-latest, slice: { workspace: python } }
+          - { os: windows-latest, slice: { workspace: python } }
           - { os: ubuntu-latest, slice: { workspace: front-end } }
     env:
       DIR: ${{ matrix.slice.workspace == 'root' && '.' || 'engine' }}
@@ -133,10 +138,12 @@ jobs:
         uses: ./.github/actions/window
         with:
           program: "true"
+      - if: matrix.slice.workspace == 'python'
+        uses: ./.github/actions/python
       - if: matrix.slice.workspace == 'front-end'
         uses: ./.github/actions/front-end
-      # Everything that is not one of the two is tests, so an entry with a mistake in it fails for want of its part.
-      - if: matrix.slice.workspace != 'window' && matrix.slice.workspace != 'front-end'
+      # Everything that is not one of the three is tests, so an entry with a mistake in it fails for want of its part.
+      - if: matrix.slice.workspace != 'window' && matrix.slice.workspace != 'python' && matrix.slice.workspace != 'front-end'
         uses: ./.github/actions/setup
         with:
           tools: aqua:nextest-rs/nextest/cargo-nextest
@@ -144,7 +151,7 @@ jobs:
       - if: matrix.slice.workspace == 'engine'
         uses: ./.github/actions/graphics
       - name: Tests
-        if: matrix.slice.workspace != 'window' && matrix.slice.workspace != 'front-end'
+        if: matrix.slice.workspace != 'window' && matrix.slice.workspace != 'python' && matrix.slice.workspace != 'front-end'
         working-directory: ${{ env.DIR }}
         run: |
           packages=$(cargo metadata --no-deps --format-version 1 --locked |

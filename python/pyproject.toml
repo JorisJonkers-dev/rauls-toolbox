@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[build-system]
+build-backend = "maturin"
+requires = ["maturin>=1.17,<2"]
+
+[project]
+name = "rauls-toolbox"
+description = "Read plugins, a load order and conflicts of Fallout: New Vegas and Fallout 3"
+license = "GPL-3.0-only"
+requires-python = ">=3.11"
+version = "0.0.0"
+classifiers = [
+    # Refused by the public index of packages: nothing here is published (docs/features/python-library.md).
+    "Private :: Do Not Upload",
+]
+
+[tool.maturin]
+features = ["module"]
+locked = true
+module-name = "rauls_toolbox"

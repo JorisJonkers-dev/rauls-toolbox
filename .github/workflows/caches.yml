@@ -12,6 +12,7 @@ on:
       - Cargo.lock
       - engine/Cargo.lock
       - apps/raul-desktop/Cargo.lock
+      - python/Cargo.lock
       - rust-toolchain.toml
       - .cargo/config.toml
       - .github/actions/setup/action.yml
@@ -47,7 +48,7 @@ jobs:
         run: |
           import json, os, subprocess, tomllib
 
-          LOCKS = {"root": "Cargo.lock", "engine": "engine/Cargo.lock", "window": "apps/raul-desktop/Cargo.lock", "front-end": "Cargo.lock"}
+          LOCKS = {"root": "Cargo.lock", "engine": "engine/Cargo.lock", "window": "apps/raul-desktop/Cargo.lock", "python": "python/Cargo.lock", "front-end": "Cargo.lock"}
           MAKING = ["rust-toolchain.toml", ".cargo/config.toml", ".github/actions/setup", ".github/workflows/caches.yml"]
           before = os.environ["BEFORE"]
 
@@ -108,7 +109,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - if: matrix.workspace != 'window'
+      - if: matrix.workspace != 'window' && matrix.workspace != 'python'
         uses: ./.github/actions/setup
         with:
           cache-key: ${{ matrix.workspace }}
@@ -125,3 +126,5 @@ jobs:
         uses: ./.github/actions/window
         with:
           program: "true"
+      - if: matrix.workspace == 'python'
+        uses: ./.github/actions/python

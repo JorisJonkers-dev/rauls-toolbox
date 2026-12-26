@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: Check the library for Python
+description: Format, Clippy and tests of python/, a workspace with a lock file of its own, and the tests of the built module in Python.
+
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/setup
+      with:
+        tools: aqua:nextest-rs/nextest/cargo-nextest
+        cache-key: python
+        cargo-workspaces: python -> target
+
+    # The versions stand in python/mise.toml.
+    - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      with:
+        working_directory: python
+        install_args: python maturin
+        cache: true
+        cache_save: ${{ github.ref == 'refs/heads/main' }}
+
+    # `--locked` in every command: a lock file that a manifest left behind stops here.
+    - name: Format and Clippy
+      if: runner.os == 'Linux'
+      shell: bash
+      working-directory: python
+      run: |
+        cargo fmt --check
+        cargo clippy --locked --all-targets --profile ci -- -D warnings
+        cargo clippy --locked --all-targets --all-features --profile ci -- -D warnings
+
+    # Our own crates without optimisation (docs/ci.md).
+    - name: The tests of its Rust, which need no Python
+      shell: bash
+      working-directory: python
+      run: |
+        cargo metadata --format-version 1 --locked |
+          node "$GITHUB_WORKSPACE/.github/scripts/packages.js" unoptimised >"$RUNNER_TEMP/unoptimised.toml"
+        cargo nextest run --locked --tests --config "$RUNNER_TEMP/unoptimised.toml" \
+          --cargo-profile ci --profile ci --config-file "$GITHUB_WORKSPACE/.config/nextest.toml"
+
+    - name: The module is built and tested in Python
+      shell: bash
+      working-directory: python
+      run: mise exec -- python check.py --profile ci --config "$RUNNER_TEMP/unoptimised.toml"
