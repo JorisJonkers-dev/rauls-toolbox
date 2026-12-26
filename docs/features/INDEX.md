@@ -44,7 +44,7 @@ One line per page, sorted by title.
 - [The conflicts view and the virtual Data tree](mod-conflicts-view.md): see which Mod wins each contested file of a Profile, and which Mod provides each path of the Data folder.
 - [The Doctor](doctor.md): check a base copy, an Instance or a Mod Organizer 2 folder for what is wrong, read only, and say it as findings with a severity and an id (`raul doctor`).
 - [The downloads library](downloads.md): list the archives in the downloads folder with their Mod Organizer 2 state, match them to Mods, install and tidy them.
-- [The menus of the engine](engine-menus.md): go through the menus of the new engine with a keyboard, a mouse or a controller, change its settings on a page, and see how the menu of a mod looks (`cargo run -p nvengine-ui-bevy --example menus`).
+- [The menus of the engine](engine-menus.md): see the first screen, the pause and the settings of the new engine in the look of New Vegas and of Fallout 3, go through them with a keyboard, a mouse or a controller, and see how the menu of a mod looks (`cargo run -p nvengine-ui-bevy --example menus`).
 - [The Mod list and its priority](mod-list-and-priority.md): list the Mods of a Profile, turn them on and off, move them, group them with separators, and manage their folders.
 - [The Nexus Mods key](nexus-key.md): save, check and remove the API key with which Raul asks Nexus Mods, with `raul account nexus-key` or on the Settings page of the window.
 - [The nvdata inspector](nvdata-inspector.md): look inside programs, DLLs and scripts with `raul inspect`; dump and verify plugin, archive and mesh files for mod authors (planned).
