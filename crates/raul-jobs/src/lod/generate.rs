@@ -99,8 +99,8 @@ pub struct LodGenerateIn {
     pub include: Vec<String>,
     /// For files: how many blocks to build at the same time. Without it, one for each core.
     pub threads: Option<u32>,
-    /// For files: the most memory that the whole run may use, in MiB. A run that needs more is refused before it writes
-    /// anything, with the number that is enough. Without it, there is no limit.
+    /// For files: the most memory that the whole run may use, in MiB. A run that needs more is refused at its start,
+    /// with the number that is enough. Without it, there is no limit.
     pub memory_cap: Option<u64>,
     /// For files: leave out the land of this plugin. The land looks there as the plugins before it left it, and the
     /// objects of the plugin stay.

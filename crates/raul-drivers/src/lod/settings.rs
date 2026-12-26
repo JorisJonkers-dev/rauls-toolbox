@@ -146,7 +146,7 @@ pub mod catalogue {
     /// Memory limit.
     pub const MEMORY_CAP: &str = "Memory limit (MiB)";
     /// Memory limit, explained.
-    pub const MEMORY_CAP_HELP: &str = "The most memory that a whole build may use. A build that needs more is refused before it writes anything, and says how much is enough. Any other build stays below the limit by building fewer parts at once, so it can take longer. It never changes the result. Empty sets no limit. The memory in use is measured on Linux and estimated elsewhere.";
+    pub const MEMORY_CAP_HELP: &str = "The most memory that a whole build may use. A build that needs more is refused at its start, and says how much is enough. One that turns out to need more on the way stops, and the next one goes on with what is done. Any other build stays below the limit by building fewer parts at once, so it can take longer. It never changes the result. Empty sets no limit. The memory in use is measured on Linux and estimated elsewhere.";
     /// The memory that the land may use.
     pub const MEMORY: &str = "Memory for the land (MiB)";
     /// The memory that the land may use, explained.

@@ -12,8 +12,8 @@ use lodwright_testkit::probe_nif::NifBuilder;
 use lodwright_testkit::world::{SyntheticWorld, world_plugin};
 use nvbase_jobs::{CancelToken, Event, FailureKind, NoProgress, Outcome};
 use nvmod_testkit::{BaseBuilder, snapshot};
-use raul_drivers::lod::lock_run;
-use raul_job::{Done, ExitCode, Face, Format, Job, Plan, Rendered, render, run_guarded};
+use raul_drivers::lod::{lock_run, run_in_progress};
+use raul_job::{Done, ExitCode, Face, Format, Job, Plan, Rendered, Shell, render, run_guarded};
 use serde_json::{Value, json};
 
 use super::*;
@@ -216,8 +216,16 @@ fn a_run_for_a_profile_shows_its_plan_and_keeps_the_lod_as_one_mod() {
     assert!(before == s.files(), "a preview changed the Instance");
 
     let mut seen = Vec::new();
-    let mut progress = |event: &Event| seen.push(event.clone());
+    let mut held = Vec::new();
+    let mut progress = |event: &Event| {
+        held.push(run_in_progress(&s.instance(), "Default"));
+        seen.push(event.clone());
+    };
     let made = done(job.apply(shown, &mut progress, &CancelToken::new()));
+    // One lock from the first step until the Mod is in place, which is the last one.
+    assert_eq!(seen.last().unwrap().label, "lod.add_mod");
+    assert!(held.iter().all(|held| *held), "{held:?} at {seen:?}");
+    assert!(!run_in_progress(&s.instance(), "Default"));
     assert_eq!(made.value["changed"], true);
     assert_eq!(made.value["mod_name"], MOD);
     assert!(s.instance().join("mods").join(MOD).is_dir());
@@ -1517,6 +1525,19 @@ fn refused_with_a_number(mut again: impl FnMut(u64) -> Failure) -> (Failure, u64
     }
 }
 
+/// `text` with an `N` for each number: how much memory a run needs depends on the system.
+fn without_numbers(text: &str) -> String {
+    let mut out = String::new();
+    for c in text.chars() {
+        match c {
+            '0'..='9' if out.ends_with('N') => {}
+            '0'..='9' => out.push('N'),
+            other => out.push(other),
+        }
+    }
+    out
+}
+
 #[test]
 fn a_profile_without_the_memory_is_refused_with_the_number_and_goes_with_it() {
     let s = Scratch::new();
@@ -1526,9 +1547,21 @@ fn a_profile_without_the_memory_is_refused_with_the_number_and_goes_with_it() {
         s.settings(&format!("memory_cap_mib = {limit}\n{text}"));
         refusal(run(&s.generate(), json!({})))
     });
+    let shown = s.printed(&["lod", "generate"], json!({}));
+    assert_eq!(shown.code, ExitCode::Refused);
+    insta::assert_snapshot!(without_numbers(&shown.stderr), @"raul lod generate: refused: this run needs N MiB of memory, and the request allows N MiB: the most is held for the terrain blocks of Island; the LOD Mod in the Instance was not touched. Set the LOD setting `memory_cap_mib` to N, which is enough, and generate again (error memory_limit)");
     s.settings(&text);
     assert!(before == s.files(), "a refused run changed the Instance");
     // The command line and the window offer the change, and it is all that is missing.
+    let registry = crate::registry(&s.env).unwrap();
+    let offered = registry.first(&why, Face::Cli).unwrap();
+    assert_eq!(
+        offered.line(Shell::Posix),
+        Some(format!(
+            "raul lod settings set --instance one --profile Default memory_cap_mib {enough}"
+        ))
+    );
+    assert!(registry.first(&why, Face::Window).is_some());
     let first = serde_json::to_value(why.first.unwrap()).unwrap();
     assert_eq!(first["job"], "lod_settings_set");
     assert_eq!(
@@ -1564,6 +1597,9 @@ fn a_run_for_files_without_the_memory_is_refused_with_the_number_and_goes_with_i
         "{why}"
     );
     assert!(why.first.is_none());
+    let shown = s.printed(&["lod", "generate"], asked(1));
+    assert_eq!(shown.code, ExitCode::Refused);
+    insta::assert_snapshot!(without_numbers(&shown.stderr), @"raul lod generate: refused: this run needs more than N MiB of memory, and the request allows N MiB: the plugins alone need that much, and the LOD itself comes after them. Run it again with a higher `--memory-cap`, or without one (error memory_limit)");
     assert!(!s.path("out").exists(), "nothing was written");
     let made = done(run(&s.generate(), asked(enough)));
     assert_eq!(made.value["changed"], true);

@@ -105,7 +105,7 @@ pub struct Settings {
     pub threads: Option<u32>,
     /// A wish for the memory in MiB that the terrain step may hold: it only lowers how many blocks are built at once.
     pub memory_mib: Option<u64>,
-    /// A limit in MiB for the memory of the whole run. A run that needs more is refused before it writes anything. It
+    /// A limit in MiB for the memory of the whole run. A run that needs more is refused at its start. It
     /// changes no file, so it is in no digest.
     pub memory_cap_mib: Option<u64>,
     /// Let the output folder lie inside a git working tree, which is refused otherwise (raul and lodwright both
