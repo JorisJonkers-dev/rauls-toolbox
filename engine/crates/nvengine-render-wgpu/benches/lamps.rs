@@ -3,7 +3,7 @@
 //! Hand-run benchmark of a cell with 1,000 lamps: `cargo bench -p nvengine-render-wgpu --bench lamps` in `engine/`.
 //!
 //! The cell is a hall of 160 by 100 metres that code makes up, with a lamp every four metres, each of which reaches five. One in
-//! ten flickers. Beside it is the same hall without a lamp. The camera stands before the wall in the east, so far that 100 lamps
+//! ten flickers. Beside it is the same hall with a thing without a model and without light in the place of each lamp. The camera stands before the wall in the east, so far that 100 lamps
 //! are in the picture, and once in the west, from where it sees all of them. A place of a surface is reached by three or four
 //! lamps, and the picture is full of surfaces.
 //!
@@ -49,11 +49,13 @@ mod world;
 /// The slot of the plugin.
 const SLOT: u32 = 1;
 const HALL: u32 = 1;
-const EMPTY: u32 = 2;
+const DARK_HALL: u32 = 2;
 const WALLS: u32 = 3;
 /// The records of the lamps: one that is steady and one that flickers.
 const STEADY: u32 = 4;
 const FLICKERS: u32 = 5;
+/// Something that is in the world like a lamp, and gives no light.
+const DARK: u32 = 6;
 
 /// How many lamps there are to the east and to the south, and how far one is from the next in metres.
 const LAMPS: [u16; 2] = [40, 25];
@@ -171,22 +173,28 @@ fn plugin() -> PluginFile {
         let record = RecordSpec::new(b"CELL", number).sub(b"DATA", &[1]);
         CellSpec::new(record.sub(b"XCLL", &light), things)
     };
-    let hang = (0x100..).zip(lamps()).map(|(number, at)| {
-        let base = if number % 10 == 0 { FLICKERS } else { STEADY };
-        world::thing(number, base, at, [0.0; 3], 1.0)
-    });
-    let walls = |number| world::thing(number, WALLS, Vec3::ZERO, [0.0; 3], 1.0);
-    let lit = std::iter::once(walls(0x10)).chain(hang).collect();
+    let hall = |number, bases: &[u32]| {
+        let walls = world::thing(number, WALLS, Vec3::ZERO, [0.0; 3], 1.0);
+        let hang = (number + 1..).zip(bases.iter().cycle()).zip(lamps());
+        let hang = hang.map(|((number, base), at)| world::thing(number, *base, at, [0.0; 3], 1.0));
+        std::iter::once(walls).chain(hang).collect()
+    };
+    let mut bases = [STEADY; 10];
+    bases[9] = FLICKERS;
     PluginFile::new()
         .group(
             GroupSpec::top(b"LIGH")
                 .record(lamp(STEADY, 0))
                 .record(lamp(FLICKERS, 1 << 3)),
         )
-        .group(GroupSpec::top(b"STAT").record(object(WALLS).sub(b"MODL", b"made\\hall.nif\0")))
+        .group(
+            GroupSpec::top(b"STAT")
+                .record(object(WALLS).sub(b"MODL", b"made\\hall.nif\0"))
+                .record(object(DARK)),
+        )
         .group(inner_cells(vec![
-            cell(HALL, lit),
-            cell(EMPTY, vec![walls(0x11)]),
+            cell(HALL, hall(0x1000, &bases)),
+            cell(DARK_HALL, hall(0x2000, &[DARK])),
         ]))
 }
 
@@ -301,7 +309,7 @@ impl Bench {
     fn compare(&mut self, camera: CameraState) {
         let [mut without, mut with] = [Costs::default(), Costs::default()];
         for _ in 0..TURNS {
-            self.turn(EMPTY, camera, &mut without);
+            self.turn(DARK_HALL, camera, &mut without);
             self.turn(HALL, camera, &mut with);
         }
         let line = |name: &str, with: f64, without: f64| {
@@ -386,9 +394,9 @@ fn main() {
         bench.compare(camera);
     }
 
-    let come = [EMPTY, HALL, EMPTY, HALL].map(|cell| bench.enter(cell, near));
+    let come = [DARK_HALL, HALL, DARK_HALL, HALL].map(|cell| bench.enter(cell, near));
     println!(
-        "\ninto the empty hall and the other one, twice, the longest frame of each: {come:.1?}"
+        "\ninto the dark hall and the other one, twice, the longest frame of each: {come:.1?}"
     );
     let mut settings = bench.app.world_mut().resource_mut::<Settings>();
     let distance = SettingValue::Integer(60);
