@@ -15,5 +15,9 @@ parser = true
 [dependencies]
 workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 
+[[bench]]
+name = "shapes"
+harness = false
+
 [lints]
 workspace = true

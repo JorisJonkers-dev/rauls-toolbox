@@ -41,6 +41,14 @@ Each `Corner` has its place and its normal, its place in the picture, a tint, ho
 - Blades that share a ribbon are flat together, and from the side one can see where a ribbon ends. That happens with more than 12 blades.
 - A tree without leaves and with more than 14 branches keeps its cards.
 
+## Look at it
+
+```sh
+cargo run -p nvdata-shapes --example shapes -- <folder>
+```
+
+It writes three pictures of plants that code draws. Each row is a plant: its flat picture, then the shape from the front, from the side, from above and from a corner.
+
 ## Role
 
 `domain`, and `parser = true` because it takes pictures of any origin.
