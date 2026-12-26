@@ -16,6 +16,7 @@ parser = true
 [dependencies]
 miniz_oxide.workspace = true
 nvdata-land = { path = "../nvdata-land" }
+nvdata-lod = { path = "../nvdata-lod" }
 workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 
 [dev-dependencies]

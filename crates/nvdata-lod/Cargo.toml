@@ -1,0 +1,20 @@
+[package]
+name = "nvdata-lod"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+license = "GPL-3.0-only AND MPL-2.0"
+readme = "README.md"
+description = "The files of the far land of a worldspace: their names, the settings, the blocks of land and of things, and the lists of far trees."
+
+[package.metadata.raul]
+role = "domain"
+parser = true
+
+[dependencies]
+nvdata-nif = { path = "../nvdata-nif" }
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[lints]
+workspace = true

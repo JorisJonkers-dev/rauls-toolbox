@@ -728,6 +728,7 @@ dependencies = [
  "nvdata-esm",
  "nvdata-inflate",
  "nvdata-land",
+ "nvdata-lod",
  "nvdata-records",
  "nvdata-resolve",
  "nvdata-script",
@@ -745,6 +746,21 @@ dependencies = [
 
 [[package]]
 name = "nvdata-land"
+version = "0.0.0"
+dependencies = [
+ "workspace-hack",
+]
+
+[[package]]
+name = "nvdata-lod"
+version = "0.0.0"
+dependencies = [
+ "nvdata-nif",
+ "workspace-hack",
+]
+
+[[package]]
+name = "nvdata-nif"
 version = "0.0.0"
 dependencies = [
  "workspace-hack",

@@ -55,6 +55,12 @@ impl From<lodwright_core::Error> for GenError {
     }
 }
 
+impl From<nvdata_lod::Error> for GenError {
+    fn from(e: nvdata_lod::Error) -> Self {
+        Self::Core(e.into())
+    }
+}
+
 impl From<nvdata_nif::NifError> for GenError {
     fn from(e: nvdata_nif::NifError) -> Self {
         Self::Nif(e)

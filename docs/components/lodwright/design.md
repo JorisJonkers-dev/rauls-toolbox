@@ -41,9 +41,9 @@ reading, clean-room process, risks). The process is [clean-room.md](clean-room.m
 | `raster` | `BlockGrid` (cell to block mapping) and `HeightRaster` (whole blocks, shared edge vertices, no-data, cap on size, per-block crop) |
 | `terrain` | `plan_world`: blocks per level, meshes under a tolerance and the 16-bit vertex cap, texture sizes, paths |
 | `tin` | The mesh of one block, by greedy insertion |
-| `layout` | output paths: meshes, textures, normal maps, `.lod`; world names checked |
-| `lod` | The settings file of a world, read and written |
-| `objects`, `trees` | Which references are drawn far away, and the tree files |
+| `layout` | Re-exported from `nvdata-lod`: output paths of meshes, textures, normal maps and settings; world names checked |
+| `lod` | Re-exported from `nvdata-lod`: the settings file of a world, read and written |
+| `objects`, `trees` | Which references are drawn far away. The tree files are those of `nvdata-lod` |
 
 The DDS writer is in `nvdata-dds`, the block meshes are in `nvdata-nif`.
 

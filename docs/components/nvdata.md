@@ -13,6 +13,7 @@ The game's file formats and their resolution. Headless: it reads plugins, load-o
 | [`nvdata-tree`](../../crates/nvdata-tree/) | domain | The description of a tree (`.spt`): its sections byte for byte, and what most of them mean. By public notes ([spec](../../specs/trees/tree-files.md)); not yet run on files of a game. It grows no tree. |
 | [`nvdata-fos`](../../crates/nvdata-fos/) | service (1 edge file) | The original game's save format (`.fos`), read only: header and plugin list. |
 | [`nvdata-land`](../../crates/nvdata-land/) | domain | The ground of a cell: the `LAND` record, and the fields of `CELL` and `WRLD` that place it, from the payloads of their subrecords; a writer for tests behind the feature `writer`. Moved from lodwright (ledger `ports/ledger/lodwright-rs/lodwright-land.toml`). |
+| [`nvdata-lod`](../../crates/nvdata-lod/) | domain | The files of the far land of a worldspace: their names and what a name means, which of them a worldspace has and on which grid, its settings, the blocks of land and of far things (read as models by `nvdata-nif`), and the lists of far trees with their kinds. `lodwright` writes through it and the engine reads through it. Moved from lodwright (ledger `ports/ledger/lodwright-rs/lodwright-lod.toml`). |
 | [`nvdata-menu`](../../crates/nvdata-menu/) | domain | The menu files of the game as documents: elements with their lines, the files that a menu puts into itself, limits, and what happens with each fault; also what the menu files of an installation are made of, as counts. Fuzz target in `crates/nvdata-menu/fuzz/`. |
 | [`nvdata-inflate`](../../crates/nvdata-inflate/) | domain | zlib decoding with a report of the trailer (missing, wrong, extra bytes), a prefix reader and a stored-block encoder; ported from NVForever (ledger `ports/ledger/nvforever/nvforever-inflate.toml`). |
 | [`nvdata-ini`](../../crates/nvdata-ini/) | domain | Read-only INI reader for Qt `QSettings` files. |
@@ -29,7 +30,7 @@ The game's file formats and their resolution. Headless: it reads plugins, load-o
 
 ## Fuzzing
 
-[`fuzz/nvdata/`](../../fuzz/nvdata/) holds the targets of the parsers that no crate fuzz folder covers: `nvdata-esm` (`read_header`, `plugin_file`), `nvdata-inflate` (`zlib_stream`), `nvdata-text` (`text_decode`, `text_lines`), `nvdata-script` (`script_group`, `script_decode`), `nvdata-records` (`record_decode`) `nvdata-land` (`land_vhgt`, `land_layers`, `cell_world`) and `nvdata-vfs` (`vfs_read_limited`, on `read_limited_from`). Those crates say `parser = true`. `nvdata-nif`, `nvdata-face` (`face_files`) and `nvdata-tree` (`tree_file`) have a folder `fuzz/` of their own. The fuzz harness of `nvmod` also reaches `nvdata-ini`, `nvdata-pe`, `nvdata-bsa`, `nvdata-fos` and `nvdata-loadorder`.
+[`fuzz/nvdata/`](../../fuzz/nvdata/) holds the targets of the parsers that no crate fuzz folder covers: `nvdata-esm` (`read_header`, `plugin_file`), `nvdata-inflate` (`zlib_stream`), `nvdata-text` (`text_decode`, `text_lines`), `nvdata-script` (`script_group`, `script_decode`), `nvdata-records` (`record_decode`) `nvdata-land` (`land_vhgt`, `land_layers`, `cell_world`), `nvdata-lod` (`far_land`) and `nvdata-vfs` (`vfs_read_limited`, on `read_limited_from`). Those crates say `parser = true`. `nvdata-nif`, `nvdata-face` (`face_files`) and `nvdata-tree` (`tree_file`) have a folder `fuzz/` of their own. The fuzz harness of `nvmod` also reaches `nvdata-ini`, `nvdata-pe`, `nvdata-bsa`, `nvdata-fos` and `nvdata-loadorder`.
 
 ## Readers that overlap
 
@@ -75,7 +76,7 @@ Raw 32-bit form id types in moved code: none. The keys of `sorter_index` and `lo
 ## Tests
 
 ```
-cargo nextest run --locked -p nvdata-testkit -p nvdata-dds -p nvdata-esm -p nvdata-face -p nvdata-inflate -p nvdata-land -p nvdata-loadorder -p nvdata-menu -p nvdata-resolve -p nvdata-nif -p nvdata-records -p nvdata-script -p nvdata-vfs -p nvdata-pe -p nvdata-bsa -p nvdata-text -p nvdata-ini -p nvdata-fos -p nvdata-tree
+cargo nextest run --locked -p nvdata-testkit -p nvdata-dds -p nvdata-esm -p nvdata-face -p nvdata-inflate -p nvdata-land -p nvdata-loadorder -p nvdata-lod -p nvdata-menu -p nvdata-resolve -p nvdata-nif -p nvdata-records -p nvdata-script -p nvdata-vfs -p nvdata-pe -p nvdata-bsa -p nvdata-text -p nvdata-ini -p nvdata-fos -p nvdata-tree
 ```
 
 The layout is described in [docs/architecture.md](../architecture.md) and [ADR 0047](../adr/0047-flat-crates-folder.md); where each old repository went is in [docs/where-things-go.md](../where-things-go.md).

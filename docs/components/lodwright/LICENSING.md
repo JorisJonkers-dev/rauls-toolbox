@@ -13,8 +13,8 @@ field and the SPDX header of each source file say which licence applies; this pa
 | Part | Licence | Why |
 | --- | --- | --- |
 | Every crate, the `lodwright` binary, scripts and fuzz targets | GPL-3.0-only | Our own code |
-| `crates/lodwright-core/src/trees.rs`, `crates/lodwright-gen/src/trees.rs` | MPL-2.0 | Carried over from xEdit's MPL-2.0 sources, which stay MPL-2.0 |
-| `lodwright-core`, `lodwright-gen` (crate `license` field) | `GPL-3.0-only AND MPL-2.0` | Each contains one of those files |
+| `crates/lodwright-core/src/trees.rs`, `crates/lodwright-gen/src/trees.rs`, `crates/nvdata-lod/src/trees.rs` | MPL-2.0 | Carried over from xEdit's MPL-2.0 sources, which stay MPL-2.0 |
+| `lodwright-core`, `lodwright-gen`, `nvdata-lod` (crate `license` field) | `GPL-3.0-only AND MPL-2.0` | Each contains one of those files |
 
 The full texts are `LICENSE` (GPL-3.0) and `LICENSES/MPL-2.0.txt`. Each published crate holds a copy of `LICENSE`, and
 `lodwright-core` and `lodwright-gen` also `LICENSE-MPL-2.0`, because a crate package cannot reach the repository root;
