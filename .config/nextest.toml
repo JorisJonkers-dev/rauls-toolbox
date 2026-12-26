@@ -48,11 +48,11 @@ slow-timeout = { period = "60s", terminate-after = 10 }
 filter = "test(=a_world_in_the_default_folder_leaves_git_clean_and_the_guard_green_and_the_guard_refuses_it_when_forced_in)"
 slow-timeout = { period = "60s", terminate-after = 15 }
 
-# This one draws everything that the engine can draw, in one program, because some drivers compile the shaders for every
-# program anew. The Windows runners have no graphics card: 115 s to over 180 s there, 10 s to 75 s on the others. More
-# periods, not a retry.
+# These two draw. The first draws everything that the engine can draw, in one program, because some drivers compile the
+# shaders for every program anew. The Windows runners have no graphics card: 115 s to over 180 s there, 10 s to 75 s on the
+# others. The second is a program of its own, so its shaders are compiled once more. More periods, not a retry.
 [[profile.default.overrides]]
-filter = "test(=the_made_up_world_is_in_the_picture)"
+filter = "test(=the_made_up_world_is_in_the_picture) | test(=a_made_up_part_draws_through_the_seam)"
 slow-timeout = { period = "60s", terminate-after = 8 }
 
 # CI: run everything, report everything. tally reads the JUnit file per platform; skipped
