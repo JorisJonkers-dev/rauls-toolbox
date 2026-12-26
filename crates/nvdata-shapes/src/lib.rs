@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Solid plants from flat pictures.
+//!
+//! A plant is often a few flat cards with a picture on them. This crate makes corners and triangles of such a picture, so
+//! that the plant has a side and a back too:
+//!
+//!
+//! The colours stay those of the picture: every [`Corner`] says where it is in it, and also what the wind needs. A picture
+//! that does not fit is refused with a [`Reason`], and its plant keeps the cards that it has.
+//!
+//! The same picture gives the same shape on every machine, to the last bit: only sums, products, quotients and square roots
+//! are used, whose results are the same everywhere. Nothing here opens a file or draws.
+
+#![forbid(unsafe_code)]
+
+// So that the made-up plants can be used by the unit tests, the example and the benchmark.
+#[cfg(test)]
+extern crate self as nvdata_shapes;
+
+mod blades;
+mod chance;
+mod mask;
+pub mod picture;
+pub mod shape;
+mod vector;
+mod web;
+
+#[cfg(test)]
+mod tests;
+
+pub use picture::{Picture, Reason, WHOLE};
+pub use shape::{Corner, Shape};
