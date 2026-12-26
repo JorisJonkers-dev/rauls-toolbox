@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The step that Bevy does not have in this form: the tones of a film. It is one triangle over the whole picture.
+//! The two steps that Bevy does not have in this form: the tones of a film, and the last one, which hides the steps of a
+//! screen. Each is one triangle over the whole picture.
 
 use bevy::anti_alias::contrast_adaptive_sharpening::cas;
 use bevy::anti_alias::fxaa::fxaa;
@@ -26,15 +27,17 @@ use bevy::render::view::ViewTarget;
 
 use super::camera::Eye;
 
-/// Under this name it is timed.
+/// Under these names the two are timed.
 pub const FILM: &str = "film";
+pub const DITHER: &str = "dither";
 
 /// The picture as it is until the last step, when a camera keeps what is brighter than white.
 const FORMAT: TextureFormat = TextureFormat::Rgba16Float;
 
-/// Adds it to what a camera draws.
+/// Adds both to what a camera draws.
 pub fn add(app: &mut App) {
     embedded_asset!(app, "film.wesl");
+    embedded_asset!(app, "dither.wesl");
     app.add_plugins(ExtractComponentPlugin::<Eye>::default());
     let Some(app) = app.get_sub_app_mut(RenderApp) else {
         return;
@@ -46,7 +49,9 @@ pub fn add(app: &mut App) {
         .before(fxaa)
         .before(smaa)
         .before(cas);
-    app.add_systems(Core3d, film.in_set(Core3dSystems::PostProcess));
+    let dither = dither.after(fxaa).after(smaa).after(cas);
+    let both = (film, dither).chain();
+    app.add_systems(Core3d, both.in_set(Core3dSystems::PostProcess));
 }
 
 fn film(
@@ -57,6 +62,17 @@ fn film(
     let (eye, target) = view.into_inner();
     if eye.filmic {
         pass.draw(FILM, target, ctx);
+    }
+}
+
+fn dither(
+    view: ViewQuery<'_, '_, (&Eye, &ViewTarget)>,
+    pass: Pass<'_, '_>,
+    ctx: RenderContext<'_, '_>,
+) {
+    let (eye, target) = view.into_inner();
+    if eye.dithers {
+        pass.draw(DITHER, target, ctx);
     }
 }
 

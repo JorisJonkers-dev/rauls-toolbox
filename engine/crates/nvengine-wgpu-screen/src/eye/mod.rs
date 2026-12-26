@@ -26,6 +26,8 @@ pub const BLOOM_STRENGTH: SettingKey<i64> = SettingKey::new("graphics.bloom-stre
 pub const AUTO_EXPOSURE: SettingKey<bool> = SettingKey::new("graphics.auto-exposure");
 /// What becomes of colours that are brighter than a screen can show.
 pub const TONE_MAPPING: SettingKey<String> = SettingKey::new("graphics.tone-mapping");
+/// Whether slow changes of colour are without steps.
+pub const DITHERING: SettingKey<bool> = SettingKey::new("graphics.dithering");
 
 const OFF: &str = "off";
 const ORIGINAL: &str = "original";
@@ -78,6 +80,11 @@ fn effects() -> Vec<Effect> {
             passes: |settings| (settings.get(TONE_MAPPING) == FILMIC).then_some(&[passes::FILM]),
             needs: NEEDS,
         },
+        Effect {
+            switch: DITHERING.name(),
+            passes: |settings| settings.get(DITHERING).then_some(&[passes::DITHER]),
+            needs: NEEDS,
+        },
     ]
 }
 
@@ -119,11 +126,19 @@ fn settings(app: &mut App) {
                 &[ORIGINAL, FILMIC],
                 ORIGINAL,
             ),
+            SettingDef::switch(
+                DITHERING,
+                "Reduce banding",
+                "Night skies, fog and sunsets have no visible steps of colour.",
+                false,
+            )
+            .graphics_addition(),
         ],
     );
     add_line(app, Line::of(BLOOM).beautiful([ENHANCED; 4]));
     add_line(app, Line::of(AUTO_EXPOSURE).beautiful([true; 4]));
     add_line(app, Line::of(TONE_MAPPING).beautiful([FILMIC; 4]));
+    add_line(app, Line::of(DITHERING).beautiful([true; 4]));
 }
 
 #[cfg(test)]

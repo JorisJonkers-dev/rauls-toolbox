@@ -20,7 +20,7 @@ use nvengine_render::CameraState;
 use nvengine_render::place::{BloomState, CoverState, EyeState, Place, ScreenState};
 use nvengine_settings::{SettingValue, Settings};
 use nvengine_wgpu_screen::ScreenPlugins;
-use nvengine_wgpu_screen::eye::{AUTO_EXPOSURE, BLOOM, BLOOM_STRENGTH, TONE_MAPPING};
+use nvengine_wgpu_screen::eye::{AUTO_EXPOSURE, BLOOM, BLOOM_STRENGTH, DITHERING, TONE_MAPPING};
 use nvengine_wgpu_seam::alone::{self, SIDE};
 
 type Light = [f32; 3];
@@ -68,6 +68,7 @@ impl Shown {
             BLOOM_STRENGTH.name(),
             AUTO_EXPOSURE.name(),
             TONE_MAPPING.name(),
+            DITHERING.name(),
         ] {
             choose(&mut self.0, name, None);
         }
@@ -161,6 +162,16 @@ fn light(step: u8) -> f32 {
     }
 }
 
+/// The step of a screen for some light, with what lies between two of them.
+fn to_step(light: f32) -> f32 {
+    let step = if light <= 0.003_130_8 {
+        light * 12.92
+    } else {
+        1.055 * light.powf(1.0 / 2.4) - 0.055
+    };
+    step * 255.0
+}
+
 /// How many pixels of two pictures are not the same to the last bit.
 fn differ(one: &[[u8; 4]], other: &[[u8; 4]]) -> usize {
     one.iter()
@@ -180,6 +191,7 @@ pub fn drawn() {
     for (name, step) in [
         ("nothing stays when all is off", nothing_stays as fn(&mut _)),
         ("a film cuts nothing and keeps a colour", film),
+        ("a slow ramp has no steps", dithering),
         ("what is bright glows, and the rest does not", glow),
         ("the eye comes to rest", eye),
     ] {
@@ -242,6 +254,43 @@ fn film(shown: &mut Shown) {
     shown.show(|x, _| [if x % 2 == 0 { f32::INFINITY } else { 0.5 }, 0.0, 0.0]);
     let lamp = shown.picture()[at(2, 2)];
     assert!(lamp[0] == 255 && lamp[1] > 200, "{lamp:?}");
+}
+
+fn dithering(shown: &mut Shown) {
+    // Dark as at night, and in the middle. There are more than ten pixels for each step of the screen.
+    for (dark, bright) in [(0.0, 0.003), (0.2, 0.21)] {
+        let step = |x: u32| to_step(dark + (bright - dark) * part(x));
+        // How far the middle of a small square is from the right one, in steps.
+        let farthest = |shown: &mut Shown| {
+            let picture = shown.picture();
+            let far = (0..SIDE - 8).map(|left| {
+                let small = pixels().filter(|(x, y)| (left..left + 8).contains(x) && *y < 8);
+                let (seen, right) = small.fold((0.0, 0.0), |(seen, right), (x, y)| {
+                    let seen_here = f32::from(picture[at(x, y)][2]);
+                    (seen + seen_here / 64.0, right + step(x) / 64.0)
+                });
+                (seen - right).abs()
+            });
+            far.fold(0.0, f32::max)
+        };
+        shown.show(|x, _| [dark + (bright - dark) * part(x); 3]);
+        let before = farthest(shown);
+        shown.set(DITHERING.name(), SettingValue::Bool(true));
+        let after = farthest(shown);
+        println!("  up to {before} steps from the right colour without it, and {after} with it");
+        assert!(before > 0.18 && after < 0.1, "{before} {after}");
+        shown.all_off();
+    }
+
+    // All 256 steps of a screen as small cards.
+    let step = |x: u32, y: u32| u8::try_from(y / 8 * 16 + x / 8).unwrap();
+    shown.show(|x, y| [light(step(x, y)); 3]);
+    shown.set(DITHERING.name(), SettingValue::Bool(true));
+    let cards = shown.picture();
+    for (x, y) in pixels() {
+        let want = step(x, y);
+        assert_eq!(cards[at(x, y)], [want, want, want, 255], "{x} {y}");
+    }
 }
 
 /// What a place says about the screen.

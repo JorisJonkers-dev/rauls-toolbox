@@ -18,7 +18,9 @@ use nvengine_settings::Settings;
 use nvengine_wgpu_seam::SceneCamera;
 
 use super::values::{Adapting, Glow};
-use super::{AUTO_EXPOSURE, BLOOM, BLOOM_STRENGTH, ENHANCED, FILMIC, ORIGINAL, TONE_MAPPING};
+use super::{
+    AUTO_EXPOSURE, BLOOM, BLOOM_STRENGTH, DITHERING, ENHANCED, FILMIC, ORIGINAL, TONE_MAPPING,
+};
 
 /// What the eye does now. It is on the camera only while there is something to do.
 #[derive(Component, ExtractComponent, Debug, Clone, Copy, PartialEq, Default)]
@@ -27,6 +29,8 @@ use super::{AUTO_EXPOSURE, BLOOM, BLOOM_STRENGTH, ENHANCED, FILMIC, ORIGINAL, TO
 pub struct Eye {
     /// What is bright is rounded off as on a film, and not cut.
     pub filmic: bool,
+    /// The last step spreads what is between two values of a screen.
+    pub dithers: bool,
     adapting: Option<Adapting>,
     glow: Option<Glow>,
 }
@@ -48,6 +52,7 @@ impl Eye {
         let adapting = settings.get(AUTO_EXPOSURE);
         Self {
             filmic: settings.get(TONE_MAPPING) == FILMIC,
+            dithers: settings.get(DITHERING),
             adapting: adapting.then(|| Adapting::of(place.map(|place| &place.eye))),
             glow,
         }
@@ -158,6 +163,7 @@ mod tests {
         assert_eq!(has(&app), nothing);
 
         let word = |word: &str| SettingValue::Text(word.to_owned());
+        let on = SettingValue::Bool(true);
         for (name, value, want) in [
             (
                 BLOOM.name(),
@@ -166,12 +172,17 @@ mod tests {
             ),
             (
                 AUTO_EXPOSURE.name(),
-                SettingValue::Bool(true),
+                on.clone(),
                 (true, false, true, Tonemapping::Linear),
             ),
             (
                 TONE_MAPPING.name(),
                 word(FILMIC),
+                (true, false, false, Tonemapping::None),
+            ),
+            (
+                DITHERING.name(),
+                on,
                 (true, false, false, Tonemapping::None),
             ),
         ] {
