@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Surfaces that are made here, with made-up paths and numbers.
 
+mod shown;
+
 use super::*;
 use crate::block::Body;
 use crate::figure::Figure;
@@ -67,12 +69,14 @@ fn motions() -> Vec<SurfaceMotion> {
             changes,
             timing,
             movement: Some(if colour { colours() } else { numbers(0.0, 1.0) }),
+            pictures: Vec::new(),
         }
     });
     let bare = SurfaceMotion {
         changes: Changes::AlphaThreshold,
         timing: Timing::default(),
         movement: None,
+        pictures: Vec::new(),
     };
     all.chain([bare]).collect()
 }
@@ -402,6 +406,7 @@ fn a_controller_that_does_not_read_is_named_and_the_others_are_there() {
     ] {
         let one = SurfaceMotion {
             movement: Some(numbers(0.0, 1.0)),
+            pictures: Vec::new(),
             ..motions().remove(0)
         };
         let mut made = part(surface(ShaderKind::Water));
@@ -461,6 +466,7 @@ fn a_curve_that_many_shapes_name_is_not_read_without_an_end() {
             rest: None,
             curve: Some(Curve::Linear(keys.collect())),
         })),
+        pictures: Vec::new(),
     }];
     let mut file = model(&[large]).to_file().unwrap();
     let shape = i32::try_from(file.blocks.len() - 1).unwrap();
@@ -766,4 +772,29 @@ fn a_damaged_surface_never_stops_the_program_and_can_be_written_again() {
         }
     }
     assert!(read > whole.len());
+}
+
+/// FNV-1a with 64 bits.
+fn digest(bytes: &[u8]) -> u64 {
+    let start = 0xcbf2_9ce4_8422_2325;
+    bytes.iter().fold(start, |sum: u64, byte| {
+        (sum ^ u64::from(*byte)).wrapping_mul(0x100_0000_01b3)
+    })
+}
+
+/// The numbers are those of the readers before there was one for particles.
+#[test]
+fn a_model_without_particles_is_read_as_before() {
+    let made = model(&kinds().map(|kind| part(surface(kind))));
+    let file = made.to_file().unwrap();
+    let bytes = file.write().unwrap();
+    assert_eq!(digest(&bytes), 5_074_053_968_061_609_070);
+    let read = Model::of(&file).unwrap();
+    assert_eq!(read.left_out, []);
+    let again = read.to_file().unwrap().write().unwrap();
+    assert_eq!(digest(&again), digest(&bytes));
+    let read = Figure::of(&file).unwrap();
+    assert_eq!(read.left_out, []);
+    let again = read.to_file().unwrap().write().unwrap();
+    assert_eq!(digest(&again), 17_855_594_302_087_231_122);
 }

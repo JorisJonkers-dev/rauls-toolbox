@@ -16,8 +16,9 @@ use crate::error::NifError;
 use crate::file::NifFile;
 use crate::io::Reader;
 use crate::links::{Links, Result, wrong};
-use crate::surface::read::Look;
-use crate::surface::{Billboard, BillboardKind, Surface};
+use crate::motion::Movement;
+use crate::surface::read::{Look, shown};
+use crate::surface::{Billboard, BillboardKind, Surface, SurfaceMotion};
 
 /// The most vertices of one model. A block of vertices has 65,535 at most, but many shapes may name one block, so a
 /// small file could ask for any number. This many take some 100 MiB. The number is a choice of this reader:
@@ -324,7 +325,12 @@ struct Above {
     billboard: Option<(BillboardKind, Transform, usize)>,
     /// From the space of the block above to that of this node, or to that of the model without one.
     transform: Transform,
+    /// What shows and hides it.
+    shown: Shown,
 }
+
+/// What shows and hides a block and all that is above it: the number of the last one in [`Walk::shown`].
+pub(crate) type Shown = Option<usize>;
 
 impl Above {
     fn in_model(&self) -> Transform {
@@ -342,6 +348,8 @@ pub(crate) struct Walk<'a> {
     shapes: usize,
     vertices: usize,
     triangles: usize,
+    /// What shows and hides the nodes and the shapes, each with the one above it.
+    shown: Vec<(SurfaceMotion, Shown)>,
 }
 
 impl<'a> Walk<'a> {
@@ -353,6 +361,7 @@ impl<'a> Walk<'a> {
             shapes: 0,
             vertices: 0,
             triangles: 0,
+            shown: Vec::new(),
         })
     }
 
@@ -363,6 +372,11 @@ impl<'a> Walk<'a> {
         } else {
             Err(wrong(block, "is in the tree twice"))
         }
+    }
+
+    /// Whether the way came to a block.
+    pub(crate) fn was_at(&self, block: usize) -> bool {
+        self.seen.contains(&block)
     }
 
     /// The fields that a block of this type begins with, when it is a node that only groups.
@@ -399,11 +413,12 @@ impl<'a> Walk<'a> {
     ) -> Result<()> {
         self.enter(block)?;
         if let Some(node) = self.node(block)? {
-            let Some(transform) = self.place(block, &node.av, &outer.transform)? else {
+            let Some((transform, shown)) = self.place(block, &node.av, outer)? else {
                 return Ok(());
             };
             let mut inner = Above {
                 transform,
+                shown,
                 ..*outer
             };
             if let Some(kind) = self.billboard(block)? {
@@ -414,6 +429,7 @@ impl<'a> Walk<'a> {
                 inner = Above {
                     billboard: Some((kind, finite(block, inner.in_model())?, block)),
                     transform: Transform::default(),
+                    shown,
                 };
             }
             for property in &node.av.properties {
@@ -425,9 +441,10 @@ impl<'a> Walk<'a> {
                 }
             }
         } else if let Some(shape) = self.shape(block)? {
-            if let Some(transform) = self.place(block, &shape.av, &outer.transform)? {
+            if let Some((transform, shown)) = self.place(block, &shape.av, outer)? {
                 let own = Above {
                     transform,
+                    shown,
                     ..*outer
                 };
                 if self.links.link(block, shape.skin_instance)?.is_some() {
@@ -440,6 +457,7 @@ impl<'a> Walk<'a> {
                         place,
                         part: transform,
                     });
+                    self.show(block, &mut part, own.shown)?;
                     self.parts.push(part);
                 }
             }
@@ -449,18 +467,19 @@ impl<'a> Walk<'a> {
         Ok(())
     }
 
-    /// Where a node or a shape is in the model, or nothing when it is hidden.
+    /// Where a node or a shape is in the model and what shows it, or nothing when it is hidden.
     fn place(
         &mut self,
         block: usize,
         av: &crate::block::AvObject,
-        outer: &Transform,
-    ) -> Result<Option<Transform>> {
+        outer: &Above,
+    ) -> Result<Option<(Transform, Shown)>> {
         if av.flags & HIDDEN != 0 {
             self.links.leave_out(block, Why::Hidden);
             return Ok(None);
         }
-        self.whole(block, av, outer).map(Some)
+        self.whole(block, av, &outer.transform, outer.shown)
+            .map(Some)
     }
 
     /// The same whether it is hidden or not.
@@ -469,12 +488,37 @@ impl<'a> Walk<'a> {
         block: usize,
         av: &crate::block::AvObject,
         outer: &Transform,
-    ) -> Result<Transform> {
-        self.links
-            .leave_out_link(block, av.net.controller, Why::Movement)?;
+        above: Shown,
+    ) -> Result<(Transform, Shown)> {
+        let mut last = above;
+        for motion in shown(&mut self.links, block, av.net.controller)? {
+            self.shown.push((motion, last));
+            last = Some(self.shown.len() - 1);
+        }
         self.links
             .leave_out_link(block, av.collision_object, Why::Physics)?;
-        finite(block, outer.after(&Transform::of(av)))
+        let place = finite(block, outer.after(&Transform::of(av)))?;
+        Ok((place, last))
+    }
+
+    /// Gives a part all that shows and hides it, the outermost first. Many parts can be below one node.
+    pub(crate) fn show(&mut self, block: usize, part: &mut ModelPart, last: Shown) -> Result<()> {
+        let (mut next, mut all) = (last, Vec::new());
+        while let Some(at) = next {
+            let (motion, above) = &self.shown[at];
+            let keys = match &motion.movement {
+                Some(Movement::Switch(switch)) => switch.keys.len(),
+                _ => 0,
+            };
+            let bytes = size_of::<SurfaceMotion>() + keys * size_of::<(f32, bool)>();
+            self.links.spend(block, bytes)?;
+            all.push(motion.clone());
+            next = *above;
+        }
+        if let Some(surface) = &mut part.surface {
+            surface.motions.extend(all.into_iter().rev());
+        }
+        Ok(())
     }
 
     /// How a node turns with the camera, when it does.
@@ -573,7 +617,7 @@ impl<'a> Walk<'a> {
     }
 
     /// What the properties of a shape say.
-    fn look(&mut self, block: usize, shape: &NiTriShape) -> Result<Look> {
+    pub(crate) fn look(&mut self, block: usize, shape: &NiTriShape) -> Result<Look> {
         let mut look = Look::default();
         if shape.av.properties.len() > MAX_PROPERTIES {
             return Err(wrong(block, "has more properties than are read"));
@@ -590,7 +634,7 @@ impl<'a> Walk<'a> {
     }
 }
 
-fn finite(block: usize, transform: Transform) -> Result<Transform> {
+pub(crate) fn finite(block: usize, transform: Transform) -> Result<Transform> {
     if transform.is_finite() {
         Ok(transform)
     } else {
@@ -598,7 +642,7 @@ fn finite(block: usize, transform: Transform) -> Result<Transform> {
     }
 }
 
-const fn misfit(block: usize) -> ModelError {
+pub(crate) const fn misfit(block: usize) -> ModelError {
     wrong(block, "does not have the fields of its type")
 }
 

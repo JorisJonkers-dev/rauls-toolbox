@@ -12,7 +12,7 @@ use std::collections::HashMap;
 
 use crate::file::NifFile;
 use crate::links::{Result, wrong};
-use crate::model::{HIDDEN, LeftOut, ModelPart, Transform, Walk, Why};
+use crate::model::{HIDDEN, LeftOut, ModelPart, Shown, Transform, Walk, Why};
 pub use skin::{BodyPart, Bone, Partition, Skin};
 
 /// A model with its nodes.
@@ -114,7 +114,7 @@ impl Figure {
         let block = next.block;
         walk.enter(block)?;
         if let Some(node) = walk.node(block)? {
-            let outer = walk.whole(block, &node.av, &next.outer)?;
+            let (outer, shown) = walk.whole(block, &node.av, &next.outer, next.shown)?;
             for property in &node.av.properties {
                 walk.links.leave_out_link(block, *property, Why::Property)?;
             }
@@ -136,16 +136,18 @@ impl Figure {
                         block: child,
                         above: Some(number),
                         outer,
+                        shown,
                         hidden: next.hidden || own_hidden,
                     });
                 }
             }
         } else if let Some(shape) = walk.shape(block)? {
-            walk.whole(block, &shape.av, &next.outer)?;
+            let (_, shown) = walk.whole(block, &shape.av, &next.outer, next.shown)?;
             let transform = Transform::of(&shape.av);
-            let Some(part) = walk.part(block, &shape, transform)? else {
+            let Some(mut part) = walk.part(block, &shape, transform)? else {
                 return Ok(());
             };
+            walk.show(block, &mut part, shown)?;
             let skin = match walk.links.link(block, shape.skin_instance)? {
                 None => None,
                 Some(skin) => {
@@ -193,6 +195,7 @@ struct Next {
     block: usize,
     above: Option<usize>,
     outer: Transform,
+    shown: Shown,
     hidden: bool,
 }
 
@@ -202,6 +205,7 @@ impl Next {
             block,
             above: None,
             outer: Transform::default(),
+            shown: None,
             hidden: false,
         }
     }

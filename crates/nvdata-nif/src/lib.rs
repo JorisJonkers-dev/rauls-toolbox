@@ -11,8 +11,8 @@
 //! separately recorded step.
 //!
 //! [`model`] gives the static geometry of any model of the game as plain data, [`figure`] the nodes and the skins of one
-//! that moves, [`surface`] how the parts of both look, [`motion`] the animations of a file, and [`solid`] what a body
-//! bumps into.
+//! that moves, [`surface`] how the parts of both look, [`motion`] the animations of a file, [`solid`] what a body bumps
+//! into, and [`particles`] the fire, smoke and dust of a model.
 //!
 //! Layout facts come from the rows in `provenance/sources.toml` named in the `source:` comments.
 
@@ -20,6 +20,7 @@
 
 mod block;
 mod error;
+mod fields;
 pub mod figure;
 mod file;
 mod io;
@@ -27,6 +28,7 @@ mod links;
 pub mod model;
 pub mod motion;
 mod object;
+pub mod particles;
 pub mod solid;
 pub mod surface;
 mod terrain;

@@ -122,8 +122,31 @@ impl Blocks {
         i32::try_from(self.list.len() - 1).map_err(|_| NifError::Inconsistent("blocks"))
     }
 
+    /// Puts the content of a block to where it was added without.
+    pub(crate) fn fill(&mut self, link: i32, body: Body) {
+        let block = usize::try_from(link).ok();
+        if let Some(block) = block.and_then(|block| self.list.get_mut(block)) {
+            block.body = body;
+        }
+    }
+
     /// The blocks of a shape. `av` is without its properties.
     pub(crate) fn shape(&mut self, part: &ModelPart, av: AvObject, skin: i32) -> Result<i32> {
+        let mut shape = self.shape_without_controller(part, av, skin)?;
+        let link = self.add(names::TRI_SHAPE, Body::TriShape(shape.clone()))?;
+        let motions = part.surface.as_ref().map_or(&[][..], |own| &own.motions);
+        shape.av.net.controller = self.shown(motions, link)?;
+        self.fill(link, Body::TriShape(shape));
+        Ok(link)
+    }
+
+    /// Adds what a shape names, and gives the fields of the shape itself.
+    pub(crate) fn shape_without_controller(
+        &mut self,
+        part: &ModelPart,
+        av: AvObject,
+        skin: i32,
+    ) -> Result<NiTriShape> {
         let surface = part.whole_surface();
         let short = surface.short();
         if (short.unlit, short.double_sided, short.alpha)
@@ -136,18 +159,7 @@ impl Blocks {
         }
         let properties = self.surface(&surface, &part.textures)?;
         let data = self.add(names::TRI_SHAPE_DATA, Body::TriShapeData(data(part)?))?;
-        let shape = NiTriShape {
-            av: AvObject { properties, ..av },
-            data,
-            skin_instance: skin,
-            material_names: Vec::new(),
-            material_extra_data: Vec::new(),
-            active_material: -1,
-            material_needs_update: 0,
-            shader_property: -1,
-            alpha_property: -1,
-        };
-        self.add(names::TRI_SHAPE, Body::TriShape(shape))
+        Ok(shape_of(AvObject { properties, ..av }, data, skin))
     }
 
     /// The same for a shape below a node that turns with the camera, and that node.
@@ -157,30 +169,47 @@ impl Blocks {
                 "a part that is not at its place below a turning node",
             ));
         }
-        // The reader takes one without its flag for a node that rests (claim C45).
-        if matches!(billboard.kind, BillboardKind::Value(flags) if flags & 1 == 0) {
-            return Err(NifError::Inconsistent("a turning node without its flag"));
-        }
         let shape = self.shape(part, av(-1, false, &billboard.part), -1)?;
         let node = NiNode {
             av: av(-1, false, &billboard.place),
             children: vec![shape],
             effects: Vec::new(),
         };
-        let mut out = Body::Node(node).write(NEWEST)?;
-        let kind: &[u8] = match billboard.kind {
-            BillboardKind::Node(mode) => {
-                put_u16(&mut out, mode);
-                b"NiBillboardNode"
-            }
-            BillboardKind::Value(flags) => {
-                put_u32(&mut out, 0);
-                out.push(flags);
-                b"BSValueNode"
-            }
-        };
-        self.add(kind, Body::Opaque(out))
+        let kind = billboard.kind;
+        self.add(kind.block().as_bytes(), turning(node, kind)?)
     }
+}
+
+/// The fields of a shape.
+pub(crate) fn shape_of(av: AvObject, data: i32, skin: i32) -> NiTriShape {
+    NiTriShape {
+        av,
+        data,
+        skin_instance: skin,
+        material_names: Vec::new(),
+        material_extra_data: Vec::new(),
+        active_material: -1,
+        material_needs_update: 0,
+        shader_property: -1,
+        alpha_property: -1,
+    }
+}
+
+/// The block of a node that turns with the camera.
+pub(crate) fn turning(node: NiNode, kind: BillboardKind) -> Result<Body> {
+    // The reader takes one without its flag for a node that rests (claim C45).
+    if matches!(kind, BillboardKind::Value(flags) if flags & 1 == 0) {
+        return Err(NifError::Inconsistent("a turning node without its flag"));
+    }
+    let mut out = Body::Node(node).write(NEWEST)?;
+    match kind {
+        BillboardKind::Node(mode) => put_u16(&mut out, mode),
+        BillboardKind::Value(flags) => {
+            put_u32(&mut out, 0);
+            out.push(flags);
+        }
+    }
+    Ok(Body::Opaque(out))
 }
 
 pub(crate) fn data(part: &ModelPart) -> Result<NiTriShapeData> {

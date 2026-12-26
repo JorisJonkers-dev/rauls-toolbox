@@ -48,3 +48,10 @@ path = "fuzz_targets/solid.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "particles"
+path = "fuzz_targets/particles.rs"
+test = false
+doc = false
+bench = false

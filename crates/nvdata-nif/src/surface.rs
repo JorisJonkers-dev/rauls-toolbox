@@ -550,6 +550,14 @@ pub enum Turns {
 }
 
 impl BillboardKind {
+    /// The name of its block.
+    pub(crate) const fn block(self) -> &'static str {
+        match self {
+            Self::Node(_) => "NiBillboardNode",
+            Self::Value(_) => "BSValueNode",
+        }
+    }
+
     /// How it turns, when its number is known.
     #[must_use]
     pub const fn turns(self) -> Option<Turns> {
