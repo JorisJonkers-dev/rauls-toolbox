@@ -79,6 +79,19 @@ const SECTIONS: &[Section] = &[
         numbers: &[("Files", Cell::Count("files"))],
     },
     Section {
+        id: "parts",
+        title: "How the parts of the models look",
+        about: "A part is one shape of a model, with or without a skin, that is not hidden and below nothing hidden. It \
+                counts once in each row that is true of it, so the rows overlap. The two rows of the engine are about \
+                what it can draw and not about a texture that no file has. Of a file that is loose and in an archive \
+                it sees only the loose one.",
+        words: ["What", "Which", ""],
+        numbers: &[
+            ("Parts", Cell::Count("parts")),
+            ("Files", Cell::Count("files")),
+        ],
+    },
+    Section {
         id: "engine",
         title: "What the engine makes of the files",
         about: "With the same code as in play, but nothing is drawn or heard, so nobody saw whether it is right. A gap in \

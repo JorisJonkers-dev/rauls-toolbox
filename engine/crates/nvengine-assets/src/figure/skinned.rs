@@ -13,6 +13,7 @@ use super::place::is_whole;
 use super::{Doubts, Place, Skeleton};
 use crate::convert::EngineAsset;
 use crate::model::{Draft, ModelParts, Part};
+use crate::report::Gaps;
 
 /// A model that the bones of a skeleton move: a body, a piece of clothes, hair.
 ///
@@ -27,6 +28,8 @@ pub struct SkinnedModel {
     /// The parts, in the order of the file.
     pub parts: Vec<Part>,
     pub(crate) drafts: Vec<Draft>,
+    /// What of the file is not shown.
+    pub(crate) gaps: Gaps,
     /// The nodes of the file. Each comes after the one above it.
     pub(crate) nodes: Vec<Node>,
     /// The bones of each part, in the order in which its corners count them.
@@ -193,7 +196,11 @@ impl EngineAsset for SkinnedModel {
     }
 
     fn complete(&mut self, needs: &mut SystemParamItem<'_, '_, Self::Needs>) {
-        self.parts = needs.make(&mut self.drafts);
+        self.parts = needs.make(&mut self.drafts, &mut self.gaps);
+    }
+
+    fn gaps(&self) -> Option<&Gaps> {
+        Some(&self.gaps)
     }
 }
 

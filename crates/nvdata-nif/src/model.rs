@@ -5,7 +5,6 @@
 //! The README of this crate has the claims behind it (M1 to M8). What this reader does not know is never guessed: it is
 //! left out, and [`Model::left_out`] names it.
 
-mod property;
 pub(crate) mod write;
 
 use std::borrow::Cow;
@@ -17,7 +16,8 @@ use crate::error::NifError;
 use crate::file::NifFile;
 use crate::io::Reader;
 use crate::links::{Links, Result, wrong};
-use property::Look;
+use crate::surface::read::Look;
+use crate::surface::{Billboard, BillboardKind, Surface};
 
 /// The most vertices of one model. A block of vertices has 65,535 at most, but many shapes may name one block, so a
 /// small file could ask for any number. This many take some 100 MiB. The number is a choice of this reader:
@@ -37,7 +37,8 @@ const MAX_PROPERTIES: usize = 64;
 pub(crate) const HIDDEN: u32 = 1;
 
 /// Blocks that begin like a `NiNode` and only group what is below them (claim M2).
-const NODES: [&[u8]; 4] = [
+const NODES: [&[u8]; 5] = [
+    b"NiBillboardNode",
     b"BSFadeNode",
     b"BSMultiBoundNode",
     b"BSOrderedNode",
@@ -80,6 +81,24 @@ pub struct ModelPart {
     pub double_sided: bool,
     /// What its alpha does.
     pub alpha: Alpha,
+    /// Two directions for each vertex, when the file has them.
+    pub tangents: Option<Tangents>,
+    /// All that its properties say. The three fields above, and whether there are [colours](Self::colours), are taken
+    /// from it. A part that was made in code may have none: see [`ModelPart::whole_surface`].
+    pub surface: Option<Surface>,
+    /// The node above it that turns with the camera, when there is one. A [`Figure`](crate::figure::Figure) names
+    /// such a node instead.
+    pub billboard: Option<Billboard>,
+}
+
+/// The directions of a vertex that a normal map needs besides the normal (claims C19 and C20 of
+/// `specs/nif/surfaces.md`). Each can have any length.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Tangents {
+    /// Where the first number of a place in the texture grows. `[hypothesis]`
+    pub across: Vec<[f32; 3]>,
+    /// Where the second one grows. `[hypothesis]`
+    pub down: Vec<[f32; 3]>,
 }
 
 /// The slot of the colours in [`ModelPart::textures`].
@@ -206,6 +225,9 @@ pub enum Why {
     Physics,
     /// A property that this reader does not know, or one of a node. The parts are there without it.
     Property,
+    /// Something of a surface that has more or less than the fields of its type, or a number that is none. What reads
+    /// of it is there, and the rest is as usual.
+    Damaged,
     /// The body of a bone, with which a person or a creature falls down.
     Ragdoll,
     /// A body that nothing bumps into: it only notices what comes into it.
@@ -282,7 +304,7 @@ impl Model {
         let mut waiting = Vec::new();
         for root in file.roots.iter().rev() {
             if let Some(block) = walk.links.link(0, *root)? {
-                waiting.push((block, Transform::default()));
+                waiting.push((block, Above::default()));
             }
         }
         while let Some((block, outer)) = waiting.pop() {
@@ -292,6 +314,22 @@ impl Model {
             parts: walk.parts,
             left_out: walk.links.left_out,
         })
+    }
+}
+
+/// What is above a block of the tree.
+#[derive(Clone, Copy, Default)]
+struct Above {
+    /// The innermost node that turns with the camera, its place in the model, and its block.
+    billboard: Option<(BillboardKind, Transform, usize)>,
+    /// From the space of the block above to that of this node, or to that of the model without one.
+    transform: Transform,
+}
+
+impl Above {
+    fn in_model(&self) -> Transform {
+        let turning = self.billboard.as_ref();
+        turning.map_or(self.transform, |(_, place, _)| place.after(&self.transform))
     }
 }
 
@@ -356,27 +394,52 @@ impl<'a> Walk<'a> {
     fn visit(
         &mut self,
         block: usize,
-        outer: &Transform,
-        waiting: &mut Vec<(usize, Transform)>,
+        outer: &Above,
+        waiting: &mut Vec<(usize, Above)>,
     ) -> Result<()> {
         self.enter(block)?;
         if let Some(node) = self.node(block)? {
-            let Some(transform) = self.place(block, &node.av, outer)? else {
+            let Some(transform) = self.place(block, &node.av, &outer.transform)? else {
                 return Ok(());
             };
+            let mut inner = Above {
+                transform,
+                ..*outer
+            };
+            if let Some(kind) = self.billboard(block)? {
+                if let Some((.., above)) = outer.billboard {
+                    // Only the innermost one goes with a part.
+                    self.links.leave_out(above, Why::Movement);
+                }
+                inner = Above {
+                    billboard: Some((kind, finite(block, inner.in_model())?, block)),
+                    transform: Transform::default(),
+                };
+            }
             for property in &node.av.properties {
                 self.links.leave_out_link(block, *property, Why::Property)?;
             }
             for child in node.children.iter().rev() {
                 if let Some(child) = self.links.link(block, *child)? {
-                    waiting.push((child, transform));
+                    waiting.push((child, inner));
                 }
             }
         } else if let Some(shape) = self.shape(block)? {
-            if let Some(transform) = self.place(block, &shape.av, outer)? {
+            if let Some(transform) = self.place(block, &shape.av, &outer.transform)? {
+                let own = Above {
+                    transform,
+                    ..*outer
+                };
                 if self.links.link(block, shape.skin_instance)?.is_some() {
                     self.links.leave_out(block, Why::Skin);
-                } else if let Some(part) = self.part(block, &shape, transform)? {
+                } else if let Some(mut part) =
+                    self.part(block, &shape, finite(block, own.in_model())?)?
+                {
+                    part.billboard = own.billboard.map(|(kind, place, _)| Billboard {
+                        kind,
+                        place,
+                        part: transform,
+                    });
                     self.parts.push(part);
                 }
             }
@@ -411,12 +474,34 @@ impl<'a> Walk<'a> {
             .leave_out_link(block, av.net.controller, Why::Movement)?;
         self.links
             .leave_out_link(block, av.collision_object, Why::Physics)?;
-        let transform = outer.after(&Transform::of(av));
-        if transform.is_finite() {
-            Ok(transform)
-        } else {
-            Err(wrong(block, "has a place that is no number"))
+        finite(block, outer.after(&Transform::of(av)))
+    }
+
+    /// How a node turns with the camera, when it does.
+    pub(crate) fn billboard(&mut self, block: usize) -> Result<Option<BillboardKind>> {
+        let Body::Opaque(bytes) = self.links.body(block) else {
+            return Ok(None);
+        };
+        let kind = self.links.kind(block);
+        let (billboard, value) = (kind == b"NiBillboardNode", kind == b"BSValueNode");
+        if !billboard && !value {
+            return Ok(None);
         }
+        let mut r = Reader::new(bytes);
+        read_node(&mut r, self.links.profile()).map_err(|_| misfit(block))?;
+        let own = if billboard {
+            r.u16().map(BillboardKind::Node)
+        } else {
+            r.u32().and_then(|_| r.u8()).map(BillboardKind::Value)
+        };
+        let known = own.as_ref().is_ok_and(|own| own.turns().is_some());
+        if !known || r.remaining() > 0 {
+            self.links.leave_out(block, Why::Damaged);
+        }
+        // Claim C45: the first flag of such a node makes it turn.
+        Ok(own
+            .ok()
+            .filter(|own| !matches!(own, BillboardKind::Value(flags) if flags & 1 == 0)))
     }
 
     /// What can be drawn of a shape, whatever moves it. Nothing when it has no triangle.
@@ -453,18 +538,37 @@ impl<'a> Walk<'a> {
             return Err(wrong(block, "gives the model more geometry than is read"));
         }
         check(data, geometry, positions, &triangles)?;
+        let tangents = geometry.tangents.as_ref().map(|(across, down)| Tangents {
+            across: across.clone(),
+            down: down.clone(),
+        });
+        let tangents = tangents.filter(|both| {
+            let mut all = both.across.iter().chain(&both.down).flatten();
+            let sound = all.all(|number| number.is_finite());
+            if !sound {
+                self.links.leave_out(data, Why::Damaged);
+            }
+            sound
+        });
         let look = self.look(block, shape)?;
+        let short = look.surface.short();
         Ok(Some(ModelPart {
             transform,
             positions: positions.to_vec(),
             normals: geometry.normals.clone(),
             uv: geometry.uv_sets.first().cloned(),
-            colours: geometry.vertex_colors.clone().filter(|_| look.coloured),
+            colours: geometry
+                .vertex_colors
+                .clone()
+                .filter(|_| look.surface.is_coloured()),
             triangles: triangles.into_owned(),
             textures: look.textures,
-            unlit: look.unlit,
-            double_sided: look.double_sided,
-            alpha: look.alpha,
+            unlit: short.unlit,
+            double_sided: short.double_sided,
+            alpha: short.alpha,
+            tangents,
+            surface: Some(look.surface),
+            billboard: None,
         }))
     }
 
@@ -474,25 +578,23 @@ impl<'a> Walk<'a> {
         if shape.av.properties.len() > MAX_PROPERTIES {
             return Err(wrong(block, "has more properties than are read"));
         }
-        for link in &shape.av.properties {
+        // Of two of one kind the last one counts (claim C3), so that one is read first.
+        for link in shape.av.properties.iter().rev() {
             let Some(property) = self.links.link(block, *link)? else {
                 continue;
             };
-            let set = look.read(self.links.kind(property), self.links.body(property));
-            match set.map_err(|_| misfit(property))? {
-                property::Read::Whole => {}
-                property::Read::Unknown => self.links.leave_out(property, Why::Property),
-                property::Read::TextureSet(link) => {
-                    let Some(set) = self.links.link(property, link)? else {
-                        continue;
-                    };
-                    look.textures =
-                        property::texture_set(self.links.kind(set), self.links.body(set))
-                            .map_err(|what| wrong(set, what))?;
-                }
-            }
+            look.read(&mut self.links, property)?;
         }
+        look.sort();
         Ok(look)
+    }
+}
+
+fn finite(block: usize, transform: Transform) -> Result<Transform> {
+    if transform.is_finite() {
+        Ok(transform)
+    } else {
+        Err(wrong(block, "has a place that is no number"))
     }
 }
 
@@ -532,4 +634,4 @@ fn check(
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

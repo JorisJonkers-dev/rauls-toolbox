@@ -88,7 +88,7 @@ This draws it into memory and compares where each thing is with where it has to 
   flies through it.
 - One light from the sun or the moon and one from the whole sky. No smooth edges and no water.
 - The things rest, and only the people move. Particles and animation inside a model are left out, and so is every texture but the
-  one with the colours.
+  one with the colours. The log names once each kind of what the models have and the picture does not show.
 - The people are made up, with a head without a face. What a person of the game has beside that is listed in [the backend that
   draws](../../engine/crates/nvengine-render-wgpu/README.md#what-a-body-of-the-game-has-and-this-leaves-out).
 - Nothing turns, and nothing has a size of its own yet. The order in which the game applies the angles of a placed object is

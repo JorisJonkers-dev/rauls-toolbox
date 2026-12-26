@@ -2,7 +2,7 @@
 //! What the readers of `nvdata` make of the bytes of one file, in words of this program: the errors of the readers can
 //! quote a file, so each becomes one of the reasons here.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::sync::LazyLock;
 
 use nvdata_bsa::lod_error::Error as ArchiveError;
@@ -10,7 +10,7 @@ use nvdata_dds::DdsError;
 use nvdata_esm::Plugin;
 use nvdata_esm::container::visit_records;
 use nvdata_nif::figure::Figure;
-use nvdata_nif::model::{LeftOut, Model, ModelError, Why};
+use nvdata_nif::model::{LeftOut, Model, ModelError, ModelPart, Why};
 use nvdata_nif::motion::Motion;
 use nvdata_nif::solid::SolidModel;
 use nvdata_nif::{NifError, NifFile};
@@ -30,11 +30,14 @@ const NOTHING: &str = "there is nothing in it";
 /// What was left out of a file that was read, by what it is and why, with how many times.
 pub type Left = BTreeMap<(&'static str, &'static str), u64>;
 
+/// How the parts of a model look, by what they have, with how many of them have it. Nothing of it was left out.
+pub type Parts = BTreeMap<(&'static str, &'static str), u64>;
+
 /// How far a reader got with a file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Outcome {
-    /// It was read, but for this.
-    Read(Left),
+    /// It was read, but for this, and its parts look so.
+    Read(Left, Parts),
     /// Nothing of it was read.
     Refused(&'static str),
 }
@@ -45,7 +48,7 @@ impl Outcome {
     }
 
     fn of(result: Result<Left, &'static str>) -> Self {
-        result.map_or_else(Self::Refused, Self::Read)
+        result.map_or_else(Self::Refused, |left| Self::Read(left, Parts::new()))
     }
 }
 
@@ -59,7 +62,10 @@ type Reader = fn(&[u8], RootKind) -> Outcome;
 /// The reader for files with this extension. The archives have none here: their index is read before.
 pub fn of(extension: &str) -> Option<Reader> {
     Some(match extension {
-        "nif" => |bytes, _| Outcome::of(model(bytes)),
+        "nif" => |bytes, _| match model(bytes) {
+            Ok((left, parts)) => Outcome::Read(left, parts),
+            Err(why) => Outcome::Refused(why),
+        },
         "kf" => |bytes, _| Outcome::of(animation(bytes)),
         "dds" => |bytes, _| Outcome::of(texture(bytes)),
         "esm" | "esp" => |bytes, root| Outcome::of(plugin(bytes, root)),
@@ -119,6 +125,7 @@ const fn why(why: Why) -> &'static str {
         Why::Movement => "it makes a part move",
         Why::Physics => "it is solid",
         Why::Property => "it says how something looks",
+        Why::Damaged => "it says how something looks or moves, and is damaged",
         Why::Ragdoll => "it is the body of a bone",
         Why::Region => "nothing bumps into it",
         Why::Joint => "it holds two bodies together",
@@ -187,22 +194,72 @@ impl<'a> Blocks<'a> {
     }
 }
 
-/// Reads what is drawn of a model, its skins, its solid shapes and its animations. A model is refused when nothing of it
-/// can be drawn; the others only make it one that is read in part.
-fn model(bytes: &[u8]) -> Result<Left, &'static str> {
+/// The places of the textures of a part, by what each holds (claim C15 of `specs/nif/surfaces.md`).
+const SLOTS: [&str; 6] = [
+    "the colours",
+    "the directions with the gloss",
+    "the glow, the skin or the hair",
+    "the height",
+    "the surroundings",
+    "the mask of the surroundings",
+];
+
+/// The nodes that can turn with the camera.
+const TURNING: [&str; 2] = ["NiBillboardNode", "BSValueNode"];
+
+/// Counts what the parts have. A part counts once for each thing, and the names are those of the program that reads.
+fn count<'a>(parts: impl Iterator<Item = &'a ModelPart>) -> Parts {
+    let mut all = Parts::new();
+    for part in parts {
+        let mut has = BTreeSet::from([("a part", "every one that is read")]);
+        if let Some(surface) = &part.surface {
+            has.extend(
+                surface
+                    .blocks()
+                    .into_iter()
+                    .map(|kind| ("a property", kind)),
+            );
+            let flags = surface.shader.iter().flat_map(|shader| shader.flags.iter());
+            let flags = flags.map(|flag| flag.name().unwrap_or("one without a known meaning"));
+            has.extend(flags.map(|name| ("a flag of the shader", name)));
+        }
+        let slots = SLOTS.into_iter().enumerate();
+        let slots = slots.filter(|(slot, _)| part.texture(*slot).is_some());
+        has.extend(slots.map(|(_, what)| ("a texture", what)));
+        let others = [
+            (part.billboard.is_some(), "it turns with the camera"),
+            (
+                part.tangents.is_some(),
+                "it has the directions of its texture",
+            ),
+        ];
+        let others = others.into_iter().filter(|(there, _)| *there);
+        has.extend(others.map(|(_, what)| ("a part", what)));
+        for what in has {
+            *all.entry(what).or_insert(0) += 1;
+        }
+    }
+    all
+}
+
+/// Reads what is drawn of a model, its skins, its solid shapes and its animations, and counts how its parts look. A
+/// model is refused when nothing of it can be drawn; the others only make it one that is read in part.
+fn model(bytes: &[u8]) -> Result<(Left, Parts), &'static str> {
     let file = NifFile::read_ignoring_trailing_bytes(bytes).map_err(|error| nif_class(&error))?;
     let drawn = Model::of(&file).map_err(|error| model_class(&error))?;
     let mut left = Blocks::of(&file);
     // What has a skin is read by another reader, when that one takes the file.
     let mut another: &[Why] = &[Why::Physics, Why::Skin];
-    if drawn.left_out.iter().any(|one| one.why == Why::Skin)
-        && let Err(error) = Figure::of(&file)
-    {
-        if drawn.parts.is_empty() {
-            return Err(model_class(&error));
+    let mut figure = Figure::default();
+    if drawn.left_out.iter().any(|one| one.why == Why::Skin) {
+        match Figure::of(&file) {
+            Ok(read) => figure = read,
+            Err(error) if drawn.parts.is_empty() => return Err(model_class(&error)),
+            Err(error) => {
+                left.without("the skins of a model", &error);
+                another = &[Why::Physics];
+            }
         }
-        left.without("the skins of a model", &error);
-        another = &[Why::Physics];
     }
     match Motion::of(&file) {
         Ok(motion) => {
@@ -218,7 +275,16 @@ fn model(bytes: &[u8]) -> Result<Left, &'static str> {
         Err(error) => left.without("the solid shapes of a model", &error),
     }
     left.take(&drawn.left_out, another);
-    Ok(left.finish())
+    // What turns with the camera is read by the other reader. This one looks at parts that are hidden too, so what is
+    // damaged in them is said when the file has a skin.
+    figure
+        .left_out
+        .retain(|one| !TURNING.contains(&left.kind(one.block).0));
+    left.take(&figure.left_out, &[Why::Physics]);
+    let skinned = figure.parts.iter();
+    let skinned = skinned.filter(|part| part.skin.is_some() && !part.hidden);
+    let parts = drawn.parts.iter().chain(skinned.map(|part| &part.part));
+    Ok((left.finish(), count(parts)))
 }
 
 fn animation(bytes: &[u8]) -> Result<Left, &'static str> {

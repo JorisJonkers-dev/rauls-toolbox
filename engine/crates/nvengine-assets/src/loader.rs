@@ -152,6 +152,9 @@ fn finish<A: EngineAsset>(
             A::placeholder(key.1)
         });
         asset.complete(&mut needs);
+        if let Some(gaps) = asset.gaps() {
+            report.count(&key.0, gaps);
+        }
         let Some(Known::Loading(handle)) = known.get(&key) else {
             continue;
         };
@@ -208,7 +211,7 @@ mod tests {
 
     use super::*;
     use crate::source::Layers;
-    use crate::{AssetPlugins, Model, Part, TextureKind};
+    use crate::{AssetPlugins, DrawnFeatures, Feature, Features, Model, Part, TextureKind};
 
     const FILE: &str = "textures/made/up.dds";
 
@@ -372,11 +375,18 @@ mod tests {
 
     /// The file of a triangle with this texture.
     fn model(texture: &str) -> Vec<u8> {
+        file(nvdata_nif::model::ModelPart {
+            textures: vec![texture.to_owned()],
+            ..Default::default()
+        })
+    }
+
+    /// The file of a triangle that is otherwise like this.
+    fn file(like: nvdata_nif::model::ModelPart) -> Vec<u8> {
         let part = nvdata_nif::model::ModelPart {
             positions: vec![[0.0; 3], [70.0, 0.0, 0.0], [0.0, 70.0, 0.0]],
             triangles: vec![[0, 1, 2]],
-            textures: vec![texture.to_owned()],
-            ..Default::default()
+            ..like
         };
         let model = nvdata_nif::model::Model {
             parts: vec![part],
@@ -410,6 +420,103 @@ mod tests {
         assert_eq!(red(&app, &colour), 10);
         // Whoever else wants that texture gets the same one.
         assert_eq!(load(&mut app, FILE, TextureKind::Colour), colour);
+        assert_eq!(problems(&app), []);
+    }
+
+    /// A part with all six textures and the flags without which nobody looks at them.
+    fn with_every_slot() -> Vec<u8> {
+        use nvdata_nif::surface::{Shader, ShaderFlag, Surface};
+        let mut shader = Shader::default();
+        for flag in [ShaderFlag::PARALLAX, ShaderFlag::ENVIRONMENT] {
+            shader.flags = shader.flags.with(flag);
+        }
+        file(nvdata_nif::model::ModelPart {
+            normals: Some(vec![[0.0, 0.0, 1.0]; 3]),
+            tangents: Some(nvdata_nif::model::Tangents {
+                across: vec![[1.0, 0.0, 0.0]; 3],
+                down: vec![[0.0, 1.0, 0.0]; 3],
+            }),
+            textures: (0..6)
+                .map(|slot| format!("Textures\\Made\\{slot}.dds"))
+                .collect(),
+            surface: Some(Surface {
+                shader: Some(shader),
+                ..Surface::default()
+            }),
+            ..Default::default()
+        })
+    }
+
+    /// Six sides of one pixel, each with this value in red.
+    fn surroundings(red: u32) -> Vec<u8> {
+        let mut file = texture(red);
+        // The bit for a cube and those for its sides.
+        file[112..116].copy_from_slice(&0xfe00_u32.to_le_bytes());
+        let side = file[128..].to_vec();
+        (0..5).for_each(|_| file.extend_from_slice(&side));
+        file
+    }
+
+    #[test]
+    fn a_model_with_every_slot_arrives_with_every_slot() {
+        let dir = TempDir::new("loader-slots");
+        let mut files = vec![("meshes/made.nif".to_owned(), with_every_slot())];
+        files.extend((0..6).map(|slot| {
+            let made = if slot == 4 {
+                surroundings(slot)
+            } else {
+                texture(slot)
+            };
+            (format!("textures/made/{slot}.dds"), made)
+        }));
+        let files: Vec<_> = files
+            .iter()
+            .map(|(name, file)| (&name[..], &file[..]))
+            .collect();
+        let loaded = |app: &mut App| {
+            let handle = load::<Model>(app, "meshes/made.nif", ());
+            settle::<Model>(app);
+            settle::<Image>(app);
+            (parts(app, &handle).0.remove(0), handle)
+        };
+        let has_tangents = |app: &App, part: &Part| {
+            let mesh = app.world().resource::<Assets<Mesh>>().get(&part.mesh);
+            mesh.unwrap().contains_attribute(Mesh::ATTRIBUTE_TANGENT)
+        };
+
+        // Without a backend that looks at them, only the colours are loaded, and the report has the rest.
+        let mut app = app(&dir, &[("Game", &files)]);
+        let (part, handle) = loaded(&mut app);
+        let images = part.material.textures.iter();
+        let there: Vec<_> = images.map(|texture| texture.image.is_some()).collect();
+        assert_eq!(there, [true, false, false, false, false, false]);
+        assert_eq!(part.material.textures[0].image, part.colour);
+        let gaps: Vec<_> = app.world().resource::<AssetReport>().gaps().collect();
+        let once = crate::GapCount { files: 1, times: 1 };
+        let expected = [
+            Feature::Parallax,
+            Feature::Mirror,
+            Feature::Directions,
+            Feature::Glow,
+        ];
+        assert_eq!(gaps, expected.map(|feature| (feature.name(), once)));
+        assert!(!has_tangents(&app, &part));
+
+        drop((handle, part));
+        app.update();
+        app.insert_resource(DrawnFeatures(Features::all()));
+        let (part, _handle) = loaded(&mut app);
+        for (slot, made) in part.material.textures.iter().enumerate() {
+            let handle = made.image.as_ref().unwrap();
+            assert_eq!(usize::from(red(&app, handle)), slot);
+            let images = app.world().resource::<Assets<Image>>();
+            let about = &images.get(handle).unwrap().texture_descriptor;
+            assert_eq!(about.format.is_srgb(), [0, 2, 4].contains(&slot));
+            let sides = if slot == 4 { 6 } else { 1 };
+            assert_eq!(about.size.depth_or_array_layers, sides);
+        }
+        assert_eq!(part.material.textures.len(), 6);
+        assert!(has_tangents(&app, &part));
         assert_eq!(problems(&app), []);
     }
 

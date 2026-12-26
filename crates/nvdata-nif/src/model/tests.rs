@@ -8,7 +8,7 @@ use crate::file::Block;
 /// A quarter turn about Z: X goes to Y.
 const QUARTER: [[f32; 3]; 3] = [[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]];
 
-fn triangle() -> ModelPart {
+pub(crate) fn triangle() -> ModelPart {
     ModelPart {
         positions: vec![[0.0; 3], [8.0, 0.0, 0.0], [0.0, 8.0, 0.5]],
         triangles: vec![[0, 1, 2]],
@@ -16,7 +16,7 @@ fn triangle() -> ModelPart {
     }
 }
 
-fn everything() -> ModelPart {
+pub(crate) fn everything() -> ModelPart {
     ModelPart {
         transform: Transform {
             rotation: QUARTER,
@@ -43,19 +43,27 @@ fn everything() -> ModelPart {
     }
 }
 
-fn model(parts: &[ModelPart]) -> Model {
+pub(crate) fn model(parts: &[ModelPart]) -> Model {
     Model {
         parts: parts.to_vec(),
         left_out: Vec::new(),
     }
 }
 
+/// The same parts as they come back from a file: with the surface that the writer gave them.
+pub(crate) fn read_back(mut model: Model) -> Model {
+    for part in &mut model.parts {
+        part.surface = Some(part.whole_surface());
+    }
+    model
+}
+
 /// The file of one triangle: the node is block 0, the shader 1, the geometry 2 and the shape 3.
-fn file() -> NifFile {
+pub(crate) fn file() -> NifFile {
     model(&[triangle()]).to_file().unwrap()
 }
 
-fn shape(file: &mut NifFile) -> &mut NiTriShape {
+pub(crate) fn shape(file: &mut NifFile) -> &mut NiTriShape {
     let Body::TriShape(shape) = &mut file.blocks[3].body else {
         panic!("the shape")
     };
@@ -63,14 +71,14 @@ fn shape(file: &mut NifFile) -> &mut NiTriShape {
 }
 
 /// Adds a block and gives the link to it.
-fn add(file: &mut NifFile, kind: &[u8], body: Body) -> i32 {
+pub(crate) fn add(file: &mut NifFile, kind: &[u8], body: Body) -> i32 {
     file.header.block_types.push(kind.to_vec());
     let type_index = u16::try_from(file.header.block_types.len() - 1).unwrap();
     file.blocks.push(Block { type_index, body });
     i32::try_from(file.blocks.len() - 1).unwrap()
 }
 
-fn node(at: [f32; 3], children: &[i32]) -> NiNode {
+pub(crate) fn node(at: [f32; 3], children: &[i32]) -> NiNode {
     let mut av = shape(&mut file()).av.clone();
     av.properties.clear();
     av.translation = at;
@@ -81,7 +89,7 @@ fn node(at: [f32; 3], children: &[i32]) -> NiNode {
     }
 }
 
-fn left_out(file: &NifFile) -> Vec<(String, Why)> {
+pub(crate) fn left_out(file: &NifFile) -> Vec<(String, Why)> {
     let model = Model::of(file).unwrap();
     model
         .left_out
@@ -103,6 +111,7 @@ fn a_model_comes_back_from_its_file_with_all_that_it_had() {
     };
     let made = model(&[everything(), triangle(), unlit]);
     let bytes = made.to_file().unwrap().write().unwrap();
+    let made = read_back(made);
     assert_eq!(Model::read(&bytes).unwrap(), made);
     // The game ignores what follows the footer.
     assert_eq!(Model::read(&[&bytes[..], b"more"].concat()).unwrap(), made);
@@ -163,7 +172,7 @@ fn strips_and_segmented_shapes_give_triangles_like_any_shape() {
         Body::TriStripsData(as_strips),
     );
     shape(&mut strips).data = data;
-    let whole = model(&[triangle()]);
+    let whole = read_back(model(&[triangle()]));
     assert_eq!(Model::of(&strips).unwrap(), whole);
 
     let mut segmented = file();
@@ -206,7 +215,8 @@ fn what_is_not_known_is_named_and_the_rest_is_there() {
     shape.av.net.controller = controller;
     shape.av.properties.push(property);
 
-    assert_eq!(Model::of(&file).unwrap().parts, [triangle()]);
+    let rest = read_back(model(&[triangle()]));
+    assert_eq!(Model::of(&file).unwrap().parts, rest.parts);
     let named = [
         ("bhkCollisionObject", Why::Physics),
         ("MadeUpProperty", Why::Property),

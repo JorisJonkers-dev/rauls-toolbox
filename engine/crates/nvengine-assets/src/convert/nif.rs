@@ -7,11 +7,12 @@ use bevy::color::{ColorToComponents, LinearRgba, Srgba};
 use bevy::math::Vec3;
 use bevy::mesh::{Indices, Mesh, PrimitiveTopology};
 use nvdata_nif::NifFile;
-use nvdata_nif::model::{self, Alpha, COLOUR_SLOT, ModelError, ModelPart, Transform, Why};
+use nvdata_nif::model::{self, Alpha, ModelError, ModelPart, Transform, Why};
 use nvengine_world::axes::{direction_to_bevy, to_bevy};
 
-use super::{ConvertCtx, Converter, skin};
+use super::{ConvertCtx, Converter, material, skin};
 use crate::model::{AlphaUse, Draft, Look, Model};
+use crate::report::Gaps;
 
 /// Reads `.nif` files.
 ///
@@ -36,10 +37,16 @@ impl Converter for NifConverter {
             .iter()
             .map(draft)
             .collect::<Result<Vec<_>, _>>()?;
+        let mut gaps = Gaps::default();
         if model.left_out.iter().any(|one| one.why == Why::Skin) {
-            drafts.extend(skin::standing(&file)?);
+            // That reader comes by everything again, and by the parts with a skin.
+            let (standing, left_out) = skin::standing(&file)?;
+            drafts.extend(standing);
+            gaps.left_out(&left_out);
+        } else {
+            gaps.left_out(&model.left_out);
         }
-        Ok(Model::of(drafts))
+        Ok(Model::of(drafts, gaps))
     }
 }
 
@@ -63,14 +70,22 @@ pub(super) fn draft(part: &ModelPart) -> Result<Draft, String> {
     });
     mesh.insert_indices(Indices::U16(corners.collect()));
 
+    let mut tangents = None;
     if let Some(normals) = &part.normals {
         let side = if transform.scale < 0.0 { -1.0 } else { 1.0 };
-        let normal = |v: &[f32; 3]| {
-            let turned = direction_to_bevy(transform.direction(*v)) * side;
-            // A vertex without a direction gets one, because the light needs it.
-            turned.normalize_or(Vec3::Y)
-        };
+        let turned = |v: &[f32; 3]| direction_to_bevy(transform.direction(*v)) * side;
+        // A vertex without a direction gets one, because the light needs it.
+        let normal = |v: &[f32; 3]| turned(v).normalize_or(Vec3::Y);
         let normals: Vec<Vec3> = normals.iter().map(normal).collect();
+        tangents = part.tangents.as_ref().map(|both| {
+            let both = both.across.iter().zip(&both.down);
+            let all = normals.iter().zip(both).map(|(normal, (across, down))| {
+                let across = turned(across).normalize_or(normal.any_orthonormal_vector());
+                let left = normal.cross(across).dot(turned(down)) < 0.0;
+                across.extend(if left { -1.0 } else { 1.0 }).to_array()
+            });
+            all.collect()
+        });
         mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
     } else {
         mesh.compute_normals();
@@ -87,7 +102,8 @@ pub(super) fn draft(part: &ModelPart) -> Result<Draft, String> {
     }
     Ok(Draft {
         mesh,
-        colour: part.texture(COLOUR_SLOT).map(str::to_owned),
+        tangents,
+        material: material(part),
         look: Look {
             unlit: part.unlit,
             double_sided: part.double_sided,
@@ -119,9 +135,10 @@ fn alpha_use(alpha: Alpha) -> AlphaUse {
 #[cfg(test)]
 mod tests {
     use bevy::mesh::VertexAttributeValues;
-    use nvdata_nif::model::AlphaTest;
+    use nvdata_nif::model::{AlphaTest, Tangents};
 
     use super::*;
+    use crate::material::TextureRole;
 
     /// A triangle that lies flat in the file, with its front up, a metre along each side.
     fn flat() -> ModelPart {
@@ -218,6 +235,39 @@ mod tests {
         }
     }
 
+    /// The texture lies on the triangle with its first number along X and its second one against Y.
+    fn with_tangents() -> ModelPart {
+        ModelPart {
+            normals: Some(vec![[0.0, 0.0, 1.0]; 3]),
+            tangents: Some(Tangents {
+                across: vec![[2.0, 0.0, 0.0]; 3],
+                down: vec![[0.0, -1.0, 0.0]; 3],
+            }),
+            ..flat()
+        }
+    }
+
+    #[test]
+    fn the_way_of_a_texture_keeps_its_hand_also_in_a_mirror() {
+        // Up is Y and north is the negative Z, so along X and against north is left-handed.
+        let plain = convert(with_tangents()).tangents.unwrap();
+        assert_eq!(plain, [[1.0, 0.0, 0.0, -1.0]; 3]);
+        let mut mirrored = Transform::default().rotation;
+        mirrored[0][0] = -1.0;
+        // X changes sides, or all three by the scale: the texture runs the other way, and so does its hand.
+        for (rotation, scale) in [(mirrored, 1.0), (Transform::default().rotation, -1.0)] {
+            let mut part = with_tangents();
+            (part.transform.rotation, part.transform.scale) = (rotation, scale);
+            let tangents = convert(part).tangents.unwrap();
+            assert_eq!(tangents, [[-1.0, 0.0, 0.0, 1.0]; 3], "{scale}");
+        }
+        // One without a direction gets some at a right angle to the normal.
+        let mut none = with_tangents();
+        none.tangents.as_mut().unwrap().across = vec![[0.0; 3]; 3];
+        let [x, y, z, _] = convert(none).tangents.unwrap()[0];
+        assert!(y.abs() < 1e-6 && (x * x + z * z - 1.0).abs() < 1e-6);
+    }
+
     #[test]
     fn directions_that_are_missing_are_made() {
         assert_eq!(normals(&convert(flat())), [Vec3::Y; 3]);
@@ -255,7 +305,8 @@ mod tests {
             [1.0, 0.0, 0.25].map(f32::to_bits)
         );
         assert!((blue - 0.214).abs() < 0.001, "{blue}");
-        assert_eq!(draft.colour.as_deref(), Some("Textures\\Made\\Up.dds"));
+        let colour = draft.material.texture(TextureRole::Colour).unwrap();
+        assert_eq!(colour.path, "Textures\\Made\\Up.dds");
         assert!(draft.look.double_sided && !draft.look.unlit);
     }
 

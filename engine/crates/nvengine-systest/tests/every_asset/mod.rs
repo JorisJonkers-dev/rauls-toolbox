@@ -13,18 +13,19 @@
 mod convert;
 mod start;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
-use convert::{Contexts, Looked, Refused};
+use convert::{Contexts, Kind, Looked, Refused, SURROUNDINGS};
 use nvdata_testkit::game_data::{Findings, RootKind, Roots, Source, Table, guarded, par_map};
 use nvdata_vfs::VPath;
-use nvengine_assets::{AssetError, AssetSource, Layers};
+use nvengine_assets::{AssetError, AssetSource, Layers, TextureKind};
 
 /// The sections of the table.
 pub const MADE_ROWS: &str = "engine";
 pub const UNUSED_ROWS: &str = "engine left out";
 pub const REFUSED_ROWS: &str = "engine refused";
+pub const PART_ROWS: &str = "parts";
 pub const START_ROWS: &str = "start";
 pub const RECORD_ROWS: &str = "start records";
 pub const PROBLEM_ROWS: &str = "start problems";
@@ -57,6 +58,20 @@ impl Seen {
     fn number(&mut self, root: RootKind, what: &'static str, number: u64) {
         let row = [START_ROWS, what, "", ""];
         self.table.add(root, row, "number", number);
+    }
+
+    /// Counts what the engine made of a file and what it refused.
+    fn made(&mut self, part: &Part, kind: Kind, made: Vec<(&'static str, Result<(), Refused>)>) {
+        for (what, made) in made {
+            let row = [MADE_ROWS, what, kind.extension, ""];
+            self.table.add(part.root, row, "made", made.is_ok().into());
+            self.table
+                .add(part.root, row, "refused", made.is_err().into());
+            if let Err(why) = made {
+                let row = [REFUSED_ROWS, what, why, ""];
+                self.table.add(part.root, row, "files", 1);
+            }
+        }
     }
 
     fn merge(&mut self, other: Self) {
@@ -155,13 +170,13 @@ pub fn everything(parts: &[Part], done: impl Fn(u64) + Sync, sofar: impl Fn(&Tab
     }
     let contexts = Contexts::get();
     let files: Vec<_> = parts.iter().map(Part::files).collect();
-    let pieces: Vec<_> = parts
+    let pieces: Vec<_> = placed
         .iter()
-        .zip(&placed)
         .zip(&files)
-        .flat_map(|((part, placed), files)| {
+        .enumerate()
+        .flat_map(|(at, (placed, files))| {
             let pieces = files.chunks(PIECE_FILES);
-            pieces.map(move |piece| (part, placed, piece))
+            pieces.map(move |piece| (at, placed, piece))
         })
         .collect();
     for part in parts {
@@ -171,29 +186,41 @@ pub fn everything(parts: &[Part], done: impl Fn(u64) + Sync, sofar: impl Fn(&Tab
             seen.table.add(part.root, row, "files", unreadable);
         }
     }
+    let mut surroundings = BTreeSet::new();
     for batch in pieces.chunks(BATCH_PIECES) {
-        let looked = par_map(batch, |(part, placed, piece)| {
-            let mut seen = Seen::default();
+        let looked = par_map(batch, |(at, placed, piece)| {
+            let (mut seen, mut mirrored) = (Seen::default(), Vec::new());
             for path in *piece {
-                look(&mut seen, part, placed, path, contexts);
+                let named = look(&mut seen, &parts[*at], placed, path, contexts);
+                mirrored.extend(named.into_iter().map(|path| (*at, path)));
                 done(1);
             }
-            seen
+            (seen, mirrored)
         });
-        for one in looked {
+        for (one, mirrored) in looked {
+            surroundings.extend(mirrored);
             seen.merge(one);
         }
         sofar(&seen.table);
     }
+    // Whether a texture has six sides matters only where a part mirrors it. Each was made as any other one before.
+    let surroundings: Vec<_> = surroundings.into_iter().collect();
+    let contexts = contexts.of_surroundings();
+    let looked = par_map(&surroundings, |(at, path)| {
+        let (part, mut seen) = (&parts[*at], Seen::default());
+        let looked = make(&mut seen, part, SURROUNDINGS, path, contexts);
+        seen.made(part, SURROUNDINGS, looked.made);
+        seen
+    });
+    for one in looked {
+        seen.merge(one);
+    }
+    sofar(&seen.table);
     seen
 }
 
-/// Makes everything of one file that the engine makes of it.
-fn look(seen: &mut Seen, part: &Part, placed: &Placed, path: &VPath, contexts: Contexts) {
-    let Some(kind) = convert::kind_of(path) else {
-        return;
-    };
-    seen.findings.checked(part.root);
+/// Gives a file to the converters for its kind.
+fn make(seen: &mut Seen, part: &Part, kind: Kind, path: &VPath, contexts: Contexts) -> Looked {
     // A converter that panics leaves this behind.
     let mut looked = Looked::refused(kind, "the engine panicked");
     let source = part.source_of(path);
@@ -203,6 +230,23 @@ fn look(seen: &mut Seen, part: &Part, placed: &Placed, path: &VPath, contexts: C
             Err(error) => Looked::refused(kind, open_class(&error)),
         };
     });
+    looked
+}
+
+/// Makes everything of one file that the engine makes of it, and gives the textures that its parts mirror.
+fn look(
+    seen: &mut Seen,
+    part: &Part,
+    placed: &Placed,
+    path: &VPath,
+    contexts: Contexts,
+) -> Vec<VPath> {
+    let mut mirrored = Vec::new();
+    let Some(kind) = convert::kind_of(path) else {
+        return mirrored;
+    };
+    seen.findings.checked(part.root);
+    let looked = make(seen, part, kind, path, contexts);
     if let Some(times) = placed.get(path) {
         let what = match looked.made.first() {
             Some((_, Ok(()))) => "things placed whose model the engine makes",
@@ -210,22 +254,25 @@ fn look(seen: &mut Seen, part: &Part, placed: &Placed, path: &VPath, contexts: C
         };
         seen.number(part.root, what, *times);
     }
-    let table = &mut seen.table;
-    for (what, made) in looked.made {
-        let row = [MADE_ROWS, what, kind.extension, ""];
-        table.add(part.root, row, "made", made.is_ok().into());
-        table.add(part.root, row, "refused", made.is_err().into());
-        if let Err(why) = made {
-            table.add(part.root, [REFUSED_ROWS, what, why, ""], "files", 1);
+    seen.made(part, kind, looked.made);
+    let mut unused = looked.unused;
+    for texture in looked.textures {
+        let there = part.source.provider(&texture.path).is_some();
+        // The textures of a mod can be those of the game, which is not in this part.
+        if !there && part.root != RootKind::Mods {
+            let row = (texture.what, "no file of the game has it");
+            *unused.entry(row).or_insert(0) += 1;
+        }
+        // The other kinds read a file in the same way as each other.
+        if there && texture.kind == TextureKind::Surroundings {
+            mirrored.extend(VPath::new(&texture.path));
         }
     }
-    let mut unused = looked.unused;
-    // The textures of a mod can be those of the game, which is not in this part.
-    if part.root != RootKind::Mods {
-        let missing = |path: &&String| part.source.provider(path.as_str()).is_none();
-        let missing = looked.textures.iter().filter(missing).count() as u64;
-        let row = ("the texture of a part", "no file of the game has it");
-        unused.insert(row, missing);
+    let table = &mut seen.table;
+    for (shown, parts) in looked.parts {
+        let row = [PART_ROWS, "what a picture of the engine shows", shown, ""];
+        table.add(part.root, row, "files", 1);
+        table.add(part.root, row, "parts", parts);
     }
     for ((what, why), times) in unused {
         if times > 0 {
@@ -234,6 +281,7 @@ fn look(seen: &mut Seen, part: &Part, placed: &Placed, path: &VPath, contexts: C
             table.add(part.root, row, "times", times);
         }
     }
+    mirrored
 }
 
 /// Why the bytes of a file are not there.

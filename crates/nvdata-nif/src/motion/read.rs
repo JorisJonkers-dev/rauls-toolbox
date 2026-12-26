@@ -161,7 +161,7 @@ fn text_keys(links: &mut Links<'_>, block: usize) -> Result<Vec<TextKey>> {
 }
 
 /// What an interpolator says (claim C19), or nothing when its kind is not known.
-fn movement(links: &mut Links<'_>, block: usize) -> Result<Option<Movement>> {
+pub(crate) fn movement(links: &mut Links<'_>, block: usize) -> Result<Option<Movement>> {
     let kind = links.kind(block);
     let at = |what: Wrong| what.at(block);
     let packed = kind.starts_with(b"NiBSplineComp");

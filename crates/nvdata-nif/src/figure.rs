@@ -118,6 +118,9 @@ impl Figure {
             for property in &node.av.properties {
                 walk.links.leave_out_link(block, *property, Why::Property)?;
             }
+            if walk.billboard(block)?.is_some() {
+                walk.links.leave_out(block, Why::Movement);
+            }
             let own_hidden = node.av.flags & HIDDEN != 0;
             let number = self.nodes.len();
             numbers.insert(block, number);

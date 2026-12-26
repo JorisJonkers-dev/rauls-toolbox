@@ -5,12 +5,13 @@
 
 use nvdata_nif::NifFile;
 use nvdata_nif::figure::{Figure, FigurePart};
-use nvdata_nif::model::{ModelPart, Transform};
+use nvdata_nif::model::{LeftOut, ModelPart, Transform};
 
 use super::nif::{draft, is_mirrored};
 use super::{ConvertCtx, Converter};
 use crate::figure::{MAX_BONES, MAX_NAME, Node, SkinBone, SkinnedModel, matrix, weigh};
 use crate::model::Draft;
+use crate::report::Gaps;
 
 /// The most parts of a model with a skin.
 const MAX_PARTS: usize = 256;
@@ -46,8 +47,11 @@ impl Converter for SkinConverter {
             parent: node.parent.map(number),
             place: matrix(&node.transform),
         });
+        let mut gaps = Gaps::default();
+        gaps.left_out(&figure.left_out);
         let mut model = SkinnedModel {
             nodes: nodes.collect(),
+            gaps,
             ..SkinnedModel::default()
         };
         for part in figure.parts {
@@ -68,15 +72,14 @@ impl Converter for SkinConverter {
     }
 }
 
-/// The parts with a skin of a file, in the pose of the file.
-pub(super) fn standing(file: &NifFile) -> Result<Vec<Draft>, String> {
+/// The parts with a skin of a file, in the pose of the file, and what the reader of skins left out.
+pub(super) fn standing(file: &NifFile) -> Result<(Vec<Draft>, Vec<LeftOut>), String> {
     let figure = Figure::of(file).map_err(|error| error.to_string())?;
     let rest = figure.places(|_, node| node.transform);
     let parts = figure.parts.into_iter();
     let parts = parts.filter(|part| part.skin.is_some() && !part.hidden);
-    parts
-        .map(|part| draft(&Moved::of(part, &rest).stand()))
-        .collect()
+    let parts = parts.map(|part| draft(&Moved::of(part, &rest).stand()));
+    Ok((parts.collect::<Result<_, _>>()?, figure.left_out))
 }
 
 /// Whether the figure is one that the engine has room for.
@@ -204,10 +207,19 @@ impl Moved {
             let from = *position;
             *position = sum(&mut ways(corner).map(|(way, weight)| (way.point(from), weight)));
         }
-        for (normal, corner) in part.normals.iter_mut().flatten().zip(&corners) {
-            let from = *normal;
-            *normal = sum(&mut ways(corner)
-                .map(|(way, weight)| (way.direction(from), weight * way.scale.signum())));
+        let turn = |directions: &mut [[f32; 3]]| {
+            for (direction, corner) in directions.iter_mut().zip(&corners) {
+                let from = *direction;
+                *direction = sum(&mut ways(corner)
+                    .map(|(way, weight)| (way.direction(from), weight * way.scale.signum())));
+            }
+        };
+        if let Some(normals) = &mut part.normals {
+            turn(normals);
+        }
+        if let Some(both) = &mut part.tangents {
+            turn(&mut both.across);
+            turn(&mut both.down);
         }
         part
     }
@@ -238,6 +250,7 @@ fn four(bones: &[(usize, f32)]) -> Corner {
 mod tests {
     use bevy::math::Vec3;
     use bevy::mesh::{Mesh, VertexAttributeValues};
+    use nvdata_nif::model::Tangents;
     use nvengine_world::axes::to_bevy;
 
     use super::*;
@@ -342,6 +355,10 @@ mod tests {
         let mut figure = arm();
         figure.nodes[2].transform.rotation = [[0.0, 0.0, 1.0], [0.0, 1.0, 0.0], [-1.0, 0.0, 0.0]];
         figure.parts[0].part.normals = Some(vec![[0.0, 0.0, 3.0]; 3]);
+        figure.parts[0].part.tangents = Some(Tangents {
+            across: vec![[0.0, 2.0, 0.0]; 3],
+            down: vec![[0.0, 0.0, 1.0]; 3],
+        });
         let [draft] = &still(&figure)[..] else {
             panic!("one part")
         };
@@ -356,6 +373,10 @@ mod tests {
         let normals = vectors(&draft.mesh, Mesh::ATTRIBUTE_NORMAL);
         let between = Vec3::new(1.0, 1.0, 0.0).normalize();
         assert!(near(&normals, &[Vec3::Y, Vec3::X, between]), "{normals:?}");
+        // The axis of the turn is the way of the texture, so that stays.
+        let ways = draft.tangents.as_ref().unwrap().iter();
+        let ways: Vec<_> = ways.map(|way| Vec3::from_slice(&way[..3])).collect();
+        assert!(near(&ways, &[Vec3::NEG_Z; 3]), "{ways:?}");
         // Bones on the graphics card are for a skeleton only.
         assert!(draft.mesh.attribute(Mesh::ATTRIBUTE_JOINT_INDEX).is_none());
         // On its own skeleton at rest it is the same.

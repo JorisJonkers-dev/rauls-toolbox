@@ -94,7 +94,7 @@ fn add_target(out: &mut Blocks, block: &mut Vec<u8>, track: &Track) -> Result<()
     Ok(())
 }
 
-fn add_movement(out: &mut Blocks, movement: &Movement) -> Result<i32> {
+pub(crate) fn add_movement(out: &mut Blocks, movement: &Movement) -> Result<i32> {
     match movement {
         Movement::Transform(track) => add_transform(out, track),
         Movement::Number(channel) => {

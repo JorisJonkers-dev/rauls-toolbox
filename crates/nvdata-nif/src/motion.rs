@@ -6,9 +6,9 @@
 //! claims.
 
 mod maths;
-mod read;
+pub(crate) mod read;
 mod value;
-mod write;
+pub(crate) mod write;
 
 use crate::file::NifFile;
 use crate::links::{Links, Result};

@@ -14,9 +14,9 @@ The documentation, the contracts and the licensing map are in the repository. GP
 
 ## The static geometry of a model
 
-`model::Model::read` gives what can be drawn of a model without knowing how it moves: its parts, each with its place in the model, its vertices and triangles, the paths of its textures, and what its alpha does. `Model::to_file` makes a file from parts that were made in code, for tests and examples.
+`model::Model::read` gives what can be drawn of a model without knowing how it moves: its parts, each with its place in the model, its vertices and triangles, the paths of its textures, what its alpha does, and [all that its properties say](#how-a-surface-looks). `Model::to_file` makes a file from parts that were made in code, for tests and examples.
 
-What the reader does not know is never guessed. It is left out and named in `Model::left_out` with its block and the reason: shapes that a skeleton moves, particles and every other type of block that is not known, hidden parts, movement, the bodies of the physics, and properties. A part whose movement or property is left out is there without it.
+What the reader does not know is never guessed. It is left out and named in `Model::left_out` with its block and the reason: shapes that a skeleton moves, particles and every other type of block that is not known, hidden parts, movement, the bodies of the physics, properties that are not known, and those of nodes. A part whose movement or property is left out is there without it.
 
 A file can come from any mod, so nothing about it is trusted. Refused are links to blocks that are not there or of another type, a tree that has a block twice (it could be a circle), numbers that are not finite, triangles without their vertices, and more than 8,192 parts, 2,097,152 vertices or 4,194,304 triangles in one model.
 
@@ -25,7 +25,7 @@ What it reads that way rests on these claims. The rows are those of [notices/lod
 | Claim | Says | Tag and source |
 | --- | --- | --- |
 | M1 | Bit 0 of the flags of a node or a shape hides it with all that is below it. | `[hypothesis]` |
-| M2 | `BSFadeNode`, `BSMultiBoundNode`, `BSOrderedNode` and `BSValueNode` are kinds of `NiNode`, so they begin with its fields. | `[documented]`: [PyFFI, NiNode](https://pyffi.sourceforge.net/apidocs/pyffi.formats.nif.NifFormat.NiNode-class.html), read 2026-12-25. That they do nothing but group is a `[hypothesis]`. |
+| M2 | `BSFadeNode`, `BSMultiBoundNode`, `BSOrderedNode`, `BSValueNode` and `NiBillboardNode` are kinds of `NiNode`, so they begin with its fields. | `[documented]`: [PyFFI, NiNode](https://pyffi.sourceforge.net/apidocs/pyffi.formats.nif.NifFormat.NiNode-class.html), read 2026-12-25. That they do nothing but group is a `[hypothesis]`, but for the ones that turn with the camera. |
 | M3 | `BSSegmentedTriShape` is a kind of `NiTriShape`. | `[documented]`: [PyFFI, BSSegmentedTriShape](https://pyffi.sourceforge.net/apidocs/pyffi.formats.nif.NifFormat.BSSegmentedTriShape-class.html), read 2026-12-25 |
 | M4 | The nine numbers of a rotation are three rows, and a turned coordinate is a row times the vector. | `[observed]` for the shapes of LOD models: row `game-object-shape-offset`. That the places of the nodes above a shape count too is a `[hypothesis]`. |
 | M5 | A set of textures has six slots: the colours, the directions with the gloss, the glow, the height, the environment and its mask. `Lighting30ShaderProperty` is a kind of `BSShaderPPLightingProperty`. | `[documented]`: [PyFFI, BSShaderTextureSet](https://pyffi.sourceforge.net/apidocs/pyffi.formats.nif.NifFormat.BSShaderTextureSet-class.html) and [BSShaderPPLightingProperty](https://pyffi.sourceforge.net/apidocs/pyffi.formats.nif.NifFormat.BSShaderPPLightingProperty-class.html), read 2026-12-25. Where the set is named: row `game-lod-object-block-nif`. |
@@ -33,9 +33,23 @@ What it reads that way rests on these claims. The rows are those of [notices/lod
 | M7 | The front of a triangle is where its corners go round counter-clockwise. Bits 10 and 11 of the flags of `NiStencilProperty` say which sides are drawn, and 3 means both. | `[documented]` for the library: [PyFFI, NiStencilProperty](https://pyffi.sourceforge.net/apidocs/pyffi.formats.nif.NifFormat.NiStencilProperty-class.html) and [MWSE, niStencilProperty](https://mwse.github.io/MWSE/types/niStencilProperty/), read 2026-12-25. For this game it is a `[hypothesis]`. |
 | M8 | Bit 0 of the flags of `NiAlphaProperty` mixes a part with what is behind it, bit 9 tests its alpha, and bits 10 to 12 say how: from 0 on always, less, equal, less or equal, greater, not equal, greater or equal, never. | `[documented]`: row `nif-alpha-flags` for the bits; [PyFFI, NiAlphaProperty](https://pyffi.sourceforge.net/apidocs/pyffi.formats.nif.NifFormat.NiAlphaProperty-class.html), read 2026-12-25, for the comparisons |
 
+## How a surface looks
+
+`ModelPart::surface` holds every property of a shape with every field, as the file has it: the shader with its number, its 64 flags and the fields of its type, the material, the alpha, the stencil, the depth, the colours of the vertices and the four small switches. `surface::Surface` says what the numbers mean: which flag has which name, what a colour is multiplied with before it is mixed, which sides are drawn, whether a texture goes on beyond its edges. The paths of the textures stay in `ModelPart::textures`, by their slot, and `ModelPart::tangents` has the two directions of a vertex that a normal map needs.
+
+What changes with the time is in `Surface::motions`: a texture that moves, a colour, the alpha, the strength of the glow or of the refraction, each with its curve, its times and `SurfaceMotion::at` for its value after some seconds of the game. A part below a node that turns with the camera has that node with its place in `ModelPart::billboard`.
+
+The three fields `unlit`, `double_sided` and `alpha` of a part are the short form of the same and mean what they did. A shape of the sky, of the menus or of tall grass now has its texture, and the sky is unlit. A part that is made in code needs no surface: it gets a plain one from them.
+
+**Nothing is dropped in silence.** A property or a controller that is not known is named in `left_out` with `Why::Property` or `Why::Movement`, and one that is known but has more or less than its fields, or a number that is none, with `Why::Damaged`. What reads of it is there, the rest is as usual, and the part is there in every case. Only what was refused before is still refused: a shader with light, or one without, that ends before its textures, and a link to something that is no set of textures.
+
+How the game makes a picture of all this is on no page. What is known and what is a guess is in [the spec](../../specs/nif/surfaces.md) with 50 claims and ten observation requests. Neither game was at hand.
+
 ## A model that moves
 
 `figure::Figure::read` gives the same parts with the tree of nodes that they hang from, and the skin of each part that bones move. A skeleton is a figure without parts. Places are not multiplied out: a node stands in the space of the one above it, and `Figure::places` works out where all of them are in a pose. A skin has its bones with their weights and their way back to the pose in which the part was bound, and its partitions with their body parts. `Skin::influences` gives the bones of each vertex, whichever of the two places in the file has the weights.
+
+A node that turns with the camera is a plain node here, and is named with `Why::Movement`.
 
 What it reads rests on the claims C1 to C13 of [the spec](../../specs/nif/skins-and-animations.md).
 
@@ -86,7 +100,7 @@ What it reads rests on the claims C1 to C38 of the spec. 16 of them are hypothes
 
 ## Limits
 
-A damaged file is refused with the block and the reason: a tree that contains itself, a bone that is not in the tree, a weight for a bone or a vertex that is not there, a triangle without its corners, a key before the one in front of it, a curve that runs past its list. Every count is compared with what is left of the block before anything is made, and what a file leaves to the reader, such as the triangles of a strip, counts as well. All skins of a file together may take 64 MiB, and so may its animations and its solid shapes (`MAX_BYTES`). Solid shapes may stand in each other up to 32 deep, and a shape that contains itself is refused.
+A damaged file is refused with the block and the reason: a tree that contains itself, a bone that is not in the tree, a weight for a bone or a vertex that is not there, a triangle without its corners, a key before the one in front of it, a curve that runs past its list. Every count is compared with what is left of the block before anything is made, and what a file leaves to the reader, such as the triangles of a strip, counts as well. All skins of a file together may take 64 MiB, and so may its animations, its solid shapes and the curves of its surfaces (`MAX_BYTES`). A curve of a surface beyond that is named and not read. A property has up to 64 controllers, and of two turning nodes above a part only the inner one goes with it, and the outer one is named. Solid shapes may stand in each other up to 32 deep, and a shape that contains itself is refused.
 
 [fuzz](fuzz/README.md) holds the fuzz targets of these readers.
 

@@ -3,7 +3,7 @@
 //! Models as engine assets, and what stands in for one.
 
 use bevy::asset::{Asset, Assets, Handle};
-use bevy::ecs::system::{ResMut, SystemParam, SystemParamItem};
+use bevy::ecs::system::{Res, ResMut, SystemParam, SystemParamItem};
 use bevy::image::Image;
 use bevy::mesh::Mesh;
 use bevy::reflect::TypePath;
@@ -11,7 +11,8 @@ use bevy::shape::Cuboid;
 
 use crate::convert::EngineAsset;
 use crate::loader::AssetLoader;
-use crate::texture::TextureKind;
+use crate::material::{DrawnFeatures, Feature, Material, TextureRole};
+use crate::report::Gaps;
 
 /// What is seen of a model of the game, with the axes and the unit of `nvengine_world::axes`. It
 /// rests: nothing in it moves by itself.
@@ -21,6 +22,8 @@ pub struct Model {
     pub parts: Vec<Part>,
     /// What becomes the parts, when the converter is through.
     drafts: Vec<Draft>,
+    /// What of the file is not shown.
+    gaps: Gaps,
 }
 
 /// A part of a model: one mesh that is drawn in one way.
@@ -30,8 +33,10 @@ pub struct Part {
     pub mesh: Handle<Mesh>,
     /// Its colours, when it has a texture.
     pub colour: Option<Handle<Image>>,
-    /// How it is drawn.
+    /// How it is drawn, in short: what a plain picture has.
     pub look: Look,
+    /// All that its file says of how it looks. The two fields before it say a part of the same.
+    pub material: Material,
 }
 
 /// How a part is drawn, besides its texture.
@@ -61,16 +66,20 @@ pub enum AlphaUse {
 #[derive(Debug)]
 pub(crate) struct Draft {
     pub mesh: Mesh,
-    /// The path of the texture in the game.
-    pub colour: Option<String>,
+    /// Where the texture goes on each corner, for the directions of a texture: the way in which its
+    /// first number grows, and on which side of it and the normal the second one does.
+    pub tangents: Option<Vec<[f32; 4]>>,
     pub look: Look,
+    /// Its textures have paths and no picture yet.
+    pub material: Material,
 }
 
 impl Model {
-    pub(crate) const fn of(drafts: Vec<Draft>) -> Self {
+    pub(crate) const fn of(drafts: Vec<Draft>, gaps: Gaps) -> Self {
         Self {
             parts: Vec::new(),
             drafts,
+            gaps,
         }
     }
 
@@ -88,8 +97,9 @@ impl Draft {
         mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, magenta);
         Self {
             mesh,
-            colour: None,
+            tangents: None,
             look: Look::default(),
+            material: Material::default(),
         }
     }
 }
@@ -99,17 +109,44 @@ impl Draft {
 pub struct ModelParts<'w> {
     meshes: ResMut<'w, Assets<Mesh>>,
     images: AssetLoader<'w, Image>,
+    drawn: Res<'w, DrawnFeatures>,
 }
 
 impl ModelParts<'_> {
-    /// Makes an asset of every mesh, and asks for the textures.
-    pub(crate) fn make(&mut self, drafts: &mut Vec<Draft>) -> Vec<Part> {
-        let parts = drafts.drain(..).map(|draft| Part {
-            mesh: self.meshes.add(draft.mesh),
-            colour: draft
-                .colour
-                .map(|path| self.images.load(&path, TextureKind::Colour)),
-            look: draft.look,
+    /// Makes an asset of every mesh, and asks for the textures that the backend looks at. What it does not
+    /// draw is counted.
+    pub(crate) fn make(&mut self, drafts: &mut Vec<Draft>, gaps: &mut Gaps) -> Vec<Part> {
+        let DrawnFeatures(drawn) = *self.drawn;
+        let parts = drafts.drain(..).map(|draft| {
+            let Draft {
+                mut mesh,
+                tangents,
+                look,
+                mut material,
+            } = draft;
+            for feature in material.features().without(drawn).iter() {
+                gaps.add(feature.name());
+            }
+            for at in 0..material.textures.len() {
+                let role = material.textures[at].role;
+                let looked_at = role.feature().is_none_or(|feature| drawn.has(feature));
+                if looked_at && material.looks_at(role) {
+                    let texture = &mut material.textures[at];
+                    texture.image = Some(self.images.load(&texture.path, texture.kind));
+                }
+            }
+            let needed = drawn.has(Feature::Directions) || drawn.has(Feature::Parallax);
+            if let Some(tangents) = tangents.filter(|_| needed) {
+                mesh.insert_attribute(Mesh::ATTRIBUTE_TANGENT, tangents);
+            }
+            Part {
+                mesh: self.meshes.add(mesh),
+                colour: material
+                    .texture(TextureRole::Colour)
+                    .and_then(|texture| texture.image.clone()),
+                look,
+                material,
+            }
         });
         parts.collect()
     }
@@ -123,10 +160,14 @@ impl EngineAsset for Model {
     type Needs = ModelParts<'static>;
 
     fn placeholder((): ()) -> Self {
-        Self::of(vec![Draft::cube()])
+        Self::of(vec![Draft::cube()], Gaps::default())
     }
 
     fn complete(&mut self, needs: &mut SystemParamItem<'_, '_, Self::Needs>) {
-        self.parts = needs.make(&mut self.drafts);
+        self.parts = needs.make(&mut self.drafts, &mut self.gaps);
+    }
+
+    fn gaps(&self) -> Option<&Gaps> {
+        Some(&self.gaps)
     }
 }

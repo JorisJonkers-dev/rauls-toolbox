@@ -3,6 +3,7 @@
 test	covers
 engine/crates/nvengine-assets/src/convert/nif.rs::alpha_is_cut_where_it_is_tested_and_mixed_where_it_is_not	rendering.materials.transparency
 engine/crates/nvengine-assets/src/convert/nif.rs::texture_places_colours_and_the_path_are_handed_on	rendering.materials.colour_and_shape_maps rendering.materials.vertex_colours
+engine/crates/nvengine-assets/src/loader.rs::a_model_with_every_slot_arrives_with_every_slot	rendering.materials.colour_and_shape_maps
 engine/crates/nvengine-render-wgpu/src/ground.rs::each_layer_has_its_own_colour_of_a_picture_and_the_ninth_has_none	rendering.land.land_textures
 engine/crates/nvengine-render-wgpu/src/sky/tests.rs::every_star_and_every_planet_has_a_square	rendering.sky.stars
 engine/crates/nvengine-render-wgpu/src/sky/tests.rs::only_light_from_the_sun_or_the_moon_throws_shadows	rendering.lighting.sunlight
