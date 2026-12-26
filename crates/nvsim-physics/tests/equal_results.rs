@@ -82,6 +82,9 @@ const WALKS: [(&str, &str); 6] = [
     ("all", "9cbd9d50"),
 ];
 
+/// The same among all kinds, when the things are smaller and larger than their models.
+const GROWN: &str = "04b40a2e";
+
 /// A person: this wide around his middle, this far from there to the middle of the ball at each end, and kept this far
 /// from everything.
 const RADIUS: f32 = 18.0;
@@ -131,19 +134,21 @@ fn a_walk_among_shapes_has_one_hash_on_every_system() {
         let mut asker = Asker::new(514);
         let mut answers = Answers::default();
         for grid in [[0, 0], [31, -32]] {
-            asker.walk(kind, grid, &mut answers);
+            asker.walk(kind, &[1.0], grid, &mut answers);
         }
-        // They stand and fly often enough for both to count.
-        let Answers {
-            some, none, odd, ..
-        } = answers;
-        assert!(
-            some > 1000 && none > 1000 && odd == 0,
-            "{kind}: {some} {none} {odd}"
-        );
-        told.push((kind, Sha256::of(&answers.bytes).to_hex()[..8].to_owned()));
+        told.push((kind, answers.of_a_walk()));
     }
     assert_eq!(told, WALKS.map(|(kind, hash)| (kind, hash.to_owned())));
+}
+
+#[test]
+fn a_walk_among_grown_things_has_one_hash_on_every_system() {
+    let mut asker = Asker::new(571);
+    let mut answers = Answers::default();
+    for grid in [[0, 0], [31, -32]] {
+        asker.walk("all", &[0.35, 0.8, 1.7, 2.9], grid, &mut answers);
+    }
+    assert_eq!(answers.of_a_walk(), GROWN);
 }
 
 /// The answers to one kind of question.
@@ -158,6 +163,19 @@ struct Answers {
 }
 
 impl Answers {
+    /// The first digits of the hash of a walk.
+    fn of_a_walk(&self) -> String {
+        // They stand and fly often enough for both to count.
+        let Self {
+            some, none, odd, ..
+        } = self;
+        assert!(
+            *some > 1000 && *none > 1000 && *odd == 0,
+            "{some} {none} {odd}"
+        );
+        Sha256::of(&self.bytes).to_hex()[..8].to_owned()
+    }
+
     /// Something was found, and these are its numbers.
     fn hit(&mut self, numbers: &[f32], vectors: &[Vector]) {
         self.some += 1;
@@ -530,8 +548,8 @@ impl Asker {
         model(shapes.into())
     }
 
-    /// Eight bodies that go to and fro in a cell, and every place to which each comes.
-    fn walk(&mut self, kind: &str, grid: [i32; 2], answers: &mut Answers) {
+    /// Eight bodies that go to and fro in a cell, and every place to which each comes. The things have these sizes by turns.
+    fn walk(&mut self, kind: &str, sizes: &[f32], grid: [i32; 2], answers: &mut Answers) {
         const SPACE: FormId = FormId::MAX;
         let key = CellKey {
             space: SPACE,
@@ -543,6 +561,7 @@ impl Asker {
             id: id(0, local),
             at,
             turn,
+            size: 1.0,
             low: [0.0; 3],
             high: [0.0; 3],
             shapes: Some(Arc::clone(shapes)),
@@ -581,12 +600,11 @@ impl Asker {
             let [x, y] = [(); 2].map(|()| 2048.0 + self.number(500.0));
             let height = height(x, y) + self.number(100.0).abs();
             let turn = self.turn().to_array();
-            things.push(thing(
-                local,
-                [corner[0] + x, corner[1] + y, height],
-                turn,
-                model,
-            ));
+            let at = [corner[0] + x, corner[1] + y, height];
+            things.push(Thing {
+                size: sizes[local as usize % sizes.len()],
+                ..thing(local, at, turn, model)
+            });
         }
         let things = things.into();
         let contents = Contents { land: None, things };

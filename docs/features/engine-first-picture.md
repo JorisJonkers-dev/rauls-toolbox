@@ -76,6 +76,9 @@ This draws it into memory and compares where each thing is with where it has to 
   smoothly at any number of pictures in a second.
 - A thing is turned about its place and as large as its record says. A size that is damaged is left out and the thing is as
   large as its model, and the start of the game names its record.
+- What is solid has the same turn and the same size, so a body is held where the thing is drawn. That is built and tested in
+  [`nvsim-physics`](../../crates/nvsim-physics/README.md#what-is-solid), and its page says from which size on a thing is too
+  small or too large for it. Nobody walks in this example, and a game that runs does not make its things solid yet.
 - A model that is missing or damaged is seen as a magenta cube, and a texture as magenta and black squares.
 - A person is a plain figure of two parts until the files of their body are read, and then the body with its clothes, which 18
   bones move. Nobody is missing from a frame in between. Only while the window opens can all that is drawn take a moment.

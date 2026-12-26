@@ -279,16 +279,19 @@ impl Hull {
         nearest.map(|(_, body, on)| (body, on))
     }
 
-    /// The same for a hull that stands somewhere.
+    /// The same for a hull that stands somewhere and is so many times as large.
     pub(crate) fn nearest_at(
         &self,
         pose: &Pose,
+        size: f32,
         line: &Segment,
         most: f32,
     ) -> Option<(Vector, Vector)> {
-        let ends = [line.a, line.b].map(|end| pose.inverse_transform_point(end));
-        let nearest = self.nearest(&Segment::new(ends[0], ends[1]), most);
-        nearest.map(|(body, on)| (pose.transform_point(body), pose.transform_point(on)))
+        // To the hull it is the line that is smaller.
+        let ends = [line.a, line.b].map(|end| pose.inverse_transform_point(end) / size);
+        let (body, on) = self.nearest(&Segment::new(ends[0], ends[1]), most / size)?;
+        let place = |point: Vector| pose.transform_point(point * size);
+        Some((place(body), place(on)))
     }
 }
 

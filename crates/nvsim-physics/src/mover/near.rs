@@ -204,7 +204,7 @@ fn gap(line: &Segment, piece: &Piece<'_>, reach: f32) -> Gap {
     let nearest = match piece {
         Piece::Ground(triangle) | Piece::Plate(triangle, _) => near_ground(line, triangle, most),
         Piece::Block(pose, block) => Some(near_block(line, pose, block)),
-        Piece::Hull(pose, hull) => hull.nearest_at(pose, line, most),
+        Piece::Hull(pose, size, hull) => hull.nearest_at(pose, *size, line, most),
         Piece::Round(middle, _) => nearest_of_lines(line, middle),
     };
     let Some((body, under)) = nearest else {
