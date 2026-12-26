@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "rendering.memory"
+title = "Memory of the graphics card"
+origin = "ours"
+notes = "What was found out about it: docs/research/upscalers-and-neural-textures-2026-12-26.md."
+
+[[item]]
+id = "seen_sizes"
+title = "Keeps only the sizes of a texture on the card that are seen"
+status = "missing"
+notes = "Ours: for packs of 4K textures, with a budget that the player can set, #686. Needs: rendering.settings.presets."
+
+[[item]]
+id = "neural_textures"
+title = "Packs the pictures of a material into a small network"
+status = "deferred"
+reason = "Later: a trial says by numbers whether it pays, #687."
+notes = "Ours: written from the public paper of Belcour and others, 2025. The kit of Intel is under the MIT licence and needs DirectX 12 [documented] its page on GitHub. Needs: rendering.memory.seen_sizes."

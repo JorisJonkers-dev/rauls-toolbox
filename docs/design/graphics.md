@@ -162,6 +162,8 @@ as values with a type and a range (D40, package E10 of existing-mods.md).
 | Sharpening | `sharpness.sharpening` | — | no | G2 | 0.1 ms | `graphics.sharpening`: 0 to 100 | 0 | a strength |
 | A smaller inner picture | `settings.scaled_picture` | — | no | G2 | saves time | `graphics.render-scale`: 50 to 100 % | 100 % | nothing |
 | Upscaling on every card | `upscaling.upscaling_any_card` | — | no | G8 | 0.5 ms | `graphics.upscaling`: plain, fine | plain | nothing |
+| AMD's free upscaler, FSR 3.1 | `upscaling.fsr_any_card` | — | no | #688, after G8 | saves time | `graphics.upscaling`: FSR, three steps | off | nothing |
+| Only the seen sizes of a texture on the card | `memory.seen_sizes` | — | no | #686 | saves memory | `graphics.texture-memory` | on | nothing |
 | The upscaler of the card's maker | `upscaling.upscaling_by_maker` | — | no | none: P50 | | `graphics.upscaling`: maker | off | nothing |
 | Frames in between | `upscaling.made_up_frames` | — | no | none | | | off | nothing |
 | A larger inner picture | `sharpness.finer_picture` | — | no | none | | `graphics.render-scale` above 100 % | 100 % | nothing |
@@ -205,7 +207,7 @@ as values with a type and a range (D40, package E10 of existing-mods.md).
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Fog by distance, clouds, rain, lightning | `sky.distance_fog`, `clouds`, `rain_and_snow`, `lightning` | as the weather says | no | #592, #575, V3, V8b | in the frame | none | all | records |
 | God rays | `air.god_rays` | — | no | G4 | 0.2 ms | `graphics.god-rays`: 0 to 100 | off | a strength, a length |
-| Light in dust and fog | `lighting.light_shafts`, `air.fog_banks` | — | no | G4 | 1.0 ms | `graphics.volumetric-lighting`: off, 32, 64 steps | off | a density |
+| Light in dust and fog | `lighting.light_shafts`, `air.fog_banks` | — | G4, #606 | G4; much faster: #685 | 1.0 ms, then 0.3 ms | `graphics.volumetric-lighting`: off, high, ultra | off | a density |
 | Fog with height, haze | `air.fog_with_height`, `air.far_haze` | — | no | none: after #592 and V3 | 0.1 ms | `graphics.height-fog` | off | two numbers |
 | Clouds that throw shadows | `air.cloud_shadows` | — | no | none: after V3 | 0.1 ms | `graphics.cloud-shadows` | off | nothing |
 | A sky worked out from the air, clouds with depth | `sky.modern_sky` | — | the air of the real sky | none | open | | the real sky, or that of the game | nothing |
@@ -217,7 +219,10 @@ as values with a type and a range (D40, package E10 of existing-mods.md).
 | The surface, waves, colour by depth, the sky in it | the set `water` | as the kind of water says | no | #657, #658 | 0.4 ms in the frame | none | all | records |
 | Things in the reflection, bent light, rings, a soft shore, light below | `water.object_reflections`, `refraction`, `ripples`, `soft_shore`, `light_under_water` | marks for the first two | no | #657 for the first two and the soft shore; the rest after it | 0.5 ms | `graphics.water-reflections`: steps | the marked ones | nothing |
 | Grass, trees | `land.grass`, `trees` | as the records say | no | V9 | 0.5 ms in the frame | `graphics.grass-distance` | all | records |
-| Wind, light through leaves, grass that bends | `land.plants_in_the_wind`, `light_through_leaves`, `grass_bends` | a wave of the grass | no | V9 for wind; the rest after it | 0.2 ms | `graphics.foliage-quality` | wind | nothing |
+| Light through leaves, grass that bends | `land.light_through_leaves`, `grass_bends` | — | no | none: after V9 | 0.1 ms | `graphics.foliage-quality` | off | nothing |
+| Wind on plants | `land.plants_in_the_wind`, `wind.one_wind` | a wave of the grass, and trees that rock | no | V9, then N1 of [wind-and-plants.md](wind-and-plants.md) | 0.1 ms with the next row | `graphics.wind-animation`: off, plants, everything | plants | nothing |
+| Flags, cloth, signs and hanging lamps in the wind | the set `wind` | what a model moves by itself | no | N2 to N4 | with the row above | the same setting | as the file says | a file with marks |
+| Solid grass and trees, made from the pictures of the files | the set `solid_plants` | flat cards | no | N5, N6 | 0.9 ms, a part of it instead of cards | `graphics.plants-3d`: off, grass, grass and trees; `graphics.plants-3d-distance` | off | textures |
 | Land without edges, stones out of sand | `land.smooth_land`, `land_blend_by_height` | — | no | none | 0.1 ms | `graphics.terrain-quality` | off | a height map |
 | Fire, smoke, sparks, marks | the sets `effects`, `decals` | as the models say | no | #590, V8b, V10 | in the frame | none | all | files |
 | Smoke that takes light, soft where it touches | `effects.lit_particles`, `soft_particles` | — | no | none: after V8b | 0.2 ms | `graphics.particle-quality` | off | nothing |
@@ -353,7 +358,7 @@ The recommended answer is the choice until the owner says otherwise.
 | P47 | Which look a new installation has | `Original`, and the first screen asks once, with both pictures. It is one constant, so it is the easiest to change | `Enhanced` from the start, which changes rule 6 of original-places.md and PLAN 8.7 as the real sky did |
 | P48 | Whether a look is one setting or two | Two: the look, and the step of quality | One list from "original, low" to "enhanced, ultra" |
 | P49 | The budget of `Enhanced` on the card of the middle class | 13.3 ms at `High`, 8.3 ms at `Low` and `Medium` by a smaller inner picture | 8.3 ms always, with fewer additions; 16.6 ms |
-| P50 | The upscalers of NVIDIA and Intel | Not built. Their kits are closed programs, and whether a program under the GPL may load them is for the legal review (#51). The upscaler of ours works on every card | Build them as an optional feature that a release leaves out |
+| P50 | The upscalers of NVIDIA and Intel | Not built. Their kits are closed programs, and whether a program under the GPL may load them is for the legal review (#51). The upscaler of ours works on every card, and the free one of AMD (FSR 3.1) comes after it (#688). What was found out about all three: [the note of 26 December](../research/upscalers-and-neural-textures-2026-12-26.md) | Build them as an optional feature that a release leaves out |
 | P51 | Where the additions through the camera live | In folders of one crate, `nvengine-wgpu-screen`, found by the build | A crate for each, with five more lines in `areas.toml` |
 | P52 | Light that comes back from surfaces | First the sky on every wall and glow that lights (G12). A pass in screen space only after a trial has shown that it holds still | Build it at once; wait for the traced way |
 | P53 | When the traced picture gets a package | When Bevy's traced lighting takes lamps, or when the owner wants RTX Remix first | Now, as a trial with the sun alone |

@@ -18,6 +18,12 @@ status = "missing"
 notes = "Ours: first a spatial filter written from the public description of AMD's FSR 1, then one over time. AMD's page says that its kit is under the MIT licence [documented] the FidelityFX SDK on GitHub; which parts come as source is checked before a line is taken, and a piece that is copied gets a ledger entry. Needs: rendering.settings.scaled_picture, rendering.upscaling.edges_over_time."
 
 [[item]]
+id = "fsr_any_card"
+title = "Offers FSR 3.1, with the steps that players know from other games"
+status = "missing"
+notes = "Ours: the free source of AMD behind a door that other upscalers fit too, #688. AMD's kit 1.1.4 is under the MIT licence [documented] LICENSE.txt of the FidelityFX SDK. Needs: rendering.upscaling.edges_over_time."
+
+[[item]]
 id = "upscaling_by_maker"
 title = "Uses the upscaler of the maker of the graphics card where there is one"
 status = "deferred"
