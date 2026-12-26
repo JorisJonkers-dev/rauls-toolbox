@@ -11,7 +11,14 @@ version.workspace = true
 role = "adapter"
 
 [dependencies]
+bevy = { workspace = true, features = ["jpeg"] }
+nvengine-assets = { path = "../nvengine-assets" }
 nvengine-audio = { path = "../nvengine-audio" }
+serde.workspace = true
+toml.workspace = true
+
+[dev-dependencies]
+nvdata-testkit = { path = "../../../crates/nvdata-testkit" }
 
 [lints]
 workspace = true
