@@ -15,7 +15,7 @@ Role: `adapter`. The design is in [engine-extension.md](../../../docs/design/eng
 | `CELLS_AROUND` | The setting `world.cells-around`: how many cells are shown on each side of the camera, 1 to 16, at first 4 |
 | `axes` | `to_bevy`, `direction_to_bevy` and `to_plugin`: from the axes and the unit of a plugin file to those of Bevy, and back. `turn_to_bevy`: the same for the three angles of a thing |
 
-The `Transform` stands between the last two places of the reference, as far as the frame is between the last two ticks, and it is turned between the last two turns, the short way round. One that went into another space in that tick, as through a door, is there at once. In Bevy X points to the right, Y up and Z towards the viewer. One unit is one metre here.
+The `Transform` stands between the last two places of the reference, as far as the frame is between the last two ticks, and it is turned between the last two turns, the short way round. Its scale is the size of the reference, which nothing in play changes yet. One that went into another space in that tick, as through a door, is there at once. In Bevy X points to the right, Y up and Z towards the viewer. One unit is one metre here.
 
 ## What is near
 

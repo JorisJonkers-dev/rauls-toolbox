@@ -14,7 +14,8 @@ use nvdata_resolve::FormId;
 /// The step of a place, a size and a distance in metres, about a millimetre. Up to 4096 metres from the middle the last
 /// bit of a number is worth a quarter of it at most.
 pub const PLACE: f32 = 1.0 / 1024.0;
-/// The step of a direction, whose length is 1, and of the turn and the size of a bone.
+/// The step of a direction, whose length is 1, of how many times as large as its model a thing is, and of the turn and the
+/// size of a bone.
 pub const DIRECTION: f32 = 1.0 / 4096.0;
 /// The step of an angle in radians.
 pub const ANGLE: f32 = 1.0 / 4096.0;

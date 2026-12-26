@@ -25,7 +25,7 @@ use nvengine_testkit::{DigestBackend, Digests, made_up_sky};
 use nvengine_world::{CameraSpace, WorldPlugins};
 use nvsim_core::{EventSeq, ProjectionDelta, Tick};
 use nvsim_world::rows::reference::ReferenceRow;
-use nvsim_world::{Position, Space, Turn};
+use nvsim_world::{Position, Size, Space, Turn};
 
 type Delta = ProjectionDelta<ReferenceRow>;
 
@@ -68,6 +68,7 @@ fn at(local: u32, metres: f32) -> (FormId, ReferenceRow) {
         model: Some("meshes\\made\\up.nif".into()),
         position,
         turn: Turn::NONE,
+        size: Size::ONE,
         space: None,
         is_disabled: false,
     };
@@ -258,6 +259,43 @@ fn a_mesh_is_drawn_where_the_entity_of_its_reference_stands() {
     let entity = app.world().resource::<MirrorIndices>().entity(id.0);
     let place = app.world().get::<Transform>(entity.unwrap()).unwrap();
     assert_eq!(place.translation, drawn);
+}
+
+/// The first reference, a metre to the right, turned about the axis upwards and so large.
+fn turned(degrees: f32, times: f32) -> (FormId, ReferenceRow) {
+    let (id, row) = at(1, 1.0);
+    let turn = Turn::new([0.0, 0.0, degrees.to_radians()]).unwrap();
+    let size = Size::new(times).unwrap();
+    (id, ReferenceRow { turn, size, ..row })
+}
+
+#[test]
+fn a_mesh_is_turned_and_as_large_as_the_entity_of_its_reference() {
+    let mut app = app();
+    let digests = watched(&mut app);
+    let mut there = delta(&[], &[], &[]);
+    there.added = vec![turned(0.0, 2.5)];
+    let scene = frame(&mut app, vec![there], 0.0);
+    let state = scene.meshes.current(InstanceId(id(1))).unwrap();
+    assert_eq!((state.rotation, state.size), (Quat::IDENTITY, 2.5));
+    let still = digests.last();
+
+    let mut turns = delta(&[], &[], &[]);
+    turns.changed = vec![turned(90.0, 2.5)];
+    let scene = frame(&mut app, vec![turns], 0.5);
+    let [from, to] = [
+        scene.meshes.previous(InstanceId(id(1))),
+        scene.meshes.current(InstanceId(id(1))),
+    ]
+    .map(Option::unwrap);
+    assert_ne!(digests.last(), still);
+    // Clockwise from above, and half of the way in this frame.
+    let half = from.rotation.slerp(to.rotation, scene.fraction);
+    assert!(half.abs_diff_eq(Quat::from_rotation_y(-45_f32.to_radians()), 1e-6));
+    let entity = app.world().resource::<MirrorIndices>().entity(id(1));
+    let place = app.world().get::<Transform>(entity.unwrap()).unwrap();
+    assert!(place.rotation.abs_diff_eq(half, 1e-6), "{place:?}");
+    assert_eq!(place.scale, Vec3::splat(2.5));
 }
 
 #[test]

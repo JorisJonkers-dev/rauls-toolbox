@@ -74,6 +74,8 @@ This draws it into memory and compares where each thing is with where it has to 
 - A cell without a land has no ground. A land that is damaged is left out, and the start of the game names it.
 - The box moves by commands to the simulation, 60 times in a second. It is drawn between its last two places, so it goes
   smoothly at any number of pictures in a second.
+- A thing is turned about its place and as large as its record says. A size that is damaged is left out and the thing is as
+  large as its model, and the start of the game names its record.
 - A model that is missing or damaged is seen as a magenta cube, and a texture as magenta and black squares.
 - A person is a plain figure of two parts until the files of their body are read, and then the body with its clothes, which 18
   bones move. Nobody is missing from a frame in between. Only while the window opens can all that is drawn take a moment.
@@ -91,8 +93,13 @@ This draws it into memory and compares where each thing is with where it has to 
   one with the colours. The log names once each kind of what the models have and the picture does not show.
 - The people are made up, with a head without a face. What a person of the game has beside that is listed in [the backend that
   draws](../../engine/crates/nvengine-render-wgpu/README.md#what-a-body-of-the-game-has-and-this-leaves-out).
-- Nothing turns, and nothing has a size of its own yet. The order in which the game applies the angles of a placed object is
-  still an open question.
+- The order in which the game applies the three angles of a placed object is still an open question, so a thing that is turned
+  about more than one axis can lean another way than in the game. The request
+  [placed-rotation-order](../../specs/observations/placed-rotation-order.md) asks for it. When somebody has measured it,
+  `Turn::axes` of [`nvsim-world`](../../crates/nvsim-world/) changes, together with `turn_to_bevy` of
+  [`nvengine-world`](../../engine/crates/nvengine-world/), which has to say the same for the picture.
+- What the size of a placed object does in the game is not documented beyond that it makes the object larger or smaller. People
+  have one in their records too, and are not drawn larger or smaller yet.
 
 ## Where it lives
 

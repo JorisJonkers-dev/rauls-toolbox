@@ -36,7 +36,7 @@ use bevy::render::view::Msaa;
 use bevy::transform::components::Transform;
 use nvengine_assets::{AlphaUse, AssetLoader, Model, Part};
 use nvengine_loop::Stage;
-use nvengine_render::InstanceId;
+use nvengine_render::{InstanceId, MeshState};
 
 use crate::backend::{Inbox, WgpuBackend};
 
@@ -79,10 +79,11 @@ struct Shows(Handle<Model>);
 // state: presentation
 struct Waits;
 
-/// Where the thing was after the last two ticks. Only a thing that moves has it.
+/// Where the thing stood after the last two ticks, and how it was turned and how large. Only a thing that moves or turns has
+/// it.
 #[derive(Component)]
 // state: presentation
-struct Moves([Vec3; 2]);
+struct Moves([Transform; 2]);
 
 /// The camera.
 #[derive(Component)]
@@ -158,6 +159,16 @@ pub fn plain_around() -> GlobalAmbientLight {
     }
 }
 
+/// Where a thing stands, how it is turned and how large it is. Its parts hang from it, so Bevy works out with the turned and
+/// grown box of each whether it is in the picture.
+fn stands(state: &MeshState) -> Transform {
+    Transform {
+        translation: state.place,
+        rotation: state.rotation,
+        scale: Vec3::splat(state.size),
+    }
+}
+
 /// Makes, moves and removes the things that a frame names, and touches no other.
 fn take(
     mut commands: Commands<'_, '_>,
@@ -194,11 +205,12 @@ fn take(
             }
         };
         let mut entity = commands.entity(thing.entity);
-        entity.insert(Transform::from_translation(current.place));
-        if previous.place == current.place {
+        let [previous, current] = [&previous, &current].map(stands);
+        entity.insert(current);
+        if previous == current {
             entity.remove::<Moves>();
         } else {
-            entity.insert(Moves([previous.place, current.place]));
+            entity.insert(Moves([previous, current]));
         }
         drawn.things.insert(id, thing);
     }
@@ -256,11 +268,15 @@ pub fn material(part: &Part) -> StandardMaterial {
     }
 }
 
-/// Puts what moves between its last two places.
+/// Puts what moves between its last two places, and what turns between its last two turns, the short way round.
 fn glide(drawn: Res<'_, Drawn>, mut moving: Query<'_, '_, (&Moves, &mut Transform)>) {
     let fraction = drawn.inbox.with(|news| news.fraction);
     for (Moves([previous, current]), mut transform) in &mut moving {
-        transform.translation = previous.lerp(*current, fraction);
+        *transform = Transform {
+            translation: previous.translation.lerp(current.translation, fraction),
+            rotation: previous.rotation.slerp(current.rotation, fraction),
+            scale: previous.scale.lerp(current.scale, fraction),
+        };
     }
 }
 
@@ -291,7 +307,7 @@ mod tests {
     use bevy::ecs::world::Ref;
     use nvdata_resolve::FormId;
     use nvengine_assets::{AssetPlugins, Loads};
-    use nvengine_render::{MeshState, RenderBackend, SceneFrame};
+    use nvengine_render::{RenderBackend, SceneFrame};
 
     use super::*;
 
@@ -384,6 +400,8 @@ mod tests {
         MeshState {
             model: "meshes\\made\\up.nif".into(),
             place: Vec3::X * x,
+            rotation: Quat::IDENTITY,
+            size: 1.0,
         }
     }
 
@@ -424,6 +442,47 @@ mod tests {
         drawing.frame(0.5, |_| {});
         assert_eq!(drawing.written(), 0);
         assert_eq!(drawing.entities(), entities);
+    }
+
+    #[test]
+    fn what_turns_is_between_its_two_turns_and_keeps_its_size() {
+        let mut drawing = Drawing::new();
+        let turned = |degrees: f32| MeshState {
+            rotation: Quat::from_rotation_y(degrees.to_radians()),
+            size: 2.5,
+            ..at(1.0)
+        };
+        let shown = |drawing: &mut Drawing| {
+            let world = drawing.app.world_mut();
+            let mut things = world.query_filtered::<&Transform, With<Shows>>();
+            *things.single(world).unwrap()
+        };
+        let is = |shown: Transform, degrees: f32| {
+            let MeshState { rotation, .. } = turned(degrees);
+            assert!(shown.rotation.angle_between(rotation) < 1e-3, "{shown:?}");
+            assert_eq!(
+                (shown.translation, shown.scale),
+                (Vec3::X, Vec3::splat(2.5))
+            );
+        };
+        drawing.frame(0.5, |frame| {
+            frame.meshes.set(id(1), turned(170.0), turned(170.0));
+        });
+        is(shown(&mut drawing), 170.0);
+        // The short way round, over the half turn.
+        drawing.frame(0.5, |frame| {
+            frame.meshes.set(id(1), turned(170.0), turned(-170.0));
+        });
+        is(shown(&mut drawing), 180.0);
+        drawing.frame(0.25, |_| {});
+        is(shown(&mut drawing), 175.0);
+        drawing.load();
+        drawing.frame(0.5, |frame| {
+            frame.meshes.set(id(1), turned(-170.0), turned(-170.0));
+        });
+        is(shown(&mut drawing), -170.0);
+        drawing.frame(0.5, |_| {});
+        assert_eq!(drawing.written(), 0);
     }
 
     #[test]

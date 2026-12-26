@@ -20,7 +20,7 @@ Bevy draws entities. The systems of this crate run after the stage `Present` and
 
 1. **What changed** is made, moved or removed. Nothing else is touched, so Bevy sends nothing else to the graphics card.
 2. **A thing whose model is on its way** gets its parts when the model is there. Things with one model share its meshes and materials.
-3. **What moves** stands between its places after the last two ticks, as far as `SceneFrame::fraction` says.
+3. **What moves or turns** stands between its last two places and turns, as far as `SceneFrame::fraction` says. A thing is as many times as large as its model as the scene says. Things of any size share the meshes of one model.
 4. **People** stand where the frame says, each bone too.
 5. **The camera** goes where the frame is seen from.
 
