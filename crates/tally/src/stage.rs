@@ -21,21 +21,32 @@ impl Stage {
     /// From the least to the most done.
     pub const ALL: [Stage; 4] = [Stage::NotBuilt, Stage::Built, Stage::Tested, Stage::Proven];
 
-    /// The name a reader sees.
+    /// The name a reader sees beside the colour or the number of the stage.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Stage::NotBuilt => "Still to build",
+            Stage::Built => "Built",
+            Stage::Tested => "Tested",
+            Stage::Proven => "Proven",
+        }
+    }
+
+    /// The stage inside a sentence, complete for somebody who sees no legend.
     #[must_use]
     pub fn words(self) -> &'static str {
         match self {
-            Stage::NotBuilt => "Not built",
-            Stage::Built => "Built",
-            Stage::Tested => "Tested",
-            Stage::Proven => "Proven on Linux, Windows and macOS",
+            Stage::NotBuilt => "still to build",
+            Stage::Built => "built",
+            Stage::Tested => "tested",
+            Stage::Proven => "proven on Linux, Windows and macOS",
         }
     }
 
     /// The stage of a feature; nothing for one that is not needed or retired, which is in no total.
     ///
     /// A feature that needs the game to be proven is Tested when a test tags it and Built otherwise, never Proven. One
-    /// that only the old programs have is Not built, whatever its tests say.
+    /// that only the old programs have is still to build, whatever its tests say.
     #[must_use]
     pub fn of(s: &ItemState, reach: Reach) -> Option<Stage> {
         if only_in_old_programs(s, reach) {
@@ -86,6 +97,13 @@ impl StageCounts {
             Stage::Tested => self.tested,
             Stage::Proven => self.proven,
         }
+    }
+
+    /// How much of the total is built or further, in percent. It is rounded down, so 100 is all of it. Nothing without a
+    /// feature.
+    #[must_use]
+    pub fn percent(&self) -> Option<usize> {
+        (self.usable * 100).checked_div(self.total)
     }
 
     /// Counts one feature.
@@ -186,6 +204,20 @@ mod tests {
             for reach in [Reach::ThisProgram, Reach::OldPrograms] {
                 assert_eq!(Stage::of(&state(s, false), reach), None, "{s:?} {reach:?}");
             }
+        }
+    }
+
+    #[test]
+    fn the_percentage_is_rounded_down_so_100_is_all() {
+        covers(&[ids::progress::model::TOTAL]);
+        for (c, percent) in [
+            (counts(0, 0, 0, 0), None),
+            (counts(999, 0, 0, 1), Some(0)),
+            (counts(1, 0, 0, 999), Some(99)),
+            (counts(1, 1, 1, 0), Some(66)),
+            (counts(0, 1, 1, 1), Some(100)),
+        ] {
+            assert_eq!(c.percent(), percent, "{c:?}");
         }
     }
 

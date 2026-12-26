@@ -113,12 +113,12 @@ fn stages() -> String {
             }
             Stage::Built => "You can use it. No automatic test checks it yet.",
             Stage::Tested => "You can use it, and an automatic test checks it.",
-            Stage::Proven => "Its tests passed on all three systems.",
+            Stage::Proven => "Its tests passed on Linux, Windows and macOS.",
         };
         let _ = writeln!(
             out,
             "<dt>{}</dt>\n<dd>{means}</dd>",
-            mark(stage, stage.words())
+            mark(stage, stage.name())
         );
     }
     out + "</dl>\n"
@@ -163,9 +163,9 @@ pub fn index(p: &Progress) -> String {
     document(p, &page, &body)
 }
 
-/// `progress/<track>/index.html`: the capabilities of a track, and how the track changed.
+/// `progress/<track>/index.html`: the capabilities of a track, and how the track changed when there is a picture of it.
 #[must_use]
-pub fn track(p: &Progress, t: &TrackRow) -> String {
+pub fn track(p: &Progress, t: &TrackRow, over_time: bool) -> String {
     let mut body = summary(t.summary.as_deref());
     if t.capabilities.is_empty() {
         let words = format!("{} features are built", n_of_m(&t.counts));
@@ -190,11 +190,14 @@ pub fn track(p: &Progress, t: &TrackRow) -> String {
                 n_of_m(&c.counts)
             );
         }
-        body.push_str("</tbody>\n</table>\n<h2>Over time</h2>\n");
-        body.push_str(&picture(
-            "trend",
-            "How many of the features that are known today were built on each day",
-        ));
+        body.push_str("</tbody>\n</table>\n");
+        if over_time {
+            body.push_str("<h2>Over time</h2>\n");
+            body.push_str(&picture(
+                "trend",
+                "How many of the features that are known today were built on each day",
+            ));
+        }
     }
     let page = Page {
         top: "../",
@@ -263,7 +266,7 @@ fn features(sets: &[FeatureSetRow]) -> String {
     );
     for (set, f) in rows {
         let later = if f.later { ", later" } else { "" };
-        let mut stage = mark(f.stage, &format!("{}{later}", f.stage.words()));
+        let mut stage = mark(f.stage, &format!("{}{later}", f.stage.name()));
         for (is, words) in [
             (f.reach.is_some(), "Works in the old programs"),
             (
@@ -294,7 +297,7 @@ pub fn style() -> String {
     let colours = |theme: Theme| {
         let mut out = format!(
             "--page: {}; --text: {}; --quiet: {};",
-            theme.page(),
+            theme.card(),
             theme.text(),
             theme.quiet()
         );
@@ -435,12 +438,12 @@ mod tests {
         ];
         let got: Vec<(String, String)> = cells(&features(&sets));
         let want = [
-            ("Title of c", "Not built"),
-            ("Title of e", "Not built"),
+            ("Title of c", "Still to build"),
+            ("Title of e", "Still to build"),
             ("Title of b", "Built"),
             ("Title of f", "Built"),
             ("Title of d", "Tested"),
-            ("Title of a", "Proven on Linux, Windows and macOS"),
+            ("Title of a", "Proven"),
         ];
         assert_eq!(got, want.map(|(t, s)| (t.to_string(), s.to_string())));
     }
@@ -472,9 +475,9 @@ mod tests {
         assert_eq!(
             stages,
             [
-                "Not built, later",
-                "Not built / Works another way",
-                "Not built / Works in the old programs",
+                "Still to build, later",
+                "Still to build / Works another way",
+                "Still to build / Works in the old programs",
                 "Tested / Needs the game to prove",
             ]
         );
@@ -518,7 +521,7 @@ mod tests {
             let t = &p.tracks[0];
             for page in [
                 index(&p),
-                track(&p, t),
+                track(&p, t, true),
                 capability(&p, t, &t.capabilities[0]),
                 tooling(&p),
             ] {

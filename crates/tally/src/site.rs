@@ -5,7 +5,7 @@
 use crate::history::History;
 use crate::pages;
 use crate::palette::Theme;
-use crate::picture::{self, Bar};
+use crate::picture::{self, Bar, Card};
 use crate::progress::{Progress, TrackRow};
 use crate::tracks;
 use crate::trend;
@@ -26,11 +26,12 @@ pub struct File {
     pub text: String,
 }
 
-fn both(out: &mut Vec<File>, name: &str, title: &str, rows: &[Bar]) {
+/// The light and the dark picture that `draw` makes.
+fn both(out: &mut Vec<File>, name: &str, draw: impl Fn(Theme) -> String) {
     for theme in Theme::ALL {
         out.push(File {
             path: format!("{FOLDER}/{name}-{}.svg", theme.name()),
-            text: picture::bars(theme, title, rows),
+            text: draw(theme),
         });
     }
 }
@@ -41,7 +42,12 @@ fn pictures_of_track(out: &mut Vec<File>, t: &TrackRow) {
         counts,
     };
     let title = format!("{}: how many features are built", t.title);
-    both(out, &t.id, &title, &[bar(&t.title, t.counts)]);
+    let card = Card {
+        name: t.title.clone(),
+        summary: t.summary.clone(),
+        counts: t.counts,
+    };
+    both(out, &t.id, |theme| picture::card(theme, &title, &card));
     if t.capabilities.is_empty() {
         return;
     }
@@ -51,7 +57,9 @@ fn pictures_of_track(out: &mut Vec<File>, t: &TrackRow) {
         .map(|c| bar(&c.title, c.counts))
         .collect();
     let title = format!("{}: how many features of each part are built", t.title);
-    both(out, &format!("{}/capabilities", t.id), &title, &rows);
+    both(out, &format!("{}/capabilities", t.id), |theme| {
+        picture::bars(theme, &title, &rows)
+    });
     for c in &t.capabilities {
         let rows: Vec<Bar> = c
             .feature_sets
@@ -59,16 +67,13 @@ fn pictures_of_track(out: &mut Vec<File>, t: &TrackRow) {
             .map(|s| bar(&s.title, s.counts))
             .collect();
         let title = format!("{}, {}: how many features are built", t.title, c.title);
-        both(
-            out,
-            &format!("{}/{}/feature-sets", t.id, c.id),
-            &title,
-            &rows,
-        );
+        both(out, &format!("{}/{}/feature-sets", t.id, c.id), |theme| {
+            picture::bars(theme, &title, &rows)
+        });
     }
 }
 
-/// The pictures of every level, light and dark: one bar per track, a bar per capability, a bar per feature set.
+/// The pictures of every level, light and dark: a card per track, a bar per capability, a bar per feature set.
 fn pictures(p: &Progress) -> Vec<File> {
     let mut out = Vec::new();
     for t in &p.tracks {
@@ -119,7 +124,11 @@ pub fn files(p: &Progress, h: &History) -> Result<Vec<File>, String> {
         ),
     ];
     for t in &p.tracks {
-        out.push(file(&format!("{}/index.html", t.id), pages::track(p, t)));
+        let over_time = trend::trend(Theme::Light, t, h).is_some();
+        out.push(file(
+            &format!("{}/index.html", t.id),
+            pages::track(p, t, over_time),
+        ));
         for c in &t.capabilities {
             out.push(file(
                 &format!("{}/{}/index.html", t.id, c.id),

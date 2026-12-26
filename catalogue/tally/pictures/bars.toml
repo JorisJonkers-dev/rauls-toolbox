@@ -6,7 +6,7 @@ origin = "ours"
 
 [[item]]
 id = "levels"
-title = "One bar per track, a bar per capability of a track, and a bar per feature set of a capability"
+title = "A card per track, a bar per capability of a track, and a bar per feature set of a capability"
 status = "implemented"
 
 [[item]]
@@ -16,15 +16,15 @@ status = "implemented"
 
 [[item]]
 id = "names"
-title = "A bar has its name, 'n of m' and a legend"
+title = "A picture has names, percentages that are rounded down, 'n of m', and the number and name of every stage"
 status = "implemented"
 
 [[item]]
 id = "footnotes"
-title = "A bar says how many features need the game to prove or work another way, when there are any"
+title = "A picture says how many features need the game to prove or work another way, when there are any"
 status = "implemented"
 
 [[item]]
 id = "empty"
-title = "A bar without a feature is an outline that says 0 of 0"
+title = "A track without a feature says that its list is being made, and has no bar"
 status = "implemented"
