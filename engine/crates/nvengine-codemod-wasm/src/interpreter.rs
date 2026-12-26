@@ -242,6 +242,8 @@ impl Brought {
                 "{words} {most} steps, because its picture is large"
             ))
         };
+        // Wasmtime does not copy the data of an interpreter on every system, so the bytes are those
+        // that its program has.
         let placed = &self.compiled.placed;
         let before = ready_steps(placed.data, placed.parts, 0).saturating_add(picture.price());
         let left = most.checked_sub(before).ok_or_else(too_many)?;

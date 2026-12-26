@@ -184,7 +184,7 @@ fn config() -> Config {
     config
 }
 
-/// The same for an interpreter that the engine brings, with one difference.
+/// The same for an interpreter that the engine brings, with two differences.
 fn config_of_interpreters() -> Config {
     let mut config = config();
     config
@@ -192,7 +192,10 @@ fn config_of_interpreters() -> Config {
         // stays until the instance is gone, which is after the tick, and counts as its memory.
         .gc_support(true)
         .wasm_exceptions(true)
-        .collector(Collector::Null);
+        .collector(Collector::Null)
+        // Where the system can, an instance shares the data of the interpreter until it writes to it.
+        // The steps for the data are counted from the program, so they are the same without it.
+        .memory_init_cow(true);
     config
 }
 
@@ -502,3 +505,6 @@ fn functions<'a>(
         place.ok_or_else(|| format!("it has no function `{name}` in `{interface}`"))
     })
 }
+
+#[cfg(test)]
+mod tests;
