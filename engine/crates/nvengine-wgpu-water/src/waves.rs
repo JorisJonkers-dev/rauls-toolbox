@@ -2,7 +2,7 @@
 
 //! Where the waves are.
 //!
-//! It follows from the time of the scene alone, so every player sees the same waves. The time is counted here and not in the
+//! It follows from the time of the scene alone, so the same time has the same waves. The time is counted here and not in the
 //! shader, because after some hours its numbers would be too coarse for a wave of a few centimetres.
 
 use std::time::Duration;

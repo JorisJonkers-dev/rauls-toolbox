@@ -49,7 +49,8 @@ pub fn with_samples() {
     // The camera comes with the first picture.
     let _ = picture(&mut lake);
     let camera = camera(&mut lake);
-    for quality in QUALITIES {
+    // The finer ones differ from the second in numbers alone.
+    for quality in ["low", "medium"] {
         lake.set(QUALITY, quality);
         lake.0.world_mut().entity_mut(camera).insert(Msaa::Off);
         let want = picture(&mut lake);

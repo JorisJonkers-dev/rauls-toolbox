@@ -18,6 +18,8 @@ mod colours;
 mod lake;
 #[path = "drawn/mirror.rs"]
 mod mirror;
+#[path = "drawn/village.rs"]
+mod village;
 #[path = "drawn/waves.rs"]
 mod waves;
 
@@ -80,6 +82,10 @@ const TESTS: &[(&str, fn())] = &[
     (
         "drawn::water_is_the_same_in_a_smaller_picture",
         cameras::in_half_the_size,
+    ),
+    (
+        "drawn::without_water_the_picture_is_the_same_to_the_last_bit",
+        village::without_water,
     ),
     (
         "drawn::the_mirror_image_takes_time_only_when_it_is_wanted",

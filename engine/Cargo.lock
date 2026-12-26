@@ -4777,15 +4777,24 @@ name = "nvengine-wgpu-water"
 version = "0.0.0"
 dependencies = [
  "bevy",
+ "nvdata-land",
  "nvdata-resolve",
  "nvdata-testkit",
+ "nvengine-actors",
+ "nvengine-app",
  "nvengine-assets",
  "nvengine-looks",
+ "nvengine-loop",
  "nvengine-render",
  "nvengine-render-wgpu",
  "nvengine-settings",
+ "nvengine-sky",
+ "nvengine-testkit",
  "nvengine-wgpu-screen",
  "nvengine-wgpu-seam",
+ "nvengine-world",
+ "nvsim-core",
+ "nvsim-world",
 ]
 
 [[package]]

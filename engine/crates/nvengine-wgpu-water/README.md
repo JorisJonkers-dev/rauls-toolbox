@@ -24,6 +24,19 @@ The quality goes with the step of quality of the whole picture, in both looks. T
 | `high` | 3/4 | 8 | 8 | yes | yes |
 | `ultra` | the same size | 12 | 12 | yes | yes |
 
+While the scene is drawn smaller than the window (`graphics.render-scale` below 100), no quality bends what lies in the water: Bevy draws what needs a copy of the picture only in the full size.
+
+Times of a Radeon RX 7900 XTX, by the [example](#the-example) at noon, at sunset and in the moonlight, 1600x900. A card that has little to do lowers its clock, so they differ from run to run:
+
+| Quality | Mirror image | Surface |
+| --- | --- | --- |
+| `low` | 0.20 to 0.44 ms | drawn with other things |
+| `medium` | 0.21 to 0.36 ms | 0.12 to 0.17 ms |
+| `high` | 0.36 to 0.85 ms | 0.14 to 0.20 ms |
+| `ultra` | 0.38 to 0.91 ms | 0.16 to 0.25 ms |
+
+Water needs the depths of the scene before it is drawn. That picture costs 0.04 ms more, with every step.
+
 ## How it looks
 
 Each level water is one flat sheet, and everything on it is worked out for each pixel.
@@ -32,7 +45,7 @@ Each level water is one flat sheet, and everything on it is worked out for each 
 
 **What lies in the water** is taken from where the light comes from, so the ground seems higher than it is and moves with the waves. For that the water is drawn after all things that one cannot see through, with one copy of the picture. Only a pixel that shows something below the surface is taken, so nobody who stands before a lake is seen in it. Near the sides of the picture the light is bent less, because past them there is nothing to see. With `low` the water lies over what is straight behind it, and no copy is made.
 
-**The waves** are three layers of a picture that lies on the water. Each goes its way with its direction, speed, size and height, by the time of the scene and nothing else, so every player sees the same waves. The size is that of one picture in metres, the speed is in metres for each second, and the height is how far it lifts the surface up and down in metres. That is what a reader of the player's files has to give; how the numbers of a record become these is a `[hypothesis]` of that reader. Water stays flat: the waves turn the light and move nothing.
+**The waves** are three layers of a picture that lies on the water. Each goes its way with its direction, speed, size and height, by the time of the scene and nothing else, so the same time has the same waves. The size is that of one picture in metres, the speed is in metres for each second, and the height is how far it lifts the surface up and down in metres. That is what a reader of the player's files has to give; how the numbers of a record become these is a `[hypothesis]` of that reader. Water stays flat: the waves turn the light and move nothing.
 
 - A record can name the picture. Its red is read as the height, from low to high: `[hypothesis]`.
 - Where it names none, a picture that code makes takes its place: a sum of 72 plain waves, with smaller ones on top that are 3.7 times shorter. Its smaller levels know how steep the waves were that they lost. So water far away has a wider light on it, and does not flicker. A pixel also looks into the mirror image in several places, as far apart as these waves would turn the light, which draws the image out towards the eye.
@@ -44,6 +57,7 @@ Each level water is one flat sheet, and everything on it is worked out for each 
 - The second camera only stands and turns otherwise. It is no mirrored one, so nothing that draws has to know of it: no side of a triangle changes, and the sky, the light and the shadows are right by themselves. Its picture has left and right changed, and the shader looks a direction up in it and no place on the screen, so for the water it makes no difference.
 - Its near side is the surface, so nothing that is below the water is in the image.
 - The water itself is not in it, and with `land-and-buildings` nobody with a skin that bones move. A person whose skin is still being loaded can be seen in the water for a moment.
+- It is drawn without Bevy's steps in which the graphics card finds out what there is to draw (`NoIndirectDrawing`). They took more than a millisecond here for the second camera, however little it had to draw.
 - It shows a little more than the picture at the sides, because waves look over them. Past its sides the water shows the sky.
 - Shadows are worked out for each camera alone, so they cost once more for the image. With `low` and `medium` it has none, and everything in it is in the sun.
 - **It costs nothing when it is of no use**: the second camera rests when no water is seen, when the first camera is in the water, and when only the sky is mirrored. That water is seen is worked out from its corners. Water that a hill hides counts as seen.
@@ -61,7 +75,17 @@ The colours of the record are those of a sheet that gives back light, so water i
 
 ## Tests
 
-`tests/drawn.rs` draws lakes of plain numbers into memory. The colours at three depths, the sky in still water, and what a picture of waves does to it are worked out by hand. A post in still water has its image where it was worked out by hand, on its head, and what is in the water is not in it. The edge of a colour on the ground is seen where the law of refraction says. Where there is no graphics driver, it has one test whose name says that everything was left out.
+`tests/drawn.rs` draws lakes of plain numbers into memory. The colours at three depths, the sky in still water, and what a picture of waves does to it are worked out by hand. A post in still water has its image where it was worked out by hand, on its head, and what is in the water is not in it. The edge of a colour on the ground is seen where the law of refraction says. The village at the lake is drawn by the whole engine too: without its water the picture is the same to the last bit as without this crate. The same lake is drawn with four samples for each pixel, and in a quarter of the picture as with a render scale of 50 percent. Where there is no graphics driver, it has one test whose name says that everything was left out.
+
+## The example
+
+It draws the made-up village at a lake into files. The lake is a hollow that code makes in the made-up hills, and no file of a game is needed. In `engine/`, with a folder for the pictures:
+
+```sh
+mise exec -- cargo run -p nvengine-wgpu-water --example lake -- <folder>
+```
+
+That writes noon, sunset and moonlight. After the folder, words choose the time, the place and the settings, and `bench=6` tells what each step costs on your graphics card. An unknown word shows them all.
 
 ## Open
 

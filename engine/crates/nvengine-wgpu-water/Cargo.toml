@@ -20,9 +20,18 @@ nvengine-wgpu-screen = { path = "../nvengine-wgpu-screen" }
 nvengine-wgpu-seam = { path = "../nvengine-wgpu-seam" }
 
 [dev-dependencies]
+nvdata-land = { path = "../../../crates/nvdata-land" }
 nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
 nvdata-testkit = { path = "../../../crates/nvdata-testkit" }
+nvengine-actors = { path = "../nvengine-actors" }
+nvengine-app = { path = "../nvengine-app" }
+nvengine-loop = { path = "../nvengine-loop" }
 nvengine-render-wgpu = { path = "../nvengine-render-wgpu" }
+nvengine-sky = { path = "../nvengine-sky" }
+nvengine-testkit = { path = "../nvengine-testkit" }
+nvengine-world = { path = "../nvengine-world" }
+nvsim-core = { path = "../../../crates/nvsim-core" }
+nvsim-world = { path = "../../../crates/nvsim-world" }
 
 # Whether there is a graphics driver is known when it runs, and then it says which test it has.
 [[test]]
