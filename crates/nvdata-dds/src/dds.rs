@@ -4,8 +4,9 @@
 //!
 //! Only DXT1 (BC1), DXT5 (BC3) and ATI2 (BC5) with the 128-byte legacy header are handled. A DX10 extension
 //! header is never written and is refused by [`decode`]: the target engine's Direct3D 9 renderer cannot read it.
-//! [`decode_image`] reads a BC7 file with a DX10 header to RGBA, for the mods that ship their far textures that way.
+//! [`Texture`](crate::Texture) and [`decode_image`](crate::decode_image) read everything else that a mod can ship.
 
+use crate::blocks::BlockKind;
 use crate::error::{DdsError, Result};
 use crate::image::{Image, check_dimensions};
 use crate::resize::{Filter, mip_chain_with_threads, mip_count, mip_size};
@@ -54,18 +55,14 @@ impl Format {
     // source: dds-linear-size-pitch, bc1-block-layout, bc3-block-layout, bc5-block-layout
     #[must_use]
     pub fn block_bytes(self) -> usize {
-        match self {
-            Self::Bc1 => 8,
-            Self::Bc2 | Self::Bc3 | Self::Bc5 => 16,
-        }
+        BlockKind::from(self).block_bytes()
     }
 
     /// Bytes of one surface of `width` by `height` pixels, with partial blocks rounded up.
     // source: dds-linear-size-pitch, bc-block-padding
     #[must_use]
     pub fn surface_bytes(self, width: u32, height: u32) -> usize {
-        let blocks = |n: u32| (n as usize).div_ceil(4).max(1);
-        blocks(width) * blocks(height) * self.block_bytes()
+        BlockKind::from(self).surface_bytes(width, height)
     }
 
     fn texpresso(self) -> texpresso::Format {
@@ -117,14 +114,13 @@ impl Header {
 
 /// The parts that a cut-off file lacks.
 pub(crate) const EVERY_LEVEL: &str = "texture with all its levels";
-const LARGEST_LEVEL: &str = "largest level";
 
 pub(crate) fn le32(bytes: &[u8], at: usize) -> u32 {
     u32::from_le_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]])
 }
 
 /// Checks that the file has a whole header, the mark at its start and the size that every header gives of itself.
-fn check_start(bytes: &[u8]) -> Result<()> {
+pub(crate) fn check_start(bytes: &[u8]) -> Result<()> {
     check_length(bytes, "header", 0, HEADER_LEN)?;
     check_field(bytes, "mark", 0, u32::from_le_bytes(*b"DDS "))?;
     check_field(bytes, "header size", 4, 124)
@@ -155,7 +151,12 @@ pub(crate) fn check_length(
     Ok(())
 }
 
-fn check_field(bytes: &[u8], field: &'static str, at: usize, expected: u32) -> Result<()> {
+pub(crate) fn check_field(
+    bytes: &[u8],
+    field: &'static str,
+    at: usize,
+    expected: u32,
+) -> Result<()> {
     let found = le32(bytes, at);
     if found != expected {
         return Err(DdsError::BadHeader {
@@ -178,18 +179,6 @@ pub(crate) fn level_count(bytes: &[u8], width: u32, height: u32) -> Result<u32> 
     Ok(count)
 }
 
-/// The size of the largest level and the block format, without the level count or the length of the data checked.
-fn parse_block(bytes: &[u8]) -> Result<(u32, u32, Format)> {
-    check_header(bytes)?;
-    let (height, width) = (le32(bytes, 12), le32(bytes, 16));
-    check_dimensions(width, height)?;
-    if le32(bytes, 80) & 0x4 == 0 {
-        return Err(DdsError::UnsupportedFormat([0; 4]));
-    }
-    let format = Format::from_four_cc([bytes[84], bytes[85], bytes[86], bytes[87]])?;
-    Ok((width, height, format))
-}
-
 /// Read and validate the 128-byte header.
 ///
 /// A reader must not rely on the optional flags, so only the magic, the two structure sizes, the dimensions and
@@ -201,7 +190,13 @@ fn parse_block(bytes: &[u8]) -> Result<(u32, u32, Format)> {
 /// [`DdsError::UnsupportedFormat`], [`DdsError::BadDimensions`] or [`DdsError::BadMipCount`].
 // source: dds-header-layout, dds-pixel-format, dds-reader-validation
 pub fn read_header(bytes: &[u8]) -> Result<Header> {
-    let (width, height, format) = parse_block(bytes)?;
+    check_header(bytes)?;
+    let (height, width) = (le32(bytes, 12), le32(bytes, 16));
+    check_dimensions(width, height)?;
+    if le32(bytes, 80) & 0x4 == 0 {
+        return Err(DdsError::UnsupportedFormat([0; 4]));
+    }
+    let format = Format::from_four_cc([bytes[84], bytes[85], bytes[86], bytes[87]])?;
     let header = Header {
         width,
         height,
@@ -385,96 +380,13 @@ pub fn decode(bytes: &[u8]) -> Result<Decoded> {
     for level in 0..header.mip_count {
         let (w, h) = mip_size(header.width, header.height, level);
         let size = header.format.surface_bytes(w, h);
-        levels.push(decode_surface(&bytes[at..at + size], w, h, header.format)?);
+        levels.push(BlockKind::from(header.format).decode(&bytes[at..at + size], w, h)?);
         at += size;
     }
     Ok(Decoded {
         format: header.format,
         levels,
     })
-}
-
-/// One level of a block-compressed texture.
-fn decode_surface(data: &[u8], width: u32, height: u32, format: Format) -> Result<Image> {
-    let (w, h) = (width as usize, height as usize);
-    let mut rgba = vec![0_u8; w * h * 4];
-    format.texpresso().decompress(data, w, h, &mut rgba);
-    Image::new(width, height, rgba)
-}
-
-// source: dds-header-layout, dds-pixel-format, dds-fourcc-formats
-fn decode_block(bytes: &[u8]) -> Result<Image> {
-    let (width, height, format) = parse_block(bytes)?;
-    let size = format.surface_bytes(width, height);
-    check_length(bytes, LARGEST_LEVEL, HEADER_LEN, size)?;
-    let data = &bytes[HEADER_LEN..HEADER_LEN + size];
-    decode_surface(data, width, height, format)
-}
-
-// source: dds-header-layout, dds-pixel-format, dds-pixel-format-masks
-fn decode_masked(bytes: &[u8]) -> Result<Image> {
-    let (width, height, masks) = crate::masked::parse_masked(bytes)?;
-    let count = width as usize * height as usize;
-    let size = count * (masks.bits / 8) as usize;
-    check_length(bytes, LARGEST_LEVEL, HEADER_LEN, size)?;
-    Image::new(
-        width,
-        height,
-        crate::masked::unpack(&bytes[HEADER_LEN..], count, &masks),
-    )
-}
-
-// source: dds-dx10-header
-/// Bytes of the DX10 extension header, which follows the header.
-const DX10_HEADER_LEN: usize = 20;
-/// The data starts here.
-const DX10_DATA_AT: usize = HEADER_LEN + DX10_HEADER_LEN;
-
-// source: dds-dx10-header
-/// The `DXGI_FORMAT` values of BC7 (`UNORM` and `UNORM_SRGB`), the one DX10 format the far-object resource mods ship.
-const DXGI_BC7: [u32; 2] = [98, 99];
-
-/// Decode the largest level of a file with a DX10 extension header. Only BC7 is read; the game's own renderer cannot
-/// read such a file, so this is for reading a mod's texture (it is re-encoded into the atlas), never for writing.
-fn decode_dx10(bytes: &[u8]) -> Result<Image> {
-    check_start(bytes)?;
-    check_length(bytes, "DX10 header", HEADER_LEN, DX10_HEADER_LEN)?;
-    let (height, width) = (le32(bytes, 12), le32(bytes, 16));
-    check_dimensions(width, height)?;
-    let format = le32(bytes, HEADER_LEN);
-    if !DXGI_BC7.contains(&format) {
-        return Err(DdsError::UnsupportedDxgiFormat(format));
-    }
-    let blocks = |n: u32| (n as usize).div_ceil(4).max(1);
-    let need = blocks(width) * blocks(height) * 16;
-    check_length(bytes, LARGEST_LEVEL, DX10_DATA_AT, need)?;
-    let rgba = crate::bc7::decode_surface(
-        &bytes[DX10_DATA_AT..DX10_DATA_AT + need],
-        width as usize,
-        height as usize,
-    );
-    Image::new(width, height, rgba)
-}
-
-/// Decode the largest level of a DDS to RGBA: a block-compressed file, an uncompressed 16, 24 or 32 bit one described
-/// by its colour masks, or a BC7 file with a DX10 extension header.
-///
-/// Nothing else is looked at: a file whose smaller levels are cut off, or whose level count is wrong, still gives its
-/// largest level. [`decode`] and [`decode_texture`](crate::decode_texture) refuse such a file.
-///
-/// # Errors
-/// [`DdsError::Truncated`], [`DdsError::BadHeader`], [`DdsError::BadDimensions`], [`DdsError::UnsupportedFormat`],
-/// [`DdsError::UnsupportedPixelLayout`], or a DX10 header that names a format other than BC7
-/// ([`DdsError::UnsupportedDxgiFormat`]).
-pub fn decode_image(bytes: &[u8]) -> Result<Image> {
-    check_length(bytes, "header", 0, HEADER_LEN)?;
-    if le32(bytes, 80) & 0x4 == 0 {
-        decode_masked(bytes)
-    } else if bytes[84..88] == *b"DX10" {
-        decode_dx10(bytes)
-    } else {
-        decode_block(bytes)
-    }
 }
 
 /// The mean squared error to peak signal-to-noise ratio, in decibels, over the channels in `channels` (indices

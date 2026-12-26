@@ -34,7 +34,7 @@ One line per page, sorted by title.
 - [Pinned tools](pinned-tools.md): list, fetch, verify, trust and run the external tools and data files that `tools.lock.toml` pins, each checked by SHA-256, with `raul tools`; make the small add-on Mods of Raul with `raul addons`.
 - [Placing a profile for a launch](profile-launch.md): place a Profile in a Wine prefix before a launch, collect afterwards, edit its switches.
 - [Raul's window](desktop-window.md): a window (`raul-desktop`) with the pages of Raul over the same jobs as the commands, to be built from source today: its pages work on your own Instance, from the first setup over the mods and the load order to LOD and playing.
-- [Reading textures](texture-reading.md): read the header and every mip level of a DDS texture, block-compressed or uncompressed (16, 24 and 32 bits), with `nvdata-dds`.
+- [Reading textures](texture-reading.md): every kind of DDS texture that a pack for the two games can hold is read, with all its sizes and all six sides of a cube, by the tools and by the engine.
 - [Run logs](run-logs.md): show, filter and count what the programs wrote while they ran, with `raul logs`.
 - [Run the game or a tool](launch-and-run.md): start the game or a tool on a Profile with `raul play` and `raul run`, choose the engine of an Instance, and see how the program ended and which saves changed.
 - [Saves: list, back up, restore, transfer, check, delete](saves.md): list the saves of a Profile, back them up with hashes, restore, copy them to another Profile, check their Plugins, and move old ones to the trash.

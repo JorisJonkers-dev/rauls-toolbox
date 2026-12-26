@@ -15,7 +15,9 @@ use crate::convert::EngineAsset;
 pub enum TextureKind {
     /// Colours, stored as sRGB. The graphics card turns them into linear light when it reads them.
     Colour,
-    /// Directions, masks and other values, which are used as they are stored.
+    /// Directions, masks and other values, which are used as they are stored. A file with one channel can
+    /// come as a texture with one, which a shader reads as red, and one with two as red and green. Signed
+    /// numbers come with 0 in the middle, like all others.
     Values,
     /// The same as [`TextureKind::Colour`], with edges beyond which it does not repeat.
     ColourTo(Edges),

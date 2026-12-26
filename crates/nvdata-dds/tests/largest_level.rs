@@ -153,13 +153,22 @@ fn an_error_says_what_was_expected() {
     );
     assert_eq!(
         text(&|b| b[84..88].copy_from_slice(b"DXT2")),
-        "the pixel format at offset 84 is not one that is read: found DXT2, expected DXT1, DXT3, DXT5 or ATI2"
+        "the pixel format at offset 84 is not one that is read: found DXT2, expected DXT1, DXT3, DXT5, ATI1, ATI2, BC4U, \
+         BC4S, BC5U or BC5S"
     );
     // A code that has no name here is not repeated.
     assert_eq!(
         text(&|b| b[84..88].copy_from_slice(b"QQQQ")),
         "the pixel format at offset 84 is not one that is read: found a code this reader does not know, expected \
-         DXT1, DXT3, DXT5 or ATI2"
+         DXT1, DXT3, DXT5, ATI1, ATI2, BC4U, BC4S, BC5U or BC5S"
+    );
+    // What the reader for the files of this crate refuses and the other one reads.
+    let mut one_channel = block_file(Format::Bc1);
+    one_channel[84..88].copy_from_slice(b"BC4U");
+    assert!(decode_texture(&one_channel).is_ok());
+    assert_eq!(
+        read_header(&one_channel).unwrap_err().to_string(),
+        "the pixel format at offset 84 is not one that is read: found BC4U, expected DXT1, DXT3, DXT5 or ATI2"
     );
     let mut plain = block_file(Format::Bc1);
     put(&mut plain, 80, 0x2_0000);
@@ -167,7 +176,7 @@ fn an_error_says_what_was_expected() {
     assert_eq!(
         decode_image(&plain).unwrap_err().to_string(),
         "the pixel layout at offset 80 (flags 0x20000, 8 bits) is not one that is read: expected RGB of 16, 24 or \
-         32 bits with a mask of its own for each colour"
+         32 bits with a mask of its own for each colour, grey of 8 or 16 bits, or alpha of 8 bits"
     );
     assert_eq!(
         read_header(&plain).unwrap_err().to_string(),

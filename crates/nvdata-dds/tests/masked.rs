@@ -3,10 +3,12 @@
 //! `nvdata_testkit::dds`; nothing comes from a game.
 
 use nvdata_dds::{
-    DdsError, Format, Layout, Masks, decode_image, decode_texture, read_header, read_texture_header,
+    BlockKind, DdsError, Layout, Masks, decode_image, decode_texture, read_header,
+    read_texture_header,
 };
 use nvdata_testkit::dds::{
-    FLAG_ALPHA_PIXELS, FLAG_FOUR_CC, FLAG_RGB, Layout as Fixture, masked_file, masked_header,
+    FLAG_ALPHA, FLAG_ALPHA_PIXELS, FLAG_FOUR_CC, FLAG_LUMINANCE, FLAG_RGB, Layout as Fixture,
+    masked_file, masked_header,
 };
 use nvdata_testkit::rng::Rng;
 
@@ -72,6 +74,15 @@ fn an_alpha_mask_the_flags_do_not_call_valid_reads_opaque() {
 }
 
 #[test]
+fn an_alpha_mask_that_does_not_fit_grey_is_left_out_when_nothing_says_that_it_is_valid() {
+    let mut layout = Fixture::L8;
+    for mask in [0xFF00_0000, 0x80] {
+        layout.masks[3] = mask;
+        expect(&layout, 0x90, [0x90, 0x90, 0x90, 255]);
+    }
+}
+
+#[test]
 fn every_mip_level_is_read_with_its_own_size() {
     let file = masked_file(4, 2, 3, &Fixture::ARGB8888, |l, x, y| {
         0xFF00_0000 | (l << 16) | (y << 8) | x
@@ -116,7 +127,7 @@ fn a_block_file_is_still_read_by_the_same_function() {
     file[84..88].copy_from_slice(b"DXT1");
     file.extend_from_slice(&[0; 8]);
     let header = read_texture_header(&file).unwrap();
-    assert_eq!(header.layout, Layout::Block(Format::Bc1));
+    assert_eq!(header.layout, Layout::Block(BlockKind::Bc1));
     assert_eq!(decode_texture(&file).unwrap().len(), 1);
     // the block-only reader still refuses an uncompressed file as before
     let rgb = masked_file(1, 1, 1, &Fixture::ARGB8888, |_, _, _| 0);
@@ -144,10 +155,33 @@ fn layouts_the_documentation_does_not_cover_are_refused_with_their_own_kind() {
     for bits in [0, 1, 8, 15, 17, 48, 64] {
         refused(Fixture { bits, ..base });
     }
-    // no RGB flag: luminance (0x20000), alpha only (0x2), YUV (0x200), nothing at all
+    // no RGB flag: grey (0x20000) and alpha alone (0x2) with 32 bits, YUV (0x200), nothing at all
     for flags in [0x2_0000, 0x2, 0x200, 0, FLAG_ALPHA_PIXELS] {
         refused(Fixture { flags, ..base });
     }
+    // grey and alpha alone with a mask that is missing, has a gap or lies outside, and with other bit counts
+    for flags in [FLAG_LUMINANCE, FLAG_ALPHA] {
+        for bits in [4, 8, 16, 24, 32] {
+            for mask in [0, 0x5, 0x1_0000] {
+                let masks = [mask, 0, 0, mask];
+                refused(Fixture { flags, bits, masks });
+            }
+        }
+    }
+    for layout in [Fixture::L8, Fixture::A8] {
+        refused(Fixture { bits: 24, ..layout });
+    }
+    // grey whose alpha is said to be valid and shares a bit with it
+    refused(Fixture {
+        masks: [0x00FF, 0, 0, 0xFF80],
+        ..Fixture::A8L8
+    });
+    // colours from a palette
+    refused(Fixture {
+        flags: 0x20 | FLAG_RGB,
+        bits: 8,
+        masks: [0; 4],
+    });
     // a missing colour mask
     for k in 0..3 {
         let mut masks = base.masks;
