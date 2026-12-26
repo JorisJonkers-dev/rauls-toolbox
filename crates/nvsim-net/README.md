@@ -11,6 +11,7 @@ Role: `domain`. No socket, no clock, no thread: a link over a real network is an
 | `LinkId` | A link to one machine. It is not the number of a player: a stranger who knocks has a link and no `PeerId`, which the host hands out later |
 | `loopback` | Two sides in one process |
 | `Message` | Everything that machines say to each other, with `to_bytes` and `read` |
+| `PlayedGame` | What is played: the game and its plugins in their order, each with the digest of its file. `read` makes it from the files, and `digest` is the one number that two machines compare |
 | `limits` | How much a message, a command, a list and a piece can hold, all in one file |
 
 A bad link for tests, which delays, loses, repeats and reorders by a seed, is `ChaosNet` in [`nvsim-testkit`](../nvsim-testkit/).

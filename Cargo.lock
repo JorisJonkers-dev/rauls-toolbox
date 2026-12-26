@@ -2865,6 +2865,7 @@ version = "0.0.0"
 dependencies = [
  "nvbase-digest",
  "nvbase-schema",
+ "nvdata-resolve",
  "nvsim-core",
  "proptest",
  "workspace-hack",
