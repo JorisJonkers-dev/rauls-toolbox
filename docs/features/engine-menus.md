@@ -25,7 +25,8 @@ mise exec -- cargo run -p nvengine-ui-bevy --example menus
 ```
 
 The first time it builds Bevy's renderer, which takes some minutes. Then a window opens with the first screen, over a made-up
-village. `--look fallout-3` after `--` shows the look of Fallout 3, and `--look plain` the plain one of our own.
+village. `--look fallout-3` after `--` shows the look of Fallout 3, and `--look plain` the plain one of our own. Such a run keeps
+nothing that you choose in it, so the look that you chose before is there again the next time.
 
 | | Keyboard | Mouse | Controller |
 | --- | --- | --- | --- |
@@ -70,8 +71,8 @@ mise exec -- cargo run -p nvengine-ui-bevy --example menus -- --pictures <folder
 The settings have the four pages of the original, for play, the display, the sound and the controls, with its options in its
 order. An option that this engine does not have yet is grey, and says so when you go there. Below them, under a line, are the
 settings that are new in this engine, on the page that they belong to. Two pages more have those that belong to none of the
-four, and each mod with settings has a page of its own. The last line of a page gives all its settings their defaults. How
-the file with them works is in [Settings and keys of the engine](engine-settings.md).
+four, and each mod with settings has a page of its own. The last line of a page gives all its settings their defaults, after
+a question. How the file with them works is in [Settings and keys of the engine](engine-settings.md).
 
 ## What happens
 

@@ -18,7 +18,7 @@ Role: `adapter`, because it binds Bevy. The design is in [engine-side.md](../../
 
 ## A frame
 
-1. The steps of `nvengine-input`, the letters and the mouse go to the menu on top. A step back with no menu open opens the pause menu, and that is what the action `ui.menu` is.
+1. The steps of `nvengine-input`, the letters and the mouse go to the menu on top. A step back with no menu open opens the pause menu while a game runs, and that is what the action `ui.menu` is.
 2. What the player did is an `Answered`. The systems in `MenuSystems::Follow` read it.
 3. The menu becomes a list of boxes as plain data: `pieces.rs`, and `pieces/placed.rs` for what has a place in its arrangement. Only the boxes that are other than before go to Bevy, and all of them when the menu has another shape. Those of the menu that was closed last stay out of sight for ten seconds, so it is there at once when it opens again.
 4. Bevy lays them out at the end of the frame. In the next one the host hears where the parts are.

@@ -2,17 +2,24 @@
 
 //! The way from a key to a setting, without anything that draws.
 
+use std::time::Duration;
+
 use bevy::ecs::entity::Entity;
 use bevy::input::ButtonState;
 use bevy::input::gamepad::{GamepadButton, GamepadButtonChangedEvent, GamepadEvent};
 use bevy::input::keyboard::{Key, KeyCode, KeyboardInput};
+use bevy::time::TimeUpdateStrategy;
 use nvdata_testkit::TempDir;
 use nvengine_input::InputPlugins;
-use nvengine_loop::LoopPlugins;
+use nvengine_loop::{LoopPlugins, RunningGame};
 use nvengine_settings::{SettingValue, SettingsFile, SettingsPlugins, use_file};
+use nvengine_testkit::MadeUpWorld;
+use nvengine_testkit::places::Hills;
 use nvengine_ui::PlainText;
+use nvengine_ui::screens::start;
 
 use super::*;
+use crate::engine_menus::{Playing, open_start};
 use crate::settings::SIZE;
 use crate::settings_page;
 
@@ -24,9 +31,23 @@ struct Played {
     screen: PlainText,
 }
 
+/// A game in made-up hills.
+fn game() -> RunningGame {
+    RunningGame::new(MadeUpWorld::of(&[&Hills]).start())
+}
+
 impl Played {
+    /// While a game runs.
     fn new(folder: &TempDir) -> Self {
+        let mut played = Self::without_a_game(folder);
+        played.app.insert_resource(game());
+        played
+    }
+
+    fn without_a_game(folder: &TempDir) -> Self {
         let mut app = App::new();
+        let tenth = TimeUpdateStrategy::ManualDuration(Duration::from_millis(100));
+        app.insert_resource(tenth);
         app.add_plugins((SettingsPlugins, LoopPlugins, InputPlugins));
         app.add_plugins(MenusPlugin { player: PLAYER });
         use_file(&mut app, SettingsFile::new(folder.path()));
@@ -154,10 +175,21 @@ fn a_setting_that_was_changed_on_the_page_is_there_after_a_restart() {
 
     let mut again = Played::new(&folder);
     assert_eq!(again.setting(SIZE.name()), SettingValue::Integer(105));
-    // Back to the default with the button of the page.
+    // Back to the default with the button of the page. It asks first, and does not hear whoever presses twice.
     again.settings(1);
     again.down_to("reset display");
-    let page = again.keys(&[Enter]);
+    for early in [Enter, ArrowDown] {
+        let question = again.keys(&[Enter, early, Enter]);
+        assert!(
+            question.starts_with("# Use the defaults of this page?\n"),
+            "{question}"
+        );
+        assert!(again.keys(&[Escape]).contains("> [Use the defaults]"));
+        assert_eq!(again.setting(SIZE.name()), SettingValue::Integer(105));
+    }
+    again.keys(&[Enter]);
+    (0..5).for_each(|_| again.app.update());
+    let page = again.keys(&[ArrowDown, Enter]);
     assert!(page.contains("  Size of the menus: 100"), "{page}");
     assert_eq!(again.setting(SIZE.name()), SettingValue::Integer(100));
     // Out again, step by step: to the name of the page, out of the settings and out of the pause.
@@ -213,6 +245,7 @@ fn a_setting_that_changes_elsewhere_changes_on_the_page() {
     played.app.update();
     assert!(played.sees().contains("  Size of the menus: 150"));
     // One of a saved game cannot be changed without a game.
+    played.app.world_mut().remove_resource::<RunningGame>();
     let page = played.keys(&[PageDown, PageDown, PageDown]);
     assert!(page.contains("[Engine*]"), "{page}");
     let page = played.key(ArrowDown, "");
@@ -221,6 +254,34 @@ fn a_setting_that_changes_elsewhere_changes_on_the_page() {
     // The menu of a mod below hears nothing of all this.
     let menus = &mut played.app.world_mut().resource_mut::<Menus>().0;
     assert_eq!(menus.answers(), []);
+}
+
+#[test]
+fn the_pause_opens_only_while_a_game_runs_and_never_from_the_first_screen() {
+    let folder = TempDir::new("menus-first-screen");
+    let mut played = Played::without_a_game(&folder);
+    assert_eq!(played.keys(&[Escape]), "");
+    let playing = played.app.world().resource::<Playing>().clone();
+    let mut menus = played.app.world_mut().resource_mut::<Menus>();
+    open_start(&mut menus, &playing);
+    played.app.update();
+    let first = played.sees();
+    assert!(first.starts_with("# nvengine\n"), "{first}");
+    // It stays however often the player steps back: the question about the end comes and goes.
+    for _ in 0..3 {
+        let question = played.keys(&[Escape]);
+        assert!(question.starts_with("# End the program?\n"), "{question}");
+        assert_eq!(played.keys(&[Escape]), first);
+    }
+    // Its owner closes it, and the game is still loading.
+    let mut menus = played.app.world_mut().resource_mut::<Menus>();
+    let closes = UiRequest::Close(start::id());
+    menus.0.handle(&Owner::Engine, closes).unwrap();
+    played.app.update();
+    assert_eq!(played.keys(&[Escape]), "");
+    assert_eq!(played.pad(Start), "");
+    played.app.insert_resource(game());
+    assert!(played.keys(&[Escape]).starts_with("# Paused\n"));
 }
 
 #[test]

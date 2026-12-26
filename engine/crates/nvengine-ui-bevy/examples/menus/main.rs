@@ -44,8 +44,8 @@ use nvengine_world::CameraSpace;
 
 const HELP: &str = "\
 Without words: a window that begins with the first screen.
---look new-vegas|fallout-3|plain   the look of the menus. Without it the one that you chose in the settings, and first that of New Vegas;
-                                   for pictures those of both games
+--look new-vegas|fallout-3|plain   the look of the menus for this run, which keeps nothing that you choose in it. Without it the look is the
+                                   one that you chose in the settings, and first that of New Vegas; for pictures those of both games
 --pictures <folder>                a picture of every menu for screens of 16:9, 21:9 and 4:3 instead of a window";
 
 /// The looks by the words of the setting, and which game they are of.
@@ -175,14 +175,7 @@ fn show(target: Target, settings: &Path, look: Option<Look>) -> Shown {
         .insert_resource(playing(look.map_or(Game::NewVegas, |(_, played)| played)));
     let morning = Civil::new(2281, 10, 19, 7.25 * 3600.0).expect("it is a date");
     app.insert_resource(SkyTime(Some(morning)));
-    use_file(&mut app, SettingsFile::new(settings));
-    // A look that the words name counts also when another one was chosen the last time.
-    if let Some((word, _)) = look {
-        let value = if word == "plain" { word } else { "auto" };
-        let mut chosen = app.world_mut().resource_mut::<Settings>();
-        let set = chosen.set(LOOK.name(), SettingValue::Text(value.to_owned()));
-        set.expect("it is one of the looks");
-    }
+    use_settings(&mut app, settings, look);
     let pictures = Path::new(env!("CARGO_MANIFEST_DIR"));
     let pictures = pictures.join("assets").join("pictures");
     app.world_mut()
@@ -195,6 +188,22 @@ fn show(target: Target, settings: &Path, look: Option<Look>) -> Shown {
         app,
         _world: folder,
     }
+}
+
+/// Reads what the player chose from this folder, and keeps there what he chooses from now on. A look that the words name counts
+/// also when another one was chosen, and for this run only, so then nothing is kept.
+fn use_settings(app: &mut App, folder: &Path, look: Option<Look>) {
+    let file = SettingsFile::new(folder);
+    let Some((word, _)) = look else {
+        return use_file(app, file);
+    };
+    let mut settings = app.world_mut().resource_mut::<Settings>();
+    if let Err(why) = file.read(&mut settings) {
+        eprintln!("The settings: {why}");
+    }
+    let value = if word == "plain" { word } else { "auto" };
+    let set = settings.set(LOOK.name(), SettingValue::Text(value.to_owned()));
+    set.expect("it is one of the looks");
 }
 
 /// From the hill south of the village, in the morning.
@@ -214,13 +223,17 @@ fn window(look: Option<Look>) -> ExitCode {
         return ExitCode::FAILURE;
     }
     println!(
-        "Use the arrows, Enter and Escape, the mouse{}. What you choose is kept in {}.",
+        "Use the arrows, Enter and Escape, the mouse{}. {}.",
         if cfg!(feature = "controller") {
             ", or a controller"
         } else {
             ". For a controller, start it with `--features controller`"
         },
-        folder.display()
+        if look.is_some() {
+            "This run has the look of its words, and nothing that you choose is kept".to_owned()
+        } else {
+            format!("What you choose is kept in {}", folder.display())
+        }
     );
     let window = Window {
         title: "The menus of the engine".to_owned(),
@@ -236,5 +249,46 @@ fn window(look: Option<Look>) -> ExitCode {
     match shown.app.run() {
         AppExit::Success => ExitCode::SUCCESS,
         AppExit::Error(code) => ExitCode::from(code.get()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use nvengine_input::InputPlugins;
+    use nvengine_loop::LoopPlugins;
+    use nvengine_settings::SettingsPlugins;
+    use nvengine_ui_bevy::MenusPlugin;
+
+    use super::*;
+
+    /// A run of the program with this look on its command line. The player chooses another one in it, when there is one.
+    /// It gives the look with which the run began.
+    fn run(folder: &TempDir, look: Option<Look>, chooses: Option<&str>) -> String {
+        let mut app = App::new();
+        app.add_plugins((SettingsPlugins, LoopPlugins, InputPlugins))
+            .add_plugins(MenusPlugin {
+                player: PlayerId(0),
+            });
+        use_settings(&mut app, folder.path(), look);
+        app.update();
+        let mut settings = app.world_mut().resource_mut::<Settings>();
+        let began = settings.get(LOOK);
+        if let Some(word) = chooses {
+            let word = SettingValue::Text(word.to_owned());
+            settings.set(LOOK.name(), word).unwrap();
+        }
+        app.update();
+        began
+    }
+
+    #[test]
+    fn a_look_on_the_command_line_counts_for_that_run_only() {
+        let folder = TempDir::new("menus-look");
+        assert_eq!(run(&folder, None, Some("plain")), "auto");
+        assert_eq!(run(&folder, Some(LOOKS[1]), None), "auto");
+        assert_eq!(run(&folder, None, None), "plain");
+        // Also when the player chooses something in such a run.
+        assert_eq!(run(&folder, Some(LOOKS[2]), Some("fallout-3")), "plain");
+        assert_eq!(run(&folder, None, None), "plain");
     }
 }

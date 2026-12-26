@@ -248,8 +248,11 @@ impl<'a> Build<'a> {
             }
             Drawn::Picture(picture) => self.picture(within, rect, picture, unit, None),
             Drawn::Turns(pictures, each, over) => {
+                // The number of the first box is that of no other place.
+                let place = self.pieces.len();
                 for (number, picture) in pictures.iter().enumerate() {
                     let turn = Turn {
+                        place,
                         number,
                         // The first one stays when nothing may move.
                         each: if self.theme.still {

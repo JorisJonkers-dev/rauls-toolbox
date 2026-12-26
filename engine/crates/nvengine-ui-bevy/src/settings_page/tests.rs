@@ -178,7 +178,15 @@ fn every_setting_can_be_changed_and_its_group_set_back() {
     let other = Value::Text("Bea".to_owned());
     let of_a_mod = action(&shown, "mod.bells.name");
     follow(&mut settings, &of_a_mod, Some(&other));
-    let reset = action(&shown, "reset engine");
+    // The button only asks, and the answer does it.
+    let asks = action(&shown, "reset engine");
+    assert_eq!(follow(&mut settings, &asks, None), None);
+    assert!(settings.is_chosen("example.lamps"));
+    assert_eq!(asks_about(&of_a_mod), None);
+    let page = asks_about(&asks).unwrap();
+    let question = question(&ENGLISH, page, nvengine_ui::screens::MOMENT);
+    let question = UiTree::check(&question, &Limits::OF_A_MOD).unwrap();
+    let reset = action(&question, "reset");
     assert_eq!(follow(&mut settings, &reset, None), None);
     let chosen: Vec<_> = names
         .iter()

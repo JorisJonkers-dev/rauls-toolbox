@@ -62,6 +62,8 @@ pub struct Shows {
 /// The turn of a picture that is one of several at a place.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Turn {
+    /// The place that it shares with the others, as a number. Those of another place have turns of their own.
+    pub place: usize,
     pub number: usize,
     /// How long each one stays, with the time in which it goes over into the next. With no time the first one stays.
     pub each: Duration,
@@ -220,19 +222,15 @@ fn take_turns(
     let Some(time) = time.filter(DetectChanges::is_changed) else {
         return;
     };
-    // One that is missing gets no turn.
+    // One that is missing gets no turn. The boxes are those of what is on the screen, or of the menu that was closed last and
+    // that nobody sees, and never both.
     let there = pictures.iter().filter_map(|(shows, ..)| shows.turn);
-    let mut there: Vec<_> = there.map(|turn| turn.number).collect();
-    there.sort_unstable();
+    let there: Vec<_> = there.map(|turn| (turn.place, turn.number)).collect();
     for (shows, mut picture, _) in &mut pictures {
         let Some(turn) = shows.turn else { continue };
-        let place = there.iter().position(|number| *number == turn.number);
-        let seen = seen(
-            &turn,
-            place.unwrap_or_default(),
-            there.len(),
-            time.elapsed(),
-        );
+        let here = there.iter().filter(|(place, _)| *place == turn.place);
+        let before = here.clone().filter(|(_, number)| *number < turn.number);
+        let seen = seen(&turn, before.count(), here.count(), time.elapsed());
         let colour = colour(shows, seen);
         if picture.color != colour {
             picture.color = colour;

@@ -45,6 +45,11 @@ toml.workspace = true
 name = "free_pictures"
 test = true
 
+# Shows the menus. Its test says that a word on the command line changes no setting.
+[[example]]
+name = "menus"
+test = true
+
 # How long a frame takes with a menu of thousands of parts.
 [[bench]]
 name = "arrangement"

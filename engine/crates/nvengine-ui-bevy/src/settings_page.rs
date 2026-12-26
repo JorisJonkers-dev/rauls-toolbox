@@ -3,6 +3,8 @@
 //! The rows of the settings. They are made from the declarations, so a setting has its place as soon as a crate declares it.
 //! [`nvengine_ui::screens::settings`] says on which page each one is and what else is there.
 
+use std::time::Duration;
+
 use nvengine_settings::{
     NotSet, Owner, SettingDef, SettingKind, SettingValue, Settings, TakesEffect,
 };
@@ -12,8 +14,12 @@ use nvengine_ui::{Branch, Game, Look, Texts, UiAction, UiModel, Value};
 
 /// Gives a setting the value that the part has.
 const SET: &str = "settings.set";
+/// Asks before every setting of a page gets its default.
+const ASK_RESET: &str = "settings.ask-reset";
 /// Gives every setting of a page its default.
-const RESET: &str = "settings.reset";
+pub const RESET: &str = "settings.reset";
+/// The question goes, and nothing happens.
+pub const STAY: &str = "settings.stay";
 /// Closes the settings.
 pub const BACK: &str = "settings.back";
 /// The value of an action with the name of a setting, or of a page of them.
@@ -45,8 +51,22 @@ pub fn menu(
         name: def.name().to_owned(),
         parts: setting(settings, texts, def, refused, game_runs),
     });
-    let reset = |page: &str| UiAction::new(RESET).with(NAME, page);
+    let reset = |page: &str| UiAction::new(ASK_RESET).with(NAME, page);
     page::menu(texts, game, all.collect(), (reset, UiAction::new(BACK)))
+}
+
+/// The page about which this action asks, when it does.
+#[must_use]
+pub fn asks_about(action: &UiAction) -> Option<&str> {
+    let asks = action.target == ASK_RESET;
+    asks.then(|| action.args.text(NAME)).flatten()
+}
+
+/// The question before every setting of this page gets its default. It is open for so long.
+#[must_use]
+pub fn question(texts: &Texts, page: &str, open_for: Duration) -> UiModel {
+    let reset = UiAction::new(RESET).with(NAME, page);
+    page::question(texts, [UiAction::new(STAY), reset], open_for)
 }
 
 /// The part for a setting, and below it why it did not take a value.

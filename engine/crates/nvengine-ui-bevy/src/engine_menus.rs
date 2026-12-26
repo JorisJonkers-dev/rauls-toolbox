@@ -24,7 +24,8 @@ use nvengine_ui::looks::UNSAID;
 use nvengine_ui::screens::pause::{self, Company, Leaving, Saved};
 use nvengine_ui::screens::{MOMENT, settings, start};
 use nvengine_ui::{
-    Did, Game, MenuId, Owner, Texts, UiAnswer, UiChange, UiModel, UiPatch, UiRequest,
+    Did, Game, MenuId, Owner, Texts, UiAction, UiAnswer, UiChange, UiModel, UiPatch, UiRequest,
+    Value,
 };
 
 use crate::menus::{Answered, Menus, ask, open};
@@ -83,7 +84,7 @@ fn pause_menu(texts: &Texts, playing: &Playing) -> UiModel {
 }
 
 /// A question that is open.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct Question {
     about: About,
     /// When it came up, by the time of the app.
@@ -92,10 +93,12 @@ pub struct Question {
     counts: bool,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 enum About {
     Start(start::About),
     Leaving(Leaving),
+    /// The defaults of the page of the settings with this name.
+    Defaults(String),
 }
 
 impl Question {
@@ -111,16 +114,18 @@ impl Question {
         match self.about {
             About::Start(_) => start::id_of_question(),
             About::Leaving(_) => pause::id_of_question(),
+            About::Defaults(_) => settings::id_of_question(),
         }
     }
 
     fn menu(&self, texts: &Texts, playing: &Playing) -> UiModel {
         let open_for = if self.counts { MOMENT } else { Duration::ZERO };
-        match self.about {
-            About::Start(about) => start::question(texts, about, open_for),
+        match &self.about {
+            About::Start(about) => start::question(texts, *about, open_for),
             About::Leaving(leaving) => {
-                pause::question(texts, leaving, playing.company, playing.saved, open_for)
+                pause::question(texts, *leaving, playing.company, playing.saved, open_for)
             }
+            About::Defaults(page) => settings_page::question(texts, page, open_for),
         }
     }
 }
@@ -190,11 +195,13 @@ pub fn follow(
                 | pause::Wish::AddedContent => {}
             }
         } else if let Some((action, value)) = in_the_settings(answer) {
-            if action.target == settings_page::BACK {
-                close(&mut menus, settings::id());
-            } else {
-                refused = settings_page::follow(&mut settings, action, value);
-                touched = true;
+            match follow_settings(&mut menus, &mut settings, action, value) {
+                Then::Asks(about) => asks = Some(about),
+                Then::Closed => {}
+                Then::Shows(why) => {
+                    refused = why;
+                    touched = true;
+                }
             }
         }
     }
@@ -250,14 +257,47 @@ pub fn follow(
     *page = Some(new);
 }
 
-/// What the player did in the settings.
-fn in_the_settings(
-    answer: &UiAnswer,
-) -> Option<(&nvengine_ui::UiAction, Option<&nvengine_ui::Value>)> {
+/// What comes after something that the player did in the settings.
+enum Then {
+    /// This question.
+    Asks(About),
+    /// Nothing, because the menu in which he did it is closed.
+    Closed,
+    /// The settings as they are now, and why one of them did not take a value.
+    Shows(Option<Refused>),
+}
+
+/// Does what the player wants in the settings or in their question.
+fn follow_settings(
+    menus: &mut Menus,
+    settings: &mut Settings,
+    action: &UiAction,
+    value: Option<&Value>,
+) -> Then {
+    if let Some(page) = settings_page::asks_about(action) {
+        return Then::Asks(About::Defaults(page.to_owned()));
+    }
+    let closes = match action.target.as_str() {
+        settings_page::BACK => Some(settings::id()),
+        settings_page::STAY | settings_page::RESET => Some(settings::id_of_question()),
+        _ => None,
+    };
+    if let Some(menu) = closes {
+        close(menus, menu);
+    }
+    if [settings_page::BACK, settings_page::STAY].contains(&action.target.as_str()) {
+        return Then::Closed;
+    }
+    Then::Shows(settings_page::follow(settings, action, value))
+}
+
+/// What the player did in the settings or in their question.
+fn in_the_settings(answer: &UiAnswer) -> Option<(&UiAction, Option<&Value>)> {
     let Did::Used { action, value, .. } = &answer.did else {
         return None;
     };
-    let is_here = answer.owner == Owner::Engine && answer.menu == settings::id();
+    let is_here = answer.menu == settings::id() || answer.menu == settings::id_of_question();
+    let is_here = is_here && answer.owner == Owner::Engine;
     is_here.then_some((action, value.as_ref()))
 }
 

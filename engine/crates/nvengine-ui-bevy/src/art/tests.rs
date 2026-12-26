@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
+use bevy::ecs::system::RunSystemOnce;
+use bevy::ecs::world::World;
+
 use super::*;
 
 fn shows(cut: Cut) -> Shows {
@@ -45,6 +48,7 @@ fn a_part_of_a_picture_ends_where_the_picture_ends() {
 #[test]
 fn pictures_take_turns_and_go_over_into_each_other() {
     let turn = Turn {
+        place: 0,
         number: 0,
         each: Duration::from_secs(12),
         over: Duration::from_secs(2),
@@ -71,4 +75,34 @@ fn pictures_take_turns_and_go_over_into_each_other() {
         seen(&turn, 0, 1, Duration::from_secs(11)).to_bits(),
         1.0_f32.to_bits()
     );
+}
+
+#[test]
+fn the_pictures_of_two_places_have_turns_of_their_own() {
+    let mut world = World::new();
+    let mut time = Time::<Real>::default();
+    // The first one only starts the clock.
+    time.update_with_duration(Duration::ZERO);
+    time.update_with_duration(Duration::from_secs(13));
+    world.insert_resource(time);
+    let mut picture = |place, number| {
+        let turn = Some(Turn {
+            place,
+            number,
+            each: Duration::from_secs(12),
+            over: Duration::from_secs(2),
+        });
+        let shows = Shows {
+            turn,
+            ..shows(Cut::Whole)
+        };
+        world.spawn((shows, ImageNode::default(), Fitted)).id()
+    };
+    let one = [picture(1, 0), picture(1, 1), picture(1, 2)];
+    let other = [picture(5, 0), picture(5, 1)];
+    world.run_system_once(take_turns).unwrap();
+    let seen = |entity| world.get::<ImageNode>(entity).unwrap().color.alpha();
+    // At each place it is the turn of the second one. Of two the first one stays below it.
+    assert_eq!(one.map(seen), [0.0, 1.0, 0.0]);
+    assert_eq!(other.map(seen), [1.0, 1.0]);
 }

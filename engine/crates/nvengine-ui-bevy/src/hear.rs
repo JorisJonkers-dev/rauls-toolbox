@@ -5,13 +5,14 @@
 use bevy::ecs::system::{Local, Res, ResMut};
 use bevy::ui::UiScale;
 use nvengine_input::{Device, Hands, MenuStep, MenuSteps, Pointed, Typed};
+use nvengine_loop::RunningGame;
 use nvengine_ui::{Direction, Theme, UiHost};
 
 use crate::engine_menus::{Playing, open_pause};
 use crate::menus::Menus;
 
 /// Tells the menu on top what the player did in this frame: the letters first, then the steps, then the
-/// mouse. A step back with no menu open opens the pause.
+/// mouse. A step back with no menu open opens the pause, when there is a game to pause.
 #[expect(
     clippy::needless_pass_by_value,
     reason = "Bevy hands a system its parameters by value"
@@ -22,6 +23,7 @@ pub fn hear(
     steps: Res<'_, MenuSteps>,
     scale: Res<'_, UiScale>,
     playing: Res<'_, Playing>,
+    game: Option<Res<'_, RunningGame>>,
     mut at: Local<'_, [f32; 2]>,
 ) {
     let host = &mut menus.0;
@@ -42,7 +44,9 @@ pub fn hear(
         match step {
             MenuStep::Confirm => menus.0.activate(),
             MenuStep::Back if menus.0.is_open() => menus.0.back(),
-            MenuStep::Back => open_pause(&mut menus, &playing),
+            MenuStep::Back if game.is_some() => open_pause(&mut menus, &playing),
+            // The game is still loading, or the first screen is not there yet.
+            MenuStep::Back => {}
             MenuStep::Up => menus.0.navigate(Direction::Up),
             MenuStep::Down => menus.0.navigate(Direction::Down),
             MenuStep::Left => menus.0.navigate(Direction::Left),
