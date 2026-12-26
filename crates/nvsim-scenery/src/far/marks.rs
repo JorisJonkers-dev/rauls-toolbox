@@ -4,15 +4,13 @@
 
 use nvdata_records::Value;
 use nvsim_core::{Form, FormError, FormKind, FormRecord};
+use nvsim_world::forms::reference::ReferenceForm;
 
 /// Bits of the header of a record: `[documented]` by the definitions of xEdit (row `fnv-object-records` of
 /// `notices/lodwright-rs/provenance/sources.toml`).
 const SEEN_FROM_AFAR: u32 = 0x8000;
 const HIGH_PRIORITY: u32 = 0x0001_0000;
 
-/// The object for which it stands.
-const BASE: [u8; 4] = *b"NAME";
-const POSITION: [u8; 4] = *b"DATA";
 /// Three numbers, `[documented]` as data for the distance (fopdoc and xEdit, REFR). No page says what they mean.
 const DISTANCES: [u8; 4] = *b"XLOD";
 /// Bits for the look, `[documented]` by the layout of `REFR` in `nvdata-records`.
@@ -40,17 +38,10 @@ pub struct FarMarksForm {
 impl Form for FarMarksForm {
     const KIND: FormKind = FormKind::new(*b"REFR");
 
-    /// A record that places nothing has no marks either. The form of the placed thing in `nvsim-world` leaves it out for the
-    /// same reasons in the same words, so the start of a game names it once, and as left out as a whole.
+    /// A reference that is not in the world has no marks either, for the same reason, so the report of the start says that
+    /// all of it is left out.
     fn from_record(record: &FormRecord<'_>) -> Result<Self, FormError> {
-        let object = record.need(BASE)?;
-        if record.form_id(BASE, &object)?.is_none() {
-            return Err(FormError::Value {
-                subrecord: BASE,
-                reason: "names no object".to_owned(),
-            });
-        }
-        record.need(POSITION)?;
+        ReferenceForm::from_record(record)?;
         let look = match record.value(LOOK)? {
             Some(Value::Flags { value, .. }) => value,
             _ => 0,
@@ -109,10 +100,11 @@ mod tests {
                 .sub(b"XLOD", &numbers),
             thing(5, 0).sub(b"XLOD", &numbers[..8]),
             RecordSpec::new(b"REFR", 6),
-            // One names no object, one an object of a plugin that is not there, and one has no place.
+            // One names no object, one an object of a plugin that is not there, one has no place, and one has none that can be.
             placed(7, 0, [0.0; 3]),
             placed(8, 0x0500_0009, [0.0; 3]),
             RecordSpec::new(b"REFR", 0xA).sub(b"NAME", &9_u32.to_le_bytes()),
+            placed(0xB, 9, [f32::NAN, 0.0, 0.0]),
         ]);
         let marks = |local| game.table.get::<FarMarksForm>(id(0, local)).cloned();
         let none = FarMarksForm::default();
@@ -134,8 +126,8 @@ mod tests {
             [none, afar, stand_in, far].map(Some)
         );
         // Damaged numbers cost the marks, and so does a record that places nothing. Both are named.
-        assert_eq!([5, 6, 7, 8, 0xA].map(marks), [const { None }; 5]);
-        assert_eq!(game.problems.len(), 5);
+        assert_eq!([5, 6, 7, 8, 0xA, 0xB].map(marks), [const { None }; 6]);
+        assert_eq!(game.problems.len(), 6);
     }
 
     #[test]

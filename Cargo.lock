@@ -3035,6 +3035,7 @@ dependencies = [
  "nvdata-testkit",
  "nvsim-core",
  "nvsim-testkit",
+ "nvsim-world",
  "workspace-hack",
 ]
 

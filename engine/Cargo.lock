@@ -5038,6 +5038,7 @@ dependencies = [
  "nvdata-records",
  "nvdata-resolve",
  "nvsim-core",
+ "nvsim-world",
  "workspace-hack",
 ]
 
