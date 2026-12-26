@@ -411,6 +411,20 @@ fn a_copy_that_is_no_game_is_told_and_costs_nobody_the_sign_in() {
 }
 
 #[test]
+fn a_list_of_plugins_that_cannot_be_read_is_told_and_does_not_make_less_of_what_is_needed() {
+    let mut machine = machine(&[Game::NewVegas]);
+    let list = machine.world.folder().join("profiles/Default/plugins.txt");
+    let _ = std::fs::remove_file(&list);
+    std::fs::create_dir(&list).unwrap();
+    let (outcome, ..) = machine.login(json!({"steam": true}), &[]);
+    let Outcome::Completed(done) = outcome else {
+        panic!("nobody is signed in");
+    };
+    assert_eq!(done.verdict, Verdict::Problem);
+    assert!(done.text.contains("plugins.txt"), "{}", done.text);
+}
+
+#[test]
 fn a_start_checks_beside_the_game_when_it_is_due_and_before_it_only_when_it_must() {
     let mut machine = machine(&[Game::NewVegas]);
     let start = |machine: &Machine| {

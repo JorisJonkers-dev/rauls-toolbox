@@ -30,6 +30,8 @@ struct State {
     /// The number of the last session that was given out. The one of now is that one while it is `open`.
     session: u32,
     open: bool,
+    /// The secrets with which somebody signed out.
+    ended: Vec<String>,
     /// What the next question ends with.
     trouble: Option<StoreError>,
 }
@@ -77,6 +79,15 @@ impl MadeUpStore {
     #[must_use]
     pub fn is_open(&self) -> bool {
         self.state().open
+    }
+
+    /// Whether somebody signed out with `kept`.
+    #[must_use]
+    pub fn has_ended(&self, kept: &Secret) -> bool {
+        self.state()
+            .ended
+            .iter()
+            .any(|ended| ended == kept.expose())
     }
 
     /// Fails when [`MadeUpStore::fails`] said so.
@@ -183,6 +194,7 @@ impl GameStore for MadeUpStore {
         if self.is_mine(kept) {
             self.state().open = false;
         }
+        self.state().ended.push(kept.expose().to_owned());
         Ok(self.store == Store::Steam)
     }
 }

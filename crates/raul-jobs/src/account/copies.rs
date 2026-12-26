@@ -2,6 +2,8 @@
 
 //! Which copies of the games the Instances use, and which games somebody has to own to start each. It only reads.
 
+use std::io::ErrorKind;
+
 use nvmod_instance::NvmodInstance;
 use nvplay_contract::game::{Game, Played};
 use raul_store::folder_id;
@@ -38,9 +40,25 @@ fn copy_of(instance: &KnownInstance) -> Copy {
     };
     // One Profile with both games in one is enough to need both. The list can have names that are no UTF-8.
     let mut plugins = Vec::new();
-    for profile in opened.profile_names().unwrap_or_default() {
+    let profiles = match opened.profile_names() {
+        Ok(profiles) => profiles,
+        Err(error) => {
+            copy.folder = Err(format!("its Profiles cannot be read: {error}"));
+            return copy;
+        }
+    };
+    for profile in profiles {
         let list = opened.profile_dir(&profile).join("plugins.txt");
-        let list = std::fs::read(list).unwrap_or_default();
+        let list = match std::fs::read(&list) {
+            Ok(list) => list,
+            // A new Profile has none.
+            Err(error) if error.kind() == ErrorKind::NotFound => Vec::new(),
+            // Without the list nobody can say whether both games are needed.
+            Err(error) => {
+                copy.folder = Err(format!("{} cannot be read: {error}", list.display()));
+                return copy;
+            }
+        };
         let list = String::from_utf8_lossy(&list);
         let names = list.lines().map(|line| line.trim_matches(['*', ' ', '\t']));
         plugins.extend(names.map(str::to_owned));

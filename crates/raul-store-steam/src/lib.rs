@@ -179,7 +179,7 @@ impl<A: Asker + Debug + Send + Sync> GameStore for Steam<A> {
         let asked = json!({"token": kept.expose(), "revoke_action": 1});
         let method = Method::Post("IAuthenticationService/RevokeToken");
         let answer = self.service.ask(method, &asked, None, cancel)?;
-        Ok(answer.code == code::OK)
+        Ok(answer.is_said && answer.code == code::OK)
     }
 }
 

@@ -44,6 +44,8 @@ struct Plan {
     games: Vec<u32>,
     /// The address in the QR code.
     scan: &'static str,
+    /// Whether somebody in between answers the sign-out, with a page of their own.
+    is_cut_off: bool,
 }
 
 impl Default for Plan {
@@ -54,6 +56,7 @@ impl Default for Plan {
             fails: None,
             games: vec![400, 22380, 22370],
             scan: "https://example.test/q/1",
+            is_cut_off: false,
         }
     }
 }
@@ -192,6 +195,7 @@ impl MadeUpSteam {
                     &json!({"game_count": self.plan.games.len(), "games": games.collect::<Vec<_>>()}),
                 )
             }
+            "RevokeToken" if self.plan.is_cut_off => Answered::new(200, "<html>made up</html>"),
             "RevokeToken" => ok(&json!({})),
             other => panic!("nobody asks for {other}"),
         }
@@ -429,6 +433,19 @@ fn a_session_is_renewed_says_the_games_and_ends() {
         world.steam.owned(&old, &go).unwrap_err(),
         StoreError::SignInAgain
     );
+}
+
+#[test]
+fn only_steam_itself_can_say_that_a_session_is_over() {
+    let world = world(Plan {
+        is_cut_off: true,
+        ..Plan::default()
+    });
+    let session = world
+        .sign_in(Way::Usual, &mut MadeUpPlayer::default())
+        .unwrap();
+    let told = world.steam.sign_out(&session.keep, &CancelToken::new());
+    assert_eq!(told, Ok(false));
 }
 
 #[test]

@@ -122,7 +122,8 @@ pub(super) struct Shown {
 }
 
 impl Shown {
-    fn of(step: &Step, store: Store) -> Self {
+    /// `hidden` is whether the answer before must not be seen: after a wrong one the same question counts again.
+    fn of(step: &Step, store: Store, hidden: bool) -> Self {
         let name = name(store);
         let plain = |step, says: String, asks| Self {
             step,
@@ -186,11 +187,14 @@ impl Shown {
                 format!("Say yes in the {name} app on your phone, or in the mail that {name} sent"),
                 false,
             ),
-            Step::Again => plain(
-                "again",
-                "That is wrong or too old. Try once more".to_owned(),
-                true,
-            ),
+            Step::Again => Self {
+                hidden,
+                ..plain(
+                    "again",
+                    "That is wrong or too old. Try once more".to_owned(),
+                    true,
+                )
+            },
         }
     }
 
@@ -215,11 +219,8 @@ pub(super) struct Asking<'a> {
 
 impl Player for Asking<'_> {
     fn show(&mut self, step: &Step) {
-        let shown = Shown::of(step, self.store);
-        // After a wrong answer the same question counts again.
-        if *step != Step::Again {
-            self.hidden = shown.hidden;
-        }
+        let shown = Shown::of(step, self.store, self.hidden);
+        self.hidden = shown.hidden;
         let json = serde_json::to_string(&shown).unwrap_or_default();
         self.progress.part(Part {
             text: &shown.text(),
@@ -240,5 +241,18 @@ impl Player for Asking<'_> {
             }
             std::thread::sleep(left.min(LOOK_EVERY));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_question_that_comes_again_stays_as_hidden_as_it_was() {
+        let hidden = |step: &Step, before| Shown::of(step, Store::Steam, before).hidden;
+        assert!(hidden(&Step::Password, false));
+        assert!(hidden(&Step::Again, true));
+        assert!(!hidden(&Step::Again, false) && !hidden(&Step::Name, true));
     }
 }

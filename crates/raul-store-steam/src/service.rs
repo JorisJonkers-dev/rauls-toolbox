@@ -67,6 +67,9 @@ impl<'de> Deserialize<'de> for Number {
 pub struct Answer {
     /// One of [`code`], or another number of `EResult`.
     pub code: u32,
+    /// Whether Steam gave the result itself. Without it only the status says that it went well, and that can be the status of
+    /// somebody in between.
+    pub is_said: bool,
     text: String,
 }
 
@@ -157,6 +160,7 @@ impl<A: Asker + Debug> Service<A> {
         };
         let reply = self.asker.ask(&question, cancel)?;
         let code = reply.header("X-eresult").and_then(|text| text.parse().ok());
+        let is_said = code.is_some();
         let code = match (reply.status(), code) {
             (429, _) => return Err(StoreError::TooManyTries),
             // A result says more than the status that came with it.
@@ -171,6 +175,7 @@ impl<A: Asker + Debug> Service<A> {
         };
         Ok(Answer {
             code,
+            is_said,
             text: reply.text().to_owned(),
         })
     }
