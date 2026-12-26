@@ -33,7 +33,7 @@ use bevy::mesh::{Indices, Mesh, Mesh3d, MeshVertexBufferLayoutRef, PrimitiveTopo
 use bevy::pbr::{Material, MaterialPipeline, MaterialPipelineKey, MaterialPlugin, MeshMaterial3d};
 use bevy::reflect::TypePath;
 use bevy::render::render_resource::{
-    AsBindGroup, RenderPipelineDescriptor, ShaderType, SpecializedMeshPipelineError,
+    AsBindGroup, RenderPipelineDescriptor, ShaderType, SpecializedMeshPipelineError, TextureFormat,
 };
 use bevy::shader::ShaderRef;
 use bevy::transform::components::Transform;
@@ -106,6 +106,13 @@ impl Material for AirMaterial {
     ) -> Result<(), SpecializedMeshPipelineError> {
         let corner = Mesh::ATTRIBUTE_POSITION.at_shader_location(0);
         descriptor.vertex.buffers = vec![layout.0.get_layout(&[corner])?];
+        // Only a camera with `Hdr` keeps what is brighter than white.
+        if let Some(shows) = &mut descriptor.fragment {
+            let mut formats = shows.targets.iter().flatten().map(|to| to.format);
+            if formats.any(|format| format == TextureFormat::Rgba16Float) {
+                shows.shader_defs.push("BRIGHTER_THAN_WHITE".into());
+            }
+        }
         Ok(())
     }
 }

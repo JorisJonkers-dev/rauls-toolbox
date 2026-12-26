@@ -40,6 +40,15 @@ const REAL_SUN: f32 = 0.00465;
 /// How many magnitudes the air takes away from the Milky Way where it is straight up.
 const AIR: f32 = 0.25;
 
+/// How bright the disc of the sun is at least, how many times as bright as its number the moon is, and the most that is drawn, for a
+/// camera that keeps what is brighter than white. Any other camera shows the numbers of the sky as they are, and white at the most.
+@if(BRIGHTER_THAN_WHITE) const SUN_SHINES: f32 = 10.0;
+@if(!BRIGHTER_THAN_WHITE) const SUN_SHINES: f32 = 0.0;
+@if(BRIGHTER_THAN_WHITE) const MOON_SHINES: f32 = 1.1;
+@if(!BRIGHTER_THAN_WHITE) const MOON_SHINES: f32 = 1.0;
+@if(BRIGHTER_THAN_WHITE) const BRIGHTEST: f32 = 1000.0;
+@if(!BRIGHTER_THAN_WHITE) const BRIGHTEST: f32 = 1.0;
+
 struct Corner {
     @builtin(position) position: vec4<f32>,
 }
@@ -98,7 +107,9 @@ fn sun(to: vec3<f32>, pixel: f32) -> vec3<f32> {
     let covered = clamp((radius - far) / pixel + 0.5, 0.0, 1.0);
     let inside = min(far / radius, 1.0);
     let darker = 0.4 + 0.6 * sqrt(1.0 - inside * inside);
-    return air.sun_colour.rgb * covered * darker;
+    let colour = air.sun_colour.rgb;
+    let shines = max(SUN_SHINES / max(max(colour.r, colour.g), max(colour.b, 0.01)), 1.0);
+    return colour * shines * covered * darker;
 }
 
 /// What the moon adds in one direction.
@@ -141,7 +152,7 @@ fn moon(to: vec3<f32>, right: vec3<f32>, down: vec3<f32>, pixel: f32) -> vec3<f3
             sum += moon_at(to + right * part.x + down * part.y, pixel);
         }
     }
-    return sum / f32(LOOKS * LOOKS);
+    return sum / f32(LOOKS * LOOKS) * MOON_SHINES;
 }
 
 /// What the Milky Way adds in one direction.
@@ -177,7 +188,7 @@ fn fragment(in: Corner) -> @location(0) vec4<f32> {
     // The earth is in front of what is below the horizon.
     let above = clamp(to.y / pixel + 0.5, 0.0, 1.0);
     let bodies = (sun(to, pixel) + moon(to, right, down, pixel)) * above;
-    let colour = min(colour_of_air(to) + milky_way(to, pixel) + bodies, vec3(1.0));
+    let colour = min(colour_of_air(to) + milky_way(to, pixel) + bodies, vec3(BRIGHTEST));
     // A screen has 256 steps for each colour, which are seen as bands in a dark sky. Less than one step,
     // up or down, hides them. Red, green and blue do not go up in the same pixels.
     let step = max(vec3(1.0 / 12.92), 2.2 * pow(colour, vec3(0.545))) / 255.0;

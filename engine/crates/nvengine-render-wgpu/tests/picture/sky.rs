@@ -9,8 +9,13 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use bevy::asset::RenderAssetUsages;
+use bevy::camera::{Camera3d, Hdr};
+use bevy::core_pipeline::tonemapping::Tonemapping;
+use bevy::ecs::entity::Entity;
+use bevy::ecs::query::With;
 use bevy::image::{CompressedImageFormats, Image, ImageSampler, ImageType};
 use bevy::math::{DMat3, DVec3, Quat, Vec2, Vec3};
+use bevy::render::view::ColorGrading;
 use bevy::transform::components::Transform;
 use nvengine_render::{CameraState, MilkyWayState, Sky, SkyState, StarState};
 use nvengine_render_wgpu::Picture;
@@ -156,6 +161,72 @@ pub fn bodies(shown: &mut Shown) {
         });
         let brightest = stars.min_by(|one, other| one.1.total_cmp(&other.1));
         find_star(shown, brightest.unwrap().0, there.contains(&Star));
+    }
+    shown.app.insert_resource(before);
+    shown.real_sky(false);
+}
+
+/// A camera that keeps what is brighter than white has a sun that is far brighter and a moon that is a little so, and the same
+/// air. Without it the picture is as before to the last bit.
+pub fn brighter_than_white(shown: &mut Shown) {
+    let before = *shown.app.world().resource::<CameraState>();
+    // A picture has nothing above white, so what was kept is looked at so many stops darker.
+    let kept = |shown: &mut Shown, darker: Option<f32>| {
+        let world = shown.app.world_mut();
+        let mut eyes = world.query_filtered::<Entity, With<Camera3d>>();
+        let eye = eyes.single(world).unwrap();
+        let mut grading = ColorGrading::default();
+        let mut eye = world.entity_mut(eye);
+        if let Some(stops) = darker {
+            grading.global.exposure = -stops;
+            eye.insert((Hdr, Tonemapping::Linear, grading));
+        } else {
+            eye.remove::<Hdr>();
+            eye.insert((Tonemapping::None, grading));
+        }
+        shown.picture()
+    };
+    for (time, is_sun) in [
+        (civil(2281, 10, 19, 16.4), true),
+        (civil(2281, 10, 27, 22.0), false),
+    ] {
+        let real = shown.sky_at(0, time);
+        let (direction, radius, stops) = if is_sun {
+            let radius = shown.drawn(real.sun.angular_radius, SUN_SIZE);
+            (real.sun.direction, radius, 4.0)
+        } else {
+            let moon = &real.moon.body;
+            let radius = shown.drawn(moon.angular_radius, MOON_SIZE);
+            (moon.direction, radius, 1.0)
+        };
+        let direction = DVec3::from_array(refracted(direction)).as_vec3();
+        let camera = beside(direction, 9.0 * radius);
+        shown.app.insert_resource(camera);
+        let cut = shown.picture();
+        let [same, darker] = [0.0, stops].map(|stops| kept(shown, Some(stops)));
+        assert_eq!(kept(shown, None), cut, "{time:?}");
+
+        let at = seen(&camera, camera.place + direction);
+        let radius = radius * pixels_per_radian(&camera);
+        let pictures = [&cut, &same, &darker].map(light);
+        let (mut of_the_disc, mut on_a_screen) = (0.0, 0.0);
+        for (((place, cut), (_, same)), (_, darker)) in
+            pictures[0].iter().zip(&pictures[1]).zip(&pictures[2])
+        {
+            let far = place.distance(at);
+            let kept = darker * stops.exp2();
+            if far > radius + 1.5 {
+                // One step of a screen is less than this.
+                assert!((same - cut).abs() < 0.01, "{place} {cut} {same}");
+            } else if is_sun && far < 0.8 * radius {
+                assert!(kept > 5.0, "{place} is {kept} times as bright as white");
+            } else if !is_sun && *cut < 0.9 {
+                of_the_disc += kept;
+                on_a_screen += cut;
+            }
+        }
+        let moon = of_the_disc / on_a_screen;
+        assert!(is_sun || (moon > 1.05 && moon < 1.15), "{moon}");
     }
     shown.app.insert_resource(before);
     shown.real_sky(false);
