@@ -1,0 +1,21 @@
+[package]
+name = "nvdata-script-compile"
+description = "The text of a game script as a program: words, blocks, expressions and calls of the plain script language"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+readme = "README.md"
+rust-version.workspace = true
+version.workspace = true
+
+[package.metadata.raul]
+role = "domain"
+parser = true
+
+[dependencies]
+nvdata-script = { path = "../nvdata-script" }
+nvdata-text = { path = "../nvdata-text" }
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[lints]
+workspace = true
