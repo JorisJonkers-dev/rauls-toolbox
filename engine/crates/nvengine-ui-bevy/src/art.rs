@@ -24,7 +24,7 @@ use bevy::time::{Real, Time};
 use bevy::ui::widget::{ImageNode, NodeImageMode};
 use bevy::ui::{BorderColor, Node, UiRect, px};
 use nvengine_assets::{AssetLoader, AssetReport, GameFiles, Loads, TextureKind};
-use nvengine_ui::{Cut, Source};
+use nvengine_ui::{Cut, Source, Within};
 
 use crate::free::Pictures;
 
@@ -147,7 +147,7 @@ fn fit(
             continue;
         }
         let all = image.size_f32().to_array();
-        let fits = fits(shows, all);
+        let fits = fits(shows.cut, shows.size, shows.unit, all);
         picture.rect = fits.part.map(|[left, top, wide, high]| {
             Rect::from_corners(Vec2::new(left, top), Vec2::new(left + wide, top + high))
         });
@@ -178,14 +178,27 @@ struct Fits {
     size: [f32; 2],
 }
 
-fn fits(shows: &Shows, image: [f32; 2]) -> Fits {
-    let size = shows.size;
+/// How a picture of this size gets into a box of that size, where `unit` is how large a pixel of it is at 100 percent.
+fn fits(cut: Cut, size: [f32; 2], unit: f32, image: [f32; 2]) -> Fits {
     let whole = Fits { part: None, size };
     if image.iter().chain(&size).any(|length| *length <= 0.0) {
         return whole;
     }
-    match shows.cut {
+    match cut {
         Cut::Whole | Cut::Repeat => whole,
+        Cut::Share([left, top, wide, high], within) => {
+            let cut = match within {
+                Within::Whole => Cut::Whole,
+                Within::Part(from, percent) => Cut::Part(from, percent),
+            };
+            let own = [wide * image[0], high * image[1]];
+            let fits = fits(cut, size, unit, own);
+            let [x, y, wide, high] = fits.part.unwrap_or([0.0, 0.0, own[0], own[1]]);
+            Fits {
+                part: Some([left * image[0] + x, top * image[1] + y, wide, high]),
+                ..fits
+            }
+        }
         Cut::Cover(stays) => {
             let scale = (size[0] / image[0]).max(size[1] / image[1]);
             let part = size.map(|length| length / scale);
@@ -196,7 +209,7 @@ fn fits(shows: &Shows, image: [f32; 2]) -> Fits {
             }
         }
         Cut::Part(from, percent) => {
-            let scale = shows.unit * percent / 100.0;
+            let scale = unit * percent / 100.0;
             if scale <= 0.0 {
                 return Fits {
                     part: None,

@@ -2,6 +2,7 @@
 
 //! What a menu of the engine gets as its places, on screens of all shapes and with letters of all sizes.
 
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use super::*;
@@ -56,6 +57,10 @@ fn arrange(owner: &Owner, menu: &UiModel, theme: &Theme, screen: [f32; 2]) -> Op
         tree: &tree,
         theme,
         screen,
+        focus: None,
+        writing: None,
+        scroll: &BTreeMap::new(),
+        texts: &ENGLISH,
     })?;
     let lacks: Vec<_> = arrangement.lacks(&tree).collect();
     assert!(lacks.is_empty(), "{:?} on {screen:?}: {lacks:?}", menu.id);

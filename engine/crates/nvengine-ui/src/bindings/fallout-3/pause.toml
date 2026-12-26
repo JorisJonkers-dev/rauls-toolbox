@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: GPL-3.0-only
+
+# The pause of Fallout 3.
+#
+# That the file has the same path as in New Vegas, where it is [documented], is a [hypothesis], and the menu in it is
+# both the first screen and the pause (specs/mcm/menu-protocol.md, C11; specs/menus/list-of-menus.md, C7). Which tile
+# an entry is, is in no public page, so every part here is still without one. Request menu-bound-traits asks for them.
+file = "menus/options/start_menu.xml"
+around = "nothing"
+
+[[part]]
+part = "go-on"
+
+[[part]]
+part = "save"
+
+[[part]]
+part = "load"
+
+[[part]]
+part = "settings"
+
+[[part]]
+part = "help"
+needed = false
+
+[[part]]
+part = "added-content"
+needed = false
+
+[[part]]
+part = "first-screen"
+
+[[part]]
+part = "end"

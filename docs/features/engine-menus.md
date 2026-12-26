@@ -7,14 +7,18 @@ a list. The first screen, the pause and the settings are made that way, and the 
 letters, the colours and the way of a controller are the same in all of them, and the author of a mod does nothing for it.
 
 They look like those of the game that you play: amber for New Vegas and green for Fallout 3, with the same entries in the same
-order. The words are our own, the photographs and the letters are free ones, and nothing of a game is in this repository. Where the parts stand is
-a first guess by [our spec](../../specs/menus/start-pause-settings.md) until somebody measures it in the original.
+order. The words are our own, the photographs and the letters are free ones, and nothing of a game is in this repository.
+
+You see menus of our own. A mod that brings its own first screen, pause or settings gets that one shown instead, as its maker
+made it, and with a setting you see the menus of the game itself. For the two original games that does not work yet, because nobody
+has found out which part of their files is which entry, so today every menu of them is ours. Where the parts of ours stand is a first
+guess by [our spec](../../specs/menus/start-pause-settings.md).
 
 ## State
 
-Partly built, as an example for whoever works on the engine. The menus work and change real settings. Missing: a program
-that plays a game with them, the calls with which a mod asks for a menu, and the menu files of the original game, which will
-take the place of these.
+Partly built, as an example for whoever works on the engine. The menus work and change real settings, and those of a made-up
+game come out of its menu files. Missing: a program that plays a game with them, the calls with which a mod asks for a menu, and
+for the two original games the list of which tile of their menu files is which part. No menu file of a real game was tried yet.
 
 ## How to use it
 
@@ -26,7 +30,8 @@ mise exec -- cargo run -p nvengine-ui-bevy --example menus
 
 The first time it builds Bevy's renderer, which takes some minutes. Then a window opens with the first screen, over a made-up
 village. `--look fallout-3` after `--` shows the look of Fallout 3, and `--look plain` the plain one of our own. Such a run keeps
-nothing that you choose in it, so the look that you chose before is there again the next time.
+nothing that you choose in it, so the look that you chose before is there again the next time. With `--files` the game has menu files,
+and a made-up mod adds a button to each of them, so those menus are shown out of the files.
 
 | | Keyboard | Mouse | Controller |
 | --- | --- | --- | --- |
@@ -65,6 +70,7 @@ mise exec -- cargo run -p nvengine-ui-bevy --example menus -- --pictures <folder
 | `ui.clear-colours`: white letters on black, and a frame around the line that you are on | on or off | off | at once |
 | `ui.look`: how the menus look | `auto`, that of the game that you play; `new-vegas`; `fallout-3`; `plain` | `auto` | at once |
 | `ui.colour.display`: the colour of the menus and of what you see while you play | `auto`, that of the game; `amber`; `green`; `blue`; `white` | `auto` | at once |
+| `ui.menu-files`: whether the first screen, the pause and the settings are ours or come out of menu files | `auto`, out of a file when a mod brings it; `ours`, always our own; `files`, always out of a file, also out of that of the game | `auto` | at once |
 | `ui.less-motion`: nothing fades, and nothing moves by itself | on or off | off | at once |
 | `input.bind.ui.menu`: opens the pause menu while you play | keys and buttons | Escape; Start on a controller | at once |
 
@@ -96,6 +102,27 @@ a question. How the file with them works is in [Settings and keys of the engine]
 - **A menu of a mod that is damaged or far too large** is not shown. What is open stays, and the run log says why.
 - **A part that this engine is too old for** is seen as its text, and as a button when it does something.
 
+## Menus out of the files of a game
+
+- **A menu of a mod is shown by itself.** With `auto` a menu comes out of its file when a mod replaces that file, or adds something to a
+  piece that the file puts in. Every other menu is ours. A mod that only makes the pictures anew changes nothing, because our own menus
+  have none of those; with `files` you see them.
+- **What you installed by hand counts as a mod too**: a loose file in the folder of the game that covers one in an archive of the game.
+  A loose file that covers nothing counts as the game's.
+- **The file that wins counts**, the same as for a model or a sound, for the menu, for what it puts in and for each picture.
+- **What a mod adds can be used.** Everything in a menu file that can be clicked is an entry of the menu, so the directions of a
+  controller lead to it and it has a text for a screen reader. The file itself shows what follows from the click. A mod whose button
+  runs a script needs the script functions, which are not there yet.
+- **What the file does not have stands beside it**, at the lower left end, such as the line that says that the others play on. An entry that
+  the file has beyond the edge of the screen stands there too, so you always see where the focus is.
+- **A menu file that is missing, damaged or not known yet** gives you our own menu. The run log has one line that says which menu and why:
+  "file missing", "the file is damaged" with the line in it, "the file has no tile for the part" when a mod took it out, or "not built
+  yet" when this engine does not know which tile is which part. A piece that a file puts in and that is missing or damaged costs the menu
+  only that piece.
+- **The look that you choose is that of our own menus.** A menu out of a file keeps the look of its file.
+- **The colours are those of the file**, and where it names the colour of the display, the one that you chose. With `auto` that is the one in
+  the settings files of the game, as soon as a program hands them to the menus.
+
 ## For who makes a menu
 
 A menu is a list of parts, each with a name and a kind. [The README of `nvengine-ui`](../../engine/crates/nvengine-ui/README.md) has
@@ -108,6 +135,9 @@ what it does when the player uses it.
 - To change a key you write its name. Pressing the new key is not there yet.
 - The texts are English, and the keyboard on the screen has only English letters.
 - The menu of a mod has no pictures.
+- A menu out of a file has our letters, because nothing reads the font files of the games yet, and the size of the menus does not
+  make it larger.
+- Something that a mod lays over several entries of a menu is reached with the mouse only.
 - Entries of the pause for what the engine cannot do yet, such as help, are grey.
 - The text for a screen reader is there (`spoken` in `nvengine-ui`), and nothing reads it aloud yet.
 - On Linux the window goes through X11, as in [the first picture](engine-first-picture.md).

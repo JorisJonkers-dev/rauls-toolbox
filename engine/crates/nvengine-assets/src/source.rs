@@ -129,6 +129,8 @@ impl ArchiveListing for Opened {
 #[derive(Debug, Default)]
 pub struct AssetSource {
     vfs: Vfs,
+    /// The folder of the game itself.
+    game: Option<PathBuf>,
     archives: HashMap<String, Opened>,
     refused: Vec<AssetProblem>,
 }
@@ -215,6 +217,7 @@ impl AssetSource {
         }
         Self {
             vfs: builder.build(),
+            game: layers.folders.first().map(|(_, root)| root.clone()),
             archives,
             refused,
         }
@@ -261,6 +264,32 @@ impl AssetSource {
             },
             |opened| opened.from.clone(),
         ))
+    }
+
+    /// Whether the copy of the file at `path` that wins comes from a mod and not from the game itself. It does not when nobody
+    /// has the file.
+    ///
+    /// What lies in the folder of the game, loose or in an archive, is the game's. But a loose file there that covers one in an
+    /// archive there counts as that of a mod, because somebody put it there by hand. The original files of the kind that this is
+    /// asked for, such as the menus, lie in archives `[hypothesis]` (C44 of `specs/menus/menu-files.md`), so a loose one that
+    /// covers nothing stays the game's.
+    #[must_use]
+    pub fn is_of_a_mod(&self, path: &str) -> bool {
+        let Ok(winner) = self.winner(path) else {
+            return false;
+        };
+        let game = self.game.as_deref();
+        let is_in_the_game = |file: &Path| game.is_some_and(|game| file.starts_with(game));
+        let is_packed_by_the_game = |copy| {
+            let opened = self.archive_of(copy)?;
+            Some(is_in_the_game(&opened.path))
+        };
+        if let Some(is_of_the_game) = is_packed_by_the_game(winner) {
+            return !is_of_the_game;
+        }
+        let is_there = winner.disk_path.as_deref().is_some_and(is_in_the_game);
+        let mut copies = self.vfs.providers(path).iter();
+        !is_there || copies.any(|copy| is_packed_by_the_game(copy) == Some(true))
     }
 
     /// The bytes of the file at `path`, in any case and with either separator: the copy that wins.
@@ -362,6 +391,42 @@ mod tests {
         assert_eq!(source.open(FILE).unwrap(), bytes);
         let provider = source.provider(FILE).unwrap();
         assert_eq!(provider.to_string(), "Better Roads (Roads.bsa)");
+    }
+
+    #[test]
+    fn a_file_is_that_of_a_mod_when_somebody_put_it_over_the_one_of_the_game() {
+        let dir = TempDir::new("assets-of-a-mod");
+        let (packed, loose, by_hand) = ("menus/packed.xml", "menus/loose.xml", "menus/by hand.xml");
+        let game = folder(&dir, "Game", &[(loose, b"game"), (by_hand, b"by hand")]);
+        let bells = folder(&dir, "Bells", &[("menus/bells.xml", b"bells")]);
+        let covers = folder(&dir, "Covers", &[("Menus\\Covered.xml", b"covers")]);
+        let mut archives = Vec::new();
+        // An archive of a mod below a loose file of the game does not make that one the mod's.
+        archives.push(archive(&bells.1, "loose.bsa", loose, b"bells"));
+        for (name, file) in [("a", packed), ("b", by_hand), ("c", "menus/covered.xml")] {
+            archives.push(archive(&game.1, &format!("{name}.bsa"), file, b"game"));
+        }
+        let of_bells = archive(&bells.1, "bells.bsa", "menus/in bells.xml", b"bells");
+        archives.push(of_bells);
+        let (_, written) = folder(&dir, "Written", &[("menus/written.xml", b"written")]);
+        let source = AssetSource::mount(&Layers {
+            folders: vec![game, bells, covers],
+            archives,
+            overwrite: Some(written),
+        });
+        for file in [packed, loose, "menus/nobody.xml"] {
+            assert!(!source.is_of_a_mod(file), "{file}");
+        }
+        for file in [
+            by_hand,
+            "MENUS\\By Hand.xml",
+            "menus/bells.xml",
+            "menus/covered.xml",
+            "menus/in bells.xml",
+            "menus/written.xml",
+        ] {
+            assert!(source.is_of_a_mod(file), "{file}");
+        }
     }
 
     #[test]

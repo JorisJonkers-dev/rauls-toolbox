@@ -1,0 +1,303 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! How far a menu of a game comes from its menu file, in numbers and in words of ours.
+
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use nvplay_contract::game::Game;
+use nvsim_menu::{TileId, TileTree, What};
+
+use super::{Binding, Bindings};
+use crate::arrange::Asked;
+use crate::looks::GameLook;
+use crate::model::{MenuId, Owner, UiAction, UiModel};
+use crate::places::Rect;
+use crate::screens::{pause, settings, start};
+use crate::texts::ENGLISH;
+use crate::tiles::{self, Art, FaceOfMenu, MenuFiles, Placing, Refused, Why};
+use crate::tree::{Limits, UiTree};
+
+/// What the menu file of one menu of ours has. It holds only numbers and fixed words, so whoever gets it can write it down.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Survey {
+    /// Whether a file was read.
+    pub read: bool,
+    /// The files that it puts in.
+    pub pieces: usize,
+    /// Those that it names and that are not there, or were left out for another reason.
+    pub pieces_missing: usize,
+    /// Its elements, those of the pieces included.
+    pub elements: usize,
+    /// Its tiles.
+    pub tiles: usize,
+    /// The tiles that hear a click.
+    pub targets: usize,
+    /// The tiles that have an id, by which the program of the game finds them.
+    pub with_an_id: usize,
+    /// The templates from which rows are made are not tiles. This is how many rows the lists of ours made.
+    pub rows: usize,
+    /// The parts of ours that a tile is known for.
+    pub parts_known: usize,
+    /// The parts of ours whose tile nobody knows yet.
+    pub parts_unknown: usize,
+    /// The parts whose tile is known and not in the file.
+    pub parts_without_a_tile: usize,
+    /// Those of them without which the menu is not shown.
+    pub needed_without_a_tile: usize,
+    /// The parts whose tile stands outside of the screen.
+    pub parts_outside: usize,
+    /// The parts whose tile is hidden or has no size.
+    pub parts_without_a_size: usize,
+    /// How often two parts lie over each other.
+    pub parts_over_each_other: usize,
+    /// The tiles that hear a click and that no part is bound to. Each becomes a button.
+    pub added: usize,
+    /// The pictures that are seen.
+    pub pictures: usize,
+    /// The textures that they name.
+    pub textures: usize,
+    /// Those of them that are not there.
+    pub textures_missing: usize,
+    /// The files with several pictures that they name.
+    pub atlases: usize,
+    /// Those of them that are not there.
+    pub atlases_missing: usize,
+    /// The traits that depend on themselves.
+    pub circles: usize,
+    /// Why the menu cannot be shown out of the file, or nothing when it can.
+    pub refused: Option<&'static str>,
+}
+
+impl Survey {
+    /// Every number with its name, for a table.
+    #[must_use]
+    pub const fn numbers(&self) -> [(&'static str, usize); 20] {
+        [
+            ("pieces", self.pieces),
+            ("pieces missing", self.pieces_missing),
+            ("elements", self.elements),
+            ("tiles", self.tiles),
+            ("tiles that hear a click", self.targets),
+            ("tiles with an id", self.with_an_id),
+            ("rows made", self.rows),
+            ("parts with a known tile", self.parts_known),
+            ("parts whose tile nobody knows", self.parts_unknown),
+            ("parts without a tile", self.parts_without_a_tile),
+            ("needed parts without a tile", self.needed_without_a_tile),
+            ("parts outside the screen", self.parts_outside),
+            ("parts without a size", self.parts_without_a_size),
+            ("parts over each other", self.parts_over_each_other),
+            ("tiles that become a button", self.added),
+            ("pictures", self.pictures),
+            ("textures", self.textures),
+            ("textures missing", self.textures_missing),
+            ("atlases missing", self.atlases_missing),
+            ("circles", self.circles),
+        ]
+    }
+}
+
+/// The reason in one fixed word, without a line or a name.
+const fn word_for(why: &Why) -> &'static str {
+    match why {
+        Why::NotBuilt(_) => "not built yet",
+        Why::File(Refused::NoFile(tiles::NoFile::Missing)) => "file missing",
+        Why::File(Refused::NoFile(tiles::NoFile::Unreadable)) => "file cannot be read",
+        Why::File(Refused::Damaged(kind, _)) | Why::Tiles(kind) => kind,
+        Why::Lacks(_) => "a part has no tile",
+        Why::NoRoom => "no room",
+    }
+}
+
+/// What the file of this menu has in a game, by the binding that this engine has for it. The files are those of a player.
+/// Nothing when the engine has no binding for a menu of this name.
+#[must_use]
+pub fn survey(game: Game, menu: &MenuId, files: &dyn MenuFiles) -> Option<Survey> {
+    let bindings = Bindings::of(game);
+    let binding = bindings.get(menu)?;
+    let model = as_at_first(game, menu)?;
+    Some(survey_of(game, &model, binding, files))
+}
+
+/// A menu of ours as it is before anything was played.
+pub(super) fn as_at_first(game: Game, menu: &MenuId) -> Option<UiModel> {
+    let texts = &ENGLISH;
+    let company = pause::Company::Alone;
+    let all = [
+        start::menu(texts, "", start::Can::default()),
+        pause::menu(texts, company, pause::Can::default()),
+        settings::menu(
+            texts,
+            game,
+            Vec::new(),
+            (UiAction::new, UiAction::new("back")),
+        ),
+    ];
+    all.into_iter().find(|model| model.id == *menu)
+}
+
+/// What the file of this menu has, by this binding.
+#[must_use]
+pub fn survey_of(game: Game, model: &UiModel, binding: &Binding, files: &dyn MenuFiles) -> Survey {
+    let mut survey = Survey {
+        parts_unknown: count(binding, false),
+        parts_known: count(binding, true),
+        ..Survey::default()
+    };
+    let mut why = (binding.unknown() > 0).then(|| Why::NotBuilt(binding.unknown()));
+    if let Err(other) = look(game, model, binding, files, &mut survey) {
+        // That nobody knows the tiles says less than that there is no file.
+        why = Some(other);
+    }
+    survey.refused = why.as_ref().map(word_for);
+    survey
+}
+
+fn count(binding: &Binding, known: bool) -> usize {
+    let parts = binding.parts.iter().map(|bound| bound.tile.is_some());
+    let lists = binding.lists.iter();
+    let lists = lists.map(|list| list.into.is_some() && !list.rows.is_empty());
+    parts.chain(lists).filter(|is| *is == known).count()
+}
+
+/// Every tile, each before those in it.
+fn all_tiles(tree: &TileTree) -> Vec<TileId> {
+    let mut all = vec![tree.menu()];
+    let mut at = 0;
+    while let Some(tile) = all.get(at).copied() {
+        all.extend(tree.children(tile));
+        at += 1;
+    }
+    all
+}
+
+fn look(
+    game: Game,
+    model: &UiModel,
+    binding: &Binding,
+    files: &dyn MenuFiles,
+    survey: &mut Survey,
+) -> Result<(), Why> {
+    let doc = tiles::read_menu(files, &binding.file).doc;
+    let doc = doc.map_err(Why::File)?;
+    survey.read = true;
+    [survey.pieces, survey.pieces_missing] = tiles::pieces(&doc);
+    survey.elements = doc.len();
+    let face = FaceOfMenu::new(&doc, Arc::new(binding.clone()));
+    let mut face = face.map_err(|problem| Why::Tiles(tiles::tree_problem(problem)))?;
+    let mut own = face.tree().clone();
+    survey.circles = own.settle().circles.len();
+    let all = all_tiles(&own);
+    survey.tiles = all.len();
+    let is_target = |tree: &mut TileTree, tile| {
+        tree.value(tile, "target")
+            .is_some_and(|value| value.holds())
+    };
+    survey.targets = all
+        .iter()
+        .filter(|tile| is_target(&mut own, **tile))
+        .count();
+    survey.with_an_id = all
+        .iter()
+        .filter(|tile| own.value(**tile, "id").is_some())
+        .count();
+
+    let tree = UiTree::check(model, &Limits::OF_THE_ENGINE);
+    let tree = tree.map_err(|_| Why::Tiles("the menu of ours is none"))?;
+    let theme = GameLook::from(game).theme(crate::DisplayColour::OfTheLook, false);
+    let asked = Asked {
+        owner: &Owner::Engine,
+        menu: &model.id,
+        tree: &tree,
+        theme: &theme,
+        // The shape of most screens of today.
+        screen: [1600.0, 900.0],
+        focus: None,
+        writing: None,
+        scroll: &BTreeMap::new(),
+        texts: &ENGLISH,
+    };
+    let mut known = tiles::Known::default();
+    let mut art = Art {
+        files,
+        known: &mut known,
+    };
+    let filled = face.fill(binding, &asked, &mut art);
+    // A part that nobody knows is counted before.
+    let has_a_tile = |part: &str| {
+        let mut parts = binding.parts.iter();
+        let mut lists = binding.lists.iter();
+        parts.any(|bound| bound.part == part && bound.tile.is_some())
+            || lists.any(|list| list.part == part && list.into.is_some())
+    };
+    let missing = filled.missing.iter().filter(|(part, _)| has_a_tile(part));
+    survey.parts_without_a_tile = missing.clone().count();
+    let mut needed = missing.filter(|(_, needed)| *needed);
+    survey.needed_without_a_tile = needed.clone().count();
+    survey.rows = face.rows();
+    let (arrangement, placing) = face.draw(&asked, &filled, &mut art);
+    survey.added = face.added().len();
+    of_the_places(&placing, survey);
+    survey.pictures = placing.pictures;
+    [
+        survey.textures,
+        survey.textures_missing,
+        survey.atlases,
+        survey.atlases_missing,
+    ] = of_the_pictures(face.tree(), &mut art);
+    if let Some((part, _)) = needed.next() {
+        return Err(Why::Lacks(part.clone()));
+    }
+    arrangement.map(|_| ()).ok_or(Why::NoRoom)
+}
+
+fn of_the_places(placing: &Placing, survey: &mut Survey) {
+    let [wide, high] = tiles::units([1600.0, 900.0]).0;
+    let common = |one: &Rect, other: &Rect| {
+        let wide = one.right().min(other.right()) - one.left.max(other.left);
+        let high = one.bottom().min(other.bottom()) - one.top.max(other.top);
+        // Two that touch each other do not lie over each other.
+        wide > 1.0 && high > 1.0
+    };
+    let screen = Rect {
+        width: wide,
+        height: high,
+        ..Rect::default()
+    };
+    let places = &placing.places;
+    survey.parts_without_a_size = placing.without_a_size;
+    survey.parts_outside = places
+        .iter()
+        .filter(|place| !common(place, &screen))
+        .count();
+    let pairs = places.iter().enumerate();
+    let pairs = pairs.flat_map(|(at, one)| places[at + 1..].iter().map(move |other| (one, other)));
+    survey.parts_over_each_other = pairs.filter(|(one, other)| common(one, other)).count();
+}
+
+/// How many textures the pictures name and how many of those are not there, and the same for files with several pictures.
+fn of_the_pictures(tree: &TileTree, art: &mut Art<'_>) -> [usize; 4] {
+    let mut textures = BTreeMap::new();
+    for tile in all_tiles(tree) {
+        let Some(What::Picture(picture)) = tree.seen(tile).map(|seen| &seen.what) else {
+            continue;
+        };
+        if let Some(texture) = art.texture(picture) {
+            let files = art.files;
+            let is_there = |path: &str| files.open(path).is_ok();
+            let known = textures.contains_key(&texture.path);
+            if !known {
+                let is_there = is_there(&texture.path);
+                textures.insert(texture.path, is_there);
+            }
+        }
+    }
+    let atlases = art.known.atlases();
+    [
+        textures.len(),
+        textures.values().filter(|is_there| !**is_there).count(),
+        atlases[0],
+        atlases[1],
+    ]
+}

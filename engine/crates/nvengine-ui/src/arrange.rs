@@ -11,7 +11,8 @@ use std::fmt;
 use std::time::Duration;
 
 use crate::model::{MenuId, NodeId, Owner};
-use crate::places::{Rect, usable};
+use crate::places::{Rect, Scroll, usable};
+use crate::texts::Texts;
 use crate::theme::{Colour, Theme};
 use crate::tree::UiTree;
 
@@ -127,6 +128,10 @@ pub struct Placed {
     pub snug: Option<Side>,
     /// What lies outside of this is not seen.
     pub clip: Option<Rect>,
+    /// Nothing of it is drawn, because the decoration at its place is all there is to see of it, as in a menu file. The
+    /// player reaches it and hears of it as of any other. A list whose rows have places of their own is only what is seen of
+    /// them.
+    pub hollow: bool,
 }
 
 impl Placed {
@@ -137,6 +142,15 @@ impl Placed {
             rect,
             bare: true,
             ..Self::default()
+        }
+    }
+
+    /// A part that the decoration at this place shows.
+    #[must_use]
+    pub fn shown_by_decor(rect: Rect) -> Self {
+        Self {
+            hollow: true,
+            ..Self::at(rect)
         }
     }
 
@@ -185,8 +199,20 @@ pub enum Cut {
     Cover([f32; 2]),
     /// The part of it that begins at this point, in its own pixels, and so many percent as large as it is.
     Part([f32; 2], f32),
+    /// Only this part of it is the picture: where that begins from the left and from the top, its width and its height, as
+    /// shares of 1. The rest are other pictures.
+    Share([f32; 4], Within),
     /// It is there again and again until the place is full.
     Repeat,
+}
+
+/// How a picture that is part of a larger one gets into its place.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Within {
+    /// As with [`Cut::Whole`].
+    Whole,
+    /// As with [`Cut::Part`], counted from where the picture begins.
+    Part([f32; 2], f32),
 }
 
 /// A picture.
@@ -312,6 +338,14 @@ pub struct Asked<'a> {
     /// How wide and how high the screen is, in the unit of the sizes of the theme. It has fewer of them when the player
     /// makes the menus larger.
     pub screen: [f32; 2],
+    /// Which part has the focus. It is nothing for a menu below the one on top.
+    pub focus: Option<usize>,
+    /// What the player is writing in the part with the focus.
+    pub writing: Option<&'a str>,
+    /// How far each list is scrolled, in the unit of `screen`.
+    pub scroll: &'a BTreeMap<NodeId, Scroll>,
+    /// What the engine says.
+    pub texts: &'static Texts,
 }
 
 /// Says where the parts of a menu stand.

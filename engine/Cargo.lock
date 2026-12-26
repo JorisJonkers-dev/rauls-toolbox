@@ -4053,6 +4053,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvdata-ini"
+version = "0.0.0"
+dependencies = [
+ "nvdata-text",
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvdata-land"
 version = "0.0.0"
 dependencies = [
@@ -4537,12 +4545,17 @@ name = "nvengine-ui"
 version = "0.0.0"
 dependencies = [
  "nvbase-discover",
+ "nvdata-ini",
+ "nvdata-menu",
  "nvdata-resolve",
  "nvdata-testkit",
  "nvplay-contract",
  "nvsim-core",
  "nvsim-dialogue",
+ "nvsim-menu",
  "nvsim-testkit",
+ "serde",
+ "toml",
 ]
 
 [[package]]

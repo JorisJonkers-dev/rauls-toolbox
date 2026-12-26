@@ -1,6 +1,6 @@
 # nvengine-ui
 
-Every menu as one tree of parts: the menus of the engine, those of mods, and later the menu files of mods. It knows what a menu is, which one is open and what has the focus. It draws nothing on a screen: [nvengine-ui-bevy](../nvengine-ui-bevy) does.
+Every menu as one tree of parts: the menus of the engine, also as the menu files of a game show them, and those of mods. It knows what a menu is, which one is open and what has the focus. It draws nothing on a screen: [nvengine-ui-bevy](../nvengine-ui-bevy) does.
 
 Role: `domain`. It holds rules over plain values and knows no Bevy, no device and no clock. That is why it is a crate of its own: `nvengine-codemod`, a `service`, will hand on the menus of mods, and a service cannot depend on anything that knows Bevy. The design is in [engine-side.md](../../../docs/design/engine-side.md#menus).
 
@@ -11,7 +11,9 @@ Role: `domain`. It holds rules over plain values and knows no Bevy, no device an
 | `UiTree`, `Limits`, `UiProblem` | A menu that was checked, what a stranger can send at most, and why one is refused |
 | `UiHost` | What is open for one player: `handle` does what an owner asks for, `navigate`, `turn`, `activate` and `back` are the steps of a player, `point`, `press`, `release` and `wheel` are the mouse, `write` and `erase` the letters of a keyboard |
 | `UiAnswer` | What the player did, with the owner, the menu and the player |
-| `Arrangement`, `Faces` | Where the parts of a menu stand, with the fills, pictures and words that are no part of it. Whoever says that for a menu is a `Faces`; today this engine itself, later the menu files of the game. |
+| `Arrangement`, `Faces` | Where the parts of a menu stand, with the fills, pictures and words that are no part of it. Whoever says that for a menu is a `Faces`: `StandIns`, our own face of each menu, or `FileMenus`, which has the menu files of the game and its mods beside that. |
+| `tiles` | The menus of the engine out of menu files: `FileMenus`, `WhichFace` for what the player chose, the seam `MenuFiles` through which it gets them, `Note` for the run log, `Atlas` for a picture with several ones in it, and `palette` for the colours in the settings files of a game |
+| `bindings` | Which part of a menu is which tile of its file, as one small file for each menu and game, and `survey`, which counts how well a menu file fits |
 | `UiRenderer`, `Shown`, `Places` | The seam for what draws. It says where the parts are, and the focus moves by that. |
 | `PlainText`, `spoken` | A menu as lines of text, and the sentence for the part with the focus |
 | `Theme`, `GameLook`, `DisplayColour` | Sizes and colours, the looks of the two games and a plain one, and the colour that the player chose |
@@ -44,12 +46,40 @@ A screen is a pure function: what the simulation says and what the player chose 
 A menu says what is in it, and an arrangement where that stands. The host asks its `Faces` for one whenever a menu, the theme or the shape of the screen changes. Without an arrangement, as in the plain look, a menu is a card in the middle and what draws lays it out.
 
 - **An arrangement has a screen of its own**, `units`, such as 1280 by 960, and what draws makes it as large as the real one. So a place is the same number on every screen, and the size of the menus changes the letters.
-- **A part without a place stands in the one around it**, and is laid out there. A stand-in gives a place to a list and none to its lines; a menu file of the game can give one to each part.
+- **A part without a place stands in the one around it**, and is laid out there. Our own face gives a place to a list and none to its lines; a menu file of the game can give one to each part.
 - **Pictures and letters are named by what they are for**: `Source::Game` is a path among the files of the player, `Source::Free` a role such as `first screen new-vegas`, and `Font::Display` the letters of the display. Which file that is, one table in `nvengine-ui-bevy` says.
 - **A colour is a tint with a brightness**, `Paint`, so it follows the colour that the player chose. The text of the first screen and of the pause has a tint of its own.
 - **What is seen around a menu** is `Around`: nothing of what is open below, only its pictures, or everything, as with a question over the pause.
 
-`src/stand_in.rs` arranges the menus of this engine until something reads those of the game, by the shares of the screen in [the spec](../../../specs/menus/start-pause-settings.md). Each of those shares is a `[hypothesis]` that request `menu-layout-start-pause-settings` measures, and all of them are in `Shares`. The first screen, the pause, the settings, a question, the conversation and the keyboard have their own; every other menu, also that of a mod, is a box with a thin frame.
+`src/stand_in.rs` is our own face of the menus. It arranges them by the shares of the screen in [the spec](../../../specs/menus/start-pause-settings.md). Each of those shares is a `[hypothesis]` that request `menu-layout-start-pause-settings` measures, and all of them are in `Shares`. The first screen, the pause, the settings, a question, the conversation and the keyboard have their own; every other menu, also that of a mod, is a box with a thin frame.
+
+## Menus out of menu files
+
+A menu of the engine has two faces, our own and that of its menu file. `WhichFace` says which one is shown:
+
+| Value | Shows |
+| --- | --- |
+| `Auto` | The file when a mod brings it, or a piece that it puts in. Otherwise our own. |
+| `Ours` | Always our own |
+| `Files` | Always the file, also that of the game itself |
+
+Who brings a file says `MenuFiles::is_of_a_mod`. The two faces know nothing of each other: `FileMenus` gets ours as a `Faces`, so another design of our menus is another one of those.
+
+The menu stays the one of `screens`, with its entries, its words and what follows from a press. Only where its parts stand and what is seen there comes from the file. So the ways of a controller, a screen reader and the tests are those of every other menu.
+
+1. `FileMenus` looks for the binding of the menu, reads the file with its pieces (`nvdata-menu`) and makes its tiles (`nvsim-menu`). It keeps what it read as long as the same files are mounted.
+2. Each part gives its text and its value to the traits that the binding names. A list makes a row from a template for each part in it.
+3. The tiles are worked out, and the size of each text goes back into them, because other tiles count on it.
+4. Every tile that is seen becomes a fill of the arrangement, and each bound one is the place of its part. Such a part is `hollow`: nothing of it is drawn again.
+5. A tile that can be clicked and that nothing is bound to becomes a button (`with_added`). When it stands between the entries of a list, it is one of that list.
+
+**A binding is data**, in `src/bindings/<game>/<menu>.toml`. The top of `src/bindings.rs` says how one is written. For the two games none has a tile yet: which tile is which part is in no public page, and request `menu-bound-traits` asks for it. Whoever has an answer changes only these files, with where it is from.
+
+**Our own face is there** when a file that is wanted is missing or damaged, when a part that the menu needs has no tile, or when there is no room for the parts that the file lacks. `FileMenus::notes` says once which menu and why.
+
+**What this engine draws in a menu out of a file**: a slider, because the mouse takes hold of its line; a switch, a choice, a field or a bar whose value the binding leaves out; what the file lacks; and a frame around the part with the focus when nothing in the file changes there or the player wants clear colours.
+
+**Guesses** stand beside the code with their claims: the screen is 960 high and as wide as its shape says (C29), a font has one of eight sizes by its number, and any word for a colour but that of the display gives that one too.
 
 ## The parts
 
@@ -96,5 +126,10 @@ A kind that this engine does not know shows its fallback text with the parts in 
 
 - The name of a mod is its id. A name from its manifest can come with the calls for mods.
 - `PlayerId` is here until the simulation knows the players of a session.
+- A menu file with more parts than its window has room for scrolls only in the lists that a binding makes from templates.
+- A tile of a mod that lies over several entries of ours is reached with the mouse only, because the directions go by the middles of the places.
+- Of a menu file with more than 500 tiles that can be clicked and are not bound, the first 500 are buttons, and the log does not say so.
+- A menu file and its pieces are read once. Whoever changes one while the game runs has to mount the files anew.
+- The size of the menus does not enlarge a menu out of a file: its places are those of the file.
 - There is one table of texts, the English one. The name of the engine on the first screen is a placeholder.
 - The keyboard on the screen has the letters of English only.

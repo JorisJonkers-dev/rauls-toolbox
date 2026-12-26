@@ -469,15 +469,15 @@ The tutorial says of itself that it is incomplete, and it points to the pages on
 
 ### C38
 
-- claim: The file that texatlas names is a text with one line for each picture: its name, the larger picture that holds it and where it lies in that one.
+- claim: The file that texatlas names is a text with one line for each picture: its name, then the larger picture that holds it, a number and the kind of that one, how far the picture lies from its left end, from its upper end and in its depth, and how wide and how high it is, all as shares of 1. A line that begins with a number sign is a remark.
 - tag: hypothesis
 - source: none
-- method: none; a guess from the name and from what the tutorial says the file is for
-- tried: rung 1: no saved page and neither manual says. rung 2: request menu-folder-inventory, not run.
-- date: 2026-12-25
+- method: read; the guide of a public tool that writes text files with this ending, https://download.nvidia.com/developer/NVTextureSuite/Atlas_Tools/Creation_Utility_User_Guide.pdf, describes such lines. That the game reads files of that tool is a guess from the ending and from what the tutorial says the file is for
+- tried: rung 1: the guide has the lines, and no page says that they are those of the game. rung 2: request menu-folder-inventory, not run.
+- date: 2026-12-26
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: Request menu-folder-inventory finds that the files with that ending are not text, or hold no line for each picture.
+- falsified-by: Request menu-folder-inventory finds that the files with that ending are not text, hold no line for each picture, or have other numbers in a line.
 
 ### C39
 
@@ -514,6 +514,42 @@ The tutorial says of itself that it is incomplete, and it points to the pages on
 - by: JorisJonkers-dev
 - confidence: low
 - falsified-by: The made-up element of that request stays hidden under the pointer, a comparison that holds reads as 1, or an element whose visible a script set to 1 is hidden.
+
+### C42
+
+- claim: The settings files of both games have two colours of the interface in the section for the interface: uHUDColor for the display and uPipboyColor for the wrist computer. Each is one whole number whose four bytes are red, green, blue and how solid it is, the highest byte first.
+- tag: documented
+- source: https://vandalfsen.me/tweakguides/Fallout3_8.html
+- method: read; the page on Fallout 3 explains the number. The list of the settings of New Vegas at https://stepmodifications.org/forum/topic/14866-fallout-new-vegas-default-values-for-all-valid-ini-settings/ has the same two names, and its numbers read in that way are the amber of that game
+- tried: rung 1; the other three colours of the interface are in neither page, request menu-default-colours asks for them
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: Another number in uHUDColor leaves the colour of the display as it was, or changes it to one whose red is not in the highest byte.
+
+### C43
+
+- claim: The number of a font in a menu file is that of one of eight settings in the section for fonts, SFontFile_1 to SFontFile_8, each of which names a font file. By their names the fifth is one whose letters are all equally wide, and the eighth is one of capital letters for headings.
+- tag: hypothesis
+- source: none
+- method: read; https://stepmodifications.org/forum/topic/14866-fallout-new-vegas-default-values-for-all-valid-ini-settings/ has the eight settings with the names of their files. That the number in a menu file is that of the setting is a guess
+- tried: rung 1. rung 2: request menu-font-file-layout, not run.
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A made-up menu with two texts of the numbers 5 and 8 shows letters of other files than those of the settings with these numbers.
+
+### C44
+
+- claim: The original menu files of both games lie in an archive and not as loose files, so a loose menu file in the folder of the game was put there by a mod or by the player.
+- tag: hypothesis
+- source: none
+- method: none; a guess, because the other files of the two games lie in archives, and installers of menu mods put loose files into the folder of the game
+- tried: rung 1: no saved page says where the menu files lie. rung 2: request menu-folder-inventory, not run.
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A new installation of one of the games that has a file in its folder of menus and none of that name in an archive.
 
 ## Open questions
 

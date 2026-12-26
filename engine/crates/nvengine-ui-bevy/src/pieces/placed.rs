@@ -295,10 +295,35 @@ impl<'a> Build<'a> {
         });
     }
 
+    /// The place of a part that something else shows. A list has as much in it as it is scrolled, or Bevy would say that it is
+    /// at its start.
+    fn hollow(&mut self, within: usize, part: usize, rect: Rect) {
+        let of = &self.shown.tree.parts()[part];
+        let holder = self.put(Some(within), at(rect));
+        self.told(holder, part);
+        if matches!(of.kind, Kind::List { .. } | Kind::Tabs { .. }) {
+            let scroll = self.shown.scroll.get(&of.id).copied();
+            let down = scroll.unwrap_or_default().down;
+            self.pieces[holder].node.overflow = Overflow::scroll_y();
+            self.pieces[holder].down = down;
+            let inside = Node {
+                height: px(rect.height + down),
+                flex_shrink: 0.0,
+                ..Node::DEFAULT
+            };
+            self.put(Some(holder), inside);
+        }
+    }
+
     /// A part at its place, with everything in it that has none.
     fn placed(&mut self, root: usize, part: usize, placed: &Placed, unit: Unit) {
         let theme = self.lettered(placed.letters.as_ref(), unit);
         let (within, rect) = self.clipped(root, placed.clip, placed.rect, unit);
+        if placed.hollow {
+            self.hollow(within, part, rect);
+            self.theme = theme;
+            return;
+        }
         let kind = &self.shown.tree.parts()[part].kind;
         if let (Kind::Text { text, .. }, Some(_)) = (kind, placed.letters) {
             let holder =

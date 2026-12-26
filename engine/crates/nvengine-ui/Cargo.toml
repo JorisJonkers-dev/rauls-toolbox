@@ -12,10 +12,15 @@ build = "build.rs"
 role = "domain"
 
 [dependencies]
+nvdata-ini = { path = "../../../crates/nvdata-ini" }
+nvdata-menu = { path = "../../../crates/nvdata-menu" }
 nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
 nvplay-contract = { path = "../../../crates/nvplay-contract" }
 nvsim-core = { path = "../../../crates/nvsim-core" }
 nvsim-dialogue = { path = "../../../crates/nvsim-dialogue" }
+nvsim-menu = { path = "../../../crates/nvsim-menu" }
+serde.workspace = true
+toml.workspace = true
 
 [build-dependencies]
 nvbase-discover = { path = "../../../crates/nvbase-discover" }

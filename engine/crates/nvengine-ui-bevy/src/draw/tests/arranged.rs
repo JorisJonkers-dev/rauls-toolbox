@@ -70,7 +70,7 @@ fn open(size: [u32; 2], percent: i64, played: Game, screen: Screen) -> Laid {
 
 impl Laid {
     /// One step, and the part with the focus then.
-    fn step(&mut self, way: Direction) -> String {
+    pub(super) fn step(&mut self, way: Direction) -> String {
         self.menus().navigate(way);
         self.app.update();
         self.app.update();
@@ -79,7 +79,7 @@ impl Laid {
     }
 
     /// Goes this way until it leads no further, and gives everything on it.
-    fn far(&mut self, way: Direction) -> BTreeSet<String> {
+    pub(super) fn far(&mut self, way: Direction) -> BTreeSet<String> {
         let mut all = BTreeSet::new();
         let mut before = String::new();
         let mut last = Vec::new();
@@ -99,7 +99,7 @@ impl Laid {
     }
 
     /// Goes to this part with the directions alone.
-    fn to(&mut self, part: &str) {
+    pub(super) fn to(&mut self, part: &str) {
         use Direction::{Down, Right, Up};
         for way in [Up, Down, Right, Up, Down] {
             for _ in 0..60 {

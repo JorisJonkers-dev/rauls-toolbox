@@ -14,12 +14,16 @@
 //! The [`screens`] of the engine say what its menus are. Each is a pure function: what the simulation says
 //! and what the player chose go in, and the parts come out.
 //!
+//! Where the parts stand says a [`Faces`]: the [`StandIns`] of this engine, or [`tiles::FileMenus`], which goes by the menu
+//! files of the player and by the [`bindings`].
+//!
 //! This crate knows no engine and no device, and it reads and writes nothing. [`PlainText`] shows a
 //! menu as text.
 
 #![forbid(unsafe_code)]
 
 mod arrange;
+pub mod bindings;
 mod host;
 mod keyboard;
 pub mod looks;
@@ -35,12 +39,13 @@ mod stand_in;
 mod testing;
 mod texts;
 mod theme;
+pub mod tiles;
 mod tree;
 mod value;
 
 pub use arrange::{
     Around, Arrangement, Asked, Cut, Decor, Drawn, Faces, Font, Letters, Paint, Picture, Placed,
-    Side, Source, Tint,
+    Side, Source, Tint, Within,
 };
 pub use host::{Device, Did, UiAnswer, UiHost};
 pub use looks::{DisplayColour, GameLook};
