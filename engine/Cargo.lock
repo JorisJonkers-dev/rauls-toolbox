@@ -4409,6 +4409,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvengine-looks"
+version = "0.0.0"
+dependencies = [
+ "bevy",
+ "nvdata-testkit",
+ "nvengine-input",
+ "nvengine-loop",
+ "nvengine-mirror",
+ "nvengine-render",
+ "nvengine-settings",
+ "nvengine-testkit",
+ "nvengine-world",
+ "tracing",
+]
+
+[[package]]
 name = "nvengine-loop"
 version = "0.0.0"
 dependencies = [
