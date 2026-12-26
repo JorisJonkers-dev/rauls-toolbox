@@ -3367,6 +3367,8 @@ export interface ModlistEnableOutcome {
 
 /** What `modlist export` is asked. */
 export interface ModlistExportRequest {
+  /** The name of a list that the new one is based on. The new list then only holds what the Profile has otherwise: the Mods that it adds, those that it does not have, and what is changed. */
+  based_on?: string | null
   /** The name that the commands take: small letters, digits and `-`. Without it, it is made from the name of the Profile. */
   id?: string | null
   /** The name of the Instance. Without it, the current Instance. */
@@ -3383,18 +3385,22 @@ export interface ModlistExportRequest {
 
 /** A Profile as a list. */
 export interface ModlistExportOutcome {
+  /** The list that it is based on. */
+  based_on?: string | null
   /** The Mods that a person has to find, because nothing in the Instance says where they came from. */
   by_hand: string[]
   /** The Mods whose installer was answered and whose answers cannot be read. The list has no answers for them. */
   damaged: string[]
   /** The name of the list. */
   id: string
-  /** How many Mods it names. */
+  /** How many Mods it names. In a list that is based on another one, those that it adds or changes. */
   mods: number
   /** How many picks it has: a group of files, and the Mod of the list that wins it. */
   picks: number
   /** The Profile. */
   profile: string
+  /** The Mods of that list that the new one takes out, because the Profile does not have them. */
+  takes_out?: string[]
   /** The list, as the file holds it. */
   text: string
   /** The file that was written. */
@@ -3621,6 +3627,8 @@ export interface ModlistFillOutcomeNotGot {
 export interface ModlistFillOutcomeWentIn {
   /** The archive that it came from. */
   archive: string
+  /** The Mod list below that brings it, when that is another one than the list itself. */
+  from?: string | null
   /** The name of the Mod in the list. */
   id: string
   /** The name of its folder in the Instance. */
@@ -3635,6 +3643,48 @@ export interface ModlistFillOutcome {
   fetched: ModlistFillOutcomeFetched
   /** What was installed. */
   installed: ModlistFillOutcomeInstalled
+}
+
+/** What `modlist import` is asked. */
+export interface ModlistImportRequest {
+  /** The name of a list that the new one is based on. The new list then only holds what the Profile of Mod Organizer 2 has otherwise. */
+  based_on?: string | null
+  /** The file with the list, as `raul modlist export` writes it. */
+  file?: string | null
+  /** The folder of a Mod Organizer 2 instance, in the place of a file. It is only read. */
+  from_mo2?: string | null
+  /** The name that the commands take: small letters, digits and `-`. Without it, that of the file, or one that is made from the name of the Profile. */
+  id?: string | null
+  /** The name for a person. Without it, that of the file, or the name of the Profile. */
+  name?: string | null
+  /** The file to write. Without it, the list is saved on this machine, beside the settings. */
+  output?: string | null
+  /** The Profile of Mod Organizer 2. Without it, the one that is selected there, or the only one. */
+  profile?: string | null
+}
+
+/** A list that came in. */
+export interface ModlistImportOutcome {
+  /** The lists that it is based on. */
+  based_on: string[]
+  /** The file that has it. */
+  file: string
+  /** The name that the commands take. */
+  id: string
+  /** How many Mods the whole list has, with those of the lists that it is based on. */
+  mods: number
+  /** The name for a person. */
+  name: string
+  /** The Profile of Mod Organizer 2 that it was made from. */
+  profile?: string | null
+  /** Whether it is saved among the lists of this machine, so that the commands take its name. */
+  saved: boolean
+  /** The Mods of the list below that the new one takes out, because the Profile does not have them. */
+  takes_out: string[]
+  /** The list, as the file holds it. */
+  text: string
+  /** What the list does not say, because nothing where it came from says it. One sentence each. */
+  unknown: string[]
 }
 
 /** What `modlist install` is asked. */
@@ -3695,6 +3745,8 @@ export interface ModlistInstallOutcomeNotGot {
 export interface ModlistInstallOutcomeWentIn {
   /** The archive that it came from. */
   archive: string
+  /** The Mod list below that brings it, when that is another one than the list itself. */
+  from?: string | null
   /** The name of the Mod in the list. */
   id: string
   /** The name of its folder in the Instance. */
@@ -3746,6 +3798,8 @@ export type ModlistListRequest = Record<string, never>
 
 /** A list that this machine has. */
 export interface ModlistListOutcomeListLine {
+  /** The names of the lists that it is based on. Their Mods are in its number. */
+  based_on?: string[]
   /** Whether Raul carries it. The others were saved on this machine. */
   bundled: boolean
   /** The name that the commands take. */
@@ -3876,6 +3930,9 @@ export interface ModlistPlanOutcomeCounts {
   skipped: number
 }
 
+/** An engine, by the name a person types. */
+export type ModlistPlanOutcomeEngineName = 'nvengine' | 'nv-rs' | 'original'
+
 /** Where a Mod comes from. */
 export interface ModlistPlanOutcomeGet {
   /** The number of the file at Nexus Mods, as text. */
@@ -3897,12 +3954,36 @@ export interface ModlistPlanOutcomeGet {
 /** Which way a Mod is got. */
 export type ModlistPlanOutcomeGetKind = 'nexus' | 'link' | 'manual' | 'tool' | 'generated' | 'addon'
 
+/** The settings of the picture that a list is meant for. */
+export interface ModlistPlanOutcomeGraphics {
+  /** `graphics.preset`: how fine it is drawn, and so what it costs. */
+  preset?: ModlistPlanOutcomePreset | null
+  /** `graphics.style`: what is drawn. */
+  style?: ModlistPlanOutcomeStyle | null
+}
+
+/** How the Mods of a list stand together with the engine of this project. */
+export interface ModlistPlanOutcomeListWithOurEngine {
+  /** How many Mods have each verdict, in the words for a person. Only the words that some Mod has. */
+  counts: Record<string, number>
+  /** The name of the engine. */
+  engine: ModlistPlanOutcomeEngineName
+  /** How many Mods Raul knows nothing about. Most of them are quests, places and rules of the game. */
+  others: number
+}
+
 /** A Mod of a list, and whether the Profile has it. */
 export interface ModlistPlanOutcomePlannedMod {
+  /** The lists that say something else of it than the one that brings it, the lowest first. */
+  changed_by?: string[]
   /** Whether the list answers the questions of its installer. */
   choices: boolean
   /** Whether the list wants it. One that it does not want is listed with the reason. */
   enabled: boolean
+  /** How it stands with the engine of this project, for an Instance that is played with it. None for a Mod that Raul knows nothing about. */
+  engine?: ModlistPlanOutcomeWithOurEngine | null
+  /** The list that brings it, when that is one that this list is based on. */
+  from?: string | null
   /** Where it comes from. */
   get: ModlistPlanOutcomeGet
   /** The heading that it stands under. */
@@ -3923,17 +4004,49 @@ export interface ModlistPlanOutcomePlannedMod {
   why_off?: string | null
 }
 
+/** How fine it is drawn: the setting `graphics.preset` of the engine. */
+export type ModlistPlanOutcomePreset = 'low' | 'medium' | 'high' | 'ultra'
+
 /** Where one Mod stands. */
 export type ModlistPlanOutcomeState = 'present' | 'missing' | 'skipped'
+
+/** What is drawn: the setting `graphics.style` of the engine. */
+export type ModlistPlanOutcomeStyle = 'original' | 'enhanced'
+
+/** How a Mod stands with the engine of this project. */
+export interface ModlistPlanOutcomeWithOurEngine {
+  /** Whether nobody has tried the Mod itself with this engine. */
+  expected: boolean
+  /** Whether the engine is to do the same by itself, and does not yet. */
+  planned: boolean
+  /** The sentence for a person, which goes on after the name of the Mod. */
+  says: string
+  /** The settings of the engine that do the same. */
+  settings: string[]
+  /** The public page that says what the Mod does. */
+  source?: string | null
+  /** What the player has to do, if anything. */
+  to_do?: string | null
+  /** `only-original`, `not-known`, `works-in-part`, `works`, `built-in` or `not-needed`, as the Doctor says it. */
+  verdict: string
+  /** The same for a person: `built in`. */
+  words: string
+}
 
 /** What a Profile has and lacks of a list. */
 export interface ModlistPlanOutcome {
   /** How many Mods are in each state. */
   counts: ModlistPlanOutcomeCounts
+  /** How its Mods stand with that engine, when the Instance is played with it. */
+  engine?: ModlistPlanOutcomeListWithOurEngine | null
+  /** The settings of the engine of this project that the list is made for. The player sets them in the engine. */
+  graphics?: ModlistPlanOutcomeGraphics | null
   /** The name of the list. */
   list: string
   /** The Mods, in the order in which they go in. */
   mods: ModlistPlanOutcomePlannedMod[]
+  /** What the list says of Mods that the lists below it do not have any more, and where two of those differ. */
+  notes?: string[]
   /** The Profile. */
   profile: string
 }
@@ -3956,9 +4069,14 @@ export interface ModlistRestoreOutcome {
 export interface ModlistShowRequest {
   /** A file with the list, in the place of its name. */
   file?: string | null
+  /** The name of the Instance that the list is for. When it is played with the engine of this project, each Mod says how it stands with that one. Without it, the current Instance, when there is one. */
+  instance?: string | null
   /** The name of the list, as `raul modlist list` shows it. */
   list?: string | null
 }
+
+/** An engine, by the name a person types. */
+export type ModlistShowOutcomeEngineName = 'nvengine' | 'nv-rs' | 'original'
 
 /** Where a Mod comes from. */
 export interface ModlistShowOutcomeGet {
@@ -3981,12 +4099,64 @@ export interface ModlistShowOutcomeGet {
 /** Which way a Mod is got. */
 export type ModlistShowOutcomeGetKind = 'nexus' | 'link' | 'manual' | 'tool' | 'generated' | 'addon'
 
+/** The settings of the picture that a list is meant for. */
+export interface ModlistShowOutcomeGraphics {
+  /** `graphics.preset`: how fine it is drawn, and so what it costs. */
+  preset?: ModlistShowOutcomePreset | null
+  /** `graphics.style`: what is drawn. */
+  style?: ModlistShowOutcomeStyle | null
+}
+
+/** What one of the lists does that a list is made of. */
+export interface ModlistShowOutcomeListLayer {
+  /** How many Mods it adds. */
+  adds: number
+  /** The lists that it is based on. */
+  based_on: string[]
+  /** The Mods of the lists below that it says something else of, by their ids. */
+  changes: string[]
+  /** The name that the commands take. */
+  id: string
+  /** How many Mods of the lists below it only gives another place. */
+  moves: number
+  /** The name for a person. */
+  name: string
+  /** The Mods of the lists below that it takes out. */
+  removes: ModlistShowOutcomeListTakesOut[]
+}
+
+/** A Mod that a list takes out. */
+export interface ModlistShowOutcomeListTakesOut {
+  /** Its name in the list below. */
+  id: string
+  /** The name of its folder in an Instance. */
+  name: string
+  /** Why it is out. */
+  why: string
+}
+
+/** How the Mods of a list stand together with the engine of this project. */
+export interface ModlistShowOutcomeListWithOurEngine {
+  /** How many Mods have each verdict, in the words for a person. Only the words that some Mod has. */
+  counts: Record<string, number>
+  /** The name of the engine. */
+  engine: ModlistShowOutcomeEngineName
+  /** How many Mods Raul knows nothing about. Most of them are quests, places and rules of the game. */
+  others: number
+}
+
 /** A Mod of a list. */
 export interface ModlistShowOutcomeListedMod {
+  /** The lists that say something else of it than the one that brings it, the lowest first. */
+  changed_by?: string[]
   /** Whether the list answers the questions of its installer. */
   choices: boolean
   /** Whether the list wants it. One that it does not want is listed with the reason. */
   enabled: boolean
+  /** How it stands with the engine of this project, for an Instance that is played with it. None for a Mod that Raul knows nothing about. */
+  engine?: ModlistShowOutcomeWithOurEngine | null
+  /** The list that brings it, when that is one that this list is based on. */
+  from?: string | null
   /** Where it comes from. */
   get: ModlistShowOutcomeGet
   /** The heading that it stands under. */
@@ -4005,16 +4175,50 @@ export interface ModlistShowOutcomeListedMod {
   why_off?: string | null
 }
 
+/** How fine it is drawn: the setting `graphics.preset` of the engine. */
+export type ModlistShowOutcomePreset = 'low' | 'medium' | 'high' | 'ultra'
+
+/** What is drawn: the setting `graphics.style` of the engine. */
+export type ModlistShowOutcomeStyle = 'original' | 'enhanced'
+
+/** How a Mod stands with the engine of this project. */
+export interface ModlistShowOutcomeWithOurEngine {
+  /** Whether nobody has tried the Mod itself with this engine. */
+  expected: boolean
+  /** Whether the engine is to do the same by itself, and does not yet. */
+  planned: boolean
+  /** The sentence for a person, which goes on after the name of the Mod. */
+  says: string
+  /** The settings of the engine that do the same. */
+  settings: string[]
+  /** The public page that says what the Mod does. */
+  source?: string | null
+  /** What the player has to do, if anything. */
+  to_do?: string | null
+  /** `only-original`, `not-known`, `works-in-part`, `works`, `built-in` or `not-needed`, as the Doctor says it. */
+  verdict: string
+  /** The same for a person: `built in`. */
+  words: string
+}
+
 /** A list of Mods. */
 export interface ModlistShowOutcome {
   /** What the list is. */
   description?: string | null
+  /** How its Mods stand with that engine, when the Instance is played with it. */
+  engine?: ModlistShowOutcomeListWithOurEngine | null
+  /** The settings of the engine of this project that the list is made for. The player sets them in the engine. */
+  graphics?: ModlistShowOutcomeGraphics | null
   /** The name that the commands take. */
   id: string
+  /** The lists that it is made of, the lowest first and the list itself last. Only the list itself when it is based on no other one. */
+  layers?: ModlistShowOutcomeListLayer[]
   /** The Mods, in the order in which they go in. */
   mods: ModlistShowOutcomeListedMod[]
   /** The name for a person. */
   name: string
+  /** What the list says of Mods that the lists below it do not have any more, and where two of those differ. */
+  notes?: string[]
   /** The games that a person must own: `fnv` and `fo3`. */
   requires: string[]
   /** Whether the list needs Tale of Two Wastelands. */
@@ -7835,6 +8039,7 @@ export interface JobTypes {
   modlist_export: { request: ModlistExportRequest; outcome: ModlistExportOutcome }
   modlist_fetch: { request: ModlistFetchRequest; outcome: ModlistFetchOutcome }
   modlist_fill: { request: ModlistFillRequest; outcome: ModlistFillOutcome }
+  modlist_import: { request: ModlistImportRequest; outcome: ModlistImportOutcome }
   modlist_install: { request: ModlistInstallRequest; outcome: ModlistInstallOutcome }
   modlist_list: { request: ModlistListRequest; outcome: ModlistListOutcome }
   modlist_masters: { request: ModlistMastersRequest; outcome: ModlistMastersOutcome }
