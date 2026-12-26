@@ -317,6 +317,7 @@ fn a_settings_page_that_somebody_opens_changes_like_that_of_the_pause_menu() {
         nvengine_ui::Game::NewVegas,
         None,
         false,
+        &OptionPreview::default(),
     );
     open(&mut played.app.world_mut().resource_mut::<Menus>(), page);
     played.app.update();
