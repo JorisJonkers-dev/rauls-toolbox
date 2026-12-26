@@ -17,6 +17,7 @@ fn engine(args: &[OsString]) -> EngineAnswer {
         .args(args)
         // The logs of these runs are not for the person whose machine this is.
         .env("NVMOD_STATE_DIR", env!("CARGO_TARGET_TMPDIR"))
+        .env("NVENGINE_NO_WINDOW", "1")
         .output()
         .unwrap();
     EngineAnswer {

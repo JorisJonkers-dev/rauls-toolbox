@@ -130,6 +130,24 @@ function, so they always say the same.
   cannot write there, the game starts all the same, and the run log has the reason. `check` changes nothing.
 - A clock may be a day earlier than at the last start. A computer with two systems can be wrong by some hours.
 
+### With a window and without one
+
+`nvengine play` that ends for want of a check opens a window with the reason, what to do, and the commands to copy down, in
+the look of the game. Enter, Escape, the button or closing the window ends the engine. The events come first, so a launcher
+knows the reason while the window is open; `finished` and the exit code 3 come when it is closed. It stays open until
+somebody closes it, so set the variable below where a screen is there and nobody looks at it.
+
+There is no window, only the events and the exit code, which are the same:
+
+- for `nvengine check`, always;
+- when the variable `NVENGINE_NO_WINDOW` is set, for example to `1`: for a server, a test or a script;
+- on Linux without `DISPLAY`, which every desktop sets;
+- without a graphics driver, or when the window cannot be opened. The run log says so.
+
+To see the window without a game, run `mise exec -- cargo run -p nvengine --example ownership_screen` in `engine/`. Behind
+the words is a picture of this project from the folder `pictures` beside the program. Without that folder there is only a
+plain light.
+
 ## Limits and known faults
 
 - `nvengine play` does steps 1 to 4 and starts no game.
@@ -143,5 +161,5 @@ function, so they always say the same.
   (reads the plugins), [`nvplay-contract`](../../crates/nvplay-contract/) (the plan, the events, the exit codes, and the
   table of what depends on the game), [`nvplay-ownership`](../../crates/nvplay-ownership/) (what a record means, in Raul
   too).
-- Tests: `engine/crates/nvengine/tests/ownership.rs`, `plugins.rs`, `games.rs`, `contract.rs` and `run_log.rs`.
+- Tests: `engine/crates/nvengine/tests/ownership.rs`, `drawn.rs`, `plugins.rs`, `games.rs`, `contract.rs` and `run_log.rs`.
 - Tests of other things use a record that allows everything. No release takes it: `cargo xtask deps` fails when a build could.

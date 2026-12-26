@@ -12,9 +12,10 @@ use nvplay_contract::events::{Event, Level};
 use nvplay_contract::invoke::{Invocation, UsageError};
 use nvplay_contract::plan::{LaunchPlan, PlanProblem};
 use nvplay_contract::protocol::{ExitCode, Verb};
+use nvplay_ownership::Refused;
 use nvsim_core::Grants;
 
-use crate::ownership;
+use crate::{ownership, screen};
 
 /// The verbs that a launcher can use. `play` is not one of them, because it starts no game yet.
 const VERBS: [Verb; 2] = [Verb::Describe, Verb::Check];
@@ -71,11 +72,17 @@ struct End {
     code: ExitCode,
     /// Everything that is wrong, each a sentence for a person.
     reasons: Vec<String>,
+    /// Why nobody can say that the player owns the game, with the plan that says which game it is.
+    refused: Option<Box<(LaunchPlan, Refused)>>,
 }
 
 impl End {
     const fn new(code: ExitCode, reasons: Vec<String>) -> Self {
-        Self { code, reasons }
+        Self {
+            code,
+            reasons,
+            refused: None,
+        }
     }
 
     /// The plan is no plan.
@@ -84,7 +91,8 @@ impl End {
     }
 }
 
-/// Checks the plan and tells it as the event stream of `verb`.
+/// Checks the plan and tells it as the event stream of `verb`. A player who cannot play for want of a check gets a window
+/// that says so, after the reason is told and before the stream ends.
 fn with_events(verb: Verb, out: &mut dyn Write, plan: &Path) -> io::Result<ExitCode> {
     writeln!(out, "{}", Event::started(verb).to_line())?;
     let mut warnings = Vec::new();
@@ -99,6 +107,12 @@ fn with_events(verb: Verb, out: &mut dyn Write, plan: &Path) -> io::Result<ExitC
         tracing::error!(reason = message, "the game cannot start");
         let level = Level::Error;
         writeln!(out, "{}", Event::Log { level, message }.to_line())?;
+    }
+    // Whoever reads the events hears the reason now, and not when the player leaves the window.
+    out.flush()?;
+    if let Some(asked) = end.refused.filter(|_| verb == Verb::Play) {
+        let (plan, refused) = *asked;
+        screen::show(&plan, &refused);
     }
     let exit_code = end.code.code();
     writeln!(out, "{}", Event::Finished { exit_code }.to_line())?;
@@ -162,7 +176,11 @@ fn check(file: &Path, verb: Verb, warnings: &mut Vec<String>) -> Result<(), End>
             // A plugin is a file in a folder, so nobody has to open an archive to know that one is gone.
             plan.archives.clear();
             plugins_of(&plan)?;
-            return Err(End::new(ExitCode::NotOwned, vec![refused.line()]));
+            let reasons = vec![refused.line()];
+            return Err(End {
+                refused: Some(Box::new((plan, refused))),
+                ..End::new(ExitCode::NotOwned, reasons)
+            });
         }
     };
     let plugins = plugins_of(&plan)?;

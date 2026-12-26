@@ -21,6 +21,7 @@ fn engine(state: &Path, run_id: Option<&str>, invocation: &Invocation) -> String
     program
         .args(invocation.args())
         .env("NVMOD_STATE_DIR", state)
+        .env("NVENGINE_NO_WINDOW", "1")
         .env_remove("NVMOD_LOG")
         .env_remove("NVMOD_RUN_ID");
     if let Some(id) = run_id {

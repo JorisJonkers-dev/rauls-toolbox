@@ -4243,12 +4243,18 @@ dependencies = [
 name = "nvengine"
 version = "0.0.0"
 dependencies = [
+ "bevy",
  "nvbase-time",
  "nvdata-testkit",
  "nvdiag-contract",
  "nvdiag-log",
  "nvengine-app",
+ "nvengine-assets",
  "nvengine-loop",
+ "nvengine-render-wgpu",
+ "nvengine-settings",
+ "nvengine-ui",
+ "nvengine-ui-bevy",
  "nvplay-conformance",
  "nvplay-contract",
  "nvplay-ownership",

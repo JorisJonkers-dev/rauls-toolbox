@@ -122,6 +122,7 @@ impl World {
         let output = Command::new(env!("CARGO_BIN_EXE_nvengine"))
             .args(invocation.args())
             .env("NVMOD_STATE_DIR", self.path("state"))
+            .env("NVENGINE_NO_WINDOW", "1")
             .env_remove("NVMOD_LOG")
             .output()
             .unwrap();
