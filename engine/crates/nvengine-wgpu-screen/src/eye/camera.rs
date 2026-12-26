@@ -17,9 +17,10 @@ use nvengine_render::{Scene, SceneFrame};
 use nvengine_settings::Settings;
 use nvengine_wgpu_seam::SceneCamera;
 
-use super::values::{Adapting, Glow};
+use super::values::{Adapting, Colours, Glow};
 use super::{
-    AUTO_EXPOSURE, BLOOM, BLOOM_STRENGTH, DITHERING, ENHANCED, FILMIC, ORIGINAL, TONE_MAPPING,
+    AUTO_EXPOSURE, BLOOM, BLOOM_STRENGTH, BRIGHTNESS, COLOUR_TEMPERATURE, CONTRAST, DITHERING,
+    ENHANCED, FILMIC, ORIGINAL, SATURATION, TONE_MAPPING,
 };
 
 /// What the eye does now. It is on the camera only while there is something to do.
@@ -33,6 +34,7 @@ pub struct Eye {
     pub dithers: bool,
     adapting: Option<Adapting>,
     glow: Option<Glow>,
+    colours: Colours,
 }
 
 impl Eye {
@@ -55,12 +57,18 @@ impl Eye {
             dithers: settings.get(DITHERING),
             adapting: adapting.then(|| Adapting::of(place.map(|place| &place.eye))),
             glow,
+            colours: Colours {
+                brightness: settings.get(BRIGHTNESS),
+                contrast: settings.get(CONTRAST),
+                saturation: settings.get(SATURATION),
+                temperature: settings.get(COLOUR_TEMPERATURE),
+            },
         }
     }
 
-    /// Bevy's step after the glow works out the exposure. Without one it is left out.
+    /// Bevy's step after the glow works out the exposure and the colours. Without either it is left out.
     fn tonemapping(&self) -> Tonemapping {
-        if self.adapting.is_some() {
+        if self.adapting.is_some() || self.colours != Colours::default() {
             Tonemapping::Linear
         } else {
             Tonemapping::None
@@ -89,6 +97,9 @@ pub fn equip(
         let mut camera = commands.entity(camera);
         if eye.tonemapping() != before.tonemapping() {
             camera.insert(eye.tonemapping());
+        }
+        if eye.colours != before.colours {
+            camera.insert(eye.colours.grading());
         }
         match eye.glow {
             Some(glow) => camera.insert(glow.bloom()),
@@ -122,6 +133,7 @@ pub fn equip(
 mod tests {
     use bevy::app::App;
     use bevy::ecs::system::RunSystemOnce;
+    use bevy::render::view::ColorGrading;
     use nvengine_settings::SettingValue;
 
     use super::*;
@@ -132,7 +144,7 @@ mod tests {
         super::super::settings(&mut app);
         app.init_resource::<Assets<AutoExposureCompensationCurve>>()
             .init_resource::<Scene>();
-        let camera = (SceneCamera, Tonemapping::None);
+        let camera = (SceneCamera, Tonemapping::None, ColorGrading::default());
         let camera = app.world_mut().spawn(camera).id();
         (app, camera)
     }
@@ -185,12 +197,20 @@ mod tests {
                 on,
                 (true, false, false, Tonemapping::None),
             ),
+            (
+                CONTRAST.name(),
+                SettingValue::Integer(-10),
+                (true, false, false, Tonemapping::Linear),
+            ),
         ] {
             set(&mut app, name, value);
             assert_eq!(has(&app), want, "{name}");
             set(&mut app, name, None);
             assert_eq!(has(&app), nothing, "{name} is off again");
         }
+        let camera = app.world().entity(camera);
+        let colours = camera.get::<ColorGrading>().unwrap();
+        assert_eq!(*colours, ColorGrading::default());
         // Without the numbers of a place there is nothing to do as it says.
         set(&mut app, BLOOM.name(), word(ORIGINAL));
         assert_eq!(has(&app), nothing);

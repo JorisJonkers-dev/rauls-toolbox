@@ -20,7 +20,10 @@ use nvengine_render::CameraState;
 use nvengine_render::place::{BloomState, CoverState, EyeState, Place, ScreenState};
 use nvengine_settings::{SettingValue, Settings};
 use nvengine_wgpu_screen::ScreenPlugins;
-use nvengine_wgpu_screen::eye::{AUTO_EXPOSURE, BLOOM, BLOOM_STRENGTH, DITHERING, TONE_MAPPING};
+use nvengine_wgpu_screen::eye::{
+    AUTO_EXPOSURE, BLOOM, BLOOM_STRENGTH, BRIGHTNESS, COLOUR_TEMPERATURE, CONTRAST, DITHERING,
+    SATURATION, TONE_MAPPING,
+};
 use nvengine_wgpu_seam::alone::{self, SIDE};
 
 type Light = [f32; 3];
@@ -69,6 +72,10 @@ impl Shown {
             AUTO_EXPOSURE.name(),
             TONE_MAPPING.name(),
             DITHERING.name(),
+            BRIGHTNESS.name(),
+            CONTRAST.name(),
+            SATURATION.name(),
+            COLOUR_TEMPERATURE.name(),
         ] {
             choose(&mut self.0, name, None);
         }
@@ -194,6 +201,7 @@ pub fn drawn() {
         ("a slow ramp has no steps", dithering),
         ("what is bright glows, and the rest does not", glow),
         ("the eye comes to rest", eye),
+        ("each colour setting does its own", colours),
     ] {
         println!("{name}");
         step(&mut shown);
@@ -212,6 +220,9 @@ fn nothing_stays(shown: &mut Shown) {
     assert!(before[at(SIDE / 4 - 1, 0)][0] < 255);
     assert_eq!(before[at(SIDE / 4, 0)][0], 255, "white is cut");
     shown.word(LOOK.name(), Look::Beautiful.name());
+    for name in [BRIGHTNESS, CONTRAST, SATURATION, COLOUR_TEMPERATURE] {
+        shown.set(name.name(), SettingValue::Integer(20));
+    }
     let _ = shown.at_rest();
     assert!(differ(&shown.picture(), &before) > 0);
     shown.all_off();
@@ -417,4 +428,43 @@ fn eye(shown: &mut Shown) {
     });
     println!("  from white to 0.02 in {seconds:?} seconds with a speed of 1 and of 4");
     assert!(seconds[0] > 3.0 * seconds[1] && seconds[0] < 10.0);
+}
+
+fn colours(shown: &mut Shown) {
+    // Whatever measured the brightness before is gone, or it would change these.
+    shown.show(|_, _| [0.25, 0.2, 0.15]);
+    let mut seen = |key: &str, value| {
+        shown.set(key, SettingValue::Integer(value));
+        let [red, green, blue, _] = shown.picture()[0].map(light);
+        shown.set(key, SettingValue::Integer(0));
+        [red, green, blue]
+    };
+    let [red, green, blue] = seen(BRIGHTNESS.name(), 0);
+    let near = |one: f32, other: f32| (one - other).abs() < 0.01;
+    let bright = seen(BRIGHTNESS.name(), 100);
+    assert!(near(bright[0], 2.0 * red) && near(bright[2], 2.0 * blue));
+    let dark = seen(BRIGHTNESS.name(), -100);
+    assert!(near(dark[1], green / 2.0), "{dark:?}");
+    let grey = seen(SATURATION.name(), -100);
+    assert!(near(grey[0], grey[2]) && near(grey[1], green), "{grey:?}");
+    let strong = seen(SATURATION.name(), 100);
+    assert!(strong[0] - strong[2] > 1.5 * (red - blue), "{strong:?}");
+    let warm = seen(COLOUR_TEMPERATURE.name(), 100);
+    let cold = seen(COLOUR_TEMPERATURE.name(), -100);
+    assert!(warm[0] / warm[2] > 1.2 * red / blue, "{warm:?}");
+    assert!(cold[0] / cold[2] < 0.8 * red / blue, "{cold:?}");
+    let hard = seen(CONTRAST.name(), 100);
+    let soft = seen(CONTRAST.name(), -100);
+    println!("  contrast: {soft:?} {hard:?}, warm: {warm:?}, cold: {cold:?}");
+    assert!(hard[0] / hard[2] > red / blue && soft[0] / soft[2] < red / blue);
+    // The middle stays where it is, and black stays black.
+    assert!(
+        near(hard[1], green) && near(soft[1], green),
+        "{hard:?} {soft:?}"
+    );
+    shown.show(|_, _| [0.0; 3]);
+    for contrast in [-100, 100] {
+        shown.set(CONTRAST.name(), SettingValue::Integer(contrast));
+        assert_eq!(shown.picture()[0], [0, 0, 0, 255]);
+    }
 }

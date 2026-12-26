@@ -8,6 +8,7 @@ use bevy::curve::cubic_splines::LinearSpline;
 use bevy::math::Vec2;
 use bevy::post_process::auto_exposure::{AutoExposure, AutoExposureCompensationCurve};
 use bevy::post_process::bloom::{Bloom, BloomCompositeMode, BloomPrefilter};
+use bevy::render::view::{ColorGrading, ColorGradingGlobal, ColorGradingSection};
 use nvengine_render::place::{BloomState, EyeState};
 
 /// How much light the bloom `enhanced` spreads close to what is bright and far around it, at a strength of 100.
@@ -32,6 +33,16 @@ const REST: f32 = -2.5;
 const MOST: f32 = 0.6;
 /// How many stops the eye goes in a second into the light, and into the dark.
 const SPEED: [f32; 2] = [1.2, 0.5];
+/// What 100 is for the brightness in stops, for the contrast as a power of two, and for the colours over their strength.
+const BRIGHTNESS: f32 = 1.0;
+const CONTRAST: f32 = 0.5;
+const SATURATION: f32 = 0.6;
+/// How far 100 moves white, as x and y in the colours of the CIE of 1931. It is about from 6500 to 5000 kelvin, and at −100 to
+/// 10000. Daylight goes along both, and with x alone warm is pink.
+const TEMPERATURE: [f32; 2] = [0.034, 0.032];
+/// The brightness that every contrast leaves as it is: middle grey.
+const MIDDLE: f32 = 0.18;
+
 /// The darkest and the brightest that is measured, as powers of two.
 const MEASURED: [f32; 2] = [-10.0, 6.0];
 
@@ -186,6 +197,45 @@ impl Glow {
     }
 }
 
+/// The colours that the player set over whatever the place gives, each from −100 to 100.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Colours {
+    pub brightness: i64,
+    pub contrast: i64,
+    pub saturation: i64,
+    pub temperature: i64,
+}
+
+impl Colours {
+    /// The same as Bevy takes it.
+    pub fn grading(self) -> ColorGrading {
+        if self == Self::default() {
+            return ColorGrading::default();
+        }
+        // Bevy works out (colour · gain) ^ (1 / gamma), and this makes brightness · middle · (colour / middle) ^ power of it,
+        // so that black stays black. Its own `contrast` goes around one half, and in the dark nothing is left of a picture.
+        // The brightness is a factor, because the eye that adapts writes its own number into the exposure.
+        let brightness = (part(self.brightness) * BRIGHTNESS).exp2();
+        let gamma = (-part(self.contrast) * CONTRAST).exp2();
+        let section = ColorGradingSection {
+            gain: (brightness * MIDDLE).powf(gamma) / MIDDLE,
+            gamma,
+            ..ColorGradingSection::default()
+        };
+        let [x, y] = TEMPERATURE.map(|far| part(self.temperature) * far);
+        let saturation = part(self.saturation);
+        let global = ColorGradingGlobal {
+            temperature: x,
+            // To the other side than y: above 0 it is magenta.
+            tint: -y,
+            // At −100 all colour is gone.
+            post_saturation: 1.0 + saturation.min(saturation * SATURATION),
+            ..ColorGradingGlobal::default()
+        };
+        ColorGrading::with_identical_sections(global, section)
+    }
+}
+
 /// Whether a number of a place is one that can be worked with. A file can have any.
 fn is_a_strength(number: f32) -> bool {
     number.is_finite() && number > 0.0
@@ -298,5 +348,10 @@ mod tests {
         }
         assert_eq!(glow(0.5, 0.7, 0.0), None);
         assert_eq!(glow(0.0, 0.7, 0.2), None);
+    }
+
+    #[test]
+    fn colours_at_0_are_those_of_bevy_without_any() {
+        assert_eq!(Colours::default().grading(), ColorGrading::default());
     }
 }
