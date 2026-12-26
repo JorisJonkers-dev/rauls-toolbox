@@ -88,11 +88,12 @@ impl Catalog {
                 }
                 if p.provided_by.vanilla.kind != crate::Kind::External
                     || p.provided_by.nv_rs.kind != crate::Kind::External
+                    || p.nvengine.is_some()
                 {
                     self.notes.push(note(
                         "catalog.overlay-claim",
                         subject,
-                        "an overlay entry can only be `external`; it cannot say what nv-rs provides; entry ignored",
+                        "an overlay entry can only be `external`; it cannot say what nv-rs provides or how it stands with nvengine; entry ignored",
                     ));
                     continue;
                 }
@@ -219,12 +220,14 @@ mod tests {
     #[test]
     fn an_overlay_cannot_claim_more_than_external() {
         covers(&[ids::doctor::nvse::OVERLAY_CANNOT_SHADOW]);
-        let text = format!(
-            "schema = 1\n[[plugin]]\nid = \"x\"\nname = \"N\"\ndll = \"x.dll\"\n[plugin.provided_by.nv-rs]\nkind = \"builtin-full\"\nextender = \"xnvse\"\n{PROV}"
-        );
-        let c = with(&[("f.toml", text)]);
-        assert_eq!(c.notes[0].code, "catalog.overlay-claim");
-        assert!(c.plugin("x").is_none());
+        for claim in [
+            "[plugin.provided_by.nv-rs]\nkind = \"builtin-full\"\nextender = \"xnvse\"",
+            "[plugin.nvengine]\nverdict = \"not-known\"\nreason = \"nobody knows it\"",
+        ] {
+            let c = with(&[("f.toml", entry("x", "x.dll", claim))]);
+            assert_eq!(c.notes[0].code, "catalog.overlay-claim", "{claim}");
+            assert!(c.plugin("x").is_none());
+        }
     }
 
     #[test]

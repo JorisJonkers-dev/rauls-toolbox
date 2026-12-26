@@ -10,9 +10,11 @@
 
 mod base;
 mod builtin;
+mod engine_signs;
 mod game;
 mod order;
 mod other_game;
+mod our_engine;
 mod plugins;
 mod profile;
 mod readiness;
@@ -25,6 +27,7 @@ mod testing;
 
 pub use base::{BaseExe, BaseReport, BaseSummary, check_base, check_instance};
 pub use builtin::{CapabilitiesStatus, CapabilitiesUse, ExtenderCoverage, NvRsReport};
+pub use our_engine::{OurEngineReport, Standing};
 pub use readiness::{CategoryReadiness, CommandReadiness, DataOnly, Readiness};
 pub use report::{ExeReport, GameReport, PluginReport, Report, Summary};
 pub use ttw_ini::{TTW_MASTER, TTW_SETTINGS, TtwSetting};

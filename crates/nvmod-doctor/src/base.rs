@@ -5,8 +5,10 @@
 //! docs/DECISIONS.md); an executable that is not the supported build is reported as unknown.
 
 use crate::builtin::{self, NvRsReport};
+use crate::engine_signs;
+use crate::our_engine::{self, OurEngineReport};
 use nvdata_pe::{PeReport, Version4, inspect_file};
-use nvmod_catalog::{Catalog, Plugin};
+use nvmod_catalog::{Catalog, EngineMods, Plugin};
 use nvmod_core::games::{ExtenderFiles, is_new_vegas};
 use nvmod_core::{Finding, Severity, Target};
 use nvmod_instance::{
@@ -56,6 +58,9 @@ pub struct BaseReport {
     /// On the nv-rs target: the capabilities file used and the coverage it gave.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub nv_rs: Option<NvRsReport>,
+    /// On `nvengine`, the engine of this project: how the Mods and tools of the Profile stand with it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub nvengine: Option<OurEngineReport>,
     /// What was found.
     pub findings: Vec<Finding>,
     /// Counts.
@@ -113,6 +118,7 @@ impl BaseReport {
                 f.severity, f.subject, f.message, f.code
             ));
         }
+        lines.extend(self.nvengine.iter().flat_map(OurEngineReport::to_lines));
         lines.join("\n") + "\n"
     }
 }
@@ -152,6 +158,7 @@ fn check_copy(dir: &Path, game: Game) -> Result<BaseReport, String> {
         exe,
         target: None,
         nv_rs: None,
+        nvengine: None,
         findings,
         summary: BaseSummary::default(),
     };
@@ -231,7 +238,14 @@ pub fn check_instance(
             },
             &mut report.findings,
         );
-        check_mods(instance, profile, catalog, &mut report.findings);
+        let more_memory = report.exe.as_ref().is_some_and(|e| e.large_address_aware);
+        report.nvengine = check_mods(
+            instance,
+            profile,
+            catalog,
+            more_memory,
+            &mut report.findings,
+        );
         if let Ok(data) = nvmod_sort::staging_data(instance, profile) {
             dlls = crate::order::staged_dlls(&data, instance.game());
         }
@@ -252,13 +266,16 @@ pub fn check_instance(
 }
 
 /// The lists of `profile`, the folders of its Mods, and the libraries and refused paths among their files. `findings`
-/// holds what the other checks of the Profile found; none of it is said again.
+/// holds what the other checks of the Profile found; none of it is said again. For an Instance that is played with the
+/// engine of this project it gives how the Mods stand with it; `more_memory` says of the program of the game that it may
+/// use more than it did when it was sold.
 fn check_mods(
     instance: &NvmodInstance,
     profile: &str,
     catalog: &Catalog,
+    more_memory: bool,
     findings: &mut Vec<Finding>,
-) {
+) -> Option<OurEngineReport> {
     let folders = folders_of(instance);
     let lists = match folders.load_profile(profile) {
         Ok(lists) => lists,
@@ -269,7 +286,7 @@ fn check_mods(
                 "modlist.txt",
                 format!("the list of the Mods cannot be read, so none of them is checked: {why}"),
             ));
-            return;
+            return None;
         }
     };
     let lists_told = findings.iter().any(|f| f.code == "loadorder.lists-missing");
@@ -296,11 +313,26 @@ fn check_mods(
     );
     // Without a base copy that has a `Data` folder there is no merged view, and `base.data-missing` says so.
     let game = instance.game();
-    if let Ok(view) = nvmod_deploy::merged_view(instance, profile, |path| game.is_of_extender(path))
-    {
+    let mut standing = None;
+    let table = (instance.config.target == Target::NvEngine).then(EngineMods::builtin);
+    let is_wanted = |path: &str| match &table {
+        Some(table) => engine_signs::is_wanted(path, game, table),
+        None => game.is_of_extender(path),
+    };
+    let view = nvmod_deploy::merged_view(instance, profile, is_wanted).ok();
+    if let Some(table) = &table {
+        let enabled = lists.modlist.enabled_mods();
+        let mods = enabled.map(|one| (one.name.clone(), instance.mod_dir(&one.name)));
+        let base = &instance.config.base;
+        let seen = engine_signs::look(base, more_memory, mods, view.as_ref(), game, table);
+        let report = our_engine::judge(&seen, game, table, catalog);
+        findings.extend(report.finding(profile));
+        standing = Some(report);
+    }
+    if let Some(view) = &view {
         let on_nv_rs = instance.config.target == Target::NvRs;
         crate::plugins::check(
-            &view,
+            view,
             &crate::plugins::Around {
                 game,
                 base: Some(nvmod_deploy::BASE_SOURCE),
@@ -334,6 +366,7 @@ fn check_mods(
                 folders.overwrite_dir.clone(),
             )]),
     ));
+    standing
 }
 
 /// The folders of an Instance for the reader of Mod Organizer 2's files: an Instance keeps its lists, its Mods and their
@@ -476,6 +509,7 @@ mod tests {
             exe: None,
             target: None,
             nv_rs: None,
+            nvengine: None,
             findings,
             summary: BaseSummary::default(),
         };

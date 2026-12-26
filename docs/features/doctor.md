@@ -88,6 +88,8 @@ second list. The catalogue is of plugins of xNVSE, so for Fallout 3 nothing that
 - `--mo2` takes a folder of Mod Organizer 2. The checks of the lists, the libraries, the Mods of the other game and the refused
   paths are the same ones there, and their sentences say what Mod Organizer 2 does. Only there it also names a library that
   the catalogue does not know (`catalog.unknown-plugin`) and says whether anything starts the extender (`launch.*`).
+- For an Instance that is played with `nvengine`, the engine of this project, it says how the Mods and tools for the picture,
+  the menus and the script extender stand with it: see [below](#mods-with-nvengine).
 - For an Instance, `raul doctor` also looks at its disk: less than 20 GiB free is a warning (`disk.low-space`), because an
   install or a LOD run may fill it. Free space that the system does not say is no finding. `raul game space` shows the figures.
 - After the findings it says for `raul play`, `raul sort` and `raul lod generate` whether they can do their work on this
@@ -120,7 +122,63 @@ second list. The catalogue is of plugins of xNVSE, so for Fallout 3 nothing that
   values), 1 when one is, 2 for a refusal such as a folder that is not an Instance, 5 for a command line not understood.
   With `--json` a refusal prints `{"refused": true, ...}`.
 
+### Mods with `nvengine`
+
+ENB, New Vegas Reloaded, a pack of shaders or a plugin of the script extender change the original program. `nvengine` is another program,
+so what they do is not there, or it does the same by itself. The Doctor says so before you start, for an Instance whose engine is
+`nvengine` (`raul engine use nvengine`). With another engine it says nothing of this.
+
+There is one finding for the Profile, `nvengine.mods`: a warning when something works only with the original game, or an information
+when Raul only does not know something. It never stops a start. Behind the findings is a line for each Mod or tool:
+
+```
+Mods and tools with `nvengine`, the engine of this Instance: 1 only with the original game, 1 works in part, 1 not needed
+  [only with the original game] ENB (in the copy of the game): it draws its effects into the picture of the original program: …
+  [works in part] NMC's Texture Pack (in the Mod Pack): its textures and models are used like those of the game, …
+  [not needed] DXVK (in the copy of the game): it makes the original program draw through Vulkan, …
+  to have what only the original game gives, play this Profile with it: `raul play --engine original`
+```
+
+| Verdict | What it means |
+| --- | --- |
+| works | It does all that it does in the original game. A test of this project shows it |
+| works in part | The line says which part. "Expected" means that nobody has tried the Mod itself with this engine yet |
+| built in | The engine does the same by itself, and that is finished |
+| not needed | It helps the original program with something that this engine needs no help with. It can stay |
+| only with the original game | What it does is not there. The line says when it is planned for this engine |
+| not known | Raul has no page about it, so it does not guess |
+
+**Today no Mod has "works" or "built in".** Nobody has played with a real Mod in this engine yet, and what the engine is to do instead of
+such a Mod is not finished. The large texture packs (SALVO, NMC's and others) work in part, and that is expected. The display Mods (JAM, One
+HUD, Vanilla UI Plus, DarNified UI and others) work only with the original game.
+
+**How a Mod is known.** By its number on Nexus Mods in the `meta.ini`, by its name, by the name of its library, or by a file that only it has:
+`enbseries.ini` or `enblocal.ini` for ENB, `reshade.ini` for ReShade, `dxvk.conf` for DXVK. A library in front of the graphics driver
+(`d3d9.dll`, `dxgi.dll` and others) without such a file is "not known". So is a plugin of the script extender that Raul has no page
+about. A Mod that Raul does not know and that brings shader files or menu files is listed with what holds for such files, and one that brings
+both has a line for each. The same holds for a Mod whose verdict is "works in part", because that verdict is about its textures and models. A
+verdict of "only with the original game" or "not needed" is about the whole Mod, so what is in it gets no more lines, but for a plugin that Raul
+knows by name. Raul looks at names and places. For this list it opens no program and starts none, and it uses no network.
+
+**What is not listed.** A Mod that Raul does not know and that brings only textures, models, sounds or plugins of the game. Its files are used
+like those of any other Mod. Files inside archives are not looked at.
+
+It is the same for New Vegas, Fallout 3 and Tale of Two Wastelands. In Tale of Two Wastelands a Mod of Fallout 3 is known by its name, and by
+its number when its `meta.ini` says that it is of Fallout 3. A number without a game is taken as one of the game
+of the Instance. The libraries that Raul knows by name are those of New Vegas.
+
+The verdicts are data: `nvengine-mods.toml` and the parts `[plugin.nvengine]` of `nvse-plugins.toml` in
+[`nvmod-catalog`](../../crates/nvmod-catalog/). Each has its reason, the public page that says what the Mod does, whether that page was read, and
+the rows of [the engine's feature catalogue](../../catalogue/nvengine/) that it hangs on. A test fails when a verdict says "built in" and
+the row is not done, and when one says "only with the original game" and every row is done. With `--json` all of it is in the
+field `nvengine` of the report.
+
 ## Limits and known faults
+
+- No line about `nvengine` comes from a trial with the Mod itself. The page of a Mod on Nexus Mods was read by nobody, because the site refuses
+  automated readers: such a line has the tag `hypothesis` in the JSON.
+- `raul play --engine nvengine` for one time does not say it, when the Instance has another engine. Raul does not remember whether a Profile
+  was started before, so the finding stays as long as the Mods do.
 
 - Read only. The Doctor advises on a 4GB patch and never applies it.
 - Facts that nobody has verified yet are named in the code as unverified assumptions, among them the game executable

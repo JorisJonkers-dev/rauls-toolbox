@@ -15,6 +15,9 @@
 # implemented and total counts from capabilities.json at run time. role = "extender" marks the script extender
 # itself, whose DLL sits in the game folder and is required on the vanilla target.
 #
+# [plugin.nvengine] says how the plugin stands with nvengine, the engine of this project, in the words and by the rules at
+# the top of nvengine-mods.toml. Every shipped entry has it.
+#
 # `verified = true` means the file names were seen in a real instance. Nothing else is claimed: minimum xNVSE,
 # requirements and conflicts are empty until someone checks them, and provided_by is left at its default
 # (`external`) wherever nobody has recorded that nv-rs builds the plugin in. [[mod]] records a Nexus id for a mod folder name, for the meta.ini mismatch check.
@@ -31,6 +34,13 @@ dll = "nvse_1_4.dll"
 kind = "builtin-partial"
 extender = "xnvse"
 
+[plugin.nvengine]
+verdict = "only-original"
+reason = "it gives functions to the scripts of Mods. The engine does not load it, and compiled scripts cannot call such functions here yet"
+rows = ["scripting.extender_families.known_numbers", "scripting.extender_families.say_present"]
+source = "https://vivanewvegas.moddinglinked.com/utilities.html"
+tag = "documented"
+
 [plugin.provenance]
 source = "docs/research/nv-rs-builtin-extenders.md and docs/architecture/integration.md (nv-linux): nv-rs builds xNVSE in; extender ids are those of nv-rs's capabilities.json (JorisJonkers-dev/nv-rs, .fork/schemas)"
 verified_on = "2026-11-14"
@@ -42,6 +52,12 @@ id = "actorcause-save-bloat-fix"
 category = "patch"
 name = "ActorCause Save Bloat Fix"
 dll = "ActorCauseSaveBloatFix.dll"
+
+[plugin.nvengine]
+verdict = "not-needed"
+reason = "it repairs a fault in the original program, which the engine does not run"
+source = "https://vivanewvegas.moddinglinked.com/bugfix.html"
+tag = "documented"
 
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
@@ -59,6 +75,13 @@ dll = "AnhNVSE.dll"
 kind = "builtin-partial"
 extender = "anh-nvse"
 
+[plugin.nvengine]
+verdict = "only-original"
+reason = "scripts of Mods call its functions, and compiled scripts cannot call them in the engine yet"
+rows = ["scripting.extender_families.known_numbers"]
+source = "https://geckwiki.com/index.php?title=Ar_Max&oldid=30863"
+tag = "documented"
+
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
 verified_on = "2026-11-14"
@@ -70,6 +93,10 @@ id = "audio-region-fix"
 category = "patch"
 name = "Audio Region Fix - NVSE"
 dll = "AudioRegionFix.dll"
+
+[plugin.nvengine]
+verdict = "not-known"
+reason = "Raul knows its file, and nobody has read a page about what it does. The engine loads no plugin of the script extender, so what it does is missing here"
 
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
@@ -84,6 +111,13 @@ name = "Better Caravan"
 dll = "BetterCaravan.dll"
 ini = ["BetterCaravan.ini"]
 
+[plugin.nvengine]
+verdict = "only-original"
+reason = "it changes the game of cards of the original program, and the engine has no such game yet"
+rows = ["gameplay.gambling.caravan"]
+source = "https://vivanewvegas.moddinglinked.com/gameplay.html"
+tag = "documented"
+
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
 verified_on = "2026-11-14"
@@ -97,6 +131,12 @@ name = "Cell Offset Generator - NVSE"
 dll = "CellOffsetGenerator.dll"
 nexus_mod_id = 92182
 
+[plugin.nvengine]
+verdict = "not-needed"
+reason = "it helps the original program to load places faster, and the engine loads them with code of its own"
+source = "https://performance.moddinglinked.com/falloutnv.html"
+tag = "documented"
+
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened); Nexus id from docs/plans/mod-update-checklist.md of NV-Linux-Modding"
 verified_on = "2026-11-14"
@@ -109,6 +149,10 @@ category = "script-extender"
 name = "Character Preset Menu"
 dll = "race_menu_presets.dll"
 
+[plugin.nvengine]
+verdict = "not-known"
+reason = "Raul knows its file, and nobody has read a page about what it does. The engine loads no plugin of the script extender, so what it does is missing here"
+
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
 verified_on = "2026-11-14"
@@ -120,6 +164,13 @@ id = "climate-control"
 category = "script-extender"
 name = "Climate Control NVSE"
 dll = "ClimateControl.dll"
+
+[plugin.nvengine]
+verdict = "only-original"
+reason = "it repairs the weather and gives functions to weather Mods, and the sky of the engine does not follow the weathers of a plugin yet"
+rows = ["rendering.sky.weather_choice", "rendering.sky.weather_by_script"]
+source = "https://vivanewvegas.moddinglinked.com/bugfix.html"
+tag = "documented"
 
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
@@ -134,6 +185,13 @@ name = "Cloud Upgrade"
 dll = "CloudUpgrade.dll"
 ini = ["CloudUpgrade.ini"]
 
+[plugin.nvengine]
+verdict = "only-original"
+reason = "it lets the clouds of the original sky move, and the engine draws no clouds yet"
+rows = ["rendering.sky.clouds"]
+source = "https://vivanewvegas.moddinglinked.com/visuals.html"
+tag = "documented"
+
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
 verified_on = "2026-11-14"
@@ -145,6 +203,12 @@ id = "weapon-lag-fix"
 category = "patch"
 name = "Combat Lag Fix"
 dll = "weapon_lag_fix.dll"
+
+[plugin.nvengine]
+verdict = "not-needed"
+reason = "it repairs a fault in the original program, which the engine does not run"
+source = "https://vivanewvegas.moddinglinked.com/bugfix.html"
+tag = "documented"
 
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
@@ -158,6 +222,13 @@ category = "script-extender"
 name = "Console Paste"
 dll = "nvse_console_clipboard.dll"
 
+[plugin.nvengine]
+verdict = "only-original"
+reason = "it adds keys to the console of the original program, and the engine has no console yet"
+rows = ["tools.console.run_command"]
+source = "https://vivanewvegas.moddinglinked.com/utilities.html"
+tag = "documented"
+
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
 verified_on = "2026-11-14"
@@ -169,6 +240,12 @@ id = "dof-fix"
 category = "render"
 name = "Depth of Field Fix"
 dll = "DoF-Fix.dll"
+
+[plugin.nvengine]
+verdict = "not-needed"
+reason = "it repairs a fault in the original program, which the engine does not run"
+source = "https://vivanewvegas.moddinglinked.com/bugfix.html"
+tag = "documented"
 
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
@@ -183,6 +260,12 @@ name = "Depth Resolve - NVSE"
 dll = "DepthResolve.dll"
 nexus_mod_id = 93991
 
+[plugin.nvengine]
+verdict = "not-needed"
+reason = "it changes how the original program measures depth, which other plugins need there, and the engine does not run that program"
+source = "https://performance.moddinglinked.com/falloutnv.html"
+tag = "documented"
+
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened); Nexus id from docs/plans/mod-update-checklist.md of NV-Linux-Modding"
 verified_on = "2026-11-14"
@@ -195,6 +278,12 @@ category = "render"
 name = "External Emittance Fix"
 dll = "ExternalEmittanceFix.dll"
 nexus_mod_id = 80443
+
+[plugin.nvengine]
+verdict = "not-needed"
+reason = "it repairs a fault in the original program, which the engine does not run"
+source = "https://vivanewvegas.moddinglinked.com/bugfix.html"
+tag = "documented"
 
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened); Nexus id from docs/plans/mod-update-checklist.md of NV-Linux-Modding"
@@ -209,6 +298,12 @@ name = "Fallout Alpha Rendering Tweaks"
 dll = "Alpha Fixes.dll"
 ini = ["FART.ini"]
 
+[plugin.nvengine]
+verdict = "not-needed"
+reason = "it repairs a fault in the original program, which the engine does not run"
+source = "https://vivanewvegas.moddinglinked.com/bugfix.html"
+tag = "documented"
+
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
 verified_on = "2026-11-14"
@@ -220,6 +315,10 @@ id = "fog-culling"
 category = "render"
 name = "Fog-based Object Culling"
 dll = "FogCulling.dll"
+
+[plugin.nvengine]
+verdict = "not-known"
+reason = "Raul knows its file, and nobody has read a page about what it does. The engine loads no plugin of the script extender, so what it does is missing here"
 
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
@@ -234,6 +333,13 @@ name = "High Res Local Maps"
 dll = "HighResLocalMaps.dll"
 ini = ["HighResLocalMaps.ini"]
 
+[plugin.nvengine]
+verdict = "only-original"
+reason = "it makes the local map finer, and the engine has no local map yet"
+rows = ["ui_menus.pipboy.local_map"]
+source = "https://vivanewvegas.moddinglinked.com/hud.html"
+tag = "documented"
+
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
 verified_on = "2026-11-14"
@@ -247,6 +353,13 @@ name = "High Resolution Bloom"
 dll = "HighResBloom.dll"
 ini = ["HighResBloom.ini"]
 
+[plugin.nvengine]
+verdict = "only-original"
+reason = "it makes the glow around bright places finer, and the engine has no such glow yet"
+rows = ["rendering.screen.bloom"]
+source = "https://wastelandsurvival.guide/docs/ambience"
+tag = "documented"
+
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
 verified_on = "2026-11-14"
@@ -258,6 +371,13 @@ id = "high-res-screens"
 category = "render"
 name = "High Resolution Screens"
 dll = "HDPipboy.dll"
+
+[plugin.nvengine]
+verdict = "only-original"
+reason = "it makes the Pip-Boy and the computers finer, and the engine shows neither yet"
+rows = ["ui_menus.menu_files.over_the_scene"]
+source = "https://vivanewvegas.moddinglinked.com/hud.html"
+tag = "documented"
 
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
@@ -271,6 +391,13 @@ category = "render"
 name = "High Resolution Water Fog"
 dll = "HighResWaterDepth.dll"
 
+[plugin.nvengine]
+verdict = "only-original"
+reason = "it smooths the edges of the fog in the water, and the engine draws no water yet"
+rows = ["rendering.water.colour_by_depth"]
+source = "https://vivanewvegas.moddinglinked.com/visuals.html"
+tag = "documented"
+
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
 verified_on = "2026-11-14"
@@ -283,6 +410,13 @@ category = "script-extender"
 name = "Improved Console"
 dll = "improved_console.dll"
 
+[plugin.nvengine]
+verdict = "only-original"
+reason = "it changes the console of the original program, and the engine has no console yet"
+rows = ["tools.console.run_command"]
+source = "https://vivanewvegas.moddinglinked.com/utilities.html"
+tag = "documented"
+
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
 verified_on = "2026-11-14"
@@ -294,6 +428,12 @@ id = "stewie-engine-optimizations"
 category = "patch"
 name = "IStewieAI Engine Optimizations"
 dll = "EngineOptimizations.dll"
+
+[plugin.nvengine]
+verdict = "not-needed"
+reason = "it makes parts of the original program faster, which the engine does not run"
+source = "https://vivanewvegas.moddinglinked.com/bugfix.html"
+tag = "documented"
 
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
@@ -308,6 +448,13 @@ name = "IStewieAI Tweaks"
 dll = "nvse_stewie_tweaks.dll"
 ini = ["nvse_stewie_tweaks.ini"]
 nexus_mod_id = 66347
+
+[plugin.nvengine]
+verdict = "only-original"
+reason = "it has many small rules of play, each with a switch, and the engine does not read its settings file yet"
+rows = ["modding.settings_of_mods.tweak_file"]
+source = "https://vivanewvegas.moddinglinked.com/bugfix.html"
+tag = "documented"
 
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened); Nexus id from docs/plans/mod-update-checklist.md of NV-Linux-Modding"
@@ -326,6 +473,13 @@ ini = ["jip_nvse.ini"]
 [plugin.provided_by.nv-rs]
 kind = "builtin-partial"
 extender = "jip-ln"
+
+[plugin.nvengine]
+verdict = "only-original"
+reason = "scripts of Mods call its functions, and compiled scripts cannot call them in the engine yet"
+rows = ["scripting.extender_families.known_numbers"]
+source = "https://vivanewvegas.moddinglinked.com/utilities.html"
+tag = "documented"
 
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
@@ -346,6 +500,13 @@ nexus_mod_id = 66927
 kind = "builtin-partial"
 extender = "johnnyguitar"
 
+[plugin.nvengine]
+verdict = "only-original"
+reason = "scripts of Mods call its functions, and compiled scripts cannot call them in the engine yet"
+rows = ["scripting.extender_families.known_numbers"]
+source = "https://vivanewvegas.moddinglinked.com/utilities.html"
+tag = "documented"
+
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened); Nexus id from docs/plans/mod-update-checklist.md of NV-Linux-Modding"
 verified_on = "2026-11-14"
@@ -362,6 +523,13 @@ dll = "kNVSE.dll"
 kind = "builtin-partial"
 extender = "knvse"
 
+[plugin.nvengine]
+verdict = "only-original"
+reason = "it gives animations to single weapons and persons, and the engine does not look for such files yet"
+rows = ["animation.mod_animations.replace_for_one", "scripting.extender_families.animation_family"]
+source = "https://vivanewvegas.moddinglinked.com/utilities.html"
+tag = "documented"
+
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
 verified_on = "2026-11-14"
@@ -376,6 +544,13 @@ dll = "LOD Fixes.dll"
 ini = ["LOD Fixes.ini"]
 nexus_mod_id = 84171
 
+[plugin.nvengine]
+verdict = "only-original"
+reason = "it repairs and improves the far land of the original program, and the engine draws no far land yet"
+rows = ["distant_lod.land.distant_terrain", "distant_lod.objects.merged_objects"]
+source = "https://vivanewvegas.moddinglinked.com/bugfix.html"
+tag = "documented"
+
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened); Nexus id from docs/plans/mod-update-checklist.md of NV-Linux-Modding"
 verified_on = "2026-11-14"
@@ -388,6 +563,12 @@ category = "lod"
 name = "LOD Flicker Fix - NVSE"
 dll = "LODFlickerFix.dll"
 
+[plugin.nvengine]
+verdict = "not-needed"
+reason = "it repairs a fault in the original program, which the engine does not run"
+source = "https://vivanewvegas.moddinglinked.com/bugfix.html"
+tag = "documented"
+
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
 verified_on = "2026-11-14"
@@ -399,6 +580,13 @@ id = "mobile-pipboy-light"
 category = "script-extender"
 name = "Mobile Pip-Boy Light - NVSE"
 dll = "MobilePipBoyLight.dll"
+
+[plugin.nvengine]
+verdict = "only-original"
+reason = "it ties the light of the Pip-Boy to the arm, and the engine has no such light yet"
+rows = ["rendering.lighting.hand_light"]
+source = "https://wastelandsurvival.guide/docs/ambience"
+tag = "documented"
 
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
@@ -413,6 +601,12 @@ name = "Modern Minimap"
 dll = "ModernMinimap.dll"
 ini = ["ModernMinimap.ini"]
 
+[plugin.nvengine]
+verdict = "only-original"
+reason = "it shows a map in a corner of the display, and the engine has none"
+source = "https://wastelandsurvivalguide.github.io/docs/intro"
+tag = "hypothesis"
+
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
 verified_on = "2026-11-14"
@@ -424,6 +618,13 @@ id = "mod-limit-fix"
 category = "patch"
 name = "Mod Limit Fix"
 dll = "mlf.dll"
+
+[plugin.nvengine]
+verdict = "not-needed"
+reason = "it lets the original program open more files, and the engine has no fixed limit on plugins"
+rows = ["modding.data_mods.many_plugins"]
+source = "https://vivanewvegas.moddinglinked.com/utilities.html"
+tag = "documented"
 
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
@@ -438,6 +639,15 @@ name = "MoonlightNVSE"
 dll = "MoonlightNVSE.dll"
 ini = ["MoonlightNVSE.ini"]
 
+[plugin.nvengine]
+verdict = "only-original"
+reason = "it lets the light of the night come from the moon. The engine does so under its real sky, and not under the sky of the original yet"
+todo = "keep that setting on"
+settings = ["sky.real"]
+rows = ["rendering.lighting.moonlight"]
+source = "https://vivanewvegas.moddinglinked.com/visuals.html"
+tag = "documented"
+
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
 verified_on = "2026-11-14"
@@ -449,6 +659,12 @@ id = "muzzle-flash-light-fix"
 category = "render"
 name = "Muzzle Flash Light Fix"
 dll = "MuzzleFlashFix.dll"
+
+[plugin.nvengine]
+verdict = "not-needed"
+reason = "it repairs a fault in the original program, which the engine does not run"
+source = "https://vivanewvegas.moddinglinked.com/bugfix.html"
+tag = "documented"
 
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
@@ -463,6 +679,12 @@ name = "NVAC - New Vegas Anti Crash"
 dll = "nvac.dll"
 nexus_mod_id = 53635
 
+[plugin.nvengine]
+verdict = "not-needed"
+reason = "it keeps the original program from crashing, and the engine is another program"
+source = "https://www.nexusmods.com/newvegas/mods/53635"
+tag = "hypothesis"
+
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened); Nexus id from docs/plans/mod-update-checklist.md of NV-Linux-Modding"
 verified_on = "2026-11-14"
@@ -474,6 +696,13 @@ id = "nvr"
 category = "render"
 name = "NVR"
 dll = "NewVegasReloaded.dll"
+
+[plugin.nvengine]
+verdict = "only-original"
+reason = "it draws its own shadows, light, fog and water into the picture of the original program"
+rows = ["rendering.shadows.sun_shadows", "rendering.lighting.ambient_occlusion", "rendering.water.surface", "rendering.materials.physically_based"]
+source = "https://dlpnd.github.io/nvr-wiki/docs/intro"
+tag = "documented"
 
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
@@ -488,6 +717,14 @@ name = "NVTF"
 dll = "NVTF.dll"
 ini = ["NVTF.ini"]
 
+[plugin.nvengine]
+verdict = "not-needed"
+reason = "it repairs the clock and the memory of the original program. The engine has a clock of its own and keeps its speed at every frame rate"
+settings = ["loop.ticks-per-second"]
+rows = ["platform.frame.steady_speed"]
+source = "https://performance.moddinglinked.com/falloutnv.html"
+tag = "documented"
+
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
 verified_on = "2026-11-14"
@@ -501,6 +738,10 @@ name = "Real Time Reflections"
 dll = "DynamicReflections.dll"
 ini = ["DynamicReflections.ini"]
 
+[plugin.nvengine]
+verdict = "not-known"
+reason = "Raul knows its file, and nobody has read a page about what it does. The engine loads no plugin of the script extender, so what it does is missing here"
+
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
 verified_on = "2026-11-14"
@@ -513,6 +754,12 @@ category = "render"
 name = "Shader Loader - NVSE"
 dll = "Fallout Shader Loader.dll"
 
+[plugin.nvengine]
+verdict = "not-needed"
+reason = "it loads shader files into the original program, and the engine reads none. The Mods that bring such files are listed by themselves"
+source = "https://vivanewvegas.moddinglinked.com/utilities.html"
+tag = "documented"
+
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
 verified_on = "2026-11-14"
@@ -524,6 +771,10 @@ id = "simple-fog-remover"
 category = "render"
 name = "Simple Fog Remover"
 dll = "SimpleFogRemover.dll"
+
+[plugin.nvengine]
+verdict = "not-known"
+reason = "Raul knows its file, and nobody has read a page about what it does. The engine loads no plugin of the script extender, so what it does is missing here"
 
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
@@ -544,6 +795,13 @@ nexus_mod_id = 72541
 kind = "builtin-partial"
 extender = "showoff"
 
+[plugin.nvengine]
+verdict = "only-original"
+reason = "scripts of Mods call its functions, and compiled scripts cannot call them in the engine yet"
+rows = ["scripting.extender_families.known_numbers"]
+source = "https://vivanewvegas.moddinglinked.com/utilities.html"
+tag = "documented"
+
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened); Nexus id from docs/plans/mod-update-checklist.md of NV-Linux-Modding"
 verified_on = "2026-11-14"
@@ -556,6 +814,13 @@ category = "script-extender"
 name = "SUP NVSE Plugin"
 dll = "supNVSE.dll"
 
+[plugin.nvengine]
+verdict = "only-original"
+reason = "scripts of Mods call its functions, and compiled scripts cannot call them in the engine yet"
+rows = ["scripting.extender_families.known_numbers"]
+source = "https://geckwiki.com/index.php?title=GetSUPVersion&oldid=24950"
+tag = "documented"
+
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
 verified_on = "2026-11-14"
@@ -567,6 +832,13 @@ id = "mcm"
 category = "script-extender"
 name = "The Mod Configuration Menu"
 dll = "MCM.dll"
+
+[plugin.nvengine]
+verdict = "only-original"
+reason = "it holds the settings pages of Mods, and the engine has such pages and no way yet for these Mods to fill them"
+rows = ["modding.settings_of_mods.mod_pages"]
+source = "https://vivanewvegas.moddinglinked.com/hud.html"
+tag = "documented"
 
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
@@ -585,6 +857,13 @@ ini = ["TTW.ini"]
 kind = "builtin-partial"
 extender = "ttw-nvse"
 
+[plugin.nvengine]
+verdict = "only-original"
+reason = "it belongs to Tale of Two Wastelands, which nobody has played in the engine yet"
+rows = ["modding.data_mods.total_conversion", "scripting.extender_families.known_numbers"]
+source = "https://thebestoftimes.moddinglinked.com/essentials.html"
+tag = "hypothesis"
+
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
 verified_on = "2026-11-14"
@@ -597,6 +876,13 @@ category = "script-extender"
 name = "UIO - User Interface Organizer"
 dll = "ui_organizer.dll"
 
+[plugin.nvengine]
+verdict = "only-original"
+reason = "it puts the pieces of several Mods into one menu, and the engine does not join them yet"
+rows = ["ui_menus.menu_files.mod_menus"]
+source = "https://vivanewvegas.moddinglinked.com/utilities.html"
+tag = "documented"
+
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
 verified_on = "2026-11-14"
@@ -608,6 +894,10 @@ id = "vanilla-plus-ao"
 category = "render"
 name = "Vanilla Plus AO"
 dll = "VanillaPlusAO.dll"
+
+[plugin.nvengine]
+verdict = "not-known"
+reason = "Raul knows its file, and nobody has read a page about what it does. The engine loads no plugin of the script extender, so what it does is missing here"
 
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
@@ -622,6 +912,13 @@ name = "Vanilla Plus Terrain"
 dll = "VanillaPlusTerrain.dll"
 nexus_mod_id = 92519
 
+[plugin.nvengine]
+verdict = "only-original"
+reason = "it gives the ground gloss, finer fog and the light of more lamps, and no lamp lights the ground of the engine yet"
+rows = ["rendering.lighting.many_lamps", "rendering.land.land_textures"]
+source = "https://vivanewvegas.moddinglinked.com/bugfix.html"
+tag = "documented"
+
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened); Nexus id from docs/research/mod-audit-and-replacements.md of NV-Linux-Modding"
 verified_on = "2026-11-14"
@@ -633,6 +930,12 @@ id = "vats-lag-fix"
 category = "patch"
 name = "VATS Lag Fix"
 dll = "VATSLagFix.dll"
+
+[plugin.nvengine]
+verdict = "not-needed"
+reason = "it repairs a fault in the original program, which the engine does not run"
+source = "https://vivanewvegas.moddinglinked.com/bugfix.html"
+tag = "documented"
 
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
@@ -646,6 +949,12 @@ category = "render"
 name = "Viewmodel Shading Fix - NVSE"
 dll = "Viewmodel Shading Fix.dll"
 nexus_mod_id = 84781
+
+[plugin.nvengine]
+verdict = "not-needed"
+reason = "it repairs a fault in the original program, which the engine does not run"
+source = "https://vivanewvegas.moddinglinked.com/bugfix.html"
+tag = "documented"
 
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened); Nexus id from docs/research/mod-audit-and-replacements.md of NV-Linux-Modding"
@@ -661,6 +970,13 @@ dll = "yUI.dll"
 ini = ["yUI.ini"]
 nexus_mod_id = 74357
 
+[plugin.nvengine]
+verdict = "only-original"
+reason = "it changes the lists of the original menus, and the engine has menus of its own without such lists yet"
+rows = ["ui_menus.pipboy.items_page"]
+source = "https://wastelandsurvivalguide.github.io/docs/intro"
+tag = "hypothesis"
+
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened); Nexus id from docs/research/mod-audit-and-replacements.md of NV-Linux-Modding"
 verified_on = "2026-11-14"
@@ -673,6 +989,12 @@ category = "patch"
 name = "zlib Updated - NVSE"
 dll = "zlibUpdate.dll"
 nexus_mod_id = 85267
+
+[plugin.nvengine]
+verdict = "not-needed"
+reason = "it unpacks archives faster in the original program, and the engine unpacks them with code of its own"
+source = "https://performance.moddinglinked.com/falloutnv.html"
+tag = "documented"
 
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened); Nexus id from docs/research/mod-audit-and-replacements.md of NV-Linux-Modding"

@@ -5,7 +5,7 @@
 use nvdata_testkit::plugin_builder::PluginBuilder;
 use nvdata_testkit::{PeBuilder, TempDir, write_file};
 use nvmod_catalog::{Catalog, Kind};
-use nvmod_core::{Game, Severity};
+use nvmod_core::{Game, Severity, Target};
 use nvmod_doctor::{Report, check_base, check_instance, run};
 use nvmod_instance::NvmodInstance;
 use nvmod_mo2::Mo2Instance;
@@ -738,4 +738,173 @@ fn a_loader_without_the_library_of_its_extender_is_said_once() {
             of_instance.findings
         );
     }
+}
+
+/// An Instance of `game` that is played with `engine`, with the shipped tables: a tool beside the program, and Mods with
+/// files of known and unknown names. No file has a byte of what its name says.
+fn with_graphics_mods(game: Game, engine: Target) -> (nvmod_doctor::BaseReport, [TempDir; 2]) {
+    let (base, scratch) = (TempDir::new("doctor-ours"), TempDir::new("doctor-ours"));
+    let copy = BaseBuilder::steam().of(game).with_extender();
+    copy.patched_4gb().write(base.path());
+    write_file(base.path(), "d3d9.dll", b"");
+    write_file(base.path(), "enbseries.ini", b"");
+    write_file(base.path(), "Data/Shaders/own.sdp", b"");
+    let mut instance = NvmodInstance::create(&scratch.path().join("i"), base.path()).unwrap();
+    instance.create_profile("Default").unwrap();
+    instance.config.target = engine;
+    let own = nvmod_instance::values(game);
+    let plugins = format!("mods/Clock/{}/Plugins", own.extender.folder.to_uppercase());
+    let textures = if game == Game::Fallout3 { 12056 } else { 43135 };
+    for (path, text) in [
+        (format!("{plugins}/NVTF.dll"), String::new()),
+        (format!("{plugins}/nobody-knows.dll"), String::new()),
+        ("mods/Stones/Shaders/Loose/a.pso".to_owned(), String::new()),
+        (
+            "mods/Vanilla UI Plus/Menus/main/hud.xml".to_owned(),
+            String::new(),
+        ),
+        ("mods/Pack/textures/a.dds".to_owned(), String::new()),
+        (
+            "mods/Pack/meta.ini".to_owned(),
+            format!("[General]\nmodid={textures}\n"),
+        ),
+        ("mods/Off/menus/b.xml".to_owned(), String::new()),
+        (
+            "profiles/Default/modlist.txt".to_owned(),
+            "+Clock\r\n+Stones\r\n+Vanilla UI Plus\r\n+Pack\r\n-Off\r\n".to_owned(),
+        ),
+    ] {
+        write_file(&instance.root, &path, text.as_bytes());
+    }
+    let report = check_instance(&instance, None, None, &Catalog::builtin()).unwrap();
+    (report, [base, scratch])
+}
+
+#[test]
+fn a_profile_with_our_engine_hears_how_each_graphics_and_display_mod_stands_in_both_games() {
+    for game in Game::ALL {
+        let (report, _folders) = with_graphics_mods(game, Target::NvEngine);
+        let ours = report.nvengine.as_ref().unwrap();
+        let said: Vec<(&str, &str)> = ours
+            .mods
+            .iter()
+            .map(|one| (one.name.as_str(), one.words))
+            .collect();
+        // The catalogue of plugins is of New Vegas, so for Fallout 3 the clock is a library that nobody knows.
+        let clock = match game {
+            Game::NewVegas => ("NVTF", "not needed"),
+            Game::Fallout3 => ("NVTF.dll", "not known"),
+        };
+        for expected in [
+            ("ENB", "only with the original game"),
+            (
+                nvmod_instance::values(game).extender.name,
+                "only with the original game",
+            ),
+            ("Stones", "only with the original game"),
+            ("Vanilla UI Plus", "only with the original game"),
+            ("NMC's Texture Pack", "works in part"),
+            ("nobody-knows.dll", "not known"),
+            ("4GB patch", "not needed"),
+            clock,
+        ] {
+            assert!(said.contains(&expected), "{expected:?} in {said:?}");
+        }
+        assert_eq!(said.len(), 8, "{said:?}");
+        let of_us: Vec<_> = report
+            .findings
+            .iter()
+            .filter(|f| f.code == "nvengine.mods")
+            .collect();
+        assert_eq!(of_us.len(), 1, "once for the Profile");
+        assert_eq!(
+            (of_us[0].severity, of_us[0].subject.as_str()),
+            (Severity::Warning, "Default")
+        );
+        let text = report.to_text();
+        assert!(
+            text.contains("[works in part] NMC's Texture Pack (in the Mod Pack): "),
+            "{text}"
+        );
+        let json = serde_json::to_value(&report).unwrap();
+        assert_eq!(json["nvengine"]["counts"]["only-original"], 4);
+        assert_eq!(json["nvengine"]["mods"][0]["place"], "game");
+        assert_eq!(json["nvengine"]["mods"][0]["verdict"], "only-original");
+    }
+}
+
+#[test]
+fn a_profile_with_another_engine_says_nothing_of_ours() {
+    for game in Game::ALL {
+        let (report, _folders) = with_graphics_mods(game, Target::Vanilla);
+        assert!(report.nvengine.is_none());
+        assert!(report.findings.iter().all(|f| f.code != "nvengine.mods"));
+        let said = serde_json::to_string(&report).unwrap() + &report.to_text();
+        assert!(!said.contains("nvengine"), "{said}");
+    }
+}
+
+#[test]
+fn a_mod_of_fallout_3_in_tale_of_two_wastelands_is_known_by_its_number_there() {
+    let (base, scratch) = (TempDir::new("doctor-ttw"), TempDir::new("doctor-ttw"));
+    BaseBuilder::steam().write(base.path());
+    let mut instance = NvmodInstance::create(&scratch.path().join("i"), base.path()).unwrap();
+    instance.create_profile("Default").unwrap();
+    instance.config.target = Target::NvEngine;
+    let write = |path: &str, text: &str| write_file(&instance.root, path, text.as_bytes());
+    write(
+        "mods/Ground/meta.ini",
+        "[General]\ngameName=Fallout3\nmodid=12056\n",
+    );
+    write("mods/Ground/textures/a.dds", "");
+    write(
+        "mods/Sky/meta.ini",
+        "[General]\ngameName=TTW\nmodid=75437\n",
+    );
+    write("profiles/Default/modlist.txt", "+Ground\r\n+Sky\r\n");
+    write(
+        "profiles/Default/plugins.txt",
+        "FalloutNV.esm\r\nFallout3.esm\r\nTaleOfTwoWastelands.esm\r\n",
+    );
+    let report = check_instance(&instance, None, None, &Catalog::builtin()).unwrap();
+    let ours = report.nvengine.unwrap();
+    let said: Vec<(&str, Option<&str>)> = ours
+        .mods
+        .iter()
+        .map(|one| (one.id.as_str(), one.in_mod.as_deref()))
+        .collect();
+    assert_eq!(
+        said,
+        [
+            ("desert-natural-weathers", Some("Sky")),
+            ("nmc", Some("Ground"))
+        ]
+    );
+}
+
+#[test]
+fn without_a_data_folder_the_tools_beside_the_program_and_the_known_mods_are_still_listed() {
+    let (base, scratch) = (TempDir::new("doctor-bare"), TempDir::new("doctor-bare"));
+    BaseBuilder::steam().write(base.path());
+    let mut instance = NvmodInstance::create(&scratch.path().join("i"), base.path()).unwrap();
+    instance.create_profile("Default").unwrap();
+    instance.config.target = Target::NvEngine;
+    std::fs::remove_dir_all(base.path().join("Data")).unwrap();
+    write_file(base.path(), "reshade.ini", b"");
+    let write = |path: &str, text: &str| write_file(&instance.root, path, text.as_bytes());
+    write("mods/Ground/meta.ini", "[General]\nmodid=43135\n");
+    // A game that is neither New Vegas nor Fallout 3 has other numbers.
+    write(
+        "mods/Other/meta.ini",
+        "[General]\ngameName=Another\nmodid=43135\n",
+    );
+    write("profiles/Default/modlist.txt", "+Ground\r\n+Other\r\n");
+    let report = check_instance(&instance, None, None, &Catalog::builtin()).unwrap();
+    let ours = report.nvengine.unwrap();
+    let said: Vec<(&str, Option<&str>)> = ours
+        .mods
+        .iter()
+        .map(|one| (one.id.as_str(), one.in_mod.as_deref()))
+        .collect();
+    assert_eq!(said, [("reshade", None), ("nmc", Some("Ground"))]);
 }
