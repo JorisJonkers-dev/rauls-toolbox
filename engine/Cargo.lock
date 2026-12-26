@@ -4074,6 +4074,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvbase-time"
+version = "0.0.0"
+dependencies = [
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvdata-bsa"
 version = "0.0.0"
 dependencies = [
@@ -4236,6 +4243,7 @@ dependencies = [
 name = "nvengine"
 version = "0.0.0"
 dependencies = [
+ "nvbase-time",
  "nvdata-testkit",
  "nvdiag-contract",
  "nvdiag-log",
@@ -4243,6 +4251,7 @@ dependencies = [
  "nvengine-loop",
  "nvplay-conformance",
  "nvplay-contract",
+ "nvplay-ownership",
  "nvsim-core",
  "tracing",
 ]
@@ -4749,6 +4758,20 @@ version = "0.0.0"
 dependencies = [
  "nvbase-digest",
  "nvbase-schema",
+ "schemars",
+ "serde",
+ "serde_json",
+ "workspace-hack",
+]
+
+[[package]]
+name = "nvplay-ownership"
+version = "0.0.0"
+dependencies = [
+ "nvbase-digest",
+ "nvbase-files",
+ "nvbase-time",
+ "nvplay-contract",
  "schemars",
  "serde",
  "serde_json",

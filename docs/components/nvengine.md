@@ -6,7 +6,7 @@ The engine product, the `nvengine-` family (a placeholder prefix; the engine has
 
 | Crate | Purpose |
 | --- | --- |
-| [`nvengine`](../../engine/crates/nvengine/) | The engine program |
+| [`nvengine`](../../engine/crates/nvengine/) | The engine program: its verbs, and the ownership check before a start |
 | [`nvengine-app`](../../engine/crates/nvengine-app/) | The plugin wiring of the engine, and the start of its run log |
 | [`nvengine-loop`](../../engine/crates/nvengine-loop/) | The engine steps the simulation: the plugins it starts from, the four stages of a frame, and what the ticks gave |
 | [`nvengine-mirror`](../../engine/crates/nvengine-mirror/) | Entities that follow the simulation: one trait for each kind of row, and one plugin that runs them all |

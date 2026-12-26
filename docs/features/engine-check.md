@@ -8,10 +8,11 @@ and ends. It opens no window and changes no file of the game.
 
 ## State
 
-Partly built. The check of the plan and of the plugins works. Two things are missing:
+Partly built. The check of the plan, of the plugins and of [whether you own the game](#do-you-own-the-game) works. Two
+things are missing:
 
-- **The engine cannot check yet that you own the game.** It never starts a game without that, so a check in which nothing
-  is wrong ends with exit code 3 today, and not with 0.
+- **The engine starts no game yet.** `nvengine play` asks everything that `check` asks, and then says that it cannot start
+  one, with exit code 1.
 - **No command writes a launch plan for you to keep.** `raul play` on an Instance with this engine makes one, asks the
   engine with this check, and removes the plan again ([launch-and-run.md](launch-and-run.md)). A plan of your own comes
   from code: `LaunchPlan::sealed` in [`nvplay-contract`](../../crates/nvplay-contract/) puts the digest in, which a plan
@@ -49,7 +50,7 @@ The answer is one JSON object on each line of standard output. The first is `sta
 
 ```json
 {"event":"started","schema_version":2,"verb":"check"}
-{"event":"log","level":"error","message":"the engine cannot check ownership of the game yet, so it does not start"}
+{"event":"log","level":"error","message":"nobody has checked yet that you own the game. Sign in with Raul to the store where you bought it: `raul account login --steam` or `raul account login --gog`"}
 {"event":"finished","exit_code":3}
 ```
 
@@ -73,16 +74,19 @@ The check stops at the first of these steps that fails, and names everything tha
 2. It looks for the data folders, the archives and the INIs of the plan. The folders for saves and for new files can be
    missing.
 3. It looks for the file of each plugin in the data folders.
-4. It reads the plugins with the record layouts of the game that is played, builds the table of their records, and makes
-   the forms of the game. In Tale of Two Wastelands every plugin has the layouts of New Vegas, because those of Fallout 3
-   were converted for it.
+4. It asks [whether you own the game](#do-you-own-the-game). That comes after the steps before it, so nobody sends you to
+   sign in for a plan that has to be made again anyway.
+5. It opens the archives, reads the plugins with the record layouts of the game that is played, builds the table of their
+   records, and makes the forms of the game. In Tale of Two Wastelands every plugin has the layouts of New Vegas, because
+   those of Fallout 3 were converted for it.
 
 | Exit code | Means | What to do |
 | --- | --- | --- |
 | 2 | The command line or the plan cannot be read, or a value of the plan cannot be right, such as a plugin that is listed twice | Read the message. Only a wrong command line gives no events at all: its message is on standard error. |
-| 3 | Nothing stops the game except the ownership check | This is the best result today. Read the warnings, if there are any. |
+| 0 | The game could start | Read the warnings, if there are any |
+| 3 | Nobody can say that you own the game | Do what the message says, [below](#do-you-own-the-game) |
 | 4 | The plan is stale: it was changed after it was written, or something in it is gone from the disk | Put back what is gone, or have the plan made again by what made it. Changing the plan by hand does not help, because then its digest is wrong. |
-| 1 | The game cannot start from these plugins, or the answer could not be written | Read the message |
+| 1 | The game cannot start from these plugins, or the answer could not be written. For `play`: everything is right, and this engine starts no game yet | Read the message |
 
 - A **warning** is something wrong inside a plugin. The game would go on without that record or that plugin, so a warning
   does not change the exit code. It names the plugin, and for a record its kind, its form id and the part of it:
@@ -98,10 +102,38 @@ The check stops at the first of these steps that fails, and names everything tha
   or `trace` show more. Standard output stays the same.
 - Every check leaves a run log on this machine, which `raul logs` shows ([run-logs.md](run-logs.md)).
 
+## Do you own the game
+
+The engine starts only for somebody who owns the game on a store that sold it
+([ADR 0006](../adr/0006-the-engine-starts-only-after-an-ownership-check.md)). It asks at every start, for `check` and for
+`play`. It asks no store itself and has no network: Raul does that ([store-sign-in.md](store-sign-in.md)) and writes the
+answer into a record, and the plan names that file in `ownership_record`. `raul play` and the engine judge it by the same
+function, so they always say the same.
+
+| The record | Exit code of `check` | What you read | What to do |
+| --- | --- | --- | --- |
+| counts | 0 | nothing | |
+| counts for a week or less | 0 | a warning with the last day | `raul account renew` |
+| is not there, or has no check in it | 3 | nobody has checked yet that you own the game | `raul account login --steam` or `--gog` |
+| cannot be read | 3 | the last check that you own the game cannot be read | `raul account login --steam` or `--gog` |
+| is more than 30 days old | 3 | … is more than 30 days old | `raul account renew` |
+| is of another copy of the game | 3 | the check was made for another copy of the game | `raul account renew` |
+| is of an account that does not own this game | 3 | the account that was checked does not own the game, and which game | `raul account login` with the right account |
+| was seen at a later time than it is now | 3 | the clock of this computer is earlier than at the last start | set the clock right, or `raul account renew` |
+| has a time in the future | 3 | the last check that you own the game has a time in the future | the same |
+| is there, and the game has no main file | 3 | there is no `FalloutNV.esm` in the game, and where | Look whether the game is whole |
+
+- **No file of the game is opened before the answer is yes**, with one exception: when a check is young enough, the engine
+  reads the first 64 KiB of the main file, because that says which copy of the game it is. Otherwise it only looks whether
+  the files are there.
+- `play` writes the time of the start into the record, so that setting the clock back does not make a check younger. When it
+  cannot write there, the game starts all the same, and the run log has the reason. `check` changes nothing.
+- A clock may be a day earlier than at the last start. A computer with two systems can be wrong by some hours.
+
 ## Limits and known faults
 
-- `nvengine play` does steps 1 to 3 and then refuses, because of the ownership check.
-- Archives are only looked for. A damaged archive is not found.
+- `nvengine play` does steps 1 to 4 and starts no game.
+- A damaged archive is named in the run log and on standard error only.
 - The check says whether a record can be read. It does not say whether the game does the right thing with it.
 
 ## Where it lives
@@ -109,5 +141,7 @@ The check stops at the first of these steps that fails, and names everything tha
 - Component page: [nvengine](../components/nvengine.md).
 - Crates: [`nvengine`](../../engine/crates/nvengine/) (the program), [`nvengine-loop`](../../engine/crates/nvengine-loop/)
   (reads the plugins), [`nvplay-contract`](../../crates/nvplay-contract/) (the plan, the events, the exit codes, and the
-  table of what depends on the game).
-- Tests: `engine/crates/nvengine/tests/plugins.rs`, `games.rs`, `contract.rs` and `run_log.rs`.
+  table of what depends on the game), [`nvplay-ownership`](../../crates/nvplay-ownership/) (what a record means, in Raul
+  too).
+- Tests: `engine/crates/nvengine/tests/ownership.rs`, `plugins.rs`, `games.rs`, `contract.rs` and `run_log.rs`.
+- Tests of other things use a record that allows everything. No release takes it: `cargo xtask deps` fails when a build could.

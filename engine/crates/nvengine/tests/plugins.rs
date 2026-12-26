@@ -11,6 +11,7 @@ use nvplay_contract::events::{Event, Level, parse_line};
 use nvplay_contract::invoke::Invocation;
 use nvplay_contract::plan::LaunchPlan;
 use nvplay_contract::protocol::{ExitCode, Verb};
+use nvplay_ownership::Ownership;
 
 /// The answer of the engine: its exit code, and what it says at each level.
 struct Answer {
@@ -35,6 +36,7 @@ fn ask(verb: Verb, root: &TempDir, plugins: &[String]) -> Answer {
     };
     let plan = root.path().join("plan.json");
     fs::write(&plan, document.sealed().to_json()).unwrap();
+    fs::write(path("record.json"), Ownership::for_tests().to_json()).unwrap();
     let invocation = match verb {
         Verb::Play => Invocation::Play {
             plan,
@@ -99,12 +101,12 @@ fn a_damaged_record_is_named_with_its_plugin() {
     let named = "Lamps.esp: REFR Lamps.esp:000011 is left out: DATA does not fit its layout";
     assert!(warning.starts_with(named), "{warning}");
     // The check ends as it does with a plugin that is whole.
-    assert_eq!(answer.code, Some(ExitCode::NotOwned));
-    assert_eq!(answer.errors.len(), 1);
+    assert_eq!(answer.code, Some(ExitCode::Ok));
+    assert_eq!(answer.errors.len(), 0);
 
-    // `play` refuses, and reads no plugin before that.
+    // `play` starts no game yet, so it reads no plugin.
     let answer = ask(Verb::Play, &root, &plugins);
-    assert_eq!(answer.code, Some(ExitCode::NotOwned));
+    assert_eq!(answer.code, Some(ExitCode::Failed));
     assert_eq!((answer.warnings.len(), answer.errors.len()), (0, 1));
 }
 
@@ -121,7 +123,7 @@ fn three_hundred_plugins_are_read() {
         plugins.push(name);
     }
     let answer = ask(Verb::Check, &root, &plugins);
-    assert_eq!(answer.code, Some(ExitCode::NotOwned));
+    assert_eq!(answer.code, Some(ExitCode::Ok));
     assert_eq!(answer.warnings.len(), 300);
     for (warning, name) in answer.warnings.iter().zip(&plugins[1..]) {
         let named = format!("{name}: REFR {name}:000010 is left out: ");

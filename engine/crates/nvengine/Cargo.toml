@@ -11,9 +11,11 @@ version.workspace = true
 role = "app"
 
 [dependencies]
+nvbase-time = { path = "../../../crates/nvbase-time" }
 nvengine-app = { path = "../nvengine-app" }
 nvengine-loop = { path = "../nvengine-loop" }
 nvplay-contract = { path = "../../../crates/nvplay-contract" }
+nvplay-ownership = { path = "../../../crates/nvplay-ownership" }
 nvsim-core = { path = "../../../crates/nvsim-core" }
 tracing.workspace = true
 
@@ -22,6 +24,7 @@ nvdata-testkit = { path = "../../../crates/nvdata-testkit" }
 nvdiag-contract = { path = "../../../crates/nvdiag-contract" }
 nvdiag-log = { path = "../../../crates/nvdiag-log" }
 nvplay-conformance = { path = "../../../crates/nvplay-conformance" }
+nvplay-ownership = { path = "../../../crates/nvplay-ownership", features = ["test-record"] }
 
 [lints]
 workspace = true
