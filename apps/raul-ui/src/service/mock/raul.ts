@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /* The made-up runs about the game itself and about Raul: the engine, the start of the game, its settings, the account, the updates. */
 import type { PlayOutcome, SettingsGameShowOutcomeOptionShown } from '../jobs.gen'
+import type { OutcomeOf } from '../types'
 import type { Change, Changes, Scripts } from './script'
 import type { Profile, World } from './world'
 import { refused } from './script'
@@ -114,8 +115,56 @@ function turn<T extends string | boolean>(what: string, old: T, next: T, set: ()
   }
 }
 
+/* the store accounts of the demo: Steam, signed in, with both games. Its days are made up too. */
+function accounts(world: World): { value: OutcomeOf<'account_status'>; text: string; exit: number } {
+  const { steam } = world.raul
+  const until = 1_802_592_000
+  return {
+    value: {
+      stores: [
+        {
+          store: 'steam',
+          signed_in: steam,
+          ...steam && {
+            check: {
+              games: ['new-vegas', 'fallout3'],
+              checked_at: 1_800_000_000,
+              valid_until: until,
+            },
+          },
+        },
+        { store: 'gog', signed_in: false },
+      ],
+      instances: world.instances.map((at) => ({
+        instance: at.name,
+        needs: ['new-vegas'],
+        ...steam
+          ? { valid_until: until }
+          : { why: 'nobody has shown on this machine that they own the game' },
+      })),
+      due: false,
+    },
+    text: steam
+      ? 'signed in to Steam'
+      : 'nobody is signed in to a store',
+    exit: steam
+      ? 0
+      : 1,
+  }
+}
+
 export function raulReads(world: World): Scripts {
   return {
+
+    * account_status() {
+      return accounts(world)
+    },
+    * account_renew() {
+      yield { label: 'Asking Steam', done: 0, total: 1 }
+      return world.raul.steam
+        ? accounts(world)
+        : refused('nobody is signed in to a store')
+    },
     * settings_game_show(request) {
       const at = instanceOf(world, request)
       const lists = isRefusal(at)
@@ -257,6 +306,27 @@ export function raulChanges(world: World): Changes {
     update_auto: ({ at_start }) => turn('the look for updates at the start', world.raul.atStart, at_start === 'on', () => {
       world.raul.atStart = at_start === 'on'
     }),
+    account_logout: ({ steam }) => {
+      const signedIn = steam === true && world.raul.steam
+      return {
+        changes: signedIn
+          ? ['sign out of Steam, and remove its session from this machine']
+          : [],
+        make: () => {
+          if (signedIn) world.raul.steam = false
+          return {
+            value: {
+              store: steam
+                ? 'steam'
+                : 'gog',
+              was_signed_in: signedIn,
+              ended_at_store: signedIn,
+            },
+            text: 'you are signed out',
+          }
+        },
+      }
+    },
     account_nexus_key_clear: () => ({
       changes: world.raul.key
         ? ['remove the key of Nexus Mods from the keyring']

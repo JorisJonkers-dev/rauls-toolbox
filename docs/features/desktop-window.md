@@ -22,7 +22,7 @@ Partly built. It has the pages that work on the jobs:
 - **Commands** lists everything that Raul can do from a window, with a form for the options of each command.
 - **System** has the engines, the updates of Raul, the trash, the run logs, and the file for a bug report.
 - **Add-ons and tools** has the small mods that Raul makes for yours and the [tools and data files](pinned-tools.md) that it fetches, each with its version and where it stands.
-- **Settings** has the folders of the game, the free space, and the account of Nexus Mods, for which it [saves the key](nexus-key.md). Under More are how the
+- **Settings** has the folders of the game, the free space, the stores that sold the game, to which you [sign in](store-sign-in.md), and the account of Nexus Mods, for which it [saves the key](nexus-key.md). Under More are how the
   window looks, whether Raul [backs up a Profile](backups.md) before a change, and whether it looks for a new version when the window opens.
 
 On a computer without an Instance the window opens the first setup. It finds the copy of the game and offers a name and a folder for the
@@ -111,7 +111,7 @@ run logs (`$XDG_STATE_HOME/nvmod`, on Windows `%LOCALAPPDATA%\nvmod`).
 **The run log.** The window writes one log for as long as it is open, and `raul logs` calls it `window`. It says which command started and how it ended, also when
 the window cut it off. The options that you gave are not in it.
 
-**What a page may do.** It can ask what Raul can do, start a command and cancel it, hand over the key of Nexus Mods that you typed, and ask you for a folder. Of that folder it gets the path, and it cannot look into it. A plan is only applied when this window made it. A page has no access to
+**What a page may do.** It can ask what Raul can do, start a command and cancel it, hand over the key of Nexus Mods and what you type to sign in to a store, and ask you for a folder. Of that folder it gets the path, and it cannot look into it. A plan is only applied when this window made it. A page has no access to
 the net, to files or to other programs, it loads nothing from outside, and the web view keeps nothing between two starts. It has no developer tools.
 
 **Choosing a folder.** The button in a field for a folder opens the dialog of your system. What you choose goes into the field, and nothing else happens until you go on. You can always type the path in its place. On Linux

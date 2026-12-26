@@ -17,8 +17,10 @@ import { useOpened } from './parts/opened'
 import { playButton } from './parts/play'
 import ProfileParts from './parts/ProfileParts.vue'
 import { step, STEPS, useFirstSetup } from './parts/setup/setup'
+import { checkStores } from './parts/stores'
 import ToastLayer from './parts/ToastLayer.vue'
-import { isBusy, isMadeUp, useRun } from './service'
+import { tell } from './parts/toasts'
+import { isBusy, isMadeUp, newRun, plainText, useRun } from './service'
 import { SETUP } from './setup'
 import { isDesign, navGroups, useKeys } from './shell'
 import { UiActionBar, UiButton, UiFooter, UiNotice, UiSetupLayout, UiSidebar, UiStatus, UiStepper, UiTipLayer, UiTopBar } from './ui'
@@ -33,6 +35,13 @@ const opened = useOpened()
 const game = useGameDraft(opened)
 useFirstSetup(opened)
 useKeys()
+if (!madeUp) {
+  void checkStores({ newRun, useRun }, (text) => tell({
+    text: plainText(text),
+    undo: false,
+    bad: true,
+  }))
+}
 /* the profile chip of the top bar, while its menu is open */
 const chip = shallowRef<HTMLElement | null>(null)
 const view = computed(() => {

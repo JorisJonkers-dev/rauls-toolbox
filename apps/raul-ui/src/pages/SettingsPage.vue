@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-<!-- Settings, built only from the shared components. General: where the games are, where this instance keeps its files, and the Nexus
-     account (parts/NexusAccount). More: how the window looks, the backup before a change, and updates. -->
+<!-- Settings, built only from the shared components. General: where the games are, where this instance keeps its files, the stores
+     that sold the games (parts/StoreAccounts) and the Nexus account (parts/NexusAccount). More: how the window looks, the backup before a change, and updates. -->
 <script setup lang="ts">
 import type { RowParts } from '../ui'
 import { computed, ref } from 'vue'
@@ -11,6 +11,7 @@ import NexusAccount from '../parts/NexusAccount.vue'
 import { useOpened, waitOf } from '../parts/opened'
 import PageWait from '../parts/PageWait.vue'
 import { useRead } from '../parts/reads'
+import StoreAccounts from '../parts/StoreAccounts.vue'
 import { sizeOf } from '../parts/words'
 import { UiFolder, UiGroup, UiPage, UiPageBar, UiRow, UiSeg, UiSwitch } from '../ui'
 
@@ -105,6 +106,9 @@ function setPath(key: typeof GAMES[number][0], path: string): void {
         <UiFolder
           v-for="one in folders" :id="`loc-${one.id}`" :key="one.id" :label="one.label" :path="one.path" :state="one.state" :why="one.why" typed fixed
         />
+      </UiGroup>
+      <UiGroup title="Your stores" :foldable="false">
+        <StoreAccounts />
       </UiGroup>
       <UiGroup title="Nexus Mods" :foldable="false">
         <NexusAccount />
