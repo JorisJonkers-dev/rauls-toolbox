@@ -140,6 +140,9 @@ crates.
 | Raul | `raul-job`, `raul-engine` | `raul-jobs`, `raul-modlist` | `raul-engine-nvengine` | `raul-cli`, `raul-mcp`; `raul`, and the window `raul-desktop` in `apps/` ([ADR 0052](adr/0052-raul-desktop-app-with-a-shared-web-front-end.md)) |
 | Engine | `nvengine-modsdk`, `nvengine-ui` | `nvengine-codemod` | every Bevy-facing crate: `nvengine-render`, `-extenders`, `-input`, `-settings`, `-ui-bevy`; `nvengine-codemod-wasm` | `nvengine-app`, `nvengine` |
 
+The library for Python, `raul-python` in `python/`, is a driver over the readers of the game data. It is a workspace of its own, so that
+nobody needs Python to build the rest.
+
 Two notes on the engine. The simulation is the engine's domain, and it never links Bevy
 (plan 8.2, rule 3). Inside the Bevy crates the unit of structure is the plugin group and the
 system, as Bevy means them; a Bevy crate is an adapter because it binds the simulation to a
