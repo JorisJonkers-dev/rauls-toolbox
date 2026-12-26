@@ -38,6 +38,14 @@ and crates, and in the middle of it a red box that goes up and down, a blue post
 all that stands on them throw shadows, which turn with the clock. The room is an inner cell with a table and a window.
 Through the window is only the sky, because the hills are in another space.
 
+To the west of the street is a corner whose things are turned and have a size of their own: a house that stands across, a
+fence around a yard, one stone in four sizes from half a metre to eleven, a large crate with a small one on it, a pole that
+fell, and a crate that leans about all three axes at once. This writes a picture of it:
+
+```sh
+mise exec -- cargo run -p nvengine-render-wgpu --example first_picture -- picture turned.png las-vegas 2281-10-19 10:00 340 up=-3 from=-9,-14
+```
+
 A picture of a place on the hills goes to a file like this: 60 degrees from north over the east and 3 degrees down, from
 130 metres west and 60 metres south of the street. `from=room` gives the room.
 

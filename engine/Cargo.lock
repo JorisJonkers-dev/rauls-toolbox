@@ -4415,6 +4415,7 @@ version = "0.0.0"
 dependencies = [
  "bevy",
  "nvdata-land",
+ "nvdata-nif",
  "nvdata-resolve",
  "nvdata-testkit",
  "nvengine-app",
@@ -4428,6 +4429,7 @@ dependencies = [
  "nvplay-contract",
  "nvsim-almanac",
  "nvsim-core",
+ "nvsim-physics",
  "nvsim-testkit",
  "nvsim-world",
  "wgpu",

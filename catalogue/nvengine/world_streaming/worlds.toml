@@ -17,8 +17,8 @@ id = "object_placement"
 title = "Places each object at its position, turn and size"
 aliases = ["world_streaming.features.object_placement"]
 status = "partial"
-notes = "Original: a placed object has a scale of its own [documented] fopdoc, REFR; the order in which the three turns are applied is [hypothesis], settled by one test object turned around two axes. Built: the position. Missing: the turn and the size. Needs: world_streaming.worlds.world_cells."
-evidence = ["crates/nvsim-world/src/forms/reference.rs#fn a_record_becomes_a_reference_with_its_position", "engine/crates/nvengine-render-wgpu/tests/picture.rs#fn each_thing"]
+notes = "Original: a placed object has a scale of its own [documented] fopdoc, REFR; the order in which the three turns are applied is [hypothesis], settled by one test object turned around two axes; what exactly the scale multiplies is [hypothesis] too, specs/records/placed-reference.md C16. Built: the position, the turn and the size, in the picture and for a body that bumps into the object. Missing: the size of a person, and the size in the solid world of a game that runs. Needs: world_streaming.worlds.world_cells."
+evidence = ["crates/nvsim-world/src/forms/reference.rs#fn a_record_becomes_a_reference_with_its_position", "crates/nvsim-world/src/forms/size.rs#fn a_thing_a_person_and_a_creature_have_the_size_of_their_record_and_one_without", "crates/nvsim-physics/src/mover/among_shapes.rs#fn a_grown_thing_is_as_solid_as_a_model_that_is_as_large", "engine/crates/nvengine-render-wgpu/tests/picture.rs#fn each_thing", "engine/crates/nvengine-render-wgpu/tests/picture/turned.rs#fn arrows"]
 
 [[item]]
 id = "mod_changes_combined"
