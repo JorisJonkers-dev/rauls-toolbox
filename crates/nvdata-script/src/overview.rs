@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use crate::catalogue::Catalogue;
-use crate::row::{Function, Group, Source, ValueType};
+use crate::row::{Function, Group, Source};
 
 /// How many rows a part of the catalogue has, and how many of them say more than that they exist.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -33,15 +33,14 @@ impl Counts {
     }
 }
 
-/// The counts of every origin other than the made-up rows, by origin.
+/// The counts of every origin other than the made-up rows, by origin. A row with several origins counts for each.
 #[must_use]
 pub fn counts(catalogue: &Catalogue) -> BTreeMap<String, Counts> {
     let mut counts: BTreeMap<String, Counts> = BTreeMap::new();
     for function in real_rows(catalogue) {
-        counts
-            .entry(function.origin.clone())
-            .or_default()
-            .add(function);
+        for origin in &function.origins {
+            counts.entry(origin.id.clone()).or_default().add(function);
+        }
     }
     counts
 }
@@ -52,39 +51,38 @@ fn real_rows(catalogue: &Catalogue) -> impl Iterator<Item = &Function> {
         .filter(|function| function.source != Source::Synthetic)
 }
 
-fn type_word(ty: ValueType) -> &'static str {
-    match ty {
-        ValueType::Int => "int",
-        ValueType::Float => "float",
-        ValueType::Text => "text",
-        ValueType::Form => "form",
-        ValueType::ModIndex => "mod_index",
-        ValueType::Nothing => "nothing",
-    }
-}
-
 /// Text for one cell of a table: no line break, and no bar that would end the cell.
 fn cell(text: &str) -> String {
     text.replace('|', "\\|").replace(['\n', '\r'], " ")
 }
 
 fn params(function: &Function) -> String {
-    if function.params.is_empty() {
-        return "none".to_owned();
+    let params = function.params.iter().map(|param| {
+        let text = format!("{}: {}", param.name, param.ty);
+        if param.optional {
+            format!("`[{text}]`")
+        } else {
+            format!("`{text}`")
+        }
+    });
+    let rest = function.rest.iter();
+    let rest = rest.map(|rest| format!("up to {} `{}: {}`", rest.most, rest.name, rest.ty));
+    match params.chain(rest).collect::<Vec<_>>().join(", ") {
+        none if none.is_empty() => "none".to_owned(),
+        params => params,
     }
-    function
-        .params
-        .iter()
-        .map(|param| {
-            let text = format!("{}: {}", param.name, type_word(param.ty));
-            if param.optional {
-                format!("`[{text}]`")
-            } else {
-                format!("`{text}`")
-            }
-        })
-        .collect::<Vec<_>>()
-        .join(", ")
+}
+
+/// The names of a function, and its origins when they say more than the heading of the table does.
+fn names(function: &Function) -> String {
+    let names: Vec<String> = function.names().map(|name| format!("`{name}`")).collect();
+    let names = names.join(", also ");
+    let origins: Vec<String> = function.origins.iter().map(ToString::to_string).collect();
+    if origins == [function.origin.as_str()] {
+        names
+    } else {
+        format!("{names} ({})", origins.join(", "))
+    }
 }
 
 fn source(source: &Source) -> String {
@@ -95,10 +93,6 @@ fn source(source: &Source) -> String {
 }
 
 fn row(out: &mut String, function: &Function) {
-    let name = match &function.alias {
-        Some(alias) => format!("`{}`, also `{alias}`", function.name),
-        None => format!("`{}`", function.name),
-    };
     let needs = if function.needs.is_empty() {
         "-".to_owned()
     } else {
@@ -111,9 +105,10 @@ fn row(out: &mut String, function: &Function) {
     };
     let _ = writeln!(
         out,
-        "| {name} | {} | {} | {} | {needs} | {} | {} | {} |",
+        "| {} | {} | {} | {} | {needs} | {} | {} | {} |",
+        names(function),
         cell(&params(function)),
-        type_word(function.returns),
+        function.returns,
         cell(&function.summary),
         function.effect,
         if function.built { "yes" } else { "no" },
@@ -155,23 +150,24 @@ pub fn overview(catalogue: &Catalogue) -> String {
          and run `UPDATE_GOLDEN=1 cargo nextest run -p nvdata-script the_overview_page_is_up_to_date`.\n\n\
          A row says that a function exists, what it takes and what it returns. **Body** says whether code is bound \
          to the row: a function without a body cannot be called yet. A parameter in square brackets may be left \
-         out. **Needs** and **Effect** are explained in the [README](README.md). The made-up rows of the example \
-         group are not listed.\n\n\
+         out, and \"up to\" names the values that may follow the parameters. **Needs**, **Effect** and the kinds of \
+         values are explained in the [README](README.md). The origins of a function \
+         stand behind its name when they say more than the heading of its table: another origin, or the version that \
+         brought the function. Such a row counts for each of its origins, and once under **All**. The made-up rows of the example group are not listed.\n\n\
          | Origin | Rows | With a body | With an opcode | Sorted by effect |\n\
          | --- | ---: | ---: | ---: | ---: |\n",
     );
     let counts = counts(catalogue);
-    let mut total = Counts::default();
     for (origin, count) in &counts {
         let _ = writeln!(
             out,
             "| {origin} | {} | {} | {} | {} |",
             count.rows, count.built, count.with_opcode, count.sorted
         );
-        total.rows += count.rows;
-        total.built += count.built;
-        total.with_opcode += count.with_opcode;
-        total.sorted += count.sorted;
+    }
+    let mut total = Counts::default();
+    for function in real_rows(catalogue) {
+        total.add(function);
     }
     let _ = writeln!(
         out,
@@ -274,6 +270,65 @@ built = true
         );
         assert!(!page.contains("ExampleOnly"), "{page}");
         assert!(!page.contains("## `example`"), "{page}");
+    }
+
+    #[test]
+    fn the_page_shows_what_follows_the_parameters_the_origins_and_every_name() {
+        let shared = r#"origin = "made-up-extender"
+
+[[function]]
+name = "MadeUpEach"
+alias = ["mue", "MadeUpForEach"]
+origins = ["an-older-one", { id = "made-up-extender", since = "6.1.6" }]
+returns = "any"
+source = "https://docs.example.org/MadeUpEach"
+summary = "Calls a function for each entry."
+params = [{ name = "from", type = "array" }, { name = "called", type = "function" }]
+rest = { name = "value", type = "any", most = 15 }
+
+[[function]]
+name = "MadeUpGather"
+origins = ["made-up-extender"]
+returns = "list"
+source = "https://docs.example.org/MadeUpGather"
+summary = "Makes a list of values."
+rest = { name = "value", type = "any", most = 20 }
+
+[[function]]
+name = "MadeUpLater"
+origins = [{ id = "made-up-extender", since = "6.2" }]
+returns = "int"
+source = "https://docs.example.org/MadeUpLater"
+summary = "Counts later."
+"#;
+        let shared = parse_group("shared", shared).expect("a group");
+        let real = parse_group("made_up", REAL).expect("a group");
+        let catalogue = Catalogue::from_groups(vec![real, shared]);
+        let page = overview(&catalogue);
+        assert!(
+            page.contains(
+                "| `MadeUpEach`, also `mue`, also `MadeUpForEach` (an-older-one, made-up-extender since 6.1.6) | \
+                 `from: array`, `called: function`, up to 15 `value: any` | any | Calls a function for each entry. |"
+            ),
+            "{page}"
+        );
+        // The version is said also when the origin is that of the heading.
+        assert!(
+            page.contains("| `MadeUpLater` (made-up-extender since 6.2) | none | int |"),
+            "{page}"
+        );
+        // An origin that says no more than the heading is not said again.
+        assert!(
+            page.contains("| `MadeUpGather` | up to 20 `value: any` | list | Makes a list"),
+            "{page}"
+        );
+        // A row with two origins counts for both, and once for all.
+        assert!(page.contains("| an-older-one | 1 | 0 | 0 | 0 |"), "{page}");
+        assert!(
+            page.contains("| made-up-extender | 5 | 1 | 1 | 1 |"),
+            "{page}"
+        );
+        assert!(page.contains("| **All** | 5 | 1 | 1 | 1 |"), "{page}");
     }
 
     #[test]

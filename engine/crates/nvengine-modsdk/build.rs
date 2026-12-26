@@ -87,15 +87,15 @@ fn function(row: &Function) -> Option<String> {
     ))
 }
 
-/// The Rust type of a value that a mod gets or gives. There is none for a form yet: no value holds
-/// one. A row that reads and gives nothing has nothing to say.
+/// The Rust type of a value that a mod gets or gives. There is none for a form yet, nor for a list
+/// or another kind: no value holds one. A row that reads and gives nothing has nothing to say.
 fn rust_type(ty: ValueType, owned: bool) -> Option<&'static str> {
     Some(match ty {
         ValueType::Int => "i64",
         ValueType::Float => "f64",
         ValueType::Text if owned => "String",
         ValueType::Text => "&str",
-        ValueType::Nothing | ValueType::Form | ValueType::ModIndex => return None,
+        _ => return None,
     })
 }
 

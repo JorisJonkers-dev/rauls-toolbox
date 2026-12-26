@@ -5,18 +5,42 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use crate::row::{BlockEvent, Function, Group, ParseError, Source, ValueType, parse_group};
+use crate::row::{BlockEvent, Function, Group, ParseError, Source, ValueType, is_id, parse_group};
 use crate::{GROUP_FILES, SYNTHETIC_OPCODES_FROM};
+
+/// Where a row stands.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Place {
+    /// The group.
+    pub group: String,
+    /// The line of its file on which the row begins, counted from 1.
+    pub line: usize,
+}
+
+impl Place {
+    fn of(function: &Function) -> Self {
+        Self {
+            group: function.group.clone(),
+            line: function.line,
+        }
+    }
+}
+
+impl fmt::Display for Place {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "catalogue/{}.toml: line {}", self.group, self.line)
+    }
+}
 
 /// A rule a catalogue breaks.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Problem {
-    /// Two rows have the same name, compared without regard to case.
+    /// Two rows have the same name, or one row has it twice, compared without regard to case.
     DuplicateName {
         /// The name, in lower case.
         name: String,
-        /// The groups that hold it.
-        groups: Vec<String>,
+        /// The rows that have it.
+        places: Vec<Place>,
     },
     /// Two rows have the same opcode.
     DuplicateOpcode {
@@ -29,8 +53,8 @@ pub enum Problem {
     BadName {
         /// The name.
         name: String,
-        /// The group that holds it.
-        group: String,
+        /// The row that has it.
+        place: Place,
     },
     /// A parameter has the type `nothing`, or a required parameter follows an optional one.
     BadParams {
@@ -84,17 +108,30 @@ pub enum Problem {
 impl fmt::Display for Problem {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::DuplicateName { name, groups } => {
-                write!(
-                    f,
-                    "the name `{name}` is in more than one row ({})",
-                    groups.join(", ")
-                )
-            }
+            Self::DuplicateName { name, places } => match &places[..] {
+                [place, others @ ..] if others.iter().all(|other| other == place) => {
+                    write!(
+                        f,
+                        "{place}: the row has the name `{name}` twice: leave it out once"
+                    )
+                }
+                _ => {
+                    let places: Vec<String> = places.iter().map(ToString::to_string).collect();
+                    write!(
+                        f,
+                        "the name `{name}` is in more than one row ({}): leave it with one of them. When they are \
+                         one function, write one row with several `origins`",
+                        places.join(", ")
+                    )
+                }
+            },
             Self::DuplicateOpcode { opcode, names } => {
                 write!(f, "opcode {opcode:#06x} is used by {}", names.join(", "))
             }
-            Self::BadName { name, group } => write!(f, "`{name}` in {group} is not a name"),
+            Self::BadName { name, place } => write!(
+                f,
+                "{place}: `{name}` is not a name: use letters, digits and `_`"
+            ),
             Self::BadParams { name, reason } => write!(f, "`{name}`: {reason}"),
             Self::OpcodeRange { name, opcode } => write!(
                 f,
@@ -163,7 +200,7 @@ impl Catalogue {
         self.groups.iter().flat_map(|group| group.blocks.iter())
     }
 
-    /// The row that scripts call by this name: its name or its alias, compared without regard to case.
+    /// The row that scripts call by this name: one of its names, compared without regard to case.
     #[must_use]
     pub fn by_name(&self, name: &str) -> Option<&Function> {
         self.functions().find(|function| function.is_called(name))
@@ -180,32 +217,27 @@ impl Catalogue {
     #[must_use]
     pub fn problems(&self) -> Vec<Problem> {
         let mut problems = Vec::new();
-        let mut names: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        let mut names: BTreeMap<String, Vec<Place>> = BTreeMap::new();
         let mut opcodes: BTreeMap<u32, Vec<String>> = BTreeMap::new();
         let mut blocks: BTreeMap<u16, usize> = BTreeMap::new();
-        let is_id = |text: &str, extra: char| {
-            !text.is_empty()
-                && text
-                    .chars()
-                    .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == extra)
-        };
+        let is_name = |text: &str| is_id(text) && !text.contains('-');
         for group in &self.groups {
-            if !is_id(&group.origin, '-') {
+            if !is_id(&group.origin) {
                 problems.push(Problem::BadOrigin {
                     group: group.name.clone(),
                 });
             }
             for function in &group.functions {
                 // An alias is a name like any other: it must be a name, and no other row may use it.
-                for name in std::iter::once(&function.name).chain(&function.alias) {
+                for name in function.names() {
                     names
                         .entry(name.to_ascii_lowercase())
                         .or_default()
-                        .push(group.name.clone());
-                    if !is_id(name, '_') {
+                        .push(Place::of(function));
+                    if !is_name(name) {
                         problems.push(Problem::BadName {
-                            name: name.clone(),
-                            group: group.name.clone(),
+                            name: name.to_owned(),
+                            place: Place::of(function),
                         });
                     }
                 }
@@ -227,7 +259,7 @@ impl Catalogue {
         for group in &self.groups {
             for event in &group.blocks {
                 *blocks.entry(event.code).or_default() += 1;
-                if !is_id(&event.name, '_') {
+                if !is_name(&event.name) {
                     problems.push(Problem::BadBlockName { code: event.code });
                 }
             }
@@ -241,8 +273,8 @@ impl Catalogue {
         problems.extend(
             names
                 .into_iter()
-                .filter(|(_, groups)| groups.len() > 1)
-                .map(|(name, groups)| Problem::DuplicateName { name, groups }),
+                .filter(|(_, places)| places.len() > 1)
+                .map(|(name, places)| Problem::DuplicateName { name, places }),
         );
         problems.extend(
             opcodes
@@ -319,6 +351,11 @@ mod tests {
         )
     }
 
+    fn place(group: &str, line: usize) -> Place {
+        let group = group.to_owned();
+        Place { group, line }
+    }
+
     const OPCODE_SOURCE: &str = "opcode_source = \"observation:made-up-opcodes\"";
 
     fn row(name: &str, opcode: u32, extra: &str) -> String {
@@ -352,7 +389,7 @@ mod tests {
             catalogue.problems(),
             [Problem::DuplicateName {
                 name: "madeup".to_owned(),
-                groups: vec!["one".to_owned(), "two".to_owned()],
+                places: vec![place("one", 2), place("two", 2)],
             }]
         );
     }
@@ -515,11 +552,11 @@ mod tests {
             [
                 Problem::BadName {
                     name: "not a name".to_owned(),
-                    group: "one".to_owned()
+                    place: place("one", 14),
                 },
                 Problem::DuplicateName {
                     name: "other".to_owned(),
-                    groups: vec!["one".to_owned(), "one".to_owned()],
+                    places: vec![place("one", 2), place("one", 8)],
                 },
             ]
         );

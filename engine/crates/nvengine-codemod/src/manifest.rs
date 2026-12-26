@@ -504,22 +504,18 @@ fn functions(
             continue;
         }
         functions.push(Function {
-            name: format!("{id}:{name}"),
-            alias: None,
-            opcode: None,
-            opcode_source: None,
             params,
-            returns,
-            trailer: Vec::new(),
-            // It says nothing about the game, and that is what this word means.
-            source: Source::Synthetic,
-            summary,
-            needs: Vec::new(),
             // A mod is not asked. What the function does is seen, and checked, when it does it.
             effect: Effect::Unsorted,
             built: true,
-            origin: id.to_owned(),
-            group: id.to_owned(),
+            // It says nothing about the game, and that is what the word "synthetic" means.
+            ..Function::new(
+                id,
+                format!("{id}:{name}"),
+                returns,
+                Source::Synthetic,
+                summary,
+            )
         });
     }
     functions

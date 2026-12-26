@@ -8,8 +8,8 @@ A script function is one row: its name, its parameters, what it returns, what it
 
 | Item | Purpose |
 | --- | --- |
-| `Catalogue` | Every row of every group; lookup by name or alias (without regard to case) and by opcode; `problems()` lists every rule that is broken |
-| `Function`, `Param`, `ValueType` | One row and its parts |
+| `Catalogue` | Every row of every group; lookup by any name of a function (without regard to case) and by opcode; `problems()` lists every rule that is broken, with the file and the line where two rows want one name |
+| `Function`, `Param`, `Rest`, `ValueType`, `Origin` | One row and its parts |
 | `Source` | The evidence for a row |
 | `Capability`, `Effect` | What the body of a row asks for, and whether the function reads or writes |
 | `parse_group` | Reads one group file |
@@ -22,15 +22,104 @@ The body of a row, the code that runs, lives in the crate of its domain and is b
 | Key | Required | Holds |
 | --- | --- | --- |
 | `name` | yes | The name scripts use. Letters, digits and `_`; case does not count |
-| `alias` | no | A second name for the same function, where the documentation gives one |
-| `params` | no | The parameters in order: `name`, `type`, and `optional = true` for one that may be left out |
-| `returns` | yes | The type of the result: `int`, `float`, `text`, `form`, `mod_index` or `nothing` |
+| `alias` | no | The other names of the same function, where the documentation gives them: one name, or a list of names. No other row may have one of them |
+| `origins` | no | Every origin that has the function, and the version that brought it (below). Without it, the row has the origin of its file |
+| `params` | no | The parameters in order: `name`, `type` (a kind of value, below), and `optional = true` for one that may be left out |
+| `rest` | no | The values that a call may give after the parameters: `name`, `type` and `most`, the most there may be |
+| `returns` | yes | The kind of the result (below) |
 | `source` | yes | The evidence for the row (below) |
 | `summary` | yes | What the function does, in this project's own words. It also says when the function is called on a reference |
 | `needs`, `effect` | no | What the body asks for, and whether the function reads or writes (below) |
 | `opcode`, `opcode_source` | no | The number in compiled scripts, and the evidence for that number |
 | `built` | no | `true` when a body is bound to the row |
 | `trailer`, and `encoding` on a parameter | no | How a call is laid out in compiled bytes, where it is not the usual way |
+
+### Kinds of values
+
+| Word | Is | Not a result |
+| --- | --- | --- |
+| `int`, `float` | A whole number, and a number with a fraction | |
+| `text` | Text | |
+| `form` | A form: a record of the game or of a mod, a script among them | |
+| `mod_index` | A place in the load order | |
+| `nothing` | No value. It is only a result | |
+| `list` | An array whose keys are the whole numbers from 0 on, without a gap | |
+| `map` | An array with keys of its own: all of them numbers, or all of them texts | |
+| `text_map` | A map whose keys are texts | |
+| `array` | A list or a map: the function takes both, or its result depends on the call | |
+| `key` | The key of a value in an array: a number or a text | |
+| `keys` | The keys of an array from one to another, both included, as one argument. Where a page lets one key stand there too, as for `Ar_Erase`, the summary says so | write `list` |
+| `pair` | A key and its value, as one argument | write `map` |
+| `text_var` | A variable that holds text, and not only the text in it: the function may change it | write `text` |
+| `format` | A text with places in it, and after it in the call one value for each place. The next parameter comes after the last of these values | write `text` |
+| `function` | A function that a script wrote, by its name or in place | write `form` |
+| `expression` | An expression that the function works out itself, so that a failure in it is not a failure of the call | write `any` |
+| `any` | A value of any kind that a variable can hold | |
+
+Where two words fit, a row takes the one that says more: `text_map` when every key is a text, and `array` only when a list and a map can both be there.
+
+A word is in the list because a documented function needs it. The words from `list` on came with the language of xNVSE:
+
+| Word | A function that needs it | Claim |
+| --- | --- | --- |
+| `list` | `Ar_Append` adds to one | [arrays 2](../../specs/script/xnvse-arrays-2.md), C15 and C16 |
+| `map` | `Ar_Map` returns one, with keys of either kind | [arrays 1](../../specs/script/xnvse-arrays-1.md), C30 and C31 |
+| `text_map` | `DispatchEvent` takes one | [events 1](../../specs/script/xnvse-events-1.md), C31 |
+| `array` | `Ar_Size` takes one | [arrays 2](../../specs/script/xnvse-arrays-2.md), C1 |
+| `key` | `Ar_First` returns one | [arrays 2](../../specs/script/xnvse-arrays-2.md), C5 |
+| `keys` | `Ar_Find` looks only at them | [arrays 2](../../specs/script/xnvse-arrays-2.md), C11 |
+| `pair` | `Ar_Map` takes them | [arrays 1](../../specs/script/xnvse-arrays-1.md), C30 |
+| `text_var` | `Sv_Erase` changes one | [strings 1](../../specs/script/xnvse-strings-1.md), C37 |
+| `format` | `Sv_Construct` writes one, and `Sv_Insert` has two more parameters after its values | [strings 1](../../specs/script/xnvse-strings-1.md), C24 and C39 |
+| `function` | `Call` calls one | [events 3](../../specs/script/xnvse-events-3.md), C3 |
+| `expression` | `TestExpr` says whether one failed | [identity and load order](../../specs/script/xnvse-identity-and-load-order.md), C45 |
+| `any` | `Ar_FindWhere` returns one | [arrays 3](../../specs/script/xnvse-arrays-3.md), C5 |
+| the key `rest` | `Ar_List` takes up to 20 values, and `Call` hands on up to 15 | [arrays 1](../../specs/script/xnvse-arrays-1.md), C29, and [events 3](../../specs/script/xnvse-events-3.md), C3 |
+
+A row that needs nothing of this is written as before. The interpreter has no value of the kinds from `list` on yet, and does not read `rest`: it refuses a call that needs them, also when the row says `built`.
+
+Two made-up rows:
+
+```toml
+[[function]]
+name = "MadeUpWrite"
+returns = "text"
+source = "synthetic"
+summary = "Writes a text with values in it into a variable."
+params = [
+    { name = "message", type = "format" },
+    { name = "target", type = "text_var" },
+    { name = "place", type = "int", optional = true },
+]
+
+[[function]]
+name = "MadeUpEach"
+returns = "any"
+source = "synthetic"
+summary = "Calls a function with the values it is given."
+params = [{ name = "called", type = "function" }]
+rest = { name = "value", type = "any", most = 15 }
+```
+
+### Several origins
+
+A group file starts with its `origin`: `vanilla`, or the id of an extender. That is the origin of every row in it, and the one that `source` is about. A function that more than one origin has is still one row. It names all of them, the one of its file too:
+
+```toml
+[[function]]
+name = "MadeUpBoth"
+alias = ["mub", "MadeUpTwo"]
+origins = ["another-example", { id = "example", since = "6.1.6" }]
+returns = "nothing"
+source = "synthetic"
+summary = "Does nothing, for the scripts of two extenders."
+```
+
+`since` is the version of that extender that brought the function, where a page names one: numbers with points between them, or `1.0 beta 9` for a version that came before. It stands between quotes, because as a number 6.10 would be 6.1. The version belongs to an origin and not to the row, so a row that states one has `origins`, also when the only one is that of its file. A row does not state in which version a parameter came; its summary can.
+
+On the page a row with several origins counts for each of them, and once in the sum.
+
+What needs this: xNVSE has all 207 functions that the reference labels as those of FOSE ([claim C5](../../specs/fallout3/script-functions.md)), and `Ar_Filter` is there since version 6.1.6 ([arrays 3](../../specs/script/xnvse-arrays-3.md), C4).
 
 ### A row without an opcode
 
@@ -120,11 +209,11 @@ The first rows of the game and of four script extenders are in, each from the pa
 
 Not in yet, and why:
 
-- Functions whose parameters are expressions, user-defined functions, arrays, string variables or the values of a format string. The pages use these most of all, and a row cannot state them yet.
+- Functions whose parameters are expressions, user-defined functions, arrays, string variables or the values of a format string. The pages use these most of all. A row can state them now, and the rows are still to be written.
 - Functions whose page leaves a part of the row open or states it in two ways. They are listed, each with a tagged claim, in [specs/script/function-rows.md](../../specs/script/function-rows.md).
 - Most functions of the game itself. The archive of saved pages holds six of their pages. The rows of `vanilla_quests`, `vanilla_items`, `vanilla_world` and `vanilla_ui` name a page that shows the function in use, or the page of its twin in an extender, because the function's own page is not saved.
 
-`catalogue/example.toml` holds the synthetic rows. Synthetic rows use opcodes from `SYNTHETIC_OPCODES_FROM` upward; that range is this project's own convention and says nothing about the game. The set of value types is provisional and grows with the first documented row that needs another type.
+`catalogue/example.toml` holds the synthetic rows. Synthetic rows use opcodes from `SYNTHETIC_OPCODES_FROM` upward; that range is this project's own convention and says nothing about the game. The set of kinds of values is provisional and grows with the first documented function that needs another one.
 
 How to add a row: the skill `add-script-function`, and [docs/extension-points.md](../../docs/extension-points.md). After a change to a row, write the page again: `UPDATE_GOLDEN=1 cargo nextest run -p nvdata-script the_overview_page_is_up_to_date`.
 

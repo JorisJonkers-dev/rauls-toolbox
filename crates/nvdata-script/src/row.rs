@@ -2,16 +2,18 @@
 
 //! One function group file and its rows.
 
+use std::collections::BTreeSet;
 use std::fmt;
 
 use serde::Deserialize;
+use serde::de::{Error as _, MapAccess, SeqAccess, Visitor, value::MapAccessDeserializer};
+use toml::Spanned;
 
-/// The type of a parameter or of a returned value.
+/// The kind of a parameter or of a returned value.
 ///
-/// The set is provisional: it holds what the synthetic rows need. A type is added together
-/// with the first documented row that needs it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
-#[serde(rename_all = "lowercase")]
+/// The set is provisional: a kind is added together with the first documented function that needs it. The kinds from
+/// [`ValueType::List`] on are those of the script extender's language, and each names a function that needs it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ValueType {
     /// A whole number.
     Int,
@@ -23,10 +25,136 @@ pub enum ValueType {
     /// be an id".
     Form,
     /// A place in the load order (the "mod index" of a plugin), as wide as a place is (ADR 0049).
-    #[serde(rename = "mod_index")]
     ModIndex,
     /// Nothing; only valid as a return type.
     Nothing,
+    /// An array whose keys are the whole numbers from 0 on, without a gap. `Ar_Append` takes one.
+    List,
+    /// An array with keys of its own: all of them numbers, or all of them texts. `Ar_Map` returns one.
+    Map,
+    /// A map whose keys are texts. `DispatchEvent` takes one.
+    TextMap,
+    /// An array of any kind: a list or a map. `Ar_Size` takes one.
+    Array,
+    /// The key of a value in an array: a number or a text. `Ar_First` returns one.
+    Key,
+    /// The keys of an array from one to another, both included, as one argument. `Ar_Find` takes them. Where a page
+    /// lets one key stand there too, the summary of the row says so.
+    Keys,
+    /// A key and the value that belongs to it, as one argument. `Ar_Map` takes them.
+    Pair,
+    /// A variable that holds text, and not only the text in it: the function may change it. `Sv_Erase` takes one.
+    TextVar,
+    /// A text with places in it, and after it in the call one value for each place. `Sv_Construct` takes one.
+    ///
+    /// The text says how many values there are, so the next parameter of the row begins after the last of them.
+    Format,
+    /// A function that a script wrote, by its name or in place. `Call` takes one.
+    Function,
+    /// An expression that the function works out itself, so that a failure in it is not a failure of the call.
+    /// `TestExpr` takes one.
+    Expression,
+    /// A value of any kind that a variable can hold. `Ar_FindWhere` returns one.
+    Any,
+}
+
+impl ValueType {
+    /// Every kind, in the order the README lists them.
+    pub const ALL: &'static [Self] = &[
+        Self::Int,
+        Self::Float,
+        Self::Text,
+        Self::Form,
+        Self::ModIndex,
+        Self::Nothing,
+        Self::List,
+        Self::Map,
+        Self::TextMap,
+        Self::Array,
+        Self::Key,
+        Self::Keys,
+        Self::Pair,
+        Self::TextVar,
+        Self::Format,
+        Self::Function,
+        Self::Expression,
+        Self::Any,
+    ];
+
+    /// The word a row writes for the kind.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Int => "int",
+            Self::Float => "float",
+            Self::Text => "text",
+            Self::Form => "form",
+            Self::ModIndex => "mod_index",
+            Self::Nothing => "nothing",
+            Self::List => "list",
+            Self::Map => "map",
+            Self::TextMap => "text_map",
+            Self::Array => "array",
+            Self::Key => "key",
+            Self::Keys => "keys",
+            Self::Pair => "pair",
+            Self::TextVar => "text_var",
+            Self::Format => "format",
+            Self::Function => "function",
+            Self::Expression => "expression",
+            Self::Any => "any",
+        }
+    }
+
+    /// Reads a kind as a row writes it.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        Self::ALL.iter().copied().find(|kind| kind.name() == text)
+    }
+
+    /// What a row writes under `returns` instead of a kind that only an argument can have. `None` for a kind that a
+    /// function can return.
+    #[must_use]
+    pub fn returned_as(self) -> Option<Self> {
+        match self {
+            Self::Keys => Some(Self::List),
+            Self::Pair => Some(Self::Map),
+            Self::TextVar | Self::Format => Some(Self::Text),
+            Self::Function => Some(Self::Form),
+            Self::Expression => Some(Self::Any),
+            _ => None,
+        }
+    }
+}
+
+impl fmt::Display for ValueType {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+impl<'de> Deserialize<'de> for ValueType {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        Self::parse(&text).ok_or_else(|| {
+            let known: Vec<&str> = Self::ALL.iter().map(|kind| kind.name()).collect();
+            serde::de::Error::custom(format!(
+                "`{text}` is no kind of value: use one of {}",
+                known.join(", ")
+            ))
+        })
+    }
+}
+
+/// Reads the kind of what a function returns.
+fn returned<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<ValueType, D::Error> {
+    let kind = ValueType::deserialize(deserializer)?;
+    match kind.returned_as() {
+        Some(instead) => Err(serde::de::Error::custom(format!(
+            "`{kind}` is a kind of parameter, and no function returns it: use `{instead}`"
+        ))),
+        None => Ok(kind),
+    }
 }
 
 /// How a parameter is stored in the bytes of a compiled script, where that is not the tagged value that most
@@ -150,6 +278,155 @@ impl<'de> Deserialize<'de> for Source {
             ))
         })
     }
+}
+
+/// One place that a function comes from: the game, or an extender that has it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Origin {
+    /// `vanilla`, an extender's id, or `example`.
+    pub id: String,
+    /// The version of the extender that brought the function, where a page names it: numbers with points between
+    /// them, and `beta` with a number after them for a version that came before.
+    pub since: Option<String>,
+}
+
+impl Origin {
+    /// An origin of which no page names the version.
+    #[must_use]
+    pub fn new(id: &str) -> Self {
+        Self {
+            id: id.to_owned(),
+            since: None,
+        }
+    }
+}
+
+impl fmt::Display for Origin {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match &self.since {
+            Some(since) => write!(f, "{} since {since}", self.id),
+            None => f.write_str(&self.id),
+        }
+    }
+}
+
+/// Whether a text is an id: letters, digits, `_` and `-`.
+pub(crate) fn is_id(text: &str) -> bool {
+    let fits = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '-';
+    !text.is_empty() && text.chars().all(fits)
+}
+
+/// Whether a text is a version as a page names one, such as `4`, `6.1.6` or `1.0 beta 9`.
+fn is_version(text: &str) -> bool {
+    let number = |text: &str| !text.is_empty() && text.chars().all(|c| c.is_ascii_digit());
+    let (numbers, beta) = text.split_once(" beta ").unwrap_or((text, "0"));
+    numbers.split('.').all(number) && number(beta)
+}
+
+/// Reads one text that has to fit. The error says what fits.
+struct Fits(&'static str, fn(&str) -> bool);
+
+impl Visitor<'_> for Fits {
+    type Value = String;
+
+    fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.0)
+    }
+
+    fn visit_str<E: serde::de::Error>(self, text: &str) -> Result<String, E> {
+        if self.1(text) {
+            Ok(text.to_owned())
+        } else {
+            Err(E::invalid_value(serde::de::Unexpected::Str(text), &self))
+        }
+    }
+}
+
+fn origin_id<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
+    deserializer.deserialize_str(Fits("the id of an origin, such as \"xnvse\"", is_id))
+}
+
+fn version<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<String>, D::Error> {
+    let version = "a version between quotes, such as \"6.1.6\" or \"1.0 beta 9\"";
+    let read = deserializer.deserialize_str(Fits(version, is_version));
+    read.map(Some)
+}
+
+/// An origin as a row writes it: its id alone, or a table with the id and the version.
+impl<'de> Deserialize<'de> for Origin {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Written {
+            #[serde(deserialize_with = "origin_id")]
+            id: String,
+            #[serde(default, deserialize_with = "version")]
+            since: Option<String>,
+        }
+        struct Either;
+        impl<'de> Visitor<'de> for Either {
+            type Value = Origin;
+
+            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str("an origin, such as \"xnvse\" or { id = \"xnvse\", since = \"6.1.6\" }")
+            }
+
+            fn visit_str<E: serde::de::Error>(self, id: &str) -> Result<Origin, E> {
+                let unexpected = serde::de::Unexpected::Str(id);
+                is_id(id)
+                    .then(|| Origin::new(id))
+                    .ok_or_else(|| E::invalid_value(unexpected, &self))
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Origin, A::Error> {
+                let Written { id, since } = Written::deserialize(MapAccessDeserializer::new(map))?;
+                Ok(Origin { id, since })
+            }
+        }
+        deserializer.deserialize_any(Either)
+    }
+}
+
+/// Reads the origins of a row that states them.
+fn origins<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Vec<Origin>, D::Error> {
+    let origins = Vec::<Origin>::deserialize(deserializer)?;
+    if origins.is_empty() {
+        return Err(D::Error::custom(
+            "`origins` names no origin: name one, or leave it out for the origin of the file",
+        ));
+    }
+    let mut seen = BTreeSet::new();
+    match origins.iter().find(|origin| !seen.insert(&origin.id)) {
+        Some(Origin { id, .. }) => Err(D::Error::custom(format!(
+            "`origins` names `{id}` twice: keep one of them"
+        ))),
+        None => Ok(origins),
+    }
+}
+
+/// Reads the other names of a function: one name, or a list of them.
+fn names<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Vec<String>, D::Error> {
+    struct OneOrMore;
+    impl<'de> Visitor<'de> for OneOrMore {
+        type Value = Vec<String>;
+
+        fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            f.write_str("a name, or a list of names such as [\"One\", \"Another\"]")
+        }
+
+        fn visit_str<E: serde::de::Error>(self, name: &str) -> Result<Vec<String>, E> {
+            Ok(vec![name.to_owned()])
+        }
+
+        fn visit_seq<A: SeqAccess<'de>>(self, mut names: A) -> Result<Vec<String>, A::Error> {
+            let mut all = Vec::new();
+            while let Some(name) = names.next_element()? {
+                all.push(name);
+            }
+            Ok(all)
+        }
+    }
+    deserializer.deserialize_any(OneOrMore)
 }
 
 /// A part of the outside that a body asks for: one capability trait of the simulation
@@ -333,7 +610,7 @@ impl<'de> Deserialize<'de> for Effect {
 pub struct Param {
     /// The parameter's name, for documentation and error messages.
     pub name: String,
-    /// The parameter's type.
+    /// The parameter's kind.
     #[serde(rename = "type")]
     pub ty: ValueType,
     /// Whether a caller may leave the parameter out.
@@ -344,15 +621,54 @@ pub struct Param {
     pub encoding: Encoding,
 }
 
+/// The values that a call may give after the parameters, all of them under one name and of one kind.
+///
+/// `Call` hands them to the function that it calls, and `Ar_List` makes a list of them.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Rest {
+    /// The name of each value, for documentation and error messages.
+    pub name: String,
+    /// The kind of each value.
+    #[serde(rename = "type", deserialize_with = "again_and_again")]
+    pub ty: ValueType,
+    /// The most values that a call may give. It may always give fewer, and none.
+    #[serde(deserialize_with = "at_least_one")]
+    pub most: usize,
+}
+
+/// Reads the kind of each value of a [`Rest`].
+fn again_and_again<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<ValueType, D::Error> {
+    let kind = ValueType::deserialize(deserializer)?;
+    if matches!(kind, ValueType::Nothing | ValueType::Format) {
+        return Err(serde::de::Error::custom(format!(
+            "`{kind}` cannot be given again and again: use the kind of one value, or `any`"
+        )));
+    }
+    Ok(kind)
+}
+
+fn at_least_one<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<usize, D::Error> {
+    match usize::deserialize(deserializer)? {
+        0 => Err(serde::de::Error::custom(
+            "`most` is at least 1: leave `rest` out when nothing can follow the parameters",
+        )),
+        most => Ok(most),
+    }
+}
+
 /// One row: a script function.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Function {
     /// The name scripts use. Names are compared without regard to case.
     pub name: String,
-    /// A second name that scripts may use for the same function, where the documentation gives one.
-    #[serde(default)]
-    pub alias: Option<String>,
+    /// The other names that scripts may use for the same function, where the documentation gives them. A row
+    /// writes one name, or a list of names.
+    #[serde(default, deserialize_with = "names")]
+    pub alias: Vec<String>,
     /// The number that stands for the function in compiled scripts, when a source states it. The pages that
     /// document a function rarely do, so most rows have none.
     #[serde(default)]
@@ -364,7 +680,11 @@ pub struct Function {
     /// The parameters, in order.
     #[serde(default)]
     pub params: Vec<Param>,
-    /// The type of the returned value.
+    /// The values that a call may give after the parameters. Most functions take none.
+    #[serde(default)]
+    pub rest: Option<Rest>,
+    /// The kind of the returned value.
+    #[serde(deserialize_with = "returned")]
     pub returns: ValueType,
     /// What follows the parameters in compiled bytes; most functions have nothing.
     #[serde(default)]
@@ -383,29 +703,73 @@ pub struct Function {
     /// the table that binds bodies refuses a row whose word and whose body disagree.
     #[serde(default)]
     pub built: bool,
-    /// Where the function comes from; filled from the group file.
+    /// Every origin that has the function. A row that does not say has the one of its group file; a row that does
+    /// names that one too.
+    #[serde(default, deserialize_with = "origins")]
+    pub origins: Vec<Origin>,
+    /// The origin of the group file, which is the one that `source` is about; filled when the file is read.
     #[serde(skip)]
     pub origin: String,
     /// The group file's stem; filled when the file is read.
     #[serde(skip)]
     pub group: String,
+    /// The line of the group file on which the row begins, counted from 1; filled when the file is read, and 0 for a
+    /// row that is in no file.
+    #[serde(skip)]
+    pub line: usize,
 }
 
 impl Function {
+    /// A row made in code, with what every row must state and nothing else. It is in no group file, so its group is
+    /// its origin.
+    ///
+    /// Whoever makes a row this way does not change when a row can say more.
+    #[must_use]
+    pub fn new(
+        origin: &str,
+        name: String,
+        returns: ValueType,
+        source: Source,
+        summary: String,
+    ) -> Self {
+        Self {
+            name,
+            alias: Vec::new(),
+            opcode: None,
+            opcode_source: None,
+            params: Vec::new(),
+            rest: None,
+            returns,
+            trailer: Vec::new(),
+            source,
+            summary,
+            needs: Vec::new(),
+            effect: Effect::default(),
+            built: false,
+            origins: vec![Origin::new(origin)],
+            origin: origin.to_owned(),
+            group: origin.to_owned(),
+            line: 0,
+        }
+    }
+
     /// The fewest arguments a call may pass.
     #[must_use]
     pub fn required_params(&self) -> usize {
         self.params.iter().filter(|param| !param.optional).count()
     }
 
-    /// Whether scripts may call the function by this name: its name or its alias, without regard to case.
+    /// Every name of the function: the name of the row, and then the others.
+    pub fn names(&self) -> impl Iterator<Item = &str> {
+        std::iter::once(&self.name)
+            .chain(&self.alias)
+            .map(String::as_str)
+    }
+
+    /// Whether scripts may call the function by this name: one of its names, without regard to case.
     #[must_use]
     pub fn is_called(&self, name: &str) -> bool {
-        self.name.eq_ignore_ascii_case(name)
-            || self
-                .alias
-                .as_deref()
-                .is_some_and(|alias| alias.eq_ignore_ascii_case(name))
+        self.names().any(|own| own.eq_ignore_ascii_case(name))
     }
 }
 
@@ -442,7 +806,7 @@ pub struct Group {
 struct GroupFile {
     origin: String,
     #[serde(default, rename = "function")]
-    functions: Vec<Function>,
+    functions: Vec<Spanned<Function>>,
     #[serde(default, rename = "block")]
     blocks: Vec<BlockEvent>,
 }
@@ -469,24 +833,40 @@ impl std::error::Error for ParseError {}
 /// # Errors
 ///
 /// Returns a [`ParseError`] when the text is not a group file: a key is unknown or missing, a
-/// type is unknown, or a source has none of the allowed forms.
+/// word is unknown, a source has none of the allowed forms, or a row names origins and not the one of its file.
 pub fn parse_group(name: &str, text: &str) -> Result<Group, ParseError> {
-    let file: GroupFile = toml::from_str(text).map_err(|error| ParseError {
+    let refused = |line: usize, message: &str| ParseError {
         group: name.to_owned(),
-        message: match error.span() {
-            Some(span) => format!("line {}: {}", line_of(text, span.start), error.message()),
-            None => error.message().to_owned(),
+        message: format!("line {line}: {message}"),
+    };
+    let file: GroupFile = toml::from_str(text).map_err(|error| match error.span() {
+        Some(span) => refused(line_of(text, span.start), error.message()),
+        None => ParseError {
+            group: name.to_owned(),
+            message: error.message().to_owned(),
         },
     })?;
-    let functions = file
-        .functions
-        .into_iter()
-        .map(|mut function| {
-            function.origin.clone_from(&file.origin);
-            name.clone_into(&mut function.group);
-            function
-        })
-        .collect();
+    let mut functions = Vec::with_capacity(file.functions.len());
+    for written in file.functions {
+        let line = line_of(text, written.span().start);
+        let mut function = written.into_inner();
+        if function.origins.is_empty() {
+            function.origins.push(Origin::new(&file.origin));
+        } else if !function.origins.iter().any(|one| one.id == file.origin) {
+            return Err(refused(
+                line,
+                &format!(
+                    "`{}` names its origins, and `{}`, the origin of this file, is not among them: add it, or move \
+                     the row to a file of one of its origins",
+                    function.name, file.origin
+                ),
+            ));
+        }
+        function.origin.clone_from(&file.origin);
+        name.clone_into(&mut function.group);
+        function.line = line;
+        functions.push(function);
+    }
     Ok(Group {
         name: name.to_owned(),
         origin: file.origin,
@@ -523,6 +903,21 @@ summary = "Does nothing."
         assert_eq!(group.functions[0].origin, "example");
         assert_eq!(group.functions[0].group, "made_up");
         assert_eq!(group.functions[0].required_params(), 0);
+    }
+
+    #[test]
+    fn a_row_made_in_code_is_the_row_of_a_file_that_states_no_more() {
+        let text = ROW.replace("opcode = 0xFF10\n", "");
+        let group = parse_group("example", &text).expect("a group");
+        let made = Function::new(
+            "example",
+            "MadeUp".to_owned(),
+            ValueType::Nothing,
+            Source::Synthetic,
+            "Does nothing.".to_owned(),
+        );
+        assert_eq!(made.line, 0);
+        assert_eq!(group.functions, [Function { line: 4, ..made }]);
     }
 
     #[test]
@@ -753,7 +1148,7 @@ summary = "Counts something."
         let function = row("");
         assert_eq!(function.opcode, None);
         assert_eq!(function.opcode_source, None);
-        assert_eq!(function.alias, None);
+        assert_eq!(function.alias, [""; 0]);
         assert!(!function.built);
     }
 

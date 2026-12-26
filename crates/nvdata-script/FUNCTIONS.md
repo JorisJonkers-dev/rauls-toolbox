@@ -2,7 +2,7 @@
 
 Written from the rows of `catalogue/` by `nvdata_script::overview`. Do not edit this page: change a row and run `UPDATE_GOLDEN=1 cargo nextest run -p nvdata-script the_overview_page_is_up_to_date`.
 
-A row says that a function exists, what it takes and what it returns. **Body** says whether code is bound to the row: a function without a body cannot be called yet. A parameter in square brackets may be left out. **Needs** and **Effect** are explained in the [README](README.md). The made-up rows of the example group are not listed.
+A row says that a function exists, what it takes and what it returns. **Body** says whether code is bound to the row: a function without a body cannot be called yet. A parameter in square brackets may be left out, and "up to" names the values that may follow the parameters. **Needs**, **Effect** and the kinds of values are explained in the [README](README.md). The origins of a function stand behind its name when they say more than the heading of its table: another origin, or the version that brought the function. Such a row counts for each of its origins, and once under **All**. The made-up rows of the example group are not listed.
 
 | Origin | Rows | With a body | With an opcode | Sorted by effect |
 | --- | ---: | ---: | ---: | ---: |

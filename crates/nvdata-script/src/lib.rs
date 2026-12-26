@@ -26,11 +26,11 @@ mod row;
 pub mod table;
 pub mod unit;
 
-pub use catalogue::{Catalogue, Problem};
+pub use catalogue::{Catalogue, Place, Problem};
 pub use overview::{Counts, counts, overview};
 pub use row::{
-    BlockEvent, Capability, Effect, Encoding, Function, Group, Param, ParseError, Source, Trailer,
-    ValueType, parse_group,
+    BlockEvent, Capability, Effect, Encoding, Function, Group, Origin, Param, ParseError, Rest,
+    Source, Trailer, ValueType, parse_group,
 };
 
 include!(concat!(env!("OUT_DIR"), "/groups.rs"));
