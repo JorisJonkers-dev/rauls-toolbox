@@ -8,7 +8,7 @@ use nvdata_resolve::FormId;
 use nvdata_testkit::dds::{Layout, masked_file};
 use nvdata_testkit::plugin_file::RecordSpec;
 use nvengine_world::axes::to_plugin;
-use nvsim_testkit::{id, object, placed};
+use nvsim_testkit::{id, object};
 use nvsim_world::WorldCommand;
 use nvsim_world::commands::move_;
 
@@ -99,9 +99,12 @@ impl Thing {
     }
 }
 
-/// The record that places an object there.
+/// The record that places an object there. It is not turned.
 pub(crate) fn at(number: u32, base: u32, place: Vec3) -> RecordSpec {
-    placed(number, base, to_plugin(place))
+    let turned = [0.0; 3];
+    RecordSpec::new(b"REFR", number)
+        .sub(b"NAME", &base.to_le_bytes())
+        .sub(b"DATA", &stands(place, turned))
 }
 
 /// Where a reference is, as its record has it, and how far it is turned about each axis of a file, in radians.

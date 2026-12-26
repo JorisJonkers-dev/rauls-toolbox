@@ -261,7 +261,7 @@ mod tests {
         assert_eq!(
             [plugin, files].map(|sum| sum.to_hex()),
             [
-                "624384895a3a56c0a3f87338044ce0ac2e5999f269b1f81a3a87794ea6c36fde",
+                "2f546d3cdefbe60ac87b82802712b556eca92c19a2f86dd3cbafebe4badcb3d3",
                 "11fecd81e5b7bceece12da661bcfdfee9a263cba76a88cbd2e9c9bcd9647821c",
             ]
         );
