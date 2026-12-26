@@ -4,7 +4,8 @@
 //!
 //! The names live in `names/<origin>.toml`, one file for each origin, and the families in `families.toml`, in the
 //! order in which their functions are built. How far a function is stands nowhere in these files: [`state`] works it
-//! out from the rows. [`every_function`] writes the page `EVERY-FUNCTION.md`.
+//! out from the rows. [`every_function`] writes the page `EVERY-FUNCTION.md`, and [`progress`] the counts from which
+//! the project's site draws a bar for each origin.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -19,7 +20,7 @@ mod page;
 #[cfg(test)]
 mod tests;
 
-pub use page::every_function;
+pub use page::{every_function, progress};
 
 /// The origin of the functions of the game itself.
 const GAME: &str = "vanilla";

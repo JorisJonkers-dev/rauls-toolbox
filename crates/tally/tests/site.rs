@@ -306,6 +306,45 @@ fn the_data_of_the_site_is_the_report_with_its_day() {
 }
 
 #[test]
+fn counts_apart_have_a_page_and_a_card_and_are_in_no_total() {
+    covers(&[ids::site::pages::LEVELS, ids::progress::model::TRACKS]);
+    let r = repo();
+    site(&r, &[]);
+    let read = |file: &str| r.read(&format!("site/progress/{file}"));
+    let before: Value = serde_json::from_str(&read("progress.json")).unwrap();
+    let (track, history) = (read("raul-light.svg"), read("history.json"));
+    assert_eq!(before.get("apart"), None);
+    let tracks = r.read("catalogue/tracks.toml");
+    r.write(
+        "catalogue/tracks.toml",
+        &format!(
+            "{tracks}\n[[apart]]\nid = \"scripts\"\ntitle = \"Script functions\"\nfile = \"counts/scripts.toml\"\n"
+        ),
+    );
+    // Without its file nothing is written, and the file is named.
+    let (code, _, err) = site(&r, &[]);
+    assert_eq!(code, 2, "{err}");
+    assert!(err.contains("counts/scripts.toml: "), "{err}");
+    r.write(
+        "counts/scripts.toml",
+        "total = 5\nbuilt = 2\n\n[[bar]]\nid = \"game\"\ntitle = \"The game\"\ntotal = 4\nbuilt = 1\n",
+    );
+    let (code, _, err) = site(&r, &[]);
+    assert_eq!(code, 0, "{err}");
+    let mut after: Value = serde_json::from_str(&read("progress.json")).unwrap();
+    let apart = after.as_object_mut().unwrap().remove("apart").unwrap();
+    assert_eq!(after, before);
+    assert_eq!(
+        (read("raul-light.svg"), read("history.json")),
+        (track, history)
+    );
+    assert_eq!(apart[0]["counts"]["usable"], 2);
+    assert_eq!(apart[0]["capabilities"][0]["title"], "The game");
+    assert!(read("scripts/index.html").contains("1 of 4"));
+    assert!(read("scripts-dark.svg").contains(">2 of 5<"));
+}
+
+#[test]
 fn there_is_a_page_for_every_level() {
     covers(&[ids::site::pages::LEVELS]);
     let r = repo();

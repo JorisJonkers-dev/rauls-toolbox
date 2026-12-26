@@ -21,6 +21,21 @@ pub const FILE: &str = "tracks.toml";
 pub struct Tracks {
     #[serde(default)]
     pub track: Vec<Track>,
+    #[serde(default)]
+    pub apart: Vec<Apart>,
+}
+
+/// Counts that stand under the tracks and in no total of them ([`crate::apart`]).
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Apart {
+    /// No track has the same id: both are folders of the site.
+    pub id: String,
+    pub title: String,
+    /// One line for a card of the progress pages.
+    pub summary: Option<String>,
+    /// The file with the counts, from the root of the repository.
+    pub file: String,
 }
 
 /// One track, with its capabilities in the order a reader sees them.
@@ -89,6 +104,16 @@ pub fn parse(text: &str) -> Result<Tracks, String> {
             .iter()
             .map(|t| (t.id.as_str(), t.title.as_str())),
     )?;
+    // The ids of the tracks count as used.
+    let taken = tracks.track.iter().map(|t| t.id.as_str());
+    check_ids(
+        "counts apart",
+        tracks
+            .apart
+            .iter()
+            .map(|a| (a.id.as_str(), a.title.as_str())),
+        taken.chain([RESERVED]).collect(),
+    )?;
     if tracks.get(RESERVED).is_some() {
         return Err(format!(
             "a track may not have the id `{RESERVED}`, which is the page of the project's own tools"
@@ -109,7 +134,15 @@ fn check_list<'a>(
     what: &str,
     rows: impl Iterator<Item = (&'a str, &'a str)>,
 ) -> Result<(), String> {
-    let mut seen = BTreeSet::new();
+    check_ids(what, rows, BTreeSet::new())
+}
+
+/// As [`check_list`], with ids that are used already.
+fn check_ids<'a>(
+    what: &str,
+    rows: impl Iterator<Item = (&'a str, &'a str)>,
+    mut seen: BTreeSet<&'a str>,
+) -> Result<(), String> {
     for (id, title) in rows {
         if !idg::valid_segment(id) {
             return Err(format!(
@@ -177,6 +210,28 @@ mod tests {
             (track.replace("raul", "tooling"), "may not have the id"),
         ] {
             let e = parse(&text).unwrap_err();
+            assert!(e.contains(says), "{e}");
+        }
+    }
+
+    #[test]
+    fn counts_apart_have_an_id_that_no_track_has() {
+        covers(&[ids::check::progress::TRACKS_FILE]);
+        let track = "[[track]]\nid = \"raul\"\ntitle = \"Raul\"\n";
+        let apart = "[[apart]]\nid = \"scripts\"\ntitle = \"Scripts\"\nfile = \"counts.toml\"\n";
+        let t = parse(&format!("{track}{apart}")).unwrap();
+        assert_eq!(t.apart[0].file, "counts.toml");
+        assert!(t.get("scripts").is_none());
+        for (text, says) in [
+            (apart.replace("scripts", "raul"), "`raul` is listed twice"),
+            (
+                apart.replace("scripts", RESERVED),
+                "`tooling` is listed twice",
+            ),
+            (format!("{apart}{apart}"), "`scripts` is listed twice"),
+            (apart.replace("file", "path"), "unknown field"),
+        ] {
+            let e = parse(&format!("{track}{text}")).unwrap_err();
             assert!(e.contains(says), "{e}");
         }
     }

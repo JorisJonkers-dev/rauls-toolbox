@@ -17,6 +17,7 @@ A script function is one row: its name, its parameters, what it returns, what it
 | `overview`, `counts` | The page `FUNCTIONS.md`, and the numbers on it: rows, rows with a body, rows with an opcode |
 | `Names`, `every_function` | The list of every documented function, and its page |
 | `names::state` | How far a function is: no row, a row, a body |
+| `names::progress` | `progress.toml`, the counts from which the site draws a bar for each origin |
 
 The body of a row, the code that runs, lives in the crate of its domain and is bound to the row by `nvsim-script`.
 

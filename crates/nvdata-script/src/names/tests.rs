@@ -262,3 +262,30 @@ fn the_page_has_the_families_in_their_order_and_every_function_once() {
         ]
     );
 }
+
+#[test]
+fn the_counts_for_the_bars_have_every_origin_in_the_order_of_the_page() {
+    let text = progress(&all(), &rows(ROWS));
+    let bars: toml::Table = toml::from_str(&text).expect("TOML");
+    assert_eq!(bars["total"].as_integer(), Some(5));
+    assert_eq!(bars["built"].as_integer(), Some(1));
+    let bars = bars["bar"].as_array().expect("the bars");
+    let bars: Vec<_> = bars
+        .iter()
+        .map(|bar| {
+            (
+                bar["title"].as_str(),
+                bar["total"].as_integer(),
+                bar["built"].as_integer(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        bars,
+        [
+            (Some("The game"), Some(2), Some(0)),
+            (Some("The made-up extender"), Some(3), Some(1)),
+            (Some("The older extender"), Some(1), Some(1)),
+        ]
+    );
+}

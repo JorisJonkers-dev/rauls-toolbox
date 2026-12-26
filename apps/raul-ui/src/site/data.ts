@@ -62,11 +62,15 @@ export interface Track {
   capabilities: Capability[]
 }
 
+export type Apart = Omit<Track, 'capabilities'> & { capabilities: Omit<Capability, 'feature_sets'>[] }
+
 export interface Progress {
   schema: string
   date?: string
   results: boolean
   tracks: Track[]
+  /* what is no feature and counts for no track, such as the script functions; its parts have no page */
+  apart?: Apart[]
   sources?: Source[]
 }
 

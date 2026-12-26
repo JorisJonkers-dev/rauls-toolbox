@@ -4,6 +4,7 @@
 
 use std::path::Path;
 
+use nvdata_script::names::progress;
 use nvdata_script::{
     Capability, Catalogue, Effect, Names, Source, counts, every_function, overview,
 };
@@ -70,7 +71,7 @@ fn the_example_rows_show_what_a_body_needs_and_whether_it_writes() {
 fn the_overview_page_is_up_to_date() {
     // `FUNCTIONS.md` is what a reader opens to see which functions exist and which have a body. It is written
     // from the rows, so a changed row with an unchanged page fails here. So it is with the list of every documented
-    // function.
+    // function, and with the counts from which the site draws its bars.
     let catalogue = Catalogue::builtin().expect("every group file reads");
     let names = Names::builtin().expect("every list of names reads");
     let folder = Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -79,6 +80,7 @@ fn the_overview_page_is_up_to_date() {
         &folder.join("EVERY-FUNCTION.md"),
         &every_function(&names, &catalogue),
     );
+    assert_golden(&folder.join("progress.toml"), &progress(&names, &catalogue));
 }
 
 #[test]

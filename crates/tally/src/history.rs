@@ -161,6 +161,7 @@ pub(crate) mod tests {
             results,
             sources: Vec::new(),
             tooling: Vec::new(),
+            apart: Vec::new(),
             tracks: vec![TrackRow {
                 id: "raul".into(),
                 title: "Raul".into(),

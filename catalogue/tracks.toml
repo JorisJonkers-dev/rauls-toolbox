@@ -161,3 +161,11 @@ title = "Scripts"
 [[track.capability]]
 id = "loading"
 title = "Data loading"
+
+# Counts of something else than features, which stand under the tracks and in none of their totals. The file is written by
+# the crate that it stands in (crates/nvdata-script/README.md).
+[[apart]]
+id = "script_functions"
+title = "Script functions"
+summary = "What the scripts of mods can call, in the game and in each script extender. No other number counts them. The game has more functions than are listed yet."
+file = "crates/nvdata-script/progress.toml"
