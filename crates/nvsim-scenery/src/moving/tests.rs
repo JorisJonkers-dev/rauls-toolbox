@@ -56,6 +56,45 @@ fn a_flag_waves_and_its_pole_does_not() {
     assert_eq!(said(&Made::default()), still(Reason::NoSign));
 }
 
+/// The four corners of a sheet that lies level.
+const fn level([x, y]: [f32; 2], [far_x, far_y]: [f32; 2], z: f32) -> [[f32; 3]; 4] {
+    [[x, y, z], [far_x, y, z], [far_x, far_y, z], [x, far_y, z]]
+}
+
+#[test]
+fn only_what_is_at_the_solid_of_cloth_waves() {
+    // A shack of thin boards with a roof of cloth, all of it one body on one node.
+    let board = |x: f32| cuboid([[x, -100.0, 0.0], [x + 2.0, 100.0, 200.0]]);
+    let mut roof = cards(&[level([-100.0, -100.0], [100.0, 100.0], 210.0)]);
+    roof.double_sided = true;
+    let mut shack = Made::default()
+        .part("Made Board", board(-100.0))
+        .part("Made Board", board(98.0))
+        .part("Made Roof", roof)
+        .body("", WOOD, [[-100.0, -100.0, 0.0], [100.0, 100.0, 200.0]])
+        .body("", CLOTH, [[-100.0, -100.0, 209.0], [100.0, 100.0, 211.0]]);
+    let of_cloth = shack.solid.bodies.pop().unwrap();
+    shack.solid.bodies[0].shapes.extend(of_cloth.shapes);
+    assert_eq!(said(&shack), (Moves::Cloth, Reason::Cloth, vec![2]));
+
+    // A small flag waves on the largest house, which can be hung with thin boards too.
+    let house = flag_on_a_pole(CLOTH)
+        .part(
+            "Made House",
+            cuboid([[-900.0, -900.0, 0.0], [-100.0, 900.0, 900.0]]),
+        )
+        .part(
+            "Made Board",
+            cuboid([[-99.0, 0.0, 0.0], [-98.0, 90.0, 200.0]]),
+        );
+    assert_eq!(said(&house), (Moves::Cloth, Reason::Cloth, vec![1]));
+
+    // When the solid is somewhere else, the name of its node says it.
+    let mut away = flag_on_a_pole(CLOTH);
+    away.solid.bodies[1].shapes[0].place.translation[0] += 5000.0;
+    assert_eq!(said(&away), (Moves::Cloth, Reason::Cloth, vec![1]));
+}
+
 #[test]
 fn cloth_that_does_not_hang_stays_still() {
     let chair = Made::default()
@@ -63,12 +102,7 @@ fn cloth_that_does_not_hang_stays_still() {
         .body("", CLOTH, BLOCK);
     assert_eq!(said(&chair), still(Reason::ThickCloth));
 
-    let floor = [
-        [-50.0, -40.0, 0.0],
-        [50.0, -40.0, 0.0],
-        [50.0, 40.0, 0.0],
-        [-50.0, 40.0, 0.0],
-    ];
+    let floor = level([-50.0, -40.0], [50.0, 40.0], 0.0);
     let solid = [[-50.0, -40.0, -1.0], [50.0, 40.0, 0.0]];
     let carpet = Made::default()
         .part("", cards(&[floor]))
@@ -116,6 +150,16 @@ fn a_sign_on_a_hinge_swings() {
         .free()
         .joint(JointKind::Ragdoll, 1, [0.0, 0.0, 150.0], None);
     assert_eq!(said(&chain), (Moves::Hanging, Reason::Joint, vec![1, 2]));
+}
+
+#[test]
+fn what_hangs_is_found_by_its_place_when_its_node_has_no_name() {
+    let mut sign = beam_and_board().joint(JointKind::Hinge, 0, [0.0, 0.0, 200.0], LEVEL);
+    sign.solid.bodies[1].node.clear();
+    assert_eq!(said(&sign), (Moves::Hanging, Reason::Joint, vec![1]));
+    // And all of it swings when nothing is drawn there.
+    sign.solid.bodies[1].shapes[0].place.translation[0] += 5000.0;
+    assert_eq!(said(&sign), (Moves::Hanging, Reason::Joint, vec![0, 1]));
 }
 
 #[test]

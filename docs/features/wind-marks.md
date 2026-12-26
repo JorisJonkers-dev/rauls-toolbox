@@ -80,7 +80,8 @@ The file is [in the repository](../../crates/nvsim-scenery/src/moving/example.to
 
 1. The model has a movement of its own. That one plays, and the wind leaves it alone.
 2. A grass or a tree record names it.
-3. A solid part of it is of cloth, and a thin sheet in it hangs. A chair, a carpet and a shirt on the ground stay still.
+3. A solid part of it is of cloth, and a thin sheet hangs at that place. A chair, a carpet and a shirt on the ground stay still,
+   and so do the boards beside a roof of cloth.
 4. A part hangs from a joint. A door turns about an upright line and stays still, and so do a drawer and a weather vane.
 5. Leaves around a trunk of wood are a tree, and leaves without anything hard are a bush. A fence and a poster are neither.
 6. A word such as flag, curtain, chime or rope is in the name of the model or of a part, and the shape fits.

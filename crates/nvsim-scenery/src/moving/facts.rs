@@ -92,7 +92,8 @@ pub(super) struct Body {
     /// It can be pushed. What cannot stays where it is.
     pub free: bool,
     pub wind: bool,
-    pub cloth: bool,
+    /// Where its shapes of cloth are, when it has some.
+    pub cloth: Option<Bounds>,
     /// A shape of it is of something else than cloth or plants, and is in the way.
     pub hard: bool,
     /// All of it is of wood or of a plant.
@@ -303,6 +304,15 @@ impl Bounds {
         }
     }
 
+    /// Whether the middle of another box is in it, or near to it for its size.
+    pub(super) fn has_middle_of(&self, other: &Self) -> bool {
+        let near = 0.05 * self.size().into_iter().fold(0.0, f32::max);
+        (0..3).all(|axis| {
+            let middle = f32::midpoint(other.min[axis], other.max[axis]);
+            (self.min[axis] - near..=self.max[axis] + near).contains(&middle)
+        })
+    }
+
     /// Its size along X, Y and Z, or 0 around nothing.
     pub(super) fn size(&self) -> [f32; 3] {
         std::array::from_fn(|axis| (self.max[axis] - self.min[axis]).max(0.0))
@@ -386,6 +396,8 @@ fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
 
 impl Body {
     fn new(body: &SolidBody) -> Self {
+        let is_cloth = made_of(&["cloth"]);
+        let of_cloth = body.shapes.iter().filter(|shape| is_cloth(shape));
         let soft = made_of(&["cloth", "grass", "organic", "dirt", "water"]);
         Self {
             node: body.node.clone(),
@@ -396,7 +408,7 @@ impl Body {
                 .fold(Bounds::NOTHING, |all, one| all.with(&one)),
             free: can_be_pushed(body),
             wind: body.wind.moves() == Some(true),
-            cloth: body.shapes.iter().any(made_of(&["cloth"])),
+            cloth: of_cloth.map(around).reduce(|all, one| all.with(&one)),
             hard: body.filter.layer != NOT_SOLID && !body.shapes.iter().all(soft),
             wooden: body
                 .shapes

@@ -15,7 +15,7 @@ use super::{Answer, Moves, Reason, Record};
 /// How stiff a cloth is of which nobody says it.
 pub const STIFF: f32 = 0.3;
 
-/// How much of the surface has to be cloth, and how much leaves.
+/// How much of the surface has to be cloth where the solid is, and how much of all of it leaves.
 const CLOTH: f64 = 0.25;
 const LEAVES: f64 = 0.5;
 /// How wide a trunk may be, as a share of the crown.
@@ -164,26 +164,46 @@ fn parts_of<'a>(facts: &Facts, bodies: impl Iterator<Item = &'a Body>) -> Vec<us
     facts.named(|name| names.contains(name))
 }
 
-/// A solid of cloth, and a sheet that hangs.
+/// The most boxes that are looked at one by one, so that a file with very many of them costs no more time. No thing has so
+/// many flags.
+const BOXES: usize = 64;
+
+/// The parts that are drawn where these boxes are.
+fn parts_in(facts: &Facts, boxes: impl Iterator<Item = Bounds>) -> Vec<usize> {
+    let mut boxes: Vec<Bounds> = boxes.collect();
+    if boxes.len() > BOXES {
+        let all = boxes.iter().fold(Bounds::NOTHING, |all, one| all.with(one));
+        boxes = vec![all];
+    }
+    facts.shown(|part| boxes.iter().any(|one| one.has_middle_of(&part.bounds)))
+}
+
+/// A solid of cloth, and a sheet that hangs where it is.
 fn cloth(facts: &Facts) -> Sign {
-    let cloth: Vec<&Body> = facts.bodies().iter().filter(|body| body.cloth).collect();
+    let mut cloth: Vec<&Body> = facts.bodies().iter().collect();
+    cloth.retain(|body| body.cloth.is_some());
     if cloth.is_empty() {
         return Err(Reason::NoSign);
     }
-    if cloth.iter().all(|body| body.free) {
+    cloth.retain(|body| !body.free);
+    if cloth.is_empty() {
         return Err(Reason::LooseCloth);
     }
-    let mut sheets = parts_of(facts, cloth.iter().filter(|body| !body.free).copied());
-    sheets.retain(|part| facts.parts[*part].is_sheet());
-    if sheets.is_empty() {
-        sheets = facts.shown(Part::is_sheet);
+    // The boards beside a roof of cloth are thin too, and one solid can be of both.
+    let mut there = parts_in(facts, cloth.iter().filter_map(|body| body.cloth));
+    if there.is_empty() {
+        there = parts_of(facts, cloth.iter().copied());
     }
-    let mut sheets = share_of(facts, CLOTH, sheets).ok_or(Reason::ThickCloth)?;
-    sheets.retain(|part| !facts.parts[*part].lies());
-    if sheets.is_empty() {
+    let whole = area(facts, &there);
+    there.retain(|part| facts.parts[*part].is_sheet());
+    if there.is_empty() || area(facts, &there) < CLOTH * whole {
+        return Err(Reason::ThickCloth);
+    }
+    there.retain(|part| !facts.parts[*part].lies());
+    if there.is_empty() {
         return Err(Reason::FlatCloth);
     }
-    Ok(Answer::new(Moves::Cloth, facts, sheets, Reason::Cloth))
+    Ok(Answer::new(Moves::Cloth, facts, there, Reason::Cloth))
 }
 
 /// Bodies that hang from one that stays, over any number of joints.
@@ -250,6 +270,9 @@ fn hanging(facts: &Facts) -> Sign {
         Reason::Joint
     };
     let mut parts = parts_of(facts, hang.iter().copied());
+    if parts.is_empty() {
+        parts = parts_in(facts, hang.iter().map(|body| body.bounds));
+    }
     if parts.is_empty() {
         parts = facts.shown(|_| true);
     }
