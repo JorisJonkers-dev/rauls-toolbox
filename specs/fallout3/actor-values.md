@@ -14,10 +14,16 @@ The numbers of the values of a person in Fallout 3 beside those of New Vegas, wh
 
 | Page | Address | Read or saved |
 | --- | --- | --- |
-| fopdoc for Fallout 3, Actor Values | https://tes5edit.github.io/fopdoc/Fallout3/Values/Actor%20Values.html | read 2026-12-26 |
+| fopdoc for New Vegas, Actor Values | https://tes5edit.github.io/fopdoc/FalloutNV/Records/Values/Actor%20Values.html | read 2026-12-26 |
+| fopdoc for New Vegas, NPC_ | https://tes5edit.github.io/fopdoc/FalloutNV/Records/NPC_.html | read 2026-12-26 |
+| Fallout 3, the manual of the PC version | https://store.steampowered.com/manual/22300 | read 2026-12-26 |
+| GameBanshee on New Vegas, attributes | https://www.gamebanshee.com/falloutnewvegas/attributes.php | read 2026-12-26 |
+| GECK wiki, Settings | https://geckwiki.com/index.php?title=Settings&oldid=34339 | saved 2026-11-21 |
+| GameBanshee on Fallout 3, otherstatistics | https://www.gamebanshee.com/fallout3/otherstatistics.php | read 2026-12-26 |
+| fopdoc for Fallout 3, Actor Values | https://tes5edit.github.io/fopdoc/Fallout3/Records/Values/Actor%20Values.html | read 2026-12-26 |
 | GECK wiki, Stats List | https://geckwiki.com/index.php?title=Stats_List&oldid=35783 | saved 2026-11-21 |
 | fopdoc for Fallout 3, NPC_ | https://tes5edit.github.io/fopdoc/Fallout3/Records/NPC_.html | read 2026-12-26 |
-| fopdoc for Fallout 3, Skills | https://tes5edit.github.io/fopdoc/Fallout3/Values/Skills.html | read 2026-12-26 |
+| fopdoc for Fallout 3, Skills | https://tes5edit.github.io/fopdoc/Fallout3/Records/Values/Skills.html | read 2026-12-26 |
 | GameBanshee on Fallout 3, attributes | https://www.gamebanshee.com/fallout3/attributes.php | read 2026-12-26 |
 | Gamer Guides on Fallout 3, skills | https://www.gamerguides.com/fallout-3/guide/introduction/skills | read 2026-12-26 |
 | Gamer Guides on Fallout 3, agility | https://www.gamerguides.com/fallout-3/guide/introduction/special-attributes/agility | read 2026-12-26 |
@@ -88,7 +94,7 @@ A record, a condition or an effect names a value by its number. The table gives 
 
 - claim: Fallout 3 has the values 0 to 72. Every number that both games have stands for the same value, except the five of C2.
 - tag: documented
-- source: https://tes5edit.github.io/fopdoc/Fallout3/Values/Actor%20Values.html
+- source: https://tes5edit.github.io/fopdoc/Fallout3/Records/Values/Actor%20Values.html
 - method: read 2026-12-26; compared line by line with the page of New Vegas; both pages print 79 where 69 is meant
 - tried: rung 1
 - date: 2026-12-26
@@ -100,7 +106,7 @@ A record, a condition or an effect names a value by its number. The table gives 
 
 - claim: Five numbers have another meaning: 33 is Big Guns and in use, 41 is Small Guns, 44 is Throwing and not used, 51 is Detect Life Range, 72 is Ignore Negative Effects. New Vegas has there: Big Guns without use, Guns, Survival, Turbo, Ignore Crippled Limbs.
 - tag: documented
-- source: https://tes5edit.github.io/fopdoc/Fallout3/Values/Actor%20Values.html
+- source: https://tes5edit.github.io/fopdoc/Fallout3/Records/Values/Actor%20Values.html
 - method: read 2026-12-26
 - tried: rung 1
 - date: 2026-12-26
@@ -130,7 +136,7 @@ A record, a condition or an effect names a value by its number. The table gives 
 - date: 2026-12-26
 - by: JorisJonkers-dev
 - confidence: medium
-- falsified-by: In New Vegas a script that changes value 33 has no effect on what is read back.
+- falsified-by: In New Vegas a weapon whose record names skill 33 does the same damage with value 33 at 0 and at 100.
 
 ### C5
 
@@ -186,7 +192,7 @@ A record, a condition or an effect names a value by its number. The table gives 
 
 - claim: A book and a class name a skill by another number, from 0 to 13, in the order of C7. In Fallout 3 number 1 is Big Guns, 9 is Small Guns and 12 is Throwing without use; in New Vegas they are not used, Guns and Survival.
 - tag: documented
-- source: https://tes5edit.github.io/fopdoc/Fallout3/Values/Skills.html
+- source: https://tes5edit.github.io/fopdoc/Fallout3/Records/Values/Skills.html
 - method: read 2026-12-26
 - tried: rung 1
 - date: 2026-12-26

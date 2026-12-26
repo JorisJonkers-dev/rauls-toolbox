@@ -25,9 +25,9 @@ The other specs hold claims on Fallout 3 too, where a page describes both games:
 | [fallout3/rest-radiation-healing.md](../fallout3/rest-radiation-healing.md) | 13 | 10 | 0 | 0 | 3 | 0 | 3 |
 | [fallout3/crime-and-owners.md](../fallout3/crime-and-owners.md) | 9 | 6 | 0 | 0 | 3 | 0 | 2 |
 | [fallout3/speech-challenge.md](../fallout3/speech-challenge.md) | 10 | 8 | 0 | 0 | 2 | 0 | 3 |
-| [fallout3/end-of-main-quest.md](../fallout3/end-of-main-quest.md) | 10 | 8 | 0 | 0 | 2 | 0 | 3 |
+| [fallout3/end-of-main-quest.md](../fallout3/end-of-main-quest.md) | 10 | 8 | 0 | 0 | 2 | 0 | 4 |
 | [fallout3/script-functions.md](../fallout3/script-functions.md) | 16 | 14 | 0 | 0 | 2 | 0 | 3 |
-| **Total** | 146 | 122 | 0 | 0 | 24 | 0 | 34 |
+| **Total** | 146 | 122 | 0 | 0 | 24 | 0 | 35 |
 
 ## What a script can call
 
@@ -37,33 +37,50 @@ The names are in [script-functions](../fallout3/script-functions.md).
 | --- | ---: | ---: | ---: |
 | Functions that a condition can name | 236 | 250 | 236, with the same numbers |
 | Functions of the script extender (saved pages with its label) | 207 | 601 | 207 |
-| Functions of further plugins of the extender of Fallout 3 (saved pages) | 297 | not counted | 297 |
+| Functions of further plugins of the extender of Fallout 3 (saved pages) | 297 | the same 297, and more that are not counted here | 297 |
 | Functions of the game itself for scripts | not known: the lists are not saved | not known | not known |
 
 ## Pages cited
 
 | Page | Address | Read or saved | Cited by |
 | --- | --- | --- | --- |
-| Fallout 3, the manual of the PC version | https://store.steampowered.com/manual/22300 | read 2026-12-26 | damage-and-condition, weapons-and-repair, levels-and-perks, karma-and-reputation, rest-radiation-healing, crime-and-owners, speech-challenge, end-of-main-quest |
-| Fallout: New Vegas, the manual of the PC version | https://store.steampowered.com/manual/22380 | read 2026-12-26 | companions, rest-radiation-healing, speech-challenge |
-| fopdoc for Fallout 3, Actor Values | https://tes5edit.github.io/fopdoc/Fallout3/Values/Actor%20Values.html | read 2026-12-26 | actor-values |
+| Fallout 3, the manual of the PC version | https://store.steampowered.com/manual/22300 | read 2026-12-26 | actor-values, damage-and-condition, weapons-and-repair, levels-and-perks, karma-and-reputation, companions, rest-radiation-healing, crime-and-owners, speech-challenge, end-of-main-quest |
+| Fallout: New Vegas, the manual of the PC version | https://store.steampowered.com/manual/22380 | read 2026-12-26 | damage-and-condition, weapons-and-repair, levels-and-perks, companions, rest-radiation-healing, crime-and-owners, speech-challenge |
+| fopdoc for Fallout 3, Actor Values | https://tes5edit.github.io/fopdoc/Fallout3/Records/Values/Actor%20Values.html | read 2026-12-26 | actor-values, karma-and-reputation |
 | fopdoc for Fallout 3, AMMO | https://tes5edit.github.io/fopdoc/Fallout3/Records/AMMO.html | read 2026-12-26 | weapons-and-repair |
-| fopdoc for Fallout 3, CTDA | https://tes5edit.github.io/fopdoc/Fallout3/Values/CTDA.html | read 2026-12-26 | script-functions |
-| fopdoc for Fallout 3, DNAM (ARMO, ARMA) | https://tes5edit.github.io/fopdoc/Fallout3/Subrecords/DNAM%20(ARMO,%20ARMA).html | read 2026-12-26 | damage-and-condition |
+| fopdoc for Fallout 3, BOOK | https://tes5edit.github.io/fopdoc/Fallout3/Records/BOOK.html | read 2026-12-26 | levels-and-perks |
+| fopdoc for Fallout 3, CTDA | https://tes5edit.github.io/fopdoc/Fallout3/Records/Subrecords/CTDA.html | read 2026-12-26 | karma-and-reputation, companions, script-functions |
+| fopdoc for Fallout 3, DNAM (ARMO, ARMA) | https://tes5edit.github.io/fopdoc/Fallout3/Records/Subrecords/DNAM%20(ARMO,%20ARMA).html | read 2026-12-26 | damage-and-condition |
 | fopdoc for Fallout 3, FACT | https://tes5edit.github.io/fopdoc/Fallout3/Records/FACT.html | read 2026-12-26 | karma-and-reputation |
 | fopdoc for Fallout 3, INFO | https://tes5edit.github.io/fopdoc/Fallout3/Records/INFO.html | read 2026-12-26 | speech-challenge |
 | fopdoc for Fallout 3, NPC_ | https://tes5edit.github.io/fopdoc/Fallout3/Records/NPC_.html | read 2026-12-26 | actor-values |
 | fopdoc for Fallout 3, PERK | https://tes5edit.github.io/fopdoc/Fallout3/Records/PERK.html | read 2026-12-26 | levels-and-perks |
-| fopdoc for Fallout 3, Skills | https://tes5edit.github.io/fopdoc/Fallout3/Values/Skills.html | read 2026-12-26 | actor-values |
+| fopdoc for Fallout 3, RADS | https://tes5edit.github.io/fopdoc/Fallout3/Records/RADS.html | read 2026-12-26 | rest-radiation-healing |
+| fopdoc for Fallout 3, Records | https://tes5edit.github.io/fopdoc/Fallout3/Records.html | read 2026-12-26 | weapons-and-repair, rest-radiation-healing |
+| fopdoc for Fallout 3, Skills | https://tes5edit.github.io/fopdoc/Fallout3/Records/Values/Skills.html | read 2026-12-26 | actor-values |
 | fopdoc for Fallout 3, WEAP | https://tes5edit.github.io/fopdoc/Fallout3/Records/WEAP.html | read 2026-12-26 | damage-and-condition, weapons-and-repair |
-| fopdoc for New Vegas, CTDA | https://tes5edit.github.io/fopdoc/FalloutNV/Values/CTDA.html | read 2026-12-26 | script-functions |
-| fopdoc for New Vegas, Records | https://tes5edit.github.io/fopdoc/FalloutNV/Records.html | read 2026-12-26 | rest-radiation-healing |
+| fopdoc for New Vegas, Actor Values | https://tes5edit.github.io/fopdoc/FalloutNV/Records/Values/Actor%20Values.html | read 2026-12-26 | actor-values |
+| fopdoc for New Vegas, AMMO | https://tes5edit.github.io/fopdoc/FalloutNV/Records/AMMO.html | read 2026-12-26 | weapons-and-repair |
+| fopdoc for New Vegas, ARMO | https://tes5edit.github.io/fopdoc/FalloutNV/Records/ARMO.html | read 2026-12-26 | damage-and-condition |
+| fopdoc for New Vegas, CTDA | https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html | read 2026-12-26 | karma-and-reputation, script-functions |
+| fopdoc for New Vegas, FACT | https://tes5edit.github.io/fopdoc/FalloutNV/Records/FACT.html | read 2026-12-26 | karma-and-reputation |
+| fopdoc for New Vegas, INFO | https://tes5edit.github.io/fopdoc/FalloutNV/Records/INFO.html | read 2026-12-26 | speech-challenge |
+| fopdoc for New Vegas, NPC_ | https://tes5edit.github.io/fopdoc/FalloutNV/Records/NPC_.html | read 2026-12-26 | actor-values |
+| fopdoc for New Vegas, PERK | https://tes5edit.github.io/fopdoc/FalloutNV/Records/PERK.html | read 2026-12-26 | levels-and-perks |
+| fopdoc for New Vegas, Records | https://tes5edit.github.io/fopdoc/FalloutNV/Records.html | read 2026-12-26 | weapons-and-repair, rest-radiation-healing |
+| fopdoc for New Vegas, REFR | https://tes5edit.github.io/fopdoc/FalloutNV/Records/REFR.html | read 2026-12-26 | script-functions |
+| fopdoc for New Vegas, WEAP | https://tes5edit.github.io/fopdoc/FalloutNV/Records/WEAP.html | read 2026-12-26 | damage-and-condition, weapons-and-repair |
 | FOSE, documentation of its commands | https://fose.silverlock.org/fose_command_doc.html | read 2026-12-26 | script-functions |
 | GameBanshee on Fallout 3, attributes | https://www.gamebanshee.com/fallout3/attributes.php | read 2026-12-26 | actor-values |
-| GameBanshee on Fallout 3, otherstatistics | https://www.gamebanshee.com/fallout3/otherstatistics.php | read 2026-12-26 | levels-and-perks |
+| GameBanshee on Fallout 3, otherstatistics | https://www.gamebanshee.com/fallout3/otherstatistics.php | read 2026-12-26 | actor-values, levels-and-perks, karma-and-reputation |
+| GameBanshee on New Vegas, attributes | https://www.gamebanshee.com/falloutnewvegas/attributes.php | read 2026-12-26 | actor-values, levels-and-perks, companions |
+| Gamepressure, basics of combat in Fallout 3 | https://www.gamepressure.com/fallout3/basics/z91699 | read 2026-12-26 | crime-and-owners |
+| Gamepressure, Escape | https://www.gamepressure.com/fallout3/escape/zf1626 | read 2026-12-26 | end-of-main-quest |
+| Gamepressure, Future imperfect | https://www.gamepressure.com/fallout3/future-imperfect/ze1625 | read 2026-12-26 | end-of-main-quest |
 | Gamepressure, schematics of unique weapons in Fallout 3 | https://www.gamepressure.com/fallout3/unique-weapon-schematics/z6169f | read 2026-12-26 | weapons-and-repair |
 | Gamepressure, stealing in Fallout 3 | https://www.gamepressure.com/fallout3/dirty-deeds/z916a1 | read 2026-12-26 | karma-and-reputation, crime-and-owners |
-| Gamepressure, storing equipment and doing repairs in Fallout 3 | https://www.gamepressure.com/fallout3/storing-equipment-and-doing-repairs/z5169e | read 2026-12-26 | weapons-and-repair |
+| Gamepressure, storing equipment and doing repairs in Fallout 3 | https://www.gamepressure.com/fallout3/storing-equipment-and-doing-repairs/z5169e | read 2026-12-26 | weapons-and-repair, rest-radiation-healing |
+| Gamepressure, the endings of Fallout 3 | https://www.gamepressure.com/fallout3/take-it-back-endings/zb16a3 | read 2026-12-26 | end-of-main-quest |
 | Gamepressure, the first scenes of Fallout 3 | https://www.gamepressure.com/fallout3/baby-steps/zc1623 | read 2026-12-26 | end-of-main-quest |
 | Gamepressure, threats in Fallout 3 | https://www.gamepressure.com/fallout3/threats/z81689 | read 2026-12-26 | rest-radiation-healing |
 | Gamer Guides on Fallout 3, agility | https://www.gamerguides.com/fallout-3/guide/introduction/special-attributes/agility | read 2026-12-26 | actor-values |
@@ -81,14 +98,15 @@ The names are in [script-functions](../fallout3/script-functions.md).
 | GECK wiki, GetPCMiscStat | https://geckwiki.com/index.php?title=GetPCMiscStat&oldid=33681 | saved 2026-11-21 | crime-and-owners, script-functions |
 | GECK wiki, GetWeaponAnimType | https://geckwiki.com/index.php?title=GetWeaponAnimType&oldid=30028 | saved 2026-11-21 | weapons-and-repair, script-functions |
 | GECK wiki, GetWeaponType | https://geckwiki.com/index.php?title=GetWeaponType&oldid=30061 | saved 2026-11-21 | script-functions |
-| GECK wiki, List of Fallout 3 Global Variables | https://geckwiki.com/index.php?title=List_of_Fallout_3_Global_Variables&oldid=34415 | saved 2026-11-21 | karma-and-reputation, speech-challenge |
+| GECK wiki, List of Fallout 3 Global Variables | https://geckwiki.com/index.php?title=List_of_Fallout_3_Global_Variables&oldid=34415 | saved 2026-11-21 | karma-and-reputation, speech-challenge, end-of-main-quest |
+| GECK wiki, MenuMode | https://geckwiki.com/index.php?title=MenuMode&oldid=34323 | saved 2026-11-21 | companions |
 | GECK wiki, MenuMode (Function) | https://geckwiki.com/index.php?title=MenuMode_(Function)&oldid=39341 | saved 2026-11-21 | script-functions |
 | GECK wiki, PlayMusic | https://geckwiki.com/index.php?title=PlayMusic&oldid=28903 | saved 2026-11-21 | script-functions |
 | GECK wiki, SetOptionalPatch | https://geckwiki.com/index.php?title=SetOptionalPatch&oldid=29202 | saved 2026-11-21 | weapons-and-repair |
-| GECK wiki, Settings | https://geckwiki.com/index.php?title=Settings&oldid=34339 | saved 2026-11-21 | damage-and-condition, rest-radiation-healing |
+| GECK wiki, Settings | https://geckwiki.com/index.php?title=Settings&oldid=34339 | saved 2026-11-21 | actor-values, damage-and-condition, levels-and-perks, rest-radiation-healing, crime-and-owners |
 | GECK wiki, ShowPerkMenu | https://geckwiki.com/index.php?title=ShowPerkMenu&oldid=35088 | saved 2026-11-21 | levels-and-perks |
-| GECK wiki, Stats List | https://geckwiki.com/index.php?title=Stats_List&oldid=35783 | saved 2026-11-21 | actor-values |
-| GECK wiki, TTW Mod Conversion Package and Guidelines | https://geckwiki.com/index.php?title=TTW_Mod_Conversion_Package_and_Guidelines&oldid=38484 | saved 2026-11-21 | weapons-and-repair |
+| GECK wiki, Stats List | https://geckwiki.com/index.php?title=Stats_List&oldid=35783 | saved 2026-11-21 | actor-values, damage-and-condition |
+| GECK wiki, TTW Mod Conversion Package and Guidelines | https://geckwiki.com/index.php?title=TTW_Mod_Conversion_Package_and_Guidelines&oldid=38484 | saved 2026-11-21 | weapons-and-repair, script-functions |
 | GECK wiki, Weapons | https://geckwiki.com/index.php?title=Weapons&oldid=41177 | saved 2026-11-21 | damage-and-condition |
 | GQ Game Mods, combat and difficulty of Fallout 3 | https://gq-game-mods.blogspot.com/2012/03/fallout-3-combat-and-difficulty.html | read 2026-12-26 | damage-and-condition |
 | Tale of Two Wastelands, questions and answers | https://thebestoftimes.moddinglinked.com/faq.html | read 2026-12-26 | end-of-main-quest |
@@ -96,7 +114,7 @@ The names are in [script-functions](../fallout3/script-functions.md).
 | W. Phons, New Vegas compared with Fallout 3 | https://wuphonsreach.github.io/blog/2010/10/23/fonv-new-vegas-vs-fallout-3.html | read 2026-12-26 | weapons-and-repair |
 | Wikipedia, Fallout 3 | https://en.wikipedia.org/wiki/Fallout_3 | read 2026-12-26 | karma-and-reputation, companions |
 | Wikipedia, Fallout 3 downloadable content | https://en.wikipedia.org/wiki/Fallout_3_downloadable_content | read 2026-12-26 | levels-and-perks, end-of-main-quest |
-| Wikipedia, Fallout: New Vegas | https://en.wikipedia.org/wiki/Fallout:_New_Vegas | read 2026-12-26 | companions, rest-radiation-healing |
+| Wikipedia, Fallout: New Vegas | https://en.wikipedia.org/wiki/Fallout:_New_Vegas | read 2026-12-26 | companions, rest-radiation-healing, end-of-main-quest |
 
 ## Open contradictions
 

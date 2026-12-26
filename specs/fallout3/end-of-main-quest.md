@@ -8,12 +8,17 @@ status: draft
 
 ## Scope
 
-What the main quest does with the game in Fallout 3: how it begins and ends, and what the five add-ons change. The films are in [menus/loading-and-films](../menus/loading-and-films.md), C24 and later.
+What the main quest does with the game in Fallout 3: how it begins and ends, and what the five add-ons change. The films are in [menus/loading-and-films](../menus/loading-and-films.md), C19 to C22.
 
 ## Sources
 
 | Page | Address | Read or saved |
 | --- | --- | --- |
+| Gamepressure, the endings of Fallout 3 | https://www.gamepressure.com/fallout3/take-it-back-endings/zb16a3 | read 2026-12-26 |
+| Gamepressure, Future imperfect | https://www.gamepressure.com/fallout3/future-imperfect/ze1625 | read 2026-12-26 |
+| Gamepressure, Escape | https://www.gamepressure.com/fallout3/escape/zf1626 | read 2026-12-26 |
+| Wikipedia, Fallout: New Vegas | https://en.wikipedia.org/wiki/Fallout:_New_Vegas | read 2026-12-26 |
+| GECK wiki, List of Fallout 3 Global Variables | https://geckwiki.com/index.php?title=List_of_Fallout_3_Global_Variables&oldid=34415 | saved 2026-11-21 |
 | Wikipedia, Fallout 3 downloadable content | https://en.wikipedia.org/wiki/Fallout_3_downloadable_content | read 2026-12-26 |
 | GECK wiki, ExitGame | https://geckwiki.com/index.php?title=ExitGame&oldid=28975 | saved 2026-11-21 |
 | Gamepressure, the first scenes of Fallout 3 | https://www.gamepressure.com/fallout3/baby-steps/zc1623 | read 2026-12-26 |
@@ -96,7 +101,7 @@ What the main quest does with the game in Fallout 3: how it begins and ends, and
 
 ### C7
 
-- claim: Fallout 3 begins with the birth and the youth of the player in a shelter: the sex, the face, the attributes and the marked skills are chosen in scenes of a quest, and at the way out all of it can be changed once more.
+- claim: Fallout 3 begins with the birth and the youth of the player in a shelter: the sex, the face, the attributes and the marked skills are chosen in scenes of a quest, and at the way out the player gets one last chance to change the character.
 - tag: documented
 - source: https://www.gamepressure.com/fallout3/baby-steps/zc1623
 - method: read 2026-12-26; the marked skills and the last change at the way out are on the pages Future imperfect and Escape of the same guide
@@ -104,7 +109,7 @@ What the main quest does with the game in Fallout 3: how it begins and ends, and
 - date: 2026-12-26
 - by: JorisJonkers-dev
 - confidence: medium
-- falsified-by: Fallout 3 asks for the attributes in a menu before the first scene.
+- falsified-by: Fallout 3 asks for the attributes in a menu before the first scene, or offers no change at the way out.
 
 ### C8
 
@@ -140,7 +145,7 @@ What the main quest does with the game in Fallout 3: how it begins and ends, and
 - date: 2026-12-26
 - by: JorisJonkers-dev
 - confidence: medium
-- falsified-by: In Tale of Two Wastelands the player survives the last step in the hard mode.
+- falsified-by: In Tale of Two Wastelands the player can walk on in the hard mode after doing the last step himself, or cannot walk on in the plain mode.
 
 ## Data or program
 
@@ -161,6 +166,7 @@ Where the rule of each claim lives: in the plugins that the player owns (a recor
 
 ## Open questions
 
+- What exactly can be changed at the way out: the page says only that it is the last chance.
 - Which function or film ends the game, and whether the program of Fallout 3 does something of its own there (the first screen, the saved game). Request fallout3-end-and-add-ons.
 - Whether a saved game from before the add-on goes on after it was added.
 - Whether the add-on Broken Steel raises the highest level at once or only after the main quest. A page for players says at once.

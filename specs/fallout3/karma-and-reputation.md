@@ -14,6 +14,11 @@ What karma is and does in Fallout 3, and what New Vegas has instead of it or bes
 
 | Page | Address | Read or saved |
 | --- | --- | --- |
+| fopdoc for Fallout 3, Actor Values | https://tes5edit.github.io/fopdoc/Fallout3/Records/Values/Actor%20Values.html | read 2026-12-26 |
+| fopdoc for New Vegas, FACT | https://tes5edit.github.io/fopdoc/FalloutNV/Records/FACT.html | read 2026-12-26 |
+| fopdoc for Fallout 3, CTDA | https://tes5edit.github.io/fopdoc/Fallout3/Records/Subrecords/CTDA.html | read 2026-12-26 |
+| fopdoc for New Vegas, CTDA | https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html | read 2026-12-26 |
+| GameBanshee on Fallout 3, otherstatistics | https://www.gamebanshee.com/fallout3/otherstatistics.php | read 2026-12-26 |
 | fopdoc for Fallout 3, FACT | https://tes5edit.github.io/fopdoc/Fallout3/Records/FACT.html | read 2026-12-26 |
 | Wikipedia, Fallout 3 | https://en.wikipedia.org/wiki/Fallout_3 | read 2026-12-26 |
 | GECK wiki, List of Fallout 3 Global Variables | https://geckwiki.com/index.php?title=List_of_Fallout_3_Global_Variables&oldid=34415 | saved 2026-11-21 |
@@ -108,7 +113,7 @@ What karma is and does in Fallout 3, and what New Vegas has instead of it or bes
 
 ### C8
 
-- claim: Every theft costs karma, a little for each thing. Two items of the same owner cost it twice.
+- claim: Stealing costs a little karma each time, from a container as well as from a pocket.
 - tag: documented
 - source: https://www.gamepressure.com/fallout3/dirty-deeds/z916a1
 - method: read 2026-12-26
@@ -116,7 +121,7 @@ What karma is and does in Fallout 3, and what New Vegas has instead of it or bes
 - date: 2026-12-26
 - by: JorisJonkers-dev
 - confidence: medium
-- falsified-by: Stealing ten things costs as much karma as stealing one.
+- falsified-by: Stealing one thing from a private house leaves the karma as it was.
 
 ### C9
 
@@ -162,5 +167,5 @@ Where the rule of each claim lives: in the plugins that the player owns (a recor
 ## Open questions
 
 - How much karma each deed costs or gives. Killing, stealing, freeing a slave. Request fallout3-karma-steps.
-- Whether the karma of a theft is lost when nobody sees it, or only then. [world/time-and-cell-reset](../world/time-and-cell-reset.md), C27 and C28, leave the same question open for New Vegas.
+- Whether C8 holds when nobody sees the theft, when somebody sees it, or in both cases; the page does not say. [world/time-and-cell-reset](../world/time-and-cell-reset.md), C27 and C28, leave the same question open for New Vegas.
 - Whether the program itself reads the four global variables, or only conditions do.

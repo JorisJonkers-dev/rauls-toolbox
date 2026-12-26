@@ -14,6 +14,10 @@ Who can come along in Fallout 3, how many, what they do, and what New Vegas adde
 
 | Page | Address | Read or saved |
 | --- | --- | --- |
+| Fallout 3, the manual of the PC version | https://store.steampowered.com/manual/22300 | read 2026-12-26 |
+| GameBanshee on New Vegas, attributes | https://www.gamebanshee.com/falloutnewvegas/attributes.php | read 2026-12-26 |
+| GECK wiki, MenuMode | https://geckwiki.com/index.php?title=MenuMode&oldid=34323 | saved 2026-11-21 |
+| fopdoc for Fallout 3, CTDA | https://tes5edit.github.io/fopdoc/Fallout3/Records/Subrecords/CTDA.html | read 2026-12-26 |
 | TheGamer, companions of Fallout 3 | https://www.thegamer.com/fallout-3-things-companions-no-sense/ | read 2026-12-26 |
 | Wikipedia, Fallout: New Vegas | https://en.wikipedia.org/wiki/Fallout:_New_Vegas | read 2026-12-26 |
 | Fallout: New Vegas, the manual of the PC version | https://store.steampowered.com/manual/22380 | read 2026-12-26 |
@@ -23,7 +27,7 @@ Who can come along in Fallout 3, how many, what they do, and what New Vegas adde
 
 ### C1
 
-- claim: A companion of Fallout 3 can die, and is then gone for good. None of them is marked as one who cannot die.
+- claim: A companion of Fallout 3 can die, and is then gone for good.
 - tag: documented
 - source: https://www.thegamer.com/fallout-3-things-companions-no-sense/
 - method: read 2026-12-26
@@ -135,7 +139,7 @@ Where the rule of each claim lives: in the plugins that the player owns (a recor
 
 | Claim | Kept in | How sure |
 | --- | --- | --- |
-| C1 | record NPC_ and CREA, the mark for one who cannot die | [documented]: the page of the format lists the field for the mark |
+| C1 | record NPC_ and CREA have a mark for one who cannot die, which these persons would not have | [documented]: the page of the format lists the field for the mark; that they lack it is said by the page of the claim and is a [hypothesis] |
 | C2 | records and scripts of the plugins; the mode is in the program | [hypothesis] |
 | C3 | lines, packages and scripts of the plugins; the wheel is a menu of the program of New Vegas | [documented] is that the menu is only in New Vegas (page MenuMode of the GECK wiki) |
 | C4 | scripts and conditions of the plugins | [hypothesis] |

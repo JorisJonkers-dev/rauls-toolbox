@@ -14,8 +14,10 @@ Which functions the scripts and conditions of Fallout 3 can use, counted and com
 
 | Page | Address | Read or saved |
 | --- | --- | --- |
-| fopdoc for Fallout 3, CTDA | https://tes5edit.github.io/fopdoc/Fallout3/Values/CTDA.html | read 2026-12-26 |
-| fopdoc for New Vegas, CTDA | https://tes5edit.github.io/fopdoc/FalloutNV/Values/CTDA.html | read 2026-12-26 |
+| GECK wiki, TTW Mod Conversion Package and Guidelines | https://geckwiki.com/index.php?title=TTW_Mod_Conversion_Package_and_Guidelines&oldid=38484 | saved 2026-11-21 |
+| fopdoc for New Vegas, REFR | https://tes5edit.github.io/fopdoc/FalloutNV/Records/REFR.html | read 2026-12-26 |
+| fopdoc for Fallout 3, CTDA | https://tes5edit.github.io/fopdoc/Fallout3/Records/Subrecords/CTDA.html | read 2026-12-26 |
+| fopdoc for New Vegas, CTDA | https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html | read 2026-12-26 |
 | FOSE, documentation of its commands | https://fose.silverlock.org/fose_command_doc.html | read 2026-12-26 |
 | GECK wiki, Function | https://geckwiki.com/index.php?title=Function&oldid=35672 | saved 2026-11-21 |
 | GECK wiki, GetWeaponType | https://geckwiki.com/index.php?title=GetWeaponType&oldid=30061 | saved 2026-11-21 |
@@ -33,7 +35,7 @@ Which functions the scripts and conditions of Fallout 3 can use, counted and com
 
 - claim: A condition of Fallout 3 can name 236 functions, and one of New Vegas 250. All 236 have the same number in New Vegas.
 - tag: documented
-- source: https://tes5edit.github.io/fopdoc/Fallout3/Values/CTDA.html
+- source: https://tes5edit.github.io/fopdoc/Fallout3/Records/Subrecords/CTDA.html
 - method: read 2026-12-26; counted, and compared by number and name with the page of New Vegas
 - tried: rung 1
 - date: 2026-12-26
@@ -45,7 +47,7 @@ Which functions the scripts and conditions of Fallout 3 can use, counted and com
 
 - claim: The 14 functions that only a condition of New Vegas can name: GetPlayerControlsDisabled (98), GetObjectiveCompleted (420), GetObjectiveDisplayed (421), IsPlayerTagSkill (462), GetReputation (573), GetReputationPct (574), GetReputationThreshold (575), IsHardcore (586), GetForceHitReaction (601), ChallengeLocked (607), GetCasinoWinningStage (610), PlayerInRegion (612), GetChallengeCompleted (614), IsAlwaysHardcore (619).
 - tag: documented
-- source: https://tes5edit.github.io/fopdoc/FalloutNV/Values/CTDA.html
+- source: https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html
 - method: read 2026-12-26; the functions of this page that are not on the page of Fallout 3
 - tried: rung 1
 - date: 2026-12-26
@@ -57,7 +59,7 @@ Which functions the scripts and conditions of Fallout 3 can use, counted and com
 
 - claim: A condition that asks how something happened in a fight has the values 0 to 15 in Fallout 3. New Vegas adds 16 to 19.
 - tag: documented
-- source: https://tes5edit.github.io/fopdoc/Fallout3/Values/CTDA.html
+- source: https://tes5edit.github.io/fopdoc/Fallout3/Records/Subrecords/CTDA.html
 - method: read 2026-12-26; the list of events; compared with the page of New Vegas
 - tried: rung 1
 - date: 2026-12-26

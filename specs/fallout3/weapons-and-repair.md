@@ -14,6 +14,11 @@ What a weapon and its ammunition are in Fallout 3 where the record or the use di
 
 | Page | Address | Read or saved |
 | --- | --- | --- |
+| fopdoc for New Vegas, WEAP | https://tes5edit.github.io/fopdoc/FalloutNV/Records/WEAP.html | read 2026-12-26 |
+| fopdoc for New Vegas, AMMO | https://tes5edit.github.io/fopdoc/FalloutNV/Records/AMMO.html | read 2026-12-26 |
+| fopdoc for Fallout 3, Records | https://tes5edit.github.io/fopdoc/Fallout3/Records.html | read 2026-12-26 |
+| fopdoc for New Vegas, Records | https://tes5edit.github.io/fopdoc/FalloutNV/Records.html | read 2026-12-26 |
+| Fallout: New Vegas, the manual of the PC version | https://store.steampowered.com/manual/22380 | read 2026-12-26 |
 | fopdoc for Fallout 3, WEAP | https://tes5edit.github.io/fopdoc/Fallout3/Records/WEAP.html | read 2026-12-26 |
 | GECK wiki, GetWeaponAnimType | https://geckwiki.com/index.php?title=GetWeaponAnimType&oldid=30028 | saved 2026-11-21 |
 | fopdoc for Fallout 3, AMMO | https://tes5edit.github.io/fopdoc/Fallout3/Records/AMMO.html | read 2026-12-26 |

@@ -14,6 +14,9 @@ What sleeping, waiting, radiation, drugs and crippled limbs do in Fallout 3, and
 
 | Page | Address | Read or saved |
 | --- | --- | --- |
+| fopdoc for Fallout 3, Records | https://tes5edit.github.io/fopdoc/Fallout3/Records.html | read 2026-12-26 |
+| fopdoc for Fallout 3, RADS | https://tes5edit.github.io/fopdoc/Fallout3/Records/RADS.html | read 2026-12-26 |
+| Gamepressure, storing equipment and doing repairs in Fallout 3 | https://www.gamepressure.com/fallout3/storing-equipment-and-doing-repairs/z5169e | read 2026-12-26 |
 | fopdoc for New Vegas, Records | https://tes5edit.github.io/fopdoc/FalloutNV/Records.html | read 2026-12-26 |
 | GECK wiki, Settings | https://geckwiki.com/index.php?title=Settings&oldid=34339 | saved 2026-11-21 |
 | Wikipedia, Fallout: New Vegas | https://en.wikipedia.org/wiki/Fallout:_New_Vegas | read 2026-12-26 |

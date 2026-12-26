@@ -14,6 +14,7 @@ How an answer that tries to persuade is decided in Fallout 3, and what New Vegas
 
 | Page | Address | Read or saved |
 | --- | --- | --- |
+| fopdoc for New Vegas, INFO | https://tes5edit.github.io/fopdoc/FalloutNV/Records/INFO.html | read 2026-12-26 |
 | Fallout 3, the manual of the PC version | https://store.steampowered.com/manual/22300 | read 2026-12-26 |
 | Fallout: New Vegas, the manual of the PC version | https://store.steampowered.com/manual/22380 | read 2026-12-26 |
 | fopdoc for Fallout 3, INFO | https://tes5edit.github.io/fopdoc/Fallout3/Records/INFO.html | read 2026-12-26 |

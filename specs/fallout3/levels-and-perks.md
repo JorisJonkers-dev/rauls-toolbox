@@ -14,6 +14,11 @@ How a character grows in Fallout 3 and where New Vegas has other numbers or othe
 
 | Page | Address | Read or saved |
 | --- | --- | --- |
+| fopdoc for New Vegas, PERK | https://tes5edit.github.io/fopdoc/FalloutNV/Records/PERK.html | read 2026-12-26 |
+| fopdoc for Fallout 3, BOOK | https://tes5edit.github.io/fopdoc/Fallout3/Records/BOOK.html | read 2026-12-26 |
+| GameBanshee on New Vegas, attributes | https://www.gamebanshee.com/falloutnewvegas/attributes.php | read 2026-12-26 |
+| Fallout: New Vegas, the manual of the PC version | https://store.steampowered.com/manual/22380 | read 2026-12-26 |
+| GECK wiki, Settings | https://geckwiki.com/index.php?title=Settings&oldid=34339 | saved 2026-11-21 |
 | GameBanshee on Fallout 3, otherstatistics | https://www.gamebanshee.com/fallout3/otherstatistics.php | read 2026-12-26 |
 | Wikipedia, Fallout 3 downloadable content | https://en.wikipedia.org/wiki/Fallout_3_downloadable_content | read 2026-12-26 |
 | Gamer Guides on New Vegas, perks | https://www.gamerguides.com/fallout-new-vegas/guide/character-creation/perks | read 2026-12-26 |
@@ -70,7 +75,7 @@ How a character grows in Fallout 3 and where New Vegas has other numbers or othe
 - claim: A level comes by itself when the experience is enough, but not during a fight, in both games.
 - tag: documented
 - source: https://store.steampowered.com/manual/22300
-- method: read 2026-12-26
+- method: read 2026-12-26; the manual of New Vegas says the same
 - tried: rung 1
 - date: 2026-12-26
 - by: JorisJonkers-dev
@@ -106,7 +111,7 @@ How a character grows in Fallout 3 and where New Vegas has other numbers or othe
 - claim: The points of a level are handed out on the natural value of a skill, without what clothing or a drug adds, in both games.
 - tag: documented
 - source: https://store.steampowered.com/manual/22300
-- method: read 2026-12-26
+- method: read 2026-12-26; the manual of New Vegas says the same
 - tried: rung 1
 - date: 2026-12-26
 - by: JorisJonkers-dev

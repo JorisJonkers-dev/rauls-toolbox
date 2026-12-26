@@ -14,8 +14,12 @@ What a hit does in Fallout 3 where New Vegas does something else: the armour, th
 
 | Page | Address | Read or saved |
 | --- | --- | --- |
+| fopdoc for New Vegas, ARMO | https://tes5edit.github.io/fopdoc/FalloutNV/Records/ARMO.html | read 2026-12-26 |
+| fopdoc for New Vegas, WEAP | https://tes5edit.github.io/fopdoc/FalloutNV/Records/WEAP.html | read 2026-12-26 |
+| Fallout: New Vegas, the manual of the PC version | https://store.steampowered.com/manual/22380 | read 2026-12-26 |
+| GECK wiki, Stats List | https://geckwiki.com/index.php?title=Stats_List&oldid=35783 | saved 2026-11-21 |
 | GECK wiki, GetArmorDT | https://geckwiki.com/index.php?title=GetArmorDT&oldid=34303 | saved 2026-11-21 |
-| fopdoc for Fallout 3, DNAM (ARMO, ARMA) | https://tes5edit.github.io/fopdoc/Fallout3/Subrecords/DNAM%20(ARMO,%20ARMA).html | read 2026-12-26 |
+| fopdoc for Fallout 3, DNAM (ARMO, ARMA) | https://tes5edit.github.io/fopdoc/Fallout3/Records/Subrecords/DNAM%20(ARMO,%20ARMA).html | read 2026-12-26 |
 | Fallout 3, the manual of the PC version | https://store.steampowered.com/manual/22300 | read 2026-12-26 |
 | GECK wiki, Settings | https://geckwiki.com/index.php?title=Settings&oldid=34339 | saved 2026-11-21 |
 | fopdoc for Fallout 3, WEAP | https://tes5edit.github.io/fopdoc/Fallout3/Records/WEAP.html | read 2026-12-26 |
@@ -42,7 +46,7 @@ What a hit does in Fallout 3 where New Vegas does something else: the armour, th
 
 - claim: The field DNAM of ARMO and ARMA has only the resistance (a whole number, 100 times the value) and flags of 16 bits in Fallout 3, 4 bytes together. New Vegas adds the threshold as a float and 4 more bytes.
 - tag: documented
-- source: https://tes5edit.github.io/fopdoc/Fallout3/Subrecords/DNAM%20(ARMO,%20ARMA).html
+- source: https://tes5edit.github.io/fopdoc/Fallout3/Records/Subrecords/DNAM%20(ARMO,%20ARMA).html
 - method: read 2026-12-26; compared with the page ARMO of New Vegas
 - tried: rung 1
 - date: 2026-12-26

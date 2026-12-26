@@ -14,6 +14,9 @@ What happens in Fallout 3 after a theft or an attack, where New Vegas does somet
 
 | Page | Address | Read or saved |
 | --- | --- | --- |
+| Fallout: New Vegas, the manual of the PC version | https://store.steampowered.com/manual/22380 | read 2026-12-26 |
+| Gamepressure, basics of combat in Fallout 3 | https://www.gamepressure.com/fallout3/basics/z91699 | read 2026-12-26 |
+| GECK wiki, Settings | https://geckwiki.com/index.php?title=Settings&oldid=34339 | saved 2026-11-21 |
 | Fallout 3, the manual of the PC version | https://store.steampowered.com/manual/22300 | read 2026-12-26 |
 | Gamepressure, stealing in Fallout 3 | https://www.gamepressure.com/fallout3/dirty-deeds/z916a1 | read 2026-12-26 |
 | GECK wiki, GetPCMiscStat | https://geckwiki.com/index.php?title=GetPCMiscStat&oldid=33681 | saved 2026-11-21 |
@@ -61,7 +64,7 @@ What happens in Fallout 3 after a theft or an attack, where New Vegas does somet
 - claim: A person who is attacked can accept that the player gives up, when the player puts his weapon away. The person has to be one who can talk.
 - tag: documented
 - source: https://store.steampowered.com/manual/22300
-- method: read 2026-12-26; that only those who can think accept it is on the page of Gamepressure on combat
+- method: read 2026-12-26; that only those who can think accept it is on the page of Gamepressure on the basics of combat
 - tried: rung 1
 - date: 2026-12-26
 - by: JorisJonkers-dev
@@ -109,7 +112,7 @@ What happens in Fallout 3 after a theft or an attack, where New Vegas does somet
 - claim: A theft costs karma in Fallout 3 whether or not the owner has a reputation to lose. In New Vegas a theft costs karma too, and a theft that is seen costs reputation.
 - tag: hypothesis
 - source: none
-- method: none; the part on Fallout 3 is C7 of [karma-and-reputation](karma-and-reputation.md); the part on reputation was not found on a page that was read
+- method: none; the part on Fallout 3 is C8 of [karma-and-reputation](karma-and-reputation.md); the part on reputation was not found on a page that was read
 - tried: rung 1: the manual of New Vegas says only that bad deeds against a faction make its opinion worse. rung 3: request fallout3-karma-steps, not run.
 - date: 2026-12-26
 - by: JorisJonkers-dev
