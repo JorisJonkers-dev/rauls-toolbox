@@ -2818,6 +2818,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvsim-light"
+version = "0.0.0"
+dependencies = [
+ "nvbase-discover",
+ "nvdata-records",
+ "nvdata-resolve",
+ "nvdata-testkit",
+ "nvsim-core",
+ "nvsim-testkit",
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvsim-link"
 version = "0.0.0"
 dependencies = [
