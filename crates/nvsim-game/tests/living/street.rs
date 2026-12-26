@@ -2,11 +2,13 @@
 
 //! The street: one cell of flat land, the things that stand in it, and rooms behind its doors.
 
+use std::io;
+
 use nvdata_land::write::{Heights, encode_vhgt};
 use nvdata_testkit::plugin_file::RecordSpec;
-use nvsim_actors::commands::join;
-use nvsim_actors::{ActorCommand, CharacterId};
-use nvsim_core::PeerId;
+use nvsim_actors::commands::{join, steer};
+use nvsim_actors::{ActorCommand, CharacterId, Walk};
+use nvsim_core::{CommandSource, PeerId};
 use nvsim_testkit::Plugins;
 use nvsim_testkit::records::healthy;
 use nvsim_testkit::village::functions;
@@ -14,6 +16,7 @@ use nvsim_world::Space;
 
 use crate::made::cells::{Cell, WORLD, plugins};
 use crate::made::teleport;
+use crate::place::models::{Corners, STATIC, blocks, drawn, file, unknown};
 use crate::place::{Played, of};
 
 /// The cell of the street, on the grid of the worldspace.
@@ -22,15 +25,61 @@ pub const STREET: u32 = 0x10;
 pub const HOUSE: u32 = 0x11;
 /// The object of everybody who plays.
 pub const VISITOR: u32 = 0x50;
-/// The object of every door.
+/// The object of every door. It is 80 units wide and 6 thick.
 pub const DOOR: u32 = 0x51;
 /// The object of every key.
 pub const KEY: u32 = 0x52;
+/// A wall of 400 units from the west to the east, 10 thick, with an open doorway of 80 in its middle.
+pub const GATE: u32 = 0x53;
+/// A fence of 200 units from the west to the east, 10 thick.
+pub const FENCE: u32 = 0x54;
+/// The floor of a room: 2,000 units to each side, and its top is where it stands.
+pub const FLOOR: u32 = 0x55;
+/// A beam of light as large as the fence. Its file has no body.
+pub const LIGHT: u32 = 0x56;
+/// Drawn like the fence. Nobody can read its body.
+pub const ODD: u32 = 0x57;
+
+/// The size of the fence.
+const RAIL: Corners = ([-100.0, -5.0, 0.0], [100.0, 5.0, 100.0]);
+
+/// The files of the models by their paths in the game.
+pub fn model(path: &str) -> io::Result<Vec<u8>> {
+    let solid = |boxes: &[Corners], look| file(&blocks(boxes, STATIC), Some(&drawn(look)));
+    let one = |size| solid(&[size], size);
+    let bytes = match path {
+        "meshes\\gate.nif" => {
+            let west = ([-200.0, -5.0, 0.0], [-40.0, 5.0, 200.0]);
+            let east = ([40.0, -5.0, 0.0], [200.0, 5.0, 200.0]);
+            let above = ([-40.0, -5.0, 150.0], [40.0, 5.0, 200.0]);
+            solid(&[west, east, above], (west.0, east.1))
+        }
+        "meshes\\fence.nif" => one(RAIL),
+        "meshes\\floor.nif" => one(([-2000.0, -2000.0, -20.0], [2000.0, 2000.0, 0.0])),
+        "meshes\\door.nif" => one(([-40.0, -3.0, 0.0], [40.0, 3.0, 130.0])),
+        "meshes\\light.nif" => drawn(RAIL).to_file().unwrap().write().unwrap(),
+        "meshes\\odd.nif" => unknown(&blocks(&[RAIL], STATIC), Some(&drawn(RAIL))),
+        _ => return Err(io::ErrorKind::NotFound.into()),
+    };
+    Ok(bytes)
+}
+
 fn objects() -> Vec<RecordSpec> {
+    let fixed = |local, path: &str| {
+        let path = format!("{path}\0");
+        RecordSpec::new(b"STAT", local).sub(b"MODL", path.as_bytes())
+    };
+    let mut door = fixed(DOOR, "Door.nif");
+    door.sig = *b"DOOR";
     vec![
         healthy(RecordSpec::new(b"NPC_", VISITOR), 100),
-        RecordSpec::new(b"DOOR", DOOR),
+        door,
         RecordSpec::new(b"KEYM", KEY),
+        fixed(GATE, "gate.nif"),
+        fixed(FENCE, "fence.nif"),
+        fixed(FLOOR, "floor.nif"),
+        fixed(LIGHT, "light.nif"),
+        fixed(ODD, "odd.nif"),
     ]
 }
 
@@ -59,7 +108,9 @@ pub fn locked(door: RecordSpec, key: u32) -> RecordSpec {
 /// A game with these things in the street and in the rooms.
 pub fn street(outside: Vec<RecordSpec>, rooms: Vec<Cell>, others: &[RecordSpec]) -> Played {
     let plugins = plugins_with(outside, rooms, others);
-    Played::start(&plugins, functions())
+    let mut game = Played::start(&plugins, functions());
+    game.game = game.game.with_models(model);
+    game
 }
 
 /// The plugin of that game.
@@ -91,4 +142,24 @@ fn comes_to(player: u16, space: Space, at: [f32; 3]) -> ActorCommand {
         around: 0,
     };
     command.into()
+}
+
+/// A player wants to walk to where this look points, for so many ticks.
+pub fn walks(game: &mut Played, source: &CommandSource, around: u16, ticks: u32) {
+    for tick in 0..ticks {
+        // A wish holds for half a second.
+        if tick.is_multiple_of(20) {
+            let command = steer::Command {
+                walk: Walk {
+                    direction: 0,
+                    share: 255,
+                },
+                around,
+                up: 0,
+                jump: false,
+            };
+            game.send(source.clone(), ActorCommand::from(command));
+        }
+        game.ticks(1);
+    }
 }

@@ -14,8 +14,8 @@ use nvdata_resolve::{FormId, LoadOrder, PluginKey};
 use nvsim_actors::ActorCommand;
 use nvsim_actors::commands::use_;
 use nvsim_core::{
-    Access, Change, FormProblem, FormTable, Forms, Grants, KindTwice, ModId, NoOrder, NoStore,
-    Overrides, OverridesSection, Refusal, Schedule, SimLoop, SimSystem, SimWorld, Start,
+    Access, Change, CoreSection, FormProblem, FormTable, Forms, Grants, KindTwice, ModId, NoOrder,
+    NoStore, Overrides, OverridesSection, Refusal, Schedule, SimLoop, SimSystem, SimWorld, Start,
     StoreTwice, Stores, SystemId, TickClock,
 };
 use nvsim_save::{SaveFile, SaveHeader, SaveSection as _, SectionId};
@@ -23,9 +23,10 @@ use nvsim_script::FunctionTable;
 use nvsim_time::FirstDay;
 use nvsim_time::stores::clock::begin_on;
 
+use crate::ground::Ground;
 use crate::parts::{Given, Kept, Phase, Uses};
 use crate::rest::{self, rests};
-use crate::{Command, Event, Parts};
+use crate::{Command, Event, Models, Parts};
 
 /// How many ticks events and marks are remembered before the present one: a second at the usual rate. A reader that
 /// falls further behind starts again from the present state.
@@ -67,6 +68,8 @@ pub struct Simulation {
     pub(crate) sections: Vec<Kept>,
     /// What the last load had no place for, as sections, under the header of this session. A new save starts from it.
     pub(crate) asleep: SaveFile,
+    /// What holds a body, for the mover and for whoever asks how one would move.
+    pub(crate) ground: Arc<Ground>,
 }
 
 impl Simulation {
@@ -156,10 +159,12 @@ impl Simulation {
         let (table, problems) = FormTable::build(&parts.kinds, &order, records, schema, open)?;
         let table = Arc::new(table);
         let forms = Forms::new(&table);
+        let ground = Arc::new(Ground::of(forms));
         let given = Given {
             forms,
             answers: &Arc::new(parts.answers),
             functions: &Arc::new(parts.functions),
+            ground: &ground,
         };
         let made = parts.systems_from.iter();
         let made = made.filter_map(|(phase, make)| Some((*phase, make(given)?)));
@@ -185,6 +190,7 @@ impl Simulation {
             stores: parts.stores,
             sections: parts.sections,
             asleep: SaveFile::new(header),
+            ground,
         };
         Ok((simulation, problems))
     }
@@ -193,6 +199,34 @@ impl Simulation {
     #[must_use]
     pub const fn order(&self) -> &LoadOrder {
         &self.order
+    }
+
+    /// The same simulation, whose things are as solid as their models. `read` gives the bytes of a file by its path in the
+    /// game, such as `meshes\\made\\up.nif`, whose capitals do not count. It is called before the first tick or in it, on
+    /// every machine of a session, and then once for each model.
+    ///
+    /// Without it only the land holds a body.
+    #[must_use]
+    pub fn with_models(
+        self,
+        read: impl Fn(&str) -> io::Result<Vec<u8>> + Send + Sync + 'static,
+    ) -> Self {
+        self.ground.models().read_with(read);
+        self
+    }
+
+    /// What is solid of the models: to read some beforehand on another thread, and to report what is left out of them.
+    #[must_use]
+    pub fn models(&self) -> &Arc<Models> {
+        self.ground.models()
+    }
+
+    /// Goes on from other stores. Every way in which the stores of a game are replaced comes here: a save, and the state
+    /// that a machine gets when it joins. A repair of a session changes values in the stores that are there, which marks
+    /// them like any other change.
+    pub(crate) fn go_on_from(&mut self, core: CoreSection<Command>, stores: Stores) {
+        self.sim.load(core, stores);
+        self.ground.forget();
     }
 
     /// The loop, to read the world and to see what is due.

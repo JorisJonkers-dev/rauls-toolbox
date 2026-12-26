@@ -15,6 +15,7 @@ use nvsim_save::{SaveError, SaveFile, SectionId, SessionKeys};
 use nvsim_script::FunctionTable;
 
 use crate::Event;
+use crate::ground::Ground;
 
 /// Makes a system from what is there when the plugins were read. One that would have nothing to do is none.
 pub type SystemFrom = fn(Given<'_>) -> Option<Box<dyn SimSystem<Event>>>;
@@ -28,6 +29,8 @@ pub struct Given<'a> {
     pub answers: &'a Arc<Answers>,
     /// The functions that a script can call.
     pub functions: &'a Arc<FunctionTable>,
+    /// What holds a body, and who is where.
+    pub ground: &'a Arc<Ground>,
 }
 
 /// When in a tick a system runs. The commands come before all of them.

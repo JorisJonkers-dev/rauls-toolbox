@@ -8,7 +8,8 @@ Role: `domain`. No file, no clock, no process. The crate holds registrations and
 | --- | --- |
 | `Command`, `Event` | One enum of the commands of every domain, and one of the events. The build joins them from the files in `src/domains/` |
 | `Setup` | What a simulation starts from: the load order, the records of its plugins and their layouts, the order of the code mods, and the `Grants` of every source of commands. Without a grant nobody may do anything, not even the player |
-| `Simulation` | The simulation of a game. `start` gives it with the list of the records that gave no form, and `start_on` does so for a game that begins on its own day. `start_with` does the same with the script functions of the caller. `sim` and `sim_mut` give the `SimLoop`, which takes commands, makes ticks and shows the world. `save` gives a `SaveFile`, and `load` goes on from one |
+| `Simulation` | The simulation of a game. `start` gives it with the list of the records that gave no form, and `start_on` does so for a game that begins on its own day. `start_with` does the same with the script functions of the caller. `with_models` tells it where the model files are, so that things hold. `sim` and `sim_mut` give the `SimLoop`, which takes commands, makes ticks and shows the world. `save` gives a `SaveFile`, and `load` goes on from one |
+| `Models`, `ModelLeftOut` | The solid shapes of the models, each read once, and what of them was left out |
 | `LoadReport` | What a load says: the sections that were damaged and left out, the plugins that are missing with the number of their forms that sleep, the sections that no part of this program knows, the forms that play changed and their plugins have changed too, and the version that a section was brought up from |
 
 ## Saving
@@ -88,7 +89,18 @@ Whoever runs the session sends `Join` and `Leave` of [`nvsim-actors`](../nvsim-a
 - `src/domains/world.rs` tells which cells are near a player, and `src/domains/time.rs` that somebody is in them. So a cell can expire only while nobody is near it, and it is reset in the tick in which somebody comes near it again.
 - `src/domains/physics.rs` moves the bodies that are near a player over the land. Whoever is far from every player stands still. Things hold nobody yet: `nvsim-physics` can hold a body by the shapes inside their models, and nobody hands them over here yet.
 
-A body is moved by a sixtieth of a second in every tick, also when the rate of the save is another one: `nvsim-physics` does not ask for the rate yet.
+Somebody whom no player plays and who has not walked yet stands where the plugin has put them, and the mover leaves them alone. A place a little above the floor, or a seat, is meant like that. The dead and those who are switched off do nothing.
+
+## What holds a body
+
+`src/ground.rs` has what is solid in every cell: the land, and the things with the shapes that are in their model files. `src/models.rs` reads each model once, for all things that have it. Whoever starts a game says with `Simulation::with_models` where the files are. Without that only the land holds.
+
+- A model whose file has no body holds nobody, like a beam of light. A body that nobody can read counts as the box around what is drawn, and `Models::left_out` names it. The README of [`nvdata-nif`](../nvdata-nif/README.md) says which shapes are read.
+- A thing that is moved, turned or switched off is different in the next tick. One that can be carried holds nobody.
+- A door that leads to another cell holds, and so does one with a lock. Any other door is a way through, because nothing opens it yet.
+- A model that nobody has read before the tick that needs it is read in that tick. The tick is slow then and its result is the same. `Models::warm` reads one beforehand, on any thread, and `Models::late` counts those that came too late.
+
+Which thing is in which cell is worked out from the stores once and then kept up with what they say has changed. It is no state: a save does not have it, and it is forgotten when the stores are replaced by a load.
 
 ## What a player can use
 

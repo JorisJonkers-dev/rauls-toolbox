@@ -201,7 +201,7 @@ impl Simulation {
         // Nothing fails from here on.
         save.header = self.asleep.header.clone();
         self.asleep = save;
-        self.sim.load(core, stores);
+        self.go_on_from(core, stores);
         self.sim.set_rate_from_next_load(chosen);
         Ok(report)
     }

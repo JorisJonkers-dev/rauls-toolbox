@@ -4,105 +4,98 @@
 
 pub use nvsim_physics::{PhysicsCommand as Command, PhysicsEvent as Event};
 
-use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use nvdata_resolve::FormId;
+use nvsim_actors::Wish as Wants;
+use nvsim_actors::stores::players::PLAYERS;
 use nvsim_actors::stores::wishes::{self, WISHES};
-use nvsim_core::{Access, Change, Forms};
-use nvsim_physics::{
-    Around, CellKey, Contents, Move, Moving, PhysicsSection, Rules, SolidsCache, Wish,
-};
-use nvsim_world::Space;
-use nvsim_world::forms::cell::CellForm;
-use nvsim_world::forms::land::LandForm;
+use nvsim_core::{Access, Change};
+use nvsim_physics::stores::motion::MOTION;
+use nvsim_physics::{Around, CellKey, Contents, Move, Moving, PhysicsSection, Wish};
+use nvsim_time::stores::rate::{RATE, rate};
+use nvsim_world::forms::reference::{ReferenceForm, find};
 use nvsim_world::stores::attended::{CENTRES, Near, SIDE};
 use nvsim_world::stores::positions::{POSITIONS, move_reference};
-use nvsim_world::stores::spaces::{SPACES, space_of};
+use nvsim_world::{Position, Space};
 
-use crate::Parts;
+use crate::ground::{Ground, moves_at, room_of};
 use crate::parts::{Kept, Phase};
+use crate::{Event as Any, Parts};
 
 /// The answers of the other domains to the mover.
-struct World {
-    /// The ground of every cell. Nothing in play changes it, so it is worked out once.
-    cells: BTreeMap<CellKey, Contents>,
-}
+struct World(Arc<Ground>);
 
-/// The ground of every cell that has some. Of two lands of one cell the one with the highest id counts, as in the rows.
-fn cells(forms: Forms<'_>) -> BTreeMap<CellKey, Contents> {
-    let lands = forms.ids_of::<LandForm>().filter_map(|id| {
-        let land = forms.get::<LandForm>(id)?;
-        let CellForm { space, grid } = *forms.get(land.cell?)?;
-        let Space::World(space) = space else {
-            return None;
-        };
-        let cell = CellKey {
-            space,
-            grid: Some(grid?),
-        };
-        let contents = Contents {
-            land: Some(Arc::clone(land.ground.heights())),
-            things: Arc::default(),
-        };
-        Some((cell, contents))
-    });
-    lands.collect()
-}
-
-impl Around<crate::Event> for World {
+impl Around<Any> for World {
     fn access(&self, access: Access) -> Access {
-        let access = access.writes(POSITIONS).reads(WISHES);
-        access.reads(CENTRES).reads(SIDE).reads(SPACES)
+        let access = Ground::reads(access).writes(POSITIONS);
+        let access = access.reads(WISHES).reads(PLAYERS).reads(RATE);
+        access.reads(CENTRES).reads(SIDE)
     }
 
-    /// Whoever is far from every player stands still.
-    fn bodies(&self, change: &Change<'_, crate::Event>) -> Option<Vec<Moving>> {
-        let (forms, spaces) = (change.forms(), change.read(SPACES));
+    /// Whoever is far from every player stands still, and so does who is switched off.
+    fn bodies(&self, change: &Change<'_, Any>) -> Option<Vec<Moving>> {
+        self.0.look(change);
         let near = Near::of(change.read(CENTRES), change.read(SIDE));
         let bodies = wishes::bodies(change).into_iter();
-        let moving = bodies.filter_map(|(id, at, wish)| {
-            // A body in no space stands nowhere, so nothing can hold it.
-            let space = space_of(forms, spaces, id)?;
-            if !near.holds(space, at) {
-                return None;
-            }
-            let (space, room) = match space {
-                Space::World(space) => (space, false),
-                Space::Inside(cell) => (cell, true),
-            };
-            let (walk, jump) = (wish.over_ground(), wish.jump);
-            let (at, wish) = (at.xyz(), Wish { walk, jump });
-            Some(Moving {
-                id,
-                space,
-                room,
-                at,
-                wish,
-            })
+        let moving = bodies.filter_map(|(id, _, wish)| {
+            let (space, at) = moves_at(change, &near, id)?;
+            let rests = rests_where_it_was_put(change, id, (space, at), wish);
+            (!rests).then(|| moving(id, space, at, wish))
         });
         Some(moving.collect())
     }
 
-    fn contents(&self, _: &Change<'_, crate::Event>, cell: CellKey) -> Contents {
-        self.cells.get(&cell).cloned().unwrap_or_default()
+    fn contents(&self, change: &Change<'_, Any>, cell: CellKey) -> Contents {
+        self.0.contents(change, cell)
     }
 
-    fn moved(&self, change: &mut Change<'_, crate::Event>, body: FormId, to: [f32; 3]) {
+    fn seconds(&self, change: &Change<'_, Any>) -> f32 {
+        rate(change).seconds_per_tick()
+    }
+
+    fn moved(&self, change: &mut Change<'_, Any>, body: FormId, to: [f32; 3]) {
         // It is there, because it was in the list, and what the mover gives is a place.
         let _ = move_reference(change, body, to);
     }
+}
+
+/// A body with its wish, as the mover wants it.
+fn moving(id: FormId, space: Space, at: Position, wish: Wants) -> Moving {
+    let (space, room) = room_of(space);
+    let (walk, jump) = (wish.over_ground(), wish.jump);
+    Moving {
+        id,
+        space,
+        room,
+        at: at.xyz(),
+        wish: Wish { walk, jump },
+    }
+}
+
+/// Whether this is somebody whom no player plays, who stands where the plugin has put them and wants to stay there.
+///
+/// Nothing moves them, and that costs nothing. It is also what the plugin says: a place that is a little above the floor or
+/// a seat is meant like that. From the first step on they are a body like any other.
+fn rests_where_it_was_put(
+    change: &Change<'_, Any>,
+    id: FormId,
+    (space, at): (Space, Position),
+    wish: Wants,
+) -> bool {
+    let stands = wish == Wants::stand(wish.look) && change.read(MOTION).get(id).is_none();
+    let is_played = || change.read(PLAYERS).get(id).is_some();
+    let put = |form: &ReferenceForm| form.space == Some(space) && form.position == at;
+    stands && !is_played() && find(change.forms(), id).is_some_and(put)
 }
 
 /// Hands the parts of this domain over. The build calls it.
 pub fn register(parts: &mut Parts) {
     parts.stores.push(nvsim_physics::stores::register);
     parts.systems_from.push((Phase::Moves, |given| {
-        let world = World {
-            cells: cells(given.forms),
-        };
-        let cache = Arc::new(SolidsCache::new());
-        Some(Box::new(Move::new(world, Rules::default(), cache)))
+        let world = World(Arc::clone(given.ground));
+        let (rules, cache) = (*given.ground.rules(), Arc::clone(given.ground.cache()));
+        Some(Box::new(Move::new(world, rules, cache)))
     }));
     parts.sections.push(Kept::of::<PhysicsSection>());
 }

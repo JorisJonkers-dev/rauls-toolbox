@@ -2776,6 +2776,7 @@ dependencies = [
  "nvbase-digest",
  "nvbase-discover",
  "nvdata-land",
+ "nvdata-nif",
  "nvdata-records",
  "nvdata-resolve",
  "nvdata-script",

@@ -5,6 +5,8 @@
 // Each file of tests is a program of its own and needs a part of this.
 #![allow(dead_code)]
 
+pub mod models;
+
 use std::collections::BTreeMap;
 
 use nvbase_digest::Sha256;
