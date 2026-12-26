@@ -125,8 +125,8 @@ pub enum ValueChange {
 }
 
 impl ValueChange {
-    /// The change, when its number is one that can be.
-    fn checked(self, value: ActorValue) -> Result<Self, String> {
+    /// The change, when its number is one that can be. `value` is the name of what it changes.
+    fn checked(self, value: &str) -> Result<Self, String> {
         let (Self::SetBase(number)
         | Self::Force(number)
         | Self::Add(number)
@@ -167,8 +167,9 @@ pub fn change_value<E: From<ActorEvent>>(
 ) -> Result<(), Refusal> {
     let refused = |reason| Refusal::Impossible { reason };
     let unknown = |reason: NoNumber| refused(reason.to_string());
-    let what = what.checked(value).map_err(refused)?;
     let people = People::during(change);
+    let name = people.names().name(value);
+    let what = what.checked(name).map_err(refused)?;
     let recorded = people.recorded(person, value).map_err(unknown)?;
     let before = people.changed(person, value);
     let mut after = before;

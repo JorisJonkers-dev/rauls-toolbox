@@ -16,7 +16,7 @@ use crate::commands::{change_value, join};
 use crate::stores::rules::hand_in;
 use crate::stores::values::{ValueChange, change_value};
 use crate::testing::{Game, WORLD, joins};
-use crate::{ActorCommand, ActorEvent, ActorValue, NoNumber, People, ValueRules};
+use crate::{ActorCommand, ActorEvent, ActorValue, NoNumber, People, ValueNames, ValueRules};
 
 /// The form with this local id of the first plugin.
 pub fn id(local: u32) -> FormId {
@@ -165,14 +165,17 @@ impl World {
         }
     }
 
-    /// Hands in the rules that follow from these settings, before the first tick.
+    /// Hands in the rules that follow from these settings, before the first tick, with the usual names.
     pub fn rules(&mut self, settings: &[(&str, f32)]) {
         let number = |name: &str| {
             let mut settings = settings.iter();
             let same = settings.find(|(setting, _)| *setting == name);
             same.map(|(_, number)| *number)
         };
-        hand_in(&mut self.stores, ValueRules::new(number));
+        hand_in(
+            &mut self.stores,
+            ValueRules::new(ValueNames::default(), number),
+        );
     }
 
     /// Does this in a tick of its own.

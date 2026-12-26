@@ -2,7 +2,7 @@
 
 //! The rules in which the games differ, as one value that every domain gets its part of.
 
-use nvsim_actors::ValueRules;
+use nvsim_actors::{ValueNames, ValueRules};
 use nvsim_core::Stores;
 use nvsim_time::FirstDay;
 use nvsim_time::stores::rules::TimeRules;
@@ -15,6 +15,8 @@ use crate::settings::{SettingValue, Settings};
 pub struct GameTable {
     /// The day on which a new game begins.
     pub first_day: FirstDay,
+    /// What the values of a person are called, and how many there are.
+    pub value_names: ValueNames,
     /// The settings that a rule follows from ([`used_settings`]), each with the number that counts when no plugin holds
     /// it. One whose number nobody knows is not in it, and then its rule is left out as long as no plugin holds it.
     pub settings: Vec<(&'static str, f32)>,
@@ -27,18 +29,18 @@ pub struct GameTable {
 /// session. So a mod that changes a setting changes the rule, also of a game that goes on from a save.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GameRules {
-    /// How the values of a person are worked out.
+    /// What the values of a person are called, and how some of them are worked out.
     pub values: ValueRules,
     /// When a cell expires.
     pub time: TimeRules,
 }
 
 impl GameRules {
-    /// The rules that follow from these settings.
-    pub(crate) fn of(settings: &Settings) -> Self {
+    /// The rules that follow from the names of this table and from these settings, which have the plugins over the table.
+    pub(crate) fn of(game: &GameTable, settings: &Settings) -> Self {
         let hours = settings.int(TimeRules::HOURS_TO_RESPAWN);
         Self {
-            values: ValueRules::new(|name| settings.float(name)),
+            values: ValueRules::new(game.value_names, |name| settings.float(name)),
             time: TimeRules {
                 hours_to_respawn: hours.and_then(TimeRules::hours),
             },

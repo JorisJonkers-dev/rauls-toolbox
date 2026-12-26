@@ -9,7 +9,7 @@ use super::worked_out::{LINES, Origin, origin};
 use crate::forms::person::{Person, record_of};
 use crate::stores::rules::{self, RULES};
 use crate::stores::values::{Alteration, Altered, VALUES};
-use crate::{ActorValue, NoNumber, ValueRules};
+use crate::{ActorValue, NoNumber, ValueNames, ValueRules};
 
 /// Everybody, to ask for their values. It holds nothing of its own: what the plugins say of a person and what play
 /// changed is put together in the moment when somebody asks.
@@ -45,6 +45,12 @@ impl<'a> People<'a> {
     #[must_use]
     pub fn reads(access: Access) -> Access {
         access.reads(VALUES).reads(RULES)
+    }
+
+    /// What the values are called in the game that is played, and which it has.
+    #[must_use]
+    pub const fn names(self) -> ValueNames {
+        self.rules.names()
     }
 
     /// The base of a value, on which everything stands that play adds and takes away: the number that was set, or else

@@ -6,9 +6,10 @@
 
 use nvdata_records::{Game as Layouts, Schema};
 use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
-use nvsim_actors::commands::{join, leave};
+use nvsim_actors::commands::{change_value, join, leave};
 use nvsim_actors::stores::players::PLAYERS;
-use nvsim_actors::{ActorCommand, ActorValue, CharacterId, People};
+use nvsim_actors::stores::values::ValueChange;
+use nvsim_actors::{ActorCommand, ActorValue, CharacterId, People, ValueNames};
 use nvsim_core::{Answer, CommandEnvelope, CommandSource, Grants, PeerId, Precision};
 use nvsim_game::{Command, GameTable, Setup, Simulation, used_settings};
 use nvsim_testkit::{CellSpec, Plugins, cell, id, inner_cells};
@@ -87,6 +88,11 @@ impl Game {
     }
 
     fn does(&mut self, command: impl Into<Command>) {
+        assert_eq!(self.refusal(command), None);
+    }
+
+    /// Sends a command, makes one tick, and returns why it was refused, if it was.
+    fn refusal(&mut self, command: impl Into<Command>) -> Option<String> {
         self.seq += 1;
         let sim = self.simulation.sim_mut();
         let envelope = CommandEnvelope {
@@ -96,11 +102,15 @@ impl Game {
             command: command.into(),
         };
         sim.queue(envelope).unwrap();
+        let mut refusal = None;
         sim.run(1, |step| {
             for said in &step.report.answers {
-                assert!(matches!(said.answer, Answer::Applied { .. }), "{said:?}");
+                if let Answer::Refused(reason) = &said.answer {
+                    refusal = Some(reason.to_string());
+                }
             }
         });
+        refusal
     }
 
     fn comes(&mut self) {
@@ -199,6 +209,43 @@ fn a_plugin_wins_over_the_table_and_a_later_plugin_over_an_earlier_one() {
     assert_eq!(game.has(ActorValue::ACTION_POINTS), Some(57.0));
     assert_eq!(game.has(ActorValue::CARRY_WEIGHT), Some(120.0));
     assert_eq!(game.simulation.rules().time.hours_to_respawn, Some(3));
+}
+
+#[test]
+fn a_value_has_the_name_that_the_game_gives_it_and_one_that_it_has_not_is_refused() {
+    let older = GameTable {
+        value_names: ValueNames::new(73, &[(41, "Slings")]),
+        ..GameTable::default()
+    };
+    for (table, name, hunger) in [
+        (GameTable::default(), "Guns", None),
+        (
+            older,
+            "Slings",
+            Some("there is no actor value 74: they go from 0 to 72"),
+        ),
+    ] {
+        let files = [("Base.esm", place())];
+        let mut game = Game::new(&files, Layouts::FalloutNewVegas, &table);
+        game.comes();
+        let stores = game.simulation.sim().world().stores();
+        let (person, _) = stores.get(PLAYERS).iter().next().unwrap();
+        let mut changes = |value: u8, number| {
+            let what = ValueChange::Damage(number);
+            let by = None;
+            let command = change_value::Command {
+                person,
+                value,
+                what,
+                by,
+            };
+            game.refusal(ActorCommand::from(command))
+        };
+        let refused = format!("nobody takes or restores -1 of {name}: it has to be 0 or more");
+        assert_eq!(changes(41, -1.0), Some(refused));
+        assert_eq!(changes(41, 1.0), None);
+        assert_eq!(changes(74, 1.0).as_deref(), hunger);
+    }
 }
 
 /// A save has no copy of a rule, so nothing in it can disagree with the plugins.

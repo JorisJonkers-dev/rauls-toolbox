@@ -182,7 +182,7 @@ impl Simulation {
         let mut settings = Settings::of_table(&game.settings);
         settings.read(&order, records, open, &mut problems);
         problems.sort_by_key(|problem| order.slot_of(&problem.plugin));
-        let (first_day, rules) = (game.first_day, GameRules::of(&settings));
+        let (first_day, rules) = (game.first_day, GameRules::of(game, &settings));
         let table = Arc::new(table);
         let forms = Forms::new(&table);
         let ground = Arc::new(Ground::of(forms));

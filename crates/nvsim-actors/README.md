@@ -73,7 +73,7 @@ What happens then depends on the kind of the thing, and this crate knows none. W
 
 A person is described by the record `NPC_`. A body that was made in play has it as its object, and whoever is placed by a plugin (`ACHR`) names it. Whatever else is a body has no values, and to ask for one is refused.
 
-A value has a number from 0 to 76 and a name, `ActorValue`. Three things make up where it stands:
+A value has a number from 0 to 76 and a name, `ActorValue`. A few numbers have another name in another game, and a game can have fewer values: `ValueNames` says so, which whoever starts a game hands in, and a text for a player takes the name from there. Three things make up where it stands:
 
 | Part | Comes from | Changed by |
 | --- | --- | --- |
@@ -138,7 +138,7 @@ A template that is a list of people is not followed, because nobody draws from i
 | `actors.players` | Every character of a player, by its body | `join` and `leave` | Yes | One shard for each player who is there, and one for all characters that nobody plays |
 | `actors.wishes` | The last wish of everybody in the world, by the body. For now these are the players | `ask`, `steer` and `halt` | Yes | One shard |
 | `actors.values` | What play changed in the values of people, by the person | `change_value`, and `join` and `leave` for who plays them | Yes | One shard for each player who is there, and one for everybody else |
-| `actors.rules` | The numbers of the settings that a formula uses | Nobody in play. Whoever starts or loads a game hands them in | No, they follow from the plugins | No |
+| `actors.rules` | What the values are called in the game that is played and which it has, and the numbers of the settings that a formula uses | Nobody in play. Whoever starts or loads a game hands them in | No, they follow from the plugins | No |
 | `actors.persons` | The row of everybody in the world | `actors.show` alone | No, it follows from the rest | No |
 | `actors.shown-values` | The values of every player in the world | `actors.show-values` alone | No, it follows from the rest | No |
 

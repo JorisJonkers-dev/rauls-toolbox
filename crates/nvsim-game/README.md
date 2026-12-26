@@ -9,7 +9,7 @@ Role: `domain`. No file, no clock, no process. The crate holds registrations and
 | `Command`, `Event` | One enum of the commands of every domain, and one of the events. The build joins them from the files in `src/domains/` |
 | `Setup` | What a simulation starts from: the load order, the records of its plugins and their layouts, the order of the code mods, and the `Grants` of every source of commands. Without a grant nobody may do anything, not even the player |
 | `Simulation` | The simulation of a game. `start` gives it with the list of the records that gave no form, `start_as` does so for a real game with its `GameTable`, and `start_on` for a made-up world that begins on a day of its own. `start_with` does the same with the script functions of the caller. `with_models` tells it where the model files are, so that things hold. `sim` and `sim_mut` give the `SimLoop`, which takes commands, makes ticks and shows the world. `save` gives a `SaveFile`, and `load` goes on from one |
-| `GameTable` | What somebody has to know of a game beside its plugins: the first day, and the settings that no plugin holds |
+| `GameTable` | What somebody has to know of a game beside its plugins: the first day, what the values of a person are called, and the settings that no plugin holds |
 | `GameRules` | The rules in which the games differ, made once from the plugins and the table: see [below](#the-rules-of-a-game) |
 | `used_settings` | The names of the settings that a rule follows from, for whoever keeps such a table |
 | `Models`, `ModelLeftOut` | The solid shapes of the models, each read once, and what of them was left out |
