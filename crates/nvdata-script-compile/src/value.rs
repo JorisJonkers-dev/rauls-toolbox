@@ -46,11 +46,24 @@ fn order_matters(first: Op, second: Op) -> bool {
     }
 }
 
+/// What is begun in a value and not at its end.
+#[derive(Clone, Copy)]
+enum Waits {
+    /// An open bracket.
+    Bracket,
+    /// An operator whose right side is not read to its end, and the operator that was worked out last in its left side.
+    Op {
+        op: Op,
+        place: Place,
+        left: Option<Op>,
+    },
+}
+
 impl<'a, F: Copy + Eq + Hash> Scope<'_, 'a, F> {
     /// Reads the rest of a line as one value.
     pub fn value(&mut self, cursor: &mut Cursor<'_, 'a>) -> Result<Expr, Problem> {
         let mut tokens = Vec::new();
-        self.operation(cursor, &mut tokens, 0, 0)?;
+        self.operation(cursor, &mut tokens)?;
         match cursor.peek() {
             None => Ok(Expr(tokens)),
             Some(word) if word.is_sign(Sign::Close) => Err(wrong(&word, What::NothingOpen("("))),
@@ -58,40 +71,70 @@ impl<'a, F: Copy + Eq + Hash> Scope<'_, 'a, F> {
         }
     }
 
-    /// Reads values with operators of at least `lowest` between them. Returns the operator that is worked out last,
-    /// unless brackets are around it.
+    /// Reads values with operators and brackets between them. What is not worked out yet waits in a list and not in calls
+    /// of this function, so the depth of a line needs no stack.
     fn operation(
         &mut self,
         cursor: &mut Cursor<'_, 'a>,
         out: &mut Vec<Token>,
-        lowest: u8,
-        depth: usize,
-    ) -> Result<Option<Op>, Problem> {
-        self.operand(cursor, out, depth)?;
-        let mut last: Option<Op> = None;
-        while let Some((word, op)) = operator(cursor) {
-            let rank_of_it = rank(op);
-            if rank_of_it < lowest {
-                break;
-            }
-            if let Some(before) = last.filter(|&before| rank(before) == rank_of_it) {
-                if rank_of_it == rank(Op::Eq) {
-                    let what = What::NotKnown(NotKnown::ComparisonOfAComparison);
-                    return Err(wrong(&word, what));
+    ) -> Result<(), Problem> {
+        let mut waiting: Vec<Waits> = Vec::new();
+        let mut open = 0;
+        loop {
+            while let Some(word) = cursor.peek().filter(|word| word.is_sign(Sign::Open)) {
+                if open >= MAX_NESTING {
+                    return Err(wrong(&word, What::TooDeep));
                 }
-                if order_matters(before, op) {
-                    self.guess(word.place, Guess::LeftToRight);
+                open += 1;
+                waiting.push(Waits::Bracket);
+                cursor.next();
+            }
+            self.operand(cursor, out)?;
+            // The operator that is worked out last in the value so far, unless brackets are around it.
+            let mut last: Option<Op> = None;
+            loop {
+                let next = operator(cursor);
+                let lowest = next.map_or(0, |(_, op)| rank(op));
+                while let Some(&Waits::Op { op, place, left }) = waiting.last()
+                    && rank(op) >= lowest
+                {
+                    if op == Op::Or && (left == Some(Op::And) || last == Some(Op::And)) {
+                        self.guess(place, Guess::AndBeforeOr);
+                    }
+                    waiting.pop();
+                    out.push(Token::Op { op });
+                    last = Some(op);
                 }
+                if let Some((word, op)) = next {
+                    if let Some(before) = last.filter(|&before| rank(before) == rank(op)) {
+                        if rank(op) == rank(Op::Eq) {
+                            let what = What::NotKnown(NotKnown::ComparisonOfAComparison);
+                            return Err(wrong(&word, what));
+                        }
+                        if order_matters(before, op) {
+                            self.guess(word.place, Guess::LeftToRight);
+                        }
+                    }
+                    cursor.next();
+                    let place = word.place;
+                    waiting.push(Waits::Op {
+                        op,
+                        place,
+                        left: last,
+                    });
+                    break;
+                }
+                // Only a bracket can wait here, because without a next operator all others are worked out.
+                if waiting.pop().is_none() {
+                    return Ok(());
+                }
+                if !cursor.sign(Sign::Close) {
+                    return Err(cursor.expected("an operator or `)`"));
+                }
+                open -= 1;
+                last = None;
             }
-            cursor.next();
-            let right = self.operation(cursor, out, rank_of_it + 1, depth)?;
-            if op == Op::Or && (last == Some(Op::And) || right == Some(Op::And)) {
-                self.guess(word.place, Guess::AndBeforeOr);
-            }
-            out.push(Token::Op { op });
-            last = Some(op);
         }
-        Ok(last)
     }
 
     /// Notes a guess, once for each line.
@@ -103,11 +146,11 @@ impl<'a, F: Copy + Eq + Hash> Scope<'_, 'a, F> {
         }
     }
 
+    /// Reads a number, a variable or a call.
     fn operand(
         &mut self,
         cursor: &mut Cursor<'_, 'a>,
         out: &mut Vec<Token>,
-        depth: usize,
     ) -> Result<(), Problem> {
         let Some(word) = cursor.peek() else {
             return Err(cursor.expected("a value"));
@@ -125,16 +168,6 @@ impl<'a, F: Copy + Eq + Hash> Scope<'_, 'a, F> {
                     .ok_or_else(|| wrong(&word, What::NotKnown(NotKnown::MinusInFront)))?;
                 out.push(number(&below_zero)?);
                 out.push(Token::Op { op: Op::Neg });
-            }
-            Kind::Sign(Sign::Open) => {
-                if depth >= MAX_NESTING {
-                    return Err(wrong(&word, What::TooDeep));
-                }
-                cursor.next();
-                self.operation(cursor, out, 0, depth + 1)?;
-                if !cursor.sign(Sign::Close) {
-                    return Err(cursor.expected("an operator or `)`"));
-                }
             }
             Kind::Name => {
                 cursor.next();
