@@ -7,6 +7,7 @@ Role: `domain`. No file, no clock, no process. The design is in [original-places
 | Kind | Has |
 | --- | --- |
 | [`far`](src/far/mod.rs) | Whose far land a worldspace shows (`far_world`): its own, or that of its parent. What the record of a placed thing says of being seen from afar (`FarMarksForm`): from afar, from very far, a stand-in, and three numbers for the distance that no page explains. Those are kept and nothing uses them. |
+| [`moving`](src/moving/mod.rs) | What swings in the wind. `what_moves` says of a model whether it moves, how, which parts, where it is fastened and why, from its file and from the files with marks of players and mods (`Marks`). It has no forms. The page is [wind-marks.md](../../docs/features/wind-marks.md). |
 
 The other kinds that the first line names are not built yet. Each has a folder of its own, so that they can be built side by side without a file that all of them change.
 
