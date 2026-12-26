@@ -51,7 +51,7 @@ const LAMP: LampState = LampState {
 };
 
 /// To the east, up and to the south, for a texture that leans to one of eight sides.
-fn lean(side: u32) -> Vec3 {
+pub fn lean(side: u32) -> Vec3 {
     #[allow(clippy::cast_precision_loss, reason = "there are eight")]
     let flat = Vec2::from_angle(side as f32 * FRAC_PI_4) * 0.5;
     Vec3::new(flat.x, 0.75_f32.sqrt(), flat.y)

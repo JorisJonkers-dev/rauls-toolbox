@@ -8,12 +8,19 @@ import bevy_pbr::render::{
     mesh_bindings::mesh,
     mesh_view_bindings::view,
     pbr_fragment::pbr_input_from_standard_material,
-    pbr_functions::{alpha_discard, main_pass_post_lighting_processing},
-    pbr_types::STANDARD_MATERIAL_FLAGS_UNLIT_BIT,
+    pbr_functions::{alpha_discard, main_pass_post_lighting_processing, winding_corrected_front_facing},
+    pbr_types::{PbrInput, STANDARD_MATERIAL_FLAGS_DOUBLE_SIDED_BIT, STANDARD_MATERIAL_FLAGS_UNLIT_BIT},
 };
-@if(all(BINDLESS, SHADED))
+import nvengine_wgpu_seam::{
+    light::lit, place::{Pixel, ViewValues, in_place},
+    surface::bumps::{along_corners, along_pixels, in_world, way_of},
+};
+@if(BINDLESS && BUMPS)
+import bevy_pbr::render::pbr_bindings::material_indices;
+@if(!BINDLESS && BUMPS)
+import bevy_pbr::render::pbr_bindings::{normal_map_sampler, normal_map_texture};
+@if(BINDLESS && (BUMPS || SHADED))
 import bevy_render::bindless::{bindless_samplers_filtering, bindless_textures_2d};
-import nvengine_wgpu_seam::{light::lit, place::{Pixel, ViewValues, in_place}};
 
 @if(BINDLESS) {
 /// Where the values of a material are in the list.
@@ -48,9 +55,41 @@ fn shaded(colour: vec3f, in: VertexOutput) -> vec3f {
 }
 }
 
+@if(BUMPS)
+/// What the texture of directions stores for this pixel: the directions, and the gloss in the alpha.
+fn stored_directions(in: VertexOutput) -> vec4<f32> {
+    @if(BINDLESS) {
+        let one = material_indices[mesh[in.instance_index].material_and_lightmap_bind_group_slot & 0xffffu];
+        let ways = bindless_textures_2d[one.normal_map_texture];
+        return textureSampleBias(ways, bindless_samplers_filtering[one.normal_map_sampler], in.uv, view.mip_bias);
+    }
+    @else
+    return textureSampleBias(normal_map_texture, normal_map_sampler, in.uv, view.mip_bias);
+}
+
+@if(BUMPS)
+/// Turns the surface as its texture says. The back of a sheet has a dent where its front has a bump.
+fn turn_by_bumps(surface: ptr<function, PbrInput>, stored: vec4<f32>, in: VertexOutput, is_front: bool) {
+    let out = in.world_normal;
+    @if(VERTEX_TANGENTS)
+    let along = along_corners(out, in.world_tangent);
+    @else
+    let along = along_pixels(out, in.world_position.xyz, in.uv);
+
+    let has_a_back = ((*surface).material.flags & STANDARD_MATERIAL_FLAGS_DOUBLE_SIDED_BIT) != 0u;
+    let is_back = has_a_back && !winding_corrected_front_facing((*surface).flags, is_front);
+    let side = select(1.0, -1.0, is_back);
+    // Bevy turns it to the camera only for a mesh without directions.
+    (*surface).world_normal = side * out;
+    (*surface).N = side * in_world(way_of(stored.rgb), along, out);
+}
+
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var surface = pbr_input_from_standard_material(in, is_front);
+    // This comes before a pixel is left out, because its neighbours need it.
+    @if(BUMPS)
+    turn_by_bumps(&surface, stored_directions(in), in, is_front);
     let flags = surface.material.flags;
     @if(SHADED)
     surface.material.base_color = vec4(shaded(surface.material.base_color.rgb, in), surface.material.base_color.a);

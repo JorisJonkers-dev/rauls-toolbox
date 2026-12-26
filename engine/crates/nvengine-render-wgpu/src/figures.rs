@@ -49,7 +49,7 @@ use nvengine_render::{FigureState, InstanceId, PlainPart, Shape, SkinState};
 use nvengine_wgpu_seam::{SceneCamera, ViewBuffer};
 
 use crate::backend::{Inbox, WgpuBackend};
-use crate::surface::{self, SurfaceMaterial};
+use crate::surface::{self, SurfaceKey, SurfaceMaterial};
 
 /// The colour of a plain figure. It is a choice of this engine.
 const PLAIN: Color = Color::srgb(0.68, 0.62, 0.54);
@@ -121,6 +121,7 @@ struct Kind {
     unlit: bool,
     double_sided: bool,
     alpha: Discriminant<AlphaUse>,
+    surface: SurfaceKey,
 }
 
 impl Kind {
@@ -132,6 +133,7 @@ impl Kind {
             unlit: part.look.unlit,
             double_sided: part.look.double_sided,
             alpha: discriminant(&part.look.alpha),
+            surface: SurfaceKey::of(part),
         }
     }
 }
@@ -502,8 +504,8 @@ impl Workshop<'_> {
     fn has(&self, coming: &Coming) -> bool {
         let has = |handle| {
             self.models.get(handle).is_some_and(|model| {
-                let mut textures = model.parts.iter().filter_map(|part| part.colour.as_ref());
-                textures.all(|texture| self.images.contains(texture))
+                let mut images = model.parts.iter().flat_map(surface::images);
+                images.all(|image| self.images.contains(image))
             })
         };
         self.skeletons.contains(&coming.skeleton.1) && coming.handles.iter().all(has)
