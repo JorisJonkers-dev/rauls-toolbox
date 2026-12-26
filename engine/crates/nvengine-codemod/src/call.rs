@@ -2,12 +2,13 @@
 
 //! One call into a mod, and what the mod may call while it runs.
 
+use nvdata_resolve::{Error, FormId, FormKey, LoadOrder};
 use nvdata_script::{Capability, Effect, Function};
 use nvsim_core::{ModId, Permission};
 use nvsim_moddata::Schema;
 use nvsim_script::{CallError, Value};
 
-use crate::border::{check_args, cross_all, cross_as};
+use crate::border::{BadValue, check_args, cross_all, cross_as};
 use crate::budget::{Budget, Cost, Over, Usage};
 use crate::data::NO_DATA;
 use crate::loaded::LoadedMod;
@@ -50,6 +51,11 @@ pub trait EngineRows<C> {
         row: &Function,
         args: &[Value],
     ) -> Result<C, CallError>;
+
+    /// Whether this form is there now: one of a plugin, or one that was made in play and is not gone
+    /// again. The host asks before a mod can name it to a row. Every machine has to give the same
+    /// answer, so it comes from the state of the simulation (`Forms::record_kind` of `nvsim-core`).
+    fn has_form(&mut self, form: FormId) -> bool;
 }
 
 /// The mod whose program calls a row of the engine. The host says it, and the mod has no part in it.
@@ -108,6 +114,7 @@ pub enum May {
 pub struct Call<'a, C> {
     pub mods: &'a mut [LoadedMod],
     pub rows: &'a [Row],
+    pub plugins: &'a LoadOrder,
     pub engine: &'a mut dyn EngineRows<C>,
     pub notes: &'a mut Notes,
     /// How many functions of mods can stand inside each other.
@@ -129,7 +136,7 @@ pub struct Call<'a, C> {
 
 impl<C> Call<'_, C> {
     /// The mod whose program runs now.
-    fn running(&self) -> usize {
+    pub fn running(&self) -> usize {
         self.frames.last().map_or(0, |frame| frame.at)
     }
 
@@ -179,7 +186,7 @@ impl<C> Call<'_, C> {
         &mut self,
         row: &Function,
         permissions: &[Permission],
-        args: &[Value],
+        args: Vec<Value>,
     ) -> Result<Reply, Refused> {
         let writes = match row.effect {
             Effect::Reads => false,
@@ -191,6 +198,7 @@ impl<C> Call<'_, C> {
             return Err(Refused::OnlyReads);
         }
         self.needs(permissions)?;
+        let args = &self.taken(row, args)?;
         check_args(row, args).map_err(Refused::Call)?;
         let at = self.running();
         let loaded = &self.mods[at];
@@ -225,7 +233,7 @@ impl<C> Call<'_, C> {
         id: FunctionId,
         row: &Function,
         at: usize,
-        args: &[Value],
+        args: Vec<Value>,
     ) -> Result<Reply, Refused> {
         if self.frames.iter().any(|frame| frame.at == at) {
             return Err(Refused::RunsAlready);
@@ -241,6 +249,7 @@ impl<C> Call<'_, C> {
         if self.frames.len() > self.nesting {
             return Err(Refused::TooDeep);
         }
+        let args = &self.taken(row, args)?;
         check_args(row, args).map_err(Refused::Call)?;
         let Some(mut instance) = self.mods[at].instance.take() else {
             return Err(Refused::NotRunning);
@@ -260,9 +269,12 @@ impl<C> Call<'_, C> {
         let loaded = &mut self.mods[at];
         loaded.instance = Some(instance);
         loaded.dirty = true;
-        let value = checked(ran, budget)
-            .and_then(|value| cross_as(row.returns, value).map_err(Trap::BadValue));
+        let value = checked(ran, budget).and_then(|value| {
+            let value = self.given_back(at, row.returns, value, args);
+            value.map_err(Trap::BadValue)
+        });
         if let Err(trap) = &value {
+            let loaded = &mut self.mods[at];
             loaded.forget();
             let (call, trap) = (row.name.clone(), trap.clone());
             let id = &loaded.manifest().id;
@@ -278,10 +290,10 @@ impl<C> HostCalls for Call<'_, C> {
         &mut self,
         steps: u64,
         function: FunctionId,
-        args: Vec<Value>,
+        args: Result<Vec<Value>, BadValue>,
     ) -> Result<Reply, Refused> {
         self.count(steps)?;
-        let args = cross_all(args).map_err(Refused::BadValue)?;
+        let args = args.and_then(cross_all).map_err(Refused::BadValue)?;
         let rows = self.rows;
         let place = usize::try_from(function.0).ok();
         let Some(row) = place.and_then(|place| rows.get(place)) else {
@@ -289,8 +301,8 @@ impl<C> HostCalls for Call<'_, C> {
             return Err(Refused::Call(CallError::UnknownFunction(number)));
         };
         match &row.owner {
-            Owner::Engine(permissions) => self.call_engine(&row.function, permissions, &args),
-            Owner::Mod(at) => self.call_mod(function, &row.function, *at, &args),
+            Owner::Engine(permissions) => self.call_engine(&row.function, permissions, args),
+            Owner::Mod(at) => self.call_mod(function, &row.function, *at, args),
             Owner::Absent(_) => Err(Refused::NotRunning),
         }
     }
@@ -301,6 +313,37 @@ impl<C> HostCalls for Call<'_, C> {
         let id = &self.mods[self.running()].manifest().id;
         self.notes.push_some(id, || What::Said(shown(line)));
         Ok(())
+    }
+
+    fn form_named(&mut self, steps: u64, name: &str) -> Result<FormId, Refused> {
+        self.count(steps)?;
+        let none = |why: String| Refused::NoName(why);
+        let key: FormKey = name.parse().map_err(|_| {
+            let name = shown(name);
+            none(format!(
+                "`{name}` is no name of a form like `Plugin.esp:000801`"
+            ))
+        })?;
+        let plugin = shown(key.plugin.as_str());
+        let form = self.plugins.from_key(&key);
+        let form = form.map_err(|_| none(format!("the plugin `{plugin}` is not loaded")))?;
+        if !self.engine.has_form(form) {
+            return Err(none(format!("`{plugin}` has no form {}", key.local)));
+        }
+        Ok(form)
+    }
+
+    fn form_name(&mut self, steps: u64, form: Result<FormId, BadValue>) -> Result<String, Refused> {
+        self.count(steps)?;
+        let form = form.and_then(|form| self.there(form));
+        let form = form.map_err(Refused::BadValue)?;
+        match self.plugins.to_key(form) {
+            Ok(key) => Ok(key.to_string()),
+            Err(Error::RunTimeForm { .. }) => Err(Refused::NoName(format!(
+                "the form {form} was made in play, so it has no name"
+            ))),
+            Err(_) => Err(Refused::BadValue(BadValue::NoForm(form.as_u64()))),
+        }
     }
 }
 

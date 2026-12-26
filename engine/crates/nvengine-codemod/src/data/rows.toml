@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-only
 #
 # The rows through which a mod reads and changes the data that it declares in its manifest. No row
-# takes a mod: the host knows which one asks. A form is the number of it in this session.
+# takes a mod: the host knows which one asks. Without a form a value is about the game.
+#
+# A mod for version 0.4 of the interface gives the number of a form instead, which the host still takes.
 
 origin = "nvengine"
 
@@ -13,7 +15,7 @@ summary = "1 when the mod keeps a value under the name, and 0 when there is none
 needs = ["mod_data"]
 effect = "reads"
 built = true
-params = [{ name = "name", type = "text" }, { name = "form", type = "int", optional = true }]
+params = [{ name = "name", type = "text" }, { name = "form", type = "form", optional = true }]
 
 [[function]]
 name = "ModDataInt"
@@ -23,7 +25,7 @@ summary = "The whole number under the name, or 0 when there is none yet."
 needs = ["mod_data"]
 effect = "reads"
 built = true
-params = [{ name = "name", type = "text" }, { name = "form", type = "int", optional = true }]
+params = [{ name = "name", type = "text" }, { name = "form", type = "form", optional = true }]
 
 [[function]]
 name = "ModDataFloat"
@@ -33,7 +35,7 @@ summary = "The number under the name, or 0 when there is none yet."
 needs = ["mod_data"]
 effect = "reads"
 built = true
-params = [{ name = "name", type = "text" }, { name = "form", type = "int", optional = true }]
+params = [{ name = "name", type = "text" }, { name = "form", type = "form", optional = true }]
 
 [[function]]
 name = "ModDataText"
@@ -43,7 +45,7 @@ summary = "The text under the name, or an empty one when there is none yet."
 needs = ["mod_data"]
 effect = "reads"
 built = true
-params = [{ name = "name", type = "text" }, { name = "form", type = "int", optional = true }]
+params = [{ name = "name", type = "text" }, { name = "form", type = "form", optional = true }]
 
 [[function]]
 name = "SetModDataInt"
@@ -53,7 +55,7 @@ summary = "Keeps the whole number under the name, for the game or for the form."
 needs = ["mod_data"]
 effect = "writes"
 built = true
-params = [{ name = "name", type = "text" }, { name = "value", type = "int" }, { name = "form", type = "int", optional = true }]
+params = [{ name = "name", type = "text" }, { name = "value", type = "int" }, { name = "form", type = "form", optional = true }]
 
 [[function]]
 name = "SetModDataFloat"
@@ -63,7 +65,7 @@ summary = "Keeps the number under the name, for the game or for the form."
 needs = ["mod_data"]
 effect = "writes"
 built = true
-params = [{ name = "name", type = "text" }, { name = "value", type = "float" }, { name = "form", type = "int", optional = true }]
+params = [{ name = "name", type = "text" }, { name = "value", type = "float" }, { name = "form", type = "form", optional = true }]
 
 [[function]]
 name = "SetModDataText"
@@ -73,7 +75,7 @@ summary = "Keeps the text under the name, for the game or for the form."
 needs = ["mod_data"]
 effect = "writes"
 built = true
-params = [{ name = "name", type = "text" }, { name = "value", type = "text" }, { name = "form", type = "int", optional = true }]
+params = [{ name = "name", type = "text" }, { name = "value", type = "text" }, { name = "form", type = "form", optional = true }]
 
 [[function]]
 name = "RemoveModData"
@@ -83,4 +85,4 @@ summary = "Keeps nothing under the name any more, for the game or for the form."
 needs = ["mod_data"]
 effect = "writes"
 built = true
-params = [{ name = "name", type = "text" }, { name = "form", type = "int", optional = true }]
+params = [{ name = "name", type = "text" }, { name = "form", type = "form", optional = true }]

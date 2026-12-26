@@ -12,8 +12,12 @@ mod calls;
 mod data;
 #[path = "../../nvengine-codemod/tests/host/failing.rs"]
 mod failing;
+#[path = "../../nvengine-codemod/tests/host/forms.rs"]
+mod forms;
 #[path = "host/frame.rs"]
 mod frame;
+#[path = "../../nvengine-modsdk/examples/lamps.rs"]
+mod lamps;
 #[path = "../../nvengine-codemod/tests/host/limits.rs"]
 mod limits;
 #[path = "../../nvengine-codemod/tests/host/loading.rs"]
@@ -26,6 +30,8 @@ mod migrating;
 mod native;
 #[path = "../../nvengine-codemod/tests/host/nested.rs"]
 mod nested;
+#[path = "../../nvengine-codemod/tests/host/older.rs"]
+mod older;
 #[path = "host/compiled.rs"]
 mod runtime;
 #[path = "../../nvengine-codemod/tests/host/sample.rs"]
@@ -36,3 +42,5 @@ mod simulation;
 mod visits;
 #[path = "../../nvengine-codemod/tests/host/watched.rs"]
 mod watched;
+#[path = "../../nvengine-codemod/tests/host/widening.rs"]
+mod widening;

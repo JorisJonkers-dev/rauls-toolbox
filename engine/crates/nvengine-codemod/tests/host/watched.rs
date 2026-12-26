@@ -7,12 +7,13 @@
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
-use std::fmt::Write as _;
+use std::fmt::{Display, Write as _};
 use std::rc::Rc;
 
+use nvdata_resolve::FormId;
 use nvengine_codemod::{
-    Budget, Delivery, FunctionId, HookId, HostCalls, KeptValue, Manifest, ModInstance, ModRuntime,
-    Names, Ran, Refused, Reply,
+    BadValue, Budget, Delivery, FunctionId, HookId, HostCalls, KeptValue, Manifest, ModInstance,
+    ModRuntime, Names, Ran, Refused, Reply,
 };
 use nvsim_core::Answer;
 use nvsim_script::Value;
@@ -65,6 +66,15 @@ impl Book {
         let line = format!("{}: {what}", self.id);
         self.journal.borrow_mut().push(line);
     }
+
+    /// What a function of the host gave that is no row.
+    fn found(&self, function: &str, found: &Result<impl Display, Refused>) {
+        match found {
+            Ok(found) => self.see(&format!("{function} = {found}")),
+            Err(Refused::Stopped(_)) => {}
+            Err(refused) => self.see(&format!("refused: {refused}")),
+        }
+    }
 }
 
 struct WatchedCalls<'a> {
@@ -77,7 +87,7 @@ impl HostCalls for WatchedCalls<'_> {
         &mut self,
         steps: u64,
         function: FunctionId,
-        args: Vec<Value>,
+        args: Result<Vec<Value>, BadValue>,
     ) -> Result<Reply, Refused> {
         let reply = self.host.call(steps, function, args);
         let name = || &self.book.functions[&function];
@@ -104,6 +114,18 @@ impl HostCalls for WatchedCalls<'_> {
             self.book.see(&format!("refused: {refused}"));
         }
         logged
+    }
+
+    fn form_named(&mut self, steps: u64, name: &str) -> Result<FormId, Refused> {
+        let form = self.host.form_named(steps, name);
+        self.book.found("form-named", &form);
+        form
+    }
+
+    fn form_name(&mut self, steps: u64, form: Result<FormId, BadValue>) -> Result<String, Refused> {
+        let name = self.host.form_name(steps, form);
+        self.book.found("form-name", &name);
+        name
     }
 }
 

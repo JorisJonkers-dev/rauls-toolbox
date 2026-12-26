@@ -6,7 +6,8 @@ use nvsim_script::Value;
 
 use crate::data::{Game, Start};
 use crate::made_up::Files;
-use crate::visits::MANIFEST;
+use crate::native::Native;
+use crate::visits::{MANIFEST, Visits};
 use crate::watched::Watched;
 
 /// Visits the mod in one tick, and gives what it got back and what the log says after it.
@@ -56,5 +57,8 @@ pub fn play(runtime: impl Fn() -> Watched, program: &[u8]) {
 
 #[test]
 fn the_sample_mod_reads_sends_hears_the_answer_and_goes_on_after_a_load() {
-    play(|| Watched::around(Box::new(crate::native::Native)), b"");
+    play(
+        || Watched::around(Box::new(Native::<Visits>::default())),
+        b"",
+    );
 }

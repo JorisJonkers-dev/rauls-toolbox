@@ -8,6 +8,7 @@
 //! - the [`Manifest`] a mod ships, and the checks on it;
 //! - the [`Offer`] of the engine: the interface, the events, the rows and the hooks that a mod can
 //!   ask for, each with its permission;
+//! - the versions of the [`Interface`] whose mods still run;
 //! - the [`order`] in which mods run;
 //! - the [`GrantSet`], which says what the player allows one program of a mod;
 //! - the [`Limits`] of every mod, and what happens when one goes over them or fails;
@@ -30,8 +31,10 @@ mod border;
 mod budget;
 mod call;
 mod data;
+mod forms;
 mod grant;
 mod host;
+mod interface;
 mod load;
 mod loaded;
 mod manifest;
@@ -44,12 +47,13 @@ mod permission;
 mod runtime;
 mod text;
 
-pub use border::{BadValue, MOST_TEXT_BYTES};
+pub use border::{BadValue, MOST_TEXT_BYTES, form};
 pub use budget::{AskedBudget, Budget, Cost, Limit, Limits, Over, Usage};
 pub use call::{Caller, EngineRows};
 pub use data::{change_data, data_rows, read_data};
 pub use grant::{GrantSet, PermissionGroup, Standing, groups};
 pub use host::{CodeModHost, HookResult, Turn};
+pub use interface::Interface;
 pub use load::{LoadError, ModFiles, NotLoaded, Setup, Started};
 pub use loaded::{Disabled, LoadedMod, ModStatus};
 pub use manifest::{

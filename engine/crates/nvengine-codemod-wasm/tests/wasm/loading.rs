@@ -30,7 +30,7 @@ fn what_is_no_component_is_refused() {
     );
     assert_eq!(
         refused(&component("(component)")),
-        "it has no `nvengine:code-mod/guest@0.4.0`, so it is no mod"
+        "it has no `nvengine:code-mod/guest@0.5.0`, so it is no mod"
     );
     let whole = hook("(unreachable)", "");
     let mut half = whole.clone();
@@ -48,7 +48,7 @@ fn a_program_that_wants_something_else_is_refused_with_the_name_of_it() {
     assert_eq!(
         refused(&component(&text)),
         "it wants `wasi:filesystem/types@0.2.0`, `secrets`, and a mod gets nothing but \
-         `nvengine:code-mod/host@0.4.0`"
+         `nvengine:code-mod/host@0.5.0`"
     );
 }
 

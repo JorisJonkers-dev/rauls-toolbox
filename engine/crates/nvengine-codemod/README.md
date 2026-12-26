@@ -8,6 +8,7 @@ This crate holds everything that does not depend on the sandbox technology.
 | --- | --- |
 | `Manifest`, `parse_manifest` | The `mod.toml` a mod ships, and its rules |
 | `Offer` | What this engine offers: the interface, the events, the rows and the hooks, each with its permission |
+| `Interface` | The versions of the interface whose mods run, and which one a mod was built for |
 | `order` | In which order the mods of a Profile run, and which of them cannot |
 | `license_is_compatible` | Whether an SPDX expression names only licences compatible with GPL-3.0 |
 | `parse_permission`, `groups` | What a mod can ask for, and the few plain words for it that a player is shown |
@@ -41,7 +42,7 @@ permissions = [                            # <capability>.<read|write|show|run>
 hooks = []
 
 [requires]                                 # the interface the program was built for
-"nvengine:code-mod" = "0.4"
+"nvengine:code-mod" = "0.5"
 
 [depends]                                  # other mods; 1.2 means 1.2 or newer, below 2.0
 made-up-library = "1.2"
@@ -56,7 +57,7 @@ kind = "references"
 [[function]]                               # what scripts and other mods may call
 name = "Double"                            # its row is `made-up-mod:Double`
 summary = "Twice a number."
-returns = "int"
+returns = "int"                            # "int", "float", "text", "form" or "nothing"
 params = [{ name = "number", type = "int" }]
 
 [data]                                     # what lasts; the mod remembers nothing else
@@ -89,7 +90,7 @@ a mod is taken for one from before.
 
 ## Data that lasts
 
-What a mod declares in `[data]` is kept in the simulation ([`nvsim-moddata`](../../../crates/nvsim-moddata/README.md)), so it is in the save. The mod reaches it with `call`, through the rows of [src/data/rows.toml](src/data/rows.toml): `ModDataInt("visits")` reads, `SetModDataInt("visits", 3)` changes it with the next tick, and a last argument names a form. A value that is not there yet reads as 0 or as an empty text, and `HasModData` tells the difference.
+What a mod declares in `[data]` is kept in the simulation ([`nvsim-moddata`](../../../crates/nvsim-moddata/README.md)), so it is in the save. The mod reaches it with `call`, through the rows of [src/data/rows.toml](src/data/rows.toml): `ModDataInt("visits")` reads, `SetModDataInt("visits", 3)` changes it with the next tick, and a last argument is the form that the value is about. A value that is not there yet reads as 0 or as an empty text, and `HasModData` tells the difference.
 
 Whoever starts the host does three things:
 
@@ -113,6 +114,29 @@ What a mod left behind goes away for good only when the player asks for it. `Cod
 
 `migrate` gets every value with its name and a number that says which values are about the same form, also when that form is not there now. What it does not give is gone. It has limits of its own (`Limits::migrate`), can send nothing, does not see its data through the rows before it is done, and calls no function of another mod: that one may not have its data yet.
 
+## Forms
+
+A form is a value of 64 bits: a lamp, a door or a person of this game. A mod gets forms from the rows, the events and its own functions, and hands them back. It is the host that looks at each one, so the rules are the same for every runtime, every language and every machine.
+
+| What a mod hands in | What it gets |
+| --- | --- |
+| A form that is there | It goes on to the row |
+| A form that is gone, or a number that the mod made up | "there is no form with the id 00000099". The two are one case, because nobody can tell them apart later. The call is refused and the mod goes on. When a hook or a function of the mod gives back such a form, that call has failed |
+| A form that it was given in the same call, by a script or a rule | It can give that back, also when it is gone by now |
+| A form that is gone, for its own data | It can read and remove what it kept for the form. A new value is refused, with the reason in the answer under the ticket |
+| No form | It says `nothing`. Where a form can be left out, that is leaving it out. Where one is needed, it is refused |
+| A number or a text where a form belongs | "`which` is Form, not Int" |
+
+- A form can go after the mod handed it in and before the next tick applies the command. Then the simulation refuses, and the answer under the ticket gives the reason.
+- An event can be about a form that is gone by now. The mod is told, and finds out as above.
+- The number of a form changes with the load order, so a mod does not keep it. A value with `each = "form"` stays with its form in every load order. For a single one a mod keeps the name as a text: `form-name` gives `Lamps.esp:000801` and `form-named` finds the form again. That is the name that a manifest writes as a `scope`.
+- While a plugin is not loaded, `form-named` says that. What the mod kept for its forms waits, and is there when the plugin is back.
+- A form that was made in play has no name. A mod can keep values for it, and cannot keep the form itself.
+
+Whoever starts the host answers one question for it: `EngineRows::has_form`, from the state of the simulation.
+
+A mod that was built for version 0.4 of the interface knows none of this. It gets nothing in the place of a form, and names one by its number to the rows for its data.
+
 ## Promises of the host
 
 - A mod runs after the mods it needs, and apart from that in the order of the Profile. The names of mods decide nothing.
@@ -126,6 +150,7 @@ What a mod left behind goes away for good only when the player asks for it. `Cod
 - A mod is told of the events and rows it subscribed to and of nothing else, in one delivery with a limit. What does not fit comes with the next one, with a mark that more follows. A row that changes again while it waits is told once, as it is now. A mod that falls too far behind gets a mark that something is missing.
 - A row that reads is answered at once. A row that writes gives a ticket, and nothing is changed yet. A later delivery says what became of it, to the mod that has the ticket and to no other. A row that does both, or that nobody sorted, cannot be called.
 - What a mod sends goes through the gate of the simulation with the mod as its source.
+- No form that is not there gets from a mod to a row or to another mod, but for the rows for its own data, which touch nothing of the world. A rule or a script gets one like that back only when it gave it to the mod in the same call.
 - A hook can only read. Its value keeps its type.
 - A function of a mod that does not run, or fails, gives the script an empty value.
 - NaN never crosses the border between a mod and the engine, and `-0.0` crosses it as `0.0`.

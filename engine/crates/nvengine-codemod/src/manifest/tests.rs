@@ -212,9 +212,9 @@ summary = ""
 returns = "int"
 
 [[function]]
-name = "Form"
+name = "Slot"
 summary = ""
-returns = "form"
+returns = "mod_index"
 
 [[function]]
 name = "Twice"
@@ -255,7 +255,7 @@ params = [{ name = "slot", type = "mod_index" }]
         "the projection `references` is listed twice",
         "the hook `weight` is listed twice",
         "`2nd` is not a name of a function",
-        "the function `Form` has a value of the type Form",
+        "the function `Slot` has a value of the type ModIndex",
         "the function `twice` is listed twice",
         "the function `Takes` has a value of the type ModIndex",
     ];
@@ -265,6 +265,29 @@ params = [{ name = "slot", type = "mod_index" }]
     }
     let words = problems(&with("requires = {}\n"));
     assert!(words[0].contains("for which interface"), "{words:?}");
+}
+
+#[test]
+fn a_function_has_forms_when_its_version_of_the_interface_has_them() {
+    let twin = "[[function]]\nname = \"Twin\"\nsummary = \"\"\nreturns = \"form\"\n\
+                params = [{ name = \"of\", type = \"form\" }]\n";
+    let manifest = parse_manifest(&with(twin)).unwrap();
+    let types = (
+        manifest.functions[0].returns,
+        manifest.functions[0].params[0].ty,
+    );
+    assert_eq!(types, (ValueType::Form, ValueType::Form));
+    let older = format!(
+        "requires = {{ \"{}\" = \"0.4\" }}\n{twin}",
+        nvengine_modsdk::PACKAGE
+    );
+    assert_eq!(
+        problems(&with(&older)),
+        [
+            "the function `Twin` has a value of the type Form, which no mod for its version of the \
+             interface can have"
+        ]
+    );
 }
 
 #[test]

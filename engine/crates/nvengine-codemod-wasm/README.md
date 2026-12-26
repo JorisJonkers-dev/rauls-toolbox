@@ -13,6 +13,8 @@ let started = CodeModHost::start(&mut runtime, &setup);
 
 Everything of the interface `host` in [`mod.wit`](../nvengine-modsdk/wit/mod.wit), and nothing else: no file, no clock, no network, no random number and no other mod. A program that wants something else is refused with the name of it.
 
+The interface is here in its version of today and in the one before it. The manifest of a mod says for which it was built, and a program that was built for another one is refused with both numbers. What a value is differs between the two, so `src/values.rs` has a type for each, and everything else is written once.
+
 Threads, SIMD, memories with 64 bits, several memories, exceptions and tail calls are off. A program that has them is refused. SIMD can be turned on later without a change for any mod.
 
 ## Limits
@@ -63,6 +65,7 @@ A program is one component. One made of several with code is refused: Wasmtime c
 
 - `tests/host.rs` runs the suite of `nvengine-codemod` with real components. It is the same code. Each line of a program there becomes WebAssembly.
 - `tests/wasm.rs` has the programs that try to get around a limit, and compares the runtime with `mod.wit`.
+- `tests/host/frame-0.4.wat` and `tests/wasm/mod-0.4.txt` are what a mod for version 0.4 was built with. They do not change any more.
 
 All programs are written as text in the tests. No compiler for WebAssembly is needed.
 

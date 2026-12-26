@@ -9,9 +9,10 @@ use nvdata_script::Function;
 use nvsim_core::Permission;
 use semver::{Version, VersionReq};
 
+use crate::interface::Interface;
 use crate::manifest::{Manifest, plain};
 use crate::permission::reads;
-use crate::text::shown;
+use crate::text::{list, shown};
 
 /// A kind of event, a kind of row or a hook that mods can ask for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,8 +33,9 @@ pub enum Misfit {
         package: String,
         /// The version the mod was built for.
         wanted: VersionReq,
-        /// The version of the engine.
-        found: Option<Version>,
+        /// The versions whose mods the engine runs, the oldest first. None when it has no such
+        /// package.
+        found: Vec<Version>,
     },
     /// The engine does not have this event, projection or hook.
     NotOffered {
@@ -62,12 +64,13 @@ impl fmt::Display for Misfit {
                 found,
             } => {
                 let package = shown(package);
-                match found {
-                    None => write!(f, "this engine has no interface `{package}`"),
-                    Some(found) => write!(
+                match &found[..] {
+                    [] => write!(f, "this engine has no interface `{package}`"),
+                    found => write!(
                         f,
-                        "the mod was built for version {} of `{package}`; this engine has {found}",
-                        plain(wanted)
+                        "the mod was built for version {} of `{package}`; this engine has {}",
+                        plain(wanted),
+                        list(found)
                     ),
                 }
             }
@@ -94,8 +97,8 @@ impl fmt::Display for Misfit {
 /// that only wants to say whether a mod fits. Whoever starts the host fills it in.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Offer {
-    /// The packages of the interface, each with its version.
-    pub packages: BTreeMap<String, Version>,
+    /// The packages of the interface, each with the versions whose mods run here, the oldest first.
+    pub packages: BTreeMap<String, Vec<Version>>,
     /// The rows of the function table that have a body. A mod can call those that read, and those
     /// that write; one that does both is refused.
     pub rows: Vec<Function>,
@@ -110,10 +113,9 @@ pub struct Offer {
 impl Default for Offer {
     /// The interface of the SDK, and nothing that a mod could ask for.
     fn default() -> Self {
-        let (major, minor, patch) = nvengine_modsdk::INTERFACE_VERSION;
-        let version = Version::new(major.into(), minor.into(), patch.into());
+        let versions = Interface::ALL.map(Interface::version).to_vec();
         Self {
-            packages: BTreeMap::from([(nvengine_modsdk::PACKAGE.to_owned(), version)]),
+            packages: BTreeMap::from([(nvengine_modsdk::PACKAGE.to_owned(), versions)]),
             rows: Vec::new(),
             events: Vec::new(),
             projections: Vec::new(),
@@ -128,12 +130,12 @@ impl Offer {
     #[must_use]
     pub fn misfits(&self, manifest: &Manifest) -> Vec<Misfit> {
         let packages = manifest.requires.iter().filter_map(|(package, wanted)| {
-            let found = self.packages.get(package);
-            let fits = found.is_some_and(|found| wanted.matches(found));
+            let found = self.packages.get(package).map_or(&[][..], Vec::as_slice);
+            let fits = found.iter().any(|found| wanted.matches(found));
             (!fits).then(|| Misfit::Interface {
                 package: package.clone(),
                 wanted: wanted.clone(),
-                found: found.cloned(),
+                found: found.to_vec(),
             })
         });
         let wishes = self.wishes(manifest).filter_map(|(what, name, offered)| {
@@ -238,10 +240,9 @@ mod tests {
         let mut offer = offer();
         offer
             .packages
-            .insert("made-up:one".to_owned(), Version::new(1, 4, 2));
-        offer
-            .packages
-            .insert("made-up:zero".to_owned(), Version::new(0, 3, 1));
+            .insert("made-up:one".to_owned(), vec![Version::new(1, 4, 2)]);
+        let both = vec![Version::new(0, 2, 5), Version::new(0, 3, 1)];
+        offer.packages.insert("made-up:zero".to_owned(), both);
         let fits = |package: &str, wanted: &str| {
             let text = with(&format!("[requires]\n\"{package}\" = \"{wanted}\"\n"));
             offer.misfits(&parse_manifest(&text).unwrap()).is_empty()
@@ -252,11 +253,19 @@ mod tests {
             ("made-up:one", "1.5", false),
             ("made-up:one", "2.0", false),
             ("made-up:zero", "0.3", true),
+            ("made-up:zero", "0.2", true),
             // While the first number is 0, the second one has to be the same.
-            ("made-up:zero", "0.2", false),
+            ("made-up:zero", "0.1", false),
+            ("made-up:zero", "0.4", false),
             ("made-up:none", "1.0", false),
         ] {
             assert_eq!(fits(package, wanted), runs, "{package} {wanted}");
         }
+        let text = with("[requires]\n\"made-up:zero\" = \"0.1\"\n");
+        let misfits = offer.misfits(&parse_manifest(&text).unwrap());
+        assert_eq!(
+            misfits[0].to_string(),
+            "the mod was built for version 0.1 of `made-up:zero`; this engine has 0.2.5 and 0.3.1"
+        );
     }
 }

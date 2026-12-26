@@ -146,6 +146,7 @@ impl<C> CodeModHost<C> {
                 .cloned()
                 .map(Row::of_engine)
                 .collect(),
+            plugins: setup.plugins.clone(),
             limits: setup.limits,
             now: Tick(0),
             outbox: Vec::new(),

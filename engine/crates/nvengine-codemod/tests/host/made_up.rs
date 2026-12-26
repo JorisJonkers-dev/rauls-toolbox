@@ -6,7 +6,7 @@
 
 use std::collections::BTreeMap;
 
-use nvdata_resolve::LoadOrder;
+use nvdata_resolve::{FormId, LoadOrder};
 use nvdata_script::{Function, parse_group};
 use nvengine_codemod::{
     Budget, Caller, CodeModHost, EngineRows, GrantSet, HookId, Limits, ModFiles, News, Offer,
@@ -75,6 +75,26 @@ source = "synthetic"
 summary = "Writes, and does not say what it needs."
 effect = "writes"
 built = true
+
+[[function]]
+name = "FormAfter"
+returns = "form"
+source = "synthetic"
+summary = "The form with the next number, or no form. Without one it gives the first."
+needs = ["world"]
+effect = "reads"
+built = true
+params = [{ name = "which", type = "form", optional = true }]
+
+[[function]]
+name = "SetFormCount"
+returns = "nothing"
+source = "synthetic"
+summary = "Gives a form a count."
+needs = ["world"]
+effect = "writes"
+built = true
+params = [{ name = "which", type = "form" }, { name = "count", type = "int" }]
 "#;
 
 /// The rows of [`ROWS`].
@@ -101,6 +121,13 @@ impl Guarded for SetCount {
 /// What the rows read: every form has the double of its number as its count.
 pub struct Doubles;
 
+/// The numbers of the forms that are there: some of the plugin, and one that was made in play.
+pub const FORMS: [u64; 3] = [0x10, 0x11, 0xFF00_0010];
+
+pub fn form(number: u64) -> FormId {
+    FormId::from_u64(number).unwrap()
+}
+
 /// The command of the row `SetCount`.
 pub fn set_count(args: &[Value]) -> Result<SetCount, CallError> {
     match args {
@@ -119,6 +146,11 @@ impl EngineRows<SetCount> for Doubles {
     fn read(&mut self, _: Caller<'_>, row: &Function, args: &[Value]) -> Result<Value, CallError> {
         match (&*row.name, args) {
             ("CountOf", [Value::Int(which)]) => Ok(Value::Int(2 * which)),
+            ("FormAfter", [] | [Value::Form(None)]) => Ok(Value::Form(Some(form(FORMS[0])))),
+            ("FormAfter", [Value::Form(Some(which))]) => {
+                let next = form(which.as_u64() + 1);
+                Ok(Value::Form(self.has_form(next).then_some(next)))
+            }
             ("Broken", _) => Ok(Value::Float(f64::NAN)),
             other => panic!("the host lets no such call through: {other:?}"),
         }
@@ -130,20 +162,45 @@ impl EngineRows<SetCount> for Doubles {
         row: &Function,
         args: &[Value],
     ) -> Result<SetCount, CallError> {
-        assert_eq!(row.name, "SetCount");
+        let args = match (&*row.name, args) {
+            ("SetCount", args) => args,
+            ("SetFormCount", [Value::Form(Some(which)), count]) => {
+                let which = i64::try_from(which.as_u64()).unwrap();
+                &[Value::Int(which), count.clone()]
+            }
+            other => panic!("the host lets no such call through: {other:?}"),
+        };
         set_count(args)
+    }
+
+    fn has_form(&mut self, form: FormId) -> bool {
+        FORMS.contains(&form.as_u64())
     }
 }
 
 /// A manifest with this id and more lines at its end.
 pub fn manifest(id: &str, more: &str) -> String {
     let interface = Offer::default().packages[nvengine_modsdk::PACKAGE].clone();
+    let interface = interface.last().unwrap();
     format!(
         "schema_version = 2\nid = \"{id}\"\nname = \"Made-up mod\"\nversion = \"1.0.0\"\n\
          license = \"GPL-3.0-only\"\nruntime = \"component\"\nprogram = \"made_up.wasm\"\n\
          requires = {{ \"{}\" = \"{interface}\" }}\n{more}",
         nvengine_modsdk::PACKAGE
     )
+}
+
+/// The same manifest of a mod that was built for version 0.4 of the interface.
+pub fn for_0_4(manifest: &str) -> String {
+    let interface = |version| {
+        format!(
+            "requires = {{ \"{}\" = \"{version}\" }}",
+            nvengine_modsdk::PACKAGE
+        )
+    };
+    let older = manifest.replace(&interface("0.5.0"), &interface("0.4"));
+    assert_ne!(older, manifest);
+    older
 }
 
 /// A manifest that asks for everything that the made-up engine has.
@@ -273,13 +330,15 @@ pub fn start(
     granted: &BTreeMap<ModId, GrantSet>,
     profile: &[Files<'_>],
 ) -> Started<SetCount> {
-    start_with(runtime, offer(), granted, profile, "a page")
+    let plugins = &["Made Up.esm"];
+    start_with(runtime, offer(), plugins, granted, profile, "a page")
 }
 
 /// Starts a host for any game, with mods that all came from the same place.
 pub fn start_with<C>(
     runtime: &mut Watched,
     offer: Offer,
+    plugins: &[&str],
     granted: &BTreeMap<ModId, GrantSet>,
     profile: &[Files<'_>],
     came_from: &str,
@@ -294,7 +353,7 @@ pub fn start_with<C>(
         .collect();
     let setup = Setup {
         offer,
-        plugins: &LoadOrder::from_names(["Made Up.esm"]).unwrap(),
+        plugins: &LoadOrder::from_names(plugins.iter().copied()).unwrap(),
         granted,
         limits: SMALL,
         profile: &profile,

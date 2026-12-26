@@ -8,6 +8,7 @@ use std::fmt;
 use nvsim_core::{CommandSource, ModId, Permission, Tick};
 
 use crate::budget::{Budget, Limits, Usage};
+use crate::interface::Interface;
 use crate::manifest::Manifest;
 use crate::news::Mailbox;
 use crate::open::DataState;
@@ -64,6 +65,8 @@ pub struct LoadedMod {
     pub(crate) manifest: Manifest,
     /// Where the mod came from.
     pub(crate) came_from: String,
+    /// Whether it has a value for a form. A mod for version 0.4 of the interface has none.
+    pub(crate) has_forms: bool,
     /// What one call may cost.
     pub(crate) budget: Budget,
     /// `None` while it runs, and when it is disabled.
@@ -100,8 +103,10 @@ impl LoadedMod {
         hooks: BTreeMap<HookId, String>,
     ) -> Self {
         let data = data_at_first(&manifest);
+        let has_forms = Interface::of(&manifest).is_some_and(Interface::has_forms);
         Self {
             manifest,
+            has_forms,
             came_from,
             budget,
             instance: Some(instance),

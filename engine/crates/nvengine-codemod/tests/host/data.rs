@@ -5,6 +5,7 @@
 
 use std::rc::Rc;
 
+use nvdata_resolve::FormId;
 use nvdata_script::Function;
 use nvengine_codemod::{
     Caller, CodeModHost, Disabled, EngineRows, ModStatus, News, Offer, OtherSource, change_data,
@@ -42,6 +43,10 @@ impl EngineRows<Command> for World<'_> {
     ) -> Result<Command, CallError> {
         let command = change_data(row, args).expect("a row for data");
         command.map(Command::from)
+    }
+
+    fn has_form(&mut self, form: FormId) -> bool {
+        self.0.stores().forms().record_kind(form).is_some()
     }
 }
 
@@ -90,7 +95,8 @@ impl Game {
             ..Offer::default()
         };
         let granted = agreed(start.profile);
-        let started = start_with(runtime, offer, &granted, start.profile, start.came_from);
+        let (plugins, came_from) = (start.plugins, start.came_from);
+        let started = start_with(runtime, offer, plugins, &granted, start.profile, came_from);
         assert_eq!(started.not_loaded, []);
         let host = started.host;
 
@@ -354,7 +360,10 @@ fn what_a_mod_did_not_declare_like_that_is_refused_with_a_reason() {
             "HasModData mood",
             "`mood` is kept for each form, and no form was named",
         ),
-        ("ModDataText mood -1", "this number is of no form"),
+        (
+            "ModDataText mood 16",
+            "`ModDataText`: `form` is Form, not Int",
+        ),
     ];
     for (row, reason) in reads {
         let [told] = &told(&[row])[..] else {
@@ -372,11 +381,11 @@ fn what_a_mod_did_not_declare_like_that_is_refused_with_a_reason() {
             "`words` is a text, and not a whole number",
         ),
         (
-            "SetModDataInt visits 1 7",
+            "SetModDataInt visits 1 @16",
             "`visits` is one value for the game, and a form was named",
         ),
         (
-            "SetModDataText mood calm 153",
+            "SetModDataText mood calm @153",
             "there is no form with the id 00000099",
         ),
         (&long, "the mod can keep 60 bytes, and no more"),
@@ -390,13 +399,22 @@ fn what_a_mod_did_not_declare_like_that_is_refused_with_a_reason() {
             "{told}"
         );
     }
-    let fine = format!("SetModDataText mood calm {form}");
-    let has = format!("HasModData mood {form}");
+    let fine = format!("SetModDataText mood calm @{form}");
+    let has = format!("HasModData mood @{form}");
     assert_eq!(
-        told(&[&fine, &has]),
+        told(&[&fine, &has, "HasModData visits nothing"]),
         [
             "SetModDataText = ticket 2 | tick 3; ticket 2 applied in 3",
             "HasModData = Int(0)",
+            "HasModData = Int(0)",
+        ]
+    );
+    // What a mod kept for a form that is gone it can read and remove, so nothing stays behind.
+    assert_eq!(
+        told(&["ModDataText mood @153", "RemoveModData mood @153"]),
+        [
+            "ModDataText = Text(\"\")",
+            "RemoveModData = ticket 2 | tick 3; ticket 2 applied in 3",
         ]
     );
 }

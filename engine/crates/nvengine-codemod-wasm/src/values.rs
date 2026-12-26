@@ -4,17 +4,59 @@
 //!
 //! Wasmtime compares them with what a component asks for when it is loaded, so one that was built
 //! for another interface is refused there. A test compares them with `mod.wit` itself.
+//!
+//! The versions of the interface that run here differ in what a value is, and in nothing else that
+//! these types hold. So there is a [`Crosses`] for each version, and the others are written once.
 
 use nvdata_resolve::FormId;
-use nvengine_codemod::{Changed, Delivery, EventKind, KeptValue, RowKind, Ticket};
+use nvengine_codemod::{
+    BadValue, Changed, Delivery, EventKind, Interface, KeptValue, RowKind, Ticket, form,
+};
 use nvsim_core::Answer;
 use nvsim_script::Value;
 use wasmtime::component::{ComponentType, Lift, Lower};
+
+/// `value` in one version of the interface.
+pub trait Crosses: ComponentType + Lift + Lower + Clone + 'static {
+    /// The version.
+    const INTERFACE: Interface;
+
+    /// The value of the host as the program gets it.
+    fn from_host(value: Value) -> Self;
+
+    /// The value that a program handed in, as the host has it. Whether a form is there is for the host
+    /// to see.
+    fn into_host(self) -> Result<Value, BadValue>;
+
+    /// The text, when it is one.
+    fn text(&self) -> Option<&str>;
+
+    /// The bytes that it takes when it crosses.
+    fn size(&self) -> u64 {
+        VALUE_BYTES + self.text().map_or(0, |text| text.len() as u64)
+    }
+}
 
 /// `value` of the interface.
 #[derive(Debug, Clone, PartialEq, ComponentType, Lift, Lower)]
 #[component(variant)]
 pub enum WitValue {
+    #[component(name = "nothing")]
+    Nothing,
+    #[component(name = "int")]
+    Int(i64),
+    #[component(name = "float")]
+    Float(f64),
+    #[component(name = "text")]
+    Text(String),
+    #[component(name = "form")]
+    Form(u64),
+}
+
+/// `value` of version 0.4, which had no forms.
+#[derive(Debug, Clone, PartialEq, ComponentType, Lift, Lower)]
+#[component(variant)]
+pub enum OldValue {
     #[component(name = "nothing")]
     Nothing,
     #[component(name = "int")]
@@ -50,7 +92,7 @@ pub struct WitApplied {
 /// `event` of the interface.
 #[derive(Debug, Clone, PartialEq, ComponentType, Lower)]
 #[component(record)]
-pub struct WitEvent {
+pub struct WitEvent<V> {
     #[component(name = "kind")]
     kind: u32,
     #[component(name = "tick")]
@@ -58,13 +100,13 @@ pub struct WitEvent {
     #[component(name = "about")]
     about: Option<u64>,
     #[component(name = "values")]
-    values: Vec<WitValue>,
+    values: Vec<V>,
 }
 
 /// `row-change` of the interface.
 #[derive(Debug, Clone, PartialEq, ComponentType, Lower)]
 #[component(record)]
-pub struct WitRowChange {
+pub struct WitRowChange<V> {
     #[component(name = "kind")]
     kind: u32,
     #[component(name = "form")]
@@ -72,33 +114,33 @@ pub struct WitRowChange {
     #[component(name = "added")]
     added: bool,
     #[component(name = "values")]
-    values: Option<Vec<WitValue>>,
+    values: Option<Vec<V>>,
 }
 
 /// `kept` of the interface.
 #[derive(Debug, Clone, ComponentType, Lift, Lower)]
 #[component(record)]
-pub struct WitKept {
+pub struct WitKept<V> {
     #[component(name = "name")]
     pub name: String,
     #[component(name = "about")]
     pub about: Option<u32>,
     #[component(name = "value")]
-    pub value: WitValue,
+    pub value: V,
 }
 
 /// `delivery` of the interface.
 #[derive(Debug, Clone, PartialEq, ComponentType, Lower)]
 #[component(record)]
-pub struct WitDelivery {
+pub struct WitDelivery<V> {
     #[component(name = "tick")]
     tick: u64,
     #[component(name = "answers")]
     answers: Vec<(u64, WitAnswer)>,
     #[component(name = "events")]
-    events: Vec<WitEvent>,
+    events: Vec<WitEvent<V>>,
     #[component(name = "changes")]
-    changes: Vec<WitRowChange>,
+    changes: Vec<WitRowChange<V>>,
     #[component(name = "missing")]
     missing: bool,
     #[component(name = "more")]
@@ -108,53 +150,93 @@ pub struct WitDelivery {
 /// `reply` of the interface.
 #[derive(Debug, Clone, ComponentType, Lower)]
 #[component(variant)]
-pub enum WitReply {
+pub enum WitReply<V> {
     #[component(name = "value")]
-    Value(WitValue),
+    Value(V),
     #[component(name = "ticket")]
     Ticket(u64),
 }
 
-impl From<Value> for WitValue {
-    fn from(value: Value) -> Self {
+impl Crosses for WitValue {
+    const INTERFACE: Interface = Interface::V0_5;
+
+    fn from_host(value: Value) -> Self {
         match value {
-            // The interface has no forms, so a mod gets nothing in the place of one.
+            Value::Form(None) | Value::Nothing => Self::Nothing,
+            Value::Int(int) => Self::Int(int),
+            Value::Float(float) => Self::Float(float),
+            Value::Text(text) => Self::Text(text),
+            Value::Form(Some(form)) => Self::Form(form.as_u64()),
+        }
+    }
+
+    fn into_host(self) -> Result<Value, BadValue> {
+        Ok(match self {
+            Self::Nothing => Value::Nothing,
+            Self::Int(int) => Value::Int(int),
+            Self::Float(float) => Value::Float(float),
+            Self::Text(text) => Value::Text(text),
+            Self::Form(number) => Value::Form(Some(form(number)?)),
+        })
+    }
+
+    fn text(&self) -> Option<&str> {
+        match self {
+            Self::Text(text) => Some(text),
+            _ => None,
+        }
+    }
+}
+
+impl Crosses for OldValue {
+    const INTERFACE: Interface = Interface::V0_4;
+
+    fn from_host(value: Value) -> Self {
+        match value {
+            // That version has no forms, so a mod gets nothing in the place of one.
             Value::Form(_) | Value::Nothing => Self::Nothing,
             Value::Int(int) => Self::Int(int),
             Value::Float(float) => Self::Float(float),
             Value::Text(text) => Self::Text(text),
         }
     }
-}
 
-impl From<WitValue> for Value {
-    fn from(value: WitValue) -> Self {
-        match value {
-            WitValue::Nothing => Self::Nothing,
-            WitValue::Int(int) => Self::Int(int),
-            WitValue::Float(float) => Self::Float(float),
-            WitValue::Text(text) => Self::Text(text),
+    fn into_host(self) -> Result<Value, BadValue> {
+        Ok(match self {
+            Self::Nothing => Value::Nothing,
+            Self::Int(int) => Value::Int(int),
+            Self::Float(float) => Value::Float(float),
+            Self::Text(text) => Value::Text(text),
+        })
+    }
+
+    fn text(&self) -> Option<&str> {
+        match self {
+            Self::Text(text) => Some(text),
+            _ => None,
         }
     }
 }
 
-impl From<&KeptValue> for WitKept {
+impl<V: Crosses> From<&KeptValue> for WitKept<V> {
     fn from(kept: &KeptValue) -> Self {
         Self {
             name: kept.name.clone(),
             about: kept.about,
-            value: kept.value.clone().into(),
+            value: V::from_host(kept.value.clone()),
         }
     }
 }
 
-impl From<WitKept> for KeptValue {
-    fn from(kept: WitKept) -> Self {
-        Self {
+impl<V: Crosses> TryFrom<WitKept<V>> for KeptValue {
+    type Error = BadValue;
+
+    fn try_from(kept: WitKept<V>) -> Result<Self, BadValue> {
+        Ok(Self {
             name: kept.name,
             about: kept.about,
-            value: kept.value.into(),
-        }
+            value: kept.value.into_host()?,
+        })
     }
 }
 
@@ -166,27 +248,17 @@ const VALUE_BYTES: u64 = 16;
 const ROW_BYTES: u64 = 32;
 
 /// What values take when they cross.
-pub fn size(values: &[WitValue]) -> u64 {
-    values.iter().map(WitValue::size).sum()
+pub fn size<V: Crosses>(values: &[V]) -> u64 {
+    values.iter().map(V::size).sum()
 }
 
-impl WitValue {
-    pub fn size(&self) -> u64 {
-        let text = match self {
-            Self::Text(text) => text.len() as u64,
-            _ => 0,
-        };
-        VALUE_BYTES + text
-    }
-}
-
-impl WitKept {
+impl<V: Crosses> WitKept<V> {
     pub fn size(&self) -> u64 {
         ROW_BYTES + self.name.len() as u64 + self.value.size()
     }
 }
 
-impl WitDelivery {
+impl<V: Crosses> WitDelivery<V> {
     pub fn size(&self) -> u64 {
         let answers = self.answers.iter().map(|(_, became)| match became {
             WitAnswer::Refused(why) => why.len() as u64,
@@ -194,15 +266,15 @@ impl WitDelivery {
         });
         let events = self.events.iter().map(|event| size(&event.values));
         let changes = self.changes.iter();
-        let changes = changes.map(|row| row.values.as_deref().map_or(0, size));
+        let changes = changes.map(|row| row.values.as_deref().map_or(0, size::<V>));
         let rows = answers.chain(events).chain(changes);
         rows.map(|bytes| ROW_BYTES + bytes).sum()
     }
 }
 
 /// Values for the other side.
-pub fn across(values: &[Value]) -> Vec<WitValue> {
-    values.iter().cloned().map(WitValue::from).collect()
+pub fn across<V: Crosses>(values: &[Value]) -> Vec<V> {
+    values.iter().cloned().map(V::from_host).collect()
 }
 
 fn answer(answer: &Answer) -> WitAnswer {
@@ -216,7 +288,7 @@ fn answer(answer: &Answer) -> WitAnswer {
     }
 }
 
-impl From<&Delivery> for WitDelivery {
+impl<V: Crosses> From<&Delivery> for WitDelivery<V> {
     fn from(delivery: &Delivery) -> Self {
         let answers = delivery.answers.iter();
         let answers = answers.map(|(Ticket(ticket), became)| (*ticket, answer(became)));
@@ -290,7 +362,7 @@ mod tests {
                 event: Happened {
                     kind: EventKind(3),
                     about: Some(form(22)),
-                    values: vec![Value::Int(1)],
+                    values: vec![Value::Int(1), Value::Form(Some(form(26)))],
                 },
             }],
             changes: vec![
@@ -323,7 +395,7 @@ mod tests {
                 kind: 3,
                 tick: 7,
                 about: Some(22),
-                values: vec![WitValue::Int(1)],
+                values: vec![WitValue::Int(1), WitValue::Form(26)],
             }],
             changes: vec![
                 row(1, 23, true, Some(vec![WitValue::Int(2)])),
@@ -335,6 +407,13 @@ mod tests {
         };
         assert_eq!(there, expected);
         let texts = said.len() as u64;
-        assert_eq!(there.size(), 7 * ROW_BYTES + 3 * VALUE_BYTES + texts);
+        // Next to the numbers of the forms a mod of the version before got nothing in their place.
+        let before = WitDelivery::<OldValue>::from(&news);
+        assert_eq!(before.events[0].about, Some(22));
+        assert_eq!(
+            before.events[0].values,
+            [OldValue::Int(1), OldValue::Nothing]
+        );
+        assert_eq!(there.size(), 7 * ROW_BYTES + 4 * VALUE_BYTES + texts);
     }
 }

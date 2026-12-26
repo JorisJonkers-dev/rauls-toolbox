@@ -4,8 +4,11 @@
 //!
 //! They are made from the table when this crate is built. The type of what a function gives says
 //! what the row does: one that reads gives its value, and one that writes gives a [`Ticket`].
+//!
+//! Where a row takes a form, it is a [`FormId`]. One that the function can do without is an `Option`, and
+//! so is one that a function gives.
 
-use crate::guest::{Engine, Reply, Ticket, Value};
+use crate::guest::{Engine, FormId, Reply, Ticket, Value};
 
 /// A value as the type that a row says it has.
 trait Is: Sized {
@@ -34,6 +37,17 @@ impl Is for String {
     fn of(value: Value) -> Option<Self> {
         match value {
             Value::Text(text) => Some(text),
+            _ => None,
+        }
+    }
+}
+
+/// A row that gives a form can have none to give.
+impl Is for Option<FormId> {
+    fn of(value: Value) -> Option<Self> {
+        match value {
+            Value::Form(form) => Some(Some(form)),
+            Value::Nothing => Some(None),
             _ => None,
         }
     }

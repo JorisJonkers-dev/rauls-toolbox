@@ -1,22 +1,29 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! A runtime for the sample mod as it is, without WebAssembly: the mod is compiled into the test.
+//! A runtime for a sample mod as it is, without WebAssembly: the mod is compiled into the test.
 
 use std::collections::BTreeMap;
+use std::marker::PhantomData;
 
+use nvdata_resolve::FormId;
 use nvengine_codemod::{
-    Budget, Cost, Delivery, FunctionId, HookId, HostCalls, KeptValue, Manifest, ModInstance,
-    ModRuntime, Names, Over, Ran, Refused, Reply, Trap,
+    BadValue, Budget, Cost, Delivery, FunctionId, HookId, HostCalls, KeptValue, Manifest,
+    ModInstance, ModRuntime, Names, Over, Ran, Refused, Reply, Trap, form,
 };
 use nvengine_modsdk::guest::{self, Engine, Mod, News};
 use nvsim_core::Answer;
 use nvsim_script::Value;
 
-use crate::visits::Visits;
+/// Runs this mod, whatever the program of its files is.
+pub struct Native<M>(PhantomData<M>);
 
-pub struct Native;
+impl<M> Default for Native<M> {
+    fn default() -> Self {
+        Self(PhantomData)
+    }
+}
 
-impl ModRuntime for Native {
+impl<M: Mod + 'static> ModRuntime for Native<M> {
     fn load(
         &mut self,
         _: &Manifest,
@@ -26,7 +33,15 @@ impl ModRuntime for Native {
     ) -> Ran<Box<dyn ModInstance>> {
         let functions = names.functions.iter();
         let functions = functions.map(|(name, id)| ((*name).to_owned(), id.0));
-        ran(Ok(Box::new(NativeMod(functions.collect()))))
+        let events = names.events.iter();
+        let events = events.map(|(name, kind)| ((*name).to_owned(), kind.0));
+        ran(Ok(Box::new(NativeMod::<M> {
+            numbers: Numbers {
+                functions: functions.collect(),
+                events: events.collect(),
+            },
+            code: PhantomData,
+        })))
     }
 }
 
@@ -36,12 +51,20 @@ fn ran<T>(result: Result<T, Trap>) -> Ran<T> {
     Ran { cost, result }
 }
 
-/// The numbers of the functions that the mod can look up.
-struct NativeMod(BTreeMap<String, u32>);
+/// What a mod can look up.
+struct Numbers {
+    functions: BTreeMap<String, u32>,
+    events: BTreeMap<String, u32>,
+}
+
+struct NativeMod<M> {
+    numbers: Numbers,
+    code: PhantomData<M>,
+}
 
 struct Host<'a> {
     calls: &'a mut dyn HostCalls,
-    functions: &'a BTreeMap<String, u32>,
+    numbers: &'a Numbers,
     over: Option<Over>,
 }
 
@@ -56,21 +79,26 @@ impl Host<'_> {
 
 fn to_guest(value: Value) -> guest::Value {
     match value {
-        // The interface has no forms, so a mod gets nothing in the place of one.
-        Value::Form(_) | Value::Nothing => guest::Value::Nothing,
+        Value::Form(None) | Value::Nothing => guest::Value::Nothing,
+        Value::Form(Some(form)) => guest::Value::Form(to_guest_form(form)),
         Value::Int(int) => guest::Value::Int(int),
         Value::Float(float) => guest::Value::Float(float),
         Value::Text(text) => guest::Value::Text(text),
     }
 }
 
-fn to_host(value: guest::Value) -> Value {
-    match value {
+fn to_guest_form(form: FormId) -> guest::FormId {
+    guest::FormId(form.as_u64())
+}
+
+fn to_host(value: guest::Value) -> Result<Value, BadValue> {
+    Ok(match value {
         guest::Value::Nothing => Value::Nothing,
         guest::Value::Int(int) => Value::Int(int),
         guest::Value::Float(float) => Value::Float(float),
         guest::Value::Text(text) => Value::Text(text),
-    }
+        guest::Value::Form(guest::FormId(number)) => Value::Form(Some(form(number)?)),
+    })
 }
 
 impl Engine for Host<'_> {
@@ -89,13 +117,24 @@ impl Engine for Host<'_> {
     }
 
     fn function_number(&mut self, name: &str) -> Option<u32> {
-        self.functions.get(name).copied()
+        self.numbers.functions.get(name).copied()
     }
 
-    // The sample mod asks for none of these.
-    fn event_number(&mut self, _: &str) -> Option<u32> {
-        None
+    fn form_named(&mut self, name: &str) -> Result<guest::FormId, String> {
+        let form = self.calls.form_named(0, name).map(to_guest_form);
+        form.map_err(|refused| self.why(&refused))
     }
+
+    fn form_name(&mut self, guest::FormId(number): guest::FormId) -> Result<String, String> {
+        let name = self.calls.form_name(0, form(number));
+        name.map_err(|refused| self.why(&refused))
+    }
+
+    fn event_number(&mut self, name: &str) -> Option<u32> {
+        self.numbers.events.get(name).copied()
+    }
+
+    // No sample asks for these.
 
     fn row_number(&mut self, _: &str) -> Option<u32> {
         None
@@ -106,11 +145,11 @@ impl Engine for Host<'_> {
     }
 }
 
-impl NativeMod {
+impl<M> NativeMod<M> {
     fn enter<T>(&self, host: &mut dyn HostCalls, run: impl FnOnce(&mut Host<'_>) -> T) -> Ran<T> {
         let mut host = Host {
             calls: host,
-            functions: &self.0,
+            numbers: &self.numbers,
             over: None,
         };
         let value = run(&mut host);
@@ -120,7 +159,23 @@ impl NativeMod {
     }
 }
 
-impl ModInstance for NativeMod {
+impl<M> NativeMod<M> {
+    /// The same for a call that gives a value.
+    fn value(
+        &self,
+        host: &mut dyn HostCalls,
+        run: impl FnOnce(&mut Host<'_>) -> guest::Value,
+    ) -> Ran<Value> {
+        let Ran { cost, result } = self.enter(host, run);
+        let value = |value| to_host(value).map_err(Trap::BadValue);
+        Ran {
+            cost,
+            result: result.and_then(value),
+        }
+    }
+}
+
+impl<M: Mod> ModInstance for NativeMod<M> {
     fn clear(&mut self) {}
 
     fn on_events(&mut self, news: &Delivery, host: &mut dyn HostCalls, _: Budget) -> Ran<()> {
@@ -128,22 +183,29 @@ impl ModInstance for NativeMod {
             let answer = match answer {
                 Answer::Applied { tick, created } => guest::Answer::Applied {
                     tick: tick.0,
-                    created: created.map(nvdata_resolve::FormId::as_u64),
+                    created: created.map(to_guest_form),
                 },
                 Answer::Refused(why) => guest::Answer::Refused(why.to_string()),
                 Answer::Dropped => guest::Answer::Dropped,
             };
             (guest::Ticket(ticket.0), answer)
         });
-        // It has no subscription and no projection.
+        let events = news.events.iter().map(|record| guest::Event {
+            kind: record.event.kind.0,
+            tick: record.tick.0,
+            about: record.event.about.map(to_guest_form),
+            values: record.event.values.iter().cloned().map(to_guest).collect(),
+        });
+        // No sample has a projection.
         let news = News {
             tick: news.tick.0,
             answers: answers.collect(),
+            events: events.collect(),
             missing: news.missing,
             more: news.more,
             ..News::default()
         };
-        self.enter(host, |host| Visits::on_events(host, news))
+        self.enter(host, |host| M::on_events(host, news))
     }
 
     fn on_hook(
@@ -154,7 +216,7 @@ impl ModInstance for NativeMod {
         _: Budget,
     ) -> Ran<Value> {
         let input = to_guest(input.clone());
-        self.enter(host, |host| to_host(Visits::on_hook(host, hook.0, input)))
+        self.value(host, |host| M::on_hook(host, hook.0, input))
     }
 
     fn call_function(
@@ -165,12 +227,10 @@ impl ModInstance for NativeMod {
         _: Budget,
     ) -> Ran<Value> {
         let args = args.iter().cloned().map(to_guest).collect();
-        self.enter(host, |host| {
-            to_host(Visits::call_function(host, function.0, args))
-        })
+        self.value(host, |host| M::call_function(host, function.0, args))
     }
 
-    /// The first version of the mod has nothing to migrate from.
+    /// The first version of a sample has nothing to migrate from.
     fn migrate(
         &mut self,
         _: u32,

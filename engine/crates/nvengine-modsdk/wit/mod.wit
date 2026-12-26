@@ -11,7 +11,7 @@
 // The second part of its name is no single `mod`: the tools make a module of that name, and in Rust
 // none can have it.
 
-package nvengine:code-mod@0.4.0;
+package nvengine:code-mod@0.5.0;
 
 /// What crosses the border.
 interface types {
@@ -22,9 +22,20 @@ interface types {
         int(s64),
         float(f64),
         text(string),
+        /// A form. Where the engine has none to give, the value is `nothing`. A mod says the same way
+        /// that it names none, where a form can be left out.
+        form(form),
     }
 
-    /// A form or a reference of this session. Do not keep it: after a load it can be another one.
+    /// A form or a reference of this session: a lamp, a door or a person. The number counts for this
+    /// session. Do not keep it: after a load it can be another one. What lasts is the name that
+    /// `form-name` gives, and a value that the mod keeps for the form.
+    ///
+    /// A mod gets forms from the engine. One that it hands in has to be there at that moment. A number
+    /// that no form has, whether the form is gone or never was, is no value: a call with it is refused,
+    /// and a result with it makes the call of the mod fail. What a hook or a function was given it can
+    /// give back in the same call, also when that is gone by now. And the rows for the data of the mod
+    /// take a form that is gone, so that the mod can read and remove what it kept for it.
     type form = u64;
 
     /// The place of a row, an event, a kind of row or a hook among those of this session. A program
@@ -99,7 +110,7 @@ interface types {
 
 /// What the host offers to a mod. There is a limit on how often a mod calls it.
 interface host {
-    use types.{number, ticket, value};
+    use types.{form, number, ticket, value};
 
     /// What a call gave.
     variant reply {
@@ -129,6 +140,16 @@ interface host {
 
     /// The number of a hook that the manifest names. Permission: none.
     hook-number: func(name: string) -> option<number>;
+
+    /// The form with this name, such as `Made Up.esp:000801`: the plugin, and the last six digits of
+    /// the id. It is the name that a manifest writes for a scope, and it is the same in every load
+    /// order. Gives the reason in words when the plugin is not loaded, or has no such form.
+    /// Permission: none.
+    form-named: func(name: string) -> result<form, string>;
+
+    /// The name of a form, which a mod can keep as a text. Gives the reason in words when the form is
+    /// not there, or was made in play: such a form is of no plugin and has no name. Permission: none.
+    form-name: func(form: form) -> result<string, string>;
 }
 
 /// What a mod offers to the host. What the manifest does not name is never called.

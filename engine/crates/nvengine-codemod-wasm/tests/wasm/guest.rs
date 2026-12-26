@@ -2,9 +2,10 @@
 
 //! Programs that are called without the host of `nvengine-codemod` around them.
 
+use nvdata_resolve::FormId;
 use nvengine_codemod::{
-    Budget, FunctionId, HookId, HostCalls, Limits, Manifest, ModInstance, ModRuntime, Names, Ran,
-    Refused, Reply, Trap, parse_manifest,
+    BadValue, Budget, FunctionId, HookId, HostCalls, Interface, Limits, Manifest, ModInstance,
+    ModRuntime, Names, Ran, Refused, Reply, Trap, parse_manifest,
 };
 use nvengine_codemod_wasm::WasmRuntime;
 use nvsim_script::Value;
@@ -16,13 +17,14 @@ pub const BUDGET: Budget = Limits::DEFAULT.call;
 /// Where the engine puts what it hands over, behind what the programs here use themselves.
 pub const HEAP: u32 = 8 * 1024;
 
-pub fn manifest() -> Manifest {
-    let interface = nvengine_modsdk::INTERFACE_VERSION;
+/// The manifest of a mod that was built for this version of the interface.
+fn manifest(interface: Interface) -> Manifest {
+    let interface = interface.version();
     let text = format!(
         "schema_version = 2\nid = \"made-up\"\nname = \"Made-up mod\"\nversion = \"1.0.0\"\n\
          license = \"GPL-3.0-only\"\nruntime = \"component\"\nprogram = \"made_up.wasm\"\n\
          requires = {{ \"nvengine:code-mod\" = \"{}.{}\" }}\n",
-        interface.0, interface.1
+        interface.major, interface.minor
     );
     parse_manifest(&text).unwrap()
 }
@@ -57,8 +59,13 @@ pub fn int(expression: &str) -> String {
 pub type Loaded = Box<dyn ModInstance>;
 
 pub fn load(program: &[u8], budget: Budget) -> Ran<Loaded> {
+    load_for(Interface::V0_5, program, budget)
+}
+
+/// The same with a manifest that names this version of the interface.
+pub fn load_for(interface: Interface, program: &[u8], budget: Budget) -> Ran<Loaded> {
     let mut runtime = WasmRuntime::new().unwrap();
-    runtime.load(&manifest(), program, &Names::default(), budget)
+    runtime.load(&manifest(interface), program, &Names::default(), budget)
 }
 
 /// A program that has to load.
@@ -70,12 +77,26 @@ pub fn loaded(program: &[u8]) -> Loaded {
 pub struct Row<F>(pub F);
 
 impl<F: FnMut(FunctionId, Vec<Value>) -> Value> HostCalls for Row<F> {
-    fn call(&mut self, _: u64, row: FunctionId, args: Vec<Value>) -> Result<Reply, Refused> {
+    fn call(
+        &mut self,
+        _: u64,
+        row: FunctionId,
+        args: Result<Vec<Value>, BadValue>,
+    ) -> Result<Reply, Refused> {
+        let args = args.map_err(Refused::BadValue)?;
         Ok(Reply::Value((self.0)(row, args)))
     }
 
     fn log(&mut self, _: u64, _: &str) -> Result<(), Refused> {
         Ok(())
+    }
+
+    fn form_named(&mut self, _: u64, name: &str) -> Result<FormId, Refused> {
+        Err(Refused::NoName(name.to_owned()))
+    }
+
+    fn form_name(&mut self, _: u64, form: Result<FormId, BadValue>) -> Result<String, Refused> {
+        form.map(|form| form.to_string()).map_err(Refused::BadValue)
     }
 }
 

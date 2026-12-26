@@ -3,7 +3,10 @@
 //! Programs that try to get around their limits. Each ends with a plain reason, and the next call
 //! of the same program works.
 
-use nvengine_codemod::{Budget, FunctionId, HookId, HostCalls, Limit, Over, Refused, Reply, Trap};
+use nvdata_resolve::FormId;
+use nvengine_codemod::{
+    BadValue, Budget, FunctionId, HookId, HostCalls, Limit, Over, Refused, Reply, Trap,
+};
 use nvsim_script::Value;
 
 use crate::frame::component;
@@ -238,9 +241,16 @@ fn a_program_pays_for_the_arguments_and_the_values_of_its_functions() {
 /// The most that a call may use is that of this call, and not that of the first one.
 #[test]
 fn a_call_has_its_own_budget() {
+    type Args = Result<Vec<Value>, BadValue>;
     struct Clock(Vec<u64>);
     impl HostCalls for Clock {
-        fn call(&mut self, _: u64, _: FunctionId, _: Vec<Value>) -> Result<Reply, Refused> {
+        fn call(&mut self, _: u64, _: FunctionId, _: Args) -> Result<Reply, Refused> {
+            unreachable!()
+        }
+        fn form_named(&mut self, _: u64, _: &str) -> Result<FormId, Refused> {
+            unreachable!()
+        }
+        fn form_name(&mut self, _: u64, _: Result<FormId, BadValue>) -> Result<String, Refused> {
             unreachable!()
         }
         fn log(&mut self, steps: u64, _: &str) -> Result<(), Refused> {

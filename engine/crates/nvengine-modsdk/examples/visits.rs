@@ -21,7 +21,7 @@ program = "visits.wasm"
 permissions = ["mod_data.read", "mod_data.write", "log.write"]
 
 [requires]
-"nvengine:code-mod" = "0.4"
+"nvengine:code-mod" = "0.5"
 
 [[function]]
 name = "Visit"
