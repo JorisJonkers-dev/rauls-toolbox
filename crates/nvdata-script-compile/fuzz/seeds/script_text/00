@@ -1,0 +1,21 @@
+0; A lamp that goes out.
+ScriptName MadeUpLamp
+
+int iTurns
+float fForce
+ref rThing
+
+Begin GameMode
+	set iTurns to iTurns + 1
+	if iTurns > 10 && Days >= 2.5
+		set fForce to -1 * ( iTurns - 2 ) / 4
+	elseif rThing == player || Errand.Step
+		return
+	else
+		set Errand.Step to 0
+	endif
+End
+
+Begin OnAdd player
+	set rThing to player
+End

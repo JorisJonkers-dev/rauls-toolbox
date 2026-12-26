@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The features of the script compiler that a test shows (docs/testing.md).
+test	covers
+crates/nvdata-script-compile/src/tests/same_program.rs::a_script_with_every_statement	scripting.write_scripts.compile
+crates/nvdata-script-compile/src/tests/there_and_back.rs::a_program_and_its_text_are_the_same	scripting.write_scripts.compile
+crates/nvdata-script-compile/src/tests/mistakes.rs::every_mistake_of_a_script_is_told_in_the_order_of_the_text	scripting.write_scripts.find_mistakes
+crates/nvdata-script-compile/src/tests/mistakes.rs::a_parameter_that_does_not_fit_says_which_and_what_it_has_to_be	scripting.write_scripts.find_mistakes
+crates/nvdata-script-compile/src/tests/mistakes.rs::a_name_means_one_thing	scripting.write_scripts.name_checks
