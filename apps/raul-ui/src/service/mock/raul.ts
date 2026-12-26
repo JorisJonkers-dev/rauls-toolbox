@@ -258,7 +258,8 @@ export function raulChanges(world: World): Changes {
       if (isRefusal(at)) return at
       const lists = profileOf(at, request)
       if (isRefusal(lists)) return lists
-      if (at.engine === 'nvengine') {
+      const engine = request.engine ?? at.engine
+      if (engine === 'nvengine') {
         return refused('the engine `nvengine` cannot start the game: it is not installed. Nothing was started and nothing was changed; what works: `raul play --engine original` for this time, or `raul engine use original` for every time', {
           job: 'engine_use',
           request: { instance: at.name, engine: 'original' },
@@ -269,7 +270,7 @@ export function raulChanges(world: World): Changes {
           ...(request.no_backup
             ? []
             : ['back up the saves, unless the newest backup has them all']),
-          `start the game with \`nv-rs\` and the Profile \`${lists.name}\``,
+          `start the game with \`${engine}\` and the Profile \`${lists.name}\``,
         ],
         steps: [
           'Building the Staging tree',
@@ -280,7 +281,7 @@ export function raulChanges(world: World): Changes {
           delete lists.unstaged
           const value: PlayOutcome = {
             profile: lists.name,
-            engine: 'nv-rs',
+            engine,
             ended: 'quit',
             seconds: 95,
             collected: 0,
@@ -296,7 +297,7 @@ export function raulChanges(world: World): Changes {
             ],
             warnings: [],
           }
-          return { value, text: `played the Profile \`${lists.name}\` with \`nv-rs\` for 95 seconds` }
+          return { value, text: `played the Profile \`${lists.name}\` with \`${engine}\` for 95 seconds` }
         },
       }
     },

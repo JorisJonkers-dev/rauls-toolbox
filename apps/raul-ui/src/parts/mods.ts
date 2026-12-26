@@ -2,6 +2,7 @@
 /* The Mod list as the Installed page shows it. The job gives the entries with the highest priority first, and a separator closes the
    group above it; the page draws the separator as the head of its group. */
 import type { OutcomeOf } from '../service'
+import { at, listAt, textAt } from './untyped'
 import { plural } from './words'
 
 export type ModLine = OutcomeOf<'mods_list'>['mods'][number]
@@ -45,25 +46,6 @@ export function groupsOf(lines: ModLine[]): ModGroup[] {
     : groups
 }
 
-/* The report of the conflicts comes as the rules of the mod manager write it and has no type here, so each part is looked at before
-   it is used. */
-function at(from: unknown, key: string): unknown {
-  return typeof from === 'object' && from !== null
-    ? Reflect.get(from, key)
-    : null
-}
-function listAt(from: unknown, key: string): unknown[] {
-  const found = at(from, key)
-  return Array.isArray(found)
-    ? found
-    : []
-}
-function textAt(from: unknown, key: string): string | null {
-  const found = at(from, key)
-  return typeof found === 'string'
-    ? found
-    : null
-}
 /* the rule of a file that an archive wins only through the `.override` file beside it */
 const byOverrideFile = (one: unknown): boolean => textAt(one, 'rule') === 'override-file'
 

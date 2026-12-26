@@ -5,6 +5,7 @@
      switch, a menu and a detail under its row. Everything that changes something shows its plan first (parts/change.ts). -->
 <script setup lang="ts">
 import type { ModGroup, ModLine } from '../parts/mods'
+import type { Standing } from '../parts/standings'
 import type { RequestOf } from '../service'
 import type { KvItem, MenuItem, RowParts } from '../ui'
 import { computed, reactive, ref } from 'vue'
@@ -18,6 +19,7 @@ import { conflictsOf, groupsOf, isMod, unreadOverrides } from '../parts/mods'
 import { changeProfile, useOfProfile, useOpened, waitOf } from '../parts/opened'
 import PageWait from '../parts/PageWait.vue'
 import { useRead } from '../parts/reads'
+import { standingsOf } from '../parts/standings'
 import {
   UiAddRow,
   UiButton,
@@ -58,6 +60,13 @@ const shared = useOfProfile(opened, 'mods_conflicts', () => ({}))
 /* the archives of a long list take longer to read, so they are asked for when the page and the loose files are there */
 const packed = useRead('mods_conflicts', () => list.value && shared.value && opened.of && { archives: true, ...opened.of })
 const stable = useOfProfile(opened, 'profile_stable_show', () => ({}))
+/* how each mod stands with the engine: only the Doctor of an Instance that is played with nvengine says it, so no other is asked */
+const engine = useRead('engine_status', () => opened.instance === null
+  ? null
+  : { instance: opened.instance })
+const doctor = useRead('doctor', () => engine.value?.engine === 'nvengine'
+  ? opened.of
+  : null)
 const wait = computed(() => opened.wait ?? (list.value
   ? null
   : waitOf(list)))
@@ -79,6 +88,9 @@ const groups = computed(() => groupsOf(list.value?.mods ?? []))
 const labels = computed(() => groups.value.flatMap((one) => one.label ?? []))
 const conflicts = computed(() => conflictsOf(shared.value?.report, packed.value?.report))
 const unread = computed(() => unreadOverrides(packed.value?.report))
+const standings = computed(() => standingsOf(doctor.value?.report))
+/* the most serious one first */
+const standsOf = (name: string): Standing[] => standings.value.filter((one) => one.mod === name)
 /* what is not known of the conflicts yet, or why it stays unknown */
 const missing = computed(() => {
   if (!shared.value) {
@@ -125,6 +137,7 @@ const chips = computed((): [string, string, number][] => {
   ]
 })
 function detailOf(one: ModLine): KvItem[] {
+  const stands = standsOf(one.name)
   const shares = [
     ...conflicts.value.get(one.name) ?? [],
     unread.value.get(one.name) ?? '',
@@ -137,6 +150,14 @@ function detailOf(one: ModLine): KvItem[] {
         ? shares
         : 'None',
     ],
+    ...stands.length
+      ? [
+[
+  'With nvengine',
+  stands.map((is) => `${is.badge}: ${is.says}`),
+] satisfies KvItem,
+        ]
+      : [],
     ['Categories', one.categories.map((has) => has.name ?? `Number ${has.id}`).join(' · ') || 'None'],
     ['Priority', `${one.position} in the list. The mod nearest to the top wins a file that several have.`],
   ]
@@ -385,6 +406,7 @@ const more = computed((): MenuItem[] => [
               <template #tags>
                 <UiTag v-if="!r.installed" label="Files missing" tone="err" icon="err" />
                 <UiTag v-if="r.generated" label="Made by raul" tone="acc" />
+                <UiTag v-for="is in standsOf(r.name).slice(0, 1)" :key="is.badge" :label="is.badge" :tone="is.kind === 'off' ? '' : is.kind" :title="is.says" />
                 <UiTag v-if="unread.has(r.name)" label="Needs a plugin" tone="warn" :title="unread.get(r.name)" />
               </template>
               <template #sw>

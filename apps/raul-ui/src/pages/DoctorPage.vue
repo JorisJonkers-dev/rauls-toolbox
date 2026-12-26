@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!-- Doctor, built only from the shared components: the findings of the job `doctor`, problems first, each with the page that helps, and
      what can be started now, with the job that comes first. The status and the time of the last run sit in the page bar; before the first
-     run the page says what a run does. While a run is going a bar shows the check it is at. After a change it checks again. -->
+     run the page says what a run does. An Instance that is played with nvengine has a list of its mods and tools for the picture and the
+     menus, with how each stands with that engine. While a run is going a bar shows the check it is at. After a change it checks again. -->
 <script setup lang="ts">
 import type { DoctorOutcomeCommandReady, DoctorOutcomeFindingOut } from '../service'
 import type { RowParts } from '../ui'
@@ -9,11 +10,18 @@ import { computed, watch } from 'vue'
 import { changes } from '../parts/change'
 import { helpFor } from '../parts/helps'
 import { barOf, endedText, endOf, UNANSWERED } from '../parts/jobRun'
+import { useOpened } from '../parts/opened'
+import { playOriginal } from '../parts/play'
+import { standingsOf } from '../parts/standings'
 import { isBusy, plainText, useChanges, useRun } from '../service'
-import { UiButton, UiEmpty, UiJobCard, UiNotice, UiPage, UiPageBar, UiRow, UiRows, UiSection, UiStatus } from '../ui'
+import { UiButton, UiEmpty, UiJobCard, UiNotice, UiPage, UiPageBar, UiRow, UiRows, UiSection, UiStatus, UiToolbar } from '../ui'
 
 const ROW: RowParts = {
   meta: ['110px'],
+  acts: '130px',
+}
+const STANDING: RowParts = {
+  meta: ['220px'],
   acts: '130px',
 }
 const START: RowParts = {
@@ -44,7 +52,10 @@ function plural(n: number, word: string): string {
     : 's'}`
 }
 
+const opened = useOpened()
+const game = useRun('play')
 const run = useRun('doctor')
+const standings = computed(() => standingsOf(run.value.value?.report))
 const v = computed(() => {
   const state = run.value
   const busy = isBusy(state.phase)
@@ -104,6 +115,9 @@ const v = computed(() => {
 function start(): void {
   void run.start({})
 }
+function openSource(address: string): void {
+  window.open(address, '_blank', 'noopener')
+}
 watch(useChanges(), () => {
   if (run.value.phase === 'completed') start()
 })
@@ -133,12 +147,34 @@ watch(useChanges(), () => {
       <UiEmpty v-if="!v.findings.length" text="Nothing to report" detail="Every check passed." />
       <UiRows v-else>
         <UiRow
-          v-for="(f, i) in v.findings" :key="i" :parts="ROW" :name="f.subject" :note="f.code" :sub="f.message" tall acts
+          v-for="(f, i) in v.findings" :key="i" :parts="ROW" :name="f.subject" :note="f.code"
+          :sub="plainText(f.message)" tall acts
         >
           <template #meta0><UiStatus :kind="f.look[1]" :label="f.look[2]" /></template>
           <template #acts><UiButton v-if="f.help" kind="sec" sm :label="f.help.label" act="nav" :arg="f.help.page" /></template>
         </UiRow>
       </UiRows>
+      <UiSection v-if="standings.length" title="Mods with this engine">
+        <UiRows>
+          <UiRow
+            v-for="(one, i) in standings" :key="i" :parts="STANDING" :name="one.name" :note="one.where"
+            :sub="one.says" tall acts
+          >
+            <template #meta0><UiStatus :kind="one.kind" :label="one.badge" /></template>
+            <template #acts>
+              <UiButton v-if="one.source" kind="ghost" sm icon="ext" label="What it does" :title="one.source" @click="openSource(one.source)" />
+            </template>
+          </UiRow>
+        </UiRows>
+        <UiToolbar v-if="standings.some((one) => one.original)">
+          <template #end>
+            <UiButton
+              icon="play" label="Play with the original game…" :dis="!opened.of || isBusy(game.value.phase)"
+              @click="playOriginal(opened)"
+            />
+          </template>
+        </UiToolbar>
+      </UiSection>
       <UiSection v-if="v.starts.length" title="What you can start now">
         <UiRows>
           <UiRow

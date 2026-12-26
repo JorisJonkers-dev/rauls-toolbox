@@ -374,8 +374,9 @@ fn the_doctor_page_shows_what_a_made_up_instance_has() {
     let findings = value["summary"]["findings"].as_array().unwrap();
     assert_ne!(findings.len(), 0);
     for finding in findings {
-        let message = finding["message"].as_str().unwrap();
-        assert!(text.contains(message), "{message}\nis not in\n{text}");
+        // The page shows a command as text, without the marks around it.
+        let message = finding["message"].as_str().unwrap().replace('`', "");
+        assert!(text.contains(&message), "{message}\nis not in\n{text}");
     }
     let log = window.log();
     assert!(
