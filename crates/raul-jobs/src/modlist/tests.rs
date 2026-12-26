@@ -14,9 +14,12 @@ use serde_json::{Value, json};
 use crate::instance::tests::World;
 
 mod choices;
+mod engine;
 mod fill;
 mod get;
+mod import;
 mod install;
+mod layers;
 mod nexus;
 mod shelf;
 

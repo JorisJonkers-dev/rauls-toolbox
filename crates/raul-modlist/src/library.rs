@@ -10,7 +10,10 @@ use std::path::{Path, PathBuf};
 use nvbase_digest::Sha256;
 use serde::{Deserialize, Serialize};
 
-use crate::{BUNDLED_IDS, ModList, bundled};
+use crate::layer::Layer;
+use crate::parse::is_slug;
+use crate::stack::{Stack, below, resolve};
+use crate::{BUNDLED_IDS, ModList, bundled_layer};
 
 /// The most bytes that a file with a list may have. The largest known collection is far below it.
 const MAX_BYTES: u64 = 16 * 1024 * 1024;
@@ -37,8 +40,8 @@ pub struct Shelf {
     pub id: String,
     /// Where it comes from.
     pub origin: Origin,
-    /// The list, or why its file cannot be read.
-    pub list: Result<ModList, String>,
+    /// The whole list, or why it cannot be read.
+    pub list: Result<Stack, String>,
 }
 
 /// The move of a file that deletes a list or puts one back. A plan keeps it: when it is another one later, a file that it
@@ -180,32 +183,31 @@ impl Library {
     /// Every list, those that Raul carries first.
     #[must_use]
     pub fn lists(&self) -> Vec<Shelf> {
-        let carried = BUNDLED_IDS.iter().filter_map(|id| {
-            Some(Shelf {
-                id: (*id).to_owned(),
-                origin: Origin::Bundled,
-                list: bundled(id)?.map_err(|error| error.to_string()),
-            })
-        });
-        let saved = self.saved().into_iter().map(|(id, path)| Shelf {
+        let read = |id: String, origin| Shelf {
+            list: self.stack(&id).map_err(|error| error.to_string()),
             id,
-            origin: Origin::Saved,
-            list: read_list(&path).map_err(|error| error.to_string()),
-        });
-        carried.chain(saved).collect()
+            origin,
+        };
+        let carried = BUNDLED_IDS
+            .iter()
+            .map(|id| read((*id).to_owned(), Origin::Bundled));
+        let saved = self.saved().into_iter();
+        carried
+            .chain(saved.map(|(id, _)| read(id, Origin::Saved)))
+            .collect()
     }
 
-    /// The list called `name`.
+    /// What the file of the list called `name` says, without the lists that it builds on.
     ///
     /// # Errors
     /// [`LibraryError::Unknown`] when there is none, [`LibraryError::Unreadable`] when its file cannot be read.
-    pub fn get(&self, name: &str) -> Result<ModList, LibraryError> {
-        if let Some(list) = bundled(name) {
+    pub fn layer(&self, name: &str) -> Result<Layer, LibraryError> {
+        if let Some(list) = bundled_layer(name) {
             return list.map_err(|error| LibraryError::Unreadable(error.to_string()));
         }
         let saved = self.saved();
         match saved.iter().find(|(id, _)| id == name) {
-            Some((_, path)) => read_list(path),
+            Some((_, path)) => read_layer(path),
             None => Err(LibraryError::Unknown {
                 name: name.to_owned(),
                 known: BUNDLED_IDS
@@ -217,28 +219,96 @@ impl Library {
         }
     }
 
+    /// The whole list that `top` makes with the lists of this machine that it builds on.
+    ///
+    /// # Errors
+    /// [`LibraryError::Unreadable`] when a list that it builds on is not there or cannot be read, or they do not go
+    /// together.
+    pub fn whole(&self, top: &Layer) -> Result<Stack, LibraryError> {
+        let lists = below(top, |id| match self.layer(id) {
+            Err(LibraryError::Unknown { .. }) => Ok(None),
+            found => found.map(Some),
+        })?;
+        resolve(top, &lists).map_err(|error| LibraryError::Unreadable(error.to_string()))
+    }
+
+    /// The whole list called `name`, with what each list below it brought.
+    ///
+    /// # Errors
+    /// Those of [`Library::layer`] and [`Library::whole`].
+    pub fn stack(&self, name: &str) -> Result<Stack, LibraryError> {
+        self.whole(&self.layer(name)?)
+    }
+
+    /// The whole list in the file `path`, which can build on the lists of this machine.
+    ///
+    /// # Errors
+    /// Those of [`read_layer`] and [`Library::whole`]; it names the file.
+    pub fn stack_in(&self, path: &Path) -> Result<Stack, LibraryError> {
+        self.whole(&read_layer(path)?)
+            .map_err(|error| LibraryError::Unreadable(format!("{}: {error}", path.display())))
+    }
+
+    /// The whole list called `name`.
+    ///
+    /// # Errors
+    /// Those of [`Library::stack`].
+    pub fn get(&self, name: &str) -> Result<ModList, LibraryError> {
+        self.stack(name).map(|stack| stack.list)
+    }
+
+    /// The names of the saved lists that build on the list called `name`, sorted.
+    #[must_use]
+    pub fn built_on(&self, name: &str) -> Vec<String> {
+        let builds = |path: &Path| {
+            read_layer(path).is_ok_and(|layer| layer.based_on.iter().any(|id| id == name))
+        };
+        let saved = self.saved().into_iter();
+        saved
+            .filter(|(_, path)| builds(path))
+            .map(|(id, _)| id)
+            .collect()
+    }
+
     /// The file that `list` is saved in: one with its id.
     ///
     /// # Errors
     /// [`LibraryError::NotSaved`] when this machine has no folder for lists, Raul carries a list with this id, or the
     /// list breaks a rule of the format.
     pub fn place(&self, list: &ModList) -> Result<PathBuf, LibraryError> {
+        let path = self.file_for(&list.id)?;
+        match list.problems().first() {
+            None => Ok(path),
+            Some(why) => Err(LibraryError::NotSaved(format!(
+                "the list is not saved: {why}"
+            ))),
+        }
+    }
+
+    /// The file that a list with this `id` is saved in.
+    ///
+    /// # Errors
+    /// [`LibraryError::NotSaved`] when this machine has no folder for lists, Raul carries a list with this id, or it is not
+    /// the id of a list.
+    pub fn file_for(&self, id: &str) -> Result<PathBuf, LibraryError> {
         let not_saved =
             |why: String| LibraryError::NotSaved(format!("the list is not saved: {why}"));
         let folder = self
             .folder
             .as_ref()
             .ok_or_else(|| not_saved("this machine has no folder for the settings".to_owned()))?;
-        if BUNDLED_IDS.contains(&list.id.as_str()) {
+        if BUNDLED_IDS.contains(&id) {
             return Err(not_saved(format!(
-                "Raul carries a list called `{}` already",
-                list.id
+                "Raul carries a list called `{id}` already"
             )));
         }
-        if let Some(problem) = list.problems().first() {
-            return Err(not_saved(problem.clone()));
+        // It becomes the name of a file.
+        if !is_slug(id) {
+            return Err(not_saved(format!(
+                "the list id `{id}` may only have a-z, 0-9 and -"
+            )));
         }
-        Ok(folder.join(format!("{}.{ENDING}", list.id)))
+        Ok(folder.join(format!("{id}.{ENDING}")))
     }
 
     /// Saves `list` under its id, in the place of an earlier one with that id, and returns the file.
@@ -246,14 +316,24 @@ impl Library {
     /// # Errors
     /// [`LibraryError::NotSaved`] as [`Library::place`], or when the file cannot be written.
     pub fn save(&self, list: &ModList) -> Result<PathBuf, LibraryError> {
-        let path = self.place(list)?;
+        self.place(list)?;
+        self.save_text(&list.id, &list.to_text())
+    }
+
+    /// Saves `text`, a list that was read already, under `id`, in the place of an earlier one with that id, and returns the
+    /// file.
+    ///
+    /// # Errors
+    /// [`LibraryError::NotSaved`] as [`Library::file_for`], or when the file cannot be written.
+    pub fn save_text(&self, id: &str, text: &str) -> Result<PathBuf, LibraryError> {
+        let path = self.file_for(id)?;
         let not_saved =
             |why: String| LibraryError::NotSaved(format!("the list is not saved: {why}"));
         if let Some(folder) = path.parent() {
             std::fs::create_dir_all(folder)
                 .map_err(|error| not_saved(format!("{}: {error}", folder.display())))?;
         }
-        write_text(&path, &list.to_text()).map_err(|error| not_saved(error.to_string()))?;
+        write_text(&path, text).map_err(|error| not_saved(error.to_string()))?;
         Ok(path)
     }
 }
@@ -326,11 +406,19 @@ fn moved(what: Move) -> Result<PathBuf, LibraryError> {
     Ok(to)
 }
 
-/// The list in the file `path`.
+/// The whole list in the file `path`, which builds on no other list than those that Raul carries.
+///
+/// # Errors
+/// Those of [`Library::stack_in`].
+pub fn read_list(path: &Path) -> Result<ModList, LibraryError> {
+    Library::default().stack_in(path).map(|stack| stack.list)
+}
+
+/// What the file `path` says, without the lists that it builds on.
 ///
 /// # Errors
 /// [`LibraryError::Unreadable`] when the file cannot be read or holds no list; it names the file.
-pub fn read_list(path: &Path) -> Result<ModList, LibraryError> {
+pub fn read_layer(path: &Path) -> Result<Layer, LibraryError> {
     let unreadable = |why: String| LibraryError::Unreadable(format!("{}: {why}", path.display()));
     let mut text = String::new();
     std::fs::File::open(path)
@@ -341,7 +429,7 @@ pub fn read_list(path: &Path) -> Result<ModList, LibraryError> {
             "it is larger than {MAX_BYTES} bytes, so it is no Mod list"
         )));
     }
-    ModList::parse(&text).map_err(|error| unreadable(error.to_string()))
+    Layer::parse(&text).map_err(|error| unreadable(error.to_string()))
 }
 
 /// `list` with every Mod switched on, as another list beside it.

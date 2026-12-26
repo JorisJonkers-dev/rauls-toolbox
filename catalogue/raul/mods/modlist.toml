@@ -28,6 +28,53 @@ status = "implemented"
 notes = "Beautiful is carried by raul, passes the rules and holds the Lucky 38 Mods."
 
 [[item]]
+id = "first_raul_kept"
+title = "Find the four mod lists of the first Raul with every mod they had"
+status = "implemented"
+notes = "Essentials, Vanilla+, Beautiful Lite and Beautiful have every group, Mod, answer and note of the first Raul, in the same order."
+
+[[item]]
+id = "layers"
+title = "Build a mod list on others: add, change and take out mods, and keep the rest"
+status = "implemented"
+notes = "A list names the lists that it is based on. The whole list is made of them by fixed rules, and says from which list each Mod is."
+
+[[item]]
+id = "graphics"
+title = "Name the graphics style and preset that a mod list is made for"
+status = "implemented"
+notes = "graphics.style and graphics.preset of nvengine. Beautiful and Beautiful Lite are made for Enhanced. Raul says it and does not set it."
+
+[[item]]
+id = "with_nvengine"
+title = "Say of each Mod of a list how it stands with nvengine"
+status = "implemented"
+notes = "raul modlist show and plan, for an Instance that is played with nvengine. The verdicts are those of raul doctor."
+
+[[item]]
+id = "layer_from_profile"
+title = "Write what a Profile has otherwise than a mod list as a list on top of it"
+status = "implemented"
+notes = "raul modlist export --based-on names the list. That list itself does not change."
+
+[[item]]
+id = "import_file"
+title = "Bring in a mod list from a file under a name of this machine"
+status = "implemented"
+notes = "raul modlist import. A list that goes out with export comes in as it was."
+
+[[item]]
+id = "import_mo2"
+title = "Bring in a Profile of Mod Organizer 2 as a mod list without an Instance"
+status = "implemented"
+notes = "raul modlist import --from-mo2. The answer names what Mod Organizer 2 does not say. The files of Vortex and Wabbajack are not read: no public page says how they are written."
+
+[[item]]
+id = "layers_refused"
+title = "Refuse lists that build on each other in a circle, or on one that is not there"
+status = "implemented"
+
+[[item]]
 id = "plan_present_missing"
 title = "See which mods of a list you have, which you lack and which are off"
 status = "implemented"

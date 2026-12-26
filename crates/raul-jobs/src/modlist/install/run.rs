@@ -39,6 +39,9 @@ pub struct WentIn {
     pub id: String,
     /// The name of its folder in the Instance.
     pub name: String,
+    /// The Mod list below that brings it, when that is another one than the list itself.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
     /// The archive that it came from.
     pub archive: String,
     /// Whether it is new in the Profile and switched off, as the list says.
@@ -212,6 +215,7 @@ fn all(
                 done.went_in.push(WentIn {
                     id: step.id.clone(),
                     name: step.name.clone(),
+                    from: step.from.clone(),
                     archive: step.archive.clone(),
                     off: !step.enabled && !step.keeps,
                 });

@@ -2,39 +2,21 @@
 // Ported-From: rauls-trusty-toolbox/raul-modlist
 //! Reading and checking a list.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::error::Error;
-use crate::model::{Game, ModEntry, ModList, SCHEMA, Source, Target};
+use crate::layer::Layer;
+use crate::model::{Game, ModEntry, ModList, Source, Target};
+use crate::stack::resolve;
 
 impl ModList {
-    /// Read a list from TOML text and check it against the rules of the format.
+    /// Read a list that builds on no other one from TOML text and check it against the rules of the format.
     ///
     /// # Errors
-    /// [`Error::Syntax`] for text that is not a list, [`Error::Schema`] for another schema version and
-    /// [`Error::Invalid`] with every broken rule at once.
+    /// [`Error::Syntax`] for text that is not a list, [`Error::Schema`] for another schema version,
+    /// [`Error::Stack`] for a list that builds on another one and [`Error::Invalid`] with every broken rule at once.
     pub fn parse(text: &str) -> Result<ModList, Error> {
-        let table: toml::Table = text
-            .parse()
-            .map_err(|e: toml::de::Error| Error::Syntax(e.to_string()))?;
-        match table.get("schema").and_then(toml::Value::as_str) {
-            None => return Err(Error::Schema("the Mod list has no `schema` line".into())),
-            Some(SCHEMA) => {}
-            Some(other) => {
-                return Err(Error::Schema(format!(
-                    "the Mod list is `{other}` and this raul reads `{SCHEMA}`; update raul or the list"
-                )));
-            }
-        }
-        let list: ModList = table
-            .try_into()
-            .map_err(|e: toml::de::Error| Error::Syntax(e.to_string()))?;
-        let problems = list.problems();
-        if problems.is_empty() {
-            Ok(list)
-        } else {
-            Err(Error::Invalid(problems))
-        }
+        resolve(&Layer::parse(text)?, &BTreeMap::new()).map(|stack| stack.list)
     }
 
     /// The list as TOML text, the form [`ModList::parse`] reads back.
@@ -170,7 +152,7 @@ fn mod_problems(m: &ModEntry, groups: &BTreeSet<&str>, out: &mut Vec<String>) {
     }
 }
 
-fn is_slug(s: &str) -> bool {
+pub(crate) fn is_slug(s: &str) -> bool {
     !s.is_empty()
         && s.bytes()
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')

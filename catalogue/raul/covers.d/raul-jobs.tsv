@@ -36,10 +36,20 @@ crates/raul-jobs/src/lod/tests.rs::the_generated_mod_is_listed_with_its_state	lo
 crates/raul-jobs/src/modlist/tests.rs::a_plan_says_what_is_there_and_where_to_get_the_rest	mods.modlist.command_plan
 crates/raul-jobs/src/modlist/tests.rs::a_profile_becomes_a_list_that_can_be_read_back_and_the_instance_stays_as_it_is	mods.modlist.command_export
 crates/raul-jobs/src/modlist/tests/choices.rs::the_questions_of_a_mod_are_shown_as_they_follow_from_the_answers	mods.fomod.choices
+crates/raul-jobs/src/modlist/tests/engine.rs::a_list_for_the_look_of_our_engine_says_which_setting_it_is_made_for	mods.modlist.graphics
+crates/raul-jobs/src/modlist/tests/engine.rs::each_mod_says_how_it_stands_with_our_engine_when_the_instance_is_played_with_it	mods.modlist.with_nvengine
+crates/raul-jobs/src/modlist/tests/import.rs::a_list_goes_out_and_comes_in_as_it_was	mods.modlist.import_file
+crates/raul-jobs/src/modlist/tests/import.rs::a_profile_of_mod_organizer_can_come_in_on_top_of_a_list	mods.modlist.import_mo2, mods.modlist.layer_from_profile
+crates/raul-jobs/src/modlist/tests/import.rs::a_profile_of_mod_organizer_comes_in_as_a_list_with_what_nobody_knows	mods.modlist.import_mo2
+crates/raul-jobs/src/modlist/tests/import.rs::what_cannot_come_in_is_refused_and_nothing_is_written	mods.modlist.import_file, mods.modlist.import_mo2
 crates/raul-jobs/src/modlist/tests/install.rs::a_list_goes_in_after_a_plan_that_says_all_of_it	mods.fomod.recommended, mods.fomod.unanswered, mods.install.from_downloads
 crates/raul-jobs/src/modlist/tests/install.rs::a_list_with_tale_of_two_wastelands_is_refused_without_it_and_lists_it_when_it_is_there	mods.collections.ttw_enabled, mods.collections.ttw_refused
 crates/raul-jobs/src/modlist/tests/install.rs::a_mod_that_waited_goes_in_when_the_person_answered	mods.fomod.edit
 crates/raul-jobs/src/modlist/tests/install.rs::an_answer_of_the_list_that_is_gone_waits_for_the_person_and_the_rest_goes_in	mods.fomod.stale
+crates/raul-jobs/src/modlist/tests/layers.rs::a_list_on_another_one_is_shown_whole_with_the_list_that_each_mod_is_from	mods.modlist.layers
+crates/raul-jobs/src/modlist/tests/layers.rs::a_player_puts_a_layer_on_a_list_that_raul_carries	mods.modlist.layers, mods.modlist.layers_refused
+crates/raul-jobs/src/modlist/tests/layers.rs::a_profile_is_written_as_a_layer_on_the_list_that_it_came_from	mods.modlist.layer_from_profile
+crates/raul-jobs/src/modlist/tests/layers.rs::an_install_puts_the_mods_of_all_layers_in_and_says_where_each_is_from	mods.modlist.layers
 crates/raul-jobs/src/mods/tests.rs::the_text_of_the_conflicts_has_the_archives_with_their_files_and_who_wins	mods.conflicts.view
 crates/raul-jobs/src/on_instance.rs::an_instance_in_use_an_unknown_one_and_a_program_without_locks_are_refusals	backup.snapshot.held
 crates/raul-jobs/src/on_instance/backup.rs::a_change_of_the_lists_makes_a_backup_first_when_the_last_one_is_too_old	backup.snapshot.automatic

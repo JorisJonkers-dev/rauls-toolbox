@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: rauls-trusty-toolbox/raul-modlist
-//! The lists that are subsets of Beautiful (`lists/essentials.toml`, `lists/beautiful-lite.toml`,
-//! `lists/vanilla-plus.toml`). They copy Beautiful's entries, so a fix to Beautiful that is not carried over to
-//! them must fail here, naming the Mod. Which Mods are in them is the lists' own business; what each entry says is
-//! Beautiful's.
+//! The lists that Beautiful builds on. Each is whole by itself, and what it says of a Mod is what Beautiful says of it:
+//! Beautiful adds to them, puts some of their Mods in another place, and changes none.
 
 use raul_modlist::{ModEntry, ModList, Source, bundled};
 use raul_testkit as _;
