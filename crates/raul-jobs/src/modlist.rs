@@ -10,6 +10,7 @@ use std::path::Path;
 use nvbase_jobs::CancelToken;
 use nvmod_api::mods::{self, CategorisedRow, ListOutput};
 use nvmod_api::{ErrorKind, JobError, Progress};
+use nvmod_instance::NvmodInstance;
 use raul_job::{SpecDraft, SpecError};
 use raul_modlist::ModList;
 use raul_modlist::library::{Library, read_list};
@@ -151,6 +152,30 @@ fn list_of(env: &Env, request: &impl NamesList) -> Result<ModList, JobError> {
     maybe_list(env, request)?.ok_or_else(|| {
         refused("say which list: its name, as `raul modlist list` shows it, or --file with a file")
     })
+}
+
+/// Refuses `list` when it is for another game than the Instance in `folder`: its Mods do not fit that game. An Instance
+/// that cannot be opened is left to the job.
+fn fits_the_game(list: &ModList, folder: &Path) -> Result<(), JobError> {
+    let Ok(instance) = NvmodInstance::open_read_only(folder) else {
+        return Ok(());
+    };
+    let (of_list, here) = (list.game.values(), instance.game());
+    if of_list.game == here.game {
+        return Ok(());
+    }
+    Err(refused(format!(
+        "the list `{}` is for {}, and this Instance is one of {}. Nothing was changed; name an Instance of {1} with \
+         --instance, or take a list for {2}",
+        list.id, of_list.name, here.name
+    )))
+}
+
+/// The list that `request` names, for the Instance in `folder`.
+fn list_for(env: &Env, request: &impl NamesList, folder: &Path) -> Result<ModList, JobError> {
+    let list = list_of(env, request)?;
+    fits_the_game(&list, folder)?;
+    Ok(list)
 }
 
 /// The Mods of a Profile, with its name.

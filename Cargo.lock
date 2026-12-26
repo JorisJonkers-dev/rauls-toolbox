@@ -3559,6 +3559,7 @@ dependencies = [
  "nvbase-digest",
  "nvbase-files",
  "nvmod-assets",
+ "nvmod-core",
  "raul-testkit",
  "schemars",
  "serde",

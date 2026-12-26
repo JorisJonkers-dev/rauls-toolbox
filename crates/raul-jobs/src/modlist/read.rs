@@ -11,11 +11,14 @@ use nvmod_api::{Outcome, plugins};
 use raul_job::{Entry, Job, JobSpec, SpecError, Verdict};
 use raul_modlist::library::Origin;
 use raul_modlist::plan::{self as rules, Acquire, Counts, NoResolver, State};
-use raul_modlist::{ModEntry, ModList, Target, masters as waits};
+use raul_modlist::{Game, ModEntry, ModList, Target, masters as waits};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{PAGE, done, library, list_of, maybe_list, mods_of, names_list, present, with_list};
+use super::{
+    PAGE, done, fits_the_game, library, list_for, list_of, maybe_list, mods_of, names_list,
+    present, with_list,
+};
 use crate::env::Env;
 use crate::instance::clean;
 use crate::nvmod::carry;
@@ -307,10 +310,9 @@ fn list_text(list: &ListShown) -> String {
         list.mods.len()
     )];
     lines.extend(list.description.clone());
-    let games = list.requires.iter().map(|game| match game.as_str() {
-        "fnv" => "Fallout: New Vegas",
-        "fo3" => "Fallout 3",
-        other => other,
+    let games = list.requires.iter().map(|word| {
+        let game = Game::ALL.into_iter().find(|game| game.word() == word);
+        game.map_or(word.as_str(), |game| game.values().name)
     });
     let games = games.collect::<Vec<_>>().join(" and ");
     if !games.is_empty() {
@@ -358,7 +360,10 @@ pub(super) fn show(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
                 id: list.id,
                 name: list.name,
                 description: list.description,
-                requires: list.requires,
+                requires: match list.game {
+                    Game::Fo3 if list.requires.is_empty() => vec![list.game.word().to_owned()],
+                    _ => list.requires,
+                },
             });
             Ended::from_result(shown.map_err(|error| failure_of(&error)))
         },
@@ -446,7 +451,7 @@ pub(super) fn plan(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
                 progress,
                 cancel,
                 |progress, cancel| {
-                    let list = list_of(&env, &request)?;
+                    let list = list_for(&env, &request, folder)?;
                     let rows = done!(mods_of(
                         folder,
                         request.profile.as_deref(),
@@ -557,6 +562,9 @@ pub(super) fn masters(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
                 cancel,
                 |progress, cancel| {
                     let list = maybe_list(&env, &request)?;
+                    if let Some(list) = &list {
+                        fits_the_game(list, folder)?;
+                    }
                     let plugins = plugins::ListRequest {
                         instance: folder.clone(),
                         profile: request.profile.clone(),

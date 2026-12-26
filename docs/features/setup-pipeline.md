@@ -20,6 +20,7 @@ raul setup --instance main --game ~/games/fnv                         # one that
 raul setup --instance main --game ~/games/fnv --mod roads.zip --mod lights.7z --answers answers.json
 raul setup --instance main --game ~/games/fnv --mo2 ~/mo2/fnv --profile Default
 raul setup --instance main --game ~/games/fnv --fallout3 ~/games/fo3 --package ttw.mpi
+raul setup --instance capital --folder ~/games/raul-capital --game ~/games/fo3   # an Instance of Fallout 3
 raul setup --instance main --resume                                   # go on after a stop
 raul setup --instance main --restart                                  # remove what a stopped setup made
 ```
@@ -43,14 +44,14 @@ check the Instance, also by the LOOT rules that Raul pins, version v0.29, which 
 | --- | --- |
 | `--instance <name>` | The name of the Instance. Without it, the current Instance. A new one needs a name |
 | `--folder <folder>` | Where a new Instance goes. Only for one that the settings do not know: they get its name and this folder |
-| `--game <folder>` | The copy of the game. It is only read. `raul game find` lists the copies on this machine |
+| `--game <folder>` | The copy of the game, New Vegas or Fallout 3; the program in it says which. It is only read. `raul game find` lists the copies on this machine |
 | `--mo2 <folder>` | Import a Profile of this Mod Organizer 2 instance instead of making an empty Instance |
 | `--profile <name>` | The Profile to make, or the one to import |
 | `--mod <file>` | An archive or a folder to install as a Mod. Give it once for each, in the order of the installs |
 | `--answers <file>` | The answers to the questions of installers: `{"answers": {"Step/Group": ["Option"]}}` |
 | `--package <file>` | The package of Tale of Two Wastelands |
 | `--fallout3 <folder>` | The copy of Fallout 3 for the package. Not needed when this machine has one copy |
-| `--engine <name>` | `nv-rs` (the default) or `original` |
+| `--engine <name>` | `nv-rs` or `original`. Without it `nv-rs` for New Vegas, and `original` for Fallout 3, which `nv-rs` does not play |
 | `--sort` | Sort the Load order of an imported Instance too |
 | `--copy` | Copy files instead of making hard links |
 | `--masterlist <file>` | LOOT rules of your own instead of the ones that Raul pins |
@@ -60,7 +61,8 @@ check the Instance, also by the LOOT rules that Raul pins, version v0.29, which 
 
 **Before the question.** The plan writes nothing. It refuses what no run could finish: a folder that holds something, a
 copy of the game that does not pass the Doctor, an archive that cannot be read, an installer with a question that
-`--answers` does not answer, two archives that would become the same Mod, lists of Mod Organizer 2 that contradict each
+`--answers` does not answer, `nv-rs` for a copy of Fallout 3, the package of Tale of Two Wastelands with a copy of Fallout 3 in
+`--game`, two archives that would become the same Mod, lists of Mod Organizer 2 that contradict each
 other, LOOT rules that cannot be read, and a package of Tale of Two Wastelands that Raul does not install. When one of
 the files changes between the plan and the yes, the command says that the plan is out of date and writes nothing.
 

@@ -2,26 +2,62 @@
 // Ported-From: rauls-trusty-toolbox/raul-modlist
 //! The `raul-modlist/1` data model. Unknown fields are refused, so a typo is an error and not a silent omission.
 
+use nvmod_core::games::{GameValues, values};
 use serde::{Deserialize, Serialize};
 
 /// The schema name every list must carry.
 pub const SCHEMA: &str = "raul-modlist/1";
 
-/// The game a list is for.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+/// The game a list is for, as the word of a list. [`Game::values`] is everything else about it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Game {
-    /// Fallout: New Vegas.
+    /// Fallout: New Vegas, also for a list that names no game.
+    #[default]
     Fnv,
+    /// Fallout 3.
+    Fo3,
+}
+
+impl Game {
+    /// Both games.
+    pub const ALL: [Self; 2] = [Self::Fnv, Self::Fo3];
+
+    /// The word of `game` in a list.
+    #[must_use]
+    pub const fn of(game: nvmod_core::Game) -> Self {
+        match game {
+            nvmod_core::Game::NewVegas => Self::Fnv,
+            nvmod_core::Game::Fallout3 => Self::Fo3,
+        }
+    }
+
+    /// What belongs to the game.
+    #[must_use]
+    pub const fn values(self) -> &'static GameValues {
+        values(match self {
+            Self::Fnv => nvmod_core::Game::NewVegas,
+            Self::Fo3 => nvmod_core::Game::Fallout3,
+        })
+    }
+
+    /// The word itself, as `requires` has it.
+    #[must_use]
+    pub const fn word(self) -> &'static str {
+        match self {
+            Self::Fnv => "fnv",
+            Self::Fo3 => "fo3",
+        }
+    }
 }
 
 /// The base game a list builds on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Target {
-    /// New Vegas alone.
+    /// The game alone.
     Vanilla,
-    /// Tale of Two Wastelands.
+    /// Tale of Two Wastelands, which is played in New Vegas.
     Ttw,
 }
 
@@ -223,7 +259,8 @@ pub struct ModList {
     /// One paragraph.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
-    /// The game.
+    /// The game. A list without one is for New Vegas.
+    #[serde(default)]
     pub game: Game,
     /// The base game it builds on.
     pub target: Target,

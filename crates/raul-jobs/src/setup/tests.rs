@@ -47,14 +47,20 @@ impl InstanceLocks for LockFiles {
 
 /// A machine with a copy of the game that passes the Doctor, a masterlist, and no Instance.
 fn machine() -> World {
+    machine_of(Game::NewVegas)
+}
+
+/// The same with a copy of `game`.
+fn machine_of(game: Game) -> World {
     nvbase_files::skip_flushes();
-    let mut world = World::empty();
+    let mut world = World::empty_of(game);
     world.env.locks = Some(Arc::new(LockFiles));
-    let game = world.game();
-    write_file(&game, "nvse_1_4.dll", &PeBuilder::dll().build());
+    let folder = world.game();
+    let own = values(game);
+    write_file(&folder, own.extender.library, &PeBuilder::dll().build());
     write_file(
-        &game,
-        "Data/FalloutNV.esm",
+        &folder,
+        &format!("Data/{}", own.main_file),
         &PluginBuilder::master().build(),
     );
     fs::write(world.root().join("rules.yaml"), RULES).unwrap();
@@ -64,7 +70,8 @@ fn machine() -> World {
 /// An archive with one plugin of its name.
 fn archive(world: &World, name: &str) -> PathBuf {
     let path = world.root().join(format!("{name}.zip"));
-    let plugin = PluginBuilder::new().requires("FalloutNV.esm").build();
+    let main_file = values(game_of(&world.game())).main_file;
+    let plugin = PluginBuilder::new().requires(main_file).build();
     ZipBuilder::new()
         .file(&format!("{name}.esp"), &plugin)
         .write(&path);

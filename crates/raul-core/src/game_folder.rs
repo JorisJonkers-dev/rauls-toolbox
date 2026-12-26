@@ -3,9 +3,10 @@
 //! The game folder an Instance is made from, and the one an existing Instance was made from.
 //!
 //! An Instance records its base copy once, when it is made (`nvmod-instance.json`, `base`). Nothing can change that
-//! record afterwards, so the base has to be the New Vegas folder the person chose before the Instance is made, and an
+//! record afterwards, so the base has to be the folder of the game the person chose before the Instance is made, and an
 //! Instance that points elsewhere has to be found out, not used.
 
+use nvmod_instance::{game_of, values};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
@@ -13,23 +14,27 @@ use std::path::{Path, PathBuf};
 const RECORD: &str = "nvmod-instance.json";
 
 /// Why `base` cannot be the base copy of an Instance, `None` when it can. A base copy is a folder with a `Data`
-/// folder holding `FalloutNV.esm`; anything else would make an Instance that fails at the first mod.
+/// folder holding the main file of its game (`FalloutNV.esm`, `Fallout3.esm`), which the program in it says; anything else
+/// would make an Instance that fails at the first mod.
 #[must_use]
 pub fn refusal(base: &Path) -> Option<String> {
     if !base.is_dir() {
         return Some(format!("{} is not a folder", base.display()));
     }
+    let game = values(game_of(base));
+    let lacks = |what: &str| {
+        Some(format!(
+            "the game folder {} has no {what}; choose the {} folder, the one with {} and Data in it",
+            base.display(),
+            game.name.trim_start_matches("Fallout: "),
+            game.program()
+        ))
+    };
     if !base.join("Data").is_dir() {
-        return Some(format!(
-            "the game folder {} has no Data folder; choose the New Vegas folder, the one with FalloutNV.exe and Data in it",
-            base.display()
-        ));
+        return lacks("Data folder");
     }
-    if !base.join("Data").join("FalloutNV.esm").is_file() {
-        return Some(format!(
-            "the game folder {} has no Data\\FalloutNV.esm; choose the New Vegas folder, the one with FalloutNV.exe and Data in it",
-            base.display()
-        ));
+    if !base.join("Data").join(game.main_file).is_file() {
+        return lacks(&format!("Data\\{}", game.main_file));
     }
     None
 }
@@ -92,6 +97,17 @@ mod tests {
         let dir = tempfile_dir("no-master");
         std::fs::create_dir_all(dir.join("Data")).unwrap();
         assert!(refusal(&dir).unwrap().contains("FalloutNV.esm"));
+        // The program says that it is Fallout 3, so its own main file is the one that is missing.
+        std::fs::write(dir.join("Fallout3.exe"), b"synthetic").unwrap();
+        std::fs::write(dir.join("Data").join("FalloutNV.esm"), b"synthetic").unwrap();
+        let why = refusal(&dir).unwrap();
+        assert!(why.contains("no Data\\Fallout3.esm"), "{why}");
+        assert!(
+            why.contains("the Fallout 3 folder, the one with Fallout3.exe"),
+            "{why}"
+        );
+        std::fs::write(dir.join("Data").join("Fallout3.esm"), b"synthetic").unwrap();
+        assert_eq!(refusal(&dir), None);
     }
 
     #[test]

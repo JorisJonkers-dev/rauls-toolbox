@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: rauls-trusty-toolbox/raul-core
-//! The pinned data file the Toolbox fetches and checks itself: the LOOT masterlist behind
-//! `raul sort` (rauls-trusty-toolbox#449; the Toolbox owns the fetcher and the store, nvmod-rs
+//! The pinned data files the Toolbox fetches and checks itself: the LOOT masterlists behind
+//! `raul sort`, one of each game (rauls-trusty-toolbox#449; the Toolbox owns the fetcher and the store, nvmod-rs
 //! no longer needs them).
 //!
 //! The pin is a `tools.lock.toml` entry (the format nvmod-rs used, so `--lock <file>` takes either): a URL and a
@@ -23,11 +23,9 @@ use std::time::Duration;
 use nvbase_digest::Sha256;
 use nvbase_fetch::{Expected, FetchError, FetchRequest, Fetcher, Retries, TempFile, Url};
 use nvbase_jobs::{CancelToken, NoProgress};
+use nvmod_instance::{Game, values};
 use raul_runner::sha256_hex;
 use serde::Deserialize;
-
-/// The tool of the lock that pins the masterlist.
-pub const MASTERLIST_TOOL: &str = "loot-masterlist-falloutnv";
 
 /// How often a failed request is tried again after the first try.
 pub const RETRIES: u32 = 3;
@@ -483,7 +481,7 @@ pub fn masterlist_or_stored(
         }),
         Err(PinnedError::Failed(why)) => {
             let store = Store::new(pin.store.clone().unwrap_or_else(Store::default_location));
-            match store.newest(MASTERLIST_TOOL) {
+            match store.newest(pin.tool()) {
                 Some(file) => Ok(Masterlist {
                     file,
                     fallback_note: Some(format!(
@@ -499,8 +497,10 @@ pub fn masterlist_or_stored(
 }
 
 /// Where the masterlist comes from, for [`masterlist`].
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct MasterlistPin {
+    /// The game whose list it is.
+    pub game: Game,
     /// A lock file of the person's own, instead of the one that ships.
     pub lock: Option<PathBuf>,
     /// A store folder of the person's own, instead of the default.
@@ -509,7 +509,26 @@ pub struct MasterlistPin {
     pub retry_delay: Option<Duration>,
 }
 
-/// The pinned LOOT masterlist of Fallout: New Vegas as a file in the store, fetched and checked first when it is not
+impl Default for MasterlistPin {
+    fn default() -> Self {
+        Self {
+            game: Game::NewVegas,
+            lock: None,
+            store: None,
+            retry_delay: None,
+        }
+    }
+}
+
+impl MasterlistPin {
+    /// The tool of the lock that pins the list.
+    #[must_use]
+    pub const fn tool(&self) -> &'static str {
+        values(self.game).masterlist
+    }
+}
+
+/// The pinned LOOT masterlist of the game of `pin` as a file in the store, fetched and checked first when it is not
 /// there yet. `instance` is the Instance folder, whose confirmations count.
 ///
 /// # Errors
@@ -528,9 +547,10 @@ pub fn masterlist(
             Lock::parse(&text).map_err(refused)?
         }
     };
-    let entry = lock.tool(MASTERLIST_TOOL).ok_or_else(|| {
+    let tool = pin.tool();
+    let entry = lock.tool(tool).ok_or_else(|| {
         refused(format!(
-            "the lock file pins no file called `{MASTERLIST_TOOL}`, so no masterlist source is pinned: \
+            "the lock file pins no file called `{tool}`, so no masterlist source is pinned: \
              give a masterlist file instead"
         ))
     })?;
@@ -554,6 +574,7 @@ mod tests {
     use std::io;
 
     const BODY: &[u8] = b"abc";
+    const MASTERLIST_TOOL: &str = "loot-masterlist-falloutnv";
     const HASH: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
 
     fn lock_text(extra_entry: &str, sha: &str) -> String {
@@ -588,6 +609,7 @@ mod tests {
 
         fn pin(&self) -> MasterlistPin {
             MasterlistPin {
+                game: Game::NewVegas,
                 lock: Some(self.dir.path().join("lock.toml")),
                 store: Some(self.dir.path().join("store")),
                 retry_delay: Some(Duration::ZERO),
@@ -652,12 +674,14 @@ mod tests {
     fn the_shipped_lock_pins_the_masterlist_by_checksum() {
         covers(&[ids::mods::sort::MASTERLIST_PINNED]);
         let lock = Lock::builtin();
-        let entry = lock
-            .tool(MASTERLIST_TOOL)
-            .expect("the masterlist is pinned");
-        let asset = entry.asset_here().unwrap();
-        assert!(asset.url.starts_with("https://") && asset.sha256.is_some());
-        assert!(entry.attestation.is_none());
+        for game in Game::ALL {
+            let entry = lock
+                .tool(values(game).masterlist)
+                .expect("the masterlist is pinned");
+            let asset = entry.asset_here().unwrap();
+            assert!(asset.url.starts_with("https://") && asset.sha256.is_some());
+            assert!(entry.attestation.is_none());
+        }
     }
 
     #[test]
@@ -666,13 +690,12 @@ mod tests {
         let Ok(text) = std::fs::read_to_string(path) else {
             return;
         };
-        let Some(theirs) = Lock::parse(&text)
-            .ok()
-            .and_then(|l| l.tool(MASTERLIST_TOOL).cloned())
-        else {
-            return;
-        };
-        assert_eq!(Lock::builtin().tool(MASTERLIST_TOOL), Some(&theirs));
+        for tool in Game::ALL.map(|game| values(game).masterlist) {
+            let Some(theirs) = Lock::parse(&text).ok().and_then(|l| l.tool(tool).cloned()) else {
+                continue;
+            };
+            assert_eq!(Lock::builtin().tool(tool), Some(&theirs));
+        }
     }
 
     #[test]

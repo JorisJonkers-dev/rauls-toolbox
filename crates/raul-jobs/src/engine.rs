@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::env::{Env, KnownInstance};
 use crate::family::Family;
-use crate::instance::{clean, names_instance};
+use crate::instance::{clean, game_of_instance, names_instance};
 use crate::nvmod::carry;
 use crate::on_instance::on_instance;
 pub(crate) use known::{EngineName, ask, cannot_play, program_of};
@@ -153,6 +153,14 @@ pub(crate) fn original_request(
     }
 }
 
+/// Whether the engine `name` plays the game of `instance` at all, or why not.
+fn plays(instance: &KnownInstance, name: EngineName) -> Result<(), String> {
+    match name {
+        EngineName::NvRs => run::nv_rs_runs(game_of_instance(instance)),
+        _ => Ok(()),
+    }
+}
+
 /// What is known of `name` for `instance`.
 fn look(env: &Env, instance: &KnownInstance, name: EngineName, cancel: &CancelToken) -> EngineLine {
     let mut line = EngineLine {
@@ -164,6 +172,10 @@ fn look(env: &Env, instance: &KnownInstance, name: EngineName, cancel: &CancelTo
         plugin_limit: None,
         note: None,
     };
+    if let Err(why) = plays(instance, name) {
+        line.note = Some(why);
+        return line;
+    }
     if name == EngineName::Original {
         line.plugin_limit = raul_engine::original("").limits.plugins;
         let request = original_request(instance, None, None);
@@ -315,7 +327,8 @@ fn choose(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         &["engine", "use"],
         "Choose the engine that plays an Instance.",
         "Writes into the file of the Instance which engine `raul play` starts: `nvengine`, `nv-rs`, or `original`, the \
-         game's own engine. Mods, Profiles and saves stay as they are. An engine that cannot start the game yet can \
+         game's own engine. `nv-rs` plays New Vegas alone, so it is refused for an Instance of Fallout 3. Mods, Profiles \
+         and saves stay as they are. An engine that cannot start the game yet can \
          be chosen, and the answer says so. The command shows what it would change and asks before it does; --yes does \
          not ask, and --dry-run changes nothing.",
         PAGE,
@@ -328,6 +341,9 @@ fn choose(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         env,
         spec,
         |instance: &KnownInstance, request: &EngineUseRequest, progress, cancel| {
+            if let Err(why) = plays(instance, request.engine) {
+                return Outcome::Failed(Failure::refused(why));
+            }
             chosen(instance, progress, cancel).map(|before| Planned {
                 changes: if before == request.engine {
                     Vec::new()

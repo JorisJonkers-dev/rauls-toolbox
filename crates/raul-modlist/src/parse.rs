@@ -5,7 +5,7 @@
 use std::collections::BTreeSet;
 
 use crate::error::Error;
-use crate::model::{ModEntry, ModList, SCHEMA, Source};
+use crate::model::{Game, ModEntry, ModList, SCHEMA, Source, Target};
 
 impl ModList {
     /// Read a list from TOML text and check it against the rules of the format.
@@ -51,6 +51,13 @@ impl ModList {
             out.push(format!(
                 "the list id `{}` is not a slug (a-z, 0-9 and -)",
                 self.id
+            ));
+        }
+        if self.target == Target::Ttw && self.game != Game::Fnv {
+            out.push(format!(
+                "Tale of Two Wastelands is played in {}, so the list says `game = \"{}\"`",
+                Game::Fnv.values().name,
+                Game::Fnv.word()
             ));
         }
         let mut groups = BTreeSet::new();

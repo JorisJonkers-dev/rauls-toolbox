@@ -51,9 +51,9 @@ What each engine does today:
 
 | Engine | `raul play` |
 | --- | --- |
-| `original` | Starts the game, through Proton on Linux, and through xNVSE when the copy of the game has its loader. It reads the `Data` folder of the game itself, so **the Mods of the Profile are not in the game yet**; the plan says so. At most 255 plugins. |
+| `original` | Starts the game, through Proton on Linux, and through the script extender when the copy of the game has its loader: xNVSE for New Vegas, FOSE for Fallout 3. A Fallout 3 that the Fallout Anniversary Patcher has patched loads FOSE by itself, so it is started without the loader, and the plan says so. It reads the `Data` folder of the game itself, so **the Mods of the Profile are not in the game yet**; the plan says so. At most 255 plugins. |
 | `nvengine` | Refuses. The engine does not check yet that you own the game ([ADR 0006](../adr/0006-the-engine-starts-only-after-an-ownership-check.md)), and starts no game without that. Raul passes on the reasons of the engine and says what works. |
-| `nv-rs` | Refuses while its program does not speak the contract of Raul. `raul-legacy run` starts it until then, [below](#play-on-nv-rs-raul-legacy-run). |
+| `nv-rs` | Plays New Vegas alone: for an Instance of Fallout 3 it is refused, also as the choice of `raul engine use`. It refuses to play while its program does not speak the contract of Raul. `raul-legacy run` starts it until then, [below](#play-on-nv-rs-raul-legacy-run). |
 
 An engine that is a program of its own gets a launch plan: the folders of the Mods, the archives, the plugins, the INIs and
 the picks, each list in order of priority, and which game is played. The program in the copy of the game says whether that is
@@ -101,7 +101,8 @@ raul engine use nvengine      # or nv-rs, or original
 ```
 
 Each Instance has its own engine: `original`, the game's own; `nvengine`, the engine of this project; or `nv-rs`. A new
-Instance has `original`. The choice is in `nvmod-instance.json` (`target`, where the original engine is called `vanilla`).
+Instance has `original`. `nv-rs` plays New Vegas alone, so an Instance of Fallout 3 is played with `original`, or with
+`nvengine` once that one starts a game. The choice is in `nvmod-instance.json` (`target`, where the original engine is called `vanilla`).
 A program from before `nvengine` refuses a file that names it, says which
 name it does not know, and leaves the file as it is; `raul engine use original` makes the file readable for it again.
 

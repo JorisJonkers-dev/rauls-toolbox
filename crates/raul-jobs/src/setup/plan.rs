@@ -10,6 +10,7 @@ use nvmod_api::import_mo2::{self, ImportRequest, PlanOutput};
 use nvmod_api::init::{self, CreateRequest};
 use nvmod_api::install::{self, RollbackRequest};
 use nvmod_api::uniform::failure_of;
+use nvmod_instance::game_of;
 use raul_core::setup::trial::{self, Before, Stopped, Tried};
 use raul_core::setup::{self, Request, Step, start};
 use raul_core::sort_rules;
@@ -352,9 +353,10 @@ impl Steps<'_> {
     fn rules(&self) -> Result<String, Failure> {
         let file = &self.request.masterlist;
         if file.as_os_str().is_empty() {
-            let pinned = sort_rules::pinned(&self.source.pin).map_err(|error| fail(&error))?;
+            let source = self.source.for_game(game_of(&self.request.base));
+            let pinned = sort_rules::pinned(&source.pin).map_err(|error| fail(&error))?;
             if pinned.file.is_none() {
-                self.source.fetcher()?;
+                source.fetcher()?;
             }
             return Ok(format!(
                 "the LOOT rules that Raul pins, version {}, which are fetched first when they are not here",

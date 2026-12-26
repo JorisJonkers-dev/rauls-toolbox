@@ -13,7 +13,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use nvbase_jobs::{Failure, Outcome};
-use nvplay_install::Game;
+use nvmod_api::run::nv_rs_runs;
+use nvmod_instance::{Game, game_of, values};
 use raul_core::setup::{Request, Ttw, start};
 use raul_job::{Job, JobSpec, SpecError, Verdict};
 use schemars::JsonSchema;
@@ -39,7 +40,8 @@ pub(crate) struct SetupRequest {
     pub instance: Option<String>,
     /// The folder where a new Instance goes, which is added to the settings. Without it, the settings know the Instance.
     pub folder: Option<PathBuf>,
-    /// The folder of the copy of the game that the Instance is for. It is only read. A new setup needs it.
+    /// The folder of the copy of the game that the Instance is for, New Vegas or Fallout 3. It is only read. A new setup
+    /// needs it.
     pub game: Option<PathBuf>,
     /// The folder of a Mod Organizer 2 instance to import, instead of making an empty Instance. It is only read.
     pub mo2: Option<PathBuf>,
@@ -56,7 +58,8 @@ pub(crate) struct SetupRequest {
     pub mods: Vec<PathBuf>,
     /// A JSON file with the answers to the questions of the installers.
     pub answers: Option<PathBuf>,
-    /// The engine that plays the Instance: `nv-rs`, or `original`, the game's own. Without it, `nv-rs`.
+    /// The engine that plays the Instance: `nv-rs`, or `original`, the game's own. Without it, `nv-rs` for New Vegas and
+    /// `original` for Fallout 3, which `nv-rs` does not play.
     pub engine: Option<EngineName>,
     /// Sort the Load order of an imported Instance too. Without it, the order of Mod Organizer 2 stays.
     pub sort: bool,
@@ -211,8 +214,19 @@ fn asked(env: &Env, instance: &KnownInstance, request: &SetupRequest) -> Result<
             command(instance, "resume")
         )));
     };
+    let base = absolute(game)?;
+    let game = game_of(&base);
+    let on_nv_rs = nv_rs_runs(game).is_ok();
     let engine = match request.engine {
-        None | Some(EngineName::NvRs) => true,
+        Some(EngineName::NvRs) if !on_nv_rs => {
+            return Err(Failure::refused(format!(
+                "nv-rs does not play {}, and {} is a copy of it. Leave --engine out, or give --engine original; nothing was \
+                 changed",
+                values(game).name,
+                base.display()
+            )));
+        }
+        None | Some(EngineName::NvRs) => on_nv_rs,
         Some(EngineName::Original) => false,
         Some(EngineName::NvEngine) => {
             return Err(Failure::refused(
@@ -221,6 +235,15 @@ fn asked(env: &Env, instance: &KnownInstance, request: &SetupRequest) -> Result<
             ));
         }
     };
+    if request.package.is_some() && game != Game::NewVegas {
+        return Err(Failure::invalid(format!(
+            "Tale of Two Wastelands is played in {}: give its folder with --game, and the one of {} with --fallout3. {} \
+             is a copy of {1}",
+            values(Game::NewVegas).name,
+            values(Game::Fallout3).name,
+            base.display()
+        )));
+    }
     let full = |path: &Option<PathBuf>| path.as_deref().map(absolute).transpose();
     let ttw = match (&request.package, &request.fallout3) {
         (None, None) => None,
@@ -241,7 +264,7 @@ fn asked(env: &Env, instance: &KnownInstance, request: &SetupRequest) -> Result<
         }),
     };
     Ok(Asked::New(Box::new(Request {
-        base: absolute(game)?,
+        base,
         instance: instance.folder.clone(),
         masterlist: full(&request.masterlist)?.unwrap_or_default(),
         profile: request.profile.clone(),
@@ -261,8 +284,8 @@ fn asked(env: &Env, instance: &KnownInstance, request: &SetupRequest) -> Result<
     })))
 }
 
-const HELP: &str = "Makes an Instance that is ready to play in one run, from a copy of the game (--game), which is only \
-read. In this order it makes the Instance and its first Profile, or imports a Profile of Mod Organizer 2 (--mo2), \
+const HELP: &str = "Makes an Instance that is ready to play in one run, from a copy of New Vegas or of Fallout 3 (--game), \
+which is only read; the program in the folder says which game it is. In this order it makes the Instance and its first Profile, or imports a Profile of Mod Organizer 2 (--mo2), \
 installs Tale of Two Wastelands (--package), installs Mods (--mod, once for each), builds the Staging tree, sorts the Load \
 order and checks the result. A new Instance needs a name and a folder, which must not exist yet: --instance main --folder \
 <folder>. It is added to the settings and becomes the current one; when the first step does not end, it is taken out again. \

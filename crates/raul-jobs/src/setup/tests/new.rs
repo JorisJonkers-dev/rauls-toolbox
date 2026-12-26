@@ -134,3 +134,33 @@ fn what_a_first_step_left_behind_is_no_instance_to_keep() {
     drop(held);
     assert!(!stays(&world.env, &instance));
 }
+
+#[test]
+fn a_setup_of_fallout_3_is_played_by_its_own_engine_and_nv_rs_and_the_package_of_ttw_are_refused() {
+    let world = machine_of(Game::Fallout3);
+    let before = snapshot(&world.game());
+    let mut nv_rs = two_mods(&world);
+    nv_rs["engine"] = json!("nv-rs");
+    let why = world.refused(SETUP, nv_rs);
+    assert!(
+        why.starts_with("nv-rs does not play Fallout 3") && why.contains("--engine original"),
+        "{why}"
+    );
+    let mut ttw = request(&world);
+    ttw["package"] = json!(world.root().join("made-up.mpi"));
+    let Outcome::Failed(failure) = world.run(SETUP, ttw) else {
+        panic!("Tale of Two Wastelands is played in New Vegas");
+    };
+    assert_eq!(failure.kind, FailureKind::Invalid, "{failure}");
+    assert!(failure.summary.contains("--fallout3"), "{failure}");
+
+    let done = world.ok(SETUP, two_mods(&world));
+    assert_eq!(done.verdict, Verdict::Clean, "{}", done.text);
+    let instance = NvmodInstance::open(&world.folder()).unwrap();
+    assert_eq!(instance.game().game, Game::Fallout3);
+    let status = world.ok(&["engine", "status"], json!({}));
+    assert_eq!(status.value["engine"], "original");
+    let order = world.text("profiles/Default/loadorder.txt");
+    assert!(order.contains("Fallout3.esm\n"), "{order}");
+    assert_eq!(snapshot(&world.game()), before, "the copy is only read");
+}

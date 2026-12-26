@@ -7,6 +7,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use nvbase_jobs::{CancelToken, ProgressSink};
+use nvmod_instance::Game;
 use nvplay_contract::describe::Description;
 use nvplay_contract::events::{Event, Level};
 use nvplay_contract::plan::LaunchPlan;
@@ -118,6 +119,21 @@ pub(crate) fn with_nvengine(mut world: World, engine: MadeUp) -> (World, Arc<Mad
 
 const USE: &[&str] = &["engine", "use"];
 const STATUS: &[&str] = &["engine", "status"];
+
+#[test]
+fn nv_rs_does_not_play_fallout_3_and_says_so_before_anyone_chooses_it() {
+    let mut world = World::of(Game::Fallout3);
+    world.env.data = Some(world.root().join("data"));
+    let why = world.refused(USE, json!({"engine": "nv-rs"}));
+    assert!(why.contains("nv-rs") && why.contains("Fallout 3"), "{why}");
+    let done = world.ok(STATUS, json!({}));
+    assert_eq!(done.value["engine"], "original");
+    let engines = done.value["engines"].as_array().unwrap();
+    let line = |name: &str| engines.iter().find(|line| line["engine"] == name).unwrap();
+    assert_eq!(line("nv-rs")["ready"], false);
+    assert_eq!(line("nv-rs")["note"], json!(why));
+    assert_eq!(line("original")["ready"], true, "{}", done.text);
+}
 
 #[test]
 fn a_new_instance_is_played_with_the_original_engine_and_the_others_are_not_installed() {

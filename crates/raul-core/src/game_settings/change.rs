@@ -5,14 +5,16 @@
 use std::path::{Path, PathBuf};
 
 use nvbase_files::{Atomic, OsFs};
+use nvmod_api::run::{GameIni, game_ini};
+use nvmod_instance::{Game, find_ci, values};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{File, Line, Look, OPTIONS, RunFiles, Texts, Values, Window};
+use super::{File, Line, Look, RunFiles, Texts, Values, Window, options_of, read_of};
 use crate::display::{DisplaySettings, Refusal};
 use crate::game_ini::{get, set};
 
-/// The options to change, by their id in [`OPTIONS`], and the values they get. An option that is not named is never
+/// The options to change, by their id in [`options_of`] the game, and the values they get. An option that is not named is never
 /// written, not even with the value it has.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Named {
@@ -77,9 +79,9 @@ impl Named {
         Ok(())
     }
 
-    /// The lines to write, each with its text.
-    fn lines(&self) -> impl Iterator<Item = (Line, String)> {
-        OPTIONS
+    /// The lines to write for `game`, each with its text.
+    fn lines(&self, game: Game) -> impl Iterator<Item = (Line, String)> {
+        options_of(game)
             .iter()
             .filter(|(id, _)| self.ids.contains(id))
             .flat_map(|(id, lines)| lines.iter().copied().zip(self.values.texts(id)))
@@ -190,30 +192,94 @@ pub(crate) fn stays_inside(run_dir: &Path, path: &Path) -> Result<(), Refusal> {
     Ok(())
 }
 
-/// Works out the change of the options `named` in the files of `run_dir`, and writes nothing. A missing `Fallout.ini` is
-/// made from the run folder's `Fallout_default.ini` and a missing `FalloutCustom.ini` from nothing; a missing
+/// The INI files of a Profile, where the game of its Instance reads them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IniFolder {
+    /// The game.
+    pub game: Game,
+    /// The folder that no change leaves.
+    root: PathBuf,
+    /// The files.
+    files: RunFiles,
+}
+
+impl IniFolder {
+    /// The files of the run folder `run_dir`, which are those of nv-rs and so of New Vegas.
+    fn of_run(run_dir: &Path) -> Self {
+        Self {
+            game: Game::NewVegas,
+            root: run_dir.to_owned(),
+            files: RunFiles::of_run(run_dir),
+        }
+    }
+
+    /// The files of `game`, which its own engine reads: `ini` says where its first one is.
+    fn of_engine(instance: &Path, game: Game, ini: GameIni) -> Result<Self, Refusal> {
+        // Without a prefix the game runs on Windows, or it was not started yet.
+        let folder = ini
+            .kept
+            .filter(|_| ini.placed.is_some() || !cfg!(windows))
+            .and_then(|file| file.parent().map(Path::to_owned));
+        let Some(folder) = folder else {
+            return Err(if cfg!(windows) {
+                Refusal::Invalid(format!(
+                    "on Windows {} reads its settings in your own Documents, which Raul does not change; use the options \
+                     of the game itself",
+                    values(game).name
+                ))
+            } else {
+                Refusal::NoFile(instance.join("compatdata"))
+            });
+        };
+        let own =
+            |file: File| find_ci(&folder, file.name()).unwrap_or_else(|| folder.join(file.name()));
+        Ok(Self {
+            game,
+            root: instance.to_owned(),
+            files: RunFiles {
+                fallout: own(File::Fallout),
+                prefs: own(File::Prefs),
+                custom: own(File::Custom),
+                default_ini: ini
+                    .defaults
+                    .unwrap_or_else(|| folder.join("Fallout_default.ini")),
+            },
+        })
+    }
+}
+
+/// Works out the change of the options `named` in the files of `run_dir`, and writes nothing. See [`plan_in`].
+///
+/// # Errors
+/// As [`plan_in`].
+pub fn plan_run(run_dir: &Path, named: &Named) -> Result<RunChange, Refusal> {
+    plan_in(&IniFolder::of_run(run_dir), named)
+}
+
+/// Works out the change of the options `named` in the files of `folder`, and writes nothing. A missing `Fallout.ini` is
+/// made from the game's `Fallout_default.ini` and a missing `FalloutCustom.ini` from nothing; a missing
 /// `FalloutPrefs.ini` is not made, because the game makes it at its first start.
 ///
 /// # Errors
 /// A value is out of range, a file that the change needs is missing, is no plain text, is reached through a link, or
 /// cannot be read.
-pub fn plan_run(run_dir: &Path, named: &Named) -> Result<RunChange, Refusal> {
+pub fn plan_in(folder: &IniFolder, named: &Named) -> Result<RunChange, Refusal> {
     named.check().map_err(Refusal::Invalid)?;
-    let files = RunFiles::of_run(run_dir);
+    let IniFolder { game, root, files } = folder;
     let mut change = RunChange {
         lines: Vec::new(),
         files: Vec::new(),
     };
     for file in File::ALL {
         let mut wanted = named
-            .lines()
+            .lines(*game)
             .filter(|(line, _)| line.file == file)
             .peekable();
         if wanted.peek().is_none() {
             continue;
         }
         let path = files.path(file);
-        stays_inside(run_dir, path)?;
+        stays_inside(root, path)?;
         let before = read_bytes(path)?;
         let start = match (&before, file) {
             (Some(bytes), _) => bytes.clone(),
@@ -306,7 +372,7 @@ impl RunChange {
 /// An option as the files of a run folder hold it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Held {
-    /// Its id in [`OPTIONS`].
+    /// Its id in [`options_of`] the game.
     pub id: &'static str,
     /// Its value in the words that a change takes, or None when a line of it is missing or says something else.
     pub value: Option<String>,
@@ -314,18 +380,18 @@ pub struct Held {
     pub lines: Vec<(Line, Option<String>)>,
 }
 
-/// Every option that can be changed, as the files of `run_dir` hold it. A file that is not there has no lines.
+/// Every option that can be changed, as the files of `folder` hold it. A file that is not there has no lines.
 ///
 /// # Errors
 /// A file is there and cannot be read, or is no plain text.
-pub fn held_in_run(run_dir: &Path) -> Result<Vec<Held>, Refusal> {
-    let files = RunFiles::of_run(run_dir);
+pub fn held_in(folder: &IniFolder) -> Result<Vec<Held>, Refusal> {
+    let IniFolder { game, files, .. } = folder;
     let mut texts = Texts::default();
     for file in File::ALL {
         *texts.file_mut(file) = text_of(&read_bytes(files.path(file))?.unwrap_or_default());
     }
-    let values = Values::read(&texts);
-    let held = OPTIONS.iter().map(|(id, lines)| {
+    let values = read_of(*game, &texts);
+    let held = options_of(*game).iter().map(|(id, lines)| {
         let lines: Vec<_> = lines
             .iter()
             .filter(|line| line.written)
@@ -386,16 +452,21 @@ impl Values {
     }
 }
 
-/// The run folder of a Profile of the Instance in `instance`, with the name of the Profile: of `profile`, else of the
-/// active one or the only one. With `all` they are the run folders of every Profile.
+/// Where the INI files of a Profile are, or why its settings cannot be looked at.
+type Found = Result<IniFolder, Refusal>;
+
+/// Where the INI files of a Profile of the Instance in `instance` are, with the name of the Profile: of `profile`, else of
+/// the active one or the only one. With `all` they are those of every Profile. For New Vegas they are in the run folder of
+/// nv-rs. Fallout 3 has only its own engine, so they are where that one reads them: in the Profile when it keeps its own,
+/// else in the Wine prefix.
 ///
 /// # Errors
 /// Why the Instance cannot be read, or which Profile it does not have.
-pub fn run_folders(
+pub fn ini_folders(
     instance: &Path,
     profile: Option<&str>,
     all: bool,
-) -> Result<Vec<(String, PathBuf)>, String> {
+) -> Result<Vec<(String, Found)>, String> {
     let instance = nvmod_instance::NvmodInstance::open_read_only(instance)
         .map_err(|error| error.to_string())?;
     let profiles = if all {
@@ -412,8 +483,15 @@ pub fn run_folders(
     Ok(profiles
         .into_iter()
         .map(|name| {
-            let run = nvmod_plan::run_dir(&instance, &name);
-            (name, run)
+            let game = instance.game().game;
+            let found = if game == Game::NewVegas {
+                Ok(IniFolder::of_run(&nvmod_plan::run_dir(&instance, &name)))
+            } else {
+                game_ini(&instance.root, &name)
+                    .map_err(|error| Refusal::Invalid(error.summary))
+                    .and_then(|ini| IniFolder::of_engine(&instance.root, game, ini))
+            };
+            (name, found)
         })
         .collect())
 }
@@ -428,6 +506,10 @@ mod tests {
     const PREFS: &str = "[Display]\r\niSize H=1080\r\niSize W=1920\r\nbFull Screen=1\r\nfDefaultFOV=75.0000\r\n\
         sD3DDevice=\"A Card\"\r\n[Controls]\r\nfMouseHeadingSensitivity=0.0035\r\nbInvertYValues=0\r\n\
         [Audio]\r\nfAudioMasterVolume=0.80\r\n";
+
+    fn held_in_run(run_dir: &Path) -> Result<Vec<Held>, Refusal> {
+        held_in(&IniFolder::of_run(run_dir))
+    }
 
     /// A made-up run folder with the first two files, and a letter that is no UTF-8.
     fn run_folder(name: &str) -> (nvdata_testkit::TempDir, RunFiles) {

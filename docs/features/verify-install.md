@@ -3,7 +3,8 @@
 Summary: confirm that an Instance is sound with `raul verify`, and look at one program file, the plugin catalogue and extender use with `raul inspect`.
 
 `raul verify` is the one command that says whether an install is confirmed. It runs the Doctor on the Instance, checks that
-the installed nv-rs is the file its install record names, and prints the launch plan of the vanilla plus xNVSE path. Three
+the installed nv-rs is the file its install record names, and prints the launch plan of the game's own engine with the script
+extender (xNVSE for New Vegas, FOSE for Fallout 3). Three
 read-only helpers sit beside it: `raul inspect pe` inspects one program file, `raul inspect catalog` lists the known NVSE plugins,
 and `raul inspect nvse-usage` counts the extender commands the active plugins call.
 
@@ -31,7 +32,10 @@ raul inspect nvse-usage --names ./names.tsv        # which extender commands the
 - `verify` reads only. The Doctor part is the report of [the Doctor](doctor.md) on the Instance and Profile; with
   `--masterlist` the Load order is also checked against it. The nv-rs part compares `nv-rs/bin/nv-viewer` with the
   checksum in `nv-rs/install.json`. The launch plan lists a Linux entry that invokes Proton and a Windows entry that runs
-  the game executable, and says whether xNVSE starts (when the base copy has `nvse_loader.exe`) or not.
+  the game executable, and says whether the script extender starts (when the base copy has its loader, `nvse_loader.exe` or
+  `fose_loader.exe`) or not. A Fallout 3 that the Fallout Anniversary Patcher has patched loads FOSE by itself, so it is started
+  without the loader, and the plan says so. Raul takes it as patched when the `Fallout3_backup.exe` of the patcher is there and is
+  another file than the program: a store that repairs the game puts the old program back, and then the loader is used again.
 - The install is confirmed when no finding of the Doctor is at or above `--fail-on` (default `error`; also `warning`,
   `info`) and nv-rs, if installed, matches its record. A mismatch, a record without a checksum or a missing program fails it.
   No nv-rs install is reported, not failed. The report is printed in both cases.

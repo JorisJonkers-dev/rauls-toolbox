@@ -3948,6 +3948,7 @@ dependencies = [
  "nvbase-digest",
  "nvbase-files",
  "nvmod-assets",
+ "nvmod-core",
  "schemars 1.2.3",
  "serde",
  "serde_json",

@@ -16,6 +16,7 @@ md-5.workspace = true
 nvbase-digest = { path = "../nvbase-digest" }
 nvbase-files = { path = "../nvbase-files" }
 nvmod-assets = { path = "../nvmod-assets" }
+nvmod-core = { path = "../nvmod-core" }
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true

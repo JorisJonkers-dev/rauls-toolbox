@@ -3,7 +3,7 @@
 Summary: read, plan, export, get and install a Mod list or a Nexus collection with `raul modlist`.
 
 A Mod list is a file (`raul-modlist/1`) that names Mods in the order they go in, where to get each one and, for a Mod
-with an installer, the choices to answer. Raul carries four lists and reads others from a file. It says what a Profile has
+with an installer, the choices to answer. It is for one game: `game = "fnv"` for New Vegas, `"fo3"` for Fallout 3. Raul carries four lists and reads others from a file. It says what a Profile has
 and lacks, and writes a Profile as a list. A list holds names, numbers and pages, and never a file of a Mod.
 
 ## State
@@ -43,11 +43,13 @@ assistant that uses Raul's tool server cannot name a file of your machine, so it
 
 - `list`, `show`, `plan` and `masters` read only, and ask no server. A name that no list has is refused (exit 2) with the names
   that there are. A file in the folder of the saved lists cannot take the name of a list that Raul carries.
+- A list is refused in an Instance of the other game, and the message names both games. A list that names no game is for New Vegas.
+  The lists that Raul carries are for New Vegas.
 - `plan` compares by the names of the Mods: one that the Profile lists and whose folder is there is not needed. For each other
   Mod it prints the page or the address, the name of the file, and what the list says about getting it.
 - `masters` names each plugin that an active plugin needs and that is not there or not active, and with a list the Mod that
   brings it.
-- `export` writes a Profile as a list: the Mods in order, whether they are on, their plugins and, from `meta.ini`, the numbers
+- `export` writes a Profile as a list for the game of the Instance: the Mods in order, whether they are on, their plugins and, from `meta.ini`, the numbers
   of Nexus Mods. A Mod without such a number is one that a person has to find, and the command names those. A Mod with an installer
   carries its answers; `--notes <list>` keeps what the list that the Profile came from says about them. When the
   saved answers of a Mod cannot be read, the list has none for it and the command names the Mod. A Profile with Tale of Two
