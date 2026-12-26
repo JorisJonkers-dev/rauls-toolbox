@@ -38,9 +38,9 @@ use nvplay_contract::game::Game;
 use serde::Deserialize;
 
 use crate::arrange::Around;
+use crate::looks::binding_files;
 use crate::model::MenuId;
 use crate::parts::Kind;
-use crate::screens::{pause, settings, start};
 
 pub use survey::{Survey, survey, survey_of};
 
@@ -243,26 +243,6 @@ pub struct Bindings {
     all: Vec<(MenuId, Arc<Binding>)>,
 }
 
-/// The files of a game, by the menu.
-macro_rules! files {
-    ($game:literal) => {
-        [
-            (
-                start::id(),
-                include_str!(concat!("bindings/", $game, "/start.toml")),
-            ),
-            (
-                pause::id(),
-                include_str!(concat!("bindings/", $game, "/pause.toml")),
-            ),
-            (
-                settings::id(),
-                include_str!(concat!("bindings/", $game, "/settings.toml")),
-            ),
-        ]
-    };
-}
-
 impl Bindings {
     /// What is known of the menu files of a game. An installation of both games in one is played as New Vegas; that its menu
     /// files are those of New Vegas is a `[hypothesis]`.
@@ -272,12 +252,8 @@ impl Bindings {
     /// Never: a test reads every file.
     #[must_use]
     pub fn of(game: Game) -> Self {
-        let files = match game {
-            Game::NewVegas => files!("new-vegas"),
-            Game::Fallout3 => files!("fallout-3"),
-        };
         let mut all = Self::default();
-        for (menu, text) in files {
+        for (menu, text) in binding_files(game) {
             all = all.with(menu, Binding::read(text).expect("a test reads this file"));
         }
         all

@@ -3,6 +3,7 @@
 use nvdata_testkit::menu::screens::{self, Hand};
 
 use super::*;
+use crate::screens::{pause, settings, start};
 use crate::tiles::tests::{Folder, bindings};
 
 /// Every part of the menus of ours that a player can use has to be named, or nobody asks for its tile.

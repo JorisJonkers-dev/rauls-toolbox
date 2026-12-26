@@ -14,6 +14,8 @@
 use nvplay_contract::game::Game;
 
 use crate::arrange::{Font, Tint};
+use crate::model::MenuId;
+use crate::screens::{pause, settings, start};
 use crate::theme::{Colour, Palette, Theme};
 
 /// The game that counts as long as nobody says which one is played, as in a launch plan that does not say it.
@@ -50,6 +52,34 @@ pub const fn page_for_play(game: Game) -> &'static [&'static str] {
             "save.on-wait",
             "save.on-travel",
         ],
+    }
+}
+
+/// The files under `src/bindings/` of a game, by the menu.
+macro_rules! files {
+    ($game:literal) => {
+        [
+            (
+                start::id(),
+                include_str!(concat!("bindings/", $game, "/start.toml")),
+            ),
+            (
+                pause::id(),
+                include_str!(concat!("bindings/", $game, "/pause.toml")),
+            ),
+            (
+                settings::id(),
+                include_str!(concat!("bindings/", $game, "/settings.toml")),
+            ),
+        ]
+    };
+}
+
+/// Which part of a menu is which tile of a menu file of this game, as the text of our file about it.
+pub(crate) fn binding_files(game: Game) -> [(MenuId, &'static str); 3] {
+    match game {
+        Game::NewVegas => files!("new-vegas"),
+        Game::Fallout3 => files!("fallout-3"),
     }
 }
 
