@@ -22,7 +22,7 @@ A part is a Bevy plugin. It reads the [`Scene`](../nvengine-render) and nothing 
 1. **Its systems** are in `PartSystems`. They bring entities of its own up to date with what the scene lists as changed.
 2. **Its materials** have `ViewBuffer` as a storage buffer. The values change in every frame and the materials do not.
 3. **Its shaders** work out the colour of a pixel and give it to `in_place`, with the share of the light around that the surface gives back. So the light around and the fog are the same on every surface.
-4. **What it needs of the camera** it sets in `CameraNeeds` when it is built. The camera gets it when it is there, so a part joins before the first frame.
+4. **What it needs of the camera** it sets in `CameraNeeds` when it is built. Every camera of the scene gets it, also one that was there before the part.
 
 `tests/part.rs` has the smallest one. Its shader is `tests/square.wesl`.
 
