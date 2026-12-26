@@ -71,10 +71,13 @@ impl Order {
     /// How worn it is: 0 is cared for but old, 0.5 is what most of a town looks like, and 1 is a ruin.
     #[must_use]
     pub const fn wear(self, wear: f32) -> Self {
-        Self {
-            wear: wear.clamp(0.0, 1.0),
-            ..self
-        }
+        // `clamp` lets through what is no number.
+        let wear = if wear.is_nan() {
+            0.0
+        } else {
+            wear.clamp(0.0, 1.0)
+        };
+        Self { wear, ..self }
     }
 
     /// Another seed gives other cracks, stains and boards of the same material.
@@ -125,6 +128,53 @@ pub struct Pictures {
 }
 
 impl Pictures {
+    /// How well an eye finds the tile again from 20 metres away. From there it sees patches of about 12 centimetres, or
+    /// an eighth of a small tile. The number says how much lighter or darker they are than the rest of their row and
+    /// column, as a part of the whole light (the root of the mean square). Rows of bricks and boards do not count, because
+    /// a real wall has them too. Up to about 0.05 nobody sees where a tile ends; above 0.10 everybody does.
+    #[must_use]
+    pub fn blots(&self) -> f32 {
+        let tile = self.kind.facts().metres;
+        let size = [self.colour.width(), self.colour.height()];
+        let count = [0, 1].map(|axis| {
+            ((tile[axis] / 0.12).round() as u32)
+                .clamp(8, 32)
+                .min(size[axis])
+        });
+        let mut sums = vec![(0.0_f32, 0.0_f32); (count[0] * count[1]) as usize];
+        for (number, pixel) in (0_u32..).zip(self.colour.rgba().as_chunks::<4>().0) {
+            let at = [number % size[0], number / size[0]];
+            let [column, row] = [0, 1].map(|axis| at[axis] * count[axis] / size[axis]);
+            let sum = &mut sums[(row * count[0] + column) as usize];
+            let [red, green, blue, hides] = pixel.map(f32::from);
+            sum.0 += number::light_of([red, green, blue]) * hides;
+            sum.1 += hides;
+        }
+        let light: Vec<f32> = sums
+            .iter()
+            .map(|(light, hides)| light / hides.max(1.0))
+            .collect();
+        let mean = |values: &mut dyn Iterator<Item = f32>| {
+            let (sum, count) =
+                values.fold((0.0, 0.0), |(sum, count), value| (sum + value, count + 1.0));
+            sum / count
+        };
+        let wide = count[0] as usize;
+        let all = mean(&mut light.iter().copied());
+        let rows: Vec<f32> = light
+            .chunks(wide)
+            .map(|row| mean(&mut row.iter().copied()))
+            .collect();
+        let columns: Vec<f32> = (0..wide)
+            .map(|column| mean(&mut light.iter().skip(column).step_by(wide).copied()))
+            .collect();
+        let far = |(number, light): (usize, &f32)| {
+            let far = (light - rows[number / wide] - columns[number % wide] + all) / all.max(1.0);
+            far * far
+        };
+        mean(&mut light.iter().enumerate().map(far)).sqrt()
+    }
+
     /// The file of the colours with all smaller sizes: BC1 without an alpha, and BC3 with one.
     #[must_use]
     pub fn colour_file(&self) -> Vec<u8> {
@@ -149,10 +199,8 @@ impl Pictures {
     pub fn files(&self, folder: &str) -> [(String, Vec<u8>); 2] {
         let name = self.kind.facts().name;
         let path = |end: &str| format!("{folder}\\{name}{end}.dds");
-        [
-            (path(""), self.colour_file()),
-            (path("_n"), self.bumps_file()),
-        ]
+        let (colour, bumps) = rayon::join(|| self.colour_file(), || self.bumps_file());
+        [(path(""), colour), (path("_n"), bumps)]
     }
 }
 

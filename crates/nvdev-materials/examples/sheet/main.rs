@@ -49,8 +49,9 @@ fn main() {
             .sum();
         let all = start.elapsed();
         println!(
-            "{:18} made in {made:.0?}, with files {all:.0?}, {bytes} bytes",
-            kind.facts().name
+            "{:18} made in {made:.0?}, with files {all:.0?}, {bytes} bytes, blots {:.3}",
+            kind.facts().name,
+            pictures.blots()
         );
         pictures
     };

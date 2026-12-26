@@ -20,9 +20,9 @@ pub fn png(width: usize, pixels: &[[u8; 3]]) -> Vec<u8> {
             .expect("a picture is small")
             .to_be_bytes()
     };
-    let size = [side(width), side(pixels.len() / width)].concat();
+    let sizes = [side(width), side(pixels.len() / width)].concat();
     // Eight bits for each of three colours.
-    part(b"IHDR", &[size.as_slice(), &[8, 2, 0, 0, 0]].concat());
+    part(b"IHDR", &[sizes.as_slice(), &[8, 2, 0, 0, 0]].concat());
     // Every row begins with the word that nothing is taken from the one above.
     let rows = pixels.chunks(width);
     let rows = rows.flat_map(|row| std::iter::once(&0).chain(row.as_flattened()));
