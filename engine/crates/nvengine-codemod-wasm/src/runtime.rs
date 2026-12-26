@@ -3,6 +3,7 @@
 //! The runtime: how Wasmtime is set up, what a program can call, and how one is loaded.
 
 use std::fmt;
+use std::sync::Arc;
 
 use nvbase_digest::Sha256;
 use nvengine_codemod::{
@@ -13,10 +14,14 @@ use nvengine_modsdk::PACKAGE;
 use wasmtime::component::{Component, ComponentExportIndex, Linker, LinkerInstance};
 use wasmtime::{Collector, Config, Engine, Result, StoreContextMut};
 
-use crate::instance::{Compiled, Exports, Program};
-use crate::interpreter::{Brought, INTERPRETERS, Interpreter, NotBrought};
+use crate::instance::{Compiled, Exports, Program, Source};
+use crate::interpreter::{
+    Brought, INTERPRETERS, Interpreter, MadePicture, NotBrought, PICTURE, PictureExports,
+    SourceFile,
+};
+use crate::picture::{Picture, made_by};
 use crate::program::{CompileLimits, look_through};
-use crate::state::{Numbers, State, Stop, charge, price, steps};
+use crate::state::{Numbers, State, Stop, charge, enter, price, steps};
 use crate::values::{Crosses, OldValue, WitReply, WitValue, size};
 
 scoped_tls_hkt::scoped_thread_local! {
@@ -28,9 +33,6 @@ scoped_tls_hkt::scoped_thread_local! {
 /// The most of the stack of the thread that one program takes, in bytes. Four mods can stand inside
 /// each other, and all of them have to fit into the megabyte of the main thread on Windows.
 const STACK_BYTES: usize = 128 * 1024;
-
-/// The steps for a call of the engine, next to those for the values that cross.
-const CALL_STEPS: u64 = 64;
 
 /// This computer cannot run WebAssembly.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -44,13 +46,14 @@ impl fmt::Display for NoRuntime {
 
 impl std::error::Error for NoRuntime {}
 
-/// Runs code mods that are WebAssembly components, and takes the interpreters that the engine brings.
+/// Runs code mods that are WebAssembly components, and those that are text in a language whose
+/// interpreter the engine brings.
 pub struct WasmRuntime {
     sandbox: Sandbox,
     /// The interpreters that the engine knows.
     known: Vec<Interpreter>,
     /// Those of them that are here.
-    brought: Vec<Brought>,
+    brought: Vec<Arc<Brought>>,
 }
 
 /// Wasmtime for one kind of program, with everything that such a program can call.
@@ -112,11 +115,40 @@ impl WasmRuntime {
         let brought = sandbox
             .interpreter(known.clone(), program)
             .map_err(NotBrought)?;
-        self.brought.push(brought);
+        self.brought.push(Arc::new(brought));
         Ok(())
     }
 
-    fn interpreter(&self, digest: Sha256) -> Option<&Brought> {
+    /// Lets the interpreter of a mod read its files, of which the first is the program, and gives the
+    /// picture. The runtime loads that in the place of a program. It is made again when the
+    /// mod or the interpreter is another one. `memory_bytes` is what the mod may hold in a call.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the mod cannot be read. The words are for its author.
+    pub fn picture(
+        &self,
+        manifest: &Manifest,
+        files: &[SourceFile<'_>],
+        memory_bytes: u64,
+    ) -> std::result::Result<MadePicture, Trap> {
+        let interface = Interface::of(manifest);
+        let brought = self.brought.iter().find(|brought| {
+            brought.known.runtime == manifest.runtime && Some(brought.interface) == interface
+        });
+        let brought = brought.ok_or_else(|| {
+            let words = "there is no interpreter for its language and its version of";
+            Trap::Failed(format!("{words} `{PACKAGE}` here"))
+        })?;
+        let (picture, read_steps) = brought.picture(files, memory_bytes)?;
+        let bytes = picture.to_bytes();
+        let most = brought.known.limits.picture_bytes;
+        // The same words as for one that is loaded.
+        Picture::open(&bytes, most).map_err(Trap::Failed)?;
+        Ok(MadePicture { bytes, read_steps })
+    }
+
+    fn interpreter(&self, digest: Sha256) -> Option<&Arc<Brought>> {
         let mut brought = self.brought.iter();
         brought.find(|brought| brought.known.digest == digest)
     }
@@ -200,7 +232,7 @@ fn call<V: Crosses>(
     mut store: Store<'_>,
     (function, args): (u32, Vec<V>),
 ) -> Answered<WitReply<V>> {
-    charge(&mut store, CALL_STEPS + price(size(&args)))?;
+    enter(&mut store, size(&args))?;
     let steps = steps(&store)?;
     let args = args.into_iter().map(V::into_host).collect();
     let reply = HOST.with(|host| host.call(steps, FunctionId(function), args));
@@ -217,7 +249,7 @@ fn call<V: Crosses>(
 }
 
 fn log(mut store: Store<'_>, (line,): (String,)) -> Answered<()> {
-    charge(&mut store, CALL_STEPS + price(line.len() as u64))?;
+    enter(&mut store, line.len() as u64)?;
     let steps = steps(&store)?;
     let logged = HOST.with(|host| host.log(steps, &line));
     Ok((match logged {
@@ -227,7 +259,7 @@ fn log(mut store: Store<'_>, (line,): (String,)) -> Answered<()> {
 }
 
 fn form_named(mut store: Store<'_>, (name,): (String,)) -> Answered<u64> {
-    charge(&mut store, CALL_STEPS + price(name.len() as u64))?;
+    enter(&mut store, name.len() as u64)?;
     let steps = steps(&store)?;
     let form = HOST.with(|host| host.form_named(steps, &name));
     Ok((match form {
@@ -237,7 +269,7 @@ fn form_named(mut store: Store<'_>, (name,): (String,)) -> Answered<u64> {
 }
 
 fn form_name(mut store: Store<'_>, (number,): (u64,)) -> Answered<String> {
-    charge(&mut store, CALL_STEPS)?;
+    enter(&mut store, 0)?;
     let steps = steps(&store)?;
     let name = HOST.with(|host| host.form_name(steps, form(number)));
     Ok((match name {
@@ -256,8 +288,9 @@ fn look_up(
     names: fn(&Numbers) -> &std::collections::BTreeMap<String, u32>,
 ) -> Result<()> {
     host.func_wrap(function, move |mut store: Store<'_>, (name,): (String,)| {
-        charge(&mut store, CALL_STEPS + price(name.len() as u64))?;
-        Ok((names(&store.data().numbers).get(&name).copied(),))
+        enter(&mut store, name.len() as u64)?;
+        let numbers = store.data().numbers.as_deref();
+        Ok((numbers.and_then(|numbers| names(numbers).get(&name).copied()),))
     })
 }
 
@@ -278,19 +311,22 @@ impl ModRuntime for WasmRuntime {
         names: &Names<'_>,
         budget: Budget,
     ) -> Ran<Box<dyn ModInstance>> {
-        let interface = match manifest.runtime {
-            RuntimeKind::Component => Interface::of(manifest)
-                .ok_or_else(|| format!("its manifest names no `{PACKAGE}` that runs here")),
-            RuntimeKind::Luau => Err("nothing here runs `luau` yet".to_owned()),
-        };
-        let compiled = interface.and_then(|interface| {
-            let (component, parts) = self.sandbox.compile(program, &CompileLimits::MOD)?;
-            let compiled = self.sandbox.prepare(interface, &component, parts)?;
-            Ok((interface, compiled))
+        let interface = Interface::of(manifest)
+            .ok_or_else(|| format!("its manifest names no `{PACKAGE}` that runs here"));
+        let source = interface.and_then(|interface| {
+            let source = match manifest.runtime {
+                RuntimeKind::Component => {
+                    let most = &CompileLimits::MOD;
+                    let (component, parts) = self.sandbox.compile(program, most)?;
+                    Source::Program(self.sandbox.prepare(interface, &component, parts)?)
+                }
+                language @ RuntimeKind::Luau => self.beside(language, interface, program)?,
+            };
+            Ok((interface, source))
         });
-        match compiled {
-            Ok((Interface::V0_4, compiled)) => start::<OldValue>(compiled, names, budget),
-            Ok((Interface::V0_5, compiled)) => start::<WitValue>(compiled, names, budget),
+        match source {
+            Ok((Interface::V0_4, source)) => start::<OldValue>(source, names, budget),
+            Ok((Interface::V0_5, source)) => start::<WitValue>(source, names, budget),
             Err(why) => not_loaded(why),
         }
     }
@@ -306,15 +342,38 @@ fn not_loaded(why: String) -> Ran<Box<dyn ModInstance>> {
 
 /// Makes a program ready that was built for the version with this value.
 fn start<V: Crosses>(
-    compiled: Compiled,
+    source: Source,
     names: &Names<'_>,
     budget: Budget,
 ) -> Ran<Box<dyn ModInstance>> {
-    let ran = Program::<V>::new(compiled, names.into(), budget);
+    let ran = Program::<V>::new(source, names.into(), budget);
     let result = ran.result.map(|program| Box::new(program) as _);
     Ran {
         cost: ran.cost,
         result,
+    }
+}
+
+impl WasmRuntime {
+    /// The interpreter for a picture, and the picture, when both are for this mod.
+    fn beside(
+        &self,
+        language: RuntimeKind,
+        interface: Interface,
+        picture: &[u8],
+    ) -> std::result::Result<Source, String> {
+        let digest = made_by(picture)?;
+        let brought = self.interpreter(digest);
+        let brought = brought.filter(|brought| brought.known.runtime == language);
+        let brought = brought.ok_or_else(|| {
+            "its picture is of an interpreter that is not here. Make it again from the text of the mod"
+                .to_owned()
+        })?;
+        if brought.interface != interface {
+            return Err(other_version(brought.interface, interface));
+        }
+        let picture = Picture::open(picture, brought.known.limits.picture_bytes)?;
+        Ok(Source::Picture(Arc::clone(brought), picture))
     }
 }
 
@@ -340,7 +399,7 @@ impl Sandbox {
         Ok((component, parts))
     }
 
-    /// Compiles an interpreter, which to the engine is a mod.
+    /// Compiles an interpreter. It is a mod for the engine, and has the functions for pictures too.
     fn interpreter(
         &self,
         known: Interpreter,
@@ -355,7 +414,19 @@ impl Sandbox {
         });
         let interface = interface.ok_or_else(|| format!("it has no `{PACKAGE}/guest`"))?;
         let compiled = self.prepare(interface, &component, parts)?;
-        let brought = Brought { known, compiled };
+        let place = functions(&component, PICTURE)?;
+        let exports = PictureExports {
+            read: place("read")?,
+            take: place("take")?,
+            place: place("place")?,
+            lay: place("lay")?,
+        };
+        let brought = Brought {
+            known,
+            interface,
+            compiled,
+            exports,
+        };
         brought.check().map_err(|trap| match trap {
             Trap::Failed(why) => why,
             trap => trap.to_string(),

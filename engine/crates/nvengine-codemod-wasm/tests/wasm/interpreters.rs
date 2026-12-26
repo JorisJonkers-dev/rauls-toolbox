@@ -9,18 +9,32 @@ use nvengine_codemod::Trap;
 use nvengine_codemod_wasm::{CompileLimits, InterpreterLimits, WasmRuntime};
 
 use crate::engine::{known, with};
-use crate::guest::{BUDGET, hook, load};
+use crate::frame::{parse, text};
+use crate::guest::{BUDGET, HEAP, body, hook, load};
+use crate::interpreter::interpreter;
 
 const LARGEST: InterpreterLimits = InterpreterLimits::LARGEST;
 
-/// To the engine an interpreter is a mod.
-fn language(does: &str, more: &str) -> Arc<[u8]> {
-    hook(does, more).into()
+/// The module of an interpreter. It keeps the program of a mod behind 2056, and `reads` is what else it
+/// does while it reads one.
+pub fn module(does: &str, reads: &str, more: &str) -> String {
+    let read = format!(
+        r#"{more} (func (export "read") (param $files i32) (param $count i32) (result i32)
+          (memory.copy (i32.const 2056)
+            (i32.load offset=8 (local.get $files)) (i32.load offset=12 (local.get $files)))
+          (i32.store8 (i32.const 1000) (i32.const 0))
+          {reads} (i32.const 1000))"#
+    );
+    body(does, &read)
+}
+
+pub fn language(does: &str, reads: &str, more: &str) -> Arc<[u8]> {
+    parse(&interpreter(&text(1, HEAP, &module(does, reads, more)))).into()
 }
 
 #[test]
 fn an_interpreter_that_the_engine_does_not_know_is_not_taken() {
-    let program = language("(unreachable)", "");
+    let program = language("(unreachable)", "", "");
     let mut runtime = WasmRuntime::new().unwrap();
     let why = runtime.bring(&program).unwrap_err().to_string();
     let digest = Sha256::of(&program);
@@ -35,13 +49,21 @@ fn an_interpreter_that_the_engine_does_not_know_is_not_taken() {
     assert!(runtime.bring(&changed).is_err());
     assert_eq!(runtime.bring(&program), Ok(()));
     assert_eq!(runtime.bring(&program), Ok(()));
+    // A mod is none, also when it is on the list.
+    let mod_of_its_own = hook("(unreachable)", "");
+    let mut runtime = WasmRuntime::knowing(vec![known(&mod_of_its_own, LARGEST)]).unwrap();
+    let why = runtime.bring(&mod_of_its_own).unwrap_err().to_string();
+    assert_eq!(
+        why,
+        "the interpreter was not taken: it has no `nvengine:interpreter/picture@0.1.0`"
+    );
 }
 
 /// The interpreters of some languages raise errors with them.
 #[test]
 fn exceptions_are_there_for_an_interpreter_alone() {
     let throws = "(tag $error) (func (throw $error))";
-    with(&[(language("(unreachable)", throws), LARGEST)]);
+    with(&[(language("(unreachable)", "", throws), LARGEST)]);
     let why = load(&hook("(unreachable)", throws), BUDGET)
         .result
         .map(drop);
@@ -69,5 +91,5 @@ fn a_program_of_a_mod_has_the_limits_it_had() {
     let why = load(&hook("(unreachable)", &more), BUDGET).result.map(drop);
     let words = "it has more than 4000 pieces of data";
     assert_eq!(why, Err(Trap::Failed(words.to_owned())));
-    with(&[(language("(unreachable)", &more), LARGEST)]);
+    with(&[(language("(unreachable)", "", &more), LARGEST)]);
 }

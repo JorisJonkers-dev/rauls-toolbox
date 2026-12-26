@@ -11,11 +11,15 @@ mod frame;
 mod guest;
 #[path = "wasm/interface.rs"]
 mod interface;
+#[path = "interpreted/frame.rs"]
+mod interpreter;
 #[path = "wasm/interpreters.rs"]
 mod interpreters;
 #[path = "wasm/limits.rs"]
 mod limits;
 #[path = "wasm/loading.rs"]
 mod loading;
+#[path = "wasm/pictures.rs"]
+mod pictures;
 #[path = "wasm/same.rs"]
 mod same;

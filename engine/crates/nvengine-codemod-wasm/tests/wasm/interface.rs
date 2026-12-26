@@ -4,25 +4,36 @@
 
 use nvdata_resolve::FormId;
 use nvengine_codemod::{
-    BadValue, Changed, Delivery, FunctionId, HookId, Interface, RowChange, RowKind, Trap,
+    BadValue, Changed, Delivery, FunctionId, HookId, Interface, RowChange, RowKind, RuntimeKind,
+    Trap,
 };
+use nvengine_codemod_wasm::{InterpreterLimits, WasmRuntime};
 use nvsim_core::Tick;
 use nvsim_script::Value;
 use wit_component::{ComponentEncoder, StringEncoding, dummy_module, embed_component_metadata};
 use wit_parser::{LiftLowerAbi, ManglingAndAbi, Resolve};
 
+use crate::engine::known;
 use crate::frame;
-use crate::guest::{BUDGET, HEAP, Loaded, Row, body, call, hook, int, load, load_for, loaded};
+use crate::guest::{
+    BUDGET, HEAP, Loaded, Row, body, call, hook, int, load, load_for, loaded, manifest,
+};
 
 /// `mod.wit` as it was in version 0.4.
 const OLD_WIT: &str = include_str!("mod-0.4.txt");
 
 /// A component that wants everything that `mod.wit` offers, and has everything that it asks for.
-/// Each of its functions only gives up. It is made by the tool that all compilers use for this.
 fn everything(wit: &str, runs_at_once: bool) -> Vec<u8> {
+    program(&[wit], "code-mod", runs_at_once)
+}
+
+/// The component for the world with this name in the last of these files. Each of its functions only
+/// gives up. It is made by the tool that all compilers use for this.
+fn program(files: &[&str], world: &str, runs_at_once: bool) -> Vec<u8> {
     let mut wits = Resolve::default();
-    let package = wits.push_str("mod.wit", wit).unwrap();
-    let world = wits.select_world(&[package], Some("code-mod")).unwrap();
+    let packages = files.iter().map(|wit| wits.push_str("made up.wit", wit));
+    let package = packages.last().unwrap().unwrap();
+    let world = wits.select_world(&[package], Some(world)).unwrap();
     let mut module = dummy_module(&wits, world, ManglingAndAbi::Legacy(LiftLowerAbi::Sync));
     if !runs_at_once {
         // The tool makes start code of a function with this name.
@@ -47,10 +58,43 @@ fn a_program_built_from_the_interface_itself_loads_and_its_functions_are_reached
     }
 }
 
+/// The same for the functions that only an interpreter has, in `interpreter.wit`.
+#[test]
+fn an_interpreter_built_from_the_interface_itself_is_taken_and_reached() {
+    let world = "world interpreter { include nvengine:code-mod/code-mod@0.5.0; export picture; }";
+    let wit = format!("{}{world}", include_str!("../../wit/interpreter.wit"));
+    let built = |wit: &str, runs_at_once| {
+        let files = [nvengine_modsdk::WIT, wit];
+        let program = program(&files, "interpreter", runs_at_once);
+        let known = known(&program, InterpreterLimits::LARGEST);
+        let mut runtime = WasmRuntime::knowing(vec![known]).unwrap();
+        let brought = runtime.bring(&program);
+        brought.map(|()| runtime).map_err(|why| why.to_string())
+    };
+    let mut manifest = manifest(Interface::V0_5);
+    manifest.runtime = RuntimeKind::Luau;
+    let runtime = built(&wit, false).unwrap();
+    let made = runtime.picture(&manifest, &[], BUDGET.memory_bytes);
+    assert_eq!(made, Err(gave_up()));
+
+    let other = wit.replace("take: func() -> list<u8>", "take: func() -> list<u16>");
+    assert_ne!(other, wit);
+    let why = built(&other, false).err().unwrap();
+    let start = "the interpreter was not taken: its function `take` is not that of \
+                 `nvengine:interpreter/picture@0.1.0`: ";
+    assert!(why.starts_with(start), "{why}");
+    let start = "the interpreter was not taken: it has code that runs when it is loaded";
+    let why = built(&wit, true).err().unwrap();
+    assert!(why.starts_with(start), "{why}");
+}
+
+fn gave_up() -> Trap {
+    Trap::Failed("the program gave up, as it does after a panic (`unreachable`)".to_owned())
+}
+
 /// Calls each function of a program that only gives up.
 fn reach(mut program: Loaded) {
-    let gave_up =
-        Trap::Failed("the program gave up, as it does after a panic (`unreachable`)".to_owned());
+    let gave_up = gave_up();
     let host = &mut Row(|_, _| Value::Nothing);
     let news = Delivery {
         tick: Tick(1),

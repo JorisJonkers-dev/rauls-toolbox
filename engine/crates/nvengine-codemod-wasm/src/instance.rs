@@ -15,8 +15,10 @@ use wasmtime::component::{
 };
 use wasmtime::{AsContextMut, Result, Store};
 
+use crate::interpreter::Brought;
+use crate::picture::Picture;
 use crate::runtime::HOST;
-use crate::state::{Held, Numbers, State, Stop, charge, over, price, why};
+use crate::state::{Held, Numbers, State, Stop, charge, over, price, steps, why};
 use crate::values::{Crosses, WitDelivery, WitKept, across, size};
 
 /// The steps for making a program ready, next to those for its data, its memory and its parts: about
@@ -54,6 +56,31 @@ impl Compiled {
     }
 }
 
+/// The steps for a new instance, by the bytes that are copied for it, the parts that are put into place
+/// and the bytes of its memory.
+fn ready_steps(copied: u64, parts: u64, memory: u64) -> u64 {
+    READY_STEPS
+        .saturating_add(price(copied) + memory / EMPTY_BYTES_PER_STEP)
+        .saturating_add(parts)
+}
+
+/// Where the code of a mod is.
+pub enum Source {
+    /// The mod is a program of its own.
+    Program(Compiled),
+    /// The mod is only text, and its interpreter has read it.
+    Picture(Arc<Brought>, Picture),
+}
+
+impl Source {
+    fn compiled(&self) -> &Compiled {
+        match self {
+            Self::Program(compiled) => compiled,
+            Self::Picture(brought, _) => &brought.compiled,
+        }
+    }
+}
+
 /// A program and its instance.
 ///
 /// The instance is made new for every tick, and that is how a mod forgets: nothing is left of the
@@ -61,7 +88,7 @@ impl Compiled {
 ///
 /// `V` is what a value is in the version of the interface that the program was built for.
 pub struct Program<V> {
-    compiled: Compiled,
+    source: Source,
     numbers: Arc<Numbers>,
     instance: Option<Ready<V>>,
 }
@@ -82,24 +109,30 @@ struct Ready<V> {
 
 impl<V: Crosses> Ready<V> {
     fn new(program: &Program<V>, budget: Budget) -> Result<Self> {
-        let held = Held {
-            most: budget.memory_bytes,
-            bytes: 0,
+        // What an interpreter has for itself.
+        let free = match &program.source {
+            Source::Program(_) => 0,
+            Source::Picture(brought, _) => brought.known.limits.memory_bytes,
         };
-        let numbers = Arc::clone(&program.numbers);
         let state = State {
-            numbers,
+            numbers: Some(Arc::clone(&program.numbers)),
             budget,
-            held,
+            held: Held {
+                most: budget.memory_bytes,
+                free,
+                bytes: 0,
+            },
         };
-        let compiled = &program.compiled;
-        // The data of the program is copied into its memory, which Wasmtime counts by the byte.
+        let compiled = program.source.compiled();
         let (mut store, instance) = compiled.instantiate(state)?;
+        // The data of the program was copied into its memory, which Wasmtime counts by the byte.
         let copied = u64::MAX - store.get_fuel()?;
-        let empty = store.data().held.bytes / EMPTY_BYTES_PER_STEP;
-        let unpaid = READY_STEPS
-            .saturating_add(price(copied) + empty)
-            .saturating_add(compiled.parts);
+        let laid = match &program.source {
+            Source::Program(_) => 0,
+            Source::Picture(brought, picture) => brought.lay(picture, &instance, &mut store)?,
+        };
+        let unpaid = ready_steps(copied, compiled.parts, store.data().held.bytes);
+        let unpaid = unpaid.saturating_add(laid);
         let Exports {
             on_events,
             on_hook,
@@ -108,10 +141,15 @@ impl<V: Crosses> Ready<V> {
         } = &compiled.exports;
         Ok(Self {
             unpaid,
-            on_events: function(&instance, &mut store, "on-events", on_events)?,
-            on_hook: function(&instance, &mut store, "on-hook", on_hook)?,
-            call_function: function(&instance, &mut store, "call-function", call_function)?,
-            migrate: function(&instance, &mut store, "migrate", migrate)?,
+            on_events: function(&instance, &mut store, (PACKAGE, "on-events"), on_events)?,
+            on_hook: function(&instance, &mut store, (PACKAGE, "on-hook"), on_hook)?,
+            call_function: function(
+                &instance,
+                &mut store,
+                (PACKAGE, "call-function"),
+                call_function,
+            )?,
+            migrate: function(&instance, &mut store, (PACKAGE, "migrate"), migrate)?,
             store,
         })
     }
@@ -122,11 +160,11 @@ impl<V: Crosses> Ready<V> {
     }
 }
 
-/// A function of the program, when it has the type that `mod.wit` gives it.
-fn function<P, R>(
+/// A function of the program, when it has the type that this package gives it.
+pub fn function<P, R>(
     instance: &Instance,
     store: &mut Store<State>,
-    name: &str,
+    (package, name): (&str, &str),
     at: &ComponentExportIndex,
 ) -> Result<TypedFunc<P, R>>
 where
@@ -135,7 +173,7 @@ where
 {
     let function = instance.get_typed_func(store, at);
     function.map_err(|error| {
-        let words = format!("its function `{name}` is not that of `{PACKAGE}`: {error:#}");
+        let words = format!("its function `{name}` is not that of `{package}`: {error:#}");
         Stop(Trap::Failed(words)).into()
     })
 }
@@ -147,9 +185,9 @@ fn given<T>(value: std::result::Result<T, BadValue>) -> Result<T> {
 
 impl<V: Crosses> Program<V> {
     /// Makes the program ready for the first time, which shows whether it can be.
-    pub fn new(compiled: Compiled, numbers: Numbers, budget: Budget) -> Ran<Self> {
+    pub fn new(source: Source, numbers: Numbers, budget: Budget) -> Ran<Self> {
         let mut program = Self {
-            compiled,
+            source,
             numbers: Arc::new(numbers),
             instance: None,
         };
@@ -157,7 +195,7 @@ impl<V: Crosses> Program<V> {
         let result = Ready::new(&program, budget).and_then(|ready| {
             cost = Cost {
                 steps: ready.unpaid,
-                memory_bytes: ready.store.data().held.bytes,
+                memory_bytes: ready.store.data().held.of_the_mod(),
             };
             if cost.steps > budget.steps {
                 return Err(over(Limit::Steps, budget.steps));
@@ -185,19 +223,19 @@ impl<V: Crosses> Program<V> {
         };
         let mut cost = Cost::default();
         let result = ready.and_then(|mut ready| {
-            ready.store.set_fuel(budget.steps)?;
             // What a program hands over in one go is at most what it may hold itself.
             let crosses = usize::try_from(budget.memory_bytes).unwrap_or(usize::MAX);
             ready.store.set_hostcall_fuel(crosses);
             let state = ready.store.data_mut();
             state.budget = budget;
             state.held.most = budget.memory_bytes;
+            ready.store.set_fuel(budget.steps)?;
             let unpaid = std::mem::take(&mut ready.unpaid);
             let paid = charge(&mut ready.store.as_context_mut(), unpaid);
             let result = paid.and_then(|()| HOST.set(host, || run(&mut ready)));
             cost = Cost {
-                steps: budget.steps - ready.store.get_fuel()?.min(budget.steps),
-                memory_bytes: ready.store.data().held.bytes,
+                steps: steps(&ready.store.as_context_mut())?,
+                memory_bytes: ready.store.data().held.of_the_mod(),
             };
             // Nothing can call a component again after it was stopped.
             if result.is_ok() {
