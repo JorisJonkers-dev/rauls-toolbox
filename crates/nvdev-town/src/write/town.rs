@@ -6,6 +6,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use nvdata_testkit::plugin_file::RecordSpec;
 
+use super::pictures::Pictures;
+use super::records::{FIRST_PUT, first, known_as, own_id, room_id};
 use crate::kit::{Frame, IDS, Kit, Map, Name, Part, Person, With};
 
 /// The open, or an inner room.
@@ -20,7 +22,7 @@ pub enum Space {
 
 /// Something that was put into the town: its number in [`Town::puts`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct Placed(u32);
+pub struct Placed(pub(super) u32);
 
 /// A piece in its place.
 #[derive(Debug, Clone, PartialEq)]
@@ -45,6 +47,8 @@ pub struct Town {
     map: Map,
     puts: Vec<Put>,
     rooms: Vec<&'static str>,
+    /// Those that a kit has made, and not only asked for.
+    made: BTreeSet<&'static str>,
     people: Vec<(Person, Frame, Space)>,
     records: Vec<RecordSpec>,
 }
@@ -57,6 +61,7 @@ impl Town {
             map,
             puts: Vec::new(),
             rooms: Vec::new(),
+            made: BTreeSet::new(),
             people: Vec::new(),
             records: Vec::new(),
         }
@@ -103,14 +108,35 @@ impl Town {
     ///
     /// # Panics
     ///
-    /// Panics when there is a room with this name.
+    /// Panics when a kit has made a room with this name before.
     pub fn room(&mut self, name: &'static str) -> Space {
-        assert!(!self.rooms.contains(&name), "two rooms are called {name}");
-        self.rooms.push(name);
-        Space::Room(u32::try_from(self.rooms.len() - 1).expect("a town has few rooms"))
+        assert!(self.made.insert(name), "two rooms are called {name}");
+        self.in_room(name)
     }
 
-    /// Two doors lead to each other.
+    /// The room with this name, which another kit makes, before or after this one: for the furniture and the people in it.
+    /// The rooms of the views are `house-5` and `diner`.
+    ///
+    /// # Panics
+    ///
+    /// Panics when there are 2^32 rooms.
+    pub fn in_room(&mut self, name: &'static str) -> Space {
+        let found = self.rooms.iter().position(|room| *room == name);
+        let number = found.unwrap_or_else(|| {
+            self.rooms.push(name);
+            self.rooms.len() - 1
+        });
+        Space::Room(u32::try_from(number).expect("a town has few rooms"))
+    }
+
+    /// Whether a kit has made the room with this name.
+    #[must_use]
+    pub fn has_room(&self, name: &str) -> bool {
+        self.made.contains(name)
+    }
+
+    /// Two doors lead to each other. Who comes through one stands a metre before the front of the other, on its -Z side and in
+    /// the middle of its width, with the back to it. So a door in the open looks to the street, and one in a room into the room.
     pub fn leads(&mut self, door: Placed, to: Placed) {
         self.puts[door.0 as usize].leads_to = Some(to);
         self.puts[to.0 as usize].leads_to = Some(door);
@@ -121,7 +147,8 @@ impl Town {
         self.people.push((who, at, space));
     }
 
-    /// Adds a record for which there is no word yet. Its id is one of the kit's own.
+    /// Adds a record for which there is no word yet. Its id is one of the kit's own; the pieces have the first ones in their
+    /// order, so take one from half of [`IDS`] on.
     pub fn record(&mut self, raw: RecordSpec) {
         self.records.push(raw);
     }
@@ -138,7 +165,7 @@ impl Town {
         &self.puts
     }
 
-    /// The names of the rooms.
+    /// The names of the rooms, with those that a kit only asked for.
     #[must_use]
     pub fn rooms(&self) -> &[&'static str] {
         &self.rooms
@@ -157,6 +184,19 @@ impl Town {
     }
 }
 
+/// The editor ids that are taken, and who has each. Large and small letters are the same there, and what lies between two
+/// words is left out: `wall_2` and `wall2` are two files and one editor id.
+#[derive(Default)]
+struct EditorIds(BTreeMap<String, String>);
+
+impl EditorIds {
+    /// Takes one, and says who had it before.
+    fn take(&mut self, id: &str, who: &str) -> Option<String> {
+        let before = self.0.insert(id.to_ascii_lowercase(), who.to_owned())?;
+        Some(format!("{who}: it has the editor id {id}, as {before} has"))
+    }
+}
+
 /// What is wrong with these kits, each line with the name of the kit or the piece. The test of a kit calls it with itself
 /// alone, and that of the town with every kit.
 #[must_use]
@@ -166,11 +206,18 @@ pub fn problems(kits: &[&dyn Kit], with: &With) -> Vec<String> {
     let mut found = Vec::new();
     let mut ids: BTreeMap<u32, &str> = BTreeMap::new();
     let mut names = BTreeSet::new();
+    let mut editor_ids = EditorIds::default();
+    for record in first(&mut Pictures::default()) {
+        if let Some(id) = own_id(&record) {
+            found.extend(editor_ids.take(&id, "the town itself"));
+        }
+    }
+    let mut own = BTreeSet::new();
     let mut paths = BTreeSet::new();
     for kit in kits {
         let name = kit.name();
-        // The ids below the first kit are those of the land and the cells, and a plugin has 2^24.
-        if kit.ids() == 0 || !kit.ids().is_multiple_of(IDS) || kit.ids() >= 0x100_0000 {
+        // The ids below the first kit are those of the land and the cells, and what is placed has its ids above the kits.
+        if kit.ids() == 0 || !kit.ids().is_multiple_of(IDS) || kit.ids() >= FIRST_PUT {
             found.push(format!("{name}: its ids begin at {:#x}", kit.ids()));
         }
         if let Some(other) = ids.insert(kit.ids(), name) {
@@ -188,9 +235,12 @@ pub fn problems(kits: &[&dyn Kit], with: &With) -> Vec<String> {
             let parts = piece.near.iter().chain(&piece.far);
             let wrong = parts.filter_map(Part::problem);
             found.extend(wrong.map(|problem| format!("{file}: {problem}")));
-            if !names.insert(piece.name) {
+            if names.contains(&piece.name) {
                 found.push(format!("{file}: there are two of it"));
+            } else {
+                found.extend(editor_ids.take(&piece.name.editor_id(), &file));
             }
+            names.insert(piece.name);
         }
         for (path, bytes) in kit.files() {
             let own = format!(r"\town\{name}\");
@@ -206,7 +256,37 @@ pub fn problems(kits: &[&dyn Kit], with: &With) -> Vec<String> {
                 found.push(format!("{name}: there are two of {path}"));
             }
         }
+        let before = town.records.len();
         kit.place(&map, &mut town);
+        for record in &town.records[before..] {
+            let id = record.form_id;
+            let sig = String::from_utf8_lossy(&record.sig);
+            let which = format!("the {sig} {id:#x} of {name}");
+            if id < kit.ids() + IDS / 2 || id >= kit.ids() + IDS {
+                found.push(format!(
+                    "{which}: its id is not in the second half of the kit's"
+                ));
+            }
+            if !own.insert(id) {
+                found.push(format!("{which}: there are two of it"));
+            }
+            if let Some(editor_id) = own_id(record) {
+                found.extend(editor_ids.take(&editor_id, &which));
+            }
+        }
+    }
+    let mut people = BTreeSet::new();
+    for (person, ..) in &town.people {
+        let id = known_as(person.name);
+        if !people.insert(person.name) {
+            found.push(format!("two people are called {}", person.name));
+        } else if !town
+            .records
+            .iter()
+            .any(|record| record.sig == *b"NPC_" && own_id(record).as_ref() == Some(&id))
+        {
+            found.extend(editor_ids.take(&id, person.name));
+        }
     }
     let missing: BTreeSet<_> = town.puts.iter().map(|put| &put.piece).collect();
     let missing = missing.into_iter().filter(|name| !names.contains(name));
@@ -215,8 +295,9 @@ pub fn problems(kits: &[&dyn Kit], with: &With) -> Vec<String> {
         format!("{file}: it stands in the town and nobody makes it")
     }));
     for (room, number) in town.rooms.iter().zip(0..) {
+        found.extend(editor_ids.take(&room_id(room), &format!("the room {room}")));
         let here = Space::Room(number);
-        if !town.puts.iter().any(|put| put.space == here) {
+        if town.has_room(room) && !town.puts.iter().any(|put| put.space == here) {
             found.push(format!("the room {room} is empty"));
         }
     }
@@ -239,7 +320,7 @@ mod tests {
     impl Default for Empty {
         fn default() -> Self {
             Self {
-                ids: 0xff_0000,
+                ids: 0x7f_0000,
                 pieces: Vec::new,
                 place: |_, _| {},
                 files: Vec::new,
@@ -295,6 +376,19 @@ mod tests {
     }
 
     #[test]
+    fn two_kits_share_a_room_that_one_of_them_makes() {
+        let mut town = Town::new(Map::tamarisk());
+        let chair = town.in_room("diner");
+        assert!(!town.has_room("diner"));
+        let walls = town.room("diner");
+        assert_eq!([chair, walls], [Space::Room(0); 2]);
+        assert_eq!(town.in_room("diner"), walls);
+        assert!(town.has_room("diner"));
+        assert_ne!(town.room("house-5"), walls);
+        assert_eq!(town.rooms(), ["diner", "house-5"]);
+    }
+
+    #[test]
     fn an_empty_kit_is_a_kit() {
         assert_eq!(said(&[&Empty::default()]), "");
     }
@@ -338,6 +432,64 @@ mod tests {
             said(&[&lost]),
             "meshes\\town\\empty\\post_1_kept.nif: it stands in the town and nobody makes it\n\
              the room cellar is empty"
+        );
+    }
+
+    #[test]
+    fn two_things_do_not_have_one_editor_id() {
+        let alike = Empty {
+            pieces: || {
+                let mut other = piece();
+                other.name.piece = "post1".to_owned();
+                vec![piece(), other]
+            },
+            ..Empty::default()
+        };
+        assert_eq!(
+            said(&[&alike]),
+            "meshes\\town\\empty\\post1_kept.nif: it has the editor id TownEmptyPost1Kept, as \
+             meshes\\town\\empty\\post_1_kept.nif has"
+        );
+        let rooms = Empty {
+            place: |_, town| {
+                town.in_room("house-5");
+                town.in_room("house_5");
+            },
+            ..Empty::default()
+        };
+        assert_eq!(
+            said(&[&rooms]),
+            "the room house_5: it has the editor id TownRoomHouse5, as the room house-5 has"
+        );
+        let pond = Empty {
+            place: |_, town| {
+                let pond = RecordSpec::new(b"WATR", 0x7f_8000).sub(b"EDID", b"TownPond\0");
+                town.record(pond);
+            },
+            ..Empty::default()
+        };
+        assert_eq!(
+            said(&[&pond]),
+            "the WATR 0x7f8000 of empty: it has the editor id TownPond, as the town itself has"
+        );
+    }
+
+    #[test]
+    fn a_record_of_a_kit_has_a_number_and_a_name_of_its_own() {
+        let records = Empty {
+            place: |_, town| {
+                let record = |id, name: &[u8]| RecordSpec::new(b"HAIR", id).sub(b"EDID", name);
+                town.record(record(0x7f_8000, b"TownHairOne\0"));
+                town.record(record(0x7f_8000, b"TownHairTwo\0"));
+                town.record(record(0x7f_0001, b"townhairtwo\0"));
+            },
+            ..Empty::default()
+        };
+        assert_eq!(
+            said(&[&records]),
+            "the HAIR 0x7f8000 of empty: there are two of it\n\
+             the HAIR 0x7f0001 of empty: its id is not in the second half of the kit's\n\
+             the HAIR 0x7f0001 of empty: it has the editor id townhairtwo, as the HAIR 0x7f8000 of empty has"
         );
     }
 
