@@ -4,8 +4,8 @@ One repository, two products for Fallout: New Vegas and Fallout 3:
 
 - **Raul**: a mod manager and launcher. It finds or downloads your own game files, installs and
   sorts mods, generates LOD, builds Tale of Two Wastelands, and starts the game.
-- **A new engine**, `nvengine`: a clean-room engine that plays the game from your own data
-  files, natively on Windows, macOS and Linux.
+- **A new engine**, `nvengine`, which is being built: a clean-room engine that is to play both games
+  from your own data files, natively on Windows, macOS and Linux. It cannot play them yet.
 
 [<img alt="Made-up people in different clothes walk over a village square, drawn by the engine" src="docs/pictures/people-walking.jpg" width="49%">](docs/pictures/README.md)
 [<img alt="The bright middle of the Milky Way behind a dark hill, drawn by the engine" src="docs/pictures/milky-way-over-the-rocks.jpg" width="49%">](docs/pictures/README.md)
@@ -23,12 +23,12 @@ function or a code mod ([ADR 0042](docs/adr/0042-no-windows-plugin-loading-in-th
 
 > **Unofficial and unaffiliated.** This project is not affiliated with, endorsed by or sponsored
 > by Bethesda Softworks, ZeniMax Media, Obsidian Entertainment or Microsoft. It contains no game
-> content. You need to own Fallout: New Vegas on Steam or GOG to play. See [LEGAL.md](LEGAL.md).
+> content. You need to own the game that you play, on Steam or GOG. See [LEGAL.md](LEGAL.md).
 
 ## Status
 
 There is no release yet. **Raul**, the mod manager, works from the command line when you build it from
-source; its window is being built. **The engine** cannot play the game yet: its parts are being built.
+source; its window is being built. **The engine** cannot play the games yet: its parts are being built.
 
 [Look around in the window](https://jorisjonkers-dev.github.io/rauls-toolbox/demo/) in your browser:
 a preview with made-up mods that changes nothing on your computer.
