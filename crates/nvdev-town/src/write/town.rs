@@ -166,6 +166,7 @@ pub fn problems(kits: &[&dyn Kit], with: &With) -> Vec<String> {
     let mut found = Vec::new();
     let mut ids: BTreeMap<u32, &str> = BTreeMap::new();
     let mut names = BTreeSet::new();
+    let mut paths = BTreeSet::new();
     for kit in kits {
         let name = kit.name();
         // The ids below the first kit are those of the land and the cells, and a plugin has 2^24.
@@ -189,6 +190,20 @@ pub fn problems(kits: &[&dyn Kit], with: &With) -> Vec<String> {
             found.extend(wrong.map(|problem| format!("{file}: {problem}")));
             if !names.insert(piece.name) {
                 found.push(format!("{file}: there are two of it"));
+            }
+        }
+        for (path, bytes) in kit.files() {
+            let own = format!(r"\town\{name}\");
+            if !path.contains(&own) || path.to_ascii_lowercase() != path || path.contains('/') {
+                found.push(format!(
+                    r"{name}: {path} is not a path like meshes{own}file.nif in small letters"
+                ));
+            }
+            if bytes.is_empty() {
+                found.push(format!("{name}: {path} is empty"));
+            }
+            if !paths.insert(path.clone()) {
+                found.push(format!("{name}: there are two of {path}"));
             }
         }
         kit.place(&map, &mut town);
@@ -218,6 +233,7 @@ mod tests {
         ids: u32,
         pieces: fn() -> Vec<Piece>,
         place: fn(&Map, &mut Town),
+        files: fn() -> Vec<(String, Vec<u8>)>,
     }
 
     impl Default for Empty {
@@ -226,6 +242,7 @@ mod tests {
                 ids: 0xff_0000,
                 pieces: Vec::new,
                 place: |_, _| {},
+                files: Vec::new,
             }
         }
     }
@@ -245,6 +262,10 @@ mod tests {
 
         fn place(&self, map: &Map, town: &mut Town) {
             (self.place)(map, town);
+        }
+
+        fn files(&self) -> Vec<(String, Vec<u8>)> {
+            (self.files)()
         }
 
         fn budget(&self) -> Budget {
@@ -318,6 +339,32 @@ mod tests {
             "meshes\\town\\empty\\post_1_kept.nif: it stands in the town and nobody makes it\n\
              the room cellar is empty"
         );
+    }
+
+    #[test]
+    fn the_files_of_a_kit_lie_in_its_folder_and_are_there_once() {
+        let with = |files| {
+            let kit = Empty {
+                files,
+                ..Empty::default()
+            };
+            said(&[&kit])
+        };
+        assert_eq!(
+            with(|| vec![(r"meshes\town\empty\walk.kf".to_owned(), vec![1])]),
+            ""
+        );
+        let twice = || vec![(r"meshes\town\empty\a.kf".to_owned(), vec![1]); 2];
+        assert_eq!(
+            with(twice),
+            r"empty: there are two of meshes\town\empty\a.kf"
+        );
+        let nothing = || vec![(r"meshes\town\empty\a.kf".to_owned(), Vec::new())];
+        assert_eq!(with(nothing), r"empty: meshes\town\empty\a.kf is empty");
+        let elsewhere = with(|| vec![(r"meshes\town\streets\a.kf".to_owned(), vec![1])]);
+        assert!(elsewhere.contains("is not a path like"), "{elsewhere}");
+        let large = with(|| vec![(r"meshes\town\empty\A.kf".to_owned(), vec![1])]);
+        assert!(large.contains("in small letters"), "{large}");
     }
 
     #[test]

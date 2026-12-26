@@ -13,10 +13,29 @@ build = "build.rs"
 [package.metadata.raul]
 role = "support"
 
+# All that the kits and the way to the files take, so that no builder of a kit changes this file and the lock:
+# - nvbase-digest, nvbase-fetch, nvbase-jobs: a source with an address and a digest is fetched when somebody asks (people)
+# - nvdata-face: the three files of a face (people)
+# - nvdata-land, nvdata-nif, nvdata-testkit, nvsim-testkit, serde_json: the plugin, the archive and the views
 [dependencies]
+nvbase-digest = { path = "../nvbase-digest" }
+nvbase-fetch = { path = "../nvbase-fetch" }
+nvbase-jobs = { path = "../nvbase-jobs" }
+nvdata-face = { path = "../nvdata-face" }
+nvdata-land = { path = "../nvdata-land", features = ["writer"] }
+nvdata-nif = { path = "../nvdata-nif" }
 nvdata-testkit = { path = "../nvdata-testkit" }
 nvdev-materials = { path = "../nvdev-materials" }
+nvsim-testkit = { path = "../nvsim-testkit" }
+serde_json.workspace = true
 workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+nvdata-bsa = { path = "../nvdata-bsa" }
+nvdata-dds = { path = "../nvdata-dds" }
+nvdata-esm = { path = "../nvdata-esm" }
+nvdata-records = { path = "../nvdata-records" }
+tempfile.workspace = true
 
 [build-dependencies]
 nvbase-discover = { path = "../nvbase-discover" }

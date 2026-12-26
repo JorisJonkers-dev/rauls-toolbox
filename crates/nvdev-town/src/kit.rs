@@ -71,6 +71,12 @@ pub trait Kit: Sync {
     fn place(&self, map: &Map, town: &mut Town);
     /// What it may cost in the worst view.
     fn budget(&self) -> Budget;
+    /// Files of its own, each with its path in the folder of the game, such as `meshes\town\people\skeleton.nif`, and its
+    /// bytes. They go into the archive as they are: a skeleton, an animation, the files of a face, a picture that no material
+    /// makes. The path has the folder of the kit in it, so two kits never have one path.
+    fn files(&self) -> Vec<(String, Vec<u8>)> {
+        Vec::new()
+    }
     /// The bodies of people. Only the kit `people` answers.
     fn bodies(&self) -> Option<&dyn Bodies> {
         None
