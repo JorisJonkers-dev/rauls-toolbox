@@ -11,6 +11,7 @@ use nvsim_time::forms::global::shown;
 use nvsim_time::stores::cells::{CELLS, only_in};
 use nvsim_time::stores::clock::{CLOCK, clock};
 use nvsim_time::stores::pause::close;
+use nvsim_time::stores::rules::RULES;
 use nvsim_time::{Advance, TimeGlobal, TimeSection};
 use nvsim_world::stores::attended::ATTENDED;
 
@@ -78,7 +79,7 @@ impl SimSystem<crate::Event> for Visits {
 
     fn access(&self) -> Access {
         let access = Access::new().reads(ATTENDED).reads(CLOCK);
-        access.writes(CELLS)
+        access.reads(RULES).writes(CELLS)
     }
 
     fn run(&self, change: &mut Change<'_, crate::Event>) {

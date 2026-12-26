@@ -12,7 +12,8 @@
 //! at which a game starts is its global `GameHour`, and the highest level is its game setting
 //! `iMaxCharacterLevel` `[documented]`:
 //! <https://geckwiki.com/index.php?title=List_of_Fallout_3_Global_Variables&oldid=34415> and
-//! <https://geckwiki.com/index.php?title=Settings&oldid=34339>.
+//! <https://geckwiki.com/index.php?title=Settings&oldid=34339>. [`OwnValues::settings`] has only what
+//! counts as long as no plugin holds a setting, and a plugin always wins over it.
 //!
 //! Two other enums have the name `Game`, and both stay. That of `nvdata-records` names the layouts
 //! that ship with it: it is below this family, so it cannot use this one, and the engine says in one
@@ -35,8 +36,31 @@ pub enum Game {
     Fallout3,
 }
 
+/// A setting of the game (`GMST`) from which a rule of the simulation follows.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GameSetting {
+    /// Its name.
+    pub name: &'static str,
+    /// The number that counts as long as no plugin holds the setting. A plugin always wins over it. Nothing when no
+    /// page names a number: then the rule that needs it is left out until a plugin holds one, and nobody makes one up.
+    pub number: Option<f32>,
+}
+
+const fn setting(name: &'static str, number: Option<f32>) -> GameSetting {
+    GameSetting { name, number }
+}
+
+/// What the values of a person are called, such as their health and their skills.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ValueWords {
+    /// How many values there are. Their numbers begin at 0.
+    pub count: u8,
+    /// The values that do not mean the same in both games: the number of each and its name.
+    pub own: &'static [(u8, &'static str)],
+}
+
 /// What belongs to one game, also when both are played in one.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq)]
 pub struct OwnValues {
     /// The game.
     pub game: Game,
@@ -52,7 +76,56 @@ pub struct OwnValues {
     pub user_folder: &'static str,
     /// The word of the setting `sky.place` for where the game is set.
     pub sky_place: &'static str,
+    /// What the values of a person are called.
+    pub values: ValueWords,
+    /// Every setting from which a rule of the simulation follows.
+    pub settings: &'static [GameSetting],
 }
+
+/// The settings of New Vegas.
+///
+/// - The 72 hours are `[documented]` for the setting as the game comes, claim C7 of
+///   `specs/world/time-and-cell-reset.md`: <https://geckwiki.com/index.php?title=IsCellExpiredEx&oldid=41281>.
+/// - What a point of an attribute gives the player is `[documented]`:
+///   <https://www.gamebanshee.com/falloutnewvegas/attributes.php>, read on 2026-12-26. That the number of the setting is
+///   the same is a `[hypothesis]`, which the request `actor-value-derived-formulas` decides.
+/// - That page gives no number without a point, and neither does any other that was read. So the four that are added have
+///   none, and the same request asks for them.
+const OF_NEW_VEGAS: &[GameSetting] = &[
+    setting("iHoursToRespawnCell", Some(72.0)),
+    setting("fAVDActionPointsBase", None),
+    setting("fAVDActionPointsMult", Some(3.0)),
+    setting("fAVDCarryWeightsBase", None),
+    setting("fAVDCarryWeightMult", Some(10.0)),
+    setting("fAVDCritLuckBase", None),
+    setting("fAVDCritLuckMult", Some(1.0)),
+    setting("fAVDMeleeDamageStrengthOffset", None),
+    setting("fAVDMeleeDamageStrengthMult", Some(0.5)),
+];
+
+/// The settings of Fallout 3. Which of them its files hold, and with which number, is asked by the request
+/// `fallout3-setting-records`.
+///
+/// - That 72 hours are the number of this game too is a `[hypothesis]` of that request. The page that names it is about
+///   New Vegas.
+/// - The 65 action points and the 2 for a point of Agility are `[documented]` for the player, claim C13 of
+///   `specs/fallout3/actor-values.md`:
+///   <https://www.gamerguides.com/fallout-3/guide/introduction/special-attributes/agility>. So is what a point of Luck
+///   and of Strength gives, claim C16: <https://www.gamebanshee.com/fallout3/attributes.php>. That the settings have
+///   these numbers is a `[hypothesis]` of the same request.
+/// - No page gives the other three that are added. Claim C18 works out 150 for the load from what can be carried at most,
+///   and is too weak to stand here.
+const OF_FALLOUT3: &[GameSetting] = &[
+    setting("iHoursToRespawnCell", Some(72.0)),
+    setting("fAVDActionPointsBase", Some(65.0)),
+    setting("fAVDActionPointsMult", Some(2.0)),
+    setting("fAVDCarryWeightsBase", None),
+    setting("fAVDCarryWeightMult", Some(10.0)),
+    setting("fAVDCritLuckBase", None),
+    setting("fAVDCritLuckMult", Some(1.0)),
+    setting("fAVDMeleeDamageStrengthOffset", None),
+    setting("fAVDMeleeDamageStrengthMult", Some(0.5)),
+];
 
 /// The values of each game, in the order of [`Game::ALL`].
 ///
@@ -80,6 +153,19 @@ const OWN: [OwnValues; 2] = [
         ],
         user_folder: "FalloutNV",
         sky_place: "las-vegas",
+        // `[documented]` for both games: claims C1 to C3 of `specs/fallout3/actor-values.md`, from
+        // <https://tes5edit.github.io/fopdoc/Fallout3/Records/Values/Actor%20Values.html> and
+        // <https://geckwiki.com/index.php?title=Stats_List&oldid=35783>.
+        values: ValueWords {
+            count: 77,
+            own: &[
+                (41, "Guns"),
+                (44, "Survival"),
+                (51, "Turbo"),
+                (72, "Ignore Crippled Limbs"),
+            ],
+        },
+        settings: OF_NEW_VEGAS,
     },
     OwnValues {
         game: Game::Fallout3,
@@ -95,6 +181,16 @@ const OWN: [OwnValues; 2] = [
         ],
         user_folder: "Fallout3",
         sky_place: "washington",
+        values: ValueWords {
+            count: 73,
+            own: &[
+                (41, "Small Guns"),
+                (44, "Throwing"),
+                (51, "Detect Life Range"),
+                (72, "Ignore Negative Effects"),
+            ],
+        },
+        settings: OF_FALLOUT3,
     },
 ];
 
@@ -279,6 +375,22 @@ mod tests {
         }
         let main_files = Game::ALL.map(|game| game.own().main_file);
         assert_eq!(main_files, ["FalloutNV.esm", "Fallout3.esm"]);
+    }
+
+    /// So whoever adds a setting for one game says what the other one has.
+    #[test]
+    fn both_games_say_something_of_the_same_settings_and_values() {
+        let [one, other] = Game::ALL.map(Game::own);
+        let names = |own: &OwnValues| -> Vec<_> {
+            own.settings.iter().map(|setting| setting.name).collect()
+        };
+        assert_eq!(names(one), names(other));
+        let codes =
+            |own: &OwnValues| -> Vec<_> { own.values.own.iter().map(|(code, _)| *code).collect() };
+        assert_eq!(codes(one), codes(other));
+        for own in [one, other] {
+            assert!(codes(own).iter().all(|code| *code < own.values.count));
+        }
     }
 
     #[test]

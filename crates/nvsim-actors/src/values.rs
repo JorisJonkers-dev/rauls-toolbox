@@ -5,7 +5,9 @@
 //! What is known of them, with the claims C1 to C44, is in `specs/actors/actor-values.md`. The README says which claims
 //! this crate builds and which it leaves out.
 
+mod names;
 mod people;
+mod rules;
 mod show;
 #[cfg(test)]
 pub mod testing;
@@ -15,10 +17,11 @@ use std::fmt;
 
 use nvdata_resolve::FormId;
 
+pub use names::ValueNames;
 pub use people::People;
 pub(crate) use people::narrow;
+pub use rules::ValueRules;
 pub use show::ShowValues;
-pub(crate) use worked_out::setting;
 
 /// One number of a person, by the number that the plugins and the scripts have for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -129,7 +132,15 @@ impl ActorValue {
         let code = code.into();
         let known = u8::try_from(code).ok();
         let known = known.filter(|code| usize::from(*code) < Self::COUNT);
-        known.map(Self).ok_or(NoSuchValue(code))
+        known.map(Self).ok_or(NoSuchValue {
+            code,
+            last: Self::DAMAGE_THRESHOLD.0.into(),
+        })
+    }
+
+    /// Its name, as New Vegas has it. The game that is played can have another one: [`ValueNames::name`].
+    pub(crate) const fn name(self) -> &'static str {
+        Self::NAMES[self.0 as usize]
     }
 
     /// Its number.
@@ -175,24 +186,28 @@ impl ActorValue {
     }
 }
 
+/// Its usual name, for a log and a damaged save. A text for a player asks [`ValueNames`].
 impl fmt::Display for ActorValue {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(Self::NAMES[usize::from(self.0)])
+        f.write_str(self.name())
     }
 }
 
-/// A number that no [`ActorValue`] has.
+/// A number that no value has.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct NoSuchValue(pub i64);
+pub struct NoSuchValue {
+    /// The number.
+    pub code: i64,
+    /// The last number that a value has.
+    pub last: i64,
+}
 
 impl fmt::Display for NoSuchValue {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let last = ActorValue::DAMAGE_THRESHOLD;
-        let Self(code) = self;
+        let Self { code, last } = self;
         write!(
             f,
-            "there is no actor value {code}: they go from 0 to {}",
-            last.0
+            "there is no actor value {code}: they go from 0 to {last}"
         )
     }
 }
@@ -206,7 +221,7 @@ pub enum NoNumber {
     Nobody(FormId),
     /// The value follows from others, and no source says how.
     NoFormula(ActorValue),
-    /// The value follows from an attribute and two settings of the game, and no plugin has this setting.
+    /// The value follows from an attribute and two settings of the game, and nobody knows this one.
     NoSetting(ActorValue, &'static str),
 }
 
@@ -220,7 +235,7 @@ impl fmt::Display for NoNumber {
             ),
             Self::NoSetting(value, setting) => write!(
                 f,
-                "{value} follows from the setting {setting}, which no plugin has"
+                "{value} follows from the setting {setting}, whose number is not known"
             ),
         }
     }

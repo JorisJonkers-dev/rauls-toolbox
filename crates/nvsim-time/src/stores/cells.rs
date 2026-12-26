@@ -8,14 +8,10 @@ use nvdata_resolve::FormId;
 use nvsim_core::{Change, HashState, Refusal, Start, StateHash, StoreKey, Tick};
 
 use super::clock::{clock, impossible};
+use super::rules::{self, RULES, TimeRules};
 use crate::events::reset;
 use crate::forms::cell::{is_cell, never_resets};
 use crate::{Moment, TimeEvent};
-
-/// After how many whole hours of the game a cell expires. `[documented]`, claim C7 of
-/// `specs/world/time-and-cell-reset.md`: the setting iHoursToRespawnCell. A plugin can change it, and the simulation
-/// does not read the settings of the game yet.
-const HOURS_TO_RESPAWN: u64 = 72;
 
 /// What the game knows of a cell that somebody was in.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -31,14 +27,13 @@ pub struct Visit {
 }
 
 impl Visit {
-    /// Whether the cell has expired. The hours run from the moment of leaving and count as whole ones, so 72 whole hours
-    /// are enough: `[documented]`, claim C8 of `specs/world/time-and-cell-reset.md`. Another page counts from the last
-    /// entry (C9); the request `cell-expiry-start` decides between the two.
-    fn has_expired(self, now: Moment) -> bool {
-        let hours = |left| now.whole_hours().saturating_sub(left);
-        let by_time = self
-            .left
-            .is_some_and(|left| hours(left) >= HOURS_TO_RESPAWN);
+    /// Whether the cell has expired. The hours run from the moment of leaving and count as whole ones, so as many whole
+    /// hours as the rule says are enough: `[documented]`, claim C8 of `specs/world/time-and-cell-reset.md`. Another page
+    /// counts from the last entry (C9); the request `cell-expiry-start` decides between the two.
+    fn has_expired(self, now: Moment, rules: TimeRules) -> bool {
+        let hours = self.left.map(|left| now.whole_hours().saturating_sub(left));
+        let by_time = hours.zip(rules.hours_to_respawn);
+        let by_time = by_time.is_some_and(|(hours, enough)| hours >= u64::from(enough));
         self.inside == 0 && (self.marked || by_time)
     }
 }
@@ -73,7 +68,9 @@ pub fn enter_cell<E: From<TimeEvent>>(
     cell: FormId,
 ) -> Result<bool, Refusal> {
     let mut visit = visit(change, cell)?;
-    let resets = visit.has_expired(clock(change).now()) && !never_resets(change.forms(), cell);
+    let rules = rules::of(change.read(RULES));
+    let has_expired = visit.has_expired(clock(change).now(), rules);
+    let resets = has_expired && !never_resets(change.forms(), cell);
     visit.inside = visit.inside.saturating_add(1);
     visit.left = None;
     if resets {
@@ -108,7 +105,8 @@ pub fn leave_cell<E>(change: &mut Change<'_, E>, cell: FormId) -> Result<(), Ref
 /// with [`enter_cell`], and one that is not in it any more is left.
 ///
 /// It compares the list with [`CELLS`] and asks for no arrivals, so what a load or a missing plugin did meanwhile is put
-/// right as well. Whoever knows where the players are calls it in every tick. A form that is no cell is passed over.
+/// right as well. Whoever knows where the players are calls it in every tick. A form that is no cell is passed over. A
+/// system that calls it reads the clock and [`RULES`] too.
 pub fn only_in<E: From<TimeEvent>>(change: &mut Change<'_, E>, now: &BTreeSet<FormId>) {
     let visits = change.read(CELLS).iter();
     let inside = visits.filter(|(_, visit)| visit.inside > 0);
@@ -188,7 +186,13 @@ mod tests {
 
     /// A game with these cells whose clock stands still.
     fn game() -> Game {
-        let mut game = Game::of(&[("Base.esm", &[], &world())]);
+        with_hours(Some(72))
+    }
+
+    /// The same in which a cell expires after so many hours.
+    fn with_hours(hours_to_respawn: Option<u32>) -> Game {
+        let rules = TimeRules { hours_to_respawn };
+        let mut game = Game::with_rules(&[("Base.esm", &[], &world())], rules);
         does(&mut game, set_scale::Command { scale: 0.0 });
         game
     }
@@ -202,10 +206,11 @@ mod tests {
         does(game, enter::Command { cell });
         let events = game.sim.world().events();
         let kept = (0..).find_map(|seq| events.since(EventSeq(seq)).ok());
-        let last = kept.unwrap().last().unwrap();
-        let resets = last.tick == game.sim.world().tick();
-        assert!(!resets || last.event == reset::Event { cell }.into());
-        resets
+        // A game that goes on from a save has no events yet.
+        let last = kept.unwrap().last();
+        let last = last.filter(|last| last.tick == game.sim.world().tick());
+        assert!(last.is_none_or(|last| last.event == reset::Event { cell }.into()));
+        last.is_some()
     }
 
     fn leave(game: &mut Game, cell: u32) {
@@ -235,6 +240,43 @@ mod tests {
         assert!(enter(&mut game, CELL));
         leave(&mut game, CELL);
         assert!(!enter(&mut game, CELL));
+    }
+
+    #[test]
+    fn the_rule_says_after_how_many_hours_a_cell_expires() {
+        // Without a number no cell expires by itself. A mark counts all the same.
+        for (rule, waits, resets) in [
+            (Some(5), 4.0, false),
+            (Some(5), 5.0, true),
+            (Some(0), 0.0, true),
+            (None, 10_000.0, false),
+        ] {
+            let mut game = with_hours(rule);
+            enter(&mut game, CELL);
+            leave(&mut game, CELL);
+            wait(&mut game, waits);
+            assert_eq!(enter(&mut game, CELL), resets, "{rule:?} after {waits}");
+            leave(&mut game, CELL);
+            let cell = id(0, CELL);
+            does(&mut game, expire::Command { cell });
+            assert!(enter(&mut game, CELL));
+        }
+        assert_eq!([-1, 0, 72].map(TimeRules::hours), [None, Some(0), Some(72)]);
+    }
+
+    /// The hours that count are those of the present rule, also for a cell that was left before.
+    #[test]
+    fn a_save_goes_on_with_the_hours_of_now() {
+        let mut game = game();
+        enter(&mut game, CELL);
+        leave(&mut game, CELL);
+        wait(&mut game, 30.0);
+        let save = game.save();
+        for (rule, resets) in [(Some(24), true), (Some(72), false), (None, false)] {
+            let mut other = with_hours(rule);
+            other.load(&save);
+            assert_eq!(enter(&mut other, CELL), resets, "{rule:?}");
+        }
     }
 
     #[test]
@@ -321,7 +363,7 @@ mod tests {
         enter(&mut game, CELL);
         leave(&mut game, CELL);
         enter(&mut game, ZONED);
-        let mut other = Game::of(&[("Base.esm", &[], &world())]);
+        let mut other = with_hours(Some(72));
         other.load(&game.save());
         assert_eq!(other.hash(), game.hash());
         for game in [&mut game, &mut other] {

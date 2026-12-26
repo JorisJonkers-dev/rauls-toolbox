@@ -13,7 +13,7 @@ Role: `domain`. No file, no clock of the machine, no process. The plan is in [co
 | `src/commands/`, `src/events/` | One file for each command and event |
 | `src/rows/person.rs` | `PersonRow`: what the picture gets of a person |
 | `src/stores/persons.rs` | The rows of all people in the world, put together for whoever reads them |
-| `src/forms/` | What the plugins say of a person: the record, who is placed as whom, and the settings of the game |
+| `src/forms/` | What the plugins say of a person: the record, and who is placed as whom |
 | `src/values.rs` | `ActorValue`: the 77 values by their number, with their limits |
 | `src/values/people.rs` | `People`: at which number a value of somebody stands |
 | `src/values/worked_out.rs` | What a value is that no record has a field for |
@@ -73,7 +73,7 @@ What happens then depends on the kind of the thing, and this crate knows none. W
 
 A person is described by the record `NPC_`. A body that was made in play has it as its object, and whoever is placed by a plugin (`ACHR`) names it. Whatever else is a body has no values, and to ask for one is refused.
 
-A value has a number from 0 to 76 and a name, `ActorValue`. Three things make up where it stands:
+A value has a number from 0 to 76 and a name, `ActorValue`. A few numbers have another name in another game, and a game can have fewer values: `ValueNames` says so, which whoever starts a game hands in, and a text for a player takes the name from there. Three things make up where it stands:
 
 | Part | Comes from | Changed by |
 | --- | --- | --- |
@@ -102,7 +102,7 @@ The claims are those of [actor-values.md](../../specs/actors/actor-values.md). A
 | --- | --- |
 | C1, C2, C13 | Attributes, skills and health are fields of the record. Of C13 this part alone |
 | C5, C7 | The numbers of the values, and the parts of the body, which begin with 100 |
-| C4, C33, C34 | Action points, carry weight, the critical chance and melee damage: a base and a factor times an attribute, from the settings of the plugins |
+| C4, C33, C34 | Action points, carry weight, the critical chance and melee damage: a base and a factor times an attribute, from the `ValueRules` that whoever starts a game hands in. [`nvsim-game`](../nvsim-game/README.md) reads the settings for them |
 | C14, C15, C16, C17, C19, C20, C21 | The parts of a value and what changes them |
 | C24, C25, C26, C27 | The limits that a rule uses |
 
@@ -128,7 +128,6 @@ Each of these is a `[hypothesis]`, and the simplest that fits what is documented
 | All seven attributes have the limits 1 and 10 of Charisma, and the percentages are cut to 0 and 100 | [actor-value-limits](../../specs/observations/actor-value-limits.md) |
 | A value of which no page says anything has a base of 0 | Reading the base of these values from somebody whom nothing has changed |
 | The mark of a template for the stats covers every field of `ACBS`, `DATA` and `DNAM` used here, and the one for the AI data those of `AIDT` | Reading the base values of a person with one of the marks alone, whose template has other numbers in every field |
-| Of two settings with one name that of the last plugin counts | Two plugins that each make such a record |
 
 A template that is a list of people is not followed, because nobody draws from it yet: such a person has the numbers of their own record. The marks "PC level mult" and "auto-calculate stats" are not followed either. Creatures have no values yet.
 
@@ -139,7 +138,7 @@ A template that is a list of people is not followed, because nobody draws from i
 | `actors.players` | Every character of a player, by its body | `join` and `leave` | Yes | One shard for each player who is there, and one for all characters that nobody plays |
 | `actors.wishes` | The last wish of everybody in the world, by the body. For now these are the players | `ask`, `steer` and `halt` | Yes | One shard |
 | `actors.values` | What play changed in the values of people, by the person | `change_value`, and `join` and `leave` for who plays them | Yes | One shard for each player who is there, and one for everybody else |
-| `actors.settings` | The settings of the game that a formula uses | Nobody in play. The start fills it from the plugins | No, it is in the plugins | No |
+| `actors.rules` | What the values are called in the game that is played and which it has, and the numbers of the settings that a formula uses | Nobody in play. Whoever starts or loads a game hands them in | No, they follow from the plugins | No |
 | `actors.persons` | The row of everybody in the world | `actors.show` alone | No, it follows from the rest | No |
 | `actors.shown-values` | The values of every player in the world | `actors.show-values` alone | No, it follows from the rest | No |
 

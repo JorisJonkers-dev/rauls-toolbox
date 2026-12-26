@@ -50,7 +50,12 @@ fn plugins() -> Plugins {
     let turns = a_global(0x31, b'f', 0.0);
     let one_more = [global(0x31), num("1"), op("+")];
     let mill = Script::new().block(GAME_MODE, [set_global(0x31, one_more)]);
+    // After how many hours a chest is filled again.
+    let hours = RecordSpec::new(b"GMST", 0x32)
+        .sub(b"EDID", b"iHoursToRespawnCell\0")
+        .sub(b"DATA", &72_i32.to_le_bytes());
     let records = [
+        hours,
         quest(0x40, true),
         // Something that nobody has to do.
         RecordSpec::new(b"PACK", 0x42)

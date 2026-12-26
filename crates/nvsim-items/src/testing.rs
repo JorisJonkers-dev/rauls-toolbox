@@ -19,6 +19,7 @@ use nvsim_save::{
 };
 use nvsim_testkit::{CellSpec, Plugin, Plugins, cell, inner_cells, schema};
 pub use nvsim_testkit::{id, object, placed};
+use nvsim_time::stores::rules::{TimeRules, hand_in};
 use nvsim_time::{TimeCommand, TimeEvent, TimeSection};
 use nvsim_world::forms::reference::ReferenceForm;
 use nvsim_world::stores::positions::POSITIONS;
@@ -409,5 +410,9 @@ fn stores(table: &Arc<FormTable>) -> Stores {
     nvsim_world::stores::register(&mut start);
     nvsim_time::stores::register(&mut start);
     crate::stores::register(&mut start);
-    start.finish().unwrap()
+    let mut stores = start.finish().unwrap();
+    // A cell expires after three days here.
+    let hours_to_respawn = Some(72);
+    hand_in(&mut stores, TimeRules { hours_to_respawn });
+    stores
 }

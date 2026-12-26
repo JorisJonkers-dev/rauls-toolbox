@@ -253,7 +253,7 @@ fn who_has_another_version_is_told_so() {
     pair.there.send(Loopback::LINK, Channel::Ordered, old);
     assert_eq!(pair.host.poll(pair.now, &mut pair.here), []);
     let heard = pair.there.poll();
-    let refuse = Message::Refuse(vec![Refusal::Version(4)])
+    let refuse = Message::Refuse(vec![Refusal::Version(5)])
         .to_bytes()
         .unwrap();
     assert!(

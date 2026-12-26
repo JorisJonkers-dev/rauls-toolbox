@@ -11,6 +11,7 @@ Role: `domain`. No file, no clock of the machine, no process. The rules are in [
 | `src/clock.rs` | `Clock`: the first day, the moment and the `Scale`, and how one tick moves it |
 | `src/advance.rs` | The system `time.advance`, which does that in every tick |
 | `src/stores/clock.rs` | The clock in play, with `begin_on`, `pass`, `set_hour` and `set_scale` |
+| `src/stores/rules.rs` | The rules that come from the settings of the game, with `hand_in` |
 | `src/stores/cells.rs` | The cells that somebody was in, with `enter_cell`, `leave_cell`, `only_in` and `expire_cell` |
 | `src/forms/cell.rs` | What a cell and its encounter zone say about the reset |
 | `src/forms/global.rs` | Which globals of the plugins show the time, and the clock with which a game starts |
@@ -28,12 +29,11 @@ Role: `domain`. No file, no clock of the machine, no process. The rules are in [
 
 ## The reset of a cell
 
-A cell expires 72 whole hours after the last player has left it (C7, C8), or when somebody marks it (C12). Nothing happens then. When a player enters it the next time it is reset, in that tick (C13): an event says so, and `Visit::reset_in` names the tick. Every other domain resets what is its own by that. A cell that nobody was in cannot expire (C10), and neither can one whose encounter zone never resets (C11).
+A cell expires so many whole hours after the last player has left it as the setting `iHoursToRespawnCell` says (C7, C8), or when somebody marks it (C12). Whoever starts a game reads the setting and hands it in as `TimeRules`. When nobody knows its number, a cell expires by a mark alone. Nothing happens then. When a player enters it the next time it is reset, in that tick (C13): an event says so, and `Visit::reset_in` names the tick. Every other domain resets what is its own by that. A cell that nobody was in cannot expire (C10), and neither can one whose encounter zone never resets (C11).
 
 - **Whoever knows where the players are calls `only_in` in every tick**, with every cell that has one near it. [`nvsim-game`](../nvsim-game/README.md) does. It compares that with the store, so nobody enters again after a load, and somebody whose cell was missing for a while has left it. The commands `enter` and `leave` say the same of one cell, for a test or a tool.
 - **A year costs nothing here.** Only a cell that somebody was in has an entry, and it is looked at when somebody enters it.
 - **The zone of a worldspace is not read**, so such a cell is reset although it should not be. Nothing says yet in which worldspace a cell is.
-- **The setting is a constant.** A plugin can change the 72 hours, and the settings of the game are not read yet.
 
 ## The globals of the game
 

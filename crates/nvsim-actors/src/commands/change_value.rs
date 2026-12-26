@@ -7,7 +7,7 @@ use nvsim_core::{Change, Guarded, Permission, Refusal, SaveCommand, read_named, 
 use nvsim_save::{SaveError, SectionReader, SectionWriter, SessionKeys};
 
 use crate::stores::values::{ValueChange, change_value};
-use crate::{ActorEvent, ActorValue};
+use crate::{ActorEvent, People};
 
 /// This value of this person shall change.
 ///
@@ -17,7 +17,8 @@ use crate::{ActorEvent, ActorValue};
 pub struct Command {
     /// Who.
     pub person: FormId,
-    /// Which value, by its number. It comes from outside and can be any; one that no [`ActorValue`] has is refused.
+    /// Which value, by its number. It comes from outside and can be any; one that the game
+    /// that is played does not have is refused.
     pub value: u8,
     /// What happens to it.
     pub what: ValueChange,
@@ -30,12 +31,14 @@ impl Command {
     ///
     /// # Errors
     ///
-    /// Like [`change_value`], and when there is no such value.
+    /// Like [`change_value`], and when the game that is played has no such value.
     pub fn apply<E: From<ActorEvent>>(
         &self,
         change: &mut Change<'_, E>,
     ) -> Result<Option<FormId>, Refusal> {
-        let value = ActorValue::new(self.value).map_err(|error| Refusal::Impossible {
+        let names = People::during(change).names();
+        let value = names.value(self.value);
+        let value = value.map_err(|error| Refusal::Impossible {
             reason: error.to_string(),
         })?;
         // Its plugin can be gone since the command was sent.
@@ -102,7 +105,7 @@ mod tests {
     use crate::stores::values::VALUES;
     use crate::testing::{BOB, Game, made};
     use crate::values::testing::{changes, enters, game, id};
-    use crate::{ActorCommand, People};
+    use crate::{ActorCommand, ActorValue};
     use nvdata_resolve::LoadOrder;
     use nvsim_core::CommandSource;
     use nvsim_save::{Packed, SectionId};

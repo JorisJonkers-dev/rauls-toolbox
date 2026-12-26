@@ -187,7 +187,7 @@ fn another_version_is_refused_whatever_follows() {
     }
     // In version 3 a newcomer said the digest of its launch plan, and not what it plays.
     let error = Message::read(&[3, 0, 0, 0, HELLO]).unwrap_err();
-    let told = "co-op protocol: version 3 is not supported; this program reads version 4 only";
+    let told = "co-op protocol: version 3 is not supported; this program reads version 5 only";
     assert!(error.to_string().starts_with(told), "{error}");
 }
 

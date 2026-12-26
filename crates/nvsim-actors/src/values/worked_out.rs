@@ -4,65 +4,65 @@
 
 use crate::ActorValue;
 
-/// The values that follow from an attribute and two settings of the game: the value, the setting that is added, the
-/// setting that is the factor, and the attribute.
+/// A value that follows from an attribute and two settings of the game.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Line {
+    /// The value.
+    pub value: ActorValue,
+    /// The setting that is added.
+    pub base: &'static str,
+    /// The setting that is the factor.
+    pub factor: &'static str,
+    /// The attribute.
+    pub of: ActorValue,
+}
+
+/// Every such value.
 ///
 /// The settings are `[documented]` in claim C33, and the attributes in C4. That each value is the one setting plus the
 /// attribute times the other is C34, a `[hypothesis]`, which the request `actor-value-derived-formulas` decides.
-const LINES: [(ActorValue, &str, &str, ActorValue); 4] = [
-    (
-        ActorValue::ACTION_POINTS,
-        "fAVDActionPointsBase",
-        "fAVDActionPointsMult",
-        ActorValue::AGILITY,
-    ),
-    (
-        ActorValue::CARRY_WEIGHT,
-        "fAVDCarryWeightsBase",
-        "fAVDCarryWeightMult",
-        ActorValue::STRENGTH,
-    ),
-    (
-        ActorValue::CRITICAL_CHANCE,
-        "fAVDCritLuckBase",
-        "fAVDCritLuckMult",
-        ActorValue::LUCK,
-    ),
-    (
-        ActorValue::MELEE_DAMAGE,
-        "fAVDMeleeDamageStrengthOffset",
-        "fAVDMeleeDamageStrengthMult",
-        ActorValue::STRENGTH,
-    ),
+pub const LINES: [Line; 4] = [
+    Line {
+        value: ActorValue::ACTION_POINTS,
+        base: "fAVDActionPointsBase",
+        factor: "fAVDActionPointsMult",
+        of: ActorValue::AGILITY,
+    },
+    Line {
+        value: ActorValue::CARRY_WEIGHT,
+        base: "fAVDCarryWeightsBase",
+        factor: "fAVDCarryWeightMult",
+        of: ActorValue::STRENGTH,
+    },
+    Line {
+        value: ActorValue::CRITICAL_CHANCE,
+        base: "fAVDCritLuckBase",
+        factor: "fAVDCritLuckMult",
+        of: ActorValue::LUCK,
+    },
+    Line {
+        value: ActorValue::MELEE_DAMAGE,
+        base: "fAVDMeleeDamageStrengthOffset",
+        factor: "fAVDMeleeDamageStrengthMult",
+        of: ActorValue::STRENGTH,
+    },
 ];
-
-/// This setting as the code writes it, when a value follows from it.
-pub fn setting(name: &str) -> Option<&'static str> {
-    let mut settings = LINES
-        .iter()
-        .flat_map(|(_, base, factor, _)| [*base, *factor]);
-    settings.find(|setting| setting.eq_ignore_ascii_case(name))
-}
 
 /// Where the base of a value comes from that has no field in the record of a person.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Origin {
     /// It is the same for everybody.
     Same(f32),
-    /// It is the setting `base` plus the attribute `of` times the setting `factor`.
-    Line {
-        base: &'static str,
-        factor: &'static str,
-        of: ActorValue,
-    },
+    /// It is worked out as the line at this place of [`LINES`] says.
+    Line(usize),
     /// It follows from other values, and no source says how.
     Unknown,
 }
 
 /// Where the base of this value comes from.
 pub fn origin(value: ActorValue) -> Origin {
-    if let Some(&(_, base, factor, of)) = LINES.iter().find(|(line, ..)| *line == value) {
-        return Origin::Line { base, factor, of };
+    if let Some(at) = LINES.iter().position(|line| line.value == value) {
+        return Origin::Line(at);
     }
     match value {
         // C7 `[documented]`: each part of the body begins with 100.

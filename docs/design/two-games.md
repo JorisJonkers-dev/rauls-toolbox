@@ -1,7 +1,8 @@
 # One simulation for New Vegas and Fallout 3
 
 Status: a proposal of 2026-12-26, Task #550 of epic #203. Three points are
-[provisional](#open-points). Every type name here is a proposal unless it is marked `today`.
+[provisional](#open-points). Every type name here is a proposal unless it is marked `today`. The rules that
+come from settings are built (#570): `GameRules` with `ValueRules` and `TimeRules`, and the table for each game.
 
 The engine has to play New Vegas and Fallout 3 completely, from the player's own files of each. This page
 says for each system of the simulation what is different in Fallout 3, whether the difference comes right
@@ -31,10 +32,13 @@ than these live in the program, but a field or a record says when they work, so 
    not link that crate. Only where no field decides, the crate that owns the rule has an enum with one word for
    each **rule**, not for each game: `RepairLimit::BySkill` and `RepairLimit::Full`, never
    `RepairLimit::Fallout3`. So a test of the rule needs no game.
-4. **The choice is made once.** `nvsim-game` gets a struct `GameRules` with one such value for each choice,
-   and two constants, `GameRules::NEW_VEGAS` and `GameRules::FALLOUT3`. The loop of the engine, which knows
-   `Played` `today`, picks one and hands it over when a simulation starts, as it does with the first day
-   (#549). The name is not `Rules`, because `nvsim-net` has that `today` for the rules of a session.
+4. **The rules are made once.** `GameRules` `today` is one value in `nvsim-game`, with a member for each domain
+   that has such rules. It is made when a simulation starts, from two things: the settings of the plugins, which
+   `nvsim-game` reads for all domains, and a `GameTable` for what no plugin holds. The loop of the engine, which
+   knows `Played`, fills that table from `crates/nvplay-contract/src/game.rs`, as it does with the first day. A
+   domain gets its member handed in and reads no setting itself. The choices of rule 3 join as members of the
+   same value when their systems are built, and the row of a game names their words. The name is not `Rules`,
+   because `nvsim-net` has that `today` for the rules of a session.
 5. **The rules are not saved and not sent.** They follow from what is played and from the version of the engine,
    so a copy in a save would be a second copy of the same fact. It would also do harm: it would keep a rule
    that a measurement has corrected since, it would refuse a good save as soon as a choice leaves the struct,
@@ -47,9 +51,11 @@ than these live in the program, but a field or a record says when they work, so 
    that joins has to show the same plugins in the same order, and so the same row, and both sides run the same
    version (P13), so the rules are the same without a word about them. They compare one digest of
    what is played `today`: the game, and the plugins in their order with the digest of each file
-   ([co-op.md](co-op.md#what-is-compared-before-anybody-plays)). A change of a value in `GameRules` therefore
-   raises the version of the co-op protocol.
-   A mod does not change `GameRules`: it works through hooks (D9), so a save stays readable when the mod is gone.
+   ([co-op.md](co-op.md#what-is-compared-before-anybody-plays)). A change of a value in the table of a game
+   therefore raises the version of the co-op protocol.
+   A mod changes a rule in one way: its plugin has the setting. Then every machine of the session has it, and a
+   save that goes on without the mod has the rule of the plugins that are left. A choice of rule 3 is in no
+   plugin, so a mod changes that one through a hook (D9).
 
 ```mermaid
 classDiagram
@@ -58,18 +64,30 @@ classDiagram
     games
     first_day
   }
-  class GameRules {
-    <<nvsim-game>>
-    names: ValueNames
-    wear: Wear
-    reload: ReloadSpeed
-    repair: RepairLimit
-    growth: Growth
+  class OwnValues {
+    <<today, nvplay-contract>>
+    settings: the number of each, or none
+    values: how many, and their own names
   }
-  class ValueNames {
-    <<nvsim-actors>>
-    names of 33, 41, 44, 51, 72
-    how many values exist
+  class GameTable {
+    <<today, nvsim-game>>
+    first_day
+    value_names
+    settings
+  }
+  class GameRules {
+    <<today, nvsim-game>>
+    values: ValueRules
+    time: TimeRules
+  }
+  class ValueRules {
+    <<today, nvsim-actors>>
+    names: ValueNames
+    base and factor of four values
+  }
+  class TimeRules {
+    <<today, nvsim-time>>
+    hours_to_respawn
   }
   class Wear {
     <<nvsim-combat>>
@@ -91,12 +109,15 @@ classDiagram
     points for each Intelligence
     points of a book
   }
-  Played ..> GameRules : the engine loop picks one
-  GameRules *-- ValueNames
-  GameRules *-- Wear
-  GameRules *-- ReloadSpeed
-  GameRules *-- RepairLimit
-  GameRules *-- Growth
+  Played --> OwnValues : of the game that runs
+  OwnValues ..> GameTable : the engine loop copies it
+  GameTable ..> GameRules : what no plugin holds
+  GameRules *-- ValueRules
+  GameRules *-- TimeRules
+  GameRules *-- Wear : later
+  GameRules *-- ReloadSpeed : later
+  GameRules *-- RepairLimit : later
+  GameRules *-- Growth : later
 ```
 
 A choice leaves `GameRules` when the request on settings finds that a file holds it: `ReloadSpeed` and the
@@ -126,10 +147,12 @@ not here is data. `[h]` marks what is a hypothesis in the spec.
 **Settings that no file holds.** The program has a value for every setting, and a plugin only changes it. So
 "it stands in the plugins" is true for a setting only when a file of the game really holds it. For Fallout 3
 nobody has looked yet; the request `fallout3-setting-records` lists the settings that this page rests on. What
-the engine does for one that no file holds is [the first open point](#open-points). Until it is decided, a crate says
-that it does not know, as `nvsim-actors` does `today` with `NoSetting`. A setting that a game does not have at
-all, such as the lowest damage in Fallout 3, is another case: there the step falls away. So the engine has to know
-for each game which settings exist, and that list belongs beside the values.
+the engine does for one that no file holds is [the first open point](#open-points): `today` it takes the number
+from the table of the game in `crates/nvplay-contract/src/game.rs`, where each has its page or its request. Where no
+page gives a number the table has none, and the crate says that it does not know, as `nvsim-actors` does with
+`NoSetting`. A setting that a game does not have at all, such as the lowest damage in Fallout 3, is another case:
+there the step falls away. So the table names for each game every setting that a rule uses, also one without a
+number, and a test compares it with what the simulation asks for. None of those of `today` is missing in one game.
 
 ## Tale of Two Wastelands
 
@@ -148,14 +171,14 @@ code must. `[h]` marks what is a hypothesis in the spec.
 
 | Crate | What Fallout 3 does otherwise | Data or program | Where the choice belongs | What is missing | Tale of Two Wastelands |
 | --- | --- | --- | --- | --- | --- |
-| `nvsim-actors` | Values 0 to 72 at the same numbers; 33, 41, 44, 51 and 72 have another meaning, 73 to 76 do not exist. Skills and attributes stand at the same bytes of NPC_ ([actor-values](../../specs/fallout3/actor-values.md) C1 to C8). 2 action points for each Agility and not 3 (C13). Agility does not change how fast a weapon is reloaded (C17). | Numbers and factors: data, if the settings are in the files. Meaning of the numbers: program. | `ValueNames`, used where a value gets a name (a message, a script, a log). Storage and arithmetic stay on numbers and need no choice. | `GUNS` and `SURVIVAL` of `values.rs` are names of one game. `cut` gives a Damage Threshold for a game that has none, which does no harm. No formula for health and skills of others yet. | NV. The code for Big Guns is still there and nothing uses it (C4), so a weapon that names skill 33 follows value 33 in every game `[h]`. |
+| `nvsim-actors` | Values 0 to 72 at the same numbers; 33, 41, 44, 51 and 72 have another meaning, 73 to 76 do not exist. Skills and attributes stand at the same bytes of NPC_ ([actor-values](../../specs/fallout3/actor-values.md) C1 to C8). 2 action points for each Agility and not 3 (C13). Agility does not change how fast a weapon is reloaded (C17). | Numbers and factors: data, if the settings are in the files. Meaning of the numbers: program. | `ValueNames` `today`, used where a value gets a name for a player. It also says how many there are, so a value that the game does not have cannot be changed. Storage and arithmetic stay on numbers and need no choice. | `cut` gives a Damage Threshold for a game that has none, which does no harm. No formula for health and skills of others yet. | NV. The code for Big Guns is still there and nothing uses it (C4), so a weapon that names skill 33 follows value 33 in every game `[h]`. |
 | `nvsim-ai` | The kinds of tasks are nearly the same. Tasks to lock doors look at who owns them only in Fallout 3 ([open faults](../../specs/original-faults/engine-bugs-open.md)). | Data, and one fault of the later program | None. The engine follows the rule that works, in both games. | The layout of PACK differs and exists `today`. | NV |
 | `nvsim-almanac` | Another place on Earth. | Program: neither game has a real sky | The table of #539 (`sky_place` `today`). | #549 | Both places in one game; the place belongs to the worldspace. |
 | `nvsim-conditions` | 236 functions instead of 250, all with the same number ([script-functions](../../specs/fallout3/script-functions.md) C1, C2). | Data | None. A function that no file of Fallout 3 names does no harm. | Nothing for Fallout 3 alone. | NV |
 | `nvsim-coop` | Nothing. | - | None. The plugins that both compare tell the games apart. | Nothing. It compares what is played, and a refusal names both games `today`. | The same |
 | `nvsim-core` | Nothing. It knows no rule of a game (S1). | - | None, and it stays so. | - | NV |
 | `nvsim-dialogue` | An answer with Speech is a chance, which the program works out from the skill, Charisma and the step of difficulty in the line `[h]`. One page speaks against a chance and for a plain limit ([open contradictions](../../specs/coverage/fallout3.md#open-contradictions)), so the draw waits for the measurement. In New Vegas the conditions of the line decide ([speech-challenge](../../specs/fallout3/speech-challenge.md) C1 to C7). Each can be tried once, and a failure makes the next harder. | Data says which line is one; the formula is in the program | None: the mark and the step of the line decide. A line with the mark is answered by the chance, one without it by its conditions alone, in every game. The answer to `Talking::challenge` `today`, which nobody gives yet. [How the draw is made](#the-draw-of-an-answer-with-speech) is below. The skill is that of the player who leads (P17). | The formula (request `fallout3-speech-challenge`), and a store of failures for each person. That no line of New Vegas has the mark is `[h]` (C4, request `fallout3-record-fields`); if one has it, this too becomes a choice in `GameRules`. | Works line by line: its converted lines have conditions, and one that kept its mark still gets its chance. |
-| `nvsim-game` | It joins the domains. | - | `GameRules` lives here. It is handed over at the start and is not in the save. | The struct, and the way from the loop of the engine. | Gets the rules of New Vegas. |
+| `nvsim-game` | It joins the domains. | - | `GameRules` lives here `today`. It is made at the start and is not in the save. | The choices of rule 3, each with its system. | Gets the table of New Vegas, and its own plugins win over it. |
 | `nvsim-items` | Ammunition weighs nothing, and no key changes its kind; weapons have no parts; things are made by scripts and not by recipes ([weapons-and-repair](../../specs/fallout3/weapons-and-repair.md) C1, C7 to C9, C14). A repair goes only up to the skill (C11). | Data, but for the repair: program | `RepairLimit` in this crate. The change of ammunition works for a weapon that names a list. No weapon of Fallout 3 does `[h]` (C17), so nothing shows there that the original has no key for it (C9). A mod for Fallout 3 with such a weapon gets the key, which the original does not have, and we take that on purpose. | Repair and wear are not built. A record without the later fields has to read as "no weight", not as a fault. | NV. A weapon with a list can change its kind there. A setting of a script extender's plugin can bring the limit of repair back; that is a mod. |
 | `nvsim-link` | Nothing. | - | None | - | NV |
 | `nvsim-moddata` | Nothing. | - | None | - | NV |
@@ -165,7 +188,7 @@ code must. `[h]` marks what is a hypothesis in the spec.
 | `nvsim-save` | Nothing; the format is ours. | - | None. Its head has the plugins `today`, and they say which game it is. | The check with both games named (#549). | The same; its own main file tells it from New Vegas. |
 | `nvsim-script` | The extender of Fallout 3 has 207 functions, all of them also in that of New Vegas; two plugins of it add 297, which New Vegas has too. Four functions give another answer ([script-functions](../../specs/fallout3/script-functions.md) C5, C7, C8, C10 to C13). | The call: data. The answer: program | None. The four answer rightly by themselves: a menu, a marker or a kind of weapon that does not exist is never the answer, and a name of a count that only one game has can be known in both. Only the three functions for the version of the extender are rows of their own. | The count of functions that the scripts of Fallout 3 really call (request `fallout3-function-list`), and rows for the 297, which only mods use. | NV. Scripts were compiled again for it. |
 | `nvsim-testkit` | Made-up plugins have the layouts of New Vegas. | - | One function that makes them for Fallout 3, when the first rule reads a record that differs. | That function. | - |
-| `nvsim-time` | Another first day. The speed of time and the hour of the start are in the plugins. The player leaves the shelter in 2277 ([end-of-main-quest](../../specs/fallout3/end-of-main-quest.md) C9), but the game begins with scenes of up to nineteen years before, and what the calendar shows there is not known; that it says 2277 from the first scene on is a guess `[h]` (C11). A cell is reset after a setting, `iHoursToRespawnCell`. | Data, but perhaps for the first day | The table of #539 for the day (#549), until the request says whether `GameYear`, `GameMonth` and `GameDay` of the main file hold it. If they do, the plugin wins and the table is only for a game without them (rule 1). | `HOURS_TO_RESPAWN` `today` is a copy of a setting and breaks rule 1. `FIRST_YEAR` is one of the day (#549). A script may set the three variables between the scenes, so the clock has to follow when one does (requests `fallout3-function-list` and `fallout3-end-and-add-ons`). | The first day of Fallout 3. |
+| `nvsim-time` | Another first day. The speed of time and the hour of the start are in the plugins. The player leaves the shelter in 2277 ([end-of-main-quest](../../specs/fallout3/end-of-main-quest.md) C9), but the game begins with scenes of up to nineteen years before, and what the calendar shows there is not known; that it says 2277 from the first scene on is a guess `[h]` (C11). A cell is reset after a setting, `iHoursToRespawnCell`. | Data, but perhaps for the first day | The table of #539 for the day (#549), until the request says whether `GameYear`, `GameMonth` and `GameDay` of the main file hold it. If they do, the plugin wins and the table is only for a game without them (rule 1). | A script may set the three variables between the scenes, so the clock has to follow when one does (requests `fallout3-function-list` and `fallout3-end-and-add-ons`). | The first day of Fallout 3. |
 | `nvsim-world` | The same records for places. Fields for sound and maps are fewer. | Data | None | - | NV. Maps of both. |
 
 ### The draw of an answer with Speech
@@ -217,8 +240,8 @@ before; an observation needs the player's own game and is no work for the build 
 
 | Group | Holds | Area | First |
 | --- | --- | --- | --- |
-| G1. The rules of a game | `GameRules` in `nvsim-game`, and the choice in the loop of the engine. A save of the other game is refused by #549. `ValueNames` in `nvsim-actors` as its first member. | nvsim, then one small change in engine-app | #539 |
-| G2. Settings from the plugins | One reader of GMST for every domain of `nvsim`, and no constant that copies a setting: `iHoursToRespawnCell` first, then the highest level and experience. | nvsim | [Open point 1](#open-points) for settings that no file holds |
+| G1. The rules of a game | `GameRules` in `nvsim-game`, and the choice in the loop of the engine. A save of the other game is refused by #549. `ValueNames` in `nvsim-actors` as its first member. Built `today` (#570), and each choice joins with its system. | nvsim, then one small change in engine-app | #539 |
+| G2. Settings from the plugins | One reader of GMST for every domain of `nvsim`, and no constant that copies a setting: `iHoursToRespawnCell` first, then the highest level and experience. Built `today` (#570) for the hours and the worked-out values; levels and experience come with G5. | nvsim | [Open point 1](#open-points) for settings that no file holds |
 | G3. Layouts of Fallout 3 | WEAP, NPC_, CLAS, BOOK, ARMO, ARMA, AMMO, each with a made-up record of both games in its test. | nvdata | #539 |
 | G4. Persuading | The answer for a marked line, the store of failures, the draw with the tick, the number for the menu. | nvsim | request `fallout3-speech-challenge` |
 | G5. Levels and perks | Experience, the points, books, `Growth`, the entry points 0 to 36, which both games share. | nvsim | G1, G2 |
@@ -256,7 +279,7 @@ For the owner. The first choice of each row is recommended and holds until he sa
 
 | # | Question | Provisional | The other good answer |
 | --- | --- | --- | --- |
-| 1 | What the engine takes for a setting that no plugin holds | One small table of data for each game: the settings that exist there, and for those that no file holds the value from an observation with its request beside it. A plugin always wins over it. It is no second copy: it holds only what no file holds, and the observation that gives the value also says so. | Say that it is not known, and leave that rule out, until the value is known. That is the way of `today`; it is stricter, and stops a whole rule for one number. |
+| 1 | What the engine takes for a setting that no plugin holds | One small table of data for each game: the settings that exist there, and for those that no file holds the value from an observation with its request beside it. A plugin always wins over it. It is no second copy: it holds only what no file holds, and the observation that gives the value also says so. Built like that `today`. Until the request `fallout3-setting-records` is answered nobody knows what the files hold, so the table has every setting that a rule uses, with the number of a page. | Say that it is not known, and leave that rule out, until the value is known. That is the way of `today`; it is stricter, and stops a whole rule for one number. |
 | 2 | Whether a player can choose the rule of the other game, for example the repair of New Vegas in Fallout 3 | Not in the settings. A game plays by its own rules, and a mod can change a rule through a hook (D9). | A page of settings with the five choices. `GameRules` would allow it at once, but each combination needs tests, and the choice would have to be saved and sent after all (rule 5). |
 | 3 | What happens to an answer with Speech in a session with several players | The skill of the player who leads the conversation counts (P9, P17), and one failure counts for all. | The best skill of those who are there, which makes a group stronger than the original intends. |
 

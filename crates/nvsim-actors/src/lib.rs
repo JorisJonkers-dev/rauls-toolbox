@@ -43,7 +43,7 @@ pub use rows::values::{Stands, ValuesRow};
 pub use section::ActorsSection;
 pub use sharding::{Players, Values, Wishes};
 pub use show::{Motion, MotionOf, Show};
-pub use values::{ActorValue, NoNumber, NoSuchValue, People, ShowValues};
+pub use values::{ActorValue, NoNumber, NoSuchValue, People, ShowValues, ValueNames, ValueRules};
 pub use velocity::{NotAVelocity, Velocity};
 pub use wish::{Walk, Wish};
 
