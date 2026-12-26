@@ -1,0 +1,471 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! What a test does with the world, in the order in which it says so.
+
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
+
+use nvdata_resolve::{FormId, FormKey};
+use nvengine_codemod::{
+    CodeModHost, GrantSet, LoadedMod, ModFiles, ModRuntime, ModStatus, News, Offer, Setup, Turn,
+    Usage, What, data_rows, parse_manifest,
+};
+use nvengine_codemod_wasm::WasmRuntime;
+use nvengine_modsdk::guest::{self, Mod};
+use nvsim_core::{Answer, EventRecord, EventSeq, ModId};
+use nvsim_moddata::ModData;
+use nvsim_script::ScriptEvent;
+use nvsim_testkit::Plugins;
+
+use crate::event::{Event, offered};
+use crate::native::Native;
+use crate::scene::{Scene, object, player, words};
+use crate::things;
+use crate::values::{to_guest, to_guest_form};
+use crate::world::{Command, World};
+
+/// How much of what was said a failure repeats.
+const REPEATED: usize = 12;
+
+/// A small made-up world with one mod in it, or with none.
+///
+/// Nothing happens by itself: a tick is made when [`Playground::tick`] says so. What a test does between two ticks
+/// happens at once and belongs to the next one, so a mod is told of it when that is made. What the mod asks for then
+/// comes with the tick after it, as in a game.
+pub struct Playground {
+    world: World,
+    plugins: Plugins,
+    host: CodeModHost<Command>,
+    /// The mod that is played.
+    id: Option<ModId>,
+    /// Up to where the mod was told what happened.
+    told: EventSeq,
+    /// What the things that the test placed are called, and how many there are of each kind.
+    names: BTreeMap<FormId, String>,
+    placed: BTreeMap<String, u32>,
+    lines: Vec<Line>,
+    messages: Vec<Message>,
+}
+
+/// A message that somebody showed to the player.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Message {
+    /// The tick in which it was shown.
+    pub tick: u64,
+    /// Which one: a form of a plugin, which has the text.
+    pub message: guest::FormId,
+    /// The values that go into its text.
+    pub values: Vec<guest::Value>,
+}
+
+/// A line of the mod, or one of the game about it.
+struct Line {
+    tick: u64,
+    by_mod: bool,
+    text: String,
+}
+
+impl Scene {
+    /// The world of this scene with this mod, as it was compiled into the test. `manifest` is the text of its
+    /// `mod.toml`. The mod has everything that it asks for there.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the engine would not load the mod.
+    pub fn play<M: Mod + 'static>(&self, manifest: &str) -> Result<Playground, String> {
+        self.start(&mut Native::<M>::default(), Some((manifest, b"")))
+    }
+
+    /// The same with the program of a mod, in the sandbox and with the limits that a player has.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the engine would not load the mod.
+    pub fn play_program(&self, manifest: &str, program: &[u8]) -> Result<Playground, String> {
+        let mut runtime = WasmRuntime::new().map_err(|error| error.to_string())?;
+        self.start(&mut runtime, Some((manifest, program)))
+    }
+
+    /// The world without a mod. The scripts of the plugins run.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the host does not start without a mod, which is a fault in this crate.
+    #[must_use]
+    pub fn play_without_mod(&self) -> Playground {
+        let started = self.start(&mut Native::<NoMod>::default(), None);
+        started.expect("there is no mod that could be refused")
+    }
+
+    fn start(
+        &self,
+        runtime: &mut dyn ModRuntime,
+        files: Option<(&str, &[u8])>,
+    ) -> Result<Playground, String> {
+        let plugins = self.plugins();
+        let mut world = World::new(self, &plugins);
+        // The player agrees to everything that the mod asks for. One that cannot be read is refused below.
+        let manifest = files.and_then(|(manifest, _)| parse_manifest(manifest).ok());
+        let granted = manifest.iter().zip(files);
+        let granted = granted
+            .map(|(manifest, (_, program))| (manifest.id.clone(), GrantSet::of(manifest, program)));
+        let profile = files.map(|(manifest, program)| ModFiles {
+            manifest,
+            program,
+            came_from: "a test",
+        });
+        let started = CodeModHost::start(
+            runtime,
+            &Setup {
+                offer: offer(&world),
+                plugins: plugins.order(),
+                granted: &granted.collect(),
+                limits: self.limits(),
+                profile: profile.as_slice(),
+            },
+        );
+        if let Some(refused) = started.not_loaded.first() {
+            return Err(refused.to_string());
+        }
+        let mut host = started.host;
+        // The mod has its data before the first tick, so a test can call a function of it at once.
+        let nothing = ModData::default();
+        let opened = host.open_data(&mut world, &nothing, &[].into());
+        let opened = opened.commands.into_iter();
+        let answers: Vec<_> = opened.map(|command| world.apply(command)).collect();
+        let answers = &answers;
+        let turn = host.deliver(
+            &mut world,
+            &News {
+                answers,
+                ..News::default()
+            },
+        );
+        let left_out = world.left_out().iter().map(|left_out| Line {
+            tick: 0,
+            by_mod: false,
+            text: format!("the game does not read this: {left_out}"),
+        });
+        let lines = left_out.collect();
+        let mut playground = Playground {
+            world,
+            plugins,
+            host,
+            id: manifest.map(|manifest| manifest.id),
+            told: EventSeq(0),
+            names: BTreeMap::from([(player(), "the player".to_owned())]),
+            placed: BTreeMap::new(),
+            lines,
+            messages: Vec::new(),
+        };
+        // The mod was given its data, and has nothing to be told of that.
+        playground.told = playground.world.events_since(EventSeq(0)).1;
+        playground.hear(turn)?;
+        Ok(playground)
+    }
+}
+
+/// What a playground without a mod is started with.
+struct NoMod;
+
+impl Mod for NoMod {}
+
+/// What this world has for a mod: the functions with a body, and the events.
+fn offer(world: &World) -> Offer {
+    let functions = world.functions();
+    let rows = functions.catalogue().functions();
+    let rows = rows.filter(|row| functions.is_built(&row.name)).cloned();
+    Offer {
+        rows: data_rows().into_iter().chain(rows).collect(),
+        events: offered(),
+        ..Offer::default()
+    }
+}
+
+impl Playground {
+    /// A new world with this mod, as [`Scene::play`] makes it.
+    ///
+    /// # Panics
+    ///
+    /// Panics with the reason when the engine would not load the mod.
+    #[must_use]
+    #[track_caller]
+    pub fn with_mod<M: Mod + 'static>(manifest: &str) -> Self {
+        match Scene::new().play::<M>(manifest) {
+            Ok(playground) => playground,
+            Err(why) => panic!("{why}"),
+        }
+    }
+
+    /// A new world with this program of a mod, as [`Scene::play_program`] makes it.
+    ///
+    /// # Panics
+    ///
+    /// Panics with the reason when the engine would not load the mod.
+    #[must_use]
+    #[track_caller]
+    pub fn with_program(manifest: &str, program: &[u8]) -> Self {
+        match Scene::new().play_program(manifest, program) {
+            Ok(playground) => playground,
+            Err(why) => panic!("{why}"),
+        }
+    }
+
+    /// A new world without a mod.
+    #[must_use]
+    pub fn without_mod() -> Self {
+        Scene::new().play_without_mod()
+    }
+
+    /// The last tick that was made. It is 0 before the first.
+    #[must_use]
+    pub const fn now(&self) -> u64 {
+        self.world.tick().0
+    }
+
+    /// Makes one tick: what the mod asked for happens, then the scripts of the plugins run, and then the mod is told what
+    /// happened since the tick before.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the mod fails, like [`Playground::try_tick`].
+    #[track_caller]
+    pub fn tick(&mut self) {
+        if let Err(why) = self.try_tick() {
+            panic!("{why}");
+        }
+    }
+
+    /// The same for a test that wants to see how the mod fails.
+    ///
+    /// # Errors
+    ///
+    /// Returns the tick, why the mod failed, what it did cost in that tick, and what was said until then. The tick was
+    /// made all the same, and the game would go on.
+    pub fn try_tick(&mut self) -> Result<(), String> {
+        self.host.begin(self.world.tick().next());
+        let answers = self.world.step();
+        let (happened, told) = self.world.events_since(self.told);
+        self.told = told;
+        self.show(&happened);
+        for answer in &answers {
+            let why = match &answer.answer {
+                Answer::Applied { .. } => continue,
+                Answer::Refused(why) => format!("the game refused what the mod sent: {why}"),
+                Answer::Dropped => "the mod sent too much, and this is dropped".to_owned(),
+            };
+            self.say(false, why);
+        }
+        let events = happened.into_iter().filter_map(|record| {
+            Some(EventRecord {
+                tick: record.tick,
+                seq: record.seq,
+                cause: record.cause,
+                event: record.event.told()?,
+                origin: record.origin,
+            })
+        });
+        let events: Vec<_> = events.collect();
+        let news = News {
+            events: &events,
+            answers: &answers,
+            ..News::default()
+        };
+        let turn = self.host.deliver(&mut self.world, &news);
+        self.hear(turn)
+    }
+
+    /// Keeps the messages among what happened.
+    fn show(&mut self, happened: &[EventRecord<Event>]) {
+        for record in happened {
+            if let Event::Script(ScriptEvent::MessageShown(shown)) = &record.event {
+                self.messages.push(Message {
+                    tick: record.tick.0,
+                    message: to_guest_form(shown.message),
+                    values: shown.args.iter().cloned().map(to_guest).collect(),
+                });
+            }
+        }
+    }
+
+    fn say(&mut self, by_mod: bool, text: String) {
+        let tick = self.now();
+        self.lines.push(Line { tick, by_mod, text });
+    }
+
+    /// Takes what a call into the mod left behind, and says whether the mod failed.
+    fn hear(&mut self, turn: Turn<Command>) -> Result<(), String> {
+        for command in turn.commands {
+            self.world.send(command);
+        }
+        let mut failed = String::new();
+        for note in turn.notes {
+            match note.what {
+                What::Said(line) => self.say(true, line),
+                what @ (What::NotLogged(_) | What::NoPlugin(_)) => {
+                    self.say(false, what.to_string());
+                }
+                what => {
+                    let _ = write!(failed, "\n{what}");
+                }
+            }
+        }
+        if failed.is_empty() {
+            return Ok(());
+        }
+        let Usage {
+            cost,
+            commands,
+            calls,
+        } = self.cost();
+        Err(format!(
+            "tick {}: the mod failed{failed}\nin this tick it did {} steps of work, held {} bytes of memory, called the \
+             engine {calls} times and sent {commands} commands{}",
+            self.now(),
+            cost.steps,
+            cost.memory_bytes,
+            self.said()
+        ))
+    }
+
+    /// The last lines of the mod and of the game, for a test that fails.
+    pub(crate) fn said(&self) -> String {
+        let from = self.lines.len().saturating_sub(REPEATED);
+        let mut said = String::new();
+        for Line { tick, by_mod, text } in &self.lines[from..] {
+            let who = if *by_mod { "the mod said: " } else { "" };
+            let _ = write!(said, "\n  tick {tick}: {who}{text}");
+        }
+        if said.is_empty() {
+            return "\nthe mod said nothing until then".to_owned();
+        }
+        format!("\nuntil then:{said}")
+    }
+
+    /// The lines that the mod wrote into the log, the oldest first.
+    pub fn log(&self) -> impl Iterator<Item = &str> {
+        let lines = self.lines.iter().filter(|line| line.by_mod);
+        lines.map(|line| line.text.as_str())
+    }
+
+    /// The messages that the player was shown, the oldest first.
+    #[must_use]
+    pub fn messages(&self) -> &[Message] {
+        &self.messages
+    }
+
+    /// What the mod did cost in the last tick. Steps and memory are only known of a program in the sandbox.
+    #[must_use]
+    pub fn cost(&self) -> Usage {
+        let loaded = self.id.as_ref().and_then(|id| self.host.get(id));
+        loaded.map_or_default(LoadedMod::spent)
+    }
+
+    /// Places a thing in the room, and gives it. The words are `lamp`, `switch`, `chest`, `person`, `stone`, `coin` and
+    /// `message`; an object of a plugin of the scene goes by its name, such as `Old.esp:000801`.
+    ///
+    /// Everything can have a place, `x`, `y` and `z`, and stands at 0 without one. A lamp can have a `radius`.
+    ///
+    /// # Panics
+    ///
+    /// Panics when there is no such object, or when it cannot have such a number.
+    #[track_caller]
+    pub fn place(&mut self, what: &str, with: &[(&str, f64)]) -> guest::FormId {
+        match self.try_place(what, with) {
+            Ok(thing) => thing,
+            Err(why) => panic!("`place`: {why}"),
+        }
+    }
+
+    /// The same for a test that is itself a program.
+    pub(crate) fn try_place(
+        &mut self,
+        what: &str,
+        with: &[(&str, f64)],
+    ) -> Result<guest::FormId, String> {
+        let base = self.find(what)?;
+        let thing = things::place(&mut self.world, base, with)?;
+        let nth = self.placed.entry(what.to_owned()).or_default();
+        *nth += 1;
+        self.names.insert(thing, format!("{what} {nth}"));
+        Ok(to_guest_form(thing))
+    }
+
+    fn find(&self, what: &str) -> Result<FormId, String> {
+        if let Some(object) = object(what) {
+            return Ok(object);
+        }
+        if !what.contains(':') {
+            let words = words().map(|word| format!("`{word}`"));
+            let words = words.collect::<Vec<_>>().join(", ");
+            return Err(format!(
+                "there is no `{what}` here. There are {words}, and the objects of the plugins by a name like \
+                 `Old.esp:000801`"
+            ));
+        }
+        let key: FormKey = what
+            .parse()
+            .map_err(|_| format!("`{what}` is no name of a form like `Old.esp:000801`"))?;
+        let form = self.plugins.order().from_key(&key);
+        let form = form.map_err(|error| format!("`{what}`: {error}"))?;
+        let is_there = self.world.stores().forms().record_kind(form).is_some();
+        is_there
+            .then_some(form)
+            .ok_or_else(|| format!("no plugin has the form `{what}`"))
+    }
+
+    /// The form with this name, for a function that takes one: a word as for [`Playground::place`], or the name of a form
+    /// of a plugin.
+    ///
+    /// # Panics
+    ///
+    /// Panics when there is no such form.
+    #[must_use]
+    #[track_caller]
+    pub fn form(&self, name: &str) -> guest::FormId {
+        match self.find(name) {
+            Ok(form) => to_guest_form(form),
+            Err(why) => panic!("`form`: {why}"),
+        }
+    }
+
+    /// Who plays. It stands in the room and can hold things.
+    #[must_use]
+    pub fn player(&self) -> guest::FormId {
+        to_guest_form(player())
+    }
+
+    /// The player uses a thing, as with the key for that.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the thing does not stand in the world, or is switched off.
+    #[track_caller]
+    pub fn activate(&mut self, thing: guest::FormId) {
+        if let Err(why) = self.try_activate(thing) {
+            panic!("`activate`: {why}");
+        }
+    }
+
+    pub(crate) fn try_activate(&mut self, thing: guest::FormId) -> Result<(), String> {
+        let form = nvengine_codemod::form(thing.0).map_err(|error| error.to_string())?;
+        let used = things::activate(&mut self.world, form);
+        used.map_err(|why| format!("{} {why}", self.word(form)))
+    }
+
+    /// Whether the mod runs. One that failed too often does not any more.
+    #[must_use]
+    pub fn runs(&self) -> bool {
+        let loaded = self.id.as_ref().and_then(|id| self.host.get(id));
+        loaded.is_some_and(|loaded| !matches!(loaded.status(), ModStatus::Disabled(_)))
+    }
+
+    /// What a form is called: the word that the test has for it, or its name in the plugin.
+    pub(crate) fn word(&self, form: FormId) -> String {
+        if let Some(name) = self.names.get(&form) {
+            return name.clone();
+        }
+        let key = self.plugins.order().to_key(form);
+        key.map_or_else(|_| format!("the form {form}"), |key| key.to_string())
+    }
+}

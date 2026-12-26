@@ -4538,6 +4538,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvengine-playground"
+version = "0.0.0"
+dependencies = [
+ "nvdata-resolve",
+ "nvdata-script",
+ "nvdata-testkit",
+ "nvengine-codemod",
+ "nvengine-codemod-wasm",
+ "nvengine-modsdk",
+ "nvsim-core",
+ "nvsim-items",
+ "nvsim-light",
+ "nvsim-moddata",
+ "nvsim-script",
+ "nvsim-testkit",
+ "nvsim-world",
+ "wat",
+]
+
+[[package]]
 name = "nvengine-render"
 version = "0.0.0"
 dependencies = [
