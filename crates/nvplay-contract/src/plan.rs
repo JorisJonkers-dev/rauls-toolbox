@@ -26,6 +26,7 @@ use serde::{Deserialize, Serialize};
 use crate::describe::SettingValue;
 use crate::digest::Digest;
 use crate::document::{ReadError, read};
+use crate::game::{Game, Played};
 use crate::protocol::SCHEMA_VERSION;
 
 /// One pick of an asset group (ADR 0054): in this plan, the mod folder `mod` wins the files of `group`. Picks are
@@ -37,6 +38,17 @@ pub struct AssetPick {
     /// The folder of the mod that wins it, as it appears in `data_folders`.
     #[serde(rename = "mod")]
     pub mod_folder: String,
+}
+
+/// The games of a plan that does not say them. Such a plan is from before a plan could say it, when there
+/// was only New Vegas.
+fn not_said() -> Vec<Game> {
+    vec![Game::NewVegas]
+}
+
+/// Whether a plan leaves its games out.
+fn is_not_said(games: &Vec<Game>) -> bool {
+    *games == not_said()
 }
 
 /// Everything an engine needs to start the game.
@@ -68,6 +80,11 @@ pub struct LaunchPlan {
     /// before picks existed.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub asset_picks: Vec<AssetPick>,
+    /// The games that are played: `["new-vegas"]`, `["fallout3"]`, or `["new-vegas", "fallout3"]` for both in one,
+    /// where the plugins of Fallout 3 were converted for New Vegas. A plan for New Vegas leaves it out, and then the
+    /// digest is what it was before a plan could say it.
+    #[serde(default = "not_said", skip_serializing_if = "is_not_said")]
+    pub games: Vec<Game>,
     /// The digest of every field above, as [`LaunchPlan::compute_digest`] writes it.
     pub digest: String,
 }
@@ -79,6 +96,8 @@ pub enum PlanProblem {
     NoDataFolder,
     /// A path is empty.
     EmptyPath(&'static str),
+    /// Nothing can be played with these games in this order.
+    Games(Vec<Game>),
     /// A plugin is listed twice. Plugin names compare without regard to case.
     DuplicatePlugin(String),
     /// The digest in the plan is not the digest of its fields.
@@ -95,6 +114,14 @@ impl fmt::Display for PlanProblem {
         match self {
             Self::NoDataFolder => f.write_str("the launch plan lists no data folder"),
             Self::EmptyPath(name) => write!(f, "`{name}` in the launch plan is empty"),
+            Self::Games(games) => {
+                let words: Vec<_> = games.iter().map(|game| game.own().word).collect();
+                write!(
+                    f,
+                    "the launch plan is for the games [{}], and there is no such game",
+                    words.join(", ")
+                )
+            }
             Self::DuplicatePlugin(name) => write!(f, "{name} is in the launch plan twice"),
             Self::DigestMismatch { .. } => {
                 f.write_str("the launch plan was changed after it was written")
@@ -144,6 +171,12 @@ impl LaunchPlan {
                 digest.write_field(&pick.mod_folder);
             }
         }
+        // The same for the games. An engine from before then finds another digest and does not start, because it would
+        // read every plugin as one of New Vegas.
+        if !is_not_said(&self.games) {
+            digest.write_field("games");
+            digest.write_list(self.games.iter().map(|game| game.own().word));
+        }
         digest.text()
     }
 
@@ -152,6 +185,13 @@ impl LaunchPlan {
     pub fn sealed(mut self) -> Self {
         self.digest = self.compute_digest();
         self
+    }
+
+    /// What is played, with everything that depends on it. Nothing when [`Self::games`] are no game that there is,
+    /// which [`Self::problems`] tells.
+    #[must_use]
+    pub fn played(&self) -> Option<&'static Played> {
+        Played::of(&self.games)
     }
 
     /// Problems of the plan on its own, without looking at the disk.
@@ -181,6 +221,9 @@ impl LaunchPlan {
             if path.is_empty() {
                 problems.push(PlanProblem::EmptyPath(name));
             }
+        }
+        if self.played().is_none() {
+            problems.push(PlanProblem::Games(self.games.clone()));
         }
         let mut seen = BTreeSet::new();
         for plugin in &self.plugins {
@@ -234,6 +277,7 @@ impl Default for LaunchPlan {
             text_encoding: "windows-1252".to_owned(),
             ownership_record: String::new(),
             asset_picks: Vec::new(),
+            games: not_said(),
             digest: String::new(),
         }
     }
@@ -312,6 +356,9 @@ mod tests {
             |plan| plan.text_encoding = "windows-1251".to_owned(),
             |plan| plan.ownership_record.push('x'),
             |plan| plan.asset_picks.push(pick("roads", "mod-a")),
+            |plan| plan.games = vec![Game::Fallout3],
+            |plan| plan.games = vec![Game::NewVegas, Game::Fallout3],
+            |plan| plan.games = Vec::new(),
         ];
         for (index, change) in changes.into_iter().enumerate() {
             let mut other = base.clone();
@@ -387,6 +434,82 @@ mod tests {
         let read = LaunchPlan::from_json(&old).unwrap();
         assert_eq!(read.asset_picks, Vec::new());
         assert_eq!(read.problems(), Vec::new());
+    }
+
+    fn with_games(games: &[Game]) -> LaunchPlan {
+        LaunchPlan {
+            games: games.to_vec(),
+            ..plan()
+        }
+        .sealed()
+    }
+
+    #[test]
+    fn a_plan_that_does_not_say_its_games_is_new_vegas_with_the_digest_it_had() {
+        // What a launcher wrote before a plan could say its games, with the digest it wrote.
+        let old = r#"{
+            "schema_version": 2,
+            "data_folders": ["/made/up/game/Data", "/made/up/mods/a"],
+            "archives": ["/made/up/game/Data/Base.bsa"],
+            "plugins": ["Base.esm", "Extra.esp"],
+            "inis": ["/made/up/profile/game.ini"],
+            "saves_folder": "/made/up/profile/saves",
+            "overwrite_folder": "/made/up/profile/overwrite",
+            "setting_overrides": {"render.fov": 90},
+            "text_encoding": "windows-1252",
+            "ownership_record": "/made/up/ownership.json",
+            "digest": "sha256:706bc2580894f34f9c945e8d09a0098a8732bddc7f56d90c4a5b7684f6372321"
+        }"#;
+        let read = LaunchPlan::from_json(old).unwrap();
+        assert_eq!(read.problems(), []);
+        assert_eq!(read.games, [Game::NewVegas]);
+        assert_eq!(read.played().unwrap().name, "Fallout: New Vegas");
+        assert_eq!(read, plan());
+        // A plan of today for New Vegas is the same document.
+        let said = with_games(&[Game::NewVegas]);
+        assert_eq!(said.digest, read.digest);
+        assert!(!said.to_json().contains("games"));
+        // And one that writes the word all the same is that plan too.
+        let written = old.replacen('{', r#"{"games": ["new-vegas"],"#, 1);
+        assert_eq!(LaunchPlan::from_json(&written).unwrap(), read);
+    }
+
+    #[test]
+    fn the_games_round_trip_and_each_has_its_own_digest() {
+        let fallout3 = with_games(&[Game::Fallout3]);
+        let both = with_games(&[Game::NewVegas, Game::Fallout3]);
+        for plan in [&fallout3, &both] {
+            assert_eq!(plan.problems(), []);
+            assert_eq!(LaunchPlan::from_json(&plan.to_json()).as_ref(), Ok(plan));
+        }
+        assert_ne!(fallout3.digest, both.digest);
+        assert_eq!(fallout3.played().unwrap().name, "Fallout 3");
+        assert_eq!(both.played().unwrap().name, "Tale of Two Wastelands");
+        // The words cannot be taken for picks.
+        let picked = LaunchPlan {
+            asset_picks: vec![pick("new-vegas", "fallout3")],
+            ..plan()
+        };
+        assert_ne!(picked.compute_digest(), both.digest);
+    }
+
+    #[test]
+    fn games_that_nobody_can_play_are_a_problem() {
+        for games in [&[][..], &[Game::Fallout3, Game::NewVegas]] {
+            let plan = with_games(games);
+            assert_eq!(plan.played(), None);
+            assert_eq!(plan.problems(), [PlanProblem::Games(games.to_vec())]);
+        }
+        let told = PlanProblem::Games(vec![Game::Fallout3, Game::NewVegas]).to_string();
+        assert_eq!(
+            told,
+            "the launch plan is for the games [fallout3, new-vegas], and there is no such game"
+        );
+        let unknown = plan().to_json().replacen('{', r#"{"games": ["chess"],"#, 1);
+        assert!(matches!(
+            LaunchPlan::from_json(&unknown),
+            Err(ReadError::Shape(_))
+        ));
     }
 
     #[test]

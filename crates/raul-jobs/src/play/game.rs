@@ -10,8 +10,10 @@ use nvbase_jobs::{CancelToken, Event, Failure, Outcome, ProgressSink};
 use nvmod_api::run::{self, LaunchParts, PartsRequest, PrepareRequest, Staging};
 use nvplay_contract::describe::Description;
 use nvplay_contract::events::{Event as EngineEvent, Level};
+use nvplay_contract::game::{self, Game};
 use nvplay_contract::plan::{AssetPick, LaunchPlan};
 use nvplay_contract::protocol::Verb;
+use nvplay_install::executable_of;
 use raul_engine::{Ended, EngineAdapter, EngineError, too_many_plugins};
 use raul_job::{Job, JobSpec, Planned, SpecError, Verdict};
 use schemars::JsonSchema;
@@ -188,6 +190,27 @@ fn fits(name: EngineName, engine: &Description, plugins: usize) -> Result<(), Fa
     })
 }
 
+/// What is played: the program in the copy of the game says which game that is, and the active `plugins` whether it is
+/// both in one. Nothing is guessed for a copy without a program, or with the program of the other game than such a
+/// plugin needs, because the engine would read the plugins as another game.
+fn games(parts: &LaunchParts, plugins: &[String]) -> Result<Vec<Game>, String> {
+    let copy = parts.data_folders.first().and_then(|data| data.parent());
+    let (game, _) = copy.and_then(executable_of).ok_or_else(|| {
+        let programs = Game::ALL.map(Game::executable_name).join(" and no ");
+        format!("the copy of the game has no {programs}, so Raul cannot tell which game it is")
+    })?;
+    let is_active = |name: &str| plugins.iter().any(|file| file.eq_ignore_ascii_case(name));
+    for row in game::PLAYED.iter().filter(|row| row.runs() != game) {
+        if let Some(plugin) = row.known_by.filter(|name| is_active(name)) {
+            let (needs, has) = (row.runs().executable_name(), game.executable_name());
+            return Err(format!(
+                "{plugin} is active and needs {needs}, but the copy of the game has only {has}"
+            ));
+        }
+    }
+    Ok(game::Played::with(game, plugins).games.to_vec())
+}
+
 /// The launch plan of the contract for `parts`.
 fn launch_plan(parts: &LaunchParts, data: &Path) -> Result<LaunchPlan, String> {
     let text = |path: &Path| {
@@ -202,10 +225,12 @@ fn launch_plan(parts: &LaunchParts, data: &Path) -> Result<LaunchPlan, String> {
         paths.iter().map(|path| text(path)).collect()
     };
     let missing = |name: &&String| !parts.missing_plugins.contains(name);
+    let plugins: Vec<String> = parts.plugins.iter().filter(missing).cloned().collect();
     Ok(LaunchPlan {
         data_folders: texts(&parts.data_folders)?,
         archives: texts(&parts.archives)?,
-        plugins: parts.plugins.iter().filter(missing).cloned().collect(),
+        games: games(parts, &plugins)?,
+        plugins,
         inis: texts(&parts.inis)?,
         saves_folder: text(&parts.saves_folder)?,
         overwrite_folder: text(&parts.overwrite_folder)?,

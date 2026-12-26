@@ -29,6 +29,13 @@
       "description": "The digest of every field above, as [`LaunchPlan::compute_digest`] writes it.",
       "type": "string"
     },
+    "games": {
+      "description": "The games that are played: `[\"new-vegas\"]`, `[\"fallout3\"]`, or `[\"new-vegas\", \"fallout3\"]` for both in one,\nwhere the plugins of Fallout 3 were converted for New Vegas. A plan for New Vegas leaves it out, and then the\ndigest is what it was before a plan could say it.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Game"
+      }
+    },
     "inis": {
       "description": "INI files, lowest priority first.",
       "type": "array",
@@ -103,6 +110,21 @@
       "required": [
         "group",
         "mod"
+      ]
+    },
+    "Game": {
+      "description": "Which game an install is.",
+      "oneOf": [
+        {
+          "description": "Fallout: New Vegas.",
+          "type": "string",
+          "const": "new-vegas"
+        },
+        {
+          "description": "Fallout 3.",
+          "type": "string",
+          "const": "fallout3"
+        }
       ]
     },
     "SettingValue": {

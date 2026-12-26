@@ -55,6 +55,16 @@ The answer is one JSON object on each line of standard output. The first is `sta
 
 Rename the folder and run it again, and the message is `game is not there any more`, with exit code 4.
 
+A plan says with `games` which game it is for. Without it the plan is for New Vegas, as every plan from before is:
+
+| `games` | What is played |
+| --- | --- |
+| left out, or `["new-vegas"]` | Fallout: New Vegas |
+| `["fallout3"]` | Fallout 3 |
+| `["new-vegas", "fallout3"]` | Tale of Two Wastelands |
+
+Any other list is refused with exit code 2.
+
 ## What happens
 
 The check stops at the first of these steps that fails, and names everything that is wrong in that step:
@@ -63,7 +73,9 @@ The check stops at the first of these steps that fails, and names everything tha
 2. It looks for the data folders, the archives and the INIs of the plan. The folders for saves and for new files can be
    missing.
 3. It looks for the file of each plugin in the data folders.
-4. It reads the plugins, builds the table of their records, and makes the forms of the game.
+4. It reads the plugins with the record layouts of the game that is played, builds the table of their records, and makes
+   the forms of the game. In Tale of Two Wastelands every plugin has the layouts of New Vegas, because those of Fallout 3
+   were converted for it.
 
 | Exit code | Means | What to do |
 | --- | --- | --- |
@@ -96,5 +108,6 @@ The check stops at the first of these steps that fails, and names everything tha
 
 - Component page: [nvengine](../components/nvengine.md).
 - Crates: [`nvengine`](../../engine/crates/nvengine/) (the program), [`nvengine-loop`](../../engine/crates/nvengine-loop/)
-  (reads the plugins), [`nvplay-contract`](../../crates/nvplay-contract/) (the plan, the events and the exit codes).
-- Tests: `engine/crates/nvengine/tests/plugins.rs`, `contract.rs` and `run_log.rs`.
+  (reads the plugins), [`nvplay-contract`](../../crates/nvplay-contract/) (the plan, the events, the exit codes, and the
+  table of what depends on the game).
+- Tests: `engine/crates/nvengine/tests/plugins.rs`, `games.rs`, `contract.rs` and `run_log.rs`.

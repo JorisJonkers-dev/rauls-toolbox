@@ -19,7 +19,8 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 
 - `nvdata-vfs` says which copy of a plugin wins. Only loose files count: no archive is opened for a plugin.
 - A plugin that no folder has is an error, because the plan does not fit the disk any more. Everything that is wrong inside a plugin is a `PluginProblem`, and the simulation starts without what it names.
-- The layouts of the records are those of Fallout: New Vegas. The launch plan names no game.
+- The launch plan says which game is played. `PluginFiles::played` gives the row of the table in `nvplay-contract` for it, with everything that depends on the game.
+- The layouts of the records are those of the game that runs. For Tale of Two Wastelands that is New Vegas for every plugin, also for those of Fallout 3, because they were converted for New Vegas `[documented]`. That no record of them keeps a layout of Fallout 3 is a `[hypothesis]` with the observation request [ttw-converted-records](../../../specs/observations/ttw-converted-records.md).
 - The number of plugins has no limit of this crate ([ADR 0049](../../../docs/adr/0049-no-fixed-limit-on-plugins-and-mods.md)). One file is open at a time.
 
 ## A frame
