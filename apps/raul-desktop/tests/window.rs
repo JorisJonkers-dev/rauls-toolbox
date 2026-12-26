@@ -126,6 +126,10 @@ impl Window {
         // No window of a test reaches the net: this is what curl says without a connection.
         program(&at.join("bin").join("curl"), "exit 6");
 
+        // One test at a time looks for a free port, until its driver has it: two with the same port would drive one window.
+        let turn =
+            std::fs::File::create(Path::new(env!("CARGO_TARGET_TMPDIR")).join("port")).unwrap();
+        turn.lock().unwrap();
         let port = TcpListener::bind("127.0.0.1:0")
             .and_then(|free| free.local_addr())
             .unwrap()
@@ -162,6 +166,7 @@ impl Window {
         wait("the driver", || {
             TcpStream::connect(("127.0.0.1", port)).ok()
         });
+        drop(turn);
         let options = json!({"binary": env!("CARGO_BIN_EXE_raul-desktop"), "args": []});
         let wanted =
             json!({"capabilities": {"alwaysMatch": {"webkitgtk:browserOptions": options}}});
