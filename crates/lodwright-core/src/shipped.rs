@@ -181,6 +181,7 @@ mod tests {
                 record: None,
                 land_coords: cells.iter().map(|c| (c.x, c.y)).collect(),
                 cell_coords: cells.iter().map(|c| (c.x, c.y)).collect(),
+                hidden_land: Vec::new(),
                 cells,
                 refs: Vec::new(),
                 deleted_refs: Vec::new(),

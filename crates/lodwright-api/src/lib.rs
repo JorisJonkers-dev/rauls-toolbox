@@ -43,6 +43,7 @@ mod shipped;
 mod staging;
 mod swap;
 pub mod terrain_plan;
+mod unseen;
 pub mod verify;
 
 /// The identity of this generator build: its version and a hash of the code and lock file that decide what a run

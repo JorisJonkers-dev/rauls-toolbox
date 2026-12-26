@@ -6,9 +6,9 @@
 //! the terrain level settings of `lodwright-core`; every range from the constants `Request::validate` checks.
 
 use lodwright_contract::{
-    DEFAULTS_CONTRACT, DROP_UNDER_WATER_RANGE, Defaults, LevelDefault, MAX_VERTICES_RANGE,
-    OptionInfo, OptionKind, QUALITY_MIN, Request, TERRAIN_LEVELS, TEXTURE_SCALE_RANGE,
-    TEXTURE_SIZE_RANGE, THREADS_MIN, VIEW_DISTANCE_RANGE,
+    DEFAULTS_CONTRACT, DROP_UNDER_WATER_RANGE, DROP_UNSEEN_RANGE, Defaults, LevelDefault,
+    MAX_VERTICES_RANGE, OptionInfo, OptionKind, QUALITY_MIN, Request, TERRAIN_LEVELS,
+    TEXTURE_SCALE_RANGE, TEXTURE_SIZE_RANGE, THREADS_MIN, VIEW_DISTANCE_RANGE,
 };
 use lodwright_core::terrain::{LevelSettings, TerrainSettings};
 use serde_json::Value;
@@ -116,6 +116,13 @@ pub fn request_defaults() -> Defaults {
         tier: 3,
         since: DROP_WATER_SINCE.to_owned(),
         ..option(&doc, "terrain.drop_under_water", OptionKind::Number)
+    });
+    options.push(OptionInfo {
+        minimum: Some(f64::from(DROP_UNSEEN_RANGE.0)),
+        maximum: Some(f64::from(DROP_UNSEEN_RANGE.1)),
+        tier: 3,
+        since: SAFE_RUNS_SINCE.to_owned(),
+        ..option(&doc, "terrain.drop_unseen", OptionKind::Number)
     });
     // switches that are off by default are not written while off: their default comes from the request type
     let terrain = Request::new("", &[], "").terrain;

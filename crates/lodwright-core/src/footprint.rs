@@ -64,6 +64,7 @@ pub fn plugin(plugin: &Plugin) -> u64 {
             size_of_val(w.refs.as_slice())
                 + size_of_val(w.cell_coords.as_slice())
                 + size_of_val(w.land_coords.as_slice())
+                + size_of_val(w.hidden_land.as_slice())
                 + size_of_val(w.deleted_refs.as_slice())
         })
         .sum();

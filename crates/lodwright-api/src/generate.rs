@@ -13,6 +13,7 @@ use lodwright_contract::{
 };
 use lodwright_core::footprint;
 use lodwright_core::terrain::{LevelSettings, TerrainSettings};
+use lodwright_core::unseen::Top;
 use lodwright_core::worldspace::Worldspace;
 use lodwright_gen::FileRecord;
 use nvbase_files::{FileSystem, OsFs};
@@ -22,6 +23,7 @@ use crate::load::{load_plugins_asking, select_worlds};
 use crate::memory::{Cap, Part};
 use crate::objects::WorldObjects;
 use crate::progress::RunTracker;
+use crate::unseen::{Lookout, Places};
 use crate::{CancelToken, Error, Progress, Step};
 
 /// What [`generate`] is asked to do: a `lodwright-request` document and the two switches that are not part of it.
@@ -453,7 +455,10 @@ pub(crate) fn generate_on(
         Path::new(&request.output_dir),
     );
     let read = lodwright_core::plugin::ReadOptions {
-        objects: request.objects.enabled || request.trees.enabled,
+        // somebody who stands on an object sees farther
+        objects: request.objects.enabled
+            || request.trees.enabled
+            || request.terrain.drop_unseen.is_some(),
         land_layers: request.terrain.land_textures,
     };
     // the parsed plugins and the rasters take a few times the file sizes; the same estimate stands in for the
@@ -492,6 +497,14 @@ pub(crate) fn generate_on(
     let mut loaded = load_plugins_asking(data, &request.plugins, read, &mut |file| {
         cap.room_for(file.saturating_mul(PLUGIN_READ), "the plugins")
     })?;
+    // the land under the player is every plugin's, whatever the far land leaves out
+    let near_worlds = if request.terrain.drop_unseen.is_some() && land_counts.contains(&false) {
+        room_for_worlds(&cap, &loaded.plugins)?;
+        let worlds = Worldspace::from_load_order(&loaded.plugins);
+        Some(worlds.map_err(|e| load_order_error(&e))?)
+    } else {
+        None
+    };
     for ((_, plugin), counts) in loaded.plugins.iter_mut().zip(land_counts) {
         if !counts {
             plugin.forget_land();
@@ -554,11 +567,7 @@ pub(crate) fn generate_on(
     // the run builds beside the output folder and replaces it only when it succeeds: a kill, a cancel or a failure
     // leaves the previous output untouched and the staging folder to resume from
     let stage = crate::staging::staging_of(&target);
-    if cap.is_set() {
-        let land = loaded.plugins.iter().map(|(_, p)| footprint::land(p)).sum();
-        cap.room_for(land, "the worlds of the load order")?;
-        cap.holds(land);
-    }
+    room_for_worlds(&cap, &loaded.plugins)?;
     let worlds = Worldspace::from_load_order(&loaded.plugins).map_err(|e| load_order_error(&e))?;
     let wanted: Vec<Option<&str>> = if request.worlds.is_empty() {
         vec![None]
@@ -644,6 +653,13 @@ pub(crate) fn generate_on(
         )
     } else {
         None
+    };
+    let lookout = match request.terrain.drop_unseen {
+        Some(above) if request.terrain.enabled => {
+            let near = near_worlds.as_ref().unwrap_or(&worlds);
+            Some(Lookout::new(near, &loaded.plugins, above)?)
+        }
+        _ => None,
     };
     // the tree bases do not depend on the world: found once for every world's trees
     let tree_bases = if assets.is_some() && request.trees.enabled {
@@ -790,6 +806,14 @@ pub(crate) fn generate_on(
                     )],
                 );
             }
+            let places = match &lookout {
+                Some(lookout) => {
+                    clock.begin("terrain.places", Some(world.name()));
+                    lookout.places(world.form_id())?
+                }
+                None => None,
+            };
+            let sight = places.as_ref().map(Places::sight);
             clock.begin("terrain.blocks", Some(world.name()));
             let report = {
                 let shared = Mutex::new((&mut *progress, &mut run));
@@ -810,6 +834,7 @@ pub(crate) fn generate_on(
                         progress: Some(&block_done),
                         water: request.terrain.water,
                         drop_under_water: request.terrain.drop_under_water,
+                        unseen: sight.as_ref(),
                         water_walls: request.terrain.water_walls,
                         water_shared_vertices: request.terrain.water_shared_vertices,
                         water_polygons: request.terrain.water_polygons,
@@ -1005,6 +1030,19 @@ pub(crate) fn generate_on(
     })
 }
 
+/// Refuses the run when the worlds of `plugins` do not fit beside what it holds, and notes that it holds them.
+fn room_for_worlds(
+    cap: &Cap,
+    plugins: &[(String, lodwright_core::plugin::Plugin)],
+) -> Result<(), Error> {
+    if cap.is_set() {
+        let land = plugins.iter().map(|(_, p)| footprint::land(p)).sum();
+        cap.room_for(land, "the worlds of the load order")?;
+        cap.holds(land);
+    }
+    Ok(())
+}
+
 /// Tells `cap` what each step of `world` will hold. Nothing is written.
 fn expect_world(
     cap: &mut Cap,
@@ -1021,6 +1059,13 @@ fn expect_world(
     compares_shipped_land: bool,
 ) -> Result<(), Error> {
     let name = world.name();
+    let count: usize = plugins
+        .iter()
+        .flat_map(|(_, p)| &p.worlds)
+        .map(|w| w.refs.len())
+        .sum();
+    // sorting out which reference of the load order wins
+    let references = count as u64 * REFERENCE;
     if request.terrain.enabled {
         if let (Some(assets), true) = (assets, request.terrain.land_textures) {
             let needs = lodwright_gen::land_tiles_needs(world, resolver, default_land, assets);
@@ -1031,16 +1076,15 @@ fn expect_world(
             let needs = lodwright_gen::Needs::of(footprint::world(world), 0);
             cap.expect(name, Part::ShippedTiles, needs);
         }
-        let needs = lodwright_gen::terrain_needs(world, settings);
+        let mut needs = lodwright_gen::terrain_needs(world, settings);
+        if request.terrain.drop_unseen.is_some() {
+            let tops = (count * size_of::<Top>()) as u64;
+            needs = needs.beside(lodwright_gen::unseen_needs(world) + tops);
+            // the objects of the world and of its child worlds are sorted out before the blocks
+            needs = needs.then(references + tops, 0);
+        }
         cap.expect(name, Part::TerrainBlocks, needs);
     }
-    // sorting out which reference of the load order wins
-    let references: usize = plugins
-        .iter()
-        .flat_map(|(_, p)| &p.worlds)
-        .map(|w| w.refs.len())
-        .sum();
-    let references = references as u64 * REFERENCE;
     if let (Some(assets), true) = (assets, request.objects.enabled) {
         let anchor = world.without_outliers().grid_anchor();
         let found = WorldObjects::collect(request, plugins, world, anchor, assets)?;

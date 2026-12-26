@@ -36,6 +36,7 @@ mod own_far;
 mod par;
 mod terrain;
 mod trees;
+mod unseen;
 mod verify;
 mod water;
 
@@ -56,7 +57,7 @@ pub use landmarks::{
 };
 pub use lodmodel::{Part, parse_lod_model};
 pub use metrics::ShapeError;
-pub use needs::{Need, Needs, land_tiles_needs, terrain_needs};
+pub use needs::{Need, Needs, land_tiles_needs, terrain_needs, unseen_needs};
 pub use objects::{
     BLOCK_CELLS, HeightAt, ObjectReport, RuleShapes, Surfaces, generate_objects,
     generate_objects_with_atlas_limit, generate_objects_with_progress, lod_model_path,

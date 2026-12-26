@@ -200,6 +200,8 @@ fn request(data: &Path, out: &Path, cap: Option<u64>) -> Request {
     );
     request.limits.threads = Some(8);
     request.limits.memory_cap_mib = cap;
+    // the search for unseen land is a part of what a run holds
+    request.terrain.drop_unseen = Some(512.0);
     request
 }
 

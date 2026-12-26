@@ -4,7 +4,7 @@
 Every `generate` result carries `steps`: one entry per step (and per world where a step runs once for each) with wall
 time, CPU time of the whole process, the peak resident memory during the step, and the files and bytes it wrote.
 Steps, in the order they run: `read_plugins`, `setup` (manifest check, digests), `assets_index` (archives and loose
-files), `memory` (only with `limits.memory_cap_mib`: what every later step will hold), then per world `terrain.land_tiles`, `terrain.shipped_plan`, `terrain.blocks`, `objects.collect`,
+files), `memory` (only with `limits.memory_cap_mib`: what every later step will hold), then per world `terrain.land_tiles`, `terrain.shipped_plan`, `terrain.places` (where a player can be, only with `terrain.drop_unseen`), `terrain.blocks`, `objects.collect`,
 `objects.models`, `objects.textures`, `objects.atlas` (pack, blit, encode and write the atlases), `objects.blocks`,
 `trees`, and at the end `pack` (when asked for) and `manifest`. The peak of a step is read after resetting the kernel's
 high-water mark at its start (Linux; the fields are left out elsewhere).

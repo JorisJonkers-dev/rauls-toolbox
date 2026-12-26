@@ -14,8 +14,9 @@ use lodwright_core::layout::{self, BlockId};
 use lodwright_core::lod::LodSettings;
 use lodwright_core::raster::{BlockGrid, HeightRaster};
 use lodwright_core::terrain::{
-    DropUnderWater, LevelSettings, TerrainSettings, build_block_mesh_dropping,
+    DropUnderWater, LevelSettings, TerrainMesh, TerrainSettings, build_block_mesh_dropping,
 };
+use lodwright_core::unseen::{Sight, Unseen};
 use lodwright_core::worldspace::Worldspace;
 use nvdata_dds::{EncodeOptions, Filter, Format, Image, Quality, encode};
 use nvdata_nif::{TerrainBlock, WaterShape, terrain_block};
@@ -48,6 +49,9 @@ pub struct Options<'a> {
     /// Leave out terrain faces that lie at least this many world units below the water plane of their cell (see
     /// `DropUnderWater`); `None` keeps every face.
     pub drop_under_water: Option<f32>,
+    /// Leave out the faces that nobody can see from where [`Sight`] says that somebody can be; `None` keeps them. The
+    /// search takes it that the game draws no far land but these blocks, so `settings` must have every level of the world.
+    pub unseen: Option<&'a Sight<'a>>,
     /// Write walls under the outline of the water planes (see `water::add_walls`).
     pub water_walls: bool,
     /// Write a corner that two rectangles of a water plane share once, at levels 8 to 32.
@@ -88,6 +92,7 @@ impl Default for Options<'_> {
             progress: None,
             water: true,
             drop_under_water: None,
+            unseen: None,
             water_walls: true,
             water_shared_vertices: false,
             water_polygons: false,
@@ -159,9 +164,47 @@ fn dds(image: &Image, format: Format) -> Result<Vec<u8>, GenError> {
     )?)
 }
 
-struct Job {
-    level: LevelSettings,
-    cell: (i32, i32),
+pub(crate) struct Job {
+    pub(crate) level: LevelSettings,
+    pub(crate) cell: (i32, i32),
+}
+
+/// What is found out about a world before its blocks are built.
+struct Found {
+    /// The game's own tiles match the near land.
+    near: bool,
+    unseen: Option<Unseen>,
+}
+
+/// The levels of `settings` that `world` gets: the game writes the levels up to a quarter of the world's width and no
+/// higher (`game-lod-settings-extent`).
+pub(crate) fn levels_of<'a>(
+    world: &Worldspace,
+    settings: &'a TerrainSettings,
+) -> impl Iterator<Item = &'a LevelSettings> + use<'a> {
+    let highest = world.lod_extent().map_or(u32::MAX, |e| e.highest_level);
+    settings.levels.iter().filter(move |l| l.level <= highest)
+}
+
+/// The mesh of a block, without the faces under the water when the options say so.
+pub(crate) fn block_mesh(
+    world: &Worldspace,
+    raster: &HeightRaster,
+    job: &Job,
+    options: &Options<'_>,
+) -> Option<TerrainMesh> {
+    let grid = raster.grid();
+    let (bx, by) = (grid.block_of_x(job.cell.0), grid.block_of_y(job.cell.1));
+    // water height at a block-local position: the cell the position lies in, counted from the block's first cell
+    let water_at = |x: f32, y: f32| {
+        let cell = |v: f32| (v / CELL_UNITS).floor() as i32;
+        world.water_height(job.cell.0 + cell(x), job.cell.1 + cell(y))
+    };
+    let drop = options.drop_under_water.map(|offset| DropUnderWater {
+        water_at: &water_at,
+        offset,
+    });
+    build_block_mesh_dropping(raster, &job.level, bx, by, drop).map(|(_, mesh, _)| mesh)
 }
 
 /// The digest of everything a block's files depend on: the generator version, the level settings and switches, the
@@ -333,8 +376,9 @@ fn run_job(
     out: &Path,
     tiles: &LandTiles,
     options: &Options,
-    near: bool,
+    found: &Found,
 ) -> Result<Option<BlockRecord>, GenError> {
+    let near = found.near;
     let level = &job.level;
     let grid = raster.grid();
     let (bx, by) = (grid.block_of_x(job.cell.0), grid.block_of_y(job.cell.1));
@@ -370,6 +414,17 @@ fn run_job(
         h.update(patch.image.rgba());
         inputs = h.finish();
     }
+    let gone = found
+        .unseen
+        .as_ref()
+        .map(|u| u.of_block(job.cell, level.level));
+    if let Some(gone) = gone.filter(|gone| !gone.is_empty()) {
+        // which land is unseen depends on land outside the block
+        let mut h = Sha256Stream::new();
+        h.update(inputs.as_bytes());
+        h.update(format!("unseen {gone:?}").as_bytes());
+        inputs = h.finish();
+    }
     if let Some(files) = options.reuse.and_then(|reuse| reuse(&key, &inputs)) {
         return Ok(Some(BlockRecord {
             key,
@@ -380,18 +435,13 @@ fn run_job(
             patched_diffuse: patch.is_some(),
         }));
     }
-    // water height at a block-local position: the cell the position lies in, counted from the block's first cell
-    let water_at = |x: f32, y: f32| {
-        let cell = |v: f32| (v / CELL_UNITS).floor() as i32;
-        world.water_height(job.cell.0 + cell(x), job.cell.1 + cell(y))
-    };
-    let drop = options.drop_under_water.map(|offset| DropUnderWater {
-        water_at: &water_at,
-        offset,
-    });
-    let Some((_, mesh, _)) = build_block_mesh_dropping(raster, level, bx, by, drop) else {
+    let Some(mesh) = block_mesh(world, raster, job, options) else {
         return Ok(None);
     };
+    let cut = found.unseen.as_ref();
+    let mesh = cut
+        .and_then(|u| u.cut(&mesh, job.cell, level.level))
+        .unwrap_or(mesh);
     let id = BlockId {
         level: level.level,
         x: job.cell.0,
@@ -478,7 +528,7 @@ fn run_job(
     }))
 }
 
-fn jobs_of(raster: &HeightRaster, level: &LevelSettings) -> Vec<Job> {
+pub(crate) fn jobs_of(raster: &HeightRaster, level: &LevelSettings) -> Vec<Job> {
     let (cells_w, cells_h) = raster.cells();
     let (origin_x, origin_y) = raster.origin_cell();
     let step = i32::try_from(level.level).unwrap_or(i32::MAX);
@@ -518,14 +568,16 @@ pub fn generate_terrain(
     let mut highest = 0;
     let stop = || options.cancel.is_some_and(|cancel| cancel());
     let cancelled = AtomicBool::new(false);
-    let near = world_matches_near_land(world, settings, tiles, options);
-    for level in &settings.levels {
+    let found = Found {
+        near: world_matches_near_land(world, settings, tiles, options),
+        unseen: match options.unseen {
+            Some(sight) => crate::unseen::find(world, settings, options, sight)?,
+            None => None,
+        },
+    };
+    for level in levels_of(world, settings) {
         if cancelled.load(Ordering::Relaxed) {
             break;
-        }
-        // the game writes the levels up to a quarter of the world's width and no higher (`game-lod-settings-extent`)
-        if extent.is_some_and(|e| level.level > e.highest_level) {
-            continue;
         }
         let grid = BlockGrid::anchored(level.level, world.grid_anchor())
             .map_err(|_| lodwright_core::Error::ZeroLevel)?;
@@ -548,7 +600,7 @@ pub fn generate_terrain(
                             next.store(jobs.len(), Ordering::Relaxed);
                             break;
                         }
-                        let result = run_job(world, &raster, job, out, tiles, options, near);
+                        let result = run_job(world, &raster, job, out, tiles, options, &found);
                         if let Some(report) = options.progress {
                             let n = finished.fetch_add(1, Ordering::Relaxed) + 1;
                             let reused = matches!(&result, Ok(Some(b)) if b.reused);
@@ -887,6 +939,7 @@ mod tests {
                 progress: None,
                 water: true,
                 drop_under_water: None,
+                unseen: None,
                 water_walls: false,
                 water_shared_vertices: false,
                 water_polygons: false,
@@ -909,6 +962,7 @@ mod tests {
                 progress: None,
                 water: true,
                 drop_under_water: None,
+                unseen: None,
                 water_walls: false,
                 water_shared_vertices: false,
                 water_polygons: false,

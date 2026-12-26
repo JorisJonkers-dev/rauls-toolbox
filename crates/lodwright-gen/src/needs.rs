@@ -13,6 +13,7 @@ use lodwright_core::objects::Instance;
 use lodwright_core::raster::{BlockGrid, CELL_INTERVALS};
 use lodwright_core::terrain::TerrainSettings;
 use lodwright_core::texture::TextureResolver;
+use lodwright_core::unseen::Span;
 use lodwright_core::worldspace::Worldspace;
 use nvdata_dds::Image;
 
@@ -206,6 +207,21 @@ pub fn terrain_needs(world: &Worldspace, settings: &TerrainSettings) -> Needs {
     Needs::of(fixed, worker.max().unwrap_or(0))
 }
 
+/// What the search for unseen land holds beside [`terrain_needs`]: the tiles of `world`, and those of the blocks of one
+/// level until they are added.
+#[must_use]
+pub fn unseen_needs(world: &Worldspace) -> u64 {
+    let Some(b) = world.bounds() else {
+        return 0;
+    };
+    let width = world.lod_extent().map_or(0, |e| u64::from(e.width));
+    // a block of the highest level can reach beyond the land
+    let across = |low: i32, high: i32| u64::from(high.abs_diff(low) + 1).max(width) + 32;
+    let tiles = across(b.min_x, b.max_x) * across(b.min_y, b.max_y) * 16;
+    // a tile has its lowest point, an eye and a mark for water, and in each of four levels a highest point and an answer
+    tiles * (9 + 4 * 5 + size_of::<Span>() as u64)
+}
+
 /// What the object step has found when its textures come: the models, the keys of their textures, and which other
 /// textures belong to a key.
 pub(crate) struct Found<'a> {
@@ -354,10 +370,21 @@ pub(crate) fn of_trees(
 
 #[cfg(test)]
 mod tests {
-    use super::{Needs, encoding, land_tiles_needs, picture_size, pixels};
+    use super::{Needs, encoding, land_tiles_needs, picture_size, pixels, unseen_needs};
     use lodwright_core::land::CellHeights;
     use lodwright_core::texture::TextureResolver;
     use lodwright_core::worldspace::Worldspace;
+
+    #[test]
+    fn the_search_for_unseen_land_needs_room_for_every_tile_and_two_cells_round_the_land() {
+        let world = |cells: &[(i32, i32)]| {
+            let flat = cells.iter().map(|at| (*at, CellHeights::flat(0.0)));
+            unseen_needs(&Worldspace::from_cells(1, "Flat", flat))
+        };
+        // 14 by 6 cells of 16 tiles: a height, an eye and a mark, and in four levels a height and an answer
+        assert!(world(&[(0, 0), (9, 1)]) >= 14 * 6 * 16 * (9 + 4 * 5));
+        assert_eq!(world(&[]), 0);
+    }
 
     #[test]
     fn the_parts_of_a_step_come_one_after_another_and_threads_add_up() {

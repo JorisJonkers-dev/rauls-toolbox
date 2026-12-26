@@ -28,6 +28,7 @@ pub mod terrain;
 pub mod texture;
 pub mod tin;
 pub mod trees;
+pub mod unseen;
 pub mod worldspace;
 
 pub use error::Error;

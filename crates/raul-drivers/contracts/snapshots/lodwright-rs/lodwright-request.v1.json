@@ -396,6 +396,14 @@
           ],
           "format": "float"
         },
+        "drop_unseen": {
+          "description": "Leave out terrain faces that nobody can see: land behind other land, for every eye that is up to this many world\nunits above the land, the water or an object, two cells away or more. Needs all four levels. Absent by default,\nwhich keeps every face; written only when set.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float"
+        },
         "enabled": {
           "description": "Write terrain LOD.",
           "type": "boolean",

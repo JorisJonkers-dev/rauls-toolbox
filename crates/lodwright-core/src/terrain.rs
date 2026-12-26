@@ -108,7 +108,7 @@ impl Default for TerrainSettings {
 }
 
 /// A triangle mesh in block-local world units: x and y from the block's south-west corner, z the height.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct TerrainMesh {
     /// Vertex positions.
     pub vertices: Vec<[f32; 3]>,
@@ -230,27 +230,29 @@ pub fn build_block_mesh_dropping(
     Some((meshed.finest_step, meshed.mesh, meshed.max_error))
 }
 
-/// The mesh without the faces whose three corners all lie `offset` or more below the water at the face's centre, and
-/// without the vertices only those faces used. `None` when no face goes or every face would go.
+/// The mesh without the faces whose three corners all lie `offset` or more below the water at the face's centre. `None`
+/// when no face goes or every face would go.
 // Own design, no format source: docs/spec/terrain-lod.md, section 7.
 fn drop_under_water(mesh: &TerrainMesh, drop: &DropUnderWater<'_>) -> Option<TerrainMesh> {
-    let keep: Vec<bool> = mesh
-        .indices
-        .as_chunks::<3>()
-        .0
-        .iter()
-        .map(|tri| {
-            let v = tri.map(|i| mesh.vertices[usize::from(i)]);
-            let centre = (
-                (v[0][0] + v[1][0] + v[2][0]) / 3.0,
-                (v[0][1] + v[1][1] + v[2][1]) / 3.0,
-            );
-            match (drop.water_at)(centre.0, centre.1) {
-                Some(water) => !v.iter().all(|p| p[2] <= water - drop.offset),
-                None => true,
-            }
-        })
-        .collect();
+    without_faces(mesh, |v| {
+        let centre = (
+            (v[0][0] + v[1][0] + v[2][0]) / 3.0,
+            (v[0][1] + v[1][1] + v[2][1]) / 3.0,
+        );
+        (drop.water_at)(centre.0, centre.1)
+            .is_some_and(|water| v.iter().all(|p| p[2] <= water - drop.offset))
+    })
+}
+
+/// The mesh without the faces that `gone` names, and without the vertices only those faces used. `None` when no face goes
+/// or every face would go.
+pub(crate) fn without_faces(
+    mesh: &TerrainMesh,
+    gone: impl Fn(&[[f32; 3]; 3]) -> bool,
+) -> Option<TerrainMesh> {
+    let triangles = mesh.indices.as_chunks::<3>().0;
+    let corners = |tri: &[u16; 3]| tri.map(|i| mesh.vertices[usize::from(i)]);
+    let keep: Vec<bool> = triangles.iter().map(|tri| !gone(&corners(tri))).collect();
     if keep.iter().all(|k| *k) || keep.iter().all(|k| !*k) {
         return None;
     }
@@ -259,14 +261,7 @@ fn drop_under_water(mesh: &TerrainMesh, drop: &DropUnderWater<'_>) -> Option<Ter
         vertices: Vec::new(),
         indices: Vec::new(),
     };
-    for (tri, _) in mesh
-        .indices
-        .as_chunks::<3>()
-        .0
-        .iter()
-        .zip(&keep)
-        .filter(|(_, k)| **k)
-    {
+    for (tri, _) in triangles.iter().zip(&keep).filter(|(_, k)| **k) {
         for &i in tri {
             let slot = &mut remap[usize::from(i)];
             if *slot == u16::MAX {

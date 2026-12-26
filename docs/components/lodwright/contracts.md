@@ -77,8 +77,9 @@ that needs more than is left still runs. The Toolbox labels it advisory.
 
 - **The least that a run needs.** With a limit, the run reads the plugins, puts the worlds together, and then counts for
   every step of every world what the step will hold: the pictures that it decodes (from the headers of the textures), the
-  pages of the atlases, what encoding a page takes, the heights, and what each thread adds. The largest step with one
-  thread, on top of what the process holds then, and a margin of a sixteenth and 32 MiB, is the least that the run needs.
+  pages of the atlases, what encoding a page takes, the heights, the search for unseen land, and what each thread adds. The
+  largest step with one thread, on top of what the process holds then, and a margin of a sixteenth and 32 MiB, is the least
+  that the run needs.
   When that is more than the limit, the answer is `memory_limit` with the number (rounded up to 16 MiB), and that number is
   enough. The step `memory` in the result is the time that the counting took: the far models are read twice.
 - **Earlier refusals.** A limit can be too small for the plugins alone, or for the worlds put together. Then nothing is

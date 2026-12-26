@@ -30,6 +30,8 @@ pub struct SyntheticCell {
     pub heights: Option<Heights>,
     /// Further LAND subrecords written after VHGT (VNML, VCLR, BTXT, ATXT, VTXT, anything else).
     pub extra: Vec<([u8; 4], Vec<u8>)>,
+    /// The bits of the quarters whose land the cell hides.
+    pub hidden_quarters: u8,
     /// Water: the CELL `DATA` has-water flag and the `XCLW` height, when written.
     pub water: Option<(bool, Option<f32>)>,
 }
@@ -111,6 +113,17 @@ impl SyntheticWorld {
         self
     }
 
+    /// Hide quarters of the land of the cell at (`x`, `y`) (the cell must exist): the lowest four bits of its `XCLC`.
+    ///
+    /// # Panics
+    /// If there is no such cell.
+    #[must_use]
+    pub fn hide_quarters(mut self, x: i32, y: i32, bits: u8) -> Self {
+        let cell = self.cells.iter_mut().find(|c| c.x == x && c.y == y);
+        cell.expect("the cell exists").hidden_quarters = bits;
+        self
+    }
+
     /// Add a cell with LAND heights.
     #[must_use]
     pub fn cell(mut self, x: i32, y: i32, heights: Heights) -> Self {
@@ -120,6 +133,7 @@ impl SyntheticWorld {
             heights: Some(heights),
             extra: Vec::new(),
             water: None,
+            hidden_quarters: 0,
         });
         self
     }
@@ -139,6 +153,7 @@ impl SyntheticWorld {
             heights: Some(heights),
             extra,
             water: None,
+            hidden_quarters: 0,
         });
         self
     }
@@ -152,6 +167,7 @@ impl SyntheticWorld {
             heights: None,
             extra: Vec::new(),
             water: None,
+            hidden_quarters: 0,
         });
         self
     }
@@ -210,7 +226,8 @@ pub fn world_group(world: &SyntheticWorld, compress_land: bool) -> Group {
         if let Some(height) = water_height {
             cell_record = cell_record.with_subrecord(*b"XCLW", encode_xclw(height));
         }
-        let cell_record = cell_record.with_subrecord(*b"XCLC", encode_xclc(cell.x, cell.y, 0));
+        let cell_record =
+            cell_record.with_subrecord(*b"XCLC", encode_xclc(cell.x, cell.y, cell.hidden_quarters));
         let mut cell_children = Group::new(CELL_CHILDREN, cell_id.to_le_bytes());
         if let Some(heights) = &cell.heights {
             let mut land = Record::new(*b"LAND", world.form_id + 0x1000 + offset)

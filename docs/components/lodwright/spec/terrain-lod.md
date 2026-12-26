@@ -130,14 +130,66 @@ units deep against the game's 14152, 13395, 12605 and 11556 at levels 4, 8, 16 a
 6.3e8 and 4.1e8 square units. Measured again on the game's own blocks of the main world (numbers only): in the 50 level 4 blocks with water, none of the 5172 wall vertices lies inside the block; they stand on the borders at x = -32 and x = 16384, y = -32 and y = 16416 (the plane reaches the same lines), a wall per square of the plane that touches the border, from the water height down to -14098. At level 8 the walls stand on the borders at 0 and the full span (no overlap) with some inside the block. The option `terrain.water_walls` (on by default) writes the border walls at every level and the level 4 overlap; it writes no wall inside a block, which the game does at levels 8 to 32 for a reason not established here. Engine check: the lighter band and the dotted line at block seams in a lake view are gone with it, and the lake picture equals the game's own.
 `--no-water` (request `terrain.water: false`) leaves the planes out.
 
-## 7. Faces under the water (own design)
+## 7. Faces that are left out (own design)
 
-The option `terrain.drop_under_water` (off by default) leaves out terrain faces the water plane hides, so a coast block
-spends no triangles on the sea floor. Rule: a triangle goes when its three corners all lie at least `offset` world units
-below the water height of the cell its centre is in; the offset is the owner's margin against the water plane's slope at
-the edge. A heightfield mesh has no other unseen faces (no face points down and none is covered by another), so "unseen
-faces" are exactly these. Not measured against the game: its own blocks keep faces below the water; this option is an
-addition for fewer triangles, and the in-game check is the owner's (release test R2).
+Both options are off by default. The game's own blocks keep faces below the water; what these options do is an addition for
+fewer triangles, and the check in the game is the owner's (release test R2).
+
+### Faces under the water
+
+The option `terrain.drop_under_water` leaves out terrain faces the water plane hides, so a coast block spends no triangles
+on the sea floor. Rule: a triangle goes when its three corners all lie at least `offset` world units below the water height
+of the cell its centre is in; the offset is the owner's margin against the water plane's slope at the edge. Whether far
+water can be seen through is `[hypothesis]`, so this option is a choice of the owner and not a promise.
+
+### Land behind land
+
+The option `terrain.drop_unseen` leaves out terrain faces that nobody can see. **Unseen** means: land stands between the
+face and every eye that is far enough away to be shown the far land. This is geometry alone, and a face goes only when it is
+certain.
+
+Where an eye can be:
+
+- Up to the option's number of units above the land, above the water, and above the top of every placed object. The number
+  is at least 512, well above the head of somebody who stands. An object counts from its bounds (`OBND`) at its scale, one
+  that is off when the game starts too, and a tilted one as a ball round its origin. An object without bounds, or with a box
+  of nothing, counts as one that reaches half a cell to every side (2,048 units, own choice).
+- In the world itself and in every world that has it as a parent, because a child world can show the far land of its
+  parent. Whether it does is in flags that are not read, so every child counts.
+- Two cells away or more. The game loads a square of `uGridsToLoad` cells round the player, and that number cannot be below 5
+  `[documented]` (`specs/original-faults/engine-bugs-tweaks-menus.md`, C39). So the cells beside the player's have near
+  land. The outer ring of those 5 by 5 cells is taken as far land, because it may still be loading when he comes nearer.
+
+What can stand in between:
+
+- The land, at the lowest that it is in any drawing: the near land that the game loads and the far land of every level. A
+  coarser level can cut off a crest, and then the crest hides nothing. That is why the option needs all four levels.
+- Not the land of a cell that hides one of its quarters (`XCLC`, `[documented]`, `specs/records/cell-world-land.md`, C1), not
+  a hole that `terrain.drop_under_water` made, and not flat land that fills a cell without land. Round a child world only
+  the lower of the two lands counts, and none where the child has no land.
+- When `terrain.exclude_plugins` leaves land out, the near land is still the plugin's.
+
+The search cuts the land into tiles of 8 by 8 samples (1,024 units). The directions from a tile are cut into 32 sectors. For
+each sector the search goes outward ring by ring. In each ring it takes the lowest land of all tiles in which a line of the
+sector can come into the ring, and it keeps the steepest rise that this land makes sure of. A tile of a level is unseen when
+that rise is above the line from the highest point that the level draws in it to the highest eye of every tile farther out. All bounds are taken to the side of being seen, so the search
+misses much that is unseen and never the other way round.
+
+Most land is seen from somewhere, if only from the top of the next mountain, so few faces go: those of pits, of gorges and at
+the foot of steep walls. How many that are in the game's own worlds was not measured.
+
+A face goes when every tile it touches is unseen in its level and none of its corners is on the border of its block. The border of a
+block is therefore the same with and without the option, and there is no gap between two blocks. A tile within five tiles of
+water stays, because it can be mirrored in the water for somebody far away. Water that is farther from the tile needs no
+rule of its own: whatever is mirrored in it is also seen by an eye straight above it.
+
+What is left out of this, and why:
+
+- **Land under the water.** No saved source says that the far water cannot be seen through.
+- **Land under a coarser level.** Where the game shows which level, and whether two can be there at once, is `[hypothesis]`.
+- **Land beyond the border of the world.** It is seen from inside.
+- Objects hide nothing, although they do in the game.
+- An eye that leaves the ground, as a player does who flies through the land with a console command, is not one of these eyes.
 
 ## 8. Terrain heights against the game's blocks
 
