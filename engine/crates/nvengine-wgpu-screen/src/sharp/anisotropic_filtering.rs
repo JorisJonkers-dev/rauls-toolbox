@@ -18,6 +18,7 @@ use bevy::asset::{AssetEvent, AssetEventSystems, AssetId, Assets};
 use bevy::ecs::message::MessageReader;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
+use bevy::ecs::schedule::common_conditions::resource_exists;
 use bevy::ecs::system::{Local, Res, ResMut};
 use bevy::image::{Image, ImageFilterMode, ImageSampler};
 use bevy::pbr::StandardMaterial;
@@ -74,9 +75,11 @@ pub fn add(app: &mut App) -> Effect {
     declare(app, [def.graphics_addition()]);
     let steps = ["4x", "8x", "16x", "16x"];
     add_line(app, Line::of(FILTERING).beautiful(steps));
+    // An app without a renderer has no materials.
+    let drawn = resource_exists::<Assets<StandardMaterial>>;
     app.init_resource::<Filtered>()
-        .add_systems(Update, change.in_set(PartSystems))
-        .add_systems(PostUpdate, arrive.after(AssetEventSystems));
+        .add_systems(Update, change.in_set(PartSystems).run_if(drawn))
+        .add_systems(PostUpdate, arrive.after(AssetEventSystems).run_if(drawn));
     if let Some(render) = app.get_sub_app_mut(RenderApp) {
         render.add_systems(ExtractSchedule, follow);
     }

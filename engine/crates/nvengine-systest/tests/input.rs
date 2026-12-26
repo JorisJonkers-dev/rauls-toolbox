@@ -371,7 +371,7 @@ fn sources(folder: &Path, found: &mut Vec<PathBuf>) {
         if path.is_dir() {
             sources(&path, found);
         } else if path.extension().is_some_and(|extension| extension == "rs")
-            && !["tests.rs", "testing.rs"].contains(&name)
+            && !["tests.rs", "testing.rs", "drawn.rs"].contains(&name)
         {
             found.push(path);
         }

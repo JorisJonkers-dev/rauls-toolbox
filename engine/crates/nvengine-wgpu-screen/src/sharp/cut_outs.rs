@@ -17,6 +17,7 @@ use bevy::asset::{AssetEvent, AssetEventSystems, AssetId, Assets};
 use bevy::ecs::message::MessageReader;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
+use bevy::ecs::schedule::common_conditions::resource_exists;
 use bevy::ecs::system::{Res, ResMut};
 use bevy::material::AlphaMode;
 use bevy::pbr::StandardMaterial;
@@ -34,9 +35,11 @@ struct Smooth {
 }
 
 pub fn add(app: &mut App) {
+    // An app without a renderer has no materials.
+    let drawn = resource_exists::<Assets<StandardMaterial>>;
     app.init_resource::<Smooth>()
-        .add_systems(Update, change.in_set(PartSystems))
-        .add_systems(PostUpdate, arrive.after(AssetEventSystems));
+        .add_systems(Update, change.in_set(PartSystems).run_if(drawn))
+        .add_systems(PostUpdate, arrive.after(AssetEventSystems).run_if(drawn));
 }
 
 /// Follows the setting.
