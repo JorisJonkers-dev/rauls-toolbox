@@ -32,9 +32,17 @@ pub trait World {
         let reason = "this world cannot say where anything stands";
         Err(CallError::Failed(reason.to_owned()))
     }
+
+    /// Switches a reference on or off. Nothing happens to one for which an enable parent decides: `[documented]`, claim C28
+    /// of `specs/script/showoff-misc.md`. That the script runs on then is a `[hypothesis]`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CallError::Failed`] with the reason when the world refuses. Nothing is changed then.
+    fn enable(&mut self, reference: FormId, on: bool) -> Result<(), CallError>;
 }
 
-/// Moves nothing and refuses nothing.
+/// Moves and switches nothing, and refuses nothing.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct NullWorld;
 
@@ -42,13 +50,19 @@ impl World for NullWorld {
     fn move_to(&mut self, _: FormId, _: [f32; 3]) -> Result<(), CallError> {
         Ok(())
     }
+
+    fn enable(&mut self, _: FormId, _: bool) -> Result<(), CallError> {
+        Ok(())
+    }
 }
 
-/// Keeps every move and refuses none. A move changes no place.
+/// Keeps every move and every switch and refuses none. A move changes no place.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct RecordingWorld {
     /// The moves, the oldest first.
     pub moves: Vec<(FormId, [f32; 3])>,
+    /// What was switched on or off, the oldest first.
+    pub switches: Vec<(FormId, bool)>,
     /// Where references stand, all in one space. A test fills it.
     pub places: BTreeMap<FormId, [f64; 3]>,
 }
@@ -62,5 +76,10 @@ impl World for RecordingWorld {
     fn way(&self, from: FormId, to: FormId) -> Result<Option<[f64; 3]>, CallError> {
         let both = self.places.get(&from).zip(self.places.get(&to));
         Ok(both.map(|(from, to)| [0, 1, 2].map(|axis| to[axis] - from[axis])))
+    }
+
+    fn enable(&mut self, reference: FormId, on: bool) -> Result<(), CallError> {
+        self.switches.push((reference, on));
+        Ok(())
     }
 }

@@ -33,7 +33,7 @@ use crate::{Plugins, id, placed};
 
 /// The functions that the scripts of the tests call. The place in this list is the made-up number of each, because no page
 /// gives the numbers.
-const CALLED: [&str; 13] = [
+const CALLED: [&str; 15] = [
     "GetStage",
     "SetStage",
     "StartQuest",
@@ -47,6 +47,8 @@ const CALLED: [&str; 13] = [
     "RemoveItem",
     "GetDistance",
     "ShowMessage",
+    "Enable",
+    "Disable",
 ];
 const FIRST: u32 = SYNTHETIC_OPCODES_FROM + 0x50;
 

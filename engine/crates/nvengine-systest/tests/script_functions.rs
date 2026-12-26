@@ -53,9 +53,9 @@ fn no_row_counts_as_built_without_a_body_in_the_engine() {
             documented_only += 1;
         }
     }
-    // Two of them are the synthetic examples, 13 are functions of the game that a quest needs, and 16 are functions of
+    // Two of them are the synthetic examples, 15 are functions of the game that a quest needs, and 16 are functions of
     // two extenders about light. The other rows of the extenders are rows only.
-    assert_eq!(built, 31);
+    assert_eq!(built, 33);
     assert!(documented_only >= 150, "{documented_only}");
 }
 

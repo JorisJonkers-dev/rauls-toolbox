@@ -10,6 +10,7 @@ mod place;
 
 mod doors;
 mod people;
+mod scripts;
 mod session;
 mod shapes;
 mod street;

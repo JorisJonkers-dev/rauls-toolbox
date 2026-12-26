@@ -131,6 +131,6 @@ The interpreter, the stores, the save, the table and the bridges are real. The b
 - **A real script stops at its first call.** No page gives the opcodes of the functions of the game, so the catalogue has none, and the table finds no row for them.
 - **The code of `GameMode` is a `[hypothesis]`** like some rules in `vm::rules`. Each names the request in [specs/observations](../../specs/observations) that settles it.
 - **`GetDistance` between two inner cells** gives the largest number of 32 bits. The page of its twin says that, and the request `script-quest-functions` asks for the function itself.
-- **`Enable` and `Disable` have a row and no body.** The simulation does not know yet that a reference can be disabled.
+- **`Enable` and `Disable` switch at once.** What they are told about fading goes nowhere yet, because the picture has no fading.
 - Quest scripts and effect scripts do not run, and neither does any other block type.
 - The script extender's loops, arrays, strings and expressions are not here. A script that has them stops there.

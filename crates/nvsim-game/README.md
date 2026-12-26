@@ -126,7 +126,7 @@ Nobody acts for another. `Use` and `Steer` name no body: `in_reach` in `nvsim-ac
 
 ## The scripts
 
-`src/domains/script.rs` joins the scripts of [`nvsim-script`](../nvsim-script/README.md) and the other domains. It says which object a reference stands for and who plays, and it lets a script change the world, the things and the quests with the functions of the commands.
+`src/domains/script.rs` joins the scripts of [`nvsim-script`](../nvsim-script/README.md) and the other domains. It says which object a thing or a person stands for and who plays, and it lets a script move and switch what is in the world and change the things and the quests with the functions of the commands.
 
 `src/domains/quests.rs` runs the script of a stage and of a line when the quest or the conversation comes to it, with the same functions. Such a script means everyone who is here when it gives something to the player, and the one who acted when it takes something (P9).
 
