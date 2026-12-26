@@ -128,6 +128,13 @@ impl<C> CoreSection<C> {
         self.per_second
     }
 
+    /// The same section with another number of ticks in a second. Whoever takes the place of another machine goes on at
+    /// the one at which that machine counts now, and not at the one that was chosen there for the next load.
+    #[must_use]
+    pub fn with_per_second(self, per_second: NonZeroU32) -> Self {
+        Self { per_second, ..self }
+    }
+
     /// Frees the numbers of the forms made in play that are not in `named`, which is what the sections of the save
     /// name, this one included ([`SaveFile::get_noting`](nvsim_save::SaveFile::get_noting)). Do not call it when the
     /// save has a section that nobody here can read, because that one could name any of them.

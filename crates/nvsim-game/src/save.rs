@@ -10,7 +10,7 @@ use nvsim_core::{
 use nvsim_save::{
     Damage, Part, SaveError, SaveFile, SaveHeader, SaveSection, SectionId, SessionKeys,
 };
-use nvsim_time::stores::rate::take_rate;
+use nvsim_time::stores::rate::{rate_in, take_rate};
 
 use crate::parts::Met;
 use crate::simulation::first_stores;
@@ -156,7 +156,7 @@ impl Simulation {
         }
         let mut met = Met::default();
         let core = save.get_noting::<Core>(&keys, &mut met.named)?;
-        let mut core = core.ok_or(SaveError::Damaged {
+        let core = core.ok_or(SaveError::Damaged {
             part: Part::Section(Core::ID),
             damage: Damage::Missing,
         })?;
@@ -183,12 +183,15 @@ impl Simulation {
                 loaded => loaded?,
             }
         }
+        let chosen = core.per_second();
         if free {
             // The player chooses it for the next load. Whoever joins goes on at the one that the others have.
-            take_rate(&mut stores, core.per_second());
+            take_rate(&mut stores, chosen);
             let all = self.sections.iter().filter_map(|section| section.on_load);
             all.for_each(|on_load| on_load(&mut stores));
         }
+        // The loop counts at the rate of the clock, which is the chosen one after a load.
+        let mut core = core.with_per_second(rate_in(&stores).per_second());
         // What nobody here can read could name any form, so none is freed then.
         let read = report.unknown.is_empty() && report.unread.is_empty();
         if free && read && save.section(&SectionId::DAMAGED).is_none() {
@@ -199,6 +202,7 @@ impl Simulation {
         save.header = self.asleep.header.clone();
         self.asleep = save;
         self.sim.load(core, stores);
+        self.sim.set_rate_from_next_load(chosen);
         Ok(report)
     }
 
@@ -288,7 +292,6 @@ mod tests {
     };
     use nvsim_save::Section;
     use nvsim_testkit::{Plugin, Plugins, id, object, placed};
-    use nvsim_time::stores::rate::rate_in;
     use nvsim_world::WorldSection;
     use nvsim_world::forms::reference::ReferenceForm;
     use nvsim_world::rows::reference::ReferenceRow;
@@ -336,8 +339,25 @@ mod tests {
             game.sim_mut().run(9, |_| ());
         }
         assert_eq!(all_of(&joined), all_of(&first));
-        let rate = |game: &Simulation| rate_in(game.sim().world().stores()).per_second();
-        assert_eq!([rate(&joined).get(), rate(&again).get()], [60, 30]);
+        // The loop of a machine counts at the same rate as the clock in the state.
+        let rates = |game: &Simulation| {
+            let state = rate_in(game.sim().world().stores()).per_second();
+            (state.get(), game.sim().clock().per_second().get())
+        };
+        assert_eq!([&joined, &again].map(rates), [(60, 60), (30, 30)]);
+        // What was chosen counts from the next load of the machine that joined as well.
+        let mut later = simulation(&two_places());
+        later.load(joined.save().unwrap()).unwrap();
+        assert_eq!(rates(&later), (30, 30));
+
+        // Whoever joins a game that was loaded at another rate counts at that one, tick by tick.
+        let mut guest = simulation(&two_places());
+        guest.join(again.save().unwrap()).unwrap();
+        assert_eq!(rates(&guest), (30, 30));
+        for game in [&mut again, &mut guest] {
+            game.sim_mut().run(45, |_| ());
+        }
+        assert_eq!(all_of(&guest), all_of(&again));
     }
 
     #[test]
