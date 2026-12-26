@@ -1,0 +1,17 @@
+[package]
+name = "nvengine-video"
+description = "Films on the whole screen: the one interface of a film, the player with the clock of its sound, and films of pictures and words"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[package.metadata.raul]
+role = "adapter"
+
+[dependencies]
+nvengine-audio = { path = "../nvengine-audio" }
+
+[lints]
+workspace = true
