@@ -74,7 +74,8 @@ impl Lamp {
     /// dropped, and what is too small or too large becomes the nearest number that fits: claim C29.
     pub fn set(&mut self, which: LampValue, to: f32) {
         match which {
-            LampValue::Radius => self.radius = to.max(0.0).trunc(),
+            // Not `max`, which can give either of the two zeros, so that two machines could differ.
+            LampValue::Radius => self.radius = if to > 0.0 { to.trunc() } else { 0.0 },
             LampValue::Colour(at) => self.colour[at as usize] = part(to),
             LampValue::FalloffExponent => self.falloff_exponent = to,
             LampValue::FieldOfView => self.field_of_view = to,
@@ -193,6 +194,8 @@ mod tests {
         }
         let mut lamp = shines(512.0);
         lamp.set(LampValue::Radius, -3.5);
+        assert_eq!(lamp.radius.to_bits(), 0_f32.to_bits());
+        lamp.set(LampValue::Radius, -0.0);
         assert_eq!(lamp.radius.to_bits(), 0_f32.to_bits());
         lamp.set(LampValue::Radius, 100.9);
         lamp.set(LampValue::Fade, 2.5);

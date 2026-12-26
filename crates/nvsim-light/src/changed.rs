@@ -98,6 +98,12 @@ impl<V: Numbered> Changed<V> {
     }
 }
 
+/// The same number, with one zero for the two that a float has. They are equal and have other bits, so a store that keeps
+/// what is equal would differ from the same one after a load.
+pub(crate) const fn one_zero(number: f32) -> f32 {
+    number + 0.0
+}
+
 /// The number, when it is one that a light can have.
 ///
 /// # Errors
@@ -107,7 +113,10 @@ pub(crate) fn finite(number: f32) -> Result<f32, Refusal> {
     let refused = || Refusal::Impossible {
         reason: format!("{number} is no number of a light"),
     };
-    number.is_finite().then_some(number).ok_or_else(refused)
+    number
+        .is_finite()
+        .then_some(one_zero(number))
+        .ok_or_else(refused)
 }
 
 impl<V: Numbered> HashState for Changed<V> {
@@ -124,5 +133,21 @@ impl<V: Numbered> HashState for Changed<V> {
         }
         hash.put(decided);
         hash.put(on);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_number_has_one_zero_and_what_is_no_number_is_refused() {
+        let bits = |number: f32| finite(number).map(f32::to_bits);
+        assert_eq!(bits(-0.0), Ok(0));
+        assert_eq!(bits(0.0), Ok(0));
+        assert_eq!(bits(-1.5), Ok((-1.5_f32).to_bits()));
+        for number in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            assert!(finite(number).is_err(), "{number}");
+        }
     }
 }

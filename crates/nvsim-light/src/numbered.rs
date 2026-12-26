@@ -7,6 +7,8 @@ use std::fmt;
 use nvdata_records::Value;
 use nvsim_core::{FormError, StateHash};
 
+use crate::changed::one_zero;
+
 /// The names of the numbers that one kind of light has.
 pub trait Numbered: Copy + Ord + fmt::Debug + Send + Sync + 'static {
     /// Every one of them. The place in this list is the number that a save has for it, so a new one goes to the end and
@@ -91,7 +93,7 @@ impl Fields<'_> {
 /// The number that a value is. One that is not finite is no light, and nobody could reckon with it.
 pub(crate) fn float(subrecord: [u8; 4], value: &Value) -> Result<f32, FormError> {
     match value {
-        Value::Float32(number) if number.is_finite() => Ok(*number),
+        Value::Float32(number) if number.is_finite() => Ok(one_zero(*number)),
         Value::Float32(number) => Err(wrong(subrecord, format!("has {number} where a number is"))),
         _ => Err(wrong(subrecord, "is no number in its layout".to_owned())),
     }
