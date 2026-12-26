@@ -13,6 +13,7 @@ role = "support"
 [dev-dependencies]
 bevy = { workspace = true, features = ["bevy_asset"] }
 nvdata-land = { path = "../../../crates/nvdata-land", features = ["writer"] }
+nvdata-menu = { path = "../../../crates/nvdata-menu" }
 nvdata-nif = { path = "../../../crates/nvdata-nif" }
 nvdata-records = { path = "../../../crates/nvdata-records" }
 nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
@@ -31,6 +32,7 @@ nvengine-world = { path = "../nvengine-world" }
 nvplay-contract = { path = "../../../crates/nvplay-contract" }
 nvsim-core = { path = "../../../crates/nvsim-core" }
 nvsim-game = { path = "../../../crates/nvsim-game" }
+nvsim-menu = { path = "../../../crates/nvsim-menu" }
 nvsim-save = { path = "../../../crates/nvsim-save" }
 nvsim-script = { path = "../../../crates/nvsim-script" }
 nvsim-testkit = { path = "../../../crates/nvsim-testkit" }

@@ -4060,6 +4060,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvdata-menu"
+version = "0.0.0"
+dependencies = [
+ "nvdata-text",
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvdata-nif"
 version = "0.0.0"
 dependencies = [
@@ -4451,6 +4459,7 @@ version = "0.0.0"
 dependencies = [
  "bevy",
  "nvdata-land",
+ "nvdata-menu",
  "nvdata-nif",
  "nvdata-records",
  "nvdata-resolve",
@@ -4469,6 +4478,7 @@ dependencies = [
  "nvplay-contract",
  "nvsim-core",
  "nvsim-game",
+ "nvsim-menu",
  "nvsim-save",
  "nvsim-script",
  "nvsim-testkit",
@@ -4674,6 +4684,14 @@ dependencies = [
  "nvsim-script",
  "nvsim-time",
  "nvsim-world",
+ "workspace-hack",
+]
+
+[[package]]
+name = "nvsim-menu"
+version = "0.0.0"
+dependencies = [
+ "nvdata-menu",
  "workspace-hack",
 ]
 

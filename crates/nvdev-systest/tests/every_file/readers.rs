@@ -17,13 +17,15 @@ use nvdata_nif::{NifError, NifFile};
 use nvdata_records::{Game, Schema};
 use nvdata_testkit::game_data::RootKind;
 
-use super::blocks;
+use super::kinds::{self, Kind};
+use super::{blocks, menus_faces_trees as others};
 
 pub const EMPTY: &str = "it has no bytes";
 pub const UNREADABLE: &str = "it cannot be read from the disk";
 pub const PANICKED: &str = "the reader panicked";
 pub const TOO_LARGE: &str = "it is larger than any file that is read";
-const CUT_OFF: &str = "it is cut off";
+pub const CUT_OFF: &str = "it is cut off";
+pub const OTHER_FORMAT: &str = "it is of another format";
 const HIDDEN: &str = "the file hides it";
 const NOTHING: &str = "there is nothing in it";
 
@@ -59,9 +61,12 @@ pub fn is_no_loss(why: &str) -> bool {
 
 type Reader = fn(&[u8], RootKind) -> Outcome;
 
-/// The reader for files with this extension. The archives have none here: their index is read before.
-pub fn of(extension: &str) -> Option<Reader> {
-    Some(match extension {
+/// The reader for files of this kind. The archives have none here: their index is read before.
+pub fn of(kind: Kind) -> Option<Reader> {
+    if kind == kinds::MENU {
+        return Some(|bytes, _| Outcome::of(others::menu(bytes)));
+    }
+    Some(match kind.extension {
         "nif" => |bytes, _| match model(bytes) {
             Ok((left, parts)) => Outcome::Read(left, parts),
             Err(why) => Outcome::Refused(why),
@@ -69,6 +74,11 @@ pub fn of(extension: &str) -> Option<Reader> {
         "kf" => |bytes, _| Outcome::of(animation(bytes)),
         "dds" => |bytes, _| Outcome::of(texture(bytes)),
         "esm" | "esp" => |bytes, root| Outcome::of(plugin(bytes, root)),
+        "egm" => |bytes, _| Outcome::of(others::face("egm", bytes)),
+        "egt" => |bytes, _| Outcome::of(others::face("egt", bytes)),
+        "tri" => |bytes, _| Outcome::of(others::face("tri", bytes)),
+        "ctl" => |bytes, _| Outcome::of(others::face("ctl", bytes)),
+        "spt" => |bytes, _| Outcome::of(others::tree(bytes)),
         _ => return None,
     })
 }
@@ -76,7 +86,7 @@ pub fn of(extension: &str) -> Option<Reader> {
 /// Why the index of an archive does not read.
 pub const fn archive_class(error: &ArchiveError) -> &'static str {
     match error {
-        ArchiveError::NotAnArchive => "it is of another format",
+        ArchiveError::NotAnArchive => OTHER_FORMAT,
         ArchiveError::UnsupportedVersion(_) => "it is of another version",
         ArchiveError::Unsupported(what) | ArchiveError::Malformed(what) => what,
         ArchiveError::Truncated { .. } => CUT_OFF,
@@ -98,7 +108,7 @@ pub const fn packed_class(error: &ArchiveError) -> &'static str {
 fn nif_class(error: &NifError) -> &'static str {
     match error {
         NifError::Truncated { .. } | NifError::BlocksOverrun { .. } => CUT_OFF,
-        NifError::BadMagic => "it is of another format",
+        NifError::BadMagic => OTHER_FORMAT,
         NifError::UnsupportedVersion(_) | NifError::UnsupportedEndian(_) => {
             "it is of another version"
         }

@@ -94,9 +94,10 @@ const SECTIONS: &[Section] = &[
     Section {
         id: "engine",
         title: "What the engine makes of the files",
-        about: "With the same code as in play, but nothing is drawn or heard, so nobody saw whether it is right. A gap in \
-                a damaged sound does not count, because the engine hears it as silence. Of a file that is loose and in \
-                an archive, only the loose one is here.",
+        about: "With the same code as in play, but nothing is drawn or heard, so nobody saw whether it is right. The \
+                menus of the games are not in play yet; the code that works them out here is the one that will do it \
+                there. A gap in a damaged sound does not count, because the engine hears it as silence. Of a file that \
+                is loose and in an archive, only the loose one is here.",
         words: ["What", "From", ""],
         numbers: &[
             ("Files", Cell::Sum("made", "refused")),

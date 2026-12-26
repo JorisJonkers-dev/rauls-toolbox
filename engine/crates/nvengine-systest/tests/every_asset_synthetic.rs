@@ -25,6 +25,7 @@ use nvdata_nif::surface::{Shader, ShaderFlag, Surface};
 use nvdata_testkit::dds::{Layout, masked_file};
 use nvdata_testkit::game_data::{Findings, RootKind, Roots, Row};
 use nvdata_testkit::lod_bsa::BsaBuilder;
+use nvdata_testkit::menu::{Inside, Part as Element};
 use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
 use nvdata_testkit::{TempDir, write_file};
 use nvsim_testkit::{CellSpec, cell, inner_cells, land_texture, object, placed, worldspace};
@@ -128,6 +129,25 @@ fn texture() -> Vec<u8> {
     masked_file(4, 4, 1, &Layout::ARGB8888, |_, _, _| 0xFF80_8080)
 }
 
+/// A menu with everything in it that is left out, and one that has nothing but a file that is put in.
+fn menus() -> [Vec<u8>; 2] {
+    let nowhere = format!("{SECRET}_nowhere");
+    let own = |of_trait| Element::from("copy", "me()", of_trait);
+    let faulty = Element::called("menu", SECRET)
+        .with("justify", Inside::Word(SECRET.into()))
+        .with("visible", "&true;")
+        .works("x", [own("x"), Element::step("add", 1)])
+        .works("y", [Element::from("copy", &nowhere, SECRET)])
+        .put(Element::include(&format!("{SECRET}\\Piece.xml")))
+        .put(Element::include(&format!("{SECRET}/circle.xml")))
+        .put(Element::include("damaged.xml"))
+        .put(Element::include("made/prefabs/piece.xml"))
+        .put(Element::include(&format!("{SECRET}/nowhere.xml")))
+        .put(Element::include("../nowhere.xml"));
+    let small = Element::called("menu", SECRET).put(Element::include("piece.xml"));
+    [faulty.bytes(), small.bytes()]
+}
+
 /// A plugin with a cell outside that has land, and a room.
 fn plugin() -> Vec<u8> {
     let named =
@@ -188,10 +208,26 @@ fn install(world: &Path) -> Roots {
         },
         ..part()
     });
+    let [faulty, small] = menus();
+    let damaged = format!("<menu name=\"{SECRET}\"><{SECRET}></menu>");
+    // The piece asks for a tile that only the whole menu has.
+    let piece = Element::called("rect", SECRET)
+        .works("x", [Element::from("copy", "parent()", "y")])
+        .bytes();
+    let circle = Element::include(&format!("{SECRET}/circle.xml")).bytes();
     let archive = BsaBuilder::new()
+        .file(&format!("menus\\prefabs\\{SECRET}\\piece.xml"), &piece)
+        .file(&format!("menus\\{SECRET}\\circle.xml"), &circle)
+        .file("menus\\made\\piece.xml", &piece)
+        .file("made\\prefabs\\piece.xml", &piece)
         .file(&format!("meshes\\{SECRET}\\good.nif"), &good)
         .file(&format!("sound\\{SECRET}\\{SECRET}.wav"), &wav(&[1; 400]))
         .build();
+    write_file(&data, &format!("Menus/{SECRET}.XML"), &faulty);
+    write_file(&data, "menus/made/small.xml", &small);
+    write_file(&data, "menus/damaged.xml", damaged.as_bytes());
+    write_file(&data, "made/menus/settings.xml", damaged.as_bytes());
+    write_file(&of_mod, &format!("menus/{SECRET}.xml"), &faulty);
     write_file(&data, &format!("{SECRET}.esm"), &plugin());
     write_file(&data, &format!("{SECRET}.BSA"), &archive);
     write_file(&data, &format!("textures/{SECRET}/THERE.DDS"), &texture());
@@ -364,6 +400,111 @@ fn a_texture_that_a_part_mirrors_needs_six_sides() {
         [number(texture, "made"), number(texture, "refused")],
         [4, 1]
     );
+}
+
+#[test]
+fn every_menu_is_worked_out_and_what_is_left_out_of_it_is_counted() {
+    let world = TempDir::new("every-asset-menus");
+    let Seen { findings, table } = looked_at(&install(world.path()));
+    assert_eq!(findings.failures(), []);
+    let made = |root| {
+        let row = [MADE_ROWS, "the tiles of a menu", "xml", ""];
+        ["made", "refused"].map(|column| table.number(root, row, column))
+    };
+    // Pieces alone are no menus, and what lies elsewhere is none either.
+    assert_eq!(made(GAME), [2, 1], "{}", table.text());
+    let found = |place| {
+        let row = [MADE_ROWS, place, "xml", ""];
+        table.number(GAME, row, "made")
+    };
+    let places = [
+        "a file that is put in, out of menus/prefabs",
+        "a file that is put in, out of menus",
+        "a file that is put in, out of the data folder",
+        "a file that is put in, from beside the file that asks",
+    ];
+    // The damaged one is there too, and only counts as left out.
+    assert_eq!(places.map(found), [1, 1, 1, 1]);
+    let why = "the reader of its format refuses it";
+    let refused = [REFUSED_ROWS, "the tiles of a menu", why, ""];
+    assert_eq!(table.number(GAME, refused, "files"), 1);
+
+    let left = |root, what, why| {
+        let row = [UNUSED_ROWS, what, why, "xml"];
+        ["files", "times"].map(|column| table.number(root, row, column))
+    };
+    let (piece, nobody) = ("a file that is put in", "no file of the game has it");
+    assert_eq!(left(GAME, piece, nobody), [1, 2]);
+    assert_eq!(left(GAME, piece, "it puts itself in"), [1, 1]);
+    assert_eq!(left(GAME, piece, why), [1, 1]);
+    let itself = "it depends on itself and does not come to rest";
+    assert_eq!(left(GAME, "a trait of a tile", itself), [1, 1]);
+    let step = ("a step of a trait", "the tile that it reads is not there");
+    assert_eq!(left(GAME, step.0, step.1), [1, 1]);
+    let unknown = ("a word of the game", "nobody knows its number");
+    assert_eq!(left(GAME, unknown.0, unknown.1), [1, 1]);
+
+    // A mod puts in what the game has, which is not in its own folder.
+    assert_eq!(made(RootKind::Mods), [1, 0]);
+    assert_eq!(left(RootKind::Mods, piece, nobody), [0, 0]);
+    assert_eq!(left(RootKind::Mods, step.0, step.1), [0, 0]);
+    assert_eq!(left(RootKind::Mods, unknown.0, unknown.1), [1, 1]);
+}
+
+#[test]
+fn a_name_that_two_folders_have_says_nothing_about_the_folder() {
+    let world = TempDir::new("every-asset-twice");
+    let data = world.path().join("Data");
+    let menu = Element::called("menu", SECRET)
+        .put(Element::include("both.xml"))
+        .put(Element::include("one.xml"));
+    write_file(&data, "menus/made.xml", &menu.bytes());
+    let piece = Element::called("rect", SECRET).bytes();
+    for file in ["both.xml", "prefabs/both.xml", "one.xml"] {
+        write_file(&data, &format!("menus/{file}"), &piece);
+    }
+    let Seen { table, .. } = looked_at(&Roots {
+        game: data,
+        fallout3: None,
+        mods: None,
+    });
+    let found = |place| {
+        let row = [MADE_ROWS, place, "xml", ""];
+        table.number(GAME, row, "made")
+    };
+    let several = "a file that is put in, that more than one of these folders has";
+    assert_eq!(found(several), 1, "{}", table.text());
+    // The folder of menus is also the one beside the file that asks: that is one place and not two.
+    assert_eq!(found("a file that is put in, out of menus"), 1);
+    assert_eq!(found("a file that is put in, out of menus/prefabs"), 0);
+}
+
+#[test]
+fn a_piece_that_does_not_come_out_of_its_archive_is_not_called_missing() {
+    let world = TempDir::new("every-asset-packed");
+    let data = world.path().join("Data");
+    let piece = Element::called("rect", SECRET).bytes();
+    let mut archive = BsaBuilder::new()
+        .compressed()
+        .file("menus\\prefabs\\piece.xml", &piece)
+        .build();
+    let end = archive.len() - 12;
+    archive[end..].fill(0xff);
+    write_file(&data, "made.bsa", &archive);
+    let menu = Element::called("menu", SECRET).put(Element::include("piece.xml"));
+    write_file(&data, "menus/made.xml", &menu.bytes());
+    let Seen { table, .. } = looked_at(&Roots {
+        game: data,
+        fallout3: None,
+        mods: None,
+    });
+    let row = [
+        UNUSED_ROWS,
+        "a file that is put in",
+        "its bytes cannot be read",
+        "xml",
+    ];
+    assert_eq!(table.number(GAME, row, "times"), 1, "{}", table.text());
 }
 
 #[test]
