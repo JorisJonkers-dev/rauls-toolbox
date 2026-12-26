@@ -33,9 +33,12 @@ struct Section {
     about: &'static str,
     /// The titles of the words. An empty one is not shown.
     words: [&'static str; 3],
-    /// The titles of the numbers. The rows with the largest first number come first.
+    /// The titles of the numbers. The rows with the largest first number come first, but for [`START`].
     numbers: &'static [(&'static str, Cell)],
 }
+
+/// The section whose numbers count different things, so its rows are in the order of their words.
+const START: &str = "start";
 
 /// The tables, in their order.
 const SECTIONS: &[Section] = &[
@@ -76,6 +79,63 @@ const SECTIONS: &[Section] = &[
         numbers: &[("Files", Cell::Count("files"))],
     },
     Section {
+        id: "engine",
+        title: "What the engine makes of the files",
+        about: "With the same code as in play, but nothing is drawn or heard, so nobody saw whether it is right. A gap in \
+                a damaged sound does not count, because the engine hears it as silence. Of a file that is loose and in \
+                an archive, only the loose one is here.",
+        words: ["What", "From", ""],
+        numbers: &[
+            ("Files", Cell::Sum("made", "refused")),
+            ("Made", Cell::Count("made")),
+            ("Refused", Cell::Count("refused")),
+            ("Share", Cell::Share(&["made"], &["made", "refused"])),
+        ],
+    },
+    Section {
+        id: "engine left out",
+        title: "What the engine does not use of the files that it reads",
+        about: "",
+        words: ["What", "Why", "In"],
+        numbers: &[
+            ("Files", Cell::Count("files")),
+            ("Times", Cell::Count("times")),
+        ],
+    },
+    Section {
+        id: "engine refused",
+        title: "Why the engine makes nothing of a file",
+        about: "",
+        words: ["What", "Why", ""],
+        numbers: &[("Files", Cell::Count("files"))],
+    },
+    Section {
+        id: START,
+        title: "The start of the game",
+        about: "With the plugins of the game alone, each once: masters first and then by name.",
+        words: ["What", "", ""],
+        numbers: &[("Number", Cell::Count("number"))],
+    },
+    Section {
+        id: "start records",
+        title: "The records of the plugins",
+        about: "A record is used when the simulation makes something of it at the start. A type that is not used at all \
+                has no part in the game yet.",
+        words: ["Type", "", ""],
+        numbers: &[
+            ("Records", Cell::Count("records")),
+            ("Used", Cell::Count("used")),
+            ("Share", Cell::Share(&["used"], &["used", "unused"])),
+        ],
+    },
+    Section {
+        id: "start problems",
+        title: "What is wrong with the plugins at the start",
+        about: "",
+        words: ["What", "Why", ""],
+        numbers: &[("Number", Cell::Count("number"))],
+    },
+    Section {
         id: "walk",
         title: "What was not looked at",
         about: "",
@@ -109,6 +169,8 @@ pub struct About<'a> {
     pub seconds: f64,
     /// Whether every test of the lane passed.
     pub passed: bool,
+    /// What was not looked at yet.
+    pub to_come: Option<&'a str>,
 }
 
 impl Tables {
@@ -170,6 +232,9 @@ impl Tables {
         if !about.passed {
             out += "\n**A test failed, so some numbers may be missing.** What failed is in the window that made this.\n";
         }
+        if let Some(what) = about.to_come {
+            let _ = writeln!(out, "\n**It is not whole: what {what} does is not in it.**");
+        }
         for ([what, ..], numbers) in self.section("game", "time").into_iter().flatten() {
             let _ = writeln!(out, "{}", time(what, numbers));
         }
@@ -192,6 +257,14 @@ impl Tables {
 fn time(what: &str, numbers: &Numbers) -> String {
     let get = |name: &str| numbers.get(name).copied().unwrap_or(0);
     let seconds = as_float(get("milliseconds")) / 1000.0;
+    // Not every part of the lane reads whole files, and one that does not counts them.
+    if let Some(files) = numbers.get("files") {
+        return format!(
+            "\n{}, {} files in {seconds:.1} s.",
+            capital(what),
+            grouped(*files)
+        );
+    }
     let gigabytes = as_float(get("bytes")) / 1e9;
     let each = if gigabytes >= 0.1 {
         format!(": {:.1} s for each GB", seconds / gigabytes)
@@ -237,7 +310,9 @@ fn table(out: &mut String, section: &Section, rows: &BTreeMap<[String; 3], Numbe
     );
 
     let mut rows: Vec<_> = rows.iter().collect();
-    rows.sort_by_key(|(_, numbers)| std::cmp::Reverse(first(section, numbers)));
+    if section.id != START {
+        rows.sort_by_key(|(_, numbers)| std::cmp::Reverse(first(section, numbers)));
+    }
     for (texts, numbers) in rows {
         let texts = texts.iter().zip(section.words);
         let texts = texts.filter(|(_, title)| !title.is_empty());
@@ -327,6 +402,7 @@ mod tests {
             roots: "game ran",
             seconds: 61.7,
             passed: true,
+            to_come: None,
         })
     }
 
@@ -371,6 +447,39 @@ mod tests {
             "{large}"
         );
         assert!(report(&line(5000)).contains("Every file was read, 5.0 kB in 4.0 s.\n"));
+    }
+
+    #[test]
+    fn a_part_that_reads_no_whole_files_says_how_many_it_looked_at() {
+        let text = report(
+            "game\ttime\tthe engine made it\t\t\tmilliseconds\t61500\ngame\ttime\tthe engine made it\t\t\tfiles\t12345\n",
+        );
+        assert!(
+            text.contains("The engine made it, 12,345 files in 61.5 s.\n"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn the_numbers_of_a_start_stand_together_by_what_they_count() {
+        let row = |what, number| format!("game\tstart\t{what}\t\t\tnumber\t{number}\n");
+        let text =
+            report(&(row("things placed", 5) + &row("cells", 1) + &row("cells with land", 9)));
+        let lines = "| cells | 1 |\n| cells with land | 9 |\n| things placed | 5 |\n";
+        assert!(text.contains(lines), "{text}");
+    }
+
+    #[test]
+    fn a_report_that_is_not_whole_says_what_is_not_in_it() {
+        let about = About {
+            version: "1a2b3c4",
+            roots: "game ran",
+            seconds: 1.0,
+            passed: true,
+            to_come: Some("the engine"),
+        };
+        let text = Tables::default().report(&about);
+        assert!(text.contains("what the engine does is not in it"), "{text}");
     }
 
     #[test]

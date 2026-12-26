@@ -237,7 +237,11 @@ fn table_args(files: &BTreeMap<String, Vec<String>>) -> Vec<String> {
 }
 
 /// The arguments of `cargo` for the lane.
-fn nextest_args<'a>(packages: impl Iterator<Item = &'a String>, extra: &[String]) -> Vec<String> {
+fn nextest_args<'a>(
+    packages: impl Iterator<Item = &'a String>,
+    config: Option<&str>,
+    extra: &[String],
+) -> Vec<String> {
     let mut args: Vec<String> = [
         "nextest",
         "run",
@@ -248,6 +252,9 @@ fn nextest_args<'a>(packages: impl Iterator<Item = &'a String>, extra: &[String]
     ]
     .map(str::to_owned)
     .into();
+    if let Some(config) = config {
+        args.extend(["--config-file".to_owned(), config.to_owned()]);
+    }
     for package in packages {
         args.push("-p".to_owned());
         args.push(package.clone());
@@ -303,6 +310,28 @@ struct Run {
     exit_ok: bool,
     seconds: f64,
     peak_resident_kib: Option<u64>,
+}
+
+impl Default for Run {
+    /// Nothing ran, so nothing failed.
+    fn default() -> Self {
+        Self {
+            exit_ok: true,
+            seconds: 0.0,
+            peak_resident_kib: None,
+        }
+    }
+}
+
+impl Run {
+    /// This run with another one after it.
+    fn and(&self, other: &Self) -> Self {
+        Self {
+            exit_ok: self.exit_ok && other.exit_ok,
+            seconds: self.seconds + other.seconds,
+            peak_resident_kib: self.peak_resident_kib.max(other.peak_resident_kib),
+        }
+    }
 }
 
 /// The summary: counts only, one block per test.
@@ -388,7 +417,7 @@ fn progress(dir: &Path) -> BTreeMap<String, (u64, u64)> {
 struct Said(BTreeMap<String, (Duration, u64)>);
 
 impl Said {
-    /// The lines for what is new. `now` is the time since the start of the run.
+    /// The lines for what is new. `now` is the time since the start of this part of the run.
     fn news(&mut self, now: Duration, progress: BTreeMap<String, (u64, u64)>) -> Vec<String> {
         /// In hundredths. Every so many are worth a line.
         const STEP: u64 = 5;
@@ -413,9 +442,9 @@ impl Said {
 }
 
 /// Waits for the tests, and says how far they are.
-fn wait(command: &mut Command, dir: &Path) -> Result<ExitStatus> {
+fn wait(command: &mut Command, dir: &Path, said: &mut Said) -> Result<ExitStatus> {
     let mut child = command.spawn().context("cannot run cargo")?;
-    let (started, mut said) = (Instant::now(), Said::default());
+    let started = Instant::now();
     loop {
         if let Some(status) = child.try_wait().context("cannot wait for cargo")? {
             return Ok(status);
@@ -487,60 +516,36 @@ pub fn run(args: &GameDataArgs) -> Result<()> {
     }
     std::fs::create_dir_all(&report).context("cannot make the report folder")?;
     clear_report(&report)?;
-    let prefix = if args.table { TABLE_FILES } else { "game_data" };
-    let files = test_files(&root.join("crates"), prefix)?;
-    if files.is_empty() {
-        bail!("no crate has a tests/game_data*.rs file");
+    let steps = steps(&root, args)?;
+    let (version, ran) = (version(&root), roots.ran());
+    let (mut run, mut said) = (Run::default(), Said::default());
+    let mut texts = [String::new(), String::new()];
+    for (at, step) in steps.iter().enumerate() {
+        let what = step.what;
+        eprintln!(
+            "game-data: {ran}; part {} of {}: {what}",
+            at + 1,
+            steps.len()
+        );
+        run = run.and(&step.run(&roots, &report, &mut said)?);
+        // After each one, so that what is known stays when the next one cannot be built.
+        let about = report::About {
+            version: &version,
+            roots: &ran,
+            seconds: run.seconds,
+            passed: run.exit_ok,
+            // Words for nextest leave the engine out.
+            to_come: steps
+                .get(at + 1)
+                .map(|step| step.what)
+                .or((!args.nextest.is_empty()).then_some("the engine")),
+        };
+        texts = write_reports(&report, &roots, &run, &about)?;
     }
-    eprintln!("game-data: {} ({} crates)", roots.ran(), files.len());
-
-    let time_report = report.join("time.report");
-    // Not every Linux has the program.
-    let wrapper = time_wrapper(std::env::consts::OS, &time_report)
-        .filter(|(program, _)| Path::new(program).is_file());
-    let mut command = match &wrapper {
-        Some((program, flags)) => {
-            let mut command = Command::new(program);
-            command.args(flags).arg("cargo");
-            command
-        }
-        None => Command::new("cargo"),
-    };
-    let words = if args.table {
-        table_args(&files)
-    } else {
-        nextest_args(files.keys(), &args.nextest)
-    };
-    command
-        .current_dir(&root)
-        .args(words)
-        .envs(roots.variables())
-        .env(ENV_REQUIRED, "1")
-        .env(ENV_REPORT, &report)
-        // Its bar would stand in the lines that say how far a test is.
-        .env("NEXTEST_SHOW_PROGRESS", "none");
-    let started = Instant::now();
-    let status = wait(&mut command, &report)?;
-    let run = Run {
-        exit_ok: status.success(),
-        seconds: started.elapsed().as_secs_f64(),
-        peak_resident_kib: std::fs::read_to_string(&time_report)
-            .ok()
-            .and_then(|text| peak_resident_kib(&text)),
-    };
-    let text = summary(&roots, &run, &read_counts(&report));
-    std::fs::write(report.join("summary.txt"), &text).context("cannot write the summary")?;
-    let tables = report::Tables::read(&report)?;
-    let table = tables.report(&report::About {
-        version: &version(&root),
-        roots: &roots.ran(),
-        seconds: run.seconds,
-        passed: run.exit_ok,
-    });
-    print!("{}", if args.table { &table } else { &text });
-    if !tables.is_empty() {
-        let file = report.join(REPORT_FILE);
-        std::fs::write(&file, table).context("cannot write the report")?;
+    let [summary, table] = texts;
+    print!("{}", if args.table { table } else { summary });
+    let file = report.join(REPORT_FILE);
+    if file.is_file() {
         eprintln!(
             "game-data: the report that you can send is {}",
             file.display()
@@ -551,6 +556,98 @@ pub fn run(args: &GameDataArgs) -> Result<()> {
         bail!("the game-data lane failed: see the failures above and the private report");
     }
     Ok(())
+}
+
+/// The tests of one workspace.
+struct Step {
+    /// What they look at.
+    what: &'static str,
+    folder: PathBuf,
+    /// The arguments of `cargo`.
+    words: Vec<String>,
+}
+
+/// What the lane runs: the readers, and then the engine, which takes longer to build.
+fn steps(root: &Path, args: &GameDataArgs) -> Result<Vec<Step>> {
+    let prefix = if args.table { TABLE_FILES } else { "game_data" };
+    let mut steps = Vec::new();
+    for (what, workspace, config) in [
+        ("the readers", "", None),
+        ("the engine", "engine", Some("../.config/nextest.toml")),
+    ] {
+        let folder = root.join(workspace);
+        let files = test_files(&folder.join("crates"), prefix)?;
+        // The words for nextest name tests of the readers, and it refuses to run none.
+        let is_asked = args.nextest.is_empty() || config.is_none();
+        if files.is_empty() || !is_asked {
+            continue;
+        }
+        let words = if args.table {
+            table_args(&files)
+        } else {
+            nextest_args(files.keys(), config, &args.nextest)
+        };
+        steps.push(Step {
+            what,
+            folder,
+            words,
+        });
+    }
+    if steps.is_empty() {
+        bail!("no crate has a tests/game_data*.rs file");
+    }
+    Ok(steps)
+}
+
+impl Step {
+    fn run(&self, roots: &Roots, report: &Path, said: &mut Said) -> Result<Run> {
+        let time_report = report.join("time.report");
+        // Not every Linux has the program.
+        let wrapper = time_wrapper(std::env::consts::OS, &time_report)
+            .filter(|(program, _)| Path::new(program).is_file());
+        let mut command = match &wrapper {
+            Some((program, flags)) => {
+                let mut command = Command::new(program);
+                command.args(flags).arg("cargo");
+                command
+            }
+            None => Command::new("cargo"),
+        };
+        command
+            .current_dir(&self.folder)
+            .args(&self.words)
+            .envs(roots.variables())
+            .env(ENV_REQUIRED, "1")
+            .env(ENV_REPORT, report)
+            // Its bar would stand in the lines that say how far a test is.
+            .env("NEXTEST_SHOW_PROGRESS", "none");
+        let started = Instant::now();
+        let status = wait(&mut command, report, said)?;
+        Ok(Run {
+            exit_ok: status.success(),
+            seconds: started.elapsed().as_secs_f64(),
+            peak_resident_kib: std::fs::read_to_string(&time_report)
+                .ok()
+                .and_then(|text| peak_resident_kib(&text)),
+        })
+    }
+}
+
+/// Writes the summary and the report of what was run up to now, and gives both.
+fn write_reports(
+    dir: &Path,
+    roots: &Roots,
+    run: &Run,
+    about: &report::About<'_>,
+) -> Result<[String; 2]> {
+    let summary = summary(roots, run, &read_counts(dir));
+    std::fs::write(dir.join("summary.txt"), &summary).context("cannot write the summary")?;
+    let tables = report::Tables::read(dir)?;
+    let report = tables.report(about);
+    if !tables.is_empty() {
+        std::fs::write(dir.join(REPORT_FILE), &report).context("cannot write the report")?;
+    }
+    Ok([summary, report])
 }
 
 #[cfg(test)]
@@ -642,12 +739,66 @@ mod tests {
      {
         let args = nextest_args(
             ["a".to_owned(), "b".to_owned()].iter(),
+            None,
             &["-E".to_owned(), "x".to_owned()],
         );
         let line = args.join(" ");
         assert!(line.starts_with("nextest run --locked --profile game-data --no-fail-fast"));
         assert!(line.contains("-p a -p b"));
         assert!(line.ends_with("-E x"));
+    }
+
+    #[test]
+    fn the_readers_run_before_the_engine_which_words_for_nextest_leave_out() {
+        let root = Folder::new("steps");
+        root.file(&["crates", "one", "tests", "game_data_a.rs"], "");
+        root.file(&["crates", "one", "tests", "game_data_table_b.rs"], "");
+        let engine = ["engine", "crates", "two", "tests", "game_data_table_c.rs"];
+        root.file(&engine, "");
+        let of = |table, nextest: &[&str]| {
+            let args = GameDataArgs {
+                game: None,
+                fo3: None,
+                mods: None,
+                table,
+                report: None,
+                nextest: nextest.iter().map(|word| (*word).to_owned()).collect(),
+            };
+            let steps = steps(&root.0, &args).unwrap().into_iter();
+            steps
+                .map(|step| (step.folder, step.words.join(" ")))
+                .collect::<Vec<_>>()
+        };
+        let folders = [root.0.join(""), root.0.join("engine")];
+        let table = of(true, &[]);
+        assert_eq!(table.len(), 2);
+        for ((folder, words), (expected, line)) in table.iter().zip(folders.iter().zip([
+            "test --locked -p one --test game_data_table_b",
+            "test --locked -p two --test game_data_table_c",
+        ])) {
+            assert_eq!((folder, words.as_str()), (expected, line));
+        }
+        let all = of(false, &[]);
+        assert!(all[0].1.ends_with(" -p one"), "{all:?}");
+        let end = " --config-file ../.config/nextest.toml -p two";
+        assert!(all[1].1.ends_with(end), "{all:?}");
+        assert_eq!(of(false, &["-E", "test(a)"]).len(), 1);
+    }
+
+    #[test]
+    fn a_run_of_two_parts_failed_when_one_did_and_takes_the_time_of_both() {
+        let part = |exit_ok, seconds, peak_resident_kib| Run {
+            exit_ok,
+            seconds,
+            peak_resident_kib,
+        };
+        let run = Run::default()
+            .and(&part(true, 2.0, None))
+            .and(&part(false, 3.0, Some(7)))
+            .and(&part(true, 1.0, Some(5)));
+        assert!(!run.exit_ok);
+        assert!((run.seconds - 6.0).abs() < 1e-9);
+        assert_eq!(run.peak_resident_kib, Some(7));
     }
 
     #[test]

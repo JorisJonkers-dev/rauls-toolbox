@@ -11,10 +11,16 @@ version.workspace = true
 role = "support"
 
 [dev-dependencies]
-bevy.workspace = true
+bevy = { workspace = true, features = ["bevy_asset"] }
 nvdata-land = { path = "../../../crates/nvdata-land", features = ["writer"] }
+nvdata-nif = { path = "../../../crates/nvdata-nif" }
+nvdata-records = { path = "../../../crates/nvdata-records" }
+nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
 nvdata-testkit = { path = "../../../crates/nvdata-testkit" }
+nvdata-vfs = { path = "../../../crates/nvdata-vfs" }
 nvengine-app = { path = "../nvengine-app" }
+nvengine-assets = { path = "../nvengine-assets" }
+nvengine-audio = { path = "../nvengine-audio" }
 nvengine-extenders = { path = "../nvengine-extenders" }
 nvengine-input = { path = "../nvengine-input" }
 nvengine-loop = { path = "../nvengine-loop" }
@@ -22,6 +28,7 @@ nvengine-mirror = { path = "../nvengine-mirror" }
 nvengine-render = { path = "../nvengine-render" }
 nvengine-settings = { path = "../nvengine-settings" }
 nvengine-world = { path = "../nvengine-world" }
+nvplay-contract = { path = "../../../crates/nvplay-contract" }
 nvsim-core = { path = "../../../crates/nvsim-core" }
 nvsim-game = { path = "../../../crates/nvsim-game" }
 nvsim-save = { path = "../../../crates/nvsim-save" }

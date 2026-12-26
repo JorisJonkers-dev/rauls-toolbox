@@ -10,8 +10,8 @@ reader of game files lands only after this lane passed on a machine that has the
 
 ## State
 
-Built. Fifteen test files in the root workspace make up the lane. It needs a real install, so CI does not run it on a pull
-request; it runs on machines that have the game.
+Built. Fifteen test files in the root workspace and one in the engine workspace make up the lane. It needs a real install,
+so CI does not run it on a pull request; it runs on machines that have the game.
 
 ## How to make a report that you can send
 
@@ -35,14 +35,22 @@ its folder. The same text is in the window.
   or not at all. A kind that nobody reads yet is in it with its number and size.
 - **What is left out** of the files that are read in part, by the type of the block and the reason.
 - **Why files are refused.**
+- **What the engine makes of the files**: pictures of models, models that bones move, skeletons, animations, textures and
+  sounds. After it stands what the engine does not use of files that it reads, and why it makes nothing of others.
+- **The start of the game** from its own plugins: how many things stand in the world and how many of them have a model that
+  the engine makes, the ground of the cells, the time and the memory. Then for each type of record how many of them the
+  game uses, and what is wrong with the plugins.
 
 It holds numbers, and words that stand in this program. The extension of a file and the type of a block can be made up by
 a mod, so they are looked up in a list, and what is not there counts as `other`. No name of a file, a folder or a mod, no
 path and nothing that is written in a file is in the report. Nothing is sent by itself, and your games are only read.
 
-The first run builds the program, which takes some minutes. Reading made-up files took one second for each GB on a fast
-machine with the files in its memory, so the disk sets the pace: 20 GB take two to three minutes from a hard disk. While
-it reads, a line says how far it is, and the report says how long it took.
+The lane has two parts, the readers and then the engine. The first run builds both, and the engine takes the longest. After
+the readers `report.md` is there already and says that the engine is not in it yet.
+
+After the build each part took one to two seconds for each GB, with 3 GB of made-up textures and small models and the files in
+the memory of a fast machine. Models and sounds of a game are more work and a disk is slower, so give a whole install some
+minutes more. While the tests read, a line says how far they are, and the report says how long each part took.
 
 ## How to run the whole lane
 
@@ -67,7 +75,8 @@ The task sets `NVENGINE_GAME_DATA_REQUIRED=1` itself.
 - The task checks that the required folder is set and is a folder, and that an optional one that is set is a folder.
   Otherwise it stops with a message that names the variable and no path.
 - It finds every crate with a `tests/game_data*.rs` file and runs `cargo nextest run --profile game-data --no-fail-fast`
-  on them. The profile runs only tests with `game_data` in the name, one at a time.
+  on them: first those of the root workspace, then those of the engine. The profile runs only tests with `game_data` in the
+  name, one at a time. With words after `--` only the root workspace runs.
 - A file that fails is recorded and the test fails at its end, with the count per kind of error. Each test also has a
   floor of files, so an empty or wrong folder cannot pass. An empty file is a failure of its own.
 - A file that is refused is a number in `report.md` and does not fail the lane; it is a measure and no gate. The lane
@@ -89,7 +98,13 @@ The task sets `NVENGINE_GAME_DATA_REQUIRED=1` itself.
 - It prints counts, kinds, sizes and times. The name of a file goes nowhere, not even into the private report. To find
   the file that failed, look in the private report for its folder (`game`, `fo3` or `mods`) and its size in bytes, and
   search your own folder for a file of that size.
-- `report.md` says what the readers get out of a file, not whether the picture or the sound is right.
+- `report.md` says what the readers and the engine get out of a file, not whether the picture or the sound is right. The
+  engine opens no window and no sound device for it.
+- The engine hears a damaged piece of a sound as silence and tells nobody, so such a sound counts as made.
+- The report starts a game with its own plugins alone. The mods folder says no order for the plugins in it, so no game is
+  started with them. Fallout 3 is started by the rules of New Vegas, as the engine does it today.
+- The memory in the report is that of the whole test up to then, so for the second game it can be that of the first one. Only
+  Linux says it.
 - Links are not followed, and the folder of a mod that starts with a dot is not entered. The report counts the links.
 - The program folder of a game, above its data folder, is not in `report.md`. Another test of the lane reads the
   programs in it.
@@ -103,13 +118,15 @@ The task sets `NVENGINE_GAME_DATA_REQUIRED=1` itself.
 
 - Task: `xtask/src/game_data.rs`; the report is made in `xtask/src/game_data/report.rs` from the tables that the tests
   write (`nvdata_testkit::game_data::Table`). The lists of kinds and of blocks are in
-  `crates/nvdev-systest/tests/every_file/`. Nextest profile `game-data` in `.config/nextest.toml`. Helper:
+  `crates/nvdev-systest/tests/every_file/`, and what the engine does is in
+  `engine/crates/nvengine-systest/tests/every_asset/`. Nextest profile `game-data` in `.config/nextest.toml`. Helper:
   `nvdata_testkit::game_data` in [`nvdata-testkit`](../../crates/nvdata-testkit/).
 - Test files: `crates/nvdata-bsa/tests/game_data_archives.rs`, `crates/nvdata-esm/tests/game_data_plugins.rs`,
   `crates/nvdata-pe/tests/game_data_executables.rs`, `crates/nvdata-vfs/tests/game_data_precedence.rs` and eleven in
   `crates/nvdev-systest/tests/` (`assets`, `load_order`, `lodwright_plugins`, `loot_plugins`, `observed_archives`,
-  `observed_plugins`, `observed_textures`, `records`, `script_decode`, `table_files`, `ttwright_archives`). The three observed files
-  count what the specs in `specs/observations/` claim and print numbers only.
+  `observed_plugins`, `observed_textures`, `records`, `script_decode`, `table_files`, `ttwright_archives`), and
+  `engine/crates/nvengine-systest/tests/game_data_table_engine.rs`. The three observed files count what the specs in
+  `specs/observations/` claim and print numbers only.
 - Components: [nvdata](../components/nvdata.md), [nvdev](../components/nvdev.md). The rules for game data are in
   [LEGAL.md](../../LEGAL.md). The unit tests of the task are in `xtask/src/game_data.rs`.
 - Fixtures without a game: [synthetic worlds](synthetic-worlds.md).
