@@ -169,20 +169,24 @@ fn plugin_report(
     }
 }
 
+/// Whether the file at `path`, in lower case, is a DLL directly in the plugin folder.
+pub(crate) fn is_library_of(path: &str, game: &GameValues) -> bool {
+    let below = path.strip_prefix(game.extender.folder);
+    below
+        .and_then(|rest| rest.strip_prefix("/plugins/"))
+        .is_some_and(|rest| {
+            !rest.contains('/')
+                && Path::new(rest)
+                    .extension()
+                    .is_some_and(|extension| extension == "dll")
+        })
+}
+
 /// The copies of every DLL directly in the plugin folder, in path order: the strongest first, the ones it hides after.
 fn plugin_dlls<'a>(index: &'a Vfs, game: &GameValues) -> Vec<Vec<&'a Provider>> {
-    let prefix = format!("{}/plugins/", game.extender.folder);
     index
         .paths()
-        .filter(|(path, _)| {
-            path.as_str().strip_prefix(&prefix).is_some_and(|rest| {
-                // folded: lower case already
-                !rest.contains('/')
-                    && std::path::Path::new(rest)
-                        .extension()
-                        .is_some_and(|extension| extension == "dll")
-            })
-        })
+        .filter(|(path, _)| is_library_of(path.as_str(), game))
         .map(|(_, providers)| providers.iter().rev().collect())
         .collect()
 }

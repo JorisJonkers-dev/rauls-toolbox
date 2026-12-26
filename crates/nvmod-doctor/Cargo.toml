@@ -11,6 +11,7 @@ description = "The read-only NVSE doctor: composes PE inspection, the catalogue 
 [package.metadata.raul]
 role = "service"
 edge = [
+    "src/engine_signs.rs",
     "src/game.rs",
     "src/order.rs",
     "src/other_game.rs",
