@@ -6,6 +6,7 @@
 //!
 //! * [`tuft()`]: a tuft of grass becomes ribbons that are bent and lean to all sides.
 //! * [`bent_card`]: a card with leaves becomes a grid that is bent.
+//! * [`tree()`]: the picture of a whole tree becomes a round trunk, branches and a crown full of leaves.
 //!
 //! The colours stay those of the picture: every [`Corner`] says where it is in it, and also what the wind needs. A picture
 //! that does not fit is refused with a [`Reason`], and its plant keeps the cards that it has.
@@ -26,6 +27,7 @@ mod mask;
 pub mod picture;
 mod ribbon;
 pub mod shape;
+pub mod tree;
 pub mod tuft;
 mod vector;
 mod web;
@@ -36,4 +38,5 @@ mod tests;
 pub use leaf::bent_card;
 pub use picture::{Picture, Reason, WHOLE};
 pub use shape::{Corner, Shape};
+pub use tree::{Tree, tree};
 pub use tuft::{Tuft, tuft};
