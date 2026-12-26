@@ -44,7 +44,8 @@ No program of the engine that you can play has it yet. When one does, two settin
 | `graphics.preset`: how fine it is drawn, and so what it costs | `low`, `medium`, `high`, `ultra` | `high` | at once |
 | `input.bind.graphics.toggle-style`: the key that shows the other look | keys and buttons | F8 | at once |
 
-They will be on the page of settings of the engine ([engine-settings.md](engine-settings.md)).
+They are on the page of settings of the engine ([engine-settings.md](engine-settings.md)), and beside each option of the picture
+is [a preview of what it does](graphics-previews.md).
 
 - **Compare the two looks with one key while you play.** It changes no setting, so the next start shows
   the look that you chose.

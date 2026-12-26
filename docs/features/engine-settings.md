@@ -46,6 +46,7 @@ The settings that are there now:
 | `sky.place`: from where the real sky is seen. `game` is where the game is set | `game`, `las-vegas`, `washington` | `game` | at once |
 | `sky.sun-size`, `sky.moon-size`: how many times their real size the sun and the moon are drawn | 1 to 10 | 5 | at once |
 | `sky.stars`, `sky.milky-way`: how strong the stars and the Milky Way are, in percent | 0 to 400, 0 to 300 | 200, 100 | at once |
+| `input.bind.menu.preview`, `input.bind.menu.apply`: the keys that show [the preview of a graphics option](graphics-previews.md) on the whole screen, and that keep the options that you try | keys and buttons | F and E; on a controller the upper button and Select | at once |
 | `input.bind.menu.confirm`, `back`, `up`, `down`, `left`, `right`, `next`, `previous` | keys and buttons | Enter, Escape, the arrows, Page Down and Page Up; on a controller the lower and the right button, the directions and the left stick, and the shoulder buttons | at once |
 
 ## What happens
