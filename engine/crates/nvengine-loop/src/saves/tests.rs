@@ -11,7 +11,9 @@ use bevy::time::TimeUpdateStrategy;
 use nvbase_files::{MemFs, Op};
 use nvdata_testkit::TempDir;
 use nvsim_core::Precision;
-use nvsim_save::{Damage, Part, SaveError, Section, SectionId, Step};
+use nvsim_save::{
+    Damage, Part, SaveError, SaveKind, SavedCharacter, Section, SectionId, Step, StoredFile,
+};
 
 use super::*;
 use crate::LoopPlugins;
@@ -83,6 +85,9 @@ impl SaveStore for Slow {
     fn read(&self, name: &str, most: usize) -> io::Result<Vec<u8>> {
         self.files.read(name, most)
     }
+    fn list(&self) -> io::Result<Vec<StoredFile>> {
+        self.files.list()
+    }
 }
 
 fn slow() -> (Saves, Sender<()>, &'static MemFs) {
@@ -95,13 +100,98 @@ fn slow() -> (Saves, Sender<()>, &'static MemFs) {
     (Saves::new(store), sender, files)
 }
 
+/// What the head of a save by this character says.
+fn card(id: u64, name: &str, kind: SaveKind, saved: u64) -> SaveCard {
+    SaveCard {
+        characters: vec![SavedCharacter {
+            id,
+            name: name.to_owned(),
+            level: None,
+        }],
+        kind,
+        saved,
+        ..SaveCard::default()
+    }
+}
+
+/// The saves of the last list, with whether each has a picture.
+fn names(saves: &Saves) -> Vec<(String, bool)> {
+    let list = saves.list().unwrap().iter();
+    let list = list.map(|save| (save.name.to_string(), save.has_picture));
+    list.collect()
+}
+
+fn next(saves: &mut Saves, card: SaveCard, picture: Option<Draws>) {
+    saves.save_next(&played(1), card, 3, true).unwrap();
+    assert!(saves.is_writing() && saves.awaits_a_picture());
+    saves.give_picture(picture);
+    assert!(!saves.awaits_a_picture());
+    saves.wait();
+    saves.last().unwrap().done.as_ref().unwrap();
+}
+
 #[test]
-fn a_save_is_there_once_it_was_written() {
-    let mut saves = saves_in(shared(MemFs::new()));
-    assert!(!saves.has(&name("slot-1")));
-    saved(&mut saves, &played(1)).as_ref().unwrap();
-    assert!(saves.has(&name("slot-1")));
-    assert!(!saves.has(&name("slot-2")));
+fn each_character_has_a_folder_and_a_save_is_whole_without_its_picture() {
+    let files = shared(MemFs::new());
+    let mut saves = saves_in(files);
+    assert!(saves.list().is_none());
+    saves.look();
+    saves.wait();
+    assert_eq!(names(&saves), []);
+
+    let drawn: Draws = Box::new(|| Some(b"a picture".to_vec()));
+    next(
+        &mut saves,
+        card(0xA1, "Ada", SaveKind::ByHand, 10),
+        Some(drawn),
+    );
+    next(&mut saves, card(0xB2, "Ben", SaveKind::Quick, 20), None);
+    // It could not be drawn.
+    next(
+        &mut saves,
+        card(0xA1, "Ada", SaveKind::Quick, 30),
+        Some(Box::new(|| None)),
+    );
+    let [ada, ben] = ["00000000000000a1", "00000000000000b2"];
+    let expected = [
+        (format!("{ada}/quick-1"), false),
+        (format!("{ben}/quick-1"), false),
+        (format!("{ada}/save-1"), true),
+    ];
+    assert_eq!(names(&saves), expected);
+    let picture = files.content(file(ada).join("save-1.jpg")).unwrap();
+    assert_eq!(picture, b"a picture");
+    // Another program reads the same.
+    let mut other = saves_in(files);
+    other.look();
+    other.wait();
+    assert_eq!(names(&other), expected);
+
+    saves.give_title(&name(&expected[2].0), "The well").unwrap();
+    let list = saves.list().unwrap();
+    assert_eq!(list[2].card().unwrap().title, "The well");
+
+    // The folder of whoever has no saves any more goes too.
+    saves.delete(&[name(&expected[1].0)], 1_700).unwrap();
+    assert_eq!(names(&saves), [expected[0].clone(), expected[2].clone()]);
+    let left = files.paths();
+    assert!(
+        !left.iter().any(|path| path.starts_with(file(ben))),
+        "{left:?}"
+    );
+    let deleted = format!("0000001700-{ben}-quick-1.nvsave");
+    assert!(left.contains(&file("deleted").join(deleted)), "{left:?}");
+}
+
+#[test]
+fn a_game_that_ends_waits_for_no_picture() {
+    let files = shared(MemFs::new());
+    let mut saves = saves_in(files);
+    let card = card(7, "Ada", SaveKind::ByHand, 10);
+    saves.save_next(&played(4), card, 3, true).unwrap();
+    drop(saves);
+    let folder = file("0000000000000007");
+    assert_eq!(files.paths(), [folder.join("save-1.nvsave")]);
 }
 
 #[test]
@@ -129,21 +219,21 @@ fn the_game_goes_on_while_the_save_of_a_tick_is_written() {
         app.update();
     }
     assert_eq!(tick(&app), at_save.0 + 30);
-    // One at a time: the second one is refused, by the name of the first.
+    // One at a time: the second one is refused.
     let refused = save(&mut app, name("slot-2")).unwrap_err();
-    let told = "the save `slot-1` is still being written";
+    let told = "another save is still being written";
     assert_eq!(refused.to_string(), told);
     let saves = app.world().resource::<Saves>();
-    assert_eq!(saves.writing(), Some(&name("slot-1")));
-    assert!(saves.last().is_none() && files.paths().is_empty());
+    assert!(saves.is_writing() && saves.last().is_none() && files.paths().is_empty());
 
     go.send(()).unwrap();
     // The frame after the end of the thread says how it went.
-    while app.world().resource::<Saves>().writing().is_some() {
+    while app.world().resource::<Saves>().is_writing() {
         app.update();
     }
     let last = app.world().resource::<Saves>().last().unwrap();
-    assert_eq!((&last.name, last.tick.0), (&name("slot-1"), at_save.0));
+    let slot = name("slot-1");
+    assert_eq!((last.name.as_ref(), last.tick.0), (Some(&slot), at_save.0));
     assert!(last.done.is_ok(), "{last:?}");
     assert_eq!(loaded(files), at_save);
 }
@@ -161,6 +251,8 @@ fn a_new_file_is_on_the_disk_before_it_replaces_the_old_one() {
         (Op::CreateNew, new),
         (Op::Rename, file("slot-1.nvsave")),
         (Op::SyncDir, FOLDER.into()),
+        // The list has it from now on.
+        (Op::Read, file("slot-1.nvsave")),
     ];
     assert_eq!(files.log(), steps);
     assert_eq!(files.paths(), [file("slot-1.nvsave")]);
@@ -233,6 +325,9 @@ fn a_panic_of_the_thread_is_told_and_the_next_save_is_written() {
         }
         fn read(&self, name: &str, most: usize) -> io::Result<Vec<u8>> {
             self.1.read(name, most)
+        }
+        fn list(&self) -> io::Result<Vec<StoredFile>> {
+            self.1.list()
         }
     }
     let files = shared(MemFs::new());
@@ -315,4 +410,13 @@ fn a_save_on_a_real_disk_comes_back_from_it() {
     let there = std::fs::read_dir(&folder).unwrap();
     let there: Vec<_> = there.map(|entry| entry.unwrap().file_name()).collect();
     assert_eq!(there, ["slot-1.nvsave"]);
+
+    // The time of the file is the only one that a save without a card has.
+    let next = card(0xA1, "Ada", SaveKind::Auto, 1);
+    saves.save_next(&played(2), next, 3, false).unwrap();
+    saves.wait();
+    let list = saves.list().unwrap();
+    let there: Vec<_> = list.iter().map(|save| save.name.as_str()).collect();
+    assert_eq!(there, ["slot-1", "00000000000000a1/auto-1"]);
+    assert!(list[0].saved() > 1_700_000_000 && list[1].saved() == 1);
 }
