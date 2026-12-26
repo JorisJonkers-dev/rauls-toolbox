@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# What swings in the wind, and the files with marks for it, that a test shows (docs/testing.md).
+test	covers
+crates/nvsim-scenery/src/moving/tests/marks.rs::a_file_says_how_models_move	rendering.wind.marks_of_mods
+crates/nvsim-scenery/src/moving/tests/marks.rs::a_mark_counts_more_than_the_rule	rendering.wind.marks_of_mods
+crates/nvsim-scenery/src/moving/tests/marks.rs::the_later_file_counts_and_without_it_the_earlier_one_again	rendering.wind.marks_of_mods
