@@ -43,14 +43,18 @@ pub fn drawn() {
     a_floor_stays_sharp_at_a_slant(&mut app);
     a_slanted_edge_is_smooth(&mut app);
     a_fence_is_smooth(&mut app);
+    sharpening_adds_contrast(&mut app);
     drop(app);
     the_sun_is_in_its_place_in_a_smaller_picture();
 }
 
 /// Chooses a value, as the player does.
 fn set(app: &mut App, name: &str, value: &str) {
+    choose(app, name, SettingValue::Text(value.to_owned()));
+}
+
+fn choose(app: &mut App, name: &str, value: SettingValue) {
     let mut settings = app.world_mut().resource_mut::<Settings>();
-    let value = SettingValue::Text(value.to_owned());
     let set = settings.set(name, value);
     set.expect("it is a value of the setting");
 }
@@ -255,6 +259,45 @@ fn a_fence_is_smooth(app: &mut App) {
             off.1
         );
         assert_eq!(seen("off"), off, "after {value}");
+    }
+}
+
+/// The light stripes of a wall become lighter and the dark ones darker.
+fn sharpening_adds_contrast(app: &mut App) {
+    look_ahead(app);
+    let stripes = texture(|[x, _], side| {
+        let light = if x / (side / 8).max(1) % 2 == 0 {
+            96
+        } else {
+            160
+        };
+        [light, light, light, 255]
+    });
+    show(app, WALL, StandardMaterial::default(), stripes);
+    // Closer, so that the card mixes the greys between two pixels of the texture.
+    app.world_mut().resource_mut::<CameraState>().place.z = -0.77;
+    let mut seen = |value| {
+        choose(app, "graphics.sharpening", SettingValue::Integer(value));
+        let picture = picture(app);
+        (contrast(&picture, SIDE / 2), picture)
+    };
+    let (off, before) = seen(0);
+    let [some, most] = [30, 100].map(|value| seen(value).0);
+    // With all of it the contrast is more than a tenth higher.
+    assert!(
+        off < some && some < most && most > off * 1.1,
+        "{off}, {some}, {most}"
+    );
+    assert_eq!(seen(0).1, before);
+    // It comes after the filters of the edges. An edge from black to white cannot be sharper, and one that is smooth can.
+    show_a_slanted_edge(app);
+    for (value, can_be_sharper) in [("fxaa", true), ("smaa", true), ("off", false)] {
+        set(app, "graphics.anti-aliasing", value);
+        let [sharp, plain] = [100, 0].map(|value| {
+            choose(app, "graphics.sharpening", SettingValue::Integer(value));
+            picture(app)
+        });
+        assert_eq!(sharp != plain, can_be_sharper, "{value}");
     }
 }
 
