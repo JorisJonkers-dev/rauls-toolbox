@@ -1,0 +1,28 @@
+[package]
+name = "nvengine-wgpu-water"
+description = "Water, drawn by the graphics card: its surface with waves, what it mirrors, and what is seen from in it"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[package.metadata.raul]
+role = "adapter"
+
+[dependencies]
+bevy = { workspace = true, features = ["bevy_pbr"] }
+nvengine-render = { path = "../nvengine-render" }
+nvengine-wgpu-seam = { path = "../nvengine-wgpu-seam" }
+
+[dev-dependencies]
+nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
+nvengine-render-wgpu = { path = "../nvengine-render-wgpu" }
+
+# Whether there is a graphics driver is known when it runs, and then it says which test it has.
+[[test]]
+name = "drawn"
+harness = false
+
+[lints]
+workspace = true

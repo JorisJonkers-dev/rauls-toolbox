@@ -4773,6 +4773,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvengine-wgpu-water"
+version = "0.0.0"
+dependencies = [
+ "bevy",
+ "nvdata-resolve",
+ "nvengine-render",
+ "nvengine-render-wgpu",
+ "nvengine-wgpu-seam",
+]
+
+[[package]]
 name = "nvengine-world"
 version = "0.0.0"
 dependencies = [
