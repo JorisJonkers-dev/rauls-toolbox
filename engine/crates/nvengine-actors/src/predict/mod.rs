@@ -232,6 +232,7 @@ impl Ahead {
     /// Nothing waits any more, and the body is where the simulation has it. Gives how many wishes no picture has shown.
     fn forget(&mut self) -> usize {
         self.from = body_of(&self.newest);
+        self.off = 0;
         let new = self.waiting.drain(..).filter(|asked| asked.is_new);
         new.count()
     }

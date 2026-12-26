@@ -179,7 +179,7 @@ Whoever plays alone or is the host has the answer to a wish in the same frame. F
 
 **Whoever is alone pays nothing.** Every wish is answered before the picture is made, so nothing waits and nobody asks for a `Mover`. The picture is that of the simulation, bit for bit, and a test counts that no solids were asked for.
 
-**When messages come in clumps**, a tick of the host can have no wish of a player, and the next one several. The simulation lets the last wish go on, so the body goes as far as it would have. Two rules keep the picture steady then:
+**When messages come in clumps**, a tick of the host can have no wish of a player, and the next one several. The simulation lets the last wish go on, so the body goes as far as it would have, as long as the player wants the same. When the wish changes within such a clump, the simulation uses only the last wish of it, and the body is up to that many ticks of way off. The picture then goes there softly, as below. A host that keeps the wishes and takes one for each tick would not have this; that belongs to `nvsim-coop`. Two rules keep the picture steady then:
 
 - A tick without an answer is passed over. It says nothing new about a wish that waits.
 - An answer that is off by two ticks of the way or less moves nobody at once, because the next clump evens it out. After thirty such answers in a row, half a second, the picture follows. Without wishes that wait it follows at once, so whoever stands is where the simulation has them.
