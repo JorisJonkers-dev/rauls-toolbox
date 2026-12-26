@@ -11,6 +11,7 @@
 //! piece of a sound as silence and tells nobody.
 
 mod convert;
+mod menus;
 mod start;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -226,6 +227,9 @@ fn make(seen: &mut Seen, part: &Part, kind: Kind, path: &VPath, contexts: Contex
     let source = part.source_of(path);
     guarded(&mut seen.findings, "engine", &source, |_| {
         looked = match part.source.open(path.as_str()) {
+            Ok(bytes) if kind.extension == menus::EXTENSION => {
+                menus::look(part, kind, path, &bytes)
+            }
             Ok(bytes) => convert::look(kind, path, &bytes, contexts),
             Err(error) => Looked::refused(kind, open_class(&error)),
         };
