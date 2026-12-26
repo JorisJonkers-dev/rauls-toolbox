@@ -20,10 +20,20 @@ pub type SurfaceMaterial = ExtendedMaterial<StandardMaterial, InPlace>;
 ///
 /// Where the card can, one list has the values and the textures of many materials, as Bevy does it for its own. So things
 /// that differ in their material alone are still drawn at once.
+///
+/// Not on the systems of Apple: there nothing was drawn at all with a list of buffers (seen on the macOS runner, 26 December
+/// 2026), so each material has its own values.
 #[derive(Asset, TypePath, AsBindGroup, Debug, Clone)]
-#[bindless(index_table(range(50..51), binding(100)))]
+#[cfg_attr(
+    not(target_vendor = "apple"),
+    bindless(index_table(range(50..51), binding(100)))
+)]
 pub struct InPlace {
-    #[storage(50, read_only, binding_array(101))]
+    #[cfg_attr(
+        not(target_vendor = "apple"),
+        storage(50, read_only, binding_array(101))
+    )]
+    #[cfg_attr(target_vendor = "apple", storage(50, read_only))]
     values: Handle<ShaderBuffer>,
 }
 

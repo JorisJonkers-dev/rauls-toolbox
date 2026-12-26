@@ -41,6 +41,7 @@ use std::time::Duration;
 use bevy::app::App;
 use bevy::image::Image;
 use bevy::math::{Vec2, Vec3};
+use bevy::render::error_handler::{RenderErrorHandler, RenderErrorPolicy};
 use bevy::render::renderer::RenderAdapterInfo;
 use bevy::time::TimeUpdateStrategy;
 use nvdata_testkit::TempDir;
@@ -204,6 +205,11 @@ impl Shown {
         let files = files.chain(shapes::files());
         let made_up = made_up.with_files(files);
         let folder = world::show(&mut app, target, &made_up, &Yard);
+        // Else the picture stays empty on a card that refuses something, and nobody reads why.
+        app.insert_resource(RenderErrorHandler(|error, _, _| {
+            println!("{:?} error of the card: {}", error.ty, error.description);
+            RenderErrorPolicy::StopRendering
+        }));
         // What `App::run` does before the first frame.
         app.finish();
         app.cleanup();
