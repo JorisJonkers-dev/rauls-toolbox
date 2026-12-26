@@ -13,15 +13,16 @@ use nvsim_quests::stores::players::PLAYERS;
 use nvsim_time::stores::pause::{PAUSE, is_paused};
 
 use crate::Event;
+use crate::reads::Reads;
 
 /// Whether the world rests. It follows from the state, so a save and a machine that joins have it too, and it counts from
 /// the moment in a tick in which it begins.
 ///
 /// A pause counts only while nobody else plays: with others the menu is open and the time goes on. So it is no fault
 /// when somebody joins a game that is paused.
-pub fn rests(change: &Change<'_, Event>) -> bool {
-    let is_alone = change.read(PLAYERS).len() <= 1;
-    nvsim_dialogue::rests(change.read(TALKS)) || is_alone && is_paused(change.read(PAUSE))
+pub fn rests(now: &impl Reads) -> bool {
+    let is_alone = now.store(PLAYERS).len() <= 1;
+    nvsim_dialogue::rests(now.store(TALKS)) || is_alone && is_paused(now.store(PAUSE))
 }
 
 /// Why nobody uses this now: nothing of the world happens while it rests.

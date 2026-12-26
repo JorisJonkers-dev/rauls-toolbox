@@ -152,7 +152,8 @@ impl Grounds {
             })
         });
         let doors = forms.ids_of::<Thing>().filter_map(|id| {
-            let door = forms.get::<Thing>(id)?.door.as_ref()?;
+            let thing = forms.get::<Thing>(id)?;
+            let door = thing.door.as_ref()?;
             let space = forms.get::<ReferenceForm>(door.other)?.space?;
             let way = Doorway {
                 at: door.at.xyz(),
@@ -162,7 +163,7 @@ impl Grounds {
                 },
                 turn: door.turn,
             };
-            (!door.is_locked).then_some((id, way))
+            thing.lock.is_none().then_some((id, way))
         });
         Self::new(pieces.collect(), &doors.collect())
     }

@@ -62,7 +62,8 @@ All but the last three are pure functions over plain data and know no store.
 - Whoever gives up stands, the event `gave_up` names the reason, and he tries again after 10 seconds. On a patrol he goes on
   with the next marker.
 - **In a cell that nobody attends a person stands still** and goes on from there later (claim C30). He does not catch up.
-- At a door `Around::through` puts him behind it. Where it cannot, he gives up.
+- At a door `Around::through` puts him behind it, from 64 units before the place to which his way leads him. A door holds, and
+  nothing says how thick it is, so nobody could stand right in front of each. Where nobody can put him behind it, he gives up.
 - When a plugin is gone, its people are not in a save any more, and whoever had a task, a marker or a door of it chooses
   again.
 - Whoever takes a person out of the world calls `stores::tasks::forget`.

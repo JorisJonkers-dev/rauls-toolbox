@@ -17,10 +17,11 @@ use nvsim_save::SaveSection as _;
 use nvsim_script::capabilities::{Inventory, Light, Quests, World};
 use nvsim_script::stores::globals::take_constants_back;
 use nvsim_script::{Around, CallError, GameMode, Players, ScriptSection};
-use nvsim_world::Space;
 use nvsim_world::forms::reference::{all, find};
+use nvsim_world::stores::disabled::{FAMILIES, enable_reference};
 use nvsim_world::stores::positions::{POSITIONS, move_reference};
 use nvsim_world::stores::spaces::{SPACES, space_of};
+use nvsim_world::{Family, Space};
 
 use crate::Parts;
 use crate::parts::{Kept, Phase};
@@ -72,6 +73,15 @@ impl World for Bridge<'_, '_> {
     fn move_to(&mut self, reference: FormId, xyz: [f32; 3]) -> Result<(), CallError> {
         let moved = move_reference(&mut self.0.borrow_mut(), reference, xyz);
         moved.map_err(|refusal| CallError::Failed(refusal.to_string()))
+    }
+
+    fn enable(&mut self, reference: FormId, on: bool) -> Result<(), CallError> {
+        let mut change = self.0.borrow_mut();
+        if change.read(FAMILIES).get(reference) == Some(&Family::Member) {
+            return Ok(());
+        }
+        let switched = enable_reference(&mut change, reference, on);
+        switched.map_err(|refusal| CallError::Failed(refusal.to_string()))
     }
 
     fn way(&self, from: FormId, to: FormId) -> Result<Option<[f64; 3]>, CallError> {
@@ -155,9 +165,19 @@ mod tests {
             };
             records.extend([object, placed(0x200 + at, 0x100 + at, [0.0; 3])]);
         }
+        // A person and a creature are placed by records of their own.
+        let people = [(b"NPC_", b"ACHR"), (b"CREA", b"ACRE")];
+        for (at, (kind, places)) in (0x50..).zip(people) {
+            let object = RecordSpec::new(kind, 0x100 + at).sub(b"SCRI", &script.to_le_bytes());
+            let mut reference = placed(0x200 + at, 0x100 + at, [0.0; 3]);
+            reference.sig = *places;
+            records.extend([object, reference]);
+        }
         let game = simulation(&Plugins::new(&[("Base.esm", &[], &records)]));
         let forms = game.sim().world().stores().forms();
-        for (at, kind) in (0..).zip(kinds) {
+        let things = (0..).zip(kinds);
+        let people = (0x50..).zip(people.map(|(kind, _)| kind));
+        for (at, kind) in things.chain(people) {
             let found = nvsim_script::script_of::<References>(forms, id(0, 0x200 + at));
             assert_eq!(found, Some(id(0, script)), "{}", kind.escape_ascii());
         }

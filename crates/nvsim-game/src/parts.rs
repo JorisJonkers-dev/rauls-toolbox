@@ -15,6 +15,7 @@ use nvsim_save::{SaveError, SaveFile, SectionId, SessionKeys};
 use nvsim_script::FunctionTable;
 
 use crate::Event;
+use crate::ground::Ground;
 
 /// Makes a system from what is there when the plugins were read. One that would have nothing to do is none.
 pub type SystemFrom = fn(Given<'_>) -> Option<Box<dyn SimSystem<Event>>>;
@@ -28,6 +29,8 @@ pub struct Given<'a> {
     pub answers: &'a Arc<Answers>,
     /// The functions that a script can call.
     pub functions: &'a Arc<FunctionTable>,
+    /// What holds a body, and who is where.
+    pub ground: &'a Arc<Ground>,
 }
 
 /// When in a tick a system runs. The commands come before all of them.
@@ -43,6 +46,8 @@ pub enum Phase {
     Time,
     /// Which cells are near a player, and what follows from that. Whoever joined in this tick counts.
     Near,
+    /// The people decide what to do, and go through doors. A script can still change what they want in this tick.
+    People,
     /// The scripts of the world. They see who came in this tick.
     Scripts,
     /// Bodies move, after everything that says where to or puts something elsewhere.

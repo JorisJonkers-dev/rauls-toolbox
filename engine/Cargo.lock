@@ -4333,6 +4333,7 @@ dependencies = [
  "bevy",
  "nvbase-digest",
  "nvbase-files",
+ "nvdata-bsa",
  "nvdata-records",
  "nvdata-resolve",
  "nvdata-testkit",
@@ -4623,6 +4624,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvsim-ai"
+version = "0.0.0"
+dependencies = [
+ "nvbase-digest",
+ "nvbase-discover",
+ "nvdata-records",
+ "nvdata-resolve",
+ "nvsim-actors",
+ "nvsim-conditions",
+ "nvsim-core",
+ "nvsim-save",
+ "nvsim-time",
+ "nvsim-world",
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvsim-almanac"
 version = "0.0.0"
 dependencies = [
@@ -4689,9 +4707,11 @@ version = "0.0.0"
 dependencies = [
  "nvbase-digest",
  "nvbase-discover",
+ "nvdata-nif",
  "nvdata-records",
  "nvdata-resolve",
  "nvsim-actors",
+ "nvsim-ai",
  "nvsim-conditions",
  "nvsim-core",
  "nvsim-dialogue",

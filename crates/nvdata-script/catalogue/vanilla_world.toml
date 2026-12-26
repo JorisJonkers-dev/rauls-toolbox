@@ -3,8 +3,7 @@
 # Functions of the game itself that ask and change what is placed in the world.
 #
 # The page of none of them is in the archive (docs/source-archive.md). The `source` of a row is the page of the twin of
-# the function that an extender adds, which says what the two have in common. `Enable` and `Disable` have no body: the
-# simulation does not know yet that a reference can be disabled.
+# the function that an extender adds, which says what the two have in common.
 
 origin = "vanilla"
 
@@ -30,6 +29,7 @@ params = [
 ]
 needs = ["world"]
 effect = "writes"
+built = true
 
 [[function]]
 name = "Disable"
@@ -41,3 +41,4 @@ params = [
 ]
 needs = ["world"]
 effect = "writes"
+built = true

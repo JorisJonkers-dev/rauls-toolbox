@@ -52,6 +52,10 @@ fn plugins() -> Plugins {
     let mill = Script::new().block(GAME_MODE, [set_global(0x31, one_more)]);
     let records = [
         quest(0x40, true),
+        // Something that nobody has to do.
+        RecordSpec::new(b"PACK", 0x42)
+            .sub(b"PKDT", &[0; 12])
+            .sub(b"PSDT", &[255, 255, 0, 255, 0, 0, 0, 0]),
         RecordSpec::new(b"MISC", COIN),
         hour,
         turns,
@@ -120,12 +124,13 @@ fn the_systems_run_in_the_order_of_the_design() {
     let game = game(1);
     let order = game.game.sim().world().schedule().order();
     let order: Vec<_> = order.map(|system| system.0).collect();
-    // The table "One tick" in docs/design/first-playable.md. People do not decide anything yet.
+    // The table "One tick" in docs/design/first-playable.md.
     let expected = [
         "game.players",
         "time.advance",
         "world.attend",
         "time.cells",
+        "ai.decide",
         "script.game_mode",
         "physics.move",
         "quests.results",

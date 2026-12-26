@@ -45,11 +45,10 @@ macro_rules! holders {
 }
 
 // An object script is on an object that can be placed or carried, and a quest script on a quest: `[documented]`, claims
-// C8 and C16 of `specs/script/language-script-types-and-blocks.md`. Which types of record those are is a `[hypothesis]`
-// from the types that a reference can stand for. People and creatures are not here, because their references are records
-// of their own that the simulation does not have yet. A quest runs no script yet; its variables are here for the scripts
-// that use them.
+// C8 and C16 of `specs/script/language-script-types-and-blocks.md`. C8 names people and creatures too. Which types of
+// record the others are is a `[hypothesis]` from the types that a reference can stand for. A quest runs no script yet; its
+// variables are here for the scripts that use them.
 holders!(
-    b"ACTI" b"ALCH" b"AMMO" b"ARMO" b"BOOK" b"CONT" b"DOOR" b"FURN" b"KEYM" b"LIGH" b"MISC" b"QUST" b"TACT" b"TERM"
-    b"WEAP"
+    b"ACTI" b"ALCH" b"AMMO" b"ARMO" b"BOOK" b"CONT" b"CREA" b"DOOR" b"FURN" b"KEYM" b"LIGH" b"MISC" b"NPC_" b"QUST"
+    b"TACT" b"TERM" b"WEAP"
 );

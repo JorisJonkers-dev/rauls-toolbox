@@ -1,13 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The body of `GetDistance`, a row of `catalogue/vanilla_world.toml`. It changes nothing, so it needs no function of
-//! the domain of the world and can stand here.
+//! The bodies of `GetDistance`, `Enable` and `Disable`, the rows of `catalogue/vanilla_world.toml`. What they need of the
+//! domain of the world comes from the capability `world`, so they can stand here.
 
 use crate::{BodyCtx, CallError, FunctionTable, Value, form_at};
 
 /// Binds the bodies of this file. The build calls it; nobody lists this file.
 pub fn register(table: &mut FunctionTable) {
     table.register("GetDistance", get_distance);
+    table.register("Enable", |ctx, _| switch(ctx, true));
+    table.register("Disable", |ctx, _| switch(ctx, false));
+}
+
+/// Switches the reference on which it is called. The argument says whether it fades, which only the picture could show, and
+/// it does not yet: a thing is there at once and gone at once.
+fn switch(ctx: &mut BodyCtx<'_>, on: bool) -> Result<Value, CallError> {
+    let reference = ctx.reference()?;
+    ctx.world()?.enable(reference, on)?;
+    Ok(Value::Nothing)
 }
 
 /// The length of the straight way between the two, with the height: the page
@@ -101,6 +111,18 @@ mod tests {
         // The one who joined last is not always the nearest.
         let bob_first = Players::new(None, [BOB, ANN].map(id).to_vec());
         assert_eq!(distance(bob_first, LAMP, PLAYER), 1.0);
+    }
+
+    #[test]
+    fn a_reference_is_switched_with_and_without_a_word_about_fading() {
+        let mut asked = Recording::new(Origin::Script(id(LAMP)));
+        let mut call = |name, args: &[Value]| {
+            let gave = built_in().call(&mut asked.ctx().on(id(LAMP)), name, args);
+            assert_eq!(gave, Ok(Value::Nothing));
+        };
+        call("Disable", &[]);
+        call("Enable", &[Value::Int(1)]);
+        assert_eq!(asked.world.switches, [(id(LAMP), false), (id(LAMP), true)]);
     }
 
     #[test]

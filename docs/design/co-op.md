@@ -229,8 +229,8 @@ is `PlayedGame` (today), and one digest of it is what the host compares.
   another version or in another order. For that the newcomer sends the list too. It never decides: the
   digest does.
 - **Archives, textures and sounds are not compared**, because the simulation does not read them.
-- **Meshes are not compared either, and that is a limit.** What is solid comes from them, so they count as
-  soon as the simulation gets its shapes from meshes. Until a digest of the used shapes is compared, the
+- **Meshes are not compared either, and that is a limit.** What is solid comes from them, in a folder or
+  in an archive, so they count. Until a digest of the used shapes is compared, the
   session finds out by its repairs: the same shard is repaired again and again from the first touch of that
   wall on, and the run log counts it.
 

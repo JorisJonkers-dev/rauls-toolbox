@@ -9,9 +9,9 @@ A row says that a function exists, what it takes and what it returns. **Body** s
 | jip-ln | 35 | 10 | 0 | 35 |
 | johnnyguitar | 12 | 6 | 0 | 12 |
 | showoff | 3 | 0 | 0 | 3 |
-| vanilla | 21 | 13 | 0 | 20 |
+| vanilla | 21 | 15 | 0 | 20 |
 | xnvse | 132 | 0 | 0 | 131 |
-| **All** | 203 | 29 | 0 | 201 |
+| **All** | 203 | 31 | 0 | 201 |
 
 ## `jip_auxiliary_variables` (jip-ln, 10 rows)
 
@@ -136,8 +136,8 @@ A row says that a function exists, what it takes and what it returns. **Body** s
 | Function | Parameters | Returns | What it does | Needs | Effect | Body | Source |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `GetDistance` | `reference: form` | float | Called on a reference. Returns how far it is from another one, in the units of the game. | world | reads | yes | [page](https://geckwiki.com/index.php?title=GetDistance3D) |
-| `Enable` | `[fadeIn: int]` | nothing | Called on a reference that is disabled. It is in the world again, and an actor acts again. With 0 it appears at once. One with an enable parent cannot be enabled. | world | writes | no | [page](https://geckwiki.com/index.php?title=EnableAlt) |
-| `Disable` | `[fadeOut: int]` | nothing | Called on a reference. It is not drawn any more, and an actor does nothing; its script runs on. With 1 it fades away. One with an enable parent cannot be disabled. | world | writes | no | [page](https://geckwiki.com/index.php?title=DisableAlt) |
+| `Enable` | `[fadeIn: int]` | nothing | Called on a reference that is disabled. It is in the world again, and an actor acts again. With 0 it appears at once. One with an enable parent cannot be enabled. | world | writes | yes | [page](https://geckwiki.com/index.php?title=EnableAlt) |
+| `Disable` | `[fadeOut: int]` | nothing | Called on a reference. It is not drawn any more, and an actor does nothing; its script runs on. With 1 it fades away. One with an enable parent cannot be disabled. | world | writes | yes | [page](https://geckwiki.com/index.php?title=DisableAlt) |
 
 ## `xnvse_actors_and_quests` (xnvse, 9 rows)
 

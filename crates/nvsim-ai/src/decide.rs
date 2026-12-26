@@ -24,7 +24,9 @@ use crate::grounds::{Grounds, Spot};
 use crate::lines::{length, length_over, point};
 use crate::luck::Luck;
 use crate::marks::Round;
-use crate::numbers::{CHOICE, GIVEN_UP, LOOK_AT, NEARER, PAUSE, STEPS_IN_A_TICK, WAYS_TO_A_GOAL};
+use crate::numbers::{
+    AT_A_DOOR, CHOICE, GIVEN_UP, LOOK_AT, NEARER, PAUSE, STEPS_IN_A_TICK, WAYS_TO_A_GOAL,
+};
 use crate::steer::{steer, turned_to};
 use crate::stores::routes::ROUTES;
 use crate::stores::tasks::TASKS;
@@ -491,7 +493,10 @@ impl<A> Decide<A> {
             return stands(looks);
         }
         let at = point(person.spot.at);
-        let is_at = |stop: &Stop| has_arrived(at, point(stop.at), 0.0);
+        let is_at = |stop: &Stop| {
+            let near = stop.door.map_or(0.0, |_| AT_A_DOOR);
+            has_arrived(at, point(stop.at), near)
+        };
         let rest = way.get(*next as usize..).unwrap_or_default();
         let behind = rest
             .iter()

@@ -8,7 +8,9 @@ Role: `domain`. No file, no clock, no process. The crate holds registrations and
 | --- | --- |
 | `Command`, `Event` | One enum of the commands of every domain, and one of the events. The build joins them from the files in `src/domains/` |
 | `Setup` | What a simulation starts from: the load order, the records of its plugins and their layouts, the order of the code mods, and the `Grants` of every source of commands. Without a grant nobody may do anything, not even the player |
-| `Simulation` | The simulation of a game. `start` gives it with the list of the records that gave no form, and `start_on` does so for a game that begins on its own day. `start_with` does the same with the script functions of the caller. `sim` and `sim_mut` give the `SimLoop`, which takes commands, makes ticks and shows the world. `save` gives a `SaveFile`, and `load` goes on from one |
+| `Simulation` | The simulation of a game. `start` gives it with the list of the records that gave no form, and `start_on` does so for a game that begins on its own day. `start_with` does the same with the script functions of the caller. `with_models` tells it where the model files are, so that things hold. `sim` and `sim_mut` give the `SimLoop`, which takes commands, makes ticks and shows the world. `save` gives a `SaveFile`, and `load` goes on from one |
+| `Models`, `ModelLeftOut` | The solid shapes of the models, each read once, and what of them was left out |
+| `MoverOf` | How the next tick would move a body, from `Simulation::mover_of`: the ground, the rules and the length of the tick, for a program that shows a body before the simulation has moved it |
 | `LoadReport` | What a load says: the sections that were damaged and left out, the plugins that are missing with the number of their forms that sleep, the sections that no part of this program knows, the forms that play changed and their plugins have changed too, and the version that a section was brought up from |
 
 ## Saving
@@ -50,6 +52,7 @@ Commands apply first, in the order of their players and numbers. Then the system
 | `Players` | Who plays, as the commands have left it | goes on, because somebody who joins or leaves can end a rest |
 | `Time` | The clock | stands still |
 | `Near` | Which cells are near a player, and which of them are reset | stands still |
+| `People` | The people and the creatures of the plugins decide what they do, and go through doors. A game in which nobody has a task has no such system | stand still |
 | `Scripts` | The blocks `GameMode` of the references. A game without a script has no such system | stands still |
 | `Moves` | Bodies move | stands still |
 | `Quests` | What the stages of quests start, and the conversations | goes on |
@@ -58,17 +61,18 @@ Commands apply first, in the order of their players and numbers. Then the system
 
 The systems in `Setup`, which only a test has, run last and do not rest. `tests/tick.rs` has the names of all systems in their order, once.
 
-How long a whole tick takes, from two runs of `cargo bench -p nvsim-game --bench tick` on a desktop with an 8-core x86-64 processor that did other work as well. The land is five cells with 400 things in each, and a script on every twentieth. The aim is 6 ms for 99 of 100 ticks.
+How long a whole tick takes, from three runs of `cargo bench -p nvsim-game --bench tick` on a desktop with an 8-core x86-64 processor that did other work as well. The land is five cells with 400 things in each, a script on every twentieth, and 49 posts that hold. The aim is 6 ms for 99 of 100 ticks.
 
 | Who is there | In the middle | 99 of 100 below |
 | --- | --- | --- |
-| Nobody | 0.05 ms | 0.07 ms |
-| One player who runs | 0.06 ms | 0.08 ms |
-| Four players who run | 0.10 ms | 0.14 ms |
-| 50 players who run | 0.6 ms | 0.9 and 1.8 ms |
-| 50 players who stand | 0.6 ms | 1.5 and 2.3 ms |
+| Nobody | 0.08 ms | 0.14 ms |
+| One player who runs | 0.09 ms | 0.11 ms |
+| Four players who run | 0.12 ms | 0.16 ms |
+| 50 players who run | 0.5 ms | 0.8 ms |
+| 50 players who stand | 0.4 ms | 0.7 ms |
+| One player who runs, and 50 people of the plugin who wander near them | 0.33 ms | 0.8 ms |
 
-A player who stands costs as much here as one who runs, and the design wants a body at rest to cost nothing. In `nvsim-physics` alone standing takes a third of the time of walking; where the rest goes was not looked into. Things hold nobody yet, so a mover that meets shapes will take longer. The crates of the domains measure their own systems; nothing measures yet how a joined tick is split between them.
+The first tick after a start or a load works out which thing is in which cell. With these 2,000 things and 50 people that tick takes 2 ms, and no larger game was measured. A player who stands costs nearly as much here as one who runs, and the design wants a body at rest to cost nothing. The crates of the domains measure their own systems; nothing measures yet how a joined tick is split between them.
 
 ## The world at rest
 
@@ -86,9 +90,20 @@ Whoever runs the session sends `Join` and `Leave` of [`nvsim-actors`](../nvsim-a
 
 - `src/domains/actors.rs` tells the quests, so a reward goes to everybody who is here, and lets somebody look into what a new player has.
 - `src/domains/world.rs` tells which cells are near a player, and `src/domains/time.rs` that somebody is in them. So a cell can expire only while nobody is near it, and it is reset in the tick in which somebody comes near it again.
-- `src/domains/physics.rs` moves the bodies that are near a player over the land. Whoever is far from every player stands still. Things hold nobody yet: `nvsim-physics` can hold a body by the shapes inside their models, and nobody hands them over here yet.
+- `src/domains/ai.rs` lets the people of the plugins do their tasks, and `src/domains/physics.rs` moves the bodies. Both are for those who are near a player. Whoever is far from every player stands still and goes on from there later. So somebody who goes through a door behind which no player is waits there.
 
-A body is moved by a sixtieth of a second in every tick, also when the rate of the save is another one: `nvsim-physics` does not ask for the rate yet.
+Somebody whom no player plays and who has not walked yet stands where the plugin has put them, and the mover leaves them alone. A place a little above the floor, or a seat, is meant like that. The dead and those who are switched off do nothing.
+
+## What holds a body
+
+`src/ground.rs` has what is solid in every cell: the land, and the things with the shapes that are in their model files. `src/models.rs` reads each model once, for all things that have it. Whoever starts a game says with `Simulation::with_models` where the files are. Without that only the land holds.
+
+- A model whose file has no body holds nobody, like a beam of light. A body that nobody can read counts as the box around what is drawn, and `Models::left_out` names it. The README of [`nvdata-nif`](../nvdata-nif/README.md) says which shapes are read.
+- A thing that is moved, turned or switched off is different in the next tick. One that can be carried holds nobody.
+- A door that leads to another cell holds, and so does one with a lock. Any other door is a way through, because nothing opens it yet.
+- A model that nobody has read before the tick that needs it is read in that tick. The tick is slow then and its result is the same. `Models::warm` reads one beforehand, on any thread, and `Models::late` counts those that came too late.
+
+Which thing is in which cell is worked out from the stores once and then kept up with what they say has changed. It is no state: a save does not have it, and it is forgotten when the stores are replaced by a load.
 
 ## What a player can use
 
@@ -98,10 +113,9 @@ A body is moved by a sixtieth of a second in every tick, also when the rate of t
 | --- | --- | --- |
 | A person, `NPC_` | The player talks to them and leads the conversation. One who is dead or who talks already is refused, and so is the body of a player | `src/domains/dialogue.rs` |
 | A thing that can be carried | The player takes it. The first who does has it, and the next is refused | `src/domains/items.rs` |
+| A door, `DOOR` | The player is on the other side in the same tick, turned as the door says. One with a lock opens for who has the key and for its owner, and stays locked | `src/domains/world.rs` |
 
-Anything else is refused with "there is nothing to do with it". While the world rests nobody uses anything.
-
-The simulation does not read placed people (`ACHR`) yet. Until then a reference (`REFR`) with a person as its object stands for one, and that is how the tests place them.
+Anything else is refused with "there is nothing to do with it", and so is a door that leads nowhere. What is switched off cannot be used. While the world rests nobody uses anything.
 
 Nobody acts for another. `Use` and `Steer` name no body: `in_reach` in `nvsim-actors/src/reach.rs` and `src/stores/wishes.rs` there take the one of the sender, whom the host knows from the link. The commands of a conversation can name a player, for the console and code mods. `commands::by` in `nvsim-dialogue/src/lib.rs` does not look at that name when a player sends one, and takes the sender.
 
@@ -113,7 +127,7 @@ Nobody acts for another. `Use` and `Steer` name no body: `in_reach` in `nvsim-ac
 
 ## The scripts
 
-`src/domains/script.rs` joins the scripts of [`nvsim-script`](../nvsim-script/README.md) and the other domains. It says which object a reference stands for and who plays, and it lets a script change the world, the things and the quests with the functions of the commands.
+`src/domains/script.rs` joins the scripts of [`nvsim-script`](../nvsim-script/README.md) and the other domains. It says which object a thing or a person stands for and who plays, and it lets a script move and switch what is in the world and change the things and the quests with the functions of the commands.
 
 `src/domains/quests.rs` runs the script of a stage and of a line when the quest or the conversation comes to it, with the same functions. Such a script means everyone who is here when it gives something to the player, and the one who acted when it takes something (P9).
 
