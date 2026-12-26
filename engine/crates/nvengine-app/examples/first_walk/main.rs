@@ -65,8 +65,10 @@ impl Words {
                     all.look = Some(*LOOKS.iter().find(|(name, _)| *name == wanted)?);
                 }
                 "--hour" => {
-                    let hour = words.next()?.parse().ok()?;
-                    all.hour = Some(hour).filter(|hour| (0.0..24.0).contains(hour));
+                    let hour: f32 = words.next()?.parse().ok()?;
+                    let hour = Some(hour).filter(|hour| (0.0..=24.0).contains(hour));
+                    // The end of a day is the beginning of the next one.
+                    all.hour = hour.map(|hour| hour % 24.0);
                     all.hour?;
                 }
                 "--pictures" => all.pictures = Some(words.next()?.into()),
@@ -170,10 +172,15 @@ mod tests {
             ..Words::default()
         };
         assert_eq!(words("--look fallout-3 --hour 19.5"), Some(evening));
+        let midnight = Words {
+            hour: Some(0.0),
+            ..Words::default()
+        };
+        assert_eq!(words("--hour 24"), Some(midnight));
         for wrong in [
             "--look",
             "--look oblivion",
-            "--hour 24",
+            "--hour 24.5",
             "--hour noon",
             "--fast",
         ] {
