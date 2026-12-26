@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `raul sort rules update` and `raul sort rules status`: the masterlist that this Raul pins.
+//! `raul sort rules update` and `raul sort rules status`: the masterlist that this Raul pins for a game, that of the Instance.
 
 use std::fmt::Write as _;
 use std::path::Path;
@@ -8,6 +8,8 @@ use std::sync::Arc;
 
 use loot_api::api::{Masterlist, plain};
 use nvbase_jobs::{CancelToken, Event, Failure, Outcome, ProgressSink};
+use nvmod_api::describe_open_error;
+use nvmod_instance::{Game, NvmodInstance, is_new_vegas, new_vegas, values};
 use raul_core::sort_rules::{self, Pinned, Record};
 use raul_job::{ChangingEntry, Entry, Job, JobSpec, Planned, SpecError, Verdict};
 use schemars::JsonSchema;
@@ -15,15 +17,39 @@ use serde::{Deserialize, Serialize};
 
 use super::source::{Source, fail};
 use super::{PAGE, hide_home};
+use crate::env::Env;
 
-/// What `sort rules update` and `sort rules status` are asked: nothing.
+/// What `sort rules update` and `sort rules status` are asked.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
-pub struct SortRulesIn {}
+pub struct SortRulesIn {
+    /// The name of the Instance whose game the rules are for. Without it, the current Instance; without any, New Vegas.
+    pub instance: Option<String>,
+}
+
+/// `source` for the game of the Instance that `request` means. The current Instance may be broken, because the rules are
+/// for every one on this machine; one that the player names has to say its game.
+fn for_request(env: &Env, source: &Source, request: &SortRulesIn) -> Result<Source, Failure> {
+    let folder = env
+        .resolve_instance(request.instance.as_deref())
+        .map(|instance| &instance.folder);
+    let game = folder.and_then(|folder| {
+        NvmodInstance::open_read_only(folder)
+            .map(|opened| opened.config.game)
+            .map_err(|error| Failure::refused(describe_open_error(folder, &error)))
+    });
+    match game {
+        Err(failure) if request.instance.is_some() => Err(failure),
+        game => Ok(source.for_game(game.unwrap_or(Game::NewVegas))),
+    }
+}
 
 /// Which rules this machine has.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct RulesStatus {
+    /// The game that the rules are for. Left out for New Vegas.
+    #[serde(default = "new_vegas", skip_serializing_if = "is_new_vegas")]
+    pub game: Game,
     /// The version of the masterlist that this Raul pins.
     pub pinned: String,
     /// Whether that version is on this machine.
@@ -41,8 +67,9 @@ pub struct RulesStatus {
 }
 
 impl RulesStatus {
-    fn of(pinned: &Pinned, record: Option<&Record>, now: u64) -> Self {
+    fn of(game: Game, pinned: &Pinned, record: Option<&Record>, now: u64) -> Self {
         Self {
+            game,
             pinned: pinned.version.clone(),
             stored: pinned.file.is_some(),
             bash_tags: Vec::new(),
@@ -67,10 +94,15 @@ impl RulesStatus {
     }
 
     fn text(&self) -> String {
+        let rules = if is_new_vegas(&self.game) {
+            "the rules".to_owned()
+        } else {
+            format!("the rules for {}", values(self.game).name)
+        };
         let updated = match self.updated_days_ago {
-            None => "the rules were never updated on this machine".to_owned(),
+            None => format!("{rules} were never updated on this machine"),
             Some(days) => format!(
-                "the rules were updated {days} days ago: {} messages, {} new",
+                "{rules} were updated {days} days ago: {} messages, {} new",
                 self.messages, self.new_messages
             ),
         };
@@ -96,8 +128,9 @@ impl RulesStatus {
 /// The state of the rules at `now`, without their Bash Tags, and the pinned ones.
 fn status_of(source: &Source, now: u64) -> Result<(RulesStatus, Pinned), Failure> {
     let pinned = sort_rules::pinned(&source.pin).map_err(|error| fail(&error))?;
-    let record = sort_rules::read_record(source.data()?).map_err(Failure::failed)?;
-    Ok((RulesStatus::of(&pinned, record.as_ref(), now), pinned))
+    let game = source.pin.game;
+    let record = sort_rules::read_record(source.data()?, game).map_err(Failure::failed)?;
+    Ok((RulesStatus::of(game, &pinned, record.as_ref(), now), pinned))
 }
 
 /// The state of the rules now, with everything that they hold.
@@ -109,6 +142,7 @@ fn whole_status(source: &Source) -> Result<RulesStatus, Failure> {
 /// What an update would do: the version it found pinned, and whether it is here already.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 struct UpdatePlan {
+    game: Game,
     version: String,
     current: bool,
 }
@@ -116,22 +150,32 @@ struct UpdatePlan {
 fn plan(source: &Source) -> Result<Planned<UpdatePlan>, Failure> {
     let (status, pinned) = status_of(source, source.now())?;
     let current = status.is_current();
+    let game = status.game;
     let version = status.pinned;
+    let of_game = if is_new_vegas(&game) {
+        String::new()
+    } else {
+        format!(" for {}", values(game).name)
+    };
     let changes = if current {
         Vec::new()
     } else if status.stored {
         vec![format!(
-            "record version {version} of the rules, which is on this machine"
+            "record version {version} of the rules{of_game}, which is on this machine"
         )]
     } else {
         vec![format!(
-            "fetch version {version} of the rules from {}",
+            "fetch version {version} of the rules{of_game} from {}",
             pinned.url
         )]
     };
     Ok(Planned {
         changes,
-        data: UpdatePlan { version, current },
+        data: UpdatePlan {
+            game,
+            version,
+            current,
+        },
     })
 }
 
@@ -140,6 +184,7 @@ fn apply(
     plan: &UpdatePlan,
     progress: &mut dyn ProgressSink,
 ) -> Result<RulesStatus, Failure> {
+    let source = &source.for_game(plan.game);
     let now = source.now();
     let (status, _) = status_of(source, now)?;
     if status.pinned != plan.version {
@@ -158,15 +203,16 @@ fn apply(
 }
 
 const UPDATE_HELP: &str = "Fetches the masterlist that this Raul pins, checks its checksum and keeps it, so that a \
-later sort needs no network. It says how many messages the rules hold and how many are new since the last update. A new \
+later sort needs no network. Each game has its own: the one of the Instance is meant, New Vegas without any. It says how many messages the rules hold and how many are new since the last update. A new \
 version of the masterlist comes with a new version of Raul, so this does nothing when the pinned one is here already.";
 
 const STATUS_HELP: &str = "Says which version of the masterlist this Raul pins, whether it is on this machine, when \
-the rules were last updated, how many messages they hold and which Bash Tags they know. It reads only and fetches \
+the rules were last updated, how many messages they hold and which Bash Tags they know. Each game has its own rules: \
+those of the Instance are meant, those of New Vegas without any. It reads only and fetches \
 nothing.";
 
 /// `sort rules update`: fetches the pinned masterlist.
-pub(super) fn update(source: &Source) -> Result<Arc<dyn Job>, SpecError> {
+pub(super) fn update(env: &Env, source: &Source) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<SortRulesIn, RulesStatus>(
         &["sort", "rules", "update"],
         "Fetch the masterlist that this Raul pins.",
@@ -175,11 +221,13 @@ pub(super) fn update(source: &Source) -> Result<Arc<dyn Job>, SpecError> {
     )
     .changes(true)
     .finish()?;
+    let env = env.clone();
     let (planning, applying) = (source.clone(), source.clone());
     Ok(Arc::new(ChangingEntry::new(
         spec,
-        move |_request: &SortRulesIn, _progress: &mut dyn ProgressSink, _cancel: &CancelToken| {
-            hide_home(Outcome::from_result(plan(&planning)))
+        move |request: &SortRulesIn, _progress: &mut dyn ProgressSink, _cancel: &CancelToken| {
+            let planned = for_request(&env, &planning, request).and_then(|source| plan(&source));
+            hide_home(Outcome::from_result(planned))
         },
         move |_request: SortRulesIn,
               plan: UpdatePlan,
@@ -198,7 +246,7 @@ pub(super) fn update(source: &Source) -> Result<Arc<dyn Job>, SpecError> {
 }
 
 /// `sort rules status`: which rules this machine has.
-pub(super) fn status(source: &Source) -> Result<Arc<dyn Job>, SpecError> {
+pub(super) fn status(env: &Env, source: &Source) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<SortRulesIn, RulesStatus>(
         &["sort", "rules", "status"],
         "Say which rules a sort uses, and when they were updated.",
@@ -206,11 +254,12 @@ pub(super) fn status(source: &Source) -> Result<Arc<dyn Job>, SpecError> {
         PAGE,
     )
     .finish()?;
-    let source = source.clone();
+    let (env, source) = (env.clone(), source.clone());
     Ok(Arc::new(Entry::new(
         spec,
-        move |_request: SortRulesIn, _progress: &mut dyn ProgressSink, _cancel: &CancelToken| {
-            hide_home(Outcome::from_result(whole_status(&source)))
+        move |request: SortRulesIn, _progress: &mut dyn ProgressSink, _cancel: &CancelToken| {
+            let status = for_request(&env, &source, &request).and_then(|s| whole_status(&s));
+            hide_home(Outcome::from_result(status))
         },
         RulesStatus::text,
         |_| Verdict::Clean,

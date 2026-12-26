@@ -2,7 +2,7 @@
 
 Summary: make an Instance from a game copy, then make, list, copy, rename, delete and select its Profiles, and choose what it runs on.
 
-An Instance is one managed set of Mods for one base copy of the game. A Profile is one selection and order of those Mods,
+An Instance is one managed set of Mods for one base copy of the game, New Vegas or Fallout 3. A Profile is one selection and order of those Mods,
 with its own plugin lists. `raul instance init` makes the Instance and `raul profile` makes and manages the Profiles. The
 base copy is only read. `raul engine use` chooses the engine that plays it ([Run the game](launch-and-run.md)).
 
@@ -15,6 +15,7 @@ Built. Placing a Profile in a Wine prefix before a launch, collecting afterwards
 
 ```sh
 raul instance init --instance main --folder ~/games/raul-main --game ~/games/fnv   # for a Steam or GOG copy
+raul instance init --instance capital --folder ~/games/raul-capital --game ~/games/fo3   # the same for Fallout 3
 raul profile create                              # an empty Profile called Default; or: raul profile create Testing
 raul profile copy Default Testing --with-saves   # copy the lists and INIs
 raul profile list                                # counts and switches; * marks the active Profile
@@ -54,8 +55,13 @@ has.
   copy that is not a folder, an Instance folder that already exists and an Instance folder inside the base copy. All
   but the last are refused before the question. It writes `nvmod-instance.json`, `mods/` and `profiles/`; if writing
   fails it removes the folder again.
+- The program in the base copy says which game the Instance is for: `FalloutNV.exe` New Vegas, `Fallout3.exe` Fallout 3. It
+  stays that game. The file of an Instance for Fallout 3 has the line `"game": "fallout3"`; one for New Vegas has none, as
+  before Raul knew a second game, so an Instance that you have already is one of New Vegas and is not changed on disk. An older
+  Raul refuses an Instance of Fallout 3 instead of taking it for one of New Vegas. An Instance with Tale of Two Wastelands is
+  one of New Vegas, because it is played there.
 - An empty Profile has a `modlist.txt` with only the header comment, and a `plugins.txt` and `loadorder.txt` that hold the
-  base copy's masters that are present, all active. A name must be usable as a folder name on every system: no `\ / : * ?
+  base copy's masters that are present, all active: the main file of the game and its DLC. A name must be usable as a folder name on every system: no `\ / : * ?
   " < > |`, no control character, no leading or trailing blank, no trailing dot, no Windows device name. A name the Instance
   already has is refused, by `raul profile create` before the question.
 - `copy` copies the lists and INIs; `--with-saves` adds `saves/`. It never copies Mods. A link or special file in a

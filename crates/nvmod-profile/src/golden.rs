@@ -5,7 +5,7 @@
 
 use crate::{Error, Target, apply, finish};
 use nvdata_testkit::{TempDir, write_file};
-use nvmod_instance::NvmodInstance;
+use nvmod_instance::{Game, NvmodInstance};
 use nvmod_testkit::{BaseBuilder, snapshot};
 use nvmod_testkit::{covers, ids};
 use std::fs;
@@ -45,7 +45,7 @@ impl Fixture {
         NvmodInstance::open(&self.root()).unwrap()
     }
     fn target(&self) -> Target {
-        Target::from_prefix(&self.prefix()).unwrap()
+        Target::from_prefix(&self.prefix(), Game::NewVegas).unwrap()
     }
     fn profile(&self, name: &str, settings: &str) {
         self.instance().create_profile(name).unwrap();
@@ -81,8 +81,8 @@ fn the_prefix_layout_is_found_under_pfx_or_directly() {
     assert!(t.app_data.ends_with("AppData/Local/FalloutNV"));
     assert!(t.my_games.starts_with(f.prefix().join("pfx")));
     let direct = f.prefix().join("pfx");
-    assert!(Target::from_prefix(&direct).is_ok());
-    assert!(Target::from_prefix(&f.scratch.path().join("nope")).is_err());
+    assert!(Target::from_prefix(&direct, Game::NewVegas).is_ok());
+    assert!(Target::from_prefix(&f.scratch.path().join("nope"), Game::NewVegas).is_err());
 }
 
 #[test]

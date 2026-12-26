@@ -6,6 +6,7 @@
 //! the three stores; the executable is a synthetic PE file, never a real one.
 
 use nvdata_testkit::{PeBuilder, write_file};
+use nvplay_contract::game::Game;
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -14,7 +15,7 @@ use std::path::Path;
 pub enum Store {
     /// `steam_api.dll` next to the executable.
     Steam,
-    /// `goggame-1454587428.info` and `goglog.ini`.
+    /// `goggame-<number>.info` and `goglog.ini`.
     Gog,
     /// A `.egstore` folder.
     Epic,
@@ -22,25 +23,88 @@ pub enum Store {
     Unknown,
 }
 
+/// The files of a fake copy of one game. They are written out here and not read from the tables of the shipped crates,
+/// so that a wrong name there does not make a test pass.
+struct Names {
+    program: &'static str,
+    main_file: &'static str,
+    version: [u16; 4],
+    gog: &'static str,
+    /// The loader and the library of the script extender, and the version of the library.
+    extender: ([&'static str; 2], [u16; 4]),
+    /// What the common patcher leaves beside the program.
+    backup: &'static str,
+}
+
+const fn names(game: Game) -> Names {
+    match game {
+        Game::NewVegas => Names {
+            program: "FalloutNV.exe",
+            main_file: "FalloutNV.esm",
+            version: [1, 4, 0, 525],
+            gog: "goggame-1454587428.info",
+            extender: (["nvse_loader.exe", "nvse_1_4.dll"], [0, 6, 4, 0]),
+            backup: "FalloutNV_backup.exe",
+        },
+        Game::Fallout3 => Names {
+            program: "Fallout3.exe",
+            main_file: "Fallout3.esm",
+            version: [1, 7, 0, 3],
+            gog: "goggame-1454315831.info",
+            extender: (["fose_loader.exe", "fose_1_7.dll"], [0, 1, 3, 2]),
+            backup: "Fallout3_backup.exe",
+        },
+    }
+}
+
 /// A fake base copy to write into a folder.
 #[derive(Debug, Clone)]
+#[allow(clippy::struct_excessive_bools)] // each is one file that a copy has or lacks
 pub struct BaseBuilder {
+    game: Game,
     store: Store,
     version: [u16; 4],
     patched_4gb: bool,
     executable: bool,
     data_dir: bool,
+    extender: bool,
+    backup: bool,
 }
 
 impl BaseBuilder {
     fn new(store: Store) -> BaseBuilder {
         BaseBuilder {
+            game: Game::NewVegas,
             store,
-            version: [1, 4, 0, 525],
+            version: names(Game::NewVegas).version,
             patched_4gb: false,
             executable: true,
             data_dir: true,
+            extender: false,
+            backup: false,
         }
+    }
+
+    /// A copy of `game`, with its supported executable version, instead of one of New Vegas.
+    #[must_use]
+    pub fn of(mut self, game: Game) -> BaseBuilder {
+        self.game = game;
+        self.version = names(game).version;
+        self
+    }
+
+    /// Put the loader and the library of the script extender beside the executable.
+    #[must_use]
+    pub fn with_extender(mut self) -> BaseBuilder {
+        self.extender = true;
+        self
+    }
+
+    /// Put the copy beside the executable that a patcher leaves there.
+    #[must_use]
+    pub fn with_backup(mut self) -> BaseBuilder {
+        self.backup = true;
+        self
     }
 
     /// A Steam copy with the supported executable version.
@@ -93,20 +157,37 @@ impl BaseBuilder {
 
     /// Write the copy into `root`.
     pub fn write(&self, root: &Path) {
+        let names = names(self.game);
+        let program = |version: [u16; 4], patched: bool| {
+            PeBuilder::exe()
+                .versions(version, version)
+                .large_address_aware(patched)
+                .build()
+        };
         if self.executable {
-            let exe = PeBuilder::exe()
-                .versions(self.version, self.version)
-                .large_address_aware(self.patched_4gb)
-                .build();
-            write_file(root, "FalloutNV.exe", &exe);
+            let exe = program(self.version, self.patched_4gb);
+            write_file(root, names.program, &exe);
+        }
+        if self.backup {
+            write_file(root, names.backup, &program(self.version, false));
+        }
+        if self.extender {
+            let ([loader, library], version) = names.extender;
+            write_file(root, loader, &program(version, false));
+            let library_bytes = PeBuilder::dll().versions(version, version).build();
+            write_file(root, library, &library_bytes);
         }
         if self.data_dir {
-            write_file(root, "Data/FalloutNV.esm", b"synthetic master");
+            write_file(
+                root,
+                &format!("Data/{}", names.main_file),
+                b"synthetic master",
+            );
         }
         match self.store {
             Store::Steam => write_file(root, "steam_api.dll", b"synthetic steam api"),
             Store::Gog => {
-                write_file(root, "goggame-1454587428.info", b"{}");
+                write_file(root, names.gog, b"{}");
                 write_file(root, "goglog.ini", b"[GOG]");
             }
             Store::Epic => write_file(root, ".egstore/manifest.item", b"{}"),

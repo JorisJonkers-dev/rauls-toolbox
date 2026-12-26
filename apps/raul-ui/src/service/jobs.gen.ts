@@ -1062,6 +1062,9 @@ export interface InstanceInitRequest {
   instance?: string | null
 }
 
+/** Which game an install is. */
+export type InstanceInitOutcomeGame = 'new-vegas' | 'fallout3'
+
 /** The Instance that `instance init` made. */
 export interface InstanceInitOutcome {
   /** The folder of the Instance. */
@@ -1070,6 +1073,8 @@ export interface InstanceInitOutcome {
   game: string
   /** The name of the Instance. */
   name: string
+  /** The game that it is a copy of. Left out for New Vegas. */
+  of_game?: InstanceInitOutcomeGame
   /** The store the copy of the game came from. */
   storefront: string
 }
@@ -6550,13 +6555,13 @@ export interface SetupRequest {
   catalog?: string | null
   /** Copy every file instead of making hard links. */
   copy?: boolean
-  /** The engine that plays the Instance: `nv-rs`, or `original`, the game's own. Without it, `nv-rs`. */
+  /** The engine that plays the Instance: `nv-rs`, or `original`, the game's own. Without it, `nv-rs` for New Vegas and `original` for Fallout 3, which `nv-rs` does not play. */
   engine?: SetupRequestEngineName | null
   /** The Fallout 3 folder for the package. Without it, the one copy that this machine has. */
   fallout3?: string | null
   /** The folder where a new Instance goes, which is added to the settings. Without it, the settings know the Instance. */
   folder?: string | null
-  /** The folder of the copy of the game that the Instance is for. It is only read. A new setup needs it. */
+  /** The folder of the copy of the game that the Instance is for, New Vegas or Fallout 3. It is only read. A new setup needs it. */
   game?: string | null
   /** The name of the Instance to set up. Without it, the current Instance. */
   instance?: string | null
@@ -6947,13 +6952,21 @@ export interface SortFilesOutcome {
   says: SortFilesOutcomeRulesSay
 }
 
-/** What `sort rules update` and `sort rules status` are asked: nothing. */
-export type SortRulesStatusRequest = Record<string, never>
+/** What `sort rules update` and `sort rules status` are asked. */
+export interface SortRulesStatusRequest {
+  /** The name of the Instance whose game the rules are for. Without it, the current Instance; without any, New Vegas. */
+  instance?: string | null
+}
+
+/** Which game an install is. */
+export type SortRulesStatusOutcomeGame = 'new-vegas' | 'fallout3'
 
 /** Which rules this machine has. */
 export interface SortRulesStatusOutcome {
   /** The Bash Tags that the pinned masterlist knows. Empty when it is not on this machine or cannot be read. */
   bash_tags: string[]
+  /** The game that the rules are for. Left out for New Vegas. */
+  game?: SortRulesStatusOutcomeGame
   /** How many messages the rules held at the last update. */
   messages: number
   /** How many of them were new. */
@@ -6968,13 +6981,21 @@ export interface SortRulesStatusOutcome {
   version?: string | null
 }
 
-/** What `sort rules update` and `sort rules status` are asked: nothing. */
-export type SortRulesUpdateRequest = Record<string, never>
+/** What `sort rules update` and `sort rules status` are asked. */
+export interface SortRulesUpdateRequest {
+  /** The name of the Instance whose game the rules are for. Without it, the current Instance; without any, New Vegas. */
+  instance?: string | null
+}
+
+/** Which game an install is. */
+export type SortRulesUpdateOutcomeGame = 'new-vegas' | 'fallout3'
 
 /** Which rules this machine has. */
 export interface SortRulesUpdateOutcome {
   /** The Bash Tags that the pinned masterlist knows. Empty when it is not on this machine or cannot be read. */
   bash_tags: string[]
+  /** The game that the rules are for. Left out for New Vegas. */
+  game?: SortRulesUpdateOutcomeGame
   /** How many messages the rules held at the last update. */
   messages: number
   /** How many of them were new. */

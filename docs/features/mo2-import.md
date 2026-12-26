@@ -46,6 +46,10 @@ the Mod list has 205 Mod(s), 190 enabled; the Load order has 143 plugin(s), 140 
 - The MO2 instance needs a `ModOrganizer.ini`. The new Instance folder must not exist and must not lie inside the MO2
   instance. `--game` is the base copy of the game (Steam or GOG) as for `raul instance init`
   ([Profiles](profiles.md)).
+- The instance and the copy of the game must be of the same game. `gameName` in `ModOrganizer.ini` says which one the instance
+  is of: New Vegas, Tale of Two Wastelands or `Fallout 3` `[hypothesis]`, observation request
+  `specs/observations/fallout3-files-of-a-setup.md`. When the copy is of the other one, the import is refused and names both.
+  The new Instance is one of that game ([Instances and profiles](profiles.md)).
 - Before you are asked, and before anything is written, the three lists are checked against each other. The import is refused
   (exit 2, nothing written) when `plugins.txt` or `loadorder.txt` is missing, a Plugin is active but not in `loadorder.txt`, the active
   Plugins are in another order in the two files, or an active Plugin comes only from a disabled Mod. Each is one

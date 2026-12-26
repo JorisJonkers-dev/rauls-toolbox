@@ -61,8 +61,8 @@ pub(crate) fn verify_verdict(verified: bool) -> Verdict {
 }
 
 const VERIFY_HELP: &str = "Confirms that an Instance is sound: it runs the Doctor on the Instance, checks that the \
-installed nv-rs is the file its install record names, and prints the launch plan of the vanilla plus xNVSE path. The \
-Instance is named with --instance, or is the current one. It reads only. The exit code is 0 when the install is \
+installed nv-rs is the file its install record names, and prints the launch plan of the game's own engine, with the \
+script extender when the copy has one. The Instance is named with --instance, or is the current one. It reads only. The exit code is 0 when the install is \
 confirmed, 3 when it is not (a finding at or above --fail-on, or an nv-rs that differs from its record), 2 when the \
 folder cannot be checked.";
 

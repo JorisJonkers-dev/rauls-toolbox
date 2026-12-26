@@ -33,9 +33,13 @@ struct Lab {
 }
 
 fn lab() -> Lab {
+    lab_of(Game::NewVegas)
+}
+
+fn lab_of(game: Game) -> Lab {
     let dir = TempDir::new("nvmod-synth");
     let base = dir.path().join("base");
-    let world = build(Spec::new(Game::NewVegas, Size::Tiny, 31));
+    let world = build(Spec::new(game, Size::Tiny, 31));
     write::write_install(&world, &base).unwrap();
     // The marker of a store copy: init refuses a copy it cannot tell.
     std::fs::write(base.join("steam_api.dll"), b"synthetic store marker").unwrap();
@@ -73,15 +77,18 @@ impl Lab {
 
 #[test]
 fn a_synthetic_base_copy_is_accepted_and_stays_the_same_through_every_install() {
-    let l = lab();
-    let before = snapshot(&l.base);
-    assert!(before.contains_key("FalloutNV.exe") && before.contains_key("Data/FalloutNV.esm"));
-    for kind in [Kind::Plain, Kind::Wrapped, Kind::Fomod, Kind::WithMasters] {
-        let a = archive(kind, &format!("Synth{kind:?}"), 1);
-        let (code, _, err) = l.install(&a, &[]);
-        assert_eq!(code, 0, "{kind:?}: {err}");
+    for game in [Game::NewVegas, Game::Fallout3] {
+        let l = lab_of(game);
+        let before = snapshot(&l.base);
+        let main_file = format!("Data/{}", game.master_name());
+        assert!(before.contains_key(game.exe_name()) && before.contains_key(&main_file));
+        for kind in [Kind::Plain, Kind::Wrapped, Kind::Fomod, Kind::WithMasters] {
+            let a = archive(kind, &format!("Synth{kind:?}"), 1);
+            let (code, _, err) = l.install(&a, &[]);
+            assert_eq!(code, 0, "{game:?} {kind:?}: {err}");
+        }
+        assert_eq!(snapshot(&l.base), before, "the base copy is only read");
     }
-    assert_eq!(snapshot(&l.base), before, "the base copy is only read");
 }
 
 #[test]

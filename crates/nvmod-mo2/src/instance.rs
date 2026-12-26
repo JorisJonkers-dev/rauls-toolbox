@@ -75,7 +75,7 @@ pub struct Executable {
 pub struct Mo2Instance {
     /// The instance folder (where `ModOrganizer.ini` is).
     pub root: PathBuf,
-    /// The MO2 game plugin name (`TTW`, `FalloutNV`).
+    /// The MO2 game plugin name (`TTW`, `FalloutNV`; which names mean which game is in `nvmod_core::games`).
     pub game_name: String,
     /// `gamePath` as written (a Wine path).
     pub game_path_raw: Option<String>,

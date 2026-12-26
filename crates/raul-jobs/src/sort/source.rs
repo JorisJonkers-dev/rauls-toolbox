@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! Where the rules of a sort come from: the file a person names, or the masterlist that this Raul pins.
+//! Where the rules of a sort come from: the file a person names, or the masterlist that this Raul pins for the game.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -8,6 +8,7 @@ use std::sync::Arc;
 use nvbase_fetch::Fetcher;
 use nvbase_jobs::{Event, Failure, ProgressSink};
 use nvbase_time::{Clock, SystemClock};
+use nvmod_instance::Game;
 use raul_core::pinned::{MasterlistPin, PinnedError};
 use raul_core::sort_rules;
 
@@ -49,6 +50,13 @@ impl Source {
             data: env.data.clone(),
             clock: Arc::new(SystemClock),
         }
+    }
+
+    /// The same for the rules of `game`.
+    pub fn for_game(&self, game: Game) -> Self {
+        let mut source = self.clone();
+        source.pin.game = game;
+        source
     }
 
     /// What fetches a file.

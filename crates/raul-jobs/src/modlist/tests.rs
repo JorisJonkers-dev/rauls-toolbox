@@ -6,6 +6,7 @@
 use std::path::PathBuf;
 
 use nvdata_testkit::plugin_builder::PluginBuilder;
+use nvmod_instance::{Game, values};
 use raul_modlist::ModList;
 use raul_modlist::library::{read_list, write_text};
 use serde_json::{Value, json};
@@ -265,6 +266,61 @@ fn an_export_carries_the_picks_as_a_group_and_a_mod_and_never_a_file() {
     let why = world.refused(&export, json!({}));
     assert!(
         why.contains("Alpha") && why.contains("raul picks clear"),
+        "{why}"
+    );
+}
+
+#[test]
+fn an_export_of_fallout_3_is_a_list_for_fallout_3_and_other_lists_are_refused_there() {
+    let mut world = World::of(Game::Fallout3);
+    world.env.settings_file = Some(world.root().join("config/config.toml"));
+    // A number of Nexus Mods without the game counts for the game of the Instance.
+    let meta = b"[General]\nmodid=9\nfileid=90\ninstallationFile=Alpha-9-2-0.zip\n";
+    world.write("mods/Alpha/meta.ini", meta);
+    // Tale of Two Wastelands is played in New Vegas, so here this is only a Mod with that name.
+    let mods = "profiles/Default/modlist.txt";
+    let with_it = format!("+Tale of Two Wastelands\r\n{}", world.text(mods));
+    world.write(mods, with_it.as_bytes());
+    world.write("mods/Tale of Two Wastelands/readme.txt", b"synthetic");
+    let folder = world.root().join("config").join("collections");
+    std::fs::create_dir_all(&folder).unwrap();
+    let mine = json!({"output": folder.join("mine.toml"), "id": "mine", "name": "Mine"});
+    world.ok(&["modlist", "export"], mine);
+    let list = read_list(&folder.join("mine.toml")).unwrap();
+    assert_eq!(list.game.values().game, Game::Fallout3);
+    assert_eq!(list.requires, ["fo3"]);
+    let text = list.to_text();
+    assert!(text.contains("game = \"fallout3\""), "{text}");
+
+    world.ok(&["modlist", "plan"], json!({"list": "mine"}));
+    world.save_list(MODS);
+    for path in
+        ["plan", "install", "enable", "fetch", "fill", "watch"].map(|verb| ["modlist", verb])
+    {
+        let why = world.refused(&path, json!({"list": "made-up"}));
+        for game in Game::ALL {
+            assert!(why.contains(values(game).name), "{path:?}: {why}");
+        }
+    }
+}
+
+#[test]
+fn a_list_of_fallout_3_is_refused_by_an_instance_of_new_vegas() {
+    let world = world_with("");
+    let of_fallout3 = HEAD
+        .replace("game = \"fnv\"", "game = \"fo3\"")
+        .replace("id = \"made-up\"", "id = \"far\"");
+    let file = world
+        .root()
+        .join("config")
+        .join("collections")
+        .join("far.toml");
+    std::fs::write(file, of_fallout3).unwrap();
+    let why = world.refused(&["modlist", "plan"], json!({"list": "far"}));
+    assert!(
+        why.starts_with(
+            "the list `far` is for Fallout 3, and this Instance is one of Fallout: New Vegas."
+        ),
         "{why}"
     );
 }

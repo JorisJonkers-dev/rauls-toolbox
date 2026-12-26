@@ -15,6 +15,10 @@
         "$ref": "#/$defs/Executable"
       }
     },
+    "game": {
+      "description": "The game that the Instance is for. Absent for New Vegas, as in every file of schema 1 and 2.",
+      "$ref": "#/$defs/Game"
+    },
     "schema_version": {
       "description": "Version of this file's layout; see [`INSTANCE_SCHEMA_VERSION`].",
       "type": "integer",
@@ -87,6 +91,21 @@
         "binary"
       ]
     },
+    "Game": {
+      "description": "Which game an install is.",
+      "oneOf": [
+        {
+          "description": "Fallout: New Vegas.",
+          "type": "string",
+          "const": "new-vegas"
+        },
+        {
+          "description": "Fallout 3.",
+          "type": "string",
+          "const": "fallout3"
+        }
+      ]
+    },
     "Storefront": {
       "description": "Where a base copy came from.",
       "oneOf": [
@@ -96,7 +115,7 @@
           "const": "steam"
         },
         {
-          "description": "GOG: `goggame-1454587428.info` or `goglog.ini`.",
+          "description": "GOG: `goglog.ini`, or `goggame-<number>.info` with the number of the game.",
           "type": "string",
           "const": "gog"
         },

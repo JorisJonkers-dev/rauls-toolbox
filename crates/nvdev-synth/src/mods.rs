@@ -110,6 +110,19 @@ fn pair(name: &str, rel: &str, data: &[u8]) -> (String, Vec<u8>) {
     (rel.to_owned(), data.to_vec())
 }
 
+/// A Mod with one plugin of its name that needs `master`: for a Load order that has something to sort.
+#[must_use]
+pub fn needing(master: &str, name: &str) -> ModArchive {
+    let plugin_name = format!("{name}.esp");
+    let bytes = plugin(&[master]);
+    ModArchive {
+        file_name: format!("{name}.zip"),
+        kind: Kind::Plain,
+        bytes: ZipBuilder::new().file(&plugin_name, &bytes).bytes(),
+        expected: vec![(plugin_name, bytes)],
+    }
+}
+
 /// The archive of `kind` called `name` (a made-up word; the zip is `<name>.zip`), the same for the same arguments.
 #[must_use]
 pub fn archive(kind: Kind, name: &str, seed: u64) -> ModArchive {

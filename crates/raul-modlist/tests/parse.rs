@@ -2,7 +2,7 @@
 // Ported-From: rauls-trusty-toolbox/raul-modlist
 //! Reading a Mod list: synthetic text only, no mod or game data.
 
-use raul_modlist::{Error, ModList, Source};
+use raul_modlist::{Error, Game, ModList, Source};
 use raul_testkit::{covers, ids};
 
 const HEAD: &str = r#"
@@ -58,6 +58,74 @@ source = { type = "manual", note = "ask nicely" }
             ..
         }
     ));
+}
+
+/// A made-up list, in the bytes that Raul wrote for it before it knew a second game.
+const BEFORE: &str = r#"# SPDX-License-Identifier: CC0-1.0
+# A Mod list (schema raul-modlist/1, docs/adr/0023): references only, no mod file is in it.
+schema = "raul-modlist/1"
+id = "tiny"
+name = "Tiny"
+game = "fnv"
+target = "vanilla"
+plugins = "loot"
+
+[[groups]]
+id = "fixes"
+title = "Fixes"
+
+[[mods]]
+id = "first"
+name = "First"
+group = "fixes"
+enabled = true
+
+[mods.source]
+type = "nexus"
+game = "newvegas"
+mod = 11
+file = 22
+file_name = "First.7z"
+size = 5
+
+[[mods]]
+id = "second"
+name = "Second"
+enabled = true
+
+[mods.source]
+type = "manual"
+note = "ask nicely"
+"#;
+
+#[test]
+fn a_list_from_before_there_were_two_games_is_written_as_it_was() {
+    let list = ModList::parse(BEFORE).unwrap();
+    assert_eq!(list.to_toml().unwrap(), BEFORE);
+}
+
+/// `mods.modlist.list_read`.
+#[test]
+fn a_list_says_its_game_and_one_from_before_there_were_two_is_of_new_vegas() {
+    assert_eq!(ModList::parse(HEAD).unwrap().game, Game::Fnv);
+    let without = HEAD.replace("game = \"fnv\"\n", "");
+    assert_eq!(
+        ModList::parse(&without).unwrap(),
+        ModList::parse(HEAD).unwrap()
+    );
+    let of_fallout3 = HEAD.replace("\"fnv\"", "\"fo3\"");
+    let list = ModList::parse(&of_fallout3).unwrap();
+    assert_eq!(list.game, Game::Fo3);
+    assert_eq!(list.game.values().name, "Fallout 3");
+    assert!(list.to_text().contains("game = \"fo3\""));
+    // Tale of Two Wastelands runs in New Vegas.
+    let both = of_fallout3.replace("\"vanilla\"", "\"ttw\"");
+    let wrong = problems(&both);
+    assert_eq!(wrong.len(), 1);
+    assert!(wrong[0].contains("game = \"fnv\""), "{wrong:?}");
+    for game in Game::ALL {
+        assert_eq!(Game::of(game.values().game), game);
+    }
 }
 
 #[test]

@@ -12,6 +12,7 @@ use nvbase_fetch::{FetchError, ScriptedFetcher, Step};
 use nvbase_jobs::{CancelToken, Event, FailureKind, NoProgress, Outcome};
 use nvbase_time::FixedClock;
 use nvdata_testkit::plugin_builder::PluginBuilder;
+use nvmod_instance::{Game, values};
 use nvmod_testkit::{BaseBuilder, snapshot};
 use raul_core::pinned::MasterlistPin;
 use raul_job::{Done, ExitCode, Face, Format, Job, Plan, Rendered, Shell, render, run_guarded};
@@ -50,11 +51,17 @@ const DAY: i64 = 86_400;
 struct Scratch {
     temp: tempfile::TempDir,
     env: Env,
+    game: Game,
 }
 
 impl Scratch {
     fn new() -> Self {
-        let scratch = Self::unstaged();
+        Self::of(Game::NewVegas)
+    }
+
+    /// The same for `game`.
+    fn of(game: Game) -> Self {
+        let scratch = Self::unstaged_of(game);
         let request = nvmod_api::stage::StageRequest {
             instance: scratch.instance(),
             profile: None,
@@ -67,25 +74,30 @@ impl Scratch {
 
     /// The same without a Staging tree.
     fn unstaged() -> Self {
+        Self::unstaged_of(Game::NewVegas)
+    }
+
+    fn unstaged_of(game: Game) -> Self {
+        let main_file = values(game).main_file;
         let temp = tempfile::tempdir().unwrap();
-        let game = temp.path().join("game");
-        BaseBuilder::steam().write(&game);
+        let base = temp.path().join("game");
+        BaseBuilder::steam().of(game).write(&base);
         write(
-            &game,
-            "Data/FalloutNV.esm",
+            &base,
+            &format!("Data/{main_file}"),
             &PluginBuilder::master().build(),
         );
         let instance = temp.path().join("one");
         let request = nvmod_api::init::CreateRequest {
             instance: instance.clone(),
-            base: game,
+            base,
         };
         nvmod_api::init::create(&request, &mut nvmod_api::NoProgress, &CancelToken::new()).unwrap();
         for (name, seconds) in [("Patch.esp", 100), ("Base.esp", 200)] {
             let file = format!("mods/Core/{name}");
             plugin(&instance, &file, &PluginBuilder::new().build(), seconds);
         }
-        let list = format!("{HEADER}FalloutNV.esm\r\nPatch.esp\r\nBase.esp\r\n");
+        let list = format!("{HEADER}{main_file}\r\nPatch.esp\r\nBase.esp\r\n");
         let profile = "profiles/Default";
         write(
             &instance,
@@ -98,7 +110,7 @@ impl Scratch {
         write(temp.path(), "rules.yaml", RULES.as_bytes());
         let mut env = locked(&Arc::new(Locks::default()), "one");
         env.instances[0].folder = instance;
-        Self { temp, env }
+        Self { temp, env, game }
     }
 
     fn instance(&self) -> PathBuf {
@@ -134,12 +146,14 @@ impl Scratch {
     fn source(&self, version: &str, sum: &str, script: impl IntoIterator<Item = Step>) -> Source {
         let lock = self.temp.path().join(format!("{version}.toml"));
         let text = format!(
-            "schema_version = 1\n[[tool]]\nname = \"loot-masterlist-falloutnv\"\nversion = \"{version}\"\nkind = \
-             \"third-party\"\n[tool.assets.any]\nurl = \"https://example.test/{version}.yaml\"\nsha256 = \"{sum}\"\n"
+            "schema_version = 1\n[[tool]]\nname = \"{}\"\nversion = \"{version}\"\nkind = \
+             \"third-party\"\n[tool.assets.any]\nurl = \"https://example.test/{version}.yaml\"\nsha256 = \"{sum}\"\n",
+            values(self.game).masterlist
         );
         std::fs::write(&lock, text).unwrap();
         Source {
             pin: MasterlistPin {
+                game: self.game,
                 lock: Some(lock),
                 store: Some(self.temp.path().join("store")),
                 retry_delay: Some(Duration::ZERO),
@@ -691,6 +705,47 @@ fn the_rules_are_fetched_once_and_the_status_tells_how_old_they_are() {
     // A sort with the pinned rules names their version.
     let sorted = done(run(&s.job(&["sort", "check"], &later), json!({})));
     assert_eq!(sorted.value["says"]["from"]["version"], "v1");
+}
+
+#[test]
+fn an_instance_of_fallout_3_is_sorted_with_the_rules_of_fallout_3() {
+    let s = Scratch::of(Game::Fallout3);
+    let source = s.source("v1", SUM, [Step::file(RULES.as_bytes())]);
+    let update = s.job(&["sort", "rules", "update"], &source);
+    let shown = plan(&update, json!({}));
+    assert_eq!(
+        shown.changes,
+        ["fetch version v1 of the rules for Fallout 3 from https://example.test/v1.yaml"]
+    );
+    let updated = done(update.apply(shown, &mut NoProgress, &CancelToken::new()));
+    assert_eq!(updated.value["game"], "fallout3");
+    assert!(
+        updated
+            .text
+            .starts_with("the rules for Fallout 3 were updated 0 days ago"),
+        "{}",
+        updated.text
+    );
+    let sorted = done(run(&s.job(&["sort"], &source), json!({})));
+    assert_eq!(sorted.verdict, raul_job::Verdict::Clean, "{}", sorted.text);
+    assert_eq!(s.order(), ["Fallout3.esm", "Base.esp", "Patch.esp"]);
+    // The record of the rules of New Vegas is not touched.
+    let records = s.temp.path().join("data").join("loot");
+    assert!(records.join("rules-fallout3.json").is_file());
+    assert!(!records.join("rules.json").exists());
+    // An Instance that is named and cannot be read does not say its game, so no rules are fetched for it.
+    std::fs::write(s.instance().join("nvmod-instance.json"), "{").unwrap();
+    let named = json!({"instance": s.env.instances[0].name});
+    let why = failure(run(&s.job(&["sort", "rules", "status"], &source), named));
+    assert_eq!(why.kind, FailureKind::Refused);
+    assert!(!records.join("rules.json").exists());
+}
+
+#[test]
+fn the_schema_says_that_the_game_of_the_rules_can_be_missing() {
+    let schema = schemars::schema_for!(super::rules::RulesStatus);
+    let required = schema.get("required").unwrap().as_array().unwrap();
+    assert!(!required.contains(&json!("game")), "{required:?}");
 }
 
 #[test]

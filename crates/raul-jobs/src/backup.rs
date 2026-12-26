@@ -603,6 +603,7 @@ pub(crate) fn family(env: &Env) -> Result<Family, SpecError> {
 #[cfg(test)]
 mod tests {
     use nvbase_jobs::Outcome;
+    use nvmod_instance::Game;
     use raul_job::Face;
     use serde_json::json;
 
@@ -851,10 +852,15 @@ mod tests {
     }
 
     /// One life of an Instance through the jobs: made, filled with two Mods that have the same file, the conflict
-    /// sorted out, staged, backed up, changed, and put back.
+    /// sorted out, staged, backed up, changed, and put back. The same steps for each game.
     #[test]
     fn an_instance_is_made_filled_sorted_out_staged_backed_up_and_put_back() {
-        let world = World::empty();
+        for game in Game::ALL {
+            a_life(&World::empty_of(game));
+        }
+    }
+
+    fn a_life(world: &World) {
         world.ok(&["instance", "init"], json!({"game": world.game()}));
         world.ok(&["profile", "create"], json!({}));
         for (name, bytes) in [("Roads", &b"from roads"[..]), ("Rocks", &b"from rocks"[..])] {
@@ -869,7 +875,7 @@ mod tests {
         for name in ["Roads", "Rocks"] {
             world.ok(&["mods", "adopt"], json!({"name": name, "enabled": true}));
         }
-        assert_eq!(mods(&world), ["Roads enabled", "Rocks enabled"]);
+        assert_eq!(mods(world), ["Roads enabled", "Rocks enabled"]);
         let found = world.ok(&["mods", "conflicts"], json!({}));
         assert_eq!(found.value["contested"], 1);
         assert!(
@@ -886,7 +892,7 @@ mod tests {
             world.text("staging/Default/data/textures/ground.txt"),
             "from rocks"
         );
-        let snapshot = create(&world);
+        let snapshot = create(world);
         world.ok(&["mods", "disable"], json!({"mods": ["Rocks"]}));
         assert_eq!(
             world.text("staging/Default/data/textures/ground.txt"),
@@ -894,7 +900,7 @@ mod tests {
             "a change builds the tree again"
         );
         let back = world.ok(&["backup", "restore"], json!({"id": snapshot}));
-        assert_eq!(mods(&world), ["Rocks enabled", "Roads enabled"]);
+        assert_eq!(mods(world), ["Rocks enabled", "Roads enabled"]);
         assert!(back.value["staged_files"].is_number(), "{}", back.value);
         assert_eq!(
             world.text("staging/Default/data/textures/ground.txt"),

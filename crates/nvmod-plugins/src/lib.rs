@@ -5,12 +5,12 @@
 //!
 //! Every write goes through `nvmod_sort::write_order`: `plugins.txt` (Windows-1252), `loadorder.txt` (and
 //! `lockedorder.txt` for a lock) in one journaled step, then the file times of the staged plugins, so `nvmod
-//! rollback` restores the files byte for byte. The forced primary plugins (`FalloutNV.esm`, and the TTW list for
-//! a TTW profile) stay first and cannot be moved, disabled or locked.
+//! rollback` restores the files byte for byte. The forced primary plugins (the main file of the game, and the TTW list
+//! for a TTW profile) stay first and cannot be moved, disabled or locked.
 #![forbid(unsafe_code)]
 
 use nvdata_loadorder::lockedorder::LockedOrder;
-use nvmod_instance::NvmodInstance;
+use nvmod_instance::{GameValues, NvmodInstance};
 use nvmod_sort::{Error, Slot, primary_plugins, read_locks, read_slots};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -335,12 +335,11 @@ fn forced_refusal(order: &[Slot], name: &str, what: &str) -> Result<(), PluginsE
 /// Where an unlisted master of the base game goes: right after the last listed master that the game loads before
 /// it (the front when none is listed), so a Profile that lacks the DLC gets them back in the game's order.
 /// `None` for any other plugin.
-fn base_master_place(order: &[Slot], name: &str) -> Option<usize> {
-    let rank = nvmod_instance::BASE_MASTERS
-        .iter()
-        .position(|m| m.eq_ignore_ascii_case(name))?;
-    let before = nvmod_instance::BASE_MASTERS[..rank]
-        .iter()
+fn base_master_place(game: &GameValues, order: &[Slot], name: &str) -> Option<usize> {
+    let rank = game.masters().position(|m| m.eq_ignore_ascii_case(name))?;
+    let before = game
+        .masters()
+        .take(rank)
         .filter_map(|m| find(order, m))
         .max();
     Some(before.map_or(0, |i| i + 1))
@@ -418,7 +417,7 @@ fn enable_one(
     let at = if let Some(i) = find(order, &canonical) {
         i
     } else {
-        let at = base_master_place(order, &canonical).unwrap_or(order.len());
+        let at = base_master_place(ctx.instance.game(), order, &canonical).unwrap_or(order.len());
         order.insert(
             at,
             Slot {

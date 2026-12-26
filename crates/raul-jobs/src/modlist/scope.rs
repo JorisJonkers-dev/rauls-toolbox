@@ -24,7 +24,7 @@ use raul_modlist::overrides::Overrides;
 use raul_modlist::profile::IntoProfile;
 use raul_modlist::{ModEntry, ModList};
 
-use super::{NamesList, called, done, list_of, mods_of, present, refused};
+use super::{NamesList, called, done, list_for, mods_of, present, refused};
 use crate::env::Env;
 use crate::instance::Ran;
 use crate::nvmod::carry;
@@ -72,7 +72,7 @@ impl Scope {
         progress: &mut dyn Progress,
         cancel: &CancelToken,
     ) -> Ran<Self> {
-        let list = list_of(env, request)?;
+        let list = list_for(env, request, folder)?;
         let (profile, downloads) = request.place();
         let into = match request.makes_a_profile() {
             None => IntoProfile::There(profile.map(str::to_owned)),

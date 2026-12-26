@@ -5,6 +5,7 @@
 use crate::check::read_header;
 use crate::{Error, cosave_name, save_files};
 use nvbase_files::{FileSystem, Kind};
+use nvmod_instance::Game;
 use serde::Serialize;
 use std::path::Path;
 
@@ -25,16 +26,16 @@ pub struct SaveInfo {
     pub plugins: Option<usize>,
     /// The player's name.
     pub player: Option<String>,
-    /// Whether the `.nvse` co-save is next to it.
+    /// Whether the co-save of the script extender is next to it: `.nvse`, or `.fose` for Fallout 3.
     pub cosave: bool,
 }
 
-/// The saves in `dir`, sorted by name. A save whose header cannot be read is listed as `unreadable`. The modification
+/// The saves of `game` in `dir`, sorted by name. A save whose header cannot be read is listed as `unreadable`. The modification
 /// time is not known to the file system trait: it is `None` here and filled in by the caller.
 ///
 /// # Errors
 /// The folder is there and cannot be read whole.
-pub(crate) fn list_on(fs: &dyn FileSystem, dir: &Path) -> Result<Vec<SaveInfo>, Error> {
+pub(crate) fn list_on(fs: &dyn FileSystem, dir: &Path, game: Game) -> Result<Vec<SaveInfo>, Error> {
     let saves = save_files(fs, dir)?
         .into_iter()
         .map(|(name, path)| {
@@ -46,7 +47,7 @@ pub(crate) fn list_on(fs: &dyn FileSystem, dir: &Path) -> Result<Vec<SaveInfo>, 
                 size: fs.stat(&path).map_or(0, |m| m.len),
                 modified: None,
                 cosave: fs
-                    .stat(&dir.join(cosave_name(&name)))
+                    .stat(&dir.join(cosave_name(&name, game)))
                     .is_ok_and(|m| m.kind == Kind::File),
                 name,
                 status,
@@ -64,6 +65,10 @@ mod tests {
     use super::*;
     use nvbase_files::MemFs;
     use nvdata_testkit::SaveBuilder;
+
+    fn list_on(fs: &MemFs, dir: &Path) -> Result<Vec<SaveInfo>, Error> {
+        super::list_on(fs, dir, Game::NewVegas)
+    }
 
     #[test]
     fn a_readable_save_shows_its_size_player_and_plugin_count() {
@@ -104,6 +109,8 @@ mod tests {
             .dir("/s/C.nvse")
             .file("/s/C.fos", 1)
             .file("/t/B.nvse", 1);
+        let of_fallout_3 = super::list_on(&fs, Path::new("/s"), Game::Fallout3).unwrap();
+        assert!(of_fallout_3.iter().all(|save| !save.cosave));
         let got: Vec<(String, bool)> = list_on(&fs, Path::new("/s"))
             .unwrap()
             .into_iter()

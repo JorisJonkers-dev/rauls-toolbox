@@ -7,6 +7,7 @@ use nvbase_files::{CaseFold, FileSystem, Want, find_ci};
 use nvdata_fos::savegame;
 use nvdata_loadorder::pluginlist::parse_plugin_list;
 use nvdata_vfs::limited::MAX_TEXT_FILE;
+use nvmod_instance::{Game, values};
 use serde::Serialize;
 use std::path::Path;
 
@@ -38,14 +39,14 @@ pub struct CheckReport {
     pub clean: bool,
 }
 
-/// The plugins that count as active: those of `plugins.txt` in lower case, and `FalloutNV.esm`, which is always
+/// The plugins that count as active: those of `plugins.txt` in lower case, and the main file of the game, which is always
 /// active (it is last, and is not counted by [`active_count`]).
-fn active_set(plugins_txt: &[u8]) -> Vec<String> {
+fn active_set(plugins_txt: &[u8], game: Game) -> Vec<String> {
     let mut active: Vec<String> = parse_plugin_list(plugins_txt)
         .into_iter()
         .map(|n| n.to_ascii_lowercase())
         .collect();
-    active.push("falloutnv.esm".to_owned());
+    active.push(values(game).main_file.to_ascii_lowercase());
     active
 }
 
@@ -98,7 +99,7 @@ pub(crate) fn read_header(
 }
 
 /// Check every save of `location` against the active plugins of `profile` (`plugins.txt` in `profile_dir`;
-/// `FalloutNV.esm` is always active). Plugin names are compared without regard to case.
+/// the main file of the game is always active). Plugin names are compared without regard to case.
 ///
 /// # Errors
 /// `Refused` when the profile has no `plugins.txt`, or it is too large to read.
@@ -119,7 +120,7 @@ pub(crate) fn check_on(
             path.display()
         )));
     }
-    let active = active_set(&bytes);
+    let active = active_set(&bytes, location.game);
     let saves: Vec<SaveCheck> = save_files(fs, &location.dir)?
         .into_iter()
         .map(|(name, file)| judge(name, read_header(fs, &file), &active))
@@ -158,9 +159,13 @@ mod tests {
 
     #[test]
     fn the_active_plugins_are_lower_case_and_the_game_master_is_always_among_them() {
-        let active = active_set(b"# c\r\n*Starred.ESP\r\n  Padded.esp  \r\n\r\n");
+        let active = active_set(
+            b"# c\r\n*Starred.ESP\r\n  Padded.esp  \r\n\r\n",
+            Game::NewVegas,
+        );
         assert_eq!(active, ["starred.esp", "padded.esp", "falloutnv.esm"]);
-        assert_eq!(active_set(b""), ["falloutnv.esm"]);
+        assert_eq!(active_set(b"", Game::NewVegas), ["falloutnv.esm"]);
+        assert_eq!(active_set(b"", Game::Fallout3), ["fallout3.esm"]);
     }
 
     #[test]

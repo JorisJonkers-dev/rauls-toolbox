@@ -24,6 +24,7 @@ pub(super) fn source(world: &World, script: Vec<Fetched>) -> Source {
     fs::write(&lock, text).unwrap();
     Source {
         pin: MasterlistPin {
+            game: Game::NewVegas,
             lock: Some(lock),
             store: Some(world.root().join("store")),
             retry_delay: Some(Duration::ZERO),

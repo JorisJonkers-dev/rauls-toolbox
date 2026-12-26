@@ -522,9 +522,28 @@ pub struct SortOptions {
     /// that sorts lists it does not trust passes a lower one; a higher one is held to the default. Above the limit
     /// the sort gives [`SortError::TooManyPlugins`] before it reads any plugin.
     pub max_plugins: Option<usize>,
+    /// The plugins that the game loads before every other one. Empty (the default) is the main file of Fallout: New
+    /// Vegas, `FalloutNV.esm`.
+    pub early_loaders: &'static [&'static str],
 }
 
 impl SortOptions {
+    /// The plugins that the game loads first: [`SortOptions::early_loaders`], or that of Fallout: New Vegas.
+    const fn loads_first(&self) -> &'static [&'static str] {
+        if self.early_loaders.is_empty() {
+            EARLY_LOADERS
+        } else {
+            self.early_loaders
+        }
+    }
+
+    /// Set [`SortOptions::early_loaders`].
+    #[must_use]
+    pub const fn with_early_loaders(mut self, names: &'static [&'static str]) -> Self {
+        self.early_loaders = names;
+        self
+    }
+
     /// The limit on plugins that applies: [`SortOptions::max_plugins`], at most [`DEFAULT_MAX_PLUGINS`].
     #[must_use]
     pub fn plugin_limit(&self) -> usize {
@@ -1441,7 +1460,7 @@ pub fn sort_with(
         &sorted_env,
         check::Options {
             strict_groups: options.strict_groups,
-            fixed_first: &[EARLY_LOADER],
+            fixed_first: options.loads_first(),
         },
         &options.languages,
     );
@@ -1568,7 +1587,7 @@ pub fn check(
         &env,
         check::Options {
             strict_groups: options.strict_groups,
-            fixed_first: &[EARLY_LOADER],
+            fixed_first: options.loads_first(),
         },
         &options.languages,
     );
@@ -1940,8 +1959,8 @@ fn check_listed(listed: usize, options: &SortOptions) -> Result<(), SortError> {
         .map_err(|_| SortError::TooManyPlugins(listed))
 }
 
-/// The plugin that Fallout: New Vegas always loads first.
-const EARLY_LOADER: &str = "FalloutNV.esm";
+/// The plugin that Fallout: New Vegas always loads first, for a caller that names no game.
+const EARLY_LOADERS: &[&str] = &["FalloutNV.esm"];
 
 /// What the sorter is told about one plugin: the header and the masterlist rules that apply.
 fn plugin_input(fact: &Facts, rules: &Rules, index: usize) -> PluginInput {
@@ -1975,7 +1994,11 @@ fn order_plugins(
     options: &SortOptions,
     name_of: &dyn Fn(usize) -> String,
 ) -> Result<(Vec<usize>, Vec<PluginMove>), SortError> {
-    let early = [EARLY_LOADER.to_string()];
+    let early: Vec<String> = options
+        .loads_first()
+        .iter()
+        .map(ToString::to_string)
+        .collect();
     match options.mode {
         SortMode::Full => {
             let sorted = sort::sort_with_user_groups(inputs, groups, user_groups, &early, overlaps)

@@ -34,7 +34,7 @@ fn a_profile_is_placed_in_a_prefix_and_what_the_game_wrote_comes_back() {
         "profiles/A/fallout.ini",
         b"[General]\r\nfrom=profile\r\n",
     );
-    let target = Target::from_prefix(&prefix).expect("a prefix");
+    let target = Target::from_prefix(&prefix, nvmod_instance::Game::NewVegas).expect("a prefix");
 
     let report = apply(&instance, "A", &target, false).expect("apply");
     assert_eq!(report.status, "applied");

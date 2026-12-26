@@ -26,7 +26,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::env::{Env, KnownInstance};
 use crate::family::Family;
-use crate::instance::UNDO;
+use crate::instance::{UNDO, game_of_instance};
 use crate::nvmod::{carry, needs_staging};
 use crate::on_instance::{NamesInstance, on_instance};
 use says::{RulesFrom, RulesSay};
@@ -265,6 +265,7 @@ fn plan(
         profile: found.profile,
     };
     if let Some(mode) = mode {
+        let source = source.for_game(game_of_instance(instance));
         let (masterlist, older) =
             match source.masterlist(request.masterlist.as_deref(), &instance.folder, progress) {
                 Ok(found) => found,
@@ -350,7 +351,7 @@ fn apply(
 
 const HELP: &str = "Sorts the plugins of a Profile by the rules of the masterlist and by the masters that each plugin \
 names. It shows the moves first and writes nothing without a yes; --dry-run only shows them. The masterlist is the \
-version that this Raul pins. It is fetched when it is not on this machine yet; when that fails, an older one that is \
+one of the game of the Instance, New Vegas or Fallout 3, in the version that this Raul pins. It is fetched when it is not on this machine yet; when that fails, an older one that is \
 here is used, and a line says so. The Profile must have a Staging tree, because the plugins are read from there. After \
 a sort the file times of the plugins in the Staging tree follow the order. One undo takes the whole sort back.";
 
@@ -421,6 +422,6 @@ fn family_with(env: &Env, source: &Source) -> Result<Family, SpecError> {
         .job(sort(env, source)?)
         .job(check::check(env, source)?)
         .job(files::files()?)
-        .job(rules::update(source)?)
-        .job(rules::status(source)?))
+        .job(rules::update(env, source)?)
+        .job(rules::status(env, source)?))
 }

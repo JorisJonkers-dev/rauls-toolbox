@@ -4,6 +4,7 @@
 
 use nvbase_jobs::cancel::INTERRUPTED;
 use nvbase_jobs::{CancelToken, Event, Failure, Outcome, ProgressSink};
+use nvmod_instance::game_of;
 use raul_core::journal::{self, RunError};
 use raul_core::setup::{self, ErrorKind, Event as StepEvent, Request, SkipReason, Step, start};
 
@@ -28,6 +29,7 @@ pub(super) fn run(
     let mut notes = Vec::new();
     if request.masterlist.as_os_str().is_empty() {
         // Before the first step: without the rules no setup can end, and this is the one thing that needs the net.
+        let source = source.for_game(game_of(&request.base));
         match source.masterlist(None, &instance.folder, progress) {
             Ok((file, note)) => {
                 request.masterlist = file;

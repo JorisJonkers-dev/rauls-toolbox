@@ -23,7 +23,7 @@ pub mod session;
 
 use fomod::{Answers, Env, FileState};
 use nvbase_files::{CaseFold, FileSystem, Links, OnError, OsFs, Walk, Want, move_to};
-use nvmod_instance::{NvmodInstance, find_ci};
+use nvmod_instance::{Game, GameValues, NvmodInstance, find_ci, values};
 use nvmod_mo2::{EntryKind, ModState, Modlist};
 use serde::Serialize;
 use std::fs;
@@ -213,12 +213,13 @@ fn mod_name(request: &Request) -> Result<String, String> {
     Ok(name.to_owned())
 }
 
-const GAME_FOLDERS: [&str; 14] = [
+/// The folders of a `Data` folder that every game has. The folder of a script extender is one too, also that of the other
+/// game: stepped into, its libraries would be in a folder where neither game looks.
+const GAME_FOLDERS: [&str; 13] = [
     "data",
     "meshes",
     "textures",
     "sound",
-    "nvse",
     "scripts",
     "menus",
     "music",
@@ -241,7 +242,12 @@ fn content_root(extracted: &Path) -> PathBuf {
             .collect();
         let [only] = entries.as_slice() else { break };
         let name = only.file_name().to_string_lossy().to_ascii_lowercase();
-        if only.path().is_dir() && !GAME_FOLDERS.contains(&name.as_str()) && name != "fomod" {
+        let of_a_game = GAME_FOLDERS.contains(&name.as_str())
+            || Game::ALL
+                .into_iter()
+                .any(|g| values(g).extender.folder == name)
+            || name == "fomod";
+        if only.path().is_dir() && !of_a_game {
             root = only.path();
         } else {
             break;
@@ -457,17 +463,14 @@ pub(crate) fn read_if_there(path: &Path) -> Result<Option<Vec<u8>>, String> {
     }
 }
 
-/// The `gameName` of a `meta.ini` nvmod writes: the Nexus game domain of Fallout: New Vegas.
-const META_GAME_NAME: &str = "newvegas";
-
-/// Write the Mod's `meta.ini`: `gameName`, `modid` and `version` when the archive's file name is in Nexus style
-/// (`<name>-<modid>-<version>-<timestamp>`), and `installationFile` as the file name only. A `meta.ini` that the
+/// Write the Mod's `meta.ini`: `gameName` (the name of the game on Nexus Mods), `modid` and `version` when the
+/// archive's file name is in Nexus style (`<name>-<modid>-<version>-<timestamp>`), and `installationFile` as the file name only. A `meta.ini` that the
 /// archive carried is edited in place, so its other lines stay as they were; a folder install has no archive
 /// name and writes only `gameName`.
-fn write_meta(mod_dir: &Path, archive: &Path) -> Result<(), String> {
+fn write_meta(mod_dir: &Path, archive: &Path, game: &GameValues) -> Result<(), String> {
     let path = mod_dir.join("meta.ini");
     let mut meta = nvmod_mo2::metaini::MetaIni::parse(&read_if_there(&path)?.unwrap_or_default());
-    meta.set("General", "gameName", META_GAME_NAME);
+    meta.set("General", "gameName", game.nexus);
     if archive.is_file() {
         let file = archive
             .file_name()
@@ -723,7 +726,7 @@ pub fn install(request: &Request) -> Result<Report, InstallError> {
             // Notes, categories and the rest of the Mod's meta.ini outlive the new archive's.
             journal::write_atomic(&mod_dir.join("meta.ini"), &meta)?;
         }
-        write_meta(&mod_dir, request.archive)?;
+        write_meta(&mod_dir, request.archive, instance.game())?;
         match &resolved.fomod {
             Some((used, module)) => saved::write(
                 &mod_dir,
@@ -815,5 +818,15 @@ mod walk_tests {
             Some(dir.path().join("Data/Meshes"))
         );
         assert_eq!(resolve_ci(dir.path(), "../x"), None);
+    }
+
+    #[test]
+    fn the_folder_of_a_script_extender_is_never_taken_for_a_wrapper() {
+        for folder in ["NVSE", "fose"] {
+            let dir = nvdata_testkit::TempDir::new("inst-root");
+            let inside = dir.path().join("Some Mod 1.0");
+            std::fs::create_dir_all(inside.join(folder).join("Plugins")).unwrap();
+            assert_eq!(content_root(dir.path()), inside, "{folder}");
+        }
     }
 }

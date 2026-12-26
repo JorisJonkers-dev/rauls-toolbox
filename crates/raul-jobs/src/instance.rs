@@ -14,6 +14,7 @@ use nvbase_jobs::{CancelToken, Outcome, ProgressSink};
 use nvmod_api::import_mo2::{ImportOutput, ImportRequest, PlanOutput, Report};
 use nvmod_api::init::CreateRequest;
 use nvmod_api::{JobError, Progress};
+use nvmod_instance::{Game, NvmodInstance, is_new_vegas, new_vegas, values};
 use raul_job::{Entry, Face, Faces, Job, JobSpec, Planned, SpecError, Verdict};
 use schemars::JsonSchema;
 use serde::de::DeserializeOwned;
@@ -32,6 +33,12 @@ pub(crate) type Ran<T> = Result<nvmod_api::Outcome<T>, JobError>;
 /// A report of `nvmod-api` as JSON.
 pub(crate) fn json<T: Serialize>(report: &T) -> Value {
     serde_json::to_value(report).unwrap_or(Value::Null)
+}
+
+/// The game of `instance`. One that cannot be opened is left to the job, which has its own words for it.
+pub(crate) fn game_of_instance(instance: &KnownInstance) -> Game {
+    NvmodInstance::open_read_only(&instance.folder)
+        .map_or(Game::NewVegas, |opened| opened.game().game)
 }
 
 /// The command that takes back the last change to an Instance.
@@ -222,6 +229,9 @@ pub struct InstanceMade {
     pub storefront: String,
     /// The folder of the copy of the game.
     pub game: PathBuf,
+    /// The game that it is a copy of. Left out for New Vegas.
+    #[serde(default = "new_vegas", skip_serializing_if = "is_new_vegas")]
+    pub of_game: Game,
 }
 
 /// What `instance import-mo2` is asked.
@@ -311,23 +321,35 @@ fn create_request(instance: &KnownInstance, request: &InitRequest) -> CreateRequ
     }
 }
 
+/// The copy of `game` in words. New Vegas is "the game", as it was when Raul knew no other.
+fn copy_of(game: Game) -> String {
+    let named = if is_new_vegas(&game) {
+        "the game"
+    } else {
+        values(game).name
+    };
+    format!("copy of {named}")
+}
+
 /// What `instance init` would do.
 pub(crate) fn init_line(instance: &KnownInstance, found: &nvmod_api::init::PlanOutput) -> String {
     format!(
-        "make the Instance `{}` in {} for the {} copy of the game in {}",
+        "make the Instance `{}` in {} for the {} {} in {}",
         instance.name,
         found.instance.display(),
         found.storefront,
+        copy_of(found.game),
         found.base.display()
     )
 }
 
 fn made_text(made: &InstanceMade) -> String {
     format!(
-        "made the Instance `{}` in {} for the {} copy of the game in {}\nnext: `raul profile create`",
+        "made the Instance `{}` in {} for the {} {} in {}\nnext: `raul profile create`",
         made.name,
         made.folder.display(),
         made.storefront,
+        copy_of(made.of_game),
         made.game.display()
     )
 }
@@ -335,7 +357,8 @@ fn made_text(made: &InstanceMade) -> String {
 const INIT_HELP: &str = "Makes an Instance: the folder that holds the Mods and the Profiles for one copy of the game. \
 A new one needs a name and a folder, which must not exist yet: --instance main --folder <folder>. It is added to the \
 settings and becomes the current Instance. Without --folder the command makes the Instance that the settings give for the \
-name, or the current one. --game is the folder of a Steam or GOG copy of the game; it is only read, never changed. The command shows what it \
+name, or the current one. --game is the folder of a Steam or GOG copy of New Vegas or of Fallout 3; the program in it says \
+which game the Instance is for, and it is only read, never changed. The command shows what it \
 would make and asks first; --yes does not ask and --dry-run only shows. Exit code 2 when the folders do not allow it: \
 nothing was written then.";
 
@@ -381,6 +404,7 @@ fn init(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
                     folder: made.instance,
                     storefront: made.storefront,
                     game: made.base,
+                    of_game: made.game,
                 },
             )
         },
@@ -473,12 +497,13 @@ pub(crate) fn import_lines(
     let mut lines = vec![
         format!(
             "import the Profile `{}` of the Mod Organizer 2 instance in {} into a new Instance `{}` in {}, for the {} \
-             copy of the game in {}",
+             {} in {}",
             plan.profile,
             request.mo2.display(),
             instance.name,
             folders.instance.display(),
             folders.storefront,
+            copy_of(folders.game),
             folders.base.display(),
         ),
         format!(
@@ -506,7 +531,7 @@ pub(crate) fn import_lines(
 }
 
 const IMPORT_HELP: &str = "Makes an Instance from one Profile of a Mod Organizer 2 instance: its Mods, its Mod list \
-and its Load order. The Mod Organizer 2 instance (--mo2) and the copy of the game (--game) are only read. A new Instance \
+and its Load order. The Mod Organizer 2 instance (--mo2) and the copy of the game (--game) are only read, and must be of the same game, New Vegas or Fallout 3. A new Instance \
 needs a name and a folder: --instance main --folder <folder>. It is added to the settings and becomes the current one. \
 Without --folder it is the one that the settings give for the name, or the current one. The folder must not exist yet and \
 must not lie inside the Mod Organizer 2 instance. Files become hard links where the disk allows it, and \
@@ -658,13 +683,26 @@ pub(crate) mod tests {
         pub env: Env,
     }
 
+    /// What Mod Organizer 2 calls `game` in the made-up instances. That of New Vegas is one of Tale of Two Wastelands.
+    fn name_in_organizer(game: Game) -> &'static str {
+        match game {
+            Game::NewVegas => "TTW",
+            Game::Fallout3 => "Fallout 3",
+        }
+    }
+
     impl World {
-        /// A machine whose Instances do not exist yet. The game is a Steam copy in `game`.
+        /// A machine whose Instances do not exist yet. The game is a Steam copy of New Vegas in `game`.
         pub fn empty() -> Self {
+            Self::empty_of(Game::NewVegas)
+        }
+
+        /// [`World::empty`] with a copy of `game`.
+        pub fn empty_of(game: Game) -> Self {
             let temp = tempfile::tempdir().unwrap();
             // A folder with a short name of its own: the temporary folder may be a link, and a job says the real path.
             let root = temp.path().canonicalize().unwrap();
-            BaseBuilder::steam().write(&root.join("game"));
+            BaseBuilder::steam().of(game).write(&root.join("game"));
             let known = |name: &str| KnownInstance {
                 name: name.to_owned(),
                 folder: root.join("instances").join(name),
@@ -682,20 +720,27 @@ pub(crate) mod tests {
         /// lists the Mods `Alpha` (enabled, the highest priority), `Beta` (enabled) and `Gamma` (disabled). `Alpha` and
         /// `Beta` both have `textures/shared.txt`; each Mod has a plugin of its own name.
         pub fn new() -> Self {
-            let world = Self::empty();
+            Self::of(Game::NewVegas)
+        }
+
+        /// [`World::new`] with an Instance of `game`.
+        pub fn of(game: Game) -> Self {
+            let world = Self::empty_of(game);
+            let values = nvmod_instance::values(game);
             let a_mod = |name: &str| {
                 ModSpec::new(name)
                     .file(&format!("{name}.esp"), b"made up")
                     .file(&format!("textures/{}.txt", name.to_lowercase()), b"own")
             };
             Mo2Builder::new(&world.game())
+                .game_name(name_in_organizer(game))
                 .mod_dir(a_mod("Alpha").file("textures/shared.txt", b"from alpha"))
                 .mod_dir(a_mod("Beta").file("textures/shared.txt", b"from beta"))
                 .mod_dir(a_mod("Gamma"))
                 .profile(
                     "Default",
                     &["+Alpha", "+Beta", "-Gamma"],
-                    &["FalloutNV.esm", "Beta.esp", "Alpha.esp"],
+                    &[values.main_file, "Beta.esp", "Alpha.esp"],
                 )
                 .write(&world.root().join("mo2"));
             let request =
@@ -879,6 +924,54 @@ pub(crate) mod tests {
         world.ok(init, json!({"game": world.game()}));
         let why = world.refused(init, json!({"game": world.game()}));
         assert!(why.contains("already exists"), "{why}");
+    }
+
+    #[test]
+    fn an_instance_of_fallout_3_is_made_and_shown_as_one_and_names_no_game_for_new_vegas() {
+        for (game, of_game, copy) in [
+            (Game::NewVegas, Value::Null, "Steam copy of the game"),
+            (Game::Fallout3, json!("fallout3"), "Steam copy of Fallout 3"),
+        ] {
+            let world = World::empty_of(game);
+            let before = snapshot(&world.game());
+            let plan = world.plan(&["instance", "init"], json!({"game": world.game()}));
+            assert!(plan.changes[0].contains(copy), "{:?}", plan.changes);
+            let done = world.ok(&["instance", "init"], json!({"game": world.game()}));
+            assert_eq!(done.value["of_game"], of_game);
+            let file: Value = serde_json::from_str(&world.text("nvmod-instance.json")).unwrap();
+            assert_eq!(file["game"], of_game, "{file}");
+            world.ok(&["profile", "create"], json!({}));
+            let main_file = nvmod_instance::values(game).main_file;
+            let order = world.text("profiles/Default/loadorder.txt");
+            assert!(order.ends_with(&format!(".\n{main_file}\n")), "{order}");
+            assert_eq!(snapshot(&world.game()), before);
+        }
+    }
+
+    #[test]
+    fn the_schema_says_that_the_game_of_a_new_instance_can_be_missing() {
+        let schema = schemars::schema_for!(InstanceMade);
+        let required = schema.get("required").unwrap().as_array().unwrap();
+        assert!(!required.contains(&json!("of_game")), "{required:?}");
+    }
+
+    #[test]
+    fn import_mo2_of_another_game_than_the_copy_is_refused_and_names_both() {
+        for (game, other) in [
+            (Game::NewVegas, Game::Fallout3),
+            (Game::Fallout3, Game::NewVegas),
+        ] {
+            let world = World::empty_of(game);
+            Mo2Builder::new(&world.game())
+                .game_name(name_in_organizer(other))
+                .profile("Default", &[], &[nvmod_instance::values(other).main_file])
+                .write(&world.root().join("mo2"));
+            let request = json!({"mo2": world.root().join("mo2"), "game": world.game()});
+            let why = world.refused(&["instance", "import-mo2"], request);
+            for named in Game::ALL {
+                assert!(why.contains(nvmod_instance::values(named).name), "{why}");
+            }
+        }
     }
 
     #[test]

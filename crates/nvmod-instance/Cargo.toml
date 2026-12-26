@@ -27,6 +27,7 @@ nvbase-jobs = { path = "../nvbase-jobs" }
 nvmod-assets = { path = "../nvmod-assets" }
 nvmod-catalog = { path = "../nvmod-catalog" }
 nvmod-core = { path = "../nvmod-core" }
+nvplay-install = { path = "../nvplay-install" }
 serde.workspace = true
 serde_json.workspace = true
 workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }

@@ -29,7 +29,8 @@ the masters it needs that are missing. Every write command takes `--dry-run`.
 
 - A write sets `plugins.txt` (Windows code page), `loadorder.txt` and, for a lock, `lockedorder.txt` together in one
   journaled step, then sets the file times of the staged Plugins. `raul instance undo` restores the files byte for byte.
-- The forced primary Plugins stay first and cannot be moved, disabled or locked; nothing can be placed before them. A
+- The forced primary Plugins are the main file of the game, `FalloutNV.esm` or `Fallout3.esm`, and for Tale of Two Wastelands the
+  masters of both games. They stay first and cannot be moved, disabled or locked; nothing can be placed before them. A
   move to `--top` puts the Plugin right after them.
 - `enable` is refused when a master is not active, unless `--with-masters` enables the masters too, in order. It is
   refused when a master is not installed, and when masters form a cycle.

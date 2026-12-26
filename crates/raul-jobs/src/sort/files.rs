@@ -10,6 +10,7 @@ use loot_api::api::{self, PluginSlot, SortError, SortMode, SortOptions};
 use loot_api::on_files::{self, FilePaths, FromFiles};
 use nvbase_jobs::{CancelToken, Failure, Outcome, ProgressSink};
 use nvmod_api::sort_apply::Slot;
+use nvmod_instance::{Game, of_load_order, values};
 use raul_job::{Entry, Job, JobSpec, SpecError};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -85,14 +86,19 @@ impl Files {
     }
 }
 
-/// The options of a sort or a check of `files`.
+/// The options of a sort or a check of `files`, which hold what is in `read`. The main file in the Load order says which
+/// game it is of.
 pub(super) fn options(
     files: &Files,
+    read: &FromFiles,
     strict_groups: bool,
     languages: &[String],
     cancel: &CancelToken,
 ) -> SortOptions {
+    let names: Vec<&str> = read.load_order.iter().map(|s| s.name.as_str()).collect();
+    let game = of_load_order(&names).unwrap_or(Game::NewVegas);
     let mut options = SortOptions::default()
+        .with_early_loaders(values(game).early_loaders())
         .with_strict_groups(strict_groups)
         .with_languages(languages.iter().cloned())
         .with_additional_data_dirs(files.extra_data.iter())
@@ -162,13 +168,17 @@ fn run(request: SortFilesIn, cancel: &CancelToken) -> Outcome<SortedFiles, Failu
         Ok(read) => read,
         Err(failure) => return Outcome::Failed(failure),
     };
-    let options =
-        options(&files, request.strict_groups, &request.language, cancel).with_mode(match request
-            .mode
-        {
-            FilesMode::Full => SortMode::Full,
-            FilesMode::Minimal => SortMode::MinimalChange,
-        });
+    let options = options(
+        &files,
+        &read,
+        request.strict_groups,
+        &request.language,
+        cancel,
+    )
+    .with_mode(match request.mode {
+        FilesMode::Full => SortMode::Full,
+        FilesMode::Minimal => SortMode::MinimalChange,
+    });
     let output = match api::sort_with(
         &read.load_order,
         &read.masterlist,

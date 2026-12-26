@@ -2,9 +2,11 @@
 // Ported-From: nvmod-rs/nvmod-doctor
 //! The report and its JSON shape.
 
+use crate::plugins::is_plugin;
 use nvdata_pe::{PeReport, Version4};
 use nvmod_catalog::Kind;
-use nvmod_core::{Finding, Severity};
+use nvmod_core::games::{is_new_vegas, new_vegas, values};
+use nvmod_core::{Finding, Game, Severity};
 use serde::Serialize;
 
 /// The game executable.
@@ -16,23 +18,38 @@ pub struct ExeReport {
     pub file_version: Option<Version4>,
     /// Large-address-aware flag (a 4GB-patched executable has it).
     pub large_address_aware: bool,
-    /// The executable imports `nvse_steam_loader.dll`, so xNVSE loads without `nvse_loader.exe`.
+    /// The executable imports `nvse_steam_loader.dll`, so xNVSE loads without `nvse_loader.exe`. FOSE has no such library.
     pub imports_nvse_steam_loader: bool,
-    /// `FalloutNV_backup.exe` exists next to it.
+    /// The copy that the common patcher leaves exists next to it: `FalloutNV_backup.exe` or `Fallout3_backup.exe`.
     pub backup_present: bool,
 }
 
 /// The game folder.
-#[derive(Debug, Clone, Default, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct GameReport {
+    /// The game; absent for New Vegas.
+    #[serde(skip_serializing_if = "is_new_vegas")]
+    pub game: Game,
     /// The folder, when known and present.
     pub path: Option<String>,
     /// The executable, when found and readable.
     pub exe: Option<ExeReport>,
-    /// File version of `nvse_1_4.dll`, when present.
+    /// File version of the script extender's library, when present: `nvse_1_4.dll`, or `fose_1_7.dll` for Fallout 3.
     pub xnvse_version: Option<Version4>,
-    /// `nvse_loader.exe` exists.
+    /// The loader of the script extender exists: `nvse_loader.exe`, or `fose_loader.exe` for Fallout 3.
     pub nvse_loader_present: bool,
+}
+
+impl Default for GameReport {
+    fn default() -> Self {
+        Self {
+            game: new_vegas(),
+            path: None,
+            exe: None,
+            xnvse_version: None,
+            nvse_loader_present: false,
+        }
+    }
 }
 
 /// One plugin DLL of the merged view.
@@ -120,17 +137,21 @@ impl Report {
     /// The report as text for people.
     #[must_use]
     pub fn to_text(&self) -> String {
+        let game = values(self.game.game);
+        let extender = &game.extender;
+        let kind = extender.plugins.to_ascii_lowercase();
         let mut lines = vec![format!(
             "raul doctor: profile `{}` of {}",
             self.profile, self.instance
         )];
         if let Some(exe) = &self.game.exe {
             lines.push(format!(
-                "game: {} {} (4GB/large address aware: {}), xNVSE {}",
+                "game: {} {} (4GB/large address aware: {}), {} {}",
                 exe.file,
                 exe.file_version
                     .map_or_else(|| "unknown version".to_owned(), |v| v.to_string()),
                 if exe.large_address_aware { "yes" } else { "no" },
+                extender.name,
                 self.game
                     .xnvse_version
                     .map_or_else(|| "not found".to_owned(), |v| v.to_string()),
@@ -145,10 +166,13 @@ impl Report {
                 (None, _) => "unreadable".to_owned(),
                 (Some(pe), id) => format!(
                     "{}{}",
-                    if pe.nvse.is_plugin {
-                        "nvse plugin"
+                    if is_plugin(pe, game) {
+                        format!("{kind} plugin")
                     } else {
-                        "not an nvse plugin"
+                        format!(
+                            "not a{} {kind} plugin",
+                            if is_new_vegas(&game.game) { "n" } else { "" }
+                        )
                     },
                     id.as_ref()
                         .map_or(", not catalogued".to_owned(), |i| format!(
@@ -156,12 +180,13 @@ impl Report {
                         ))
                 ),
             };
-            lines.push(format!(
-                "  {} <- {} ({state}; nv-rs: {})",
-                p.dll,
-                p.winner,
-                p.nv_rs.label()
-            ));
+            // nv-rs runs New Vegas alone.
+            let on_nv_rs = if is_new_vegas(&game.game) {
+                format!("; nv-rs: {}", p.nv_rs.label())
+            } else {
+                String::new()
+            };
+            lines.push(format!("  {} <- {} ({state}{on_nv_rs})", p.dll, p.winner));
         }
         lines.push(format!(
             "findings: {} error(s), {} warning(s), {} info",

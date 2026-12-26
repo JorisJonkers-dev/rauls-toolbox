@@ -48,6 +48,7 @@ impl ModSpec {
 #[derive(Debug, Clone)]
 pub struct Mo2Builder {
     game_dir: PathBuf,
+    game_name: String,
     mods: Vec<ModSpec>,
     profiles: Vec<(String, Vec<String>, Vec<String>)>,
     executables: Vec<(String, String)>,
@@ -60,11 +61,19 @@ impl Mo2Builder {
     pub fn new(game_dir: &Path) -> Mo2Builder {
         Mo2Builder {
             game_dir: game_dir.to_path_buf(),
+            game_name: "TTW".to_owned(),
             mods: Vec::new(),
             profiles: Vec::new(),
             executables: Vec::new(),
             selected: "Default".to_owned(),
         }
+    }
+
+    /// What MO2 calls the game of the instance, instead of `TTW`.
+    #[must_use]
+    pub fn game_name(mut self, name: &str) -> Mo2Builder {
+        name.clone_into(&mut self.game_name);
+        self
     }
 
     /// Add a mod folder.
@@ -112,7 +121,8 @@ impl Mo2Builder {
             }
         };
         let mut ini = format!(
-            "[General]\r\ngameName=TTW\r\ngamePath=@ByteArray({})\r\nselected_profile=@ByteArray({})\r\nversion=2.5.2\r\n\r\n[customExecutables]\r\nsize={}\r\n",
+            "[General]\r\ngameName={}\r\ngamePath=@ByteArray({})\r\nselected_profile=@ByteArray({})\r\nversion=2.5.2\r\n\r\n[customExecutables]\r\nsize={}\r\n",
+            self.game_name,
             wine(&self.game_dir.to_string_lossy()).replace(['/', '\\'], "\\\\"),
             self.selected,
             self.executables.len()

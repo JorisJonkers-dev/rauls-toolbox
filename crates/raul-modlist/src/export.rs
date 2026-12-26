@@ -22,6 +22,8 @@ pub struct ExportOptions {
     pub id: Option<String>,
     /// The list name; `None` uses the Profile name.
     pub name: Option<String>,
+    /// The game of the Instance.
+    pub game: Game,
     /// The base game the list builds on.
     pub target: Target,
 }
@@ -32,6 +34,7 @@ impl Default for ExportOptions {
             profile: None,
             id: None,
             name: None,
+            game: Game::Fnv,
             target: Target::Vanilla,
         }
     }
@@ -118,7 +121,7 @@ pub fn export_modlist(instance: &Path, options: &ExportOptions) -> Result<ModLis
         let plugins = folder
             .as_deref()
             .map_or_else(Vec::new, |f| mod_plugins(f, active.as_ref()));
-        let (source, version) = source_of(&meta, folder.is_some());
+        let (source, version) = source_of(&meta, folder.is_some(), options.game);
         mods.push(ModEntry {
             id: unique(&slug(&name, "mod"), &mut used),
             name,
@@ -146,12 +149,12 @@ pub fn export_modlist(instance: &Path, options: &ExportOptions) -> Result<ModLis
             "Exported from the Profile `{profile}`: {} Mods.",
             mods.len()
         )),
-        game: Game::Fnv,
+        game: options.game,
         target: options.target,
         plugins: PluginOrder::Loot,
         requires: match options.target {
-            Target::Vanilla => vec!["fnv".to_string()],
-            Target::Ttw => vec!["fnv".to_string(), "fo3".to_string()],
+            Target::Vanilla => vec![options.game.word().to_string()],
+            Target::Ttw => Game::ALL.map(|game| game.word().to_string()).to_vec(),
         },
         groups,
         mods,
@@ -301,7 +304,12 @@ fn read_meta(path: &Path) -> BTreeMap<String, String> {
 }
 
 /// The source and the version a person reads for one Mod.
-fn source_of(meta: &BTreeMap<String, String>, has_folder: bool) -> (Source, Option<String>) {
+/// `game` is where its Mod number counts when `meta` does not say it.
+fn source_of(
+    meta: &BTreeMap<String, String>,
+    has_folder: bool,
+    game: Game,
+) -> (Source, Option<String>) {
     let archive = meta
         .get("installationfile")
         .map(|f| f.rsplit(['/', '\\']).next().unwrap_or(f).trim().to_string())
@@ -324,7 +332,7 @@ fn source_of(meta: &BTreeMap<String, String>, has_folder: bool) -> (Source, Opti
                 .get("gamename")
                 .filter(|g| !g.is_empty())
                 .cloned()
-                .unwrap_or_else(|| "newvegas".to_string()),
+                .unwrap_or_else(|| game.values().nexus.to_string()),
             mod_id,
             file: meta
                 .get("fileid")

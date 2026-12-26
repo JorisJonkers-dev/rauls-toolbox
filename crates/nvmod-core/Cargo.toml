@@ -12,6 +12,7 @@ description = "Shared types of nvmod: severities, findings, the case-insensitive
 role = "domain"
 
 [dependencies]
+nvplay-contract = { path = "../nvplay-contract" }
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true

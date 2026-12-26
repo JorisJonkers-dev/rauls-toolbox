@@ -14,8 +14,9 @@ use loot_api::api::{Identity, Masterlist, PluginSlot, SortError, SortOptions, So
 use nvdata_loadorder::lockedorder::LockedOrder;
 use nvdata_text::encode_windows_1252;
 use nvdata_vfs::limited::read_limited;
+use nvmod_core::games::of_load_order;
 use nvmod_core::{Finding, Severity};
-use nvmod_instance::NvmodInstance;
+use nvmod_instance::{NvmodInstance, values};
 use nvmod_journal as journal;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -166,8 +167,11 @@ pub fn propose_with(
         .iter()
         .map(|s| PluginSlot::new(s.name.clone(), s.active))
         .collect();
+    let options = options
+        .clone()
+        .with_early_loaders(instance.game().early_loaders());
     let output =
-        sort(&slots, masterlist, &data, options).map_err(|e| Error::Refused(describe(&e)))?;
+        sort(&slots, masterlist, &data, &options).map_err(|e| Error::Refused(describe(&e)))?;
     let mut proposed = place_not_installed(&current, &output, &slots);
     let locks = read_locks(&instance.profile_dir(profile))?;
     enforce_locks(&mut proposed, &locks);
@@ -316,7 +320,7 @@ pub fn read_locks(profile_dir: &Path) -> Result<LockedOrder, Error> {
     LockedOrder::parse(&bytes).map_err(Error::Refused)
 }
 
-const FNV_PRIMARY: [&str; 1] = ["FalloutNV.esm"];
+/// The plugins that Tale of Two Wastelands puts first: those of both games in one order of its own.
 const TTW_PRIMARY: [&str; 18] = [
     "FalloutNV.esm",
     "DeadMoney.esm",
@@ -338,18 +342,21 @@ const TTW_PRIMARY: [&str; 18] = [
     "YUPTTW.esm",
 ];
 
-/// The forced primary plugins of the Load order `order`, in their fixed order: `FalloutNV.esm`, and for a TTW
+/// The forced primary plugins of the Load order `order`, in their fixed order: the main file of the game, and for a TTW
 /// profile (one that lists `TaleOfTwoWastelands.esm`) the TTW list, as MO2's game plugins force them to the front.
-/// Only the ones that are in `order` are named.
+/// Only the ones that are in `order` are named. The order itself says the game, as it says that it is one of TTW: a
+/// Load order of Fallout 3 does not have the main file of New Vegas.
 #[must_use]
 pub fn primary_plugins(order: &[Slot]) -> Vec<&'static str> {
     let has = |name: &str| order.iter().any(|s| s.name.eq_ignore_ascii_case(name));
-    let list: &[&str] = if has("TaleOfTwoWastelands.esm") {
-        &TTW_PRIMARY
-    } else {
-        &FNV_PRIMARY
-    };
-    list.iter().copied().filter(|n| has(n)).collect()
+    if has("TaleOfTwoWastelands.esm") {
+        return TTW_PRIMARY.into_iter().filter(|n| has(n)).collect();
+    }
+    let names: Vec<&str> = order.iter().map(|slot| slot.name.as_str()).collect();
+    of_load_order(&names)
+        .map(|game| values(game).main_file)
+        .into_iter()
+        .collect()
 }
 
 /// Put the forced primary plugins first, then hold each locked plugin at its position: the locked ones leave the
@@ -463,6 +470,7 @@ pub fn masters_of(path: &Path) -> Result<Vec<String>, String> {
 mod tests {
     use super::*;
     use nvdata_testkit::{TempDir, write_file};
+    use nvmod_core::Game;
     use nvmod_testkit::{covers, ids};
 
     fn names(order: &[Slot]) -> Vec<&str> {
@@ -475,13 +483,14 @@ mod tests {
 
     #[test]
     fn the_ttw_list_keeps_the_base_masters_in_the_order_a_new_profile_lists_them() {
-        let ttw: Vec<&str> = TTW_PRIMARY
-            .iter()
-            .copied()
-            .filter(|n| nvmod_instance::BASE_MASTERS.contains(n))
-            .collect();
-        assert_eq!(ttw, nvmod_instance::BASE_MASTERS);
-        assert_eq!(FNV_PRIMARY[0], nvmod_instance::BASE_MASTERS[0]);
+        for game in Game::ALL {
+            let own: Vec<&str> = values(game).masters().collect();
+            let kept: Vec<&str> = TTW_PRIMARY
+                .into_iter()
+                .filter(|n| own.contains(n))
+                .collect();
+            assert_eq!(kept, own);
+        }
     }
 
     #[test]
@@ -495,6 +504,19 @@ mod tests {
         ];
         enforce_locks(&mut order, &locks("C.esp|1\r\n"));
         assert_eq!(names(&order), ["FalloutNV.esm", "C.esp", "A.esp", "B.esp"]);
+    }
+
+    #[test]
+    fn the_main_file_of_fallout_3_stays_first_in_its_own_load_order() {
+        let mut order = vec![
+            slot("A.esp", true),
+            slot("fallout3.ESM", true),
+            slot("B.esp", true),
+        ];
+        assert_eq!(primary_plugins(&order), ["Fallout3.esm"]);
+        enforce_locks(&mut order, &locks("B.esp|0\r\nFallout3.esm|2\r\n"));
+        assert_eq!(names(&order), ["fallout3.ESM", "B.esp", "A.esp"]);
+        assert_eq!(primary_plugins(&[slot("A.esp", true)]), [""; 0]);
     }
 
     #[test]

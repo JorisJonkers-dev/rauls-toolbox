@@ -9,9 +9,11 @@ use std::path::Path;
 use std::sync::Arc;
 
 use nvbase_jobs::{Failure, Outcome};
+use nvmod_instance::{Game, values};
 use raul_core::display::{Refusal, parse_resolution};
 use raul_core::game_settings::{
-    Held, LineChange, Look, Named, RunChange, Values, Window, held_in_run, plan_run, run_folders,
+    Held, LineChange, Look, Named, RunChange, Values, Window, held_in, ini_folders, options_of,
+    plan_in,
 };
 use raul_job::{Entry, Job, JobSpec, Planned, SpecError};
 use schemars::JsonSchema;
@@ -382,6 +384,25 @@ impl Asks for GameSetRequest {
     }
 }
 
+/// Refuses an option that is not in the INIs of `game`.
+fn game_has(game: Game, named: &Named) -> Result<(), Failure> {
+    let has = |id: &str| options_of(game).iter().any(|(own, _)| *own == id);
+    let not = OPTIONS
+        .iter()
+        .filter(|(id, _, _)| named.ids.contains(id) && !has(id))
+        .map(|(_, name, _)| format!("--{name}"));
+    let not: Vec<String> = not.collect();
+    if not.is_empty() {
+        return Ok(());
+    }
+    Err(Failure::refused(format!(
+        "{} has no such setting in its INI files: {}. Nothing was changed; `raul settings game show` lists the options \
+         that it has",
+        values(game).name,
+        not.join(", ")
+    )))
+}
+
 /// Works out what `request` changes in the Instance in `folder`: the change of each Profile, and what the plan says.
 fn work_out(
     folder: &Path,
@@ -400,8 +421,11 @@ fn work_out(
         ));
     }
     let (mut profiles, mut changes) = (Vec::new(), Vec::new());
-    for (profile, run) in run_folders(folder, profile, all).map_err(Failure::refused)? {
-        let (lines, left_alone) = match plan_run(&run, &named) {
+    for (profile, found) in ini_folders(folder, profile, all).map_err(Failure::refused)? {
+        if let Ok(found) = &found {
+            game_has(found.game, &named)?;
+        }
+        let (lines, left_alone) = match found.and_then(|found| plan_in(&found, &named)) {
             Ok(change) => {
                 let lines = change.lines().to_vec();
                 changes.push(change);
@@ -479,10 +503,12 @@ fn showing(env: &Env, spec: JobSpec, display_only: bool) -> Arc<dyn Job> {
     let env = env.clone();
     let show = move |request: &SettingsShowRequest| -> Result<SettingsShown, Failure> {
         let instance = env.resolve_instance(request.instance.as_deref())?;
-        let mut found = run_folders(&instance.folder, request.profile.as_deref(), false)
+        let mut found = ini_folders(&instance.folder, request.profile.as_deref(), false)
             .map_err(Failure::refused)?;
-        let (profile, run) = found.remove(0);
-        let held = held_in_run(&run).map_err(|refusal| failure(&refusal))?;
+        let (profile, found) = found.remove(0);
+        let held = found
+            .and_then(|found| held_in(&found))
+            .map_err(|refusal| failure(&refusal))?;
         Ok(SettingsShown::of(profile, &held, display_only))
     };
     Arc::new(Entry::new(
@@ -507,13 +533,16 @@ const DISPLAY_SET_HELP: &str = "Changes the options of the picture that you name
 command shows each line with its old and its new value and asks first; --yes does not ask and --dry-run only shows. No \
 other line changes, and only the files in the folder of the Profile are written, never those of another program. The \
 files must be there: start the game once from the Profile. With --all-profiles a Profile without files is left alone. \
-Exit code 2 when a value is out of range or a file is missing.";
+Exit code 2 when a value is out of range, a file is missing, or the game has no such option: Fallout 3 has no frame rate \
+limit of its own.";
 
 const GAME_SET_HELP: &str = "Changes the options of the game that you name, in the INI files of the Profile. The \
 command shows each line with its old and its new value and asks first; --yes does not ask and --dry-run only shows. No \
 other line changes, and only the files in the folder of the Profile are written, never those of another program. The \
 files must be there: start the game once from the Profile. With --all-profiles a Profile without files is left alone. \
-Exit code 2 when a value is out of range or a file is missing.";
+Fallout 3 has the size, the window, vsync, anisotropy, the field of view, \
+subtitles, the sensitivity and invert-y in its INIs, and no other option. Exit code 2 when a value is out of range, a file \
+is missing, or the game has no such option.";
 
 /// Adds the jobs of `raul settings` to `family`.
 pub(super) fn jobs(env: &Env, family: Family) -> Result<Family, SpecError> {
@@ -719,6 +748,68 @@ mod tests {
         }
         let shown = world.ok(&["settings", "game", "show"], json!({"profile": "Other"}));
         assert_eq!(value(&shown.value, "volume"), &Value::Null);
+    }
+
+    #[test]
+    fn fallout_3_has_its_own_options_in_the_ini_files_of_its_own_engine() {
+        let world = World::of(Game::Fallout3);
+        // A Profile that keeps its own INIs has them, on every system.
+        let own = json!({"switch": "local-settings", "value": "on"});
+        world.ok(&["profile", "set"], own);
+        world.write("profiles/Default/fallout.ini", INI.as_bytes());
+        world.write("profiles/Default/falloutprefs.ini", PREFS.as_bytes());
+        if cfg!(windows) {
+            let why = world.no_plan(&["settings", "game", "set"], json!({"fov": 80}));
+            assert!(why.contains("Documents"), "{why}");
+            return;
+        }
+        let request =
+            json!({"resolution": "1280x1080", "fov": 80, "sensitivity": 5, "subtitles": "on"});
+        let plan = world.plan(&["settings", "game", "set"], request.clone());
+        assert_eq!(
+            plan.changes[..2],
+            [
+                "Fallout.ini [Display] fDefaultFOV: (not set) -> 80",
+                "FalloutPrefs.ini [Display] iSize W: 1920 -> 1280",
+            ]
+        );
+        world.ok(&["settings", "game", "set"], request);
+        assert!(
+            world
+                .text("profiles/Default/fallout.ini")
+                .contains("fDefaultFOV=80\n")
+        );
+        assert!(!world.folder().join("run").exists());
+        let shown = world.ok(&["settings", "game", "show"], json!({}));
+        for (option, set) in [
+            ("resolution", "1280x1080"),
+            ("fov", "80"),
+            ("sensitivity", "5"),
+            ("subtitles", "on"),
+        ] {
+            assert_eq!(value(&shown.value, option), set, "{option}");
+        }
+    }
+
+    #[test]
+    fn an_option_that_fallout_3_lacks_is_refused_by_name_and_changes_nothing() {
+        let world = World::of(Game::Fallout3);
+        world.ok(
+            &["profile", "set"],
+            json!({"switch": "local-settings", "value": "on"}),
+        );
+        world.write("profiles/Default/falloutprefs.ini", PREFS.as_bytes());
+        let request = json!({"frame_rate": 60, "fov": 80, "volume": 50});
+        let why = world.refused(&["settings", "game", "set"], request);
+        assert!(!cfg!(windows) || why.contains("Documents"), "{why}");
+        if !cfg!(windows) {
+            assert!(
+                why.starts_with(
+                    "Fallout 3 has no such setting in its INI files: --frame-rate, --volume."
+                ),
+                "{why}"
+            );
+        }
     }
 
     #[test]

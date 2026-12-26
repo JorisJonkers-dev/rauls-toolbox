@@ -5,7 +5,8 @@ Summary: show and change a Profile's display settings and game options in the IN
 The game keeps its options in INI files in the Profile's run folder. `raul settings display` shows and changes the four
 options of the picture: the size, full screen or a window, the wait for the display (V-sync) and the frame rate limit.
 `raul settings game` shows and changes all of them: these four, upscaling, the look, shadow distance, anisotropy, field
-of view, subtitles, audio and mouse. Both change only the options they are given.
+of view, subtitles, audio and mouse. Both change only the options they are given. For Fallout 3 there are fewer
+([below](#fallout-3)).
 
 ## State
 
@@ -41,7 +42,7 @@ The options of `raul settings game set`:
 
 ## What happens
 
-- The settings are in the Profile's run folder, `<instance>/run/<profile>`, in `Fallout.ini`, `FalloutPrefs.ini` and
+- The settings of New Vegas are in the Profile's run folder, `<instance>/run/<profile>`, in `Fallout.ini`, `FalloutPrefs.ini` and
   `FalloutCustom.ini`.
 - `raul settings ... set` shows each line that would change with its old and its new value, such as
   `FalloutPrefs.ini [Display] iSize W: 1920 -> 1280`, and asks first. It holds the lock of the Instance, so it does not
@@ -59,6 +60,26 @@ The options of `raul settings game set`:
   Profiles before it keep their new values, and the message says so.
 - A missing Profile or an Instance that cannot be opened is refused (exit 2). A usage error (no option, an unknown option,
   a size that is no size) exits 5; a failed write exits 4.
+
+## Fallout 3
+
+Fallout 3 is played by its own engine, so its settings are where that engine reads them: in the Profile when `local-settings` is on
+([Profile switches](profile-launch.md)), else in the Wine prefix of the Instance. Start the game once, so that the files are there. On
+Windows the game reads them in your own Documents, which Raul does not change, and the command says so.
+
+| Option | Line `[documented]` |
+| --- | --- |
+| `--resolution` | `FalloutPrefs.ini [Display] iSize W`, `iSize H` |
+| `--window` | `FalloutPrefs.ini [Display] bFull Screen` |
+| `--vsync` | `Fallout.ini [Display] iPresentInterval` |
+| `--anisotropy` | `FalloutPrefs.ini [Display] iMaxAnisotropy` |
+| `--fov` | `Fallout.ini [Display] fDefaultFOV` |
+| `--subtitles` | `FalloutPrefs.ini [GamePlay] bGeneralSubtitles` |
+| `--sensitivity` | `FalloutPrefs.ini [Controls] fMouseSensitivity` |
+| `--invert-y` | `FalloutPrefs.ini [Controls] bInvertYValues` |
+
+The source is the list of the [default values of every line](https://stepmodifications.org/forum/topic/8957-fallout-3-default-values-for-all-valid-ini-settings/)
+of these files. The other options are not in it, so Raul refuses them for Fallout 3 (exit 2), names them and changes nothing.
 
 ## Limits and known faults
 

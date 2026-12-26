@@ -211,7 +211,7 @@ fn an_instance_file_from_a_newer_schema_is_refused_under_the_open_job() {
     write_file(
         &s.root(),
         "nvmod-instance.json",
-        br#"{"schema_version":3,"base":"/x","storefront":"steam","target":"vanilla"}"#,
+        br#"{"schema_version":4,"base":"/x","storefront":"steam","target":"vanilla"}"#,
     );
     let error = refused(s.target());
     assert_eq!(error.kind, ErrorKind::Refused);

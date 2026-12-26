@@ -37,7 +37,7 @@ pub(crate) fn chosen_on(
                 location.dir.display()
             )));
         }
-        let partner = cosave_name(name);
+        let partner = cosave_name(name, location.game);
         let has_partner = env
             .fs
             .lstat(&location.dir.join(&partner))

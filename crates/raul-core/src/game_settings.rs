@@ -16,11 +16,15 @@
 //!
 //! [`OPTIONS`] maps each option to its lines. The keys ADR 0029 does not yet confirm for New Vegas (`iAdapter`,
 //! `bBorderless`) are listed with `written: false`: they are shown, never written, and their controls stay disabled.
+//!
+//! All of this is New Vegas, whose settings are those of nv-rs in its run folder. [`options_of`] has the lines of each game,
+//! and [`ini_folders`] the folder where the game of an Instance reads them.
 
 mod change;
 
 use crate::display::Refusal;
 use crate::game_ini::{get, set};
+use nvmod_instance::Game;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -28,7 +32,8 @@ use std::str::FromStr;
 
 pub(crate) use change::{FileChange, bytes_of, read_bytes, stays_inside, text_of};
 pub use change::{
-    Held, LineChange, Named, RunChange, held_in_run, plan_run, run_folders, value_words,
+    Held, IniFolder, LineChange, Named, RunChange, held_in, ini_folders, plan_in, plan_run,
+    value_words,
 };
 
 /// The display an option of the Display card names when the page has no other.
@@ -273,6 +278,72 @@ pub const OPTIONS: [(&str, &[Line]); 17] = [
         }],
     ),
 ];
+
+/// A line of an option that Raul writes.
+const fn line(file: File, section: &'static str, key: &'static str) -> Line {
+    Line {
+        file,
+        section,
+        key,
+        written: true,
+    }
+}
+
+/// The same for Fallout 3, which has fewer options in its INIs and some of them in another file or section. The keys and
+/// their places are `[documented]`: <https://stepmodifications.org/forum/topic/8957-fallout-3-default-values-for-all-valid-ini-settings/>
+/// lists every line that the game reads, and those of New Vegas that are left out here are not in it.
+const FALLOUT3_OPTIONS: [(&str, &[Line]); 8] = [
+    (
+        "res",
+        &[
+            line(File::Prefs, DISPLAY, "iSize W"),
+            line(File::Prefs, DISPLAY, "iSize H"),
+        ],
+    ),
+    ("win", &[line(File::Prefs, DISPLAY, "bFull Screen")]),
+    ("vsync", &[line(File::Fallout, DISPLAY, "iPresentInterval")]),
+    ("aniso", &[line(File::Prefs, DISPLAY, "iMaxAnisotropy")]),
+    ("fov", &[line(File::Fallout, DISPLAY, "fDefaultFOV")]),
+    (
+        "subs",
+        &[line(File::Prefs, "GamePlay", "bGeneralSubtitles")],
+    ),
+    (
+        "sens",
+        &[line(File::Prefs, "Controls", "fMouseSensitivity")],
+    ),
+    ("invy", &[line(File::Prefs, "Controls", "bInvertYValues")]),
+];
+
+/// The options that `game` has in its INIs, each with its lines. An option means the same in both games.
+#[must_use]
+pub const fn options_of(game: Game) -> &'static [(&'static str, &'static [Line])] {
+    match game {
+        Game::NewVegas => &OPTIONS,
+        Game::Fallout3 => &FALLOUT3_OPTIONS,
+    }
+}
+
+/// The values in the files of `game`.
+fn read_of(game: Game, texts: &Texts) -> Values {
+    if game == Game::NewVegas {
+        return Values::read(texts);
+    }
+    // The same values, where New Vegas has them.
+    let mut moved = Texts::default();
+    for (id, own) in options_of(game) {
+        let Some((_, there)) = OPTIONS.iter().find(|(other, _)| other == id) else {
+            continue;
+        };
+        for (from, to) in own.iter().zip(*there) {
+            if let Some(text) = get(texts.file(from.file), from.section, from.key) {
+                let file = moved.file_mut(to.file);
+                *file = set(file, to.section, to.key, &text);
+            }
+        }
+    }
+    Values::read(&moved)
+}
 
 /// Lines with no option: the INI files view shows them and edits them by hand, and Raul never writes them unless the
 /// hand value is set. Each is `(file, section, key, the value a new install has)`.
@@ -688,6 +759,54 @@ mod tests {
         assert!((d.sensitivity - 5.0).abs() < f64::EPSILON);
         assert!(d.vsync && d.subtitles && d.music);
         assert!(!d.upscaling && !d.vertical_match && !d.invert_y && !d.accel);
+    }
+
+    #[test]
+    fn an_option_of_fallout_3_is_one_of_new_vegas_and_is_read_from_its_own_line() {
+        for (id, lines) in options_of(Game::Fallout3) {
+            let (_, there) = OPTIONS.iter().find(|(other, _)| other == id).unwrap();
+            // New Vegas has more lines for some of them; the first ones mean the same.
+            assert!(lines.len() <= there.len(), "{id}");
+        }
+        let texts = Texts {
+            fallout: "[Display]\r\nfDefaultFOV=90\r\niPresentInterval=0\r\nfShadowDistance=1\r\n".into(),
+            prefs: "[Display]\r\niMaxAnisotropy=4\r\nfDefaultFOV=70\r\n[GamePlay]\r\nbGeneralSubtitles=0\r\n\
+                    [Controls]\r\nbInvertYValues=1\r\n"
+                .into(),
+            custom: String::new(),
+        };
+        let values = read_of(Game::Fallout3, &texts);
+        assert_eq!((values.fov, values.anisotropy), (90, 4));
+        assert!(!values.vsync && !values.subtitles && values.invert_y);
+        // A line that only New Vegas has says nothing here.
+        assert_eq!(values.shadow, Values::default().shadow);
+        assert_eq!(read_of(Game::NewVegas, &texts), Values::read(&texts));
+    }
+
+    #[test]
+    fn what_is_written_to_the_lines_of_a_game_is_read_from_them_again() {
+        let wanted = Values {
+            width: 1280,
+            height: 720,
+            window: Window::Windowed,
+            vsync: false,
+            anisotropy: 4,
+            fov: 90,
+            subtitles: false,
+            sensitivity: 2.5,
+            invert_y: true,
+            ..Values::default()
+        };
+        for game in Game::ALL {
+            let mut texts = Texts::default();
+            for (id, lines) in options_of(game) {
+                for (line, text) in lines.iter().zip(wanted.texts(id)) {
+                    let file = texts.file_mut(line.file);
+                    *file = set(file, line.section, line.key, &text);
+                }
+            }
+            assert_eq!(read_of(game, &texts), wanted, "{game:?}");
+        }
     }
 
     #[test]

@@ -58,8 +58,8 @@ pub fn get(
 /// a rename).
 ///
 /// # Errors
-/// [`ErrorKind::Refused`] when the folder is not an Instance or its file is newer than this nvmod reads, before
-/// anything was written; [`ErrorKind::Failed`] when writing failed and the old file is still in place.
+/// [`ErrorKind::Refused`] when the folder is not an Instance, its file is newer than this nvmod reads, or nv-rs does not run
+/// its game, before anything was written; [`ErrorKind::Failed`] when writing failed and the old file is still in place.
 pub fn set(
     request: &SetRequest,
     progress: &mut dyn Progress,
@@ -70,6 +70,10 @@ pub fn set(
         return Ok(Outcome::Cancelled);
     }
     let mut instance = crate::open(&request.instance, true, SET)?;
+    if request.target == Target::NvRs {
+        nvmod_plan::nv_rs_runs(instance.config.game)
+            .map_err(|why| JobError::new(ErrorKind::Refused, SET, why))?;
+    }
     if cancel.is_cancelled() {
         return Ok(Outcome::Cancelled);
     }

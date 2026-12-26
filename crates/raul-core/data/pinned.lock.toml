@@ -1,6 +1,6 @@
-# The data file the Toolbox fetches and checks itself: the LOOT masterlist behind `raul sort`.
-# One entry, in the format of nvmod-rs's tools.lock.toml, so that `--lock <file>` takes either. A test keeps the
-# entry equal to the one nvmod-rs pins for as long as that file has it. Bump the commit and the checksum together.
+# The data files the Toolbox fetches and checks itself: the LOOT masterlists behind `raul sort`.
+# One entry for each game, in the format of nvmod-rs's tools.lock.toml, so that `--lock <file>` takes either. A test keeps
+# them equal to those nvmod-rs pins for as long as that file has them. Bump the commit and the checksum together.
 schema_version = 1
 
 # The LOOT masterlist of Fallout: New Vegas, a data file that `raul sort` fetches (checked
@@ -15,3 +15,14 @@ kind = "third-party"
 [tool.assets.any]
 url = "https://raw.githubusercontent.com/loot/falloutnv/79b2bb6db4ce560e8ecd80f66b375618d3e33405/masterlist.yaml"
 sha256 = "ec2d9f340f1ad308aef4fa8e4190408a9ddf0a2148131945fdd95ffd38064ad4"
+
+# The LOOT masterlist of Fallout 3, in the same way (checked 2026-12-26). The URL names a commit of branch v0.29 of
+# github.com/loot/fallout3 (CC0-1.0).
+[[tool]]
+name = "loot-masterlist-fallout3"
+version = "v0.29-76e62d5"
+kind = "third-party"
+
+[tool.assets.any]
+url = "https://raw.githubusercontent.com/loot/fallout3/76e62d5479eedf24975895fe2019000c6df679c3/masterlist.yaml"
+sha256 = "4947d03d6e5dbe1e933d597eee467e7554fc5f744a207736c3964df12feb1f29"

@@ -158,6 +158,7 @@ pub fn evaluate(name: &str, args: &[Arg], resolved: Option<&Path>) -> Result<boo
         .map_err(|error| bad(path, &format!("scratch file: {error}")))?;
     let text = format!("{name}(\"v.dll\", {})", rest.join(", "));
     let expression: Expression = text.parse().map_err(|error| syntax(format!("{error}")))?;
+    // The game makes no difference to `version()` and `product_version()`, the only functions that get here.
     let state = State::new(GameType::FalloutNV, scratch.0.clone());
     expression
         .eval(&state)

@@ -11,7 +11,7 @@ use raul_job::{Job, JobSpec, Planned, SpecError, Verdict};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{PAGE, done, list_of, mods_of, names_list, with_list};
+use super::{PAGE, done, list_for, mods_of, names_list, with_list};
 use crate::env::Env;
 use crate::instance::{Ran, UNDO, names_instance};
 use crate::nvmod::carry;
@@ -99,7 +99,7 @@ fn plan(
     progress: &mut dyn Progress,
     cancel: &CancelToken,
 ) -> Ran<ListSwitched> {
-    let list = list_of(env, request)?;
+    let list = list_for(env, request, folder)?;
     let rows = done!(mods_of(
         folder,
         request.profile.as_deref(),

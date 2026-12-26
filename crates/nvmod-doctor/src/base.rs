@@ -4,17 +4,17 @@
 //! A 4GB-patched executable is accepted, as nv-rs accepts it (its check hashes only data sections,
 //! docs/DECISIONS.md); an executable that is not the supported build is reported as unknown.
 
-use crate::SUPPORTED_GAME_VERSION;
 use crate::builtin::{self, NvRsReport};
 use nvdata_pe::{PeReport, Version4, inspect_file};
 use nvmod_catalog::{Catalog, Plugin};
+use nvmod_core::games::is_new_vegas;
 use nvmod_core::{Finding, Severity, Target};
-use nvmod_instance::{NvmodInstance, Storefront, detect_storefront, find_ci};
+use nvmod_instance::{
+    Game, GameValues, NvmodInstance, Storefront, detect_storefront, find_ci, game_of, values,
+};
 use nvmod_mo2::{Mo2Instance, Mo2Profile};
 use serde::Serialize;
 use std::path::Path;
-
-const EXE: &str = "FalloutNV.exe";
 
 /// The executable of the base copy.
 #[derive(Debug, Clone, Serialize)]
@@ -43,6 +43,9 @@ pub struct BaseReport {
     pub schema_version: u32,
     /// The base folder.
     pub base: String,
+    /// The game that the copy is of; absent for New Vegas.
+    #[serde(skip_serializing_if = "is_new_vegas")]
+    pub game: Game,
     /// The storefront the copy came from.
     pub storefront: Storefront,
     /// The executable, when found and readable.
@@ -91,7 +94,7 @@ impl BaseReport {
         if let Some(exe) = &self.exe {
             lines.push(format!(
                 "executable: {} {} (4GB/large address aware: {})",
-                EXE,
+                values(self.game).program(),
                 exe.file_version
                     .map_or_else(|| "unknown version".to_owned(), |v| v.to_string()),
                 if exe.large_address_aware { "yes" } else { "no" }
@@ -114,11 +117,15 @@ impl BaseReport {
     }
 }
 
-/// Check the base copy in `dir`.
+/// Check the base copy in `dir`, which is of the game whose program is in it.
 ///
 /// # Errors
 /// The reason, when the base is not a folder or is a storefront nvmod refuses (Epic, unknown).
 pub fn check_base(dir: &Path) -> Result<BaseReport, String> {
+    check_copy(dir, game_of(dir))
+}
+
+fn check_copy(dir: &Path, game: Game) -> Result<BaseReport, String> {
     if !dir.is_dir() {
         return Err(format!("{} is not a folder", dir.display()));
     }
@@ -127,7 +134,7 @@ pub fn check_base(dir: &Path) -> Result<BaseReport, String> {
         return Err(reason.to_owned());
     }
     let mut findings = Vec::new();
-    let exe = check_exe(dir, &mut findings);
+    let exe = check_exe(dir, values(game), &mut findings);
     if find_ci(dir, "Data").is_none_or(|p| !p.is_dir()) {
         findings.push(Finding::new(
             "base.data-missing",
@@ -139,6 +146,7 @@ pub fn check_base(dir: &Path) -> Result<BaseReport, String> {
     let mut report = BaseReport {
         schema_version: crate::SCHEMA_VERSION,
         base: dir.display().to_string(),
+        game,
         storefront,
         exe,
         target: None,
@@ -153,7 +161,7 @@ pub fn check_base(dir: &Path) -> Result<BaseReport, String> {
 /// Check an nvmod Instance: its base copy and, when it has profiles, the Staging tree of `profile` (or of the
 /// only profile), its lists and the folders of its Mods, its Load order (missing masters; the order loot-rs would give,
 /// from `masterlist` when one is given, else from the plugin headers only; file times), and the libraries of its merged
-/// view, also against `catalog`.
+/// view, also against `catalog`. The catalogue is of New Vegas, so for another game none is used.
 ///
 /// # Errors
 /// The reason, when the base copy is refused, `profile` names no profile of the Instance or the Profiles cannot be read.
@@ -163,7 +171,13 @@ pub fn check_instance(
     masterlist: Option<&Path>,
     catalog: &Catalog,
 ) -> Result<BaseReport, String> {
-    let mut report = check_base(&instance.config.base)?;
+    let none = Catalog::empty();
+    let catalog = if instance.config.game == Game::NewVegas {
+        catalog
+    } else {
+        &none
+    };
+    let mut report = check_copy(&instance.config.base, instance.config.game)?;
     report.target = Some(instance.config.target);
     let names = instance.profile_names().map_err(|why| why.to_string())?;
     let resolved = if profile.is_none() && names.is_empty() {
@@ -198,7 +212,7 @@ pub fn check_instance(
         );
         check_mods(instance, profile, catalog, &mut report.findings);
         if let Ok(data) = nvmod_sort::staging_data(instance, profile) {
-            dlls = crate::order::staged_dlls(&data);
+            dlls = crate::order::staged_dlls(&data, instance.game());
         }
     }
     if let (Some(profile), Target::NvRs) = (&resolved, instance.config.target) {
@@ -256,11 +270,14 @@ fn check_mods(
             .filter(|f| !(lists_told && f.code == "profile.list-missing")),
     );
     // Without a base copy that has a `Data` folder there is no merged view, and `base.data-missing` says so.
-    if let Ok(view) = nvmod_deploy::merged_view(instance, profile, crate::plugins::is_nvse) {
+    let game = instance.game();
+    if let Ok(view) = nvmod_deploy::merged_view(instance, profile, |path| game.is_of_extender(path))
+    {
         let on_nv_rs = instance.config.target == Target::NvRs;
         crate::plugins::check(
             &view,
             &crate::plugins::Around {
+                game,
                 base: Some(nvmod_deploy::BASE_SOURCE),
                 // Most libraries are in no catalogue, and nothing is wrong with them.
                 say_unknown: false,
@@ -320,28 +337,54 @@ fn in_no_list<'a>(name: &str, lists: impl IntoIterator<Item = &'a Mo2Profile>) -
             .any(|entry| entry.name.eq_ignore_ascii_case(name))
 }
 
-/// What the executable of a base copy is, and what is wrong with it: the build nv-rs supports is 32-bit x86 at
-/// `SUPPORTED_GAME_VERSION`; a 4GB patch is accepted and noted.
-pub(crate) fn exe_verdict(pe: &PeReport) -> (BaseExe, Vec<Finding>) {
+/// What the executable of a base copy is, and what is wrong with it: the build that nv-rs and the script extender support
+/// is 32-bit x86 at the version of the table; a 4GB patch is accepted and noted.
+pub(crate) fn exe_verdict(pe: &PeReport, game: &GameValues) -> (BaseExe, Vec<Finding>) {
     let mut findings = Vec::new();
-    let known = pe.is_x86_32bit() && pe.file_version == Some(SUPPORTED_GAME_VERSION);
-    if !known {
+    let supported = Version4(game.version);
+    let version = || {
+        pe.file_version
+            .map_or_else(|| "none".to_owned(), |v| v.to_string())
+    };
+    let known = pe.is_x86_32bit() && pe.file_version == Some(supported);
+    let of_new_vegas = is_new_vegas(&game.game);
+    if !known && !of_new_vegas {
+        // nv-rs does not run this game, and the game itself runs in any version of it.
+        let extender = &game.extender;
+        findings.push(Finding::new(
+            "base.exe-unknown",
+            Severity::Warning,
+            game.program(),
+            format!(
+                "found version {}: {} is made for version {supported}, 32-bit x86, so no {} plugin can be expected to load{}",
+                version(),
+                extender.name,
+                extender.plugins,
+                extender.patched_by.map_or_else(String::new, |patcher| format!(
+                    ". The {patcher} changes a copy of the game to that version"
+                ))
+            ),
+        ));
+    } else if !known {
         findings.push(Finding::new(
             "base.exe-unknown",
             Severity::Error,
-            EXE,
+            game.program(),
             format!(
-                "not the build nv-rs supports ({SUPPORTED_GAME_VERSION}, 32-bit x86): found version {}",
-                pe.file_version
-                    .map_or_else(|| "none".to_owned(), |v| v.to_string())
+                "not the build nv-rs supports ({supported}, 32-bit x86): found version {}",
+                version()
             ),
         ));
     } else if pe.large_address_aware {
         findings.push(Finding::new(
             "base.exe-4gb-patched",
             Severity::Info,
-            EXE,
-            "4GB-patched (large address aware); nv-rs accepts it",
+            game.program(),
+            if of_new_vegas {
+                "4GB-patched (large address aware); nv-rs accepts it"
+            } else {
+                "4GB-patched (large address aware)"
+            },
         ));
     }
     (
@@ -353,19 +396,20 @@ pub(crate) fn exe_verdict(pe: &PeReport) -> (BaseExe, Vec<Finding>) {
     )
 }
 
-fn check_exe(dir: &Path, findings: &mut Vec<Finding>) -> Option<BaseExe> {
-    let Some(path) = find_ci(dir, EXE) else {
+fn check_exe(dir: &Path, game: &GameValues, findings: &mut Vec<Finding>) -> Option<BaseExe> {
+    let program = game.program();
+    let Some(path) = find_ci(dir, program) else {
         findings.push(Finding::new(
             "base.exe-missing",
             Severity::Error,
-            EXE,
+            program,
             "not found in the base copy",
         ));
         return None;
     };
     match inspect_file(&path) {
         Ok(pe) => {
-            let (exe, found) = exe_verdict(&pe);
+            let (exe, found) = exe_verdict(&pe, game);
             findings.extend(found);
             Some(exe)
         }
@@ -373,7 +417,7 @@ fn check_exe(dir: &Path, findings: &mut Vec<Finding>) -> Option<BaseExe> {
             findings.push(Finding::new(
                 "base.exe-unreadable",
                 Severity::Error,
-                EXE,
+                program,
                 why.to_string(),
             ));
             None
@@ -384,12 +428,18 @@ fn check_exe(dir: &Path, findings: &mut Vec<Finding>) -> Option<BaseExe> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::SUPPORTED_GAME_VERSION;
     use crate::testing::{caps, catalog, codes, pe, v};
+
+    fn exe_verdict(pe: &PeReport) -> (BaseExe, Vec<Finding>) {
+        super::exe_verdict(pe, values(Game::NewVegas))
+    }
 
     fn base_report(findings: Vec<Finding>) -> BaseReport {
         let mut r = BaseReport {
             schema_version: 1,
             base: "/base".to_owned(),
+            game: Game::NewVegas,
             storefront: Storefront::Steam,
             exe: None,
             target: None,
@@ -405,6 +455,30 @@ mod tests {
         let mut p = pe();
         p.file_version = Some(SUPPORTED_GAME_VERSION);
         p
+    }
+
+    #[test]
+    fn a_program_of_fallout_3_is_measured_by_the_version_that_fose_is_made_for() {
+        let game = values(Game::Fallout3);
+        let of = |version, patched| {
+            let mut p = pe();
+            p.file_version = version;
+            p.large_address_aware = patched;
+            super::exe_verdict(&p, game).1
+        };
+        assert_eq!(of(Some(v(1, 7, 0, 3)), false), []);
+        let patched = of(Some(v(1, 7, 0, 3)), true);
+        assert_eq!(codes(&patched), ["base.exe-4gb-patched"]);
+        assert!(!patched[0].message.contains("nv-rs"));
+        for version in [Some(v(1, 7, 0, 4)), None] {
+            let found = of(version, false);
+            assert_eq!(codes(&found), ["base.exe-unknown"]);
+            assert_eq!(found[0].severity, Severity::Warning);
+            assert_eq!(found[0].subject, "Fallout3.exe");
+            let said = &found[0].message;
+            assert!(said.contains("FOSE is made for version 1.7.0.3"), "{said}");
+            assert!(!said.contains("nv-rs"), "{said}");
+        }
     }
 
     #[test]

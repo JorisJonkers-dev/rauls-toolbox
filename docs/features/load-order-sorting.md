@@ -24,6 +24,7 @@ raul sort --mode keep                      # keep the order, and set the plugin 
 raul sort check                            # what the rules say about the order as it is; exit 1 when one is broken
 raul sort rules status                     # which rules Raul pins, how old the ones here are, and the Bash Tags they know
 raul sort rules update                     # fetch the pinned rules, so that a later sort needs no network
+raul sort rules update --instance capital  # those for the game of another Instance
 raul sort files --masterlist masterlist.yaml --plugins plugins.txt --data Data   # a Load order in files
 raul sort check --masterlist masterlist.yaml --plugins plugins.txt --data Data   # check that one
 ```
@@ -52,7 +53,10 @@ A program that links `loot-api` sorts with `api::sort`. It can pass a lower limi
   the order in between, nothing is written and it says so.
 - The write is `plugins.txt`, `loadorder.txt` and the file times of the plugins in the Staging tree, as one entry in the
   journal of the Instance: `raul instance undo` takes it back. A sorted order is left alone.
-- The rules are the masterlist version that Raul pins. A sort fetches it when it is not on this machine and checks its
+- The rules are the masterlist version that Raul pins for the game of the Instance: New Vegas and Fallout 3 have one each, and the
+  main file of that game comes first. `raul sort rules status` and `update` mean the rules for the game of the current Instance or of
+  the one that `--instance` names; without any Instance those of New Vegas. `raul sort files` sees the game by the main file in
+  the list. A sort fetches it when it is not on this machine and checks its
   checksum. When the fetch fails, a sort uses an older one that is here, and a line says so. A preview may fetch the
   rules; it writes nothing in the Instance.
 - The answer of a sort and of a check ends with the masterlist that was used: its file, its version when it is the one that

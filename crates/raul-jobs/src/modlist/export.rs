@@ -8,18 +8,19 @@ use std::sync::Arc;
 use nvbase_jobs::{Event, Outcome as Ended};
 use nvmod_api::picks::{self, Target};
 use nvmod_api::{ErrorKind, JobError, Outcome};
+use nvmod_instance::is_new_vegas;
 use raul_drivers::ttw::MOD_NAME;
 use raul_job::{Job, JobSpec, Planned, SpecError};
 use raul_modlist::installed::add_choices;
 use raul_modlist::library::write_text;
 use raul_modlist::picks::export_picks;
-use raul_modlist::{ExportOptions, Target as Game, export_modlist};
+use raul_modlist::{ExportOptions, Game, Target as BaseGame, export_modlist};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{PAGE, done, library, mods_of, refused};
+use super::{PAGE, done, fits_the_game, library, mods_of, refused};
 use crate::env::{Env, KnownInstance};
-use crate::instance::{Ran, WITH_PATHS, clean, names_instance};
+use crate::instance::{Ran, WITH_PATHS, clean, game_of_instance, names_instance};
 use crate::nvmod::carry;
 use crate::on_instance::on_instance;
 
@@ -78,21 +79,32 @@ fn exported(
         .transpose()
         .map_err(|error| refused(error.to_string()))?;
     let folder = &instance.folder;
+    if let Some(notes) = &notes {
+        fits_the_game(notes, folder)?;
+    }
     let rows = done!(mods_of(
         folder,
         request.profile.as_deref(),
         progress,
         cancel
     )?);
-    let ttw = rows
-        .mods
-        .iter()
-        .any(|mods| mods.row.name == MOD_NAME && mods.row.state == "enabled");
+    let game = game_of_instance(instance);
+    // It is played in New Vegas, so a Mod of that name in another game is not it.
+    let ttw = is_new_vegas(&game)
+        && rows
+            .mods
+            .iter()
+            .any(|mods| mods.row.name == MOD_NAME && mods.row.state == "enabled");
     let options = ExportOptions {
         profile: Some(rows.profile.clone()),
         id: request.id.clone(),
         name: request.name.clone(),
-        target: if ttw { Game::Ttw } else { Game::Vanilla },
+        game: Game::of(game),
+        target: if ttw {
+            BaseGame::Ttw
+        } else {
+            BaseGame::Vanilla
+        },
     };
     let mut list = export_modlist(folder, &options).map_err(|error| refused(error.to_string()))?;
     let damaged = add_choices(&mut list, folder, notes.as_ref());

@@ -261,6 +261,7 @@ pub fn check(
     let options = SortOptions::default()
         .with_strict_groups(request.strict_groups)
         .with_languages(request.languages.iter().cloned())
+        .with_early_loaders(instance.game().early_loaders())
         .with_cancel(crate::job::loot_token(cancel));
     let mut output = match loot_api::api::check(&load_order, &masterlist, None, &data, &options) {
         Ok(output) => output,

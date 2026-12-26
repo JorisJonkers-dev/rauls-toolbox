@@ -52,7 +52,7 @@ fn with_env<R>(instance_root: &Path, f: impl FnOnce(&Env<'_>) -> R) -> R {
     })
 }
 
-/// The save folder of `profile`: its `saves/` with local saves on, else `Saves` under `My Games/FalloutNV` of
+/// The save folder of `profile`: its `saves/` with local saves on, else `Saves` in the folder of the game in `My Games` of
 /// `target`.
 ///
 /// # Errors
@@ -72,15 +72,17 @@ pub fn locate(
         exists,
         local,
         target.map(|t| t.my_games.as_path()),
+        instance.config.game,
     )
 }
 
-/// The saves in `dir`, sorted by name. A save whose header cannot be read is listed as `unreadable`.
+/// The saves of `location`, sorted by name. A save whose header cannot be read is listed as `unreadable`.
 ///
 /// # Errors
 /// `Refused` when the folder is there and cannot be read whole.
-pub fn list(dir: &Path) -> Result<Vec<SaveInfo>, Error> {
-    let mut saves = list_on(&OsFs, dir)?;
+pub fn list(location: &Location) -> Result<Vec<SaveInfo>, Error> {
+    let dir = &location.dir;
+    let mut saves = list_on(&OsFs, dir, location.game)?;
     for save in &mut saves {
         save.modified = std::fs::metadata(dir.join(&save.name))
             .and_then(|m| m.modified())
@@ -259,6 +261,7 @@ mod tests {
         let location = Location {
             dir: dir.path().join("My Games/Saves"),
             local: false,
+            game: nvmod_instance::Game::NewVegas,
         };
         for one in ["one", "two"] {
             write_file(&location.dir, "a.fos", one.as_bytes());
@@ -315,6 +318,7 @@ mod tests {
         let empty = Location {
             dir: dir.path().join("other"),
             local: true,
+            game: nvmod_instance::Game::NewVegas,
         };
         for (from, to) in [(&location, &empty), (&empty, &location)] {
             write_file(&empty.dir, "b.fos", b"b");

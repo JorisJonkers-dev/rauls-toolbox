@@ -56,6 +56,9 @@ in its name goes in quotes of its own: `--choose '"Size=Big/Style"=Red'`.
   refuses the install (exit 2) and leaves the Instance as it was. The limits are `--max-extract-bytes` (default 32 GiB),
   `-entries` (500000), `-entry-bytes` (8 GiB), `-ratio` (500), `-depth` (64), `-operations` (4000000) and
   `-seconds` (30 minutes); a value that is not a number is a usage error (exit 5).
+- The game of the Instance counts: a folder `nvse` for New Vegas, or `fose` for Fallout 3, at the top of an archive is the one of the
+  script extender and stays where it is, and the `meta.ini` of the Mod names the game as Nexus Mods does (`newvegas` or
+  `fallout3`), so a number of Nexus Mods is one of that game.
 - An archive with a name that Windows cannot hold is refused on every system, and the message names it: one of
   `<>:"|?*`, a dot or a space at the end of a file or folder name, or a device name such as `CON`.
 - A wrapper folder, or a `Data` folder, around the files is removed. A plugin file name that does not fit the Windows

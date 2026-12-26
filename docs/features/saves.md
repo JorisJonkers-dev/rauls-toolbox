@@ -3,7 +3,7 @@
 Summary: list the saves of a Profile, back them up with hashes, restore, copy them to another Profile, check their Plugins, and move old ones to the trash.
 
 `raul saves` looks after the saves of a Profile so that they are not damaged. It lists them, backs them up, restores a
-backup, copies them to another Profile with their `.nvse` co-saves, checks that each save's Plugins are active
+backup, copies them to another Profile with their co-saves (`.nvse` of xNVSE, `.fose` of FOSE for Fallout 3), checks that each save's Plugins are active
 in the Profile, and moves the ones that you do not want to the trash of the Instance.
 
 ## State
@@ -73,7 +73,8 @@ An assistant that uses Raul's tool server cannot give a prefix.
 - `raul play` and `raul run` compare the save folders before and after ([Run the game or a tool](launch-and-run.md)), and
   `raul play` also makes a backup first when the newest one does not hold every save.
 - No backup is ever removed by itself, so the backups of `raul play` take more disk space over time.
-- Only `.fos` saves and their `.nvse` co-saves. `restore` does not remove saves that were made after the backup.
+- Only `.fos` saves and their co-saves. That the one of FOSE ends in `.fose` is a `[hypothesis]`, observation request
+  `specs/observations/fallout3-files-of-a-setup.md`. `restore` does not remove saves that were made after the backup.
 - `backup` copies saves only; the lists and INIs of a Profile are [Backups](backups.md).
 - The header read is bounded and the layout is unverified, as above.
 

@@ -17,6 +17,7 @@ use super::says::RulesFrom;
 use super::source::Source;
 use super::{FILE_PARAMS, PAGE, RulesSay, files_faces, hide_home};
 use crate::env::Env;
+use crate::instance::game_of_instance;
 use crate::nvmod::{carry, needs_staging};
 
 /// What `sort check` is asked: a Profile, or the files of a Load order.
@@ -117,7 +118,13 @@ fn check_files(
         Ok(read) => read,
         Err(failure) => return Outcome::Failed(failure),
     };
-    let options = options(&files, request.strict_groups, &request.language, cancel);
+    let options = options(
+        &files,
+        &read,
+        request.strict_groups,
+        &request.language,
+        cancel,
+    );
     match api::check(
         &read.load_order,
         &read.masterlist,
@@ -146,10 +153,13 @@ fn check_profile(
     let instance = env.resolve_instance(request.instance.as_deref());
     let staged = instance.and_then(|instance| {
         needs_staging(instance, request.profile.as_deref())?;
-        Ok(instance.folder.clone())
+        Ok((
+            instance.folder.clone(),
+            source.for_game(game_of_instance(instance)),
+        ))
     });
-    let folder = match staged {
-        Ok(folder) => folder,
+    let (folder, source) = match staged {
+        Ok(staged) => staged,
         Err(failure) => return Outcome::Failed(failure),
     };
     let (masterlist, older) =
@@ -184,7 +194,7 @@ const HELP: &str = "Says what the rules of the masterlist say about a Load order
 plugin, the rules that the order breaks, the plugins that are not installed, and which masterlist said it. For a plugin with \
 a message it lists its pages and the Bash Tags of its description too; --json has them for every plugin. It changes no \
 Load order. The pinned \
-masterlist is fetched when it is not on this machine yet. It checks a Profile, which must have a Staging tree, or the \
+masterlist, that of the game of the Instance, is fetched when it is not on this machine yet. It checks a Profile, which must have a Staging tree, or the \
 files of a Load order with --plugins, --data and --masterlist. The exit code is 0 when no rule is broken, 1 when one is, 2 when it cannot be checked. With \
 --strict-groups a broken rule of the groups counts too.";
 

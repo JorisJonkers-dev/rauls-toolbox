@@ -2308,6 +2308,7 @@ name = "nvmod-core"
 version = "0.0.0"
 dependencies = [
  "nvmod-testkit",
+ "nvplay-contract",
  "proptest",
  "schemars",
  "serde",
@@ -2422,6 +2423,7 @@ dependencies = [
  "nvmod-catalog",
  "nvmod-core",
  "nvmod-testkit",
+ "nvplay-install",
  "serde",
  "serde_json",
  "winapi-util",
@@ -2557,6 +2559,7 @@ name = "nvmod-testkit"
 version = "0.0.0"
 dependencies = [
  "nvdata-testkit",
+ "nvplay-contract",
  "rars",
  "winapi-util",
  "workspace-hack",
@@ -3592,6 +3595,7 @@ dependencies = [
  "nvbase-digest",
  "nvbase-files",
  "nvmod-assets",
+ "nvmod-core",
  "raul-testkit",
  "schemars",
  "serde",
