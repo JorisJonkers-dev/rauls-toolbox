@@ -12,7 +12,7 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | `PluginFiles::for_a_session` | What is played, for a session: the game and its plugins with the digest of each file. It reads every plugin whole, so it is called when a session begins, on another thread, and never for a player alone. 1 GB takes 0.6 seconds on a Ryzen 7 5800X3D, 5 seconds without SHA-256 in the processor, and longer from a slow disk. |
 | `RunningGame` | Resource: the simulation in the hands of the engine. Put it in to start a game, take it out to end one. It sends commands, saves and loads. What a load did not find as it was left is in its `LoadReport` and in the run log. `load_without` goes on without damaged sections. `played` says which game it is, and `plugin_of` which plugin first had a form. |
 | `TICKS_PER_SECOND`, `MOST_TICKS_PER_FRAME` | The two settings of the clock |
-| `Saves`, `SaveFolder` | `Saves` is the resource that writes the game to the disk and loads it. `SaveFolder` is the seam `SaveStore` of `nvsim-save` over `nvbase-files` |
+| `Saves`, `SaveFolder` | `Saves` is the resource that writes the game to the disk, lists what is there and loads it. `SaveFolder` is the seam `SaveStore` of `nvsim-save` over `nvbase-files` |
 | `follow`, `Deltas` | `follow` asks for one kind of row, and from then on the resource `Deltas` of that kind has what this frame changed |
 | `Frame` | Resource: how many ticks the frame made, how far it is between two ticks, the events, and the answers to commands |
 
@@ -59,8 +59,11 @@ A command that is refused has a line in the run log with its sender, its number 
 
 - **A save of another game is refused**, and the error names both. The head of a save has its plugins, and the main files among them say what was played: New Vegas, Fallout 3, or both in one, which is a game of its own. So this holds for the saves of older programs too. A save of a made-up world, which has no main file, is refused by nothing.
 - **A whole save has the name at every moment.** The bytes go to a new file, which is flushed to the disk and then takes the name of the old one. So a save that fails leaves the one before it. There is one exception: when only the last flush, that of the name, fails, the new save is there already. It still counts as failed, because a power cut could bring the old one back. What a crash leaves of a new file is replaced by the next save of that name.
-- **One save is written at a time.** A second one is refused with `NotSaved::Busy`, and the game decides whether it tries again.
+- **One save is written at a time.** A second one is refused with `NotSaved::Busy`, and the game decides whether it tries again. `Saves::save_next` takes the next name of a character, with its turns.
+- **A picture can come later.** Who asks for a save says whether one follows, and the frame that has it gives it with `Saves::give_picture`. It is made into a file in the thread of the save. The save is whole before that, and it goes on without the picture when none comes.
+- **`Saves::list` is what the last look found**, and it never waits. A look runs in the thread too: at the start with `Saves::look`, and after everything that changes a save. A name that no list has yet can still be loaded.
+- **The list costs one read for each save**, however large it is.
 - **`Saves::load` waits for the save that is being written**, because it can be the one that is asked for. So does whoever drops `Saves`, which the end of the program does.
-- When the game saves by itself, and how many of those saves it keeps, is not decided here.
+- When the game saves by itself, and how many of those saves it keeps, is for who asks for the save.
 
 Tests set Bevy's `TimeUpdateStrategy`, so no test depends on the clock of the machine.

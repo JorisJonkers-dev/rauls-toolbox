@@ -255,7 +255,6 @@ mod tests {
     use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
     use nvdata_testkit::{TempDir, write_file};
     use nvplay_contract::game::PLAYED;
-    use nvsim_core::{CommandSource, Tick};
     use nvsim_game::{ValueRules, used_settings};
     use nvsim_testkit::{id, placed};
     use nvsim_time::stores::clock::clock_in;
