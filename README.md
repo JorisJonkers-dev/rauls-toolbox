@@ -1,13 +1,13 @@
 # rauls-toolbox
 
-One repository, two products for Fallout: New Vegas:
+One repository, two products for Fallout: New Vegas and Fallout 3:
 
 - **Raul**: a mod manager and launcher. It finds or downloads your own game files, installs and
   sorts mods, generates LOD, builds Tale of Two Wastelands, and starts the game.
 - **A new engine**, `nvengine`: a clean-room engine that plays the game from your own data
   files, natively on Windows, macOS and Linux.
 
-[<img alt="A small village of white houses and two water towers in a valley, drawn by the engine in the early morning" src="docs/pictures/village-in-the-morning.jpg" width="49%">](docs/pictures/README.md)
+[<img alt="Made-up people in different clothes walk over a village square, drawn by the engine" src="docs/pictures/people-walking.jpg" width="49%">](docs/pictures/README.md)
 [<img alt="The bright middle of the Milky Way behind a dark hill, drawn by the engine" src="docs/pictures/milky-way-over-the-rocks.jpg" width="49%">](docs/pictures/README.md)
 [<img alt="A thin moon and a bright planet at dusk over the roofs, drawn by the engine" src="docs/pictures/crescent-and-jupiter.jpg" width="49%">](docs/pictures/README.md)
 [<img alt="Raul's window with a list of made-up mods in groups" src="docs/pictures/raul-mods.png" width="49%">](docs/pictures/README.md)
