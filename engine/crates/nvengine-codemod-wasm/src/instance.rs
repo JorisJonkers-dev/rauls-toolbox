@@ -43,6 +43,17 @@ pub struct Compiled {
     pub parts: u64,
 }
 
+impl Compiled {
+    /// A new instance, in a store of its own that has given it steps without end.
+    pub fn instantiate(&self, state: State) -> Result<(Store<State>, Instance)> {
+        let mut store = Store::new(self.prepared.engine(), state);
+        store.limiter(|state| &mut state.held);
+        store.set_fuel(u64::MAX)?;
+        let instance = self.prepared.instantiate(&mut store)?;
+        Ok((store, instance))
+    }
+}
+
 /// A program and its instance.
 ///
 /// The instance is made new for every tick, and that is how a mod forgets: nothing is left of the
@@ -81,27 +92,20 @@ impl<V: Crosses> Ready<V> {
             budget,
             held,
         };
-        let Compiled {
-            prepared,
-            exports,
-            parts,
-        } = &program.compiled;
-        let mut store = Store::new(prepared.engine(), state);
-        store.limiter(|state| &mut state.held);
+        let compiled = &program.compiled;
         // The data of the program is copied into its memory, which Wasmtime counts by the byte.
-        store.set_fuel(u64::MAX)?;
-        let instance = prepared.instantiate(&mut store)?;
+        let (mut store, instance) = compiled.instantiate(state)?;
         let copied = u64::MAX - store.get_fuel()?;
         let empty = store.data().held.bytes / EMPTY_BYTES_PER_STEP;
         let unpaid = READY_STEPS
             .saturating_add(price(copied) + empty)
-            .saturating_add(*parts);
+            .saturating_add(compiled.parts);
         let Exports {
             on_events,
             on_hook,
             call_function,
             migrate,
-        } = exports;
+        } = &compiled.exports;
         Ok(Self {
             unpaid,
             on_events: function(&instance, &mut store, "on-events", on_events)?,

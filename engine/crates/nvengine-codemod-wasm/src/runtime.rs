@@ -4,16 +4,18 @@
 
 use std::fmt;
 
+use nvbase_digest::Sha256;
 use nvengine_codemod::{
     Budget, Cost, FunctionId, HostCalls, Interface, Manifest, ModInstance, ModRuntime, Names, Ran,
     Refused, Reply, RuntimeKind, Trap, form,
 };
 use nvengine_modsdk::PACKAGE;
-use wasmtime::component::{Component, Linker, LinkerInstance};
-use wasmtime::{Config, Engine, Result, StoreContextMut};
+use wasmtime::component::{Component, ComponentExportIndex, Linker, LinkerInstance};
+use wasmtime::{Collector, Config, Engine, Result, StoreContextMut};
 
 use crate::instance::{Compiled, Exports, Program};
-use crate::program::look_through;
+use crate::interpreter::{Brought, INTERPRETERS, Interpreter, NotBrought};
+use crate::program::{CompileLimits, look_through};
 use crate::state::{Numbers, State, Stop, charge, price, steps};
 use crate::values::{Crosses, OldValue, WitReply, WitValue, size};
 
@@ -42,10 +44,29 @@ impl fmt::Display for NoRuntime {
 
 impl std::error::Error for NoRuntime {}
 
-/// Runs code mods that are WebAssembly components.
+/// Runs code mods that are WebAssembly components, and takes the interpreters that the engine brings.
 pub struct WasmRuntime {
+    sandbox: Sandbox,
+    /// The interpreters that the engine knows.
+    known: Vec<Interpreter>,
+    /// Those of them that are here.
+    brought: Vec<Brought>,
+}
+
+/// Wasmtime for one kind of program, with everything that such a program can call.
+struct Sandbox {
     engine: Engine,
     linker: Linker<State>,
+}
+
+impl Sandbox {
+    fn new(config: &Config) -> std::result::Result<Self, NoRuntime> {
+        let made = Engine::new(config).and_then(|engine| {
+            let linker = interface(&engine)?;
+            Ok(Self { engine, linker })
+        });
+        made.map_err(|error| NoRuntime(format!("{error:#}")))
+    }
 }
 
 impl WasmRuntime {
@@ -55,16 +76,54 @@ impl WasmRuntime {
     ///
     /// Returns [`NoRuntime`] when Wasmtime does not support the processor.
     pub fn new() -> std::result::Result<Self, NoRuntime> {
-        let made = Engine::new(&config()).and_then(|engine| {
-            let linker = interface(&engine)?;
-            Ok(Self { engine, linker })
-        });
-        made.map_err(|error| NoRuntime(format!("{error:#}")))
+        Self::knowing(INTERPRETERS.to_vec())
+    }
+
+    /// A runtime with another list of interpreters than that of the engine. It is for tests, and for
+    /// trying an interpreter before the engine has it.
+    ///
+    /// # Errors
+    ///
+    /// The same as for [`WasmRuntime::new`].
+    pub fn knowing(known: Vec<Interpreter>) -> std::result::Result<Self, NoRuntime> {
+        Ok(Self {
+            sandbox: Sandbox::new(&config())?,
+            known,
+            brought: Vec::new(),
+        })
+    }
+
+    /// Takes the program of an interpreter, and compiles it once for all mods of its language. That
+    /// takes seconds. Nothing happens when it is here already.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`NotBrought`] when the engine does not know this program, or it does not fit.
+    pub fn bring(&mut self, program: &[u8]) -> std::result::Result<(), NotBrought> {
+        let digest = Sha256::of(program);
+        if self.interpreter(digest).is_some() {
+            return Ok(());
+        }
+        let known = self.known.iter().find(|known| known.digest == digest);
+        let known = known
+            .ok_or_else(|| NotBrought(format!("the engine knows none with the digest {digest}")))?;
+        let sandbox = Sandbox::new(&config_of_interpreters());
+        let sandbox = sandbox.map_err(|error| NotBrought(error.to_string()))?;
+        let brought = sandbox
+            .interpreter(known.clone(), program)
+            .map_err(NotBrought)?;
+        self.brought.push(brought);
+        Ok(())
+    }
+
+    fn interpreter(&self, digest: Sha256) -> Option<&Brought> {
+        let mut brought = self.brought.iter();
+        brought.find(|brought| brought.known.digest == digest)
     }
 }
 
-/// How Wasmtime is set up. What a program needs for nothing here is off, and so is everything whose
-/// result can differ between two machines.
+/// How Wasmtime is set up for the program of a mod. What a program needs for nothing here is off, and
+/// so is everything whose result can differ between two machines.
 fn config() -> Config {
     let mut config = Config::new();
     config
@@ -86,6 +145,18 @@ fn config() -> Config {
         // Nobody reads where in the machine code a program stopped.
         .wasm_backtrace_max_frames(None)
         .generate_address_map(false);
+    config
+}
+
+/// The same for an interpreter that the engine brings, with one difference.
+fn config_of_interpreters() -> Config {
+    let mut config = config();
+    config
+        // The interpreters of Luau and Ruby raise the errors of a mod with them. What they throw
+        // stays until the instance is gone, which is after the tick, and counts as its memory.
+        .gc_support(true)
+        .wasm_exceptions(true)
+        .collector(Collector::Null);
     config
 }
 
@@ -207,14 +278,19 @@ impl ModRuntime for WasmRuntime {
         names: &Names<'_>,
         budget: Budget,
     ) -> Ran<Box<dyn ModInstance>> {
-        let fits = match manifest.runtime {
+        let interface = match manifest.runtime {
             RuntimeKind::Component => Interface::of(manifest)
                 .ok_or_else(|| format!("its manifest names no `{PACKAGE}` that runs here")),
             RuntimeKind::Luau => Err("nothing here runs `luau` yet".to_owned()),
         };
-        match fits {
-            Ok(Interface::V0_4) => self.start::<OldValue>(program, names, budget),
-            Ok(Interface::V0_5) => self.start::<WitValue>(program, names, budget),
+        let compiled = interface.and_then(|interface| {
+            let (component, parts) = self.sandbox.compile(program, &CompileLimits::MOD)?;
+            let compiled = self.sandbox.prepare(interface, &component, parts)?;
+            Ok((interface, compiled))
+        });
+        match compiled {
+            Ok((Interface::V0_4, compiled)) => start::<OldValue>(compiled, names, budget),
+            Ok((Interface::V0_5, compiled)) => start::<WitValue>(compiled, names, budget),
             Err(why) => not_loaded(why),
         }
     }
@@ -228,35 +304,72 @@ fn not_loaded(why: String) -> Ran<Box<dyn ModInstance>> {
     }
 }
 
-impl WasmRuntime {
-    /// Compiles a program that was built for the version with this value, and makes it ready.
-    fn start<V: Crosses>(
+/// Makes a program ready that was built for the version with this value.
+fn start<V: Crosses>(
+    compiled: Compiled,
+    names: &Names<'_>,
+    budget: Budget,
+) -> Ran<Box<dyn ModInstance>> {
+    let ran = Program::<V>::new(compiled, names.into(), budget);
+    let result = ran.result.map(|program| Box::new(program) as _);
+    Ran {
+        cost: ran.cost,
+        result,
+    }
+}
+
+/// The program was built for another version than the manifest of the mod says.
+fn other_version(built: Interface, says: Interface) -> String {
+    format!(
+        "it was built for version {} of `{PACKAGE}`, and its manifest says {}",
+        built.version(),
+        says.version()
+    )
+}
+
+impl Sandbox {
+    /// Compiles a program inside these limits.
+    fn compile(
         &self,
         program: &[u8],
-        names: &Names<'_>,
-        budget: Budget,
-    ) -> Ran<Box<dyn ModInstance>> {
-        let compiled = match self.prepare(V::INTERFACE, program) {
-            Ok(compiled) => compiled,
-            Err(why) => return not_loaded(why),
-        };
-        let ran = Program::<V>::new(compiled, names.into(), budget);
-        let result = ran.result.map(|program| Box::new(program) as _);
-        Ran {
-            cost: ran.cost,
-            result,
-        }
+        most: &CompileLimits,
+    ) -> std::result::Result<(Component, u64), String> {
+        let parts = look_through(program, most)?;
+        let component = Component::from_binary(&self.engine, program)
+            .map_err(|error| format!("it is damaged, or needs what no mod gets here: {error:#}"))?;
+        Ok((component, parts))
     }
 
-    /// Compiles a program, and checks that it wants and has what this version of `mod.wit` says.
+    /// Compiles an interpreter, which to the engine is a mod.
+    fn interpreter(
+        &self,
+        known: Interpreter,
+        program: &[u8],
+    ) -> std::result::Result<Brought, String> {
+        let (component, parts) = self.compile(program, &known.limits.compile)?;
+        // It says itself for which version it was built, by what it has.
+        let mut newest_first = Interface::ALL.into_iter().rev();
+        let interface = newest_first.find(|interface| {
+            let guest = part(*interface, "guest");
+            component.get_export_index(None, &guest).is_some()
+        });
+        let interface = interface.ok_or_else(|| format!("it has no `{PACKAGE}/guest`"))?;
+        let compiled = self.prepare(interface, &component, parts)?;
+        let brought = Brought { known, compiled };
+        brought.check().map_err(|trap| match trap {
+            Trap::Failed(why) => why,
+            trap => trap.to_string(),
+        })?;
+        Ok(brought)
+    }
+
+    /// Checks that a program wants and has what this version of `mod.wit` says.
     fn prepare(
         &self,
         interface: Interface,
-        program: &[u8],
+        component: &Component,
+        parts: u64,
     ) -> std::result::Result<Compiled, String> {
-        let parts = look_through(program)?;
-        let component = Component::from_binary(&self.engine, program)
-            .map_err(|error| format!("it is damaged, or needs what no mod gets here: {error:#}"))?;
         let part = |name| part(interface, name);
         let given = [part("types"), part("host")];
         let wants = component.component_type();
@@ -271,11 +384,7 @@ impl WasmRuntime {
             let built =
                 versions.find(|built| other.contains(&format!("`{}`", self::part(*built, "host"))));
             if let Some(built) = built {
-                return Err(format!(
-                    "it was built for version {} of `{PACKAGE}`, and its manifest says {}",
-                    built.version(),
-                    interface.version()
-                ));
+                return Err(other_version(built, interface));
             }
             return Err(format!(
                 "it wants {}, and a mod gets nothing but `{host}`",
@@ -283,19 +392,15 @@ impl WasmRuntime {
             ));
         }
         let guest = part("guest");
-        let within = component.get_export_index(None, &guest);
-        let within = within.ok_or_else(|| format!("it has no `{guest}`, so it is no mod"))?;
-        let place = |name: &str| {
-            let place = component.get_export_index(Some(&within), name);
-            place.ok_or_else(|| format!("it has no function `{name}` in `{guest}`"))
-        };
+        let place = functions(component, &guest);
+        let place = place.map_err(|why| format!("{why}, so it is no mod"))?;
         let exports = Exports {
             on_events: place("on-events")?,
             on_hook: place("on-hook")?,
             call_function: place("call-function")?,
             migrate: place("migrate")?,
         };
-        let prepared = self.linker.instantiate_pre(&component);
+        let prepared = self.linker.instantiate_pre(component);
         let prepared = prepared.map_err(|error| {
             format!("it was built for another interface than `{PACKAGE}`: {error:#}")
         })?;
@@ -305,4 +410,20 @@ impl WasmRuntime {
             parts,
         })
     }
+}
+
+/// The places of the functions of an interface that a program has.
+fn functions<'a>(
+    component: &'a Component,
+    interface: &'a str,
+) -> std::result::Result<
+    impl Fn(&str) -> std::result::Result<ComponentExportIndex, String> + 'a,
+    String,
+> {
+    let within = component.get_export_index(None, interface);
+    let within = within.ok_or_else(|| format!("it has no `{interface}`"))?;
+    Ok(move |name: &str| {
+        let place = component.get_export_index(Some(&within), name);
+        place.ok_or_else(|| format!("it has no function `{name}` in `{interface}`"))
+    })
 }

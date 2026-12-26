@@ -8,36 +8,53 @@ use wasmparser::{
     Payload,
 };
 
-/// The most bytes of a program, with what it carries for a debugger.
-const MOST_BYTES: usize = 32 * 1024 * 1024;
+/// The most of a program that is compiled, by what takes the compiler long. A program of a mod has
+/// [`CompileLimits::MOD`], and each interpreter that the engine brings has numbers of its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CompileLimits {
+    /// The most bytes, with what the program carries for a debugger.
+    pub bytes: usize,
+    /// The most functions. Each takes a tenth of a millisecond to compile.
+    pub functions: usize,
+    /// The most bytes of code.
+    pub code_bytes: usize,
+    /// The most work in one function: its instructions times its branches. A bad one of 130 KB took 18
+    /// seconds.
+    pub work_at_once: u64,
+    /// The most work in all functions together.
+    pub work: u64,
+    /// The most pieces of data for memories and tables. The time to compile them grows with their
+    /// square.
+    pub data: usize,
+    /// How often the program can make an instance of a module or of a component. A few lines with
+    /// components inside each other can ask for millions.
+    pub instances: usize,
+}
 
-/// The most functions in one program. Each takes a tenth of a millisecond to compile.
-const MOST_FUNCTIONS: usize = 20_000;
+impl CompileLimits {
+    /// What a program of a mod can have. A program of 3 MB with large libraries has 16 million of work
+    /// in one function and 165 million in all.
+    pub const MOD: Self = Self {
+        bytes: 32 * 1024 * 1024,
+        functions: 20_000,
+        code_bytes: 4 * 1024 * 1024,
+        work_at_once: 50_000_000,
+        work: 500_000_000,
+        data: 4_000,
+        instances: 16,
+    };
+}
 
-/// The most bytes of code.
-const MOST_CODE_BYTES: usize = 4 * 1024 * 1024;
-
-/// The most work for the compiler, in one function and in all of them. It grows with the instructions
-/// of a function times its branches, and a bad one of 130 KB took 18 seconds. A program of 3 MB with
-/// large libraries has 16 million in one function and 165 million in all.
-const MOST_WORK_AT_ONCE: usize = 50_000_000;
-const MOST_WORK: usize = 500_000_000;
-
-/// The most pieces of data for memories and tables. The time to compile them grows with their square.
-const MOST_DATA: usize = 4_000;
-
-/// How deep components stand inside the outermost one, and how often a program makes an instance of a
-/// module or of a component. A few lines with components inside each other can ask for millions.
+/// How deep components stand inside the outermost one.
 const MOST_NESTING: usize = 1;
-const MOST_INSTANCES: usize = 16;
 
 /// What stands in a program.
 #[derive(Debug, Default)]
 struct Found {
     functions: usize,
     code: usize,
-    work: usize,
-    most_work: usize,
+    work: u64,
+    most_work: u64,
     data: usize,
     instances: usize,
     /// Everything that has a place in an instance: functions, globals, entries of tables and more.
@@ -50,15 +67,15 @@ struct Found {
 /// # Errors
 ///
 /// Returns why the program is not compiled.
-pub fn look_through(program: &[u8]) -> Result<u64, String> {
+pub fn look_through(program: &[u8], most: &CompileLimits) -> Result<u64, String> {
     if Parser::is_core_wasm(program) {
         return Err("it is a WebAssembly module, and a mod is a WebAssembly component".to_owned());
     }
     if !Parser::is_component(program) {
         return Err("it is no WebAssembly component".to_owned());
     }
-    if program.len() > MOST_BYTES {
-        return Err(format!("it has more than {MOST_BYTES} bytes"));
+    if program.len() > most.bytes {
+        return Err(format!("it has more than {} bytes", most.bytes));
     }
     let mut found = Found::default();
     // What stands inside each other now: a component is `true`, a module is `false`.
@@ -91,24 +108,24 @@ pub fn look_through(program: &[u8]) -> Result<u64, String> {
         // What cannot be read counts as nothing: Wasmtime refuses it.
         let _ = found.add(&payload);
         for (found, most, words) in [
-            (found.functions, MOST_FUNCTIONS, "functions"),
-            (found.code, MOST_CODE_BYTES, "bytes of code"),
-            (found.data, MOST_DATA, "pieces of data"),
-            (found.instances, MOST_INSTANCES, "instances of its parts"),
+            (found.functions, most.functions, "functions"),
+            (found.code, most.code_bytes, "bytes of code"),
+            (found.data, most.data, "pieces of data"),
+            (found.instances, most.instances, "instances of its parts"),
         ] {
             if found > most {
                 return Err(format!("it has more than {most} {words}"));
             }
         }
-        if found.work > MOST_WORK || found.most_work > MOST_WORK_AT_ONCE {
+        if found.work > most.work || found.most_work > most.work_at_once {
             return Err("it has functions with too many branches to compile".to_owned());
         }
         if inside.iter().filter(|component| **component).count() > MOST_NESTING {
             return Err("its components stand too deep inside each other".to_owned());
         }
     }
-    let placed = found.parts.saturating_mul(found.instances);
-    Ok(placed.try_into().unwrap_or(u64::MAX))
+    let parts = found.parts.saturating_mul(found.instances);
+    Ok(parts.try_into().unwrap_or(u64::MAX))
 }
 
 impl Found {
@@ -164,12 +181,12 @@ impl Found {
 }
 
 /// What a function costs the compiler: its instructions times its branches.
-fn work(body: &FunctionBody<'_>) -> Result<usize, BinaryReaderError> {
-    let (mut instructions, mut branches) = (0_usize, 1_usize);
+fn work(body: &FunctionBody<'_>) -> Result<u64, BinaryReaderError> {
+    let (mut instructions, mut branches) = (0_u64, 1_u64);
     for operator in body.get_operators_reader()? {
         instructions += 1;
         branches += match operator? {
-            Operator::BrTable { targets } => targets.len() as usize,
+            Operator::BrTable { targets } => targets.len().into(),
             Operator::Block { .. }
             | Operator::Loop { .. }
             | Operator::If { .. }

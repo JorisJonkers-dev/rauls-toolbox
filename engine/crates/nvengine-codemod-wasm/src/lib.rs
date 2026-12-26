@@ -10,14 +10,20 @@
 //! - the same call gives the same result and the same cost on every machine;
 //! - it forgets everything when the host says so.
 //!
+//! It also takes an [`Interpreter`] that the engine brings for a text language, inside limits of its
+//! own.
+//!
 //! The README says how each of them is kept, and where the limits of that are.
 
 #![forbid(unsafe_code)]
 
 mod instance;
+mod interpreter;
 mod program;
 mod runtime;
 mod state;
 mod values;
 
+pub use interpreter::{Interpreter, InterpreterLimits, NotBrought};
+pub use program::CompileLimits;
 pub use runtime::{NoRuntime, WasmRuntime};
