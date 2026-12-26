@@ -2877,6 +2877,7 @@ dependencies = [
  "nvsim-physics",
  "nvsim-quests",
  "nvsim-save",
+ "nvsim-scenery",
  "nvsim-script",
  "nvsim-testkit",
  "nvsim-time",

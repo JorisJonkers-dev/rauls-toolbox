@@ -4896,6 +4896,7 @@ dependencies = [
  "nvsim-physics",
  "nvsim-quests",
  "nvsim-save",
+ "nvsim-scenery",
  "nvsim-script",
  "nvsim-time",
  "nvsim-weather",
@@ -5000,6 +5001,17 @@ dependencies = [
  "nvbase-digest",
  "nvbase-schema",
  "nvdata-resolve",
+ "workspace-hack",
+]
+
+[[package]]
+name = "nvsim-scenery"
+version = "0.0.0"
+dependencies = [
+ "nvbase-discover",
+ "nvdata-records",
+ "nvdata-resolve",
+ "nvsim-core",
  "workspace-hack",
 ]
 
