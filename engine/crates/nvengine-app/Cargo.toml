@@ -21,6 +21,7 @@ systems = ["bevy/debug", "bevy/detailed_trace"]
 
 [dependencies]
 bevy = { workspace = true, features = ["bevy_ui_render", "bevy_winit", "x11"] }
+jiff = "1.1"
 nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
 nvdiag-log = { path = "../../../crates/nvdiag-log" }
 nvengine-actors = { path = "../nvengine-actors" }
