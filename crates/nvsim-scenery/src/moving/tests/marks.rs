@@ -463,3 +463,14 @@ fn a_mark_counts_more_than_the_rule() {
         "a file with marks names parts that it does not have: made.toml, line 2"
     );
 }
+
+#[test]
+fn the_example_on_the_page_reads_and_is_the_one_beside_this_code() {
+    let example = include_str!("../example.toml").replace("\r\n", "\n");
+    let page = include_str!("../../../../../docs/features/wind-marks.md").replace("\r\n", "\n");
+    assert!(page.contains(&format!("```toml\n{example}```")));
+    let file = read(&example);
+    let moves = file.marks.iter().map(|mark| mark.moves);
+    let expected = [Moves::Cloth, Moves::Hanging, Moves::Line, Moves::Nothing];
+    assert_eq!(moves.collect::<Vec<_>>(), expected);
+}
