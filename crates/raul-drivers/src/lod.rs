@@ -313,17 +313,6 @@ pub fn request_parts(settings: &Settings) -> Value {
     request
 }
 
-/// The `request_digest` lodwright gives `request`: equal digests mean an output folder stays up to date.
-///
-/// # Errors
-///
-/// The document does not read as a lodwright request.
-pub fn digest(request: &Value) -> Result<String, String> {
-    serde_json::from_value::<lodwright_contract::Request>(request.clone())
-        .map(|r| r.digest())
-        .map_err(|e| e.to_string())
-}
-
 /// Which objects enter object LOD (lodwright's inclusion rules).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
