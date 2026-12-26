@@ -20,15 +20,15 @@ pub(super) fn defs() -> [SettingDef; 4] {
     [
         SettingDef::number(
             LAND,
-            "Detail of far land",
-            "How far the finest far land goes, in cells of 59 metres. Beyond it the land gets coarser in \
+            "Distant terrain detail",
+            "How far the finest distant terrain goes, in cells of 59 metres. Beyond it the land gets coarser in \
              three steps, and it always goes to the end of the world.",
             1..=32,
             8,
         ),
         SettingDef::number(
             THINGS,
-            "Far things",
+            "Distant objects",
             "How far you see buildings and other large things, in cells of 59 metres. The largest ones are \
              seen three times as far. With 0 there are none beyond the cells around you.",
             0..=128,
@@ -36,16 +36,16 @@ pub(super) fn defs() -> [SettingDef; 4] {
         ),
         SettingDef::number(
             TREES,
-            "Far trees",
+            "Distant trees",
             "How far you see trees, in cells of 59 metres. With 0 there are none beyond the cells around you.",
             0..=128,
             24,
         ),
         SettingDef::number(
             MEMORY,
-            "Memory for the far land",
+            "Distant terrain memory limit",
             "The most memory of the graphics card for everything that is far away, in megabytes. When it does \
-             not suffice, far things and trees go first and then the detail of the land.",
+             not suffice, distant objects and trees go first and then the detail of the terrain.",
             32..=4096,
             350,
         ),

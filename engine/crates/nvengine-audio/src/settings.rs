@@ -21,17 +21,17 @@ pub const GROUP_VOLUMES: [SettingKey<i64>; Group::ALL.len()] = [
 /// The settings of this crate. They count at once.
 pub fn defs() -> impl Iterator<Item = SettingDef> {
     let words = [
-        ("Volume of menus", "How loud menus and messages are."),
-        ("Volume of films", "How loud films are."),
-        ("Volume of music", "How loud the music is."),
-        ("Volume of voices", "How loud people are when they speak."),
+        ("Menu volume", "How loud menus and messages are."),
+        ("Movie volume", "How loud movies are."),
+        ("Music volume", "How loud the music is."),
+        ("Voice volume", "How loud people are when they speak."),
         (
-            "Volume of effects",
+            "Effects volume",
             "How loud everything else in the world is.",
         ),
     ];
     let groups = GROUP_VOLUMES.into_iter().zip(words);
-    std::iter::once((VOLUME, ("Volume", "How loud everything is.")))
+    std::iter::once((VOLUME, ("Master volume", "How loud everything is.")))
         .chain(groups)
         .map(|(key, (label, about))| SettingDef::number(key, label, about, 0..=100, 100))
 }
