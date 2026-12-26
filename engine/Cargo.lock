@@ -4541,6 +4541,7 @@ dependencies = [
 name = "nvengine-playground"
 version = "0.0.0"
 dependencies = [
+ "nvbase-digest",
  "nvdata-resolve",
  "nvdata-script",
  "nvdata-testkit",

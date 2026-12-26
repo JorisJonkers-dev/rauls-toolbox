@@ -11,6 +11,7 @@ version.workspace = true
 role = "testkit"
 
 [dependencies]
+nvbase-digest = { path = "../../../crates/nvbase-digest" }
 nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
 nvdata-script = { path = "../../../crates/nvdata-script" }
 nvdata-testkit = { path = "../../../crates/nvdata-testkit" }

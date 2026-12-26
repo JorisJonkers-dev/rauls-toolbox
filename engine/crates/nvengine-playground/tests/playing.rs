@@ -3,6 +3,8 @@
 //! Mods that are played as their authors would do it. It needs the host, the sandbox and the readers of the game at once,
 //! so no smaller test can show it.
 
+#[path = "playing/compared.rs"]
+mod compared;
 #[path = "playing/fails.rs"]
 mod fails;
 #[path = "../../nvengine-codemod-wasm/tests/host/frame.rs"]

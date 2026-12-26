@@ -50,6 +50,14 @@ pub fn offered() -> Vec<Offered> {
 }
 
 impl Event {
+    /// The word for its kind, when a mod can be told of it.
+    pub fn name(&self) -> &'static str {
+        let kind = self
+            .told()
+            .and_then(|told| usize::try_from(told.kind.0).ok());
+        kind.map_or("other", |kind| KINDS[kind])
+    }
+
     /// What a mod is told of it, when there is a word for its kind.
     pub fn told(&self) -> Option<Happened> {
         let (name, about, values) = match self {

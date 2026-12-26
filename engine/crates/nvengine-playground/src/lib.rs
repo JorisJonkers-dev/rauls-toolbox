@@ -22,7 +22,9 @@
 
 mod around;
 mod came;
+mod compare;
 mod event;
+mod moment;
 mod native;
 mod playground;
 mod scene;
@@ -31,6 +33,7 @@ mod values;
 mod world;
 
 pub use came::Came;
+pub use compare::{Comparison, Difference, Differs, Late, compare, compare_twins};
 pub use nvengine_codemod::{Limits, Usage};
 pub use nvengine_modsdk::guest::{FormId, Value};
 pub use playground::{Message, Playground};

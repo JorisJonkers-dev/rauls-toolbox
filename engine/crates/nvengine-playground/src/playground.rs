@@ -19,6 +19,7 @@ use nvsim_testkit::Plugins;
 
 use crate::came::{Came, in_words};
 use crate::event::{Event, offered};
+use crate::moment::Moment;
 use crate::native::Native;
 use crate::scene::{Scene, object, player, words};
 use crate::things;
@@ -34,7 +35,7 @@ const REPEATED: usize = 12;
 /// happens at once and belongs to the next one, so a mod is told of it when that is made. What the mod asks for then
 /// comes with the tick after it, as in a game.
 pub struct Playground {
-    world: World,
+    pub(crate) world: World,
     plugins: Plugins,
     host: CodeModHost<Command>,
     /// The mod that is played.
@@ -46,6 +47,8 @@ pub struct Playground {
     placed: BTreeMap<String, u32>,
     lines: Vec<Line>,
     messages: Vec<Message>,
+    /// Every tick, for one of two runs that are compared.
+    pub(crate) moments: Option<Vec<Moment>>,
 }
 
 /// A message that somebody showed to the player.
@@ -158,6 +161,7 @@ impl Scene {
             placed: BTreeMap::new(),
             lines,
             messages: Vec::new(),
+            moments: None,
         };
         // The mod was given its data, and has nothing to be told of that.
         playground.told = playground.world.events_since(EventSeq(0)).1;
@@ -245,9 +249,24 @@ impl Playground {
     /// made all the same, and the game would go on.
     pub fn try_tick(&mut self) -> Result<(), String> {
         self.host.begin(self.world.tick().next());
+        let before = self.moments.is_some().then(|| self.seen());
         let answers = self.world.step();
         let (happened, told) = self.world.events_since(self.told);
         self.told = told;
+        if let Some(before) = before {
+            let mut own = self.kept();
+            let events = self.happened(&happened, &mut own);
+            let moment = Moment {
+                tick: self.now(),
+                hash: self.world.hash(),
+                stores: self.digests(),
+                before,
+                after: self.seen(),
+                events,
+                own,
+            };
+            self.moments.get_or_insert_default().push(moment);
+        }
         self.show(&happened);
         for answer in &answers {
             let why = match &answer.answer {
@@ -344,7 +363,7 @@ impl Playground {
     }
 
     /// The lines that the mod wrote into the log, the oldest first.
-    pub fn log(&self) -> impl Iterator<Item = &str> {
+    pub fn log(&self) -> impl DoubleEndedIterator<Item = &str> {
         let lines = self.lines.iter().filter(|line| line.by_mod);
         lines.map(|line| line.text.as_str())
     }
@@ -551,6 +570,15 @@ impl Playground {
     pub fn runs(&self) -> bool {
         let loaded = self.id.as_ref().and_then(|id| self.host.get(id));
         loaded.is_some_and(|loaded| !matches!(loaded.status(), ModStatus::Disabled(_)))
+    }
+
+    pub(crate) const fn id(&self) -> Option<&ModId> {
+        self.id.as_ref()
+    }
+
+    /// Everything that the test placed, and the player.
+    pub(crate) fn things(&self) -> impl Iterator<Item = FormId> {
+        self.names.keys().copied()
     }
 
     fn came(&self, asked: String, value: Value) -> Came {

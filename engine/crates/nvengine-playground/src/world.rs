@@ -8,11 +8,13 @@
 
 use std::sync::Arc;
 
+use nvbase_digest::Sha256;
 use nvdata_resolve::FormId;
 use nvengine_codemod::{Caller, EngineRows, change_data, read_data};
 use nvsim_core::{
     Answer, Answered, Change, CommandEnvelope, CommandSource, EventLog, EventRecord, EventSeq,
-    FormKinds, FormTable, Inbox, Origin, Refusal, Schedule, SimSystem, Start, Stores, Tick,
+    FormKinds, FormTable, Inbox, Origin, Precision, Refusal, Schedule, SimSystem, Start, StateHash,
+    Stores, Tick,
 };
 use nvsim_moddata::{ModDataCommand, kept};
 use nvsim_script::{CallError, FunctionTable, GameMode, Value};
@@ -116,6 +118,14 @@ impl World {
     /// The functions that a mod and a test can call here.
     pub fn functions(&self) -> &FunctionTable {
         &self.functions
+    }
+
+    /// One digest of the tick and of all state.
+    pub fn hash(&self) -> Sha256 {
+        let mut hash = StateHash::new(Precision::Exact);
+        hash.put(&self.tick);
+        hash.put(self.stores.digest(Precision::Exact).as_bytes().as_slice());
+        hash.finish()
     }
 
     /// Does something for the test at once. It belongs to the tick that is made next.
