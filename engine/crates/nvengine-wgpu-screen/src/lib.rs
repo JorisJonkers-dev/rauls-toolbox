@@ -8,7 +8,8 @@
 //! A folder says for each [`Effect`] which passes it draws and what it needs of the camera. From that this crate equips the
 //! camera, and tells [`Costs`](nvengine_looks::Costs) how long the graphics card takes.
 //!
-//! [`ScreenPlugins`] is this crate's one plugin group. It comes after the plugins that draw and after `SeamPlugins`.
+//! [`ScreenPlugins`] is this crate's one plugin group. It comes after the plugins of the backend, which mark the camera
+//! and bring the seam.
 
 #![forbid(unsafe_code)]
 
