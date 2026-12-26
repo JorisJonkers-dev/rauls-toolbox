@@ -161,6 +161,26 @@ it('a mod moves with Alt and an arrow, and its detail says what it shares', asyn
   await browser.shows('1 file also in Soft Weather. Soft Weather wins.', '.ui-row')
 })
 
+it('the detail of a mod says which archive wins, and what the original game lacks for it', async () => {
+  const wins = '2 files also in Better Doors (Better Doors.bsa). Paper Maps wins through its .override file.'
+  await openPage('mods')
+  await browser.click('.ui-row', 'Paper Maps')
+  await browser.shows(wins, '.ui-row')
+  await browser.click('.ui-row', 'Better Doors')
+  await browser.shows('1 file also in Soft Weather (loose files). Soft Weather wins.', '.ui-row')
+  assert.equal(await browser.run(() => document.body.innerText.includes('Needs a plugin')), false)
+  await openPage('system')
+  await browser.click('.ui-row:nth-child(2) button', 'Play with it')
+  await browser.click(`${DIALOG} button`, 'Use it')
+  await noDialog()
+  await openPage('mods')
+  await browser.shows('Needs a plugin', '.ui-row')
+  await browser.click('.ui-row', 'Paper Maps')
+  await browser.shows(wins, '.ui-row')
+  await browser.shows('The original game reads .override files only with the script extender plugin JIP LN', '.ui-row')
+  await browser.keep('mods-archives')
+})
+
 it('a mod is dragged into another group', async () => {
   await openPage('mods')
   await browser.shows('Better Doors', '.ui-row')

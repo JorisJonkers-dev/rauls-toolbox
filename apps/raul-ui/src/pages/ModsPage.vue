@@ -14,9 +14,10 @@ import { useWanted } from '../dialogs/palette'
 import TrashDialog from '../dialogs/TrashDialog.vue'
 import { changes, undo } from '../parts/change'
 import { useDrag } from '../parts/drag'
-import { conflictsOf, groupsOf, isMod } from '../parts/mods'
+import { conflictsOf, groupsOf, isMod, unreadOverrides } from '../parts/mods'
 import { changeProfile, useOfProfile, useOpened, waitOf } from '../parts/opened'
 import PageWait from '../parts/PageWait.vue'
+import { useRead } from '../parts/reads'
 import {
   UiAddRow,
   UiButton,
@@ -54,6 +55,8 @@ const EMPTY = 'Empty group. Drag mods here, or move them from their menus.'
 const opened = useOpened()
 const list = useOfProfile(opened, 'mods_list', () => ({}))
 const shared = useOfProfile(opened, 'mods_conflicts', () => ({}))
+/* the archives of a long list take longer to read, so they are asked for when the page and the loose files are there */
+const packed = useRead('mods_conflicts', () => list.value && shared.value && opened.of && { archives: true, ...opened.of })
 const stable = useOfProfile(opened, 'profile_stable_show', () => ({}))
 const wait = computed(() => opened.wait ?? (list.value
   ? null
@@ -74,7 +77,20 @@ function flip(set: Set<string>, name: string): void {
 const mods = computed(() => (list.value?.mods ?? []).filter((one) => one.kind !== 'separator'))
 const groups = computed(() => groupsOf(list.value?.mods ?? []))
 const labels = computed(() => groups.value.flatMap((one) => one.label ?? []))
-const conflicts = computed(() => conflictsOf(shared.value?.report))
+const conflicts = computed(() => conflictsOf(shared.value?.report, packed.value?.report))
+const unread = computed(() => unreadOverrides(packed.value?.report))
+/* what is not known of the conflicts yet, or why it stays unknown */
+const missing = computed(() => {
+  if (!shared.value) {
+    return shared.busy
+      ? 'Reading the files of the mods'
+      : shared.error
+  }
+  if (packed.value) return ''
+  return packed.busy
+    ? 'Reading the archives of the mods'
+    : packed.error
+})
 const on = (one: ModLine): boolean => one.state === 'enabled'
 function fits(one: ModLine): boolean {
   if (!one.name.toLowerCase().includes(q.value.trim().toLowerCase())) return false
@@ -109,10 +125,18 @@ const chips = computed((): [string, string, number][] => {
   ]
 })
 function detailOf(one: ModLine): KvItem[] {
+  const shares = [
+    ...conflicts.value.get(one.name) ?? [],
+    unread.value.get(one.name) ?? '',
+    missing.value,
+  ].filter(Boolean)
   return [
-    ['Conflicts', conflicts.value.get(one.name) ?? (shared.busy
-      ? 'Reading the files of the mods'
-      : shared.error || 'None')],
+    [
+      'Conflicts',
+      shares.length
+        ? shares
+        : 'None',
+    ],
     ['Categories', one.categories.map((has) => has.name ?? `Number ${has.id}`).join(' · ') || 'None'],
     ['Priority', `${one.position} in the list. The mod nearest to the top wins a file that several have.`],
   ]
@@ -361,6 +385,7 @@ const more = computed((): MenuItem[] => [
               <template #tags>
                 <UiTag v-if="!r.installed" label="Files missing" tone="err" icon="err" />
                 <UiTag v-if="r.generated" label="Made by raul" tone="acc" />
+                <UiTag v-if="unread.has(r.name)" label="Needs a plugin" tone="warn" :title="unread.get(r.name)" />
               </template>
               <template #sw>
                 <UiSwitch

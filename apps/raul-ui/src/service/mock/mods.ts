@@ -183,7 +183,59 @@ function sharedFiles(at: Instance, lists: Profile): [path: string, mods: string[
   }
   return [...having].filter(([, mods]) => mods.length > 1)
 }
-function conflictsOf(at: Instance, lists: Profile): ModsConflictsOutcome {
+/* the archives of the enabled Mods: the ones with an `.override` file win, the last of them first, and then the first in Load order */
+function archivesOf(at: Instance, lists: Profile): object {
+  const loaded = lists.plugins.filter((one) => one.on).flatMap((one) => enabled(lists).flatMap(({ name }) => {
+    const { packed, plugin } = at.installed[name] ?? {}
+    return packed && plugin === one.name
+      ? [
+          {
+            ...packed,
+            side: {
+              mod: name,
+              kind: 'archive',
+              archive: plugin.replace(/esp$/, 'bsa'),
+            },
+          },
+        ]
+      : []
+  }))
+  const strongest = [
+    ...loaded.filter((one) => one.override).reverse(),
+    ...loaded.filter((one) => !one.override),
+  ]
+  const conflicts = [
+    ...new Set(loaded.flatMap((one) => one.files)),
+  ].flatMap((path) => {
+    const [first, ...rest] = strongest.filter((one) => one.files.includes(path))
+    const loose = enabled(lists).find(({ name }) => at.installed[name]?.files.includes(path))
+    if (!first || (!loose && !rest.length)) return []
+    const usual = loaded.find((one) => one.files.includes(path))
+    return [
+      {
+        path,
+        winner: loose
+          ? { mod: loose.name, kind: 'loose' }
+          : first.side,
+        losers: (loose
+          ? [first, ...rest]
+          : rest).map((one) => one.side),
+        rule: loose
+          ? 'loose-over-archive'
+          : first === usual
+            ? 'archive-load-order'
+            : 'override-file',
+        unverified: true,
+      },
+    ]
+  })
+  return {
+    archives: loaded.map(({ side, files }) => ({ name: side.archive, provider: side.mod, files: files.length })),
+    conflicts,
+    ...at.engine === 'original' && { override_files_need: 'the script extender plugin JIP LN, which this Profile does not have' },
+  }
+}
+function conflictsOf(at: Instance, lists: Profile, archives: boolean): ModsConflictsOutcome {
   const shared = sharedFiles(at, lists)
   return {
     contested: shared.length,
@@ -201,6 +253,9 @@ function conflictsOf(at: Instance, lists: Profile): ModsConflictsOutcome {
         winner: { mod: winner, path },
         losers: losers.map((mod) => ({ mod, path })),
       })),
+      ...archives && {
+        archives: archivesOf(at, lists),
+      },
     },
   }
 }
@@ -245,7 +300,7 @@ export function modReads(world: World): Scripts {
       yield { label: 'Reading the Mods', done: 0, total: 1 }
       const found = read(request)
       if (isRefusal(found)) return found
-      const value = conflictsOf(found.at, found.lists)
+      const value = conflictsOf(found.at, found.lists, !!request.archives)
       return { value, text: `${value.contested} files come from more than one source`, exit: 0 }
     },
     * mods_downloads_list(request) {

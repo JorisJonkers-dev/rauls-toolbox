@@ -41,6 +41,14 @@ When an archive wins only because of the `.override` file beside it, its line sa
   textures/roadkit/stone.dds: Better Roads (Better Roads.bsa) wins through its .override file over Tall Walls (Tall Walls.bsa)
 ```
 
+In the window, open a Mod on the page Installed. Its detail says what it shares, one line for each other Mod or archive. The loose
+files come first, and the archives as soon as they are read:
+
+```
+2 files also in Better Doors (Better Doors.bsa). Paper Maps wins through its .override file.
+1 file also in Soft Weather (loose files). Soft Weather wins.
+```
+
 ## What happens
 
 - The layers, from the highest priority: Overwrite, the enabled Mods in `modlist.txt` order (the first line wins; `nvdata-vfs` decides), and
@@ -99,7 +107,8 @@ That the file also wins over the archives of the game itself is a `[hypothesis]`
 JIP LN does, in Fallout 3 the plugin Command Extender `[documented: geckwiki.com "BSA Files"]`. The engine of this project
 reads the file without any plugin. This view counts the file in every case. When the Instance starts the original game and
 JIP LN is not in the Profile, the last lines name the archives that would lose there, and how many files each. For Fallout
-3 Raul cannot tell whether Command Extender is there, and says so.
+3 Raul cannot tell whether Command Extender is there, and says so. In the window such a Mod has the mark "Needs a plugin", with the
+reason in its detail.
 
 ## Limits and known faults
 
