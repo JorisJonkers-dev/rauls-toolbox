@@ -83,7 +83,11 @@ impl Shares {
     const END: f32 = 0.065;
 
     pub const fn of(menu: &Asked<'_>) -> Self {
-        let [wide, high] = menu.screen;
+        Self::on(menu.screen)
+    }
+
+    /// A screen of this size.
+    pub const fn on([wide, high]: [f32; 2]) -> Self {
         Self { wide, high }
     }
 
