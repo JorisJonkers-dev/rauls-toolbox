@@ -510,6 +510,7 @@ fn files_are_sorted_and_checked_without_an_instance_and_nothing_is_written() {
       [say] Made-up rules
     not installed: Gone.esp
     masterlist: <rules>, id b44640f089e5719f95406140be9d576c8a4a6981
+    note: no main file of a game is in the list, so it was sorted as one of Fallout: New Vegas
     nothing was written
     ");
     assert_eq!(shown.code, ExitCode::Ok);

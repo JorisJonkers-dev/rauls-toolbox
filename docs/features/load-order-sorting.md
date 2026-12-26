@@ -56,7 +56,7 @@ A program that links `loot-api` sorts with `api::sort`. It can pass a lower limi
 - The rules are the masterlist version that Raul pins for the game of the Instance: New Vegas and Fallout 3 have one each, and the
   main file of that game comes first. `raul sort rules status` and `update` mean the rules for the game of the current Instance or of
   the one that `--instance` names; without any Instance those of New Vegas. `raul sort files` sees the game by the main file in
-  the list. A sort fetches it when it is not on this machine and checks its
+  the list. A list without one is sorted as one of New Vegas, and the answer says so (`game_assumed` with `--json`). A sort fetches it when it is not on this machine and checks its
   checksum. When the fetch fails, a sort uses an older one that is here, and a line says so. A preview may fetch the
   rules; it writes nothing in the Instance.
 - The answer of a sort and of a check ends with the masterlist that was used: its file, its version when it is the one that
