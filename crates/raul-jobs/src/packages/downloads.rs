@@ -17,7 +17,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::DOWNLOADS;
-use super::install::{answered, shown};
+use super::install::{OTHER_GAME, answered, shown};
 use super::requests::{
     DownloadInstallRequest, DownloadRequest, DownloadShowRequest, DownloadsListRequest, answers,
     placement,
@@ -256,14 +256,17 @@ fn installed_shown(done: &Installed) -> Shown {
 
 /// `mods downloads install`.
 pub(super) fn install(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
+    let help = format!(
+        "Installs the Mod in an archive of the downloads folder, as `raul mods install` does with the path of it, and \
+         marks the archive as installed. {OTHER_GAME} When the installer of the Mod asks something, nothing is installed and the \
+         questions are listed (exit code 2): answer them with --choose or --answers. At a terminal the command asks them \
+         one by one. The command shows what it would \
+         change and asks first; --yes does not ask and --dry-run only shows. `raul instance undo` removes the Mod again."
+    );
     let spec = with_folder(JobSpec::of::<DownloadInstallRequest, Changed>(
         &["mods", "downloads", "install"],
         "Install a Mod from the downloads folder.",
-        "Installs the Mod in an archive of the downloads folder, as `raul mods install` does with the path of it, and \
-         marks the archive as installed. When the installer of the Mod asks something, nothing is installed and the \
-         questions are listed (exit code 2): answer them with --choose or --answers. At a terminal the command asks them \
-         one by one. The command shows what it would \
-         change and asks first; --yes does not ask and --dry-run only shows. `raul instance undo` removes the Mod again.",
+        &help,
         DOWNLOADS,
     ))
     .positional("archive")
@@ -290,6 +293,7 @@ pub(super) fn install(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
             let choices = InstallChoices {
                 fomod_answers: Some(answers(request.answers.as_deref(), &request.choose)?),
                 on_conflict: request.on_conflict.into(),
+                other_game: request.other_game,
             };
             let output = match api::install_with(&install, &choices, progress, cancel)? {
                 Outcome::Done(output) => output,

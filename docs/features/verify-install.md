@@ -33,7 +33,7 @@ raul inspect nvse-usage --names ./names.tsv        # which extender commands the
   `--masterlist` the Load order is also checked against it. The nv-rs part compares `nv-rs/bin/nv-viewer` with the
   checksum in `nv-rs/install.json`. The launch plan lists a Linux entry that invokes Proton and a Windows entry that runs
   the game executable, and says whether the script extender starts (when the base copy has its loader, `nvse_loader.exe` or
-  `fose_loader.exe`) or not. A Fallout 3 that the Fallout Anniversary Patcher has patched loads FOSE by itself, so it is started
+  `fose_loader.exe`, and the library beside it, `nvse_1_4.dll` or `fose_1_7.dll`) or not. A Fallout 3 that the Fallout Anniversary Patcher has patched loads FOSE by itself, so it is started
   without the loader, and the plan says so. Raul takes it as patched when the `Fallout3_backup.exe` of the patcher is there and is
   another file than the program: a store that repairs the game puts the old program back, and then the loader is used again.
 - The install is confirmed when no finding of the Doctor is at or above `--fail-on` (default `error`; also `warning`,

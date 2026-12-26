@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use nvdata_testkit::TempDir;
+use nvdata_testkit::plugin_builder::PluginBuilder;
 use nvmod_testkit::{BaseBuilder, ZipBuilder, snapshot};
 
+use super::super::Ttw;
 use super::*;
 
 /// A made-up installer that takes one file when the plugin `One.esp` is active, and must have an answer when it is not.
@@ -109,6 +111,36 @@ fn an_installer_sees_the_plugins_that_come_before_it() {
         ..Before::default()
     };
     assert_eq!(tried(&request, &[], &there).unwrap().len(), 1);
+}
+
+#[test]
+fn a_mod_of_the_other_game_stops_a_setup_unless_tale_of_two_wastelands_comes_with_it() {
+    let dir = TempDir::new("trial-other-game");
+    let mut request = request(&dir);
+    let lamps = PluginBuilder::new().requires("Fallout3.esm").build();
+    request.mods = vec![zip(&dir, "Lamps.zip", &[("Lamps.esp", &lamps)])];
+    let Err(Stopped::Refused(_, why)) = tried(&request, &[], &Before::default()) else {
+        panic!("a Mod of Fallout 3 is taken");
+    };
+    assert!(why.summary.contains("Fallout 3"), "{}", why.summary);
+    request.ttw = Some(Ttw {
+        fallout3: dir.path().join("fallout3"),
+        newvegas: None,
+        package: None,
+        resume: false,
+        timeout: None,
+    });
+    assert_eq!(tried(&request, &[], &Before::default()).unwrap().len(), 1);
+    // It has no FOSE, so a Mod for that alone is refused here and not half way through the setup.
+    request.mods.push(zip(
+        &dir,
+        "Library.zip",
+        &[("fose/plugins/a.dll", b"made up")],
+    ));
+    let Err(Stopped::Refused(Some(archive), _)) = tried(&request, &[], &Before::default()) else {
+        panic!("a Mod for FOSE is taken");
+    };
+    assert_eq!(archive, request.mods[1]);
 }
 
 #[test]

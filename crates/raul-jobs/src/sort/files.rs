@@ -10,7 +10,7 @@ use loot_api::api::{self, PluginSlot, SortError, SortMode, SortOptions};
 use loot_api::on_files::{self, FilePaths, FromFiles};
 use nvbase_jobs::{CancelToken, Failure, Outcome, ProgressSink};
 use nvmod_api::sort_apply::Slot;
-use nvmod_instance::{Game, of_load_order, values};
+use nvmod_instance::{Game, is_new_vegas, new_vegas, of_load_order, values};
 use raul_job::{Entry, Job, JobSpec, SpecError};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -86,8 +86,14 @@ impl Files {
     }
 }
 
+/// The game that a Load order names with its main file. None when it names no main file.
+fn game_of(read: &FromFiles) -> Option<Game> {
+    let names: Vec<&str> = read.load_order.iter().map(|s| s.name.as_str()).collect();
+    of_load_order(&names)
+}
+
 /// The options of a sort or a check of `files`, which hold what is in `read`. The main file in the Load order says which
-/// game it is of.
+/// game it is of. One without a main file counts as one of New Vegas.
 pub(super) fn options(
     files: &Files,
     read: &FromFiles,
@@ -95,8 +101,7 @@ pub(super) fn options(
     languages: &[String],
     cancel: &CancelToken,
 ) -> SortOptions {
-    let names: Vec<&str> = read.load_order.iter().map(|s| s.name.as_str()).collect();
-    let game = of_load_order(&names).unwrap_or(Game::NewVegas);
+    let game = game_of(read).unwrap_or_else(new_vegas);
     let mut options = SortOptions::default()
         .with_early_loaders(values(game).early_loaders())
         .with_strict_groups(strict_groups)
@@ -114,6 +119,12 @@ pub struct SortedFiles {
     pub order: Vec<Placed>,
     /// The plugins that have another place than in the file: the fewest that make the new order of the old one.
     pub moved: Vec<MovedPlugin>,
+    /// The game that the Load order was sorted for. Without this field, New Vegas.
+    #[serde(default = "new_vegas", skip_serializing_if = "is_new_vegas")]
+    pub game: Game,
+    /// No main file of a game is in the Load order, so the game is only assumed. Without this field, one is.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub game_assumed: bool,
     /// The masterlist file that it was sorted with.
     pub masterlist: PathBuf,
     /// What the rules say about the plugins.
@@ -136,6 +147,12 @@ impl SortedFiles {
         }
         lines.extend(self.moved.iter().map(MovedPlugin::line));
         lines.extend(self.says.lines(&self.masterlist));
+        if self.game_assumed {
+            lines.push(format!(
+                "note: no main file of a game is in the list, so it was sorted as one of {}",
+                values(self.game).name
+            ));
+        }
         lines.push("nothing was written".to_owned());
         api::without_home(&lines.join("\n"))
     }
@@ -194,6 +211,7 @@ fn run(request: SortFilesIn, cancel: &CancelToken) -> Outcome<SortedFiles, Failu
             )));
         }
     };
+    let game = game_of(&read);
     let found: Vec<String> = read.load_order.iter().map(|s| s.name.clone()).collect();
     let found = slots(found, &read.load_order);
     let sorted = output.order_with_not_installed(&read.load_order);
@@ -201,6 +219,8 @@ fn run(request: SortFilesIn, cancel: &CancelToken) -> Outcome<SortedFiles, Failu
     Outcome::Completed(SortedFiles {
         moved: moves(&found, &sorted, &output.explanations),
         order: sorted.iter().map(Placed::from).collect(),
+        game: game.unwrap_or_else(new_vegas),
+        game_assumed: game.is_none(),
         says: RulesSay::of_sort(&output, RulesFrom::new(read.masterlist.identity(), None)),
         masterlist: files.masterlist,
     })
@@ -208,7 +228,8 @@ fn run(request: SortFilesIn, cancel: &CancelToken) -> Outcome<SortedFiles, Failu
 
 const HELP: &str = "Sorts a Load order that is in files: the plugins.txt of --plugins, the plugins in the folder of \
 --data and the rules of --masterlist. It prints the sorted order, the moves and what the rules say, and writes nothing. \
-It is for a Load order that is in no Instance; `raul sort` sorts a Profile. The exit code is 0 when no rule is broken \
+It is for a Load order that is in no Instance; `raul sort` sorts a Profile. The main file in the list says which game it \
+is of, and the answer says when there is none. The exit code is 0 when no rule is broken \
 in the sorted order, 1 when one is, 2 when a file cannot be read or the rules contradict each other.";
 
 /// `sort files`: the sort of a Load order in files.
@@ -232,4 +253,54 @@ pub(super) fn files() -> Result<Arc<dyn Job>, SpecError> {
         SortedFiles::text,
         |sorted: &SortedFiles| sorted.says.verdict(),
     )))
+}
+
+#[cfg(test)]
+mod tests {
+    use nvdata_testkit::plugin_builder::PluginBuilder;
+    use nvdata_testkit::{TempDir, write_file};
+
+    use super::*;
+
+    /// The answer for a Load order in files that has `list`. Each plugin is in the folder.
+    fn sorted(list: &[&str]) -> SortedFiles {
+        let temp = TempDir::new("sort-files-game");
+        write_file(temp.path(), "masterlist.yaml", b"plugins: []\n");
+        write_file(temp.path(), "plugins.txt", list.join("\r\n").as_bytes());
+        for name in list {
+            let plugin = PluginBuilder::master().build();
+            write_file(&temp.path().join("Data"), name, &plugin);
+        }
+        let request = SortFilesIn {
+            masterlist: temp.path().join("masterlist.yaml"),
+            plugins: temp.path().join("plugins.txt"),
+            data: temp.path().join("Data"),
+            ..SortFilesIn::default()
+        };
+        match run(request, &CancelToken::new()) {
+            Outcome::Completed(sorted) => sorted,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_load_order_that_names_no_game_says_that_new_vegas_is_only_assumed() {
+        let line = "\nnote: no main file of a game is in the list, so it was sorted as one of Fallout: New Vegas\n";
+        let none = sorted(&["Lamps.esm", "Rugs.esm"]);
+        assert_eq!((none.game, none.game_assumed), (Game::NewVegas, true));
+        assert!(none.text().contains(line), "{}", none.text());
+        for (main_file, game) in [
+            ("falloutnv.esm", Game::NewVegas),
+            ("Fallout3.esm", Game::Fallout3),
+        ] {
+            let named = sorted(&["Lamps.esm", main_file]);
+            assert_eq!((named.game, named.game_assumed), (game, false));
+            assert!(!named.text().contains(line), "{}", named.text());
+            assert!(named.order[0].plugin.eq_ignore_ascii_case(main_file));
+            // The answer for New Vegas is the one from before Raul knew a second game.
+            let told = serde_json::to_value(&named).unwrap();
+            assert_eq!(told.get("game").is_some(), game == Game::Fallout3);
+            assert!(told.get("game_assumed").is_none());
+        }
+    }
 }

@@ -17,6 +17,7 @@ edge = [
     "src/lifecycle.rs",
     "src/lifecycle/overwrite.rs",
     "src/mods.rs",
+    "src/other_game.rs",
     "src/profiles.rs",
     "src/saved.rs",
     "src/session.rs",
@@ -31,6 +32,7 @@ bzip2.workspace = true
 flate2 = { workspace = true, features = ["rust_backend"] }
 lzma-rust2.workspace = true
 nvmod-core = { path = "../nvmod-core" }
+nvdata-esm = { path = "../nvdata-esm" }
 nvdata-loadorder = { path = "../nvdata-loadorder" }
 nvdata-text = { path = "../nvdata-text" }
 nvdata-vfs = { path = "../nvdata-vfs" }

@@ -12,6 +12,7 @@ mod base;
 mod builtin;
 mod game;
 mod order;
+mod other_game;
 mod plugins;
 mod profile;
 mod readiness;
@@ -109,6 +110,13 @@ pub fn run(
             .iter()
             .rev()
             .map(|entry| (entry.name.as_str(), instance.mod_dir(&entry.name))),
+    ));
+    findings.extend(other_game::check(
+        enabled
+            .iter()
+            .map(|entry| (entry.name.as_str(), instance.mod_dir(&entry.name))),
+        of.game,
+        profile.plugins.as_deref().unwrap_or_default(),
     ));
     let by_itself = game_dir.is_some_and(|dir| nvmod_instance::patched_by(of, dir).is_some());
     findings.extend(game::launch_target(instance, &game, by_itself));

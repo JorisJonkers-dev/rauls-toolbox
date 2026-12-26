@@ -2,9 +2,9 @@
 
 Installs a Mod from an archive into an nvmod Instance: extraction, FOMOD inference, profile files, journal and rollback.
 
-Role: service. It installs a Mod from an archive: extraction, FOMOD inference, profile files, journal and rollback. Eight of its twelve files do input and output.
+Role: service. It installs a Mod from an archive: extraction, FOMOD inference, profile files, journal and rollback. Nine of its thirteen files do input and output.
 
-Edge files: `src/extract.rs`, `src/lib.rs`, `src/lifecycle.rs`, `src/lifecycle/overwrite.rs`, `src/mods.rs`, `src/profiles.rs`, `src/saved.rs`, `src/session.rs`.
+Edge files: `src/extract.rs`, `src/lib.rs`, `src/lifecycle.rs`, `src/lifecycle/overwrite.rs`, `src/mods.rs`, `src/other_game.rs`, `src/profiles.rs`, `src/saved.rs`, `src/session.rs`.
 
 ## To tighten
 

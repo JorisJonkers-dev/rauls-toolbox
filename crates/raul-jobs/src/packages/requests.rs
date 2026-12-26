@@ -187,6 +187,10 @@ reads_archive! {
         /// Put the Mod at this position of the Mod list, counted from 1 at the top.
         #[serde(default)]
         pub position: Option<u64>,
+        /// Install the Mod also when it is of the other game, Fallout 3 or New Vegas, and nothing in it is for the game of
+        /// the Instance.
+        #[serde(default)]
+        pub other_game: bool,
     }
 }
 
@@ -216,6 +220,10 @@ reads_archive! {
         /// Put the Mod at this position of the Mod list, counted from 1 at the top.
         #[serde(default)]
         pub position: Option<u64>,
+        /// Install the Mod also when it is of the other game, Fallout 3 or New Vegas, and nothing in it is for the game of
+        /// the Instance.
+        #[serde(default)]
+        pub other_game: bool,
     }
 }
 

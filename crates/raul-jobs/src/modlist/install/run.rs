@@ -404,6 +404,8 @@ impl Run<'_> {
             } else {
                 OnConflict::Refuse
             },
+            // Whoever made the list had the Mod in it.
+            other_game: true,
         };
         let run = |progress: &mut dyn nvmod_api::Progress, cancel: &CancelToken| {
             downloads::install_with(&request, &choices, progress, cancel)

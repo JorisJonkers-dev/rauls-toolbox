@@ -5,6 +5,8 @@
 use std::path::PathBuf;
 
 use nvbase_jobs::{CancelToken, Failure, NoProgress, Outcome};
+use nvdata_testkit::plugin_builder::PluginBuilder;
+use nvmod_instance::Game;
 use nvmod_testkit::ZipBuilder;
 use raul_job::{Face, ParamKind};
 use serde_json::{Value, json};
@@ -221,6 +223,54 @@ fn a_mod_of_the_same_name_is_refused_until_the_player_says_what_to_do() {
     assert!(!world.folder().join("mods/Roads/Roads.esp").exists());
     world.undone();
     assert_eq!(world.text("mods/Roads/textures/road.txt"), "road");
+}
+
+#[test]
+fn a_mod_of_the_other_game_is_refused_until_the_player_says_so_from_a_path_and_from_the_downloads()
+{
+    for (own, main_file, other) in [
+        (Game::NewVegas, "Fallout3.esm", "Fallout 3"),
+        (Game::Fallout3, "FalloutNV.esm", "Fallout: New Vegas"),
+    ] {
+        let world = World::of(own);
+        let lamps = PluginBuilder::new().requires(main_file).build();
+        let path = world.zip("archives/Lamps.zip", &[("Lamps.esp", &lamps)]);
+        world.zip("downloads/Rugs.zip", &[("Rugs.esp", &lamps)]);
+        for (job, archive, plugin) in [
+            (&["mods", "install"][..], json!(path), "Lamps.esp"),
+            (
+                &["mods", "downloads", "install"][..],
+                json!("Rugs.zip"),
+                "Rugs.esp",
+            ),
+        ] {
+            let reason = format!("the Mod is of {other} and not of ");
+            let needs = format!("`{plugin}` needs `{main_file}`");
+            let why = world.no_plan(job, json!({"archive": archive}));
+            assert!(why.starts_with(&reason) && why.contains(&needs), "{why}");
+            assert!(why.contains("--other-game"), "{why}");
+            let request = json!({"archive": archive, "other_game": true});
+            let plan = world.plan(job, request.clone());
+            let line = plan.changes.iter().find(|line| line.starts_with("note: "));
+            assert!(line.unwrap().contains(&needs), "{:?}", plan.changes);
+            world.ok(job, request);
+            assert!(world.active(plugin));
+        }
+    }
+}
+
+#[test]
+fn a_mod_for_both_games_is_installed_with_a_line_that_says_what_it_needs() {
+    let world = World::new();
+    let both = PluginBuilder::new()
+        .requires("FalloutNV.esm")
+        .requires("Fallout3.esm")
+        .build();
+    let archive = world.zip("archives/Lamps.zip", &[("Lamps.esp", &both)]);
+    let done = world.ok(&["mods", "install"], json!({"archive": archive}));
+    let line = "note: a part of the Mod is of Fallout 3: `Lamps.esp` needs `Fallout3.esm`; the files of Fallout 3 \
+                are there when Tale of Two Wastelands is in the Profile";
+    assert!(done.text.contains(line), "{}", done.text);
 }
 
 #[test]

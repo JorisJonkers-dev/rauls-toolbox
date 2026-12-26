@@ -41,7 +41,9 @@ second list. The catalogue is of plugins of xNVSE, so for Fallout 3 nothing that
 
 - `--base` checks the storefront, the game executable (its build, whether it is 32-bit, whether it is 4GB-patched, and
   whether a backup of it exists) and the `Data` folder. An Epic or unknown storefront is refused. A 4GB-patched
-  executable is accepted and noted.
+  executable is accepted and noted. A loader of the script extender without the library beside it
+  (`extender.library-missing`: `nvse_loader.exe` without `nvse_1_4.dll`, or `fose_loader.exe` without `fose_1_7.dll`) starts no
+  extender `[hypothesis]`. `raul play` and `raul verify` count on none then: they start the program of the game itself and say why.
 - `--instance` also checks the chosen Profile, or the only one there is:
   - The Staging tree: there is none (`stage.missing`), a run stopped half way (`stage.interrupted`), it is made of copies
     (`stage.degraded`), a program changed it (`stage.unswept`), or files of a Mod differ only in case
@@ -51,6 +53,10 @@ second list. The catalogue is of plugins of xNVSE, so for Fallout 3 nothing that
     (`profile.fallout-ini-read-only`).
   - The Nexus id in the `meta.ini` of a Mod that the catalogue knows: another one (`meta.modid-mismatch`) or none
     (`meta.modid-missing`).
+  - A Mod that is enabled and of the other game (`mod.other-game`), with the reasons that
+    [an install](mod-install.md#what-happens) gives. A Mod with a part for this game is no finding, and neither is a Mod of
+    Fallout 3 in a Profile with Tale of Two Wastelands, unless all it has is a folder `fose`. The game that Raul or Mod
+    Organizer 2 wrote into the `meta.ini` counts only when it is the other one.
   - The libraries (DLLs) of the extender plugins, in the merged view of the Mods, Overwrite and the base copy: one cannot be
     read (`pe.unreadable`), is not 32-bit (`pe.not-32-bit`), is no library (`pe.not-a-dll`) or no plugin
     (`pe.not-nvse-plugin`), or needs the Visual C++ runtime (`pe.needs-vc-runtime`); two Mods hold the same one
@@ -64,7 +70,7 @@ second list. The catalogue is of plugins of xNVSE, so for Fallout 3 nothing that
   - A file that the virtual file system refuses to mount (`mod.path-refused`): its path is absolute, has a `..` part or a
     control character, or it is a link that leaves the folder of the Mod or Overwrite. The finding has the Mod's name and
     the reason.
-  - The Load order: a missing master (`loadorder.missing-master`), plugin file times that do not follow the order
+  - The Load order: a missing master (`loadorder.missing-master`, which says when the master is of the other game), plugin file times that do not follow the order
     (`loadorder.times-out-of-order`), an order other than the one the sort would give (`loadorder.differs-from-loot`), a base
     master that the Profile does not list (`loadorder.base-master-unlisted`), or no list at all (`loadorder.lists-missing`).
   - The archives: one that the game never loads (`archive.not-listed`), one that `SArchiveList` names and nothing provides
@@ -79,7 +85,7 @@ second list. The catalogue is of plugins of xNVSE, so for Fallout 3 nothing that
   `specs/observations/fallout3-files-of-a-setup.md`, so there `loadorder.base-master-unlisted` says that the DLC is not in the game.
 - A fault is said once. When the check of the Load order says that a Profile has no lists, `profile.list-missing` does not say it
   again, and what `extender.*` or the built-in extenders of nv-rs settle is no missing requirement.
-- `--mo2` takes a folder of Mod Organizer 2. The checks of the lists, the libraries and the refused
+- `--mo2` takes a folder of Mod Organizer 2. The checks of the lists, the libraries, the Mods of the other game and the refused
   paths are the same ones there, and their sentences say what Mod Organizer 2 does. Only there it also names a library that
   the catalogue does not know (`catalog.unknown-plugin`) and says whether anything starts the extender (`launch.*`).
 - For an Instance, `raul doctor` also looks at its disk: less than 20 GiB free is a warning (`disk.low-space`), because an

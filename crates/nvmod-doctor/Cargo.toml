@@ -13,6 +13,7 @@ role = "service"
 edge = [
     "src/game.rs",
     "src/order.rs",
+    "src/other_game.rs",
     "src/readiness.rs",
     "src/refused.rs",
     "src/ttw_ini.rs",

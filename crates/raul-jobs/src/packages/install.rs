@@ -10,8 +10,9 @@ use std::path::Path;
 use std::sync::Arc;
 
 use nvmod_api::fomod::{self, FomodEvent, NextRequest, PlanEvent, StepEvent};
-use nvmod_api::install::{self as api, InstallOutput, Question, Report};
+use nvmod_api::install::{self as api, InstallChoices, InstallOutput, OtherGame, Question, Report};
 use nvmod_api::{JobError, Outcome};
+use nvmod_instance::values;
 use raul_job::{Job, JobSpec, SpecError};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -30,6 +31,10 @@ const NAMED: usize = 8;
 
 const ASKS: &str = "The command shows what it would change and asks first; --yes does not ask and --dry-run only \
 shows. `raul instance undo` takes the change back.";
+
+/// For the help of a job that installs a new Mod.
+pub(super) const OTHER_GAME: &str = "A Mod of Fallout 3 is refused in an Instance of New Vegas, and the other way round, \
+when nothing in it is for the game of the Instance; --other-game installs it all the same.";
 
 const QUESTIONS: &str = "When the installer of the Mod asks something, nothing is installed and the questions are \
 listed (exit code 2): answer them with --choose or --answers. At a terminal the command asks them one by one, and can \
@@ -93,6 +98,16 @@ pub(super) fn answered(output: Outcome<InstallOutput>) -> Ran<Report> {
     }
 }
 
+/// The line about a Mod of the other game, or with a part that is.
+fn of_the_other_game(other: &OtherGame) -> String {
+    let both = other.in_both();
+    let both = both.map_or_else(String::new, |both| {
+        let game = values(other.game).name;
+        format!("; the files of {game} are there when {both} is in the Profile")
+    });
+    format!("note: {other}{both}")
+}
+
 /// What the report of an install says.
 pub(super) fn shown(report: &Report) -> Shown {
     let Report {
@@ -122,6 +137,9 @@ pub(super) fn shown(report: &Report) -> Shown {
             report.plugins.join(", ")
         ));
     }
+    if let Some(other) = &report.other_game {
+        lines.push(of_the_other_game(other));
+    }
     lines.extend(report.inferred.iter().map(|chosen| {
         format!(
             "chosen for you at `{}`: {} ({})",
@@ -149,7 +167,7 @@ pub(super) fn install(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let help = format!(
         "Installs a Mod from an archive (zip, 7z, rar or tar), or from a folder, into a Profile: its files become a Mod \
          folder, the Mod is enabled at the top of the Mod list or at the place you give, its plugins are active, and the \
-         Staging tree is built again. The archive is only read. {QUESTIONS} {ASKS}"
+         Staging tree is built again. The archive is only read. {OTHER_GAME} {QUESTIONS} {ASKS}"
     );
     let spec = JobSpec::of::<InstallRequest, crate::instance::Changed>(
         &["mods", "install"],
@@ -180,7 +198,10 @@ pub(super) fn install(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
                 max_extract_bytes: None,
                 extract_limits: request.limits(),
             };
-            answered(api::install(&install, progress, cancel)?)
+            let choices = InstallChoices {
+                other_game: request.other_game,
+            };
+            answered(api::install_with(&install, choices, progress, cancel)?)
         },
         shown,
     )?;

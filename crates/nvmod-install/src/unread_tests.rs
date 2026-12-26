@@ -95,6 +95,7 @@ fn a_mod_that_is_replaced_keeps_its_meta_file_or_is_not_replaced() {
         limits: Limits::default(),
         on_conflict: OnConflict::Replace,
         placement: Placement::Top,
+        other_game: false,
     };
     let old = too_large(
         b"[General]

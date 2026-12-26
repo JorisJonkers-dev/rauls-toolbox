@@ -38,8 +38,8 @@ matched Mod.
 - A `.meta` is never written whole. The few keys that Raul sets (`installed`, `uninstalled`, `removed`) are edited in place,
   so every other byte stays as Mod Organizer 2 wrote it. `hide` and `unhide` edit only the `.meta`.
 - `install` is [`raul mods install`](mod-install.md) on the archive (same options: `--profile`, `--name`, `--choose`,
-  `--answers`, `--on-conflict`, a place in the Mod list and the extraction limits) and then marks the `.meta`
-  installed. When the mark cannot be written, the Mod is installed all the same and the text says why. `raul instance
+  `--answers`, `--on-conflict`, `--other-game`, a place in the Mod list and the extraction limits) and then marks the `.meta`
+  installed. A Mod of the other game is refused here too, unless you give `--other-game`. When the mark cannot be written, the Mod is installed all the same and the text says why. `raul instance
   undo` removes the Mod again.
 - `--hash` reads each file and caches the sums by size and time.
 - `forget` moves the archive and its `.meta` to `.nvmod/trash/downloads/<id>`; they stay 14 days, and
