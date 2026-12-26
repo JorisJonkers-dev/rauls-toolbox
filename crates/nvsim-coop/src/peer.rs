@@ -466,9 +466,14 @@ impl Peer {
             None => return Some(()),
             Some(Come::Whole(tick, bytes)) => {
                 let save = SaveFile::read(&bytes).ok()?;
-                let fits = save.header.plan_digest == self.rules.plan_digest;
+                // The files of these plugins were compared at the door.
+                let order = self.simulation.keys().order();
+                let fits = save.header.plugins.iter().eq(order.iter());
+                if !fits || save.header.tick != tick.0 {
+                    return None;
+                }
                 self.simulation.join(save.clone()).ok()?;
-                if !fits || save.header.tick != tick.0 || self.tick() != tick {
+                if self.tick() != tick {
                     return None;
                 }
                 self.confirmed.copied(save);

@@ -27,7 +27,7 @@ use nvsim_time::FirstDay;
 /// It exists so that a check and a game read the plugins in the same way.
 #[derive(Debug, Clone)]
 pub struct PluginFiles {
-    order: LoadOrder,
+    pub(crate) order: LoadOrder,
     files: HashMap<PluginKey, PathBuf>,
     played: &'static Played,
     plan_digest: Sha256,
@@ -213,7 +213,7 @@ impl PluginFiles {
         loader.finish()
     }
 
-    fn open(&self, plugin: &PluginKey) -> io::Result<File> {
+    pub(crate) fn open(&self, plugin: &PluginKey) -> io::Result<File> {
         let file = self.files.get(plugin).ok_or(io::ErrorKind::NotFound)?;
         File::open(file)
     }

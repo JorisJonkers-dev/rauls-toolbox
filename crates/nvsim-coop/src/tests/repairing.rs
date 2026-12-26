@@ -3,19 +3,25 @@
 //! A machine whose state differs is put right.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 use std::time::Duration;
 
 use nvdata_resolve::FormId;
-use nvsim_core::{Place, ShardId, Tick};
+use nvsim_core::{Access, Change, Place, ShardId, SimSystem, SystemId, Tick};
+use nvsim_game::Event;
 use nvsim_net::{Copied, Hashes, Message, Piece, RepairRequest, ShardName, Wanted, WhyOver};
+use nvsim_physics::{
+    Body, CellKey, Contents, Motion, Rules, Solids, Thing, Wish, seconds_per_tick, step_body,
+};
 use nvsim_testkit::{Weather, systems};
+use nvsim_world::Position;
 use nvsim_world::stores::positions::POSITIONS;
 
 use crate::testing::{
-    CHARACTER, Pair, REFERENCES, Table, Wrong, at, busy_game, first_place, game, moved, reference,
-    state, tell,
+    Pair, REFERENCES, ROOM, Table, Wrong, at, busy_game, first_place, game, hosts, id, joins,
+    moved, reference, state, tell,
 };
-use crate::{HostSetup, JoinSetup, Numbers, Outcome, Repair, Repaired, SessionEvent};
+use crate::{HostSetup, Numbers, Outcome, Repair, Repaired, SessionEvent};
 
 fn cell(x: i32) -> ShardId {
     ShardId {
@@ -41,7 +47,7 @@ fn all_equal(table: &mut Table) {
 
 #[test]
 fn one_wrong_value_is_found_and_repaired_and_nothing_else_changes() {
-    let mut table = Table::new(11, Weather::STORM, game(Vec::new()), HostSetup::default());
+    let mut table = Table::new(11, Weather::STORM, game(Vec::new()), hosts());
     let good = table.add(game(Vec::new()));
     let wrong = Wrong {
         first: Tick(100),
@@ -94,7 +100,7 @@ fn one_wrong_value_is_found_and_repaired_and_nothing_else_changes() {
 
 #[test]
 fn a_value_in_the_wrong_cell_goes_back_to_its_own() {
-    let mut table = Table::new(12, Weather::FINE, game(Vec::new()), HostSetup::default());
+    let mut table = Table::new(12, Weather::FINE, game(Vec::new()), hosts());
     let wrong = Wrong {
         first: Tick(50),
         every: 0,
@@ -123,10 +129,7 @@ fn too_much_that_differs_ends_with_a_copy_of_the_whole_state() {
         shards_at_once: 4,
         ..Numbers::default()
     };
-    let setup = HostSetup {
-        numbers,
-        ..HostSetup::default()
-    };
+    let setup = HostSetup { numbers, ..hosts() };
     // The copy takes some seconds.
     let slow = Weather {
         bulk_per_second: 700,
@@ -178,10 +181,7 @@ fn a_copy_that_takes_too_long_ends_the_session() {
         batches_kept: 300,
         ..Numbers::default()
     };
-    let setup = HostSetup {
-        numbers,
-        ..HostSetup::default()
-    };
+    let setup = HostSetup { numbers, ..hosts() };
     let slow = Weather {
         bulk_per_second: 50,
         ..Weather::FINE
@@ -203,7 +203,7 @@ fn a_copy_that_takes_too_long_ends_the_session() {
 /// One number in one tick is wrong, and every later tick carries it on to all the others.
 #[test]
 fn a_difference_that_spreads_is_repaired_while_the_game_goes_on() {
-    let mut table = Table::new(14, Weather::STORM, busy_game(), HostSetup::default());
+    let mut table = Table::new(14, Weather::STORM, busy_game(), hosts());
     let good = table.add(busy_game());
     let bad = table.add(game(systems(Some(Tick(200)))));
     let every: Vec<_> = (0..REFERENCES).map(reference).collect();
@@ -216,7 +216,7 @@ fn a_difference_that_spreads_is_repaired_while_the_game_goes_on() {
 
 #[test]
 fn a_shard_that_is_wrong_again_and_again_is_named_with_the_number_of_its_repairs() {
-    let mut table = Table::new(15, Weather::FINE, game(Vec::new()), HostSetup::default());
+    let mut table = Table::new(15, Weather::FINE, game(Vec::new()), hosts());
     let wrong = Wrong {
         first: Tick(50),
         every: 100,
@@ -241,6 +241,93 @@ fn a_shard_that_is_wrong_again_and_again_is_named_with_the_number_of_its_repairs
     );
 }
 
+/// A reference that walks east over a floor until a wall holds it, by the rules of `nvsim-physics`.
+struct Walks {
+    solids: [Arc<Solids>; 1],
+}
+
+impl Walks {
+    /// `wall` is where the mesh of the wall begins on this machine.
+    fn to(wall: f32) -> Self {
+        let box_of = |number, low, high| Thing {
+            id: reference(number),
+            at: [0.0; 3],
+            turn: [0.0, 0.0, 0.0, 1.0],
+            low,
+            high,
+            shapes: None,
+        };
+        let floor = box_of(1, [-500.0, -500.0, -10.0], [500.0, 500.0, 0.0]);
+        let wall = box_of(2, [wall, -500.0, 0.0], [wall + 10.0, 500.0, 300.0]);
+        let room = CellKey {
+            space: id(0, ROOM),
+            grid: None,
+        };
+        let contents = Contents {
+            land: None,
+            things: vec![floor, wall].into(),
+        };
+        let solids = [Arc::new(Solids::of(room, contents))];
+        Self { solids }
+    }
+}
+
+impl SimSystem<Event> for Walks {
+    fn id(&self) -> SystemId {
+        SystemId("test.walks")
+    }
+
+    fn access(&self) -> Access {
+        Access::new().writes(POSITIONS)
+    }
+
+    fn run(&self, change: &mut Change<'_, Event>) {
+        let mut positions = change.write(POSITIONS);
+        let at = positions.get(reference(0)).unwrap().xyz();
+        let motion = Motion {
+            on_ground: true,
+            ..Motion::default()
+        };
+        let east = Wish {
+            walk: [1.0, 0.0],
+            jump: false,
+        };
+        let (body, rules) = (Body { at, motion }, Rules::default());
+        let body = step_body(body, east, &rules, seconds_per_tick(), &self.solids);
+        positions.insert(reference(0), Position::new(body.at).unwrap());
+    }
+}
+
+/// The door compares the plugins and not the files of the pictures. When the mesh of a wall is another one on two
+/// machines, so is what is solid, and nobody is told before they play. Then the same shard is repaired again and again
+/// from the moment in which somebody touches that wall, and the line for the run log counts it.
+#[test]
+fn a_wall_with_another_mesh_shows_in_repairs_of_one_place_that_do_not_end() {
+    let with_wall = |at| game(vec![Box::new(Walks::to(at))]);
+    let mut table = Table::new(17, Weather::FINE, with_wall(300.0), hosts());
+    let same = table.add(with_wall(300.0));
+    let other = table.add(with_wall(340.0));
+    table.run(Duration::from_secs(8));
+
+    let of_host = table.seats[0].session.simulation();
+    let [stands, ..] = at(of_host, reference(0)).unwrap();
+    assert!((270.0..300.0).contains(&stands), "{stands}");
+    assert_eq!(repairs(&table.seats[same].said), []);
+    let repairs = repairs(&table.seats[other].said);
+    // The session goes on, and the wall stands where the host has it.
+    assert!(repairs.len() >= 4, "{repairs:?}");
+    assert!(repairs[0].tick > Tick(45), "{}", repairs[0]);
+    for (repair, times) in repairs.iter().zip(1..) {
+        let Repaired::Shards { shards, .. } = &repair.what else {
+            panic!("{repair}");
+        };
+        assert_eq!(*shards, [(cell(0), times)].into());
+    }
+    let last = repairs.last().unwrap().to_string();
+    let counted = format!("(repaired {} times)", repairs.len());
+    assert!(last.ends_with(&counted), "{last}");
+}
+
 /// Requests of a program that is not this one: they cost the host nothing but the look at them.
 #[test]
 fn who_asks_for_a_repair_out_of_turn_is_out() {
@@ -262,7 +349,7 @@ fn who_asks_for_a_repair_out_of_turn_is_out() {
         vec![ask(u64::MAX, Wanted::Whole), ask(u64::MAX, Wanted::Whole)],
     ];
     for messages in cases {
-        let mut pair = Pair::playing(HostSetup::default(), JoinSetup::new(CHARACTER));
+        let mut pair = Pair::playing(hosts(), joins());
         for message in &messages[1..] {
             tell(&mut pair.there, message);
         }
@@ -289,7 +376,7 @@ fn a_host_that_sends_what_nobody_asked_for_ends_the_session_and_leaves_the_state
         shards: vec![],
     };
     for message in [Message::Piece(piece), Message::Hashes(hashes)] {
-        let mut pair = Pair::playing(HostSetup::default(), JoinSetup::new(CHARACTER));
+        let mut pair = Pair::playing(hosts(), joins());
         let before = state(pair.other.simulation());
         let said = pair.tell_other(&message);
         assert_eq!(said, [SessionEvent::Over(WhyOver::Broken)], "{message:?}");

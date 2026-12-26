@@ -16,6 +16,7 @@ pub mod limits;
 mod link;
 mod loopback;
 mod message;
+mod played;
 
 pub use bytes::{Malformed, TooLarge};
 pub use link::{Channel, Incoming, LinkId, LinkStats, Transport};
@@ -24,3 +25,4 @@ pub use message::{
     Arrived, Batch, Commands, Copied, Hashes, Hello, Message, ModPin, Numbered, Ordered, Piece,
     Refusal, RepairRequest, Rules, ShardName, Unreadable, Wanted, WhyOver,
 };
+pub use played::{PlayedGame, PluginPin, PluginUnread};

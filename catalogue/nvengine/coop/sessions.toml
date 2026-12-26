@@ -16,8 +16,8 @@ evidence = ["crates/nvsim-coop/src/tests/joining.rs#fn a_player_joins_in_the_mid
 id = "same_game"
 title = "Refuse a player whose game differs, and say in what"
 status = "implemented"
-notes = "First version. [documented] docs/design/co-op.md; docs/PLAN.md 8.5. Built: another protocol, plan or gameplay mod is named and ends the joining."
-evidence = ["crates/nvsim-coop/src/door.rs#fn a_newcomer_is_told_what_differs_and_the_plan_first", "crates/nvsim-coop/src/tests/joining.rs#fn who_has_another_version_is_told_so"]
+notes = "First version. [documented] docs/design/co-op.md; docs/PLAN.md 8.5. Built: another protocol, another game, and each plugin or gameplay mod that is missing, too many, in another version or in another order is named and ends the joining. Folders and settings of the display do not count. Missing: a mesh whose solid shapes differ, which only shows in repairs."
+evidence = ["crates/nvsim-coop/src/door.rs#fn a_newcomer_with_other_plugins_is_told_which", "crates/nvsim-coop/src/door.rs#fn a_newcomer_with_another_game_is_told_both_and_no_plugin", "crates/nvsim-coop/src/tests/joining.rs#fn who_has_another_version_of_a_plugin_is_refused_with_its_name", "crates/nvsim-coop/src/tests/joining.rs#fn who_has_another_version_is_told_so", "engine/crates/nvengine-loop/src/played.rs#fn a_player_on_another_computer_joins_unless_a_plugin_is_another_version"]
 
 [[item]]
 id = "agree_first"

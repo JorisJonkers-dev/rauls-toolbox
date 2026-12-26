@@ -4,11 +4,14 @@ test	covers
 crates/nvsim-actors/src/stores/players.rs::a_player_who_leaves_comes_back_where_they_were_and_nobody_else_moves	coop.sessions.leave
 crates/nvsim-actors/src/values/show.rs::a_screen_gets_the_values_of_its_player_and_is_told_when_one_changes	coop.sharing.own_things
 crates/nvsim-coop/src/compare.rs::the_second_difference_in_a_shard_asks_for_that_shard	coop.in_step.compare
-crates/nvsim-coop/src/door.rs::a_newcomer_is_told_what_differs_and_the_plan_first	coop.mods.display_mods coop.mods.same_mods coop.sessions.same_game
+crates/nvsim-coop/src/door.rs::a_newcomer_is_told_what_differs_and_the_plugins_first	coop.mods.display_mods coop.mods.same_mods coop.sessions.same_game
+crates/nvsim-coop/src/door.rs::a_newcomer_with_another_game_is_told_both_and_no_plugin	coop.sessions.same_game
+crates/nvsim-coop/src/door.rs::a_newcomer_with_other_plugins_is_told_which	coop.sessions.same_game
 crates/nvsim-coop/src/tests/joining.rs::a_newcomer_with_other_mods_is_told_which	coop.mods.forbid_display coop.mods.same_mods
 crates/nvsim-coop/src/tests/joining.rs::a_player_joins_in_the_middle_of_a_game_over_a_bad_link	coop.sessions.host_and_join coop.sessions.join_running
 crates/nvsim-coop/src/tests/joining.rs::two_who_join_at_once_both_play_and_a_third_has_no_place	coop.sessions.join_running
 crates/nvsim-coop/src/tests/joining.rs::who_has_another_version_is_told_so	coop.sessions.same_game
+crates/nvsim-coop/src/tests/joining.rs::who_has_another_version_of_a_plugin_is_refused_with_its_name	coop.sessions.same_game
 crates/nvsim-coop/src/tests/joining.rs::who_reads_the_rules_has_time_but_not_without_end	coop.sessions.agree_first
 crates/nvsim-coop/src/tests/leaving.rs::a_machine_that_cannot_keep_up_is_dropped_although_it_speaks	coop.sessions.slow_player
 crates/nvsim-coop/src/tests/leaving.rs::who_is_sent_away_goes_everywhere_in_the_same_tick_and_can_join_again	coop.sessions.leave coop.sessions.slow_player
@@ -29,3 +32,4 @@ crates/nvsim-quests/src/results.rs::a_quest_runs_from_start_to_end_and_everyone_
 engine/crates/nvengine-actors/src/tests.rs::people_stand_and_look_between_their_last_two_rows	coop.in_step.smooth_others
 engine/crates/nvengine-actors/src/tests.rs::the_picture_is_seen_from_the_eyes_of_the_own_body	coop.in_step.own_view
 engine/crates/nvengine-codemod/src/manifest/tests.rs::a_mod_with_a_hook_or_a_permission_to_change_something_is_no_display_mod	coop.mods.display_mods
+engine/crates/nvengine-loop/src/played.rs::a_player_on_another_computer_joins_unless_a_plugin_is_another_version	coop.sessions.same_game

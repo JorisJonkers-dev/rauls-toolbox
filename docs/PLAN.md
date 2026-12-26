@@ -420,7 +420,7 @@ Raul is the only launcher this project ships. The engine ships no launcher UI. I
 | Steam Deck game mode | `raul play --profile <name>` with no window, shortcut export, controller navigation in the GUI. |
 | Stale plans | The engine's `check` compares the plan digest with the disk. |
 | Crashes | The engine writes its own crash reports, since it may run without Raul, and offers a safe-mode start after a crash. |
-| Co-op | The plan digest is part of the handshake, so both sides prove the same mod set. |
+| Co-op | A digest of what is played is part of the handshake: the game, and the plugins in their order with the digest of each file. So both sides prove the same mod set, wherever their folders are. |
 | Settings | The engine owns its settings schema and exposes it through `describe`. |
 
 Player commands (each is to exist first as a stub with help text and one argument-parsing test; status: only `raul game find --path` is built, `play` and `doctor` parse and answer "not available yet", and the rest are planned, not present): `raul game find | get --steam | get --gog | verify`; `raul account login --steam | --gog` and `raul account status`; `raul engine list | install | use <nvengine|nv-rs|original>` (`original` sets up the original game on Windows, optionally with New Vegas RTX); `raul play [--profile P]`; `raul mods …`, `loadorder …`, `lod …`, `ttw …` for the existing nvmod, loot, lodwright and ttwright functions; `raul compat static | play <list>`; `raul doctor`.
@@ -479,7 +479,7 @@ C++ in the build: sources come in through the ledger into the `-sys` crates and 
 4. One checklist in fnv-coop's format with mutation twins; the simulator runs nightly.
 5. `nvengine-relay` and `nvengine-lobby` need no database or disk. They can run as two small services on the owner's k3s cluster.
 
-**Saves.** `nvsim-save` is the engine's own versioned format, tied to the plan digest. Original `.fos` saves are read by `nvdata-fos` on explicit import only.
+**Saves.** `nvsim-save` is the engine's own versioned format. Its head names the plugins in their order. Original `.fos` saves are read by `nvdata-fos` on explicit import only.
 
 **Tools for mod authors.** The `nvdata` inspector (dump and verify ESM, BSA, NIF; a JSON contract that doubles as the parity candidate), Raul's conflict viewer (file and record), lodwright, ttwright, code-mod SDK templates, and later an editor based on NVRE.
 

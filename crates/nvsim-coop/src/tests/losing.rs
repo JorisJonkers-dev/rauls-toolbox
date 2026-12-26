@@ -13,16 +13,13 @@ use nvsim_net::{Batch, Message, WhyOver};
 use nvsim_testkit::Weather;
 
 use crate::testing::{
-    CHARACTER, Figures, Pair, REFERENCES, Table, Wrong, busy_game, game, moved, reference, state,
-    tick,
+    Figures, Pair, REFERENCES, Table, Wrong, busy_game, game, hosts, joins, moved, reference,
+    state, tick,
 };
 use crate::{HostSetup, JoinSetup, Numbers, Outcome, Repaired, SessionEvent};
 
 fn setup(numbers: Numbers) -> HostSetup {
-    HostSetup {
-        numbers,
-        ..HostSetup::default()
-    }
+    HostSetup { numbers, ..hosts() }
 }
 
 /// The state of the host after each of its ticks.
@@ -93,7 +90,7 @@ fn whenever_the_host_goes_each_player_can_host_the_game() {
     for messages in 0..=6 {
         let setup = HostSetup {
             characters: Box::new(Figures),
-            ..HostSetup::default()
+            ..hosts()
         };
         let mut table = Table::new(51, Weather::STORM, busy_game(), setup);
         for _ in 0..3 {
@@ -106,13 +103,13 @@ fn whenever_the_host_goes_each_player_can_host_the_game() {
         }
         let mut simulations = cut_off(table, &mut truth, messages);
 
-        let hosts = simulations.remove(messages % 3);
-        let save = hosts.save().unwrap();
+        let next = simulations.remove(messages % 3);
+        let save = next.save().unwrap();
         // The program can have ended since.
         let mut loaded = busy_game();
         loaded.load(save).unwrap();
         let at = tick(&loaded);
-        let mut again = Table::new(52, Weather::STORM, loaded, HostSetup::default());
+        let mut again = Table::new(52, Weather::STORM, loaded, hosts());
         for simulation in simulations {
             again.add(simulation);
         }
@@ -127,7 +124,7 @@ fn whenever_the_host_goes_each_player_can_host_the_game() {
 /// One player has made a wrong tick and got a shard for it, and the save to which it goes back is older than that.
 #[test]
 fn a_machine_that_was_repaired_goes_back_to_what_is_right() {
-    let mut table = Table::new(53, Weather::STORM, game(Vec::new()), HostSetup::default());
+    let mut table = Table::new(53, Weather::STORM, game(Vec::new()), hosts());
     let wrong = Wrong {
         first: Tick(150),
         every: 0,
@@ -186,7 +183,7 @@ fn a_copy_of_the_whole_state_does_not_hinder_going_back() {
 
 #[test]
 fn a_newcomer_has_nothing_before_the_copy_and_can_go_on_with_it_after() {
-    let mut table = Table::new(55, Weather::FINE, busy_game(), HostSetup::default());
+    let mut table = Table::new(55, Weather::FINE, busy_game(), hosts());
     let mut truth = Truth::new();
     play(&mut table, &mut truth, Duration::from_secs(1));
     let asks = table.knock(busy_game());
@@ -247,9 +244,9 @@ fn a_machine_that_is_not_compared_any_more_ends_the_session_and_can_go_back() {
             batches_kept: 100,
             ..Numbers::default()
         },
-        ..JoinSetup::new(CHARACTER)
+        ..joins()
     };
-    let mut pair = Pair::playing(HostSetup::default(), joins);
+    let mut pair = Pair::playing(hosts(), joins);
     let crate::Session::Peer(peer) = &pair.other else {
         panic!("it plays");
     };

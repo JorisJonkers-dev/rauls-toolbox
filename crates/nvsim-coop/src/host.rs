@@ -14,12 +14,12 @@ use nvsim_core::{Answer, Answered, CommandSource, PeerId, ShardHashes, ShardId, 
 use nvsim_game::{Command, Simulation};
 use nvsim_net::{
     Arrived, Batch, Channel, Commands, Copied, Hello, Incoming, LinkId, Message, ModPin, Ordered,
-    Refusal, RepairRequest, Rules, Transport, Unreadable, Wanted, WhyOver, limits,
+    PlayedGame, Refusal, RepairRequest, Rules, Transport, Unreadable, Wanted, WhyOver, limits,
 };
 
 use crate::compare::{is_compared, messages, shard_of};
 use crate::copy::Sending;
-use crate::door::{Door, differences};
+use crate::door::{Door, differences, is_played_by};
 use crate::event::{Characters, HOST, NotSent, Outcome, SessionEvent};
 use crate::journal::{BatchJournal, Closed, read, written};
 use crate::numbers::Numbers;
@@ -28,6 +28,8 @@ use crate::shards::shards;
 
 /// How a host starts a session.
 pub struct HostSetup {
+    /// What is played, with the plugins of the simulation in its order. Every player needs the same.
+    pub played: PlayedGame,
     /// The mods that change the game, in their order. Every player needs the same.
     pub gameplay_mods: Vec<ModPin>,
     /// Whether a player may have mods of their own that only show something.
@@ -38,9 +40,12 @@ pub struct HostSetup {
     pub numbers: Numbers,
 }
 
-impl Default for HostSetup {
-    fn default() -> Self {
+impl HostSetup {
+    /// A session of this game, without mods that change it and without characters.
+    #[must_use]
+    pub fn new(played: PlayedGame) -> Self {
         Self {
+            played,
             gameplay_mods: Vec::new(),
             display_mods_allowed: true,
             characters: Box::new(()),
@@ -56,6 +61,8 @@ impl Default for HostSetup {
 pub struct Host {
     simulation: Simulation,
     numbers: Numbers,
+    /// What is played, to say in what a newcomer differs.
+    played: PlayedGame,
     rules: Rules,
     characters: Box<dyn Characters>,
     pace: Pace,
@@ -171,9 +178,19 @@ impl Host {
     ///
     /// The simulation can come from the save of another session. A player keeps no number from there: the one at this
     /// machine is [`HOST`], and the others get new ones.
+    ///
+    /// # Panics
+    ///
+    /// Panics when [`HostSetup::played`] has other plugins than the simulation, which is a fault in the program: it would
+    /// let in who plays something else.
     #[must_use]
     pub fn new(simulation: Simulation, setup: HostSetup) -> Self {
+        assert!(
+            is_played_by(&setup.played, &simulation),
+            "the session has other plugins than the simulation"
+        );
         let HostSetup {
+            played,
             gameplay_mods,
             display_mods_allowed,
             characters,
@@ -191,7 +208,7 @@ impl Host {
         }
         let clock = sim.clock();
         let rules = Rules {
-            plan_digest: *simulation.plan_digest(),
+            played: played.digest(),
             gameplay_mods,
             display_mods_allowed,
             tick_rate: clock.per_second(),
@@ -208,6 +225,7 @@ impl Host {
             awake: Awake::default(),
             simulation,
             numbers,
+            played,
             rules,
             characters,
             journal: BatchJournal::default(),
@@ -450,7 +468,7 @@ impl Host {
         now: Duration,
         link: &mut dyn Transport,
     ) {
-        let mut reasons = differences(hello, &self.rules);
+        let mut reasons = differences(hello, &self.played, &self.rules);
         if self.next_peer().is_none() || self.door.len() >= self.numbers.links_without_a_player {
             reasons.push(Refusal::Full);
         }

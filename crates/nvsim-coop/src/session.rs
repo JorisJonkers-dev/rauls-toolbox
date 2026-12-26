@@ -28,6 +28,11 @@ impl Session {
     ///
     /// [`SessionEvent::Offered`] or [`SessionEvent::Refused`] follows. `simulation` is one that was started with the same
     /// plugins, in any state: that of the host takes its place.
+    ///
+    /// # Panics
+    ///
+    /// Panics when [`JoinSetup::played`] has other plugins than the simulation, which is a fault in the program: the host
+    /// would let it in with a game that is another one.
     #[must_use]
     pub fn join(simulation: Simulation, host: LinkId, setup: JoinSetup) -> Self {
         Self::Joining(Box::new(Joining::new(simulation, host, setup)))

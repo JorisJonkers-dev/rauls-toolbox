@@ -14,7 +14,7 @@ use nvsim_net::{Refusal as Refused, WhyOver};
 use nvsim_testkit::{Plugins, Weather, cell, object, schema};
 use nvsim_world::Space;
 
-use crate::testing::{Table, id, made};
+use crate::testing::{Table, hosts, id, made};
 use crate::{Bodies, HOST, HostSetup, Outcome, Session, SessionEvent};
 
 /// The room in which everybody comes into the world.
@@ -56,7 +56,7 @@ fn game() -> Simulation {
 fn table() -> (Table, usize, usize) {
     let mut setup = HostSetup {
         characters: Box::new(bodies()),
-        ..HostSetup::default()
+        ..hosts()
     };
     // There is room for some more.
     setup.numbers.max_peers = 6;

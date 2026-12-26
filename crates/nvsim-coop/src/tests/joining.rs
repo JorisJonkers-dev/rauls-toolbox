@@ -5,24 +5,22 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use nvsim_core::{CommandEnvelope, CommandSource, PeerId, Tick};
+use nvsim_core::{CommandEnvelope, CommandSource, Grants, PeerId, Tick};
+use nvsim_game::{Setup, Simulation};
 use nvsim_net::{
     Arrived, Batch, Channel, Commands, Copied, Hello, Incoming, Loopback, Message, ModPin, Piece,
     Refusal, RepairRequest, Transport as _, Wanted, WhyOver, loopback,
 };
-use nvsim_testkit::Weather;
+use nvsim_testkit::{Plugins, Weather, schema};
 
 use crate::testing::{
-    CHARACTER, Figures, Pair, REFERENCES, Table, Wrong, at, busy_game, game, id, made, moved,
-    placed_at, reference, state, tell, tick,
+    CHARACTER, Figures, Pair, REFERENCES, Table, Wrong, at, busy_game, game, hosts, id, joins,
+    made, moved, order, placed_at, played, reference, state, tell, tick,
 };
 use crate::{Host, HostSetup, JoinSetup, NotSent, Numbers, Session, SessionEvent};
 
 fn setup(numbers: Numbers) -> HostSetup {
-    HostSetup {
-        numbers,
-        ..HostSetup::default()
-    }
+    HostSetup { numbers, ..hosts() }
 }
 
 fn all_equal(table: &mut Table) {
@@ -34,7 +32,7 @@ fn all_equal(table: &mut Table) {
 fn a_party_with_a_late_guest(seed: u64) -> (Table, usize) {
     let setup = HostSetup {
         characters: Box::new(Figures),
-        ..HostSetup::default()
+        ..hosts()
     };
     let mut table = Table::new(seed, Weather::STORM, busy_game(), setup);
     table.add(busy_game());
@@ -52,8 +50,8 @@ fn a_party_with_a_late_guest(seed: u64) -> (Table, usize) {
 fn a_player_joins_in_the_middle_of_a_game_over_a_bad_link() {
     let (mut table, late) = a_party_with_a_late_guest(21);
     let said = &table.seats[late].said;
-    let rules = table.seats[0].session.simulation().plan_digest();
-    assert!(matches!(&said[0], SessionEvent::Offered(offer) if offer.plan_digest == *rules));
+    let digest = hosts().played.digest();
+    assert!(matches!(&said[0], SessionEvent::Offered(offer) if offer.played == digest));
     assert_eq!(said[1], SessionEvent::Joined(PeerId(2)));
     // It plays like everybody else.
     let answered = |event: &&SessionEvent| matches!(event, SessionEvent::Answered { .. });
@@ -230,7 +228,7 @@ fn a_host_forgets_the_digests_that_no_newcomer_can_answer_any_more() {
 
 #[test]
 fn a_machine_that_makes_other_ticks_gets_new_copies_and_then_no_more() {
-    let mut table = Table::new(26, Weather::FINE, game(Vec::new()), HostSetup::default());
+    let mut table = Table::new(26, Weather::FINE, game(Vec::new()), hosts());
     let wrong = |every| Wrong {
         first: Tick(1),
         every,
@@ -249,13 +247,13 @@ fn a_machine_that_makes_other_ticks_gets_new_copies_and_then_no_more() {
 /// The versions differ, so neither machine can read the other. Each of them says it to its player all the same.
 #[test]
 fn who_has_another_version_is_told_so() {
-    let mut pair = Pair::new(HostSetup::default(), JoinSetup::new(CHARACTER));
+    let mut pair = Pair::new(hosts(), joins());
     let mut old = 2_u32.to_le_bytes().to_vec();
     old.extend([9, 9, 9]);
     pair.there.send(Loopback::LINK, Channel::Ordered, old);
     assert_eq!(pair.host.poll(pair.now, &mut pair.here), []);
     let heard = pair.there.poll();
-    let refuse = Message::Refuse(vec![Refusal::Version(3)])
+    let refuse = Message::Refuse(vec![Refusal::Version(4)])
         .to_bytes()
         .unwrap();
     assert!(
@@ -263,7 +261,7 @@ fn who_has_another_version_is_told_so() {
     );
 
     let (mut here, mut there) = loopback();
-    let mut newcomer = Session::join(game(vec![]), Loopback::LINK, JoinSetup::new(CHARACTER));
+    let mut newcomer = Session::join(game(vec![]), Loopback::LINK, joins());
     let mut new = 7_u32.to_le_bytes().to_vec();
     new.push(4);
     here.send(Loopback::LINK, Channel::Ordered, new);
@@ -286,12 +284,12 @@ fn a_newcomer_with_other_mods_is_told_which() {
     let host = HostSetup {
         gameplay_mods: vec![pin("doors", 1)],
         display_mods_allowed: false,
-        ..HostSetup::default()
+        ..hosts()
     };
     let joins = JoinSetup {
         gameplay_mods: vec![pin("doors", 2)],
         display_mods: vec!["clock".parse().unwrap()],
-        ..JoinSetup::new(CHARACTER)
+        ..joins()
     };
     let mut pair = Pair::new(host, joins);
     pair.frame();
@@ -308,9 +306,101 @@ fn a_newcomer_with_other_mods_is_told_which() {
     assert_eq!(pair.here.poll(), []);
 }
 
+/// Two machines with the same plugins by name, over a bad link. The files are what the test says.
+#[test]
+fn who_has_another_version_of_a_plugin_is_refused_with_its_name() {
+    let mut table = Table::new(31, Weather::STORM, busy_game(), hosts());
+    for (file, told) in [
+        (&b"base.esm"[..], None),
+        (
+            b"a newer one",
+            Some("the host has another version of the plugin Base.esm"),
+        ),
+    ] {
+        let (_, back, link) = table.connect();
+        let mut setup = joins();
+        setup.played.plugins[0].file = nvbase_digest::Sha256::of(file);
+        let seat = table.sit(Session::join(busy_game(), back, setup), link);
+        table.run(Duration::from_secs(5));
+        let seat = &mut table.seats[seat];
+        seat.gone = true;
+        assert_eq!(seat.plays(), told.is_none(), "{:?}", seat.said);
+        let reasons = seat.said.iter().find_map(|event| match event {
+            SessionEvent::Refused(reasons) => Some(reasons.as_slice()),
+            _ => None,
+        });
+        let said: Vec<_> = reasons.unwrap_or_default().iter().collect();
+        let said: Vec<_> = said.iter().map(ToString::to_string).collect();
+        assert_eq!(said, told.into_iter().collect::<Vec<_>>());
+    }
+}
+
+/// More plugins than a message holds. The digest decides, so who has the same comes in, and who has not stays out
+/// without the names.
+#[test]
+fn a_list_that_is_too_long_for_a_message_keeps_nobody_out() {
+    let names: Vec<_> = (0..3000)
+        .map(|number| format!("{number:0>60}.esp"))
+        .collect();
+    let files: Vec<_> = names
+        .iter()
+        .map(|name| (name.as_str(), &[][..], &[][..]))
+        .collect();
+    let plugins = Plugins::new(&files);
+    let start = || {
+        let setup = Setup {
+            order: plugins.order().clone(),
+            records: plugins.records(),
+            schema: schema(),
+            plan_digest: [7; 32].into(),
+            mods: Vec::new(),
+            grants: Grants::new(),
+            systems: Vec::new(),
+        };
+        let started = Simulation::start(setup, |plugin| plugins.open(plugin));
+        started.unwrap().0
+    };
+    let same = played(plugins.order());
+    let mut other = same.clone();
+    other.plugins[2999].file = [9; 32].into();
+    for (theirs, comes_in) in [(same.clone(), true), (other, false)] {
+        let (mut here, mut there) = loopback();
+        let mut host = Host::new(start(), HostSetup::new(same.clone()));
+        let setup = JoinSetup::new(CHARACTER, theirs);
+        let mut newcomer = Session::join(start(), Loopback::LINK, setup);
+        let mut said = Vec::new();
+        for frame in 0..3 {
+            let now = Duration::from_millis(20) * frame;
+            said.extend(newcomer.poll(now, &mut there));
+            host.poll(now, &mut here);
+        }
+        if comes_in {
+            assert!(matches!(said[..], [SessionEvent::Offered(_)]), "{said:?}");
+        } else {
+            assert_eq!(said, [SessionEvent::Refused(vec![Refusal::Plugins])]);
+        }
+    }
+}
+
+#[test]
+#[should_panic(expected = "the session has other plugins than the simulation")]
+fn a_host_that_says_something_else_than_it_plays_does_not_start() {
+    let other = played(&order(&["Base.esm", "Lamps.esp"]));
+    let _ = Host::new(game(vec![]), HostSetup::new(other));
+}
+
+#[test]
+#[should_panic(expected = "the session has other plugins than the simulation")]
+fn a_newcomer_that_says_something_else_than_it_plays_does_not_ask() {
+    let other = played(&order(&["Other.esm"]));
+    let setup = JoinSetup::new(CHARACTER, other);
+    let _ = Session::join(game(vec![]), Loopback::LINK, setup);
+}
+
 fn hello() -> Message {
     Message::Hello(Hello {
-        plan_digest: *game(vec![]).plan_digest(),
+        played: hosts().played.digest(),
+        game: hosts().played,
         gameplay_mods: vec![],
         display_mods: vec![],
     })
@@ -318,7 +408,7 @@ fn hello() -> Message {
 
 /// A host and a stranger, whose messages the test makes up. The host has answered these.
 fn a_stranger(messages: &[Message]) -> Pair {
-    let mut pair = Pair::new(HostSetup::default(), JoinSetup::new(CHARACTER));
+    let mut pair = Pair::new(hosts(), joins());
     for message in messages {
         let said = pair.tell_host(message);
         assert_eq!(said, [], "nobody plays yet");
@@ -449,12 +539,10 @@ fn who_reads_the_rules_has_time_but_not_without_end() {
 
 #[test]
 fn a_host_that_says_nothing_or_nonsense_to_a_newcomer_ends_the_joining() {
-    let rules = Host::new(game(vec![]), HostSetup::default())
-        .rules()
-        .clone();
+    let rules = Host::new(game(vec![]), hosts()).rules().clone();
     let offer = || Message::Offer(rules.clone());
-    let mut other_plan = rules.clone();
-    other_plan.plan_digest = [9; 32].into();
+    let mut other_game = rules.clone();
+    other_game.played = [9; 32].into();
     let batch = |tick| {
         Message::Batch(Batch {
             tick: Tick(tick),
@@ -476,7 +564,7 @@ fn a_host_that_says_nothing_or_nonsense_to_a_newcomer_ends_the_joining() {
         })
     };
     let mut other = host.save().unwrap();
-    other.header.plan_digest = [9; 32].into();
+    other.header.plugins = order(&["Other.esm"]).iter().cloned().collect();
     let other = other.to_bytes().unwrap();
     let save = host.save().unwrap().to_bytes().unwrap();
     let admit = || Message::Admit(PeerId(1));
@@ -486,7 +574,7 @@ fn a_host_that_says_nothing_or_nonsense_to_a_newcomer_ends_the_joining() {
         state,
     });
     let cases = [
-        vec![Message::Offer(other_plan)],
+        vec![Message::Offer(other_game)],
         vec![admit()],
         vec![offer(), offer()],
         // From here on the player agreed.
@@ -507,7 +595,7 @@ fn a_host_that_says_nothing_or_nonsense_to_a_newcomer_ends_the_joining() {
         ],
     ];
     for messages in cases {
-        let mut pair = Pair::new(HostSetup::default(), JoinSetup::new(CHARACTER));
+        let mut pair = Pair::new(hosts(), joins());
         let mut said = Vec::new();
         for message in &messages {
             pair.now += Duration::from_millis(100);
@@ -520,7 +608,7 @@ fn a_host_that_says_nothing_or_nonsense_to_a_newcomer_ends_the_joining() {
 
     // Nobody is at the other end.
     let (_here, mut there) = loopback();
-    let mut newcomer = Session::join(game(vec![]), Loopback::LINK, JoinSetup::new(CHARACTER));
+    let mut newcomer = Session::join(game(vec![]), Loopback::LINK, joins());
     let mut poll = |seconds| newcomer.poll(Duration::from_secs(seconds), &mut there);
     let silent = (0..=11).flat_map(&mut poll).collect::<Vec<_>>();
     assert_eq!(silent, [SessionEvent::Over(WhyOver::Silent)]);
@@ -530,8 +618,8 @@ fn a_host_that_says_nothing_or_nonsense_to_a_newcomer_ends_the_joining() {
 /// its number.
 #[test]
 fn a_copy_that_overtakes_the_admission_is_kept() {
-    let mut host = Host::new(game(vec![]), HostSetup::default());
-    let mut newcomer = Session::join(game(vec![]), Loopback::LINK, JoinSetup::new(CHARACTER));
+    let mut host = Host::new(game(vec![]), hosts());
+    let mut newcomer = Session::join(game(vec![]), Loopback::LINK, joins());
     let ((mut here, mut near), (mut far, mut there)) = (loopback(), loopback());
     let (mut said, mut held, mut states) = (Vec::new(), Vec::new(), BTreeMap::new());
     for frame in 0..400_u32 {
@@ -586,7 +674,7 @@ fn a_session_whose_numbers_are_used_up_is_full() {
         command: moved(reference(0), [1.0; 3]),
     };
     simulation.sim_mut().queue(last).unwrap();
-    let mut table = Table::new(28, Weather::FINE, simulation, HostSetup::default());
+    let mut table = Table::new(28, Weather::FINE, simulation, hosts());
     let late = table.knock(game(vec![]));
     table.run(Duration::from_secs(1));
     let full = SessionEvent::Refused(vec![Refusal::Full]);
@@ -597,7 +685,7 @@ fn a_session_whose_numbers_are_used_up_is_full() {
 /// behind, and it does not make the ticks of all that time.
 #[test]
 fn who_slept_goes_on_where_it_was() {
-    let mut table = Table::new(29, Weather::FINE, busy_game(), HostSetup::default());
+    let mut table = Table::new(29, Weather::FINE, busy_game(), hosts());
     let player = table.add(busy_game());
     let reads = table.knock(busy_game());
     table.seats[reads].agrees = false;

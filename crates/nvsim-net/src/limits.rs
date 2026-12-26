@@ -27,6 +27,16 @@ pub const MODS: usize = 1024;
 /// The most bytes in the id of a mod.
 pub const MOD_BYTES: usize = 64;
 
+/// The most bytes in the name of a game.
+pub const GAME_BYTES: usize = 64;
+
+/// The most plugins in a list. With names of 25 letters as many fit into a message.
+pub const PLUGINS: usize = 4096;
+
+/// The most bytes in the name of a plugin. It is a file, and no usual disk has a longer name: 255 letters of up to four
+/// bytes.
+pub const PLUGIN_BYTES: usize = 255 * 4;
+
 /// The most differences that a refusal names.
 pub const DIFFERENCES: usize = 16;
 

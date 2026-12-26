@@ -11,6 +11,7 @@ Role: `domain`. No socket, no clock, no thread: a link over a real network is an
 | `LinkId` | A link to one machine. It is not the number of a player: a stranger who knocks has a link and no `PeerId`, which the host hands out later |
 | `loopback` | Two sides in one process |
 | `Message` | Everything that machines say to each other, with `to_bytes` and `read` |
+| `PlayedGame` | What is played: the game and its plugins in their order, each with the digest of its file. `read` makes it from the files, and `digest` is the one number that two machines compare |
 | `limits` | How much a message, a command, a list and a piece can hold, all in one file |
 
 A bad link for tests, which delays, loses, repeats and reorders by a seed, is `ChaosNet` in [`nvsim-testkit`](../nvsim-testkit/).
@@ -19,16 +20,16 @@ A bad link for tests, which delays, loses, repeats and reorders by a seed, is `C
 
 - **The bytes can come from anyone.** `Message::read` never panics. A message, a list and a text have a limit, a length is compared with the bytes that are there, and the room of a list grows with the items that were read. What is over a limit cannot be written either, so nobody sends what the other side refuses.
 - **One way to write a message.** What `read` accepts, `to_bytes` writes again byte for byte.
-- **The version comes first.** The first four bytes of every message are the version of the protocol, in every version of it. Only the present one is read (`ReadPolicy::ExactlyCurrent`), because all machines of a session run the same engine. A machine with another version is recognised by any message, and nothing else of that message is looked at. A change of the bytes or of a limit is a new version.
+- **The version comes first.** The first four bytes of every message are the version of the protocol, in every version of it. Only the present one is read (`ReadPolicy::ExactlyCurrent`), because all machines of a session run the same engine. Version 4 covers two changes: a newcomer says what it plays and not the digest of its launch plan (#554), and the clock in a copy of the state has the first day of the game (#549). A machine with another version is recognised by any message, and nothing else of that message is looked at. A change of the bytes or of a limit is a new version.
 - **A transport never looks into a message**, and a message says nothing about the link.
 
 ## The bytes
 
-Numbers are little-endian. A list and a text have their length before them as a `u32`. A message is the version (`u32`, now 3), the number of its kind (`u8`) and its fields in the order in which `src/message.rs` states them. A command is the bytes that the simulation writes for a save, with the names of the plugins of its forms, so no place in a load order travels. A shard is named by the text of its store and its place: 0 for the whole store, 1 with two `i32` for a cell, 2 with a `u16` for a player.
+Numbers are little-endian. A list and a text have their length before them as a `u32`. A message is the version (`u32`, now 4), the number of its kind (`u8`) and its fields in the order in which `src/message.rs` states them. A plugin is named by its file name, without a folder. A command is the bytes that the simulation writes for a save, with the names of the plugins of its forms, so no place in a load order travels. A shard is named by the text of its store and its place: 0 for the whole store, 1 with two `i32` for a cell, 2 with a `u16` for a player.
 
 | Kind | Message | From | Channel |
 | --- | --- | --- | --- |
-| 1 | `Hello`: the plan digest and the mods of a newcomer | Newcomer | Ordered |
+| 1 | `Hello`: what the newcomer plays, as one digest and as the list behind it, and its mods | Newcomer | Ordered |
 | 2 | `Offer`: the rules of the session | Host | Ordered |
 | 3 | `Accept`: the number of the character that the player plays, 8 bytes | Newcomer | Ordered |
 | 4 | `Refuse`: the first differences, or that the session is full or that somebody in it plays the character | Host | Ordered |

@@ -10,14 +10,14 @@ use nvsim_testkit::Weather;
 use nvsim_world::stores::positions::POSITIONS;
 
 use crate::testing::{
-    CHARACTER, Figures, Table, Wrong, at, busy_game, game, made, moved, reference,
+    Figures, Table, Wrong, at, busy_game, game, hosts, joins, made, moved, reference,
 };
 use crate::{HOST, HostSetup, NotSent, Numbers, Outcome, SessionEvent};
 
 fn with_figures() -> HostSetup {
     HostSetup {
         characters: Box::new(Figures),
-        ..HostSetup::default()
+        ..hosts()
     }
 }
 
@@ -95,7 +95,7 @@ fn a_machine_that_says_nothing_is_dropped_with_a_command() {
 
 #[test]
 fn who_leaves_is_gone_and_when_the_host_leaves_it_is_over_for_all() {
-    let mut table = Table::new(8, Weather::STORM, game(Vec::new()), HostSetup::default());
+    let mut table = Table::new(8, Weather::STORM, game(Vec::new()), hosts());
     let (first, second) = (table.add(game(Vec::new())), table.add(game(Vec::new())));
     table.run(Duration::from_secs(1));
     let seat = &mut table.seats[first];
@@ -196,7 +196,7 @@ fn who_leaves_at_any_moment_leaves_nothing_behind() {
 
 #[test]
 fn a_machine_that_cannot_keep_up_is_dropped_although_it_speaks() {
-    let mut table = Table::new(43, Weather::FINE, busy_game(), HostSetup::default());
+    let mut table = Table::new(43, Weather::FINE, busy_game(), hosts());
     let (stays, slow) = (table.add(busy_game()), table.add(busy_game()));
     // It makes at most 20 ticks in a second.
     table.seats[slow].frame = Duration::from_millis(400);
@@ -225,13 +225,10 @@ fn who_is_new_on_a_long_way_is_not_silent() {
         drop_after: Duration::from_secs(1),
         ..Numbers::default()
     };
-    let setup = HostSetup {
-        numbers,
-        ..HostSetup::default()
-    };
+    let setup = HostSetup { numbers, ..hosts() };
     let mut table = Table::new(45, far, busy_game(), setup);
     let (_, back, link) = table.connect();
-    let session = crate::Session::join(busy_game(), back, crate::JoinSetup::new(CHARACTER));
+    let session = crate::Session::join(busy_game(), back, joins());
     let seat = table.sit(session, link);
     table.run(Duration::from_secs(10));
     let joined = SessionEvent::Joined(PeerId(1));
@@ -247,10 +244,7 @@ fn a_machine_that_stands_still_is_not_silent() {
         behind: 10_000,
         ..Numbers::default()
     };
-    let setup = HostSetup {
-        numbers,
-        ..HostSetup::default()
-    };
+    let setup = HostSetup { numbers, ..hosts() };
     let mut table = Table::new(44, Weather::FINE, game(Vec::new()), setup);
     let wrong = Wrong {
         first: Tick(100),

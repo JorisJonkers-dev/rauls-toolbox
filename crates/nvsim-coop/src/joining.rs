@@ -5,14 +5,16 @@
 use std::fmt;
 use std::time::Duration;
 
+use nvbase_digest::Sha256;
 use nvsim_actors::CharacterId;
 use nvsim_core::ModId;
 use nvsim_game::Simulation;
 use nvsim_net::{
-    Channel, Hello, Incoming, LinkId, Message, ModPin, Refusal, Rules, Transport, Unreadable,
-    WhyOver,
+    Channel, Hello, Incoming, LinkId, Message, ModPin, PlayedGame, Refusal, Rules, Transport,
+    Unreadable, WhyOver,
 };
 
+use crate::door::is_played_by;
 use crate::host::send;
 use crate::pace::Awake;
 use crate::{Numbers, Peer, SessionEvent};
@@ -23,6 +25,8 @@ pub struct JoinSetup {
     /// The character that the player plays. The program of the player makes the number once and keeps it, so in the next
     /// session of this game the player has the same character again.
     pub character: CharacterId,
+    /// What is played here, with the plugins of the simulation in its order. The host needs the same.
+    pub played: PlayedGame,
     /// The mods that change the game, in their order. The host needs the same.
     pub gameplay_mods: Vec<ModPin>,
     /// The mods that only show something.
@@ -32,11 +36,12 @@ pub struct JoinSetup {
 }
 
 impl JoinSetup {
-    /// A machine without mods, whose player plays this character.
+    /// A machine with this game and without mods, whose player plays this character.
     #[must_use]
-    pub fn new(character: CharacterId) -> Self {
+    pub fn new(character: CharacterId, played: PlayedGame) -> Self {
         Self {
             character,
+            played,
             gameplay_mods: Vec::new(),
             display_mods: Vec::new(),
             numbers: Numbers::default(),
@@ -51,6 +56,8 @@ pub struct Joining {
     /// It is there until a [`Peer`] takes it.
     simulation: Option<Simulation>,
     setup: JoinSetup,
+    /// The digest of what is played here.
+    played: Sha256,
     host: LinkId,
     awake: Awake,
     /// When the host was asked.
@@ -72,8 +79,13 @@ impl fmt::Debug for Joining {
 
 impl Joining {
     pub(crate) fn new(simulation: Simulation, host: LinkId, setup: JoinSetup) -> Self {
+        assert!(
+            is_played_by(&setup.played, &simulation),
+            "the session has other plugins than the simulation"
+        );
         Self {
             simulation: Some(simulation),
+            played: setup.played.digest(),
             setup,
             host,
             awake: Awake::default(),
@@ -140,12 +152,17 @@ impl Joining {
     }
 
     fn knock(&self, link: &mut dyn Transport) {
-        let hello = Message::Hello(Hello {
-            plan_digest: *self.simulation().plan_digest(),
+        let mut hello = Hello {
+            played: self.played,
+            game: self.setup.played.clone(),
             gameplay_mods: self.setup.gameplay_mods.clone(),
             display_mods: self.setup.display_mods.clone(),
-        });
-        send(link, self.host, Channel::Ordered, &hello);
+        };
+        // Whoever has the same plugins gets in all the same. Only the host cannot say any more what differs.
+        if Message::Hello(hello.clone()).to_bytes().is_err() {
+            hello.game.plugins.clear();
+        }
+        send(link, self.host, Channel::Ordered, &Message::Hello(hello));
     }
 
     fn hear(&mut self, bytes: &[u8], link: &mut dyn Transport) {
@@ -166,8 +183,7 @@ impl Joining {
 
     /// A host offers only what it asked for. The limits of the numbers were checked when the message was read.
     fn fits(&self, rules: &Rules) -> bool {
-        rules.plan_digest == *self.simulation().plan_digest()
-            && rules.gameplay_mods == self.setup.gameplay_mods
+        rules.played == self.played && rules.gameplay_mods == self.setup.gameplay_mods
     }
 
     fn refused(&mut self, reasons: Vec<Refusal>, link: &mut dyn Transport) {

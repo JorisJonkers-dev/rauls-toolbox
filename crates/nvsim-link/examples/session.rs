@@ -15,10 +15,13 @@ use std::net::{IpAddr, Ipv4Addr};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
+use nvbase_digest::Sha256;
 use nvdata_testkit::rng::Rng;
-use nvsim_coop::{CharacterId, Host, HostSetup, JoinSetup, Numbers, Session, SessionEvent};
+use nvsim_coop::{
+    CharacterId, Host, HostSetup, JoinSetup, PlayedGame, PluginPin, Session, SessionEvent,
+};
 use nvsim_core::{Precision, Tick};
-use nvsim_game::Command;
+use nvsim_game::{Command, Simulation};
 use nvsim_link::{Code, UdpTransport};
 use nvsim_testkit::{Replay, id, systems};
 use nvsim_world::WorldCommand;
@@ -33,22 +36,30 @@ const SESSION: Duration = Duration::from_mins(1);
 /// After how many ticks the hash is written.
 const HASH_EVERY: u64 = 120;
 
+/// What this program plays. It makes the world itself, so every copy of it has the same plugins and nothing is read.
+fn played(game: &Simulation) -> PlayedGame {
+    let plugins = game.keys().order().iter().map(|name| PluginPin {
+        name: name.clone(),
+        file: Sha256::of(b"made up"),
+    });
+    PlayedGame {
+        game: "A made-up world".to_owned(),
+        plugins: plugins.collect(),
+    }
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
     let mut arguments = std::env::args().skip(1);
     let game = Replay::from_seed(7).start(systems(None));
+    let played = played(&game);
     let (session, link) = match arguments.next().as_deref() {
         Some("host") => {
             let (port, addresses) = where_to_listen(arguments)?;
             let (link, invite) = UdpTransport::host(port)?;
             println!("port {} (UDP), and this code:", invite.port());
             println!("{}", invite.code(&addresses)?.to_text());
-            let setup = HostSetup {
-                gameplay_mods: Vec::new(),
-                display_mods_allowed: true,
-                characters: Box::new(()),
-                numbers: Numbers::default(),
-            };
-            (Session::Host(Box::new(Host::new(game, setup))), link)
+            let host = Host::new(game, HostSetup::new(played));
+            (Session::Host(Box::new(host)), link)
         }
         Some("join") => {
             println!("the code of the host:");
@@ -57,7 +68,8 @@ fn main() -> Result<(), Box<dyn Error>> {
             let link = UdpTransport::join(&Code::read(&text)?)?;
             // Two players cannot have the same character, and this program keeps none.
             let character = CharacterId(std::process::id().into());
-            let session = Session::join(game, UdpTransport::HOST, JoinSetup::new(character));
+            let setup = JoinSetup::new(character, played);
+            let session = Session::join(game, UdpTransport::HOST, setup);
             (session, link)
         }
         _ => return Err("say `host [--port 4000] [address]...` or `join`".into()),
@@ -103,7 +115,9 @@ fn play(mut session: Session, mut link: UdpTransport) {
                 SessionEvent::Left(peer, why) => println!("player {} is gone: {why}", peer.0),
                 SessionEvent::Repaired(repair) => println!("{repair}"),
                 SessionEvent::Refused(reasons) => {
-                    println!("the host does not let this machine in: {reasons:?}");
+                    for reason in reasons {
+                        println!("the host does not let this machine in: {reason}");
+                    }
                     is_over = true;
                 }
                 SessionEvent::Over(why) => {

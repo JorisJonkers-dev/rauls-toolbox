@@ -10,14 +10,14 @@ use nvsim_net::{Channel, Message, Transport as _, WhyOver};
 use nvsim_testkit::Weather;
 
 use crate::testing::{
-    CHARACTER, Pair, REFERENCES, Table, at, busy_game, game, id, moved, placed_at, reference, tell,
-    tick,
+    CHARACTER, Pair, REFERENCES, Table, at, busy_game, game, hosts, id, joins, moved, placed_at,
+    reference, tell, tick,
 };
 use crate::{HOST, HostSetup, JoinSetup, Outcome, SessionEvent};
 
 /// A host and three players in a storm, who play for this long.
 fn a_party(seed: u64, time: Duration) -> Table {
-    let mut table = Table::new(seed, Weather::STORM, busy_game(), HostSetup::default());
+    let mut table = Table::new(seed, Weather::STORM, busy_game(), hosts());
     for _ in 0..3 {
         table.add(busy_game());
     }
@@ -77,7 +77,7 @@ fn a_seed_gives_the_same_session_again() {
 
 #[test]
 fn a_command_applies_in_one_tick_for_all_and_its_player_gets_the_answer() {
-    let mut pair = Pair::playing(HostSetup::default(), JoinSetup::new(CHARACTER));
+    let mut pair = Pair::playing(hosts(), joins());
     assert_eq!(pair.host.send(&moved(reference(0), [1.0; 3])), Ok(1));
     assert_eq!(pair.other.send(&moved(reference(0), [2.0; 3])), Ok(1));
     assert_eq!(pair.other.send(&placed_at(id(0, 1), [3.0; 3])), Ok(2));
@@ -112,7 +112,7 @@ fn a_command_applies_in_one_tick_for_all_and_its_player_gets_the_answer() {
 
 #[test]
 fn a_machine_without_a_batch_waits_and_then_catches_up() {
-    let mut table = Table::new(3, Weather::FINE, busy_game(), HostSetup::default());
+    let mut table = Table::new(3, Weather::FINE, busy_game(), hosts());
     let seat = table.add(busy_game());
     // Several frames in a tick, so in most of them none is due.
     table.seats[seat].frame = Duration::from_millis(5);
@@ -149,7 +149,7 @@ fn a_machine_without_a_batch_waits_and_then_catches_up() {
 
 #[test]
 fn who_sends_too_much_or_nonsense_costs_only_themselves() {
-    let mut table = Table::new(5, Weather::FINE, game(Vec::new()), HostSetup::default());
+    let mut table = Table::new(5, Weather::FINE, game(Vec::new()), hosts());
     let loud = table.add(game(Vec::new()));
     let broken = table.add(game(Vec::new()));
     table.run(Duration::from_secs(1));
@@ -199,10 +199,7 @@ fn who_never_stops_sending_is_out() {
         dropped_waiting: 200,
         ..crate::Numbers::default()
     };
-    let setup = HostSetup {
-        numbers,
-        ..HostSetup::default()
-    };
+    let setup = HostSetup { numbers, ..hosts() };
     let mut table = Table::new(9, Weather::FINE, game(Vec::new()), setup);
     let (loud, quiet) = (table.add(game(Vec::new())), table.add(game(Vec::new())));
     for _ in 0..300 {
@@ -222,9 +219,9 @@ fn a_machine_does_not_keep_batches_without_end() {
             batches_kept: 100,
             ..crate::Numbers::default()
         },
-        ..JoinSetup::new(CHARACTER)
+        ..joins()
     };
-    let mut pair = Pair::playing(HostSetup::default(), joins);
+    let mut pair = Pair::playing(hosts(), joins);
     // The host goes on and nobody calls the other machine.
     let frames = |pair: &mut Pair, frames| {
         for _ in 0..frames {
@@ -240,7 +237,7 @@ fn a_machine_does_not_keep_batches_without_end() {
 
 #[test]
 fn what_a_player_who_is_gone_still_wanted_is_not_done() {
-    let mut pair = Pair::playing(HostSetup::default(), JoinSetup::new(CHARACTER));
+    let mut pair = Pair::playing(hosts(), joins());
     let command = moved(reference(0), [7.0; 3]);
     let command = crate::journal::written(&command, pair.host.simulation().keys()).unwrap();
     let commands = vec![nvsim_net::Numbered { seq: 1, command }];
@@ -277,7 +274,7 @@ fn a_host_believes_no_number() {
         seq: 1,
         command: vec![7; 9],
     };
-    let playing = Pair::playing(HostSetup::default(), JoinSetup::new(CHARACTER));
+    let playing = Pair::playing(hosts(), joins());
     let made = tick(playing.other.simulation()).0;
     let unreadable = Message::Commands(nvsim_net::Commands {
         made: Tick(made),
@@ -293,7 +290,7 @@ fn a_host_believes_no_number() {
         Message::Admit(HOST),
     ];
     for message in cases {
-        let mut pair = Pair::playing(HostSetup::default(), JoinSetup::new(CHARACTER));
+        let mut pair = Pair::playing(hosts(), joins());
         let said = pair.tell_host(&message);
         let left = SessionEvent::Left(PeerId(1), WhyOver::Broken);
         assert_eq!(said, [left], "{message:?}");
@@ -308,7 +305,7 @@ fn the_host_closes_a_batch_as_early_as_the_slowest_link_needs() {
             slowest: Duration::from_millis(millis),
             ..Weather::FINE
         };
-        let mut table = Table::new(6, weather, game(Vec::new()), HostSetup::default());
+        let mut table = Table::new(6, weather, game(Vec::new()), hosts());
         let seat = table.add(game(Vec::new()));
         table.run(Duration::from_secs(4));
         let before = tick(table.host().simulation()).0;
@@ -336,10 +333,7 @@ fn a_batch_that_is_full_leaves_the_rest_to_the_next_one() {
         commands_waiting: 5000,
         ..crate::Numbers::default()
     };
-    let setup = HostSetup {
-        numbers,
-        ..HostSetup::default()
-    };
+    let setup = HostSetup { numbers, ..hosts() };
     let mut table = Table::new(7, Weather::FINE, game(Vec::new()), setup);
     let seat = table.add(game(Vec::new()));
     table.run(Duration::from_secs(1));

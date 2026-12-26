@@ -16,7 +16,7 @@ use nvsim_testkit::village::{
 };
 use nvsim_testkit::{Weather, schema};
 
-use crate::testing::{Table, id, tick};
+use crate::testing::{Table, id, played, tick};
 use crate::{Bodies, HOST, HostSetup, SessionEvent};
 
 fn game() -> Simulation {
@@ -48,7 +48,7 @@ fn the_errand_is_done_over_a_bad_link_and_every_machine_has_the_same_game() {
         };
         let setup = HostSetup {
             characters: Box::new(bodies()),
-            ..HostSetup::default()
+            ..HostSetup::new(played(game().keys().order()))
         };
         let mut table = Table::new(40 + guests, Weather::STORM, game(), setup);
         let joins = bodies().joins(HOST, CharacterId(70));
