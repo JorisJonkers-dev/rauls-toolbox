@@ -131,10 +131,10 @@ fn made_up() -> Place {
                 colour: Vec3::ONE,
                 radius: 4.0,
                 exponent: 1.0,
+                shadow: false,
                 spot: Some(SpotState {
                     direction: Vec3::NEG_Y,
                     angle: 1.0,
-                    shadow: false,
                 }),
             },
         )]
@@ -377,7 +377,7 @@ const LIGHT: &[Change] = &[
     |place| lamp(place).spot = None,
     |place| spot(place).direction = Vec3::X,
     |place| spot(place).angle = 0.5,
-    |place| spot(place).shadow = true,
+    |place| lamp(place).shadow = true,
     |place| place.glows.clear(),
     |place| place.glows.values_mut().next().unwrap().colour.x = 0.5,
     |place| place.fog = None,

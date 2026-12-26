@@ -99,6 +99,7 @@ fn place() -> Place {
         colour: Vec3::Y,
         radius: 0.5,
         exponent: 1.0,
+        shadow: false,
         spot: None,
     };
     Place {
