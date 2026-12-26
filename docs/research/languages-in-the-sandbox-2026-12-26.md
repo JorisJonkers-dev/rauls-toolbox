@@ -16,6 +16,8 @@ page, `[repo]` a file of this repository, `[hypothesis]` a reason that was not t
 | T1, a new state in every tick | 0.30 ms for a small mod with 300 functions of the engine, 0.53 ms for a mod of 100 KiB |
 | T2, Luau, the order | **Fails as it comes.** A table with tables, functions, threads or buffers as keys is walked in another order in each run on x86-64, and in one more on wasm32. Texts and numbers are walked in one order, and the hash of a text has no seed |
 | Luau in a component | Works, and has the order and the budget by construction. A tick costs 0.21 ms and 0.62 ms for the same two mods. It needs exceptions of WebAssembly, and higher limits on branches and pieces of data |
+| T3, CPython by `componentize-py` | **Works, and asks for nothing outside.** 16.5 MiB, 10.9 MiB of memory, 1.6 ms for a new instance. Four limits of today's host refuse it, and two names that hold only types. The same mod made twice gives two different programs |
+| T4, RustPython | **Builds, and asks for nothing.** 15.0 MiB and 8.0 MiB of memory without its library, 26.8 MiB and 16.8 MiB with it. 0.6 ms for a new instance, and about twice as slow as CPython at work. With the library `random`, `dataclasses` and three more still do not load |
 
 Today's host takes the mod in Rust and refuses every interpreter, each time first for "functions with too many branches
 to compile".
@@ -57,6 +59,8 @@ repository.
 | Wasmtime 48.0.12, with `wasmtime wizer` | `github.com/bytecodealliance/wasmtime` | Apache-2.0 | `192000198d9ea5b543d4a4d8623fe222ac6648ee75537cb040a0677334d128d3` |
 | Luau 0.748, in the crate `luau0-src` 0.24.1 | `crates.io` | MIT | `ab2f621c6f730cd6bce953ba86144e1c3acd1e7b4f0032bfac14d31ea2c9fb34` |
 | `mlua` 0.12.3 | `crates.io` | MIT | `b9d9ed6deb2d17dbd89b71140f7fb8c6a3e5d897cd1bbc82ffaec1658bed6983` |
+| `componentize-py` 0.26.0 | `github.com/bytecodealliance/componentize-py` | Apache-2.0; the CPython inside it has the PSF licence | `8a65cb80f5cbb0667ec9b696cefdd4aa46d74451c35133469bcc1ec1fdbfe509` |
+| `rustpython-vm` 0.6.0 | `crates.io` | MIT | `0f5e6290260601ddbba6cbe917df9d24725aa6664f61c5bdc1ba24db9c81f346` |
 
 ### How a component was made
 
@@ -78,6 +82,9 @@ compile.
 | Rust | 0.06 MiB | 139 | 0.04 MiB | 0.5 M / 1.7 M | 4 | 4 | 1.1 MiB | 16,228 |
 | Luau, 300 functions of the engine | 1.3 MiB | 2,259 | 0.9 MiB | **105 M** / 240 M | **4,626** | 4 | 0.7 MiB | 65,337 |
 | The same with a mod of 100 KiB | 3.4 MiB | 2,259 | 0.9 MiB | **105 M** / 240 M | **10,004** | 4 | 3.0 MiB | 367,399 |
+| CPython | 16.5 MiB | 13,996 | **6.5 MiB** | **681 M** / **1,427 M** | 1,552 | **39** | 10.9 MiB | **2,474,298** |
+| RustPython, no library | 15.0 MiB | 16,412 | **10.6 MiB** | **920 M** / **1,918 M** | **10,004** | 4 | 8.0 MiB | 742,846 |
+| RustPython, with its library | 26.8 MiB | **22,474** | **13.7 MiB** | **920 M** / **2,045 M** | **10,004** | 4 | **16.8 MiB** | **1,947,151** |
 
 These limits guard the compiler against the program of a stranger. An interpreter that the engine brings is no stranger:
 it is one file with a known digest. So limits that are raised for it need not be raised for any mod.
@@ -91,11 +98,15 @@ already, then the times.
 | --- | --- | --- | --- | --- | --- |
 | Rust | 90 | 1,769 | 17,597 | 278,461 | 235 |
 | Luau | 1,308 | 2,936 | 396,736 | 489,187 | 85,354 |
+| CPython | 28,608 | 81,634 | 1,453,663 | 713,933 | 72,749 |
+| RustPython | 13,858 | 95,290 | 3,885,074 | 1,351,931 | 115,820 |
 
 | Microseconds | Load and compile, 5 times | A new instance | the lamp | a loop | a table | errors |
 | --- | --- | --- | --- | --- | --- | --- |
 | Rust | 68 / 68 / 75 ms | 13 / 17 / 52 | 0.8 / 1.0 / 1.5 | 4.0 / 4.1 / 5.3 | 20 / 21 / 43 | 0.3 / 0.4 / 0.6 |
 | Luau | 1,638 / 1,662 / 1,762 ms | 209 / 213 / 444 | 1.0 / 1.1 / 3.1 | 24 / 24 / 46 | 36 / 37 / 82 | 19 / 19 / 40 |
+| CPython | 9,443 / 9,706 / 10,113 ms | 1,512 / 1,586 / 3,997 | 13 / 13 / 32 | 127 / 129 / 206 | 86 / 88 / 185 | 11 / 11 / 494 |
+| RustPython | 13,695 / 14,055 / 14,088 ms | 549 / 620 / 1,294 | 15 / 16 / 59 | 297 / 301 / 684 | 155 / 158 / 352 | 14 / 15 / 34 |
 
 Every tick begins with a new instance (P1), so the second column comes on top once in each tick in which the mod is
 called. A mod without news is not called `[repo: engine/crates/nvengine-codemod/src/host.rs]`. A tick of 60 in a second
@@ -111,6 +122,8 @@ microseconds:
 | Rust | 16 / 16 / 41 | 18 / 18 / 38 |
 | Luau, 300 functions of the engine | 209 / 211 / 240 | 32 / 33 / 81 |
 | The same with a mod of 100 KiB | 601 / 636 / 875 | 36 / 37 / 76 |
+| CPython | 1,529 / 1,588 / 2,189 | 716 / 725 / 994 |
+| RustPython | 559 / 606 / 742 | 82 / 87 / 139 |
 
 ## Luau (T1, T2)
 
@@ -244,9 +257,63 @@ table above, a tick would cost it 0.04 ms also for the mod of 100 KiB, less than
 - For the component: it works once exceptions are on and two limits are raised. Order, count, seed, clock and `math` are
   then the same everywhere without a rule of ours, because all of it is inside the program.
 
+## Python (T3, T4)
+
+### CPython by componentize-py
+
+`componentize-py -d mod.wit -w code-mod componentize --stub-wasi app -o mod.wasm` takes 0.7 seconds (709 / 733 / 11,847
+ms in 11 runs, one of them slow for a reason that was not looked for) and gives one component with the interpreter, the
+library and the mod in it.
+
+- **It asks for nothing outside.** With `--stub-wasi` it wants the interface of a code mod, and two names that hold only
+  types (`componentize-py:init/types` and `symbols`), which a host has to let through. Without the flag it wants 26
+  interfaces of WASI. A mod that asks for a file, a folder or the time is stopped with a trap.
+- **Four limits of today refuse it**: branches, code, instances (it is 38 modules) and the steps of a new instance. So
+  do the two names. Its memory of 10.9 MiB fits in 16 MiB, and it needs no exceptions.
+- About half of the steps of a new instance is the host's own price for its parts, which it multiplies by the 39
+  instances.
+- With 25 more modules of the library imported: 18.5 MiB, 12.9 MiB of memory and 2,754,359 steps, 1,681 / 1,739 / 2,754
+  µs for a new instance. All of them were there, `json`, `re`, `random`, `dataclasses`, `datetime` and `decimal` among
+  them.
+- **The same mod made twice is not the same mod.** Three of three makings gave other bytes, and in the program another
+  hash of one text, another order of one set and another first number of `random`, also with `PYTHONHASHSEED=0`. A
+  dictionary kept the order of insertion. So every player needs the same file, made once by the author or by us, unless
+  the tool learns to take a fixed seed.
+
+### RustPython
+
+`rustpython-vm` 0.6.0 builds for `wasm32-unknown-unknown` in about a minute and a half, on conditions:
+
+- As released it does not build. Five crates `rustpython-ruff_*` have to go back from 0.16.10 to 0.16.5, and for the
+  library `malachite-bigint` from 0.15.0 to 0.12.0.
+- The seed of random numbers has to be given, `--cfg getrandom_backend="custom"`. Then it asks for nothing but the
+  interface.
+
+| | Without the library | With it |
+| --- | --- | --- |
+| Size, code | 15.0 MiB, 10.6 MiB | 26.8 MiB, 13.7 MiB |
+| Memory | 8.0 MiB | 16.8 MiB, 24.1 MiB after 24 imports |
+| A new instance | 742,846 steps, 549 / 620 / 1,294 µs | 1,947,151 steps, 1,283 / 1,397 / 2,171 µs |
+| Modules of 26 that were tried | `itertools` and `time` | 21 |
+| Not there | 24, also `math`, `json`, `re` | `random`, `dataclasses`, `statistics`, `contextlib`, `os`: each wants a system |
+
+Against CPython it takes 2.3 times as long in a loop and 1.8 times as long with texts, and its new instance takes two
+fifths of the time. Its page says that it is not for production `[documented 16 of making-mods.md]`.
+
+### What it means for P64
+
+- T3 fits the memory of today and is over four other limits. With limits of its own it works, for 1.6 ms a tick for each
+  mod that is called. Three such mods take almost a third of a tick.
+- T4 is over the limits on what is compiled too. Without its library it fits the memory, and is then a language without
+  `math`. With its library it is over the memory of today as well.
+- Each mod made by `componentize-py` brings its own interpreter: 16.5 MiB and 9.7 seconds to compile for each. That is
+  not what P63 says, and a shared CPython was not tried.
+- For Python outside the game nothing here changes.
+
 ## Not tried
 
 - A processor of another kind, such as arm64, or another system than Linux.
+- MicroPython, and CPython built by hand instead of by `componentize-py`.
 - Mods larger than 100 KiB, many mods at once, and the drawing of a frame beside them.
 - How any of these behaves with a hostile mod, beyond the limits that are named here.
 
@@ -262,3 +329,7 @@ Take the tools of the table, check their checksums, and put everything into a fo
    glue; link with `-mexec-model=reactor -lunwind`; `wasmtime wizer -W exceptions=y`. For the counts, set the callback
    `interrupt` to add one, and compare the program for x86-64 with the one for `wasm32-wasip1` under `wasmtime run`,
    with and without `lua_gc(L, LUA_GCSTOP, 0)`.
+4. Python: the command in its section, with `engine/crates/nvengine-modsdk/wit/mod.wit`. RustPython: a crate with
+   `crate-type = ["cdylib"]`, `rustpython-vm` with `default-features = false` and the features `compiler` and `gc`, then
+   `cargo update -p rustpython-ruff_python_parser --precise 0.16.5` and the same for `python_ast`, `python_trivia`,
+   `source_file` and `text_size`.
