@@ -115,15 +115,17 @@ impl WhichSpinner {
         }
     }
 
-    /// The spinner for a loading screen of this game. `chance` is any number, another one for each loading screen.
+    /// The spinner for a loading screen of this game. `chance` is any number, another one for each loading screen, and `last` is
+    /// the spinner of the one before: by chance it is never the same twice in a row.
     #[must_use]
-    pub fn choose(self, game: Game, chance: u64) -> Option<Spinner> {
+    pub fn choose(self, game: Game, chance: u64, last: Option<Spinner>) -> Option<Spinner> {
         match self {
             Self::Automatic => Some(Spinner::of(game)),
             Self::Random => {
-                let of = Spinner::ALL.len() as u64;
-                let at = usize::try_from(chance % of).unwrap_or_default();
-                Some(Spinner::ALL[at].1)
+                let all = Spinner::ALL.into_iter().map(|(_, spinner)| spinner);
+                let all: Vec<_> = all.filter(|one| Some(*one) != last).collect();
+                let at = usize::try_from(chance % all.len() as u64).unwrap_or_default();
+                all.get(at).copied()
             }
             Self::Only(spinner) => Some(spinner),
             Self::None => None,
@@ -150,7 +152,7 @@ mod tests {
 
     #[test]
     fn each_game_has_its_own_and_by_chance_every_one_comes() {
-        let of = |which: WhichSpinner, game, chance| which.choose(game, chance);
+        let of = |which: WhichSpinner, game, chance| which.choose(game, chance, None);
         let automatic = WhichSpinner::read("auto");
         assert_eq!(of(automatic, Game::NewVegas, 5), Some(Spinner::Wheel));
         assert_eq!(of(automatic, Game::Fallout3, 5), Some(Spinner::Radiation));
@@ -160,6 +162,10 @@ mod tests {
             .collect();
         seen.sort_unstable();
         assert_eq!(seen, Spinner::ALL.map(|(_, spinner)| spinner));
+        for chance in 0..40 {
+            let next = random.choose(Game::NewVegas, chance, Some(Spinner::Tape));
+            assert!(next.is_some_and(|next| next != Spinner::Tape), "{chance}");
+        }
         let film = WhichSpinner::read("film-countdown");
         assert_eq!(of(film, Game::Fallout3, 8), Some(Spinner::Film));
         assert_eq!(of(WhichSpinner::read("none"), Game::NewVegas, 1), None);
