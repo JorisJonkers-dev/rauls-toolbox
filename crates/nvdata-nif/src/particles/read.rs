@@ -30,6 +30,7 @@ pub(super) fn particles(file: &NifFile) -> Result<Particles> {
         places: Vec::new(),
         numbers: HashMap::new(),
         masters: Vec::new(),
+        only_listed: Vec::new(),
         found: Vec::new(),
         close: HashSet::new(),
     };
@@ -55,6 +56,7 @@ pub(super) fn particles(file: &NifFile) -> Result<Particles> {
     Ok(Particles {
         objects: reading.objects,
         systems,
+        only_listed: reading.only_listed,
         left_out: reading.walk.links.left_out,
     })
 }
@@ -67,6 +69,7 @@ struct Reading<'a> {
     /// The numbers of the objects by their blocks.
     numbers: HashMap<usize, usize>,
     masters: Vec<Master>,
+    only_listed: Vec<usize>,
     found: Vec<Found>,
     /// The objects whose shapes are looked at closely, with those below them.
     close: HashSet<usize>,
@@ -227,6 +230,7 @@ impl<'a> Reading<'a> {
         let in_model = self.objects[master.object].in_model;
         let mut numbers = Vec::new();
         for link in &master.systems {
+            let known = self.objects.len();
             let block = match self.links().link(master.block, *link) {
                 Ok(None) => continue,
                 Ok(block) => block.filter(|block| self.system_kind(*block).is_some()),
@@ -237,7 +241,13 @@ impl<'a> Reading<'a> {
                 None => None,
             };
             match number {
-                Some(number) => numbers.push(number),
+                Some(number) => {
+                    // The way through the tree did not come to it.
+                    if number >= known {
+                        self.only_listed.push(number);
+                    }
+                    numbers.push(number);
+                }
                 None => self.damaged(master.block),
             }
         }

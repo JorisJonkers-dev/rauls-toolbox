@@ -293,10 +293,14 @@ fn a_system_that_only_a_list_names_hangs_from_the_node_with_the_list() {
     let child = bytes.len() - (4 + 2 + 4 + 3 * 4) - 4;
     assert_eq!(bytes[child..child + 4], trail.to_le_bytes());
     bytes[child..child + 4].fill(0xff);
-    let read = read(&made);
+    let mut read = read(&made);
     assert_eq!(read.left_out, []);
+    assert_eq!(read.only_listed, [6]);
+    let again = read.to_file().unwrap().write().unwrap();
+    assert_eq!(Particles::read(&again).unwrap(), read);
     let last = &read.objects[6];
     assert_eq!((last.name.as_str(), last.parent), ("Trail", Some(3)));
+    read.only_listed.clear();
     assert_eq!(read, before);
 }
 

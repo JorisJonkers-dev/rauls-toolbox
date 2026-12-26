@@ -89,6 +89,7 @@ fn a_system_without_anything_comes_back() {
             listed: 0,
             controllers: Vec::new(),
         }],
+        only_listed: Vec::new(),
         left_out: Vec::new(),
     };
     assert_eq!(again(&particles), particles);
@@ -125,6 +126,7 @@ fn a_modifier_that_only_another_one_names_and_a_system_that_only_a_list_names_co
     let trail = particles.objects[6].clone();
     particles.objects[6] = other;
     particles.objects.insert(7, trail);
+    particles.only_listed = vec![7];
     for object in &mut particles.objects[8..] {
         object.parent = object.parent.map(|parent| parent + 1);
     }

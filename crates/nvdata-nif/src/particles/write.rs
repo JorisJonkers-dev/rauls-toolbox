@@ -30,7 +30,7 @@ impl Particles {
     /// surfaces that [`Model::to_file`](crate::model::Model::to_file) refuses.
     pub fn to_file(&self) -> Result<NifFile> {
         let mut out = Blocks::default();
-        let tree = Tree::of(&self.objects)?;
+        let tree = Tree::of(&self.objects, &self.only_listed)?;
         // Each object has the block of its own number.
         let mut systems = self.systems.iter();
         for (number, object) in self.objects.iter().enumerate() {
@@ -188,7 +188,7 @@ struct Tree {
 }
 
 impl Tree {
-    fn of(objects: &[Object]) -> Result<Self> {
+    fn of(objects: &[Object], only_listed: &[usize]) -> Result<Self> {
         let mut roots = Vec::new();
         let mut children = vec![Vec::new(); objects.len()];
         // The one before, the one above it, and so on.
@@ -205,7 +205,8 @@ impl Tree {
             if parent >= number || objects[parent].in_model != object.in_model {
                 return Err(NifError::Inconsistent("an object before the one above it"));
             }
-            if let Some(at) = above.iter().position(|one| *one == parent) {
+            let at = above.iter().position(|one| *one == parent);
+            if let Some(at) = at.filter(|_| !only_listed.contains(&number)) {
                 above.truncate(at + 1);
                 above.push(number);
                 children[parent].push(link);

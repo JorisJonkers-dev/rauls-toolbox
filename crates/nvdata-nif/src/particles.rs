@@ -34,6 +34,8 @@ pub struct Particles {
     pub objects: Vec<Object>,
     /// The systems, in the order of their objects.
     pub systems: Vec<System>,
+    /// The numbers of the objects that only the list of a node names, and that are no child of any node (claim C7).
+    pub only_listed: Vec<usize>,
     /// What the file has besides them that has to do with particles, or that could, each block once, in the order in
     /// which it was come upon.
     pub left_out: Vec<LeftOut>,
