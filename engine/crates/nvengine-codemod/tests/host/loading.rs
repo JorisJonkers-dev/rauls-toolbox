@@ -97,7 +97,8 @@ fn the_gate_of_the_simulation_gets_what_the_loaded_mods_may_do_and_nothing_else(
 
 #[test]
 fn a_mod_for_another_interface_or_with_another_licence_never_reaches_the_runtime() {
-    let here = crate::made_up::offer().packages[nvengine_modsdk::PACKAGE].to_string();
+    let here = crate::made_up::offer().packages[nvengine_modsdk::PACKAGE].clone();
+    let here = here.last().unwrap().to_string();
     let text = manifest("made-up", "").replace(&here, "9.0.0");
     let why = refused(text, NO_PROGRAM);
     assert!(matches!(why, LoadError::Misfit(_)), "{why}");

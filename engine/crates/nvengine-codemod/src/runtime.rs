@@ -5,6 +5,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
+use nvdata_resolve::FormId;
 use nvsim_core::Permission;
 use nvsim_script::{CallError, Value};
 
@@ -76,6 +77,8 @@ pub enum Refused {
     NotForMods,
     /// An argument cannot cross the border.
     BadValue(BadValue),
+    /// No form has this name, or the form has none. This is why.
+    NoName(String),
     /// The row does not take the call.
     Call(CallError),
     /// The function belongs to a mod that is running already: this one, or one that called it.
@@ -101,6 +104,7 @@ impl fmt::Display for Refused {
             Self::OnlyReads => f.write_str("a function that changes something cannot run here"),
             Self::NotForMods => f.write_str("no code mod can call this function"),
             Self::BadValue(bad) => bad.fmt(f),
+            Self::NoName(why) => f.write_str(why),
             Self::Call(error) => error.fmt(f),
             Self::RunsAlready => f.write_str("the mod of this function is running already"),
             Self::NotRunning => f.write_str("the mod of this function does not run"),
@@ -131,7 +135,8 @@ pub enum Reply {
 /// no more than what is left. The host adds what such a function cost, so the runtime reports only
 /// the cost of its own program.
 pub trait HostCalls {
-    /// `host.call` of the interface: calls a row of the function table.
+    /// `host.call` of the interface: calls a row of the function table. `args` is what the program
+    /// handed in, or why that is no value: the call counts, and is refused, in the same way.
     ///
     /// # Errors
     ///
@@ -141,7 +146,7 @@ pub trait HostCalls {
         &mut self,
         steps: u64,
         function: FunctionId,
-        args: Vec<Value>,
+        args: Result<Vec<Value>, BadValue>,
     ) -> Result<Reply, Refused>;
 
     /// `host.log` of the interface: writes a line for the author of the mod into the run log. A
@@ -151,6 +156,23 @@ pub trait HostCalls {
     ///
     /// The same as for [`HostCalls::call`].
     fn log(&mut self, steps: u64, line: &str) -> Result<(), Refused>;
+
+    /// `host.form-named` of the interface: the form with a name like `Made Up.esp:000801`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Refused::NoName`] when there is none, and the same as [`HostCalls::call`] for a call
+    /// that is one too many.
+    fn form_named(&mut self, steps: u64, name: &str) -> Result<FormId, Refused>;
+
+    /// `host.form-name` of the interface: the name of a form. `form` is what the program handed in, or
+    /// why that is none ([`form`](crate::form)).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Refused::NoName`] when it was made in play, and the same as [`HostCalls::call`] when
+    /// it is not there.
+    fn form_name(&mut self, steps: u64, form: Result<FormId, BadValue>) -> Result<String, Refused>;
 }
 
 /// What a call into a program gave, and what it cost. The cost counts for a call that failed too.

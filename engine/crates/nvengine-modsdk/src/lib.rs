@@ -27,7 +27,10 @@ pub const WIT: &str = include_str!("../wit/mod.wit");
 pub const PACKAGE: &str = "nvengine:code-mod";
 
 /// The version of the interface this crate carries: major, minor, patch.
-pub const INTERFACE_VERSION: (u32, u32, u32) = (0, 4, 0);
+pub const INTERFACE_VERSION: (u32, u32, u32) = (0, 5, 0);
+
+/// The version before it. An engine still runs a mod that was built for this one.
+pub const PREVIOUS_VERSION: (u32, u32, u32) = (0, 4, 0);
 
 /// The package line a WIT file must hold for [`INTERFACE_VERSION`].
 #[must_use]

@@ -69,6 +69,10 @@ impl EngineRows<SetCount> for World<'_> {
     ) -> Result<SetCount, CallError> {
         set_count(args)
     }
+
+    fn has_form(&mut self, _: FormId) -> bool {
+        true
+    }
 }
 
 /// Makes three ticks with two mods around them, behind this gate. In the first tick a script calls a

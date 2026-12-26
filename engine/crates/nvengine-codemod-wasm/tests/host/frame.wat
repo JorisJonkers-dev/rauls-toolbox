@@ -4,7 +4,7 @@
 ;; it has. The module of a test goes to `body`.
 (component
   (type $types (instance
-    (type $value' (variant (case "nothing") (case "int" s64) (case "float" f64) (case "text" string)))
+    (type $value' (variant (case "nothing") (case "int" s64) (case "float" f64) (case "text" string) (case "form" u64)))
     (export "value" (type $value (eq $value')))
     (type $applied' (record (field "tick" u64) (field "created" (option u64))))
     (export "applied" (type $applied (eq $applied')))
@@ -20,7 +20,7 @@
       (field "tick" u64) (field "answers" (list (tuple u64 $answer))) (field "events" (list $event))
       (field "changes" (list $row-change)) (field "missing" bool) (field "more" bool)))
     (export "delivery" (type $delivery (eq $delivery')))))
-  (import "nvengine:code-mod/types@0.4.0" (instance $types (type $types)))
+  (import "nvengine:code-mod/types@0.5.0" (instance $types (type $types)))
   (alias export $types "value" (type $value))
   (alias export $types "kept" (type $kept))
   (alias export $types "delivery" (type $delivery))
@@ -35,8 +35,10 @@
     (export "function-number" (func (type $number)))
     (export "event-number" (func (type $number)))
     (export "row-number" (func (type $number)))
-    (export "hook-number" (func (type $number)))))
-  (import "nvengine:code-mod/host@0.4.0" (instance $host (type $host)))
+    (export "hook-number" (func (type $number)))
+    (export "form-named" (func (param "name" string) (result (result u64 (error string)))))
+    (export "form-name" (func (param "form" u64) (result (result string (error string)))))))
+  (import "nvengine:code-mod/host@0.5.0" (instance $host (type $host)))
   (core module $memory
     (memory (export "memory") {pages})
     (global $next (mut i32) (i32.const {heap}))
@@ -54,6 +56,8 @@
   (core func $event-number (canon lower (func $host "event-number") (memory $m) (realloc $realloc)))
   (core func $row-number (canon lower (func $host "row-number") (memory $m) (realloc $realloc)))
   (core func $hook-number (canon lower (func $host "hook-number") (memory $m) (realloc $realloc)))
+  (core func $form-named (canon lower (func $host "form-named") (memory $m) (realloc $realloc)))
+  (core func $form-name (canon lower (func $host "form-name") (memory $m) (realloc $realloc)))
   (core module $program
     (import "memory" "memory" (memory 1))
     (import "host" "call" (func $call (param i32 i32 i32 i32)))
@@ -62,6 +66,8 @@
     (import "host" "event-number" (func $event-number (param i32 i32 i32)))
     (import "host" "row-number" (func $row-number (param i32 i32 i32)))
     (import "host" "hook-number" (func $hook-number (param i32 i32 i32)))
+    (import "host" "form-named" (func $form-named (param i32 i32 i32)))
+    (import "host" "form-name" (func $form-name (param i64 i32)))
     {body})
   (core instance $program (instantiate $program
     (with "memory" (instance $memory))
@@ -71,7 +77,9 @@
       (export "function-number" (func $function-number))
       (export "event-number" (func $event-number))
       (export "row-number" (func $row-number))
-      (export "hook-number" (func $hook-number))))))
+      (export "hook-number" (func $hook-number))
+      (export "form-named" (func $form-named))
+      (export "form-name" (func $form-name))))))
   (func $on-events (param "news" $delivery)
     (canon lift (core func $program "on-events") (memory $m) (realloc $realloc)))
   (func $on-hook (param "hook" u32) (param "input" $value) (result $value)
@@ -83,4 +91,4 @@
   (instance $guest
     (export "on-events" (func $on-events)) (export "on-hook" (func $on-hook))
     (export "call-function" (func $call-function)) (export "migrate" (func $migrate)))
-  (export "nvengine:code-mod/guest@0.4.0" (instance $guest)))
+  (export "nvengine:code-mod/guest@0.5.0" (instance $guest)))

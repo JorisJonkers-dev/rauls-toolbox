@@ -6,7 +6,7 @@
 
 use std::collections::BTreeMap;
 
-use nvdata_resolve::LoadOrder;
+use nvdata_resolve::{FormId, LoadOrder};
 use nvdata_script::{Function, parse_group};
 use nvengine_codemod::{
     Budget, Caller, CodeModHost, EngineRows, GrantSet, HookId, Limits, ModFiles, News, Offer,
@@ -101,6 +101,9 @@ impl Guarded for SetCount {
 /// What the rows read: every form has the double of its number as its count.
 pub struct Doubles;
 
+/// The numbers of the forms that are there: some of the plugin, and one that was made in play.
+pub const FORMS: [u64; 3] = [0x10, 0x11, 0xFF00_0010];
+
 /// The command of the row `SetCount`.
 pub fn set_count(args: &[Value]) -> Result<SetCount, CallError> {
     match args {
@@ -133,11 +136,16 @@ impl EngineRows<SetCount> for Doubles {
         assert_eq!(row.name, "SetCount");
         set_count(args)
     }
+
+    fn has_form(&mut self, form: FormId) -> bool {
+        FORMS.contains(&form.as_u64())
+    }
 }
 
 /// A manifest with this id and more lines at its end.
 pub fn manifest(id: &str, more: &str) -> String {
     let interface = Offer::default().packages[nvengine_modsdk::PACKAGE].clone();
+    let interface = interface.last().unwrap();
     format!(
         "schema_version = 2\nid = \"{id}\"\nname = \"Made-up mod\"\nversion = \"1.0.0\"\n\
          license = \"GPL-3.0-only\"\nruntime = \"component\"\nprogram = \"made_up.wasm\"\n\

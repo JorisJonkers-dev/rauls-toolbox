@@ -1,16 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The runtime and `mod.wit` say the same.
+//! The runtime and `mod.wit` say the same, for the version of today and for the one before.
 
 use nvdata_resolve::FormId;
-use nvengine_codemod::{Changed, Delivery, FunctionId, HookId, RowChange, RowKind, Trap};
+use nvengine_codemod::{
+    BadValue, Changed, Delivery, FunctionId, HookId, Interface, RowChange, RowKind, Trap,
+};
 use nvsim_core::Tick;
 use nvsim_script::Value;
 use wit_component::{ComponentEncoder, StringEncoding, dummy_module, embed_component_metadata};
 use wit_parser::{LiftLowerAbi, ManglingAndAbi, Resolve};
 
 use crate::frame;
-use crate::guest::{BUDGET, HEAP, Row, body, call, hook, int, load, loaded};
+use crate::guest::{BUDGET, HEAP, Loaded, Row, body, call, hook, int, load, load_for, loaded};
+
+/// `mod.wit` as it was in version 0.4.
+const OLD_WIT: &str = include_str!("mod-0.4.txt");
 
 /// A component that wants everything that `mod.wit` offers, and has everything that it asks for.
 /// Each of its functions only gives up. It is made by the tool that all compilers use for this.
@@ -33,11 +38,20 @@ fn everything(wit: &str, runs_at_once: bool) -> Vec<u8> {
 /// Wasmtime compares every type of both sides, with all names.
 #[test]
 fn a_program_built_from_the_interface_itself_loads_and_its_functions_are_reached() {
-    let program = everything(nvengine_modsdk::WIT, false);
+    for (interface, wit) in [
+        (Interface::V0_4, OLD_WIT),
+        (Interface::V0_5, nvengine_modsdk::WIT),
+    ] {
+        let program = everything(wit, false);
+        reach(load_for(interface, &program, BUDGET).result.unwrap());
+    }
+}
+
+/// Calls each function of a program that only gives up.
+fn reach(mut program: Loaded) {
     let gave_up =
         Trap::Failed("the program gave up, as it does after a panic (`unreachable`)".to_owned());
     let host = &mut Row(|_, _| Value::Nothing);
-    let mut program = loaded(&program);
     let news = Delivery {
         tick: Tick(1),
         answers: Vec::new(),
@@ -57,22 +71,44 @@ fn a_program_built_from_the_interface_itself_loads_and_its_functions_are_reached
     assert_eq!(migrated.result, Err(gave_up));
 }
 
+/// Why this program is not loaded with a manifest for this version.
+fn why_not(interface: Interface, program: &[u8]) -> String {
+    match load_for(interface, program, BUDGET).result.map(drop) {
+        Err(Trap::Failed(why)) => why,
+        other => panic!("{other:?}"),
+    }
+}
+
+/// The manifest is what the host and the player go by, so the program has to be what it says.
+#[test]
+fn a_program_for_another_version_than_its_manifest_says_is_refused() {
+    let (old, new) = (
+        everything(OLD_WIT, false),
+        everything(nvengine_modsdk::WIT, false),
+    );
+    assert_eq!(
+        why_not(Interface::V0_5, &old),
+        "it was built for version 0.4.0 of `nvengine:code-mod`, and its manifest says 0.5.0"
+    );
+    assert_eq!(
+        why_not(Interface::V0_4, &new),
+        "it was built for version 0.5.0 of `nvengine:code-mod`, and its manifest says 0.4.0"
+    );
+}
+
 #[test]
 fn a_program_for_another_interface_is_refused_by_name() {
     let refused = |old: &str, new: &str| {
         let wit = nvengine_modsdk::WIT;
         assert!(wit.contains(old));
         let program = everything(&wit.replace(old, new), false);
-        let Err(Trap::Failed(why)) = load(&program, BUDGET).result.map(drop) else {
-            panic!("it was loaded");
-        };
-        why
+        why_not(Interface::V0_5, &program)
     };
-    let version = refused("code-mod@0.4.0;", "code-mod@0.9.1;");
+    let version = refused("code-mod@0.5.0;", "code-mod@0.9.1;");
     assert_eq!(
         version,
         "it wants `nvengine:code-mod/types@0.9.1`, `nvengine:code-mod/host@0.9.1`, and a mod gets nothing \
-         but `nvengine:code-mod/host@0.4.0`"
+         but `nvengine:code-mod/host@0.5.0`"
     );
     let row = refused(
         "log: func(line: string)",
@@ -160,8 +196,38 @@ fn every_kind_of_value_crosses_in_both_directions() {
         Value::Float(f64::NEG_INFINITY),
         Value::Text(String::new()),
         Value::Text("two words, \u{e9} and \u{1f980}".into()),
+        Value::Form(Some(FormId::MAX)),
     ] {
         assert_eq!(call(&mut program, &value).result, Ok(value));
+    }
+    // No form is nothing.
+    let none = call(&mut program, &Value::Form(None)).result;
+    assert_eq!(none, Ok(Value::Nothing));
+}
+
+/// Code that gives the form with this number.
+fn gives_form(number: u64) -> String {
+    let number = number.cast_signed();
+    format!(
+        "(i32.store8 (i32.const 0) (i32.const 4)) (i64.store (i32.const 8) (i64.const {number})) \
+         (i32.const 0)"
+    )
+}
+
+/// No bits that a program hands in can be more than a wrong value.
+#[test]
+fn a_number_that_no_form_can_have_is_a_bad_value_and_no_panic() {
+    let gives = |number| {
+        let mut program = loaded(&hook(&gives_form(number), ""));
+        call(&mut program, &Value::Nothing).result
+    };
+    assert_eq!(
+        gives(7),
+        Ok(Value::Form(Some(FormId::from_u64(7).unwrap())))
+    );
+    for number in [FormId::MAX.as_u64() + 1, u64::MAX] {
+        let bad = BadValue::NoForm(number);
+        assert_eq!(gives(number), Err(Trap::BadValue(bad)));
     }
 }
 

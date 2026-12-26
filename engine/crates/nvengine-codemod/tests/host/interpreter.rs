@@ -11,6 +11,8 @@
 //! | `fail <words>` | Traps |
 //! | `call <row> <values>` | Calls a row by its name, or `#` and its number, and keeps its value as `last` |
 //! | `log <words>` | Logs a line |
+//! | `named <name>` | Looks for the form with this name, and keeps it as `last` |
+//! | `name <form>` | Keeps the name of this form as `last` |
 //! | `remember` | Adds one to a number in the memory of the mod |
 //! | `give <value>` | Returns this value |
 //! | `take <old> <new>` | In `[migrate]`: gives everything that was kept under one name under another |
@@ -19,13 +21,13 @@
 //! A runtime that is `lax` counts, and never stops a mod itself.
 //!
 //! A value is a number, `nan`, `long` for a text that is too long, `nothing`, `input` for the value
-//! that came in, `last`, or a word.
+//! that came in, `last`, `@` with a number for the form that has it, or a word.
 
 use std::collections::BTreeMap;
 
 use nvengine_codemod::{
-    Budget, Cost, Delivery, FunctionId, HookId, HostCalls, KeptValue, MOST_TEXT_BYTES, Manifest,
-    ModInstance, ModRuntime, Names, Ran, Refused, Reply, Trap,
+    Budget, Cost, Delivery, FunctionId, HookId, HostCalls, Interface, KeptValue, MOST_TEXT_BYTES,
+    Manifest, ModInstance, ModRuntime, Names, Ran, Refused, Reply, Trap, form,
 };
 use nvsim_script::Value;
 
@@ -81,12 +83,14 @@ struct MadeUpMod {
     old: Vec<KeptValue>,
     new: Vec<KeptValue>,
     lax: bool,
+    /// Whether it was made for the interface 0.4.
+    before_forms: bool,
 }
 
 impl ModRuntime for MadeUpRuntime {
     fn load(
         &mut self,
-        _: &Manifest,
+        manifest: &Manifest,
         program: &[u8],
         names: &Names<'_>,
         budget: Budget,
@@ -119,6 +123,7 @@ impl ModRuntime for MadeUpRuntime {
             old: Vec::new(),
             new: Vec::new(),
             lax: self.lax,
+            before_forms: Interface::of(manifest) == Some(Interface::V0_4),
         };
         let ran = loaded.run("load", &Value::Nothing, None, budget);
         Ran {
@@ -137,6 +142,14 @@ impl MadeUpMod {
         number.or_else(known).unwrap_or(FunctionId(u32::MAX))
     }
 
+    /// A value as the mod gets it. One for the interface 0.4 gets nothing in the place of a form.
+    fn sees(&self, value: Value) -> Value {
+        match value {
+            Value::Form(_) if self.before_forms => Value::Nothing,
+            value => value,
+        }
+    }
+
     fn run(
         &mut self,
         part: &str,
@@ -144,20 +157,26 @@ impl MadeUpMod {
         mut host: Option<&mut dyn HostCalls>,
         budget: Budget,
     ) -> Ran<Value> {
+        let input = &self.sees(input.clone());
         let mut cost = Cost::default();
         let mut last = Value::Nothing;
         let mut given = Value::Nothing;
-        let value = |word: &str, last: &Value| match word {
-            "input" => input.clone(),
-            "last" => last.clone(),
-            "nothing" => Value::Nothing,
-            "nan" => Value::Float(f64::NAN),
-            "long" => Value::Text("x".repeat(MOST_TEXT_BYTES + 1)),
-            word => match (word.parse(), word.parse()) {
-                (Ok(int), _) => Value::Int(int),
-                (_, Ok(float)) => Value::Float(float),
-                _ => Value::Text(word.to_owned()),
-            },
+        let value = |word: &str, last: &Value| {
+            Ok(match word {
+                "input" => input.clone(),
+                "last" => last.clone(),
+                "nothing" => Value::Nothing,
+                "nan" => Value::Float(f64::NAN),
+                "long" => Value::Text("x".repeat(MOST_TEXT_BYTES + 1)),
+                word if word.starts_with('@') => {
+                    Value::Form(Some(form(word[1..].parse().unwrap())?))
+                }
+                word => match (word.parse(), word.parse()) {
+                    (Ok(int), _) => Value::Int(int),
+                    (_, Ok(float)) => Value::Float(float),
+                    _ => Value::Text(word.to_owned()),
+                },
+            })
         };
         let steps = self.parts.get(part).cloned().unwrap_or_default();
         for step in steps {
@@ -170,7 +189,13 @@ impl MadeUpMod {
                     let result = Err(Trap::Failed(rest.to_owned()));
                     return Ran { cost, result };
                 }
-                ("give", _) => given = value(rest, &last),
+                ("give", _) => match value(rest, &last) {
+                    Ok(value) => given = value,
+                    Err(bad) => {
+                        let result = Err(Trap::BadValue(bad));
+                        return Ran { cost, result };
+                    }
+                },
                 ("take", _) => {
                     let (from, to) = rest.split_once(' ').unwrap();
                     let taken = self.old.iter().filter(|kept| kept.name == from);
@@ -186,7 +211,7 @@ impl MadeUpMod {
                     self.new.push(KeptValue {
                         about: word().parse().ok(),
                         name: word().to_owned(),
-                        value: value(word(), &last),
+                        value: value(word(), &last).unwrap(),
                     });
                 }
                 ("remember", Some(host)) => {
@@ -197,12 +222,26 @@ impl MadeUpMod {
                 // The program goes on, whatever became of the line. When it was one too many, the
                 // whole call has failed.
                 ("log", Some(host)) => drop(host.log(cost.steps, rest)),
+                ("named", Some(host)) => {
+                    if let Ok(form) = host.form_named(cost.steps, rest) {
+                        last = Value::Form(Some(form));
+                    }
+                }
+                ("name", Some(host)) => {
+                    let form = value(rest, &last).map(|value| match value {
+                        Value::Form(Some(form)) => form,
+                        other => panic!("{other:?} is no form"),
+                    });
+                    if let Ok(name) = host.form_name(cost.steps, form) {
+                        last = Value::Text(name);
+                    }
+                }
                 ("call", Some(host)) => {
                     let mut words = rest.split(' ');
                     let name = words.next().unwrap();
                     let args = words.map(|word| value(word, &last)).collect();
                     match host.call(cost.steps, self.function(name), args) {
-                        Ok(Reply::Value(value)) => last = value,
+                        Ok(Reply::Value(value)) => last = self.sees(value),
                         Err(Refused::Stopped(over)) if !self.lax => {
                             let result = Err(Trap::OverBudget(over));
                             return Ran { cost, result };

@@ -75,7 +75,7 @@ fn to_host(value: guest::Value) -> Value {
 
 impl Engine for Host<'_> {
     fn call(&mut self, row: u32, args: &[guest::Value]) -> Result<guest::Reply, String> {
-        let args = args.iter().cloned().map(to_host).collect();
+        let args = args.iter().cloned().map(|arg| Ok(to_host(arg))).collect();
         match self.calls.call(0, FunctionId(row), args) {
             Ok(Reply::Value(value)) => Ok(guest::Reply::Value(to_guest(value))),
             Ok(Reply::Ticket(ticket)) => Ok(guest::Reply::Ticket(guest::Ticket(ticket.0))),

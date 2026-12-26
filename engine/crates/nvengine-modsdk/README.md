@@ -6,7 +6,7 @@ How to write a mod, from the first line to the program: [docs/features/code-mods
 
 | Item | Purpose |
 | --- | --- |
-| `wit/mod.wit`, `WIT`, `INTERFACE_VERSION` | The interface and its version |
+| `wit/mod.wit`, `WIT`, `INTERFACE_VERSION`, `PREVIOUS_VERSION` | The interface, its version and the one before it |
 | `guest::Mod` | What a mod has. An author writes the functions that the manifest names |
 | `guest::Engine` | What the engine offers |
 | `guest::Value`, `News`, `Answer`, `Ticket` ... | The types of the interface as those of Rust |
@@ -26,7 +26,7 @@ It has the shape that [code-mods.md](../../../docs/design/code-mods.md) decided:
 
 - one function `call` for every row of the function table. A new row changes the table and never the
   interface. A row that reads is answered at once, one that writes gives a ticket;
-- `log`, and functions that give the number behind a name;
+- `log`, functions that give the number behind a name, and two that turn the lasting name of a form into the form and back;
 - four functions of the mod: `on-events` with what happened, `on-hook` for a value inside a rule,
   `call-function` for its own rows, and `migrate` to bring its data to a new schema.
 
@@ -70,7 +70,12 @@ compares them.
   and the same or an older minor version.
 - Removing or changing a function is a major change. So is a new case of a `variant` or a new field
   of a `record`, because a mod that was built before does not know it.
-- While the major version is 0, the minor version must match exactly.
+- While the major version is 0, every change of the minor version counts as a major one.
+
+An engine runs the mods of its own version and those of the one before it. A change that is no
+addition therefore keeps the types of the version before in the runtime, and `PREVIOUS_VERSION` moves
+along. A mod of that version sees everything as it was: in version 0.4 it gets nothing in the place of
+a form. [CHANGES.md](CHANGES.md) says for each version what an author has to do.
 
 ## Publishing
 

@@ -5,18 +5,17 @@
 use std::fmt;
 
 use nvengine_codemod::{
-    Budget, Cost, FunctionId, HostCalls, Manifest, ModInstance, ModRuntime, Names, Ran, Refused,
-    Reply, RuntimeKind, Trap,
+    Budget, Cost, FunctionId, HostCalls, Interface, Manifest, ModInstance, ModRuntime, Names, Ran,
+    Refused, Reply, RuntimeKind, Trap, form,
 };
-use nvengine_modsdk::{INTERFACE_VERSION, PACKAGE};
-use nvsim_script::Value;
+use nvengine_modsdk::PACKAGE;
 use wasmtime::component::{Component, Linker, LinkerInstance};
 use wasmtime::{Config, Engine, Result, StoreContextMut};
 
 use crate::instance::{Compiled, Exports, Program};
 use crate::program::look_through;
 use crate::state::{Numbers, State, Stop, charge, price, steps};
-use crate::values::{WitReply, WitValue, size};
+use crate::values::{Crosses, OldValue, WitReply, WitValue, size};
 
 scoped_tls_hkt::scoped_thread_local! {
     /// What the program that runs now on this thread can call. When one mod calls another, the inner
@@ -87,24 +86,35 @@ fn config() -> Config {
     config
 }
 
-/// The full name of a part of the interface.
-fn part(name: &str) -> String {
-    let (major, minor, patch) = INTERFACE_VERSION;
-    format!("{PACKAGE}/{name}@{major}.{minor}.{patch}")
+/// The full name of a part of a version of the interface.
+fn part(interface: Interface, name: &str) -> String {
+    format!("{PACKAGE}/{name}@{}", interface.version())
 }
 
-/// Everything that a program can call: the interface `host` of `mod.wit`, and nothing else.
+/// Everything that a program can call: the interface `host` of `mod.wit`, and nothing else. It is here
+/// in every version whose mods still run.
 fn interface(engine: &Engine) -> Result<Linker<State>> {
     let mut linker = Linker::new(engine);
-    linker.instance(&part("types"))?;
-    let mut host = linker.instance(&part("host"))?;
-    host.func_wrap("call", call)?;
+    offer::<OldValue>(&mut linker)?;
+    offer::<WitValue>(&mut linker)?;
+    Ok(linker)
+}
+
+/// Adds the version that has this value.
+fn offer<V: Crosses>(linker: &mut Linker<State>) -> Result<()> {
+    linker.instance(&part(V::INTERFACE, "types"))?;
+    let mut host = linker.instance(&part(V::INTERFACE, "host"))?;
+    host.func_wrap("call", call::<V>)?;
     host.func_wrap("log", log)?;
     look_up(&mut host, "function-number", |numbers| &numbers.functions)?;
     look_up(&mut host, "event-number", |numbers| &numbers.events)?;
     look_up(&mut host, "row-number", |numbers| &numbers.rows)?;
     look_up(&mut host, "hook-number", |numbers| &numbers.hooks)?;
-    Ok(linker)
+    if V::INTERFACE.has_forms() {
+        host.func_wrap("form-named", form_named)?;
+        host.func_wrap("form-name", form_name)?;
+    }
+    Ok(())
 }
 
 type Store<'a> = StoreContextMut<'a, State>;
@@ -112,15 +122,18 @@ type Store<'a> = StoreContextMut<'a, State>;
 /// What a function of the interface gives: a value, or the reason why there is none.
 type Answered<T> = Result<(std::result::Result<T, String>,)>;
 
-fn call(mut store: Store<'_>, (function, args): (u32, Vec<WitValue>)) -> Answered<WitReply> {
+fn call<V: Crosses>(
+    mut store: Store<'_>,
+    (function, args): (u32, Vec<V>),
+) -> Answered<WitReply<V>> {
     charge(&mut store, CALL_STEPS + price(size(&args)))?;
     let steps = steps(&store)?;
-    let args = args.into_iter().map(Value::from).collect();
+    let args = args.into_iter().map(V::into_host).collect();
     let reply = HOST.with(|host| host.call(steps, FunctionId(function), args));
     let reply = match reply {
         Ok(Reply::Ticket(ticket)) => Ok(WitReply::Ticket(ticket.0)),
         Ok(Reply::Value(value)) => {
-            let value = WitValue::from(value);
+            let value = V::from_host(value);
             charge(&mut store, price(value.size()))?;
             Ok(WitReply::Value(value))
         }
@@ -135,6 +148,29 @@ fn log(mut store: Store<'_>, (line,): (String,)) -> Answered<()> {
     let logged = HOST.with(|host| host.log(steps, &line));
     Ok((match logged {
         Ok(()) => Ok(()),
+        Err(refused) => Err(reason(refused)?),
+    },))
+}
+
+fn form_named(mut store: Store<'_>, (name,): (String,)) -> Answered<u64> {
+    charge(&mut store, CALL_STEPS + price(name.len() as u64))?;
+    let steps = steps(&store)?;
+    let form = HOST.with(|host| host.form_named(steps, &name));
+    Ok((match form {
+        Ok(form) => Ok(form.as_u64()),
+        Err(refused) => Err(reason(refused)?),
+    },))
+}
+
+fn form_name(mut store: Store<'_>, (number,): (u64,)) -> Answered<String> {
+    charge(&mut store, CALL_STEPS)?;
+    let steps = steps(&store)?;
+    let name = HOST.with(|host| host.form_name(steps, form(number)));
+    Ok((match name {
+        Ok(name) => {
+            charge(&mut store, price(name.len() as u64))?;
+            Ok(name)
+        }
         Err(refused) => Err(reason(refused)?),
     },))
 }
@@ -168,33 +204,57 @@ impl ModRuntime for WasmRuntime {
         names: &Names<'_>,
         budget: Budget,
     ) -> Ran<Box<dyn ModInstance>> {
-        let prepared = match manifest.runtime {
-            RuntimeKind::Component => self.prepare(program),
+        let fits = match manifest.runtime {
+            RuntimeKind::Component => Interface::of(manifest)
+                .ok_or_else(|| format!("its manifest names no `{PACKAGE}` that runs here")),
             RuntimeKind::Luau => Err("nothing here runs `luau` yet".to_owned()),
         };
-        match prepared {
-            Ok(compiled) => {
-                let ran = Program::new(compiled, names.into(), budget);
-                let result = ran.result.map(|program| Box::new(program) as _);
-                Ran {
-                    cost: ran.cost,
-                    result,
-                }
-            }
-            Err(why) => Ran {
-                cost: Cost::default(),
-                result: Err(Trap::Failed(why)),
-            },
+        match fits {
+            Ok(Interface::V0_4) => self.start::<OldValue>(program, names, budget),
+            Ok(Interface::V0_5) => self.start::<WitValue>(program, names, budget),
+            Err(why) => not_loaded(why),
         }
     }
 }
 
+/// A program that was never made ready costs nothing.
+fn not_loaded(why: String) -> Ran<Box<dyn ModInstance>> {
+    Ran {
+        cost: Cost::default(),
+        result: Err(Trap::Failed(why)),
+    }
+}
+
 impl WasmRuntime {
-    /// Compiles a program, and checks that it wants and has what `mod.wit` says.
-    fn prepare(&self, program: &[u8]) -> std::result::Result<Compiled, String> {
+    /// Compiles a program that was built for the version with this value, and makes it ready.
+    fn start<V: Crosses>(
+        &self,
+        program: &[u8],
+        names: &Names<'_>,
+        budget: Budget,
+    ) -> Ran<Box<dyn ModInstance>> {
+        let compiled = match self.prepare(V::INTERFACE, program) {
+            Ok(compiled) => compiled,
+            Err(why) => return not_loaded(why),
+        };
+        let ran = Program::<V>::new(compiled, names.into(), budget);
+        let result = ran.result.map(|program| Box::new(program) as _);
+        Ran {
+            cost: ran.cost,
+            result,
+        }
+    }
+
+    /// Compiles a program, and checks that it wants and has what this version of `mod.wit` says.
+    fn prepare(
+        &self,
+        interface: Interface,
+        program: &[u8],
+    ) -> std::result::Result<Compiled, String> {
         let parts = look_through(program)?;
         let component = Component::from_binary(&self.engine, program)
             .map_err(|error| format!("it is damaged, or needs what no mod gets here: {error:#}"))?;
+        let part = |name| part(interface, name);
         let given = [part("types"), part("host")];
         let wants = component.component_type();
         let wants = wants.imports(&self.engine).map(|(name, _)| name);
@@ -204,6 +264,16 @@ impl WasmRuntime {
             .collect();
         if !other.is_empty() {
             let [_, host] = &given;
+            let mut versions = Interface::ALL.into_iter();
+            let built =
+                versions.find(|built| other.contains(&format!("`{}`", self::part(*built, "host"))));
+            if let Some(built) = built {
+                return Err(format!(
+                    "it was built for version {} of `{PACKAGE}`, and its manifest says {}",
+                    built.version(),
+                    interface.version()
+                ));
+            }
             return Err(format!(
                 "it wants {}, and a mod gets nothing but `{host}`",
                 other.join(", ")

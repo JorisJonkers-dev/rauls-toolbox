@@ -9,10 +9,12 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
-use nvengine_codemod::{Budget, MOST_TEXT_BYTES, Manifest, ModInstance, ModRuntime, Names, Ran};
+use nvengine_codemod::{
+    Budget, Interface, MOST_TEXT_BYTES, Manifest, ModInstance, ModRuntime, Names, Ran,
+};
 use nvengine_codemod_wasm::WasmRuntime;
 
-use crate::frame::component;
+use crate::frame::{component, old_text, parse};
 use crate::made_up::Units;
 use crate::watched::REMEMBERS;
 
@@ -72,7 +74,9 @@ impl ModRuntime for Compiled {
         budget: Budget,
     ) -> Ran<Box<dyn ModInstance>> {
         let made = std::str::from_utf8(program);
-        let made = made.map(|text| compile(manifest.id.as_str(), text));
+        // A manifest for the version before gets a program of that time.
+        let old = Interface::of(manifest) == Some(Interface::V0_4);
+        let made = made.map(|text| compile(manifest.id.as_str(), text, old));
         let program = made.unwrap_or_else(|_| program.to_vec());
         self.0.load(manifest, &program, names, budget)
     }
@@ -183,6 +187,7 @@ impl Code {
             "input" => format!("(call $copy (i32.const {at}) (i32.const {INPUT}))\n"),
             "last" => format!("(call $copy (i32.const {at}) (i32.const {LAST}))\n"),
             "nothing" => store(0, 0),
+            word if word.starts_with('@') => store(4, word[1..].parse().unwrap()),
             "nan" => store(2, f64::NAN.to_bits()),
             "long" => {
                 let bytes = MOST_TEXT_BYTES as u64 + 1;
@@ -217,6 +222,26 @@ impl Code {
             "fail" => "(unreachable)\n".to_owned(),
             "give" => self.value(RESULT, rest),
             "log" => format!("(call $log {} (i32.const {REPLY}))\n", self.text(rest)),
+            // What a result holds comes behind its first eight bytes, or its first four.
+            "named" => format!(
+                "(call $form-named {} (i32.const {REPLY}))\n\
+                 (if (i32.eqz (i32.load8_u (i32.const {REPLY}))) (then\n\
+                 (i32.store8 (i32.const {LAST}) (i32.const 4))\n\
+                 (i64.store (i32.const {}) (i64.load (i32.const {})))))\n",
+                self.text(rest),
+                LAST + 8,
+                REPLY + 8,
+            ),
+            "name" => format!(
+                "{}(call $form-name (i64.load (i32.const {})) (i32.const {REPLY}))\n\
+                 (if (i32.eqz (i32.load8_u (i32.const {REPLY}))) (then\n\
+                 (i32.store8 (i32.const {LAST}) (i32.const 3))\n\
+                 (i64.store (i32.const {}) (i64.load align=4 (i32.const {})))))\n",
+                self.value(ARGS, rest),
+                ARGS + 8,
+                LAST + 8,
+                REPLY + 4,
+            ),
             "remember" => {
                 let line = self.text(&format!("{REMEMBERS}0"));
                 format!("(call $remember {line})\n")
@@ -266,8 +291,9 @@ impl Code {
     }
 }
 
-/// The component with the parts of this text, for the mod with this id.
-pub fn compile(id: &str, text: &str) -> Vec<u8> {
+/// The component with the parts of this text, for the mod with this id. An `old` one is built for the
+/// interface 0.4.
+pub fn compile(id: &str, text: &str, old: bool) -> Vec<u8> {
     let mut parts: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     let mut part = "events";
     for line in text.lines() {
@@ -338,5 +364,8 @@ pub fn compile(id: &str, text: &str) -> Vec<u8> {
   (i32.store (i32.const {count}) (global.get $new))
   (i32.const {GIVEN}))"#
     );
+    if old {
+        return parse(&old_text(pages, HEAP, &body));
+    }
     component(pages, HEAP, &body)
 }

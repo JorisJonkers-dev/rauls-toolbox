@@ -11,6 +11,8 @@ mod calls;
 mod data;
 #[path = "host/failing.rs"]
 mod failing;
+#[path = "host/forms.rs"]
+mod forms;
 #[path = "host/limits.rs"]
 mod limits;
 #[path = "host/loading.rs"]

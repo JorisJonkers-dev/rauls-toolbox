@@ -8,6 +8,7 @@ This crate holds everything that does not depend on the sandbox technology.
 | --- | --- |
 | `Manifest`, `parse_manifest` | The `mod.toml` a mod ships, and its rules |
 | `Offer` | What this engine offers: the interface, the events, the rows and the hooks, each with its permission |
+| `Interface` | The versions of the interface whose mods run, and which one a mod was built for |
 | `order` | In which order the mods of a Profile run, and which of them cannot |
 | `license_is_compatible` | Whether an SPDX expression names only licences compatible with GPL-3.0 |
 | `parse_permission`, `groups` | What a mod can ask for, and the few plain words for it that a player is shown |
@@ -41,7 +42,7 @@ permissions = [                            # <capability>.<read|write|show|run>
 hooks = []
 
 [requires]                                 # the interface the program was built for
-"nvengine:code-mod" = "0.4"
+"nvengine:code-mod" = "0.5"
 
 [depends]                                  # other mods; 1.2 means 1.2 or newer, below 2.0
 made-up-library = "1.2"

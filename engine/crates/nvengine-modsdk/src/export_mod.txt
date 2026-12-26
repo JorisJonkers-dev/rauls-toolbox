@@ -26,6 +26,7 @@ macro_rules! export_mod {
                         types::Value::Int(int) => Self::Int(int),
                         types::Value::Float(float) => Self::Float(float),
                         types::Value::Text(text) => Self::Text(text),
+                        types::Value::Form(_) => Self::Nothing,
                     }
                 }
             }

@@ -12,6 +12,8 @@ mod calls;
 mod data;
 #[path = "../../nvengine-codemod/tests/host/failing.rs"]
 mod failing;
+#[path = "../../nvengine-codemod/tests/host/forms.rs"]
+mod forms;
 #[path = "host/frame.rs"]
 mod frame;
 #[path = "../../nvengine-codemod/tests/host/limits.rs"]

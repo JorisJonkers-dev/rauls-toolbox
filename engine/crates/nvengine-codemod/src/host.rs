@@ -4,6 +4,7 @@
 
 use std::collections::BTreeMap;
 
+use nvdata_resolve::LoadOrder;
 use nvdata_script::Function;
 use nvsim_core::{Answer, CommandEnvelope, CommandSource, Grants, ModId, Tick};
 use nvsim_script::{CallError, Value};
@@ -48,6 +49,8 @@ pub struct CodeModHost<C> {
     pub(crate) mods: Vec<LoadedMod>,
     /// The rows of the engine, then the functions of the mods.
     pub(crate) rows: Vec<Row>,
+    /// The plugins of the game, for the names of its forms.
+    pub(crate) plugins: LoadOrder,
     pub(crate) limits: Limits,
     /// The tick that is made, or that was made last.
     pub(crate) now: Tick,
@@ -284,6 +287,7 @@ impl<C> CodeModHost<C> {
         let mut running = Call {
             mods: &mut self.mods,
             rows: &self.rows,
+            plugins: &self.plugins,
             engine,
             notes: &mut self.notes,
             nesting: self.limits.nesting,

@@ -3,11 +3,11 @@
 //! Every machine gives the same results and the same costs. The numbers stand here so that one on
 //! which they are others fails.
 
-use nvengine_codemod::Cost;
+use nvengine_codemod::{Cost, Interface};
 use nvsim_script::Value;
 
-use crate::frame::text;
-use crate::guest::{HEAP, body, call, hook, int, loaded};
+use crate::frame::{old_text, parse, text};
+use crate::guest::{BUDGET, HEAP, body, call, hook, int, load_for, loaded};
 
 fn bits(expression: &str) -> i64 {
     let program = hook(&int(expression), "");
@@ -60,22 +60,29 @@ fn a_call_costs_the_same_everywhere() {
     let data = "x".repeat(16_000);
     let data = format!("(data (i32.const 1024) \"Count\") (data (i32.const 32768) \"{data}\")");
     let memory = "(global $next";
-    let text = text(1, HEAP, &body(&does, ""));
-    assert_eq!(text.matches(memory).count(), 1);
-    let text = text.replace(memory, &format!("{data} {memory}"));
-    let mut program = loaded(&wat::parse_str(&text).unwrap());
-    let mut run = || {
-        let ran = call(&mut program, &Value::Text("eight by".into()));
-        (ran.result.unwrap(), ran.cost)
-    };
     let cost = |steps, pages: u64| Cost {
         steps,
         memory_bytes: pages * 65_536,
     };
-    assert_eq!(run(), (Value::Int(3000), cost(23_455, 3)));
-    // The instance is there, and the counter in its memory too.
-    assert_eq!(run(), (Value::Int(6000), cost(11_098, 5)));
-    program.clear();
-    let mut run = || call(&mut program, &Value::Text("eight by".into())).cost;
-    assert_eq!(run(), cost(23_455, 3));
+    let body = body(&does, "");
+    // Two more functions of the host make an instance for the new version cost a little more. What a
+    // mod of the version before costs stays as it was.
+    for (interface, text, first) in [
+        (Interface::V0_4, old_text(1, HEAP, &body), 23_455),
+        (Interface::V0_5, text(1, HEAP, &body), 23_467),
+    ] {
+        assert_eq!(text.matches(memory).count(), 1);
+        let program = parse(&text.replace(memory, &format!("{data} {memory}")));
+        let mut program = load_for(interface, &program, BUDGET).result.unwrap();
+        let mut run = || {
+            let ran = call(&mut program, &Value::Text("eight by".into()));
+            (ran.result.unwrap(), ran.cost)
+        };
+        assert_eq!(run(), (Value::Int(3000), cost(first, 3)));
+        // The instance is there, and the counter in its memory too.
+        assert_eq!(run(), (Value::Int(6000), cost(11_098, 5)));
+        program.clear();
+        let mut run = || call(&mut program, &Value::Text("eight by".into())).cost;
+        assert_eq!(run(), cost(first, 3));
+    }
 }

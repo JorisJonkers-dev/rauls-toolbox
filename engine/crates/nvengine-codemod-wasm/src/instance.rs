@@ -5,7 +5,8 @@
 use std::sync::Arc;
 
 use nvengine_codemod::{
-    Budget, Cost, Delivery, FunctionId, HookId, HostCalls, KeptValue, Limit, ModInstance, Ran, Trap,
+    BadValue, Budget, Cost, Delivery, FunctionId, HookId, HostCalls, KeptValue, Limit, ModInstance,
+    Ran, Trap,
 };
 use nvengine_modsdk::PACKAGE;
 use nvsim_script::Value;
@@ -16,7 +17,7 @@ use wasmtime::{AsContextMut, Result, Store};
 
 use crate::runtime::HOST;
 use crate::state::{Held, Numbers, State, Stop, charge, over, price, why};
-use crate::values::{WitDelivery, WitKept, WitValue, across, size};
+use crate::values::{Crosses, WitDelivery, WitKept, across, size};
 
 /// The steps for making a program ready, next to those for its data, its memory and its parts: about
 /// ten microseconds.
@@ -46,25 +47,30 @@ pub struct Compiled {
 ///
 /// The instance is made new for every tick, and that is how a mod forgets: nothing is left of the
 /// old one. No code of the mod runs for it, because a program with such code was refused.
-pub struct Program {
+///
+/// `V` is what a value is in the version of the interface that the program was built for.
+pub struct Program<V> {
     compiled: Compiled,
     numbers: Arc<Numbers>,
-    instance: Option<Ready>,
+    instance: Option<Ready<V>>,
 }
 
+/// The function that brings what a mod kept to a new schema.
+type Migrate<V> = TypedFunc<(u32, Vec<WitKept<V>>), (Vec<WitKept<V>>,)>;
+
 /// An instance that can be called.
-struct Ready {
+struct Ready<V> {
     store: Store<State>,
     /// What making it cost, until a call has paid for it.
     unpaid: u64,
-    on_events: TypedFunc<(WitDelivery,), ()>,
-    on_hook: TypedFunc<(u32, WitValue), (WitValue,)>,
-    call_function: TypedFunc<(u32, Vec<WitValue>), (WitValue,)>,
-    migrate: TypedFunc<(u32, Vec<WitKept>), (Vec<WitKept>,)>,
+    on_events: TypedFunc<(WitDelivery<V>,), ()>,
+    on_hook: TypedFunc<(u32, V), (V,)>,
+    call_function: TypedFunc<(u32, Vec<V>), (V,)>,
+    migrate: Migrate<V>,
 }
 
-impl Ready {
-    fn new(program: &Program, budget: Budget) -> Result<Self> {
+impl<V: Crosses> Ready<V> {
+    fn new(program: &Program<V>, budget: Budget) -> Result<Self> {
         let held = Held {
             most: budget.memory_bytes,
             bytes: 0,
@@ -130,7 +136,12 @@ where
     })
 }
 
-impl Program {
+/// What a program gave back. A value that is none stops it.
+fn given<T>(value: std::result::Result<T, BadValue>) -> Result<T> {
+    value.map_err(|bad| Stop(Trap::BadValue(bad)).into())
+}
+
+impl<V: Crosses> Program<V> {
     /// Makes the program ready for the first time, which shows whether it can be.
     pub fn new(compiled: Compiled, numbers: Numbers, budget: Budget) -> Ran<Self> {
         let mut program = Self {
@@ -162,7 +173,7 @@ impl Program {
         &mut self,
         host: &mut dyn HostCalls,
         budget: Budget,
-        run: impl FnOnce(&mut Ready) -> Result<T>,
+        run: impl FnOnce(&mut Ready<V>) -> Result<T>,
     ) -> Ran<T> {
         let ready = match self.instance.take() {
             Some(ready) => Ok(ready),
@@ -197,7 +208,7 @@ impl Program {
     }
 }
 
-impl ModInstance for Program {
+impl<V: Crosses> ModInstance for Program<V> {
     fn clear(&mut self) {
         self.instance = None;
     }
@@ -209,7 +220,7 @@ impl ModInstance for Program {
         budget: Budget,
     ) -> Ran<()> {
         self.enter(host, budget, |ready| {
-            let news = WitDelivery::from(delivery);
+            let news = WitDelivery::<V>::from(delivery);
             ready.pay_for(news.size())?;
             ready.on_events.call(&mut ready.store, (news,))
         })
@@ -223,11 +234,11 @@ impl ModInstance for Program {
         budget: Budget,
     ) -> Ran<Value> {
         self.enter(host, budget, |ready| {
-            let input = WitValue::from(input.clone());
+            let input = V::from_host(input.clone());
             ready.pay_for(input.size())?;
             let (value,) = ready.on_hook.call(&mut ready.store, (hook, input))?;
             ready.pay_for(value.size())?;
-            Ok(value.into())
+            given(value.into_host())
         })
     }
 
@@ -239,13 +250,13 @@ impl ModInstance for Program {
         budget: Budget,
     ) -> Ran<Value> {
         self.enter(host, budget, |ready| {
-            let args = across(args);
+            let args = across::<V>(args);
             ready.pay_for(size(&args))?;
             let (value,) = ready
                 .call_function
                 .call(&mut ready.store, (function, args))?;
             ready.pay_for(value.size())?;
-            Ok(value.into())
+            given(value.into_host())
         })
     }
 
@@ -257,11 +268,12 @@ impl ModInstance for Program {
         budget: Budget,
     ) -> Ran<Vec<KeptValue>> {
         self.enter(host, budget, |ready| {
-            let old: Vec<_> = old.iter().map(WitKept::from).collect();
-            ready.pay_for(old.iter().map(WitKept::size).sum())?;
+            let old: Vec<_> = old.iter().map(WitKept::<V>::from).collect();
+            ready.pay_for(old.iter().map(WitKept::<V>::size).sum())?;
             let (new,) = ready.migrate.call(&mut ready.store, (from, old))?;
-            ready.pay_for(new.iter().map(WitKept::size).sum())?;
-            Ok(new.into_iter().map(KeptValue::from).collect())
+            ready.pay_for(new.iter().map(WitKept::<V>::size).sum())?;
+            let new = new.into_iter().map(KeptValue::try_from);
+            given(new.collect())
         })
     }
 }

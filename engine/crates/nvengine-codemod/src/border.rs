@@ -4,6 +4,7 @@
 
 use std::fmt;
 
+use nvdata_resolve::FormId;
 use nvdata_script::{Function, ValueType};
 use nvsim_script::{CallError, Value};
 
@@ -25,6 +26,8 @@ pub enum BadValue {
         /// The type of the value.
         found: ValueType,
     },
+    /// It is a form with this number, and there is none: it is gone, or the mod made the number up.
+    NoForm(u64),
 }
 
 impl fmt::Display for BadValue {
@@ -35,8 +38,18 @@ impl fmt::Display for BadValue {
             Self::WrongType { expected, found } => {
                 write!(f, "a value is {found:?} and should be {expected:?}")
             }
+            Self::NoForm(number) => write!(f, "there is no form with the id {number:08X}"),
         }
     }
+}
+
+/// The form with this number, as a program hands it in. Whether it is there is for the host to see.
+///
+/// # Errors
+///
+/// Returns [`BadValue::NoForm`] for a number that no form can have.
+pub fn form(number: u64) -> Result<FormId, BadValue> {
+    FormId::from_u64(number).map_err(|_| BadValue::NoForm(number))
 }
 
 /// The value as it is on the other side: `-0.0` becomes `0.0`, so that no machine can tell the two
@@ -135,6 +148,17 @@ mod tests {
         assert_eq!(cross_as(ValueType::Int, Value::Int(3)), Ok(Value::Int(3)));
         let wrong = cross_as(ValueType::Int, Value::Nothing).unwrap_err();
         assert_eq!(wrong.to_string(), "a value is Nothing and should be Int");
+    }
+
+    #[test]
+    fn a_number_that_is_too_large_for_a_form_is_none() {
+        let largest = FormId::MAX.as_u64();
+        assert_eq!(form(largest), Ok(FormId::MAX));
+        for number in [largest + 1, u64::MAX] {
+            assert_eq!(form(number), Err(BadValue::NoForm(number)));
+        }
+        let words = BadValue::NoForm(0x99).to_string();
+        assert_eq!(words, "there is no form with the id 00000099");
     }
 
     #[test]

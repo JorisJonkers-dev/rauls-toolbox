@@ -5,6 +5,7 @@
 
 use std::rc::Rc;
 
+use nvdata_resolve::FormId;
 use nvdata_script::Function;
 use nvengine_codemod::{
     Caller, CodeModHost, Disabled, EngineRows, ModStatus, News, Offer, OtherSource, change_data,
@@ -42,6 +43,10 @@ impl EngineRows<Command> for World<'_> {
     ) -> Result<Command, CallError> {
         let command = change_data(row, args).expect("a row for data");
         command.map(Command::from)
+    }
+
+    fn has_form(&mut self, form: FormId) -> bool {
+        self.0.stores().forms().record_kind(form).is_some()
     }
 }
 
