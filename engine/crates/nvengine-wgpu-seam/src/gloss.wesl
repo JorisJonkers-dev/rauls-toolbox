@@ -6,6 +6,11 @@
 /// The `reflectance` of a surface with this gloss, from 0 to 1. A full gloss mirrors 4 of 100 parts of the light that comes
 /// straight at it, as stone, glass and water do. That is a choice of this engine.
 fn reflectance_of(gloss: f32) -> f32 {
+    return reflectance_by_colour(vec3(gloss)).x;
+}
+
+/// The same for a spot of light with a colour, whose gloss differs by colour.
+fn reflectance_by_colour(gloss: vec3<f32>) -> vec3<f32> {
     return 0.5 * sqrt(gloss);
 }
 

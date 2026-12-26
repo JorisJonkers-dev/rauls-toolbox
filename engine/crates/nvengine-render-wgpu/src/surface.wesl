@@ -12,7 +12,7 @@ import bevy_pbr::render::{
     pbr_types::{PbrInput, STANDARD_MATERIAL_FLAGS_DOUBLE_SIDED_BIT, STANDARD_MATERIAL_FLAGS_UNLIT_BIT},
 };
 import nvengine_wgpu_seam::{
-    light::lit, place::{Pixel, ViewValues, in_place},
+    gloss::{reflectance_by_colour, roughness_of}, light::lit, place::{Pixel, ViewValues, in_place},
     surface::bumps::{along_corners, along_pixels, in_world, way_of},
 };
 @if(BINDLESS && BUMPS)
@@ -84,12 +84,28 @@ fn turn_by_bumps(surface: ptr<function, PbrInput>, stored: vec4<f32>, in: Vertex
     (*surface).N = side * in_world(way_of(stored.rgb), along, out);
 }
 
+@if(BUMPS)
+/// Lets the surface shine as its texture says. The colour of the spot of light is in the place of `reflectance`, and its
+/// exponent in that of the roughness. The colour is black for a surface that is dull, and then its roughness is one.
+///
+/// That the colour is multiplied with the gloss is claim C27 of `specs/nif/surfaces.md`, a `[hypothesis]`.
+fn polish(surface: ptr<function, PbrInput>, gloss: f32) {
+    let spot = (*surface).material.reflectance;
+    if any(spot > vec3(0.0)) {
+        (*surface).material.reflectance = reflectance_by_colour(spot * gloss);
+        (*surface).material.perceptual_roughness = roughness_of((*surface).material.perceptual_roughness);
+    }
+}
+
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var surface = pbr_input_from_standard_material(in, is_front);
     // This comes before a pixel is left out, because its neighbours need it.
-    @if(BUMPS)
-    turn_by_bumps(&surface, stored_directions(in), in, is_front);
+    @if(BUMPS) {
+        let stored = stored_directions(in);
+        turn_by_bumps(&surface, stored, in, is_front);
+        polish(&surface, stored.a);
+    }
     let flags = surface.material.flags;
     @if(SHADED)
     surface.material.base_color = vec4(shaded(surface.material.base_color.rgb, in), surface.material.base_color.a);

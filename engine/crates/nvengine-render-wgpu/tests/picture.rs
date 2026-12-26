@@ -149,6 +149,7 @@ fn all_steps() {
     step("the ground leans as its textures say", shapes::leaning);
     step("the ground shines as its textures say", shapes::shining);
     step("a thing leans as its textures say", surfaces::leaning);
+    step("a thing shines as its textures say", surfaces::shining);
     step("another backend leaves nothing", another_backend);
 }
 

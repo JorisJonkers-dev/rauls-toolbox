@@ -41,7 +41,8 @@ const MARKED: u32 = 0x33;
 /// Its gloss is 0 everywhere.
 const NO_ALPHA: u32 = 0x34;
 
-const LAMP: LampState = LampState {
+/// It gives a light of its own to every step with something that leans or shines.
+pub const LAMP: LampState = LampState {
     place: Vec3::new(40.0, 40.0, 10.0),
     colour: Vec3::splat(0.8),
     radius: 1000.0,
@@ -185,11 +186,17 @@ pub fn leaning(shown: &mut Shown) {
     });
 }
 
-/// What the ground gives back of a lamp when it is black there, seen from where the ground mirrors the lamp, and from so
-/// many radians beside that.
+/// What the ground gives back of a lamp when it is black there.
 fn shine(shown: &mut Shown, column: u8, aside: f32, colour: f32) -> f32 {
-    let at = on_strip(1, column, true);
-    let to_lamp = (LAMP.place - at).normalize();
+    let colour = Vec3::splat(colour);
+    let lamp = LampState { colour, ..LAMP };
+    gives_back(shown, space(), on_strip(1, column, true), aside, lamp).x
+}
+
+/// What something that lies flat at a place gives back of a lamp, seen from where it mirrors the lamp, and from so many
+/// radians beside that.
+pub fn gives_back(shown: &mut Shown, space: Space, at: Vec3, aside: f32, lamp: LampState) -> Vec3 {
+    let to_lamp = (lamp.place - at).normalize();
     let mirrored = Vec3::new(-to_lamp.x, to_lamp.y, -to_lamp.z);
     let to_camera = Quat::from_rotation_y(aside) * mirrored;
     let ahead = Transform::default().looking_to(-to_camera, Vec3::Y);
@@ -198,10 +205,9 @@ fn shine(shown: &mut Shown, column: u8, aside: f32, colour: f32) -> f32 {
         rotation: ahead.rotation,
         field_of_view: 0.5,
     };
-    shown.go(space(), camera);
-    let colour = Vec3::splat(colour);
-    hang(shown, [LampState { colour, ..LAMP }]);
-    light_at(&shown.picture(), &camera, at).x
+    shown.go(space, camera);
+    hang(shown, [lamp]);
+    light_at(&shown.picture(), &camera, at)
 }
 
 /// The ground of the game is dull, and so is this one until the setting is on. Then a higher exponent makes a spot that is

@@ -5,10 +5,15 @@
 //! Bevy's material has a place for most of what a [`Material`](nvengine_assets::Material) of the game asks for, and those are
 //! used. What is made of it is in `surface.wesl`. [`DRAWN`] is the list of what is drawn, and the report on the files counts
 //! the parts that ask for something else.
+//!
+//! The shine is a [setting](SPECULAR), so a material is made dull, and one system gives it its shine.
 
-use bevy::app::App;
-use bevy::asset::{Asset, Handle, embedded_asset};
+use bevy::app::{App, PostUpdate};
+use bevy::asset::{Asset, AssetEvent, AssetEventSystems, Assets, Handle, embedded_asset};
 use bevy::color::{Alpha, Color};
+use bevy::ecs::message::MessageReader;
+use bevy::ecs::schedule::IntoScheduleConfigs;
+use bevy::ecs::system::{Local, Res, ResMut};
 use bevy::image::Image;
 use bevy::material::AlphaMode;
 use bevy::mesh::{Mesh, MeshVertexBufferLayoutRef};
@@ -23,12 +28,17 @@ use bevy::render::render_resource::{
 use bevy::render::storage::ShaderBuffer;
 use bevy::shader::ShaderDefVal;
 use bevy::shader::ShaderRef;
-use nvengine_assets::material::TextureRole;
+use nvengine_assets::material::{Gloss, TextureRole};
 use nvengine_assets::{AlphaUse, DrawnFeatures, Feature, Part};
+use nvengine_looks::{Line, add_line};
+use nvengine_settings::{SettingDef, SettingKey, Settings, declare};
 use nvengine_wgpu_seam::ViewBuffer;
 
+/// Whether things and people shine where their textures say so. It is off in the original style, as the shine of the ground is.
+pub const SPECULAR: SettingKey<bool> = SettingKey::new("graphics.specular");
+
 /// What of a material is drawn beyond a plain picture.
-const DRAWN: [Feature; 1] = [Feature::Directions];
+const DRAWN: [Feature; 2] = [Feature::Directions, Feature::Gloss];
 
 /// Bevy's own material, lit by `surface.wesl`.
 pub type SurfaceMaterial = ExtendedMaterial<StandardMaterial, InPlace>;
@@ -59,6 +69,8 @@ pub struct InPlace {
     shade: Option<Handle<Image>>,
     /// The base has a texture of directions.
     has_bumps: bool,
+    /// The spot that a light makes on it, when it has one and a texture that says where.
+    gloss: Option<Gloss>,
 }
 
 /// What another shader is made for.
@@ -133,10 +145,66 @@ impl MaterialExtension for InPlace {
 pub fn add(app: &mut App) {
     embedded_asset!(app, "surface.wesl");
     app.add_plugins(MaterialPlugin::<SurfaceMaterial>::default())
-        .insert_resource(DrawnFeatures(DRAWN.into_iter().collect()));
+        .insert_resource(DrawnFeatures(DRAWN.into_iter().collect()))
+        .add_systems(PostUpdate, polish.after(AssetEventSystems));
+    declare(app, [def()]);
+    add_line(app, Line::of(SPECULAR).beautiful([true; 4]));
 }
 
-/// A surface without gloss, because what a file says about gloss is not read.
+fn def() -> SettingDef {
+    let about = "Things and people shine where their textures have gloss, and light makes spots on them. Without it they are \
+                 dull.";
+    SettingDef::switch(SPECULAR, "Specular highlights", about, false).graphics_addition()
+}
+
+/// Follows [`SPECULAR`]. What is new gets its shine here, before anybody draws it.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "Bevy hands a system its parameters by value"
+)]
+fn polish(
+    settings: Res<'_, Settings>,
+    mut last: Local<'_, bool>,
+    mut events: MessageReader<'_, '_, AssetEvent<SurfaceMaterial>>,
+    mut materials: ResMut<'_, Assets<SurfaceMaterial>>,
+) {
+    let shines = settings.get(SPECULAR);
+    if std::mem::replace(&mut *last, shines) != shines {
+        events.clear();
+        let glossy = materials.iter();
+        let glossy = glossy.filter(|(_, material)| material.extension.gloss.is_some());
+        let glossy: Vec<_> = glossy.map(|(id, _)| id).collect();
+        for id in glossy {
+            if let Some(mut material) = materials.get_mut(id) {
+                shine(&mut material, shines);
+            }
+        }
+    }
+    for event in events.read() {
+        if let AssetEvent::Added { id } = event
+            && shines
+            && let Some(material) = materials.get_mut_untracked(*id)
+        {
+            shine(material, true);
+        }
+    }
+}
+
+/// Makes a material shine or dull. `surface.wesl` finds the colour and the exponent of the spot in two places that Bevy has for
+/// something else.
+fn shine(material: &mut SurfaceMaterial, shines: bool) {
+    let gloss = material.extension.gloss.filter(|_| shines);
+    let dull = plain();
+    material.base.reflectance = gloss.map_or(dull.reflectance, |_| 1.0);
+    material.base.perceptual_roughness =
+        gloss.map_or(dull.perceptual_roughness, |gloss| gloss.sharpness);
+    material.base.specular_tint = gloss.map_or(dull.specular_tint, |gloss| {
+        let [red, green, blue] = gloss.colour;
+        Color::linear_rgb(red, green, blue)
+    });
+}
+
+/// A surface without gloss.
 pub fn plain() -> StandardMaterial {
     StandardMaterial {
         perceptual_roughness: 1.0,
@@ -154,6 +222,7 @@ pub fn in_place(base: StandardMaterial, values: &ViewBuffer) -> SurfaceMaterial 
             values,
             shade: None,
             has_bumps: false,
+            gloss: None,
         },
     }
 }
@@ -213,6 +282,17 @@ pub fn of_part(part: &Part, values: &ViewBuffer) -> SurfaceMaterial {
         ..plain()
     };
     let mut surface = in_place(base, values);
-    surface.extension.has_bumps = SurfaceKey::of(part).has_bumps;
+    let has_bumps = SurfaceKey::of(part).has_bumps;
+    // Without the texture nobody knows where it shines, and a black spot is none.
+    let gloss = part
+        .material
+        .gloss
+        .filter(|gloss| has_bumps && gloss.colour != [0.0; 3]);
+    let gloss = gloss.map(|gloss| Gloss {
+        sharpness: gloss.sharpness.max(0.0),
+        ..gloss
+    });
+    surface.extension.has_bumps = has_bumps;
+    surface.extension.gloss = gloss;
     surface
 }

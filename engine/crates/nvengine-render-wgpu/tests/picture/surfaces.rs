@@ -5,40 +5,36 @@
 //! The first model is a sheet of tiles that lie flat. Each has one of the eight textures of [`shapes`](super::shapes) that lean
 //! to one side, the same files as on the ground. So a tile and the ground agree on which way a bump goes when both of them
 //! are lit as the texture says.
+//!
+//! The second model has tiles whose material differs, in a row for each thing that a material can have.
 
 use std::f32::consts::{FRAC_PI_2, PI};
 
 use bevy::math::{Quat, Vec3};
 use nvdata_nif::model::{Model, ModelPart, Tangents};
+use nvdata_nif::surface::{Material, Shader, ShaderFlag, Surface};
 use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
 use nvengine_render::CameraState;
 use nvengine_render::place::LampState;
+use nvengine_settings::SettingValue;
 use nvengine_world::axes::to_plugin;
 use nvsim_testkit::{CellSpec, id, inner_cells, object};
 use nvsim_world::Space;
 
 use super::Shown;
 use super::light::{falls_to, hang, in_the_dark, is, light_at};
-use super::shapes::lean;
+use super::shapes::{LAMP, gives_back, lean};
 use super::world::thing;
 
 /// The slot of the plugin, and what is in it.
 const SLOT: u32 = 6;
 const ROOM: u32 = 1;
 const LEANING: u32 = 0x10;
+const MATERIALS: u32 = 0x11;
 
 /// How far it is from one tile to the next in metres, and half of the side of one.
 const STEP: f32 = 1.0;
 const HALF: f32 = 0.45;
-
-const LAMP: LampState = LampState {
-    place: Vec3::new(40.0, 40.0, 10.0),
-    colour: Vec3::splat(0.8),
-    radius: 1000.0,
-    exponent: 1.0,
-    shadow: false,
-    spot: None,
-};
 
 /// How a tile lies.
 #[derive(Clone, Copy)]
@@ -72,6 +68,8 @@ const ROWS: [Lies; 6] = {
 /// Where the sheet is, and where another one of the same model is that is turned by half a turn.
 const SHEET: Vec3 = Vec3::ZERO;
 const TURNED: Vec3 = Vec3::new(40.0, 0.0, 0.0);
+/// Where the tiles are whose material differs.
+const DIFFERENT: Vec3 = Vec3::new(-40.0, 0.0, 0.0);
 
 /// The middle of a tile, from where the sheet is.
 fn middle(row: usize, column: usize) -> Vec3 {
@@ -89,8 +87,8 @@ impl Lies {
         if front.y < 0.0 { -way } else { way }
     }
 
-    /// The tile, which is white, with the texture of directions of this name.
-    fn tile(&self, at: Vec3, directions: Option<&str>) -> ModelPart {
+    /// The tile with the textures of these names, one for each slot. An empty name is none.
+    fn tile(&self, at: Vec3, textures: &[&str]) -> ModelPart {
         let [first, second, front] = self.ways;
         let corners = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
         let place = |[u, v]: [f32; 2]| {
@@ -100,7 +98,10 @@ impl Lies {
         let direction = |way: Vec3| vec![[way.x, -way.z, way.y]; 4];
         // From the front the corners go round against the clock.
         let is_other = first.cross(second).dot(front) < 0.0;
-        let names = std::iter::once("bright").chain(directions);
+        let path = |name: &&str| match *name {
+            "" => String::new(),
+            name => format!("textures\\made\\{name}.dds"),
+        };
         ModelPart {
             positions: corners.map(place).into(),
             normals: Some(direction(front)),
@@ -114,25 +115,52 @@ impl Lies {
             } else {
                 vec![[0, 1, 2], [0, 2, 3]]
             },
-            textures: names
-                .map(|name| format!("textures\\made\\{name}.dds"))
-                .collect(),
+            textures: textures.iter().map(path).collect(),
             double_sided: front.y < 0.0,
             ..ModelPart::default()
         }
     }
 }
 
+/// The tiles whose material differs: their textures, one for each slot, whether they have the flag for a spot of light, and
+/// their numbers.
+fn different() -> [Vec<([&'static str; 3], bool, Material)>; 1] {
+    let spot = |glossiness, specular| Material {
+        glossiness,
+        specular,
+        ..Material::default()
+    };
+    let white = [1.0; 3];
+    [vec![
+        (["black", "shiny", ""], true, spot(200.0, white)),
+        (["black", "shiny", ""], true, spot(20.0, white)),
+        (["black", "shiny", ""], true, spot(200.0, [1.0, 0.0, 0.0])),
+        (["black", "shiny", ""], false, spot(200.0, white)),
+        (["black", "up", ""], true, spot(200.0, white)),
+        (["black", "", ""], true, spot(200.0, white)),
+    ]]
+}
+
+const SHINE: usize = 0;
+
 /// The plugin with the room.
 pub fn plugin() -> PluginFile {
-    let model = object(LEANING).sub(b"MODL", b"made\\leaning.nif\0");
+    let models = [
+        object(LEANING).sub(b"MODL", b"made\\leaning.nif\0"),
+        object(MATERIALS).sub(b"MODL", b"made\\materials.nif\0"),
+    ];
     let things = vec![
         thing(0x100, LEANING, SHEET, [0.0; 3], 1.0),
         thing(0x101, LEANING, TURNED, [0.0, 0.0, 180.0], 1.0),
+        thing(0x102, MATERIALS, DIFFERENT, [0.0; 3], 1.0),
     ];
     let room = RecordSpec::new(b"CELL", ROOM).sub(b"DATA", &[1]);
     PluginFile::new()
-        .group(GroupSpec::top(b"STAT").record(model))
+        .group(
+            models
+                .into_iter()
+                .fold(GroupSpec::top(b"STAT"), GroupSpec::record),
+        )
         .group(inner_cells(vec![CellSpec::new(room, things)]))
 }
 
@@ -140,22 +168,56 @@ pub fn plugin() -> PluginFile {
 pub fn files() -> Vec<(String, Vec<u8>)> {
     let rows = ROWS.iter().enumerate();
     let leaning = rows.flat_map(|(row, lies)| {
-        (0..8).map(move |side| lies.tile(middle(row, side), Some(&format!("lean{side}"))))
+        (0..8).map(move |side| {
+            let directions = format!("lean{side}");
+            lies.tile(middle(row, side), &["bright", &directions])
+        })
     });
     // The last row has no texture of directions. The first of its tiles has the ways of one in its file, and the second too,
     // and is seen from behind.
     let smooth = [EAST_AND_SOUTH, ON_ITS_FACE].into_iter().enumerate();
     let smooth = smooth.map(|(column, ways)| {
         let has_ways = true;
-        Lies { ways, has_ways }.tile(middle(ROWS.len(), column), None)
+        Lies { ways, has_ways }.tile(middle(ROWS.len(), column), &["bright"])
     });
-    let file = Model {
-        parts: leaning.chain(smooth).collect(),
-        left_out: Vec::new(),
+    let different = different().into_iter().enumerate();
+    let different = different.flat_map(|(row, tiles)| {
+        let tiles = tiles.into_iter().enumerate();
+        tiles.map(move |(column, (textures, has_spot, material))| {
+            let shader = Shader::default();
+            let flags = shader.flags;
+            let shader = Shader {
+                flags: if has_spot {
+                    flags.with(ShaderFlag::SPECULAR)
+                } else {
+                    flags
+                },
+                ..shader
+            };
+            ModelPart {
+                surface: Some(Surface {
+                    shader: Some(shader),
+                    material: Some(material),
+                    ..Surface::default()
+                }),
+                ..ROWS[0].tile(middle(row, column), &textures)
+            }
+        })
+    });
+    let model = |name: &str, parts: Vec<ModelPart>| {
+        let left_out = Vec::new();
+        let file = Model { parts, left_out }.to_file();
+        let bytes = file.and_then(|file| file.write()).expect("it is sound");
+        (format!("meshes/made/{name}.nif"), bytes)
     };
-    let file = file.to_file().and_then(|file| file.write());
-    let bytes = file.expect("it is sound");
-    vec![("meshes/made/leaning.nif".to_owned(), bytes)]
+    vec![
+        model("leaning", leaning.chain(smooth).collect()),
+        model("materials", different.collect()),
+    ]
+}
+
+fn room() -> Space {
+    Space::Inside(id(SLOT, ROOM))
 }
 
 /// Goes above the middle of a sheet, where nothing but the lamp gives light.
@@ -167,7 +229,7 @@ fn above(shown: &mut Shown, sheet: Vec3, step: impl FnOnce(&mut Shown, &CameraSt
         rotation: Quat::from_rotation_x(-FRAC_PI_2),
         field_of_view: 0.7,
     };
-    in_the_dark(shown, Space::Inside(id(SLOT, ROOM)), camera, |shown| {
+    in_the_dark(shown, room(), camera, |shown| {
         step(shown, &camera);
     });
 }
@@ -197,4 +259,44 @@ pub fn leaning(shown: &mut Shown) {
             }
         });
     }
+}
+
+/// Things of the game shine by their texture, and here they do as soon as the setting is on. A higher exponent makes a spot that
+/// is brighter in its middle and smaller, its colour is that of the material, and there is none without the flag, without a
+/// gloss and without a texture that has one.
+pub fn shining(shown: &mut Shown) {
+    let specular = |shown: &mut Shown, on| {
+        shown.set("graphics.specular", SettingValue::Bool(on));
+    };
+    in_the_dark(shown, room(), CameraState::default(), |shown| {
+        let shine = |shown: &mut Shown, column: usize, aside, colour| {
+            let colour = Vec3::splat(colour);
+            let lamp = LampState { colour, ..LAMP };
+            gives_back(
+                shown,
+                room(),
+                DIFFERENT + middle(SHINE, column),
+                aside,
+                lamp,
+            )
+        };
+        for column in 0..6 {
+            assert_eq!(shine(shown, column, 0.0, 0.3), Vec3::ZERO, "{column}");
+        }
+        specular(shown, true);
+        let [sharp, dull] = [0, 1].map(|column| shine(shown, column, 0.0, 0.3).x);
+        assert!(sharp > 3.0 * dull && dull > 0.005, "{sharp} {dull}");
+        // Seen flat, every surface mirrors white too, so the lamp is nearly above the tile whose spot is red.
+        let at = DIFFERENT + middle(SHINE, 2);
+        let place = at + Vec3::new(4.0, 40.0, 0.0);
+        let red = gives_back(shown, room(), at, 0.0, LampState { place, ..LAMP });
+        assert!(red.x > 0.05 && red.y.max(red.z) < 0.001, "{red}");
+        for column in 3..6 {
+            assert_eq!(shine(shown, column, 0.0, 0.3), Vec3::ZERO, "{column}");
+        }
+        let [sharp, dull] = [0, 1].map(|column| shine(shown, column, 1.2, 3.0).x);
+        assert!(dull > 1.5 * sharp && sharp > 0.0, "{sharp} {dull}");
+        specular(shown, false);
+        assert_eq!(shine(shown, 0, 0.0, 0.3), Vec3::ZERO);
+    });
 }
