@@ -74,8 +74,8 @@ impl Bystanders {
     }
 }
 
-/// An angle from north over the east in the steps of a [`Look`], to the nearest one: the arc tangents of the platforms
-/// differ in the last bit.
+/// An angle from north over the east in the steps of a [`Look`], to the nearest one. So the last bit of an
+/// arc tangent, in which the platforms differ, does not matter for the four main directions.
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
