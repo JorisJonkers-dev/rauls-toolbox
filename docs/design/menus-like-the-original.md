@@ -6,7 +6,15 @@ D42, S1 to S11 and P1 to P21 hold here. A type marked `today` exists in the code
 is a proposal. A number that is called an aim is a choice of this engine and says nothing about the
 original games.
 
-The owner asked for all menus of the engine to look and work like those of Fallout: New Vegas and
+**Changed on 2026-12-26.** The owner wants a more modern menu: "styling somewhat aligned" with the two
+games, "but this is custom", and the HUD mods that exist have to work (P22). So what this page calls a
+stand-in is now the menu that a player sees, in a modern look of its own, and the file of the game is
+drawn when a mod brings it or when the setting `ui.menu-files` asks for it. Everything here about
+reading and drawing the files stays, because the mods need it, and [existing-mods.md](existing-mods.md)
+says how a mod's display stands beside ours. Where a sentence below still puts the file of the game
+first, or asks a stand-in to stand at the same places as the original, P22 counts.
+
+On 2026-12-25 the owner had asked for all menus of the engine to look and work like those of Fallout: New Vegas and
 Fallout 3, as near as possible, with those menus and their options as the base (P22), and for a first
 screen, loading screens, films and letters that come from the player's own files or, where there
 are none, from pictures and fonts that everybody may use (P23). The engine is the two games in a new
@@ -25,11 +33,12 @@ page says how the engine gets there.
    player's own installation while the engine runs.
 2. **The player's own files come first, and all of them are used**: the menu files, the pictures,
    the fonts, the loading screens with their texts, the music, the films, for New Vegas, for
-   Fallout 3 and for both in one. Whatever a mod puts in their place is used the same way.
-3. **A stand-in is drawn only where a file is missing**: in a made-up world, in a test, for a menu
-   that the game does not have, and for a file that is refused or that the engine cannot fill yet
-   (P25). It has the same entries in the same order at the same places, in the colour of the game,
-   with free letters.
+   Fallout 3 and for both in one. Whatever a mod puts in their place is used the same way. The menu
+   files are the exception since P22 changed: the game's own are drawn only when the setting asks.
+3. **Our own menu, called the stand-in on this page, is the default.** It has the same menus and the
+   same options as the two games, in the colour of the game that is played, with free letters, in a
+   modern arrangement of its own. A mod's file wins for the menu that it brings, unless the
+   setting says `ours`. A file that is refused or that the engine cannot fill yet leaves ours in place (P25).
 4. **A menu has one logic and two faces**, the file and the stand-in. The logic says what is in the
    menu and what the player may do, and it is the same for both.
 5. **There is one tree of parts and one host**, as [engine-side.md](engine-side.md#menus) says. The
@@ -314,10 +323,10 @@ classDiagram
 
 ## The stand-ins
 
-A stand-in is drawn only when there is no file of the game for a menu: in a made-up world, in
-tests, for a menu that the game does not have (Fallout 3 lacks the menus that came with New Vegas,
-and ours for a session are in neither), for an installation that lacks the file, and for a file
-that is refused. With an installation of the game, a player sees the menus of that game.
+A stand-in is what a player sees unless a mod brings the file of that menu or the setting asks for the
+files of the game (P22). It is also there for a menu that the game does not have (Fallout 3 lacks the
+menus that came with New Vegas, and ours for a session are in neither) and for a file that is
+refused.
 
 It is a function `standin(menu, look, tree, screen) -> Arrangement` in `nvengine-ui`, one file for
 each menu beside its screen. It places by shares of the screen, which is what the specs give, and
