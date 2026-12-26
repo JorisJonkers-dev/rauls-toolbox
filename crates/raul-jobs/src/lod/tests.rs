@@ -1321,7 +1321,11 @@ fn a_profile_that_sets_nothing_gives_the_request_it_always_gave() {
     let value = done(run(&s.job(&["lod", "request"]), json!({}))).value;
     let mut request = value["request"].clone();
     request["inclusion"]["include_rules"] = json!([]);
-    insta::assert_snapshot!(s.clean(&request.to_string()), @r#"{"contract":"lodwright-request","data_folder":"<temp>/one/staging/Default/data","inclusion":{"exclude_models":[],"exclude_plugins":[],"exclude_records":[],"include_rules":[],"only_plugins":[]},"limits":{},"objects":{"enabled":true,"far_glow":true,"far_lights":true,"far_model_without_flag":true},"output":{"pack":true},"output_dir":"<temp>/one/.raul/lod/Default/out","plugins":["FalloutNV.esm"],"schema_version":1,"terrain":{"enabled":true,"land_textures":true,"levels":[],"water":true},"trees":{"enabled":true},"worlds":[]}"#);
+    // Before it is JSON, where each backslash of a path on Windows is written twice.
+    for path in ["data_folder", "output_dir"] {
+        request[path] = json!(s.clean(request[path].as_str().unwrap()));
+    }
+    insta::assert_snapshot!(request.to_string(), @r#"{"contract":"lodwright-request","data_folder":"<temp>/one/staging/Default/data","inclusion":{"exclude_models":[],"exclude_plugins":[],"exclude_records":[],"include_rules":[],"only_plugins":[]},"limits":{},"objects":{"enabled":true,"far_glow":true,"far_lights":true,"far_model_without_flag":true},"output":{"pack":true},"output_dir":"<temp>/one/.raul/lod/Default/out","plugins":["FalloutNV.esm"],"schema_version":1,"terrain":{"enabled":true,"land_textures":true,"levels":[],"water":true},"trees":{"enabled":true},"worlds":[]}"#);
 }
 
 /// The settings of a Profile for the memory and the land that is left out, with a value for each.
