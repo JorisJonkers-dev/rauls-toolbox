@@ -23,10 +23,13 @@ use bevy::ecs::query::With;
 use bevy::image::Image;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use bevy::ui::IsDefaultUiCamera;
+use nvdata_testkit::TempDir;
+use nvdata_testkit::menu::screens::{self, Hand};
 use nvengine_app::EnginePlugins;
-use nvengine_assets::AssetPlugins;
+use nvengine_assets::{AssetPlugins, AssetSource, GameFiles, Layers};
 use nvengine_render_wgpu::{Picture, Target, WgpuPlugins, adapter};
 use nvengine_settings::{SettingValue, Settings};
+use nvengine_ui::bindings::{Binding, Bindings};
 use nvengine_ui::screens::pause::{self, May};
 use nvengine_ui::screens::start;
 use nvengine_ui::{
@@ -34,7 +37,8 @@ use nvengine_ui::{
     Owner, Paint, Placed, PlayerId, Rect, Source, StandIns, Theme, Tint, UiRequest,
 };
 use nvengine_ui_bevy::{
-    CLEAR_COLOURS, LOOK, Menus, Pictures, Playing, SIZE, UiPlugins, open_pause, open_start,
+    BindingsOfMenus, CLEAR_COLOURS, LOOK, MENU_FILES, Menus, Pictures, Playing, SIZE, UiPlugins,
+    open_pause, open_start,
 };
 
 type Test = (&'static str, fn());
@@ -94,6 +98,7 @@ fn all_steps() {
     the_plain_look(&mut app, &world);
     for played in [Game::NewVegas, Game::Fallout3] {
         the_look_of(&mut app, played, &world);
+        out_of_a_file(&mut app, played);
     }
     pictures_and_fills(&mut app);
 }
@@ -249,6 +254,88 @@ fn the_look_of(app: &mut App, played: Game, world: &Picture) {
         assert!((before / 3..before).contains(&now), "{now} of {before}");
     }
     close_all(app);
+}
+
+/// Puts the menu files of a made-up game into a folder and tells the engine of them.
+fn use_menu_files(app: &mut App, folder: &TempDir, hand: Hand) {
+    let mut files = screens::pictures();
+    let mut bindings = Bindings::default();
+    for menu in screens::screens(hand) {
+        files.push((menu.file, menu.part.bytes()));
+        bindings = bindings.with(menu.menu.into(), Binding::read(&menu.binding).unwrap());
+    }
+    for (path, bytes) in files {
+        let parts = path.split('/');
+        let file = parts.fold(folder.path().to_owned(), |file, part| file.join(part));
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, bytes).unwrap();
+    }
+    let layers = Layers {
+        folders: vec![("Game".to_owned(), folder.path().to_owned())],
+        ..Layers::default()
+    };
+    app.insert_resource(GameFiles(Arc::new(AssetSource::mount(&layers))))
+        .insert_resource(BindingsOfMenus(Some(bindings)));
+}
+
+fn out_of_a_file(app: &mut App, played: Game) {
+    println!("the first screen of a made-up {played:?} out of its menu file");
+    let folder = TempDir::new("menus-drawn");
+    let hand = match played {
+        Game::NewVegas => Hand::Right,
+        Game::Fallout3 => Hand::Left,
+    };
+    use_menu_files(app, &folder, hand);
+    set(
+        app,
+        MENU_FILES.name(),
+        SettingValue::Text("files".to_owned()),
+    );
+    app.update();
+    with_menus(app, open_start);
+    // How bright a place is on average. Its lines have a picture behind them, which is more solid where the focus is.
+    let light = |picture: &Picture, within: [u32; 4]| {
+        let there = picture.pixels().filter(|(at, _)| is_in(*at, within));
+        let light = there
+            .map(|(_, [red, green, blue, _])| u64::from(red) + u64::from(green) + u64::from(blue));
+        let (sum, number) = light.fold((0, 0), |(sum, number), light| (sum + light, number + 1));
+        sum / u64::max(number, 1)
+    };
+    let mut picture = seen(app);
+    let [first, second] = ["go-on", "new-game"].map(|part| place_of(app, part).0);
+    let is_lit = |picture: &Picture, one, other| {
+        let [one, other] = [one, other].map(|place| light(picture, place));
+        one > other + other / 4
+    };
+    for _ in 0..200 {
+        if is_lit(&picture, first, second) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        picture = seen(app);
+    }
+    let [one, other] = [first, second].map(|place| light(&picture, place));
+    assert!(is_lit(&picture, first, second), "{one} and {other}");
+    // Its column stands where the file says, and that is at the other side in the other game.
+    assert_eq!(first[0] > WIDTH / 2, hand == Hand::Right, "{first:?}");
+    // The words are there in the colour of the display.
+    let theme = GameLook::from(played).theme(DisplayColour::OfTheLook, false);
+    let main = theme.palette.colour(Tint::Main);
+    let letters = count_in(&picture, main, place_of(app, "settings").0);
+    assert!(letters > 100, "{letters} of the letters");
+
+    println!("its focus goes down");
+    with_menus(app, |menus, _| menus.0.navigate(Direction::Down));
+    assert!(is_lit(&seen(app), second, first));
+    close_all(app);
+    set(
+        app,
+        MENU_FILES.name(),
+        SettingValue::Text("auto".to_owned()),
+    );
+    app.insert_resource(GameFiles::default())
+        .insert_resource(BindingsOfMenus(None));
+    app.update();
 }
 
 /// Puts one part and one of each decoration at places of its own.

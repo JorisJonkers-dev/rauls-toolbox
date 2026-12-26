@@ -17,7 +17,7 @@ use nvengine_ui::Font;
 use nvengine_ui::looks::{PICTURE_OF_NEW_VEGAS, PICTURES_OF_FALLOUT_3};
 
 /// The file for each kind of letters. Inter has every letter that the others lack. A kind that is not here has the first
-/// one, and so has a font of the game as long as nothing reads those.
+/// one.
 const FONTS: [(Font, &[u8]); 4] = [
     (Font::Plain, include_bytes!("../font/InterVariable.ttf")),
     (
@@ -72,8 +72,21 @@ impl Fonts {
     /// The file with these letters.
     #[must_use]
     pub fn of(&self, font: Font) -> Handle<File> {
-        let file = self.0.get(&font).or(self.0.get(&Font::Plain));
+        let file = self.0.get(&in_place_of(font));
+        let file = file.or(self.0.get(&Font::Plain));
         file.cloned().unwrap_or_default()
+    }
+}
+
+/// Our letters for a font of the game, by its number in a menu file: those of a computer for 5, those of a heading for 8, and
+/// those of the display for the others. `[hypothesis]`, claim C43 of `specs/menus/menu-files.md`, which goes by the names of
+/// the font files. Nothing reads those files yet.
+const fn in_place_of(font: Font) -> Font {
+    match font {
+        Font::Game(5) => Font::Computer,
+        Font::Game(8) => Font::Heading,
+        Font::Game(_) => Font::Display,
+        ours => ours,
     }
 }
 

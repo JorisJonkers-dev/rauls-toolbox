@@ -5,6 +5,7 @@
 use std::io::Write as _;
 use std::path::Path;
 use std::process::ExitCode;
+use std::time::Duration;
 
 use bevy::app::App;
 use bevy::camera::Camera;
@@ -68,7 +69,7 @@ const MORE: &[Step] = &[
 ];
 
 /// Writes the pictures into this folder.
-pub fn write(folder: &Path, looks: &[Look]) -> ExitCode {
+pub fn write(folder: &Path, looks: &[Look], files: bool) -> ExitCode {
     let settings = std::env::temp_dir().join("nvengine-menus-pictures");
     if let Err(error) = std::fs::create_dir_all(folder) {
         eprintln!("The folder {} cannot be made: {error}", folder.display());
@@ -77,12 +78,15 @@ pub fn write(folder: &Path, looks: &[Look]) -> ExitCode {
     for look in looks {
         for (number, (shape, [width, height])) in SHAPES.into_iter().enumerate() {
             let target = Target::Memory { width, height };
-            let mut shown = crate::show(target, &settings, Some(*look));
+            let mut shown = crate::show(target, &settings, Some(*look), files);
             begin(&mut shown.app);
             let more = if number == 0 { MORE } else { &[] };
             for step in STEPS.iter().chain(more) {
                 let is_there = take(&mut shown, step);
                 let Some(name) = step.picture else { continue };
+                if files {
+                    wait_for_the_pictures(&mut shown.app);
+                }
                 let file = folder.join(format!("{}-{name}-{shape}.ppm", look.0));
                 let saved = save(&mut shown.app, [width, height], &file);
                 if let Err(error) = saved {
@@ -111,6 +115,14 @@ fn begin(app: &mut App) {
         .expect("the engine has one camera");
     app.world_mut().entity_mut(camera).insert(IsDefaultUiCamera);
     for _ in 0..FRAMES {
+        app.update();
+    }
+}
+
+/// The pictures of a menu are read beside the frames.
+fn wait_for_the_pictures(app: &mut App) {
+    for _ in 0..60 {
+        std::thread::sleep(Duration::from_millis(5));
         app.update();
     }
 }

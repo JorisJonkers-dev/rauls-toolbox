@@ -3,7 +3,8 @@
 //! What a player can choose about the menus.
 
 use nvengine_settings::{SettingDef, SettingKey, Settings};
-use nvengine_ui::{DisplayColour, Game, GameLook, Theme};
+use nvengine_ui::tiles::WhichFace;
+use nvengine_ui::{DisplayColour, Game, GameLook, Palette, Theme};
 
 /// How large every menu is, in percent.
 pub const SIZE: SettingKey<i64> = SettingKey::new("ui.size");
@@ -13,10 +14,12 @@ pub const CLEAR_COLOURS: SettingKey<bool> = SettingKey::new("ui.clear-colours");
 pub const LOOK: SettingKey<String> = SettingKey::new("ui.look");
 /// The colour of the display and of the menus. The original has it on the page for the display.
 pub const COLOUR: SettingKey<String> = SettingKey::new("ui.colour.display");
+/// Which face the first screen, the pause and the settings have: our own, or that of the menu files of the game and its mods.
+pub const MENU_FILES: SettingKey<String> = SettingKey::new("ui.menu-files");
 /// Whether nothing on the screen moves by itself.
 pub const LESS_MOTION: SettingKey<bool> = SettingKey::new("ui.less-motion");
 
-/// The word for what the game says.
+/// The word for what the game says, and its mods.
 const OF_THE_GAME: &str = "auto";
 const COLOURS: [(&str, DisplayColour); 4] = [
     ("amber", DisplayColour::Amber),
@@ -25,7 +28,13 @@ const COLOURS: [(&str, DisplayColour); 4] = [
     ("white", DisplayColour::White),
 ];
 
-pub fn defs() -> [SettingDef; 5] {
+const FACES: [(&str, WhichFace); 3] = [
+    (OF_THE_GAME, WhichFace::Auto),
+    ("ours", WhichFace::Ours),
+    ("files", WhichFace::Files),
+];
+
+pub fn defs() -> [SettingDef; 6] {
     let looks: Vec<_> = [OF_THE_GAME]
         .into_iter()
         .chain(GameLook::ALL.map(|(word, _)| word))
@@ -51,7 +60,7 @@ pub fn defs() -> [SettingDef; 5] {
         SettingDef::choice(
             LOOK,
             "Look of the menus",
-            "Auto is that of the game that you play. The menu files of a game keep the look that they have.",
+            "Auto is that of the game that you play. A menu out of a file has the look of that file.",
             &looks,
             OF_THE_GAME,
         ),
@@ -60,6 +69,13 @@ pub fn defs() -> [SettingDef; 5] {
             "Colour of the display",
             "The colour of the menus and of what you see while you play. Auto is that of the game.",
             &colours,
+            OF_THE_GAME,
+        ),
+        SettingDef::choice(
+            MENU_FILES,
+            "Menus out of files",
+            "Auto shows the menu of a mod that brings one, and otherwise ours. With files you also see those of the game.",
+            &FACES.map(|(word, _)| word),
             OF_THE_GAME,
         ),
         SettingDef::switch(
@@ -71,17 +87,28 @@ pub fn defs() -> [SettingDef; 5] {
     ]
 }
 
-/// The theme that the player chose, while this game is played.
-pub fn theme(settings: &Settings, game: Game) -> Theme {
+/// The face that this word means.
+pub fn face(word: &str) -> WhichFace {
+    let face = FACES.iter().find(|(one, _)| *one == word);
+    face.map_or_default(|(_, face)| *face)
+}
+
+/// The theme that the player chose, while this game is played. The settings files of that game can say its colours.
+pub fn theme(settings: &Settings, game: Game, colours: Option<Palette>) -> Theme {
     let word = settings.get(LOOK);
     let look = GameLook::ALL.iter().find(|(one, _)| *one == word);
     let look = look.map_or_else(|| game.into(), |(_, look)| *look);
     let word = settings.get(COLOUR);
     let colour = COLOURS.iter().find(|(one, _)| *one == word);
-    let colour = colour.map_or(DisplayColour::OfTheLook, |(_, colour)| *colour);
+    let colour = colour.map(|(_, colour)| *colour);
+    let clear = settings.get(CLEAR_COLOURS);
+    let own = colours.filter(|_| colour.is_none() && look == game.into());
     Theme {
         percent: u16::try_from(settings.get(SIZE)).unwrap_or(100),
         still: settings.get(LESS_MOTION),
-        ..look.theme(colour, settings.get(CLEAR_COLOURS))
+        ..own.map_or_else(
+            || look.theme(colour.unwrap_or(DisplayColour::OfTheLook), clear),
+            |own| look.theme_in(own, clear),
+        )
     }
 }

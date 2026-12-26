@@ -19,16 +19,20 @@ use bevy::ui::UiScale;
 use nvengine_input::{ActionDef, ActionId, Controls, InputContext, MenuStep, declare_actions};
 use nvengine_loop::Stage;
 use nvengine_settings::{Settings, declare};
+use nvengine_ui::tiles::FileMenus;
 use nvengine_ui::{Owner, PlayerId, StandIns, Theme, UiAnswer, UiHost, UiModel, UiRequest};
 
 use crate::engine_menus::{self, Playing};
+use crate::files::{self, BindingsOfMenus, ColoursOfTheGame};
 use crate::{hear, settings};
 
 /// The menus of the player at this machine. Whoever has one gives it a [`UiRequest`], and hears in an
 /// [`Answered`] what the player did.
+///
+/// The second part has those of the engine out of the files of a game, when there are any.
 #[derive(Resource, Debug)]
 // state: presentation
-pub struct Menus(pub UiHost);
+pub struct Menus(pub UiHost, pub(crate) Option<Arc<FileMenus>>);
 
 /// The player did something with a menu. Whoever owns the menu follows it.
 #[derive(Message, Debug, Clone, PartialEq, Eq)]
@@ -64,9 +68,11 @@ impl Plugin for MenusPlugin {
         let order = (MenuSystems::Hear, MenuSystems::Follow, MenuSystems::Draw);
         let mut menus = UiHost::new(self.player);
         menus.use_faces(Arc::new(StandIns::default()));
-        app.insert_resource(Menus(menus))
+        app.insert_resource(Menus(menus, None))
             .init_resource::<ThemeOfMenus>()
             .init_resource::<Playing>()
+            .init_resource::<BindingsOfMenus>()
+            .init_resource::<ColoursOfTheGame>()
             // What draws has it too. Without that the menus work all the same.
             .init_resource::<UiScale>()
             .add_message::<Answered>()
@@ -74,9 +80,14 @@ impl Plugin for MenusPlugin {
             .add_systems(
                 Update,
                 (
-                    (hear::hear, answer).chain().in_set(MenuSystems::Hear),
+                    (files::follow_the_files, hear::hear, answer)
+                        .chain()
+                        .in_set(MenuSystems::Hear),
                     engine_menus::follow.in_set(MenuSystems::Follow),
-                    (choose_theme.before(MenuSystems::Draw), enter)
+                    (
+                        (choose_theme, files::follow_the_tiles).before(MenuSystems::Draw),
+                        enter,
+                    )
                         .after(MenuSystems::Follow)
                         .in_set(Stage::Present),
                 ),
@@ -125,11 +136,12 @@ pub fn open(menus: &mut Menus, menu: UiModel) {
 fn choose_theme(
     settings: Res<'_, Settings>,
     playing: Res<'_, Playing>,
+    colours: Res<'_, ColoursOfTheGame>,
     menus: Res<'_, Menus>,
     mut theme: ResMut<'_, ThemeOfMenus>,
 ) {
     if !menus.0.is_held() {
-        let new = settings::theme(&settings, playing.game);
+        let new = settings::theme(&settings, playing.game, colours.0);
         if theme.0 != new {
             theme.0 = new;
         }

@@ -2,7 +2,8 @@
 
 //! Hand-run benchmark of a menu with places: `cargo bench -p nvengine-ui-bevy --bench arrangement` in `engine/`.
 //!
-//! Two menus: the pause of New Vegas as it is, and a made-up one that fills a screen of 2560 by 1440 like the largest ones of a
+//! Three menus: the pause of New Vegas as it is; the first screen of a made-up game out of a menu file with as many elements as
+//! one can have, so that the screen is full of its pictures and words; and a made-up one that fills a screen of 2560 by 1440 like the largest ones of a
 //! game could, with 1,000 entries that have a place each and beside them 3,000 fills, frames, pictures and words that are no
 //! entry. Each line gives the middle, the worst of a hundred and the worst of all, for whole frames of the engine without its
 //! picture: what the player did, the arrangement, the boxes, and where Bevy puts them. The aims: a menu that was open before
@@ -24,21 +25,30 @@ use bevy::time::TimeUpdateStrategy;
 use bevy::transform::TransformPlugin;
 use bevy::ui::{IsDefaultUiCamera, UiPlugin};
 use bevy::window::{ExitCondition, WindowPlugin};
+use nvdata_testkit::TempDir;
+use nvdata_testkit::menu::screens;
+use nvengine_assets::{AssetSource, GameFiles, Layers};
 use nvengine_input::InputPlugins;
 use nvengine_loop::LoopPlugins;
-use nvengine_settings::SettingsPlugins;
+use nvengine_settings::{SettingValue, Settings, SettingsPlugins};
+use nvengine_ui::bindings::{Binding, Bindings};
 use nvengine_ui::parts::{button, column};
-use nvengine_ui::screens::pause;
+use nvengine_ui::screens::{pause, start};
 use nvengine_ui::{
     Arrangement, Asked, Cut, Decor, Direction, Drawn, Faces, Font, Letters, MenuId, Owner, Paint,
     Picture, Placed, PlayerId, Rect, Side, Source, StandIns, Tint, UiAction, UiModel, UiRequest,
 };
-use nvengine_ui_bevy::{DrawMenusPlugin, Menus, MenusPlugin, Playing, open_pause};
+use nvengine_ui_bevy::{
+    BindingsOfMenus, DrawMenusPlugin, MENU_FILES, Menus, MenusPlugin, Playing, open_pause,
+    open_start,
+};
 
 const ENTRIES: usize = 1_000;
 /// How many there are of each of the four kinds of decoration.
 const DECOR: usize = 750;
 const ACROSS: usize = 25;
+/// What `nvdata_menu::Limits` has for the elements of a menu.
+const MOST_ELEMENTS: usize = 20_000;
 const ROUNDS: usize = 100;
 
 fn small(number: usize) -> f32 {
@@ -112,7 +122,7 @@ fn menu() -> UiModel {
 }
 
 /// The engine with its menus and a screen, and nothing that draws the picture.
-fn app(faces: Arc<dyn Faces>) -> App {
+fn app(prepare: impl FnOnce(&mut App)) -> App {
     let mut app = App::new();
     app.add_plugins((SettingsPlugins, LoopPlugins, InputPlugins))
         .add_plugins((
@@ -151,10 +161,40 @@ fn app(faces: Arc<dyn Faces>) -> App {
         ..Camera::default()
     };
     app.world_mut().spawn((Camera2d, camera, IsDefaultUiCamera));
-    let mut menus = app.world_mut().resource_mut::<Menus>();
-    menus.0.use_faces(faces);
+    prepare(&mut app);
     app.update();
     app
+}
+
+fn use_faces(app: &mut App, faces: Arc<dyn Faces>) {
+    let mut menus = app.world_mut().resource_mut::<Menus>();
+    menus.0.use_faces(faces);
+}
+
+/// The largest menu file that is read, in a folder with the pictures that it names.
+fn use_the_largest_file(app: &mut App, folder: &TempDir) {
+    let menu = screens::full(MOST_ELEMENTS);
+    let mut files = screens::pictures();
+    files.push((menu.file, menu.part.bytes()));
+    for (path, bytes) in files {
+        let parts = path.split('/');
+        let file = parts.fold(folder.path().to_owned(), |file, part| file.join(part));
+        let around = file.parent().expect("it is in a folder");
+        std::fs::create_dir_all(around).expect("the folder can be written");
+        std::fs::write(file, bytes).expect("the folder can be written");
+    }
+    let layers = Layers {
+        folders: vec![("Game".to_owned(), folder.path().to_owned())],
+        ..Layers::default()
+    };
+    let binding = Binding::read(&menu.binding).expect("it is a binding");
+    let bindings = Bindings::default().with(menu.menu.into(), binding);
+    let mut settings = app.world_mut().resource_mut::<Settings>();
+    let files = SettingValue::Text("files".to_owned());
+    let set = settings.set(MENU_FILES.name(), files);
+    set.expect("it is one of the values");
+    app.insert_resource(GameFiles(Arc::new(AssetSource::mount(&layers))))
+        .insert_resource(BindingsOfMenus(Some(bindings)));
 }
 
 fn ask(app: &mut App, request: UiRequest) {
@@ -179,8 +219,8 @@ fn report(what: &str, mut times: Vec<Duration>) {
 }
 
 /// How long a menu takes to open for the first time and again, to move the focus in, and to be there without anything to do.
-fn measure(name: &str, menu: &MenuId, faces: Arc<dyn Faces>, opens: fn(&mut App)) {
-    let mut app = app(faces);
+fn measure(name: &str, menu: &MenuId, prepare: impl FnOnce(&mut App), opens: fn(&mut App)) {
+    let mut app = app(prepare);
     println!(
         "{name:<44} {:>12} {:>12} {:>12}",
         "middle", "99 of 100", "worst"
@@ -225,16 +265,26 @@ fn main() {
     measure(
         "The pause of New Vegas",
         &pause::id(),
-        Arc::new(StandIns::default()),
+        |app| use_faces(app, Arc::new(StandIns::default())),
         |app| {
             let playing = Playing::default();
             open_pause(&mut app.world_mut().resource_mut::<Menus>(), &playing);
         },
     );
+    let folder = TempDir::new("menus-largest");
+    measure(
+        "A menu file of 20,000 elements",
+        &start::id(),
+        |app| use_the_largest_file(app, &folder),
+        |app| {
+            let playing = Playing::default();
+            open_start(&mut app.world_mut().resource_mut::<Menus>(), &playing);
+        },
+    );
     measure(
         "4,000 parts",
         &"full".into(),
-        Arc::new(Full::new()),
+        |app| use_faces(app, Arc::new(Full::new())),
         |app| {
             ask(app, UiRequest::Open(PlayerId(0), menu()));
         },

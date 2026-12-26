@@ -66,13 +66,19 @@ impl Default for Playing {
 /// Opens the first screen for the player at this machine.
 pub fn open_start(menus: &mut Menus, playing: &Playing) {
     let texts = menus.0.texts();
-    open(menus, start_menu(texts, playing));
+    open_own(menus, start_menu(texts, playing));
 }
 
 /// Opens the pause for the player at this machine.
 pub fn open_pause(menus: &mut Menus, playing: &Playing) {
     let texts = menus.0.texts();
-    open(menus, pause_menu(texts, playing));
+    open_own(menus, pause_menu(texts, playing));
+}
+
+/// Opens a menu that can come from a file.
+fn open_own(menus: &mut Menus, menu: UiModel) {
+    let menu = menus.begins(menu);
+    open(menus, menu);
 }
 
 fn start_menu(texts: &Texts, playing: &Playing) -> UiModel {
@@ -162,6 +168,10 @@ pub fn follow(
     let mut refused = None;
     let mut touched = false;
     for Answered(answer) in answers.read() {
+        // A tile that a mod adds is one that only its file follows.
+        if menus.press(answer) {
+            continue;
+        }
         if let Some(wish) = start::Wish::of(answer) {
             match wish {
                 start::Wish::Ask(about) => asks = Some(About::Start(about)),
@@ -211,10 +221,7 @@ pub fn follow(
         *question = Some(new);
     }
     let is_changed = playing.is_changed() && !playing.is_added();
-    if is_changed {
-        update(&mut menus, &start::id(), || start_menu(texts, &playing));
-        update(&mut menus, &pause::id(), || pause_menu(texts, &playing));
-    }
+    follow_playing(&mut menus, &playing, is_changed);
     if let Some(open) = &mut *question {
         let counts =
             open.counts || now == Duration::MAX || now.saturating_sub(open.since) >= MOMENT;
@@ -231,7 +238,7 @@ pub fn follow(
         settings_page::menu(settings, texts, playing.game, refused, game_runs)
     };
     if opens_settings {
-        open(&mut menus, menu(&settings, None));
+        open_own(&mut menus, menu(&settings, None));
     }
     if !menus.0.has(&Owner::Engine, &settings::id()) {
         *page = None;
@@ -249,12 +256,25 @@ pub fn follow(
         refused,
         game_runs,
     };
-    if !opens_settings && (before.as_ref() != Some(&new) || touched || is_changed) {
+    let is_other = before.as_ref() != Some(&new) || touched || is_changed;
+    if !opens_settings && (is_other || menus.has_other_buttons(&settings::id())) {
         update(&mut menus, &settings::id(), || {
             menu(&settings, new.refused.as_ref())
         });
     }
     *page = Some(new);
+}
+
+/// Shows the first screen and the pause as they are now, when what is played is other than before or their files have other
+/// buttons.
+fn follow_playing(menus: &mut Menus, playing: &Playing, is_changed: bool) {
+    let texts = menus.0.texts();
+    if is_changed || menus.has_other_buttons(&start::id()) {
+        update(menus, &start::id(), || start_menu(texts, playing));
+    }
+    if is_changed || menus.has_other_buttons(&pause::id()) {
+        update(menus, &pause::id(), || pause_menu(texts, playing));
+    }
 }
 
 /// What comes after something that the player did in the settings.
@@ -311,7 +331,8 @@ fn close(menus: &mut Menus, menu: MenuId) {
 /// Shows a menu of the engine as it is now, when it is open.
 fn update(menus: &mut Menus, id: &MenuId, menu: impl FnOnce() -> UiModel) {
     if menus.0.has(&Owner::Engine, id) {
-        let patch = UiPatch(vec![UiChange::Put(menu().nodes)]);
+        let menu = menus.with_added(menu());
+        let patch = UiPatch(vec![UiChange::Put(menu.nodes)]);
         ask(menus, UiRequest::Update(id.clone(), patch));
     }
 }

@@ -4,7 +4,8 @@
 //!
 //! `nvengine-ui` knows what is open and what has the focus, and this crate joins it to the engine: it
 //! hears the player, draws the menu on top with Bevy, and shows the menus of the engine: the first
-//! screen, the pause and the settings, in the look of the game that is played.
+//! screen, the pause and the settings, in the look of the game that is played. A mod that
+//! brings a menu file of its own gives them the look of that file, as the setting [`MENU_FILES`] says.
 //!
 //! [`Menus`] is where every owner of a menu asks for it. What the player does with it comes as an
 //! [`Answered`].
@@ -18,6 +19,7 @@
 mod art;
 mod draw;
 mod engine_menus;
+mod files;
 mod free;
 mod hear;
 mod menus;
@@ -34,9 +36,10 @@ use bevy::ui_render::UiRenderPlugin;
 use nvengine_ui::PlayerId;
 
 pub use engine_menus::{Playing, open_pause, open_start};
+pub use files::{BindingsOfMenus, ColoursOfTheGame};
 pub use free::{Fonts, Pictures};
 pub use menus::{Answered, MenuSystems, Menus, MenusPlugin, ThemeOfMenus, open};
-pub use settings::{CLEAR_COLOURS, COLOUR, LESS_MOTION, LOOK, SIZE};
+pub use settings::{CLEAR_COLOURS, COLOUR, LESS_MOTION, LOOK, MENU_FILES, SIZE};
 
 /// Draws the menu on top.
 #[derive(Debug, Clone, Copy, Default)]
