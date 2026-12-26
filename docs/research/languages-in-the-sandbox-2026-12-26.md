@@ -18,6 +18,8 @@ page, `[repo]` a file of this repository, `[hypothesis]` a reason that was not t
 | Luau in a component | Works, and has the order and the budget by construction. A tick costs 0.21 ms and 0.62 ms for the same two mods. It needs exceptions of WebAssembly, and higher limits on branches and pieces of data |
 | T3, CPython by `componentize-py` | **Works, and asks for nothing outside.** 16.5 MiB, 10.9 MiB of memory, 1.6 ms for a new instance. Four limits of today's host refuse it, and two names that hold only types. The same mod made twice gives two different programs |
 | T4, RustPython | **Builds, and asks for nothing.** 15.0 MiB and 8.0 MiB of memory without its library, 26.8 MiB and 16.8 MiB with it. 0.6 ms for a new instance, and about twice as slow as CPython at work. With the library `random`, `dataclasses` and three more still do not load |
+| T5, mruby | **Works.** 1.4 MiB, 0.44 MiB of memory, 0.24 ms for a new instance, no code that runs at load. It needs exceptions of WebAssembly, and higher limits on branches and pieces of data |
+| T5, CRuby | **Works, with every import closed.** 8.0 MiB, 1.2 ms for a new instance, and 23 to 30 MiB of memory by what it is given; 16 are too few. No exceptions. It is over today's limits on branches, code, pieces of data and memory |
 
 Today's host takes the mod in Rust and refuses every interpreter, each time first for "functions with too many branches
 to compile".
@@ -61,6 +63,9 @@ repository.
 | `mlua` 0.12.3 | `crates.io` | MIT | `b9d9ed6deb2d17dbd89b71140f7fb8c6a3e5d897cd1bbc82ffaec1658bed6983` |
 | `componentize-py` 0.26.0 | `github.com/bytecodealliance/componentize-py` | Apache-2.0; the CPython inside it has the PSF licence | `8a65cb80f5cbb0667ec9b696cefdd4aa46d74451c35133469bcc1ec1fdbfe509` |
 | `rustpython-vm` 0.6.0 | `crates.io` | MIT | `0f5e6290260601ddbba6cbe917df9d24725aa6664f61c5bdc1ba24db9c81f346` |
+| mruby 4.1.1 | `github.com/mruby/mruby` | MIT | `6cda5e4653568443f92006a0e46febd746098bd789ebac1feafa2498b953f299` |
+| CRuby 4.0, in ruby.wasm 2.10.1, `minimal` for WASI preview 1 | `github.com/ruby/ruby.wasm` | ruby.wasm MIT; CRuby two-clause BSD or its own terms | `7df3dd3f72bbda49604d196cf662fed57f40d92daad5b995bf5bc7ab9dde249a` |
+| Binaryen 134, for `wasm-opt --asyncify` | `github.com/WebAssembly/binaryen` | Apache-2.0 | `1d36402f83ccef82f7d53ed5cc4a1f55b73b4e9e141e469397cdcdc33d46f6dd` |
 
 ### How a component was made
 
@@ -85,6 +90,9 @@ compile.
 | CPython | 16.5 MiB | 13,996 | **6.5 MiB** | **681 M** / **1,427 M** | 1,552 | **39** | 10.9 MiB | **2,474,298** |
 | RustPython, no library | 15.0 MiB | 16,412 | **10.6 MiB** | **920 M** / **1,918 M** | **10,004** | 4 | 8.0 MiB | 742,846 |
 | RustPython, with its library | 26.8 MiB | **22,474** | **13.7 MiB** | **920 M** / **2,045 M** | **10,004** | 4 | **16.8 MiB** | **1,947,151** |
+| mruby, core only | 0.7 MiB | 1,615 | 0.5 MiB | **153 M** / 248 M | 3,788 | 4 | 0.3 MiB | 51,317 |
+| mruby, with its library | 1.4 MiB | 2,203 | 1.1 MiB | **210 M** / 422 M | **7,033** | 4 | 0.4 MiB | 79,338 |
+| CRuby | 8.0 MiB | 6,031 | **6.0 MiB** | **2,021 M** / **7,134 M** | **14,284** | 4 | **30.2 MiB** | 471,315 |
 
 These limits guard the compiler against the program of a stranger. An interpreter that the engine brings is no stranger:
 it is one file with a known digest. So limits that are raised for it need not be raised for any mod.
@@ -100,6 +108,8 @@ already, then the times.
 | Luau | 1,308 | 2,936 | 396,736 | 489,187 | 85,354 |
 | CPython | 28,608 | 81,634 | 1,453,663 | 713,933 | 72,749 |
 | RustPython | 13,858 | 95,290 | 3,885,074 | 1,351,931 | 115,820 |
+| mruby, with its library | 3,669 | 8,804 | 3,044,289 | 1,422,042 | 102,212 |
+| CRuby | 4,539 | 7,689 | 1,788,184 | 1,300,063 | 238,759 |
 
 | Microseconds | Load and compile, 5 times | A new instance | the lamp | a loop | a table | errors |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -107,6 +117,8 @@ already, then the times.
 | Luau | 1,638 / 1,662 / 1,762 ms | 209 / 213 / 444 | 1.0 / 1.1 / 3.1 | 24 / 24 / 46 | 36 / 37 / 82 | 19 / 19 / 40 |
 | CPython | 9,443 / 9,706 / 10,113 ms | 1,512 / 1,586 / 3,997 | 13 / 13 / 32 | 127 / 129 / 206 | 86 / 88 / 185 | 11 / 11 / 494 |
 | RustPython | 13,695 / 14,055 / 14,088 ms | 549 / 620 / 1,294 | 15 / 16 / 59 | 297 / 301 / 684 | 155 / 158 / 352 | 14 / 15 / 34 |
+| mruby, with its library | 2,033 / 2,043 / 2,137 ms | 233 / 242 / 448 | 2.3 / 2.5 / 6.1 | 796 / 817 / 1,060 | 273 / 278 / 502 | 26 / 27 / 59 |
+| CRuby | 12,156 / 12,243 / 12,459 ms | 1,079 / 1,164 / 1,895 | 2.3 / 2.4 / 6.3 | 173 / 175 / 243 | 157 / 159 / 357 | 44 / 45 / 153 |
 
 Every tick begins with a new instance (P1), so the second column comes on top once in each tick in which the mod is
 called. A mod without news is not called `[repo: engine/crates/nvengine-codemod/src/host.rs]`. A tick of 60 in a second
@@ -124,6 +136,8 @@ microseconds:
 | The same with a mod of 100 KiB | 601 / 636 / 875 | 36 / 37 / 76 |
 | CPython | 1,529 / 1,588 / 2,189 | 716 / 725 / 994 |
 | RustPython | 559 / 606 / 742 | 82 / 87 / 139 |
+| mruby, with its library | 237 / 241 / 330 | 36 / 39 / 110 |
+| CRuby | 1,093 / 1,149 / 1,946 | 1,102 / 1,159 / 2,867 |
 
 ## Luau (T1, T2)
 
@@ -310,10 +324,43 @@ fifths of the time. Its page says that it is not for production `[documented 16 
   not what P63 says, and a shared CPython was not tried.
 - For Python outside the game nothing here changes.
 
+## Ruby (T5)
+
+### mruby
+
+mruby 4.1.1 builds with the WASI toolchain that it brings, in about two minutes. Two were made: the core with the
+compiler, and one with its library (`stdlib`, `math`, `pack`, `sprintf`, `struct`, `data`, `metaprog`, `method`).
+
+- **No code runs at load.** After the picture is made there is no start function, and it asks for nothing.
+- It needs exceptions of WebAssembly: its errors are `setjmp`, which wasi-sdk builds on them. Nothing else was tried.
+- Three makings gave the same bytes. A picture can be made at each player.
+- A loop with a block is slow: 3 million steps for 1,000 turns, 173 times those of Rust. Under today's million steps for
+  a call a mod gets about 330 such turns.
+
+### CRuby
+
+CRuby 4.0 from ruby.wasm, linked as a library with the glue of a code mod, works as a component with every import
+closed.
+
+- It needs no exceptions, as it saves its stack by `--asyncify` of Binaryen, which has to stand before `-O3`. That step
+  takes 50 seconds.
+- **It takes all the memory it is given**: 286 MiB without a limit, 30.2 MiB when the picture is made under 64 MiB, 23.2
+  MiB under 24 MiB. Under 16 MiB it does not start.
+- The ready-made `ruby` program of the same project is 25.8 MiB, asks for 37 functions of WASI and is no component.
+
+### What it means for P65
+
+- mruby fits the memory, the size and the steps of a new instance. Its new instance takes less than a sixth of the time
+  of that of CPython, and it then takes six times as long in a loop and three times as long with texts. It is over the
+  limits on branches and pieces of data, and it needs exceptions.
+- CRuby is the faster one, almost five times in a loop and almost twice in a table. It costs almost five times as much
+  in each tick, and needs more than the memory of today's limit.
+
 ## Not tried
 
 - A processor of another kind, such as arm64, or another system than Linux.
 - MicroPython, and CPython built by hand instead of by `componentize-py`.
+- mruby without exceptions, for example by `--asyncify`.
 - Mods larger than 100 KiB, many mods at once, and the drawing of a frame beside them.
 - How any of these behaves with a hostile mod, beyond the limits that are named here.
 
@@ -333,3 +380,6 @@ Take the tools of the table, check their checksums, and put everything into a fo
    `crate-type = ["cdylib"]`, `rustpython-vm` with `default-features = false` and the features `compiler` and `gc`, then
    `cargo update -p rustpython-ruff_python_parser --precise 0.16.5` and the same for `python_ast`, `python_trivia`,
    `source_file` and `text_size`.
+5. Ruby: `MRUBY_CONFIG=<file> ruby minirake` with `conf.toolchain :wasi` and the gems named above; link with `-lsetjmp`.
+   CRuby: link `libruby-static.a` of the archive, `wasm-opt --asyncify -O3 --pass-arg=asyncify-ignore-imports`, start it
+   with `--disable=gems`, and give `wasmtime wizer` the flag `-W max-memory-size=67108864`.
