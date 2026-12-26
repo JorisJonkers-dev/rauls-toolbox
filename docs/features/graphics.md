@@ -12,6 +12,10 @@ Planned, and a small part is built. The engine cannot play a game yet, so there 
 you can switch on. What it draws today is shown by [a first picture](engine-first-picture.md), with
 a world that code makes up.
 
+The two looks, the four steps of quality, the key that compares them and the clock for each effect are
+there. No effect is, so today both looks show the same picture. That is why this page has no picture of
+the two side by side: it comes with the first effects.
+
 [The progress page for the picture](https://jorisjonkers-dev.github.io/rauls-toolbox/progress/engine/rendering/)
 has a bar for each group below and a line for each feature, and
 [the one for the far land](https://jorisjonkers-dev.github.io/rauls-toolbox/progress/engine/distant_lod/)
@@ -32,18 +36,44 @@ too. They are counted anew with every change.
 
 ## How to use it
 
-Nothing yet. When it is there, two settings choose the picture:
+No program of the engine that you can play has it yet. When one does, two settings choose the picture:
 
-- **The look.** `Original` shows what the files of the game say and adds nothing. `Beautiful` shows
-  the same place with the additions of the table above.
-- **The quality**, from low to very high. It says how fine each thing is drawn, and so what it
-  costs.
+| Setting | Values | Default | A new value counts |
+| --- | --- | --- | --- |
+| `picture.look`: what is drawn. `original` is what the files of the game say, and nothing more. `beautiful` is the same place with the additions of the table above | `original`, `beautiful` | `original` | at once |
+| `picture.quality`: how fine it is drawn, and so what it costs | `low`, `medium`, `high`, `very-high` | `high` | at once |
+| `input.bind.picture.other-look`: the key that shows the other look | keys and buttons | F8 | at once |
 
-One key changes between the two looks while you play, so that you can compare them, and each effect shows
-what it costs.
+They will be on the page of settings of the engine ([engine-settings.md](engine-settings.md)).
 
-A change of a single effect stays when you change the look or the quality. The settings will be on
-the page of settings of the engine ([engine-settings.md](engine-settings.md)).
+- **Compare the two looks with one key while you play.** It changes no setting, so the next start shows
+  the look that you chose.
+- **A change of a single effect stays** when you change the look or the quality. An effect that you switch
+  on by hand is there with the original look too.
+- **The quality** changes one thing today: how many cells of the land are shown on each side of you
+  (`world.cells-around`): 2, 3, 4 or 6. With `high` that is as far as without this setting.
+
+With the source code and a graphics card you can draw both looks of a made-up village into two files. No
+game is needed:
+
+```sh
+cd engine
+mise exec -- cargo run -p nvengine-wgpu-screen --example two_looks -- <folder>
+```
+
+`at=17:30`, `side=250` and `up=5` after the folder choose the time of the day and where you look, and a
+setting with its value, such as `picture.quality=low`, changes that one.
+
+### What an effect costs
+
+Every effect that is on has the time that your graphics card takes for it in one picture, such as
+`0.42 ms`. The card measures it by itself, and the number is the average of the last 120 pictures in which
+the effect was drawn. It will stand beside the switch on the page of settings.
+
+It says `not measured` when there is no number: your driver has no clock for it, as on every Mac, the
+effect is drawn together with something else, it was switched on a moment ago, or there is nothing of it
+to draw now, such as rays of the sun at night. Then it is not known
+what it costs. It is never shown as nothing, and never guessed.
 
 ## What happens
 
@@ -61,6 +91,7 @@ the page of settings of the engine ([engine-settings.md](engine-settings.md)).
 ## Limits and known faults
 
 - Nothing of this page can be tried with a game today.
+- The page of settings does not show the times yet.
 - The upscalers of the makers of graphics cards are not planned for now. The one of the engine works
   on every card.
 - A screen with HDR is not used yet.
@@ -73,5 +104,7 @@ the page of settings of the engine ([engine-settings.md](engine-settings.md)).
   `existing-mods.md` (Task #597) for mods.
 - The list of wishes: [graphics-of-others-2026-12-26.md](../research/graphics-of-others-2026-12-26.md).
 - The rows that the progress counts: `catalogue/nvengine/rendering/` and `catalogue/nvengine/distant_lod/`.
-- Crates: [`nvengine-render-wgpu`](../../engine/crates/nvengine-render-wgpu/README.md) and
+- Crates: [`nvengine-looks`](../../engine/crates/nvengine-looks/README.md) for the looks, the steps and the
+  times, [`nvengine-wgpu-screen`](../../engine/crates/nvengine-wgpu-screen/README.md) for the effects of the
+  screen, [`nvengine-render-wgpu`](../../engine/crates/nvengine-render-wgpu/README.md) and
   [`nvengine-wgpu-seam`](../../engine/crates/nvengine-wgpu-seam/README.md).
