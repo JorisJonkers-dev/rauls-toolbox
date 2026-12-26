@@ -8,17 +8,20 @@ notes = "The design, the packages and the costs: docs/design/wind-and-plants.md.
 [[item]]
 id = "solid_grass"
 title = "Makes solid blades from the flat picture of a grass, near the player"
-status = "missing"
-notes = "Ours: made on the machine of the player from the files of the player, and with the colours of a texture mod. Packages N5 and N6. Needs: rendering.land.grass."
+status = "partial"
+notes = "Ours: made on the machine of the player from the files of the player, and with the colours of a texture mod. Built: the shapes, from pictures that code draws: at most 12 blades and 90 triangles that lean to all sides and have the outline of the picture from the front, and the reason when a picture keeps its cards. Missing: the engine does not draw them yet (package N6), and no picture of a game was tried. Needs: rendering.land.grass."
+evidence = ["crates/nvdata-shapes/src/tuft.rs#fn a_tuft_keeps_its_blades_and_its_outline_from_the_front"]
 
 [[item]]
 id = "bent_leaves"
 title = "Gives leaves and twigs of bushes a shape and round light"
-status = "missing"
-notes = "Ours. Packages N5 and N6. Needs: rendering.land.grass."
+status = "partial"
+notes = "Ours. Built: a card that is bent as a whole and for each leaf, and the light of a ball for a crown of such cards. Missing: the engine does not draw them yet (package N6), and no picture of a game was tried. Needs: rendering.land.grass."
+evidence = ["crates/nvdata-shapes/src/leaf.rs#fn a_card_is_bent_and_stays_the_same_from_the_front"]
 
 [[item]]
 id = "solid_trees"
 title = "Makes a tree with a trunk and a crown from the picture of the whole tree"
-status = "missing"
-notes = "Ours, until a tree file can be read. Packages N5 and N6. Needs: rendering.land.trees."
+status = "partial"
+notes = "Ours, until a tree file can be read. Built: a round trunk, branches and a crown full of leaves with at most 2,500 triangles, from pictures that code draws. Missing: the engine does not draw them yet (package N6), and no picture of a game was tried. Needs: rendering.land.trees."
+evidence = ["crates/nvdata-shapes/src/tree.rs#fn a_tree_has_the_outline_of_its_picture_and_stays_within_its_triangles"]

@@ -1,0 +1,23 @@
+[package]
+name = "nvdata-shapes"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+license.workspace = true
+readme = "README.md"
+description = "Solid plants from flat pictures: blades of grass, bent leaves and trees as corners and triangles."
+
+[package.metadata.raul]
+role = "domain"
+parser = true
+
+[dependencies]
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[[bench]]
+name = "shapes"
+harness = false
+
+[lints]
+workspace = true
