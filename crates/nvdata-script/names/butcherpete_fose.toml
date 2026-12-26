@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Every function of this plugin of FOSE is in the file of an extender of New Vegas.
+origin = "butcherpete-fose"
+title = "ButcherPete FOSE"
+pages = "https://geckwiki.com/index.php?title="

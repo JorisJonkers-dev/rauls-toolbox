@@ -9,8 +9,9 @@ menu mods are on [existing-mods.md](existing-mods.md), new mods on [making-mods.
 
 - **Fourteen kinds of mods.** Records, files, patches of a load order and installers work by design. Nine
   kinds wait for the script function table. A DLL that changes the original program never works as it is.
-- **The table is small.** The four large extenders document 2,182 function names, twelve smaller plugins
-  614 pages more. We have 203 rows, 31 with a body, **and none with an opcode**. A compiled script names a
+- **The table is small.** Of 3,034 documented functions, 2,182 names of them in the registers of the four
+  large extenders, we have 255 rows, 83 with a body, **and none with an opcode**
+  ([every function](../../crates/nvdata-script/EVERY-FUNCTION.md)). A compiled script names a
   function by its opcode only, so today no script of a real mod reaches any row.
 - **The language comes before the functions.** Lists, texts, user functions, loops and events: a mod that
   uses them does not run at all, and a row cannot state them yet.
@@ -48,9 +49,9 @@ A mark behind a tag names the source. What a mod does inside, written without a 
 | # | Kind | Examples that people know | What it needs of us | State today | What is missing | Can it ever work |
 | --- | --- | --- | --- | --- | --- | --- |
 | K1 | Plain records and files | Navmesh Overhaul, the two Interior Optimization Projects, Placement Fixes TTW (LISTS) | Read plugins and archives; the record that wins is the form | `nvdata-esm`, `nvdata-records`, `nvdata-vfs`, `today`; catalogue `modding/data_mods` partial | The systems that the records feed | Yes, by design |
-| K2 | Scripts of the editor: object, quest, effect and result scripts | Every quest mod; Ammo Script Fixes (LISTS) | The decoder, the interpreter, the blocks, the functions of the game with their opcodes | `nvdata-script` decodes, `nvsim-script` runs scripts of a tick, a stage and a line; 21 rows of the game, 15 bodies | Opcodes (R3). Most functions of the game: their category page is not saved, so nobody knows their number. `nvsim-script` names no effect scripts | Yes |
+| K2 | Scripts of the editor: object, quest, effect and result scripts | Every quest mod; Ammo Script Fixes (LISTS) | The decoder, the interpreter, the blocks, the functions of the game with their opcodes | `nvdata-script` decodes, `nvsim-script` runs scripts of a tick, a stage and a line; 22 rows of the game, 16 bodies | Opcodes (R3). Most functions of the game: their category page is not saved, so nobody knows their number. `nvsim-script` names no effect scripts | Yes |
 | K3 | Scripts of xNVSE: user functions, lambdas, arrays, strings, events, `Call` | Just Assorted Mods, the B42 mods, Quick Select (LISTS) `[hypothesis]` | The extended language in the compiler and the interpreter; values that are lists and texts; handlers | 33 spec files with 1,033 claims (COV); 132 rows, no body; catalogue `scripting/extended_language` and `extender_events` all missing | Everything that runs: R4 to R8 | Yes: the language is documented as text |
-| K4 | Plugin DLLs that add functions | JIP LN, JohnnyGuitar, ShowOff, SUP, AnhNVSE, TTW NVSE (LISTS); ITR, hNVSE (VNV) | A row and a body for each function; the DLL is not loaded | 50 rows, 16 bodies, all 16 about light | The rows, in the counted order (R14). For the tail: the host | Yes, as rows; see [DLL plugins](#dll-plugins) |
+| K4 | Plugin DLLs that add functions | JIP LN, JohnnyGuitar, ShowOff, SUP, AnhNVSE, TTW NVSE (LISTS); ITR, hNVSE (VNV) | A row and a body for each function; the DLL is not loaded | 101 rows, 67 bodies, all 67 about light and weather | The rows, in the counted order (R14). For the tail: the host | Yes, as rows; see [DLL plugins](#dll-plugins) |
 | K5 | Plugin DLLs that change the program | NVTF, Mod Limit Fix, lStewieAl's Tweaks, yUI, Vanilla Plus Terrain (LISTS, VNV) | Nothing to load. A counterpart, or nothing | Raul's catalogue knows 50 DLLs (`nvmod-catalog`, `today`) | A column for this engine and the word of Raul: package E9 of [existing-mods.md](existing-mods.md) | **Never as they are** |
 | K6 | Script files that need no plugin | The five mods with "ESPless" in their name, B42 Inertia, Scope Aim Tweaks (LISTS) | **A compiler**: these files are text. Then the events at which they run | A spec ([jip-script-runner](../../specs/script/jip-script-runner.md)); the compiler does not exist | R5, R6; then package E7 of [existing-mods.md](existing-mods.md) | Yes |
 | K7 | Settings menus | The Mod Configuration Menu, MCM Extender, the "Custom INI" files (LISTS) | The commands of the menu plugin; a page of ours for each mod (P27) | 4 spec files (`specs/mcm/`); catalogue `modding/settings_of_mods` partial | R12 | Yes, drawn by our menus |
@@ -68,7 +69,8 @@ most entries of a modern list are files, DLLs and settings, not records.
 ## The families of functions
 
 The wiki files each function under a family. Over the four registers there are more than a hundred
-family names. This page joins them into fourteen; the join is ours, and R1 keeps it as data. A function
+family names. This page joins them into fourteen; the join is ours and stands as data in
+[families.toml](../../crates/nvdata-script/families.toml). A function
 counts once, under the first family of its page (REG).
 
 | Order | Family | What it is for | xNVSE | JIP LN | JohnnyGuitar | ShowOff | Sum | `needs` | Trait today |
@@ -89,17 +91,28 @@ counts once, under the first family of its page (REG).
 | 14 | Not sorted on the wiki | "Miscellaneous", no family, pages that need care | 57 | 95 | 69 | 14 | 235 | by the page | |
 | | **All** | | 600 | 1,050 | 359 | 173 | 2,182 | | |
 
+The registers have 2,182 names for 2,179 functions: xNVSE has two pages in two spellings each
+(`GetNumericINISetting`, `GetWeaponRumbleWaveLength`), and `HasEffectShader` is in two registers. The list of
+[every function](../../crates/nvdata-script/EVERY-FUNCTION.md) has each function once, and four more of xNVSE
+that share one page (`GetDoorTeleportX` and its companions). So it counts 602 for xNVSE.
+
+The 3,034 of that list are 2,183 of the four large extenders, 264 of the game, 532 of the smaller plugins in
+the table below, 29 of kNVSE, 10 that only JIP PP LN has, 9 of the Mod Configuration Menu, 5 that only FOSE
+has, and one each of Clear Command and lStewieAl's Tweaks. Command Extender and ButcherPete FOSE add none:
+an extender of New Vegas has each of their functions too.
+
 Beside these:
 
 | Source | Count | State |
 | --- | --- | --- |
-| The game itself | Not known. A condition can name 250 functions in New Vegas and 236 in Fallout 3 (F3, C1); scripts can call more | 21 rows; the category page is wanted |
+| The game itself | Not known. A condition can name 250 functions in New Vegas and 236 in Fallout 3 (F3, C1); scripts can call more. 264 are listed: those 250 of New Vegas, and 14 that a page of the wiki shows | 22 rows; the category page is wanted |
 | Events | 94 saved pages (COV) | 38 with a claim |
-| kNVSE | 54 saved pages, 31 names with a claim (COV) | no row |
-| The Mod Configuration Menu | 16 saved pages (COV) | no row |
-| FOSE | 188 functions by its own documentation; the wiki labels 207, all of them also in NVSE (F3, C4, C5) | rows of xNVSE serve them |
+| kNVSE | 54 saved pages, 31 names with a claim (COV); 29 are functions | no row |
+| The Mod Configuration Menu | 16 saved pages (COV); 9 are functions | no row |
+| FOSE | 188 functions by its own documentation; the wiki labels 207, all of them also in NVSE (F3, C4, C5) | rows of xNVSE serve them. Five of its functions are not in NVSE: three tell its version, and `con_SetCameraFOV` and `GetArmorAR` |
 | Command Extender and ButcherPete FOSE | 167 and 132, 297 different ones (F3, C7) | New Vegas has each from its extender or a plugin |
-| SUP, itr-nvse, 1111, CacheUI, AnhNVSE, ppNVSE, Vheyes, ewmb, VanillaPlugin+, hNVSE, PostalOut, Climate Control | 183, 175, 65, 54, 46, 45, 21, 15, 5, 2, 2, 1: 614 saved pages, functions and events together (COV) | two with a claim; no register |
+| SUP, itr-nvse, 1111, CacheUI, AnhNVSE, ppNVSE, Vheyes, ewmb, VanillaPlugin+, hNVSE, PostalOut, Climate Control | 183, 175, 65, 54, 46, 45, 21, 15, 5, 2, 2, 1: 614 saved pages, functions and events together (COV). 532 are functions, 71 are events, and 11 are neither, among them all of VanillaPlugin+ | two with a claim; the names are on the list |
+| JIP PP LN | 24 functions by the labels of the saved pages, 14 of them also in JIP LN | no row of its own |
 | The plugin of TTW | Not known: 256 opcodes are set aside for it (GECK, "NVSE Opcode Base") | stub |
 
 ### Why this order
@@ -116,7 +129,7 @@ anything else can be seen to work:
 3. **Families 4 to 6 carry the frameworks**: settings menus, the HUD mods, every mod with a key.
 4. **Families 7 to 11 are the bulk**, and here only the count can say which hundred of 1,089 names come
    first.
-5. **Families 12 and 13 are for the ear and the eye.** The 16 bodies of extender functions that exist are
+5. **Families 12 and 13 are for the ear and the eye.** The 67 bodies of extender functions that exist are
    here, built for the first picture.
 
 ### How the order is found
@@ -154,10 +167,10 @@ taken as recommended. It runs first over our four lists on the owner's machine, 
 | Functions of NVSE alone | 394 by the same labels (F3, C6) | The row lacks `fose`. A mod made for Fallout 3 never calls it, so nothing has to refuse it |
 | Plugins of FOSE that New Vegas has in another place | Command Extender and ButcherPete (F3, C7) | The row of the New Vegas plugin gets the second origin |
 | Which extender is there | `GetNVSEVersion` and its two companions (GECK, "GetNVSEVersion"); FOSE has three of its own, and they are not in NVSE (F3, C5) | Rows of their own. The game that is played decides which answer a number. For both games in one it is NVSE |
-| The opcode | The ranges are documented, the opcode of a function is on no page that was read. Whether FOSE and NVSE give one function the same opcode is not known `[hypothesis]` (F3, C15 for the game itself) | `opcode` may be stated for each origin. The count finds it for each game |
+| The opcode | The ranges are documented. The page of the commands of FOSE states the opcode of each of its 188 functions (`https://fose.silverlock.org/fose_command_doc.html`, read 2026-12-26). No page that was read states one of NVSE or of a plugin. Whether FOSE and NVSE give one function the same opcode is not known `[hypothesis]` (F3, C15 for the game itself) | `opcode` may be stated for each origin. The count finds it for each game |
 | Two names for one function | Pages give a short name beside the long one (GECK, for example "AuxiliaryVariableGetFloat") | `alias`, as today. R4 makes it a list |
 | A second function with "Alt" or "Ex" in its name | It has its own page and its own parameters (REG) | Its own row. The bodies may share code |
-| One name in two plugins | Not seen in the registers. `Catalogue::problems()` would name it | One row for a name. The origin is the plugin whose page states it |
+| One name in two plugins | Seen once in the registers: `HasEffectShader`, in xNVSE and in JIP LN. `Catalogue::problems()` would name it | One row for a name. The origin is the plugin whose page states it |
 | The version that added a function | The pages name it, from 4 up to 6.4.9 for xNVSE ([rebuild file](../../specs/rebuilds/xnvse.md)) | `since`, for each origin. We answer with one version for each plugin, so every row with a body is there |
 | Behaviour that changed between versions | The spec files `jip-versions-*` and `jip-version-changes` list it | The newest documented behaviour is built. No setting for the older |
 | An answer that differs between the games | `GetWeaponType` has one more value in New Vegas; `MenuMode` knows ten more menus; five names of statistics exist only in Fallout 3; some names of values differ (F3, C8 to C14) | One row. The body asks the rules of the game that is played ([two-games.md](two-games.md)) |
@@ -222,7 +235,7 @@ and scripts from the testkits; none needs the game.
 | --- | --- | --- | --- | ---: | --- | --- |
 | R1 | **The whole list** (#625, part 1): every documented name with its origin, family, page and state. Registers for the twelve smaller plugins and for the events. The join into fourteen families as data | `specs/script/`, `crates/nvdata-script/` (a folder of names, a second written page) | #575 | 4,000, mostly data | Anybody looks up a function and sees whether it works. The progress page has a bar for each extender | Every name once; every name with a page; a row always has a name in the list |
 | R2 | **The count** (#625, part 3, and the request `xnvse-function-opcodes` as a program): calls for each function over an Instance, from the four places | `crates/nvdata-script/` (pairing of text and bytes, no input or output), `crates/nvdev-systest/`, `docs/features/game-data-lane.md` | R1; #582 | 2,500 | The owner knows which family is next, and how many scripts keep a text that fits their bytes | A made-up plugin that calls three functions, one without a body. A script whose text does not fit its bytes is counted as such and pairs nothing |
-| R3 | **Opcodes in the rows**, from the result of R2 over our lists, with `opcode_source = "observation:…"` | `crates/nvdata-script/catalogue/`, `specs/observations/` | R2 run by the owner | 1,500, data | Compiled scripts of real mods reach the 31 bodies | No opcode twice; every opcode inside the range of its origin |
+| R3 | **Opcodes in the rows**, from the result of R2 over our lists, with `opcode_source = "observation:…"` | `crates/nvdata-script/catalogue/`, `specs/observations/` | R2 run by the owner | 1,500, data | Compiled scripts of real mods reach the bodies that exist | No opcode twice; every opcode inside the range of its origin |
 | R4 | **A row can say more**: lists, maps, text variables, an expression as a parameter, a function as a value, the values of a format text; several origins, `since`, several aliases | `crates/nvdata-script/` | none | 2,500 | The rows of families 1 and 2 can be written | Group files with each new word; a wrong one names its line; fuzz seeds |
 | R5 | **The compiler, plain language**: script text to the same `Program` that the decoder gives | `crates/nvdata-script-compile/` (new) | a ledger entry if it is a port | 5,000 | The console, and the base for R6 | Made-up scripts: compiled, then decoded text is equal; each error names its line |
 | R6 | **The compiler, extended language**: expressions, loops, lists and texts, user functions, functions written in place | the same crate | R4, R5 | 5,000 | Text files of mods can be read (K6); A4 can be tried | One made-up script for each claim of the language specs |
@@ -265,6 +278,7 @@ A1 changes a catalogue row, and A8 widens D10; both are here for that reason.
 | Page | For |
 | --- | --- |
 | GECK wiki: the category pages of the functions of the game, of console commands and of game settings | The number of functions of the game; R1 |
+| A page like the one of FOSE that states the opcodes of the functions of NVSE. Its old site has a certificate that is not its own, so it was not read | R3 |
 | The plugin interface of xNVSE as documentation, not as headers | The host |
 | The command list of the plugin of TTW | K12, A9 |
 | The page of UIO | Package E4 of [existing-mods.md](existing-mods.md) |

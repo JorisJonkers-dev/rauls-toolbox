@@ -154,6 +154,7 @@ pub fn overview(catalogue: &Catalogue) -> String {
          values are explained in the [README](README.md). The origins of a function \
          stand behind its name when they say more than the heading of its table: another origin, or the version that \
          brought the function. Such a row counts for each of its origins, and once under **All**. The made-up rows of the example group are not listed.\n\n\
+         Every documented function, also without a row, is in [EVERY-FUNCTION.md](EVERY-FUNCTION.md).\n\n\
          | Origin | Rows | With a body | With an opcode | Sorted by effect |\n\
          | --- | ---: | ---: | ---: | ---: |\n",
     );

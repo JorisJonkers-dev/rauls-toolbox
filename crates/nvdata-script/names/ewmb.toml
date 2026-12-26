@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The names of the saved pages of the wiki that are filed as functions of this plugin. Its events are no functions
+# and are not here.
+origin = "ewmb"
+title = "ewmb NVSE"
+pages = "https://geckwiki.com/index.php?title="
+functions = [
+    { name = "SetBaseActorValue", family = "actors" },
+    { name = "FastTravel", family = "unsorted" },
+    { name = "FastTravelEx", family = "unsorted" },
+    { name = "GetExteriorCellState", family = "unsorted" },
+    { name = "GetPCCanFastTravelWithMessage", family = "unsorted" },
+    { name = "GetWaypointPath", family = "unsorted" },
+    { name = "IsCellExpiredEx", family = "unsorted" },
+    { name = "IsCellVisitedEx", family = "unsorted" },
+    { name = "SetEnemyHealthTarget", family = "unsorted" },
+    { name = "SetPendingFastTravelMarker", family = "unsorted" },
+]

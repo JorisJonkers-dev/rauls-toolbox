@@ -11,6 +11,8 @@
 //! bound to the row by `nvsim-script`. A row says `built` when it has one. [`overview`] writes the page that
 //! lists every row with that word.
 //!
+//! [`names`] is the list of every documented function, also of those that have no row yet.
+//!
 //! The decoder (`decode`, `ir`, `table`, `unit`, `decompile`, `resolve`) reads bytes only and names no form id
 //! type: units are generic over it.
 
@@ -20,6 +22,7 @@ mod catalogue;
 pub mod decode;
 pub mod decompile;
 pub mod ir;
+pub mod names;
 mod overview;
 pub mod resolve;
 mod row;
@@ -27,6 +30,7 @@ pub mod table;
 pub mod unit;
 
 pub use catalogue::{Catalogue, Place, Problem};
+pub use names::{Names, every_function};
 pub use overview::{Counts, counts, overview};
 pub use row::{
     BlockEvent, Capability, Effect, Encoding, Function, Group, Origin, Param, ParseError, Rest,
@@ -34,6 +38,10 @@ pub use row::{
 };
 
 include!(concat!(env!("OUT_DIR"), "/groups.rs"));
+include!(concat!(env!("OUT_DIR"), "/names.rs"));
+
+/// The families of functions.
+const FAMILIES: &str = include_str!("../families.toml");
 
 /// The first opcode of the range this project reserves for synthetic example rows.
 ///

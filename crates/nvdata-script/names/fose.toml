@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The functions of FOSE that xNVSE does not have, from the page of its commands. The others are in xnvse.toml,
+# with FOSE among their origins.
+origin = "fose"
+title = "FOSE"
+pages = "https://geckwiki.com/index.php?title="
+functions = [
+    { name = "con_SetCameraFOV", family = "scenery", page = "https://fose.silverlock.org/fose_command_doc.html" },
+    { name = "GetFOSEBeta", family = "files", page = "https://fose.silverlock.org/fose_command_doc.html" },
+    { name = "GetFOSERevision", family = "files", page = "https://fose.silverlock.org/fose_command_doc.html" },
+    { name = "GetFOSEVersion", family = "files", page = "https://fose.silverlock.org/fose_command_doc.html" },
+    { name = "GetArmorAR", family = "combat", page = "https://fose.silverlock.org/fose_command_doc.html" },
+]

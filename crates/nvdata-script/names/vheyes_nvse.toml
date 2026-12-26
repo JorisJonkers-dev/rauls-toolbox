@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The names of the saved pages of the wiki that are filed as functions of this plugin. Its events are no functions
+# and are not here.
+origin = "vheyes-nvse"
+title = "Vheyes-nvse"
+pages = "https://geckwiki.com/index.php?title="
+functions = [
+    { name = "ClearRefStamps", family = "world" },
+    { name = "DeferRefUpdate3D", family = "world" },
+    { name = "DetachRef3D", family = "world" },
+    { name = "GetRefCloneQueueCount", family = "world" },
+    { name = "IsRefMidClone", family = "world" },
+    { name = "QueueRef3D", family = "world" },
+    { name = "QueueRefClone", family = "world" },
+    { name = "QueueRefCloneHard", family = "world" },
+    { name = "StampRef", family = "world" },
+    { name = "GetStoredAmmoRounds", family = "combat" },
+    { name = "GetStoredAmmoType", family = "combat" },
+    { name = "GetMoonAngle", family = "scenery" },
+    { name = "GetMoonDoomState", family = "scenery" },
+    { name = "SetMoonDoom", family = "scenery" },
+    { name = "SetMoonDoomSet", family = "scenery" },
+    { name = "SetMoonFade", family = "scenery" },
+    { name = "SetMoonFull", family = "scenery" },
+    { name = "SetMoonGrowth", family = "scenery" },
+    { name = "SetMoonScale", family = "scenery" },
+    { name = "SetMoonShadowMult", family = "scenery" },
+    { name = "ArmQueuedConsoleCommand", family = "unsorted" },
+]
