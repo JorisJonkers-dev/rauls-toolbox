@@ -4,7 +4,7 @@ Written from `names/`, `families.toml` and the rows of `catalogue/` by `nvdata_s
 
 Every function that a public page documents is here once, with a link to its page. **State** says how far it is: "no row" when only its name is known here, "row" when a row says what it takes and returns, and "body" when code is bound to that row. What the rows say is in [FUNCTIONS.md](FUNCTIONS.md), and the [README](README.md#every-function-by-name) says where the names come from.
 
-Inside a family the functions stand by their names.
+The families stand in the order in which their functions are built. It is the order of [the design page](../../docs/design/old-mods.md#the-families-of-functions) until [#635](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/635) has counted which functions the mods call: no such count is known yet for any function. Inside a family the functions stand by their names.
 
 **Page wanted** counts the functions whose own page is not saved, so that nothing but the name is known from it. Their link leads to a page that names them. The game has more functions than are listed: the page that lists them all is wanted too.
 
@@ -38,24 +38,24 @@ A function with several origins counts for each of them, and once under **All**.
 | lStewieAl's Tweaks | `tweaks` | 1 | 0 | 0 | 0 |
 | **All** | | 3034 | 255 | 83 | 258 |
 
-| Family | Functions | With a row | With a body | Page wanted |
-| --- | ---: | ---: | ---: | ---: |
-| Arrays, strings, maths, bits | 278 | 28 | 0 | 1 |
-| Script, user functions, events | 130 | 2 | 1 | 2 |
-| Files, INI, plugins, settings | 187 | 29 | 0 | 8 |
-| Mod data in the save | 26 | 10 | 0 | 0 |
-| UI, menus, HUD, messages | 239 | 12 | 1 | 2 |
-| Input: keys, controller, hotkeys | 72 | 20 | 0 | 0 |
-| Inventory, items, lists, recipes | 226 | 24 | 3 | 22 |
-| Actors, their values, perks, factions, AI | 553 | 11 | 0 | 145 |
-| References, cells, worldspaces, movement | 295 | 21 | 11 | 32 |
-| Weapons, armour, ammunition, projectiles | 305 | 8 | 0 | 9 |
-| Effects, quests, dialogue | 127 | 15 | 8 | 23 |
-| Sound, music, radio | 73 | 1 | 0 | 0 |
-| Weather, light, water, textures, grass | 176 | 57 | 57 | 14 |
-| Not sorted on the wiki | 347 | 17 | 2 | 0 |
+| Order | Family | Functions | With a row | With a body | Page wanted |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 1 | Arrays, strings, maths, bits | 278 | 28 | 0 | 1 |
+| 2 | Script, user functions, events | 130 | 2 | 1 | 2 |
+| 3 | Files, INI, plugins, settings | 187 | 29 | 0 | 8 |
+| 4 | Mod data in the save | 26 | 10 | 0 | 0 |
+| 5 | UI, menus, HUD, messages | 239 | 12 | 1 | 2 |
+| 6 | Input: keys, controller, hotkeys | 72 | 20 | 0 | 0 |
+| 7 | Inventory, items, lists, recipes | 226 | 24 | 3 | 22 |
+| 8 | Actors, their values, perks, factions, AI | 553 | 11 | 0 | 145 |
+| 9 | References, cells, worldspaces, movement | 295 | 21 | 11 | 32 |
+| 10 | Weapons, armour, ammunition, projectiles | 305 | 8 | 0 | 9 |
+| 11 | Effects, quests, dialogue | 127 | 15 | 8 | 23 |
+| 12 | Sound, music, radio | 73 | 1 | 0 | 0 |
+| 13 | Weather, light, water, textures, grass | 176 | 57 | 57 | 14 |
+| 14 | Not sorted on the wiki | 347 | 17 | 2 | 0 |
 
-## Arrays, strings, maths, bits
+## 1. Arrays, strings, maths, bits
 
 | Function | Origins | State |
 | --- | --- | --- |
@@ -338,7 +338,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`V3NormalizeAlt`](https://geckwiki.com/index.php?title=V3NormalizeAlt) | anhnvse | no row |
 | [`V3NormalizeEx`](https://geckwiki.com/index.php?title=V3NormalizeEx) | xnvse | no row |
 
-## Script, user functions, events
+## 2. Script, user functions, events
 
 | Function | Origins | State |
 | --- | --- | --- |
@@ -473,7 +473,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`ValidateRegex`](https://geckwiki.com/index.php?title=ValidateRegex) | xnvse | no row |
 | [`While`](https://geckwiki.com/index.php?title=While) | xnvse | no row |
 
-## Files, INI, plugins, settings
+## 3. Files, INI, plugins, settings
 
 | Function | Origins | State |
 | --- | --- | --- |
@@ -665,7 +665,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`WriteToJSON`](https://geckwiki.com/index.php?title=WriteToJSON) | showoff | no row |
 | [`WriteToXML`](https://geckwiki.com/index.php?title=WriteToXML) | cacheui | no row |
 
-## Mod data in the save
+## 4. Mod data in the save
 
 | Function | Origins | State |
 | --- | --- | --- |
@@ -696,7 +696,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`SetOnAuxTimerStopHandler`](https://geckwiki.com/index.php?title=SetOnAuxTimerStopHandler) | showoff | no row |
 | [`SetOnAuxTimerUpdateHandler`](https://geckwiki.com/index.php?title=SetOnAuxTimerUpdateHandler) | showoff | no row |
 
-## UI, menus, HUD, messages
+## 5. UI, menus, HUD, messages
 
 | Function | Origins | State |
 | --- | --- | --- |
@@ -940,7 +940,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`WatchTileValue`](https://geckwiki.com/index.php?title=WatchTileValue) | itr-nvse | no row |
 | `WhichServiceMenu`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 
-## Input: keys, controller, hotkeys
+## 6. Input: keys, controller, hotkeys
 
 | Function | Origins | State |
 | --- | --- | --- |
@@ -1017,7 +1017,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`ToggleMouseMovement`](https://geckwiki.com/index.php?title=ToggleMouseMovement) | jip-ln | no row |
 | [`ToggleVanityWheel`](https://geckwiki.com/index.php?title=ToggleVanityWheel) | jip-ln | no row |
 
-## Inventory, items, lists, recipes
+## 7. Inventory, items, lists, recipes
 
 | Function | Origins | State |
 | --- | --- | --- |
@@ -1248,7 +1248,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`UnequipItemAlt`](https://geckwiki.com/index.php?title=UnequipItemAlt) | jip-ln | no row |
 | [`UnequipMe`](https://geckwiki.com/index.php?title=UnequipMe) | xnvse | no row |
 
-## Actors, their values, perks, factions, AI
+## 8. Actors, their values, perks, factions, AI
 
 | Function | Origins | State |
 | --- | --- | --- |
@@ -1806,7 +1806,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`UpdatePlayer3D`](https://geckwiki.com/index.php?title=UpdatePlayer3D) | jip-ln | no row |
 | [`UseAidItem`](https://geckwiki.com/index.php?title=UseAidItem) | itr-nvse | no row |
 
-## References, cells, worldspaces, movement
+## 9. References, cells, worldspaces, movement
 
 | Function | Origins | State |
 | --- | --- | --- |
@@ -2106,7 +2106,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`ToggleObjectCollision`](https://geckwiki.com/index.php?title=ToggleObjectCollision) | jip-ln | no row |
 | [`TogglePurgeOnUnload`](https://geckwiki.com/index.php?title=TogglePurgeOnUnload) | jip-ln | no row |
 
-## Weapons, armour, ammunition, projectiles
+## 10. Weapons, armour, ammunition, projectiles
 
 | Function | Origins | State |
 | --- | --- | --- |
@@ -2416,7 +2416,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`WeaponHasFlag`](https://geckwiki.com/index.php?title=WeaponHasFlag) | showoff | no row |
 | [`WeaponHasModType`](https://geckwiki.com/index.php?title=WeaponHasModType) | jip-ln | no row |
 
-## Effects, quests, dialogue
+## 11. Effects, quests, dialogue
 
 | Function | Origins | State |
 | --- | --- | --- |
@@ -2548,7 +2548,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`TopicSetFlags`](https://geckwiki.com/index.php?title=TopicSetFlags) | sup | no row |
 | [`TopicSetPriority`](https://geckwiki.com/index.php?title=TopicSetPriority) | sup | no row |
 
-## Sound, music, radio
+## 12. Sound, music, radio
 
 | Function | Origins | State |
 | --- | --- | --- |
@@ -2626,7 +2626,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`ToggleCombatMusic`](https://geckwiki.com/index.php?title=ToggleCombatMusic) | johnnyguitar, butcherpete-fose | no row |
 | [`TuneRadioRef`](https://geckwiki.com/index.php?title=TuneRadioRef) | johnnyguitar | no row |
 
-## Weather, light, water, textures, grass
+## 13. Weather, light, water, textures, grass
 
 | Function | Origins | State |
 | --- | --- | --- |
@@ -2807,7 +2807,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`SetWorldspaceWaterType`](https://geckwiki.com/index.php?title=SetWorldspaceWaterType) | jip-ln | no row |
 | [`TriggerLightningFX`](https://geckwiki.com/index.php?title=TriggerLightningFX) | jip-ln, butcherpete-fose | body |
 
-## Not sorted on the wiki
+## 14. Not sorted on the wiki
 
 | Function | Origins | State |
 | --- | --- | --- |

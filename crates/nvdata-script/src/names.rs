@@ -2,7 +2,8 @@
 
 //! Every documented script function by its name, with its family and its page, whether it has a row or not.
 //!
-//! The names live in `names/<origin>.toml`, one file for each origin, and the families in `families.toml`. How far a function is stands nowhere in these files: [`state`] works it
+//! The names live in `names/<origin>.toml`, one file for each origin, and the families in `families.toml`, in the
+//! order in which their functions are built. How far a function is stands nowhere in these files: [`state`] works it
 //! out from the rows. [`every_function`] writes the page `EVERY-FUNCTION.md`.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -23,7 +24,7 @@ pub use page::every_function;
 /// The origin of the functions of the game itself.
 const GAME: &str = "vanilla";
 
-/// Functions for one purpose.
+/// Functions for one purpose. The families stand in the order in which their functions are built.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Family {
@@ -94,7 +95,7 @@ pub fn state(name: &str, catalogue: &Catalogue) -> State {
 /// Every documented function.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Names {
-    /// The families, in the order of their file.
+    /// The families, in the order in which they are built.
     pub families: Vec<Family>,
     /// The origins, in the order of their files.
     pub origins: Vec<ListedOrigin>,

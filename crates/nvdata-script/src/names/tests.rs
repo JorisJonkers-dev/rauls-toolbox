@@ -228,7 +228,7 @@ fn a_file_with_an_unknown_key_is_refused_with_its_name() {
 }
 
 #[test]
-fn the_page_has_the_families_and_every_function_once() {
+fn the_page_has_the_families_in_their_order_and_every_function_once() {
     let page = every_function(&all(), &rows(ROWS));
     // The game first, then the origin with the most functions. A function with two origins counts for both.
     let origins = "| The game | `vanilla` | 2 | 0 | 0 | 1 |\n\
@@ -236,12 +236,14 @@ fn the_page_has_the_families_and_every_function_once() {
                    | The older extender | `older` | 1 | 1 | 1 | 0 |\n\
                    | **All** | | 5 | 2 | 1 | 1 |\n";
     assert!(page.contains(origins), "{page}");
-    let families = "| What comes first | 3 | 2 | 1 | 0 |\n\
-                    | What comes second | 2 | 0 | 0 | 1 |\n";
+    let families = "| 1 | What comes first | 3 | 2 | 1 | 0 |\n\
+                    | 2 | What comes second | 2 | 0 | 0 | 1 |\n";
     assert!(page.contains(families), "{page}");
-    let (_, first) = page.split_once("## What comes first\n").expect("the first");
+    let (_, first) = page
+        .split_once("## 1. What comes first\n")
+        .expect("the first");
     let (first, second) = first
-        .split_once("\n## What comes second\n")
+        .split_once("\n## 2. What comes second\n")
         .expect("the second");
     let lines = |part: &str| part.lines().skip(3).map(str::to_owned).collect::<Vec<_>>();
     assert_eq!(

@@ -160,7 +160,7 @@ A file starts with its `origin`, the `title` that players know, and `pages`, whi
 
 **How far a function is stands in none of these files.** It is worked out from the rows. So a new row or a new body changes only the pages, and the command that writes them is that of [a new row](#state). A row whose name is not on the list is a problem, and so are a function in two files, one function under two names, a family that does not exist, and an origin that only the row names. An origin that only the list names is none: a row may name fewer.
 
-`families.toml` has the families and says which families of the wiki each one joins.
+`families.toml` has the families in the order in which their functions are built, and says which families of the wiki each one joins.
 
 Where the names come from:
 

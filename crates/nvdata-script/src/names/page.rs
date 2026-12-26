@@ -73,7 +73,10 @@ Every function that a public page documents is here once, with a link to its pag
 is bound to that row. What the rows say is in [FUNCTIONS.md](FUNCTIONS.md), and the [README](README.md#every-function-by-name) \
 says where the names come from.
 
-Inside a family the functions stand by their names.
+The families stand in the order in which their functions are built. It is the order of \
+[the design page](../../docs/design/old-mods.md#the-families-of-functions) until \
+[#635](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/635) has counted which functions the mods call: no such \
+count is known yet for any function. Inside a family the functions stand by their names.
 
 **Page wanted** counts the functions whose own page is not saved, so that nothing but the name is known from it. Their \
 link leads to a page that names them. The game has more functions than are listed: the page that lists them all is \
@@ -104,19 +107,20 @@ pub fn every_function(names: &Names, catalogue: &Catalogue) -> String {
     let all = Count::of(functions.iter()).cells();
     let _ = writeln!(out, "| **All** | | {all} |");
     out.push_str(
-        "\n| Family | Functions | With a row | With a body | Page wanted |\n\
-         | --- | ---: | ---: | ---: | ---: |\n",
+        "\n| Order | Family | Functions | With a row | With a body | Page wanted |\n\
+         | ---: | --- | ---: | ---: | ---: | ---: |\n",
     );
     let mut tables = String::new();
-    for family in &names.families {
+    for (at, family) in names.families.iter().enumerate() {
         let its = |(function, _): &&(&Listed, State)| function.family == family.id;
         let mut its: Vec<_> = functions.iter().filter(its).copied().collect();
         its.sort_by_cached_key(|(function, _)| function.name.to_ascii_lowercase());
         let cells = Count::of(its.iter()).cells();
-        let _ = writeln!(out, "| {} | {cells} |", family.title);
+        let _ = writeln!(out, "| {} | {} | {cells} |", at + 1, family.title);
         let _ = write!(
             tables,
-            "\n## {}\n\n| Function | Origins | State |\n| --- | --- | --- |\n",
+            "\n## {}. {}\n\n| Function | Origins | State |\n| --- | --- | --- |\n",
+            at + 1,
             family.title
         );
         for (function, state) in its {

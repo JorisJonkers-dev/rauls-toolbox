@@ -40,7 +40,7 @@ pub use row::{
 include!(concat!(env!("OUT_DIR"), "/groups.rs"));
 include!(concat!(env!("OUT_DIR"), "/names.rs"));
 
-/// The families of functions.
+/// The families of functions, in the order in which they are built.
 const FAMILIES: &str = include_str!("../families.toml");
 
 /// The first opcode of the range this project reserves for synthetic example rows.

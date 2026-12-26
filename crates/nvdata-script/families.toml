@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# The fourteen families of docs/design/old-mods.md, and the names of the wiki's
-# families that each joins. The join is ours. The wiki files a function under several families: here the first counts.
+# The fourteen families of docs/design/old-mods.md, in the order in which their functions are built, and the names of the
+# wiki's families that each joins. The join is ours. The wiki files a function under several families: here the first counts.
 
 [[family]]
 id = "values"
