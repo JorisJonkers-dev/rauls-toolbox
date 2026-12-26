@@ -60,5 +60,10 @@ nvsim-testkit = { path = "../../../crates/nvsim-testkit" }
 name = "first_walk"
 test = true
 
+# Whether there is a graphics driver is known when it runs, and then it says which test it has.
+[[test]]
+name = "drawn"
+harness = false
+
 [lints]
 workspace = true
