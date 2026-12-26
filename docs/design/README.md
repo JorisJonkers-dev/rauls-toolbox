@@ -25,6 +25,7 @@ the owner confirms a page, the decisions on it that pass the test in
 | [menus-like-the-original.md](menus-like-the-original.md) | Menus that look and work like those of New Vegas and Fallout 3: from the player's own menu files, and as modern menus of our own; loading screens, films, fonts and free pictures; the groups of work |
 | [sign-in.md](sign-in.md) | Signing in to Steam or GOG: what a player does, what is kept, what goes wrong, and the choices for the owner |
 | [existing-mods.md](existing-mods.md) | The mods for graphics, HUD and menus that people already use: by which means each works, what of that the engine does, what "AIO" means, how a HUD mod stands beside our own display, what Raul says of mods that cannot work, and the packages of work |
+| [graphics.md](graphics.md) | Everything that makes the picture more beautiful than the original: two looks, Original and Beautiful, four steps of quality, every feature with its row, its cost, its setting and its package, and the order of the thirteen packages |
 
 Lessons from the structure of other projects are in
 [research/upstream-structure-2026-12-22.md](../research/upstream-structure-2026-12-22.md).
@@ -161,8 +162,8 @@ recommended choice is the decision, and the others stand beside it.
 | P29 | How the films of the game are played (provisional) | First read which version the player's films have. Then a decoder in Rust: a published crate when its licence and origin hold, otherwise a port of the two decoders of FFmpeg, reviewed piece by piece. Films of ours are slide films and need no decoder. | Link the libraries of FFmpeg; start a program of the player |
 | P30 | Which letters a menu from a file has (provisional) | The fonts of the game, from the player's files. Above a screen height of 1440 a free font with the widths of the game's letters, so that the letters are sharp and the lines break as before; a setting chooses. | Always the fonts of the game; always the free ones |
 
-Nine that came with [original-places.md](original-places.md) and seven with [existing-mods.md](existing-mods.md),
-all of them provisional. The pages say why.
+Nine that came with [original-places.md](original-places.md), seven with [existing-mods.md](existing-mods.md) and seven
+with [graphics.md](graphics.md), all of them provisional. The pages say why.
 
 | # | Question | Decision | Alternatives |
 | --- | --- | --- | --- |
@@ -173,7 +174,7 @@ all of them provisional. The pages say why.
 | P35 | Trees of a tree file, until they can be grown | Two crossed flat pictures in the size of the record | Nothing in their place; or a tree that is only like the real one |
 | P36 | Where a new part of the backend lives | In a crate of its own that reads the scene and the small crate of the seam. It makes P11 wider: "the wgpu backend" is then that crate and its parts, and still nothing else sees Bevy's renderer | In a folder of the one backend crate, as P11 reads today |
 | P37 | How the engine gets records that only look | As forms and rows of a crate of the simulation, in no store, hash or save | A second way from the record table to the engine |
-| P38 | Shadows from lamps | Only from a spot that its record marks for it. From others as an addition, off | From every lamp |
+| P38 | Shadows from lamps | Only from a spot that its record marks for it. From others as an addition: off, and on in the look `Beautiful` for a number of lamps | From every lamp |
 | P39 | Whose weather a script sets, with several players | That of the whole worldspace of the player for whom the script runs | That of every worldspace; or only that of this player's region |
 | P40 | Whether the `.override` file counts without JIP LN in the list | Yes, always. The maker put it there for that, and this engine stands in for JIP LN | Only when the plugin is installed |
 | P41 | What a small addition to the display does with `auto` | Our display stays, and the added tiles are drawn over it. A part of ours is hidden or moved when the mod hides or moves the tile that it is bound to | The whole display comes out of the file, as #555 does today |
@@ -182,3 +183,10 @@ all of them provisional. The pages say why.
 | P44 | Whether settings of an ENB preset are read | No. Its numbers belong to another program. We offer presets of our own | Read those with a clear meaning |
 | P45 | Whether height is on when a mod brings the maps | On when a mod for it is installed, else off | Always off at first |
 | P46 | Whether a menu mod may take away what our menu can do more, such as the controller | No, with `auto`: the missing part stands beside the file, as #555 does. Whoever chooses `files` sees the file alone | The file is always shown alone |
+| P47 | Which look a new installation has | `Original`, and the first screen asks once, with both pictures. It is one constant, so it is the easiest to change | `Beautiful` from the start, which changes rule 6 of original-places.md and PLAN 8.7 as the real sky did |
+| P48 | Whether a look is one setting or two | Two: the look, and the step of quality | One list from "original, low" to "beautiful, very high" |
+| P49 | The budget of `Beautiful` on the card of the middle class | 13.3 ms at `High`, 8.3 ms at `Low` and `Medium` by a smaller inner picture | 8.3 ms always, with fewer additions; 16.6 ms |
+| P50 | The upscalers of NVIDIA and Intel | Not built. Their kits are closed programs, and whether a program under the GPL may load them is for the legal review (#51). The upscaler of ours works on every card | Build them as an optional feature that a release leaves out |
+| P51 | Where the additions through the camera live | In folders of one crate, `nvengine-wgpu-screen`, found by the build | A crate for each, with five more lines in `areas.toml` |
+| P52 | Light that comes back from surfaces | First the sky on every wall and glow that lights (G12). A pass in screen space only after a trial has shown that it holds still | Build it at once; wait for the traced way |
+| P53 | When the traced picture gets a package | When Bevy's traced lighting takes lamps, or when the owner wants RTX Remix first | Now, as a trial with the sun alone |
