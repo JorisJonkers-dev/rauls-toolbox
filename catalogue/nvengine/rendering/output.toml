@@ -28,13 +28,15 @@ notes = "Ours: platform.frame.frame_limit and the choice of how frames are shown
 [[item]]
 id = "smooth_gradients"
 title = "Shows the night sky, fog and sunsets without bands of colour"
-status = "missing"
+status = "partial"
 origin = "ours"
-notes = "Ours: the picture is kept finer than a screen shows until the last step, and that step spreads the rest as a fine, fixed grain. The owner's fork has it: docs/research/graphics-of-others-2026-12-26.md. Bevy: has such a step after its tones [documented] Bevy 0.20.1 documentation, DebandDither. Needs: rendering.screen.modern_tones."
+notes = "Ours: the picture is kept finer than a screen shows until the last step, and that step spreads the rest as a fine, fixed grain. The owner's fork has it: docs/research/graphics-of-others-2026-12-26.md. Bevy: has such a step after its tones [documented] Bevy 0.20.1 documentation, DebandDither. Built: a last step that spreads what is between two steps of a screen and leaves all 256 of them alone. It is ours, because that of Bevy changes some of them. Missing: no program with which one plays has the looks yet. Needs: rendering.screen.modern_tones."
+evidence = ["engine/crates/nvengine-wgpu-screen/src/eye/drawn.rs#fn dithering"]
 
 [[item]]
 id = "own_colours"
 title = "Lets the player set brightness, warmth, saturation and contrast"
-status = "missing"
+status = "partial"
 origin = "ours"
-notes = "Ours: four settings over whatever the place gives, each at 0 to begin with. The owner's fork has it: docs/research/graphics-of-others-2026-12-26.md. Bevy: has all four [documented] Bevy 0.20.1 documentation, ColorGrading. Needs: rendering.settings.two_looks."
+notes = "Ours: four settings over whatever the place gives, each at 0 to begin with. The owner's fork has it: docs/research/graphics-of-others-2026-12-26.md. Bevy: has all four [documented] Bevy 0.20.1 documentation, ColorGrading. Built: all four, from -100 to 100. Missing: no program with which one plays has the looks yet. Needs: rendering.settings.two_looks."
+evidence = ["engine/crates/nvengine-wgpu-screen/src/eye/drawn.rs#fn colours"]
