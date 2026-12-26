@@ -274,13 +274,17 @@ fn a_run_with_a_limit_stays_below_it_and_writes_the_same_bytes_or_is_refused_at_
                         "world {n}: a refused run left {left:?}"
                     );
                     refusals += 1;
-                    let whole = refused.summary.starts_with("this run needs ")
-                        && !refused.summary.contains("more than");
+                    let enough = refused.memory.unwrap().enough_mib;
                     let words: Vec<&str> = refused.summary.split(' ').collect();
                     let least: u64 = words.into_iter().find_map(|w| w.parse().ok()).unwrap();
                     assert!(least > cap && refusals < 5, "world {n}: {refused}");
-                    cap = least;
-                    if whole {
+                    assert_eq!(
+                        enough.is_none(),
+                        refused.summary.contains("more than"),
+                        "world {n}: {refused}"
+                    );
+                    cap = enough.unwrap_or(least);
+                    if enough.is_some() {
                         // the number of a run that was counted to its end is enough
                         break run(request(&data, &out, Some(cap))).unwrap();
                     }

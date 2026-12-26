@@ -107,6 +107,7 @@ impl Cap {
         }
         Err(refusal(
             &format!("this run needs more than {} MiB of memory", told(need)),
+            None,
             limit,
             format!("{what} alone need that much, and the LOD itself comes after them"),
         ))
@@ -137,6 +138,7 @@ impl Cap {
         }
         Err(refusal(
             &format!("this run needs {} MiB of memory", told(need)),
+            Some(told(need)),
             limit,
             format!(
                 "the most is held for {} of {}",
@@ -169,6 +171,7 @@ impl Cap {
                 &format!(
                     "this run holds more memory than was foreseen, and needs {need} MiB to go on"
                 ),
+                None,
                 limit,
                 format!(
                     "before {} of {world}; the finished blocks are kept for the next run",
@@ -193,12 +196,13 @@ fn fitting(limit: u64, held: u64, needs: &Needs, later: u64, threads: usize) -> 
         .or_else(|| (held + needs.at(1) <= limit).then_some(1))
 }
 
-fn refusal(need: &str, limit: u64, detail: String) -> Error {
+fn refusal(need: &str, enough_mib: Option<u64>, limit: u64, detail: String) -> Error {
     Error::new(
         "memory_limit",
         format!("{need}, and the request allows {} MiB", limit / MIB),
     )
     .with_detail(detail)
+    .with_memory("limits.memory_cap_mib", enough_mib)
 }
 
 #[cfg(test)]
@@ -251,6 +255,17 @@ mod tests {
             detail.contains("the objects and their atlases of Big"),
             "{detail}"
         );
-        assert!(cap.room_for(4000 * MIB, "the plugins").is_err());
+        let need = refused.memory.unwrap();
+        assert_eq!(need.limit, "limits.memory_cap_mib");
+        let enough = need.enough_mib.unwrap();
+        assert!(
+            refused
+                .summary
+                .contains(&format!("needs {enough} MiB of memory"))
+        );
+        // nothing is known of what comes after the plugins, so no number is called enough
+        let early = cap.room_for(4000 * MIB, "the plugins").unwrap_err();
+        assert_eq!(early.memory.unwrap().enough_mib, None);
+        assert!(early.summary.contains("needs more than"), "{early}");
     }
 }

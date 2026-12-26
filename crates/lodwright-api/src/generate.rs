@@ -477,8 +477,11 @@ pub(crate) fn generate_on(
     {
         return Err(Error::new(
             "memory_limit",
-            format!("the plugins need more than the {limit} MiB the request allows"),
-        ));
+            format!(
+                "the plugins alone need about {need} MiB of memory, and the request allows {limit} MiB"
+            ),
+        )
+        .with_memory("limits.memory_mib", Some(need)));
     }
     if cancel.is_cancelled() {
         return Ok(GenerateOutcome::Cancelled);
