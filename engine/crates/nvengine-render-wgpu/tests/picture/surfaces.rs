@@ -13,6 +13,7 @@ use std::f32::consts::{FRAC_PI_2, PI};
 use bevy::math::{Quat, Vec3};
 use nvdata_nif::model::{Model, ModelPart, Tangents};
 use nvdata_nif::surface::{Material, Shader, ShaderFlag, Surface};
+use nvdata_testkit::dds::{Layout, masked_file};
 use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
 use nvengine_render::CameraState;
 use nvengine_render::place::LampState;
@@ -124,24 +125,39 @@ impl Lies {
 
 /// The tiles whose material differs: their textures, one for each slot, whether they have the flag for a spot of light, and
 /// their numbers.
-fn different() -> [Vec<([&'static str; 3], bool, Material)>; 1] {
+fn different() -> [Vec<([&'static str; 3], bool, Material)>; 2] {
     let spot = |glossiness, specular| Material {
         glossiness,
         specular,
         ..Material::default()
     };
+    let glow = |glow, glow_scale| Material {
+        glow: [glow; 3],
+        glow_scale,
+        ..Material::default()
+    };
     let white = [1.0; 3];
-    [vec![
-        (["black", "shiny", ""], true, spot(200.0, white)),
-        (["black", "shiny", ""], true, spot(20.0, white)),
-        (["black", "shiny", ""], true, spot(200.0, [1.0, 0.0, 0.0])),
-        (["black", "shiny", ""], false, spot(200.0, white)),
-        (["black", "up", ""], true, spot(200.0, white)),
-        (["black", "", ""], true, spot(200.0, white)),
-    ]]
+    [
+        vec![
+            (["black", "shiny", ""], true, spot(200.0, white)),
+            (["black", "shiny", ""], true, spot(20.0, white)),
+            (["black", "shiny", ""], true, spot(200.0, [1.0, 0.0, 0.0])),
+            (["black", "shiny", ""], false, spot(200.0, white)),
+            (["black", "up", ""], true, spot(200.0, white)),
+            (["black", "", ""], true, spot(200.0, white)),
+        ],
+        vec![
+            (["bright", "up", "red"], false, glow(1.0, 1.0)),
+            (["black", "up", "red"], false, glow(1.0, 0.5)),
+            (["bright", "up", "red"], false, glow(0.0, 1.0)),
+            (["bright", "", ""], false, glow(0.5, 1.0)),
+            (["black", "", ""], false, glow(1.0, 1.0)),
+        ],
+    ]
 }
 
 const SHINE: usize = 0;
+const GLOW: usize = 1;
 
 /// The plugin with the room.
 pub fn plugin() -> PluginFile {
@@ -204,6 +220,7 @@ pub fn files() -> Vec<(String, Vec<u8>)> {
             }
         })
     });
+    let red = masked_file(4, 4, 1, &Layout::ARGB8888, |_, _, _| 0xffff_0000);
     let model = |name: &str, parts: Vec<ModelPart>| {
         let left_out = Vec::new();
         let file = Model { parts, left_out }.to_file();
@@ -213,6 +230,7 @@ pub fn files() -> Vec<(String, Vec<u8>)> {
     vec![
         model("leaning", leaning.chain(smooth).collect()),
         model("materials", different.collect()),
+        ("textures/made/red.dds".to_owned(), red),
     ]
 }
 
@@ -298,5 +316,29 @@ pub fn shining(shown: &mut Shown) {
         assert!(dull > 1.5 * sharp && sharp > 0.0, "{sharp} {dull}");
         specular(shown, false);
         assert_eq!(shine(shown, 0, 0.0, 0.3), Vec3::ZERO);
+    });
+}
+
+/// In a room without any light, a thing is seen by its own light alone: by its texture for that, or by its colours when it
+/// has none.
+pub fn glowing(shown: &mut Shown) {
+    above(shown, DIFFERENT, |shown, camera| {
+        let picture = shown.picture();
+        // A material stores its colour as a texture does.
+        let half = ((0.5_f32 + 0.055) / 1.055).powf(2.4);
+        let expected = [
+            Vec3::X,
+            Vec3::X * 0.5,
+            Vec3::ZERO,
+            Vec3::splat(half),
+            Vec3::ZERO,
+        ];
+        for (column, expected) in expected.into_iter().enumerate() {
+            let seen = light_at(&picture, camera, DIFFERENT + middle(GLOW, column));
+            assert!(
+                seen.abs_diff_eq(expected, 0.02),
+                "{column}: {seen} for {expected}"
+            );
+        }
     });
 }

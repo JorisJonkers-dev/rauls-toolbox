@@ -10,7 +10,7 @@
 
 use bevy::app::{App, PostUpdate};
 use bevy::asset::{Asset, AssetEvent, AssetEventSystems, Assets, Handle, embedded_asset};
-use bevy::color::{Alpha, Color};
+use bevy::color::{Alpha, Color, LinearRgba};
 use bevy::ecs::message::MessageReader;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Local, Res, ResMut};
@@ -38,7 +38,7 @@ use nvengine_wgpu_seam::ViewBuffer;
 pub const SPECULAR: SettingKey<bool> = SettingKey::new("graphics.specular");
 
 /// What of a material is drawn beyond a plain picture.
-const DRAWN: [Feature; 2] = [Feature::Directions, Feature::Gloss];
+const DRAWN: [Feature; 3] = [Feature::Directions, Feature::Gloss, Feature::Glow];
 
 /// Bevy's own material, lit by `surface.wesl`.
 pub type SurfaceMaterial = ExtendedMaterial<StandardMaterial, InPlace>;
@@ -232,6 +232,22 @@ fn image(part: &Part, role: TextureRole) -> Option<&Handle<Image>> {
     part.material.texture(role)?.image.as_ref()
 }
 
+/// The light that a part gives by itself, before it is multiplied with [its texture](own_light). Something without light is
+/// seen in its colours already, and a colour that comes from the place in the world is not known here.
+///
+/// That the colour and its strength are multiplied is claim C28 of `specs/nif/surfaces.md`, a `[hypothesis]`.
+fn glow(part: &Part) -> Option<LinearRgba> {
+    let glow = part.material.glow;
+    let [red, green, blue] = glow.colour.map(|colour| colour * glow.strength);
+    let is_seen = !part.look.unlit && !glow.from_outside && red.max(green).max(blue) > 0.0;
+    is_seen.then_some(LinearRgba::rgb(red, green, blue))
+}
+
+/// Where a part gives light: the texture for that, or that with its colours when its file names none.
+fn own_light(part: &Part) -> Option<&Handle<Image>> {
+    image(part, TextureRole::Glow).or(part.colour.as_ref())
+}
+
 /// Every picture that a part is drawn with. As long as one of them is on its way, Bevy leaves the part out.
 pub fn images(part: &Part) -> impl Iterator<Item = &Handle<Image>> {
     let textures = part.material.textures.iter();
@@ -268,9 +284,14 @@ pub fn of_person(part: &Part, own: Own, values: &ViewBuffer) -> SurfaceMaterial 
 /// The surface of a part of a model.
 pub fn of_part(part: &Part, values: &ViewBuffer) -> SurfaceMaterial {
     let look = part.look;
+    let glow = glow(part);
     let base = StandardMaterial {
         base_color_texture: part.colour.clone(),
         normal_map_texture: image(part, TextureRole::Direction).cloned(),
+        emissive: glow.unwrap_or(LinearRgba::BLACK),
+        // A glow is as bright on the screen as its file says, however much light there is.
+        emissive_exposure_weight: 0.0,
+        emissive_texture: glow.and(own_light(part)).cloned(),
         unlit: look.unlit,
         double_sided: look.double_sided,
         cull_mode: (!look.double_sided).then_some(Face::Back),
