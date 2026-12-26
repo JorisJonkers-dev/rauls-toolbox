@@ -18,9 +18,11 @@ type Read = Box<dyn Fn(&str) -> io::Result<Vec<u8>> + Send + Sync>;
 
 /// The solid shapes of the models, each made once, however many things have the model.
 ///
-/// It is no state: what is solid follows from the files, which are the same on every machine of a session. A tick that needs
-/// a model which nobody has read yet reads it then, and no cell takes part without its shapes. So a file that comes late
-/// makes a tick slow and never different. [`Models::warm`] reads one beforehand, on any thread.
+/// It is no state: what is solid follows from the files. Nobody compares those of the machines of a session yet, and
+/// `docs/design/co-op.md` says what happens when they differ. A tick that needs a model which nobody has read yet reads it
+/// then, and no cell takes part without its shapes. So a file that comes late makes a tick slow and never different.
+/// [`Models::warm`] reads one beforehand, on any thread. A file is read once: one that could not be read then stays left
+/// out until the next start, because a wall that appears during play would differ between two machines.
 ///
 /// Whoever starts the game says where the files are: [`Simulation::with_models`](crate::Simulation::with_models). Until then
 /// nothing has a model, and only the land is solid.
