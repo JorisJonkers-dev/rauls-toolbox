@@ -28,6 +28,7 @@ mod menus;
 mod pieces;
 mod settings;
 pub mod settings_page;
+mod spinner;
 mod tones;
 
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder};
@@ -73,5 +74,6 @@ impl PluginGroup for UiPlugins {
             .add(UiRenderPlugin)
             .add(MenusPlugin { player })
             .add(DrawMenusPlugin)
+            .add(spinner::DrawSpinnersPlugin)
     }
 }

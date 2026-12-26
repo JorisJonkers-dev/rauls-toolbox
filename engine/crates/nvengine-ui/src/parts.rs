@@ -10,6 +10,8 @@
 
 use crate::model::{Branch, Node, UiAction};
 use crate::moment::Moon;
+use crate::screens::loading::spinner::Spinner;
+use crate::theme::Colour;
 use crate::value::{Value, Values};
 
 /// The value of any part with the sentence that says what it is for.
@@ -171,6 +173,13 @@ pub enum Kind {
     Picture {
         /// The role. What draws knows which picture that is.
         role: String,
+        /// The colour of the letters that belong to it. Nothing: those of the look.
+        letters: Option<Colour>,
+    },
+    /// Something that turns while a player waits. It is seen where somebody says its place.
+    Spinner {
+        /// What turns.
+        spinner: Spinner,
     },
     /// A part that this engine does not know. It shows the fallback text with the parts in it below, and
     /// it is a button when something happens with it.
@@ -189,7 +198,8 @@ impl Kind {
             | Self::Row { .. }
             | Self::List { .. }
             | Self::Tabs { .. }
-            | Self::Picture { .. } => "",
+            | Self::Picture { .. }
+            | Self::Spinner { .. } => "",
             Self::Page { title: text }
             | Self::Text { text, .. }
             | Self::Button { text }
@@ -316,6 +326,10 @@ impl Kind {
             },
             "picture" => Self::Picture {
                 role: values.text_or("role", "")?.to_owned(),
+                letters: values.colour("letters")?,
+            },
+            "spinner" => Self::Spinner {
+                spinner: values.spinner("turns")?,
             },
             _ => Self::Unknown {
                 text: clean(&node.fallback),
@@ -389,6 +403,21 @@ impl<'a> Read<'a> {
             _ => None,
         })?;
         texts.ok_or_else(|| format!("`{name}` is missing"))
+    }
+
+    fn colour(&self, name: &str) -> Result<Option<Colour>, String> {
+        let number = self.whole(name)?;
+        let number = number.map(|number| u32::try_from(number.clamp(0, 0xFF_FF_FF)));
+        Ok(number.and_then(Result::ok).map(Colour::solid))
+    }
+
+    fn spinner(&self, name: &str) -> Result<Spinner, String> {
+        let word = self.text_or(name, "")?;
+        let known = Spinner::ALL.iter().find(|(one, _)| *one == word);
+        known.map_or_else(
+            || Err(format!("nothing turns that is `{word}`")),
+            |(_, spinner)| Ok(*spinner),
+        )
     }
 }
 
@@ -482,6 +511,12 @@ pub fn moon(id: &str, moon: Moon, text: &str) -> Branch {
 #[must_use]
 pub fn picture(id: &str, role: &str) -> Branch {
     Branch::new(id, "picture", "").with("role", role)
+}
+
+/// Something that turns.
+#[must_use]
+pub fn spinner(id: &str, spinner: Spinner) -> Branch {
+    Branch::new(id, "spinner", "").with("turns", spinner.word())
 }
 
 /// How much there is of something, from nothing to the most.

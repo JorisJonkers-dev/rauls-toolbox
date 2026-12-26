@@ -17,6 +17,7 @@ use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use bevy::ui::IsDefaultUiCamera;
 use nvengine_render_wgpu::{Picture, Target};
 use nvengine_ui::screens::loading::Loading;
+use nvengine_ui::screens::loading::spinner::Spinner;
 use nvengine_ui::{Device, Direction, NodeId, UiRequest};
 
 use nvengine_ui_bevy::{Menus, Pictures, Playing, open_pause, open_start, show_loading};
@@ -212,8 +213,9 @@ fn loads(menus: &mut Menus, playing: &Playing) {
             .to_owned(),
         when: playing.here.when,
         moon: playing.here.moon,
-        picture: None,
+        spinner: Some(Spinner::of(playing.game)),
         share: 0.64,
+        ..Loading::default()
     };
     show_loading(menus, &loading);
 }

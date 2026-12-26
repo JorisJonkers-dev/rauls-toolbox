@@ -444,7 +444,7 @@ fn panel_of_the_save(menu: &Asked<'_>, page: Page, all: &mut Arrangement) {
         return;
     }
     let picture = match kind("save-picture") {
-        Some(Kind::Picture { role }) if page.high > 800.0 => Some(role),
+        Some(Kind::Picture { role, .. }) if page.high > 800.0 => Some(role),
         _ => None,
     };
     let of_picture = if picture.is_some() { 236.0 } else { 0.0 };

@@ -60,5 +60,9 @@ harness = false
 name = "drawn"
 harness = false
 
+[[test]]
+name = "spinners"
+harness = false
+
 [lints]
 workspace = true

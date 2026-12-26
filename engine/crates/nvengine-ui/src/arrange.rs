@@ -14,6 +14,7 @@ use crate::keys::Keys;
 use crate::model::{MenuId, NodeId, Owner};
 use crate::moment::Moon;
 use crate::places::{Rect, Scroll, usable};
+use crate::screens::loading::spinner::Spinner;
 use crate::texts::Texts;
 use crate::theme::{Colour, Theme};
 use crate::tree::UiTree;
@@ -362,6 +363,8 @@ pub enum Drawn {
     Track(f32),
     /// The moon, as large as its place.
     Moon(Moon),
+    /// Something that turns while this much of a place is loaded, from 0 to 1.
+    Spinner(Spinner, f32),
     /// Keys and what they do, beside each other, with letters of this size.
     Hints(Vec<Hint>, Letters),
     /// A picture.

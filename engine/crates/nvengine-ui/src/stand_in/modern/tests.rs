@@ -10,6 +10,7 @@ use crate::arrange::{Picture, Source};
 use crate::model::{NodeId, Owner, UiAction, UiModel};
 use crate::moment::{Moon, When};
 use crate::parts::Kind;
+use crate::screens::loading::spinner::Spinner;
 use crate::screens::loading::{self, Loading};
 use crate::screens::pause::{self, Company, Here, May, Pause, Quest, Saved};
 use crate::screens::settings::{self, Setting};
@@ -124,6 +125,8 @@ fn loading_of(place: &str) -> UiModel {
         when: Some(when()),
         moon: Some(moon()),
         picture: None,
+        letters: None,
+        spinner: Some(Spinner::Wheel),
         share: 0.64,
     };
     loading::menu(&ENGLISH, &loading)
@@ -236,6 +239,7 @@ fn seen(tree: &UiTree, all: &Arrangement) -> Vec<(String, Rect)> {
             },
         )),
         Drawn::Words(text, _) => Some((text.clone(), decor.rect)),
+        Drawn::Spinner(..) => Some(("what turns".to_owned(), decor.rect)),
         _ => None,
     });
     parts.chain(about).chain(hints).collect()

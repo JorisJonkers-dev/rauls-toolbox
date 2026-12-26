@@ -18,6 +18,7 @@ use nvengine_ui::{
 
 use crate::art::Shows;
 use crate::measure;
+use crate::spinner::Spins;
 
 pub use modern::Fade;
 
@@ -34,6 +35,8 @@ pub struct Piece {
     pub fade: Option<(Fade, bool)>,
     /// The picture in it.
     pub shows: Option<Shows>,
+    /// What turns in it.
+    pub spins: Option<Spins>,
     /// The text in it. Such a box holds no other.
     pub words: Option<Words>,
     /// How far what is in it is scrolled.
@@ -148,6 +151,7 @@ impl<'a> Build<'a> {
             border: Color::NONE,
             fade: None,
             shows: None,
+            spins: None,
             words: None,
             down: 0.0,
             spot: None,
@@ -389,7 +393,8 @@ impl<'a> Build<'a> {
             }
             Kind::Tabs { shown: page, .. } => self.tabs(within, at, *page),
             // The tabs draw their pages, and a menu that has one of the others says where it is.
-            Kind::Page { .. } | Kind::Moon { .. } | Kind::Picture { .. } => {}
+            Kind::Page { .. } | Kind::Moon { .. } | Kind::Picture { .. } | Kind::Spinner { .. } => {
+            }
             Kind::Text { text, look } if theme.modern => {
                 self.text_in_a_box(within, at, text, *look);
             }

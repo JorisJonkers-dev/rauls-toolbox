@@ -21,6 +21,8 @@ fn road(share: f32) -> Loading {
             grows: true,
         }),
         picture: None,
+        letters: None,
+        spinner: Some(Spinner::Wheel),
         share,
     }
 }
@@ -42,6 +44,27 @@ fn it_says_which_place_comes_and_how_far_it_is() {
         screen.show(menu(&ENGLISH, &nothing)),
         "# Loading\nLoading: 100 %"
     );
+}
+
+#[test]
+fn a_picture_and_the_colour_of_its_letters_can_come_from_elsewhere() {
+    let own = Loading {
+        picture: Some("a dry well".to_owned()),
+        letters: Some(Colour([1, 200, 3, 255])),
+        ..road(0.5)
+    };
+    let kind = |loading: &Loading| {
+        let menu = menu(&ENGLISH, loading);
+        let tree = crate::UiTree::check(&menu, &crate::Limits::OF_THE_ENGINE).unwrap();
+        let part = tree.find(&"picture".into())?;
+        Some(tree.parts()[part].kind.clone())
+    };
+    let picture = Kind::Picture {
+        role: "a dry well".to_owned(),
+        letters: own.letters,
+    };
+    assert_eq!(kind(&own), Some(picture));
+    assert_eq!(kind(&road(0.5)), None);
 }
 
 #[test]
