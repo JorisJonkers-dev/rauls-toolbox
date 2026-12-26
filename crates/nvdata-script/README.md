@@ -115,7 +115,9 @@ source = "synthetic"
 summary = "Does nothing, for the scripts of two extenders."
 ```
 
-`since` is the version of that extender that brought the function, where a page names one: numbers with points between them, or `1.0 beta 9` for a version that came before. It stands between quotes, because as a number 6.10 would be 6.1. The version belongs to an origin and not to the row. A row with a version has `origins` therefore, also when the only one is that of its file. A row does not state in which version a parameter came; its summary can.
+`since` is the version of that extender that brought the function, where a page names one: numbers with points between them, or `1.0 beta 9` for a version that came before. It stands between quotes, because as a number 6.10 would be 6.1. The version belongs to an origin and not to the row, so a row that states one has `origins`, also when the only one is that of its file. A row does not state in which version a parameter came; its summary can.
+
+On the page a row with several origins counts for each of them, and once in the sum.
 
 What needs this: xNVSE has all 207 functions that the reference labels as those of FOSE ([claim C5](../../specs/fallout3/script-functions.md)), and `Ar_Filter` is there since version 6.1.6 ([arrays 3](../../specs/script/xnvse-arrays-3.md), C4).
 
