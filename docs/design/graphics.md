@@ -42,7 +42,8 @@ and [what the owner's fork has today](../research/graphics-of-others-2026-12-26.
 ## The two looks and the four presets
 
 The names of the settings are those that players know from other games, on the screen and in the file: the owner asked for
-that on 2026-12-26. All of them stand on the page Graphics and begin with `graphics.`.
+that on 2026-12-26. All of them stand on the page Graphics and begin with `graphics.`; the key that compares
+the two looks stands with the other keys, as `input.bind.graphics.toggle-style`.
 
 `graphics.style` chooses what is drawn, `graphics.preset` how fine. They are two settings, so that a
 weak machine can have the enhanced look at a low cost and a strong one the original look at its
@@ -173,7 +174,7 @@ as values with a type and a range (D40, package E10 of existing-mods.md).
 | Sun, moon, the light of a room | `lighting.sunlight`, `moonlight`, `room_light`, `ambient_light` | the light at night came from where the sun is | sun and moon under the real sky | #577, #592, V3 | in the frame | none | as the files say | records |
 | Lamps as true sources: colour, radius, fade, flicker | `lighting.lamps`, `spotlights`, `flicker_and_pulse`, `negative_lamps` | as the record says | no | #577, #592 | in the frame | `graphics.light-distance` | all | records |
 | Many lamps on one surface | `lighting.many_lamps` | the land took 3 | no | #592 | in the frame | none | all of them, as a correction | nothing |
-| Shadows of the sun and the moon | `shadows.sun_shadows`, `shadow_steps` | none of the world | 3 steps to 150 m | G7 for the steps | 1.1 ms in the frame | `graphics.shadow-quality`: off, 2, 3, 4 steps | on with the real sky | nothing |
+| Shadows of the sun and the moon | `shadows.sun_shadows`, `shadow_steps` | none of the world | 3 steps to 150 m | G7 for the steps | 1.1 ms in the frame | `graphics.shadow-quality`: off, low, medium, high, for 2, 3 and 4 steps | on with the real sky | nothing |
 | Shadows from lamps | `shadows.lamp_shadows` | a mark on a spot | no | #592 for the mark, G7 for more | 0.2 ms a lamp | `graphics.local-light-shadows`: 0 to 8 | only the marked ones | nothing |
 | Soft edges of shadows | `shadows.soft_edges` | a setting | plain | G7 | 0.2 ms | `graphics.soft-shadows`: plain, soft, by distance | plain | nothing |
 | Shade in corners | `lighting.ambient_occlusion` | — | no | G6 | 0.6 ms | `graphics.ambient-occlusion`: off, low, high, highest | off | a strength, a radius |
@@ -221,7 +222,7 @@ as values with a type and a range (D40, package E10 of existing-mods.md).
 | Fire, smoke, sparks, marks | the sets `effects`, `decals` | as the models say | no | #590, V8b, V10 | in the frame | none | all | files |
 | Smoke that takes light, soft where it touches | `effects.lit_particles`, `soft_particles` | — | no | none: after V8b | 0.2 ms | `graphics.particle-quality` | off | nothing |
 | Warm air | `materials.refraction` | a shape can bend | no | with G10 | with glass | | as the file says | nothing |
-| Far land, things and trees | the capability `distant_lod` | blocks in four levels | read by #591 | #591, then the part that draws | 1.5 ms in the frame | three distances | all | files |
+| Far land, things and trees | the capability `distant_lod` | blocks in four levels | read by #591 | #591, then the part that draws | 1.5 ms in the frame | `graphics.view-distance`, `graphics.object-distance`, `graphics.tree-distance` | all | files |
 | A soft change, far shadows, lit windows at night | `distant_lod.distance.soft_change`, `distant_lod.land.far_shadows`, `distant_lod.objects.lights_at_night` | — | no | none: after V5 | 0.3 ms | `graphics.distant-detail` | off | nothing |
 
 ### The eye, and the picture on the screen
