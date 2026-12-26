@@ -8,8 +8,12 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::fmt;
 
+mod our_engine;
 mod overlay;
 
+pub use our_engine::{
+    ENGINE_MODS, EngineMod, EngineMods, Files, PLAY_THE_ORIGINAL, Sign, Stand, Tag, Verdict, Way,
+};
 pub use overlay::{MAX_ENTRIES, MAX_FILE_BYTES, MAX_FILES, Note, OVERLAY_DIR};
 
 /// The catalogue shipped with the program.

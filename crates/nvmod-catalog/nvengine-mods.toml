@@ -1,0 +1,198 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# How Mods and tools for the picture and the menus stand with `nvengine`, the engine of this project. Data this
+# repository owns, for New Vegas and Fallout 3. Plugins of the script extender are in nvse-plugins.toml, in the column
+# [plugin.nvengine]. The plan is docs/design/existing-mods.md.
+#
+# A verdict has: verdict (works, works-in-part, built-in, not-needed, only-original, not-known; there is no other),
+# reason (why, for the player, going on after the name of the Mod; no full stop at the end), todo (what the player has
+# to do, when it is not to play with the original game), settings (what in docs/features/engine-settings.md does the
+# same), rows (rows of catalogue/nvengine that it hangs on; they say what the engine is to have), proof (a test in this
+# repository), source (the public page that says what the Mod does) and tag (documented: that page was read and says it;
+# hypothesis: it was not read, or it does not say how).
+#
+# Never promise more than the catalogue does. "works" needs a proof, and "built-in" needs rows that are done: a test
+# reads them. "works-in-part" without a proof is expected, and Raul says so. The sentences about what is planned and
+# about the original game are added by the program.
+#
+# [[way]] is a way in which Mods work, with one verdict on all of them. sign and files say how a Mod without a row of its
+# own is known to work in that way. [[mod]] is a Mod or a tool: by its number on Nexus Mods (nexus, by the name of the
+# game in an address there), its name (name, also), or files that only it has (files). It has a way with a source and a
+# tag, or [mod.nvengine], a verdict of its own.
+#
+# No file of a Mod was opened for this, and nothing of one is here. The pages with the tag documented were read on
+# 2026-12-26. Nexus Mods refuses automated readers, so nobody opened a page there.
+schema = 1
+
+[[way]]
+id = "textures"
+
+[way.nvengine]
+verdict = "works-in-part"
+reason = "its textures and models are used like those of the game, and the last Mod wins. The engine draws their colours, and not yet their gloss, glow and reflections"
+rows = ["rendering.materials.colour_and_shape_maps", "rendering.scene.static_meshes"]
+source = "https://www.nexusmods.com/newvegas/mods/43135"
+tag = "hypothesis"
+
+[[way]]
+id = "people"
+
+[way.nvengine]
+verdict = "only-original"
+reason = "it changes bodies, faces or clothes, and the engine draws no people from the files of a game yet"
+rows = ["rendering.scene.skinned_meshes"]
+source = "https://vivanewvegas.moddinglinked.com/visuals.html"
+tag = "documented"
+
+[[way]]
+id = "animations"
+
+[way.nvengine]
+verdict = "only-original"
+reason = "it brings animations for single weapons or persons, and the engine does not look for such files yet"
+rows = ["animation.mod_animations.replace_for_one", "animation.mod_animations.who_wins"]
+source = "https://vivanewvegas.moddinglinked.com/utilities.html"
+tag = "documented"
+
+[[way]]
+id = "weathers"
+
+[way.nvengine]
+verdict = "only-original"
+reason = "it changes the weathers and the light of the sky, and the sky of the engine does not follow the weathers of a plugin yet"
+rows = ["rendering.sky.weather_choice", "rendering.sky.sky_colours"]
+source = "https://vivanewvegas.moddinglinked.com/visuals.html"
+tag = "documented"
+
+[[way]]
+id = "far-land"
+
+[way.nvengine]
+verdict = "only-original"
+reason = "it changes the far land, and the engine draws no far land yet"
+rows = ["distant_lod.land.distant_terrain", "distant_lod.objects.merged_objects"]
+source = "https://wastelandsurvivalguide.github.io/docs/intro"
+tag = "documented"
+
+[[way]]
+id = "menu-pieces"
+
+[way.nvengine]
+verdict = "only-original"
+reason = "it adds pieces to the menus or to the display, with scripts behind them. The engine neither joins such pieces nor runs these scripts yet"
+rows = ["ui_menus.menu_files.mod_menus", "scripting.extender_families.known_numbers"]
+source = "https://vivanewvegas.moddinglinked.com/hud.html"
+tag = "hypothesis"
+
+[[way]]
+id = "menu-pictures"
+
+[way.nvengine]
+verdict = "only-original"
+reason = "it brings other pictures for the menus. The menus of the engine are its own, and it does not show those of the game's files yet"
+rows = ["ui_menus.menu_files.pictures"]
+source = "https://vivanewvegas.moddinglinked.com/hud.html"
+tag = "hypothesis"
+
+[[way]]
+id = "menu-files"
+sign = "menu-files"
+files = { folder = "menus", endings = ["xml", "txt"] }
+
+[way.nvengine]
+verdict = "only-original"
+reason = "it brings menu files. The engine reads such files, and its own menus and display are shown instead of them"
+rows = ["ui_menus.menu_files.draw_files", "ui_menus.menu_files.mod_menus"]
+source = "https://geckwiki.com/index.php?title=Tutorial:_Understanding_XML"
+tag = "hypothesis"
+
+[[way]]
+id = "shader-files"
+sign = "shader-files"
+files = { folder = "shaders", endings = ["pso", "vso", "sdp", "hlsl", "fx"] }
+
+[way.nvengine]
+verdict = "only-original"
+reason = "it brings shader files for the original program, and the engine reads none of them"
+source = "https://vivanewvegas.moddinglinked.com/utilities.html"
+tag = "hypothesis"
+
+[[way]]
+id = "driver-library"
+sign = "driver-library"
+files = { names = ["d3d8.dll", "d3d9.dll", "d3d10core.dll", "d3d11.dll", "dxgi.dll", "opengl32.dll"] }
+
+[way.nvengine]
+verdict = "not-known"
+reason = "it is a library in front of the graphics driver, as ENB, ReShade and DXVK have one, and its name does not say which it is. The engine loads none, so it does no harm"
+
+[[way]]
+id = "extender"
+sign = "extender"
+
+[way.nvengine]
+verdict = "only-original"
+reason = "it gives functions to the scripts of Mods. The engine does not load it, and compiled scripts cannot call such functions here yet"
+rows = ["scripting.extender_families.known_numbers", "scripting.extender_families.say_present"]
+source = "https://vivanewvegas.moddinglinked.com/utilities.html"
+tag = "documented"
+
+[[way]]
+id = "extender-plugin"
+sign = "extender-plugin"
+
+[way.nvengine]
+verdict = "not-known"
+reason = "it is a plugin of the script extender that Raul has no page about. The engine loads no such library, so what it does is missing here"
+
+# Tools beside the game
+
+[[mod]]
+id = "enb"
+name = "ENB"
+also = ["ENBSeries"]
+files = ["enbseries.ini", "enblocal.ini"]
+
+[mod.nvengine]
+verdict = "only-original"
+reason = "it draws its effects into the picture of the original program: shade in corners, glow, depth of field and other colours"
+rows = ["rendering.lighting.ambient_occlusion", "rendering.screen.bloom", "rendering.screen.depth_of_field", "rendering.screen.colour_grading"]
+source = "http://enbdev.com/"
+tag = "hypothesis"
+
+[[mod]]
+id = "reshade"
+name = "ReShade"
+files = ["reshade.ini"]
+
+[mod.nvengine]
+verdict = "only-original"
+reason = "it lays filters over the finished picture of the original program"
+rows = ["rendering.screen.colour_grading", "rendering.output.own_colours"]
+source = "https://reshade.me/"
+tag = "hypothesis"
+
+[[mod]]
+id = "dxvk"
+name = "DXVK"
+nexus = { newvegas = 79299 }
+files = ["dxvk.conf"]
+
+[mod.nvengine]
+verdict = "not-needed"
+reason = "it makes the original program draw through Vulkan, and the engine does that by itself. It does no harm and may stay for the original game"
+rows = ["platform.graphics.system_choice"]
+source = "https://performance.moddinglinked.com/falloutnv.html"
+tag = "documented"
+
+[[mod]]
+id = "4gb-patch"
+name = "4GB patch"
+also = ["4GB Patcher", "FNV 4GB Patcher"]
+nexus = { newvegas = 62552 }
+changes_the_program = true
+
+[mod.nvengine]
+verdict = "not-needed"
+reason = "it lets the original program use more memory, and the engine is a 64-bit program of its own. It does no harm and may stay for the original game"
+source = "https://vivanewvegas.moddinglinked.com/utilities.html"
+tag = "documented"
