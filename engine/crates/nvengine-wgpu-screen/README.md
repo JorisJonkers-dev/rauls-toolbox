@@ -8,7 +8,7 @@ Role: `adapter`. The design is in [graphics.md](../../../docs/design/graphics.md
 
 | Item | Is |
 | --- | --- |
-| `ScreenPlugins` | The one plugin group of this crate. It comes after the plugins of the backend, which mark the camera and bring the seam. |
+| `ScreenPlugins` | The one plugin group of this crate. It comes after the plugins that draw and after `SeamPlugins`. |
 | `Effect` | Something that a folder adds and that the player can switch: the name of its setting, the passes that it draws, and what it needs of the camera |
 | `add_folder` | Adds a folder by hand, for a test with one that it made up |
 
@@ -77,3 +77,7 @@ mise exec -- cargo run -p nvengine-wgpu-screen --example two_looks -- <folder>
 ```
 
 It writes the village in both looks as `original.png` and `enhanced.png`, and says what each folder costs. `at=17:30`, `side=250` and `up=5` choose the time and where the camera looks, and `graphics.bloom=80` or any other setting has the value that follows.
+
+## Open
+
+- **The backend does not mark its camera with `SceneCamera` and does not add `SeamPlugins`.** So a program that wants this crate does both, as `examples/two_looks/made_up.rs` does it, until the backend is linked to the seam.
