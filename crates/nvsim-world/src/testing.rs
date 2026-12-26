@@ -91,6 +91,11 @@ pub fn switched_off(record: RecordSpec) -> RecordSpec {
     RecordSpec { flags, ..record }
 }
 
+/// The record of a reference that is so many times as large as its model.
+pub fn sized(record: RecordSpec, times: f32) -> RecordSpec {
+    record.sub(b"XSCL", &times.to_le_bytes())
+}
+
 /// The record of a reference that has this one as its enable parent.
 pub fn with_parent(record: RecordSpec, parent: u32, is_opposite: bool) -> RecordSpec {
     let [a, b, c, d] = parent.to_le_bytes();

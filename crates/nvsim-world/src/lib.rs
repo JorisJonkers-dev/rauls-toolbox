@@ -37,6 +37,7 @@ mod position;
 mod section;
 mod sharding;
 mod side;
+mod size;
 mod space;
 mod stand;
 #[cfg(test)]
@@ -55,6 +56,7 @@ pub use position::{NotAPosition, Position};
 pub use section::WorldSection;
 pub use sharding::{Attended, Centres};
 pub use side::{NotASide, Side};
+pub use size::{NotASize, Size};
 pub use space::Space;
 pub use stand::Stand;
 pub use turn::{NotATurn, Turn};
