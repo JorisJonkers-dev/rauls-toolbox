@@ -13,6 +13,8 @@
 //!
 //! This knows no setting of the engine. Whoever does gives each of them as an [`Option`] with its part.
 
+use std::time::Duration;
+
 use nvplay_contract::game::Game;
 
 use super::pause::May;
@@ -24,6 +26,7 @@ use crate::model::{Branch, MenuId, NodeId, UiAction, UiModel};
 use crate::parts::{Kind, Look, button, choice, column, list, page, slider, switch, tabs, text};
 use crate::picture::{self, Is};
 use crate::places::Rect;
+use crate::question;
 use crate::stand_in::{self, Shares, StandIns, letters};
 use crate::texts::Texts;
 
@@ -190,6 +193,27 @@ pub fn page_of(name: &str) -> &str {
     }
 }
 
+/// The name of the question before a page gets its defaults.
+#[must_use]
+pub fn id_of_question() -> MenuId {
+    "settings question".into()
+}
+
+/// The question before every setting of a page gets its default. `actions` are what happens when they stay as they are, which a
+/// step back does too, and when they do not. `open_for` is how long it is there, as with
+/// [the one of the pause](super::pause::question).
+#[must_use]
+pub fn question(texts: &Texts, actions: [UiAction; 2], open_for: Duration) -> UiModel {
+    let [stay, reset] = actions;
+    let known = text("lost", Look::Plain, texts.use_defaults_about);
+    let answers = [
+        ("stay", texts.keep_settings, stay.clone()),
+        ("reset", texts.use_defaults, reset),
+    ];
+    let title = texts.use_defaults_question;
+    question::menu(id_of_question(), title, [known], answers, stay, open_for)
+}
+
 /// The settings. `actions` are what happens with the entry that gives every setting of a page its default, for the name of a
 /// page, and with the one that leads back.
 #[must_use]
@@ -240,17 +264,17 @@ pub fn menu(
         if name == "controls" {
             rows.extend(take(&|setting| setting.starts_with(KEYS)));
         }
+        // The id of a mod can be longer than the name of a part.
+        let id = name_of_part(&name);
         let added: Vec<_> = take(&|setting| page_of(setting) == name).collect();
         if !rows.is_empty() && !added.is_empty() {
-            let id = format!("additions {name}");
+            let id = format!("additions {id}");
             rows.push(text(&id, Look::Heading, texts.additions));
         }
         rows.extend(added);
         if rows.is_empty() {
             return None;
         }
-        // The id of a mod can be longer than the name of a part.
-        let id = name_of_part(&name);
         let defaults = button(&format!("reset {id}"), texts.use_defaults, reset(&name));
         // It is the last row, so the way down the page leads to it.
         rows.push(defaults.about(texts.use_defaults_about));
@@ -289,7 +313,7 @@ impl Original {
     }
 }
 
-/// The name of a part for something with a name of any length.
+/// The name of a part for something with a name of any length. It has at most 50 bytes, so a word fits before it.
 #[must_use]
 pub fn name_of_part(name: &str) -> String {
     use std::hash::{DefaultHasher, Hash, Hasher};
@@ -298,13 +322,15 @@ pub fn name_of_part(name: &str) -> String {
     }
     let mut hash = DefaultHasher::new();
     name.hash(&mut hash);
-    let start: String = name.chars().take(20).collect();
+    // A letter can have four bytes.
+    let start = &name[..name.floor_char_boundary(20)];
     format!("{start} {:x}", hash.finish())
 }
 
 /// Where they stand in the look of a game.
 pub(crate) fn stand_ins(all: &mut StandIns) {
     all.add(id(), stand_in);
+    all.add(id_of_question(), stand_in::question);
 }
 
 /// The pages at the right, where the entries of the first screen and of the pause are, and the rows of the page that is

@@ -93,6 +93,24 @@ fn what_cannot_be_done_now_keeps_its_place_and_says_why() {
 }
 
 #[test]
+fn help_and_added_content_say_why_they_do_nothing_now() {
+    let can = Can {
+        help: May::NotNow,
+        added_content: May::NotNow,
+        ..ALL
+    };
+    let mut screen = Screen::with_lists_of(99);
+    screen.show(menu(&ENGLISH, Company::Alone, can));
+    for entry in ["help", "added-content"] {
+        while screen.focus() != entry {
+            screen.go(&[Down]);
+        }
+        assert!(screen.sees().contains(ENGLISH.not_now), "{}", screen.sees());
+        assert_eq!(screen.press(), []);
+    }
+}
+
+#[test]
 fn the_question_says_what_is_not_saved_and_who_plays_on() {
     let seen = |company, saved| {
         let menu = question(&ENGLISH, Leaving::End, company, saved, MOMENT);

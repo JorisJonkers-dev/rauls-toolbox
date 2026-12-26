@@ -190,8 +190,8 @@ pub fn menu(texts: &Texts, company: Company, can: Can) -> UiModel {
         ),
         entry("settings", texts.settings, Wish::Settings),
         can.help
-            .entry(entry("help", texts.help, Wish::Help), texts, ""),
-        can.added_content.entry(added, texts, ""),
+            .entry(entry("help", texts.help, Wish::Help), texts, texts.not_now),
+        can.added_content.entry(added, texts, texts.not_now),
         entry("first-screen", texts.to_first_screen, to_first),
         entry("end", texts.end, Wish::Ask(Leaving::End)),
     ];

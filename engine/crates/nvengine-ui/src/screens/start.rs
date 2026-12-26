@@ -129,8 +129,11 @@ impl Wish {
 pub fn menu(texts: &Texts, name: &str, can: Can) -> UiModel {
     let entry = |id: &str, on_it: &str, wish: Wish| button(id, on_it, wish.action());
     let may = |may: May, id: &str, on_it: &str, wish: Wish| {
-        let entry = entry(id, on_it, wish);
-        may.entry(entry, texts, texts.nothing_saved)
+        let why = match wish {
+            Wish::Ask(About::GoOn) | Wish::Load => texts.nothing_saved,
+            _ => texts.not_now,
+        };
+        may.entry(entry(id, on_it, wish), texts, why)
     };
     let added = texts.added_content;
     let entries = [

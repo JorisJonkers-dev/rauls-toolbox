@@ -9,7 +9,7 @@ use crate::Game;
 use crate::looks::DisplayColour;
 use crate::model::{UiAction, UiModel};
 use crate::screens::pause::{self, Company, Leaving, Saved};
-use crate::screens::{settings, start};
+use crate::screens::{in_front, settings, start};
 use crate::texts::ENGLISH;
 use crate::theme::Theme;
 use crate::tree::{Limits, UiTree};
@@ -35,7 +35,7 @@ fn settings_menu() -> UiModel {
     settings::menu(&ENGLISH, Game::NewVegas, Vec::new(), actions)
 }
 
-fn all_menus() -> [UiModel; 5] {
+fn all_menus() -> [UiModel; 6] {
     let long = Duration::from_secs(9);
     let leaving = Leaving::End;
     [
@@ -44,6 +44,7 @@ fn all_menus() -> [UiModel; 5] {
         pause::menu(&ENGLISH, Company::Host, pause::Can::default()),
         pause::question(&ENGLISH, leaving, Company::Host, Saved::Never, long),
         settings_menu(),
+        settings::question(&ENGLISH, ["stay", "reset"].map(UiAction::new), long),
     ]
 }
 
@@ -130,7 +131,7 @@ fn the_rows_of_the_settings_are_in_the_left_two_thirds_and_end_above_the_sentenc
 
 #[test]
 fn a_question_is_a_box_of_a_third_of_the_screen_with_everything_around_it() {
-    for menu in [1, 3].map(|at| all_menus()[at].clone()) {
+    for menu in [1, 3, 5].map(|at| all_menus()[at].clone()) {
         let all = arrange(
             &Owner::Engine,
             &menu,
@@ -178,6 +179,34 @@ fn a_menu_without_places_of_its_own_is_a_box_whoever_has_its_name() {
             let all = arrange(&owner, &menu, &theme(GameLook::NewVegas), screen).unwrap();
             assert_eq!(all.placed.len(), 1);
             assert!(!all.placed[&"all".into()].bare);
+        }
+    }
+}
+
+#[test]
+fn what_can_be_used_is_a_line_at_the_lower_end_without_a_box_and_nothing_gets_darker() {
+    let bell = |is_owned| in_front::InFront {
+        thing: nvsim_testkit::id(0, 7),
+        name: "Old bell",
+        using: in_front::Using::Take,
+        is_owned,
+        distance: 1.0,
+        reach: 10.0,
+    };
+    for (look, screen) in LOOKS
+        .into_iter()
+        .flat_map(|look| SCREENS.map(|screen| (look, screen)))
+    {
+        let theme = theme(look);
+        for (is_owned, tint) in [(false, Tint::Main), (true, Tint::Own(theme.warning))] {
+            let menu = in_front::menu(&ENGLISH, Some(&bell(is_owned)), None).unwrap();
+            let all = arrange(&Owner::Engine, &menu, &theme, screen).unwrap();
+            assert_eq!(all.decor, []);
+            let (_, placed) = all.placed.first_key_value().unwrap();
+            assert!(placed.bare, "it has no box");
+            assert_eq!(placed.letters.unwrap().paint.tint, tint);
+            assert!(placed.rect.top > screen[1] / 2.0 && placed.rect.bottom() < screen[1]);
+            assert_eq!(placed.snug, Some(Side::End));
         }
     }
 }

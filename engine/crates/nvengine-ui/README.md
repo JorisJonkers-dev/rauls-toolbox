@@ -25,11 +25,11 @@ A screen is a pure function: what the simulation says and what the player chose 
 
 | File | Shows | Its owner gives it |
 | --- | --- | --- |
-| `in_front.rs` | What the player can use: one line, or nothing. It is no menu and stands beside the world | The thing in front of the player, and what the line was about in the frame before |
+| `in_front.rs` | What the player can use: one line, or nothing. It is no menu and stands beside the world, in every look without a box | The thing in front of the player, and what the line was about in the frame before |
 | `conversation.rs` | Who speaks, the line, and then the answers. In a session also who leads, what each would answer, and how to get out. For who does not lead a press is a vote | The row of the conversation, the votes, the names of who is here, and a `Seen` that it calls in every frame |
 | `start.rs` | The first screen: the name of the game or of the made-up world, the entries, and behind them a picture | The name, and what the player can do there |
 | `pause.rs` | The pause with its entries, and as a second menu on top of it the question before the player leaves | Whether he plays alone, as the host or as a guest; whether he can save and load; what is saved; how long the question is there |
-| `settings.rs` | The pages of the original with its options, and those of ours below them | Each setting that the engine has, with its part, and the game that is played |
+| `settings.rs` | The pages of the original with its options, and those of ours below them; and the question before a page gets its defaults | Each setting that the engine has, with its part, and the game that is played |
 
 **Its owner calls it in every frame** and keeps the last answer. When the new menu is another one, it gives the `UiHost` an `Update` with all of its parts, and only at first an `Open`: that one puts a menu on top of others, such as the pause. A part keeps its name as long as it means the same, so the focus stays where the player put it.
 

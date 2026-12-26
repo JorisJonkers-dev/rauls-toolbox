@@ -12,10 +12,12 @@
 
 use nvdata_resolve::FormId;
 
-use crate::model::UiModel;
-use crate::parts::{Look, text};
+use crate::arrange::{Arrangement, Asked, Letters, Paint, Placed, Side, Tint};
+use crate::model::{MenuId, UiModel};
+use crate::parts::{Kind, Look, text};
 use crate::picture::{Is, Picture};
-use crate::stand_in::StandIns;
+use crate::places::Rect;
+use crate::stand_in::{self, Shares, StandIns};
 use crate::texts::{Texts, filled, short};
 
 /// Where it stands and how it looks. That it is below the middle of the screen is a `[hypothesis]`.
@@ -34,8 +36,49 @@ const PICTURE: &Picture = &[
     ),
 ];
 
-/// It is no menu, so it has no stand-in: whoever draws what is seen while playing puts it there.
-pub(crate) const fn stand_ins(_: &mut StandIns) {}
+/// The name of the line.
+#[must_use]
+pub fn id() -> MenuId {
+    "in front".into()
+}
+
+/// Where it stands in the look of a game.
+pub(crate) fn stand_ins(all: &mut StandIns) {
+    all.add(id(), stand_in);
+}
+
+/// Letters at the lower end in the middle, as in the plain look. It has no box, and the world around it is as light as before.
+fn stand_in(menu: &Asked<'_>) -> Arrangement {
+    let shares = Shares::of(menu);
+    let mut all = shares.arrangement();
+    let height = 3.0 * stand_in::line(menu, stand_in::ENTRY);
+    let rect = Rect {
+        left: shares.side(),
+        top: shares.high - shares.end() - height,
+        width: shares.wide - 2.0 * shares.side(),
+        height,
+    };
+    let line = &menu.tree.parts()[0];
+    let is_owned = matches!(
+        line.kind,
+        Kind::Text {
+            look: Look::Warning,
+            ..
+        }
+    );
+    let tint = if is_owned {
+        Tint::Own(menu.theme.warning)
+    } else {
+        Tint::Main
+    };
+    let letters = Letters {
+        paint: Paint::new(tint, 100),
+        ..stand_in::letters(stand_in::ENTRY, 100, Side::Middle)
+    };
+    let placed = Placed::at(rect).with(letters).snug(Side::End);
+    all.placed.insert(line.id.clone(), placed);
+    all
+}
 
 /// How much of the reach a thing has to be within before the line comes. It goes only at the end of the reach.
 /// So it does not flicker for a player who stands at the border, and what it says can always be done.
@@ -102,9 +145,9 @@ pub fn menu(
     } else {
         filled(texts.use_it_on, &[("does", does), ("name", &name)])
     };
-    let id = if thing.is_owned { "owned" } else { "line" };
-    let line = text(id, Look::Plain, &line);
-    Some(UiModel::new("in front", line).drawn_by(PICTURE))
+    let part = if thing.is_owned { "owned" } else { "line" };
+    let line = text(part, Look::Plain, &line);
+    Some(UiModel::new(id(), line).drawn_by(PICTURE))
 }
 
 #[cfg(test)]

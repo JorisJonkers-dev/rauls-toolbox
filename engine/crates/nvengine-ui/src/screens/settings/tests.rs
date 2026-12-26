@@ -182,6 +182,56 @@ fn a_step_back_leads_to_the_name_of_the_page_and_then_out() {
 }
 
 #[test]
+fn letters_of_four_bytes_in_the_name_of_a_mod_do_not_take_the_page_away() {
+    // The first is as long as a name can be without a cut, and the others are longer.
+    for letters in [
+        "\u{1f514}".repeat(10),
+        "\u{1f514}".repeat(60),
+        "\u{436}".repeat(90),
+    ] {
+        let name = format!("mod.{letters}.loud");
+        let short = name_of_part(&name);
+        assert!(short.len() <= 50, "{short}: {}", short.len());
+        let mut screen = Screen::with_lists_of(99);
+        let part = switch(&short, "Loud", true).does(UiAction::new("set"));
+        let parts = vec![part];
+        let reset = |_: &str| UiAction::new("reset");
+        let actions = (reset, UiAction::new("back"));
+        let menu = menu(
+            &ENGLISH,
+            Game::NewVegas,
+            vec![Setting { name, parts }],
+            actions,
+        );
+        // It has the way to every row, so no name of a part is too long.
+        screen.show(menu);
+        screen.reaches_everything();
+    }
+}
+
+#[test]
+fn the_defaults_of_a_page_come_after_a_question_that_keeps_all_first() {
+    let actions = || [UiAction::new("stay"), UiAction::new("reset")];
+    let wants = |answers: Vec<crate::UiAnswer>| {
+        let targets = answers.into_iter().map(|answer| match answer.did {
+            crate::Did::Used { action, .. } => action.target,
+            crate::Did::Closed => "closed".to_owned(),
+        });
+        targets.collect::<Vec<_>>()
+    };
+    let mut screen = Screen::with_lists_of(99);
+    screen.show(question(&ENGLISH, actions(), Duration::ZERO));
+    // Whoever presses twice does not answer it, and a step back counts at once.
+    assert_eq!(wants(screen.press()), [""; 0]);
+    assert_eq!(wants(screen.back()), ["stay"]);
+    screen.show(question(&ENGLISH, actions(), crate::screens::MOMENT));
+    screen.reaches_everything();
+    assert_eq!(wants(screen.press()), ["stay"]);
+    screen.go(&[Down]);
+    assert_eq!(wants(screen.press()), ["reset"]);
+}
+
+#[test]
 fn a_long_name_of_a_mod_is_the_name_of_a_part_all_the_same() {
     let name = format!("mod.{}.loud", "a".repeat(200));
     let short = name_of_part(&name);

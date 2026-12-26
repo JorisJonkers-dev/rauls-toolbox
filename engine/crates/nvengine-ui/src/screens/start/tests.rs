@@ -72,6 +72,32 @@ fn without_a_saved_game_going_on_is_there_and_says_why_it_does_nothing() {
 }
 
 #[test]
+fn only_an_entry_that_needs_a_saved_game_says_that_there_is_none() {
+    let can = Can {
+        go_on: May::NotNow,
+        new_game: May::NotNow,
+        load: May::NotNow,
+        credits: May::NotNow,
+        added_content: May::NotNow,
+    };
+    let mut screen = Screen::with_lists_of(99);
+    screen.show(menu(&ENGLISH, "", can));
+    for (entry, why) in [
+        ("go-on", ENGLISH.nothing_saved),
+        ("new-game", ENGLISH.not_now),
+        ("load", ENGLISH.nothing_saved),
+        ("credits", ENGLISH.not_now),
+        ("added-content", ENGLISH.not_now),
+    ] {
+        while screen.focus() != entry {
+            screen.go(&[Down]);
+        }
+        assert!(screen.sees().contains(why), "{}", screen.sees());
+        assert_eq!(screen.press(), []);
+    }
+}
+
+#[test]
 fn going_on_and_the_end_ask_first_and_whoever_presses_twice_does_not_answer() {
     for (about, first, second) in [
         (About::GoOn, Wish::GoOn, Wish::Stay),
