@@ -5,15 +5,28 @@
 //! the program ends, by whatever way, so a run that was killed stops nobody and no process id has to be judged. The
 //! lock itself says nothing about who has it. That is in a second small file, which is for the message only: it decides
 //! nothing.
+//!
+//! A program that does more with the folder than one run takes the lock itself and hands it to the run
+//! ([`crate::generate_holding`]), so that there is one lock and not two.
 
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use nvbase_files::{Atomic, OsFs, SystemLock};
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
-use crate::staging::sibling;
+use crate::generate::resolve;
+use crate::staging::{sibling, target_of};
+
+/// How long a run waits for the lock. Whoever asks whether a run goes ([`RunLock::is_held`]) has it for a moment, and that
+/// is no other run.
+const A_MOMENT: Duration = Duration::from_millis(60);
+
+/// What the name of the lock ends with, after the name of the output folder.
+const LOCK: &str = ".lodwright-lock";
+/// The same for the file that says who has it.
+const HOLDER: &str = ".lodwright-holder";
 
 /// Who holds the lock, for the message to the next one.
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -26,17 +39,32 @@ struct Holder {
 
 /// The lock of an output folder. Dropping it lets the next run in.
 #[derive(Debug)]
-pub(crate) struct RunLock {
+pub struct RunLock {
+    /// The output folder that it is for, with every link followed.
+    of: PathBuf,
     holder: PathBuf,
     _lock: SystemLock,
 }
 
 impl RunLock {
-    /// Takes the lock of the output folder `out`, whose links are resolved (see [`crate::staging::target_of`]).
+    /// Takes the lock of the output folder `out`, which need not be there yet. The folder above it is made.
     ///
     /// # Errors
     /// `output_busy` when another run has it, and `output_failed` when the lock cannot be taken at all.
-    pub(crate) fn take(out: &Path) -> Result<RunLock, Error> {
+    pub fn take(out: &Path) -> Result<RunLock, Error> {
+        RunLock::take_at(&target_of(out))
+    }
+
+    /// Whether a run has the lock of the output folder `out` now. It makes no file.
+    #[must_use]
+    pub fn is_held(out: &Path) -> bool {
+        let lock = sibling(&target_of(out), LOCK);
+        // the file is there while the lock is held, and after a crash
+        lock.is_file() && matches!(SystemLock::take_within(&lock, A_MOMENT), Ok(None))
+    }
+
+    /// [`RunLock::take`], for a folder whose links are resolved.
+    pub(crate) fn take_at(out: &Path) -> Result<RunLock, Error> {
         let failed = |e: &std::io::Error| {
             Error::new(
                 "output_failed",
@@ -47,9 +75,9 @@ impl RunLock {
         if let Some(parent) = out.parent() {
             std::fs::create_dir_all(parent).map_err(|e| failed(&e))?;
         }
-        let holder = sibling(out, ".lodwright-holder");
+        let holder = sibling(out, HOLDER);
         let lock =
-            SystemLock::try_take(&sibling(out, ".lodwright-lock")).map_err(|e| failed(&e))?;
+            SystemLock::take_within(&sibling(out, LOCK), A_MOMENT).map_err(|e| failed(&e))?;
         let Some(lock) = lock else {
             let who = std::fs::read(&holder)
                 .ok()
@@ -66,9 +94,29 @@ impl RunLock {
             let _ = Atomic::new().unsynced().write(&OsFs, &holder, &text);
         }
         Ok(RunLock {
+            of: resolve(out),
             holder,
             _lock: lock,
         })
+    }
+
+    /// Refuses this lock when it is not the one of the output folder `out`, whose links are resolved.
+    ///
+    /// # Errors
+    /// `lock_elsewhere`.
+    pub(crate) fn check(&self, out: &Path) -> Result<(), Error> {
+        if resolve(out) == self.of {
+            return Ok(());
+        }
+        Err(Error::new(
+            "lock_elsewhere",
+            "the lock that was handed to this run is the one of another output folder",
+        )
+        .with_detail(format!(
+            "it is for {}, and the run writes to {}",
+            self.of.display(),
+            out.display()
+        )))
     }
 }
 
@@ -142,6 +190,22 @@ mod tests {
         let held = RunLock::take(&a).unwrap();
         assert!(RunLock::take(&b).is_ok());
         drop(held);
+    }
+
+    #[test]
+    fn whoever_asks_is_told_whether_a_run_goes_and_leaves_no_file() {
+        covers(&[ids::generate::staging::RUN_LOCK]);
+        let out = out("asked");
+        assert!(!RunLock::is_held(&out));
+        assert!(!out.parent().unwrap().exists(), "asking made a folder");
+        let held = RunLock::take(&out).unwrap();
+        assert!(RunLock::is_held(&out));
+        assert!(!RunLock::is_held(&out.with_file_name("other")));
+        drop(held);
+        assert!(!RunLock::is_held(&out));
+        // what a crash leaves
+        std::fs::write(sibling(&out, ".lodwright-lock"), b"").unwrap();
+        assert!(!RunLock::is_held(&out));
     }
 
     #[test]

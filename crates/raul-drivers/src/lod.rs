@@ -32,7 +32,7 @@ pub use marker::{LEGACY_MOD_NAME, Marker, is_generated, meta_ini, mod_name, read
 pub use mods::{
     GeneratedMod, LodMods, MODS_CONTRACT, MODS_SCHEMA_VERSION, generated_mods, utc_minute,
 };
-pub use run_lock::RunLock;
+pub use run_lock::{lock_run, run_in_progress};
 pub use stale::{Fingerprint, Staleness, State as StaleState};
 
 use std::path::{Path, PathBuf};
@@ -103,8 +103,11 @@ pub struct Settings {
     pub trees: TreeOptions,
     /// Worker threads; lodwright decides when unset.
     pub threads: Option<u32>,
-    /// An advisory memory budget in MiB.
+    /// A wish for the memory in MiB that the terrain step may hold: it only lowers how many blocks are built at once.
     pub memory_mib: Option<u64>,
+    /// A limit in MiB for the memory of the whole run. A run that needs more is refused at its start. It
+    /// changes no file, so it is in no digest.
+    pub memory_cap_mib: Option<u64>,
     /// Let the output folder lie inside a git working tree, which is refused otherwise (raul and lodwright both
     /// check). Not a LOD generation setting: it changes where output may go, not what is built.
     pub allow_in_repo: bool,
@@ -221,6 +224,9 @@ pub fn request_parts(settings: &Settings) -> Value {
     if let Some(m) = settings.memory_mib {
         limits.insert("memory_mib".into(), m.into());
     }
+    if let Some(m) = settings.memory_cap_mib {
+        limits.insert("memory_cap_mib".into(), m.into());
+    }
     let o = &settings.output;
     let i = &settings.inclusion;
     // off by default and written only when on, so a Profile that sets nothing keeps its request digest
@@ -252,6 +258,17 @@ pub fn request_parts(settings: &Settings) -> Value {
     });
     if let Some(depth) = settings.terrain.drop_under_water {
         terrain["drop_under_water"] = json!(depth);
+    }
+    if let Some(above) = settings.terrain.drop_unseen {
+        terrain["drop_unseen"] = json!(above);
+    }
+    for (key, plugins) in [
+        ("exclude_plugins", &settings.terrain.exclude_plugins),
+        ("only_plugins", &settings.terrain.only_plugins),
+    ] {
+        if !plugins.is_empty() {
+            terrain[key] = json!(plugins);
+        }
     }
     // on in the generator unless the request turns it off
     if !settings.terrain.water_walls {
@@ -296,17 +313,6 @@ pub fn request_parts(settings: &Settings) -> Value {
     request
 }
 
-/// The `request_digest` lodwright gives `request`: equal digests mean an output folder stays up to date.
-///
-/// # Errors
-///
-/// The document does not read as a lodwright request.
-pub fn digest(request: &Value) -> Result<String, String> {
-    serde_json::from_value::<lodwright_contract::Request>(request.clone())
-        .map(|r| r.digest())
-        .map_err(|e| e.to_string())
-}
-
 /// Which objects enter object LOD (lodwright's inclusion rules).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -338,6 +344,13 @@ pub struct TerrainOptions {
     /// How often a land texture repeats across a cell quadrant in the diffuse maps, by its record id; a texture not
     /// listed repeats once.
     pub texture_scales: std::collections::BTreeMap<String, f32>,
+    /// Leave out the land of these plugins: the cells that they change look as the plugins before them left them.
+    pub exclude_plugins: Vec<String>,
+    /// When not empty, only the land of these plugins counts.
+    pub only_plugins: Vec<String>,
+    /// Leave out land behind other land that no eye sees which is up to this many world units above the ground; unset
+    /// keeps all. It needs all four levels, and [`levels_of`] never gives fewer.
+    pub drop_unseen: Option<f32>,
 }
 
 /// How much of the trees tree LOD builds.
@@ -396,6 +409,9 @@ impl Default for TerrainOptions {
             water_shared_vertices: false,
             water_polygons: false,
             texture_scales: std::collections::BTreeMap::new(),
+            exclude_plugins: Vec::new(),
+            only_plugins: Vec::new(),
+            drop_unseen: None,
         }
     }
 }
@@ -525,6 +541,19 @@ pub fn plan(
     } else {
         worlds.to_vec()
     };
+    for (key, named) in [
+        ("terrain.exclude_plugins", &settings.terrain.exclude_plugins),
+        ("terrain.only_plugins", &settings.terrain.only_plugins),
+    ] {
+        let there = |name: &&String| plugins.iter().any(|p| p.eq_ignore_ascii_case(name));
+        if let Some(gone) = named.iter().find(|name| !there(name)) {
+            return Err(format!(
+                "the LOD setting `{key}` names `{gone}`, and the LOD of this Profile is built without that plugin: it is \
+                 off, or a master of it is missing. Turn it on, or take its name out of the setting with `raul lod \
+                 settings set {key}` and the names that stay"
+            ));
+        }
+    }
     let parts = request_parts(&settings);
     // The stub of a packed LOD takes a Plugin slot of its own: with every slot taken there is no room for it.
     if !parts["output"].is_null() && plugins.len() >= MAX_PLUGINS {
@@ -873,7 +902,8 @@ pub enum LodErrorCode {
     ToolFailed,
     /// The output folder holds a manifest of a version this build does not read (exit code 2).
     ContractRefused,
-    /// lodwright's generation failed (exit code 4); `lodwright_code` says why.
+    /// lodwright's generation failed (exit code 4), or refused to start because it needs more memory than the settings
+    /// allow (exit code 2); `lodwright_code` says why.
     LodwrightFailed,
     /// lodwright cannot do what the request asks yet (exit code 2). Nothing was written. Not produced by the linked
     /// library, which reports such a request as `LodwrightFailed`.

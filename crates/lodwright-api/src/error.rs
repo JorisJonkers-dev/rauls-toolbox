@@ -18,6 +18,22 @@ pub struct Error {
     /// The technical cause (an operating system or format error), when there is one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub detail: Option<String>,
+    /// What a run that was refused with `memory_limit` needs. No other error has it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub memory: Option<MemoryNeed>,
+}
+
+/// What a run needs that was refused for its memory, so that a caller does not read a number out of the summary.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct MemoryNeed {
+    /// The number of the request that is too small: `limits.memory_cap_mib` or `limits.memory_mib`.
+    pub limit: &'static str,
+    /// The number in MiB with which the run is not refused at its start. For `limits.memory_mib` that is what the plugins
+    /// need, because it refuses a run for nothing else. For `limits.memory_cap_mib` it is what the whole run needs, with
+    /// room for a program that holds a little more by the next try. It is `None` when that was not counted to its end:
+    /// the plugins or the worlds alone were too much, or a step held more than was foreseen. Then more is needed than
+    /// the summary says.
+    pub enough_mib: Option<u64>,
 }
 
 impl Error {
@@ -27,7 +43,15 @@ impl Error {
             code,
             summary: summary.into(),
             detail: None,
+            memory: None,
         }
+    }
+
+    /// The same error with what the refused run needs.
+    #[must_use]
+    pub(crate) fn with_memory(mut self, limit: &'static str, enough_mib: Option<u64>) -> Self {
+        self.memory = Some(MemoryNeed { limit, enough_mib });
+        self
     }
 
     /// The same error with `detail`.

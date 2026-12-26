@@ -31,6 +31,9 @@ raul lod plan --data Data --plugins plugins.txt
 raul lod generate --data Data --plugins plugins.txt --out lod-out --leave-out trees   # no Instance
 raul lod generate --data Data --plugin MadeUp.esm --plugin Lamps.esp --out lod-out     # single plugins
 raul lod generate --data Data --plugins plugins.txt --out lod-out --far-shapes --include 'lights/*.nif|far-shape'
+raul lod settings set memory_cap_mib 8000       # no build of this Profile may use more than 8000 MiB
+raul lod settings set terrain.exclude_plugins Hills.esp   # distant land without the land of this plugin
+raul lod generate --data Data --plugins plugins.txt --out lod-out --memory-cap 8000 --exclude-land Hills.esp
 ```
 
 Each command for a Profile takes `--instance` and `--profile`; without them it works on the current Instance and its
@@ -55,8 +58,9 @@ active Profile. A run without an Instance takes `--data`, `--plugins` or `--plug
 - An output folder inside a git working tree is refused unless `--allow-in-repo` (this run) or the Profile's
   `allow_in_repo` setting allows it. `--timeout-secs` (default two hours, at most a week) is checked between terrain blocks,
   worlds and steps. `--dry-run` shows the plan and builds nothing.
-- One run at a time works on an output folder. A second one is refused with `output_busy` until the first has ended, also when
-  the first was killed: then the next run goes on.
+- One run at a time works on an output folder, and so on the LOD of a Profile. A second one is refused with exit code 2 and
+  the process that has the folder: let that one finish or stop it, then run again. When a run is killed, or the computer
+  stops, the next run goes on and you do not have to remove a file. It does not matter which program started the other run.
 - The finished files are on the disk before they take the place of the ones before. When the computer stops while they do,
   the next run puts one whole LOD back, the new one or the one before.
 - A second run with the same request and plugins does nothing; when only some inputs changed, terrain blocks whose inputs
@@ -81,6 +85,37 @@ active Profile. A run without an Instance takes `--data`, `--plugins` or `--plug
   `~`, so you can copy it into a report as it is.
 - `--json` prints the outcome as one document. Exit codes: 0 done, 2 refused, 3 a file that is damaged, 4 failed or
   stopped, 5 a wrong command line.
+
+### Memory: a limit, and a wish
+
+`memory_cap_mib` (for files `--memory-cap`) is a limit for the whole run, in MiB, and the one to use. A run below it builds
+fewer parts at once, so it can take longer, and writes the same files. A run that needs more is refused at its start. The
+refusal says how much is enough, with some room, and offers the change: `raul` prints the command, and the window has a
+button for it. When the plugins or the worlds alone are too much, there is no such number yet: give a higher limit, or none.
+A run that turns out to need more on the way stops too, and the next one goes on with the blocks that are done. The memory
+in use is measured on Linux and estimated elsewhere.
+
+`memory_mib` is a wish for the distant land only: fewer blocks of it are built at once to stay near the number, and the rest
+of the run may use more. It refuses a run only when the plugins alone are expected to need more. Both change no file, and
+with neither the run takes what it needs.
+
+### Land that is left out
+
+These are settings of the Profile, and options for a run for files. Without them a run builds what it always built.
+
+| Setting | For files | What it does |
+| --- | --- | --- |
+| `terrain.exclude_plugins` | `--exclude-land`, once for each plugin | Distant land looks as the plugins before these left it. |
+| `terrain.only_plugins` | `--only-land`, once for each plugin | Only the land of these plugins counts. Name the plugin that the world comes from too. |
+| `terrain.drop_unseen` | `--drop-unseen` | Land behind other land goes when no eye can see it that is up to so many units of the game above the ground, 512 to 100000. More keeps more. |
+
+- The first two leave the objects of the plugins alone; `inclusion.exclude_plugins` and `inclusion.only_plugins` are about
+  those. A run is refused when they name a plugin that the LOD is not built from.
+- `terrain.drop_unseen` needs all four levels of distant land, 4, 8, 16 and 32, because what one level hides depends on the
+  others. Raul always builds all four, whatever the settings of a level say.
+- `raul lod plan`, `raul lod estimate` and the plan of a run count without the land of plugins that is left out. They do count
+  the land that nobody sees, because finding it is a large part of a run, so with `terrain.drop_unseen` the LOD gets
+  smaller than they say. After a run the line of the terrain says how long the search took.
 
 ### Objects without a far model, and rules of your own
 
@@ -139,9 +174,8 @@ that has no such file ([more on that file](mod-conflicts-view.md#the-override-fi
 
 - `raul lod plan` covers terrain only, with the levels as the LOD settings of the Profile have them. Without a recorded build `raul lod estimate` reads its figures from that plan.
 - The gap list names the open items: in-game load check, per-block quality tuning and streaming of large plugins.
-- The generator can keep a whole run below a memory limit, leave out the land of chosen plugins, and leave out land that
-  nobody sees. `raul lod` has no settings for these three yet; a program that calls `lodwright-api` can ask for them
-  ([the notes on the options](../components/lodwright/contracts/options/README.md)).
+- What the generator promises about the limit and the land that is left out is in
+  [the notes on its options](../components/lodwright/contracts/options/README.md).
 
 ## Where it lives
 

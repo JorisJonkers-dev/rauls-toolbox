@@ -12,8 +12,8 @@ use lodwright_testkit::probe_nif::NifBuilder;
 use lodwright_testkit::world::{SyntheticWorld, world_plugin};
 use nvbase_jobs::{CancelToken, Event, FailureKind, NoProgress, Outcome};
 use nvmod_testkit::{BaseBuilder, snapshot};
-use raul_drivers::lod::RunLock;
-use raul_job::{Done, ExitCode, Face, Format, Job, Plan, Rendered, render, run_guarded};
+use raul_drivers::lod::{lock_run, run_in_progress};
+use raul_job::{Done, ExitCode, Face, Format, Job, Plan, Rendered, Shell, render, run_guarded};
 use serde_json::{Value, json};
 
 use super::*;
@@ -148,8 +148,12 @@ impl Scratch {
 
     /// What the command line prints, and its exit code.
     fn printed(&self, path: &[&str], request: Value) -> Rendered {
-        let job = self.job(path);
-        let mut shown = render(job.spec(), &run(&job, request), Format::Text);
+        self.told(path, &run(&self.job(path), request))
+    }
+
+    /// The same for a run that is over.
+    fn told(&self, path: &[&str], outcome: &Outcome<Done, Failure>) -> Rendered {
+        let mut shown = render(self.job(path).spec(), outcome, Format::Text);
         shown.stdout = self.clean(&shown.stdout);
         shown.stderr = self.clean(&shown.stderr);
         shown
@@ -216,8 +220,16 @@ fn a_run_for_a_profile_shows_its_plan_and_keeps_the_lod_as_one_mod() {
     assert!(before == s.files(), "a preview changed the Instance");
 
     let mut seen = Vec::new();
-    let mut progress = |event: &Event| seen.push(event.clone());
+    let mut held = Vec::new();
+    let mut progress = |event: &Event| {
+        held.push(run_in_progress(&s.instance(), "Default"));
+        seen.push(event.clone());
+    };
     let made = done(job.apply(shown, &mut progress, &CancelToken::new()));
+    // One lock from the first step until the Mod is in place, which is the last one.
+    assert_eq!(seen.last().unwrap().label, "lod.add_mod");
+    assert!(held.iter().all(|held| *held), "{held:?} at {seen:?}");
+    assert!(!run_in_progress(&s.instance(), "Default"));
     assert_eq!(made.value["changed"], true);
     assert_eq!(made.value["mod_name"], MOD);
     assert!(s.instance().join("mods").join(MOD).is_dir());
@@ -530,6 +542,10 @@ fn a_run_names_a_profile_or_files_and_never_half_of_both() {
         (s.files_request(&json!({"instance": "one"})), "not both"),
         (json!({"overwrite": true}), "go with `--data`"),
         (json!({"threads": 2}), "go with `--data`"),
+        (json!({"memory_cap": 4096}), "go with `--data`"),
+        (json!({"exclude_land": ["A.esp"]}), "go with `--data`"),
+        (json!({"only_land": ["A.esp"]}), "go with `--data`"),
+        (json!({"drop_unseen": 2048}), "go with `--data`"),
         (json!({"timeout_secs": 0}), "takes a number from 1"),
         (
             s.files_request(&json!({"timeout_secs": 0})),
@@ -725,7 +741,7 @@ fn a_setting_is_changed_while_a_run_goes_and_is_for_the_next_run() {
     };
     let other = set();
     assert_eq!(other.code, ExitCode::Refused, "in use by something else");
-    let _run = RunLock::try_acquire(&s.instance(), "Default").unwrap();
+    let _run = lock_run(&s.instance(), "Default").unwrap();
     let shown = set();
     assert_eq!(shown.code, ExitCode::Ok, "{shown:?}");
     assert!(
@@ -745,11 +761,82 @@ fn a_run_is_refused_in_a_git_folder_and_next_to_another_run() {
     assert_eq!(shown.code, ExitCode::Refused, "{shown:?}");
     assert!(shown.stderr.contains("git"), "{}", shown.stderr);
     std::fs::remove_dir(s.path(".git")).unwrap();
-    let running = RunLock::try_acquire(&s.instance(), "Default").unwrap();
+    let running = lock_run(&s.instance(), "Default").unwrap();
     let why = refusal(run(&s.generate(), json!({})));
-    assert!(why.summary.contains("already going"), "{why}");
+    assert_eq!(why.kind, FailureKind::Refused);
+    let me = format!("process {}", std::process::id());
+    for part in [
+        "already going",
+        &me,
+        "let it finish or stop it, then run again",
+    ] {
+        assert!(why.summary.contains(part), "{why}");
+    }
     drop(running);
     assert!(before == s.files());
+}
+
+/// Not a test of its own: the program that the next test starts, and kills in the middle of a run.
+#[test]
+fn a_program_that_waits_in_the_middle_of_a_run() {
+    let Some(instance) = std::env::var_os("LOD_RUN_TO_KILL") else {
+        return;
+    };
+    let mut env = locked(&Arc::new(Locks::default()), "one");
+    env.instances[0].folder = instance.into();
+    let jobs = family(&env).unwrap().jobs;
+    let job = jobs
+        .iter()
+        .find(|job| job.spec().path == ["lod", "generate"]);
+    let mut wait = |event: &Event| {
+        if event.label == "lod.terrain" && event.done > 0 {
+            println!("in the middle");
+            // It ends by itself when the test that started it is gone.
+            let _ = std::io::stdin().read_line(&mut String::new());
+            std::process::exit(1);
+        }
+    };
+    let job = job.unwrap().as_ref();
+    let _ = run_guarded(job, json!({}), &mut wait, &CancelToken::new());
+}
+
+#[test]
+fn a_run_that_was_killed_and_an_old_lock_file_stop_nobody() {
+    use std::io::BufRead;
+    use std::process::{Command, Stdio};
+    let s = Scratch::new();
+    let before = s.files();
+    // What a version before this one left behind.
+    write(&s.instance(), ".raul/lod/Default/run.lock", b"");
+    let me = concat!(
+        module_path!(),
+        "::a_program_that_waits_in_the_middle_of_a_run"
+    );
+    let mut child = Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", me.split_once("::").unwrap().1, "--nocapture"])
+        .env("LOD_RUN_TO_KILL", s.instance())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let lines = std::io::BufReader::new(child.stdout.take().unwrap()).lines();
+    assert!(
+        lines
+            .map_while(Result::ok)
+            .any(|line| line.contains("in the middle"))
+    );
+    let settings = s.job(&["lod", "settings", "show"]);
+    let goes = || done(run(&settings, json!({}))).value["run_in_progress"].clone();
+    assert_eq!(goes(), true);
+    let why = refusal(run(&s.generate(), json!({})));
+    assert!(why.summary.contains("already going"), "{why}");
+    child.kill().unwrap();
+    child.wait().unwrap();
+    while goes() == true {
+        std::thread::yield_now();
+    }
+    assert!(before == s.files(), "the Mods are as they were");
+    assert_eq!(done(run(&s.generate(), json!({}))).value["changed"], true);
 }
 
 #[test]
@@ -1222,4 +1309,324 @@ fn a_run_may_be_given_a_week_and_no_longer() {
         s.files_request(&json!({"timeout_secs": 604_801})),
     ));
     assert!(why.summary.contains("from 1 to 604800"), "{why}");
+}
+
+/// The request that a Profile without a LOD setting gave before there were settings for the memory and for the land. It
+/// is written down here with the paths of the test taken out, and every byte of it counts: another one builds the LOD of
+/// each Profile again. The rules for the lights are the generator's own and are long, so only the digest above covers them.
+#[test]
+fn a_profile_that_sets_nothing_gives_the_request_it_always_gave() {
+    let s = Scratch::new();
+    s.settings("");
+    let value = done(run(&s.job(&["lod", "request"]), json!({}))).value;
+    let mut request = value["request"].clone();
+    request["inclusion"]["include_rules"] = json!([]);
+    // Before it is JSON, where each backslash of a path on Windows is written twice.
+    for path in ["data_folder", "output_dir"] {
+        request[path] = json!(s.clean(request[path].as_str().unwrap()));
+    }
+    insta::assert_snapshot!(request.to_string(), @r#"{"contract":"lodwright-request","data_folder":"<temp>/one/staging/Default/data","inclusion":{"exclude_models":[],"exclude_plugins":[],"exclude_records":[],"include_rules":[],"only_plugins":[]},"limits":{},"objects":{"enabled":true,"far_glow":true,"far_lights":true,"far_model_without_flag":true},"output":{"pack":true},"output_dir":"<temp>/one/.raul/lod/Default/out","plugins":["FalloutNV.esm"],"schema_version":1,"terrain":{"enabled":true,"land_textures":true,"levels":[],"water":true},"trees":{"enabled":true},"worlds":[]}"#);
+}
+
+/// The settings of a Profile for the memory and the land that is left out, with a value for each.
+const NEW: [(&str, &[&str]); 4] = [
+    ("memory_cap_mib", &["4096"]),
+    ("terrain.exclude_plugins", &["Hill.esp"]),
+    ("terrain.only_plugins", &["FalloutNV.esm", "Hill.esp"]),
+    ("terrain.drop_unseen", &["2048"]),
+];
+
+/// A plugin that raises the land of one cell of the `Island`.
+fn hill() -> Vec<u8> {
+    let hill = SyntheticWorld::new(0xB00, "Island").cell(2, 2, Heights::flat(900.0));
+    world_plugin(&["FalloutNV.esm"], &hill, false)
+}
+
+/// [`Scratch`] with `hill` as the plugin `Hill.esp`, which is on, and in the `plugins.txt` for files too.
+fn with_hill(hill: &[u8]) -> Scratch {
+    let s = Scratch::unstaged();
+    write(&s.instance(), "mods/Core/Hill.esp", hill);
+    for file in ["plugins.txt", "loadorder.txt"] {
+        write(
+            &s.instance(),
+            &format!("profiles/Default/{file}"),
+            format!("{HEADER}FalloutNV.esm\r\nHill.esp\r\n").as_bytes(),
+        );
+    }
+    let request = nvmod_api::stage::StageRequest {
+        instance: s.instance(),
+        profile: None,
+        copy: false,
+        full: false,
+    };
+    nvmod_api::stage::stage(&request, &mut nvmod_api::NoProgress, &CancelToken::new()).unwrap();
+    write(s.temp.path(), "game/Data/Hill.esp", hill);
+    write(s.temp.path(), "plugins.txt", b"FalloutNV.esm\nHill.esp\n");
+    s.settings("[output]\nland_textures = false\nobjects = false\ntrees = false\n");
+    s
+}
+
+#[test]
+fn a_limit_for_the_memory_and_land_that_is_left_out_reach_the_generator() {
+    let s = with_hill(&hill());
+    let wanted = |request: &Value| {
+        assert_eq!(request["limits"]["memory_cap_mib"], 4096);
+        let land = &request["terrain"];
+        assert_eq!(land["exclude_plugins"], json!(["Hill.esp"]));
+        assert_eq!(land["only_plugins"], json!(["FalloutNV.esm", "Hill.esp"]));
+        assert_eq!(land["drop_unseen"], 2048.0);
+    };
+    for (key, value) in NEW {
+        let set = s.job(&["lod", "settings", "set"]);
+        done(run(&set, json!({"key": key, "value": value})));
+    }
+    let asked = done(run(&s.job(&["lod", "request"]), json!({}))).value;
+    wanted(&asked["request"]);
+    // `terrain.drop_unseen` needs all four levels, which no level stands for, and a change to one of them keeps them.
+    assert_eq!(asked["request"]["terrain"]["levels"], json!([]));
+    let level = json!({"key": "levels.4.quality", "value": ["9"]});
+    done(run(&s.job(&["lod", "settings", "set"]), level));
+    let asked = done(run(&s.job(&["lod", "request"]), json!({}))).value;
+    let levels = asked["request"]["terrain"]["levels"].as_array().unwrap();
+    assert_eq!(levels.len(), 4);
+    let shown = plan(&s.generate(), json!({}));
+    insta::assert_snapshot!(plan_text(&shown), @r"
+    lod generate would change:
+      build the LOD of every world with terrain from 2 plugins
+      leave out the land of Hill.esp
+      take land from FalloutNV.esm, Hill.esp and from no other plugin
+      leave out the land that nobody sees; the size is given as if it stayed
+      use at most 4096 MiB of memory; a run that needs more stops, and says how much
+      add it as the Mod `Generated LOD (Default)`, above the other Mods
+    ");
+
+    let files = s.files_request(&json!({
+        "memory_cap": 4096,
+        "exclude_land": ["Hill.esp"],
+        "only_land": ["FalloutNV.esm", "Hill.esp"],
+        "drop_unseen": 2048,
+    }));
+    let shown = plan(&s.generate(), files.clone());
+    wanted(&shown.data["request"]);
+    insta::assert_snapshot!(s.clean(&shown.text()), @r"
+    lod generate would change:
+      build the LOD of every world with terrain from 2 plugins: 1 worlds with 4 blocks of terrain, about 1 MiB without the objects and trees
+      leave out the land of Hill.esp
+      take land from FalloutNV.esm, Hill.esp and from no other plugin
+      leave out the land that nobody sees; the size is given as if it stayed
+      use at most 4096 MiB of memory; a run that needs more stops, and says how much
+      write it to <temp>/out
+    ");
+    assert_eq!(done(run(&s.generate(), files)).value["changed"], true);
+}
+
+#[test]
+fn a_wrong_limit_or_name_is_refused_with_what_to_write() {
+    let s = with_hill(&hill());
+    for (more, says) in [
+        (json!({"memory_cap": 0}), "1 or more"),
+        (json!({"drop_unseen": 100}), "from 512 to 100000"),
+        (
+            json!({"exclude_land": ["Gone.esp"]}),
+            "`--exclude-land` names Gone.esp",
+        ),
+        (
+            json!({"only_land": ["Gone.esp"]}),
+            "`--only-land` names Gone.esp",
+        ),
+    ] {
+        let why = refusal(run(&s.generate(), s.files_request(&more)));
+        assert_eq!(why.kind, FailureKind::Invalid, "{why}");
+        assert!(why.summary.contains(says), "{why}");
+    }
+    let set = s.job(&["lod", "settings", "set"]);
+    let named = json!({"key": "terrain.only_plugins", "value": ["Gone.esp"]});
+    done(run(&set, named));
+    let why = refusal(run(&s.generate(), json!({})));
+    assert_eq!(why.kind, FailureKind::Refused);
+    assert!(
+        why.summary
+            .contains("`terrain.only_plugins` names `Gone.esp`"),
+        "{why}"
+    );
+    assert!(
+        why.summary.contains("Turn it on, or take its name out"),
+        "{why}"
+    );
+    let shown = done(run(&s.job(&["lod", "settings", "show"]), json!({}))).value;
+    assert_eq!(shown["warnings"][0]["code"], "plugin_not_active");
+}
+
+#[test]
+fn the_plan_and_the_estimate_leave_the_land_out_as_a_run_does() {
+    // A cell far from the others, in blocks of its own.
+    let far = SyntheticWorld::new(0xB00, "Island").cell(40, 40, Heights::flat(8.0));
+    let s = with_hill(&world_plugin(&["FalloutNV.esm"], &far, false));
+    let blocks = |more: Value| {
+        let shown = plan(&s.generate(), s.files_request(&more));
+        let (_, rest) = shown.changes[0].split_once(" worlds with ").unwrap();
+        rest.split(' ').next().unwrap().parse::<u64>().unwrap()
+    };
+    let (all, without) = (
+        blocks(json!({})),
+        blocks(json!({"exclude_land": ["Hill.esp"]})),
+    );
+    assert!(without < all, "{without} of {all}");
+    assert_eq!(without, blocks(json!({"only_land": ["FalloutNV.esm"]})));
+    let made = done(run(
+        &s.generate(),
+        s.files_request(&json!({"exclude_land": ["Hill.esp"]})),
+    ));
+    assert_eq!(made.value["terrain_blocks"]["generated"], without);
+
+    // The same for a Profile, in its estimate and in `lod plan`.
+    let (estimate, terrain) = (s.job(&["lod", "estimate"]), s.job(&["lod", "plan"]));
+    let bytes = || {
+        done(run(&estimate, json!({}))).value["estimate"]["output_bytes"]
+            .as_u64()
+            .unwrap()
+    };
+    let planned = || {
+        let worlds = done(run(&terrain, json!({}))).value["worlds"].clone();
+        worlds[0]["levels"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|level| level["blocks"].as_u64().unwrap())
+            .sum::<u64>()
+    };
+    let before = (bytes(), planned());
+    let left_out = json!({"key": "terrain.exclude_plugins", "value": ["Hill.esp"]});
+    done(run(&s.job(&["lod", "settings", "set"]), left_out));
+    let after = (bytes(), planned());
+    assert!(
+        after.0 < before.0 && after.1 < before.1,
+        "{after:?} of {before:?}"
+    );
+    assert_eq!(after.1, without);
+}
+
+/// Runs `again` with a limit until the refusal has a number that is enough, and gives the refusal and the number.
+///
+/// Between too little for the plugins and enough for the LOD lie few MiB, and where depends on the system: the next
+/// limit is the one that the refusal names, so that none is skipped.
+fn refused_with_a_number(mut again: impl FnMut(u64) -> Failure) -> (Failure, u64) {
+    let mut limit = 1;
+    loop {
+        let why = again(limit);
+        assert_eq!(why.kind, FailureKind::Refused, "{why}");
+        assert!(why.summary.contains("(error memory_limit)"), "{why}");
+        let words: Vec<&str> = why.summary.split([' ', '\n']).collect();
+        if let Some(at) = words
+            .iter()
+            .position(|word| word.trim_matches(',') == "enough")
+        {
+            let number = words[..at].iter().rev().find_map(|word| {
+                let digits = word.trim_matches(|c: char| !c.is_ascii_digit());
+                digits.parse().ok()
+            });
+            return (why, number.unwrap());
+        }
+        assert!(
+            why.first.is_none() && why.summary.contains("higher"),
+            "{why}"
+        );
+        let named = why.summary.split("needs more than ").nth(1).unwrap();
+        let named: u64 = named.split(' ').next().unwrap().parse().unwrap();
+        assert!(named > limit, "{why}");
+        limit = named;
+    }
+}
+
+/// `text` with an `N` for each number: how much memory a run needs depends on the system.
+fn without_numbers(text: &str) -> String {
+    let mut out = String::new();
+    for c in text.chars() {
+        match c {
+            '0'..='9' if out.ends_with('N') => {}
+            '0'..='9' => out.push('N'),
+            other => out.push(other),
+        }
+    }
+    out
+}
+
+#[test]
+fn a_profile_without_the_memory_is_refused_with_the_number_and_goes_with_it() {
+    let s = Scratch::new();
+    let before = s.files();
+    let text = s.settings_text();
+    let (why, enough) = refused_with_a_number(|limit| {
+        s.settings(&format!("memory_cap_mib = {limit}\n{text}"));
+        refusal(run(&s.generate(), json!({})))
+    });
+    let shown = s.told(&["lod", "generate"], &Outcome::Failed(why.clone()));
+    assert_eq!(shown.code, ExitCode::Refused);
+    insta::assert_snapshot!(without_numbers(&shown.stderr), @"raul lod generate: refused: this run needs N MiB of memory, and the request allows N MiB: the most is held for the terrain blocks of Island; the LOD Mod in the Instance was not touched. Set the LOD setting `memory_cap_mib` to N, which is enough, and generate again (error memory_limit)");
+    s.settings(&text);
+    assert!(before == s.files(), "a refused run changed the Instance");
+    // The command line and the window offer the change, and it is all that is missing.
+    let registry = crate::registry(&s.env).unwrap();
+    let offered = registry.first(&why, Face::Cli).unwrap();
+    assert_eq!(
+        offered.line(Shell::Posix),
+        Some(format!(
+            "raul lod settings set --instance one --profile Default memory_cap_mib {enough}"
+        ))
+    );
+    assert!(registry.first(&why, Face::Window).is_some());
+    let first = serde_json::to_value(why.first.unwrap()).unwrap();
+    assert_eq!(first["job"], "lod_settings_set");
+    assert_eq!(
+        first["request"],
+        json!({"instance": "one", "profile": "Default", "key": "memory_cap_mib", "value": [enough.to_string()]})
+    );
+    done(run(
+        &s.job(&["lod", "settings", "set"]),
+        first["request"].clone(),
+    ));
+    assert!(
+        s.settings_text()
+            .contains(&format!("memory_cap_mib = {enough}"))
+    );
+    assert_eq!(done(run(&s.generate(), json!({}))).value["changed"], true);
+    // The limit changes no file, so the LOD is as good with another one.
+    s.settings(&text);
+    assert_eq!(
+        done(run(&s.generate(), json!({}))).value["up_to_date"],
+        true
+    );
+    let mods = done(run(&s.job(&["lod", "mods"]), json!({}))).value;
+    assert_eq!(mods["mods"][0]["stale"]["state"], "current");
+}
+
+#[test]
+fn a_run_for_files_without_the_memory_is_refused_with_the_number_and_goes_with_it() {
+    let s = Scratch::new();
+    let asked = |limit: u64| s.files_request(&json!({"memory_cap": limit}));
+    let (why, enough) = refused_with_a_number(|limit| refusal(run(&s.generate(), asked(limit))));
+    assert!(
+        why.summary.contains(&format!("`--memory-cap {enough}`")),
+        "{why}"
+    );
+    assert!(why.first.is_none());
+    let shown = s.printed(&["lod", "generate"], asked(1));
+    assert_eq!(shown.code, ExitCode::Refused);
+    insta::assert_snapshot!(without_numbers(&shown.stderr), @"raul lod generate: refused: this run needs more than N MiB of memory, and the request allows N MiB: the plugins alone need that much, and the LOD itself comes after them. Run it again with a higher `--memory-cap`, or without one (error memory_limit)");
+    assert!(!s.path("out").exists(), "nothing was written");
+    let made = done(run(&s.generate(), asked(enough)));
+    assert_eq!(made.value["changed"], true);
+}
+
+#[test]
+fn a_plan_is_refused_when_the_limit_for_the_memory_changed_after_it() {
+    let s = Scratch::new();
+    let shown = plan(&s.generate(), json!({}));
+    let text = s.settings_text();
+    s.settings(&format!("memory_cap_mib = 4096\n{text}"));
+    let why = refusal(
+        s.generate()
+            .apply(shown, &mut NoProgress, &CancelToken::new()),
+    );
+    assert!(why.summary.contains("out of date"), "{why}");
 }

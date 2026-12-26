@@ -78,6 +78,7 @@ fn failure(error: &lodwright_api::Error) -> Failure {
         | "no_plugins"
         | "no_terrain"
         | "no_worlds"
+        | "output_busy"
         | "output_in_data"
         | "output_in_repo"
         | "output_link"

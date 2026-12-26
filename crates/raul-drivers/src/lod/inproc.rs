@@ -15,7 +15,8 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use lodwright_api::{
-    CancelToken, Error, GenerateOutcome, GenerateRequest, ProgressEvent, Step, generate,
+    CancelToken, Error, GenerateOutcome, GenerateRequest, ProgressEvent, RunLock, Step, generate,
+    generate_holding,
 };
 use lodwright_contract::Event as BlockLine;
 
@@ -107,9 +108,11 @@ fn map(event: &ProgressEvent) -> Event {
 pub type Tell<'a> = dyn FnMut(Event, Option<&BlockLine>) + 'a;
 
 /// Run `job` in process, telling its progress through `tell` while it runs. `cancel` stops the call at its next safe
-/// point, as does a stop request (`nvbase_jobs::cancel`) or `timeout`, whichever the watcher sees first.
+/// point, as does a stop request (`nvbase_jobs::cancel`) or `timeout`, whichever the watcher sees first. `lock` is the
+/// lock of the output folder when the caller has it; without one the call takes it.
 pub(crate) fn generate_with_events(
     job: &GenerateRequest,
+    lock: Option<&mut RunLock>,
     cancel: &CancelToken,
     stop: Stop<'_>,
     timeout: Duration,
@@ -168,7 +171,10 @@ pub(crate) fn generate_with_events(
                     let _ = ack_rx.recv();
                 }
             };
-            generate(job, &mut progress, cancel)
+            match lock {
+                Some(lock) => generate_holding(lock, job, &mut progress, cancel),
+                None => generate(job, &mut progress, cancel),
+            }
         });
 
         for (event, block) in rx {
@@ -347,6 +353,7 @@ mod tests {
         let caught = std::panic::catch_unwind(AssertUnwindSafe(|| {
             generate_with_events(
                 &job,
+                None,
                 &cancel,
                 Stop::Process,
                 Duration::from_secs(600),

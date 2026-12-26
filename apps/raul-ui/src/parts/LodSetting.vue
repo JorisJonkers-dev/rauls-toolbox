@@ -5,13 +5,13 @@
 import type { OutcomeOf } from '../service'
 import { computed, ref, watch } from 'vue'
 import { UiButton, UiField, UiSetRow, UiSwitch, UiTag } from '../ui'
-import { SETTINGS } from './lodWords'
+import { wordsOf } from './lodWords'
 
 export type LodOption = OutcomeOf<'lod_settings_show'>['options'][number]
 const p = defineProps<{ option: LodOption; warning?: string | undefined }>()
 /* set: the words of the new value; without any a list is empty and a number takes its default again */
 const emit = defineEmits<{ set: [words: string[]]; unset: [] }>()
-const words = computed((): [label: string, help: string] => SETTINGS[p.option.key] ?? [p.option.key, ''])
+const words = computed(() => wordsOf(p.option))
 const list = computed(() => ['names', 'records', 'scales'].includes(p.option.kind))
 function textOf(value: unknown): string {
   if (value === null || value === undefined) return ''

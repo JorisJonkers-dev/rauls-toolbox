@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 use lodwright_contract::{
     BlockCost, Bounds, Capabilities, Estimate, LevelPlan, LevelRequest, PLAN_CONTRACT, Plan,
-    PlannedBlock, ToolInfo, WorldPlan, arguments_digest, round_error,
+    PlannedBlock, TerrainRequest, ToolInfo, WorldPlan, arguments_digest, round_error,
 };
 use lodwright_core::terrain::{TerrainPlan, plan_world};
 use lodwright_core::worldspace::{Inheritance, WorldIndex, Worldspace};
@@ -31,6 +31,10 @@ pub struct PlanRequest {
     pub threads: Option<u32>,
     /// The settings of the terrain levels; the defaults when there are none.
     pub levels: Vec<LevelRequest>,
+    /// Leave out the land of these plugins, as `terrain.exclude_plugins` of a request does.
+    pub exclude_land: Vec<String>,
+    /// When not empty, only the land of these plugins counts, as with `terrain.only_plugins`.
+    pub only_land: Vec<String>,
 }
 
 impl PlanRequest {
@@ -56,9 +60,15 @@ fn estimate_threads(request: &PlanRequest) -> u32 {
 /// Read the plugins and plan the terrain LOD of the chosen worlds.
 ///
 /// # Errors
-/// The errors of [`load_plugins`], `load_order_invalid`, `world_not_found`, `no_worlds` or `plan_failed`.
+/// The errors of [`load_plugins`], `request_invalid` for a land rule with a plugin that is not in the load order,
+/// `load_order_invalid`, `world_not_found`, `no_worlds` or `plan_failed`.
 pub fn plan(request: &PlanRequest) -> Result<Plan, Error> {
-    let loaded = load_plugins(&request.data, &request.plugins)?;
+    let mut loaded = load_plugins(&request.data, &request.plugins)?;
+    loaded.leave_out_land(&TerrainRequest {
+        exclude_plugins: request.exclude_land.clone(),
+        only_plugins: request.only_land.clone(),
+        ..TerrainRequest::default()
+    })?;
     let index = WorldIndex::new(&loaded.plugins)
         .map_err(|e| Error::new("load_order_invalid", e.to_string()))?;
     let settings = terrain_settings(&request.levels);
@@ -203,7 +213,8 @@ fn totals(plan: &TerrainPlan) -> Vec<LevelTotals> {
 }
 
 /// The normalised argument lines the arguments digest covers: the load order (names folded to lower case, order
-/// kept), the chosen world, whether blocks are listed, the document version and the levels when the request has any. The data folder is not part of it
+/// kept), the chosen world, whether blocks are listed, the document version, and the levels and the land
+/// rules when the request has any. The data folder is not part of it
 /// (the inputs digest covers what is read from there), so a digest does not depend on where a folder is mounted.
 fn argument_lines(request: &PlanRequest, version: u32) -> Vec<String> {
     let mut lines: Vec<String> = request
@@ -221,6 +232,13 @@ fn argument_lines(request: &PlanRequest, version: u32) -> Vec<String> {
     lines.push(format!("include_blocks={}", request.blocks));
     lines.push(format!("schema_version={version}"));
     lines.extend(request.levels.iter().map(|level| format!("{level:?}")));
+    for (rule, plugins) in [
+        ("exclude_land", &request.exclude_land),
+        ("only_land", &request.only_land),
+    ] {
+        let line = |p: &String| format!("{rule}={}", p.to_ascii_lowercase());
+        lines.extend(plugins.iter().map(line));
+    }
     lines
 }
 

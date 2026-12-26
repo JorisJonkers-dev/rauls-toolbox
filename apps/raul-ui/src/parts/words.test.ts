@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import assert from 'node:assert/strict'
 import { it } from 'node:test'
-import { lengthOf, plainMarkdown, plural, sizeOf } from './words'
+import { lengthOf, plainMarkdown, plural, secondsOf, sizeOf } from './words'
 
 it('numbers are words that a player reads', () => {
   assert.deepEqual([
@@ -29,6 +29,20 @@ it('a length of time is rough', () => {
     'about 7 minutes',
     'about 2 hours',
     'about 2 hours',
+  ])
+})
+
+it('a time that was measured is said to the second', () => {
+  assert.deepEqual([
+    40,
+    59_400,
+    60_000,
+    311_000,
+  ].map(secondsOf), [
+    '1 s',
+    '59 s',
+    '1 min 0 s',
+    '5 min 11 s',
   ])
 })
 

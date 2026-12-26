@@ -1,57 +1,35 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: rauls-trusty-toolbox/raul-drivers
-//! One LOD run per Profile at a time (#343). A run holds an operating-system lock on
-//! `<instance>/.raul/lod/<Profile>/run.lock` while it goes; the system releases it when the run ends, also when the
-//! process is killed, so a lock is never left behind. A second run of the same Profile is refused while one holds it.
+//! One LOD run per Profile at a time. The lock is the one that lodwright has for an output folder, and there is no other:
+//! it also keeps out a run for files that names this folder, and another program that builds with lodwright.
+//!
+//! Raul takes it before it reads the settings, hands it to lodwright for the build, and gives it back when the Mod is in
+//! place, because the output folder is still read while the Mod is made of it. The system gives it back when Raul stops
+//! in the middle, by whatever way, so nobody has to remove a file. The `run.lock` that an earlier version of Raul had
+//! beside it means nothing any more.
+//!
 //! Settings stay editable during a run: a run reads them once, when it builds its request, so a change applies to the
 //! next run.
 
-use std::fs::{File, OpenOptions, TryLockError};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use super::WORK_DIR;
+use lodwright_api::{Error, RunLock};
 
-/// The lock a LOD run of one Profile holds; dropping it releases it.
-#[derive(Debug)]
-pub struct RunLock {
-    _file: File,
+use super::output_dir;
+
+/// Takes the lock for a LOD run of `profile` in the Instance at `root`. Dropping it lets the next run in.
+///
+/// # Errors
+///
+/// `output_busy` when a run has it, with the process that does, and `output_failed` when it cannot be taken at all.
+pub fn lock_run(root: &Path, profile: &str) -> Result<RunLock, Error> {
+    RunLock::take(&output_dir(root, profile))
 }
 
-impl RunLock {
-    /// The lock file of `profile` in the Instance at `root`.
-    #[must_use]
-    pub fn path(root: &Path, profile: &str) -> PathBuf {
-        root.join(WORK_DIR).join(profile).join("run.lock")
-    }
-
-    /// Take the lock of `profile`, or `None` when a run already holds it.
-    ///
-    /// # Errors
-    ///
-    /// The lock file cannot be made or locked for another reason than another run holding it.
-    pub fn try_acquire(root: &Path, profile: &str) -> std::io::Result<Option<RunLock>> {
-        let path = RunLock::path(root, profile);
-        if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir)?;
-        }
-        let file = OpenOptions::new()
-            .create(true)
-            .truncate(false)
-            .write(true)
-            .open(&path)?;
-        match file.try_lock() {
-            Ok(()) => Ok(Some(RunLock { _file: file })),
-            Err(TryLockError::WouldBlock) => Ok(None),
-            Err(TryLockError::Error(e)) => Err(e),
-        }
-    }
-
-    /// Whether a run of `profile` is going now. Makes no file when none has run.
-    #[must_use]
-    pub fn in_progress(root: &Path, profile: &str) -> bool {
-        RunLock::path(root, profile).is_file()
-            && matches!(RunLock::try_acquire(root, profile), Ok(None))
-    }
+/// Whether a run of `profile` is going now. Makes no file.
+#[must_use]
+pub fn run_in_progress(root: &Path, profile: &str) -> bool {
+    RunLock::is_held(&output_dir(root, profile))
 }
 
 #[cfg(test)]
@@ -62,21 +40,29 @@ mod tests {
     #[test]
     fn a_profile_is_locked_while_its_lock_is_held_and_free_after() {
         let dir = TempDir::new("raul-lod-run-lock");
-        assert!(!RunLock::in_progress(dir.path(), "Default"));
-        let held = RunLock::try_acquire(dir.path(), "Default")
-            .unwrap()
-            .unwrap();
-        assert!(RunLock::in_progress(dir.path(), "Default"));
+        assert!(!run_in_progress(dir.path(), "Default"));
+        let held = lock_run(dir.path(), "Default").unwrap();
+        assert!(run_in_progress(dir.path(), "Default"));
+        let refused = lock_run(dir.path(), "Default").unwrap_err();
+        assert_eq!(refused.code, "output_busy");
         assert!(
-            RunLock::try_acquire(dir.path(), "Default")
-                .unwrap()
-                .is_none()
-        );
-        assert!(
-            !RunLock::in_progress(dir.path(), "Other"),
+            !run_in_progress(dir.path(), "Other"),
             "another Profile is free"
         );
         drop(held);
-        assert!(!RunLock::in_progress(dir.path(), "Default"));
+        assert!(!run_in_progress(dir.path(), "Default"));
+        lock_run(dir.path(), "Default").unwrap();
+    }
+
+    /// The lock file of the versions before this one, also while one of them has it.
+    #[test]
+    fn the_old_lock_file_stops_nobody() {
+        let dir = TempDir::new("raul-lod-old-lock");
+        let old = output_dir(dir.path(), "Default").with_file_name("run.lock");
+        std::fs::create_dir_all(old.parent().unwrap()).unwrap();
+        let old = std::fs::File::create(old).unwrap();
+        old.try_lock().unwrap();
+        assert!(!run_in_progress(dir.path(), "Default"));
+        lock_run(dir.path(), "Default").unwrap();
     }
 }

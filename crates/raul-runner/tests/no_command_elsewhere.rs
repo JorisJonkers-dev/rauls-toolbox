@@ -9,8 +9,8 @@ use raul_testkit::{covers, ids};
 use std::path::{Path, PathBuf};
 
 /// Files outside the runner crate that may still use `std::process::Command`, with the reason. Each entry is a test
-/// that starts the built `raul` binary as a black box, or signals it, and is not a tool call. The game run and the
-/// Windows-only tool (`taskkill`) start through `raul-runner`, so they need no entry.
+/// that starts the built `raul` binary or its own test program as a black box, or signals it, and is not a tool call.
+/// The game run and the Windows-only tool (`taskkill`) start through `raul-runner`, so they need no entry.
 const ALLOWED: &[(&str, &str)] = &[
     (
         "raul/tests/program.rs",
@@ -27,6 +27,10 @@ const ALLOWED: &[(&str, &str)] = &[
     (
         "raul/tests/first_job.rs",
         "gives a line that the built raul binary prints to a shell",
+    ),
+    (
+        "raul-jobs/src/lod/tests.rs",
+        "starts its own test program and kills it in the middle of a run",
     ),
     (
         "raul-cli-legacy/tests/cli.rs",

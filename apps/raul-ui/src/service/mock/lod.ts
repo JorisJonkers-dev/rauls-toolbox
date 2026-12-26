@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /* The made-up runs about LOD: the settings of a Profile, a build that becomes a Mod, and the check of what it made. */
-import type { LodSettingsShowOutcome, LodSettingsShowOutcomeOptionState } from '../jobs.gen'
+import type { LodGenerateOutcome, LodSettingsShowOutcome, LodSettingsShowOutcomeOptionState } from '../jobs.gen'
 import type { Change, Changes, Scripts } from './script'
 import type { Of, Profile, World } from './world'
 import { refused } from './script'
@@ -24,9 +24,28 @@ const OPTIONS: [key: string, tier: number, kind: Kind, value: unknown, min?: num
     1,
     4_294_967_295,
   ],
+  ['memory_cap_mib', 1, 'count', null, 1],
+  ['memory_mib', 2, 'count', null, 1],
+  [
+    'terrain.drop_unseen',
+    3,
+    'number',
+    null,
+    512,
+    100_000,
+  ],
+  [
+    'terrain.exclude_plugins',
+    3,
+    'names',
+    [],
+  ],
+  ['terrain.only_plugins', 3, 'names', []],
   ['objects.far_glow', 3, 'switch', true],
   ['output.pack', 3, 'switch', true],
 ]
+/* the memory that the made-up build needs, in MiB */
+const NEEDS = 5120
 const WHEN = 1_800_000_000
 const MANY = [
   ['terrain', 312],
@@ -241,6 +260,23 @@ export function lodReads(world: World): Scripts {
   }
 }
 
+/* the refusal of a build that may not use the memory it needs, with the number that is enough */
+function tooLittle(of: { instance: string; profile: string }, limit: number): Refusal {
+  return refused(
+    `this run needs ${NEEDS} MiB of memory, and its limit is ${limit} MiB; the Mod is as it was. Set the LOD setting \`memory_cap_mib\` to ${NEEDS}, which is enough, and generate again (error memory_limit)`,
+    {
+      job: 'lod_settings_set',
+      request: {
+        ...of,
+        key: 'memory_cap_mib',
+        value: [
+          String(NEEDS),
+        ],
+      },
+    },
+  )
+}
+
 /* the world that the demo builds LOD for */
 const WORLD = 'DemoWasteland'
 
@@ -258,13 +294,16 @@ export function lodChanges(world: World): Changes {
     lod_generate: (request) => {
       let made = ''
       let current = false
-      return onInstance(world, (at) => {
+      let stops: Refusal | null = null
+      const change = onInstance<typeof request, LodGenerateOutcome>(world, (at) => {
         const lists = profileOf(at, request)
         if (isRefusal(lists)) return lists
         const no = notStaged(at, lists)
         if (no) return no
         made = nameOf(lists)
         current = lists.lod.built === madeFrom(lists) && made in at.installed
+        const limit = valueOf(lists, 'memory_cap_mib')
+        if (typeof limit === 'number' && limit < NEEDS && !current) stops = tooLittle({ instance: at.name, profile: lists.name }, limit)
         const there = made in at.installed
         at.installed[made] = {
           files: [`${made}.bsa`],
@@ -310,10 +349,22 @@ export function lodChanges(world: World): Changes {
           ? []
           : [
               {
+                step: 'memory',
+                files: 0,
+                bytes: 0,
+                wall_ms: 1_200,
+              },
+              {
                 step: 'terrain',
                 files: 341,
                 bytes: 214_000_000,
                 wall_ms: 96_000,
+              },
+              {
+                step: 'terrain.places',
+                files: 0,
+                bytes: 0,
+                wall_ms: 4_000,
               },
               {
                 step: 'objects',
@@ -339,6 +390,9 @@ export function lodChanges(world: World): Changes {
           'lod.add_mod',
         ],
       })(request)
+      return isRefusal(change)
+        ? change
+        : { ...change, stops }
     },
   }
 }

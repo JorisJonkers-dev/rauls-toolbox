@@ -76,6 +76,7 @@ function* applying(plan: Plan, request: Request, look: Look): Steps {
   const change = look(request)
   if ('failure' in change) return change
   if (planOf(plan.job, request, change.changes).token !== plan.token) return refused(OLD)
+  if (change.stops) return change.stops
   return {
     exit: 0,
     ...change.make(),

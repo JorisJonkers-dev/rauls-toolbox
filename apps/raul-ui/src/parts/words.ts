@@ -31,6 +31,13 @@ export function lengthOf(seconds: number): string {
     ? `about ${Math.round(seconds / 60)} minutes`
     : `about ${plural(Math.round(seconds / 3600), 'hour')}`
 }
+/* how long something took, from milliseconds */
+export function secondsOf(ms: number): string {
+  const seconds = Math.max(1, Math.round(ms / 1000))
+  return seconds < 60
+    ? `${seconds} s`
+    : `${Math.floor(seconds / 60)} min ${seconds % 60} s`
+}
 /* A message of the masterlist is written in Markdown. It is shown as text, so its marks go, and a link gives its address. */
 export function plainMarkdown(text: string): string {
   return text

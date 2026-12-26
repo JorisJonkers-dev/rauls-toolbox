@@ -259,6 +259,57 @@ it('a dialog that is closed at what comes first asks for nothing more', async ()
   assert.deepEqual(told, [])
 })
 
+const build = {
+  job: 'lod_generate',
+  request: {},
+  title: 'Build the LOD?',
+  long: true,
+} as const
+/* a world whose open Profile has a limit for the memory that is too low, with the plan to build its LOD */
+async function tooLittle(): Promise<ReturnType<typeof open>> {
+  const world = open()
+  world.pages.useJobs()
+  await world.changes.ask({
+    job: 'lod_settings_set',
+    request: {
+      key: 'memory_cap_mib',
+      value: ['1024'],
+    },
+    title: 'Change the LOD settings?',
+  })
+  await world.changes.goOn()
+  world.told.length = 0
+  await world.changes.ask(build)
+  return world
+}
+
+it('a run that finds too little memory when it goes offers the limit that is enough, and goes with it', async () => {
+  const { changes, told } = await tooLittle()
+  await changes.goOn()
+  const why = changes.open.value
+  assert.equal(why?.step, 'refused')
+  assert.match(why.run.value.failure?.summary ?? '', /needs 5120 MiB of memory/)
+  await changes.doFirst()
+  assert.deepEqual(changes.open.value?.plan?.changes, ['change memory_cap_mib from 1024 to 5120'])
+  assert.equal(changes.open.value.next, build.title)
+  await changes.goOn()
+  assert.equal(changes.open.value.title, build.title)
+  assert.equal(changes.open.value.step, 'asking')
+  await changes.goOn()
+  assert.equal(changes.open.value, null)
+  assert.equal(told.length, 2, String(told))
+})
+
+it('a refusal of a long run does not take the place of another dialog that is open by then', async () => {
+  const { changes, told } = await tooLittle()
+  const ended = changes.goOn()
+  await changes.ask({ ...copy, questions: [] })
+  await ended
+  assert.equal(changes.open.value?.title, copy.title)
+  assert.equal(told.length, 1)
+  assert.match(told[0] ?? '', /^bad: this run needs 5120 MiB/)
+})
+
 it('a job that the window does not have is not offered', async () => {
   const { changes } = open()
   for (const job of ['gone', 'config_list', 'game_link']) assert.equal(changes.titleOf({ job, request: {} }), null, job)

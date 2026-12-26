@@ -9,7 +9,7 @@ import type { RowParts } from '../ui'
 import { computed, ref } from 'vue'
 import { barOf, endOf, UNANSWERED } from '../parts/jobRun'
 import LodSetting from '../parts/LodSetting.vue'
-import { NEEDS, STEPS } from '../parts/lodWords'
+import { NEEDS, STEPS, tookOf } from '../parts/lodWords'
 import { changeProfile, isAbout, useOfProfile, useOpened, waitOf } from '../parts/opened'
 import PageWait from '../parts/PageWait.vue'
 import { dateOf, lengthOf, plural, sizeOf } from '../parts/words'
@@ -43,6 +43,9 @@ const LEFT: RowParts = {
 const HIST: RowParts = {
   lead: '24px',
   tags: '180px',
+  meta: ['110px'],
+}
+const TOOK: RowParts = {
   meta: ['110px'],
 }
 const FOUND: RowParts = { lead: '24px', acts: 'max-content' }
@@ -150,6 +153,10 @@ const end = computed(() => {
     ? ended
     : null
 })
+/* where the time of the last build went, while the window is open */
+const took = computed(() => mine.value && !busy.value
+  ? tookOf(build.value.value?.steps ?? [])
+  : [])
 const left = computed(() => masters.value?.left_out ?? [])
 const tabs = computed((): Tab[] => [
   ['b', 'Build'],
@@ -235,6 +242,9 @@ function change<N extends Setting>(job: N, more: Omit<RequestOf<N>, 'instance' |
       <UiNotice v-if="busy && build.value.unanswered" kind="warn" inline :text="UNANSWERED.text" :details="UNANSWERED.details" />
       <UiNotice v-if="end" :kind="end.kind" :text="end.title" :details="end.why" />
       <UiNotice v-for="text in mine ? build.value.value?.warnings ?? [] : []" :key="text" kind="warn" :text="text" />
+      <UiGroup v-if="took.length" title="What the last build took" :parts="TOOK">
+        <UiRow v-for="one in took" :key="one.name" :name="one.name" :sub="one.more" :meta="[one.time]" />
+      </UiGroup>
       <UiGroup v-if="own" title="Check of the files" :parts="FOUND" :foldable="false">
         <template #extra>
           <UiButton

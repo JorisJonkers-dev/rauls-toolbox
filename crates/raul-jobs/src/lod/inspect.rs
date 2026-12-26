@@ -57,22 +57,25 @@ fn plan_terrain(env: &Env, asked: LodPlanIn) -> Result<TerrainPlan, Failure> {
         plugin: &asked.plugin,
     }
     .read(env)?;
+    let terrain = plugins.request.map(|request| request.terrain);
+    let terrain = terrain.unwrap_or_default();
     terrain_plan::plan(&terrain_plan::PlanRequest {
         data: plugins.data,
         plugins: plugins.names,
         world: asked.world,
         blocks: asked.blocks,
         threads: asked.threads,
-        levels: plugins
-            .request
-            .map_or_default(|request| request.terrain.levels),
+        levels: terrain.levels,
+        exclude_land: terrain.exclude_plugins,
+        only_land: terrain.only_plugins,
     })
     .map_err(|e| failure(&e))
 }
 
 const PLAN_HELP: &str = "Plans the terrain of the worlds that the plugins of a Profile define, or the plugins in a \
 folder: how many blocks there are for each level, with their vertices and triangles, and what they are expected to take \
-on the disk. The levels are as the LOD settings of the Profile have them. It builds nothing. The objects and the trees are not in the plan. `raul lod request` shows what a run for a \
+on the disk. The levels are as the LOD settings of the Profile have them, and the land that the settings leave out is \
+not counted, but for land that nobody sees. It builds nothing. The objects and the trees are not in the plan. `raul lod request` shows what a run for a \
 Profile is asked to build.";
 
 fn plan_job(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
