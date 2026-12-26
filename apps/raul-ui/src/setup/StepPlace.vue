@@ -22,7 +22,7 @@ watch(listed, (one) => {
 const opts = computed((): [string, string, string][] => listed.value
   ? [
       ['listed', listed.value.name, listed.value.folder],
-      ['new', 'Another one', 'With a name and a folder that you choose.'],
+      ['new', 'New instance', 'With a name and a folder that you choose.'],
     ]
   : [])
 function pick(place: string): void {
@@ -51,7 +51,7 @@ watch(() => offer.value, (found) => {
 }, { immediate: true })
 const hint = computed(() => {
   const found = offer.value
-  if (!found || draft.value.folder !== found.folder.folder) return offer.error || 'Raul makes it. A folder that is there already is refused.'
+  if (!found || draft.value.folder !== found.folder.folder) return offer.error || 'Raul creates it. A folder that is there already is refused.'
   const { free_bytes: free } = found.folder
   return [
     found.offered === 'next-to-the-game'
@@ -91,8 +91,8 @@ watch(() => waits.value && (!!offer.value || !!offer.error), (known) => {
 <template>
   <UiPanel>
     <UiText spacing="block" text="An instance is a folder with your mods, their downloads and your profiles. Take a drive with room: the mods of a large list need tens of gigabytes." />
-    <UiChoice v-if="opts.length" :model-value="draft.place" :opts="opts" label="Which instance" @update:model-value="pick" />
-    <UiNotice v-if="listed && draft.place === 'listed'" kind="info" inline :text="`Raul makes the instance ${listed.name}`" :details="`In ${listed.folder}, as its settings say.`" />
+    <UiChoice v-if="opts.length" :model-value="draft.place" :opts="opts" label="Instance" @update:model-value="pick" />
+    <UiNotice v-if="listed && draft.place === 'listed'" kind="info" inline :text="`Raul creates the instance ${listed.name}`" :details="`In ${listed.folder}, as its settings say.`" />
     <template v-else>
       <UiField
         id="setupName" v-model="draft.name" label="Name" :max="80"

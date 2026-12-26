@@ -139,6 +139,10 @@ Mods and tools with `nvengine`, the engine of this Instance: 1 only with the ori
   to have what only the original game gives, play this Profile with it: `raul play --engine original`
 ```
 
+In the window the page Doctor has the same list under "Mods with this engine", with a link "What it does" to the page about each. When
+something works only with the original game, the button "Play with the original game" starts that once, and the engine of the Instance
+stays. On the page Mods a Mod of the list has its verdict beside its name, and the reason in its detail.
+
 | Verdict | What it means |
 | --- | --- |
 | works | It does all that it does in the original game. A test of this project shows it |

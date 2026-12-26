@@ -77,7 +77,7 @@ const failed = computed(() => {
       <UiButton v-if="one.signed_in" sm icon="refresh" label="Check again" :dis="busy" @click="renew.start({ if_due: false })" />
       <UiButton v-else-if="signIn" sm icon="user" label="Sign in" @click="open = one.store" />
     </template>
-    <template #menu><UiMore v-if="one.signed_in || one.check" :items="itemsOf(one)" title="More: sign out" /></template>
+    <template #menu><UiMore v-if="one.signed_in || one.check" :items="itemsOf(one)" :title="`${STORES[one.store]} options`" /></template>
   </UiRow>
   <UiNotice v-if="failed" kind="err" :text="failed" />
   <UiNotice v-for="one in stuck" :key="one.instance" kind="warn" :text="`${one.instance} does not start with the engine of this project`" :details="plainText(one.why ?? '')" />

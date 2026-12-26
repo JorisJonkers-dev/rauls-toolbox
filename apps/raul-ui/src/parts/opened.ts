@@ -66,7 +66,7 @@ export function useOpened(): Opened {
         return {
           loading: false,
           text: 'There is no Instance yet',
-          detail: 'An Instance is your mods and profiles for one copy of the game. Search for Set up an instance at the top of the window.',
+          detail: 'An Instance is your mods and profiles for one copy of the game. Search for New instance at the top of the window.',
         }
       }
       if (!list.value) return waitOf(list)
@@ -86,7 +86,7 @@ export function waitOf(read: Read<unknown>): Waiting {
         again: read.again,
         first: read.first,
       }
-    : { loading: true, text: 'Reading', detail: '' }
+    : { loading: true, text: 'Loading', detail: '' }
 }
 
 /** The jobs that take an Instance and a Profile. */

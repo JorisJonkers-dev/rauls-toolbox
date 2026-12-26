@@ -4,7 +4,7 @@
 
 export interface Help { label: string; page: string }
 const LOAD: Help = { label: 'Open Load order', page: 'load' }
-const MODS: Help = { label: 'Open Installed', page: 'mods' }
+const MODS: Help = { label: 'Open Mods', page: 'mods' }
 const PAGES: [begins: string, help: Help][] = [
   ['loadorder.', LOAD],
   ['mod.', MODS],

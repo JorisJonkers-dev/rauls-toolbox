@@ -1,10 +1,11 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-<!-- Installed, built only from the shared components: the mods of the open profile in their groups, the highest priority first. The page
+<!-- Mods, built only from the shared components: the mods of the open profile in their groups, the highest priority first. The page
      bar holds the count, the test state, Install mod… (Undo and the trash are in the ⋮ menu), the search and the filter. A group folds,
      switches all its mods at once, and moves by its handle; a mod moves by its handle (or Alt+Up and Alt+Down on its name), has a
      switch, a menu and a detail under its row. Everything that changes something shows its plan first (parts/change.ts). -->
 <script setup lang="ts">
 import type { ModGroup, ModLine } from '../parts/mods'
+import type { Standing } from '../parts/standings'
 import type { RequestOf } from '../service'
 import type { KvItem, MenuItem, RowParts } from '../ui'
 import { computed, reactive, ref } from 'vue'
@@ -14,9 +15,11 @@ import { useWanted } from '../dialogs/palette'
 import TrashDialog from '../dialogs/TrashDialog.vue'
 import { changes, undo } from '../parts/change'
 import { useDrag } from '../parts/drag'
-import { conflictsOf, groupsOf, isMod } from '../parts/mods'
+import { conflictsOf, groupsOf, isMod, unreadOverrides } from '../parts/mods'
 import { changeProfile, useOfProfile, useOpened, waitOf } from '../parts/opened'
 import PageWait from '../parts/PageWait.vue'
+import { useRead } from '../parts/reads'
+import { standingsOf } from '../parts/standings'
 import {
   UiAddRow,
   UiButton,
@@ -54,7 +57,16 @@ const EMPTY = 'Empty group. Drag mods here, or move them from their menus.'
 const opened = useOpened()
 const list = useOfProfile(opened, 'mods_list', () => ({}))
 const shared = useOfProfile(opened, 'mods_conflicts', () => ({}))
+/* the archives of a long list take longer to read, so they are asked for when the page and the loose files are there */
+const packed = useRead('mods_conflicts', () => list.value && shared.value && opened.of && { archives: true, ...opened.of })
 const stable = useOfProfile(opened, 'profile_stable_show', () => ({}))
+/* how each mod stands with the engine: only the Doctor of an Instance that is played with nvengine says it, so no other is asked */
+const engine = useRead('engine_status', () => opened.instance === null
+  ? null
+  : { instance: opened.instance })
+const doctor = useRead('doctor', () => engine.value?.engine === 'nvengine'
+  ? opened.of
+  : null)
 const wait = computed(() => opened.wait ?? (list.value
   ? null
   : waitOf(list)))
@@ -74,7 +86,23 @@ function flip(set: Set<string>, name: string): void {
 const mods = computed(() => (list.value?.mods ?? []).filter((one) => one.kind !== 'separator'))
 const groups = computed(() => groupsOf(list.value?.mods ?? []))
 const labels = computed(() => groups.value.flatMap((one) => one.label ?? []))
-const conflicts = computed(() => conflictsOf(shared.value?.report))
+const conflicts = computed(() => conflictsOf(shared.value?.report, packed.value?.report))
+const unread = computed(() => unreadOverrides(packed.value?.report))
+const standings = computed(() => standingsOf(doctor.value?.report))
+/* the most serious one first */
+const standsOf = (name: string): Standing[] => standings.value.filter((one) => one.mod === name)
+/* what is not known of the conflicts yet, or why it stays unknown */
+const missing = computed(() => {
+  if (!shared.value) {
+    return shared.busy
+      ? 'Reading the files of the mods'
+      : shared.error
+  }
+  if (packed.value) return ''
+  return packed.busy
+    ? 'Reading the archives of the mods'
+    : packed.error
+})
 const on = (one: ModLine): boolean => one.state === 'enabled'
 function fits(one: ModLine): boolean {
   if (!one.name.toLowerCase().includes(q.value.trim().toLowerCase())) return false
@@ -105,14 +133,31 @@ const chips = computed((): [string, string, number][] => {
     ['all', 'All', own.length],
     ['on', 'Enabled', own.filter(on).length],
     ['off', 'Disabled', own.filter((one) => !on(one)).length],
-    ['att', 'Attention', mods.value.filter((one) => !one.installed).length],
+    ['att', 'Problems', mods.value.filter((one) => !one.installed).length],
   ]
 })
 function detailOf(one: ModLine): KvItem[] {
+  const stands = standsOf(one.name)
+  const shares = [
+    ...conflicts.value.get(one.name) ?? [],
+    unread.value.get(one.name) ?? '',
+    missing.value,
+  ].filter(Boolean)
   return [
-    ['Conflicts', conflicts.value.get(one.name) ?? (shared.busy
-      ? 'Reading the files of the mods'
-      : shared.error || 'None')],
+    [
+      'Conflicts',
+      shares.length
+        ? shares
+        : 'None',
+    ],
+    ...stands.length
+      ? [
+[
+  'With nvengine',
+  stands.map((is) => `${is.badge}: ${is.says}`),
+] satisfies KvItem,
+        ]
+      : [],
     ['Categories', one.categories.map((has) => has.name ?? `Number ${has.id}`).join(' · ') || 'None'],
     ['Priority', `${one.position} in the list. The mod nearest to the top wins a file that several have.`],
   ]
@@ -135,7 +180,7 @@ function turn(names: string[], to: boolean, what: string): void {
     : 'mods_disable', { mods: names }, `${word} ${what}?`, { ok: word })
 }
 function turnGroup(group: ModGroup, now: boolean | 'mixed' | null): void {
-  turn(group.mods.filter((one) => isMod(one) && on(one) !== (now !== true)).map((one) => one.name), now !== true, `the mods of ${group.label ?? NONE}`)
+  turn(group.mods.filter((one) => isMod(one) && on(one) !== (now !== true)).map((one) => one.name), now !== true, `all mods in ${group.label ?? NONE}`)
 }
 type To = Pick<RequestOf<'mods_reorder'>, 'before' | 'after' | 'top' | 'bottom'>
 const place = (name: string, to: To): void => changeProfile(opened, 'mods_reorder', { name, ...to }, `Move ${name}?`, { ok: 'Move' })
@@ -204,14 +249,14 @@ function menuOf(one: ModLine, group: ModGroup): MenuItem[] {
               name: one.name,
               categories: text.split(',').map((word) => word.trim()).filter(Boolean),
             },
-            title: `Change the categories of ${one.name}?`,
+            title: `Change categories of ${one.name}?`,
             ok: 'Change',
           }),
         }
       },
     },
     {
-      label: 'Answers of its installer…',
+      label: 'Installer options…',
       icon: 'help',
       run: () => void (again.value = one.name),
     },
@@ -220,7 +265,7 @@ function menuOf(one: ModLine, group: ModGroup): MenuItem[] {
       icon: 'edit',
       run: () => {
         naming.value = {
-          title: 'Rename the mod',
+          title: 'Rename mod',
           ok: 'Continue',
           name: one.name,
           then: (to) => changeProfile(opened, 'mods_rename', { name: one.name, to }, `Rename ${one.name}?`, { ok: 'Rename' }),
@@ -228,14 +273,14 @@ function menuOf(one: ModLine, group: ModGroup): MenuItem[] {
       },
     },
     {
-      label: 'Remove…',
+      label: 'Uninstall…',
       icon: 'trash',
       danger: true,
-      run: () => changeProfile(opened, 'mods_remove', { name: one.name }, `Remove ${one.name}?`, {
-        ok: 'Remove',
+      run: () => changeProfile(opened, 'mods_remove', { name: one.name }, `Uninstall ${one.name}?`, {
+        ok: 'Uninstall',
         danger: true,
         questions: [
-          { param: 'force', label: 'Remove it all the same', refused: true },
+          { param: 'force', label: 'Uninstall anyway', refused: true },
         ],
       }),
     },
@@ -261,7 +306,7 @@ function groupMenu(label: string): MenuItem[] {
       icon: 'edit',
       run: () => {
         naming.value = {
-          title: 'Rename the group',
+          title: 'Rename group',
           ok: 'Continue',
           name: label,
           then: (to) => changeProfile(opened, 'mods_separator_rename', { label, to }, `Rename the group ${label}?`, { ok: 'Rename' }),
@@ -269,10 +314,10 @@ function groupMenu(label: string): MenuItem[] {
       },
     },
     {
-      label: 'Remove the group…',
+      label: 'Delete group…',
       icon: 'trash',
       danger: true,
-      run: () => changeProfile(opened, 'mods_separator_remove', { label }, `Remove the group ${label}?`, { ok: 'Remove' }),
+      run: () => changeProfile(opened, 'mods_separator_remove', { label }, `Delete the group ${label}?`, { ok: 'Delete' }),
     },
   ]
 }
@@ -281,7 +326,7 @@ function newGroup(): void {
     title: 'New group',
     ok: 'Continue',
     hint: 'It goes to the top of the list. Move mods into it by their handles or from their menus.',
-    then: (label) => changeProfile(opened, 'mods_separator_add', { label, top: true }, `Make the group ${label}?`, { ok: 'Make it' }),
+    then: (label) => changeProfile(opened, 'mods_separator_add', { label, top: true }, `Create the group ${label}?`, { ok: 'Create' }),
   }
 }
 function named(name: string): void {
@@ -291,7 +336,7 @@ function named(name: string): void {
 }
 const more = computed((): MenuItem[] => [
   {
-    label: 'Undo the last change…',
+    label: 'Undo last change…',
     icon: 'undo',
     run: () => opened.instance && undo(opened.instance),
   },
@@ -315,10 +360,10 @@ const more = computed((): MenuItem[] => [
 <template>
   <UiPage id="mods-list">
     <template #bar>
-      <UiPageBar icon="mods" title="Installed">
+      <UiPageBar icon="mods" title="Mods">
         <template v-if="stable.value" #chips>
-          <UiStatus v-if="stable.value.same_setup" kind="ok" label="Tested stable" />
-          <UiStatus v-else kind="warn" label="Not tested yet" />
+          <UiStatus v-if="stable.value.same_setup" kind="ok" label="Stable" />
+          <UiStatus v-else kind="warn" label="Untested" />
         </template>
         <template v-if="list.value" #status><UiChip :x="chips[1]?.[2]" :of="chips[0]?.[2]" verb="enabled" /></template>
         <template #actions>
@@ -360,7 +405,9 @@ const more = computed((): MenuItem[] => [
               <template #name><UiHit :text="r.name" :q="q.trim()" /></template>
               <template #tags>
                 <UiTag v-if="!r.installed" label="Files missing" tone="err" icon="err" />
-                <UiTag v-if="r.generated" label="Made by raul" tone="acc" />
+                <UiTag v-if="r.generated" label="Generated" tone="acc" />
+                <UiTag v-for="is in standsOf(r.name).slice(0, 1)" :key="is.badge" :label="is.badge" :tone="is.kind === 'off' ? '' : is.kind" :title="is.says" />
+                <UiTag v-if="unread.has(r.name)" label="Needs a plugin" tone="warn" :title="unread.get(r.name)" />
               </template>
               <template #sw>
                 <UiSwitch

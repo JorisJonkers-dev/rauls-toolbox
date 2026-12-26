@@ -37,7 +37,7 @@ const NAV: Legacy['NAV'] = [
   [
     'Mods',
     [
-      ['mods', 'Installed', 'mods'],
+      ['mods', 'Mods', 'mods'],
       ['colls', 'Collections', 'box'],
       ['load', 'Load order', 'load'],
       ['vers', 'Versions', 'clock'],
@@ -45,15 +45,15 @@ const NAV: Legacy['NAV'] = [
     ],
   ],
   [
-    'Tune',
+    'Game',
     [
       ['game', 'Game settings', 'sliders'],
-      ['pics', 'Side by side', 'camera'],
-      ['far', 'Distant land', 'lod'],
+      ['pics', 'Screenshots', 'camera'],
+      ['far', 'LOD', 'lod'],
     ],
   ],
   [
-    'Check',
+    'Diagnostics',
     [
       ['bench', 'Benchmarks', 'bolt'],
       ['stab', 'Stability', 'shield'],

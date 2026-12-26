@@ -64,7 +64,7 @@ it('a mod whose archive did not come is said once, with what the player can do',
   })
   assert.deepEqual(parts.map((part) => [part.title, part.rows]), [
     [
-      'You get these yourself',
+      'Manual downloads',
       [
         {
           id: 'a',
@@ -75,7 +75,7 @@ it('a mod whose archive did not come is said once, with what the player can do',
       ],
     ],
     [
-      'Wait for your answers',
+      'Installer options needed',
       [
         {
           id: 'c',
@@ -86,7 +86,7 @@ it('a mod whose archive did not come is said once, with what the player can do',
       ],
     ],
     [
-      'Without an archive',
+      'Archive missing',
       [
         { id: 'b', name: 'B', why: 'Not there' },
       ],
@@ -105,7 +105,7 @@ it('the detail of a mod has only what the list says about it', () => {
     get: { how: 'tool' as const, maker: 'ttwright-rs' },
   }
   assert.deepEqual(whereOf(mod), [
-    ['Where from', 'Raul makes it from your own files, with ttwright-rs'],
-    ['Off in the list', 'B has it too'],
+    ['Source', 'Raul makes it from your own files, with ttwright-rs'],
+    ['Disabled in the list', 'B has it too'],
   ])
 })

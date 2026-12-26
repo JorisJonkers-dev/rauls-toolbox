@@ -46,14 +46,14 @@ function done(): void {
   <UiSetRow :label="words[0]" :help="`${words[1]}${range}`" :err="warning" :for-id="option.kind === 'switch' ? undefined : `lod-${option.key}`">
     <template v-if="option.overridden" #before>
       <UiTag label="Changed" tone="info" />
-      <UiButton kind="ghost" sm icon="undo" :title="`Back to the default: ${textOf(option.default) || 'empty'}`" @click="emit('unset')" />
+      <UiButton kind="ghost" sm icon="undo" :title="`Restore default: ${textOf(option.default) || 'empty'}`" @click="emit('unset')" />
     </template>
     <UiSwitch v-if="option.kind === 'switch'" :model-value="option.value === true" :label="words[0]" @update:model-value="emit('set', [String(option.value !== true)])" />
     <UiField
       v-else :id="`lod-${option.key}`" v-model="typed" compact mono :label="words[0]" @enter="done"
     >
       <template #trail>
-        <UiButton v-if="typed.trim() !== now" kind="ghost" sm icon="check" title="Use this value" @click="done" />
+        <UiButton v-if="typed.trim() !== now" kind="ghost" sm icon="check" title="Apply" @click="done" />
       </template>
     </UiField>
   </UiSetRow>

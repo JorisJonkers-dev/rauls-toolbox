@@ -98,7 +98,7 @@ const isOpen = (part: Part): boolean => open.value[part.title] ?? part.rows.leng
     <UiNotice :kind="last.kind" inline :text="last.text" :details="last.why">
       <template #action>
         <UiButton kind="ghost" label="Close" @click="read = last.at" />
-        <UiButton v-if="last.goOn" kind="sec" label="Go on…" @click="askAgain(last.job, last.request)" />
+        <UiButton v-if="last.goOn" kind="sec" label="Resume…" @click="askAgain(last.job, last.request)" />
       </template>
     </UiNotice>
     <UiGroup
@@ -108,8 +108,8 @@ const isOpen = (part: Part): boolean => open.value[part.title] ?? part.rows.leng
       <UiRow v-for="one in part.rows" :key="one.id" :name="one.name" :sub="one.why || undefined">
         <template #lead><UiStatus :kind="part.kind" :title="part.title" /></template>
         <template #acts>
-          <UiButton v-if="one.answer" kind="sec" sm label="Answer…" @click="emit('answer', one.id)" />
-          <UiButton v-if="one.page" kind="sec" sm icon="ext" label="Open its page…" @click="emit('page', one.id)" />
+          <UiButton v-if="one.answer" kind="sec" sm label="Installer options…" @click="emit('answer', one.id)" />
+          <UiButton v-if="one.page" kind="sec" sm icon="ext" label="Open page…" @click="emit('page', one.id)" />
         </template>
       </UiRow>
     </UiGroup>

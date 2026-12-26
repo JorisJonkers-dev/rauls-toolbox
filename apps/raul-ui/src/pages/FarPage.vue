@@ -49,7 +49,7 @@ const TOOK: RowParts = {
   meta: ['110px'],
 }
 const FOUND: RowParts = { lead: '24px', acts: 'max-content' }
-const WARNING = 'These settings change how distant land is built. Wrong values can leave it missing, slow or broken in the game. Restore defaults takes every change back.'
+const WARNING = 'These settings change how the LOD is built. Wrong values can leave it missing, slow or broken in the game. Restore defaults takes every change back.'
 
 const opened = useOpened()
 const mods = useOfProfile(opened, 'lod_mods', () => ({}))
@@ -134,7 +134,7 @@ const facts = computed((): [string, string][] => {
     ...(next
       ? [
           [
-            'A build takes',
+            'Build time',
             lengthOf(next.expected_seconds),
           ] satisfies [string, string],
           ['Size', `about ${sizeOf(next.output_bytes)}`] satisfies [string, string],
@@ -166,13 +166,13 @@ const tabs = computed((): Tab[] => [
     'Plugins',
     undefined,
     left.value.length
-      ? { sev: 'warn', why: `${plural(left.value.length, 'plugin')} left out` }
+      ? { sev: 'warn', why: `${plural(left.value.length, 'plugin')} excluded` }
       : undefined,
   ],
   ['h', 'History', mods.value?.mods.length || undefined],
 ])
 function generate(): void {
-  changeProfile(opened, 'lod_generate', {}, own.value ? 'Build the LOD again?' : 'Build the LOD?', { ok: 'Build', long: true })
+  changeProfile(opened, 'lod_generate', {}, own.value ? 'Rebuild LOD?' : 'Build LOD?', { ok: 'Build', long: true })
 }
 
 const found = computed(() => {
@@ -225,7 +225,7 @@ function change<N extends Setting>(job: N, more: Omit<RequestOf<N>, 'instance' |
     <template v-else-if="tab === 'b'">
       <PageWait v-if="!busy && !own && estimate.first" :wait="waitOf(estimate)" />
       <UiLodHero
-        v-else :st="state.st" q="balanced" :head="busy ? 'Building distant land' : 'Distant land'" :sub="busy ? undefined : state.why || undefined"
+        v-else :st="state.st" q="balanced" :head="busy ? 'Building LOD' : 'LOD'" :sub="busy ? undefined : state.why || undefined"
         :facts="busy ? undefined : facts"
       >
         <template v-if="!busy" #chip><UiStatus :kind="state.kind" :label="state.label" /></template>
@@ -242,15 +242,15 @@ function change<N extends Setting>(job: N, more: Omit<RequestOf<N>, 'instance' |
       <UiNotice v-if="busy && build.value.unanswered" kind="warn" inline :text="UNANSWERED.text" :details="UNANSWERED.details" />
       <UiNotice v-if="end" :kind="end.kind" :text="end.title" :details="end.why" />
       <UiNotice v-for="text in mine ? build.value.value?.warnings ?? [] : []" :key="text" kind="warn" :text="text" />
-      <UiGroup v-if="took.length" title="What the last build took" :parts="TOOK">
+      <UiGroup v-if="took.length" title="Last build" :parts="TOOK">
         <UiRow v-for="one in took" :key="one.name" :name="one.name" :sub="one.more" :meta="[one.time]" />
       </UiGroup>
-      <UiGroup v-if="own" title="Check of the files" :parts="FOUND" :foldable="false">
+      <UiGroup v-if="own" title="File check" :parts="FOUND" :foldable="false">
         <template #extra>
           <UiButton
             v-if="isBusy(check.value.phase)" kind="ghost" sm label="Cancel" @click="check.cancel()"
           />
-          <UiButton v-else kind="ghost" sm icon="refresh" label="Check now" :dis="busy" @click="opened.of && check.start({ ...opened.of })" />
+          <UiButton v-else kind="ghost" sm icon="refresh" label="Verify files" :dis="busy" @click="opened.of && check.start({ ...opened.of })" />
         </template>
         <template v-if="isBusy(check.value.phase)">
           <UiRow name="Reading what the build made"><template #lead><UiStatus kind="run" /></template></UiRow>
@@ -274,20 +274,20 @@ function change<N extends Setting>(job: N, more: Omit<RequestOf<N>, 'instance' |
     <PageWait v-else-if="tab === 's' && !settings.value" :wait="waitOf(settings)" />
     <UiSettings v-else-if="tab === 's'">
       <UiNotice v-if="settings.value?.run_in_progress || busy" kind="info" inline text="A build is running. A change is for the next one." />
-      <UiSetSection title="What is built">
+      <UiSetSection title="Output">
         <LodSetting
           v-for="one in plain" :key="one.key" :option="one" :warning="warnings.get(one.key)"
-          @set="change('lod_settings_set', { key: one.key, value: $event }, 'Change the LOD settings?')"
-          @unset="change('lod_settings_unset', { key: one.key }, 'Change the LOD settings?')"
+          @set="change('lod_settings_set', { key: one.key, value: $event }, 'Change LOD settings?')"
+          @unset="change('lod_settings_unset', { key: one.key }, 'Change LOD settings?')"
         />
         <UiSetRow label="">
           <UiButton
             kind="ghost" sm icon="undo" label="Restore defaults…" :dis="!options.some((one) => one.overridden && one.restores)"
-            @click="change('lod_settings_reset', {}, 'Restore the defaults?')"
+            @click="change('lod_settings_reset', {}, 'Restore defaults?')"
           />
           <UiButton
-            v-if="settings.value?.restore_point" kind="ghost" sm icon="undo" label="Undo the last change…"
-            @click="change('lod_settings_undo', {}, 'Undo the last change to the settings?')"
+            v-if="settings.value?.restore_point" kind="ghost" sm icon="undo" label="Undo last change…"
+            @click="change('lod_settings_undo', {}, 'Undo last change?')"
           />
         </UiSetRow>
       </UiSetSection>
@@ -295,14 +295,14 @@ function change<N extends Setting>(job: N, more: Omit<RequestOf<N>, 'instance' |
         <UiNotice inline kind="warn" text="Warning" :details="WARNING" />
         <LodSetting
           v-for="one in deep" :key="one.key" :option="one" :warning="warnings.get(one.key)"
-          @set="change('lod_settings_set', { key: one.key, value: $event }, 'Change the LOD settings?')"
-          @unset="change('lod_settings_unset', { key: one.key }, 'Change the LOD settings?')"
+          @set="change('lod_settings_set', { key: one.key, value: $event }, 'Change LOD settings?')"
+          @unset="change('lod_settings_unset', { key: one.key }, 'Change LOD settings?')"
         />
       </UiSetSection>
     </UiSettings>
 
     <PageWait v-else-if="tab === 'p' && !masters.value" :wait="waitOf(masters)" />
-    <UiGroup v-else-if="tab === 'p'" :title="left.length ? 'Left out of the build' : 'Plugins'" :parts="LEFT" :foldable="false">
+    <UiGroup v-else-if="tab === 'p'" :title="left.length ? 'Excluded plugins' : 'Plugins'" :parts="LEFT" :foldable="false">
       <template #chip><UiChip v-if="left.length" :n="left.length" /></template>
       <UiRow
         v-for="one in left" :key="one.plugin" :name="one.plugin" mono
@@ -323,11 +323,11 @@ function change<N extends Setting>(job: N, more: Omit<RequestOf<N>, 'instance' |
       >
         <template #lead><UiStatus :kind="one.enabled ? 'ok' : 'off'" /></template>
         <template #tags>
-          <UiTag v-if="one.own" label="Of this profile" tone="acc" />
+          <UiTag v-if="one.own" label="This profile" tone="acc" />
           <UiTag v-if="!one.enabled" label="Disabled" />
         </template>
       </UiRow>
     </UiGroup>
-    <UiEmpty v-else text="No build yet." />
+    <UiEmpty v-else text="No builds yet." />
   </UiPage>
 </template>

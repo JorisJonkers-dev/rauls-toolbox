@@ -25,8 +25,8 @@ function when(one: Line): string {
     : dateOf(one.created_unix)
 }
 function restore(one: Line): void {
-  changeProfile(opened, 'saves_restore', { id: one.id }, `Put the saves back as on ${when(one)}?`, {
-    ok: 'Put them back',
+  changeProfile(opened, 'saves_restore', { id: one.id }, `Restore the saves of ${when(one)}?`, {
+    ok: 'Restore',
     note: 'A save of the same name is replaced, and any other one stays. The saves as they are now become a new backup first, and that one brings them back.',
   })
 }
@@ -34,14 +34,14 @@ function restore(one: Line): void {
 
 <template>
   <PageWait v-if="!found.value" :wait="waitOf(found)" />
-  <UiGroup v-else title="Backups of the saves" :parts="LIST" :foldable="false">
+  <UiGroup v-else title="Save backups" :parts="LIST" :foldable="false">
     <UiRow
       v-for="one in found.value.backups" :key="one.id" :name="when(one)" :sub="one.problem ? `It cannot be read: ${one.problem}` : undefined"
       :meta="one.problem ? ['', ''] : [plural(one.saves, 'save'), sizeOf(one.bytes)]"
     >
       <template #lead><UiIcon :name="one.problem ? 'warn' : 'archive'" /></template>
-      <template #acts><UiButton kind="sec" sm icon="undo" label="Put back…" :dis="!!one.problem" @click="restore(one)" /></template>
+      <template #acts><UiButton kind="sec" sm icon="undo" label="Restore…" :dis="!!one.problem" @click="restore(one)" /></template>
     </UiRow>
-    <UiEmpty v-if="!found.value.backups.length" text="No backup of the saves yet" detail="Raul makes one before the game starts, when the last one does not have every save." />
+    <UiEmpty v-if="!found.value.backups.length" text="No save backups yet" detail="Raul makes one before the game starts, when the last one does not have every save." />
   </UiGroup>
 </template>

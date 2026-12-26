@@ -19,12 +19,12 @@ type Step = NonNullable<OutcomeOf<'mods_questions'>['step']>
 type Group = Step['groups'][number]
 const p = defineProps<{ of: Of; groups: ModGroup[]; again?: string | undefined }>()
 const emit = defineEmits<{ close: [] }>()
-const TOP = 'At the top of the list'
+const TOP = 'Top of the list'
 const STATE = {
   'installed': 'Installed',
   'not-installed': '',
   'hidden': 'Hidden',
-  'unfinished': 'Not finished',
+  'unfinished': 'Incomplete',
 } as const
 
 const downloads = useRead('mods_downloads_list', () => p.again === undefined
@@ -44,17 +44,17 @@ const items = computed((): PickItem[] => (downloads.value?.archives ?? []).filte
 })))
 const more = computed((): MenuItem[] => [
   {
-    label: 'Hide it',
+    label: 'Hide…',
     icon: 'off',
     dis: !archive.value,
     run: () => put('mods_downloads_hide', 'Hide this archive?', 'Hide'),
   },
   {
-    label: 'Move it to the trash…',
+    label: 'Delete…',
     icon: 'trash',
     danger: true,
     dis: !archive.value,
-    run: () => put('mods_downloads_forget', 'Move this archive to the trash?', 'Move it'),
+    run: () => put('mods_downloads_forget', 'Delete this archive?', 'Delete'),
   },
 ])
 function put(job: 'mods_downloads_hide' | 'mods_downloads_forget', title: string, ok: string): void {
@@ -185,8 +185,8 @@ function install(): void {
         name: p.again,
         choose: answers.value.flat(),
       },
-      title: `Install ${p.again} again with these answers?`,
-      ok: 'Install',
+      title: `Reinstall ${p.again} with these options?`,
+      ok: 'Reinstall',
       done: () => emit('close'),
     })
     return
@@ -209,12 +209,12 @@ function install(): void {
     questions: [
       {
         param: 'on_conflict',
-        label: 'The instance has a mod of this name',
+        label: 'A mod with this name exists',
         refused: true,
         options: [
-          ['refuse', 'Install nothing', 'Go back and give it another name.'],
-          ['replace', 'Replace it', 'The old one goes to the trash.'],
-          ['merge', 'Add to it', 'The files go over those of the mod that is there.'],
+          ['refuse', 'Do not install', 'Go back and give it another name.'],
+          ['replace', 'Replace', 'The old one goes to the trash.'],
+          ['merge', 'Merge', 'The files go over those of the mod that is there.'],
           ['rename', 'Keep both', 'This one gets a number behind its name.'],
         ],
       },
@@ -225,20 +225,20 @@ function install(): void {
 </script>
 
 <template>
-  <UiDialog v-if="!asked" title="Install a mod" size="wide" @close="emit('close')">
+  <UiDialog v-if="!asked" title="Install mod" size="wide" @close="emit('close')">
     <UiText spacing="block" text="Archives in your downloads folder. Pick one." />
     <UiText v-if="downloads.value" spacing="block" muted :text="downloads.value.folder" />
     <PageWait v-if="!downloads.value" :wait="waitOf(downloads)" />
-    <UiEmpty v-else-if="!items.length" text="No archives yet" detail="Put the archive of a mod in the downloads folder, then look again." />
+    <UiEmpty v-else-if="!items.length" text="No archives yet" detail="Put the archive of a mod in the downloads folder, then refresh." />
     <UiPickList v-else v-model="archive" label="Archives" scroll :items="items" @choose="next" />
     <template #actions>
-      <UiMore :items="more" title="More for this archive" />
-      <UiButton kind="ghost" icon="refresh" label="Look again" :busy="downloads.busy" @click="downloads.again()" />
+      <UiMore :items="more" title="Archive options" />
+      <UiButton kind="ghost" icon="refresh" label="Refresh" :busy="downloads.busy" @click="downloads.again()" />
       <UiButton kind="ghost" label="Cancel" @click="emit('close')" />
       <UiButton kind="primary" label="Next" :dis="!archive" @click="next" />
     </template>
   </UiDialog>
-  <UiDialog v-else :title="again === undefined ? archive ?? '' : `Your answers for ${again}`" size="wide" @close="emit('close')">
+  <UiDialog v-else :title="again === undefined ? archive ?? '' : `Installer options of ${again}`" size="wide" @close="emit('close')">
     <PageWait v-if="!questions.value" :wait="waitOf(questions)" />
     <template v-else-if="step">
       <UiText spacing="block" :text="step.step" />
@@ -254,7 +254,7 @@ function install(): void {
         <UiNotice v-if="lacks(group)" kind="warn" inline :text="lacks(group)" />
       </template>
     </template>
-    <UiEmpty v-else-if="again !== undefined && !answers.length" text="Its installer asks nothing" detail="There is only one way to install this mod." />
+    <UiEmpty v-else-if="again !== undefined && !answers.length" text="No installer options" detail="There is only one way to install this mod." />
     <template v-else-if="plan">
       <UiField v-if="again === undefined" id="instName" v-model="name" label="Name" hint="Without a name it gets the one of the archive." :max="80" />
       <UiKv :items="kv">
@@ -263,7 +263,7 @@ function install(): void {
     </template>
     <template #actions>
       <UiButton kind="ghost" :label="again !== undefined && !answers.length ? 'Cancel' : 'Back'" @click="back" />
-      <UiButton v-if="plan" kind="primary" icon="dl" label="Install…" :dis="again !== undefined && !answers.length" @click="install" />
+      <UiButton v-if="plan" kind="primary" :icon="again === undefined ? 'dl' : 'refresh'" :label="again === undefined ? 'Install…' : 'Reinstall…'" :dis="again !== undefined && !answers.length" @click="install" />
       <UiButton v-else kind="primary" label="Next" :dis="!ready" @click="next" />
     </template>
   </UiDialog>

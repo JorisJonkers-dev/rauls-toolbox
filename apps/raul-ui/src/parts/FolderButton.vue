@@ -29,5 +29,5 @@ async function open(): Promise<void> {
 </script>
 
 <template>
-  <UiButton v-if="choose" kind="ghost" sm icon="folder" title="Choose the folder" :busy="isOpen" :dis="dis" @click="open" />
+  <UiButton v-if="choose" kind="ghost" sm icon="folder" title="Browse…" :busy="isOpen" :dis="dis" @click="open" />
 </template>

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-/* The made-up world that the jobs of the mock read and change: two Instances with their Profiles. All names are invented. A change is
+/* The made-up world that the jobs of the mock read and change: three Instances with their Profiles. All names are invented. A change is
    tried on a copy of the Instance: what it says is the plan, and the copy takes the place of the Instance when the plan is applied. */
 import type { InstanceUndoOutcome } from '../jobs.gen'
 import type { Failure } from '../types'
@@ -22,8 +22,11 @@ export interface Profile {
 }
 /* the LOD settings that differ from the default, those before the last change, and what the last build was made from */
 export interface Lod { set: Record<string, unknown>; before: Record<string, unknown> | null; built: string | null }
-/* what a Mod folder holds. `needs` are the masters of its plugin, and `answers` those that its installer got. */
-export interface Installed { files: string[]; plugin?: string; needs?: string[]; categories: number[]; generated?: boolean; answers?: Record<string, string[]> }
+/* what a Mod folder holds. `needs` are the masters of its plugin, `packed` is the archive that is named like the plugin, and `answers` are
+   those that its installer got. */
+export interface Installed { files: string[]; packed?: Packed; plugin?: string; needs?: string[]; categories: number[]; generated?: boolean; answers?: Record<string, string[]> }
+/* the files in an archive, and whether an `.override` file lies beside it */
+export interface Packed { files: string[]; override?: boolean }
 /* an archive in the downloads folder: the Mod in it, and the questions of its installer */
 export interface Download {
   file: string
@@ -115,16 +118,23 @@ export const FILE = '/home/demo/raul/config.toml'
 const INSTALLED: Record<string, Installed> = {
   'Better Doors': {
     files: ['meshes/doors/porch.nif', 'textures/doors/wood.dds', 'Better Doors.esp'],
+    packed: {
+      files: ['textures/doors/iron.dds', 'textures/signs/shop.dds', 'textures/signs/road.dds'],
+    },
     plugin: 'Better Doors.esp',
     needs: [BASE],
     categories: [2],
   },
   'Soft Weather': {
-    files: ['textures/sky/clouds.dds', 'textures/doors/wood.dds'],
+    files: ['textures/sky/clouds.dds', 'textures/doors/wood.dds', 'textures/doors/iron.dds'],
     categories: [1],
   },
   'Paper Maps': {
     files: ['textures/maps/paper.dds', 'Paper Maps.esp'],
+    packed: {
+      files: ['textures/signs/shop.dds', 'textures/signs/road.dds'],
+      override: true,
+    },
     plugin: 'Paper Maps.esp',
     needs: [BASE],
     categories: [3],
@@ -282,6 +292,35 @@ function spare(): Instance {
     history: [],
   }
 }
+/* the one that is played with the engine of this project: a pack of textures, and a plugin of the script extender */
+function trial(): Instance {
+  return {
+    ...spare(),
+    name: 'Trial',
+    folder: '/games/instances/Trial',
+    engine: 'nvengine',
+    installed: {
+      'Sharp Walls': {
+        files: ['textures/walls/brick.dds'],
+        categories: [2],
+      },
+      'Rain Tweaks': {
+        files: ['nvse/plugins/rain_tweaks.dll'],
+        categories: [1],
+      },
+    },
+    profiles: [
+      {
+        ...emptyProfile('Trial profile'),
+        mods: [
+          on('Sharp Walls'),
+          on('Rain Tweaks'),
+        ],
+      },
+    ],
+    selected: 'Trial profile',
+  }
+}
 export function emptyProfile(name: string): Profile {
   return {
     name,
@@ -393,6 +432,7 @@ export function newWorld(first = globalThis.location?.hash === '#first'): World 
       : [
           demo(),
           spare(),
+          trial(),
         ],
     current: first ? '' : 'Demo',
     setup: null,

@@ -41,6 +41,62 @@ const FINDINGS: DoctorOutcomeFindingOut[] = [
     message: 'There is no copy of the game folder. Make one to go back to.',
   },
 ]
+/* how the tools beside the game and the Mods of the Instance Trial stand with nvengine, as the real report has it, the most serious first */
+const STANDINGS = [
+  {
+    id: 'enb',
+    name: 'ENB',
+    place: 'game',
+    files: ['d3d9.dll', 'enbseries.ini'],
+    verdict: 'only-original',
+    words: 'only with the original game',
+    says: 'it draws its effects into the picture of the original program: shade in corners, glow and other colours. It is planned for this engine and not finished',
+    to_do: 'to have what only the original game gives, play this Profile with it: `raul play --engine original`',
+    planned: true,
+    source: 'http://enbdev.com/',
+  },
+  {
+    id: 'extender-plugin',
+    name: 'rain_tweaks.dll',
+    place: 'mod',
+    mod: 'Rain Tweaks',
+    files: ['nvse/plugins/rain_tweaks.dll'],
+    verdict: 'not-known',
+    words: 'not known',
+    says: 'it is a plugin of the script extender that Raul has no page about. The engine loads no such library, so what it does is missing here',
+  },
+  {
+    id: 'textures',
+    name: 'Sharp Walls',
+    place: 'mod',
+    mod: 'Sharp Walls',
+    files: [],
+    verdict: 'works-in-part',
+    words: 'works in part',
+    says: 'its textures and models are used like those of the game, and the last Mod wins. This is expected: nobody has tried it with this engine yet',
+    expected: true,
+    source: 'https://example.org/sharp-walls',
+  },
+  {
+    id: 'dxvk',
+    name: 'DXVK',
+    place: 'game',
+    files: ['dxvk.conf'],
+    verdict: 'not-needed',
+    words: 'not needed',
+    says: 'it makes the original program draw through Vulkan, and the engine does that by itself. It does no harm and may stay for the original game',
+    source: 'https://performance.moddinglinked.com/falloutnv.html',
+  },
+]
+/* those that are there for this Profile; null when another engine plays it */
+function standingsIn(world: World, of: Of): typeof STANDINGS | null {
+  const at = instanceOf(world, of)
+  if (isRefusal(at) || at.engine !== 'nvengine') return null
+  const lists = profileOf(at, of)
+  return isRefusal(lists)
+    ? null
+    : STANDINGS.filter((one) => one.mod === undefined || lists.mods.some(({ name, on }) => name === one.mod && on))
+}
 const CHECKS = [
   'Reading the game folder',
   'Reading the mods',
@@ -57,7 +113,19 @@ function foundIn(world: World, of: Of): DoctorOutcomeFindingOut[] | End<never> {
   const lists = profileOf(at, of)
   if (isRefusal(lists)) return lists
   const has = (name: string): boolean => lists.plugins.some((one) => one.name === name && one.on)
-  return FINDINGS.filter((f) => f.code !== 'loadorder.missing-master' || (has(f.subject) && !has('Lantern Core.esm')))
+  const found = FINDINGS.filter((f) => f.code !== 'loadorder.missing-master' || (has(f.subject) && !has('Lantern Core.esm')))
+  const only = standingsIn(world, of)?.filter((one) => one.verdict === 'only-original') ?? []
+  return only.length
+    ? [
+        ...found,
+        {
+          code: 'nvengine.mods',
+          severity: 'warning',
+          subject: lists.name,
+          message: `${only.length} Mod or tool of this Profile works only with the original game: ${only.map((one) => one.name).join(', ')}. This does not stop a start with \`nvengine\`. The report says of each what is missing`,
+        },
+      ]
+    : found
 }
 function summary(found: DoctorOutcomeFindingOut[]): DoctorOutcome['summary'] {
   const count = (severity: string): number => found.filter((f) => f.severity === severity).length
@@ -104,6 +172,7 @@ function* doctor(world: World, request: RequestOf<'doctor'>): Generator<Step, En
   const all = foundIn(world, request)
   if (!Array.isArray(all)) return all
   yield* stepsOf(CHECKS)
+  const mods = standingsIn(world, request)
   const fail_on = request.fail_on ?? 'error'
   const found = all.some((f) => RANK.indexOf(f.severity) >= RANK.indexOf(fail_on))
   return {
@@ -112,7 +181,19 @@ function* doctor(world: World, request: RequestOf<'doctor'>): Generator<Step, En
       fail_on,
       found,
       summary: summary(all),
-      report: null,
+      report: mods && {
+        nvengine: {
+          engine: 'nvengine',
+          mods: mods.map((one) => ({
+            more_files: 0,
+            expected: false,
+            planned: false,
+            settings: [],
+            rows: [],
+            ...one,
+          })),
+        },
+      },
       commands: request.base
         ? []
         : [

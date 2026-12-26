@@ -15,7 +15,7 @@ const place = computed(() => props.places[Math.min(props.places.length - 1, Math
     <UiBar v-if="ok && p === null" :segs="[['ok', 1]]" :total="1" />
     <UiBar v-else :p="p ?? 1" :tone="p !== null ? undefined : 'err'" />
     <span class="ui-folder-info">
-      <UiStatus v-if="p !== null" kind="run" :label="`Looking in ${place}`" />
+      <UiStatus v-if="p !== null" kind="run" :label="`Searching ${place}`" />
       <UiStatus v-else-if="ok" kind="ok" :label="ok" />
       <UiStatus v-else kind="fail" :label="fail" />
     </span>

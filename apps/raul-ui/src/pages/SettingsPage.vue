@@ -27,7 +27,7 @@ const LOOKS = [
   ['large', 'Larger text', undefined],
 ] as const
 
-const tab = ref('general')
+const tab = ref('games')
 const opened = useOpened()
 const config = useRead('config_list', () => ({}))
 function ofInstance(): { instance: string } | null {
@@ -65,7 +65,7 @@ function setBackups(on: boolean): void {
       key: 'backup.automatic',
       value: on ? 'on' : 'off',
     },
-    title: on ? 'Back up before a change?' : 'Change without a backup?',
+    title: on ? 'Turn on automatic backups?' : 'Turn off automatic backups?',
     ok: on ? 'Turn on' : 'Turn off',
   })
 }
@@ -80,8 +80,8 @@ function setPath(key: typeof GAMES[number][0], path: string): void {
     : changes.ask({
         job: 'config_unset',
         request: { key },
-        title: 'Forget this folder?',
-        ok: 'Forget',
+        title: 'Clear this folder?',
+        ok: 'Clear',
       }))
 }
 </script>
@@ -89,11 +89,11 @@ function setPath(key: typeof GAMES[number][0], path: string): void {
 <template>
   <UiPage id="settings">
     <template #bar>
-      <UiPageBar v-model:tab="tab" icon="settings" title="Settings" :tabs="[['general', 'General'], ['more', 'More']]" />
+      <UiPageBar v-model:tab="tab" icon="settings" title="Settings" :tabs="[['games', 'Games and accounts'], ['general', 'General']]" />
     </template>
 
     <PageWait v-if="!config.value" :wait="waitOf(config)" />
-    <template v-else-if="tab === 'general'">
+    <template v-else-if="tab === 'games'">
       <UiGroup title="Game installations" :parts="LOC">
         <UiFolder
           v-for="[key, label, none] in GAMES" :id="`loc-${key}`" :key="key" :label="label" :path="settingOf(key)" :none="none"
@@ -102,12 +102,12 @@ function setPath(key: typeof GAMES[number][0], path: string): void {
           <template #extra><FolderButton @pick="setPath(key, $event)" /></template>
         </UiFolder>
       </UiGroup>
-      <UiGroup v-if="folders.length" :title="`Files of ${opened.instance ?? ''}`" :parts="LOC">
+      <UiGroup v-if="folders.length" :title="`Folders of ${opened.instance ?? ''}`" :parts="LOC">
         <UiFolder
           v-for="one in folders" :id="`loc-${one.id}`" :key="one.id" :label="one.label" :path="one.path" :state="one.state" :why="one.why" typed fixed
         />
       </UiGroup>
-      <UiGroup title="Your stores" :foldable="false">
+      <UiGroup title="Accounts" :foldable="false">
         <StoreAccounts />
       </UiGroup>
       <UiGroup title="Nexus Mods" :foldable="false">
@@ -123,12 +123,12 @@ function setPath(key: typeof GAMES[number][0], path: string): void {
       </UiGroup>
       <UiGroup title="Backups" :parts="MORE">
         <UiRow
-          name="Back up the lists of a profile before a change" sw
-          sub="Its mods, their order and the plugins, at most once an hour."
+          name="Automatic backups" sw
+          sub="Of the mod list and the load order of a profile, before a change and at most once an hour."
         >
           <template #sw>
             <UiSwitch
-              :model-value="settingOf('backup.automatic') === 'on'" label="Back up the lists of a profile before a change"
+              :model-value="settingOf('backup.automatic') === 'on'" label="Automatic backups"
               @update:model-value="setBackups($event === true)"
             />
           </template>
@@ -136,11 +136,11 @@ function setPath(key: typeof GAMES[number][0], path: string): void {
       </UiGroup>
       <UiGroup title="Updates" :parts="MORE">
         <UiRow v-if="update.value" :name="`Raul's Toolbox ${update.value.current}`" :sub="update.value.reason ?? undefined" />
-        <UiRow v-if="update.value" name="Look for a new version when the window opens" sw>
+        <UiRow v-if="update.value" name="Check for updates at startup" sw>
           <template #sw>
             <UiSwitch
-              :model-value="update.value.check_at_start" label="Look for a new version when the window opens"
-              @update:model-value="changes.ask({ job: 'update_auto', request: { at_start: $event ? 'on' : 'off' }, title: 'Change the updates?', ok: 'Change' })"
+              :model-value="update.value.check_at_start" label="Check for updates at startup"
+              @update:model-value="changes.ask({ job: 'update_auto', request: { at_start: $event ? 'on' : 'off' }, title: 'Change update settings?', ok: 'Change' })"
             />
           </template>
         </UiRow>
@@ -151,7 +151,7 @@ function setPath(key: typeof GAMES[number][0], path: string): void {
           <template #acts>
             <UiSeg
               :opts="[['stable', 'Stable'], ['rolling', 'Rolling']]" :model-value="channel" label="Engine channel"
-              @update:model-value="changes.ask({ job: 'engine_channel', request: { channel: $event === 'rolling' ? 'rolling' : 'stable' }, title: 'Change the engine channel?', ok: 'Change' })"
+              @update:model-value="changes.ask({ job: 'engine_channel', request: { channel: $event === 'rolling' ? 'rolling' : 'stable' }, title: 'Change engine channel?', ok: 'Change' })"
             />
           </template>
         </UiRow>

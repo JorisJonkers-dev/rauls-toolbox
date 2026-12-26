@@ -18,17 +18,17 @@ const items = computed((): KvItem[] => {
   return t
     ? [
         ['Size', `${sizeOf(t.bytes)} in ${plural(t.files, 'file')}`],
-        ['Undo', `${plural(t.changes, 'change')} can be taken back`],
-        ['Kept', `${plural(t.days, 'day')}, and the last ${plural(t.keep, 'change')} of each profile however old`],
+        ['Undo', `${plural(t.changes, 'change')} can be undone`],
+        ['Kept for', `${plural(t.days, 'day')}, and the last ${plural(t.keep, 'change')} of each profile however old`],
         [
-          'Due to go',
+          'Expired',
           t.due.length
             ? t.due.map((one) => `${one.about} · ${sizeOf(one.bytes)}`)
             : 'Nothing',
         ],
         ...(t.left_alone.length
           ? [
-['Left alone', t.left_alone] satisfies KvItem,
+['Skipped', t.left_alone] satisfies KvItem,
             ]
           : []),
       ]
@@ -47,17 +47,17 @@ function ask(job: 'instance_trash_clean' | 'instance_trash_empty', title: string
 
 <template>
   <UiDialog title="Trash" size="wide" @close="emit('close')">
-    <UiText spacing="block" text="What a change removes or replaces goes here, so that Undo can put it back." />
+    <UiText spacing="block" text="What a change removes or replaces goes here, so that Undo can restore it." />
     <UiKv v-if="trash.value" :items="items" />
     <PageWait v-else :wait="waitOf(trash)" />
     <template #actions>
       <UiButton
-        v-if="trash.value?.due.length" kind="ghost" label="Delete what is due…"
-        @click="ask('instance_trash_clean', 'Delete what is due to go?', false)"
+        v-if="trash.value?.due.length" kind="ghost" label="Delete expired…"
+        @click="ask('instance_trash_clean', 'Delete expired files?', false)"
       />
       <UiButton
-        kind="ghost" icon="trash" label="Empty the trash…" :dis="!trash.value?.files"
-        @click="ask('instance_trash_empty', 'Empty the trash?', true)"
+        kind="ghost" icon="trash" label="Empty trash…" :dis="!trash.value?.files"
+        @click="ask('instance_trash_empty', 'Empty trash?', true)"
       />
       <UiButton kind="primary" label="Close" @click="emit('close')" />
     </template>

@@ -31,7 +31,7 @@ const answer = computed(() => {
   if (end?.kind === 'err') return { kind: 'err' as const, text: 'The releases could not be read', why: end.why }
   if (!found.value || newer.value.length) return null
   return found.value.compared
-    ? { kind: 'ok' as const, text: 'You have the newest release', why: undefined }
+    ? { kind: 'ok' as const, text: 'Raul is up to date', why: undefined }
     : { kind: 'info' as const, text: 'This copy is no release, so it is not compared with them', why: undefined }
 })
 const failed = computed(() => {
@@ -51,8 +51,8 @@ function download(): void {
   return void changes.ask({
     job: 'update_download',
     request: {},
-    title: 'Get the newest release?',
-    ok: 'Get it',
+    title: 'Download update?',
+    ok: 'Download',
     long: true,
   })
 }
@@ -61,10 +61,10 @@ function download(): void {
 <template>
   <PageWait v-if="!status.value" :wait="waitOf(status)" />
   <template v-else>
-    <UiJobCard v-if="busy" kind="refresh" title="Getting the new release" :bar="barOf(getting.value)" note="The version that you have stays in place.">
+    <UiJobCard v-if="busy" kind="refresh" title="Downloading update" :bar="barOf(getting.value)" note="The version that you have stays in place.">
       <template #action><UiButton kind="ghost" label="Cancel" @click="getting.cancel()" /></template>
     </UiJobCard>
-    <UiNotice v-else-if="failed" kind="err" text="The new release was not downloaded" :details="failed.why">
+    <UiNotice v-else-if="failed" kind="err" text="The update was not downloaded" :details="failed.why">
       <template #action><UiButton kind="ghost" label="Try again…" @click="download" /></template>
     </UiNotice>
     <UiGroup title="Raul’s Toolbox" :parts="ROW" :foldable="false">
@@ -72,22 +72,22 @@ function download(): void {
         <template #lead><UiIcon name="versions" /></template>
         <template #acts>
           <UiButton
-            v-if="status.value.previous" kind="ghost" sm icon="undo" :label="`Go back to ${status.value.previous}…`"
-            @click="changes.ask({ job: 'update_rollback', request: {}, title: `Go back to ${status.value.previous}?`, ok: 'Go back' })"
+            v-if="status.value.previous" kind="ghost" sm icon="undo" :label="`Roll back to ${status.value.previous}…`"
+            @click="changes.ask({ job: 'update_rollback', request: {}, title: `Roll back to ${status.value.previous}?`, ok: 'Roll back' })"
           />
-          <UiButton kind="ghost" sm icon="refresh" label="Look for a newer one" :busy="isBusy(look.value.phase)" @click="look.start({})" />
+          <UiButton kind="ghost" sm icon="refresh" label="Check for updates" :busy="isBusy(look.value.phase)" @click="look.start({})" />
           <UiButton
             v-if="status.value.ready" kind="primary" sm icon="dl" :label="`Install ${status.value.ready}…`"
             @click="changes.ask({ job: 'update_install', request: {}, title: `Install ${status.value.ready}?`, ok: 'Install' })"
           />
-          <UiButton v-else-if="newer[0] && status.value.updatable" kind="primary" sm icon="dl" :label="`Get ${newer[0].version}…`" :dis="busy" @click="download" />
+          <UiButton v-else-if="newer[0] && status.value.updatable" kind="primary" sm icon="dl" :label="`Download ${newer[0].version}…`" :dis="busy" @click="download" />
         </template>
       </UiRow>
       <UiNotice v-if="answer" :kind="answer.kind" inline :text="answer.text" :details="answer.why" />
       <UiRow v-for="one in newer" :key="one.version" :name="one.version" :sub="one.published || undefined" open>
         <template #lead><UiIcon name="star" /></template>
         <template #detail>
-          <UiDetail title="What is new" :items="one.notes.map((part) => [part.part, part.lines.map(plainText)])" />
+          <UiDetail title="What’s new" :items="one.notes.map((part) => [part.part, part.lines.map(plainText)])" />
         </template>
       </UiRow>
     </UiGroup>

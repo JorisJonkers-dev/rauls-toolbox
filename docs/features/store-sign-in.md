@@ -22,7 +22,7 @@ raul account renew                       # asks the stores again, for example af
 raul account logout --steam              # removes the session, after a question
 ```
 
-In the [window](desktop-window.md), open Settings. Steam and GOG are under Your stores, with the same steps.
+In the [window](desktop-window.md), open Settings. Steam and GOG are under Accounts, with the same steps.
 
 An Instance with Tale of Two Wastelands needs New Vegas and Fallout 3. One may come from Steam and the other from GOG: sign in
 to both.

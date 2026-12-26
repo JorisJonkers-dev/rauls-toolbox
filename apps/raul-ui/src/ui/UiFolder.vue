@@ -72,10 +72,10 @@ const parts = computed(() => {
     >
       <template #lead><UiStatus :kind="state === 'off' ? 'wait' : state" :title="why" /></template>
       <template #trail>
-        <UiButton v-if="find" kind="ghost" sm icon="search" title="Look for it on the drives" :busy="state === 'run'" @click="emit('find')" />
+        <UiButton v-if="find" kind="ghost" sm icon="search" title="Search the drives" :busy="state === 'run'" @click="emit('find')" />
         <slot name="extra" />
-        <UiButton v-if="!fixed && !typed" kind="ghost" sm icon="folder" title="Browse for the folder" @click="emit('browse')" />
-        <UiButton v-if="!typed" kind="ghost" sm icon="ext" title="Open the folder in the file manager" :dis="!path || state === 'err'" @click="emit('open')" />
+        <UiButton v-if="!fixed && !typed" kind="ghost" sm icon="folder" title="Browse…" @click="emit('browse')" />
+        <UiButton v-if="!typed" kind="ghost" sm icon="ext" title="Show in file manager" :dis="!path || state === 'err'" @click="emit('open')" />
       </template>
     </UiField>
     <slot />

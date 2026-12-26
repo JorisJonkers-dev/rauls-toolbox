@@ -18,9 +18,9 @@ const ROW: RowParts = {
   chev: true,
 }
 const STATE = {
-  present: { kind: 'ok', title: 'In the profile' },
-  missing: { kind: 'wait', title: 'Not in the profile yet' },
-  skipped: { kind: 'off', title: 'The list leaves it out' },
+  present: { kind: 'ok', title: 'Installed' },
+  missing: { kind: 'wait', title: 'Not installed' },
+  skipped: { kind: 'off', title: 'Skipped by the list' },
   unknown: { kind: 'info', title: 'No profile is open to compare it with' },
 }
 const list = ref<ListState>(newList())
@@ -45,7 +45,7 @@ const chips = computed((): [string, string, number][] => [
   ],
   [
     'skipped',
-    'Left out',
+    'Skipped',
     count('skipped'),
   ],
 ])
@@ -54,7 +54,7 @@ const found = computed(() => p.mods.filter((one) => hit(list.value.q, one.name) 
 const groups = computed(() => [
   ...new Set(found.value.map((one) => one.group ?? null)),
 ].map((title) => ({
-  title: title ?? 'Without a heading',
+  title: title ?? 'No group',
   mods: found.value.filter((one) => (one.group ?? null) === title),
 })))
 </script>
@@ -68,17 +68,17 @@ const groups = computed(() => [
     >
       <template #lead><UiStatus v-bind="STATE[stateOf(one)]" /></template>
       <template #acts>
-        <UiButton v-if="stateOf(one) === 'missing'" kind="sec" sm icon="dl" label="Get it…" :dis="!ready" @click="emit('get', one)" />
+        <UiButton v-if="stateOf(one) === 'missing'" kind="sec" sm icon="dl" label="Install…" :dis="!ready" @click="emit('get', one)" />
       </template>
       <template #detail>
         <UiDetail :items="whereOf(one)">
           <template #acts>
-            <UiButton v-if="one.get.page && stateOf(one) === 'missing'" kind="sec" sm icon="ext" label="Open its page…" :dis="!ready" @click="emit('page', one.id)" />
-            <UiButton v-if="one.choices" kind="ghost" sm label="Its choices" :dis="!ready" @click="emit('answer', one.id)" />
+            <UiButton v-if="one.get.page && stateOf(one) === 'missing'" kind="sec" sm icon="ext" label="Open page…" :dis="!ready" @click="emit('page', one.id)" />
+            <UiButton v-if="one.choices" kind="ghost" sm label="Installer options" :dis="!ready" @click="emit('answer', one.id)" />
           </template>
         </UiDetail>
       </template>
     </UiRow>
   </UiGroup>
-  <UiEmpty v-if="!found.length" :text="mods.length ? 'No mod of the list is like this.' : 'The list names no mod.'" />
+  <UiEmpty v-if="!found.length" :text="mods.length ? 'No mods match.' : 'This list has no mods.'" />
 </template>

@@ -27,7 +27,7 @@ const wait = computed(() => opened.instance === null && (tab.value === 'engine' 
     <template #bar>
       <UiPageBar
         v-model:tab="tab" icon="info" title="System"
-        :tabs="[['engine', 'Engine'], ['updates', 'Updates'], ['files', 'Files'], ['logs', 'Logs']]"
+        :tabs="[['engine', 'Engine'], ['updates', 'Updates'], ['files', 'Storage'], ['logs', 'Logs']]"
       >
         <template #actions><UiButton kind="sec" icon="archive" label="Report a bug…" @click="reporting = true" /></template>
       </UiPageBar>

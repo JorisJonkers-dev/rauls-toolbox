@@ -103,7 +103,7 @@ impl Window {
         let settings = format!("[instances.folders]\n{folders}");
         std::fs::create_dir(at.join("config")).unwrap();
         std::fs::write(at.join("config/config.toml"), settings).unwrap();
-        Self::open_in(root, "Installed")
+        Self::open_in(root, "Load order")
     }
 
     /// On a computer where Raul never ran: a copy of the game in one of the usual places, and no settings.
@@ -126,6 +126,10 @@ impl Window {
         // No window of a test reaches the net: this is what curl says without a connection.
         program(&at.join("bin").join("curl"), "exit 6");
 
+        // One test at a time looks for a free port, until its driver has it: two with the same port would drive one window.
+        let turn =
+            std::fs::File::create(Path::new(env!("CARGO_TARGET_TMPDIR")).join("port")).unwrap();
+        turn.lock().unwrap();
         let port = TcpListener::bind("127.0.0.1:0")
             .and_then(|free| free.local_addr())
             .unwrap()
@@ -162,6 +166,7 @@ impl Window {
         wait("the driver", || {
             TcpStream::connect(("127.0.0.1", port)).ok()
         });
+        drop(turn);
         let options = json!({"binary": env!("CARGO_BIN_EXE_raul-desktop"), "args": []});
         let wanted =
             json!({"capabilities": {"alwaysMatch": {"webkitgtk:browserOptions": options}}});
@@ -350,7 +355,7 @@ fn the_doctor_page_shows_what_a_made_up_instance_has() {
         !window.text().contains("Demo"),
         "nothing in the window is made up"
     );
-    window.page("doctor", "Run all checks");
+    window.page("doctor", "Run checks");
     window.click("doctor-run");
     let text = wait("the findings", || {
         Some(window.text()).filter(|text| text.contains("Run again"))
@@ -374,8 +379,9 @@ fn the_doctor_page_shows_what_a_made_up_instance_has() {
     let findings = value["summary"]["findings"].as_array().unwrap();
     assert_ne!(findings.len(), 0);
     for finding in findings {
-        let message = finding["message"].as_str().unwrap();
-        assert!(text.contains(message), "{message}\nis not in\n{text}");
+        // The page shows a command as text, without the marks around it.
+        let message = finding["message"].as_str().unwrap().replace('`', "");
+        assert!(text.contains(&message), "{message}\nis not in\n{text}");
     }
     let log = window.log();
     assert!(
@@ -512,14 +518,14 @@ fn every_page_shows_the_instance_of_the_settings_file() {
         ("load", "FalloutNV.esm"),
         ("game", "Field of view"),
         ("far", "Something else comes first"),
-        ("vers", "No saved version yet"),
-        ("backups", "Backups of the lists"),
+        ("vers", "No saved versions yet"),
+        ("backups", "Profile backups"),
         ("tools", "Tools and data"),
         ("colls", "Collections"),
         ("system", "Engine of"),
-        ("doctor", "Run all checks"),
+        ("doctor", "Run checks"),
         ("commands", "raul account nexus-key status"),
-        ("settings", "Files of one"),
+        ("settings", "Folders of one"),
     ] {
         window.page(page, says);
         assert!(window.text().contains("Default"), "the Profile on {page}");
@@ -543,14 +549,14 @@ fn a_page_asks_for_a_choice_of_several_instances_and_the_settings_file_keeps_wha
     let before = settings();
     window.press("[data-test=profile-menu]", "");
     window.press("[role=menu] button", "two");
-    window.sees("[role=dialog]", "Open the instance two?");
-    window.press("[role=dialog] button", "Open");
+    window.sees("[role=dialog]", "Switch to the instance two?");
+    window.press("[role=dialog] button", "Switch");
     window.page("mods", "Lantern");
     assert!(settings().contains("current = \"two\""), "{}", settings());
 
-    window.page("settings", "Files of two");
-    window.press("[role=tab]", "More");
-    let backups = "[role=switch][aria-label^='Back up the lists']";
+    window.page("settings", "Folders of two");
+    window.press("[role=tab]", "General");
+    let backups = "[role=switch][aria-label='Automatic backups']";
     window.press(&format!("{backups}[aria-checked=true]"), "");
     window.sees("[role=dialog]", "backup.automatic: on -> off");
     window.press("[role=dialog] button", "Turn off");
@@ -574,7 +580,7 @@ fn a_mod_is_switched_on_in_the_files_of_the_player_and_undo_takes_it_back() {
     window.sees(".ui-toast", "Done: enable Lantern");
     assert!(std::fs::read_to_string(&list).unwrap().contains("+Lantern"));
     window.press(".ui-toast button", "Undo");
-    window.sees("[role=dialog]", "Undo the last change?");
+    window.sees("[role=dialog]", "Undo last change?");
     window.press("[role=dialog] button", "Undo");
     wait("the list as it was", || {
         (std::fs::read_to_string(&list).unwrap() == before).then_some(())
@@ -598,21 +604,21 @@ fn the_first_setup_goes_from_no_settings_to_an_instance_that_plays() {
     window.press(next, "Next");
     window.press("[role=radio]", "No mods");
     window.press(next, "Next");
-    window.press("[role=radio]", "own engine");
+    window.press("[role=radio]", "Original engine");
     window.press(next, "Next");
     window.press("button", "Skip");
-    let set_it_up = || {
-        window.press(next, "Set it up");
+    let create = || {
+        window.press(next, "Create");
         window.sees("[role=dialog]", "add the Instance main in");
         window.sees("[role=dialog]", folder.to_str().unwrap());
         assert!(!settings.exists(), "a plan changes nothing");
-        window.press("[role=dialog] button", "Set it up");
+        window.press("[role=dialog] button", "Create");
     };
     // The rules to sort by come from the net, and there is none: nothing is left of the setup.
-    set_it_up();
-    window.sees("body", "Back to the questions");
+    create();
+    window.sees("body", "Back to setup");
     assert!(!settings.exists() && !folder.exists(), "{}", window.text());
-    window.press(next, "Back to the questions");
+    window.press(next, "Back to setup");
 
     // The test gives rules of its own. All else is what the page asks for.
     let rules = window.file("rules.yaml");
@@ -624,7 +630,7 @@ fn the_first_setup_goes_from_no_settings_to_an_instance_that_plays() {
                     sent.ask.request.masterlist = rules;\
                     return send(to, { ...how, body: JSON.stringify(sent) }) }; done()";
     window.script(script, &json!([rules]));
-    set_it_up();
+    create();
     window.sees("body", "main is ready to play");
     let text = std::fs::read_to_string(&settings).unwrap();
     assert!(text.contains("current = \"main\""), "{text}");
@@ -647,7 +653,7 @@ fn a_key_that_is_typed_is_where_keys_are_kept_and_nowhere_else() {
     const KEY: &str = "made-up-key-0123456789";
     const WRONG: &str = "made-up key";
     let window = Window::open();
-    window.page("settings", "Files of one");
+    window.page("settings", "Folders of one");
     let in_the_page = |text: &str| {
         let script = "const all = [document.documentElement.outerHTML, JSON.stringify(localStorage),\
                       JSON.stringify(sessionStorage), ...[...document.querySelectorAll('input')].map((e) => e.value)];\
@@ -786,7 +792,7 @@ fn a_profile_that_was_never_put_together_is_sorted_and_gets_lod_by_clicks_alone(
     );
     window.sees("[role=dialog]", "After it you are asked: Sort");
     assert!(!tree.exists(), "nothing is done without a yes");
-    window.press("[role=dialog] button", "Go on");
+    window.press("[role=dialog] button", "Continue");
     window.sees("[role=dialog]", "Patch.esm");
     assert!(tree.is_dir());
     let sorted = || {
@@ -799,9 +805,9 @@ fn a_profile_that_was_never_put_together_is_sorted_and_gets_lod_by_clicks_alone(
 
     window.page("far", "Not built");
     window.press("[data-test=lod-build]", "Build LOD");
-    window.sees("[role=dialog]", "Build the LOD?");
+    window.sees("[role=dialog]", "Build LOD?");
     window.press("[role=dialog] button", "Build");
     window.sees("[data-test=lod-build]", "Rebuild");
-    window.press("button", "Check now");
+    window.press("button", "Verify files");
     window.sees(".ui-row", "Terrain");
 }

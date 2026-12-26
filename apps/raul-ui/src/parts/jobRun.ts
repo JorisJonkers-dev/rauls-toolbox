@@ -25,16 +25,16 @@ export function barOf(run: RunState<unknown>): TimeBar {
 
 /* a run whose cancel got no answer (RunState.unanswered) */
 export const UNANSWERED = {
-  text: 'No answer to Cancel yet',
+  text: 'Still cancelling',
   details: 'The job was asked to stop and has not said that it did. It may still be on its way to a point where it can stop, or Raul does not answer. You can press Cancel again.',
 }
 
 const FAILED = {
-  invalid: 'The options do not fit',
+  invalid: 'Invalid options',
   refused: 'Refused, nothing was changed',
-  corrupt: 'Something that was read is damaged',
-  failed: 'Failed, what was changed is put back',
-  internal: 'Something went wrong in Raul',
+  corrupt: 'A file is damaged',
+  failed: 'Failed, all changes were undone',
+  internal: 'Internal error in Raul',
 }
 /* text is the whole sentence; title and why are its two halves, for a place with room for both */
 export interface RunEnd { kind: 'ok' | 'info' | 'warn' | 'err'; text: string; title: string; why: string }

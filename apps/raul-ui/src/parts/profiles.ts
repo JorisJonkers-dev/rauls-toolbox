@@ -14,16 +14,16 @@ export function openInstance(name: string): void {
   void changes.ask({
     job: 'config_set',
     request: { key: 'instance', value: name },
-    title: `Open the instance ${name}?`,
-    ok: 'Open',
+    title: `Switch to the instance ${name}?`,
+    ok: 'Switch',
   })
 }
 export function openProfile(instance: string, name: string): void {
   void changes.ask({
     job: 'profile_select',
     request: { instance, name },
-    title: `Open the profile ${name}?`,
-    ok: 'Open',
+    title: `Switch to the profile ${name}?`,
+    ok: 'Switch',
   })
 }
 export function deleteProfile(instance: string, name: string): void {
@@ -40,8 +40,8 @@ export function named({ what, from }: Naming, instance: string, name: string): v
     void changes.ask({
       job: 'profile_create',
       request: { instance, name },
-      title: `Make the profile ${name}?`,
-      ok: 'Make it',
+      title: `Create the profile ${name}?`,
+      ok: 'Create',
     })
   } else if (what === 'copy') {
     void changes.ask({
@@ -52,7 +52,7 @@ export function named({ what, from }: Naming, instance: string, name: string): v
       questions: [
         {
           param: 'with_saves',
-          label: 'Copy the saves too',
+          label: 'Copy saves',
           help: 'Without this the new profile starts with no saves.',
         },
       ],

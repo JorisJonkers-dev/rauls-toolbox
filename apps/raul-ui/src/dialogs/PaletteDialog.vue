@@ -38,16 +38,16 @@ const all = computed((): Found[] => {
     })),
     {
       icon: 'plus',
-      label: 'Set up an instance',
+      label: 'New instance',
       kind: 'Action',
-      words: 'first setup new',
+      words: 'first setup set up create',
       run: openSetup,
     },
     {
       icon: 'info',
-      label: 'Show the keys',
+      label: 'Keyboard shortcuts',
       kind: 'Action',
-      words: 'keyboard shortcuts help',
+      words: 'show keys help',
       run: () => {
         showingKeys.value = true
       },

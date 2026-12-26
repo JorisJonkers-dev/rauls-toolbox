@@ -28,6 +28,6 @@ const v = computed(() => ({
   />
   <UiNotice v-if="run.unanswered" kind="warn" :text="UNANSWERED.text" :details="UNANSWERED.details" />
   <UiNotice v-if="v.end" :kind="v.end.kind" :text="v.end.text" />
-  <UiLogBox v-if="v.parts" :text="v.parts" label="What came so far" />
+  <UiLogBox v-if="v.parts" :text="v.parts" label="Output so far" />
   <UiLogBox v-if="run.text" :text="run.text" label="Result" />
 </template>

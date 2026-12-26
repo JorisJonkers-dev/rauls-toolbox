@@ -100,7 +100,7 @@ title = "Set the game folders and the update check on the Settings page"
 status = "implemented"
 evidence = [
   "apps/raul-ui/flows/pages.flow.ts#the settings of Raul are changed after the yes",
-  "apps/raul-ui/flows/pages.flow.ts#Look for a new version when the window opens",
+  "apps/raul-ui/flows/pages.flow.ts#Check for updates at startup",
 ]
 
 [[item]]

@@ -333,7 +333,7 @@ const lockedParts: RowParts = {
       <UiGroup v-model:open="gOpen.ttw" title="Built into the engine" :parts="lockedParts">
         <template #extra><UiTag label="Always enabled" icon="lock" /></template>
         <template #chip><UiChip :x="2" :of="2" verb="enabled" /></template>
-        <template #ctl><UiStatus kind="lock" title="Cannot be switched off" /></template>
+        <template #ctl><UiStatus kind="lock" title="Cannot be disabled" /></template>
         <UiRow v-for="(b, i) in [['JIP LN NVSE', '57.2'], ['Stewie Tweaks', '9.80']]" :key="b[0]" grip="off" :num="i + 1" :name="b[0]" :meta="[b[1] ?? '']">
           <template #tags><UiTag label="Built in" /></template>
           <template #sw><UiStatus kind="lock" title="Always enabled" /></template>

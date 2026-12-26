@@ -64,7 +64,7 @@ const now = computed(() => {
     return {
       changed: false,
       on: false,
-      name: 'On no saved version',
+      name: 'Not saved',
       sub: 'Save the profile as it is now, and you can come back to it later.',
     }
   }
@@ -74,9 +74,9 @@ const now = computed(() => {
     on: true,
     name: changed
       ? `Changed since ${at.current}`
-      : `The same as ${at.current}`,
+      : `No changes since ${at.current}`,
     sub: changed
-      ? `Not the same: ${listed(differencesOf(at.differences))}`
+      ? `Changed: ${listed(differencesOf(at.differences))}`
       : 'Nothing changed since this version was saved.',
   }
 })
@@ -85,8 +85,8 @@ const state = computed(() => {
   const at = stable.value
   if (!at?.recorded_at) return null
   return at.same_setup
-    ? { kind: 'ok', label: 'As recorded stable' }
-    : { kind: 'warn', label: 'Changed since it was stable' }
+    ? { kind: 'ok', label: 'Stable' }
+    : { kind: 'warn', label: 'Changed since stable' }
 })
 const point = computed(() => {
   const at = stable.value
@@ -101,9 +101,9 @@ const point = computed(() => {
   }
   return at.recorded_at
     ? {
-        name: `Recorded as stable on ${dateOf(at.recorded_at)}`,
+        name: `Marked as stable on ${dateOf(at.recorded_at)}`,
         sub: at.since.length
-          ? `${plural(at.since.length, 'change')} since. Going back undoes them, the newest first.`
+          ? `${plural(at.since.length, 'change')} since. Restore undoes them, the newest first.`
           : at.problem
             ? undefined
             : 'Nothing changed since then.',
@@ -111,7 +111,7 @@ const point = computed(() => {
       }
     : {
         name: 'No stable point yet',
-        sub: 'Does the game run well as it is now? Record it, and you can go back to here after a change that breaks it.',
+        sub: 'Does the game run well as it is now? Mark it as stable, and you can come back to it after a change that breaks it.',
         back: false,
       }
 })
@@ -120,32 +120,32 @@ const naming = ref(false)
 const open = ref(false)
 function save(name: string): void {
   naming.value = false
-  changeProfile(opened, 'profile_versions_save', { name }, `Save the profile as ${name}?`, { ok: 'Save' })
+  changeProfile(opened, 'profile_versions_save', { name }, `Save version ${name}?`, { ok: 'Save' })
 }
 function update(): void {
-  changeProfile(opened, 'profile_versions_update', {}, `Save the changes in ${versions.value?.current}?`, {
+  changeProfile(opened, 'profile_versions_update', {}, `Save changes to ${versions.value?.current}?`, {
     ok: 'Save',
     questions: [
       {
         param: 'replace_stable',
-        label: 'Change it all the same',
-        help: 'The version is the setup that you recorded as stable. Its old state stays as a snapshot.',
+        label: 'Save anyway',
+        help: 'The version is the setup that you marked as stable. Its old state stays as a backup.',
         refused: true,
       },
     ],
   })
 }
-const discard = (): void => changeProfile(opened, 'profile_versions_discard', {}, 'Drop the changes?', { ok: 'Drop them', danger: true })
-function openAgain(one: Version, title = `Open ${one.name} again?`): void {
-  changeProfile(opened, 'profile_versions_revert', { name: one.id }, title, { ok: 'Open it again' })
+const discard = (): void => changeProfile(opened, 'profile_versions_discard', {}, 'Discard changes?', { ok: 'Discard', danger: true })
+function openAgain(one: Version, title = `Restore ${one.name}?`): void {
+  changeProfile(opened, 'profile_versions_revert', { name: one.id }, title, { ok: 'Restore' })
 }
 function menuOf(one: Version): MenuItem[] {
   return [
     {
-      label: 'Compare with now…',
+      label: 'Compare with current…',
       icon: 'camera',
       dis: one.current && !versions.value?.changed,
-      run: () => openAgain(one, `What is different in ${one.name}?`),
+      run: () => openAgain(one, `Compare with ${one.name}`),
     },
     {
       label: 'Delete…',
@@ -153,7 +153,7 @@ function menuOf(one: Version): MenuItem[] {
       danger: true,
       dis: one.current,
       title: one.current
-        ? 'The profile is on this version. Open another one first.'
+        ? 'The profile is on this version. Restore another one first.'
         : undefined,
       run: () => changeProfile(opened, 'profile_versions_delete', { name: one.id }, `Delete ${one.name}?`, { ok: 'Delete', danger: true }),
     },
@@ -170,7 +170,7 @@ function menuOf(one: Version): MenuItem[] {
       >
         <template v-if="state" #chips><UiStatus :kind="state.kind" :label="state.label" /></template>
         <template #actions>
-          <UiButton kind="primary" icon="plus" label="Save a version…" :dis="!versions.value" @click="naming = true" />
+          <UiButton kind="primary" icon="plus" label="Save version…" :dis="!versions.value" @click="naming = true" />
         </template>
         <template #search><UiSearch v-model="list.q" label="Search versions" ph="Search versions" /></template>
       </UiPageBar>
@@ -178,12 +178,12 @@ function menuOf(one: Version): MenuItem[] {
 
     <PageWait v-if="wait" :wait="wait" />
     <template v-else>
-      <UiGroup title="Now" :parts="NOW" :foldable="false">
+      <UiGroup title="Current state" :parts="NOW" :foldable="false">
         <UiRow :name="now.name" :sub="now.sub" acts>
           <template #lead><UiIcon :name="now.changed ? 'edit' : now.on ? 'ok' : 'off'" /></template>
           <template v-if="now.changed" #acts>
-            <UiButton kind="ghost" sm icon="undo" label="Drop the changes…" @click="discard" />
-            <UiButton kind="sec" sm icon="check" :label="`Save them in ${versions.value?.current}…`" @click="update" />
+            <UiButton kind="ghost" sm icon="undo" label="Discard changes…" @click="discard" />
+            <UiButton kind="sec" sm icon="check" :label="`Save to ${versions.value?.current}…`" @click="update" />
           </template>
         </UiRow>
       </UiGroup>
@@ -196,12 +196,12 @@ function menuOf(one: Version): MenuItem[] {
           <template #lead><UiIcon :name="stable.value?.recorded_at ? 'shield' : 'off'" /></template>
           <template #acts>
             <UiButton
-              v-if="point.back" kind="ghost" sm icon="undo" label="Go back to it…"
-              @click="changeProfile(opened, 'profile_stable_revert', {}, 'Go back to the stable point?', { ok: 'Go back' })"
+              v-if="point.back" kind="ghost" sm icon="undo" label="Restore…"
+              @click="changeProfile(opened, 'profile_stable_revert', {}, 'Restore the stable point?', { ok: 'Restore' })"
             />
             <UiButton
-              v-if="stable.value" kind="sec" sm icon="check" label="It runs well now…"
-              @click="changeProfile(opened, 'profile_stable_record', {}, 'Record the profile as stable?', { ok: 'Record it' })"
+              v-if="stable.value" kind="sec" sm icon="check" label="Mark as stable…"
+              @click="changeProfile(opened, 'profile_stable_record', {}, 'Mark this profile as stable?', { ok: 'Mark as stable' })"
             />
             <UiButton v-else-if="stable.error" kind="ghost" sm label="Try again" @click="stable.again()" />
           </template>
@@ -210,7 +210,7 @@ function menuOf(one: Version): MenuItem[] {
           </template>
         </UiRow>
         <UiNotice
-          v-if="stable.value?.problem" kind="warn" inline text="It cannot be taken back to the stable point"
+          v-if="stable.value?.problem" kind="warn" inline text="The stable point cannot be restored"
           :details="plainText(stable.value.problem)"
         />
       </UiGroup>
@@ -235,17 +235,17 @@ function menuOf(one: Version): MenuItem[] {
             <UiTag v-if="one.stable" label="Stable" tone="ok" />
           </template>
           <template #acts>
-            <UiButton v-if="!one.current" kind="sec" sm icon="undo" label="Open again…" @click="openAgain(one)" />
+            <UiButton v-if="!one.current" kind="sec" sm icon="undo" label="Restore…" @click="openAgain(one)" />
           </template>
           <template #menu><UiMore :items="menuOf(one)" :title="`${one.name} options`" /></template>
         </UiRow>
-        <UiEmpty v-if="!versions.value?.versions.length" text="No saved version yet" detail="A version keeps the mods that are on, their order, the load order and the game settings under a name." />
-        <UiEmpty v-else-if="!rows.length" text="No version has this in its name." />
+        <UiEmpty v-if="!versions.value?.versions.length" text="No saved versions yet" detail="A version keeps the mods that are on, their order, the load order and the game settings under a name." />
+        <UiEmpty v-else-if="!rows.length" text="No versions match." />
       </UiGroup>
     </template>
 
     <NameDialog
-      v-if="naming" title="Save a version" ok="Continue" hint="It keeps the mods that are on, their order, the load order and the game settings. The files of the mods are not copied."
+      v-if="naming" title="Save version" ok="Continue" hint="It keeps the mods that are on, their order, the load order and the game settings. The files of the mods are not copied."
       @close="naming = false" @name="save"
     />
   </UiPage>

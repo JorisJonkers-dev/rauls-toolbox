@@ -24,7 +24,7 @@ import {
   UiText,
 } from '../ui'
 
-const MENU_NOTE = 'Pictures are taken of the version the Profile has now, not of an older one.'
+const MENU_NOTE = 'Screenshots are taken of the version the Profile has now, not of an older one.'
 
 function qualOf(q: string): 'performance' | 'balanced' | 'high' {
   return q === 'performance' || q === 'high'
@@ -82,7 +82,7 @@ const v = computed(() => {
     const cur = s.v.id === s.pr.cur
     const nm = `${s.pr.name} · ${G.vName(s.v)}`
     const fail = U.picsFail && U.picsFail.place === place[1]
-      ? `No picture of ${place[1]}: ${U.picsFail.why}`
+      ? `No screenshot of ${place[1]}: ${U.picsFail.why}`
       : ''
     return {
       which,
@@ -101,7 +101,7 @@ const v = computed(() => {
           }
         : null,
       fail,
-      text: `No picture of ${place[1]} in ${nm} has been taken yet`,
+      text: `No screenshot of ${place[1]} in ${nm} yet`,
       take: G.J[`pics:${s.pr.id}`]
         ? 'none'
         : cur
@@ -133,7 +133,7 @@ const v = computed(() => {
     {
       label: one
         ? 'Show both side by side'
-        : 'Show one picture',
+        : 'Show one screenshot',
       kind: 'ghost',
       act: 'picMode',
       arg: one
@@ -170,8 +170,8 @@ const v = computed(() => {
     job: j
       ? {
           title: done < 1
-            ? 'The game is taking pictures'
-            : `Taking pictures: ${T.allPlaces[at - 1]?.[1] ?? ''} (${at} of ${n})`,
+            ? 'Taking screenshots'
+            : `Taking screenshots: ${T.allPlaces[at - 1]?.[1] ?? ''} (${at} of ${n})`,
           bar: done < 1 || !jc
             ? { ind: true, label: '' }
             : clockBar({ ...jc, p: done / n }, ''),
@@ -184,12 +184,12 @@ const v = computed(() => {
 <template>
   <UiPage v-if="v" id="pics">
     <template #bar>
-      <UiPageBar icon="camera" title="Side by side">
+      <UiPageBar icon="camera" title="Screenshots">
         <template #actions>
           <UiButton v-if="v.running" kind="ghost" label="Cancel" act="cancelJob" :arg="`pics:${v.id}`" />
           <UiButton
-            v-else kind="sec" icon="camera" label="Take pictures" act="picsGo"
-            title="The game starts and takes pictures of each location."
+            v-else kind="sec" icon="camera" label="Take screenshots" act="picsGo"
+            title="The game starts and takes a screenshot of each location."
           />
           <PageActs :buttons="v.buttons" />
         </template>
@@ -199,7 +199,7 @@ const v = computed(() => {
     <UiSeg v-if="v.ttw" :model-value="v.world" :opts="[['nv', 'New Vegas'], ['cw', 'Capital Wasteland']]" label="World" @update:model-value="act('picWorld', $event)" />
     <UiChipStrip :model-value="v.place" :items="v.places" label="Locations" @update:model-value="act('picPlace', $event)" />
 
-    <UiNotice v-if="v.why" inline kind="err" text="The pictures could not be taken" :details="v.why">
+    <UiNotice v-if="v.why" inline kind="err" text="The screenshots could not be taken" :details="v.why">
       <template #action>
         <UiButton kind="ghost" sm icon="copy" label="Copy" act="picsCopy" />
         <template v-if="v.fail">
@@ -209,8 +209,8 @@ const v = computed(() => {
       </template>
     </UiNotice>
     <UiText v-if="v.why && v.fail" spacing="note" :text="`${v.fail.place}: ${v.fail.why}`" />
-    <UiLogBox v-if="v.why && v.fail && v.logOpen" :text="v.fail.log" label="Log of the failed pictures" />
-    <UiJobCard v-if="v.job" kind="camera" :title="v.job.title" :bar="v.job.bar" note="The game starts and takes pictures of each location" />
+    <UiLogBox v-if="v.why && v.fail && v.logOpen" :text="v.fail.log" label="Log of the failed screenshots" />
+    <UiJobCard v-if="v.job" kind="camera" :title="v.job.title" :bar="v.job.bar" note="The game starts and takes a screenshot of each location" />
     <UiPair v-if="!v.job" :one="v.one">
       <UiPicture
         v-for="s in v.panes" :key="s.which" :kind="v.kind" :dc="v.dc" :q="s.scene?.q" :trees="s.scene?.trees"
@@ -225,10 +225,10 @@ const v = computed(() => {
         </template>
         {{ s.fail || s.text }}
         <UiButton
-          v-if="s.take === 'go'" sm icon="camera" label="Take pictures of this version" act="picsGo" :arg="s.arg"
+          v-if="s.take === 'go'" sm icon="camera" label="Take screenshots" act="picsGo" :arg="s.arg"
         />
         <UiButton
-          v-else-if="s.take === 'later'" sm icon="camera" label="Take pictures of this version" dis :title="MENU_NOTE"
+          v-else-if="s.take === 'later'" sm icon="camera" label="Take screenshots" dis :title="MENU_NOTE"
         />
       </UiPicture>
     </UiPair>

@@ -66,7 +66,7 @@ const findings = computed((): Check[] => {
             ? 'fail'
             : 'warn',
           text: one.severity === 'error'
-            ? 'Problem'
+            ? 'Error'
             : 'Warning',
           fix: ['Review', helpFor(one.code)?.page ?? 'doctor'],
         },
@@ -225,7 +225,7 @@ const ended = computed((): { text: string; why: string } | null => {
   const last = game.value.value
   if (last?.ended === 'failed') {
     return {
-      text: 'The game ended with a problem',
+      text: 'The game ended with an error',
       why: plainText([
         last.why,
         ...last.engine_says ?? [],
@@ -256,7 +256,7 @@ function lasted(seconds: number): string {
         <template #action><UiButton kind="ghost" :label="stop.label" :dis="stop.dis" @click="stop.run" /></template>
       </UiJobCard>
       <UiNotice v-if="ended" kind="err" :text="ended.text" :details="ended.why">
-        <template #action><UiButton kind="ghost" label="Open the Doctor" act="nav" arg="doctor" /></template>
+        <template #action><UiButton kind="ghost" label="Open Doctor" act="nav" arg="doctor" /></template>
       </UiNotice>
       <UiNotice v-for="text in game.value.value?.warnings ?? []" :key="text" kind="warn" :text="plainText(text)" />
 

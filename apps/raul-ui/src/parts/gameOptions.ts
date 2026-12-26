@@ -31,30 +31,30 @@ const KNOWN: Record<string, Known | undefined> = {
   },
   'window': {
     card: 'Display',
-    label: 'Window',
+    label: 'Window mode',
     choices: [
-      ['fullscreen', 'Full screen'],
-      ['windowed', 'In a window'],
+      ['fullscreen', 'Fullscreen'],
+      ['windowed', 'Windowed'],
     ],
   },
   'frame-rate': {
     card: 'Display',
-    label: 'Frames a second at most',
+    label: 'Frame rate limit',
     choices: [
       ['0', 'No limit'],
       ...same('30', '60', '120', '144'),
     ],
   },
-  'vsync': { card: 'Display', label: 'Wait for the display', help: 'No torn pictures, and a little more delay.' },
+  'vsync': { card: 'Display', label: 'VSync', help: 'Prevents tearing, with a little more delay.' },
   'fov': {
     card: 'Display',
     label: 'Field of view',
     range: [60, 110, 1, '°'],
   },
-  'upscaling': { card: 'Graphics', label: 'Upscaling', help: 'The picture is made larger from a smaller one.' },
+  'upscaling': { card: 'Graphics', label: 'Upscaling', help: 'Draws at a lower resolution and scales it up.' },
   'look': {
     card: 'Graphics',
-    label: 'Look',
+    label: 'Graphics style',
     choices: [
       ['original', 'Original'],
       ['modern', 'Modern'],
@@ -68,7 +68,7 @@ const KNOWN: Record<string, Known | undefined> = {
   },
   'anisotropy': {
     card: 'Graphics',
-    label: 'Texture filtering',
+    label: 'Anisotropic filtering',
     choices: [
       ['1', 'Off'],
       ['4', '4x'],
@@ -78,7 +78,7 @@ const KNOWN: Record<string, Known | undefined> = {
   },
   'volume': {
     card: 'Audio',
-    label: 'Volume',
+    label: 'Master volume',
     range: [0, 100, 1, '%'],
   },
   'music': { card: 'Audio', label: 'Music' },
@@ -88,8 +88,8 @@ const KNOWN: Record<string, Known | undefined> = {
     range: [1, 10, 0.1],
   },
   'mouse-acceleration': { card: 'Controls', label: 'Mouse acceleration' },
-  'vertical-match': { card: 'Controls', label: 'Same speed up and down', help: 'The mouse is as fast up and down as it is sideways.' },
-  'invert-y': { card: 'Controls', label: 'Swap up and down' },
+  'vertical-match': { card: 'Controls', label: 'Match vertical sensitivity', help: 'The mouse is as fast up and down as it is sideways.' },
+  'invert-y': { card: 'Controls', label: 'Invert Y axis' },
   'subtitles': { card: 'Gameplay', label: 'Subtitles' },
 }
 type Shown = OutcomeOf<'settings_game_show'>['options'][number]
@@ -185,7 +185,7 @@ export function useGameDraft(opened: Opened): {
           ...Object.fromEntries(chosen),
           ...opened.of,
         },
-        title: 'Change the game settings?',
+        title: 'Apply game settings?',
         ok: 'Apply',
         done: revert,
       })
