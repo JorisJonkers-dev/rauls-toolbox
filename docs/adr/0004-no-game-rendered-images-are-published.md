@@ -1,6 +1,6 @@
 # 0004: No image rendered from game data is published
 
-- Status: Accepted
+- Status: Accepted. Amended by [0062](0062-private-pictures-of-the-real-games.md): a private page of the owner is no publication
 - Date: 2026-12-13
 - Plan: decision 14 as amended; rule 1
 
