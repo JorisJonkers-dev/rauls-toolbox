@@ -2713,10 +2713,13 @@ name = "nvplay-ownership"
 version = "0.0.0"
 dependencies = [
  "nvbase-digest",
+ "nvbase-files",
+ "nvbase-time",
  "nvplay-contract",
  "schemars",
  "serde",
  "serde_json",
+ "tempfile",
  "workspace-hack",
 ]
 

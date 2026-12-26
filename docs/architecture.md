@@ -23,7 +23,7 @@ check. The decision is [ADR 0044](adr/0044-every-crate-has-a-role.md).
 
 | Role | Holds | Input and output | Examples |
 | --- | --- | --- | --- |
-| `domain` | Rules and models: parsers over bytes, precedence, the script function table, validation | None | `nvdata-esm`, `nvsim-script`, `nvplay-ownership` |
+| `domain` | Rules and models: parsers over bytes, precedence, the script function table, validation | None | `nvdata-esm`, `nvsim-script`, `nvdata-loadorder` |
 | `contract` | Versioned documents that cross a process or a disk, and their schemas | None | `nvplay-contract`, `nvengine-modsdk` |
 | `service` | Use cases: one job from request to outcome, written against the domain and against seams | Only in its edge files | `nvplay-install`, `nvdata-vfs`, `nvmod-api` |
 | `adapter` | One outside system behind a seam: a store, a network, an engine program, the GPU, Bevy | Yes | `nvengine-extenders`, `raul-engine-nvengine` |
@@ -134,7 +134,7 @@ crates.
 | Product part | Domain and contract | Service | Adapter | Driver and app |
 | --- | --- | --- | --- | --- |
 | Game data | `nvdata-*` readers, `nvdata-script`, `nvdata-loadorder` | `nvdata-vfs` (the scan of mod folders is its edge) | | |
-| Playing | `nvplay-contract`, `nvplay-ownership` | `nvplay-install` | | |
+| Playing | `nvplay-contract` | `nvplay-install`, `nvplay-ownership` (the file of the record is its edge) | | |
 | Simulation | `nvsim-*`: every game system, with host traits as seams | | | |
 | Mod management | `nvmod-core`, `nvmod-assets`, `nvmod-catalog` | `nvmod-api` and the job crates, such as `nvmod-deploy` and `nvmod-downloads` | | |
 | Raul | `raul-job`, `raul-engine` | `raul-jobs`, `raul-modlist` | `raul-engine-nvengine` | `raul-cli`, `raul-mcp`; `raul`, and the window `raul-desktop` in `apps/` ([ADR 0052](adr/0052-raul-desktop-app-with-a-shared-web-front-end.md)) |

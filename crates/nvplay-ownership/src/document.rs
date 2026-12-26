@@ -95,12 +95,18 @@ impl Ownership {
     ///
     /// Returns [`Invalid`] with the reason for the first game that is not covered.
     pub fn allows(&self, now: u64, data_folder_id: &str, games: &[Game]) -> Result<u64, Invalid> {
-        if self.records.is_empty() {
-            return Err(Invalid::NoRecord);
-        }
-        if self.is_clock_set_back(now) {
-            return Err(Invalid::ClockSetBack);
-        }
+        self.until(now, Some(data_folder_id), games)
+    }
+
+    /// Until when a start of `games` is allowed: with the copy `data_folder_id`, or with the copy for which it is allowed
+    /// longest, before anybody looks which one it is.
+    pub(crate) fn until(
+        &self,
+        now: u64,
+        data_folder_id: Option<&str>,
+        games: &[Game],
+    ) -> Result<u64, Invalid> {
+        self.may_allow(now)?;
         let ends = games
             .iter()
             .map(|&game| self.covers(self.time(now), data_folder_id, game))
@@ -108,12 +114,34 @@ impl Ownership {
         ends.into_iter().min().ok_or(Invalid::GameNotOwned)
     }
 
-    /// Until when one game is covered.
-    fn covers(&self, now: u64, data_folder_id: &str, game: Game) -> Result<u64, Invalid> {
+    /// Whether there is a record at all, and a clock that says how old it is.
+    pub(crate) const fn may_allow(&self, now: u64) -> Result<(), Invalid> {
+        if self.records.is_empty() {
+            Err(Invalid::NoRecord)
+        } else if self.is_clock_set_back(now) {
+            Err(Invalid::ClockSetBack)
+        } else {
+            Ok(())
+        }
+    }
+
+    /// Which of `games` no account owns that was checked.
+    pub(crate) fn missing(&self, games: &[Game]) -> Vec<Game> {
+        let is_owned = |game: &Game| self.records.iter().any(|own| own.games.contains(game));
+        games
+            .iter()
+            .copied()
+            .filter(|game| !is_owned(game))
+            .collect()
+    }
+
+    /// Until when one game is covered, for one copy or for any.
+    fn covers(&self, now: u64, copy: Option<&str>, game: Game) -> Result<u64, Invalid> {
         let (mut end, mut why) = (None, Invalid::GameNotOwned);
         let owns = |record: &&OwnershipRecord| record.games.contains(&game);
         for record in self.records.iter().filter(owns) {
-            match record.validate(now, data_folder_id, DEFAULT_OFFLINE_SECONDS) {
+            let copy = copy.unwrap_or(&record.data_folder_id);
+            match record.validate(now, copy, DEFAULT_OFFLINE_SECONDS) {
                 Ok(()) => end = end.max(Some(record.ends())),
                 // A check of this folder that ran out says more than one of another folder.
                 Err(Invalid::OtherDataFolder) if why != Invalid::GameNotOwned => {}

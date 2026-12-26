@@ -20,9 +20,9 @@ mod qr;
 mod seam;
 
 pub use desk::{Checked, Desk, SignedOut};
-pub use disk::{RecordFile, Records, folder_id};
+pub use disk::{Records, folder_id};
 pub use error::StoreError;
-pub use nvplay_ownership::Store;
+pub use nvplay_ownership::{RecordFile, Store};
 pub use private::Private;
 pub use qr::qr_rows;
 pub use seam::{Answer, GameStore, Player, Session, Step, Way, name};

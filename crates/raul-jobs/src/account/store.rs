@@ -9,8 +9,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
 
 use nvbase_jobs::{CancelToken, Event, Failure, Outcome, ProgressSink};
-use nvplay_contract::game::{Game, Played};
-use nvplay_ownership::{DEFAULT_OFFLINE_SECONDS, Invalid, NOTICE_SECONDS, Ownership, Store};
+use nvplay_contract::game::Game;
+use nvplay_ownership::{Allowed, DEFAULT_OFFLINE_SECONDS, Ownership, Store, answer, titles};
 use raul_job::{ChangingEntry, Entry, Face, Faces, Job, JobSpec, Planned, SpecError, Verdict};
 use raul_store::{Desk, RecordFile, Records as _, StoreError, Way, name};
 use schemars::JsonSchema;
@@ -150,15 +150,6 @@ pub struct SignedOut {
 fn day(seconds: u64) -> String {
     let at = when(seconds.saturating_mul(1000));
     at.split(' ').next().unwrap_or(&at).to_owned()
-}
-
-/// `games` in a sentence.
-fn titles(games: &[Game]) -> String {
-    let titles: Vec<_> = games
-        .iter()
-        .map(|&game| Played::with(game, &[]).name)
-        .collect();
-    titles.join(" and ")
 }
 
 fn owns(games: &[Game]) -> String {
@@ -330,21 +321,21 @@ impl<'a> Counter<'a> {
         })
     }
 
-    /// What the rule of the engine says to each Instance.
-    fn instances(&self, ownership: &Ownership) -> Vec<InstanceOwned> {
-        let now = self.now();
+    /// What the engine says to `copy`, by what came of reading the records. Both ask the same function.
+    fn answer<E>(&self, read: Result<&Ownership, E>, copy: &Copy) -> Result<Allowed, String> {
+        let folder = copy.folder.clone()?;
+        let said = answer(read, self.now(), &copy.needs, || Ok(folder));
+        said.map_err(|why| why.to_string())
+    }
+
+    /// What it says to each Instance.
+    fn instances<E>(&self, read: &Result<Ownership, E>) -> Vec<InstanceOwned> {
         let of = |copy: &Copy| {
-            let allowed = copy.folder.clone().and_then(|folder| {
-                let allowed = ownership.allows(now, &folder, &copy.needs);
-                allowed.map_err(|why| match why {
-                    Invalid::GameNotOwned => format!("{why} ({})", missing(ownership, copy)),
-                    why => why.to_string(),
-                })
-            });
+            let allowed = self.answer(read.as_ref(), copy);
             InstanceOwned {
                 instance: copy.instance.clone(),
                 needs: copy.needs.clone(),
-                valid_until: allowed.as_ref().ok().copied(),
+                valid_until: allowed.as_ref().ok().map(|yes| yes.until),
                 why: allowed.err(),
             }
         };
@@ -352,13 +343,10 @@ impl<'a> Counter<'a> {
     }
 
     fn status(&self) -> AccountStatus {
-        let (ownership, unread) = match self.records.read() {
-            Ok(ownership) => (ownership, None),
-            Err(error) => (Ownership::default(), Some(error)),
-        };
+        let read = self.records.read();
         let store = |store: Store| {
             let kept = self.stores.session(store).get();
-            let mut records = ownership.records.iter();
+            let mut records = read.iter().flat_map(|ownership| &ownership.records);
             let record = records.find(|record| record.store == store);
             let failed = kept.as_ref().err().map(ToString::to_string);
             StoreStatus {
@@ -369,51 +357,23 @@ impl<'a> Counter<'a> {
                     checked_at: record.checked_at,
                     valid_until: record.ends(),
                 }),
-                problem: failed.or_else(|| unread.as_ref().map(|error| error.text(store))),
+                problem: failed.or_else(|| read.as_ref().err().map(|error| error.text(store))),
             }
         };
-        let instances = self.instances(&ownership);
         AccountStatus {
             stores: STORES.map(store).to_vec(),
-            due: ownership.is_due(self.now()),
-            notice: self.notice(&ownership),
-            instances,
+            due: read.as_ref().is_ok_and(|read| read.is_due(self.now())),
+            notice: self.notice(&read),
+            instances: self.instances(&read),
         }
     }
 
     /// What the player reads in the last week of a check.
-    fn notice(&self, ownership: &Ownership) -> Option<String> {
-        let now = self.now();
-        let end = |copy: &Copy| {
-            let folder = copy.folder.as_ref().ok()?;
-            ownership.allows(now, folder, &copy.needs).ok()
-        };
-        let first = self.copies.iter().filter_map(end).min()?;
-        (first.saturating_sub(now) <= NOTICE_SECONDS).then(|| {
-            format!(
-                "Raul could not check for a while that you own the game. The engine starts it until {}. Go online and \
-                 run `raul account renew` before that day",
-                day(first)
-            )
-        })
+    fn notice<E>(&self, read: &Result<Ownership, E>) -> Option<String> {
+        let copies = self.copies.iter();
+        let allowed = copies.filter_map(|copy| self.answer(read.as_ref(), copy).ok());
+        allowed.min_by_key(|yes| yes.until)?.notice()
     }
-}
-
-/// Which games of `copy` no account owns that was checked.
-fn missing(ownership: &Ownership, copy: &Copy) -> String {
-    let is_owned = |game: &Game| {
-        ownership
-            .records
-            .iter()
-            .any(|record| record.games.contains(game))
-    };
-    let missing: Vec<_> = copy
-        .needs
-        .iter()
-        .copied()
-        .filter(|game| !is_owned(game))
-        .collect();
-    titles(&missing)
 }
 
 /// The one store that is asked for.
@@ -463,7 +423,7 @@ fn login(
         hidden: false,
     };
     let checked = counter.at_the_desk(store, |desk| desk.sign_in(way, &mut player, cancel));
-    let ownership = counter.records.read().unwrap_or_default();
+    let read = counter.records.read();
     match checked {
         Ok(checked) => Outcome::Completed(SignedIn {
             store,
@@ -472,7 +432,7 @@ fn login(
                 checked_at: checked.checked_at,
                 valid_until: checked.checked_at + DEFAULT_OFFLINE_SECONDS,
             },
-            instances: counter.instances(&ownership),
+            instances: counter.instances(&read),
         }),
         Err(_) if cancel.is_cancelled() => Outcome::Cancelled,
         Err(error @ (StoreError::NoConnection(_) | StoreError::Unexpected(_)))
@@ -619,12 +579,13 @@ pub(crate) fn before_start(
     // Whoever cannot write it now does so at the next start.
     let _ = counter.records.saw(counter.now());
     let starts = |counter: &Counter<'_>| {
-        let ownership = counter.records.read().unwrap_or_default();
-        let instances = counter.instances(&ownership);
+        let read = counter.records.read();
+        let instances = counter.instances(&read);
         let mut mine = instances.iter().filter(|own| own.instance == instance);
-        (mine.all(|own| own.valid_until.is_some()), ownership)
+        let is_due = read.is_ok_and(|read| read.is_due(counter.now()));
+        (mine.all(|own| own.valid_until.is_some()), is_due)
     };
-    let (allowed, ownership) = starts(&counter);
+    let (allowed, is_due) = starts(&counter);
     if !allowed {
         progress.report(&Event::new(
             "asking the store whether you own the game",
@@ -632,7 +593,7 @@ pub(crate) fn before_start(
             0,
         ));
         renew_all(&counter, cancel);
-    } else if ownership.is_due(counter.now()) {
+    } else if is_due {
         let (env, stop) = (env.clone(), beside.cancel.clone());
         beside.thread = Some(std::thread::spawn(move || {
             if let Ok(counter) = Counter::of(&env) {
@@ -640,8 +601,7 @@ pub(crate) fn before_start(
             }
         }));
     }
-    let ownership = counter.records.read().unwrap_or_default();
-    (counter.notice(&ownership), beside)
+    (counter.notice(&counter.records.read()), beside)
 }
 
 const LOGIN_HELP: &str = "Signs in to the store that sold you the game, and asks it whether your account owns Fallout: New \

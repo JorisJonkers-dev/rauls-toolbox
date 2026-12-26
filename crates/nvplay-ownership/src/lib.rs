@@ -4,15 +4,20 @@
 //!
 //! The engine starts only for a player who owns the game on a store that sold it. Raul checks
 //! that against the player's store account and writes the document [`Ownership`]. This crate
-//! defines it and decides whether it still allows a start: Raul asks [`Ownership::allows`] before
-//! it writes one, and the engine asks the same before it starts. It has no network and no store
-//! dependencies, and it reads no clock and no disk: the caller gives it the time and the bytes.
+//! defines it and decides whether it still allows a start: [`answer`] says yes until some day, or
+//! why not and what helps. Raul and the engine both ask it, so they always say the same. It has no
+//! network and no store dependencies, and it reads no clock: the caller gives it the time.
+//! [`RecordFile`] and [`copy_id`] are all that touches the disk.
 
 #![forbid(unsafe_code)]
 
+mod answer;
+mod disk;
 mod document;
 mod folder;
 
+pub use answer::{Allowed, Help, Refused, answer, titles};
+pub use disk::{FileError, RecordFile, copy_id};
 pub use document::{NotRead, Ownership, SCHEMA_VERSION};
 pub use folder::{START_BYTES, data_folder_id};
 
