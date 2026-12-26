@@ -34,18 +34,11 @@ source; its window is being built. **The engine** cannot play the games yet: its
 [Look around in the window](https://jorisjonkers-dev.github.io/rauls-toolbox/demo/) in your browser:
 a preview with made-up mods that changes nothing on your computer.
 [The site](https://jorisjonkers-dev.github.io/rauls-toolbox/) has the guide, and the state of every
-feature of Raul and of the foundations, the libraries that Raul and the engine share. The list for
-the engine is still being made.
+feature of Raul, of the engine and of the foundations, the libraries that the two share.
 
-[<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://jorisjonkers-dev.github.io/rauls-toolbox/progress/raul-dark.svg">
-  <img alt="Progress bar of Raul: how many of its features are built" src="https://jorisjonkers-dev.github.io/rauls-toolbox/progress/raul-light.svg">
-</picture>](https://jorisjonkers-dev.github.io/rauls-toolbox/progress/raul/)
-
-[<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://jorisjonkers-dev.github.io/rauls-toolbox/progress/foundations-dark.svg">
-  <img alt="Progress bar of the foundations: how many of their features are built" src="https://jorisjonkers-dev.github.io/rauls-toolbox/progress/foundations-light.svg">
-</picture>](https://jorisjonkers-dev.github.io/rauls-toolbox/progress/foundations/)
+[<picture><source media="(prefers-color-scheme: dark)" srcset="https://jorisjonkers-dev.github.io/rauls-toolbox/progress/raul-dark.svg"><img alt="Progress of Raul, the mod manager: how many of its features are proven, tested, built and still to build" src="https://jorisjonkers-dev.github.io/rauls-toolbox/progress/raul-light.svg" width="49%"></picture>](https://jorisjonkers-dev.github.io/rauls-toolbox/progress/raul/)
+[<picture><source media="(prefers-color-scheme: dark)" srcset="https://jorisjonkers-dev.github.io/rauls-toolbox/progress/engine-dark.svg"><img alt="Progress of the engine: how many of its features are proven, tested, built and still to build" src="https://jorisjonkers-dev.github.io/rauls-toolbox/progress/engine-light.svg" width="49%"></picture>](https://jorisjonkers-dev.github.io/rauls-toolbox/progress/engine/)
+[<picture><source media="(prefers-color-scheme: dark)" srcset="https://jorisjonkers-dev.github.io/rauls-toolbox/progress/foundations-dark.svg"><img alt="Progress of the foundations, what reads the files of the games: how many of their features are proven, tested, built and still to build" src="https://jorisjonkers-dev.github.io/rauls-toolbox/progress/foundations-light.svg" width="49%"></picture>](https://jorisjonkers-dev.github.io/rauls-toolbox/progress/foundations/)
 
 ## Where to start
 
