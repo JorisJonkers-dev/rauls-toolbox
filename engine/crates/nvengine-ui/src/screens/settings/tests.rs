@@ -288,3 +288,45 @@ fn a_long_name_of_a_mod_is_the_name_of_a_part_all_the_same() {
     );
     assert!(as_text(&menu).contains("Mod: aaa"));
 }
+
+#[test]
+fn what_one_sees_of_the_world_has_a_preview_and_nothing_else_does() {
+    for name in [
+        "graphics.god-rays",
+        "sky.stars",
+        "world.cells-around",
+        "view.field-of-view",
+    ] {
+        assert!(is_seen(name), "{name}");
+    }
+    for name in [
+        "ui.size",
+        "audio.volume",
+        "view.mouse-speed",
+        "game.needs",
+        "preview split",
+    ] {
+        assert!(!is_seen(name), "{name}");
+    }
+}
+
+#[test]
+fn the_preview_has_the_shape_of_a_screen_and_is_left_out_where_there_is_no_room() {
+    for screen in [
+        [1280.0, 720.0],
+        [1600.0, 900.0],
+        [2560.0, 1440.0],
+        [3440.0, 1440.0],
+    ] {
+        // A theme has as many units from the top to the bottom on every screen.
+        let screen: [f32; 2] =
+            [screen[0] / screen[1], 1.0].map(|side: f32| side * crate::Theme::SCREEN);
+        let place = place_of_the_preview(screen).unwrap();
+        assert!(
+            (place.width / place.height - 16.0 / 9.0).abs() < 0.01,
+            "{place:?}"
+        );
+        assert!(place.right() <= screen[0] && place.bottom() < screen[1]);
+    }
+    assert_eq!(place_of_the_preview([400.0, 300.0]), None);
+}
