@@ -48,8 +48,9 @@ its folder. The same text is in the window.
   it makes nothing of others. Each menu is put together with the files that it puts in and worked out once without a running
   game: the report counts the files that it puts in by the folder in which they were, those that nobody has, the steps that read
   a tile that is not there, the traits that depend on themselves, and the words of the game whose number nobody knows. A piece
-  that only other menus put in counts once with each of them and not as a menu. The menus of the games are not in play yet; the
-  code that works them out here is the one that will do it there.
+  that only other menus put in counts once with each of them and not as a menu. The menus of the games are not in play yet. The
+  tiles are worked out here by the code that will do it there; in which folders a file that is put in is looked for is a guess
+  that these counts test.
 - **The start of the game** from its own plugins: how many things stand in the world and how many of them have a model that
   the engine makes, the ground of the cells, the time and the memory. Then for each type of record how many of them the
   game uses, and what is wrong with the plugins.
