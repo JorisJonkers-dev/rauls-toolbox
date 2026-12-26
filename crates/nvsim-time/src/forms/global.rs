@@ -53,7 +53,8 @@ pub fn shown(forms: Forms<'_>) -> impl Iterator<Item = (FormId, TimeGlobal)> {
 /// `specs/script/language-variables-and-values.md`.
 ///
 /// Where there is no such global, or its number is no hour or no scale, the clock is that of [`Clock::default`]. The
-/// date is always that of the first day, whatever the other globals say: a [`Moment`] cannot lie before it.
+/// date is always that of the first day, whatever the other globals say: a [`Moment`] cannot lie before it. That day comes
+/// from whoever starts the game, with [`begin_on`](crate::stores::clock::begin_on).
 pub(crate) fn first_clock(forms: Forms<'_>) -> Clock {
     let number = |shows| {
         let (id, _) = shown(forms).find(|(_, shown)| *shown == shows)?;

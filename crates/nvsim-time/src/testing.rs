@@ -13,14 +13,15 @@ use nvsim_core::{
 use nvsim_save::{SaveFile, SaveHeader, SessionKeys};
 use nvsim_testkit::{Plugin, Plugins, schema};
 
-use crate::stores::clock::clock_in;
+use crate::stores::clock::{begin_on, clock_in};
 use crate::stores::rate::take_rate;
-use crate::{Clock, TimeCommand, TimeEvent, TimeGlobal, TimeSection};
+use crate::{Clock, FirstDay, TimeCommand, TimeEvent, TimeGlobal, TimeSection};
 
 /// A game that starts from generated plugins.
 pub struct Game {
     plugins: Plugins,
     table: Arc<FormTable>,
+    first_day: FirstDay,
     pub sim: SimLoop<TimeCommand, TimeEvent>,
     asleep: TimeSection,
     sent: u64,
@@ -31,7 +32,16 @@ impl Game {
         Self::of(&[])
     }
 
+    /// A game that begins on this day.
+    pub fn beginning(first_day: FirstDay) -> Self {
+        Self::with(&[], first_day)
+    }
+
     pub fn of(plugins: &[Plugin<'_>]) -> Self {
+        Self::with(plugins, FirstDay::default())
+    }
+
+    fn with(plugins: &[Plugin<'_>], first_day: FirstDay) -> Self {
         let plugins = Plugins::new(plugins);
         let mut kinds = FormKinds::new();
         crate::forms::register(&mut kinds);
@@ -44,10 +54,11 @@ impl Game {
             |command: &TimeCommand, change: &mut Change<'_, TimeEvent>| command.apply(change);
         let gate = Grants::new().with_everything(CommandSource::Lab);
         let systems = Schedule::new(crate::systems()).unwrap();
-        let world = SimWorld::new(stores(&table), systems, apply, gate, 4).unwrap();
+        let world = SimWorld::new(stores(&table, first_day), systems, apply, gate, 4).unwrap();
         Self {
             plugins,
             table,
+            first_day,
             sim: SimLoop::new(world, TickClock::default(), Vec::new()),
             asleep: TimeSection::default(),
             sent: 0,
@@ -91,7 +102,7 @@ impl Game {
 
     /// Writes into a global like a script does. It works on a copy of the state.
     pub fn write(&self, global: TimeGlobal, number: f32) -> Result<(), Refusal> {
-        let mut stores = stores(&self.table);
+        let mut stores = stores(&self.table, self.first_day);
         let mut events = EventLog::<TimeEvent>::new(4, EventSeq(0));
         let script = Origin::Script(crate::stores::clock::HOME);
         let mut change = Change::new(&mut stores, &mut events, Tick(1), script);
@@ -102,7 +113,7 @@ impl Game {
 
     /// The stores with which this game started.
     pub fn first_stores(&self) -> Stores {
-        stores(&self.table)
+        stores(&self.table, self.first_day)
     }
 
     pub fn clock(&self) -> Clock {
@@ -135,7 +146,7 @@ impl Game {
             .unwrap()
             .unwrap();
         let section = save.get::<TimeSection>(&keys).unwrap().unwrap();
-        let mut stores = stores(&self.table);
+        let mut stores = stores(&self.table, self.first_day);
         self.asleep = section.restore(&mut stores, &keys);
         take_rate(&mut stores, core.per_second());
         self.sim.load(core, stores);
@@ -143,8 +154,10 @@ impl Game {
     }
 }
 
-fn stores(table: &Arc<FormTable>) -> Stores {
+fn stores(table: &Arc<FormTable>, first_day: FirstDay) -> Stores {
     let mut start = Start::new(table);
     crate::stores::register(&mut start);
-    start.finish().unwrap()
+    let mut stores = start.finish().unwrap();
+    begin_on(&mut stores, first_day);
+    stores
 }

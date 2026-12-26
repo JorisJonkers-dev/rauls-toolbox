@@ -4342,6 +4342,7 @@ dependencies = [
  "nvsim-game",
  "nvsim-save",
  "nvsim-testkit",
+ "nvsim-time",
  "nvsim-world",
  "tracing",
 ]

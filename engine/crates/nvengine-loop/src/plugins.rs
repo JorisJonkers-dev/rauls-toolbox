@@ -16,10 +16,11 @@ use nvdata_records::{Game as Layouts, Schema};
 use nvdata_resolve::{LoadOrder, PluginKey};
 use nvdata_vfs::{Vfs, VfsBuilder};
 use nvplay_contract::digest::ALGORITHM;
-use nvplay_contract::game::{Game, Played};
+use nvplay_contract::game::{Day, Game, Played};
 use nvplay_contract::plan::{LaunchPlan, PlanProblem};
 use nvsim_core::{FormProblem, Grants, ModId};
 use nvsim_game::{Setup, Simulation, StartError};
+use nvsim_time::FirstDay;
 
 /// The plugins of a launch plan: their order, and the file of each.
 ///
@@ -148,8 +149,14 @@ impl PluginFiles {
         Schema::builtin(layouts).expect("the layouts are valid")
     }
 
-    /// Reads the plugins and starts the simulation of their game, before its first tick. It comes
-    /// with everything that is wrong with the plugins: first what is wrong with their records, then
+    /// The day on which a new game begins.
+    fn first_day(&self) -> FirstDay {
+        let Day { year, month, day } = self.played.first_day;
+        FirstDay::new(year, month, day).expect("a test has started every game of the table")
+    }
+
+    /// Reads the plugins and starts the simulation of their game on its first day, before its first
+    /// tick. It comes with everything that is wrong with the plugins: first what is wrong with their records, then
     /// the records that give no form, both in load order.
     ///
     /// `mods` are the code mods in their order, and `grants` says what each source of commands may
@@ -185,7 +192,8 @@ impl PluginFiles {
             grants,
             systems: Vec::new(),
         };
-        let (simulation, forms) = Simulation::start(setup, |plugin| self.open(plugin))?;
+        let open = |plugin: &_| self.open(plugin);
+        let (simulation, forms) = Simulation::start_on(self.first_day(), setup, open)?;
         let records = records.problems.into_iter().map(PluginProblem::Records);
         let forms = forms.into_iter().map(PluginProblem::Form);
         Ok((simulation, records.chain(forms).collect()))
@@ -227,8 +235,10 @@ mod tests {
     use nvdata_records::decode::decode_type;
     use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
     use nvdata_testkit::{TempDir, write_file};
+    use nvplay_contract::game::PLAYED;
     use nvsim_core::{CommandSource, Tick};
     use nvsim_testkit::{id, placed};
+    use nvsim_time::stores::clock::clock_in;
     use nvsim_world::rows::reference::ReferenceRow;
 
     use super::*;
@@ -360,6 +370,26 @@ mod tests {
             assert!(whole(games, fits), "{games:?}");
             assert!(!whole(games, does_not), "{games:?}");
         }
+    }
+
+    #[test]
+    fn every_game_of_the_table_begins_on_its_own_day() {
+        let root = TempDir::new("engine-plugins-days");
+        write_file(root.path(), "game/Base.esm", &plugin(&[], &[]));
+        for played in &PLAYED {
+            let plan = plan_for(&root, &["Base.esm"], played.games);
+            let plugins = PluginFiles::find(&plan).unwrap();
+            let (simulation, _) = plugins.start(Vec::new(), Grants::new()).unwrap();
+            let date = clock_in(simulation.sim().world().stores()).date();
+            // The game counts its months from 0, and the table from 1.
+            let Day { year, month, day } = played.first_day;
+            assert_eq!(
+                (date.year, date.month + 1, date.day),
+                (year.into(), month, day)
+            );
+        }
+        let days = PLAYED.each_ref().map(|played| played.first_day.year);
+        assert_eq!(days, [2281, 2277, 2277]);
     }
 
     #[test]

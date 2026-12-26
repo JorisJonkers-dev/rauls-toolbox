@@ -20,6 +20,8 @@ use nvsim_core::{
 };
 use nvsim_save::{SaveFile, SaveHeader, SaveSection as _, SectionId};
 use nvsim_script::FunctionTable;
+use nvsim_time::FirstDay;
+use nvsim_time::stores::clock::begin_on;
 
 use crate::parts::{Given, Kept, Phase, Uses};
 use crate::rest::{self, rests};
@@ -57,6 +59,8 @@ pub struct Simulation {
     pub(crate) sim: SimLoop<Command, Event>,
     pub(crate) order: LoadOrder,
     pub(crate) table: Arc<FormTable>,
+    /// The day on which a new game begins here. One that is loaded began on that of its save.
+    pub(crate) first_day: FirstDay,
     /// For every domain the function that fills its stores, for a load.
     pub(crate) stores: Vec<fn(&mut Start<'_>)>,
     /// What every domain keeps in a save.
@@ -71,6 +75,9 @@ impl Simulation {
     ///
     /// A record that gives no form is a [`FormProblem`], and the game starts without that form.
     ///
+    /// This is for a made-up world: it begins on the day of nobody, which is that of [`FirstDay::default`]. A real game
+    /// has its own ([`Simulation::start_on`]).
+    ///
     /// # Errors
     ///
     /// Returns [`StartError`] when the parts of the domains do not fit together. That is a fault in the code and no
@@ -82,8 +89,23 @@ impl Simulation {
         Self::of(Parts::of_every_domain(), setup, open)
     }
 
+    /// The simulation of [`Simulation::start`] for a game that begins on this day. The day is part of the state and of
+    /// every save, and a game that is loaded keeps the one of its save.
+    ///
+    /// # Errors
+    ///
+    /// Like [`Simulation::start`].
+    pub fn start_on<R: Read + Seek>(
+        first_day: FirstDay,
+        setup: Setup<'_>,
+        open: impl FnMut(&PluginKey) -> io::Result<R>,
+    ) -> Result<(Self, Vec<FormProblem>), StartError> {
+        Self::begin(first_day, Parts::of_every_domain(), setup, open)
+    }
+
     /// The simulation of [`Simulation::start`], whose scripts call the functions of this table: those of
     /// [`nvsim_script::built_in`] and more, or the made-up ones of a test. Every machine of a session has the same table.
+    /// It begins on the day of nobody too.
     ///
     /// # Errors
     ///
@@ -100,8 +122,17 @@ impl Simulation {
         Self::of(parts, setup, open)
     }
 
-    /// The simulation of these parts.
+    /// The simulation of these parts, on the day of nobody.
     pub(crate) fn of<R: Read + Seek>(
+        parts: Parts,
+        setup: Setup<'_>,
+        open: impl FnMut(&PluginKey) -> io::Result<R>,
+    ) -> Result<(Self, Vec<FormProblem>), StartError> {
+        Self::begin(FirstDay::default(), parts, setup, open)
+    }
+
+    fn begin<R: Read + Seek>(
+        first_day: FirstDay,
         mut parts: Parts,
         setup: Setup<'_>,
         open: impl FnMut(&PluginKey) -> io::Result<R>,
@@ -134,7 +165,7 @@ impl Simulation {
         let made = made.filter_map(|(phase, make)| Some((*phase, make(given)?)));
         parts.systems.extend(made);
         let schedule = Schedule::new(in_order(parts.systems, systems))?;
-        let stores = first_stores(&table, &Overrides::default(), &parts.stores)?;
+        let stores = first_stores(&table, &Overrides::default(), &parts.stores, first_day)?;
         let uses = parts.uses;
         let apply = move |command: &Command, change: &mut Change<'_, Event>| match command {
             Command::Actors(ActorCommand::Use(command)) => use_thing(&uses, *command, change),
@@ -150,11 +181,18 @@ impl Simulation {
             sim: SimLoop::new(world, TickClock::default(), mods),
             order,
             table,
+            first_day,
             stores: parts.stores,
             sections: parts.sections,
             asleep: SaveFile::new(header),
         };
         Ok((simulation, problems))
+    }
+
+    /// The plugins in their order.
+    #[must_use]
+    pub const fn order(&self) -> &LoadOrder {
+        &self.order
     }
 
     /// The loop, to read the world and to see what is due.
@@ -258,12 +296,15 @@ pub fn first_stores(
     table: &Arc<FormTable>,
     overrides: &Overrides,
     domains: &[fn(&mut Start<'_>)],
+    first_day: FirstDay,
 ) -> Result<Stores, StoreTwice> {
     let mut start = Start::with_overrides(table, overrides);
     for stores in domains {
         stores(&mut start);
     }
-    start.finish()
+    let mut stores = start.finish()?;
+    begin_on(&mut stores, first_day);
+    Ok(stores)
 }
 
 /// Why the parts of the domains do not fit together.

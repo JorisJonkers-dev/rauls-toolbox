@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! A moment of the game, and the date that it falls on.
+//! A moment of the game. The date that it falls on depends on the day on which the game began: see
+//! [`FirstDay`](crate::FirstDay).
 
 use nvsim_core::{HashState, StateHash};
 
@@ -13,34 +14,13 @@ const DAY: u64 = 24 * HOUR;
 /// moment as an `f64` is exact.
 const LAST_DAY: u64 = 1_000_000;
 
-/// The year of the first day.
-const FIRST_YEAR: u64 = 2281;
-/// How many days of its year came before the first day, which is 13 October.
-const BEFORE: u64 = 285;
-/// The days of the months. `[hypothesis]`: no page that was read says how many days a month has in the game or whether
-/// there are leap years, so these are the usual ones without a leap year (claim C32 of
-/// `specs/world/time-and-cell-reset.md`). Nothing else in the crate knows a month.
-const MONTHS: [u64; 12] = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-const YEAR: u64 = 365;
-
-/// A moment of the game, counted from the first hour of 13 October 2281 in parts of a second.
+/// A moment of the game, counted from the first hour of its first day in parts of a second.
 ///
-/// The game counts its days passed from that date too: `[documented]`, claim C2 of
+/// The game counts its days passed from that day too, which is `[documented]` for New Vegas: claim C2 of
 /// `specs/world/time-and-cell-reset.md`. It is a whole number, so adding many small steps loses nothing and gives the
 /// same on every machine.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Moment(u64);
-
-/// A date, with the numbers of the globals of the game.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Date {
-    /// The year, such as 2281.
-    pub year: u32,
-    /// The month from 0 to 11, so October is 9: `[documented]`, claim C2 of `specs/world/time-and-cell-reset.md`.
-    pub month: u8,
-    /// The day of the month, from 1.
-    pub day: u8,
-}
 
 impl Moment {
     /// The last one. The clock stops there.
@@ -108,22 +88,10 @@ impl Moment {
         part(self.0, DAY, end)
     }
 
-    /// The date.
+    /// How many whole days the game has lasted.
     #[must_use]
-    pub fn date(self) -> Date {
-        let days = BEFORE + self.0 / DAY;
-        let (year, mut day, mut month) = (FIRST_YEAR + days / YEAR, days % YEAR, 0);
-        while day >= MONTHS[month] {
-            day -= MONTHS[month];
-            month += 1;
-        }
-        // All three are small: a year ends after 365 days, and `LAST_DAY` bounds the years.
-        #[allow(clippy::cast_possible_truncation)]
-        Date {
-            year: year as u32,
-            month: month as u8,
-            day: day as u8 + 1,
-        }
+    pub const fn whole_days(self) -> u64 {
+        self.0 / DAY
     }
 }
 
@@ -148,29 +116,6 @@ mod tests {
         Moment(days * DAY).after_hours(hour).unwrap()
     }
 
-    fn date(year: u32, month: u8, day: u8) -> Date {
-        Date { year, month, day }
-    }
-
-    #[test]
-    fn a_game_begins_on_13_october_and_the_date_goes_through_the_year() {
-        let cases = [
-            (0, date(2281, 9, 13)),
-            (18, date(2281, 9, 31)),
-            (19, date(2281, 10, 1)),
-            (79, date(2281, 11, 31)),
-            (80, date(2282, 0, 1)),
-            (138, date(2282, 1, 28)),
-            (139, date(2282, 2, 1)),
-            (365, date(2282, 9, 13)),
-        ];
-        for (days, date) in cases {
-            assert_eq!(at(days, 0.0).date(), date);
-            assert_eq!(at(days, 23.75).date(), date);
-        }
-        assert_eq!(Moment::LAST.date().year, 5021);
-    }
-
     #[test]
     fn the_hour_and_the_days_stay_on_one_side_of_midnight() {
         let before = Moment(DAY - 1);
@@ -180,7 +125,7 @@ mod tests {
         assert_eq!((after.hour(), after.days_passed()), (0.0, 1.0));
         assert_eq!(at(3, 12.0).days_passed(), 3.5);
         let late = Moment(999 * DAY + DAY - 1);
-        assert_eq!(late.date(), Moment(999 * DAY).date());
+        assert_eq!(late.whole_days(), 999);
         assert!(late.days_passed() < 1000.0);
     }
 

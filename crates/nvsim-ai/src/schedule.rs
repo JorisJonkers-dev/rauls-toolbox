@@ -2,10 +2,9 @@
 
 //! [`Schedule`]: at which hours a task holds.
 
-use nvsim_time::{Date, Moment};
+use nvsim_time::{Clock, Date, FirstDay};
 
 const HOURS: i64 = 24;
-const DAYS_IN_A_WEEK: i64 = 7;
 const DAYS_IN_A_YEAR: i64 = 365;
 
 /// When a task may begin and how long it lasts: the five numbers of the record, claims C8 and C9 of
@@ -35,7 +34,7 @@ impl Schedule {
         hours: 0,
     };
 
-    /// Whether a person does the task at this moment, as far as the clock counts.
+    /// Whether a person does the task now, as far as the clock counts.
     ///
     /// It holds from the full hour at which the task begins until its hours are over, also past midnight into a day on which
     /// it may not begin. A task for any hour begins at every hour of its days, so it holds the whole day; with 0 hours it
@@ -43,11 +42,12 @@ impl Schedule {
     /// claim C9, with the request `actor-task-schedule`. That a task for any time with 0 hours always holds is
     /// `[documented]` (claim C8).
     #[must_use]
-    pub fn holds(self, now: Moment) -> bool {
-        let hour_now = i64::try_from(now.whole_hours()).unwrap_or(i64::MAX);
+    pub fn holds(self, clock: &Clock) -> bool {
+        let first = clock.first_day();
+        let hour_now = i64::try_from(clock.now().whole_hours()).unwrap_or(i64::MAX);
         let today = hour_now / HOURS;
         let given = given(self.hour, 0..=23);
-        if given.is_none() && self.begins_on(today) {
+        if given.is_none() && self.begins_on(first, today) {
             return true;
         }
         // The last hour at which it can begin on a day.
@@ -57,19 +57,20 @@ impl Schedule {
         let days = (hours / HOURS + 1).min(DAYS_IN_A_YEAR);
         (today - days..=today).any(|day| {
             let begins = day * HOURS + begins;
-            begins <= hour_now && hour_now - begins < hours && self.begins_on(day)
+            begins <= hour_now && hour_now - begins < hours && self.begins_on(first, day)
         })
     }
 
-    /// Whether it can begin on a day, counted from the first day of the game.
-    fn begins_on(self, day: i64) -> bool {
+    /// Whether it can begin on a day, counted from the first day of the game. That can be a day before it.
+    fn begins_on(self, first: FirstDay, day: i64) -> bool {
         let Date {
             month, day: date, ..
-        } = date(day);
+        } = first.after(day);
         let is = |number: Option<i64>, now: u8| number.is_none_or(|it| it == i64::from(now));
         is(given(self.month, 0..=11), month)
             && is(given(self.date, 1..=31), date)
-            && given(self.weekday, 0..=10).is_none_or(|days| is_among(days, weekday(day)))
+            && given(self.weekday, 0..=10)
+                .is_none_or(|days| is_among(days, first.weekday_after(day).into()))
     }
 }
 
@@ -91,30 +92,23 @@ const fn is_among(days: i64, weekday: i64) -> bool {
     }
 }
 
-/// The day of the week, from 0 for Sunday. The game begins on 13 October 2281, which is a Thursday in the usual calendar.
-/// That the clock of the game counts from there, and never leaves a day out, is a `[hypothesis]`: no page says on which
-/// day of the week a game begins. The request is `actor-task-schedule`.
-const fn weekday(day: i64) -> i64 {
-    const FIRST: i64 = 4;
-    (FIRST + day).rem_euclid(DAYS_IN_A_WEEK)
-}
-
-/// The date of a day, which can be before the first day of the game. Every year has the same days (claim C32 of
-/// `specs/world/time-and-cell-reset.md`), so the month and the day are those of the first year. The year is not right.
-fn date(day: i64) -> Date {
-    let hours = u16::try_from(day.rem_euclid(DAYS_IN_A_YEAR) * HOURS).unwrap_or_default();
-    let moment = Moment::default().after_hours(hours.into());
-    moment.unwrap_or_default().date()
-}
-
 #[cfg(test)]
 mod tests {
+    use nvsim_time::Moment;
+
     use super::*;
 
-    /// A moment by the day and the hour, from the beginning of 13 October.
-    fn at(day: u16, hour: u16) -> Moment {
+    /// The clock by the day and the hour, in a game that begins on a Thursday: 13 October 2146.
+    fn at(day: u16, hour: u16) -> Clock {
         let hours = f32::from(day * 24 + hour) + 0.5;
-        Moment::default().after_hours(hours).unwrap()
+        clock(
+            (2146, 10, 13),
+            Moment::default().after_hours(hours).unwrap(),
+        )
+    }
+
+    fn clock((year, month, day): (u16, u8, u8), now: Moment) -> Clock {
+        Clock::at(FirstDay::new(year, month, day).unwrap(), now)
     }
 
     fn from(hour: i8, hours: u32) -> Schedule {
@@ -129,7 +123,7 @@ mod tests {
     fn hours(schedule: Schedule, days: u16) -> Vec<(u16, u16)> {
         let every = (0..days).flat_map(|day| (0..24).map(move |hour| (day, hour)));
         every
-            .filter(|&(day, hour)| schedule.holds(at(day, hour)))
+            .filter(|&(day, hour)| schedule.holds(&at(day, hour)))
             .collect()
     }
 
@@ -208,8 +202,8 @@ mod tests {
             ..Schedule::ALWAYS
         };
         // The nineteenth day of the game is 1 November.
-        let days = |schedule: Schedule| (0..60).filter(|day| schedule.holds(at(*day, 9))).count();
-        assert!(on(10, 1).holds(at(19, 9)) && !on(9, 1).holds(at(19, 9)));
+        let days = |schedule: Schedule| (0..60).filter(|day| schedule.holds(&at(*day, 9))).count();
+        assert!(on(10, 1).holds(&at(19, 9)) && !on(9, 1).holds(&at(19, 9)));
         assert_eq!(
             [days(on(10, 1)), days(on(10, 0)), days(on(-1, 1))],
             [1, 30, 2]
@@ -225,12 +219,27 @@ mod tests {
     }
 
     #[test]
+    fn another_game_begins_on_another_day_of_the_year_and_of_the_week() {
+        // 17 August 2145 is a Tuesday.
+        let first = |hours| clock((2145, 8, 17), Moment::default().after_hours(hours).unwrap());
+        let on = |month, weekday, date| Schedule {
+            month,
+            weekday,
+            date,
+            ..Schedule::ALWAYS
+        };
+        assert!(on(7, 2, 17).holds(&first(9.0)) && !on(7, 2, 17).holds(&first(33.0)));
+        assert!(on(7, 3, 18).holds(&first(33.0)) && !on(9, 4, 13).holds(&first(9.0)));
+        assert!(on(8, 3, 1).holds(&first(15.0 * 24.0)));
+    }
+
+    #[test]
     fn a_task_without_an_end_is_counted_in_no_time() {
         let schedule = Schedule {
             month: 1,
             ..from(3, u32::MAX)
         };
-        assert!(schedule.holds(at(3, 0)));
-        assert!(schedule.holds(Moment::LAST));
+        assert!(schedule.holds(&at(3, 0)));
+        assert!(schedule.holds(&clock((2146, 10, 13), Moment::LAST)));
     }
 }

@@ -117,10 +117,11 @@ mod tests {
     use nvsim_testkit::{Plugins, id, placed};
     use nvsim_time::commands::{pass, set_scale};
     use nvsim_time::stores::clock::clock_in;
+    use nvsim_time::{Date, FirstDay};
 
     use super::*;
     use crate::Simulation;
-    use crate::testing::{lab, simulation};
+    use crate::testing::{lab, setup};
 
     /// The globals of the time, from this id on in the order of [`TimeGlobal::ALL`].
     const FIRST: u32 = 0x30;
@@ -130,8 +131,17 @@ mod tests {
     /// A global that shows nothing.
     const OWN: u32 = 0x40;
 
-    /// A game that starts at 8:00 with the clock standing still, and with one reference that runs `lines`.
+    /// A game that starts at 8:00 of 13 October 2150 with the clock standing still, and with one reference that runs
+    /// `lines`.
     fn game(lines: impl IntoIterator<Item = Line>) -> Simulation {
+        beginning((2150, 10, 13), lines)
+    }
+
+    /// The same for a game that begins on another day.
+    fn beginning(
+        (year, month, day): (u16, u8, u8),
+        lines: impl IntoIterator<Item = Line>,
+    ) -> Simulation {
         let mut records: Vec<RecordSpec> = (FIRST..)
             .zip(TimeGlobal::ALL)
             .map(|(local, shows)| {
@@ -152,7 +162,13 @@ mod tests {
             scripted(7, 0x20),
             here,
         ]);
-        simulation(&Plugins::new(&[("Base.esm", &[], &records)]))
+        let plugins = Plugins::new(&[("Base.esm", &[], &records)]);
+        let first_day = FirstDay::new(year, month, day).unwrap();
+        let open = |plugin: &_| plugins.open(plugin);
+        let started = Simulation::start_on(first_day, setup(&plugins), open);
+        let (simulation, problems) = started.unwrap();
+        assert_eq!(problems, []);
+        simulation
     }
 
     fn holds(game: &Simulation, global: u32) -> f32 {
@@ -167,8 +183,8 @@ mod tests {
 
     /// The day and the hour.
     fn time(game: &Simulation) -> (u8, f32) {
-        let now = clock_in(game.sim().world().stores()).now();
-        (now.date().day, now.hour())
+        let clock = clock_in(game.sim().world().stores());
+        (clock.date().day, clock.now().hour())
     }
 
     fn write(game: &mut Simulation, seq: u64, global: u32, number: f64) {
@@ -220,6 +236,47 @@ mod tests {
         write(&mut game, 5, SCALE, 0.0);
         game.sim_mut().run(1, |_| ());
         assert_eq!(clock_in(game.sim().world().stores()).scale().get(), 0.0);
+    }
+
+    #[test]
+    fn a_game_begins_on_its_own_day_and_whoever_goes_on_with_it_has_the_same_date() {
+        let date = |game: &Simulation| clock_in(game.sim().world().stores()).date();
+        let shown = |game: &Simulation| [DAY, FIRST + 2, FIRST + 3].map(|part| holds(game, part));
+        let mut host = beginning((2140, 8, 17), []);
+        // The globals of the plugins say 0 for all three.
+        host.sim_mut().run(1, |_| ());
+        assert_eq!(shown(&host), [17.0, 7.0, 2140.0]);
+        let hours = 24.0 * 15.0;
+        lab::send(&mut host, 1, Command::from(pass::Command { hours }).into());
+        host.sim_mut().run(1, |_| ());
+        let first_of_september = Date {
+            year: 2140,
+            month: 8,
+            day: 1,
+        };
+        assert_eq!(date(&host), first_of_september);
+
+        // Even a machine that was told another day has that of the save, whether it joins or loads.
+        let save = host.save().unwrap();
+        let (mut joined, mut loaded) = (game([]), game([]));
+        joined.join(save.clone()).unwrap();
+        loaded.load(save).unwrap();
+        write(&mut host, 2, HOUR, 32.0);
+        for guest in [&mut joined, &mut loaded] {
+            assert_eq!(date(guest), first_of_september);
+            write(guest, 2, HOUR, 32.0);
+            guest.sim_mut().run(1, |_| ());
+        }
+        host.sim_mut().run(1, |_| ());
+        for guest in [&joined, &loaded] {
+            assert_eq!(shown(guest), [2.0, 8.0, 2140.0]);
+            let stores = guest.sim().world().stores();
+            let of_host = host.sim().world().stores();
+            assert_eq!(
+                stores.digest(Precision::Exact),
+                of_host.digest(Precision::Exact)
+            );
+        }
     }
 
     #[test]

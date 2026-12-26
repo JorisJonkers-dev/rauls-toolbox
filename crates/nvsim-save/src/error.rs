@@ -93,6 +93,13 @@ pub enum SaveError {
         /// Its id.
         id: FormId,
     },
+    /// The save is one of another game, so none of its places is here.
+    OtherGame {
+        /// The name of the game that was saved.
+        saved: String,
+        /// The name of the game that runs.
+        running: String,
+    },
     /// An item of a list wrote nothing, so a reader could not count the items. It is a fault of the program.
     EmptyItem,
 }
@@ -114,6 +121,10 @@ impl fmt::Display for SaveError {
             Self::UnknownForm { id } => {
                 write!(f, "the form {id} belongs to no plugin of the load order")
             }
+            Self::OtherGame { saved, running } => write!(
+                f,
+                "this is a save of {saved}, and {running} is running; nothing was changed"
+            ),
             Self::EmptyItem => f.write_str("an item of a list in the save is empty"),
         }
     }

@@ -6,10 +6,11 @@ Role: `domain`. No file, no clock of the machine, no process. The rules are in [
 
 | File or folder | Holds |
 | --- | --- |
-| `src/moment.rs` | `Moment`: a whole number of parts of a second since the first day. `Date`, and the one table of the months |
-| `src/clock.rs` | `Clock`: the moment and the `Scale`, and how one tick moves it |
+| `src/moment.rs` | `Moment`: a whole number of parts of a second since the first hour of the game |
+| `src/calendar.rs` | `FirstDay`: the day on which a game begins, and the `Date` and the day of the week so many days later. The one table of the months |
+| `src/clock.rs` | `Clock`: the first day, the moment and the `Scale`, and how one tick moves it |
 | `src/advance.rs` | The system `time.advance`, which does that in every tick |
-| `src/stores/clock.rs` | The clock in play, with `pass`, `set_hour` and `set_scale` |
+| `src/stores/clock.rs` | The clock in play, with `begin_on`, `pass`, `set_hour` and `set_scale` |
 | `src/stores/cells.rs` | The cells that somebody was in, with `enter_cell`, `leave_cell`, `only_in` and `expire_cell` |
 | `src/forms/cell.rs` | What a cell and its encounter zone say about the reset |
 | `src/forms/global.rs` | Which globals of the plugins show the time, and the clock with which a game starts |
@@ -19,7 +20,7 @@ Role: `domain`. No file, no clock of the machine, no process. The rules are in [
 
 ## The clock
 
-- **One value.** The hour, the date and the days passed are worked out from the moment, so they change at the same midnight. In the game they can be a few frames apart (C3).
+- **One value.** The hour, the date and the days passed are worked out from the moment and the first day, so they change at the same midnight. In the game they can be a few frames apart (C3).
 - **Whole numbers only.** A tick adds a whole number and keeps what is left over, so no tick is lost and every machine shows the same. A scale counts in steps of 1/65,536: at 7.3 a day is less than a fifth of a second short.
 - **A jump is one step.** `pass` lets a night or a week go by in one tick. What depends on the time reads the clock when it is asked, so nothing has to be made up for the hours between.
 - **A clock that stands still changes nothing.** With a scale of 0 no reader is told anything.
@@ -38,7 +39,17 @@ A cell expires 72 whole hours after the last player has left it (C7, C8), or whe
 
 A script reads the time from globals such as `GameHour`. The clock is the state, and the globals follow it. This crate knows which globals those are, by their names (`forms::global::shown`), and [`nvsim-game`](../nvsim-game/README.md) keeps the two the same: at the end of every tick it hands what somebody wrote into such a global to `TimeGlobal::set`, and then sets each of them to `TimeGlobal::of`. The hour and the scale can be written. The day, the month, the year and the days passed cannot, because no page says what the game does then, so they show the clock again after the tick.
 
-A new game starts at the hour and with the time scale that these globals have in the plugins, and always on 13 October 2281. Plugins that begin in another year are not followed yet.
+A new game starts at the hour and with the time scale that these globals have in the plugins, and on the first day that `begin_on` is told. What the globals of the date say in the plugins is not read yet: whether they hold the first day of a game is asked by the request `fallout3-setting-records`.
+
+## The first day
+
+Each game begins on its own day, and this crate knows none of them. The table of the games is in [`nvplay-contract`](../nvplay-contract/README.md), which `nvsim` must not link. So whoever starts a game hands its day over, and from then on it is part of the state: it is in the hash and in every save.
+
+- **A save goes on from the day on which its game began**, also when the table was put right since. So its dates never jump.
+- **A machine that joins** gets the day of the host with the copy of the state.
+- **A save from before section version 3** has no day. It goes on from the day of the game that loads it. For New Vegas that is the one from which every clock counted until then, so its date stays.
+- **A made-up world** to which nobody gave a day begins on 1 January 2000, in which no game is set.
+- **The day of the week** is the usual one for the first day, and none is left out after it `[hypothesis]`. The request is `actor-task-schedule`.
 
 ## What is a guess
 
@@ -46,8 +57,8 @@ Each stands in one place, so a measurement changes one line.
 
 | Guess | Where | Waits for |
 | --- | --- | --- |
-| The months are the usual ones, without a leap year (C32) | `MONTHS` in `src/moment.rs` | An observation, not requested yet |
-| The days passed count from the first hour of 13 October 2281 (C33) | `Moment::days_passed` | The same |
+| The months are the usual ones, without a leap year (C32) | `MONTHS` in `src/calendar.rs` | An observation, not requested yet |
+| The days passed count from the first hour of the first day (C33) | `Moment::days_passed` | The same |
 | The hours of a cell run from the moment of leaving and not of entering: the pages say both (C8, C9) | `leave_cell` in `src/stores/cells.rs` | The request `cell-expiry-start` |
 | Setting the hour to exactly 24 gives the next midnight, and an hour below 0 is refused (C4 is silent) | `set_hour` in `src/stores/clock.rs` | The same |
 

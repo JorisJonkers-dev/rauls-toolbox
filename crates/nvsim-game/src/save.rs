@@ -232,7 +232,7 @@ impl Simulation {
     }
 
     fn first_stores(&self, changed: &Overrides) -> Stores {
-        first_stores(&self.table, changed, &self.stores)
+        first_stores(&self.table, changed, &self.stores, self.first_day)
             .expect("the game started with these stores")
     }
 
