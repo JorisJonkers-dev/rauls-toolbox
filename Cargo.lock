@@ -2821,12 +2821,15 @@ dependencies = [
 name = "nvsim-light"
 version = "0.0.0"
 dependencies = [
+ "nvbase-digest",
  "nvbase-discover",
  "nvdata-records",
  "nvdata-resolve",
  "nvdata-testkit",
  "nvsim-core",
+ "nvsim-save",
  "nvsim-testkit",
+ "nvsim-world",
  "workspace-hack",
 ]
 

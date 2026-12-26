@@ -134,6 +134,14 @@ mod tests {
         }
         check::<RoomValue>(16);
         check::<LampValue>(7);
+        // A save has these numbers, so what stands here never changes. A new one goes to the end.
+        let colours = |name: &str| ["Red", "Green", "Blue"].map(|part| format!("{name}({part})"));
+        let rooms = ["Ambient", "Directional", "Fog"].map(colours).concat();
+        let rest = "FogNear FogFar RotationXy RotationZ DirectionalFade ClipDistance FogPower";
+        let names =
+            |all: &[RoomValue]| all.iter().map(|one| format!("{one:?}")).collect::<Vec<_>>();
+        assert_eq!(names(&RoomValue::ALL[..9]), rooms);
+        assert_eq!(names(&RoomValue::ALL[9..]).join(" "), rest);
     }
 
     #[test]

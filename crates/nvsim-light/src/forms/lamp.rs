@@ -170,7 +170,7 @@ mod tests {
             assert_eq!([said(0x42), said(0x43)], [None; 2]);
             let told = game.told();
             assert_eq!(told.len(), 2, "{told:?}");
-            let of = |local| format!("Base.esm: LIGH Base.esm:{local} is left out: DATA");
+            let of = |local| format!("Base.esm: LIGH Base.esm:{local} is left out in part: DATA");
             assert_eq!(
                 told[0],
                 of("000042") + " has inf where a number is",

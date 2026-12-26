@@ -4,6 +4,7 @@
 
 use nvdata_resolve::FormId;
 use nvsim_core::{Form, FormError, FormKind, FormKinds, FormRecord};
+use nvsim_world::forms::reference::ReferenceForm;
 
 use crate::numbered::float;
 
@@ -40,8 +41,10 @@ impl OwnLight {
 impl Form for OwnLight {
     const KIND: FormKind = FormKind::new(*b"REFR");
 
-    /// A source whose plugin is not there is none.
+    /// A source whose plugin is not there is none. A reference that is not in the world has no light either, for the same
+    /// reason, so the report of the start says that all of it is left out.
     fn from_record(record: &FormRecord<'_>) -> Result<Self, FormError> {
+        ReferenceForm::from_record(record)?;
         let radius = record.value(RADIUS)?;
         let glow = record.value(GLOW)?;
         let own = Own {
@@ -60,7 +63,10 @@ pub fn register(kinds: &mut FormKinds) {
 
 #[cfg(test)]
 mod tests {
+    use nvdata_testkit::plugin_file::RecordSpec;
+    use nvsim_core::Forms;
     use nvsim_testkit::Plugins;
+    use nvsim_world::forms::reference::find;
 
     use super::*;
     use crate::testing::{Game, id, placed};
@@ -76,6 +82,7 @@ mod tests {
             at(0x12).sub(b"XEMI", &0x41_u32.to_le_bytes()),
             at(0x13).sub(b"XEMI", &0x0200_0041_u32.to_le_bytes()),
             at(0x14).sub(b"XRDS", &radius(f32::NAN)),
+            RecordSpec::new(b"REFR", 0x15).sub(b"XRDS", &radius(1.0)),
         ];
         let game = Game::new(&Plugins::new(&[("Base.esm", &[], &records)]));
         let said = |local| {
@@ -86,14 +93,15 @@ mod tests {
         assert_eq!(said(0x11), Some((Some(96.5), None)));
         assert_eq!(said(0x12), Some((None, Some(id(0, 0x41)))));
         assert_eq!(said(0x13), Some((None, None)));
-        assert_eq!(
-            said(0x14),
-            None,
-            "it has none, and the reference itself is there"
-        );
+        assert_eq!([said(0x14), said(0x15)], [None, None]);
+        let there = find(Forms::new(&game.table), id(0, 0x14));
+        assert!(there.is_some(), "it costs its own light alone");
         assert_eq!(
             game.told(),
-            ["Base.esm: REFR Base.esm:000014 is left out: XRDS has NaN where a number is"]
+            [
+                "Base.esm: REFR Base.esm:000014 is left out in part: XRDS has NaN where a number is",
+                "Base.esm: REFR Base.esm:000015 is left out: it has no NAME",
+            ]
         );
     }
 }

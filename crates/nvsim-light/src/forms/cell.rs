@@ -4,6 +4,7 @@
 
 use nvdata_resolve::FormId;
 use nvsim_core::{Form, FormError, FormKind, FormKinds, FormRecord};
+use nvsim_world::forms::cell::CellForm;
 
 use crate::numbered::flags;
 use crate::{Marks, RoomLight};
@@ -20,6 +21,8 @@ pub const LIKE_OUTSIDE: u8 = 7;
 pub const FIRST_FROM_TEMPLATE: u8 = 8;
 /// The number of the last one.
 pub const LAST_FROM_TEMPLATE: u8 = 16;
+/// The marks that play can set, because they say something of the light: 7, and 8 to 16.
+pub const SET_IN_PLAY: Marks = Marks(0x1_FF80);
 
 /// The light of a cell, with where each value comes from: claims C1, C5 and C9.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -39,8 +42,9 @@ impl Form for CellLight {
     const KIND: FormKind = FormKind::new(*b"CELL");
 
     /// A damaged light costs the light of the cell alone: the cell itself is a form of another domain. A template whose
-    /// plugin is not there is none: claim C11.
+    /// plugin is not there is none: claim C11. A cell that is not in the world has no light either, for the same reason.
     fn from_record(record: &FormRecord<'_>) -> Result<Self, FormError> {
+        CellForm::from_record(record)?;
         let marks = flags(record.value(DATA)?.as_ref()) & 0xFF;
         let mut light = Self {
             is_room: record.world().is_none(),
@@ -85,6 +89,7 @@ pub fn register(kinds: &mut FormKinds) {
 mod tests {
     use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
     use nvsim_testkit::{CellSpec, Plugins, inner_cells, worldspace};
+    use nvsim_world::forms::cell::CellForm;
 
     use super::*;
     use crate::testing::{Game, bytes, cell, id, light, like, room, template};
@@ -176,8 +181,9 @@ mod tests {
     fn a_short_light_does_not_say_its_last_values() {
         let whole = bytes(&light(1));
         let of = |local, length: usize| cell(local, None).sub(b"XCLL", &whole[..length]);
+        let nowhere = of(0x13, 40).sub(b"XCLC", &[0]);
         let game = cells(
-            vec![of(0x10, 28), of(0x11, 32), of(0x12, 27)],
+            vec![of(0x10, 28), of(0x11, 32), of(0x12, 27), nowhere],
             cell(3, None),
         );
         let own = |local| {
@@ -199,13 +205,17 @@ mod tests {
         assert_eq!(own(0x11), Some(faded));
         // One byte less is no light, and the report names the cell.
         assert_eq!(own(0x12), None);
+        assert!(game.table.get::<CellForm>(id(0, 0x12)).is_some());
         let told = game.told();
-        assert_eq!(told.len(), 1, "{told:?}");
+        assert_eq!(told.len(), 2, "{told:?}");
         assert!(
             told[0].starts_with(
-                "Base.esm: CELL Base.esm:000012 is left out: XCLL does not fit its layout"
+                "Base.esm: CELL Base.esm:000012 is left out in part: XCLL does not fit its layout"
             ),
             "{told:?}"
         );
+        // A cell that is not in the world has no light either.
+        assert_eq!(own(0x13), None);
+        assert!(told[1].starts_with("Base.esm: CELL Base.esm:000013 is left out: "));
     }
 }

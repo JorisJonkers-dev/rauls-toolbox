@@ -5,8 +5,13 @@
 use std::sync::Arc;
 
 use nvdata_records::{Game as Layouts, Schema};
+use nvdata_resolve::LoadOrder;
 use nvdata_testkit::plugin_file::RecordSpec;
-use nvsim_core::{FormKinds, FormProblem, FormTable};
+use nvsim_core::{
+    Change, EventLog, EventSeq, FormKinds, FormProblem, FormTable, Origin, Start, Stores, SystemId,
+    Tick,
+};
+use nvsim_save::{SaveHeader, SessionKeys};
 use nvsim_testkit::Plugins;
 pub use nvsim_testkit::{cell, id, placed};
 
@@ -90,6 +95,7 @@ pub fn lamp(local: u32, lamp: &Lamp) -> RecordSpec {
 
 /// The forms of generated plugins.
 pub struct Game {
+    order: LoadOrder,
     pub table: Arc<FormTable>,
     pub problems: Vec<FormProblem>,
 }
@@ -103,11 +109,13 @@ impl Game {
     pub fn of(plugins: &Plugins, layouts: Layouts) -> Self {
         let mut kinds = FormKinds::new();
         crate::forms::register(&mut kinds);
+        nvsim_world::forms::register(&mut kinds);
         let schema = Schema::builtin(layouts).unwrap();
         let open = |plugin: &_| plugins.open(plugin);
         let (table, problems) =
             FormTable::build(&kinds, plugins.order(), plugins.records(), &schema, open).unwrap();
         Self {
+            order: plugins.order().clone(),
             table: Arc::new(table),
             problems,
         }
@@ -117,4 +125,32 @@ impl Game {
     pub fn told(&self) -> Vec<String> {
         self.problems.iter().map(ToString::to_string).collect()
     }
+
+    /// The stores of this game when it starts.
+    pub fn stores(&self) -> Stores {
+        let mut start = Start::new(&self.table);
+        crate::stores::register(&mut start);
+        nvsim_world::stores::register(&mut start);
+        start.finish().unwrap()
+    }
+
+    /// The head of a save of this game.
+    pub fn header(&self) -> SaveHeader {
+        SaveHeader {
+            plan_digest: [0; 32].into(),
+            plugins: self.order.iter().cloned().collect(),
+            tick: 0,
+        }
+    }
+
+    pub fn keys(&self) -> SessionKeys<'_> {
+        SessionKeys::new(&self.order)
+    }
+}
+
+/// Lets a rule read and change the world in this tick.
+pub fn at<T>(stores: &mut Stores, tick: u64, rule: impl FnOnce(&mut Change<'_, ()>) -> T) -> T {
+    let mut events = EventLog::new(1, EventSeq(0));
+    let origin = Origin::System(SystemId("a rule"));
+    rule(&mut Change::new(stores, &mut events, Tick(tick), origin))
 }
