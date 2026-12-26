@@ -40,7 +40,7 @@ What a hit does in Fallout 3 where New Vegas does something else: the armour, th
 - date: 2026-12-26
 - by: JorisJonkers-dev
 - confidence: medium
-- falsified-by: A hit on a person in worn armour in Fallout 3 loses the same number of points whatever its damage is.
+- falsified-by: The same armour keeps away another share of a hit of 20 points than of a hit of 100 points in Fallout 3.
 
 ### C2
 
@@ -118,7 +118,7 @@ What a hit does in Fallout 3 where New Vegas does something else: the armour, th
 
 ### C8
 
-- claim: The skill for the kind of weapon and the condition of the weapon decide how much damage is done and how well a shot goes where it is aimed.
+- claim: The skill for the kind of weapon decides how much damage is done and how well a shot goes where it is aimed. The condition of the weapon also decides how much damage is done.
 - tag: documented
 - source: https://store.steampowered.com/manual/22300
 - method: read 2026-12-26
@@ -126,7 +126,7 @@ What a hit does in Fallout 3 where New Vegas does something else: the armour, th
 - date: 2026-12-26
 - by: JorisJonkers-dev
 - confidence: medium
-- falsified-by: A shot with Small Guns 10 does the same damage as with Small Guns 90 in Fallout 3.
+- falsified-by: In Fallout 3 one of these pairs of shots does the same damage or spreads as wide: Small Guns 10 and 90 with the same weapon at the same condition (damage and spread), or the same skill with the weapon at full condition and at a tenth of it (damage).
 
 ### C9
 
@@ -142,27 +142,27 @@ What a hit does in Fallout 3 where New Vegas does something else: the armour, th
 
 ### C10
 
-- claim: Strength and skill below what a weapon asks for make it worse only in New Vegas. A weapon of Fallout 3 asks for neither.
+- claim: The record of a weapon of Fallout 3 has no field for a Strength or a skill that the weapon asks for. New Vegas added both.
 - tag: documented
 - source: https://tes5edit.github.io/fopdoc/Fallout3/Records/WEAP.html
-- method: read 2026-12-26; the page has no field for either, the page of New Vegas has both; the manual of New Vegas describes the effect
+- method: read 2026-12-26; compared with the page of New Vegas, which has both fields
 - tried: rung 1
 - date: 2026-12-26
 - by: JorisJonkers-dev
 - confidence: medium
-- falsified-by: A weapon of Fallout 3 swings more with Strength 1 than with Strength 10.
+- falsified-by: A record of a weapon in the files of Fallout 3 holds a number for a needed Strength or a needed skill.
 
 ### C11
 
 - claim: The condition of the weapon takes part in the critical chance in Fallout 3, through the setting fWeaponConditionCriticalChanceMult. New Vegas does not have this setting.
-- tag: documented
-- source: https://geckwiki.com/index.php?title=Settings&oldid=34339
-- method: read; page saved 2026-11-21
-- tried: rung 1
+- tag: hypothesis
+- source: none
+- method: none; the page Settings of the GECK wiki lists the setting and says that New Vegas does not have it; what it does is read from its name
+- tried: rung 1: no page that was read says what the setting does. rung 3: request fallout3-damage, not run.
 - date: 2026-12-26
 - by: JorisJonkers-dev
-- confidence: medium
-- falsified-by: The share of critical hits of a weapon is the same at full condition and at a tenth of it in Fallout 3.
+- confidence: low
+- falsified-by: In Fallout 3 the share of critical hits is the same at full condition and at a tenth of it with the setting as shipped, or it still differs when the setting is 0 while nothing else changed.
 
 ### C12
 
@@ -193,12 +193,12 @@ What a hit does in Fallout 3 where New Vegas does something else: the armour, th
 - claim: A power attack does double damage, and blocking gives a large addition to the resistance, in both games.
 - tag: documented
 - source: https://store.steampowered.com/manual/22300
-- method: read 2026-12-26
+- method: read 2026-12-26; the manual of New Vegas says the same of both
 - tried: rung 1
 - date: 2026-12-26
 - by: JorisJonkers-dev
 - confidence: medium
-- falsified-by: A power attack without a perk does other than twice the damage of a plain attack in Fallout 3.
+- falsified-by: A power attack without a perk does other than twice the damage of a plain attack, or a blocked blow does as much as one that is not blocked, in one of the two games.
 
 ### C15
 
@@ -248,7 +248,7 @@ What a hit does in Fallout 3 where New Vegas does something else: the armour, th
 - date: 2026-12-26
 - by: JorisJonkers-dev
 - confidence: medium
-- falsified-by: The same shot at very hard takes other than a quarter of what it takes at very easy.
+- falsified-by: With nothing else changed, a shot of the player at an enemy does at very hard other than a quarter of what it does at very easy, or a shot of an enemy at the player does other than four times as much.
 
 ## Data or program
 
@@ -277,6 +277,7 @@ Where the rule of each claim lives: in the plugins that the player owns (a recor
 
 ## Open questions
 
+- Whether Strength changes how a weapon is held or how hard it hits in Fallout 3 without such a field, for all weapons alike. Request fallout3-damage.
 - The formula of the damage of a weapon from skill and condition in Fallout 3, and whether condition works below a limit as in New Vegas. The page Weapon Damage Formula of the wiki of the editor of Fallout 3 refuses automated readers and is asked for. Request fallout3-damage.
 - What New Vegas does with difficulty for experience. Its manual says that a harder game gives more experience for combat; no page that was read gives the numbers.
 - Whether the critical damage of Fallout 3 comes before or after the resistance.

@@ -57,7 +57,7 @@ What sleeping, waiting, radiation, drugs and crippled limbs do in Fallout 3, and
 - claim: In the hard mode of New Vegas ammunition has weight, a crippled limb needs a doctor, a bed of the player's own or a medicine for it, and what heals does so bit by bit. Fallout 3 works as New Vegas without that mode in all three.
 - tag: documented
 - source: https://en.wikipedia.org/wiki/Fallout:_New_Vegas
-- method: read 2026-12-26; the manual of Fallout 3 says that a stimpak heals a limb, and the guide of Gamepressure that ammunition weighs nothing there
+- method: read 2026-12-26; the manual of Fallout 3 says that a stimpak heals a limb, and the guide of Gamepressure that ammunition weighs nothing there; the article speaks of healing items and does not say whether food is one of them
 - tried: rung 1
 - date: 2026-12-26
 - by: JorisJonkers-dev
@@ -130,7 +130,7 @@ What sleeping, waiting, radiation, drugs and crippled limbs do in Fallout 3, and
 
 ### C9
 
-- claim: Food heals at once in Fallout 3, and over some seconds in New Vegas.
+- claim: Food heals at once in Fallout 3, and over some seconds in New Vegas, there also without the hard mode.
 - tag: hypothesis
 - source: none
 - method: none; remembered from play and not found on a page that was read
@@ -212,4 +212,3 @@ Where the rule of each claim lives: in the plugins that the player owns (a recor
 
 - What an hour of waiting heals. Request fallout3-rest-and-healing.
 - Whether time that is slept or waited lets radiation or a drug run on in the same way in both games.
-- Whether the plain mode of New Vegas has other numbers for food than Fallout 3.

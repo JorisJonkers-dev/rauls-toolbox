@@ -8,7 +8,7 @@ status: draft
 
 ## Scope
 
-The spec files under [fallout3](../fallout3/), counted by the rule of [the map](README.md#how-the-counts-are-made): 11 spec files, 146 claims (122 documented, 0 observed, 0 analysed, 24 hypothesis, 0 refuted). Counts, names and addresses only; what a claim says is in its spec file. Every spec file ends with a table that says for each claim whether its rule lives in the plugins of the player or in the program of the game. What follows from that for the crates is in [the design page](../../docs/design/two-games.md).
+The spec files under [fallout3](../fallout3/), counted by the rule of [the map](README.md#how-the-counts-are-made): 11 spec files, 148 claims (122 documented, 0 observed, 0 analysed, 26 hypothesis, 0 refuted). Counts, names and addresses only; what a claim says is in its spec file. Every spec file ends with a table that says for each claim whether its rule lives in the plugins of the player or in the program of the game. What follows from that for the crates is in [the design page](../../docs/design/two-games.md).
 
 The other specs hold claims on Fallout 3 too, where a page describes both games: [actors/actor-values](../actors/actor-values.md), [actors/factions](../actors/factions.md), [combat/hit-damage](../combat/hit-damage.md), [dialogue/conditions-and-topics](../dialogue/conditions-and-topics.md), [world/time-and-cell-reset](../world/time-and-cell-reset.md) and the specs of [menus](../menus/).
 
@@ -17,17 +17,17 @@ The other specs hold claims on Fallout 3 too, where a page describes both games:
 | Spec file | Claims | documented | observed | analysed | hypothesis | refuted | Open questions |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | [fallout3/actor-values.md](../fallout3/actor-values.md) | 19 | 17 | 0 | 0 | 2 | 0 | 4 |
-| [fallout3/damage-and-condition.md](../fallout3/damage-and-condition.md) | 18 | 15 | 0 | 0 | 3 | 0 | 3 |
-| [fallout3/weapons-and-repair.md](../fallout3/weapons-and-repair.md) | 16 | 15 | 0 | 0 | 1 | 0 | 4 |
+| [fallout3/damage-and-condition.md](../fallout3/damage-and-condition.md) | 18 | 14 | 0 | 0 | 4 | 0 | 4 |
+| [fallout3/weapons-and-repair.md](../fallout3/weapons-and-repair.md) | 17 | 16 | 0 | 0 | 1 | 0 | 4 |
 | [fallout3/levels-and-perks.md](../fallout3/levels-and-perks.md) | 16 | 15 | 0 | 0 | 1 | 0 | 3 |
 | [fallout3/karma-and-reputation.md](../fallout3/karma-and-reputation.md) | 10 | 7 | 0 | 0 | 3 | 0 | 3 |
-| [fallout3/companions.md](../fallout3/companions.md) | 9 | 7 | 0 | 0 | 2 | 0 | 3 |
-| [fallout3/rest-radiation-healing.md](../fallout3/rest-radiation-healing.md) | 13 | 10 | 0 | 0 | 3 | 0 | 3 |
+| [fallout3/companions.md](../fallout3/companions.md) | 9 | 7 | 0 | 0 | 2 | 0 | 4 |
+| [fallout3/rest-radiation-healing.md](../fallout3/rest-radiation-healing.md) | 13 | 10 | 0 | 0 | 3 | 0 | 2 |
 | [fallout3/crime-and-owners.md](../fallout3/crime-and-owners.md) | 9 | 6 | 0 | 0 | 3 | 0 | 2 |
 | [fallout3/speech-challenge.md](../fallout3/speech-challenge.md) | 10 | 8 | 0 | 0 | 2 | 0 | 3 |
-| [fallout3/end-of-main-quest.md](../fallout3/end-of-main-quest.md) | 10 | 8 | 0 | 0 | 2 | 0 | 4 |
+| [fallout3/end-of-main-quest.md](../fallout3/end-of-main-quest.md) | 11 | 8 | 0 | 0 | 3 | 0 | 5 |
 | [fallout3/script-functions.md](../fallout3/script-functions.md) | 16 | 14 | 0 | 0 | 2 | 0 | 3 |
-| **Total** | 146 | 122 | 0 | 0 | 24 | 0 | 35 |
+| **Total** | 148 | 122 | 0 | 0 | 26 | 0 | 37 |
 
 ## What a script can call
 
@@ -95,6 +95,7 @@ The names are in [script-functions](../fallout3/script-functions.md).
 | GECK wiki, ExitGame | https://geckwiki.com/index.php?title=ExitGame&oldid=28975 | saved 2026-11-21 | end-of-main-quest, script-functions |
 | GECK wiki, Function | https://geckwiki.com/index.php?title=Function&oldid=35672 | saved 2026-11-21 | script-functions |
 | GECK wiki, GetArmorDT | https://geckwiki.com/index.php?title=GetArmorDT&oldid=34303 | saved 2026-11-21 | damage-and-condition |
+| GECK wiki, GetGameDaysPassed | https://geckwiki.com/index.php?title=GetGameDaysPassed&oldid=40378 | saved 2026-11-21 | end-of-main-quest |
 | GECK wiki, GetPCMiscStat | https://geckwiki.com/index.php?title=GetPCMiscStat&oldid=33681 | saved 2026-11-21 | crime-and-owners, script-functions |
 | GECK wiki, GetWeaponAnimType | https://geckwiki.com/index.php?title=GetWeaponAnimType&oldid=30028 | saved 2026-11-21 | weapons-and-repair, script-functions |
 | GECK wiki, GetWeaponType | https://geckwiki.com/index.php?title=GetWeaponType&oldid=30061 | saved 2026-11-21 | script-functions |
@@ -106,7 +107,7 @@ The names are in [script-functions](../fallout3/script-functions.md).
 | GECK wiki, Settings | https://geckwiki.com/index.php?title=Settings&oldid=34339 | saved 2026-11-21 | actor-values, damage-and-condition, levels-and-perks, rest-radiation-healing, crime-and-owners |
 | GECK wiki, ShowPerkMenu | https://geckwiki.com/index.php?title=ShowPerkMenu&oldid=35088 | saved 2026-11-21 | levels-and-perks |
 | GECK wiki, Stats List | https://geckwiki.com/index.php?title=Stats_List&oldid=35783 | saved 2026-11-21 | actor-values, damage-and-condition |
-| GECK wiki, TTW Mod Conversion Package and Guidelines | https://geckwiki.com/index.php?title=TTW_Mod_Conversion_Package_and_Guidelines&oldid=38484 | saved 2026-11-21 | weapons-and-repair, script-functions |
+| GECK wiki, TTW Mod Conversion Package and Guidelines | https://geckwiki.com/index.php?title=TTW_Mod_Conversion_Package_and_Guidelines&oldid=38484 | saved 2026-11-21 | weapons-and-repair, companions, script-functions |
 | GECK wiki, Weapons | https://geckwiki.com/index.php?title=Weapons&oldid=41177 | saved 2026-11-21 | damage-and-condition |
 | GQ Game Mods, combat and difficulty of Fallout 3 | https://gq-game-mods.blogspot.com/2012/03/fallout-3-combat-and-difficulty.html | read 2026-12-26 | damage-and-condition |
 | Tale of Two Wastelands, questions and answers | https://thebestoftimes.moddinglinked.com/faq.html | read 2026-12-26 | end-of-main-quest |
@@ -130,9 +131,9 @@ Named in the claims, written, and not run. Rung 2 reads the player's data files 
 | --- | ---: | --- |
 | fallout3-actor-values | 3 | actor-values |
 | fallout3-companions | 3 | companions |
-| fallout3-damage | 3 | damage-and-condition |
+| fallout3-damage | 3 | actor-values, damage-and-condition |
 | fallout3-end-and-add-ons | 3 | end-of-main-quest |
-| fallout3-function-list | 2 | companions, script-functions |
+| fallout3-function-list | 2 | companions, end-of-main-quest, script-functions |
 | fallout3-karma-steps | 3 | karma-and-reputation, crime-and-owners |
 | fallout3-record-fields | 2 | weapons-and-repair, levels-and-perks, rest-radiation-healing, speech-challenge |
 | fallout3-repair-limit | 3 | weapons-and-repair |

@@ -14,6 +14,7 @@ What a weapon and its ammunition are in Fallout 3 where the record or the use di
 
 | Page | Address | Read or saved |
 | --- | --- | --- |
+| GECK wiki, SetOptionalPatch | https://geckwiki.com/index.php?title=SetOptionalPatch&oldid=29202 | saved 2026-11-21 |
 | fopdoc for New Vegas, WEAP | https://tes5edit.github.io/fopdoc/FalloutNV/Records/WEAP.html | read 2026-12-26 |
 | fopdoc for New Vegas, AMMO | https://tes5edit.github.io/fopdoc/FalloutNV/Records/AMMO.html | read 2026-12-26 |
 | fopdoc for Fallout 3, Records | https://tes5edit.github.io/fopdoc/Fallout3/Records.html | read 2026-12-26 |
@@ -23,9 +24,8 @@ What a weapon and its ammunition are in Fallout 3 where the record or the use di
 | GECK wiki, GetWeaponAnimType | https://geckwiki.com/index.php?title=GetWeaponAnimType&oldid=30028 | saved 2026-11-21 |
 | fopdoc for Fallout 3, AMMO | https://tes5edit.github.io/fopdoc/Fallout3/Records/AMMO.html | read 2026-12-26 |
 | Gamepressure, storing equipment and doing repairs in Fallout 3 | https://www.gamepressure.com/fallout3/storing-equipment-and-doing-repairs/z5169e | read 2026-12-26 |
-| W. Phons, New Vegas compared with Fallout 3 | https://wuphonsreach.github.io/blog/2010/10/23/fonv-new-vegas-vs-fallout-3.html | read 2026-12-26 |
 | Fallout 3, the manual of the PC version | https://store.steampowered.com/manual/22300 | read 2026-12-26 |
-| GECK wiki, SetOptionalPatch | https://geckwiki.com/index.php?title=SetOptionalPatch&oldid=29202 | saved 2026-11-21 |
+| W. Phons, New Vegas compared with Fallout 3 | https://wuphonsreach.github.io/blog/2010/10/23/fonv-new-vegas-vs-fallout-3.html | read 2026-12-26 |
 | Gamer Guides on New Vegas, repair | https://www.gamerguides.com/fallout-new-vegas/guide/character-creation/skills/repair | read 2026-12-26 |
 | GECK wiki, TTW Mod Conversion Package and Guidelines | https://geckwiki.com/index.php?title=TTW_Mod_Conversion_Package_and_Guidelines&oldid=38484 | saved 2026-11-21 |
 | Gamepressure, schematics of unique weapons in Fallout 3 | https://www.gamepressure.com/fallout3/unique-weapon-schematics/z6169f | read 2026-12-26 |
@@ -134,10 +134,10 @@ What a weapon and its ammunition are in Fallout 3 where the record or the use di
 
 ### C9
 
-- claim: A weapon of Fallout 3 takes one kind of ammunition; there is no key to change to another kind for the same weapon.
+- claim: Fallout 3 has no key to change the kind of ammunition of a weapon. New Vegas has one.
 - tag: documented
-- source: https://wuphonsreach.github.io/blog/2010/10/23/fonv-new-vegas-vs-fallout-3.html
-- method: read 2026-12-26; the manual of New Vegas describes the key, the manual of Fallout 3 has none
+- source: https://store.steampowered.com/manual/22300
+- method: read 2026-12-26; it gives all eight number keys to things that the player picks; the manual of New Vegas keeps one of them for changing the ammunition
 - tried: rung 1
 - date: 2026-12-26
 - by: JorisJonkers-dev
@@ -148,27 +148,27 @@ What a weapon and its ammunition are in Fallout 3 where the record or the use di
 
 ### C10
 
-- claim: A thing is repaired from the wrist computer with a second thing of a like kind, which is used up, in both games.
+- claim: A thing is repaired from the wrist computer with a second thing of a like kind, in both games. In Fallout 3 the second thing is used up.
 - tag: documented
 - source: https://store.steampowered.com/manual/22300
-- method: read 2026-12-26
+- method: read 2026-12-26; the manual of New Vegas says the same of the like thing, and not what becomes of it
 - tried: rung 1
 - date: 2026-12-26
 - by: JorisJonkers-dev
 - confidence: medium
-- falsified-by: A weapon is repaired in Fallout 3 while the player has no like thing.
+- falsified-by: A weapon is repaired from the wrist computer in one of the two games while the player has no like thing and no perk for it, or the second thing is still there afterwards in Fallout 3.
 
 ### C11
 
 - claim: In Fallout 3 the repair skill of the player is the highest condition that a repair can reach, in percent. In New Vegas a repair reaches full condition with any skill.
 - tag: documented
-- source: https://geckwiki.com/index.php?title=SetOptionalPatch&oldid=29202
-- method: read; page saved 2026-11-21; the page describes the rule of Fallout 3 that a patch brings into New Vegas; the manual of Fallout 3 says the same without the number
+- source: https://wuphonsreach.github.io/blog/2010/10/23/fonv-new-vegas-vs-fallout-3.html
+- method: read 2026-12-26; it compares both rules; that the limit is the skill in percent is on the page SetOptionalPatch of the GECK wiki, which describes how the rule of Fallout 3 is brought back; the manual of Fallout 3 says that the skill limits a repair
 - tried: rung 1
 - date: 2026-12-26
 - by: JorisJonkers-dev
 - confidence: medium
-- falsified-by: With Repair 50 the player brings a weapon of Fallout 3 to more than 50 percent.
+- falsified-by: With Repair 50 the player brings a weapon of Fallout 3 to more than 50 percent, or with Repair 50 and enough like things does not bring one of New Vegas to full condition.
 
 ### C12
 
@@ -184,15 +184,15 @@ What a weapon and its ammunition are in Fallout 3 where the record or the use di
 
 ### C13
 
-- claim: A trader or a companion of Fallout 3 repairs for caps only up to the repair skill of that person.
-- tag: hypothesis
-- source: none
-- method: none; a page for players says that traders stop at about half of the condition
-- tried: rung 1: the page gives no rule and another page gives other numbers. rung 3: request fallout3-repair-limit, not run.
+- claim: A trader of Fallout 3 repairs only up to the repair skill of that trader.
+- tag: documented
+- source: https://wuphonsreach.github.io/blog/2010/10/23/fonv-new-vegas-vs-fallout-3.html
+- method: read 2026-12-26
+- tried: rung 1
 - date: 2026-12-26
 - by: JorisJonkers-dev
-- confidence: low
-- falsified-by: A trader of Fallout 3 repairs a thing to full condition.
+- confidence: medium
+- falsified-by: A trader of Fallout 3 whose Repair is below 100 repairs a thing to full condition.
 
 **Making things**
 
@@ -201,12 +201,12 @@ What a weapon and its ammunition are in Fallout 3 where the record or the use di
 - claim: Fallout 3 has no record for a recipe (RCPE) and none for its category (RCCT). Its work benches run scripts.
 - tag: documented
 - source: https://geckwiki.com/index.php?title=TTW_Mod_Conversion_Package_and_Guidelines&oldid=38484
-- method: read; page saved 2026-11-21; the list of record types of fopdoc for Fallout 3 has neither
+- method: read; page saved 2026-11-21; the page says that Fallout 3 used things with a script for making and that New Vegas no longer does; that both types of records are missing is on the list of record types of fopdoc for Fallout 3
 - tried: rung 1
 - date: 2026-12-26
 - by: JorisJonkers-dev
 - confidence: medium
-- falsified-by: A file of Fallout 3 holds a record of the type RCPE.
+- falsified-by: A file of Fallout 3 holds a record of the type RCPE, or a bench of Fallout 3 makes a thing without a script.
 
 ### C15
 
@@ -232,6 +232,20 @@ What a weapon and its ammunition are in Fallout 3 where the record or the use di
 - confidence: medium
 - falsified-by: What is made with three copies of a plan has the same condition as with one.
 
+**Kinds of ammunition for one weapon**
+
+### C17
+
+- claim: No weapon in the files of Fallout 3 names a list of kinds of ammunition, though its field for ammunition could name one, as in New Vegas.
+- tag: hypothesis
+- source: none
+- method: none; the page WEAP of fopdoc allows one kind or a list in both games; no page says what the files hold
+- tried: rung 1: no page that was read says it. rung 2: request fallout3-record-fields counts both, not run.
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A weapon in the files of Fallout 3 names a list.
+
 ## Data or program
 
 Where the rule of each claim lives: in the plugins that the player owns (a record or a setting), or in the program of the game. Only what is in the plugins comes right by reading them. The last column says how sure the place is, not how sure the claim is.
@@ -246,7 +260,7 @@ Where the rule of each claim lives: in the plugins that the player owns (a recor
 | C6 | record WEAP | [documented]: the page of the format lists the field |
 | C7 | record AMMO | [documented]: the page of the format lists the field |
 | C8 | record AMMO, which has no weight | [documented]: the page of the format lists the field |
-| C9 | record WEAP names one kind or a list in both games; the key is in the program | [hypothesis]; the page of the record allows a list in both games |
+| C9 | the program | [documented] by the manuals |
 | C10 | record WEAP and ARMO name a list of what repairs them (REPL) | [documented]: the page of the format lists the field |
 | C11 | settings fRepairMax and fRepairMin may hold the ends of the line; which of the two rules is used is in the program | [documented] is only the name of the setting (the page Settings of the GECK wiki); whether a file of Fallout 3 holds it waits for request fallout3-setting-records |
 | C12 | record WEAP and ARMO name the list (REPL); the perk of New Vegas is an entry point that Fallout 3 does not have; kits are things with a script | [documented]: the page of the format lists the field for the list |
@@ -254,10 +268,11 @@ Where the rule of each claim lives: in the plugins that the player owns (a recor
 | C14 | scripts, messages and form lists of the plugins | [documented] by the page of the claim |
 | C15 | scripts of the plugins | [hypothesis]: benches are scripts, so this should be in them too |
 | C16 | scripts of the plugins | [hypothesis] |
+| C17 | record WEAP, the field for ammunition | [documented]: the page of the format lists the field |
 
 ## Open questions
 
 - What the scripts of a bench show to the player, and how an add-on of Fallout 3 that brings a new bench does it.
 - Whether the repair of Fallout 3 brings back the average, the sum or another figure of the two conditions. The page Item Repair Formula of its editor's wiki refuses automated readers and is asked for. Request fallout3-repair-limit.
 - Which numbers for grips and attacks the weapons in the files of Fallout 3 really hold. Request fallout3-record-fields.
-- Which weapons of Fallout 3 name a list and not one kind of ammunition.
+- Whether a companion of Fallout 3 who repairs is bound to a limit like a trader (C13). Request fallout3-repair-limit.

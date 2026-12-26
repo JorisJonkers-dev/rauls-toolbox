@@ -128,15 +128,15 @@ A record, a condition or an effect names a value by its number. The table gives 
 
 ### C4
 
-- claim: In New Vegas the code behind Big Guns still works. Reading and changing value 33 is therefore no special case of Fallout 3; only the use of it is.
+- claim: New Vegas still has the code for Big Guns, value 33, though nothing of its own content uses it.
 - tag: documented
 - source: https://geckwiki.com/index.php?title=Stats_List&oldid=35783
-- method: read; page saved 2026-11-21
+- method: read; page saved 2026-11-21; the page says both
 - tried: rung 1
 - date: 2026-12-26
 - by: JorisJonkers-dev
 - confidence: medium
-- falsified-by: In New Vegas a weapon whose record names skill 33 does the same damage with value 33 at 0 and at 100.
+- falsified-by: In New Vegas a script cannot read or change value 33, and a weapon whose record names skill 33 does the same damage with value 33 at 0 and at 100.
 
 ### C5
 
@@ -331,7 +331,7 @@ Where the rule of each claim lives: in the plugins that the player owns (a recor
 | C1 | records (AVIF, NPC_, PERK, MGEF, CTDA and others name a value by number); which number stands for which value is in the program of each game | [documented]: the page of the format lists the field. That no file holds the list itself is a [hypothesis] |
 | C2 | records name the number; the meaning is in the program | [documented]: the page of the format lists the field |
 | C3 | the program | [hypothesis]: no page that was read names a record or a setting for it |
-| C4 | the program of both games | [documented] by the page for a script; the rest [hypothesis] |
+| C4 | the program of both games | [documented] by the page of the claim; how much of the code still works (damage, spread) is a [hypothesis], request fallout3-damage |
 | C5 | the program | [hypothesis]: no page that was read names a record or a setting for it |
 | C6 | the damage is in records (WEAP, EXPL, MGEF); the healing is in the program | [hypothesis]: no page that was read names a record or a setting for it |
 | C7 | record NPC_, field DNAM | [documented]: the page of the format lists the field |

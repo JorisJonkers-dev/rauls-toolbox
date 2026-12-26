@@ -14,6 +14,7 @@ What the main quest does with the game in Fallout 3: how it begins and ends, and
 
 | Page | Address | Read or saved |
 | --- | --- | --- |
+| GECK wiki, GetGameDaysPassed | https://geckwiki.com/index.php?title=GetGameDaysPassed&oldid=40378 | saved 2026-11-21 |
 | Gamepressure, the endings of Fallout 3 | https://www.gamepressure.com/fallout3/take-it-back-endings/zb16a3 | read 2026-12-26 |
 | Gamepressure, Future imperfect | https://www.gamepressure.com/fallout3/future-imperfect/ze1625 | read 2026-12-26 |
 | Gamepressure, Escape | https://www.gamepressure.com/fallout3/escape/zf1626 | read 2026-12-26 |
@@ -125,7 +126,7 @@ What the main quest does with the game in Fallout 3: how it begins and ends, and
 
 ### C9
 
-- claim: The world of Fallout 3 begins in the year 2277, that of New Vegas in 2281.
+- claim: The player of Fallout 3 leaves the shelter in the year 2277, at the age of nineteen. New Vegas plays in 2281.
 - tag: documented
 - source: https://store.steampowered.com/manual/22300
 - method: read 2026-12-26; New Vegas from the article of Wikipedia
@@ -133,7 +134,7 @@ What the main quest does with the game in Fallout 3: how it begins and ends, and
 - date: 2026-12-26
 - by: JorisJonkers-dev
 - confidence: medium
-- falsified-by: The first day of a new game of Fallout 3 is in another year than 2277.
+- falsified-by: When the player of Fallout 3 first stands outside the shelter, the calendar shows another year than 2277.
 
 ### C10
 
@@ -146,6 +147,18 @@ What the main quest does with the game in Fallout 3: how it begins and ends, and
 - by: JorisJonkers-dev
 - confidence: medium
 - falsified-by: In Tale of Two Wastelands the player can walk on in the hard mode after doing the last step himself, or cannot walk on in the plain mode.
+
+### C11
+
+- claim: The calendar of Fallout 3 stands in 2277 from the first scene on, also in the scenes of the birth and the youth, which happen up to nineteen years before.
+- tag: hypothesis
+- source: none
+- method: none; Tale of Two Wastelands counts its days from 17 August 2277 (page GetGameDaysPassed of the GECK wiki); no page says what the calendar shows in the first scenes
+- tried: rung 1: no page that was read says it. rung 2: request fallout3-setting-records reads the variables, and request fallout3-function-list whether a script sets them, not run. rung 3: request fallout3-end-and-add-ons reads the calendar in each scene, not run.
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: In one of the scenes before the way out the variable GameYear holds another number than 2277.
 
 ## Data or program
 
@@ -161,11 +174,13 @@ Where the rule of each claim lives: in the plugins that the player owns (a recor
 | C6 | script of the last quest | [hypothesis] |
 | C7 | quests, scripts and menus called by them; which quest is started first is in the settings file of the game | [hypothesis] |
 | C8 | the settings file of each game | [hypothesis] |
-| C9 | records GLOB (GameYear, GameMonth, GameDay) of the main file | [documented] are the names of the variables (List of Fallout 3 Global Variables); request fallout3-setting-records reads their values |
+| C9 | the story; the calendar is in records GLOB (GameYear, GameMonth, GameDay) of the main file | [documented] are the names of the variables (List of Fallout 3 Global Variables); request fallout3-setting-records reads their values |
 | C10 | records and scripts of that mod | [documented] by the page of the claim |
+| C11 | records GLOB of the main file, and scripts if one sets them | [hypothesis] |
 
 ## Open questions
 
+- What the calendar shows at each moment of the beginning: the birth, the first steps, the birthday, the test and the way out. C9 knows only the last of them, and C11 is a guess for the others. The first day of a new game depends on it.
 - What exactly can be changed at the way out: the page says only that it is the last chance.
 - Which function or film ends the game, and whether the program of Fallout 3 does something of its own there (the first screen, the saved game). Request fallout3-end-and-add-ons.
 - Whether a saved game from before the add-on goes on after it was added.

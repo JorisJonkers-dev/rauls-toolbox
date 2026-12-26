@@ -14,6 +14,7 @@ Who can come along in Fallout 3, how many, what they do, and what New Vegas adde
 
 | Page | Address | Read or saved |
 | --- | --- | --- |
+| GECK wiki, TTW Mod Conversion Package and Guidelines | https://geckwiki.com/index.php?title=TTW_Mod_Conversion_Package_and_Guidelines&oldid=38484 | saved 2026-11-21 |
 | Fallout 3, the manual of the PC version | https://store.steampowered.com/manual/22300 | read 2026-12-26 |
 | GameBanshee on New Vegas, attributes | https://www.gamebanshee.com/falloutnewvegas/attributes.php | read 2026-12-26 |
 | GECK wiki, MenuMode | https://geckwiki.com/index.php?title=MenuMode&oldid=34323 | saved 2026-11-21 |
@@ -151,6 +152,7 @@ Where the rule of each claim lives: in the plugins that the player owns (a recor
 
 ## Open questions
 
+- What opens the wheel for a companion of New Vegas (C3): the page on converting mods says that lines for the wheel are added to the quest of a companion, and that a further function keeps the wheel away from some. So the program may open it for every companion. Request fallout3-companions.
 - Whether a companion of Fallout 3 heals by himself after a fight, and uses stimpaks that he carries.
 - Whether his ammunition is used up when he has the weapon that he came with.
 - Which level a companion of Fallout 3 has as the player grows. The record of a person holds it.
