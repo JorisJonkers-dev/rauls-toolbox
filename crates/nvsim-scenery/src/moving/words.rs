@@ -21,13 +21,12 @@ const fn word(text: &'static str, moves: Moves, ends: bool) -> Word {
 }
 
 /// The words. When a name has several, the first of this list counts.
-pub(super) const WORDS: [Word; 19] = [
+pub(super) const WORDS: [Word; 18] = [
     word("flag", Moves::Cloth, true),
     word("banner", Moves::Cloth, true),
     word("pennant", Moves::Cloth, true),
     word("curtain", Moves::Cloth, true),
     word("drape", Moves::Cloth, true),
-    word("awning", Moves::Cloth, false),
     word("tarp", Moves::Cloth, true),
     word("tent", Moves::Cloth, false),
     word("laundry", Moves::Cloth, true),
@@ -43,15 +42,51 @@ pub(super) const WORDS: [Word; 19] = [
     word("wire", Moves::Line, false),
 ];
 
+/// The words for a plant, each with whether it counts at the end of a longer word too. `[hypothesis]` like the others.
+///
+/// They say only that a surface with holes is one of leaves, so a word with a second meaning does no harm: a power plant has no
+/// leaves.
+const PLANTS: [(&str, bool); 17] = [
+    ("tree", true),
+    ("palm", false),
+    ("bush", true),
+    ("shrub", true),
+    ("hedge", true),
+    ("grass", true),
+    ("weed", true),
+    ("reed", false),
+    ("fern", true),
+    ("ivy", false),
+    ("vine", false),
+    ("flower", true),
+    ("plant", false),
+    ("leaf", true),
+    ("leaves", true),
+    ("frond", true),
+    ("branch", true),
+];
+
 /// The first of our words that is in a name.
 pub(super) fn find(name: &str) -> Option<&'static Word> {
     let pieces = pieces(name);
-    WORDS.iter().find(|word| {
-        pieces.iter().any(|piece| {
-            let several = piece.strip_suffix('s').unwrap_or(piece);
-            [piece, several].contains(&word.text) || word.ends && several.ends_with(word.text)
-        })
-    })
+    WORDS
+        .iter()
+        .find(|word| pieces.iter().any(|piece| has(piece, word.text, word.ends)))
+}
+
+/// The first word for a plant that is in one of these names. In that of a file the folders count too.
+pub(super) fn plant<'a>(names: impl Iterator<Item = &'a str>) -> Option<&'static str> {
+    let pieces: Vec<String> = names.flat_map(pieces).collect();
+    let mut words = PLANTS.iter();
+    let found = words.find(|(word, ends)| pieces.iter().any(|piece| has(piece, word, *ends)));
+    found.map(|(word, _)| *word)
+}
+
+/// Whether a piece of a name is a word, one or several of it, or ends with it when that counts.
+fn has(piece: &str, word: &str, ends: bool) -> bool {
+    let forms = ["", "s", "es"].map(|more| piece.strip_suffix(more));
+    let mut forms = forms.iter().flatten();
+    forms.any(|form| *form == word || ends && form.ends_with(word))
 }
 
 /// The words of a name in lower case. A new one begins behind everything that is no letter, and at a capital letter behind a
@@ -97,7 +132,6 @@ mod tests {
             "flagpole",
             "FlagshipStore",
             "content",
-            "yawning",
             "Europe",
             "wirework",
             "",
@@ -106,5 +140,26 @@ mod tests {
         ] {
             assert_eq!(found(name), None, "{name}");
         }
+    }
+
+    #[test]
+    fn a_plant_is_known_by_its_file_its_folders_and_its_parts() {
+        let of = |names: &[&str]| plant(names.iter().copied());
+        for (names, word) in [
+            (&["made/up.nif", "Made Leaves"][..], "leaves"),
+            (&["made/bushes/up.nif"], "bush"),
+            (&["made/MadeTree01.nif"], "tree"),
+            (&["made/branches.nif"], "branch"),
+            // The first word of the list, not of the name.
+            (&["made/grass-and-palms.nif"], "palm"),
+        ] {
+            assert_eq!(of(names), Some(word), "{names:?}");
+        }
+        // Words that others end with, and one that begins a longer one.
+        assert_eq!(
+            of(&["napalm", "divine", "implant", "treetop", "up.nif"]),
+            None
+        );
+        assert_eq!(of(&[]), None);
     }
 }

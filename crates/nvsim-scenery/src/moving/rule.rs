@@ -15,11 +15,12 @@ use super::{Answer, Moves, Reason, Record};
 /// How stiff a cloth is of which nobody says it.
 pub const STIFF: f32 = 0.3;
 
-/// How much of the surface has to be cloth where the solid is, and how much of all of it leaves.
-const CLOTH: f64 = 0.25;
+/// How much of the surface has to be leaves.
 const LEAVES: f64 = 0.5;
-/// How wide a trunk may be, as a share of the crown.
-const TRUNK: f32 = 0.5;
+/// How high a plant is at least, as a share of its longer side. What is lower is a branch or a heap that lies.
+const LIES: f32 = 1.0 / 3.0;
+/// The same for a tree without leaves. A stump, a log and the roots of a fallen tree are lower.
+const STANDS: f32 = 1.5;
 /// How much longer than wide a rope or a wire is.
 const LONG: f32 = 10.0;
 /// How near to upright the line of a hinge is on which a door turns: the share of its length that goes up.
@@ -31,7 +32,7 @@ type Sign = Result<Answer, Reason>;
 /// Whether and how a model moves in the wind.
 ///
 /// `model` is the path of its file below `meshes`. A mark for it always counts. Else the signs count in this order: its own movement, the
-/// record that names it, cloth in its solid, joints, a tree, leaves, and at last a word in a name. What only looks like a sign
+/// record that names it, cloth in its solid, joints, a tree or leaves, and at last a word in a name. What only looks like a sign
 /// gives the reason why the model stays still.
 #[must_use]
 pub fn what_moves(model: &str, record: Record, facts: &Facts, marks: &Marks) -> Answer {
@@ -50,7 +51,8 @@ pub fn what_moves(model: &str, record: Record, facts: &Facts, marks: &Marks) -> 
         return Answer::whole(moves, facts, reason);
     }
     let mut why_not = Reason::NoSign;
-    let signs: [fn(&Facts) -> Sign; 4] = [cloth, hanging, tree, bush];
+    let of_plant = |facts: &Facts| plant(model, facts);
+    let signs: [&dyn Fn(&Facts) -> Sign; 3] = [&cloth, &hanging, &of_plant];
     for sign in signs {
         match sign(facts) {
             Ok(answer) => return answer,
@@ -178,10 +180,12 @@ fn parts_in(facts: &Facts, boxes: impl Iterator<Item = Bounds>) -> Vec<usize> {
     facts.shown(|part| boxes.iter().any(|one| one.has_middle_of(&part.bounds)))
 }
 
-/// A solid of cloth, and a sheet that hangs where it is.
+/// A thin solid of cloth, and a sheet of about its size that hangs where it is.
+///
+/// Whole rooms have solids of cloth: their carpets and papered walls. So a wall beside a carpet is no sheet of it.
 fn cloth(facts: &Facts) -> Sign {
     let mut cloth: Vec<&Body> = facts.bodies().iter().collect();
-    cloth.retain(|body| body.cloth.is_some());
+    cloth.retain(|body| !body.cloth.is_empty());
     if cloth.is_empty() {
         return Err(Reason::NoSign);
     }
@@ -189,17 +193,26 @@ fn cloth(facts: &Facts) -> Sign {
     if cloth.is_empty() {
         return Err(Reason::LooseCloth);
     }
-    // The boards beside a roof of cloth are thin too, and one solid can be of both.
-    let mut there = parts_in(facts, cloth.iter().filter_map(|body| body.cloth));
+    let sheets = cloth.iter().flat_map(|body| &body.cloth);
+    let sheets = sheets.filter(|one| one.is_thin()).take(BOXES);
+    let sheets: Vec<&Bounds> = sheets.collect();
+    let fits = |part: &Part, sheet: &Bounds| part.is_sheet() && sheet.is_as_large_as(&part.bounds);
+    let mut there = facts.shown(|part| {
+        let mut sheets = sheets.iter();
+        sheets.any(|sheet| fits(part, sheet) && sheet.has_middle_of(&part.bounds))
+    });
     if there.is_empty() {
+        // The solid can be somewhere else in the file. Then its node says what it belongs to.
         there = parts_of(facts, cloth.iter().copied());
+        there.retain(|part| sheets.iter().any(|sheet| fits(&facts.parts[*part], sheet)));
     }
-    let whole = area(facts, &there);
-    there.retain(|part| facts.parts[*part].is_sheet());
-    if there.is_empty() || area(facts, &there) < CLOTH * whole {
+    if there.is_empty() {
         return Err(Reason::ThickCloth);
     }
-    there.retain(|part| !facts.parts[*part].lies());
+    there.retain(|part| {
+        let part = &facts.parts[*part];
+        !part.lies() && (part.both_sides || !part.bounds.is_level())
+    });
     if there.is_empty() {
         return Err(Reason::FlatCloth);
     }
@@ -324,44 +337,53 @@ fn leaves(facts: &Facts) -> Option<Vec<usize>> {
     share_of(facts, LEAVES, facts.shown(|part| part.leaf != Leaf::No))
 }
 
-/// Leaves around a trunk.
-fn tree(facts: &Facts) -> Sign {
-    let bodies = facts.bodies();
-    let leaves = leaves(facts).ok_or(Reason::NoSign)?;
-    if bodies.iter().any(|body| body.tree) {
-        return Ok(Answer::whole(Moves::Tree, facts, Reason::TreeLayer));
-    }
-    let crown: Vec<&Part> = leaves.iter().map(|part| &facts.parts[*part]).collect();
-    let [crown_x, crown_y, _] = bounds(&crown).size();
-    let trunk = bodies
-        .iter()
-        .fold(Bounds::NOTHING, |all, body| all.with(&body.bounds));
-    let [x, y, _] = trunk.size();
-    let is_trunk = !bodies.is_empty()
-        && bodies.iter().all(|body| body.wooden && !body.free)
-        && x.max(y) <= TRUNK * crown_x.min(crown_y);
-    if is_trunk {
-        Ok(Answer::whole(Moves::Tree, facts, Reason::Trunk))
-    } else {
-        Err(Reason::NoSign)
-    }
+/// How high all that is shown is, as a share of its longer side.
+fn height(facts: &Facts) -> f32 {
+    let all: Vec<&Part> = facts.parts.iter().filter(|part| part.shown).collect();
+    let [x, y, z] = bounds(&all).size();
+    z / x.max(y).max(f32::MIN_POSITIVE)
 }
 
-/// Leaves without anything hard.
-fn bush(facts: &Facts) -> Sign {
+/// A tree, or leaves without a trunk.
+///
+/// Holes in a texture alone say little: most models with them are gratings, wires, signs and torn walls. So they count only
+/// when a name says that it is a plant.
+fn plant(model: &str, facts: &Facts) -> Sign {
+    let leaves = leaves(facts);
+    let bodies = facts.bodies();
+    let height = height(facts);
+    let least = if leaves.is_some() { LIES } else { STANDS };
+    if bodies.iter().any(|body| body.tree) && height >= least {
+        return Ok(Answer::whole(Moves::Tree, facts, Reason::TreeLayer));
+    }
     let made_for = facts.shown(|part| part.leaf == Leaf::Made);
     if share_of(facts, LEAVES, made_for).is_some() {
         return Ok(Answer::whole(Moves::Bush, facts, Reason::Leaves));
     }
-    let leaves = leaves(facts).ok_or(Reason::NoSign)?;
-    let bodies = facts.bodies.as_ref().ok_or(Reason::NoSign)?;
-    if bodies.iter().any(|body| body.hard) {
+    let leaves = leaves.ok_or(Reason::NoSign)?;
+    if facts.bodies.is_none() {
+        return Err(Reason::NoSign);
+    }
+    if bodies.iter().any(|body| !body.of_plant) {
         return Err(Reason::HardCards);
+    }
+    if bodies.iter().any(|body| body.free) {
+        return Err(Reason::LooseCards);
     }
     if Faces::of(leaves.iter().map(|part| &facts.parts[*part])).are_one() {
         return Err(Reason::OneCard);
     }
-    Ok(Answer::whole(Moves::Bush, facts, Reason::Cards))
+    if height < LIES {
+        return Err(Reason::LyingCards);
+    }
+    let names = std::iter::once(model).chain(facts.names());
+    let word = words::plant(names).ok_or(Reason::OnlyCards)?;
+    let (moves, reason) = if bodies.iter().any(|body| body.wood) {
+        (Moves::Tree, Reason::Trunk(word))
+    } else {
+        (Moves::Bush, Reason::Cards(word))
+    };
+    Ok(Answer::whole(moves, facts, reason))
 }
 
 /// A word in the name of a part or of a node, or else in that of the file, when the shape fits. `[hypothesis]`: see

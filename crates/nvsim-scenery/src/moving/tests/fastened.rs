@@ -66,7 +66,7 @@ fn a_cloth_that_lies_like_a_roof_is_held_at_its_corners() {
         [80.0, 60.0, 130.0],
         [0.0, 60.0, 130.0],
     ];
-    let made = Made::default().part("Made Awning", cards(&[roof]));
+    let made = Made::default().part("Made Tarp", cards(&[roof]));
     assert_eq!(held(&made), Some(Fastened::Corners));
 }
 
@@ -103,7 +103,7 @@ fn a_thing_hangs_from_the_joints_to_what_stays() {
 
 #[test]
 fn plants_stand_on_their_foot_and_lines_hang_between_two_ends() {
-    let bush = Made::default().part("", crossed_cards());
+    let bush = Made::default().part("Made Bush", crossed_cards());
     assert_eq!(held(&bush), Some(Fastened::Bottom));
     let rope = Made::default().part("Made Rope", cuboid([[0.0, 0.0, 90.0], [400.0, 2.0, 95.0]]));
     assert_eq!(held(&rope), Some(Fastened::Ends));

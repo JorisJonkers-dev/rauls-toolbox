@@ -8,8 +8,8 @@
 //!
 //! No page says which models of the games swing. So the whole rule is a `[hypothesis]`, and so is each of its numbers, but for
 //! what a file says of itself: the material of a solid, the number for the wind, the joints and the controllers are
-//! `[documented]` (`specs/nif/solid-shapes.md`, C3, C12, C39 and C40). The request `wind-model-counts` counts the answers in
-//! the player's files.
+//! `[documented]` (`specs/nif/solid-shapes.md`, C3, C12, C39 and C40). The rule was set right by the counts
+//! of `wind-model-counts` over every model of the two games.
 
 mod facts;
 mod fastened;
@@ -146,14 +146,14 @@ pub enum Reason {
     Wind,
     /// It hangs from a joint.
     Joint,
-    /// It has leaves, and its solid is in the layer of the trees.
+    /// Its solid is in the layer of the trees, and it stands as a tree does.
     TreeLayer,
-    /// It has leaves around a narrow trunk of wood.
-    Trunk,
+    /// Its surface is cut out of a texture, its solid is of wood, and this word for a plant is in a name.
+    Trunk(&'static str),
     /// Its surface is that of leaves or of tall grass.
     Leaves,
-    /// Its surface is cut out of a texture and stands in several directions, and nothing hard is in it.
-    Cards,
+    /// Its surface is cut out of a texture, nothing hard is in it, and this word for a plant is in a name.
+    Cards(&'static str),
     /// This word of our own list is in the name of the model or of its parts.
     Word(&'static str),
     /// It is of cloth, but thick.
@@ -170,8 +170,14 @@ pub enum Reason {
     NotHanging,
     /// Its surface is cut out of a texture, but something hard is in it.
     HardCards,
+    /// Its surface is cut out of a texture, but it lies loose.
+    LooseCards,
     /// Its surface is cut out of a texture, but is one flat card.
     OneCard,
+    /// Its surface is cut out of a texture, but it is low for its length, as a branch on the ground.
+    LyingCards,
+    /// Its surface is cut out of a texture, but no name says that it is a plant.
+    OnlyCards,
     /// Nothing in the file says so.
     NoSign,
 }
@@ -189,10 +195,12 @@ impl Reason {
             Self::Cloth => "a solid part of it is of cloth",
             Self::Wind => "it hangs from a joint, and its file says that the wind moves it",
             Self::Joint => "it hangs from a joint",
-            Self::TreeLayer => "it has leaves, and its solid is in the layer of the trees",
-            Self::Trunk => "it has leaves around a narrow trunk of wood",
+            Self::TreeLayer => "it stands, and its solid is in the layer of the trees",
+            Self::Trunk(_) => {
+                "it is made of cut-out cards around wood, and a name is that of a plant"
+            }
             Self::Leaves => "its surface is that of leaves or of tall grass",
-            Self::Cards => "it is made of cut-out cards, and nothing hard is in it",
+            Self::Cards(_) => "it is made of cut-out cards, and a name is that of a plant",
             Self::Word(_) => "a word in a name says so",
             Self::ThickCloth => "it is of cloth, but thick, as a chair is",
             Self::FlatCloth => "it is of cloth, but lies flat, as a carpet does",
@@ -201,7 +209,10 @@ impl Reason {
             Self::Upright => "its hinge is upright, as that of a door",
             Self::NotHanging => "it has a joint, but does not hang from it",
             Self::HardCards => "it is made of cut-out cards, but something hard is in it",
+            Self::LooseCards => "it is made of cut-out cards, but lies loose and can be pushed",
             Self::OneCard => "it is one flat cut-out card",
+            Self::LyingCards => "it is made of cut-out cards, but is low, as what lies",
+            Self::OnlyCards => "it is made of cut-out cards, but no name is that of a plant",
             Self::NoSign => "nothing in its file says that it moves",
         }
     }
@@ -211,7 +222,7 @@ impl fmt::Display for Reason {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.words())?;
         match self {
-            Self::Word(word) => write!(f, ": {word}"),
+            Self::Word(word) | Self::Trunk(word) | Self::Cards(word) => write!(f, ": {word}"),
             Self::Mark { from, line } | Self::LostParts { from, line } => {
                 write!(f, ": {from}, line {line}")
             }

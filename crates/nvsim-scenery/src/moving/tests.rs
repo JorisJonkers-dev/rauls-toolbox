@@ -3,6 +3,7 @@
 //! A model of each kind, and one of each that looks like it and is not.
 
 use nvdata_nif::figure::{Figure, FigurePart};
+use nvdata_nif::model::ModelPart;
 use nvdata_nif::motion::{Channel, Curve, Key, Movement, Sequence, Target, Track, TransformTrack};
 use nvdata_nif::solid::{JointKind, SolidModel, WindFlags};
 use nvdata_nif::surface::{ShaderFlag, ShaderKind};
@@ -188,33 +189,115 @@ fn what_a_joint_holds_in_another_way_stays_still() {
     assert_eq!(said(&ball), still(Reason::NoSign));
 }
 
-#[test]
-fn a_tree_has_leaves_around_a_trunk() {
-    let trunk = [[-4.0, -4.0, 0.0], [4.0, 4.0, 70.0]];
-    let tree = |solid| {
-        Made::default()
-            .part("", crossed_cards())
-            .body("", WOOD, solid)
-    };
-    assert_eq!(said(&tree(trunk)), (Moves::Tree, Reason::Trunk, vec![0]));
-    let layer = tree(BLOCK).but(|body| body.filter.layer = 9);
-    assert_eq!(said(&layer), (Moves::Tree, Reason::TreeLayer, vec![0]));
-    // A cage of wood is as wide as its wire.
-    assert_eq!(said(&tree(BLOCK)), still(Reason::HardCards));
-    // A trunk without leaves.
-    let bare = Made::default()
-        .part("", cuboid(trunk))
-        .body("", WOOD, trunk);
-    assert_eq!(said(&bare), still(Reason::NoSign));
+/// The same of a model with a name.
+fn called(made: &Made, file: &str) -> (Moves, Reason, Vec<usize>) {
+    let answer = made.named(file);
+    (answer.moves, answer.reason, answer.parts)
 }
 
 #[test]
-fn a_bush_is_made_of_cards_and_nothing_hard() {
-    let bush = |part| Made::default().part("", part);
+fn a_carpet_and_its_room_stay_still() {
+    // The walls of a room are thin boards on the node of its carpet, and one is larger than the carpet.
+    let wall = |x: f32| cuboid([[x, -64.0, 0.0], [x + 8.0, 64.0, 192.0]]);
+    let floor = level([-64.0, -64.0], [64.0, 64.0], 0.0);
+    let carpet = [[-64.0, -64.0, -1.0], [64.0, 64.0, 0.0]];
+    let room = |floor: ModelPart| {
+        Made::default()
+            .part("Made Room", floor)
+            .part("Made Room", wall(-64.0))
+            .part("Made Room", wall(56.0))
+            .body("Made Room", CLOTH, carpet)
+    };
     assert_eq!(
-        said(&bush(crossed_cards())),
-        (Moves::Bush, Reason::Cards, vec![0])
+        said(&room(cards(&[floor]))),
+        still(Reason::FlatCloth),
+        "the walls are no carpet"
     );
+    // Without a floor of its size nothing of it is cloth.
+    let large = cuboid([[-900.0, -900.0, -90.0], [900.0, 900.0, 0.0]]);
+    assert_eq!(said(&room(large)), still(Reason::ThickCloth));
+
+    // A solid of cloth as large as the room, for its papered walls.
+    let papered = Made::default().part("Made Room", wall(-64.0)).body(
+        "Made Room",
+        CLOTH,
+        [[-64.0, -64.0, 0.0], [64.0; 3]],
+    );
+    assert_eq!(said(&papered), still(Reason::ThickCloth));
+
+    // An effect in the place of a curtain is a light and no cloth.
+    let mut light = sheet([2.0, 80.0], [250.0, 300.0]);
+    light.unlit = true;
+    let curtain =
+        Made::default()
+            .part("", light)
+            .body("", CLOTH, [[2.0, -1.0, 250.0], [80.0, 1.0, 300.0]]);
+    assert_eq!(said(&curtain), still(Reason::ThickCloth));
+}
+
+const TRUNK: [[f32; 3]; 2] = [[-4.0, -4.0, 0.0], [4.0, 4.0, 70.0]];
+
+#[test]
+fn a_tree_has_leaves_around_wood_and_a_name_for_it() {
+    let tree = |material, solid| {
+        Made::default()
+            .part("", crossed_cards())
+            .body("", material, solid)
+    };
+    let word = |moves, reason| (moves, reason, vec![0]);
+    // A solid can also be as wide as the crown.
+    for solid in [TRUNK, BLOCK] {
+        let made = tree(WOOD, solid);
+        let expected = word(Moves::Tree, Reason::Trunk("tree"));
+        assert_eq!(called(&made, "made/MadeTree01.nif"), expected);
+        // The folder says it too, and no name says it of a cage of wood.
+        assert_eq!(called(&made, "made\\trees\\up.nif"), expected);
+        assert_eq!(said(&made), still(Reason::OnlyCards));
+    }
+    // A name does not make a tree of a thing of iron, but a bush can have a solid of any kind in the layer of what is seen
+    // through.
+    let iron = tree(METAL, TRUNK);
+    assert_eq!(called(&iron, "made/tree.nif"), still(Reason::HardCards));
+    let bush = iron.but(|body| body.filter.layer = 26);
+    assert_eq!(
+        called(&bush, "made/tree.nif"),
+        word(Moves::Bush, Reason::Cards("tree"))
+    );
+    // What can be pushed lies about.
+    let picked = tree(WOOD, TRUNK).free();
+    assert_eq!(
+        called(&picked, "made/flower.nif"),
+        still(Reason::LooseCards)
+    );
+}
+
+#[test]
+fn the_layer_of_the_trees_is_enough_for_what_stands() {
+    let in_layer = |part, solid| {
+        let made = Made::default().part("", part).body("", WOOD, solid);
+        made.but(|body| body.filter.layer = 9)
+    };
+    let tree = (Moves::Tree, Reason::TreeLayer, vec![0]);
+    assert_eq!(said(&in_layer(crossed_cards(), BLOCK)), tree);
+    // A dead one without leaves.
+    assert_eq!(said(&in_layer(cuboid(TRUNK), TRUNK)), tree);
+    // The same in another layer is a post.
+    let post = in_layer(cuboid(TRUNK), TRUNK).but(|body| body.filter.layer = 1);
+    assert_eq!(said(&post), still(Reason::NoSign));
+    // A stump, and a fallen tree with its leaves.
+    let stump = [[-50.0, -40.0, 0.0], [50.0, 40.0, 99.0]];
+    assert_eq!(said(&in_layer(cuboid(stump), stump)), still(Reason::NoSign));
+    let fallen = cut_out(cuboid([[-300.0, -80.0, 0.0], [300.0, 80.0, 160.0]]));
+    assert_eq!(said(&in_layer(fallen, BLOCK)), still(Reason::LyingCards));
+}
+
+#[test]
+fn a_bush_is_made_of_cards_and_has_a_name_for_it() {
+    let bush = |part| Made::default().part("Made Bush", part);
+    let of_word = (Moves::Bush, Reason::Cards("bush"), vec![0]);
+    assert_eq!(said(&bush(crossed_cards())), of_word);
+    let nameless = Made::default().part("Made Grate", crossed_cards());
+    assert_eq!(said(&nameless), still(Reason::OnlyCards));
     let tall = shaded(ShaderKind::TallGrass, cuboid(BLOCK));
     assert_eq!(said(&bush(tall)), (Moves::Bush, Reason::Leaves, vec![0]));
     let mut leaves = shaded(ShaderKind::Plain, cuboid(BLOCK));
@@ -222,7 +305,7 @@ fn a_bush_is_made_of_cards_and_nothing_hard() {
     shader.flags = shader.flags.with(ShaderFlag::new(22).unwrap());
     assert_eq!(said(&bush(leaves)), (Moves::Bush, Reason::Leaves, vec![0]));
 
-    // A fence, a poster, an effect, a decal, and a thing without holes.
+    // Each of these has the name of a bush: a fence, a poster, an effect, a decal, and a thing without holes.
     let fence = bush(crossed_cards()).body("", METAL, BLOCK);
     assert_eq!(said(&fence), still(Reason::HardCards));
     let poster = cut_out(sheet([0.0, 50.0], [0.0, 70.0]));
@@ -235,9 +318,11 @@ fn a_bush_is_made_of_cards_and_nothing_hard() {
     shader.flags = shader.flags.with(ShaderFlag::DECAL);
     assert_eq!(said(&bush(decal)), still(Reason::NoSign));
     assert_eq!(said(&bush(cuboid(BLOCK))), still(Reason::NoSign));
-    // Leaves that are a small part of a wall.
+    // Leaves that are a small part of a wall, and a branch on the ground.
     let wall = bush(crossed_cards()).part("", cuboid([[-200.0; 3], [200.0; 3]]));
     assert_eq!(said(&wall), still(Reason::NoSign));
+    let branch = cut_out(cuboid([[0.0; 3], [100.0, 60.0, 30.0]]));
+    assert_eq!(said(&bush(branch)), still(Reason::LyingCards));
     // When the solids do not read, nobody knows that there are none.
     let made = bush(crossed_cards());
     let facts = Facts::new(&made.figure, None, Some(&made.motion));
@@ -331,19 +416,15 @@ fn a_word_counts_when_nothing_else_does_and_the_shape_fits() {
         word(Moves::Cloth, "flag", vec![1])
     );
     assert_eq!(said(&part("Made Sheet")), still(Reason::NoSign));
-    let of = |made: &Made, file: &str| {
-        let answer = made.named(file);
-        (answer.moves, answer.reason, answer.parts)
-    };
     let flag = word(Moves::Cloth, "flag", vec![1]);
-    assert_eq!(of(&part("Made Sheet"), "made\\MadeFlag.nif"), flag);
+    assert_eq!(called(&part("Made Sheet"), "made\\MadeFlag.nif"), flag);
     // The folder does not count, nor a word in a longer one, nor a shape that no cloth has.
     assert_eq!(
-        of(&part("Made Sheet"), "flags/made.nif"),
+        called(&part("Made Sheet"), "flags/made.nif"),
         still(Reason::NoSign)
     );
     assert_eq!(
-        of(&part("Made Sheet"), "flagship.nif"),
+        called(&part("Made Sheet"), "flagship.nif"),
         still(Reason::NoSign)
     );
     let pole = Made::default().part("Made Flag", cuboid(POLE));
@@ -414,6 +495,8 @@ fn every_answer_says_why_in_words() {
         "a word in a name says so: flag"
     );
     assert_eq!(Reason::Joint.to_string(), "it hangs from a joint");
+    let tree = "it is made of cut-out cards around wood, and a name is that of a plant: palm";
+    assert_eq!(Reason::Trunk("palm").to_string(), tree);
     let mut words = Moves::ALL.map(Moves::word).to_vec();
     words.dedup();
     assert_eq!(words.len(), Moves::ALL.len());

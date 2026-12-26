@@ -12,8 +12,10 @@ Partly built. The rule, the reader and the writer of such files, and the order o
 made-up models. **Nothing moves in the picture yet**, and the engine reads no such file yet. Both come with the package that draws
 cloth, hanging things and ropes (#691), which also says into which folder of a mod the file goes.
 
-The rule is a guess. No page says which models of the games swing, and nobody has counted yet how many of them it finds.
-[The request for that](../../specs/observations/wind-model-counts.md) is written.
+The rule is a guess that was set right by counting: it was run over every model of New Vegas and Fallout 3, and
+[the counts](../../specs/observations/wind-model-counts.md) changed it. It finds nearly all trees and bushes. Of cloth it finds
+few models, because most files do not say that they have any, and it still takes a few papered walls for one. No page says which
+models should swing, so nobody can say how often it is right.
 
 ## How to use it
 
@@ -80,11 +82,14 @@ The file is [in the repository](../../crates/nvsim-scenery/src/moving/example.to
 
 1. The model has a movement of its own. That one plays, and the wind leaves it alone.
 2. A grass or a tree record names it.
-3. A solid part of it is of cloth, and a thin sheet hangs at that place. A chair, a carpet and a shirt on the ground stay still,
-   and so do the boards beside a roof of cloth.
+3. A thin solid part of it is of cloth, and a sheet of about that size hangs there. A chair, a carpet and a shirt on the ground
+   stay still, and so do the walls beside a carpet.
 4. A part hangs from a joint. A door turns about an upright line and stays still, and so do a drawer and a weather vane.
-5. Leaves around a trunk of wood are a tree, and leaves without anything hard are a bush. A fence and a poster are neither.
-6. A word such as flag, curtain, chime or rope is in the name of the model or of a part, and the shape fits.
+5. Its solid is in the layer of the trees, and it stands. A dead tree sways too, and a stump and a fallen tree do not.
+6. Most of it is cut out of a texture, as leaves are, and a word for a plant (tree, bush, grass, leaf, fern and so on) is in the
+   name of the model, of its folders or of a part. With wood in its solid it is a tree, and else a bush. A thing of iron or stone, one
+   flat card, and what lies low or loose on the ground stay still.
+7. A word such as flag, curtain, chime or rope is in the name of the model or of a part, and the shape fits.
 
 **A mark counts more than all of them.** One for a model with a movement of its own takes the place of that movement. With `still`
 the movement in the file plays on.
@@ -106,6 +111,9 @@ A `\` begins a special sign in TOML, so `"clutter\banner.nif"` is an error. Writ
 
 ## Limits and known faults
 
+- Leaves of a model without a word for a plant in any name stay still. The reason says so, and a mark puts it right.
+- A tent stays still, but for loose sheets at its windows and its door. So does washing on a line of wood.
+- Cables and wires that hang in a bow or have a solid of metal stay still.
 - One entry says one thing of one model. A model with a flag and a lamp can have only one of the two moved by a mark.
 - A name in `parts` that the model does not have is not said when another one of them is there.
 - Grass has its own records, so there is no word for it here.

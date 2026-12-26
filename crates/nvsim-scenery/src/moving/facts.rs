@@ -32,6 +32,8 @@ const MANAGER: &str = "NiControllerManager";
 /// The layer of the trees, and that of what nothing bumps into (claim C7 of `specs/nif/solid-shapes.md`).
 const TREES: u8 = 9;
 const NOT_SOLID: u8 = 15;
+/// That of small things through which one sees, such as a grating or a bush. `[hypothesis]` for the bush.
+const SEEN_THROUGH: u8 = 26;
 
 /// The flag of a shader for the leaves of a tree, by its number.
 const LEAVES: Option<ShaderFlag> = ShaderFlag::new(22);
@@ -67,6 +69,8 @@ pub(super) struct Part {
     pub faces: Faces,
     /// It is seen from behind too.
     pub both_sides: bool,
+    /// It shines by itself, as an effect does.
+    unlit: bool,
     pub leaf: Leaf,
 }
 
@@ -92,12 +96,14 @@ pub(super) struct Body {
     /// It can be pushed. What cannot stays where it is.
     pub free: bool,
     pub wind: bool,
-    /// Where its shapes of cloth are, when it has some.
-    pub cloth: Option<Bounds>,
+    /// Where its shapes of cloth are.
+    pub cloth: Vec<Bounds>,
     /// A shape of it is of something else than cloth or plants, and is in the way.
     pub hard: bool,
-    /// All of it is of wood or of a plant.
-    pub wooden: bool,
+    /// A shape of it is of wood.
+    pub wood: bool,
+    /// It is what a plant can have: wood, earth or something soft, or it is in a layer that is hardly in the way.
+    pub of_plant: bool,
     pub tree: bool,
 }
 
@@ -246,22 +252,20 @@ impl Part {
             top: middle(points.iter().copied(), bounds.max[2] - 0.05 * height),
             faces,
             both_sides: shape.double_sided,
+            unlit: shape.unlit,
             leaf,
         }
     }
 
-    /// Whether it is a cloth by its shape: seen from both sides, flat or thin.
+    /// Whether it is a cloth by its shape: seen from both sides, flat or thin. An effect is none.
     pub(super) fn is_sheet(&self) -> bool {
-        self.both_sides || self.faces.are_one() || self.bounds.is_thin()
+        !self.unlit && (self.both_sides || self.faces.are_one() || self.bounds.is_thin())
     }
 
     /// Whether it lies as a carpet does: flat, and nobody sees its lower side.
     pub(super) fn lies(&self) -> bool {
         !self.both_sides
-            && (self.faces.are_one() && self.faces.main()[2].abs() > 0.9 || {
-                let [x, y, z] = self.bounds.size();
-                z <= THIN * x.min(y)
-            })
+            && (self.faces.are_one() && self.faces.main()[2].abs() > 0.9 || self.bounds.is_level())
     }
 }
 
@@ -318,8 +322,21 @@ impl Bounds {
         std::array::from_fn(|axis| (self.max[axis] - self.min[axis]).max(0.0))
     }
 
+    /// Whether another box is not much larger than this one along any side.
+    pub(super) fn is_as_large_as(&self, other: &Self) -> bool {
+        let (own, other) = (self.size(), other.size());
+        let more = 0.15 * own.into_iter().fold(0.0, f32::max);
+        (0..3).all(|axis| other[axis] <= 1.5 * own[axis] + more)
+    }
+
+    /// Whether it is low and wide, as a floor is.
+    pub(super) fn is_level(&self) -> bool {
+        let [x, y, z] = self.size();
+        z <= THIN * x.min(y)
+    }
+
     /// Whether it is much thinner in one direction than in the two others.
-    fn is_thin(&self) -> bool {
+    pub(super) fn is_thin(&self) -> bool {
         let mut size = self.size();
         size.sort_by(f32::total_cmp);
         size[1] > 0.0 && size[0] <= THIN * size[1]
@@ -399,6 +416,7 @@ impl Body {
         let is_cloth = made_of(&["cloth"]);
         let of_cloth = body.shapes.iter().filter(|shape| is_cloth(shape));
         let soft = made_of(&["cloth", "grass", "organic", "dirt", "water"]);
+        let wood = made_of(&["wood", "heavy wood"]);
         Self {
             node: body.node.clone(),
             bounds: body
@@ -408,12 +426,11 @@ impl Body {
                 .fold(Bounds::NOTHING, |all, one| all.with(&one)),
             free: can_be_pushed(body),
             wind: body.wind.moves() == Some(true),
-            cloth: of_cloth.map(around).reduce(|all, one| all.with(&one)),
-            hard: body.filter.layer != NOT_SOLID && !body.shapes.iter().all(soft),
-            wooden: body
-                .shapes
-                .iter()
-                .all(made_of(&["wood", "heavy wood", "organic", "grass"])),
+            cloth: of_cloth.map(around).collect(),
+            hard: body.filter.layer != NOT_SOLID && !body.shapes.iter().all(&soft),
+            wood: body.shapes.iter().any(&wood),
+            of_plant: matches!(body.filter.layer, TREES | NOT_SOLID | SEEN_THROUGH)
+                || body.shapes.iter().all(|shape| soft(shape) || wood(shape)),
             tree: body.filter.layer == TREES,
         }
     }
