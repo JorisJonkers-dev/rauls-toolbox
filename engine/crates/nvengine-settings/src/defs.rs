@@ -157,7 +157,8 @@ fn is_off(value: &SettingValue) -> bool {
     match value {
         SettingValue::Bool(on) => !on,
         SettingValue::Text(text) => text == "off",
-        SettingValue::Integer(_) => false,
+        // A strength of nothing.
+        SettingValue::Integer(number) => *number == 0,
     }
 }
 
@@ -168,7 +169,7 @@ mod tests {
 
     use super::*;
     use crate::testing::{LAMPS, mist, pace};
-    use crate::{Owner, TakesEffect};
+    use crate::{Owner, SettingKey, TakesEffect};
 
     fn even(text: &str) -> Result<(), String> {
         let is_even = text.len().is_multiple_of(2);
@@ -247,6 +248,11 @@ mod tests {
         let mut without_words = pace();
         without_words.about = " ".to_owned();
         let lamps = SettingDef::switch(LAMPS, "Lamps", "More lamps.", true);
+        let strength = |default| {
+            let key = SettingKey::new("test.glow");
+            SettingDef::number(key, "Glow", "How strong.", 0..=100, default).graphics_addition()
+        };
+        assert_eq!(SettingDefs::default().add(strength(0)), Ok(()));
         for (def, part) in [
             (named("name"), "`name` is no name of a setting"),
             (named("test."), "is no name of a setting"),
@@ -259,6 +265,7 @@ mod tests {
             (without_words, "does not say what it is and does"),
             (mist("thin"), "its default has to be off"),
             (lamps.graphics_addition(), "its default has to be off"),
+            (strength(1), "its default has to be off"),
         ] {
             let mut defs = SettingDefs::default();
             let refused = defs.add(def).unwrap_err().to_string();
