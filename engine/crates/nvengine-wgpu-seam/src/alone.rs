@@ -35,8 +35,9 @@ use bevy::light::LightPlugin;
 use bevy::pbr::PbrPlugin;
 use bevy::render::gpu_readback::{ReadbackComplete, ReadbackOnce};
 use bevy::render::render_resource::{
-    CachedRenderPipelineId, PipelineCache, TextureFormat, TextureUsages,
+    CachedRenderPipelineId, PipelineCache, PollType, TextureFormat, TextureUsages,
 };
+use bevy::render::renderer::RenderDevice;
 use bevy::render::settings::WgpuSettings;
 use bevy::render::view::Msaa;
 use bevy::render::{RenderApp, RenderPlugin};
@@ -171,6 +172,10 @@ pub fn picture(app: &mut App) -> Vec<[u8; 4]> {
     app.world_mut().resource_mut::<Paper>().wanted = true;
     for _ in 0..FRAMES {
         app.update();
+        // A driver that draws without a card can take a minute for its first picture, and a frame of this app takes no time.
+        let card = app.sub_app(RenderApp).world().resource::<RenderDevice>();
+        card.poll(PollType::wait_indefinitely())
+            .expect("the graphics card draws what it was given");
         if let Some(bytes) = app.world_mut().resource_mut::<Paper>().read.take() {
             return bytes.as_chunks().0.to_vec();
         }
@@ -178,8 +183,8 @@ pub fn picture(app: &mut App) -> Vec<[u8; 4]> {
     panic!("the graphics card gave no picture in {FRAMES} frames");
 }
 
-/// How many frames the graphics card has for handing over a picture.
-const FRAMES: u32 = 10_000;
+/// How many frames the app has for handing over a picture that the graphics card has drawn.
+const FRAMES: u32 = 10;
 
 /// Waits for the shaders that are being compiled. Gives the number of all shaders that were asked for, or nothing when one
 /// of them has yet to be loaded.
