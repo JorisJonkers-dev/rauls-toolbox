@@ -152,6 +152,14 @@ pub fn of_a_post() {
     lake.set(QUALITY, "low");
     assert!(lake.picture(eye, down()) == without, "as it was before");
     assert_eq!(cameras(&mut lake.0), 1, "by the setting");
+    lake.set(REFLECTIONS, "land-and-buildings");
+    lake.picture(eye, down());
+    lake.place().waters.clear();
+    lake.picture(eye, down());
+    assert_eq!(cameras(&mut lake.0), 1, "without water");
+    let world = lake.0.world_mut();
+    let all = world.query::<&Camera>().iter(world).count();
+    assert_eq!(all, 2, "it is always the same one that rests");
 }
 
 /// A red wall stands behind two lakes under a green sky. The large one mirrors the wall, and the small one, which is higher, has

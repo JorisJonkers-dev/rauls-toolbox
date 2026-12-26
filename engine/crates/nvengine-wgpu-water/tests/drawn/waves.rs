@@ -138,11 +138,15 @@ pub fn from_a_file() {
     let source = AssetSource::mount(&layers);
     lake.0.insert_resource(GameFiles(Arc::new(source)));
     lake.place().dome = Some(dome());
-    // Each of the three layers does the same.
-    for layer in 0..3 {
+    // Each of the three layers does the same, with its own size.
+    for (layer, size) in [(0, 1.0), (1, 2.0), (2, 4.0)] {
         let mut look = mirror();
         look.noise = Some("textures/made/rising.dds".into());
-        look.waves[layer] = slope;
+        look.waves[layer] = WaveState {
+            scale: size * slope.scale,
+            height: size * slope.height,
+            ..slope
+        };
         lake.place().waters.insert(id(1), level(0.0, look));
         lake.0.update();
         while lake.0.world().resource::<Loads<Image>>().pending() > 0 {
