@@ -119,6 +119,7 @@ Spec files and claims per system folder of `specs/`, counted by the rule above. 
 | Actor values, tasks, factions, noticing (actors) | 0 | 4 | 0 | 129 | 109 | 0 | 0 | 20 | 0 | [specs](simulation-specs.md) |
 | Hit damage (combat) | 0 | 1 | 0 | 46 | 37 | 0 | 0 | 9 | 0 | [specs](simulation-specs.md) |
 | Quests (quests) | 0 | 1 | 0 | 28 | 26 | 0 | 0 | 2 | 0 | [specs](simulation-specs.md) |
+| What Fallout 3 does otherwise (fallout3), added on 2026-12-26 and not in the sums above | 0 | 11 | 0 | 146 | 122 | 0 | 0 | 24 | 0 | [specs](fallout3.md) |
 | Conditions and dialogue (dialogue) | 0 | 1 | 0 | 35 | 28 | 0 | 0 | 7 | 0 | [specs](simulation-specs.md) |
 | Leveled lists, zones and stacks (inventory) | 0 | 2 | 0 | 32 | 21 | 0 | 0 | 11 | 0 | [specs](simulation-specs.md) |
 | Time, cell reset, ownership, ground for paths (world) | 0 | 2 | 0 | 63 | 51 | 0 | 0 | 12 | 0 | [specs](simulation-specs.md) |
