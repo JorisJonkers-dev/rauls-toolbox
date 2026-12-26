@@ -30,7 +30,9 @@
 //! | What Mod Organizer calls Fallout 3, `.fose` beside a save, what a plugin of FOSE exports | `[hypothesis]`, observation request `specs/observations/fallout3-files-of-a-setup.md` |
 
 pub use nvplay_contract::game::Game;
-use nvplay_contract::game::PLAYED;
+use nvplay_contract::game::{PLAYED, Played};
+use serde::Serialize;
+use std::fmt;
 
 /// The script extender of a game: a program of its own that starts the game and lets libraries add to it.
 #[derive(Debug, PartialEq, Eq)]
@@ -186,12 +188,46 @@ impl GameValues {
             .is_some_and(|folder| folder.eq_ignore_ascii_case(self.extender.folder))
     }
 
+    /// What of the script extender is beside the program of the game. `is_there` says it of the file with a name.
+    pub fn extender_files(&self, is_there: impl Fn(&str) -> bool) -> ExtenderFiles {
+        match (
+            is_there(self.extender.loader),
+            is_there(self.extender.library),
+        ) {
+            (false, _) => ExtenderFiles::NoLoader,
+            (true, false) => ExtenderFiles::LoaderAlone,
+            (true, true) => ExtenderFiles::Whole,
+        }
+    }
+
     /// Whether a library with these exports is a plugin of the script extender.
     pub fn is_extender_plugin<'a>(&self, exports: impl IntoIterator<Item = &'a str>) -> bool {
         exports
             .into_iter()
             .any(|name| self.extender.exports.contains(&name))
     }
+}
+
+/// The game that the main file or DLC `file` came with. None for the plugin of a Mod.
+#[must_use]
+pub fn of_master(file: &str) -> Option<Game> {
+    let has = |game: &Game| {
+        values(*game)
+            .masters()
+            .any(|own| own.eq_ignore_ascii_case(file))
+    };
+    Game::ALL.into_iter().find(has)
+}
+
+/// What of its script extender a copy of a game has beside its program.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ExtenderFiles {
+    /// No loader.
+    NoLoader,
+    /// The loader without the library that it is there to load, so the game would have no extender.
+    LoaderAlone,
+    /// The loader and its library.
+    Whole,
 }
 
 /// The game that Mod Organizer 2 calls `name`. None for a game that is neither.
@@ -215,6 +251,220 @@ pub fn of_load_order<S: AsRef<str>>(names: &[S]) -> Option<Game> {
     Game::ALL
         .into_iter()
         .find(|game| has(values(*game).main_file))
+}
+
+/// What in a Mod says of which game it is.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Content {
+    /// The folders at its top.
+    folders: Vec<String>,
+    /// The plugins at its top, each with its masters.
+    plugins: Vec<(String, Vec<String>)>,
+    /// The game that its `meta.ini` names.
+    named: Option<Game>,
+}
+
+impl Content {
+    /// The content that has these paths, as they are in a `Data` folder, with `/` between the parts. A folder that is named
+    /// for itself ends with one. `masters_of` gives the masters of a plugin at the top, and `named` is the name of the game
+    /// in the `meta.ini`.
+    pub fn new<S: AsRef<str>>(
+        paths: impl IntoIterator<Item = S>,
+        mut masters_of: impl FnMut(&str) -> Vec<String>,
+        named: Option<&str>,
+    ) -> Self {
+        let mut content = Self {
+            named: named.and_then(of_organizer),
+            ..Self::default()
+        };
+        for path in paths {
+            let path = path.as_ref();
+            if let Some((folder, _)) = path.split_once('/') {
+                if !content.has_folder(folder) {
+                    content.folders.push(folder.to_owned());
+                }
+            } else if is_plugin(path) {
+                content.plugins.push((path.to_owned(), masters_of(path)));
+            }
+        }
+        content
+    }
+
+    fn has_folder(&self, name: &str) -> bool {
+        self.folders.iter().any(|f| f.eq_ignore_ascii_case(name))
+    }
+}
+
+fn is_plugin(name: &str) -> bool {
+    let ending = name.rsplit_once('.').map_or("", |(_, ending)| ending);
+    ["esp", "esm"]
+        .iter()
+        .any(|e| ending.eq_ignore_ascii_case(e))
+}
+
+/// One thing that says that a Mod is of a game.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case", tag = "sign")]
+pub enum Sign {
+    /// The folder of the script extender of that game is at its top, without the one of the own game.
+    Extender {
+        /// The folder, as the Mod spells it.
+        folder: String,
+    },
+    /// A plugin has a main file or a DLC of that game as a master.
+    Master {
+        /// The plugin.
+        plugin: String,
+        /// The first of those masters.
+        master: String,
+    },
+    /// The `meta.ini` names that game.
+    Named,
+}
+
+/// A Mod that is of the other game, or has a part that is.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct OtherGame {
+    /// The game that it is of.
+    pub game: Game,
+    /// The game that it was looked at for.
+    pub own: Game,
+    /// What says so.
+    pub signs: Vec<Sign>,
+    /// Whether nothing in it is for the own game.
+    pub whole: bool,
+}
+
+/// Whether `master` came with `game`, or with both games in one when that runs in `game`.
+fn comes_with(game: Game, master: &str) -> bool {
+    let both = PLAYED.iter().filter(|played| played.runs() == game);
+    values(game)
+        .masters()
+        .chain(both.filter_map(|played| played.known_by))
+        .any(|file| file.eq_ignore_ascii_case(master))
+}
+
+impl OtherGame {
+    /// Whether the Mod with this `content` is of another game than `own`, or has a part that is. None for a Mod that has
+    /// nothing of another game. Install and the Doctor ask nothing else.
+    ///
+    /// `active` are the active plugins of the Profile. With Tale of Two Wastelands among them, or in the Mod itself, the
+    /// files of Fallout 3 are there, and only its script extender is not.
+    #[must_use]
+    pub fn find(content: &Content, own: Game, active: &[String]) -> Option<Self> {
+        let names = content.plugins.iter().map(|(plugin, _)| plugin);
+        let there: Vec<String> = active.iter().chain(names).cloned().collect();
+        let played = Played::with(own, &there);
+        let mut others = Game::ALL.into_iter().filter(|game| *game != own);
+        others.find_map(|game| Self::of(content, own, game, played.games.contains(&game)))
+    }
+
+    /// What has both games, when the files that the Mod lacks would be there with it: Tale of Two Wastelands, for a plugin
+    /// of Fallout 3. A script extender never is.
+    #[must_use]
+    pub fn in_both(&self) -> Option<&'static str> {
+        let of_files = |sign: &Sign| !matches!(sign, Sign::Extender { .. });
+        let both = Played::of(&[self.own, self.game])?;
+        self.signs.iter().any(of_files).then_some(both.name)
+    }
+
+    /// The same for one other `game`. `both` says that the Profile has that one too.
+    fn of(content: &Content, own: Game, game: Game, both: bool) -> Option<Self> {
+        let folder = values(game).extender.folder;
+        let own_extender = content.has_folder(values(own).extender.folder);
+        let mut signs = Vec::new();
+        if !own_extender
+            && let Some(found) = content
+                .folders
+                .iter()
+                .find(|f| f.eq_ignore_ascii_case(folder))
+        {
+            signs.push(Sign::Extender {
+                folder: found.clone(),
+            });
+        }
+        if !both {
+            signs.extend(content.plugins.iter().filter_map(|(plugin, masters)| {
+                let master = masters.iter().find(|master| comes_with(game, master))?;
+                Some(Sign::Master {
+                    plugin: plugin.clone(),
+                    master: master.clone(),
+                })
+            }));
+            if content.named == Some(game) {
+                signs.push(Sign::Named);
+            }
+        }
+        if signs.is_empty() {
+            return None;
+        }
+        // A plugin that needs both games is for the one in which both can be played.
+        let can_have_both = Played::of(&[own, game]).is_some();
+        let is_for_own = |masters: &[String]| {
+            masters.iter().any(|master| comes_with(own, master))
+                && (can_have_both || !masters.iter().any(|master| comes_with(game, master)))
+        };
+        let own_part = if both {
+            // Everything but the extender is of use.
+            !content.plugins.is_empty()
+                || content
+                    .folders
+                    .iter()
+                    .any(|f| !f.eq_ignore_ascii_case(folder))
+        } else {
+            content
+                .plugins
+                .iter()
+                .any(|(_, masters)| is_for_own(masters))
+        };
+        Some(Self {
+            game,
+            own,
+            signs,
+            whole: !(own_part || own_extender || content.named == Some(own)),
+        })
+    }
+}
+
+/// How many plugins a sentence names.
+const NAMED: usize = 3;
+
+/// One sentence without its point: what the Mod is of, and why.
+impl fmt::Display for OtherGame {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let (game, own) = (values(self.game), values(self.own));
+        if self.whole {
+            write!(f, "the Mod is of {} and not of {}: ", game.name, own.name)?;
+        } else {
+            write!(f, "a part of the Mod is of {}: ", game.name)?;
+        }
+        let mut reasons = Vec::new();
+        let mut needs = Vec::new();
+        for sign in &self.signs {
+            match sign {
+                Sign::Extender { folder } => {
+                    reasons.push(format!(
+                        "its folder `{folder}` is the one of {}",
+                        game.extender.name
+                    ));
+                }
+                Sign::Master { plugin, master } => {
+                    needs.push(format!("`{plugin}` needs `{master}`"));
+                }
+                Sign::Named => {}
+            }
+        }
+        let more = needs.len().saturating_sub(NAMED);
+        needs.truncate(NAMED);
+        reasons.append(&mut needs);
+        if more > 0 {
+            reasons.push(format!("{more} more plugin(s) need a file of it"));
+        }
+        if self.signs.contains(&Sign::Named) {
+            reasons.push(format!("its meta.ini names {}", game.name));
+        }
+        f.write_str(&reasons.join(", "))
+    }
 }
 
 #[cfg(test)]
@@ -328,5 +578,216 @@ mod tests {
         assert_eq!(of(&["FalloutNV.esm"]), Some(Game::NewVegas));
         assert_eq!(of(&["Fallout3.esm", "FalloutNV.esm"]), Some(Game::NewVegas));
         assert_eq!(of(&["A.esp"]), None);
+    }
+
+    #[test]
+    fn a_master_says_which_game_it_came_with() {
+        assert_eq!(of_master("THEPITT.esm"), Some(Game::Fallout3));
+        assert_eq!(of_master("DeadMoney.esm"), Some(Game::NewVegas));
+        assert_eq!(of_master("TaleOfTwoWastelands.esm"), None);
+    }
+
+    /// The content of a Mod with these paths. A plugin has the masters that stand behind it here.
+    fn content(paths: &[&str], masters: &[(&str, &[&str])], named: Option<&str>) -> Content {
+        let of = |plugin: &str| {
+            let found = masters.iter().find(|(name, _)| *name == plugin);
+            found.map_or_else(Vec::new, |(_, list)| {
+                list.iter().map(ToString::to_string).collect()
+            })
+        };
+        Content::new(paths, of, named)
+    }
+
+    fn active(names: &[&str]) -> Vec<String> {
+        names.iter().map(ToString::to_string).collect()
+    }
+
+    /// What says that the content is of the other game, and whether all of it is.
+    fn found(content: &Content, own: Game, plugins: &[&str]) -> Option<(Vec<Sign>, bool)> {
+        OtherGame::find(content, own, &active(plugins)).map(|other| {
+            assert_ne!(other.game, own);
+            assert_eq!(other.own, own);
+            (other.signs, other.whole)
+        })
+    }
+
+    const TTW: &[&str] = &["FalloutNV.esm", "Fallout3.esm", "TALEOFTWOWASTELANDS.esm"];
+
+    #[test]
+    fn each_sign_alone_makes_a_mod_one_of_the_other_game_in_both_directions() {
+        let folder = |folder: &str| Sign::Extender {
+            folder: folder.to_owned(),
+        };
+        let needs = |master: &str| Sign::Master {
+            plugin: "Lamps.esp".to_owned(),
+            master: master.to_owned(),
+        };
+        // (own game, extender folder, a master, what a meta.ini calls it) of the other game, in the letter cases of Windows.
+        for (own, extender, main, dlc, named) in [
+            (
+                Game::NewVegas,
+                "FOSE",
+                "FALLOUT3.ESM",
+                "zeta.esm",
+                "Fallout 3",
+            ),
+            (
+                Game::Fallout3,
+                "nvse",
+                "falloutnv.esm",
+                "DEADMONEY.ESM",
+                "newvegas",
+            ),
+        ] {
+            let library = format!("{extender}/plugins/a.dll");
+            let paths = [library.as_str(), "textures/a.dds"];
+            assert_eq!(
+                found(&content(&paths, &[], None), own, &[]),
+                Some((vec![folder(extender)], true))
+            );
+            for master in [main, dlc] {
+                let lamps = content(
+                    &["Lamps.esp", "meshes/a.nif"],
+                    &[("Lamps.esp", &["Other.esm", master])],
+                    None,
+                );
+                assert_eq!(found(&lamps, own, &[]), Some((vec![needs(master)], true)));
+            }
+            let meta = content(&["textures/a.dds", "meta.ini"], &[], Some(named));
+            assert_eq!(found(&meta, own, &[]), Some((vec![Sign::Named], true)));
+        }
+    }
+
+    #[test]
+    fn a_mod_of_the_own_game_or_of_none_has_no_sign_of_another() {
+        for (own, extender, main, named) in [
+            (Game::NewVegas, "nvse", "FalloutNV.esm", "FalloutNV"),
+            (Game::NewVegas, "NVSE", "tribalpack.esm", "TTW"),
+            (Game::Fallout3, "Fose", "Anchorage.esm", "fallout3"),
+        ] {
+            let library = format!("{extender}/plugins/a.dll");
+            let paths = [library.as_str(), "A.esp"];
+            let mine = content(&paths, &[("A.esp", &[main])], Some(named));
+            assert_eq!(found(&mine, own, &[]), None);
+            let neither = content(
+                &[
+                    "textures/fose/a.dds",
+                    "textures/nvse/a.dds",
+                    "B.esm",
+                    "Fallout3.txt",
+                ],
+                &[("B.esm", &["C.esm"])],
+                Some("Skyrim"),
+            );
+            assert_eq!(found(&neither, own, &[]), None);
+        }
+    }
+
+    #[test]
+    fn a_mod_with_a_part_for_each_game_is_not_wholly_of_the_other() {
+        // The folder of the own extender beside it takes that of the other for nothing at all.
+        let both = content(&["nvse/plugins/a.dll", "fose/plugins/a.dll"], &[], None);
+        assert_eq!(found(&both, Game::NewVegas, &[]), None);
+        assert_eq!(found(&both, Game::Fallout3, &[]), None);
+        let masters: &[(&str, &[&str])] = &[
+            ("One.esp", &["FalloutNV.esm"]),
+            ("Two.esp", &["Fallout3.esm"]),
+        ];
+        let two = content(&["One.esp", "Two.esp"], masters, None);
+        for own in Game::ALL {
+            let (signs, whole) = found(&two, own, &[]).unwrap();
+            assert_eq!((signs.len(), whole), (1, false), "{own:?}");
+        }
+        // The folder says one game and the meta.ini the other.
+        let odd = content(&["fose/plugins/a.dll"], &[], Some("newvegas"));
+        assert!(!found(&odd, Game::NewVegas, &[]).unwrap().1);
+    }
+
+    #[test]
+    fn a_plugin_that_needs_both_games_can_only_be_for_new_vegas() {
+        for masters in [
+            &["FalloutNV.esm", "Fallout3.esm"][..],
+            &["Fallout3.esm", "TaleOfTwoWastelands.esm"],
+        ] {
+            let both = content(&["A.esp"], &[("A.esp", masters)], None);
+            assert!(!found(&both, Game::NewVegas, &[]).unwrap().1);
+            assert!(found(&both, Game::Fallout3, &[]).unwrap().1);
+            assert_eq!(found(&both, Game::NewVegas, TTW), None);
+        }
+    }
+
+    #[test]
+    fn with_tale_of_two_wastelands_only_the_extender_of_fallout_3_is_of_the_other_game() {
+        let masters: &[(&str, &[&str])] = &[("Lamps.esp", &["Fallout3.esm", "Zeta.esm"])];
+        let lamps = content(&["Lamps.esp", "textures/a.dds"], masters, Some("Fallout 3"));
+        assert_eq!(found(&lamps, Game::NewVegas, TTW), None);
+        assert!(found(&lamps, Game::NewVegas, &["Fallout3.esm"]).is_some());
+        let library = content(&["Fose/plugins/a.dll", "readme.txt"], &[], Some("fallout3"));
+        let (signs, whole) = found(&library, Game::NewVegas, TTW).unwrap();
+        assert_eq!((signs.len(), whole), (1, true));
+        // The rest of such a Mod is of use there.
+        let paths = ["fose/plugins/a.dll", "textures/a.dds"];
+        assert!(
+            !found(&content(&paths, &[], None), Game::NewVegas, TTW)
+                .unwrap()
+                .1
+        );
+        // The Mod that brings it is no Mod of Fallout 3, also in a Profile that has nothing yet.
+        let names = ["Fallout3.esm", "Zeta.esm", "TaleOfTwoWastelands.esm"];
+        let masters: &[(&str, &[&str])] = &[
+            ("Zeta.esm", &["Fallout3.esm"]),
+            (
+                "TaleOfTwoWastelands.esm",
+                &["FalloutNV.esm", "Fallout3.esm"],
+            ),
+        ];
+        assert_eq!(
+            found(&content(&names, masters, None), Game::NewVegas, &[]),
+            None
+        );
+    }
+
+    #[test]
+    fn the_sentence_names_each_sign_and_no_long_list_of_plugins() {
+        let names = ["fose/a.dll", "A.esp", "B.esp", "C.esp", "D.esp", "E.esp"];
+        let main: &[&str] = &["Fallout3.esm"];
+        let masters: Vec<(&str, &[&str])> = names[1..].iter().map(|name| (*name, main)).collect();
+        let whole = content(&names, &masters, Some("fallout3"));
+        let whole = OtherGame::find(&whole, Game::NewVegas, &[]).unwrap();
+        assert_eq!(
+            whole.to_string(),
+            "the Mod is of Fallout 3 and not of Fallout: New Vegas: its folder `fose` is the one of FOSE, \
+             `A.esp` needs `Fallout3.esm`, `B.esp` needs `Fallout3.esm`, `C.esp` needs `Fallout3.esm`, \
+             2 more plugin(s) need a file of it, its meta.ini names Fallout 3"
+        );
+        let part = content(
+            &["A.esp", "B.esp"],
+            &[("A.esp", &["FalloutNV.esm"]), ("B.esp", main)],
+            None,
+        );
+        let part = OtherGame::find(&part, Game::Fallout3, &[]).unwrap();
+        assert_eq!(
+            part.to_string(),
+            "a part of the Mod is of Fallout: New Vegas: `A.esp` needs `FalloutNV.esm`"
+        );
+        assert_eq!(
+            serde_json::to_value(&part).unwrap(),
+            serde_json::json!({
+                "game": "new-vegas", "own": "fallout3", "whole": false,
+                "signs": [{ "sign": "master", "plugin": "A.esp", "master": "FalloutNV.esm" }],
+            })
+        );
+    }
+
+    #[test]
+    fn a_loader_is_a_whole_extender_only_beside_its_library() {
+        for game in Game::ALL.map(values) {
+            let own = &game.extender;
+            let of = |files: &[&str]| game.extender_files(|name| files.contains(&name));
+            assert_eq!(of(&[]), ExtenderFiles::NoLoader);
+            assert_eq!(of(&[own.library]), ExtenderFiles::NoLoader);
+            assert_eq!(of(&[own.loader]), ExtenderFiles::LoaderAlone);
+            assert_eq!(of(&[own.loader, own.library]), ExtenderFiles::Whole);
+        }
     }
 }
