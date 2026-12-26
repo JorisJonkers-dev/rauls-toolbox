@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! God rays, looked at in a picture. It is high above the land, where nothing is but what the test puts
+//! God rays and volumetric lighting, looked at in a picture. It is high above the land, where nothing is but what the test puts
 //! there, and each check compares two pictures that differ in one thing only.
 
 use bevy::asset::Assets;
@@ -23,11 +23,11 @@ use nvengine_render_wgpu::Picture;
 use nvengine_settings::SettingValue;
 use nvengine_sky::REAL;
 use nvengine_testkit::places::Street;
-use nvengine_wgpu_screen::air::GOD_RAYS;
+use nvengine_wgpu_screen::air::{FogBox, GOD_RAYS, VOLUMETRIC_LIGHTING};
 use nvengine_wgpu_seam::{CameraNeeds, SceneCamera};
 
 use crate::made_up::{MadeUp, looks};
-use crate::{SIZE, differ};
+use crate::{SIZE, differ, text};
 
 /// Where the camera is.
 const HIGH: Vec3 = Vec3::new(0.0, 300.0, 0.0);
@@ -51,10 +51,11 @@ pub fn drawn() {
             ..CameraNeeds::default()
         });
         a_pole_throws_rays_away_from_the_sun(&mut air);
+        light_in_fog_ends_where_a_shadow_begins(&mut air);
     }
     air.sample(Msaa::Off);
     air.0.app.insert_resource(CameraNeeds::default());
-    under_the_plain_sky_they_are_off(&mut air);
+    under_the_plain_sky_both_are_off(&mut air);
     air.look(stands.place, stands.rotation);
     assert_eq!(differ(&air.picture(), &first), 0, "something is left");
 }
@@ -145,29 +146,96 @@ fn rays_go_past_the_pole(air: &mut Air, sun: Vec2, least: f32) {
     }
 }
 
-/// Without the real sky there is no sun in the picture.
-fn under_the_plain_sky_they_are_off(air: &mut Air) {
+/// The sun shines between two walls into a box of dust, and a post stands between them. The camera looks across the beam.
+fn light_in_fog_ends_where_a_shadow_begins(air: &mut Air) {
+    let sun = air.sun();
+    let across = sun.cross(Vec3::Y).normalize();
+    let up = across.cross(sun).normalize();
+    // Up in the picture is across the beam, and to the right it goes to the sun.
+    let camera = Transform::default().looking_to(up, across);
+    air.look(HIGH, camera.rotation);
+    let middle = HIGH + up * 14.0;
+    let turned = Transform::default().looking_to(sun, up).rotation;
+    // The walls go along `up`, which is away from the camera.
+    let block = |air: &mut Air, side: f32, half: f32| {
+        let place = middle + sun * 9.0 + across * side;
+        air.block(place, turned, Vec3::new(half, 6.0, 0.2))
+    };
+    let blocks = [(-6.0, 4.4), (0.0, 0.35), (6.0, 4.4)];
+    let blocks = blocks.map(|(side, half)| block(air, side, half));
+    let without = air.picture();
+    air.set_fog("high");
+    assert_eq!(differ(&air.picture(), &without), 0, "there is no fog yet");
+
+    let fog = FogBox {
+        place: middle,
+        size: Vec3::splat(5.0),
+        density: 0.2,
+        colour: Vec3::ONE,
+    };
+    let fog = air.0.app.world_mut().spawn(fog).id();
+    for word in ["high", "ultra"] {
+        air.set_fog(word);
+        let with = air.picture();
+        // The height of the picture is 2 * 14 * tan(22.5 degrees) = 11.6 metres in the middle of the box.
+        let light = |side: f32| {
+            let at = Vec2::new(0.5 * aspect(), 0.5 - side / 11.6);
+            light_at(&with, at) - light_at(&without, at)
+        };
+        let [beam, other] = [0.95, -0.95].map(light);
+        let shades = [0.0, 2.1, -2.1].map(light);
+        for shade in shades {
+            assert!(
+                shade < 2.0 && beam > shade + 10.0 && other > shade + 10.0,
+                "{word}: {beam} and {other} in the beams, {shade} beside them"
+            );
+        }
+    }
+    air.set_fog("off");
+    assert_eq!(differ(&air.picture(), &without), 0, "the fog is left");
+    let world = air.0.app.world_mut();
+    for one in blocks.into_iter().chain([fog]) {
+        world.despawn(one);
+    }
+}
+
+/// Without the real sky there is no sun in the picture and no shadow on the ground.
+fn under_the_plain_sky_both_are_off(air: &mut Air) {
     let sun = air.sun();
     let camera = Transform::default().looking_to(sun, Vec3::Y);
     air.look(HIGH, camera.rotation);
     let half = Vec3::new(0.3, 5.0, 0.3);
     let pole = air.block(HIGH + sun * 20.0, camera.rotation, half);
+    let fog = FogBox {
+        place: HIGH + sun * 5.0,
+        size: Vec3::splat(4.0),
+        density: 0.2,
+        colour: Vec3::ONE,
+    };
+    let fog = air.0.app.world_mut().spawn(fog).id();
     air.set_rays(100);
+    air.set_fog("high");
     let _ = air.picture();
     let is_on = |air: &Air, name| air.0.app.world().resource::<Costs>().beside(name).is_some();
-    assert!(is_on(air, GOD_RAYS.name()));
-    // The name under which they are timed. Every machine has the time of the processor.
+    let names = [GOD_RAYS.name(), VOLUMETRIC_LIGHTING.name()];
+    assert_eq!(names.map(|name| is_on(air, name)), [true; 2]);
+    // The names under which they are timed. Every machine has the time of the processor.
     let store = air.0.app.world().resource::<DiagnosticsStore>();
-    let path = DiagnosticPath::from_components(["render", "god_rays", "elapsed_cpu"]);
-    assert!(store.get(&path).is_some(), "it is no pass");
+    for pass in ["god_rays", "volumetric_lighting"] {
+        let path = DiagnosticPath::from_components(["render", pass, "elapsed_cpu"]);
+        assert!(store.get(&path).is_some(), "`{pass}` is no pass");
+    }
 
     air.set(REAL.name(), SettingValue::Bool(false));
     let with = air.picture();
-    assert!(!is_on(air, GOD_RAYS.name()));
+    assert_eq!(names.map(|name| is_on(air, name)), [false; 2]);
     air.set_rays(0);
+    air.set_fog("off");
     assert_eq!(differ(&air.picture(), &with), 0, "there is a ray");
     air.set(REAL.name(), SettingValue::Bool(true));
-    air.0.app.world_mut().despawn(pole);
+    let world = air.0.app.world_mut();
+    world.despawn(pole);
+    world.despawn(fog);
 }
 
 struct Air(MadeUp);
@@ -219,6 +287,10 @@ impl Air {
 
     fn set_rays(&mut self, strength: i64) {
         self.set(GOD_RAYS.name(), SettingValue::Integer(strength));
+    }
+
+    fn set_fog(&mut self, word: &str) {
+        self.set(VOLUMETRIC_LIGHTING.name(), text(word));
     }
 
     fn set(&mut self, name: &str, value: SettingValue) {
