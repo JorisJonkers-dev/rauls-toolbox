@@ -74,7 +74,9 @@ fn open(host: &mut UiHost, menu: &str) {
 fn below(menus: &[&str]) -> Vec<(String, bool)> {
     let mut host = UiHost::new(PlayerId(1));
     host.use_faces(Arc::new(ByName));
-    menus.iter().for_each(|menu| open(&mut host, menu));
+    for menu in menus {
+        open(&mut host, menu);
+    }
     let mut seen = Seen {
         screen: Some([1600.0, 900.0]),
         ..Seen::default()

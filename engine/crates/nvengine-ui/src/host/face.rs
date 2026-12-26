@@ -73,10 +73,10 @@ impl UiHost {
         let next = self.open.iter().rev().skip(usize::from(!has_keys));
         let mut below = Vec::new();
         for open in next {
-            let Some(arrangement) = Some(open)
-                .filter(|_| seen > Around::Nothing)
-                .and_then(arrange)
-            else {
+            if seen == Around::Nothing {
+                break;
+            }
+            let Some(arrangement) = arrange(open) else {
                 break;
             };
             let has_parts = seen == Around::Everything;

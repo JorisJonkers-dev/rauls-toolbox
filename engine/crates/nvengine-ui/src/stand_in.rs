@@ -301,3 +301,6 @@ pub fn boxed(menu: &Asked<'_>, stands: Side, solid: u8) -> Arrangement {
     all.around = Around::Backdrop;
     all
 }
+
+#[cfg(test)]
+mod tests;
