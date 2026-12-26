@@ -17,11 +17,14 @@ mod made_tree;
 
 use std::path::Path;
 
-use every_file::{Files, KIND_ROWS, LEFT_OUT_ROWS, PART_ROWS, REFUSED_ROWS};
+use every_file::{Files, KIND_ROWS, LEFT_OUT_ROWS, PART_ROWS, REFUSED_ROWS, TEXTURE_ROWS};
 use nvdata_nif::figure::{Bone, Figure, FigurePart, Node, Skin};
 use nvdata_nif::model::{Model, ModelPart, Tangents};
 use nvdata_nif::surface::{Shader, ShaderFlag, Stencil, Surface};
 use nvdata_nif::{Block, Body, NifFile};
+use nvdata_testkit::dds::{
+    Layout, bc7_block, blocks_of_levels, mark_cube, masked_file, newer_header,
+};
 use nvdata_testkit::game_data::{Findings, RootKind, Roots, Table};
 use nvdata_testkit::lod_bsa::BsaBuilder;
 use nvdata_testkit::menu::{Inside, Part};
@@ -198,8 +201,10 @@ fn what_is_left_out_of_a_model_is_counted_by_the_type_of_its_block() {
     let (_, table) = looked_at(world.path());
     let left = |what, why, column| table.number(GAME, [LEFT_OUT_ROWS, what, why, "nif"], column);
     let unknown = "no reader knows the type";
-    assert_eq!(left("NiParticleSystem", unknown, "files"), 1);
-    assert_eq!(left("NiParticleSystem", unknown, "times"), 2);
+    // These have none of their fields.
+    let damaged = "it says how something looks or moves, and is damaged";
+    assert_eq!(left("NiParticleSystem", damaged, "files"), 1);
+    assert_eq!(left("NiParticleSystem", damaged, "times"), 2);
     assert_eq!(left("another type", unknown, "times"), 1);
     assert_eq!(left("NiNode", "the file hides it", "times"), 1);
     // One is read in part. Nobody misses what a file hides, so the other is whole.
@@ -361,22 +366,65 @@ fn the_parts_of_models_are_counted_by_how_they_look() {
 }
 
 #[test]
-fn a_texture_with_the_newer_header_is_whole_when_it_has_no_smaller_levels() {
-    let world = TempDir::new("every-file-newer");
+fn textures_are_counted_by_how_they_are_stored_and_by_their_size() {
+    let world = TempDir::new("every-file-textures");
     let data = world.path().join("fnv").join("Data");
-    // Four by four pixels in one block of zeros, which reads as black.
-    let texture = |levels: u32| {
-        let mut words = [0_u32; 32 + 5 + 4];
-        words[0] = u32::from_le_bytes(*b"DDS ");
-        (words[1], words[3], words[4], words[7]) = (124, 4, 4, levels);
-        (words[19], words[20], words[21]) = (32, 4, u32::from_le_bytes(*b"DX10"));
-        (words[32], words[33], words[35]) = (98, 3, 1);
-        words.map(u32::to_le_bytes).concat()
+    let bc7 = |_| bc7_block([1, 2, 3], 4);
+    let newer = |width, height, mips| {
+        let header = newer_header(width, height, mips, 98);
+        [header, blocks_of_levels(width, height, mips, bc7)].concat()
     };
-    write_file(&data, "one.dds", &texture(1));
-    write_file(&data, "three.dds", &texture(3));
+    let grey = masked_file(600, 1, 1, &Layout::L8, |_, _, _| 7);
+    let mut cube = [newer_header(4, 4, 1, 98), bc7(0).repeat(6)].concat();
+    mark_cube(&mut cube);
+    for (name, bytes) in [
+        ("all.dds", &newer(8, 4, 4)[..]),
+        ("some.dds", &newer(4, 4, 2)),
+        ("odd.dds", &newer(6, 4, 1)),
+        ("grey.dds", &grey),
+        ("cube.dds", &cube),
+        ("open.dds", &cube[..cube.len() - 1]),
+        ("float.dds", &newer_header(4, 4, 1, 10)),
+        ("deep.dds", &{
+            let mut deep = newer(4, 4, 1);
+            deep[132] = 4;
+            deep
+        }),
+    ] {
+        write_file(&data, name, bytes);
+    }
     let (_, table) = looked_at(world.path());
-    assert_eq!(numbers(&table, GAME, "dds"), [2, 0, 1, 1, 0]);
+    // One cube lacks a side, and two are refused.
+    assert_eq!(numbers(&table, GAME, "dds"), [8, 0, 5, 1, 2]);
+    let files = |what, which| table.number(GAME, [TEXTURE_ROWS, what, which, ""], "files");
+    assert_eq!(files("it is stored as", "BC7"), 5);
+    assert_eq!(files("it is stored as", "grey without blocks"), 1);
+    assert_eq!(files("its longer side has", "up to 256 pixels"), 5);
+    assert_eq!(files("its longer side has", "up to 1,024 pixels"), 1);
+    assert_eq!(files("it has", "every smaller size"), 1);
+    assert_eq!(files("it has", "some of the smaller sizes"), 1);
+    assert_eq!(files("it has", "its largest size alone"), 4);
+    assert_eq!(files("it has", "six sides"), 1);
+    assert_eq!(
+        files("the engine unpacks it", "a side is no multiple of four"),
+        1
+    );
+    let left = [
+        LEFT_OUT_ROWS,
+        "some of the six sides",
+        "the file does not have them",
+        "dds",
+    ];
+    assert_eq!(table.number(GAME, left, "files"), 1);
+    for why in [
+        "its pixels are stored in an unknown way",
+        "it is neither flat nor a cube",
+    ] {
+        assert_eq!(
+            table.number(GAME, [REFUSED_ROWS, "dds", why, ""], "files"),
+            1
+        );
+    }
 }
 
 /// The numbers of the files with the extension `xml` that are menus.
@@ -643,4 +691,48 @@ fn the_bytes_that_are_done_add_up_and_the_numbers_are_given_out_on_the_way() {
     assert_eq!(done.into_inner(), files.bytes());
     // What was given out last is all of it.
     assert_eq!(last.into_inner(), table);
+}
+
+#[test]
+fn the_particles_of_models_are_counted_by_their_kinds() {
+    let world = TempDir::new("every-file-particles");
+    install(world.path());
+    let data = world.path().join("fnv").join("Data");
+    let made = nvdata_testkit::particle::model(34, 0).file;
+    write_file(&data, "made/smoke.nif", &made.build());
+
+    let (_, table) = looked_at(world.path());
+    let parts = |what, which| table.number(GAME, [PART_ROWS, what, which, ""], "parts");
+    for (_, kind) in nvdata_testkit::particle::SYSTEMS {
+        assert_eq!(parts("a system of particles", kind), 1, "{kind}");
+    }
+    let modifier = "a modifier of particles";
+    assert_eq!(parts(modifier, "NiPSysBoxEmitter"), 1);
+    // The second system has one more.
+    assert_eq!(parts(modifier, "NiPSysMeshUpdateModifier"), 2);
+    assert_eq!(parts("a controller of particles", "NiPSysUpdateCtlr"), 3);
+    let order = "the order of the modifiers (C11)";
+    assert_eq!(parts(order, "from the lowest to the highest"), 3);
+    let pictures = "the pictures of a system (C8)";
+    // The numbers of the testkit are far above 1.
+    let outside = "several, not all of them numbers from 0 to 1";
+    assert_eq!(parts(pictures, outside), 3);
+    let angles = "the angles of an emitter (C31)";
+    assert_eq!(parts(angles, "beyond one turn"), 5);
+    let listed = "a system in a list of systems (C7)";
+    assert_eq!(parts(listed, "it is a child too"), 3);
+    // Nothing of it is left out, and no reader says that it does not know a system.
+    for why in [
+        "no reader knows the type",
+        "no reader asks for it",
+        "it makes a part move",
+        "it says how something looks or moves, and is damaged",
+    ] {
+        for kind in made.kinds() {
+            // The table takes only texts of the program.
+            let kind: &'static str = kind.leak();
+            let row = [LEFT_OUT_ROWS, kind, why, "nif"];
+            assert_eq!(table.number(GAME, row, "times"), 0, "{kind}: {why}");
+        }
+    }
 }

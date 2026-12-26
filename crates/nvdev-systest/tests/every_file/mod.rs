@@ -9,6 +9,7 @@
 mod blocks;
 mod kinds;
 mod menus_faces_trees;
+mod particles;
 mod readers;
 
 use std::fs::File;
@@ -30,6 +31,7 @@ pub const KIND_ROWS: &str = "kinds";
 pub const REFUSED_ROWS: &str = "refused";
 pub const LEFT_OUT_ROWS: &str = "left out";
 pub const PART_ROWS: &str = "parts";
+pub const TEXTURE_ROWS: &str = "textures";
 pub const WALK_ROWS: &str = "walk";
 pub const TIME_ROWS: &str = "time";
 
@@ -302,6 +304,10 @@ fn look(
                 table.add(root, row, "times", times);
             }
             for ((what, which), parts) in parts {
+                if kind.extension == "dds" {
+                    table.add(root, [TEXTURE_ROWS, what, which, ""], "files", 1);
+                    continue;
+                }
                 let row = [PART_ROWS, what, which, ""];
                 table.add(root, row, "files", 1);
                 table.add(root, row, "parts", parts);

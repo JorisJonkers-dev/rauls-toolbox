@@ -6,19 +6,20 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::sync::LazyLock;
 
 use nvdata_bsa::lod_error::Error as ArchiveError;
-use nvdata_dds::DdsError;
+use nvdata_dds::{BlockKind, DdsError, Layout, Sides, Texture, mip_count};
 use nvdata_esm::Plugin;
 use nvdata_esm::container::visit_records;
 use nvdata_nif::figure::Figure;
 use nvdata_nif::model::{LeftOut, Model, ModelError, ModelPart, Why};
 use nvdata_nif::motion::Motion;
+use nvdata_nif::particles::{Particles, SystemKind};
 use nvdata_nif::solid::SolidModel;
 use nvdata_nif::{NifError, NifFile};
 use nvdata_records::{Game, Schema};
 use nvdata_testkit::game_data::RootKind;
 
 use super::kinds::{self, Kind};
-use super::{blocks, menus_faces_trees as others};
+use super::{blocks, menus_faces_trees as others, particles};
 
 pub const EMPTY: &str = "it has no bytes";
 pub const UNREADABLE: &str = "it cannot be read from the disk";
@@ -32,7 +33,8 @@ const NOTHING: &str = "there is nothing in it";
 /// What was left out of a file that was read, by what it is and why, with how many times.
 pub type Left = BTreeMap<(&'static str, &'static str), u64>;
 
-/// How the parts of a model look, by what they have, with how many of them have it. Nothing of it was left out.
+/// How the parts of a model look and what its particles are, by what they have, with how many of them have it, or how a
+/// texture is stored. Nothing of it was left out.
 pub type Parts = BTreeMap<(&'static str, &'static str), u64>;
 
 /// How far a reader got with a file.
@@ -72,7 +74,10 @@ pub fn of(kind: Kind) -> Option<Reader> {
             Err(why) => Outcome::Refused(why),
         },
         "kf" => |bytes, _| Outcome::of(animation(bytes)),
-        "dds" => |bytes, _| Outcome::of(texture(bytes)),
+        "dds" => |bytes, _| match texture(bytes) {
+            Ok((left, rows)) => Outcome::Read(left, rows),
+            Err(why) => Outcome::Refused(why),
+        },
         "esm" | "esp" => |bytes, root| Outcome::of(plugin(bytes, root)),
         "egm" => |bytes, _| Outcome::of(others::face("egm", bytes)),
         "egt" => |bytes, _| Outcome::of(others::face("egt", bytes)),
@@ -150,6 +155,8 @@ struct Blocks<'a> {
     file: &'a NifFile,
     told: HashSet<usize>,
     left: Left,
+    /// Whether the particles were read. The other readers name a system of particles as something unknown.
+    with_particles: bool,
 }
 
 impl<'a> Blocks<'a> {
@@ -158,6 +165,7 @@ impl<'a> Blocks<'a> {
             file,
             told: HashSet::new(),
             left: Left::new(),
+            with_particles: false,
         }
     }
 
@@ -177,7 +185,10 @@ impl<'a> Blocks<'a> {
     /// Takes what a reader left out, but for what another reader has.
     fn take(&mut self, left_out: &[LeftOut], another: &[Why]) {
         for one in left_out.iter().filter(|one| !another.contains(&one.why)) {
-            self.tell(one.block, why(one.why));
+            let read = self.with_particles && one.why == Why::Unknown && is_of_particles(&one.kind);
+            if !read {
+                self.tell(one.block, why(one.why));
+            }
         }
     }
 
@@ -252,12 +263,29 @@ fn count<'a>(parts: impl Iterator<Item = &'a ModelPart>) -> Parts {
     all
 }
 
-/// Reads what is drawn of a model, its skins, its solid shapes and its animations, and counts how its parts look. A
-/// model is refused when nothing of it can be drawn; the others only make it one that is read in part.
+/// Whether a block is one that only the reader of particles knows.
+fn is_of_particles(kind: &str) -> bool {
+    let mut systems = SystemKind::ALL.iter();
+    kind == "BSMasterParticleSystem" || systems.any(|one| one.block() == kind)
+}
+
+/// Reads what is drawn of a model, its skins, its solid shapes, its animations and its particles, and counts how its parts
+/// look and what its particles are. A model is refused when nothing of it can be drawn; the others only make it one that is
+/// read in part.
 fn model(bytes: &[u8]) -> Result<(Left, Parts), &'static str> {
     let file = NifFile::read_ignoring_trailing_bytes(bytes).map_err(|error| nif_class(&error))?;
     let drawn = Model::of(&file).map_err(|error| model_class(&error))?;
     let mut left = Blocks::of(&file);
+    let read = match Particles::of(&file) {
+        Ok(read) => {
+            left.with_particles = true;
+            read
+        }
+        Err(error) => {
+            left.without("the particles of a model", &error);
+            Particles::default()
+        }
+    };
     // What has a skin is read by another reader, when that one takes the file.
     let mut another: &[Why] = &[Why::Physics, Why::Skin];
     let mut figure = Figure::default();
@@ -294,7 +322,14 @@ fn model(bytes: &[u8]) -> Result<(Left, Parts), &'static str> {
     let skinned = figure.parts.iter();
     let skinned = skinned.filter(|part| part.skin.is_some() && !part.hidden);
     let parts = drawn.parts.iter().chain(skinned.map(|part| &part.part));
-    Ok((left.finish(), count(parts)))
+    // What the reader of particles itself does not know is said. A mesh that particles leave can have bones, and its
+    // skin was read above.
+    left.with_particles = false;
+    left.take(&read.left_out, &[Why::Skin]);
+    let mut all = count(parts.clone());
+    particles::count(&read, &mut all);
+    particles::rows(parts, &read, &mut all);
+    Ok((left.finish(), all))
 }
 
 fn animation(bytes: &[u8]) -> Result<Left, &'static str> {
@@ -315,33 +350,76 @@ const fn dds_class(error: &DdsError) -> &'static str {
         DdsError::UnsupportedDxgiFormat(_)
         | DdsError::UnsupportedFormat(_)
         | DdsError::UnsupportedPixelLayout { .. } => "its pixels are stored in an unknown way",
+        DdsError::UnsupportedShape(_) => "it is neither flat nor a cube",
         DdsError::BadDimensions { .. } => "it is too large or has no size",
         DdsError::BadMipCount { .. } => "it says that it has more levels than its size allows",
         _ => "it does not fit into itself",
     }
 }
 
-fn texture(bytes: &[u8]) -> Result<Left, &'static str> {
-    /// Where the header says that the file has six sides, and the bit for it. `[documented]`: the member
-    /// `dwCaps2` of the structure `DDS_HEADER`, Microsoft.
-    const SIDES: (usize, u8) = (113, 0x02);
-    /// Where the header says how many levels there are. `[documented]`: its member `dwMipMapCount`.
-    const LEVELS: std::ops::Range<usize> = 28..32;
-    match nvdata_dds::read_texture_header(bytes) {
-        Ok(_) => {}
-        // Those are read by another function, and only their largest level.
-        Err(DdsError::Dx10Header) => {
-            nvdata_dds::decode_image(bytes).map_err(|error| dds_class(&error))?;
-            let levels = bytes.get(LEVELS).and_then(|four| four.try_into().ok());
-            let smaller = levels.is_some_and(|four| u32::from_le_bytes(four) > 1);
-            let rest = (("the smaller levels", "it has the newer header"), 1);
-            return Ok(smaller.then_some(rest).into_iter().collect());
-        }
-        Err(error) => return Err(dds_class(&error)),
+/// How a texture is stored, how large it is and what follows from that. A row is there once when it is true.
+fn texture(bytes: &[u8]) -> Result<(Left, Parts), &'static str> {
+    let texture = Texture::read(bytes).map_err(|error| dds_class(&error))?;
+    let header = texture.header();
+    let mut rows = vec![
+        ("it is stored as", stored_as(&header.layout)),
+        (
+            "its longer side has",
+            longer_side(header.width.max(header.height)),
+        ),
+        (
+            "it has",
+            match header.mip_count {
+                1 => "its largest size alone",
+                all if all == mip_count(header.width, header.height) => "every smaller size",
+                _ => "some of the smaller sizes",
+            },
+        ),
+    ];
+    if matches!(header.layout, Layout::Block(_)) && !header.has_whole_blocks() {
+        rows.push(("the engine unpacks it", "a side is no multiple of four"));
     }
-    let six = bytes.get(SIDES.0).is_some_and(|byte| byte & SIDES.1 != 0);
-    let rest = (("five of the six sides", "only the first side is read"), 1);
-    Ok(six.then_some(rest).into_iter().collect())
+    let mut left = Left::new();
+    match texture.sides() {
+        Sides::One => {}
+        Sides::Six if texture.stored(5).is_ok() => rows.push(("it has", "six sides")),
+        Sides::Six | Sides::Missing(_) => {
+            left.insert(("some of the six sides", "the file does not have them"), 1);
+        }
+    }
+    Ok((left, rows.into_iter().map(|row| (row, 1)).collect()))
+}
+
+const fn stored_as(layout: &Layout) -> &'static str {
+    match layout {
+        Layout::Block(BlockKind::Bc1) => "BC1 (DXT1)",
+        Layout::Block(BlockKind::Bc2) => "BC2 (DXT3)",
+        Layout::Block(BlockKind::Bc3) => "BC3 (DXT5)",
+        Layout::Block(BlockKind::Bc4) => "BC4, one channel",
+        Layout::Block(BlockKind::Bc4Signed) => "BC4 with a sign, one channel",
+        Layout::Block(BlockKind::Bc5) => "BC5, two channels",
+        Layout::Block(BlockKind::Bc5Signed) => "BC5 with a sign, two channels",
+        Layout::Block(BlockKind::Bc7) => "BC7",
+        Layout::Masked(masks) if masks.is_grey() => "grey without blocks",
+        Layout::Masked(masks) if masks.red == 0 => "alpha alone without blocks",
+        Layout::Masked(masks) => match masks.bits {
+            16 => "colours of 16 bits without blocks",
+            24 => "colours of 24 bits without blocks",
+            _ => "colours of 32 bits without blocks",
+        },
+    }
+}
+
+const fn longer_side(pixels: u32) -> &'static str {
+    match pixels {
+        0..=256 => "up to 256 pixels",
+        257..=512 => "up to 512 pixels",
+        513..=1024 => "up to 1,024 pixels",
+        1025..=2048 => "up to 2,048 pixels",
+        2049..=4096 => "up to 4,096 pixels",
+        4097..=8192 => "up to 8,192 pixels",
+        _ => "more than 8,192 pixels",
+    }
 }
 
 /// Whether the records of a plugin can be found, and which are of a type for which there is no layout. What is in the

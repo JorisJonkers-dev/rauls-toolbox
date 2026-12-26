@@ -84,12 +84,21 @@ const SECTIONS: &[Section] = &[
         about: "A part is one shape of a model, with or without a skin, that is not hidden and below nothing hidden. It \
                 counts once in each row that is true of it, so the rows overlap. The two rows of the engine are about \
                 what it can draw and not about a texture that no file has. Of a file that is loose and in an archive \
-                it sees only the loose one.",
+                it sees only the loose one. The rows with particles, and those with a claim such as (C8) of \
+                `specs/nif/particles.md`, count every one of their things.",
         words: ["What", "Which", ""],
         numbers: &[
             ("Parts", Cell::Count("parts")),
             ("Files", Cell::Count("files")),
         ],
+    },
+    Section {
+        id: "textures",
+        title: "How the textures are stored",
+        about: "Loose files and those in archives. A texture counts once in each row that is true of it. The engine gives \
+                every other texture of blocks to the graphics card as it is stored.",
+        words: ["What", "Which", ""],
+        numbers: &[("Files", Cell::Count("files"))],
     },
     Section {
         id: "engine",

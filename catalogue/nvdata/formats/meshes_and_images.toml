@@ -50,10 +50,17 @@ evidence = ["crates/nvdata-dds/src/lib.rs"]
 
 [[item]]
 id = "dds_reader"
-title = "Read BC1, BC3, BC5, BC7 and uncompressed 32-bit textures"
+title = "Read block-compressed and plain textures with all their sizes"
 status = "implemented"
-notes = "DDS files are read: BC1, BC3, BC5, BC7 with a DX10 header block by block, and uncompressed 32-bit through its masks."
-evidence = ["crates/nvdata-dds/src/lib.rs"]
+notes = "BC1 to BC5 and BC7, with and without a sign, plain colours of 16, 24 and 32 bits, grey, and alpha alone are read with every size, from the older header and the newer one. BC6H, floating point, palettes, DXT2 and DXT4 are refused by name."
+evidence = ["crates/nvdata-dds/src/texture.rs", "crates/nvdata-dds/tests/every_kind.rs"]
+
+[[item]]
+id = "dds_cube_sides"
+title = "Read all six sides of a picture of the surroundings"
+status = "implemented"
+notes = "Each side of a cube is read with all its sizes, from either header. A cube that lacks sides says how many it has."
+evidence = ["crates/nvdata-dds/src/texture.rs", "crates/nvdata-dds/tests/every_kind.rs"]
 
 [[item]]
 id = "dds_hostile_input"
