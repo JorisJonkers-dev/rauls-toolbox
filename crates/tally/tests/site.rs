@@ -388,7 +388,7 @@ fn every_link_is_relative_and_leads_to_a_file_of_the_site() {
             count += 1;
         }
     }
-    assert!(count > 30, "{count}");
+    assert!(count > 50, "{count}");
 }
 
 #[test]

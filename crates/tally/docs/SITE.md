@@ -17,26 +17,27 @@ tally site --out site --date 2026-12-24 --results tally-results.json --history o
 ## Files and addresses
 
 Every link inside is relative, so the folder works under any base path. `<theme>` is `light` or `dark`. The names are
-fixed: the README and the pages workflow link to them.
+fixed: the README and the pages workflow link to them. The header of a page is that of the site: it leads to the
+sections of the Vue site, whose first page is `<dir>/index.html`. `tally site` does not write that one.
 
 | Path in `<dir>/progress/` | What it is |
 | --- | --- |
 | `progress.json` | The state of today, all levels |
 | `history.json` | The counts of each day |
-| `style.css` | The look of the pages, with the colours of the pictures |
+| `style.css` | The look of the pages: that of the site, with the stages of the pictures |
 | `index.html` | The tracks |
-| `<track>-<theme>.svg` | One bar: the track |
+| `<track>-<theme>.svg` | The card of the track, for the README |
 | `<track>/index.html` | A track |
-| `<track>/capabilities-<theme>.svg` | A bar per capability |
-| `<track>/trend-<theme>.svg` | The counts over time |
+| `<track>/capabilities-<theme>.svg` | A card with a bar per capability, for a page elsewhere |
+| `<track>/trend-<theme>.svg` | The counts over time, from the third day on |
 | `<track>/<capability>/index.html` | A capability and the table of its features |
-| `<track>/<capability>/feature-sets-<theme>.svg` | A bar per feature set |
+| `<track>/<capability>/feature-sets-<theme>.svg` | A card with a bar per feature set, for a page elsewhere |
 | `tooling/index.html` | The project's own tools, linked from the foot of every page only |
 
 The row of a feature in the table of a capability has the HTML id `<catalogue>.<feature id>`, so
 `progress/raul/play/#app.play.launch.start` links to one feature.
 
-A track without a feature has only its page and the picture of its bar. A capability without a feature has no file.
+A track without a feature has only its page and its card. A capability without a feature has no file.
 A file that an earlier run wrote and this one does not write stays, so publish an empty folder that was written once.
 
 ## `progress.json`
@@ -280,12 +281,20 @@ no proven features, because nobody knows them.
 
 Both sites use the same words and the same order.
 
-- The stages are "Not built", "Built", "Tested" and "Proven on Linux, Windows and macOS", in this order in a legend.
-- A bar shows its four stages from the most done on the left, and "n of m" next to its name. A bar with a total of 0
-  says "0 of 0" and has no filled part.
+- The stages are "Proven", "Tested", "Built" and "Still to build", in this order in a bar and in a legend. For somebody
+  who does not see a bar the first one is "proven on Linux, Windows and macOS".
+- A track, and a part on its own page, is a card: its percentage, "n of m", its bar and the number of each stage. The
+  percentage is rounded down, so 100 % means all. A part of a track is a smaller card without the four numbers, and
+  opens its page.
+- A track without a feature says "The list of features is being made" and has no bar and no number.
 - Under a bar, only when the number is not 0: "n need the game to prove" and "n work another way".
-- The table of a capability lists the features that are not built first, then built, tested and proven; inside a stage
-  they keep the order of the document. The stage of a deferred feature reads "Not built, later".
+- A capability with several feature sets has a bar for each, with "n of m" and a title that leads to the features of that
+  set. Those stand on a card of their own, under the title and the bar of the set.
+- The address of a feature set on its page is `#<catalogue>.<feature set>`, and that of a feature `#<catalogue>.<feature>`.
+  On the Vue site they are the last part of the address: `#/progress/<track>/<capability>/<catalogue>.<feature>`.
+- A table lists the features that are still to build first, then built, tested and proven; inside a stage they keep the
+  order of the document. The stage of a deferred feature reads "Still to build, later".
+- What the stages mean stands on the first page and on that of a track with features, there beside the picture over time.
 - Next to the stage of a feature, when it holds: "Works in the old programs", "Works another way" and "Needs the game to
   prove".
 - No page shows an id, or the name of a file, a crate or a function. Titles come from the catalogues.
@@ -296,7 +305,13 @@ Both sites use the same words and the same order.
 
 - The trend shows the features of today: every day is drawn as its share of the total of today, so a feature that is
   added lowers the whole line evenly. What was not known on a day was not built either. A day on which more was
-  built than there is today fills the picture. A day holds until the next one.
-- A picture has no background, a title and a description in words. It shows no id.
-- The colours are in `src/palette.rs`. Its tests compute their contrast on light and dark pages and the distance
-  between every two stages, also with each kind of colour blindness.
+  built than there is today fills the picture. Between two days the line goes straight.
+- The trend starts on the first day on which its track had a feature. With fewer than three days there is none, and no
+  page has a place for it. In a narrow window its words are larger and its legend is gone.
+- A picture is a card of its own, so it looks the same on every page. It has a title and a description in words, and no
+  id.
+- The font is Inter, as on the site, and that of the system where Inter is missing. No picture and no page loads one.
+- The colours are in `src/palette.rs`. Its tests compute the contrast of every text and of what is proven on the card,
+  and the distance between every two stages, also with each kind of colour blindness. A quiet stage has less contrast,
+  so its number and its name stand beside its colour.
+- The style of the pages is `src/pages.css`. It repeats the values of `apps/raul-ui/src/site/site.css`: change both.
