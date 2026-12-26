@@ -210,7 +210,7 @@ pub fn command_tree(registry: &Registry) -> Result<Command, String> {
     Ok(Command::new("raul")
         .version(env!("CARGO_PKG_VERSION"))
         .about(
-            "Raul: mod manager and launcher for Fallout: New Vegas. Unofficial and unaffiliated.",
+            "Raul: mod manager and launcher for Fallout: New Vegas and Fallout 3. Unofficial and unaffiliated.",
         )
         .arg(
             Arg::new(LOG_LEVEL)

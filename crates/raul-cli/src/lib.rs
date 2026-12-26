@@ -333,7 +333,7 @@ mod tests {
         let (code, out, err) = go(&["--help"], &real());
         assert_eq!((code, err.as_str()), (0, ""));
         assert!(
-            out.starts_with("Raul: mod manager and launcher for Fallout: New Vegas."),
+            out.starts_with("Raul: mod manager and launcher for Fallout: New Vegas and Fallout 3."),
             "{out}"
         );
         for word in [
