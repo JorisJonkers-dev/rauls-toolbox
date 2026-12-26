@@ -12,14 +12,15 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | `Does`, `Way`, `Moving` | What a person does: they stand, walk, run, jump, are in the air or land. `Moving` is the component that remembers it. |
 | `FilesOfPeople`, `PersonFiles`, `MoveFiles` | Resource: which skeleton, animations and models everybody has |
 | `Posed`, `Rig` | The pose of a person in this frame, with their files and their skeleton, for whoever draws them |
-| `Figure`, `FigureShapes`, `Shape` | A plain figure for everybody who has no skin: the shapes of its two parts as points and triangles, and where they are in this frame |
+| `Figure`, `FigureShapes` | A plain figure for everybody whose skin is not there: the shapes of its two parts as points and triangles, and where they are in this frame |
+| `Bystanders` | Resource: the people of the plugins who are near, as long as the simulation moves nobody but the players |
 | `Me` | Resource: the number of the player whose picture this is |
 | `OwnBody` | Resource: which body is theirs, and where they look |
 | `Wish`, `Wishes` | What the player wants their body to do in one tick, and all of this frame |
-| `WishCommand` | Resource: how a `Wish` becomes a command |
+| `WishCommand` | Resource: how a `Wish` becomes a command. At first that is `steer` of `nvsim-actors` |
 | `MoverOf`, `Mover` | Resource: how the simulation would move the player's body now. Only a guest needs it, see [below](#when-the-simulation-answers-late) |
 
-An app adds one line to `EnginePlugins`: `.add_group(ActorPlugins)`. It needs a game that has the people of `nvsim-actors`, see [Open](#open), and the `AssetPlugins` of [nvengine-assets](../nvengine-assets), which load the files of people.
+`GamePlugins` of [nvengine-app](../nvengine-app) has this group. It needs the `WorldPlugins` of [nvengine-world](../nvengine-world), and the `AssetPlugins` of [nvengine-assets](../nvengine-assets), which load the files of people.
 
 ## What a player can do
 
@@ -60,6 +61,7 @@ Every person has an entity that this crate makes from their row alone. It stands
 - **One reference cannot have two rows here.** The store in the simulation has one row for each form. Two people with the number of one player can only come from a fault. Then the one that was the player's body stays it, and without one it is the lowest id, so every machine takes the same one.
 - **Somebody who leaves in the tick in which they came**, or in a later tick of the same frame, never gets an entity.
 - **Somebody who comes back** is a new entity and is there at once. Nothing glides from where they stood before.
+- **The people of the plugins** have no row yet, because the simulation gives one for the players alone. `src/bystander.rs` lets them stand where their reference is, when its object is a person. They have an entity like everybody else, only near the camera, and it goes when the simulation has a row for them. They are turned as their plugin has them, and one that is switched off is not there. Whoever comes nearer than five metres is looked at. That is a choice of this engine and no claim about the original.
 
 ## How people move
 
@@ -114,7 +116,8 @@ The log names all of them in one line, once for each set of files. People with t
 ### For whoever draws people
 
 - `Posed` is beside the `Transform` of a person and is right after the systems of `PosePlugin`, before the stage `Present`. `posed.files.models` are the files with the skin. `posed.rig.skeleton().places(&posed.pose)` gives the place of each bone in the space of the figure, and the `Transform` is the place of the figure.
-- Somebody without files has no `Posed`, and neither has one whose files are still being loaded. They have a `Figure`, which goes away as soon as there is a `Posed` with a model.
+- Somebody without files has no `Posed`, and neither has one whose files are still being loaded. Everybody has a `Figure`, also with a skin: only a backend knows whether the files of the models are there.
+- `figure::fill` writes all of it into the `Figures` of [nvengine-render](../nvengine-render) in every frame, before the stage `Present`: the place and the turn of the body, the two parts of the plain figure, and for whoever has a model the skin with the place of every bone. What is the same as in the frame before is the same `Arc`, so a backend sees at once that it has nothing to do.
 - **Nobody works out the pose of somebody who is more than ten metres behind the camera.** They keep the last one. What they do goes on, so they are right in the frame in which they are seen again.
 - The player whose picture this is has neither.
 
@@ -143,7 +146,7 @@ All numbers of the movements are choices of this engine, at the top of the files
 
 ## The own eyes
 
-The body that has the number in `Me` is the player's own. It has no `Figure`, because nobody sees their own body yet.
+The body that has the number in `Me` is the player's own. It is not drawn, because nobody sees their own body yet.
 
 **Where the player looks is known at once.** The mouse turns the view in the frame in which it moves. The simulation is not asked, and a row that comes back does not turn the view. **Where the body is comes from the simulation**, between its last two ticks like everybody else. So looking is never late, and walking is late by at most one tick, also for a [guest](#when-the-simulation-answers-late).
 
@@ -163,6 +166,8 @@ The view is counted in whole numbers, 65,536 for each step of a `Look`, so nothi
 - Somebody who was put elsewhere sees that place at once. The same goes for repairs that add up to more than two metres.
 
 All of it follows from the rows and from how far the frame is between two ticks, so the frame rate changes nothing.
+
+**The camera is in the space of the body.** `CameraSpace` of `nvengine-world` gets the worldspace or the inner cell of the own body, so the picture shows what is there. It follows the row of the reference, so it changes with the tick in which somebody goes through a door.
 
 **Without an own body** the camera stays where it is, nothing that the player does is kept, and there are no wishes. That is so before the player has joined, after they left, and between a load and the first picture of it. When a body comes, the player looks where it looks.
 
@@ -216,46 +221,11 @@ Between the stages `Input` and `Step`, the player gets one `Wish` for each tick 
 - **A menu that opens ends the walk with the next tick.** The wishes go on and say that the player stands. A jump that no tick has got yet is forgotten. A key that is held across the menu does nothing until it is pressed again; that is the rule of `nvengine-input` for every action.
 - **The same input for the same ticks gives the same wishes**, on every system and whatever the frame rate is. Everything between the actions and the wish is whole numbers. Which tick gets what a device told is a rule of `nvengine-input`: what was heard in a frame counts for its first tick. A recording that is played again has to begin when the player has a body that looks where it did.
 
-## What a drawing needs
-
-Nothing draws a `Figure` yet: every mesh of a `SceneFrame` is a file. This is what the change needs that draws it:
-
-1. **In [nvengine-render](../nvengine-render)**, because that crate cannot depend on this one: `Shape` moves there, and beside it come a state and a resource.
-
-   ```rust
-   pub struct ShapeState {
-       pub shape: Arc<Shape>,
-       pub place: Vec3,
-       pub rotation: Quat,
-   }
-
-   /// Who has shapes writes them before the stage `Present`, as with `CameraState`.
-   pub struct Shapes(pub BTreeMap<(InstanceId, u8), ShapeState>);
-   ```
-
-2. **`SceneFrame`** gets the field `shapes: Tracked<(InstanceId, u8), ShapeState>`, also in `all_new`. `SceneBuilder` calls `begin`, sets what is in `Shapes` and removes the rest. Both states are the one of this frame, because a `Figure` stands between its two ticks already. Whoever is not near is left out there, as with the meshes. Two states with one shape are compared by `Arc::ptr_eq` and not point by point.
-3. **`DigestBackend`** takes in the place and the rotation with the steps that it has for them, and the points, normals and triangles of each shape once.
-4. **This crate** keeps the two shapes of `FigureShapes` as `Arc`s, and writes `Shapes` from every `Figure` with the `FormId` of its `Person`: 0 is the body and 1 the head.
-5. **[nvengine-render-wgpu](../nvengine-render-wgpu)** makes one `Mesh` of triangles for each `Arc<Shape>`. The points, normals and numbers go in as they are: metres, Y up, -Z ahead, counterclockwise from outside. It gets one plain material, and each part its `Transform`.
-
-A skin takes the place of a figure: `FigurePlugin` leaves out who has a `Posed` with a model.
-
 ## Open
-
-- **`nvsim-game` has no people yet.** Following the rows of a store that is not there is a fault, so `ActorPlugins` joins `EnginePlugins` with the change that joins `nvsim-actors` to the game.
-- **Nobody is steered yet.** `WishCommand` gives no command until `nvsim-game` has the one of `nvsim-actors`. Then its default becomes this, and nothing else changes:
-
-  ```rust
-  |Wish { direction, share, look, jump }| {
-      let (walk, around, up) = (Walk { direction, share }, look.around(), look.up());
-      Some(ActorCommand::from(steer::Command { walk, around, up, jump }).into())
-  }
-  ```
 
 - **Nobody hands over a `Mover` yet.** `MoverOf` gives none until `nvsim-game` can say how it would move a body. Then its default becomes that, and nothing else changes.
 - **A session has to say some things** that a game of one player says already: a tick in `Acts` for every tick that is due by the clock of this machine, also when no batch is there; `Frame::fraction` from the last of them; and in `Frame::answers` the number that `send` of `nvengine-input` gave for a wish.
 - **Something that turns the player**, such as a door or a script, does not turn the view: only a new body does. The row says where the body looks and not who turned it, so it needs an answer from the simulation.
 - **Another game that stands at exactly the tick of the last one**, such as a new game after one that never ran, is not noticed before its first rows. The wishes of that one frame are still made with the look of the last game.
-- **The space of the camera.** When a scene says in which space it is seen, `see` in `src/own.rs` takes that of the own body.
 - **What opens or closes on the way** counts for the wishes after it. For those that were worked out before, it counts when the simulation has answered them.
 - No view from behind, and no own body in the picture. Weapons and doors answer when the simulation does.

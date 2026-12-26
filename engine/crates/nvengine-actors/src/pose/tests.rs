@@ -11,17 +11,17 @@ use bevy::transform::components::Transform;
 use nvdata_nif::motion::Sequence;
 use nvdata_testkit::TempDir;
 use nvengine_assets::{Animation, Loads, Pose, Skeleton};
-use nvengine_render::CameraState;
+use nvengine_render::{CameraState, Figures};
 use nvsim_actors::{FIRST, Look, Velocity};
 use nvsim_core::PeerId;
 
 use super::Does::{self, InAir, Jumps, Lands, Runs, Stands, Walks};
 use super::Way::{Ahead, Back};
 use super::{FilesOfPeople, Moving, PersonFiles, Posed, made};
+use crate::Me;
 use crate::tests::{
     ANNA, BEN, Delta, METRE, Rows, app, come, entity, frame, go_on, leave, load, person, played,
 };
-use crate::{Figure, Me};
 
 /// Somebody who goes north from here with so many metres per second, and so high above the ground.
 fn goes(local: u32, north: f32, speed: f32, height: f32) -> Rows {
@@ -360,7 +360,7 @@ fn everybody_who_stands_there_breathes_at_another_moment() {
 }
 
 #[test]
-fn a_figure_stays_until_there_is_a_pose_and_the_player_who_looks_has_neither() {
+fn a_skin_comes_when_there_is_a_pose_and_the_player_who_looks_has_no_figure() {
     let dir = TempDir::new("pose-figure");
     let mut app = app_with(&dir, &lively());
     let models = |app: &mut App, models: &[&str]| {
@@ -371,18 +371,35 @@ fn a_figure_stays_until_there_is_a_pose_and_the_player_who_looks_has_neither() {
     };
     let has = |app: &mut App| {
         let ben = entity(app, BEN).unwrap();
-        let ben = app.world().entity(ben);
-        (ben.contains::<Figure>(), ben.contains::<Posed>())
+        let is_posed = app.world().entity(ben).contains::<Posed>();
+        let figures = &app.world().resource::<Figures>().0;
+        let figure = figures.values().next();
+        let skin = figure.map(|figure| figure.skin.is_some());
+        (skin, is_posed)
     };
     models(&mut app, &["meshes/made/body.nif"]);
     frame(&mut app, vec![come(goes(BEN, 0.0, 0.0, 0.0))], 0.0);
-    assert_eq!(has(&mut app), (true, false));
+    assert_eq!(has(&mut app), (Some(false), false));
     wait(&mut app);
-    assert_eq!(has(&mut app), (false, true));
+    assert_eq!(has(&mut app), (Some(true), true));
+    let skin = |app: &App| {
+        let figures = &app.world().resource::<Figures>().0;
+        figures.values().next().unwrap().skin.clone().unwrap()
+    };
+    let first = skin(&app);
+    assert_eq!(&*first.models[0], "meshes/made/body.nif");
+    assert_eq!(
+        first.bones.len(),
+        posed(&mut app, BEN).unwrap().0.places.len()
+    );
+    // The next frame has the bones of its own pose, and the same list of files.
+    frame(&mut app, vec![go_on(Vec::new())], 0.5);
+    let next = skin(&app);
+    assert!(Arc::ptr_eq(&next.models, &first.models) && !Arc::ptr_eq(&next.bones, &first.bones));
     // Without a model there is nothing that the bones could move.
     models(&mut app, &[]);
     frame(&mut app, Vec::new(), 0.0);
-    assert_eq!(has(&mut app), (true, true));
+    assert_eq!(has(&mut app), (Some(false), true));
     // Nobody has files any more, and then the player looks through the eyes of Ben.
     let files = app
         .world_mut()
@@ -390,14 +407,14 @@ fn a_figure_stays_until_there_is_a_pose_and_the_player_who_looks_has_neither() {
         .others
         .take();
     frame(&mut app, Vec::new(), 0.0);
-    assert_eq!(has(&mut app), (true, false));
+    assert_eq!(has(&mut app), (Some(false), false));
     app.world_mut().resource_mut::<FilesOfPeople>().others = files;
     frame(&mut app, Vec::new(), 0.0);
-    assert_eq!(has(&mut app), (true, true));
+    assert_eq!(has(&mut app), (Some(false), true));
     let (_, row) = person(BEN, [0.0; 3], 0);
     let mine = played(FIRST, (person(BEN, [0.0; 3], 0).0, row));
     frame(&mut app, vec![go_on(vec![mine])], 0.0);
-    assert_eq!(has(&mut app), (false, false));
+    assert_eq!(has(&mut app), (None, false));
 }
 
 #[test]

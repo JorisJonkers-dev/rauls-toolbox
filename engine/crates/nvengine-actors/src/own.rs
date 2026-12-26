@@ -19,11 +19,14 @@ use bevy::math::Vec3;
 use nvdata_resolve::FormId;
 use nvengine_input::{Acts, send};
 use nvengine_loop::{Deltas, Frame, RunningGame};
+use nvengine_mirror::RowHistory;
 use nvengine_render::CameraState;
 use nvengine_settings::Settings;
 use nvengine_world::axes::{direction_to_bevy, to_bevy};
+use nvengine_world::{CameraSpace, ReferenceMirror};
+use nvsim_actors::commands::steer;
 use nvsim_actors::rows::person::PersonRow;
-use nvsim_actors::{FIRST, Look, player_of};
+use nvsim_actors::{ActorCommand, FIRST, Look, Walk, player_of};
 use nvsim_core::{Answer, Answered, PeerId, ProjectionDelta, Tick};
 use nvsim_game::Command;
 
@@ -47,8 +50,7 @@ impl Default for Me {
 
 /// How a [`Wish`] becomes a command of the simulation.
 ///
-/// It exists because `nvsim-game` has no command for it yet. Until it has one, the default gives nothing and nobody is
-/// steered. The README says which line that changes.
+/// The default is the command `steer` of `nvsim-actors`. A test puts another one here.
 #[derive(Resource, Clone, Copy)]
 // state: presentation
 pub struct WishCommand(pub fn(Wish) -> Option<Command>);
@@ -61,7 +63,25 @@ impl fmt::Debug for WishCommand {
 
 impl Default for WishCommand {
     fn default() -> Self {
-        Self(|_| None)
+        Self(
+            |Wish {
+                 direction,
+                 share,
+                 look,
+                 jump,
+             }| {
+                let (walk, around, up) = (Walk { direction, share }, look.around(), look.up());
+                Some(
+                    ActorCommand::from(steer::Command {
+                        walk,
+                        around,
+                        up,
+                        jump,
+                    })
+                    .into(),
+                )
+            },
+        )
     }
 }
 
@@ -314,5 +334,23 @@ pub fn see(
     };
     if *camera != seen {
         *camera = seen;
+    }
+}
+
+/// Says that the picture is seen from the worldspace or the inner cell in which the own body is, after [`see`]. Without a
+/// body it is seen from nowhere, so another game does not begin in the room of the last one. When nobody knows where the body
+/// is, it stays the last one.
+pub fn be_there(
+    own: Res<'_, OwnBody>,
+    rows: Option<Res<'_, RowHistory<ReferenceMirror>>>,
+    mut space: ResMut<'_, CameraSpace>,
+) {
+    let row = |id| rows.as_ref()?.current(id);
+    let is = match own.id() {
+        Some(id) => row(id).and_then(|row| row.space).or(space.0),
+        None => None,
+    };
+    if space.0 != is {
+        space.0 = is;
     }
 }

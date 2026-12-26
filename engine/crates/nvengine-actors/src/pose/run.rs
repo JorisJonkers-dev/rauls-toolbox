@@ -29,6 +29,7 @@ use super::head::Head;
 use super::load::{Rigs, ask, put_together};
 use super::playing::Playing;
 use super::rig::Rig;
+use crate::bystander::Bystanders;
 use crate::eyes::leaps;
 use crate::own::{Me, see};
 use crate::person::{Person, PersonMirror, PlayedBy};
@@ -218,6 +219,7 @@ pub fn go_on(
     mut commands: Commands<'_, '_>,
     deltas: Res<'_, Deltas<PersonRow>>,
     rows: Res<'_, RowHistory<PersonMirror>>,
+    bystanders: Res<'_, Bystanders>,
     movers: Movers<'_>,
     picture: Picture<'_>,
     mut people: Query<'_, '_, One<'static>>,
@@ -242,7 +244,9 @@ pub fn go_on(
             ticks.for_each(|said| moving.tick(said.map(|(row, _)| row), seconds));
             &*moving
         } else {
-            let Some(begun) = begin(person.0, ticks, rows.current(person.0), rig, seconds) else {
+            let bystander = bystanders.row(person.0);
+            let now = rows.current(person.0).or(bystander.as_ref());
+            let Some(begun) = begin(person.0, ticks, now, rig, seconds) else {
                 continue;
             };
             new.insert(begun)
@@ -306,6 +310,7 @@ impl Plugin for PosePlugin {
         follow::<PersonRow>(app);
         let systems = (ask, put_together, go_on.after(see)).chain();
         app.init_resource::<Me>()
+            .init_resource::<Bystanders>()
             .init_resource::<CameraState>()
             .init_resource::<FilesOfPeople>()
             .init_resource::<Rigs>()
