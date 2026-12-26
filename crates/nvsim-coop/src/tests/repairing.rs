@@ -12,10 +12,10 @@ use nvsim_testkit::{Weather, systems};
 use nvsim_world::stores::positions::POSITIONS;
 
 use crate::testing::{
-    CHARACTER, Pair, REFERENCES, Table, Wrong, at, busy_game, first_place, game, moved, reference,
-    state, tell,
+    Pair, REFERENCES, Table, Wrong, at, busy_game, first_place, game, hosts, joins, moved,
+    reference, state, tell,
 };
-use crate::{HostSetup, JoinSetup, Numbers, Outcome, Repair, Repaired, SessionEvent};
+use crate::{HostSetup, Numbers, Outcome, Repair, Repaired, SessionEvent};
 
 fn cell(x: i32) -> ShardId {
     ShardId {
@@ -41,7 +41,7 @@ fn all_equal(table: &mut Table) {
 
 #[test]
 fn one_wrong_value_is_found_and_repaired_and_nothing_else_changes() {
-    let mut table = Table::new(11, Weather::STORM, game(Vec::new()), HostSetup::default());
+    let mut table = Table::new(11, Weather::STORM, game(Vec::new()), hosts());
     let good = table.add(game(Vec::new()));
     let wrong = Wrong {
         first: Tick(100),
@@ -94,7 +94,7 @@ fn one_wrong_value_is_found_and_repaired_and_nothing_else_changes() {
 
 #[test]
 fn a_value_in_the_wrong_cell_goes_back_to_its_own() {
-    let mut table = Table::new(12, Weather::FINE, game(Vec::new()), HostSetup::default());
+    let mut table = Table::new(12, Weather::FINE, game(Vec::new()), hosts());
     let wrong = Wrong {
         first: Tick(50),
         every: 0,
@@ -123,10 +123,7 @@ fn too_much_that_differs_ends_with_a_copy_of_the_whole_state() {
         shards_at_once: 4,
         ..Numbers::default()
     };
-    let setup = HostSetup {
-        numbers,
-        ..HostSetup::default()
-    };
+    let setup = HostSetup { numbers, ..hosts() };
     // The copy takes some seconds.
     let slow = Weather {
         bulk_per_second: 700,
@@ -178,10 +175,7 @@ fn a_copy_that_takes_too_long_ends_the_session() {
         batches_kept: 300,
         ..Numbers::default()
     };
-    let setup = HostSetup {
-        numbers,
-        ..HostSetup::default()
-    };
+    let setup = HostSetup { numbers, ..hosts() };
     let slow = Weather {
         bulk_per_second: 50,
         ..Weather::FINE
@@ -203,7 +197,7 @@ fn a_copy_that_takes_too_long_ends_the_session() {
 /// One number in one tick is wrong, and every later tick carries it on to all the others.
 #[test]
 fn a_difference_that_spreads_is_repaired_while_the_game_goes_on() {
-    let mut table = Table::new(14, Weather::STORM, busy_game(), HostSetup::default());
+    let mut table = Table::new(14, Weather::STORM, busy_game(), hosts());
     let good = table.add(busy_game());
     let bad = table.add(game(systems(Some(Tick(200)))));
     let every: Vec<_> = (0..REFERENCES).map(reference).collect();
@@ -216,7 +210,7 @@ fn a_difference_that_spreads_is_repaired_while_the_game_goes_on() {
 
 #[test]
 fn a_shard_that_is_wrong_again_and_again_is_named_with_the_number_of_its_repairs() {
-    let mut table = Table::new(15, Weather::FINE, game(Vec::new()), HostSetup::default());
+    let mut table = Table::new(15, Weather::FINE, game(Vec::new()), hosts());
     let wrong = Wrong {
         first: Tick(50),
         every: 100,
@@ -262,7 +256,7 @@ fn who_asks_for_a_repair_out_of_turn_is_out() {
         vec![ask(u64::MAX, Wanted::Whole), ask(u64::MAX, Wanted::Whole)],
     ];
     for messages in cases {
-        let mut pair = Pair::playing(HostSetup::default(), JoinSetup::new(CHARACTER));
+        let mut pair = Pair::playing(hosts(), joins());
         for message in &messages[1..] {
             tell(&mut pair.there, message);
         }
@@ -289,7 +283,7 @@ fn a_host_that_sends_what_nobody_asked_for_ends_the_session_and_leaves_the_state
         shards: vec![],
     };
     for message in [Message::Piece(piece), Message::Hashes(hashes)] {
-        let mut pair = Pair::playing(HostSetup::default(), JoinSetup::new(CHARACTER));
+        let mut pair = Pair::playing(hosts(), joins());
         let before = state(pair.other.simulation());
         let said = pair.tell_other(&message);
         assert_eq!(said, [SessionEvent::Over(WhyOver::Broken)], "{message:?}");

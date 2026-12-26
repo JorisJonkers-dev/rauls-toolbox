@@ -12,7 +12,9 @@ use nvsim_core::{
     Access, Change, CommandSource, Grants, PeerId, Precision, SimSystem, SystemId, Tick,
 };
 use nvsim_game::{Command, Event, Setup, Simulation};
-use nvsim_net::{Channel, LinkId, Loopback, Message, Transport as _, loopback};
+use nvsim_net::{
+    Channel, LinkId, Loopback, Message, PlayedGame, PluginPin, Transport as _, loopback,
+};
 pub use nvsim_testkit::id;
 use nvsim_testkit::{
     ChaosNet, ChaosTransport, Plugins, Weather, cell, object, placed, schema, systems,
@@ -27,13 +29,35 @@ pub fn order(plugins: &[&str]) -> LoadOrder {
     LoadOrder::from_names(plugins).unwrap()
 }
 
+/// What is played with these plugins. Two files of one name are the same, unless a test says otherwise.
+pub fn played(order: &LoadOrder) -> PlayedGame {
+    let plugins = order.iter().map(|name| PluginPin {
+        name: name.clone(),
+        file: Sha256::of(name.folded().as_bytes()),
+    });
+    PlayedGame {
+        game: "Made up".to_owned(),
+        plugins: plugins.collect(),
+    }
+}
+
+/// How a host starts that plays a [`game`].
+pub fn hosts() -> HostSetup {
+    HostSetup::new(played(&order(&["Base.esm"])))
+}
+
+/// What a machine brings that plays a [`game`].
+pub fn joins() -> JoinSetup {
+    JoinSetup::new(CHARACTER, played(&order(&["Base.esm"])))
+}
+
 /// A command that moves a reference.
 pub fn moved(reference: FormId, to: [f32; 3]) -> Command {
     WorldCommand::from(move_::Command { reference, to }).into()
 }
 
 /// The cell in which references are placed.
-const ROOM: u32 = 0x80;
+pub const ROOM: u32 = 0x80;
 
 /// A command that places a reference.
 pub fn placed_at(base: FormId, at: [f32; 3]) -> Command {
@@ -263,7 +287,7 @@ impl Table {
         let (_, back, link) = self.connect();
         let setup = JoinSetup {
             numbers: self.host().numbers().clone(),
-            ..JoinSetup::new(character)
+            ..JoinSetup::new(character, played(game.keys().order()))
         };
         self.sit(Session::join(game, back, setup), link)
     }

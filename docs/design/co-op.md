@@ -29,13 +29,25 @@ classDiagram
   }
   class SessionRules {
     +protocol: u32
-    +plan_digest: Digest
+    +played: Digest
     +gameplay_mods: Vec~ModPin~
     +tick_rate: u16
     +max_delay: ticks
     +drop_after: Duration
     +display_mods_allowed: bool
     +max_peers: u8
+  }
+  class PlayedGame {
+    <<today, nvsim-net>>
+    +game: name
+    +plugins: Vec~PluginPin~ in order
+    +read(game, order, open) PlayedGame
+    +digest() Digest
+  }
+  class PluginPin {
+    <<today, nvsim-net>>
+    +name: PluginKey
+    +file: Digest
   }
   class ModPin {
     +mod: ModId
@@ -87,6 +99,8 @@ classDiagram
   }
   Session *-- SessionRules
   SessionRules *-- ModPin
+  SessionRules ..> PlayedGame : one digest of it
+  PlayedGame *-- PluginPin
   Session --> HostRole : one machine
   Session --> PeerRole : the others
   HostRole *-- BatchJournal
@@ -169,7 +183,7 @@ sequenceDiagram
   participant N as Newcomer
   participant H as Host
   participant P as Other peers
-  N->>H: Hello: protocol, plan digest, mods, display mods
+  N->>H: Hello: protocol, what is played, mods, display mods
   H-->>N: Refuse with the first differences, or Offer with the rules
   N->>N: show what the gameplay mods may do
   N->>H: Accept, when the player agrees
@@ -196,6 +210,36 @@ sequenceDiagram
   for everyone the same few seconds.
 - A peer that leaves keeps its character in the save of the session. The character is not in the
   world until the player is back.
+
+## What is compared before anybody plays
+
+Two machines give the same results only when the simulation starts from the same things. So a newcomer
+says **what is played**: the game, and the plugins in their order, each with the digest of its file. That
+is `PlayedGame` (today), and one digest of it is what the host compares.
+
+- **It is no digest of the launch plan.** That one says whether a plan was changed after it was written.
+  It covers the folders, the saves, the ownership record and every setting of the player, so it differs
+  between any two computers.
+- **Nothing of a machine is in it**: no folder, no setting of the display, no ownership. No setting of the
+  player changes the simulation today but the tick rate, and that comes with the rules and the state. One
+  that is added has to go into the state as well, where every machine gets it from the host.
+- **The digest is of the whole file.** The table shows what the other choices would have done. It is worked
+  out when a session begins and never for a player alone, on another thread than the one that draws.
+- **The refusal says what differs**: the other game, or the plugins by name that are missing, too many, in
+  another version or in another order. For that the newcomer sends the list too. It never decides: the
+  digest does.
+- **Archives, textures and sounds are not compared**, because the simulation does not read them.
+- **Meshes are not compared either, and that is a limit.** What is solid comes from them, so they count as
+  soon as the simulation gets its shapes from meshes. Until a digest of the used shapes is compared, the
+  session finds out by its repairs: the same shard is repaired again and again from the first touch of that
+  wall on, and the run log counts it.
+
+| What stands for a plugin | Lets in | Refuses | Costs |
+| --- | --- | --- | --- |
+| Its name | Every other version of it. Then the repairs never end | Who has another list | Nothing |
+| Its size and its head | A version in which a number is another one | A version of another length | Nothing: the reader has both |
+| The records that the simulation reads | Whoever has the same there, also with another text or picture | A version in which such a record differs | The list of what is read has to be complete, or a difference is heard of by nobody. A record can be read by several domains |
+| **The whole file** (today) | Who has the same file | Every other file, also a translation and a plugin that was opened and saved again | Reading and hashing all plugins: 0.6 seconds for 1 GB on a desktop of 2022, 5 seconds without SHA-256 in the processor, more on a slow disk |
 
 ## What is shared (D38)
 
@@ -275,6 +319,10 @@ and time (P10).
   order, and compares hashes at the end.
 - One value on one peer is changed by hand: it is found and repaired, no event is emitted, and
   nothing else changes.
+- Two computers with other folders and the same plugins play together. One with another version of a plugin
+  is refused, and the message names it.
+- One machine has another mesh for a wall: the same shard is repaired again and again, and is named with the
+  number of its repairs.
 - The host disappears at each stage of a tick; every peer can save, and each save can be hosted.
 - A join during a fight ends with equal hashes, also when the first copy grew too old.
 - A player who holds a quest item leaves, and the others can still use it.

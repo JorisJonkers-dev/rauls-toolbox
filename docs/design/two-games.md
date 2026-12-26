@@ -45,9 +45,9 @@ than these live in the program, but a field or a record says when they work, so 
    which row of `PLAYED` it is: with `TaleOfTwoWastelands.esm` it is both, whatever else is there; without it
    `FalloutNV.esm` or `Fallout3.esm` decides. A save of another row is refused with both named (#549). A peer
    that joins has to show the same plugins in the same order, and so the same row, and both sides run the same
-   version (P13), so the rules are the same without a word about them. What they compare `today` is the digest
-   of the whole launch plan. That holds folders too, so it differs between two computers with the same
-   plugins; a digest of what is played has to take its place. A change of a value in `GameRules` therefore
+   version (P13), so the rules are the same without a word about them. They compare one digest of
+   what is played `today`: the game, and the plugins in their order with the digest of each file
+   ([co-op.md](co-op.md#what-is-compared-before-anybody-plays)). A change of a value in `GameRules` therefore
    raises the version of the co-op protocol.
    A mod does not change `GameRules`: it works through hooks (D9), so a save stays readable when the mod is gone.
 
@@ -152,7 +152,7 @@ code must. `[h]` marks what is a hypothesis in the spec.
 | `nvsim-ai` | The kinds of tasks are nearly the same. Tasks to lock doors look at who owns them only in Fallout 3 ([open faults](../../specs/original-faults/engine-bugs-open.md)). | Data, and one fault of the later program | None. The engine follows the rule that works, in both games. | The layout of PACK differs and exists `today`. | NV |
 | `nvsim-almanac` | Another place on Earth. | Program: neither game has a real sky | The table of #539 (`sky_place` `today`). | #549 | Both places in one game; the place belongs to the worldspace. |
 | `nvsim-conditions` | 236 functions instead of 250, all with the same number ([script-functions](../../specs/fallout3/script-functions.md) C1, C2). | Data | None. A function that no file of Fallout 3 names does no harm. | Nothing for Fallout 3 alone. | NV |
-| `nvsim-coop` | Nothing. | - | None. The plugins that both compare tell the games apart. | A digest of what is played and not of the folders (rule 5). A refusal that names both games, where `today` it says that the plugins differ. | The same |
+| `nvsim-coop` | Nothing. | - | None. The plugins that both compare tell the games apart. | Nothing. It compares what is played, and a refusal names both games `today`. | The same |
 | `nvsim-core` | Nothing. It knows no rule of a game (S1). | - | None, and it stays so. | - | NV |
 | `nvsim-dialogue` | An answer with Speech is a chance, which the program works out from the skill, Charisma and the step of difficulty in the line `[h]`. One page speaks against a chance and for a plain limit ([open contradictions](../../specs/coverage/fallout3.md#open-contradictions)), so the draw waits for the measurement. In New Vegas the conditions of the line decide ([speech-challenge](../../specs/fallout3/speech-challenge.md) C1 to C7). Each can be tried once, and a failure makes the next harder. | Data says which line is one; the formula is in the program | None: the mark and the step of the line decide. A line with the mark is answered by the chance, one without it by its conditions alone, in every game. The answer to `Talking::challenge` `today`, which nobody gives yet. [How the draw is made](#the-draw-of-an-answer-with-speech) is below. The skill is that of the player who leads (P17). | The formula (request `fallout3-speech-challenge`), and a store of failures for each person. That no line of New Vegas has the mark is `[h]` (C4, request `fallout3-record-fields`); if one has it, this too becomes a choice in `GameRules`. | Works line by line: its converted lines have conditions, and one that kept its mark still gets its chance. |
 | `nvsim-game` | It joins the domains. | - | `GameRules` lives here. It is handed over at the start and is not in the save. | The struct, and the way from the loop of the engine. | Gets the rules of New Vegas. |

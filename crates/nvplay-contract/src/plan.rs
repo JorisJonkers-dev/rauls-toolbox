@@ -13,8 +13,11 @@
 //! # Digest
 //!
 //! [`LaunchPlan::digest`] covers every other field. It lets the engine notice a plan that was
-//! changed after it was written, and lets two programs compare plans by one short text. It
-//! does not cover the files the plan points to; the file index that does is a later module.
+//! changed after it was written. It does not cover the files the plan points to.
+//!
+//! It is of one computer: the folders, the ownership record and every setting are in it. So it
+//! never says whether two players play the same. A session compares what is played, which is the
+//! game and the plugins in their order with the digest of each file.
 
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;

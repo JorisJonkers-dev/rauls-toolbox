@@ -11,9 +11,32 @@ fn digest(byte: u8) -> Sha256 {
     [byte; 32].into()
 }
 
+fn plugin(name: &str) -> PluginKey {
+    PluginKey::new(name).unwrap()
+}
+
+fn hello(plugins: Vec<PluginPin>) -> Hello {
+    let game = "Made up".to_owned();
+    Hello {
+        played: digest(1),
+        game: PlayedGame { game, plugins },
+        gameplay_mods: rules().gameplay_mods,
+        display_mods: vec![id("clock"), id("compass")],
+    }
+}
+
+/// Some plugins whose names have this many letters.
+fn plugins(count: usize, letters: usize) -> Vec<PluginPin> {
+    let pin = |number| PluginPin {
+        name: plugin(&format!("{number:0>letters$}")),
+        file: digest(3),
+    };
+    (0..count).map(pin).collect()
+}
+
 fn rules() -> Rules {
     Rules {
-        plan_digest: digest(1),
+        played: digest(1),
         gameplay_mods: vec![ModPin {
             id: id("doors"),
             program: digest(2),
@@ -42,7 +65,18 @@ fn piece(index: u32, count: u32, bytes: Vec<u8>) -> Piece {
 fn every_message() -> Vec<Message> {
     let reasons = vec![
         Refusal::Version(7),
-        Refusal::Plan,
+        Refusal::Game {
+            host: "One".to_owned(),
+            newcomer: "Other".to_owned(),
+        },
+        Refusal::Plugins,
+        Refusal::PluginMissing(plugin("A.esp")),
+        Refusal::PluginTooMany(plugin("B.esp")),
+        Refusal::PluginDiffers(plugin("C.esp")),
+        Refusal::PluginOrder {
+            first: plugin("D.esp"),
+            then: plugin("E.esp"),
+        },
         Refusal::ModMissing(id("a")),
         Refusal::ModTooMany(id("b")),
         Refusal::ModDiffers(id("c")),
@@ -52,11 +86,7 @@ fn every_message() -> Vec<Message> {
         Refusal::Taken,
     ];
     let mut every = vec![
-        Message::Hello(Hello {
-            plan_digest: digest(1),
-            gameplay_mods: rules().gameplay_mods,
-            display_mods: vec![id("clock"), id("compass")],
-        }),
+        Message::Hello(hello(plugins(3, 8))),
         Message::Offer(rules()),
         Message::Accept(0x1122_3344_5566_7788),
         Message::Refuse(reasons),
@@ -147,7 +177,7 @@ fn a_message_that_was_cut_anywhere_or_goes_on_is_refused() {
 
 #[test]
 fn another_version_is_refused_whatever_follows() {
-    for version in [0, 2, Message::CURRENT + 1, u32::MAX] {
+    for version in [0, Message::CURRENT - 1, Message::CURRENT + 1, u32::MAX] {
         let mut bytes = version.to_le_bytes().to_vec();
         bytes.extend_from_slice(&[0xff; 9]);
         let error = Message::read(&bytes).unwrap_err();
@@ -155,9 +185,9 @@ fn another_version_is_refused_whatever_follows() {
         let told = "co-op protocol: version ";
         assert!(error.to_string().starts_with(told), "{error}");
     }
-    // In version 2 whoever agreed did not say which character it is.
-    let error = Message::read(&[2, 0, 0, 0, ACCEPT]).unwrap_err();
-    let told = "co-op protocol: version 2 is not supported; this program reads version 3 only";
+    // In version 3 a newcomer said the digest of its launch plan, and not what it plays.
+    let error = Message::read(&[3, 0, 0, 0, HELLO]).unwrap_err();
+    let told = "co-op protocol: version 3 is not supported; this program reads version 4 only";
     assert!(error.to_string().starts_with(told), "{error}");
 }
 
@@ -200,6 +230,16 @@ fn what_is_over_a_limit_is_neither_written_nor_read() {
     commands(vec![command(0); most]).unwrap();
     assert_eq!(commands(vec![command(0); most + 1]).unwrap_err().most, most);
 
+    // As many plugins as a list can have, with names of 25 letters. Longer names fill the message before that.
+    let hello = |count, letters| Message::Hello(hello(plugins(count, letters))).to_bytes();
+    let most = limits::PLUGINS;
+    hello(most, 25).unwrap();
+    assert_eq!(hello(most + 1, 1).unwrap_err().what, "plugins");
+    assert_eq!(hello(most, 30).unwrap_err().what, "bytes in a message");
+    hello(1, limits::PLUGIN_BYTES).unwrap();
+    let error = hello(1, limits::PLUGIN_BYTES + 1).unwrap_err();
+    assert_eq!(error.what, "bytes in the name of a plugin");
+
     let full = Ordered {
         peer: PeerId(1),
         seq: 1,
@@ -240,6 +280,17 @@ fn a_value_that_cannot_be_is_refused() {
         wanted: Wanted::Shards(vec![]),
     });
     assert!(refused(nothing).starts_with("a repair of no shard"));
+    // Text that is no name of a file, which would be written again without its folder.
+    let named = Message::Refuse(vec![Refusal::PluginMissing(plugin("A.esp"))]);
+    let bytes = named.to_bytes().unwrap();
+    for text in [b"a/esp", br"a\esp", b"A.es/"] {
+        let changed = [&bytes[..bytes.len() - 5], text].concat();
+        let error = Message::read(&changed).unwrap_err().to_string();
+        assert!(error.starts_with("a text is not the name of a plugin"));
+    }
+    let mut twice = plugins(3, 5);
+    twice[2].name = twice[0].name.clone();
+    assert!(refused(Message::Hello(hello(twice))).starts_with("a plugin is in the list twice"));
     for max_delay in [0, limits::DELAY + 1] {
         let rules = Rules {
             max_delay,
@@ -273,8 +324,17 @@ fn a_refusal_and_an_end_say_what_is_wrong() {
             _ => {}
         }
     }
-    assert_eq!(said.len(), 9 + WhyOver::ALL.len());
-    assert!(said.contains("the mod `a` of the host is missing"));
+    assert_eq!(said.len(), 14 + WhyOver::ALL.len());
+    for told in [
+        "the host plays One, and this machine Other",
+        "the plugin A.esp of the host is missing",
+        "the host does not have the plugin B.esp",
+        "the host has another version of the plugin C.esp",
+        "the host loads D.esp before E.esp",
+        "the mod `a` of the host is missing",
+    ] {
+        assert!(said.contains(told), "{told}");
+    }
 }
 
 proptest! {

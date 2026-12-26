@@ -2,16 +2,19 @@
 
 //! What the machines of a session say to each other.
 
+use std::collections::BTreeSet;
 use std::fmt;
 use std::num::NonZeroU32;
 use std::time::Duration;
 
 use nvbase_digest::Sha256;
 use nvbase_schema::{Contract, ReadPolicy, Refused};
+use nvdata_resolve::PluginKey;
 use nvsim_core::{ModId, PeerId, Place, Tick};
 
 use crate::bytes::{Malformed, Reader, TooLarge, Writer};
 use crate::limits;
+use crate::played::{PlayedGame, PluginPin};
 
 /// One message.
 ///
@@ -50,15 +53,19 @@ pub enum Message {
 /// Both sides run the same version of the engine, and a difference would only hide a fault.
 impl Contract for Message {
     const NAME: &'static str = "co-op protocol";
-    const CURRENT: u32 = 3;
+    /// Version 4 covers two changes. A newcomer says what it plays and not the digest of its launch plan (#554), and the
+    /// clock in a copy of the state has the first day of the game (#549).
+    const CURRENT: u32 = 4;
     const POLICY: ReadPolicy = ReadPolicy::ExactlyCurrent;
 }
 
 /// What a newcomer has.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Hello {
-    /// The digest of its launch plan, which proves the same plugins.
-    pub plan_digest: Sha256,
+    /// The [digest](PlayedGame::digest) of what it plays. It alone decides whether that is the same.
+    pub played: Sha256,
+    /// What that is, so that the host can say what differs. A list with more plugins than a message holds is left empty.
+    pub game: PlayedGame,
     /// Its mods that change the game, in their order.
     pub gameplay_mods: Vec<ModPin>,
     /// Its mods that only show something.
@@ -77,8 +84,8 @@ pub struct ModPin {
 /// The rules of a session. The host sets them, and they stay as they are.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Rules {
-    /// The digest of the launch plan that everybody has.
-    pub plan_digest: Sha256,
+    /// The [digest](PlayedGame::digest) of what everybody plays.
+    pub played: Sha256,
     /// The mods that change the game, in their order. Everybody has the same.
     pub gameplay_mods: Vec<ModPin>,
     /// Whether a player may have mods of their own that only show something.
@@ -101,8 +108,28 @@ pub struct Rules {
 pub enum Refusal {
     /// The host has another version of the protocol, this one.
     Version(u32),
-    /// The launch plans differ, so the plugins do.
-    Plan,
+    /// The host plays another game.
+    Game {
+        /// The game of the host.
+        host: String,
+        /// The game of the newcomer.
+        newcomer: String,
+    },
+    /// The plugins differ, and nobody can say in what, because the list of the newcomer is not there.
+    Plugins,
+    /// The host has this plugin, and the newcomer does not.
+    PluginMissing(PluginKey),
+    /// The newcomer has this plugin, and the host does not.
+    PluginTooMany(PluginKey),
+    /// Both have a plugin with this name, and the files differ.
+    PluginDiffers(PluginKey),
+    /// Both have these two plugins, and the host has them in this order.
+    PluginOrder {
+        /// The plugin that comes first at the host.
+        first: PluginKey,
+        /// The plugin that comes later at the host, and before the other one at the newcomer.
+        then: PluginKey,
+    },
     /// The host has this mod, and the newcomer does not.
     ModMissing(ModId),
     /// The newcomer has this mod, and the host does not.
@@ -123,7 +150,16 @@ impl fmt::Display for Refusal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Version(host) => write!(f, "the host uses version {host} of the co-op protocol"),
-            Self::Plan => f.write_str("the host plays with other plugins"),
+            Self::Game { host, newcomer } => {
+                write!(f, "the host plays {host}, and this machine {newcomer}")
+            }
+            Self::Plugins => f.write_str("the host plays with other plugins"),
+            Self::PluginMissing(name) => write!(f, "the plugin {name} of the host is missing"),
+            Self::PluginTooMany(name) => write!(f, "the host does not have the plugin {name}"),
+            Self::PluginDiffers(name) => {
+                write!(f, "the host has another version of the plugin {name}")
+            }
+            Self::PluginOrder { first, then } => write!(f, "the host loads {first} before {then}"),
             Self::ModMissing(id) => write!(f, "the mod `{id}` of the host is missing"),
             Self::ModTooMany(id) => write!(f, "the host does not have the mod `{id}`"),
             Self::ModDiffers(id) => write!(f, "the host has another version of the mod `{id}`"),
@@ -440,6 +476,60 @@ fn read_mod(input: &mut Reader<'_>) -> Result<ModId, Malformed> {
     id.map_err(|_| input.wrong("a text is not the id of a mod"))
 }
 
+fn write_plugin(name: &PluginKey, out: &mut Writer) -> Result<(), TooLarge> {
+    let most = limits::PLUGIN_BYTES;
+    out.bytes(
+        "bytes in the name of a plugin",
+        name.as_str().as_bytes(),
+        most,
+    )
+}
+
+/// A name with a folder is none, because it would be written again without that.
+fn read_plugin(input: &mut Reader<'_>) -> Result<PluginKey, Malformed> {
+    let text = input.text(limits::PLUGIN_BYTES)?;
+    let name = PluginKey::new(text).ok();
+    let name = name.filter(|name| name.as_str() == text);
+    name.ok_or(input.wrong("a text is not the name of a plugin"))
+}
+
+fn write_game(name: &str, out: &mut Writer) -> Result<(), TooLarge> {
+    let most = limits::GAME_BYTES;
+    out.bytes("bytes in the name of a game", name.as_bytes(), most)
+}
+
+fn read_game(input: &mut Reader<'_>) -> Result<String, Malformed> {
+    Ok(input.text(limits::GAME_BYTES)?.to_owned())
+}
+
+/// The name of the game, then for every plugin its name and the digest of its file.
+impl PlayedGame {
+    fn write(&self, out: &mut Writer) -> Result<(), TooLarge> {
+        write_game(&self.game, out)?;
+        out.list("plugins", &self.plugins, limits::PLUGINS, |out, plugin| {
+            write_plugin(&plugin.name, out)?;
+            out.digest(&plugin.file);
+            Ok(())
+        })
+    }
+
+    fn read_from(input: &mut Reader<'_>) -> Result<Self, Malformed> {
+        let game = read_game(input)?;
+        let plugins: Vec<PluginPin> = input.list(limits::PLUGINS, |input| {
+            Ok(PluginPin {
+                name: read_plugin(input)?,
+                file: input.digest()?,
+            })
+        })?;
+        // No load order has that, and whoever says what differs would name the wrong one.
+        let names: BTreeSet<_> = plugins.iter().map(|plugin| &plugin.name).collect();
+        if names.len() != plugins.len() {
+            return Err(input.wrong("a plugin is in the list twice"));
+        }
+        Ok(Self { game, plugins })
+    }
+}
+
 fn write_pins(pins: &[ModPin], out: &mut Writer) -> Result<(), TooLarge> {
     out.list("mods", pins, limits::MODS, |out, pin| {
         write_mod(&pin.id, out)?;
@@ -457,10 +547,11 @@ fn read_pins(input: &mut Reader<'_>) -> Result<Vec<ModPin>, Malformed> {
     })
 }
 
-/// The digest of the plan, the gameplay mods, the display mods.
+/// The digest of what is played, what that is, the gameplay mods, the display mods.
 impl Hello {
     fn write(&self, out: &mut Writer) -> Result<(), TooLarge> {
-        out.digest(&self.plan_digest);
+        out.digest(&self.played);
+        self.game.write(out)?;
         write_pins(&self.gameplay_mods, out)?;
         out.list("mods", &self.display_mods, limits::MODS, |out, id| {
             write_mod(id, out)
@@ -469,7 +560,8 @@ impl Hello {
 
     fn read(input: &mut Reader<'_>) -> Result<Self, Malformed> {
         Ok(Self {
-            plan_digest: input.digest()?,
+            played: input.digest()?,
+            game: PlayedGame::read_from(input)?,
             gameplay_mods: read_pins(input)?,
             display_mods: input.list(limits::MODS, read_mod)?,
         })
@@ -479,7 +571,7 @@ impl Hello {
 /// The fields in their order, the time in milliseconds as a `u32`.
 impl Rules {
     fn write(&self, out: &mut Writer) -> Result<(), TooLarge> {
-        out.digest(&self.plan_digest);
+        out.digest(&self.played);
         write_pins(&self.gameplay_mods, out)?;
         out.bool(self.display_mods_allowed);
         out.u32(self.tick_rate.get());
@@ -492,7 +584,7 @@ impl Rules {
 
     fn read(input: &mut Reader<'_>) -> Result<Self, Malformed> {
         Ok(Self {
-            plan_digest: input.digest()?,
+            played: input.digest()?,
             gameplay_mods: read_pins(input)?,
             display_mods_allowed: input.bool()?,
             tick_rate: read_rate(input)?,
@@ -532,36 +624,79 @@ fn read_delay(input: &mut Reader<'_>) -> Result<u16, Malformed> {
 /// The number of the reason, then what it names.
 impl Refusal {
     fn write(&self, out: &mut Writer) -> Result<(), TooLarge> {
-        let (number, id) = match self {
+        match self {
             Self::Version(host) => {
                 out.u8(1);
                 out.u32(*host);
-                return Ok(());
             }
-            Self::Plan => (2, None),
-            Self::ModMissing(id) => (3, Some(id)),
-            Self::ModTooMany(id) => (4, Some(id)),
-            Self::ModDiffers(id) => (5, Some(id)),
-            Self::ModOrder => (6, None),
-            Self::DisplayMod(id) => (7, Some(id)),
-            Self::Full => (8, None),
-            Self::Taken => (9, None),
-        };
-        out.u8(number);
-        id.map_or(Ok(()), |id| write_mod(id, out))
+            Self::Game { host, newcomer } => {
+                out.u8(2);
+                write_game(host, out)?;
+                write_game(newcomer, out)?;
+            }
+            Self::Plugins => out.u8(3),
+            Self::PluginMissing(name) => {
+                out.u8(4);
+                write_plugin(name, out)?;
+            }
+            Self::PluginTooMany(name) => {
+                out.u8(5);
+                write_plugin(name, out)?;
+            }
+            Self::PluginDiffers(name) => {
+                out.u8(6);
+                write_plugin(name, out)?;
+            }
+            Self::PluginOrder { first, then } => {
+                out.u8(7);
+                write_plugin(first, out)?;
+                write_plugin(then, out)?;
+            }
+            Self::ModMissing(id) => {
+                out.u8(8);
+                write_mod(id, out)?;
+            }
+            Self::ModTooMany(id) => {
+                out.u8(9);
+                write_mod(id, out)?;
+            }
+            Self::ModDiffers(id) => {
+                out.u8(10);
+                write_mod(id, out)?;
+            }
+            Self::ModOrder => out.u8(11),
+            Self::DisplayMod(id) => {
+                out.u8(12);
+                write_mod(id, out)?;
+            }
+            Self::Full => out.u8(13),
+            Self::Taken => out.u8(14),
+        }
+        Ok(())
     }
 
     fn read(input: &mut Reader<'_>) -> Result<Self, Malformed> {
         Ok(match input.u8()? {
             1 => Self::Version(input.u32()?),
-            2 => Self::Plan,
-            3 => Self::ModMissing(read_mod(input)?),
-            4 => Self::ModTooMany(read_mod(input)?),
-            5 => Self::ModDiffers(read_mod(input)?),
-            6 => Self::ModOrder,
-            7 => Self::DisplayMod(read_mod(input)?),
-            8 => Self::Full,
-            9 => Self::Taken,
+            2 => Self::Game {
+                host: read_game(input)?,
+                newcomer: read_game(input)?,
+            },
+            3 => Self::Plugins,
+            4 => Self::PluginMissing(read_plugin(input)?),
+            5 => Self::PluginTooMany(read_plugin(input)?),
+            6 => Self::PluginDiffers(read_plugin(input)?),
+            7 => Self::PluginOrder {
+                first: read_plugin(input)?,
+                then: read_plugin(input)?,
+            },
+            8 => Self::ModMissing(read_mod(input)?),
+            9 => Self::ModTooMany(read_mod(input)?),
+            10 => Self::ModDiffers(read_mod(input)?),
+            11 => Self::ModOrder,
+            12 => Self::DisplayMod(read_mod(input)?),
+            13 => Self::Full,
+            14 => Self::Taken,
             _ => return Err(input.wrong("there is no such reason")),
         })
     }

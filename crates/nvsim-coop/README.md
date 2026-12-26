@@ -25,13 +25,40 @@ A peer without a batch waits and does not guess. When more batches wait than the
 
 ## Joining
 
-1. The newcomer says which launch plan and which mods it has. The host answers with its rules, or with what differs, and that ends it. A host of another version of the protocol is named with its version.
+1. The newcomer says what it plays and which mods it has. The host answers with its rules, or with what differs, and that ends it. A host of another version of the protocol is named with its version. What has to be the same is [below](#what-has-to-be-the-same).
 2. The player reads the rules and agrees, or leaves. Who agrees says which character they play: a number that their program has made once (`JoinSetup::character`). That can take some minutes. Only so many newcomers can read at the same time.
 3. The host gives the machine a number, and sends a copy of the state after its last tick and every batch after that tick. A copy that is too old before all of it is sent gives way to a newer one.
 4. The newcomer puts the copy in the place of its own state and makes the ticks after it. When it has caught up and its hashes are those of the host, it says for which tick. The host looks up whether it had the same, and answers with the same message, or with a newer copy.
 5. With that answer the player plays: the host brings in the character with a command, so it comes in the same tick for all. No other machine can send that command.
 
 Joining costs nobody else anything: the host goes on, and it does not wait for a machine that is getting the state. That machine has a time and a number of copies until it has to be done. Nothing else puts a player into a session.
+
+## What has to be the same
+
+The program says what is played (`HostSetup::played`, `JoinSetup::played`): the game and its plugins in their order, each with the SHA-256 of its whole file. `PlayedGame::read` makes that list from the files. The host compares **one digest** of it. A list with other plugins than the simulation has is a fault in the program, and the session does not start with it.
+
+The digest decides alone. The newcomer sends the list too, and the host uses it only for the answer: the other game with both names, or each plugin that is missing, too many or in another version, and the first two that have another order. It names the first sixteen differences. A list that is too long for a message, from about four thousand plugins on, stays at home: whoever has the same plugins comes in all the same, and whoever has not hears only that they differ.
+
+This finds mistakes and no lies. A newcomer that says the digest of the host and plays something else gets in, because nobody can see its files. That harms only itself: the host never takes state from another machine, and repairs that one all the time.
+
+| What | Compared | Why |
+| --- | --- | --- |
+| The game | yes | It says by which layouts the records are read, and which rules hold |
+| The plugins and their order | yes | They are what the simulation starts from, and the last one of two that change a record counts |
+| The bytes of each plugin | all of them | Below |
+| The tick rate | no, the host sets it | It is in the rules and in the state. No other setting changes the simulation today |
+| Code mods that change the game | yes, on their own | `gameplay_mods`, each with the digest of its program |
+| Folders, the saves, the ownership record, settings of the display | no | They differ between any two computers and change nothing in the simulation |
+| Archives, textures, sounds, INI files | no | The simulation reads none of them |
+| Meshes | no, and that is a gap | Below |
+
+**The whole file, and not less.** Names alone let two versions of a mod meet, and size and head let through every change that only puts another number in the place of one. A digest of only those records that the simulation reads would let more people meet, such as two whose plugins differ in a text that is only shown. But it needs a list of what is read, and a record that is missing in that list is a difference that nobody hears of. The whole file refuses too much and never too little: also a translated plugin, and one that somebody opened and saved again.
+
+**It costs time, and only for a session.** Reading 1 GB of plugins this way takes 0.6 seconds on a Ryzen 7 5800X3D, and 5 seconds without the instructions for SHA-256 that a processor of the last years has. A slow disk takes longer: 1 GB from one with 100 MB in a second is ten seconds. A player alone never pays that, because the simulation starts without it. So whoever opens or joins a session reads the list then, on another thread than the one that draws.
+
+**A plugin that is changed while the game runs** is read as it is when the list is made, and not as the simulation read it. That shows in repairs, like the meshes.
+
+**Meshes.** What is solid of a thing comes from its mesh, so two machines with other meshes of one wall let a body walk to other places. Nothing at the door tells them, because a digest of every mesh would mean to unpack all archives. Today the simulation gets no mesh yet, only the heights of the land from the plugins. When it does, the session finds out as with every other difference: from the first touch on, the same part of the state is repaired again and again, and the line in the run log counts it (`a_wall_with_another_mesh_shows_in_repairs_of_one_place_that_do_not_end`). The host is right meanwhile, and the player at the other machine is put back each time. Who hands the shapes to the simulation can then compare a digest of those that were used, which is the way to name the mesh.
 
 ## Leaving
 
@@ -82,7 +109,7 @@ Whose command it is follows from the link on which it came, and no message can s
 - **Prediction** of a player's own movement: the program that draws keeps it, from the commands in flight. The simulation never holds a guess.
 - **Presence**, such as where another player looks: a message on `Latest` in nvsim-net, past the simulation.
 - **Code mods in a session**: which of them follow the host's grants and budget goes into the rules, and a mod that is switched off becomes a command.
-- **A real link**: an adapter that implements `Transport`, in a crate that may open a socket.
+- **The mesh that differs**, by name. See [what has to be the same](#what-has-to-be-the-same).
 
 ## Tests
 

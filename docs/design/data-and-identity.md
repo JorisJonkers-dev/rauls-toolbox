@@ -271,6 +271,12 @@ classDiagram
   migrates after that, on its own ([code-mods.md](code-mods.md#data-that-lasts-d10-d28-d30)).
 - The writer takes a `StableKey` for a form and has no way to write a `FormId`, so a section cannot
   store an id that means something else after the load order changed.
+- The head names the plugins in their order, and that is all a load needs: which game it was, whose forms
+  sleep now, and what a peer compares when it gets a copy of the state. The digest of the launch plan stands
+  beside them today and **nobody reads it**. It covers the folders of one computer, so it cannot say whether
+  a save fits, and what is played has a digest of its own ([co-op.md](co-op.md#what-is-compared-before-anybody-plays)).
+  That one does not belong in the head either: a save goes on with other versions of its plugins, and
+  the load report says what changed. So the field goes with the next version of the head.
 - A test save of every version is generated from code by the testkit and kept as a small file of
   synthetic data, so that an old version stays readable.
 - A section whose owner is unknown is carried along byte for byte. That is how a save survives an

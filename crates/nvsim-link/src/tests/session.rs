@@ -9,7 +9,9 @@ use std::time::Duration;
 
 use nvbase_digest::Sha256;
 use nvdata_testkit::rng::Rng;
-use nvsim_coop::{CharacterId, Host, HostSetup, JoinSetup, Numbers, Session, SessionEvent};
+use nvsim_coop::{
+    CharacterId, Host, HostSetup, JoinSetup, PlayedGame, PluginPin, Session, SessionEvent,
+};
 use nvsim_core::{PeerId, Precision, Tick};
 use nvsim_game::{Command, Simulation};
 use nvsim_net::WhyOver;
@@ -24,6 +26,19 @@ use crate::ended::Ended;
 /// A small world in which everything moves in every tick.
 fn game() -> Simulation {
     Replay::from_seed(7).start(systems(None))
+}
+
+/// What everybody plays.
+fn played() -> PlayedGame {
+    let game = game();
+    let plugins = game.keys().order().iter().map(|name| PluginPin {
+        name: name.clone(),
+        file: Sha256::of(b"made up"),
+    });
+    PlayedGame {
+        game: "Made up".to_owned(),
+        plugins: plugins.collect(),
+    }
 }
 
 fn tick(simulation: &Simulation) -> Tick {
@@ -88,13 +103,8 @@ impl Table {
             }
             None => (None, code),
         };
-        let setup = HostSetup {
-            gameplay_mods: Vec::new(),
-            display_mods_allowed: true,
-            characters: Box::new(()),
-            numbers: Numbers::default(),
-        };
-        let host = Session::Host(Box::new(Host::new(game(), setup)));
+        let host = Host::new(game(), HostSetup::new(played()));
+        let host = Session::Host(Box::new(host));
         Self {
             net,
             relay,
@@ -126,7 +136,7 @@ impl Table {
         // The host can still have the one who knocked before, so each brings another character.
         let millis = u64::try_from(self.net.time().as_millis()).unwrap();
         let character = CharacterId(millis * 100 + self.seats.len() as u64);
-        let session = Session::join(game(), HOST, JoinSetup::new(character));
+        let session = Session::join(game(), HOST, JoinSetup::new(character, played()));
         self.seats.push(Seat::new(session, link));
     }
 
