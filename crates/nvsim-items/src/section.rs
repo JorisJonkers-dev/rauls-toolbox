@@ -12,7 +12,7 @@ use nvsim_save::{
 use nvsim_world::forms::reference::ReferenceForm;
 use nvsim_world::stores::positions::POSITIONS;
 
-use crate::holder::base_in;
+use crate::holder::base_of;
 use crate::stores::held::HELD;
 use crate::stores::luck::{HOME, LUCK, luck};
 use crate::stores::lying::{LYING, Lying};
@@ -43,13 +43,13 @@ impl DomainSection for ItemsSection {
         let named = |details: Details| details.with_forms(|id| keys.to_stable(id).ok());
         let mut section = asleep;
         section.luck = Some(luck(stores.get(LUCK)));
-        // Things of a holder who is here sleep only with a row of his own. When his cell was reset he has none, and the
-        // things are gone with the rest. Things that sleep come back when he was looked into again since, because
+        // Things of a holder whose plugin is here sleep only with a row of his own. When his cell was reset he has none,
+        // and the things are gone with the rest. Things that sleep come back when he was looked into again since, because
         // nothing says that this happened.
-        let (held, positions) = (stores.get(HELD), stores.get(POSITIONS));
+        let held = stores.get(HELD);
         section.held.retain(|key, _| {
             let id = keys.from_stable(key);
-            let id = id.filter(|id| base_in(stores.forms(), positions, *id).is_some());
+            let id = id.filter(|id| base_of(stores.forms(), *id).is_some());
             id.is_none_or(|id| held.get(id).is_some())
         });
         for (holder, contents) in stores.get(HELD).iter() {
@@ -74,8 +74,11 @@ impl DomainSection for ItemsSection {
         Ok(section)
     }
 
-    /// A thing whose plugin is missing sleeps, and so does everything of a holder that is not there. A thing whose owner
-    /// is gone is there and belongs to nobody.
+    /// A thing whose plugin is missing sleeps, and so does everything of a holder whose plugin is missing. A thing whose
+    /// owner is gone is there and belongs to nobody.
+    ///
+    /// The body of a player who has left is out of the world, and what it holds is in the state all the same, as in the
+    /// game that was saved. If it slept, whoever joins a session would have another state than the host.
     ///
     /// # Panics
     ///
@@ -104,9 +107,9 @@ impl DomainSection for ItemsSection {
             false
         });
         self.held.retain(|key, kept| {
-            let (forms, positions) = (stores.forms(), stores.get(POSITIONS));
+            let forms = stores.forms();
             let id = keys.from_stable(key);
-            let id = id.filter(|id| base_in(forms, positions, *id).is_some());
+            let id = id.filter(|id| base_of(forms, *id).is_some());
             let Some(id) = id else { return true };
             let (mut here, mut asleep) = (Contents::default(), Contents::default());
             for (thing, count) in kept.stacks() {

@@ -3,11 +3,11 @@
 //! Who can hold things.
 
 use nvdata_resolve::FormId;
-use nvsim_core::{Change, FormKind, Forms, Store};
+use nvsim_core::{Change, FormKind, Forms};
+use nvsim_world::Space;
 use nvsim_world::forms::reference::ReferenceForm;
 use nvsim_world::stores::positions::POSITIONS;
 use nvsim_world::stores::spaces::{self, SPACES};
-use nvsim_world::{Position, Space};
 
 use crate::draw::draw;
 use crate::forms::person;
@@ -26,22 +26,21 @@ const HOLDERS: [FormKind; 3] = [
 /// The body of a player is a reference that was made in play, with the record of a person as its object, so a player
 /// holds things like others.
 pub(crate) fn holder_base<E>(change: &Change<'_, E>, id: FormId) -> Option<FormId> {
-    base_in(change.forms(), change.read(POSITIONS), id)
+    let forms = change.forms();
+    // Somebody whose record says no place holds things still.
+    let is_there = || change.read(POSITIONS).get(id).is_some() || person::base(forms, id).is_some();
+    base_of(forms, id).filter(|_| is_there())
 }
 
-/// The same from outside a tick.
-pub(crate) fn base_in(forms: Forms<'_>, positions: &Store<Position>, id: FormId) -> Option<FormId> {
+/// The same for one who can be out of the world, as the body of a player who has left is. Nobody gives it anything there or
+/// takes something from it, and it keeps what it holds. So a save asks this.
+pub(crate) fn base_of(forms: Forms<'_>, id: FormId) -> Option<FormId> {
     if let Some(base) = person::base(forms, id) {
         return Some(base);
     }
     let base = forms.get::<ReferenceForm>(id)?.base;
-    let is_there = positions.get(id).is_some();
-    let holds = || {
-        forms
-            .record_kind(base)
-            .is_some_and(|kind| HOLDERS.contains(&kind))
-    };
-    (is_there && holds()).then_some(base)
+    let kind = forms.record_kind(base)?;
+    HOLDERS.contains(&kind).then_some(base)
 }
 
 /// How many things of this base form somebody holds. One into whom nobody has looked holds what the first look would give
