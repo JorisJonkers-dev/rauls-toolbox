@@ -27,6 +27,7 @@ mod light;
 mod pages;
 mod picture;
 mod shaders;
+mod shot;
 mod sky;
 mod surface;
 mod turns;
@@ -51,6 +52,7 @@ pub use backend::WgpuBackend;
 pub use flow::{draw_after_the_game, draw_beside_the_game};
 pub use light::{NATURAL_SHADING, SOFT_UNDER_CLOUDS};
 pub use picture::Picture;
+pub use shot::{Shot, Shots, TakesShot};
 pub use work::Work;
 
 /// Where the pictures go.
@@ -143,6 +145,7 @@ impl Plugin for BackendPlugin {
         joined::add(app);
         turns::add(app);
         shaders::add(app);
+        shot::add(app);
         if let Target::Memory { width, height } = self.0 {
             picture::add(app, width, height);
         }

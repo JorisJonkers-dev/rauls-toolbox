@@ -12,6 +12,7 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | `Picture` | A picture in memory, to count its pixels. `Picture::of` draws one frame and waits for it. `Picture::at_once` draws exactly one and does not wait for shaders, as a window does. `Picture::copy_of` copies any other picture that a camera drew, such as one for a menu. |
 | `NATURAL_SHADING` | The setting `graphics.natural-shading`, which is off, and on in the style Enhanced: see [outside](#the-light) |
 | `SOFT_UNDER_CLOUDS` | The setting `graphics.soft-light-under-clouds`, which is off, and on in the style Enhanced: see [outside](#the-light) |
+| `Shots`, `Shot` | A picture of up to 640 pixels across of what the camera sees, for a save. The graphics card makes it smaller and copies it while the frames go on, and `Shots::take` has it some frames later. `TakesShot` is when that happens: what is drawn on top of the world, such as a menu, comes after it. |
 | `adapter` | The name of what there is to draw with, or nothing. Bevy stops the program when there is nothing, so a program asks here first. |
 
 [A first picture](../../../docs/features/engine-first-picture.md) says how to see it.

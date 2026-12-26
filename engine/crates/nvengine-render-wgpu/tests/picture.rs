@@ -42,6 +42,8 @@ mod pages;
 mod people;
 #[path = "picture/shapes.rs"]
 mod shapes;
+#[path = "picture/shot.rs"]
+mod shot;
 #[path = "picture/sky.rs"]
 mod sky;
 #[path = "picture/surfaces.rs"]
@@ -93,6 +95,10 @@ fn all_steps() {
         assert!(!world.resource::<Settings>().get(REAL));
     };
     step("each thing is where the plugin puts it", each_thing);
+    step(
+        "the small picture for a save is what was seen",
+        shot::is_what_was_seen,
+    );
     step("a thing that moved is somewhere else", what_moved);
     step("the picture is seen from the camera", another_camera);
     // Before the cube, which stays in the place and would lie where the shadows are.
