@@ -5,10 +5,11 @@
 pub mod hills;
 pub mod room;
 pub mod street;
+pub mod village;
 pub mod yard;
 
 use bevy::math::{Quat, Vec3};
-use nvdata_testkit::plugin_file::RecordSpec;
+use nvdata_testkit::plugin_file::{GroupSpec, RecordSpec};
 use nvengine_render::CameraState;
 use nvsim_actors::Look;
 use nvsim_testkit::CellSpec;
@@ -17,11 +18,13 @@ use nvsim_world::Space;
 pub use hills::Hills;
 pub use room::Room;
 pub use street::Street;
+pub use village::Village;
 pub use yard::Yard;
 
 use crate::things::Thing;
 
-/// Every place. A new one adds its line here.
+/// Every place of the world that the tests of the drawing share. The [`Village`] is not one of them: it has the houses of the
+/// [`Street`] and stands where that is.
 pub const ALL: &[&dyn Place] = &[&Yard, &Hills, &Street, &Room];
 
 /// How high the eyes of somebody who stands are above the feet, in metres. A choice of these tests.
@@ -82,6 +85,8 @@ pub struct Records {
     pub outside: Vec<(u32, Vec<RecordSpec>)>,
     /// Its inner cells, each with what is in it.
     pub rooms: Vec<CellSpec>,
+    /// Whole top groups with groups in them, such as the topics with their lines.
+    pub groups: Vec<GroupSpec>,
 }
 
 /// How much of everything there is. A test takes little, because it has no time, and a picture for people takes more.

@@ -55,5 +55,10 @@ nvdiag-contract = { path = "../../../crates/nvdiag-contract" }
 nvengine-testkit = { path = "../nvengine-testkit" }
 nvsim-testkit = { path = "../../../crates/nvsim-testkit" }
 
+# A made-up village in which somebody can play. Its test says which words it understands.
+[[example]]
+name = "first_walk"
+test = true
+
 [lints]
 workspace = true

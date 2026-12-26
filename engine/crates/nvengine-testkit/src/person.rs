@@ -6,6 +6,7 @@
 //! All distances are in metres with the axes of `nvengine_world::axes`, and the person looks along -Z.
 
 mod body;
+mod motion;
 
 use std::f32::consts::TAU;
 use std::sync::Arc;
@@ -17,6 +18,7 @@ use nvengine_render::{FigureState, SkinState};
 use nvengine_world::axes::to_plugin;
 
 pub use body::{Clothes, body, body_with, plain};
+pub use motion::{RUNS, STANDS, WALKS, animations, head};
 
 use crate::models::File;
 

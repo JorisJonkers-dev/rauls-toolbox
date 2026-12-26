@@ -104,6 +104,13 @@ pub(crate) fn at(number: u32, base: u32, place: Vec3) -> RecordSpec {
     placed(number, base, to_plugin(place))
 }
 
+/// Where a reference is, as its record has it, and how far it is turned about each axis of a file, in radians.
+pub(crate) fn stands(place: Vec3, turned: [f32; 3]) -> Vec<u8> {
+    let all = [to_plugin(place), turned];
+    all.map(|three| three.map(f32::to_le_bytes).concat())
+        .concat()
+}
+
 /// The records of the objects.
 pub(crate) fn objects() -> Vec<RecordSpec> {
     vec![
