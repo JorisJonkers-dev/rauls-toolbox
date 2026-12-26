@@ -1,0 +1,25 @@
+[package]
+name = "nvdev-town"
+description = "A made-up desert town of the 1950s, built by code from kits of pieces and written as a plugin and an archive"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+build = "build.rs"
+
+# Why a crate of its own: a town joins the writers of several families with the materials of `nvdev-materials`, and no
+# testkit of one family may. `nvdev-synth` makes small installs for tests; this is one large place to look at.
+[package.metadata.raul]
+role = "support"
+
+[dependencies]
+nvdata-testkit = { path = "../nvdata-testkit" }
+nvdev-materials = { path = "../nvdev-materials" }
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[build-dependencies]
+nvbase-discover = { path = "../nvbase-discover" }
+
+[lints]
+workspace = true

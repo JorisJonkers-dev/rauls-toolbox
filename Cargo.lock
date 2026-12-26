@@ -2236,6 +2236,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvdev-town"
+version = "0.0.0"
+dependencies = [
+ "nvbase-discover",
+ "nvdata-testkit",
+ "nvdev-materials",
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvdiag-api"
 version = "0.0.0"
 dependencies = [
