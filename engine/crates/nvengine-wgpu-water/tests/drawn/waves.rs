@@ -16,7 +16,7 @@ use nvengine_assets::{AssetSource, GameFiles, Layers, Loads};
 use nvengine_render::place::{DomeState, WaterLook, WaveState};
 use nvengine_wgpu_seam::alone::SIDE;
 
-use crate::lake::{Lake, at, level, still};
+use crate::lake::{Lake, at, id, level, still};
 
 /// A dome that is green straight up and red at the horizon.
 fn dome() -> DomeState {
@@ -134,19 +134,22 @@ pub fn from_a_file() {
         scale: 1.0,
         height: 0.4,
     };
-    let mut look = mirror();
-    look.noise = Some("textures/made/rising.dds".into());
-    look.waves[0] = slope;
     let mut lake = Lake::new();
     let source = AssetSource::mount(&layers);
     lake.0.insert_resource(GameFiles(Arc::new(source)));
-    let mut lake = lake.with(level(0.0, look));
     lake.place().dome = Some(dome());
-    lake.0.update();
-    while lake.0.world().resource::<Loads<Image>>().pending() > 0 {
+    // Each of the three layers does the same.
+    for layer in 0..3 {
+        let mut look = mirror();
+        look.noise = Some("textures/made/rising.dds".into());
+        look.waves[layer] = slope;
+        lake.place().waters.insert(id(1), level(0.0, look));
         lake.0.update();
+        while lake.0.world().resource::<Loads<Image>>().pending() > 0 {
+            lake.0.update();
+        }
+        let picture = lake.picture(Vec3::new(0.5, 1.0, 0.0), Quat::from_rotation_x(-FRAC_PI_2));
+        let [red, ..] = at(&picture, SIDE / 2, SIDE / 2);
+        assert!(red.abs_diff(157) <= 3, "layer {layer}: {red}");
     }
-    let picture = lake.picture(Vec3::new(0.5, 1.0, 0.0), Quat::from_rotation_x(-FRAC_PI_2));
-    let [red, ..] = at(&picture, SIDE / 2, SIDE / 2);
-    assert!(red.abs_diff(157) <= 3, "{red}");
 }

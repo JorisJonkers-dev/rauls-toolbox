@@ -14,6 +14,8 @@ struct Wave {
     height: f32,
     /// How far it has gone, as a part of the picture, and how far its small waves have.
     gone: vec2<f32>,
+    /// Nothing. A wave is two vectors long in `waves.rs`.
+    free: vec2<f32>,
 }
 
 /// The look of a kind of water. The order is that of `numbers.rs`.
@@ -102,7 +104,7 @@ fn ruffle(
             wave.to.x * aside.y - wave.to.y * aside.x,
             wave.to.x * aside.x + wave.to.y * aside.y,
         );
-        let small = Wave(to, wave.pictures * SMALLER, wave.height * LOWER, wave.gone.yy);
+        let small = Wave(to, wave.pictures * SMALLER, wave.height * LOWER, wave.gone.yy, vec2(0.0));
         let other = layer(small, noise, noise_sampler, place, right, down);
         sum = Ruffle(sum.slope + other.slope, sum.unseen + other.unseen);
     }
