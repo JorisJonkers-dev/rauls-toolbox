@@ -4457,6 +4457,8 @@ name = "nvengine-ui-bevy"
 version = "0.0.0"
 dependencies = [
  "bevy",
+ "image",
+ "nvbase-digest",
  "nvdata-testkit",
  "nvengine-app",
  "nvengine-assets",
@@ -4465,6 +4467,8 @@ dependencies = [
  "nvengine-render-wgpu",
  "nvengine-settings",
  "nvengine-ui",
+ "serde",
+ "toml",
  "tracing",
 ]
 
