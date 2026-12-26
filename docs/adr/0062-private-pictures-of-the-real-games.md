@@ -22,8 +22,8 @@ only show made-up worlds. The owner has a copy of both games.
    out, nothing is put there. Such a page is never shared, and no link to its pictures stands anywhere else. From a page that is no longer private,
    for whatever reason, these pictures are taken down at once.
 3. The local development session that works on the engine may look at these pictures, as 0004 already allows.
-4. Such a picture is on that page, in that session and in the private folder of point 5, and nowhere else. No other service and no other
-   model gets it, also not for a review.
+4. Such a picture is on that page, in that session and in the private folder of point 5, and nowhere else. Apart from the host of the page
+   and the provider of that session no service and no model gets it, also not for a review.
 5. The original pictures lie in a folder outside every repository.
 6. Everything else in rule 1 stays: no such picture in the repository, its documents, issues, pull requests, the progress site, releases or
    CI. The exception is for pictures that the engine draws. Textures, models, sounds, texts and other files of a game go nowhere, and neither do
