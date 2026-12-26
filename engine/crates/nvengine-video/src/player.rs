@@ -190,7 +190,7 @@ impl FilmPlayer {
             _ if self.is_deaf || !has_sound => false,
             Heard::Nothing => false,
             Heard::Soon => {
-                self.waited += passed;
+                self.waited += passed.min(LONGEST);
                 self.waited <= LATEST_SOUND
             }
             Heard::At(at) => self.clock.follow(passed, at, is_fed),
