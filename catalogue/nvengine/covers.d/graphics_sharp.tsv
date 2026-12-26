@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The features of a sharp picture that a test shows (docs/testing.md). The steps of drawn::sharp, which draws, are named in the rows themselves.
+test	covers
+engine/crates/nvengine-wgpu-screen/src/sharp/anisotropic_filtering.rs::every_texture_with_smaller_pictures_follows_the_setting_and_never_loses_what_it_had	rendering.sharpness.anisotropic_filtering
+engine/crates/nvengine-wgpu-screen/src/sharp/anti_aliasing.rs::a_card_that_does_not_know_a_number_of_samples_gets_the_next_one	rendering.settings.sharp_edges
+engine/crates/nvengine-wgpu-screen/src/sharp/cut_outs.rs::what_is_cut_out_is_smooth_with_several_samples_and_has_its_own_edge_again_without	rendering.sharpness.smooth_cut_outs
+engine/crates/nvengine-wgpu-screen/src/sharp/render_scale.rs::the_world_has_its_share_of_the_window_and_is_never_nothing	rendering.settings.scaled_picture

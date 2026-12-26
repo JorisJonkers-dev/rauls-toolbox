@@ -8,26 +8,30 @@ notes = "What each row is for, its package, its cost and its test: docs/design/g
 [[item]]
 id = "anisotropic_filtering"
 title = "Keeps the textures of roads, floors and walls sharp when they are seen at a slant"
-status = "missing"
-notes = "Original: up to 15 steps for textures [documented] NVIDIA tweak guide. Bevy: a sampler takes 1 to 16 samples along the slant [documented] Bevy 0.20.1 documentation, ImageSamplerDescriptor; wgpu asks no feature of the card for it [documented] wgpu 30 documentation, Features. Built: the ground has 8 samples, as a constant and without a test. Missing: models, a setting, a test. Needs: rendering.scene.frame_drawing."
+status = "partial"
+notes = "Original: up to 15 steps for textures [documented] NVIDIA tweak guide. Bevy: a sampler takes 1 to 16 samples along the slant [documented] Bevy 0.20.1 documentation, ImageSamplerDescriptor; wgpu asks no feature of the card for it [documented] wgpu 30 documentation, Features. Built: anisotropic filtering as a setting, off or 2x to 16x, for the texture of every thing; off, each texture has the samples that its file or the backend gives it. Missing: the ground takes a new value only when it is loaded again, and a program with which one plays does not have the setting yet. Needs: rendering.scene.frame_drawing."
+evidence = ["engine/crates/nvengine-wgpu-screen/src/sharp/drawn.rs#fn a_floor_stays_sharp_at_a_slant"]
 
 [[item]]
 id = "edges_by_filter"
 title = "Smooths the edges of the finished picture on every card"
-status = "missing"
-notes = "Bevy: two filters over the finished picture, a fast one and a finer one with steps of quality [documented] Bevy 0.20.1 documentation, bevy_anti_alias. Ours: the original's way of several samples for each pixel is rendering.settings.sharp_edges. Needs: rendering.scene.frame_drawing."
+status = "partial"
+notes = "Bevy: two filters over the finished picture, a fast one and a finer one with steps of quality [documented] Bevy 0.20.1 documentation, bevy_anti_alias. Built: anti-aliasing as one setting with FXAA and SMAA, which are Bevy's. Missing: a program with which one plays does not have it yet. Ours: the original's way of several samples for each pixel is rendering.settings.sharp_edges. Needs: rendering.scene.frame_drawing."
+evidence = ["engine/crates/nvengine-wgpu-screen/src/sharp/drawn.rs#fn a_slanted_edge_is_smooth"]
 
 [[item]]
 id = "smooth_cut_outs"
 title = "Smooths the edges of fences, leaves and hair that are cut out of a texture"
-status = "missing"
-notes = "Original: a choice for see-through surfaces beside the smoothing [documented] NVIDIA tweak guide. Bevy: turns the alpha into a share of the samples of a pixel when several samples are on [documented] Bevy 0.20.1 documentation, AlphaMode. Needs: rendering.settings.sharp_edges, rendering.materials.transparency."
+status = "partial"
+notes = "Original: a choice for see-through surfaces beside the smoothing [documented] NVIDIA tweak guide. Bevy: turns the alpha into a share of the samples of a pixel when several samples are on [documented] Bevy 0.20.1 documentation, AlphaMode. Built: with MSAA on, what is cut out of a texture gets a soft edge, and off it is as before. An edge at another alpha than a half moves a little. Missing: a program with which one plays does not have it yet. Needs: rendering.settings.sharp_edges, rendering.materials.transparency."
+evidence = ["engine/crates/nvengine-wgpu-screen/src/sharp/drawn.rs#fn a_fence_is_smooth"]
 
 [[item]]
 id = "sharpening"
 title = "Sharpens the picture after it was smoothed or scaled"
-status = "missing"
-notes = "Bevy: sharpening by the contrast around a pixel, with a strength [documented] Bevy 0.20.1 documentation, bevy_anti_alias. Needs: rendering.sharpness.edges_by_filter."
+status = "partial"
+notes = "Bevy: sharpening by the contrast around a pixel, with a strength [documented] Bevy 0.20.1 documentation, bevy_anti_alias. Built: a setting from 0 to 100 percent, over anti-aliasing and over a smaller picture. Missing: a program with which one plays does not have it yet. Needs: rendering.sharpness.edges_by_filter."
+evidence = ["engine/crates/nvengine-wgpu-screen/src/sharp/drawn.rs#fn sharpening_adds_contrast"]
 
 [[item]]
 id = "finer_picture"
@@ -39,5 +43,6 @@ notes = "Bevy: the inner picture can be set smaller than the window and never la
 [[item]]
 id = "sharp_interface"
 title = "Keeps menus and the display sharp when the world is drawn smaller"
-status = "missing"
-notes = "Ours: menus and the display are drawn after the world was scaled, at the size of the window. Needs: rendering.settings.scaled_picture."
+status = "partial"
+notes = "Ours: menus and the display are drawn after the world was scaled, at the size of the window. Built: the pixels of a menu are the same with every render scale, with sharpening and with every anti-aliasing. Missing: a program with which one plays does not have it yet. Needs: rendering.settings.scaled_picture."
+evidence = ["engine/crates/nvengine-wgpu-screen/src/sharp/drawn.rs#fn a_menu_stays_sharp_over_a_smaller_picture"]
