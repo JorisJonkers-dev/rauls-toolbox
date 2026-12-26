@@ -182,6 +182,8 @@ fn keys() -> Keys {
         previous: key("PgUp"),
         next: key("PgDn"),
         put_back: key("R"),
+        preview: key("F"),
+        apply: key("E"),
     }
 }
 
@@ -682,4 +684,70 @@ fn a_share_of_the_light_that_the_eye_sees_is_more_of_the_light_itself() {
 #[test]
 fn entries_have_no_gap_after_the_last_one() {
     assert!((height_of(7) - 452.0).abs() < 0.01);
+}
+
+/// The settings with an option of the picture and one of sound, with a preview beside the first, and something that is tried.
+fn settings_with(preview: bool, tried: bool) -> UiModel {
+    let row = |name: &str| settings::Setting {
+        name: name.to_owned(),
+        parts: vec![crate::parts::slider(name, name, 40, [0, 100, 5]).does(UiAction::new("set"))],
+    };
+    let preview = preview.then(|| settings::Preview {
+        split: (50, UiAction::new("split")),
+        enlarged: 3,
+        whole: UiAction::new("whole"),
+    });
+    let apply = tried.then(|| UiAction::new("apply"));
+    let reset = |_: &str| UiAction::new("reset");
+    settings::menu_with_preview(
+        &ENGLISH,
+        Game::NewVegas,
+        vec![row("graphics.god-rays"), row("audio.volume")],
+        (preview, apply),
+        (reset, UiAction::new("back")),
+    )
+}
+
+#[test]
+fn a_preview_has_its_line_and_its_buttons_and_apply_is_there_as_long_as_something_is_tried() {
+    let theme = GameLook::NewVegas.theme(DisplayColour::OfTheLook, false);
+    let pictures = |all: &Arrangement| {
+        let roles = all.decor.iter().filter_map(|decor| match &decor.what {
+            Drawn::Picture(picture) => Some(format!("{:?}", picture.from)),
+            _ => None,
+        });
+        let roles: Vec<_> = roles.collect();
+        [settings::BEFORE, settings::AFTER].map(|role| roles.iter().any(|one| one.contains(role)))
+    };
+    for screen in SCREENS {
+        if settings::place_of_the_preview(screen).is_none() {
+            continue;
+        }
+        for (preview, tried) in [(true, true), (true, false), (false, true), (false, false)] {
+            // It fails when a part that a player can use is not drawn.
+            let menu = settings_with(preview, tried);
+            let (tree, all) = arranged(&menu, &theme, screen, Some("graphics.god-rays"));
+            assert_eq!(pictures(&all), [preview; 2], "{screen:?}");
+            assert_eq!(all.placed.contains_key(&settings::APPLY.into()), tried);
+            // The box below begins where the buttons end.
+            let about = all.about_box.as_ref().unwrap().rect;
+            let buttons = [settings::WHOLE, settings::APPLY].map(|id| all.placed.get(&id.into()));
+            for button in buttons.into_iter().flatten() {
+                assert!(!meet(button.rect, about), "{screen:?}: {:?}", button.rect);
+            }
+            assert_eq!(tree.find(&settings::WHOLE.into()).is_some(), preview);
+        }
+    }
+}
+
+#[test]
+fn the_preview_on_the_whole_screen_is_as_large_as_the_screen() {
+    let theme = GameLook::Fallout3.theme(DisplayColour::OfTheLook, false);
+    for screen in SCREENS {
+        let actions = ["split", "back"].map(UiAction::new);
+        let menu = settings::whole_preview(&ENGLISH, "God rays", 30, actions);
+        let (_, all) = arranged(&menu, &theme, screen, None);
+        let line = all.placed[&"preview split".into()].rect;
+        assert_eq!([line.width, line.height], screen);
+    }
 }

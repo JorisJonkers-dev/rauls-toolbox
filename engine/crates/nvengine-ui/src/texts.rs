@@ -231,6 +231,27 @@ pub struct Texts {
     pub cannot_be_used: &'static str,
     /// Stands before the name of the mod whose menu it is.
     pub of_mod: &'static str,
+    // The preview beside an option of the picture.
+    pub preview: &'static str,
+    pub before: &'static str,
+    pub after: &'static str,
+    pub apply: &'static str,
+    pub apply_about: &'static str,
+    pub full_screen: &'static str,
+    pub full_screen_about: &'static str,
+    pub move_line: &'static str,
+    /// With the word `times`, how much larger each pixel is.
+    pub enlarged: &'static str,
+    /// With the words `before` and `after`.
+    pub from_to: &'static str,
+    /// Before the name of another option without which this one does nothing.
+    pub requires: &'static str,
+    pub gpu_time: &'static str,
+    /// With the word `time`.
+    pub milliseconds: &'static str,
+    pub gpu_memory: &'static str,
+    /// With the word `size`.
+    pub megabytes: &'static str,
 }
 
 /// English, which every other language falls back to.
@@ -430,6 +451,22 @@ pub const ENGLISH: Texts = Texts {
     empty: "empty",
     cannot_be_used: "cannot be used now",
     of_mod: "Mod",
+    // The preview beside an option of the picture.
+    preview: "Preview",
+    before: "Before",
+    after: "After",
+    apply: "Apply",
+    apply_about: "Keeps the new values. Going back without it leaves everything as it was.",
+    full_screen: "Full screen",
+    full_screen_about: "Shows the preview on the whole screen. Move the line to compare.",
+    move_line: "Move line",
+    enlarged: "Zoom {times}x",
+    from_to: "{before} to {after}",
+    requires: "Requires",
+    gpu_time: "GPU time of the preview",
+    milliseconds: "{time} ms",
+    gpu_memory: "Video memory",
+    megabytes: "{size} MB",
 };
 
 /// A text of the table with these words in it, each in the place of its name in braces. What is put in is not
