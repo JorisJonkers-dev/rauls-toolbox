@@ -18,7 +18,8 @@ const SPOT: [f32; 3] = [0.0, 0.0, -1.0];
 /// The cone of a spot whose record has none, in degrees. A choice of this engine.
 const CONE: f32 = 90.0;
 
-/// The lamp between its last two ticks, so many seconds after the start of the game. Nothing for one that gives no light.
+/// The lamp between its last two ticks, so many seconds after the start of the game. Nothing for one that gives no light, or
+/// whose radius or strength is no number: a damaged file must not spoil the rest of the picture.
 pub fn state(
     id: FormId,
     [previous, current]: [&HangingLamp; 2],
@@ -26,7 +27,8 @@ pub fn state(
     seconds: f64,
 ) -> Option<LampState> {
     let shines = &current.shines;
-    if !current.is_on || shines.radius <= 0.0 {
+    let reaches = shines.radius.is_finite() && shines.radius > 0.0;
+    if !current.is_on || !reaches {
         return None;
     }
     // Claim C15 of `specs/light/rooms-and-lamps.md` for the fade, and C16 for a lamp that takes light away.
@@ -37,7 +39,7 @@ pub fn state(
         1.0
     };
     let colour = linear(shines.colour) * strength * sign;
-    if colour == Vec3::ZERO {
+    if colour == Vec3::ZERO || !colour.is_finite() {
         return None;
     }
     // From one space to another there is no way in between.
@@ -48,7 +50,8 @@ pub fn state(
     };
     let [from, to] = [previous, current].map(|lamp| to_bevy(lamp.position.xyz()));
     // With an exponent of 0 the curve of the backend gives no light at all. No page says what the game does then.
-    let exponent = Some(shines.falloff_exponent).filter(|exponent| *exponent > 0.0);
+    let exponent = Some(shines.falloff_exponent)
+        .filter(|exponent| exponent.is_finite() && *exponent > 0.0);
     let shadow = LampMark::SpotShadow.is_in(shines.marks);
     let is_spot = shadow || LampMark::Spot.is_in(shines.marks);
     let spot = is_spot.then(|| {
@@ -109,16 +112,21 @@ mod tests {
     #[test]
     fn a_lamp_without_an_exponent_has_1() {
         let mut lamp = hangs([0.0; 3]);
-        lamp.shines.falloff_exponent = 0.0;
-        let shown = state(id(0, 1), [&lamp, &lamp], 0.0, 0.0).unwrap();
-        assert_eq!(shown.exponent, 1.0);
+        for none in [0.0, f32::NAN, f32::INFINITY] {
+            lamp.shines.falloff_exponent = none;
+            let shown = state(id(0, 1), [&lamp, &lamp], 0.0, 0.0).unwrap();
+            assert_eq!(shown.exponent, 1.0);
+        }
     }
 
     #[test]
     fn a_lamp_that_gives_no_light_is_not_in_the_scene() {
-        let change: [fn(&mut HangingLamp); 4] = [
+        let change: [fn(&mut HangingLamp); 7] = [
             |lamp| lamp.is_on = false,
             |lamp| lamp.shines.radius = 0.0,
+            |lamp| lamp.shines.radius = f32::NAN,
+            |lamp| lamp.shines.radius = f32::INFINITY,
+            |lamp| lamp.shines.fade = f32::INFINITY,
             |lamp| lamp.shines.fade = 0.0,
             |lamp| lamp.shines.colour = [0; 3],
         ];

@@ -51,7 +51,8 @@ fn from(xy: i32, z: i32) -> Vec3 {
 /// what the game does with such numbers, so these are choices.
 pub fn fog(room: &RoomLight) -> Option<FogState> {
     let end = room.clip_distance.filter(|end| *end > 0.0);
-    let has_fog = room.fog_far > room.fog_near && room.fog_far > 0.0;
+    let is_real = room.fog_near.is_finite() && room.fog_far.is_finite();
+    let has_fog = is_real && room.fog_far > room.fog_near && room.fog_far > 0.0;
     if !has_fog && end.is_none() {
         return None;
     }
@@ -152,6 +153,12 @@ mod tests {
             ..ROOM
         };
         assert_eq!(fog(&none), None);
+        let broken = RoomLight {
+            fog_near: f32::NEG_INFINITY,
+            fog_far: 700.0,
+            ..none
+        };
+        assert_eq!(fog(&broken), None);
         // Nothing is seen past its end, and no fog before.
         let ends = RoomLight {
             clip_distance: Some(70.0),
