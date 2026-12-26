@@ -25,7 +25,7 @@ The first time it builds Bevy's renderer, which takes some minutes. Then a windo
 | W, S, A, D | fly ahead, back, left and right |
 | E, Q | fly up and down |
 | Left Shift | flies twelve times as fast |
-| I | goes into the room, and out again |
+| I | goes into the room, then into the house, then into the cellar, and out again |
 | Right mouse button | turns the view while it is held |
 | Escape | closes the window |
 
@@ -37,6 +37,21 @@ stones. Sand, gravel, dry grass and rock fade into each other. In the valley is 
 and crates, and in the middle of it a red box that goes up and down, a blue post and a white fence with holes. The hills and
 all that stands on them throw shadows, which turn with the clock. The room is an inner cell with a table and a window.
 Through the window is only the sky, because the hills are in another space.
+
+There are two more rooms with the same walls, and both have lamps:
+
+- **The house** behaves like the outside. By day the sun comes in through the window, and at night there are only its lamps: a
+  warm one over the table, one that flickers on the red box, and a blue one in the corner of the post.
+- **The cellar** has the light and the fog of its own record, whatever the clock says, and nothing of the sky is seen in it. A
+  spot shines from the ceiling on the red box and throws a shadow, a green lamp in the corner pulses, a small one is on the
+  table, and beside the table hangs one that takes light away.
+
+A small ball that shines by itself is where each lamp hangs, but for the one that takes light away. This writes a picture of the
+house at night with three people in it, and `from=cellar` one of the cellar:
+
+```sh
+mise exec -- cargo run -p nvengine-render-wgpu --example first_picture -- picture house.png las-vegas 2281-10-19 22:30 128 up=-12 wide=66 from=house people=room
+```
 
 To the west of the street is a corner whose things are turned and have a size of their own: a house that stands across, a
 fence around a yard, one stone in four sizes from half a metre to eleven, a large crate with a small one on it, a pole that
@@ -55,7 +70,8 @@ mise exec -- cargo run -p nvengine-render-wgpu --example first_picture -- pictur
 
 In the village four people stand together, five walk round the street and three run. A rule in this program says where they are;
 in the game that is the simulation. `people=` puts them into the picture of a file: `stand`, `walk` and `run` are those who do
-that, `all` is everybody, `plain` is everybody as they are seen without a skin, and `forty` are forty in a square.
+that, `all` is everybody, `plain` is everybody as they are seen without a skin, `forty` are forty in a square, and `room` are
+three who stand in a room.
 
 ```sh
 mise exec -- cargo run -p nvengine-render-wgpu --example first_picture -- picture people.png las-vegas 2281-10-19 09:00 20 up=-4 from=-2,-14 people=all
@@ -87,6 +103,11 @@ This draws it into memory and compares where each thing is with where it has to 
 - What is solid has the same turn and the same size, so a body is held where the thing is drawn. That is built and tested in
   [`nvsim-physics`](../../crates/nvsim-physics/README.md#what-is-solid), and its page says from which size on a thing is too
   small or too large for it. Nobody walks in this example, and a game that runs does not make its things solid yet.
+- The light and the fog of a room and each lamp come from the records of the plugin. How they are drawn is on the page of [the
+  backend that draws](../../engine/crates/nvengine-render-wgpu/README.md#the-light), and how a lamp flickers on that of [what a
+  place consists of](../../engine/crates/nvengine-places/README.md#the-light). While the game rests no lamp flickers.
+- However many lamps there are, none goes out because another one comes near. How far away lamps still give light can be set:
+  `graphics.light-distance`, in metres. It is 0 as long as nobody changes it, and then every lamp does.
 - A model that is missing or damaged is seen as a magenta cube, and a texture as magenta and black squares.
 - A person is a plain figure of two parts until the files of their body are read, and then the body with its clothes, which 18
   bones move. Nobody is missing from a frame in between. Only while the window opens can all that is drawn take a moment.
@@ -99,7 +120,12 @@ This draws it into memory and compares where each thing is with where it has to 
   the window library.
 - The ground ends behind the last cell that is shown. There is no far view yet, and nobody stands on the ground: the camera
   flies through it.
-- One light from the sun or the moon and one from the whole sky. No smooth edges and no water.
+- One light from the sun or the moon, one from the whole sky, and lamps. No smooth edges and no water.
+- How the light of a lamp gets less on its way, how a lamp flickers and pulses, how a fog grows and from where the light of a
+  room comes is not known for the game. What is seen are the best guesses, and each is a `[hypothesis]` in the text of [rooms
+  and lamps](../../specs/light/rooms-and-lamps.md). The requests `lamp-falloff`, `lamp-flicker` and `room-shadows` ask for
+  them, and one for the fog is planned.
+- The glow of a lamp, which its record can have beside its light, is not drawn.
 - The things rest, and only the people move. Particles and animation inside a model are left out, and so is every texture but the
   one with the colours. The log names once each kind of what the models have and the picture does not show.
 - The people are made up, with a head without a face. What a person of the game has beside that is listed in [the backend that
@@ -122,4 +148,6 @@ This draws it into memory and compares where each thing is with where it has to 
 - Design: [docs/design/engine-side.md](../design/engine-side.md), section Rendering.
 - The cells and which of them are near: [`nvsim-world`](../../crates/nvsim-world/) and
   [`nvengine-world`](../../engine/crates/nvengine-world/).
+- The lamps and the light of rooms: [`nvsim-light`](../../crates/nvsim-light/) and
+  [`nvengine-places`](../../engine/crates/nvengine-places/).
 - Tests: `engine/crates/nvengine-render-wgpu/tests/picture.rs` and `engine/crates/nvengine-systest/tests/ground.rs`.

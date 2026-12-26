@@ -226,12 +226,13 @@ fn look(
     drawn: Res<'_, Drawn>,
     mut eyes: Query<'_, '_, (&mut Transform, &mut Projection, &mut Camera), With<SceneCamera>>,
 ) {
-    let news = |news: &mut News| (news.camera.take(), news.view.fog);
-    let (Some(camera), fog) = drawn.inbox.with(news) else {
+    let news = |news: &mut News| (news.camera.take(), news.view.fog, news.in_a_room);
+    let (Some(camera), fog, in_a_room) = drawn.inbox.with(news) else {
         return;
     };
     let behind = match fog {
         Some(FogState { colour, .. }) => LinearRgba::from_vec3(colour).into(),
+        None if in_a_room => Color::BLACK,
         None => BACKGROUND,
     };
     for (mut transform, mut projection, mut eye) in &mut eyes {

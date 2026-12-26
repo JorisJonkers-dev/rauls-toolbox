@@ -51,6 +51,15 @@ impl Lighting {
         lamps.sort_unstable();
         lamps
     }
+
+    /// The one light from one side: its strength, where it comes from, and whether it throws shadows.
+    fn sun(&mut self) -> (f32, Vec3, bool) {
+        let world = self.app.world_mut();
+        let mut suns = world.query::<(&DirectionalLight, &Transform)>();
+        let (sun, place) = suns.single(world).unwrap();
+        let from = place.back().as_vec3();
+        (sun.illuminance, from, sun.shadow_maps_enabled)
+    }
 }
 
 fn id(number: u16) -> SourceId {
@@ -145,6 +154,31 @@ fn every_value_of_a_lamp_reaches_bevy() {
     assert!(place.forward().distance(Vec3::NEG_Y) < 1e-6);
     // Bevy has no cone that is wider than half a ball.
     assert!(spot(&cone(6.0)).unwrap().0.outer_angle < PI / 2.0);
+}
+
+#[test]
+fn the_light_of_a_room_takes_the_place_of_the_other_one_and_throws_no_shadow() {
+    let mut lighting = Lighting::new();
+    lighting.frame(|_| {});
+    let plain = lighting.sun();
+    let around = |lighting: &Lighting| lighting.app.world().resource::<ViewValues>().around;
+    assert_eq!((plain.0, plain.2), (SUN, false));
+    assert_eq!(around(&lighting), Vec3::splat(SKY * OF_A_SKY));
+
+    let light = LightState {
+        from: Vec3::X,
+        direct: Vec3::new(100.0, 50.0, 0.0),
+        around: Vec3::new(1.0, 2.0, 3.0),
+    };
+    lighting.frame(|frame| frame.place.light = Some(light));
+    let (strength, from, has_shadows) = lighting.sun();
+    assert_eq!((strength, has_shadows), (100.0, false));
+    assert!(from.distance(Vec3::X) < 1e-6);
+    assert_eq!(around(&lighting), light.around);
+
+    lighting.frame(|frame| frame.place.light = None);
+    assert_eq!(lighting.sun(), plain);
+    assert_eq!(around(&lighting), Vec3::splat(SKY * OF_A_SKY));
 }
 
 #[test]

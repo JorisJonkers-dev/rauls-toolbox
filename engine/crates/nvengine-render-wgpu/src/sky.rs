@@ -16,10 +16,13 @@ use std::sync::Arc;
 use bevy::app::{App, Update};
 use bevy::asset::{Asset, Assets, Handle, RenderAssetUsages, embedded_asset};
 use bevy::camera::visibility::{NoFrustumCulling, Visibility};
+use bevy::ecs::change_detection::DetectChangesMut;
+use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
+use bevy::ecs::query::With;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
-use bevy::ecs::system::{Commands, ResMut};
+use bevy::ecs::system::{Commands, Query, Res, ResMut};
 use bevy::image::{
     CompressedImageFormats, Image, ImageAddressMode, ImageFilterMode, ImageSampler,
     ImageSamplerDescriptor, ImageType,
@@ -199,7 +202,27 @@ pub fn add(app: &mut App, backend: &WgpuBackend) {
         sky: None,
         parts: None,
     })
-    .add_systems(Update, paint.after(nvengine_loop::Stage::Present));
+    .add_systems(
+        Update,
+        (paint, hide).chain().after(nvengine_loop::Stage::Present),
+    );
+}
+
+/// The mark of the two entities of a real sky.
+#[derive(Component, Clone)]
+// state: presentation
+struct Overhead;
+
+/// In a room nothing of the sky is seen. It is kept, because whoever goes out sees it again at once.
+fn hide(painted: Res<'_, Painted>, mut parts: Query<'_, '_, &mut Visibility, With<Overhead>>) {
+    let seen = if painted.inbox.with(|news| news.in_a_room) {
+        Visibility::Hidden
+    } else {
+        Visibility::Inherited
+    };
+    for mut part in &mut parts {
+        part.set_if_neq(seen);
+    }
 }
 
 /// Changes the picture when the sky is another one than before, and does nothing when it is the same.
@@ -246,7 +269,12 @@ fn paint(
         let points = stars.add(StarMaterial {
             numbers: StarNumbers::default(),
         });
-        let always = (Transform::IDENTITY, Visibility::default(), NoFrustumCulling);
+        let always = (
+            Overhead,
+            Transform::IDENTITY,
+            Visibility::default(),
+            NoFrustumCulling,
+        );
         let triangle = (Mesh3d(meshes.add(triangle)), MeshMaterial3d(air.clone()));
         Parts {
             air: (commands.spawn((triangle, always.clone())).id(), air),

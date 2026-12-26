@@ -23,6 +23,7 @@ Bevy draws entities. The systems of this crate run after the stage `Present` and
 3. **What moves or turns** stands between its last two places and turns, as far as `SceneFrame::fraction` says. A thing is as many times as large as its model as the scene says. Things of any size share the meshes of one model.
 4. **People** stand where the frame says, each bone too.
 5. **The camera** goes where the frame is seen from.
+6. **The light** is that of the frame: the one from one side, that from all sides, the lamps and the fog. Then the [parts](../nvengine-wgpu-seam#a-part) run, and find all of it.
 
 When another backend takes its place, everything that it drew goes.
 
@@ -72,7 +73,7 @@ What is the engine's own choice here: the plain figure and its colour, the cube,
 
 ## The ground
 
-Each quarter of a cell is one mesh with 512 triangles and one material. The material is Bevy's own with other colours (`src/ground.wesl`), so the ground takes the light, and shadows when a light throws them, like everything else.
+Each quarter of a cell is one mesh with 512 triangles and one material. The material is Bevy's own with other colours (`src/ground.wesl`), so the ground takes the light of the sun and the lamps, the shadows and the fog like everything else.
 
 The colour of a pixel starts as the first texture of the quarter. Then each layer is mixed over it by its opacity at that place, in their order, and at the end it is multiplied by the colour of the points. The opacities of four layers are one picture with a pixel for each of the 17 by 17 points, which the graphics card mixes between them. So each point has what the plugin states. A layer that covers nothing at a pixel is not read there.
 
@@ -84,6 +85,24 @@ What this engine chose, because nothing is known about the game:
 - A quarter without a texture has a plain colour, and so has a layer whose land texture names no file. That the ini file of the game names a texture for the first case is a `[hypothesis]` (claim C21), and it is not read yet. A file that is named and missing is seen as magenta and black squares, like on a model.
 
 A cell comes and goes as four entities, four meshes, four materials and at most eight small pictures. A test flies over a hundred cells and finds no more of them than those near the camera.
+
+## The light
+
+Things, people and the ground have Bevy's own material and shaders of this engine around it, `src/surface.wesl` and `src/ground.wesl`. Both call the pieces of [nvengine-wgpu-seam](../nvengine-wgpu-seam#what-the-shaders-do), and that page says what of the light is Bevy's and what is ours. A surface on which no light falls, by the mark in its file, is behind the fog too.
+
+**Lamps.** Each lamp of the scene is one light of Bevy, for as long as it is there. Bevy cuts the picture into 4,096 boxes, 24 deep, and says on the graphics card which lamps reach each box. A pixel goes through the lamps of its box alone, and none is left out for being one too many. Three things keep a lamp from popping:
+
+- Bevy leaves out the lamps behind the last box, so the boxes go as far as the camera sees.
+- The two lists of lamps in boxes start with room for 1,000 lamps of which each reaches a quarter of all boxes. When that is too little Bevy makes the lists longer, and some lamps can be missing for the few frames until then.
+- A lamp that is switched off or on is so in the same frame.
+
+A lamp gives less light on its way by its radius and its exponent. White light from close by shows a white wall as white. A lamp with a colour below 0 takes light away, also from the light around, and never more than there is. A spot is a cone that gets darker on the last fifth of the way to its side, and is at most 170 degrees wide. A lamp with the mark for a shadow throws one, a spot as well as one that shines to all sides.
+
+**A room.** A place that has a light of its own and nothing above it is a room. Its light takes the place of that of the sky, and nothing of the sky is seen. The light from one side throws no shadow there: claim C7 of [rooms-and-lamps](../../../specs/light/rooms-and-lamps.md), a `[hypothesis]`. What is behind everything is the colour of the fog, or black. Where the place ends, by its fog, the camera ends too.
+
+**Outside** nothing changed when this came. Bevy gives back 0.4524 of the light from all sides on a rough surface. The strength of both skies was chosen under that, so here the light of a sky counts with that share. The light of a room is that of its record.
+
+What this engine chose, because nothing is known about the game: that the curves work on light and not on the numbers of a colour, how a cone gets darker, and the colour behind a room.
 
 ## The sky
 
@@ -120,7 +139,7 @@ With some drivers the shaders are most of the time of a check: Bevy compiles 45 
 
 `RenderCaps` says it: one material model, `Plain`, and no ray tracing. The plain material has the texture with the colours, the colours of the vertices and light that comes back in every direction alike.
 
-There is one light from the sun or the moon and one from the whole sky. Under the plain sky their direction, their strength and the colour of the background are constants in `src/draw.rs`. They are a choice of this engine and say nothing about the game, and there are no shadows. Smooth edges and other additions are off, and there is no setting for them yet.
+There is one light from one side, which is that of the sun, of the moon or of a room, one from all sides, and any number of lamps. Under the plain sky the direction and the strength of the first two are constants in `src/light.rs`, and the colour of the background is one in `src/draw.rs`. They are a choice of this engine and say nothing about the game, and there are no shadows. Smooth edges and other additions are off, and there is no setting for them yet.
 
 ## Tests
 
@@ -131,6 +150,8 @@ The unit tests read the entities and need no graphics card.
 Its steps with people are in `tests/picture/people.rs`. The plain figure is where it has to be. A skin takes its place, and each frame until then is looked at. One of another kind comes behind the camera and is whole in the first frame after the camera turns. An arm bends by known angles, and each time one single frame has it where the pose of that frame says. With a missing skeleton, a missing model and a damaged one somebody is there. Forty people have their bones on the graphics card while they are in the picture, and none of them when they are behind the camera or gone. Under a real sky a person has a shadow away from the sun, and under the plain one there is none.
 
 Its steps with things that are turned and have a size are in `tests/picture/turned.rs`. An arrow has a mark ahead, one to its right and one above it. It is turned about each axis and about all three, seen from the south and from above, and where both pictures have a mark the solid world has one too: somebody very small is let go there and stands on it. A crate of half the size and one of three times the size hold a body at the edges that are drawn. What is out of the picture is not drawn, and Bevy works that out from the box around each part, turned and grown: a large crate and an upright post are seen although the boxes of their models would be outside.
+
+Its steps with light are in `tests/picture/light.rs`. Most are before a white board, and compare the light at one place with a number that is worked out by hand: a lamp at three distances with three exponents, two hundred lamps that together are as bright as one, a lamp between 1,500 others and one 600 metres away, a lamp that is switched off, one that takes light away, a spot in and out of its cone, both kinds with a shadow, the light of a room, and the fog with three powers and an end. The last step goes into two rooms of a plugin, which have the light, the fog and the lamps of their records.
 
 Its steps with the ground are in `tests/picture/ground.rs`. A ray for each of 3,000 pixels says whether the rule that made the hills has ground there. A look straight down at the corner of four cells finds no pixel of the sky. When the camera is far from the last cell, the only thing in the picture is a cube that stands before it. With a low sun the ground is dark where that rule has a hill before the sun, and light elsewhere. A chart with known opacities shows that the textures mix as they have to, in each quarter and along both axes.
 
@@ -146,7 +167,9 @@ Where there is no driver at all, this program has another test in its place, and
 - A backend tells nothing after a frame, such as how long it took.
 - The moon is a smooth ball: its mountains throw no shadows.
 - [What a body of the game has](#what-a-body-of-the-game-has-and-this-leaves-out) and is not drawn yet.
-- A shader that a driver refuses for good counts as there, so nothing that needs it is seen, a skin too. Bevy writes such a refusal to the log.
+- A shader that cannot be compiled makes `Picture::of` panic with the reason. In a window nothing that needs it is seen, a skin too, and Bevy writes the reason to the log.
+- Shadows of lamps have hard edges and as many points as Bevy gives them. When more lamps are marked than the card has room for, Bevy says which ones throw one. In the files of the games only a spot has a mark for it.
+- With llvmpipe of Mesa 26 a surface with holes crashed when the sun was worked out before the lamps, so `light.wesl` has the lamps first.
 - A window does not wait for shaders. When everything needs other ones, as when the real sky is switched on, all that is drawn can be missing for some frames, and people too.
 - Somebody more than ten metres behind the camera keeps their last pose, and so does the shadow that they throw into the picture.
 - The compressed formats of textures need a graphics card that has them, as those of desktops do. What happens on one without them was not tried.

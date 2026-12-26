@@ -41,6 +41,8 @@ pub struct News {
     pub ground: BTreeMap<CellId, Option<Arc<GroundState>>>,
     /// The sky of the last frame.
     pub sky: Option<Arc<SkyState>>,
+    /// The last frame is in a room, where nothing of the sky is seen.
+    pub in_a_room: bool,
     /// The light from one side in the last frame, and whether it throws shadows. Nothing under the plain sky.
     pub sun: Option<(LightState, bool)>,
     /// The states of the lamps that are new or other, and nothing for those that are gone.
@@ -56,11 +58,17 @@ impl News {
     fn light(&mut self, frame: &SceneFrame) {
         let place = &frame.place;
         let sky = frame.sky.as_ref().map(|sky| sky.light);
-        self.sun = sky.map(|light| (light, true));
+        // A place that has a light of its own and nothing above it is a room. Its light throws no shadow: claim C7 of
+        // `specs/light/rooms-and-lamps.md`, a `[hypothesis]`.
+        self.in_a_room = place.light.is_some() && place.dome.is_none();
+        let light = place.light.or(sky);
+        self.sun = light.map(|light| (light, !self.in_a_room));
         self.view = ViewValues::of(frame);
-        let sky = sky.map_or(Vec3::splat(light::SKY), |sky| sky.around);
-        let flash = place.clouds.as_ref().map(|clouds| clouds.flash);
-        self.view.around = sky * light::OF_A_SKY + flash.unwrap_or_default();
+        if place.light.is_none() {
+            let sky = sky.map_or(Vec3::splat(light::SKY), |sky| sky.around);
+            let flash = place.clouds.as_ref().map(|clouds| clouds.flash);
+            self.view.around = sky * light::OF_A_SKY + flash.unwrap_or_default();
+        }
         let lamps = &place.lamps;
         let changes = lamps.changed().map(|id| (id, lamps.current(id).cloned()));
         self.lamps.extend(changes);

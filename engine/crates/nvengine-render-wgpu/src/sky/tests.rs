@@ -8,7 +8,7 @@ use bevy::light::DirectionalLight;
 use bevy::pbr::StandardMaterial;
 use nvengine_assets::AssetPlugins;
 use nvengine_loop::LoopPlugins;
-use nvengine_render::{CameraState, RenderBackend, SceneFrame};
+use nvengine_render::{CameraState, LightState, RenderBackend, SceneFrame};
 use nvengine_settings::{Settings, SettingsPlugins};
 use nvengine_sky::{Civil, MILKY_WAY_MAP, MOON_MAP, PLACE, PLACES, SkyPlugins, SkyTime};
 use nvengine_wgpu_seam::ViewValues;
@@ -48,6 +48,14 @@ impl Painting {
 
     fn entities(&self) -> u32 {
         self.app.world().entities().count_spawned()
+    }
+
+    /// How many of the two entities of a real sky are hidden.
+    fn hidden(&mut self) -> usize {
+        let world = self.app.world_mut();
+        let mut parts = world.query_filtered::<&Visibility, With<Overhead>>();
+        let parts = parts.iter(world);
+        parts.filter(|part| **part == Visibility::Hidden).count()
     }
 
     /// The light of the sun with its way, and that from the whole sky.
@@ -119,6 +127,30 @@ fn a_backend_that_is_switched_off_takes_its_sky_with_it() {
     painting.backend = WgpuBackend::default();
     painting.app.update();
     assert_eq!((painting.entities(), painting.light()), (empty, plain));
+}
+
+#[test]
+fn in_a_room_the_sky_is_hidden_and_kept() {
+    let mut painting = Painting::new();
+    let noon = &skies()[0];
+    painting.show(Some(noon));
+    let (entities, light, written) = (painting.entities(), painting.light(), painting.written());
+    assert_eq!(painting.hidden(), 0);
+
+    let room = LightState {
+        from: Vec3::Y,
+        direct: Vec3::ONE,
+        around: Vec3::ONE,
+    };
+    painting.frame.place.light = Some(room);
+    painting.show(Some(noon));
+    assert_eq!((painting.hidden(), painting.entities()), (2, entities));
+    let (strength, from, around) = painting.light();
+    assert!((strength, around) == (1.0, 1.0) && from.distance(Vec3::Y) < 1e-6);
+    painting.frame.place.light = None;
+    painting.show(Some(noon));
+    assert_eq!((painting.hidden(), painting.light()), (0, light));
+    assert_eq!(painting.written(), written);
 }
 
 #[test]

@@ -18,6 +18,10 @@
 
 #[path = "picture/ground.rs"]
 mod ground;
+#[path = "picture/light.rs"]
+mod light;
+#[path = "../examples/first_picture/lit.rs"]
+mod lit;
 #[path = "../examples/first_picture/moon.rs"]
 mod moon;
 #[path = "picture/people.rs"]
@@ -113,6 +117,26 @@ fn all_steps() {
     step("with wrong files somebody is there", people::wrong_files);
     step("who is not seen has nothing on the card", people::forty);
     step("people throw shadows", people::shadows);
+    step(
+        "a lamp gets darker by its radius and its exponent",
+        light::falls_off,
+    );
+    step(
+        "no lamp goes out because of another one",
+        light::none_goes_out,
+    );
+    step(
+        "a lamp that is switched off is out at once",
+        light::switched_off,
+    );
+    step("a lamp can take light away", light::takes_light_away);
+    step("a lamp throws a shadow when it is marked", light::spots);
+    step(
+        "the light of a room is as bright as it says",
+        light::of_a_room,
+    );
+    step("the fog grows from its near end to its far one", light::fog);
+    step("a room has the lamps of its plugin", light::of_a_plugin);
     step("another backend leaves nothing", another_backend);
 }
 
@@ -167,8 +191,11 @@ impl Shown {
         };
         let made_up = MadeUpWorld::of(&[&Yard, &Hills, &Room]).size(size);
         let made_up = made_up.and("After.esp", ground::chart());
+        let made_up = made_up.and("Lit.esp", lit::plugin());
         let made_up = made_up.and("Turned.esp", turned::plugin());
+        let made_up = made_up.and("Light.esp", light::plugin());
         let files = people::files().into_iter().chain(turned::files());
+        let files = files.chain(light::files()).chain(lit::files());
         let made_up = made_up.with_files(files);
         let folder = world::show(&mut app, target, &made_up, &Yard);
         // What `App::run` does before the first frame.

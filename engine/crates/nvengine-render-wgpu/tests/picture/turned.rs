@@ -24,7 +24,7 @@ use super::world::thing;
 use super::{Area, HEIGHT, ROOM, Shown, WIDTH, area, blue, is_block, red, seen, yellow};
 
 /// The slot of the plugin, and what is in it: the worldspace, the arrow and the crate.
-const SLOT: u32 = 2;
+const SLOT: u32 = 3;
 const SPACE: u32 = 1;
 const ARROW: u32 = 0x10;
 const CRATE: u32 = 0x11;
