@@ -31,7 +31,7 @@ pub enum Step {
 #[derive(Debug, Args)]
 pub struct CheckArgs {
     /// The component: the name prefix of its crates (`nvmod`, `loot`, `raul`, ...), `engine` for every crate of the
-    /// engine workspace, or `raul-desktop` for the window. Leave out to list the components.
+    /// engine workspace, `raul-desktop` for the window, or `raul-python` for the library for Python. Leave out to list the components.
     component: Option<String>,
     /// Check exactly the crates `cargo xtask affected` computes for the working tree (committed,
     /// staged, unstaged and new files) against `--base`, in the workspace each belongs to.
@@ -60,14 +60,14 @@ pub fn component_of(package: &str) -> Option<String> {
     Some(package.split('-').next().unwrap_or(package).to_owned())
 }
 
-/// Every component with its workspace folder and its crates. The window is a component of its own, `raul-desktop`: its crate
-/// stands in another workspace than the other crates of `raul`.
+/// Every component with its workspace folder and its crates. The window and the library for Python are components of their
+/// own, `raul-desktop` and `raul-python`: their crates stand in other workspaces than the other crates of `raul`.
 #[must_use]
 pub fn components(workspaces: &[meta::Workspace]) -> BTreeMap<String, (&'static str, Vec<String>)> {
     let mut found: BTreeMap<String, (&'static str, Vec<String>)> = BTreeMap::new();
     for workspace in workspaces {
         for member in &workspace.members {
-            let component = if workspace.dir == meta::WINDOW {
+            let component = if meta::APART.contains(&workspace.dir) {
                 Some(member.name.clone())
             } else {
                 component_of(&member.name)
@@ -216,7 +216,7 @@ fn run_steps(
 /// Runs the check.
 pub fn run(args: &CheckArgs) -> Result<()> {
     let root = git::root()?;
-    let workspaces = meta::load_with_window(&root)?;
+    let workspaces = meta::load_every(&root)?;
     let steps: &[Step] = if args.only.is_empty() {
         &[Step::Fmt, Step::Clippy, Step::Test, Step::Rules]
     } else {
@@ -297,6 +297,7 @@ mod tests {
                 ],
             ),
             workspace(meta::WINDOW, &[("raul-desktop", meta::WINDOW)]),
+            workspace(meta::PYTHON, &[("raul-python", meta::PYTHON)]),
         ]
     }
 
@@ -331,6 +332,10 @@ mod tests {
         assert_eq!(
             select(&all, "raul-desktop").unwrap(),
             (meta::WINDOW, vec!["raul-desktop".to_owned()])
+        );
+        assert_eq!(
+            select(&all, "raul-python").unwrap(),
+            (meta::PYTHON, vec!["raul-python".to_owned()])
         );
         assert_eq!(select(&all, "nvengine").unwrap().0, "engine");
         let engine = select(&all, "engine").unwrap();

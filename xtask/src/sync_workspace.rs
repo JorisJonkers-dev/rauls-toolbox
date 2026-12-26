@@ -98,9 +98,9 @@ pub fn differences(root: &Table, engine: &Table) -> Vec<String> {
     found
 }
 
-/// The settings of the window's crate, which has no workspace table to inherit from: its key in the manifest, and the key in
-/// the root manifest that it must equal.
-const WINDOW_SAME: &[(&[&str], &[&str])] = &[
+/// The settings of a crate that is a workspace alone, such as the window, and so has no workspace table to inherit from: its
+/// key in the manifest, and the key in the root manifest that it must equal.
+const APART_SAME: &[(&[&str], &[&str])] = &[
     (
         &["package", "edition"],
         &["workspace", "package", "edition"],
@@ -121,7 +121,7 @@ const WINDOW_SAME: &[(&[&str], &[&str])] = &[
         &["package", "version"],
         &["workspace", "package", "version"],
     ),
-    // Without the table of Cargo's own lints: it is about `workspace-hack`, which the window does not use.
+    // Without the table of Cargo's own lints: it is about `workspace-hack`, which these crates do not use.
     (&["lints", "rust"], &["workspace", "lints", "rust"]),
     (&["lints", "clippy"], &["workspace", "lints", "clippy"]),
     (&["profile", "dev"], &["profile", "dev"]),
@@ -134,33 +134,32 @@ fn version_of(spec: &toml::Value) -> Option<&str> {
         .or_else(|| spec.as_table()?.get("version")?.as_str())
 }
 
-/// Compares the manifest of the window with the root manifest and returns what differs. The window may ask for other
-/// features of a dependency, but not for another version: what it shares with `raul` is compiled in both.
-pub fn window_differences(root: &Table, window: &Table) -> Vec<String> {
-    let manifest = format!("{}/Cargo.toml", crate::meta::WINDOW);
+/// Compares the manifest of a crate that is a workspace alone with the root manifest and returns what differs. The crate may
+/// ask for other features of a dependency, but not for another version: what it shares with `raul` is compiled in both.
+pub fn apart_differences(root: &Table, manifest: &str, own: &Table) -> Vec<String> {
     let mut found = Vec::new();
-    for (own, shared) in WINDOW_SAME {
-        if lookup(window, own) != lookup(root, shared) {
+    for (key, shared) in APART_SAME {
+        if lookup(own, key) != lookup(root, shared) {
             found.push(format!(
                 "[{}] in {manifest} differs from [{}] in Cargo.toml",
-                own.join("."),
+                key.join("."),
                 shared.join(".")
             ));
         }
     }
     let shared = lookup(root, &["workspace", "dependencies"]).and_then(toml::Value::as_table);
     for table in ["dependencies", "dev-dependencies", "build-dependencies"] {
-        for (name, spec) in window
+        for (name, spec) in own
             .get(table)
             .and_then(toml::Value::as_table)
             .into_iter()
             .flatten()
         {
-            let (own, root) = (
+            let (here, root) = (
                 version_of(spec),
                 shared.and_then(|all| version_of(all.get(name)?)),
             );
-            if own.is_some() && root.is_some() && own != root {
+            if here.is_some() && root.is_some() && here != root {
                 found.push(format!(
                     "dependency `{name}` has another version in {manifest} than in Cargo.toml"
                 ));
@@ -202,10 +201,14 @@ pub fn run() -> Result<()> {
             .with_context(|| format!("{path} is not valid TOML"))
     };
     let mut found = differences(&read("Cargo.toml")?, &read("engine/Cargo.toml")?);
-    found.extend(window_differences(
-        &read("Cargo.toml")?,
-        &read(&format!("{}/Cargo.toml", crate::meta::WINDOW))?,
-    ));
+    for dir in crate::meta::APART {
+        let path = format!("{dir}/Cargo.toml");
+        found.extend(apart_differences(
+            &read("Cargo.toml")?,
+            &path,
+            &read(&path)?,
+        ));
+    }
     for path in ["Cargo.toml", "engine/Cargo.toml"] {
         let text = std::fs::read_to_string(root.join(path))?;
         if !dependency_names(&text).is_sorted() {
@@ -254,7 +257,7 @@ mod tests {
     }
 
     #[test]
-    fn the_window_repeats_the_settings_of_the_root_and_its_versions() {
+    fn a_crate_that_is_a_workspace_alone_repeats_the_settings_of_the_root_and_its_versions() {
         let root = table(
             "[workspace.package]\nedition = \"2024\"\nlicense = \"X\"\nversion = \"0\"\n[workspace.lints.rust]\nunsafe_code = \"forbid\"\n\
              [workspace.dependencies]\na = { version = \"1\", features = [\"x\"] }\nb = { path = \"crates/b\" }\n\
@@ -268,7 +271,7 @@ mod tests {
             ))
         };
         let found = |edition, lint, a, level| {
-            window_differences(&root, &window(edition, lint, a, level)).join("\n")
+            apart_differences(&root, "w/Cargo.toml", &window(edition, lint, a, level)).join("\n")
         };
         assert_eq!(found("2024", "forbid", "1", 1), "");
         assert!(found("2021", "forbid", "1", 1).contains("[package.edition]"));
@@ -277,7 +280,12 @@ mod tests {
         assert!(found("2024", "forbid", "1", 0).contains("[profile.dev]"));
         let mut old = window("2024", "forbid", "1", 1);
         old["package"]["version"] = "1".into();
-        assert!(window_differences(&root, &old)[0].contains("[package.version]"));
+        assert_eq!(
+            apart_differences(&root, "w/Cargo.toml", &old),
+            [
+                "[package.version] in w/Cargo.toml differs from [workspace.package.version] in Cargo.toml"
+            ]
+        );
     }
 
     const MIT_COMBINED: &str = "license = \"GPL-3.0-only AND MIT\"\n";

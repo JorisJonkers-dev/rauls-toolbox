@@ -52,6 +52,7 @@ One line per page, sorted by title.
 - [The Mod list and its priority](mod-list-and-priority.md): list the Mods of a Profile, turn them on and off, move them, group them with separators, and manage their folders.
 - [The Nexus Mods key](nexus-key.md): save, check and remove the API key with which Raul asks Nexus Mods, with `raul account nexus-key` or on the Settings page of the window.
 - [The nvdata inspector](nvdata-inspector.md): look inside programs, DLLs and scripts with `raul inspect`; dump and verify plugin, archive and mesh files for mod authors (planned).
+- [The Python library](python-library.md): read plugins, a load order and the conflicts of two Mods from Python, with `import rauls_toolbox`, for people who write tools for mods.
 - [The Raul program and its commands](raul-commands.md): the commands of `raul`, the player's one program, and how they behave alike; and the small program that still drives the engine nv-rs.
 - [The Raul tool server](raul-mcp.md): `raul mcp` serves the jobs of the registry to an assistant over the Model Context Protocol, read and plan only, never a file path.
 - [The real sky](engine-sky.md): the engine shows the sun, the moon, the planets and the stars where they really stand at a date and a place, such as Las Vegas in October 2281.

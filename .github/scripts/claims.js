@@ -135,7 +135,7 @@ function canHoldManifest(glob, folder) {
 const PAGE_INDEX = 'docs/features/INDEX.md';
 
 /** The lock file of a workspace. Every one but the first is built from crates of the root workspace. */
-const LOCK_FILE = /^(?:(engine|apps\/raul-desktop|fuzz\/[^/]+|crates\/[^/]+\/fuzz)\/)?Cargo\.lock$/;
+const LOCK_FILE = /^(?:(engine|python|apps\/raul-desktop|fuzz\/[^/]+|crates\/[^/]+\/fuzz)\/)?Cargo\.lock$/;
 
 /**
  * The Paths of a Task that can keep it apart from another one. The lock file of a workspace follows from its

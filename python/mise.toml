@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# What the module for Python is built and tested with. mise reads it in this folder only, so nobody else has to install it.
+# Python is the oldest one that the library promises (`requires-python` in pyproject.toml): what is built for it runs on
+# every later one. Versions are fixed, never "latest"; Renovate moves them.
+[tools]
+maturin = "1.17.0"
+python = "3.11.18"
+
+# A ready-made Python. Without this mise can build one from its source, which takes minutes and a compiler.
+[settings]
+python.compile = false

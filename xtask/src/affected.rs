@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `cargo xtask affected`: which crates a change can affect, across the root workspace, the engine and Raul's window
+//! `cargo xtask affected`: which crates a change can affect, across the root workspace, the engine, Raul's window
 //! (docs/PLAN.md, section 11).
 //!
 //! A changed file marks the crate that holds it; every crate that depends on a marked crate is
@@ -133,6 +133,22 @@ pub fn front_end_affected(changed: &[String], affected: &Affected) -> bool {
         || changed.iter().any(|path| path.starts_with(FRONT_END))
 }
 
+/// The page of the library for Python. The tests of the library run its examples.
+const PYTHON_PAGE: &str = "docs/features/python-library.md";
+
+/// Whether the job of the library for Python has work: a file of the library or its page changed, or a crate that it is
+/// built from is affected (or everything is).
+pub fn python_affected(
+    workspaces: &[meta::Workspace],
+    changed: &[String],
+    affected: &Affected,
+) -> bool {
+    changed.iter().any(|path| path == PYTHON_PAGE)
+        || workspaces
+            .iter()
+            .any(|one| one.dir == meta::PYTHON && filterset(one, affected).is_some())
+}
+
 /// Folders whose change never takes the fast path even though no crate owns them: the catalogues
 /// are checked by `tally` in CI, and `workspace-hack/` changes what every build resolves.
 const NEVER_FAST: &[&str] = &["catalogue/", "workspace-hack/"];
@@ -163,7 +179,7 @@ pub struct AffectedArgs {
 /// Prints what a change affects.
 pub fn run(args: &AffectedArgs) -> Result<()> {
     let root = git::root()?;
-    let workspaces = meta::load_with_window(&root)?;
+    let workspaces = meta::load_every(&root)?;
     let changed = git::all_changed_paths(&root, &args.base)?;
     let result = affected(&workspaces, &changed);
     let filter = |dir: &str| {
@@ -176,6 +192,7 @@ pub fn run(args: &AffectedArgs) -> Result<()> {
     let fuzz = fuzz_affected(&fuzz::all_fuzzed_crates(&root)?, &changed, &result);
     let front_end = front_end_affected(&changed, &result);
     let window = filter(meta::WINDOW).is_some();
+    let python = python_affected(&workspaces, &changed, &result);
     let fast = fast_path(&changed, &result);
     let lines = [
         format!("fast_path={fast}"),
@@ -188,6 +205,7 @@ pub fn run(args: &AffectedArgs) -> Result<()> {
         format!("fuzz={fuzz}"),
         format!("front_end={front_end}"),
         format!("window={window}"),
+        format!("python={python}"),
     ];
     if args.github_output {
         let path = std::env::var_os("GITHUB_OUTPUT").context("GITHUB_OUTPUT is not set")?;
@@ -247,6 +265,11 @@ mod tests {
                 members: vec![member("raul-desktop", meta::WINDOW, &["raul-cli"])],
                 resolved: BTreeSet::new(),
             },
+            meta::Workspace {
+                dir: meta::PYTHON,
+                members: vec![member("raul-python", meta::PYTHON, &["nvbase-schema"])],
+                resolved: BTreeSet::new(),
+            },
         ]
     }
 
@@ -277,7 +300,12 @@ mod tests {
         );
         assert_eq!(
             names(&result),
-            ["nvbase-schema", "nvengine", "nvplay-contract"]
+            [
+                "nvbase-schema",
+                "nvengine",
+                "nvplay-contract",
+                "raul-python"
+            ]
         );
     }
 
@@ -302,6 +330,26 @@ mod tests {
             "apps/raul-desktop-notes.md",
             "docs/PLAN.md",
         ] {
+            assert!(!run(path), "{path}");
+        }
+    }
+
+    #[test]
+    fn the_library_for_python_is_reached_through_its_own_files_its_page_and_its_crates_only() {
+        let run = |path: &str| {
+            let (all, changed) = (workspaces(), [path.to_owned()]);
+            python_affected(&all, &changed, &affected(&all, &changed))
+        };
+        for path in [
+            "python/src/module.rs",
+            "python/rauls_toolbox.pyi",
+            "python/Cargo.lock",
+            "docs/features/python-library.md",
+            "crates/base/nvbase-schema/src/lib.rs",
+        ] {
+            assert!(run(path), "{path}");
+        }
+        for path in ["crates/raul/raul-cli/src/lib.rs", "docs/features/lod.md"] {
             assert!(!run(path), "{path}");
         }
     }
@@ -425,7 +473,7 @@ mod tests {
     fn a_workflow_change_marks_everything_and_a_lock_change_its_workspace() {
         let result = affected(&workspaces(), &[".github/workflows/pr.yml".to_owned()]);
         assert!(result.everything);
-        assert_eq!(result.crates.len(), 6);
+        assert_eq!(result.crates.len(), 7);
         let result = affected(&workspaces(), &["engine/Cargo.lock".to_owned()]);
         assert!(!result.everything && result.deny);
         assert_eq!(names(&result), ["nvengine"]);

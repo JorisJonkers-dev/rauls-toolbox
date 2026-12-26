@@ -163,6 +163,20 @@ jobs:
         with:
           program: "true"
 
+  # As with the window.
+  python:
+    name: Library for Python (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/python
+
   mutants:
     name: Mutation twins of the crates changed in the last day
     runs-on: ubuntu-latest

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The Cargo workspaces, as `cargo metadata` describes them: the root, the engine, and Raul's window.
+//! The Cargo workspaces, as `cargo metadata` describes them: the root, the engine, Raul's window and the library
+//! for Python.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -14,6 +15,12 @@ pub const WORKSPACES: [&str; 2] = ["", "engine"];
 
 /// The folder of Raul's window, a workspace of one crate with a lock file of its own (docs/adr/0052).
 pub const WINDOW: &str = "apps/raul-desktop";
+
+/// The folder of the library for Python, also a workspace of one crate with a lock file of its own.
+pub const PYTHON: &str = "python";
+
+/// The workspaces of one crate, which no crate of another workspace depends on.
+pub const APART: [&str; 2] = [WINDOW, PYTHON];
 
 #[derive(Debug, Deserialize)]
 struct Metadata {
@@ -53,12 +60,13 @@ pub struct Workspace {
     pub dir: &'static str,
     /// The crates that are members of this workspace.
     pub members: Vec<Member>,
-    /// The names of all packages the workspace resolves, its own included. Empty for the window.
+    /// The names of all packages the workspace resolves, its own included. Empty for those of [`APART`].
     pub resolved: BTreeSet<String>,
 }
 
-/// Loads one workspace. Cargo may download package manifests the lock names, except those of the window: its lock names
-/// the libraries of a web view for every system, and nothing here asks for them, so `resolved` stays empty.
+/// Loads one workspace. Cargo may download package manifests the lock names, except those of [`APART`]: these locks name
+/// the libraries of a web view for every system and those of Python, and nothing here asks for them, so `resolved` stays
+/// empty.
 pub fn load(root: &Path, dir: &'static str) -> Result<Workspace> {
     let manifest = root.join(dir).join("Cargo.toml");
     let output = Command::new("cargo")
@@ -70,7 +78,7 @@ pub fn load(root: &Path, dir: &'static str) -> Result<Workspace> {
             "--manifest-path",
         ])
         .arg(&manifest)
-        .args((dir == WINDOW).then_some("--no-deps"))
+        .args(APART.contains(&dir).then_some("--no-deps"))
         .output()
         .context("cannot run cargo metadata")?;
     if !output.status.success() {
@@ -104,7 +112,7 @@ pub fn load(root: &Path, dir: &'static str) -> Result<Workspace> {
             })
         })
         .collect::<Result<Vec<_>>>()?;
-    let resolved = if dir == WINDOW {
+    let resolved = if APART.contains(&dir) {
         BTreeSet::new()
     } else {
         metadata
@@ -125,11 +133,10 @@ pub fn load_all(root: &Path) -> Result<Vec<Workspace>> {
     WORKSPACES.iter().map(|dir| load(root, dir)).collect()
 }
 
-/// Loads the root and the engine workspace, and that of the window.
-pub fn load_with_window(root: &Path) -> Result<Vec<Workspace>> {
-    let mut all = load_all(root)?;
-    all.push(load(root, WINDOW)?);
-    Ok(all)
+/// Loads every workspace: the root, the engine, the window and the others of [`APART`].
+pub fn load_every(root: &Path) -> Result<Vec<Workspace>> {
+    let all = WORKSPACES.iter().chain(&APART);
+    all.map(|dir| load(root, dir)).collect()
 }
 
 fn relative_dir(root: &Path, manifest: &Path) -> Result<String> {

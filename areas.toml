@@ -176,3 +176,7 @@ paths = ["testdata/"]
 [[area]]
 name = "hygiene"
 paths = [".editorconfig", ".gitleaks.toml"]
+
+[[area]]
+name = "python"
+paths = ["python/"]
