@@ -1,0 +1,250 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The fourteen families of docs/design/old-mods.md, in the order in which their functions are built, and the names of the
+# wiki's families that each joins. The join is ours. The wiki files a function under several families: here the first counts.
+
+[[family]]
+id = "values"
+title = "Arrays, strings, maths, bits"
+wiki = [
+    "Algohol Functions",
+    "Array Functions",
+    "Bit Functions",
+    "Math Functions",
+    "Math Functions (JIP)",
+    "Matrix Functions",
+    "RefMap Array Functions (JIP)",
+    "String Functions",
+]
+
+[[family]]
+id = "script"
+title = "Script, user functions, events"
+wiki = [
+    "Commands",
+    "Condition Functions",
+    "Event Handlers",
+    "Event Handlers (JIP)",
+    "Event Handlers (JohnnyGuitar NVSE)",
+    "Event Handlers (ShowOff NVSE)",
+    "NVSE-Aware Functions",
+    "Savebaked Functions",
+    "Script Functions",
+    "Script Functions (JIP)",
+    "User Defined Functions",
+]
+
+[[family]]
+id = "files"
+title = "Files, INI, plugins, settings"
+wiki = [
+    "Console Functions",
+    "Debugging",
+    "Excel Functions (SUP)",
+    "File Functions",
+    "File Functions (JIP)",
+    "GameSetting Functions",
+    "Global Variable Functions (JIP)",
+    "INI Functions",
+    "INI Functions (JIP)",
+    "JSON Functions",
+    "Time Functions",
+    "Utility Functions (JIP)",
+]
+
+[[family]]
+id = "mod_data"
+title = "Mod data in the save"
+wiki = [
+    "Aux Functions",
+    "Auxiliary-Timer Functions (ShowOff NVSE)",
+    "Auxiliary-Variable Functions (JIP)",
+]
+
+[[family]]
+id = "ui"
+title = "UI, menus, HUD, messages"
+wiki = [
+    "Compass Functions",
+    "Crosshair Functions",
+    "Debug Text Functions (SUP)",
+    "LoadScreen Functions (JIP)",
+    "Message Functions",
+    "Pip-Boy Functions",
+    "SUP HUD Bar Functions",
+    "UI Functions",
+    "UI Functions (JIP)",
+    "User Interface Functions",
+]
+
+[[family]]
+id = "input"
+title = "Input: keys, controller, hotkeys"
+wiki = [
+    "Controller Functions (JIP)",
+    "Hotkey Functions",
+    "Input Functions",
+    "Input Functions (JIP)",
+]
+
+[[family]]
+id = "inventory"
+title = "Inventory, items, lists, recipes"
+wiki = [
+    "Activator Functions (JIP)",
+    "Book Functions",
+    "Casino Functions",
+    "Casino Functions (JIP)",
+    "Crafting Functions",
+    "Door Functions",
+    "Inventory Functions",
+    "Inventory Functions (JIP)",
+    "Keyword Functions (JIP)",
+    "Leveled List Functions",
+    "Leveled List Functions (JIP)",
+    "List Functions",
+    "Lock Functions",
+    "Note Functions",
+    "Object Functions",
+    "Ownership Functions",
+    "Recipe Functions",
+    "Recipe Functions (JIP)",
+    "Terminal Functions",
+    "Token Functions",
+]
+
+[[family]]
+id = "actors"
+title = "Actors, their values, perks, factions, AI"
+wiki = [
+    "Actor Functions",
+    "Actor Functions (JIP)",
+    "Actor State Functions",
+    "Actor Value Functions",
+    "AI Functions",
+    "AI Package Functions (JIP)",
+    "Body-Part Data Functions (JIP)",
+    "Challenge Functions",
+    "Challenge Functions (JIP)",
+    "Class Functions (JIP)",
+    "Combat Functions",
+    "Combat Style Functions (JIP)",
+    "Creature Functions",
+    "Crime Functions",
+    "Faction Functions",
+    "Faction Functions (JIP)",
+    "Hair Functions",
+    "Karma Functions",
+    "Perk Functions",
+    "Perk Functions (JIP)",
+    "Player Functions",
+    "Stat Functions",
+    "Troll Functions (JIP)",
+    "VATS Functions",
+]
+
+[[family]]
+id = "world"
+title = "References, cells, worldspaces, movement"
+wiki = [
+    "Cell Functions",
+    "Cell Functions (JIP)",
+    "Encounter Zone Functions",
+    "Extra Data Functions (JIP)",
+    "ExtraData Functions",
+    "Flag Functions",
+    "ID Functions",
+    "Map Functions",
+    "Map Marker Functions (JIP)",
+    "Misc Reference Functions (JIP)",
+    "Model Functions",
+    "Movement Functions",
+    "Name Functions",
+    "Name Functions (JIP)",
+    "Navmesh Functions",
+    "NifBlock Interpolation Functions (SUP)",
+    "Particle Functions",
+    "Physics Functions",
+    "Reference Functions",
+    "Reference Variable Functions",
+    "Scale Functions",
+    "World Space Functions",
+    "World Space Functions (JIP)",
+    "Worldspace Functions",
+]
+
+[[family]]
+id = "combat"
+title = "Weapons, armour, ammunition, projectiles"
+wiki = [
+    "Ammo Effect Functions (JIP)",
+    "Ammo Functions",
+    "Ammo Functions (JIP)",
+    "Armor Functions",
+    "Armor Functions (JIP)",
+    "Armour Functions",
+    "Destruction Data Functions (JIP)",
+    "Explosion Functions",
+    "Explosion Functions (JIP)",
+    "Extended Item Mods System",
+    "Impact Data Functions (JIP)",
+    "Projectile Functions",
+    "Projectile Functions (JIP)",
+    "Weapon Functions",
+    "Weapon Functions (JIP)",
+]
+
+[[family]]
+id = "quests"
+title = "Effects, quests, dialogue"
+wiki = [
+    "Dialogue Functions",
+    "Dialogue Functions (SUP)",
+    "Effect Functions (JIP)",
+    "Game Effect Functions",
+    "Quest Functions",
+    "Quest Functions (JIP)",
+]
+
+[[family]]
+id = "sound"
+title = "Sound, music, radio"
+wiki = [
+    "Audio Markers Functions",
+    "Music",
+    "Radio Functions",
+    "Sound Functions",
+    "Sound Functions (JIP)",
+]
+
+[[family]]
+id = "scenery"
+title = "Weather, light, water, textures, grass"
+wiki = [
+    "Animation Functions",
+    "Camera Functions",
+    "Climate Functions (JIP)",
+    "Grass Functions (JIP)",
+    "Imagespace Functions",
+    "Imagespace Functions (JIP)",
+    "Land Texture Functions (JIP)",
+    "Light Functions",
+    "Light Functions (JIP)",
+    "Texture Functions",
+    "Texture-Set Functions (JIP)",
+    "TFC Functions (SUP)",
+    "Water Functions (JIP)",
+    "Weather Functions",
+    "Weather Functions (JIP)",
+]
+
+[[family]]
+id = "unsorted"
+title = "Not sorted on the wiki"
+wiki = [
+    "Articles Needing Attention",
+    "Deprecated Functions",
+    "Engine Differences (Fallout)",
+    "Miscellaneous Functions",
+    "Miscellaneous Functions (JIP)",
+    "no family category",
+]

@@ -206,13 +206,13 @@ fn notes(c: &StageCounts) -> String {
     }
 }
 
-/// The counts of the page itself, under its title.
-fn whole(name: &str, c: &StageCounts) -> String {
+/// The counts of the page itself, under its title. `what` stands behind "n of m": the thing that is counted.
+fn whole(name: &str, what: &str, c: &StageCounts) -> String {
     if c.total == 0 {
         return format!("<div class=\"card\"><p>{NO_LIST}.</p></div>\n");
     }
     format!(
-        "<div class=\"card\">\n<p class=\"share whole\">{} features are built</p>\n{}{}{}</div>\n",
+        "<div class=\"card\">\n<p class=\"share whole\">{} {what} built</p>\n{}{}{}</div>\n",
         share(c),
         bar(name, c, false),
         numbers(c),
@@ -246,16 +246,19 @@ fn track_card(t: &TrackRow) -> String {
     )
 }
 
-/// The card of a part of a track.
-fn part_card(c: &CapabilityRow) -> String {
+/// The card of a part of a track. It leads to the page of the part, when there is one.
+fn part_card(c: &CapabilityRow, has_page: bool) -> String {
     let about = c
         .summary
         .as_deref()
         .map_or_else(String::new, |s| format!("<p>{}</p>", escape(s)));
     let head = format!(
-        "<div><h3><a href=\"{}/\">{}</a></h3>{about}</div>",
-        c.id,
-        escape(&c.title)
+        "<div><h3>{}</h3>{about}</div>",
+        if has_page {
+            format!("<a href=\"{}/\">{}</a>", c.id, escape(&c.title))
+        } else {
+            escape(&c.title)
+        }
     );
     if c.counts.total == 0 {
         return format!(
@@ -307,6 +310,13 @@ pub fn index(p: &Progress) -> String {
         body.push_str(&track_card(t));
     }
     body.push_str("</ul>\n");
+    if !p.apart.is_empty() {
+        body.push_str("<ul class=\"tracks\">\n");
+        for t in &p.apart {
+            body.push_str(&track_card(t));
+        }
+        body.push_str("</ul>\n");
+    }
     body.push_str(&meanings());
     let page = Page {
         top: "./",
@@ -320,11 +330,11 @@ pub fn index(p: &Progress) -> String {
 #[must_use]
 pub fn track(p: &Progress, t: &TrackRow, over_time: bool) -> String {
     let mut body = lead(t.summary.as_deref());
-    body.push_str(&whole(&t.title, &t.counts));
+    body.push_str(&whole(&t.title, "features are", &t.counts));
     if !t.capabilities.is_empty() {
         body.push_str("<h2>Its parts</h2>\n<ul class=\"parts\">\n");
         for c in &t.capabilities {
-            body.push_str(&part_card(c));
+            body.push_str(&part_card(c, true));
         }
         body.push_str("</ul>\n");
         if over_time {
@@ -349,11 +359,31 @@ pub fn track(p: &Progress, t: &TrackRow, over_time: bool) -> String {
     document(p, &page, &body)
 }
 
+/// `progress/<id>/index.html` of counts apart: a card for all of them and one for each part.
+#[must_use]
+pub fn apart(p: &Progress, t: &TrackRow) -> String {
+    let mut body = lead(t.summary.as_deref());
+    body.push_str(&whole(&t.title, "are", &t.counts));
+    if !t.capabilities.is_empty() {
+        body.push_str("<h2>Its parts</h2>\n<ul class=\"parts\">\n");
+        for c in &t.capabilities {
+            body.push_str(&part_card(c, false));
+        }
+        body.push_str("</ul>\n");
+    }
+    let page = Page {
+        top: "../",
+        above: &[("../", "Progress")],
+        title: &t.title,
+    };
+    document(p, &page, &body)
+}
+
 /// `progress/<track>/<capability>/index.html`: the feature sets and the table of the features.
 #[must_use]
 pub fn capability(p: &Progress, t: &TrackRow, c: &CapabilityRow) -> String {
     let mut body = lead(c.summary.as_deref());
-    body.push_str(&whole(&c.title, &c.counts));
+    body.push_str(&whole(&c.title, "features are", &c.counts));
     body.push_str(&features(&c.feature_sets));
     let page = Page {
         top: "../../",
@@ -372,7 +402,7 @@ pub fn tooling(p: &Progress) -> String {
     for t in &p.tooling {
         let name = t.name.as_deref().unwrap_or(&t.id);
         let _ = writeln!(body, "<h2>{}</h2>", escape(name));
-        body.push_str(&whole(name, &t.counts));
+        body.push_str(&whole(name, "features are", &t.counts));
         if t.counts.total > 0 {
             body.push_str(&features(&t.feature_sets));
         }
@@ -552,6 +582,21 @@ mod tests {
                 }],
             }],
             sources: Vec::new(),
+            apart: vec![TrackRow {
+                id: "scripts".into(),
+                title: "Script <functions>".into(),
+                summary: Some("What scripts call.".into()),
+                counts: counts(3, 1, 0, 0),
+                catalogues: Vec::new(),
+                empty_catalogues: Vec::new(),
+                capabilities: vec![CapabilityRow {
+                    id: "one".into(),
+                    title: "The first".into(),
+                    summary: None,
+                    counts: counts(1, 1, 0, 0),
+                    feature_sets: Vec::new(),
+                }],
+            }],
             tooling: vec![ToolRow {
                 id: "tally".into(),
                 name: Some("Feature catalogue".into()),
@@ -728,6 +773,33 @@ mod tests {
     }
 
     #[test]
+    fn counts_apart_stand_under_the_tracks_with_the_card_of_a_track() {
+        covers(&[ids::site::pages::LEVELS]);
+        let p = progress(true);
+        let first = index(&p);
+        let (tracks, below) = first.split_once("</ul>\n<ul class=\"tracks\">").unwrap();
+        assert!(!tracks.contains("Script"), "{first}");
+        assert!(
+            below.contains("<h2><a href=\"scripts/\">Script &lt;functions&gt;</a></h2>"),
+            "{first}"
+        );
+        assert!(
+            below.contains("<b>25<small>%</small></b> 1 of 4"),
+            "{first}"
+        );
+        // A part has the card of a part, and no page to lead to.
+        let page = apart(&p, &p.apart[0]);
+        assert!(page.contains("</b> 1 of 4 are built</p>"), "{page}");
+        assert!(page.contains("<h3>The first</h3>"), "{page}");
+        assert!(page.contains("</b> 1 of 2</p>"), "{page}");
+        let none = index(&Progress {
+            apart: Vec::new(),
+            ..p
+        });
+        assert_eq!(none.matches("<ul class=\"tracks\">").count(), 1, "{none}");
+    }
+
+    #[test]
     fn a_page_stands_in_the_frame_of_the_site() {
         covers(&[ids::site::pages::LINKS]);
         let p = progress(true);
@@ -782,12 +854,13 @@ mod tests {
         raul.counts.works_another_way = 1;
         assert!(track_card(raul).contains("<p class=\"note\">1 works another way</p>"));
         raul.capabilities[0].counts = StageCounts::default();
-        let part = part_card(&raul.capabilities[0]);
+        let part = part_card(&raul.capabilities[0], true);
         assert!(
             part.contains(NO_LIST) && !part.contains("class=\"bar") && !part.contains("0 of 0")
         );
         raul.counts = StageCounts::default();
         raul.capabilities.clear();
+        p.apart.clear();
         for page in [index(&p), track(&p, &p.tracks[0], false)] {
             assert!(page.contains(NO_LIST), "{page}");
             assert!(

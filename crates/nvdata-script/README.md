@@ -4,7 +4,8 @@ The script function catalogue as data, and the decoder of compiled script byteco
 
 A script function is one row: its name, its parameters, what it returns, what its body needs, whether it reads or writes, where it comes from, and the evidence for the row. Rows live in `catalogue/<group>.toml`, one file per function group. The build embeds every file of that folder, so nobody keeps a list.
 
-**Which functions exist, and which have a body: [FUNCTIONS.md](FUNCTIONS.md).** That page is written from the rows.
+**Which functions have a row, and which have a body: [FUNCTIONS.md](FUNCTIONS.md).** That page is written from the rows.
+**Every documented function, also without a row: [EVERY-FUNCTION.md](EVERY-FUNCTION.md)** ([below](#every-function-by-name)).
 
 | Item | Purpose |
 | --- | --- |
@@ -14,6 +15,9 @@ A script function is one row: its name, its parameters, what it returns, what it
 | `Capability`, `Effect` | What the body of a row asks for, and whether the function reads or writes |
 | `parse_group` | Reads one group file |
 | `overview`, `counts` | The page `FUNCTIONS.md`, and the numbers on it: rows, rows with a body, rows with an opcode |
+| `Names`, `every_function` | The list of every documented function, and its page |
+| `names::state` | How far a function is: no row, a row, a body |
+| `names::progress` | `progress.toml`, the counts from which the site draws a bar for each origin |
 
 The body of a row, the code that runs, lives in the crate of its domain and is bound to the row by `nvsim-script`.
 
@@ -137,6 +141,39 @@ A row may be all that exists of a function. Such a row leaves `built` out. `nvsi
 
 So a row counts as built only when its word and the bodies of the engine agree, and the engine's own test (`nvengine-systest`, `no_row_counts_as_built_without_a_body_in_the_engine`) checks it for every row.
 
+## Every function by name
+
+`names/<origin>.toml` lists the documented functions of the game, of an extender or of a plugin, one on each line:
+
+```text
+{ name = "Ar_Size", family = "values" },
+{ name = "Ragdoll", family = "unsorted", page = "Ragdoll_(Function)" },
+```
+
+| Key | Required | Holds |
+| --- | --- | --- |
+| `name`, `family` | yes | The name of the function, and a family of [families.toml](families.toml) |
+| `page` | no | Its page, when that is not the one with its name: the title of a page of the wiki, or a whole address |
+| `seen_on` | no | The page that names it, when its own page is not saved. The page of the function is then wanted |
+| `also` | no | The other origins that have the function |
+
+A file starts with its `origin`, the `title` that players know, and `pages`, which stands before the title of a page in its address. `seen_on` there holds for every line without a `page`.
+
+**How far a function is stands in none of these files.** It is worked out from the rows. So a new row or a new body changes only the pages, and the command that writes them is that of [a new row](#state). A row whose name is not on the list is a problem, and so are a function in two files, one function under two names, a family that does not exist, and an origin that only the row names. An origin that only the list names is none: a row may name fewer.
+
+`families.toml` has the families in the order in which their functions are built, and says which families of the wiki each one joins.
+
+Where the names come from:
+
+| Names | From |
+| --- | --- |
+| xNVSE, JIP LN, JohnnyGuitar, ShowOff | The registers under [specs/script/](../../specs/script/), with the family each name has there. A test compares them: 2,182 names, each on the list once. They are 2,179 functions, because two pages of xNVSE are there in two spellings and one function is in two registers |
+| The smaller plugins, kNVSE and the Mod Configuration Menu | The saved pages of the wiki that [specs/coverage/](../../specs/coverage/README.md) counts, as far as the wiki files them as functions. The family is the first one of the page that says something, and `unsorted` when there is none; those of the Mod Configuration Menu are put with the menus. Events are no functions and are not here |
+| FOSE and its two plugins | The labels of the same pages, as `also`, and [the page of the commands of FOSE](https://fose.silverlock.org/fose_command_doc.html) for the five functions that xNVSE does not have |
+| The game | The functions that [a condition of New Vegas can name](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html), and those of our rows. Their family is ours, read from the name. The game has more: the page of the wiki that lists them is not saved, and neither are most of their own pages |
+
+For this list only the titles and the families of the pages were read, not what they say about a function.
+
 ## The decoder
 
 Ported from NVForever (ledger `nvforever-script-decode`, licence GPL-3.0-or-later for those modules, so this crate states a combined licence). It reads bytes only; no I/O.
@@ -215,7 +252,7 @@ Not in yet, and why:
 
 `catalogue/example.toml` holds the synthetic rows. Synthetic rows use opcodes from `SYNTHETIC_OPCODES_FROM` upward; that range is this project's own convention and says nothing about the game. The set of kinds of values is provisional and grows with the first documented function that needs another one.
 
-How to add a row: the skill `add-script-function`, and [docs/extension-points.md](../../docs/extension-points.md). After a change to a row, write the page again: `UPDATE_GOLDEN=1 cargo nextest run -p nvdata-script the_overview_page_is_up_to_date`.
+How to add a row: the skill `add-script-function`, and [docs/extension-points.md](../../docs/extension-points.md). After a change to a row or to a list of names, write the pages again: `UPDATE_GOLDEN=1 cargo nextest run -p nvdata-script the_overview_page_is_up_to_date`.
 
 ## Fuzzing
 

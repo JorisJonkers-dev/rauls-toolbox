@@ -5,6 +5,7 @@
 //! feature belongs to; several catalogues may feed one. A group is a feature set and an item is a feature; a group
 //! whose features belong to several capabilities is a feature set of each.
 
+use crate::apart;
 use crate::capability;
 use crate::catalogue::{self, Catalogue, Error, Item, Reach};
 use crate::check::{self, Finding, Level};
@@ -34,6 +35,9 @@ pub struct Progress {
     pub date: Option<Date>,
     pub results: bool,
     pub tracks: Vec<TrackRow>,
+    /// Counts of something else than features, which are in no total of a track. Their parts have no page.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub apart: Vec<TrackRow>,
     /// Where the code of the features of the tracks came from: each source with a feature, the one with the most first,
     /// and then the project's own work.
     pub sources: Vec<SourceRow>,
@@ -492,9 +496,10 @@ fn cut_sets(sets: &mut Vec<FeatureSetRow>, depth: u8) {
 }
 
 impl Progress {
-    /// As [`cut`], for the tracks and the tools.
+    /// As [`cut`], for the tracks, the counts apart and the tools.
     pub fn cut(&mut self, depth: u8) {
         cut(&mut self.tracks, depth);
+        cut(&mut self.apart, depth);
         for t in &mut self.tooling {
             cut_sets(&mut t.feature_sets, depth);
         }
@@ -598,6 +603,10 @@ pub fn of_folder(root: &Path, dir: &Path, results: Option<&Results>) -> Result<P
         without_track.push(id);
     }
     let tracks = good(tracks_in(dir, !read.is_empty()), &mut errors);
+    let listed = tracks.iter().flat_map(|t| &t.apart);
+    let apart = listed
+        .filter_map(|a| good(apart::load(root, a), &mut errors))
+        .collect();
     let tracks = rows(tracks.as_ref(), &read, results, &mut errors);
     // A file that cannot be read was named above, by the catalogue that names a source.
     let ports = ports::load(&ports::file(dir)).unwrap_or_default();
@@ -610,6 +619,7 @@ pub fn of_folder(root: &Path, dir: &Path, results: Option<&Results>) -> Result<P
             date: None,
             results: results.is_some(),
             tracks,
+            apart,
             sources,
             tooling,
             without_track,

@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-<!-- The progress of every track, or of one: a card for the track, then one for each of its parts. -->
+<!-- The progress of every track, or of one: a card for the track, then one for each of its parts. Under the tracks stands
+     what is counted apart from them, in the same cards. -->
 <script setup lang="ts">
 import { computed } from 'vue'
 import { UiEmpty } from '../../ui'
@@ -55,6 +56,13 @@ const overTime = computed(() => ({
       />
       <TrackCards :track="track" />
     </section>
+
+    <template v-if="!one">
+      <section v-for="group in site.progress?.apart" :key="group.id">
+        <StageCard class="s-track" :counts="group.counts" :of="group.title" :title="group.title" :summary="group.summary" />
+        <TrackCards :track="group" apart />
+      </section>
+    </template>
 
     <!-- beside the picture over time stands what its colours mean -->
     <div v-if="one ? one.counts.total : all.length" :class="{ 's-pair': overTime.light }">

@@ -120,6 +120,31 @@ id = "manage_mods"
 title = "Manage mods"
 ```
 
+Under the tracks a page can show how far something else than features is, such as the functions that a program offers
+to scripts. Another program of the repository counts it and writes a file, and `tracks.toml` names that file:
+
+```toml
+[[apart]]
+id = "script_functions"            # no track has the same id
+title = "Script functions"
+summary = "What scripts can call." # optional
+file = "crates/scripts/counts.toml" # from the root of the repository
+```
+
+The file has the counts of all and those of each part. What is in several parts counts once in all, so `total` can be less
+than their sum, and no part has more than all. These counts are in no total of a track, and not in the history.
+
+```toml
+total = 5
+built = 2
+
+[[bar]]
+id = "game"
+title = "The game"
+total = 4
+built = 1
+```
+
 A catalogue names its track in its own `tally.toml`:
 
 ```toml

@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The names of the saved pages of the wiki that are filed as functions of this plugin. Its events are no functions
+# and are not here.
+origin = "mcm"
+title = "The Mod Configuration Menu"
+pages = "https://geckwiki.com/index.php?title="
+functions = [
+    { name = "GetMCMFloat", family = "ui" },
+    { name = "GetMCMListWidth", family = "ui" },
+    { name = "GetModINISetting", family = "ui" },
+    { name = "SetMCMFloat", family = "ui" },
+    { name = "SetMCMFloatMass", family = "ui" },
+    { name = "SetMCMModList", family = "ui" },
+    { name = "SetMCMString", family = "ui" },
+    { name = "SetMCMStringMass", family = "ui" },
+    { name = "SetModINISetting", family = "ui" },
+]

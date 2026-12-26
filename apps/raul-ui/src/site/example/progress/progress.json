@@ -294,6 +294,55 @@
       ]
     }
   ],
+  "apart": [
+    {
+      "id": "script_functions",
+      "title": "Script functions",
+      "summary": "What the scripts of mods can call. No other number counts them.",
+      "counts": {
+        "total": 90,
+        "not_built": 63,
+        "built": 27,
+        "tested": 0,
+        "proven": 0,
+        "usable": 27,
+        "works_another_way": 0,
+        "needs_game": 0
+      },
+      "catalogues": [],
+      "empty_catalogues": [],
+      "capabilities": [
+        {
+          "id": "game",
+          "title": "The game",
+          "counts": {
+            "total": 40,
+            "not_built": 18,
+            "built": 22,
+            "tested": 0,
+            "proven": 0,
+            "usable": 22,
+            "works_another_way": 0,
+            "needs_game": 0
+          }
+        },
+        {
+          "id": "made-up",
+          "title": "The made-up extender",
+          "counts": {
+            "total": 54,
+            "not_built": 49,
+            "built": 5,
+            "tested": 0,
+            "proven": 0,
+            "usable": 5,
+            "works_another_way": 0,
+            "needs_game": 0
+          }
+        }
+      ]
+    }
+  ],
   "sources": [
     {
       "id": "old-mod-manager",

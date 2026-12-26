@@ -32,6 +32,7 @@ sections of the Vue site, whose first page is `<dir>/index.html`. `tally site` d
 | `<track>/trend-<theme>.svg` | The counts over time, from the third day on |
 | `<track>/<capability>/index.html` | A capability and the table of its features |
 | `<track>/<capability>/feature-sets-<theme>.svg` | A card with a bar per feature set, for a page elsewhere |
+| `<id>/index.html`, `<id>-<theme>.svg` | Counts that stand apart from the tracks ([the catalogue format](FORMAT.md)): a page with a card for each part, and the card of all, for a page elsewhere |
 | `tooling/index.html` | The project's own tools, linked from the foot of every page only |
 
 The row of a feature in the table of a capability has the HTML id `<catalogue>.<feature id>`, so
@@ -233,6 +234,7 @@ what a small test repository gives; a test compares them.
 | `catalogues[]`, `empty_catalogues[]` | Which catalogues give the counts, and which name the track without a feature in the total. `name` is optional |
 | `feature_sets[]` | `id` is unique together with `catalogue` |
 | `features[]` | `stage` is `not_built`, `built`, `tested` or `proven`. `later`, `works_another_way` and `needs_game` are there only when true. `reach` is there only for a feature that works in the old programs only, and is then `old programs` |
+| `apart[]` | Counts of something else than features, such as script functions, in the form of `tracks[]`. No other number has them. They do not say what is tested, so only `not_built` and `built` are above 0. Their parts are in `capabilities[]` and have no `feature_sets`. Left out when there are none |
 | `sources[]` | Where the code of the features of the tracks came from: `id` and `name` are the id of the source in `ports/sources.toml`, `license` is its licence there, and `counts` follow the stages and the rule of totals of the tracks. The project's own work is the last row, with the name `Own work` and no `id` and `license`. A source without a feature in a total has no row; the others come with the most features first |
 | `features[].ported_from` | The source the code came from ([the catalogue format](FORMAT.md)); absent for the project's own work |
 | `tooling[]` | The catalogues of the project's own tools: `id`, `name`, `counts`, `feature_sets[]` |
@@ -286,6 +288,8 @@ Both sites use the same words and the same order.
 - A track, and a part on its own page, is a card: its percentage, "n of m", its bar and the number of each stage. The
   percentage is rounded down, so 100 % means all. A part of a track is a smaller card without the four numbers, and
   opens its page.
+- Counts that stand apart have the card of a track, under the tracks, and each of their parts the card of a part. Such a
+  part has no page.
 - A track without a feature says "The list of features is being made" and has no bar and no number.
 - Under a bar, only when the number is not 0: "n need the game to prove" and "n work another way".
 - A capability with several feature sets has a bar for each, with "n of m" and a title that leads to the features of that

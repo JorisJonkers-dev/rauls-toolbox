@@ -73,11 +73,26 @@ fn pictures_of_track(out: &mut Vec<File>, t: &TrackRow) {
     }
 }
 
-/// The pictures of every level, light and dark: a card per track, a bar per capability, a bar per feature set.
+/// The card of counts apart, for a page elsewhere. The bars of their parts are on their page.
+fn picture_of_apart(out: &mut Vec<File>, t: &TrackRow) {
+    let title = format!("{}: how many are built", t.title);
+    let card = Card {
+        name: t.title.clone(),
+        summary: t.summary.clone(),
+        counts: t.counts,
+    };
+    both(out, &t.id, |theme| picture::card(theme, &title, &card));
+}
+
+/// The pictures of every level, light and dark: a card per track, a bar per capability, a bar per feature set, and the
+/// card of counts apart.
 fn pictures(p: &Progress) -> Vec<File> {
     let mut out = Vec::new();
     for t in &p.tracks {
         pictures_of_track(&mut out, t);
+    }
+    for t in &p.apart {
+        picture_of_apart(&mut out, t);
     }
     out
 }
@@ -135,6 +150,9 @@ pub fn files(p: &Progress, h: &History) -> Result<Vec<File>, String> {
                 pages::capability(p, t, c),
             ));
         }
+    }
+    for t in &p.apart {
+        out.push(file(&format!("{}/index.html", t.id), pages::apart(p, t)));
     }
     out.append(&mut pictures(p));
     out.append(&mut over_time(p, h)?);

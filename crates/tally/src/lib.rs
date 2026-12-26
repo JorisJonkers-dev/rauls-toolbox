@@ -14,6 +14,7 @@
     clippy::too_many_lines
 )]
 
+pub mod apart;
 pub mod capability;
 pub mod catalogue;
 pub mod check;

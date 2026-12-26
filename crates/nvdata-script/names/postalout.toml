@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The names of the saved pages of the wiki that are filed as functions of this plugin. Its events are no functions
+# and are not here.
+origin = "postalout"
+title = "PostalOut NVSE"
+pages = "https://geckwiki.com/index.php?title="
+functions = [
+    { name = "IsPlayerIdlePlaying", family = "unsorted" },
+]

@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The names of the saved pages of the wiki that are filed as functions of this plugin. Its events are no functions
+# and are not here.
+origin = "knvse"
+title = "kNVSE"
+pages = "https://geckwiki.com/index.php?title="
+functions = [
+    { name = "CanFireWeapon", family = "actors" },
+    { name = "ForceFireWeapon", family = "actors" },
+    { name = "ForcePlayIdle", family = "actors", also = ["butcherpete-fose"] },
+    { name = "ForceStopIdle", family = "actors", also = ["butcherpete-fose"] },
+    { name = "ActivateAnim", family = "scenery" },
+    { name = "AddAnimTextKey", family = "scenery" },
+    { name = "AllowAttack", family = "scenery" },
+    { name = "BlendToAnim", family = "scenery" },
+    { name = "BlendToAnimFromPose", family = "scenery" },
+    { name = "CopyAnimationsToForm", family = "scenery" },
+    { name = "CrossFadeAnims", family = "scenery" },
+    { name = "DeactivateAnim", family = "scenery" },
+    { name = "GetActiveAnims", family = "scenery" },
+    { name = "GetAnimationAttributes", family = "scenery" },
+    { name = "GetAnimationsByAnimGroup", family = "scenery" },
+    { name = "GetAnimCurrentTime", family = "scenery" },
+    { name = "GetGlobalAnimTime", family = "scenery" },
+    { name = "GetPlayingAnimBySequenceType", family = "scenery" },
+    { name = "GetPlayingAnimSequencePaths", family = "scenery" },
+    { name = "IsAnimPlayingAlt", family = "scenery" },
+    { name = "IsAnimSequencePlaying", family = "scenery" },
+    { name = "PlayAnimationPath", family = "scenery" },
+    { name = "SetActorAnimationPath", family = "scenery" },
+    { name = "SetAnimAdditive", family = "scenery" },
+    { name = "SetAnimCurrentTime", family = "scenery" },
+    { name = "SetAnimTextKeys", family = "scenery" },
+    { name = "SetAnimWeight", family = "scenery" },
+    { name = "SetGlobalAnimTime", family = "scenery" },
+    { name = "SetWeaponAnimationPath", family = "scenery" },
+]

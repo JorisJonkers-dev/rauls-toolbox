@@ -4,7 +4,10 @@
 
 use std::path::Path;
 
-use nvdata_script::{Capability, Catalogue, Effect, Source, counts, overview};
+use nvdata_script::names::progress;
+use nvdata_script::{
+    Capability, Catalogue, Effect, Names, Source, counts, every_function, overview,
+};
 use nvdata_testkit::golden::assert_golden;
 
 #[test]
@@ -67,12 +70,17 @@ fn the_example_rows_show_what_a_body_needs_and_whether_it_writes() {
 #[test]
 fn the_overview_page_is_up_to_date() {
     // `FUNCTIONS.md` is what a reader opens to see which functions exist and which have a body. It is written
-    // from the rows, so a changed row with an unchanged page fails here.
+    // from the rows, so a changed row with an unchanged page fails here. So it is with the list of every documented
+    // function, and with the counts from which the site draws its bars.
     let catalogue = Catalogue::builtin().expect("every group file reads");
+    let names = Names::builtin().expect("every list of names reads");
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR"));
+    assert_golden(&folder.join("FUNCTIONS.md"), &overview(&catalogue));
     assert_golden(
-        &Path::new(env!("CARGO_MANIFEST_DIR")).join("FUNCTIONS.md"),
-        &overview(&catalogue),
+        &folder.join("EVERY-FUNCTION.md"),
+        &every_function(&names, &catalogue),
     );
+    assert_golden(&folder.join("progress.toml"), &progress(&names, &catalogue));
 }
 
 #[test]

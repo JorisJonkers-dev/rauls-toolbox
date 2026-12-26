@@ -91,6 +91,23 @@ it('the progress page has a card with its numbers for every track and part, and 
   assert.match(await draw(ProgressPage, untested), /No test results yet, so nothing counts as proven\./)
 })
 
+it('what is counted apart stands under the tracks in the same cards, and its parts lead nowhere', async () => {
+  const page = await draw(ProgressPage, example)
+  const [tracks = '', apart = ''] = page.split('Script functions<')
+  assert.doesNotMatch(tracks, /made-up extender/)
+  for (const words of [
+    '<b>30<small>%</small></b> <span>27 of 90',
+    'The made-up extender',
+    '<b>9<small>%</small></b> <span>5 of 54',
+  ]) {
+    assert.ok(apart.includes(words), words)
+  }
+  assert.doesNotMatch(apart, /<a /)
+  assert.doesNotMatch(page, /script_functions/)
+  /* the page of one track is about that track only */
+  assert.doesNotMatch(await draw(ProgressPage, example, { only: 'raul' }), /Script functions/)
+})
+
 it('the trend of a track is shown when tally drew one', async () => {
   assert.doesNotMatch(await draw(ProgressPage, example, { only: 'raul' }), /<img/)
   const files = ['progress/raul/trend-dark.svg', 'progress/raul/trend-light.svg']
