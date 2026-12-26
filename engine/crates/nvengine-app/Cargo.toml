@@ -10,23 +10,50 @@ version.workspace = true
 [package.metadata.raul]
 role = "app"
 
+[features]
+# A controller. On Linux it is built against the library libudev, which a machine that only builds and checks the engine need
+# not have.
+controller = ["bevy/bevy_gilrs"]
+# The sound device of the machine. On Linux it is built against ALSA, for the same reason.
+sound = ["nvengine-audio/device"]
+
 [dependencies]
-bevy.workspace = true
+bevy = { workspace = true, features = ["bevy_ui_render", "bevy_winit", "x11"] }
+nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
 nvdiag-log = { path = "../../../crates/nvdiag-log" }
+nvengine-actors = { path = "../nvengine-actors" }
+nvengine-assets = { path = "../nvengine-assets" }
+nvengine-audio = { path = "../nvengine-audio" }
 nvengine-extenders = { path = "../nvengine-extenders" }
 nvengine-input = { path = "../nvengine-input" }
 nvengine-loop = { path = "../nvengine-loop" }
 nvengine-mirror = { path = "../nvengine-mirror" }
 nvengine-render = { path = "../nvengine-render" }
+nvengine-render-wgpu = { path = "../nvengine-render-wgpu" }
 nvengine-settings = { path = "../nvengine-settings" }
 nvengine-sky = { path = "../nvengine-sky" }
+nvengine-ui = { path = "../nvengine-ui" }
+nvengine-ui-bevy = { path = "../nvengine-ui-bevy" }
 nvengine-world = { path = "../nvengine-world" }
 nvplay-contract = { path = "../../../crates/nvplay-contract" }
+nvsim-actors = { path = "../../../crates/nvsim-actors" }
+nvsim-core = { path = "../../../crates/nvsim-core" }
+nvsim-dialogue = { path = "../../../crates/nvsim-dialogue" }
+nvsim-game = { path = "../../../crates/nvsim-game" }
+nvsim-items = { path = "../../../crates/nvsim-items" }
+nvsim-quests = { path = "../../../crates/nvsim-quests" }
+nvsim-save = { path = "../../../crates/nvsim-save" }
+nvsim-time = { path = "../../../crates/nvsim-time" }
+nvsim-world = { path = "../../../crates/nvsim-world" }
 tracing.workspace = true
 
 [dev-dependencies]
+# The devices, as the tests stand in for them.
+bevy = { workspace = true, features = ["gamepad", "keyboard", "mouse"] }
 nvdata-testkit = { path = "../../../crates/nvdata-testkit" }
 nvdiag-contract = { path = "../../../crates/nvdiag-contract" }
+nvengine-testkit = { path = "../nvengine-testkit" }
+nvsim-testkit = { path = "../../../crates/nvsim-testkit" }
 
 [lints]
 workspace = true

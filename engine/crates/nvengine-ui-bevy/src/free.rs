@@ -63,13 +63,14 @@ const PICTURES: [(&str, &str, [f32; 2]); 5] = [
     ),
 ];
 
-/// The fonts of the menus.
+/// The fonts of the menus. Whoever draws letters beside the world takes them from here too, so that both look the same.
 #[derive(Resource, Debug)]
 // state: presentation
 pub struct Fonts(BTreeMap<Font, Handle<File>>);
 
 impl Fonts {
     /// The file with these letters.
+    #[must_use]
     pub fn of(&self, font: Font) -> Handle<File> {
         let file = self.0.get(&font).or(self.0.get(&Font::Plain));
         file.cloned().unwrap_or_default()

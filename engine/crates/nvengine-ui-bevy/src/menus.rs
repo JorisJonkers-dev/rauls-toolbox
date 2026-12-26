@@ -34,7 +34,8 @@ pub struct Menus(pub UiHost);
 #[derive(Message, Debug, Clone, PartialEq, Eq)]
 pub struct Answered(pub UiAnswer);
 
-/// How the menus look now.
+/// How the menus look now: the look of the game, or the one that the player chose. What is drawn beside the world looks like that
+/// too. It is up to date in [`MenuSystems::Draw`].
 #[derive(Resource, Debug, Default)]
 // state: presentation
 pub struct ThemeOfMenus(pub Theme);

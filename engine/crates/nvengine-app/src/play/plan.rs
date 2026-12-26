@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! From the launch plan of a game to what plays it.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use nvengine_actors::FilesOfPeople;
+use nvengine_assets::Layers;
+use nvengine_loop::{PluginFiles, PluginFilesError, PluginProblem};
+use nvplay_contract::plan::LaunchPlan;
+
+use super::{Enters, Play, Starts};
+use crate::Names;
+
+/// How many things that are wrong with the plugins get a line of their own in the run log.
+const MOST_LINES: usize = 100;
+
+impl Play {
+    /// The game of a launch plan, which begins there. The plugins are looked for now, and read when the player begins.
+    ///
+    /// What nobody reads from the records yet is missing in it: things and people have no names, and people no files, so they
+    /// are plain figures. Whoever knows some of that puts it in.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PluginFilesError`] like [`PluginFiles::find`].
+    pub fn of_plan(plan: &LaunchPlan, enters: Enters) -> Result<Self, PluginFilesError> {
+        let plugins = PluginFiles::find(plan)?;
+        let played = plugins.played();
+        Ok(Self {
+            game: played.runs(),
+            name: played.name.to_owned(),
+            files: files_of(plan),
+            starts: starts(plugins),
+            enters,
+            people: FilesOfPeople::default(),
+            names: Names::default(),
+            settings: None,
+            chosen: plan.setting_overrides.clone(),
+            saves: PathBuf::from(&plan.saves_folder),
+            pictures: None,
+        })
+    }
+}
+
+/// Reads the plugins of the plan each time, because the simulation keeps what it makes of them.
+fn starts(plugins: PluginFiles) -> Starts {
+    Arc::new(move |grants| {
+        let started = plugins.start(Vec::new(), grants);
+        let (simulation, problems) = started.map_err(|why| why.to_string())?;
+        log(&problems);
+        Ok(simulation)
+    })
+}
+
+/// Writes what is wrong with the plugins to the run log. Nobody is stopped by it.
+fn log(problems: &[PluginProblem]) {
+    for problem in problems.iter().take(MOST_LINES) {
+        let problem = problem.to_string();
+        tracing::warn!(problem, "something is wrong with a plugin");
+    }
+    let more = problems.len().saturating_sub(MOST_LINES);
+    if more > 0 {
+        tracing::warn!(more, "there is more like that in the plugins");
+    }
+}
+
+/// The files of the plan, in its order. A folder has the name of its last part, as it is the folder of a mod.
+fn files_of(plan: &LaunchPlan) -> Layers {
+    let name = |folder: &String| {
+        let last = Path::new(folder).file_name();
+        last.map_or_else(
+            || folder.clone(),
+            |last| last.to_string_lossy().into_owned(),
+        )
+    };
+    let folders = plan.data_folders.iter();
+    let overwrite = Some(&plan.overwrite_folder).filter(|folder| !folder.is_empty());
+    Layers {
+        folders: folders
+            .map(|folder| (name(folder), PathBuf::from(folder)))
+            .collect(),
+        archives: plan.archives.iter().map(PathBuf::from).collect(),
+        overwrite: overwrite.map(PathBuf::from),
+    }
+}

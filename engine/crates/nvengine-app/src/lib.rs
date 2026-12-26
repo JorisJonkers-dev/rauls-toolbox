@@ -4,10 +4,22 @@
 //!
 //! Each engine crate exports one plugin group. [`EnginePlugins`] lists those groups and holds
 //! no logic of its own. [`run_log`] starts the log that every crate writes to.
+//!
+//! [`play`] makes the program in which a game is played, with everything that belongs to one: its files, the picture, the
+//! sound, the people and the menus. A [`Play`] says which game it is. Whoever starts one makes that from a launch plan or
+//! from a made-up world, and nothing here knows which of the two it was.
 
 #![forbid(unsafe_code)]
 
+mod beside;
+mod menu;
+mod names;
+mod play;
+mod pointer;
+mod rest;
 pub mod run_log;
+mod session;
+mod talk;
 
 use bevy::app::{PluginGroup, PluginGroupBuilder};
 use nvengine_extenders::ExtenderPlugins;
@@ -18,6 +30,10 @@ use nvengine_render::RenderPlugins;
 use nvengine_settings::SettingsPlugins;
 use nvengine_sky::SkyPlugins;
 use nvengine_world::WorldPlugins;
+
+pub use beside::{BesidePlugins, Front, InFront, Notes, USE};
+pub use names::Names;
+pub use play::{Enters, GamePlugins, Play, Starts, play};
 
 /// Every plugin group of the engine, in the order they are added.
 ///

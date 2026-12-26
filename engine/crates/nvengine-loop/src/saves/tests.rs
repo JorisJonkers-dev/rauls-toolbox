@@ -96,6 +96,15 @@ fn slow() -> (Saves, Sender<()>, &'static MemFs) {
 }
 
 #[test]
+fn a_save_is_there_once_it_was_written() {
+    let mut saves = saves_in(shared(MemFs::new()));
+    assert!(!saves.has(&name("slot-1")));
+    saved(&mut saves, &played(1)).as_ref().unwrap();
+    assert!(saves.has(&name("slot-1")));
+    assert!(!saves.has(&name("slot-2")));
+}
+
+#[test]
 fn the_game_goes_on_while_the_save_of_a_tick_is_written() {
     // The app is dropped after `go`, so a test that fails does not wait for the store.
     let mut app = App::new();

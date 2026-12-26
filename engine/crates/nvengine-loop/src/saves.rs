@@ -159,6 +159,13 @@ impl Saves {
         self.finish(true);
     }
 
+    /// Whether there is a save with this name. It does not say that the save can be loaded. It waits for the save that is
+    /// being written.
+    #[must_use]
+    pub fn has(&self, name: &SaveName) -> bool {
+        locked(&self.store).read(&name.file(), 0).is_ok()
+    }
+
     /// Goes on from the save with this name, also when some of the sections `without` are damaged and their parts can
     /// start empty ([`RunningGame::load_without`]). It waits for the save that is being written, which can be this one.
     ///
