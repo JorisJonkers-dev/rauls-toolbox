@@ -28,6 +28,7 @@ nvengine-extenders = { path = "../nvengine-extenders" }
 nvengine-input = { path = "../nvengine-input" }
 nvengine-loop = { path = "../nvengine-loop" }
 nvengine-mirror = { path = "../nvengine-mirror" }
+nvengine-places = { path = "../nvengine-places" }
 nvengine-render = { path = "../nvengine-render" }
 nvengine-render-wgpu = { path = "../nvengine-render-wgpu" }
 nvengine-settings = { path = "../nvengine-settings" }
