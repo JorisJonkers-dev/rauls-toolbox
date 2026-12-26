@@ -4,6 +4,7 @@ A small made-up world in which the author of a code mod plays it: without the ga
 
 - `Playground::with_mod` starts a world with a mod that was compiled into the test, `with_program` with the program of one, and `without_mod` with none. `Scene` does the same for a world that has a plugin more, or other limits.
 - `place` puts a thing into the room and `activate` uses it. `tick` makes one tick; nothing passes by itself.
+- `call` calls a function by its name, of the game or of the mod, and `value` reads what the mod keeps. Both give what came out, and `equals` ends the test when that is something else: on the line of the test, with the tick, both values, and what the mod said until then.
 - `log`, `messages` and `cost` say what the mod did.
 - A mod that fails, or goes over a limit, ends the test with the tick, the reason and what it did cost.
 
@@ -12,7 +13,9 @@ A small made-up world in which the author of a code mod plays it: without the ga
 - The room comes from a plugin that `nvsim-testkit` makes and the readers of the game read. Nothing in it is from a game.
 - The mod runs in the host of the engine, `nvengine-codemod`, with everything it asks for granted. `with_program` runs it in the sandbox of `nvengine-codemod-wasm`.
 - A mod that is compiled into the test has no sandbox around it. Its calls and commands are counted and its steps are not, so only the program shows what a mod costs.
-- What a test does between two ticks happens at once and belongs to the next one.
+- What a test does between two ticks happens at once and belongs to the next one. What a mod asks for comes with the next tick, also when the test called its function.
+- `call` takes the thing on which a function is called as the first argument, because a mod does so too.
+- A whole number is the same as one with a fraction when both are as large. A number and a text are never the same.
 - The role of the crate is `testkit`, because its world comes from other testkits. No program that is shipped can depend on it.
 
 ## The world

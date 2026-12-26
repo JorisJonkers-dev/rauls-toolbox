@@ -13,15 +13,16 @@ use nvengine_codemod::{
 use nvengine_codemod_wasm::WasmRuntime;
 use nvengine_modsdk::guest::{self, Mod};
 use nvsim_core::{Answer, EventRecord, EventSeq, ModId};
-use nvsim_moddata::ModData;
-use nvsim_script::ScriptEvent;
+use nvsim_moddata::{DataValue, ModData, kept};
+use nvsim_script::{ScriptEvent, Value};
 use nvsim_testkit::Plugins;
 
+use crate::came::{Came, in_words};
 use crate::event::{Event, offered};
 use crate::native::Native;
 use crate::scene::{Scene, object, player, words};
 use crate::things;
-use crate::values::{to_guest, to_guest_form};
+use crate::values::{to_guest, to_guest_form, to_host};
 use crate::world::{Command, World};
 
 /// How much of what was said a failure repeats.
@@ -453,11 +454,128 @@ impl Playground {
         used.map_err(|why| format!("{} {why}", self.word(form)))
     }
 
+    /// Calls a function by its name, at once and as a script does it. A function of the mod goes by `<mod>:<function>`.
+    ///
+    /// When the first argument stands in the world, it is the thing on which the function is called: where a script says
+    /// `Lamp.SetRadius 200`, this is `call("SetRadius", &[lamp.into(), 200.0.into()])`.
+    ///
+    /// # Panics
+    ///
+    /// Panics with the reason when the call is refused, or when the function of the mod fails.
+    #[track_caller]
+    pub fn call(&mut self, name: &str, arguments: &[guest::Value]) -> Came {
+        match self.try_call(name, arguments) {
+            Ok(came) => came,
+            Err(why) => panic!("{why}"),
+        }
+    }
+
+    /// The same for a test that wants to see how a call is refused.
+    ///
+    /// # Errors
+    ///
+    /// Returns why.
+    pub fn try_call(&mut self, name: &str, arguments: &[guest::Value]) -> Result<Came, String> {
+        let asked = self.question(name, arguments);
+        let args: Result<Vec<_>, _> = arguments.iter().cloned().map(to_host).collect();
+        let refused =
+            |why: String| format!("tick {}: {asked}\nrefused: {why}", self.world.tick().0);
+        let args = args.map_err(|error| refused(error.to_string()))?;
+        let value = if name.contains(':') {
+            self.call_mod(name, &args)
+        } else {
+            let (on, args) = match &args[..] {
+                [Value::Form(Some(on)), args @ ..] if self.world.is_placed(*on) => {
+                    (Some(*on), args)
+                }
+                args => (None, args),
+            };
+            let called = self.world.call(on, name, args);
+            called.map_err(|error| error.to_string())
+        };
+        let value = value.map_err(|why| format!("tick {}: {asked}\nrefused: {why}", self.now()))?;
+        Ok(self.came(asked, value))
+    }
+
+    /// Calls a function of the mod. What it sends comes with the next tick.
+    fn call_mod(&mut self, name: &str, args: &[Value]) -> Result<Value, String> {
+        let mut functions = self.host.functions();
+        let known = functions.find(|(_, row)| row.name == name);
+        let (id, _) = known.ok_or_else(|| format!("no mod here has the function `{name}`"))?;
+        drop(functions);
+        let value = self.host.call_function(&mut self.world, id, args);
+        let value = value.map_err(|error| error.to_string())?;
+        // Nothing happened that the mod could be told; this only gives what the call left behind.
+        let turn = self.host.deliver(&mut self.world, &News::default());
+        self.hear(turn)?;
+        Ok(value)
+    }
+
+    /// What the mod keeps under this name: for the game, or for a thing. It is nothing as long as the mod has not kept
+    /// anything there.
+    ///
+    /// # Panics
+    ///
+    /// Panics when there is no mod, or when its manifest does not have the name.
+    #[must_use]
+    #[track_caller]
+    pub fn value(&self, name: &str, about: Option<guest::FormId>) -> Came {
+        match self.try_value(name, about) {
+            Ok(came) => came,
+            Err(why) => panic!("`value`: {why}"),
+        }
+    }
+
+    pub(crate) fn try_value(
+        &self,
+        name: &str,
+        about: Option<guest::FormId>,
+    ) -> Result<Came, String> {
+        let id = self.id.as_ref().ok_or("there is no mod here")?;
+        let form = about.map(|form| nvengine_codemod::form(form.0));
+        let form = form.transpose().map_err(|error| error.to_string())?;
+        let value = kept(self.world.stores()).get(id, form, name);
+        let value = value.map_err(|problem| problem.to_string())?;
+        let value = match value {
+            None => Value::Nothing,
+            Some(DataValue::Int(int)) => Value::Int(*int),
+            Some(DataValue::Float(float)) => Value::Float(*float),
+            Some(DataValue::Text(text)) => Value::Text(text.clone()),
+        };
+        let of = form.map_or_else(String::new, |form| format!(" for {}", self.word(form)));
+        Ok(self.came(format!("what the mod keeps as `{name}`{of}"), value))
+    }
+
     /// Whether the mod runs. One that failed too often does not any more.
     #[must_use]
     pub fn runs(&self) -> bool {
         let loaded = self.id.as_ref().and_then(|id| self.host.get(id));
         loaded.is_some_and(|loaded| !matches!(loaded.status(), ModStatus::Disabled(_)))
+    }
+
+    fn came(&self, asked: String, value: Value) -> Came {
+        let thing = match value {
+            Value::Form(Some(form)) => Some(self.word(form)),
+            _ => None,
+        };
+        Came {
+            asked,
+            tick: self.now(),
+            thing,
+            value: to_guest(value),
+            said: self.said(),
+        }
+    }
+
+    /// A call as a test wrote it, with the names of the things.
+    fn question(&self, name: &str, arguments: &[guest::Value]) -> String {
+        let arguments = arguments.iter().map(|argument| match argument {
+            guest::Value::Form(form) => nvengine_codemod::form(form.0)
+                .map_or_else(|_| in_words(argument), |form| self.word(form)),
+            other => in_words(other),
+        });
+        let arguments = arguments.collect::<Vec<_>>().join(", ");
+        format!("`{name}` with ({arguments})")
     }
 
     /// What a form is called: the word that the test has for it, or its name in the plugin.
