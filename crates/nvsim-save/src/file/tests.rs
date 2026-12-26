@@ -52,7 +52,7 @@ fn names_the_part(error: &SaveError, save: &SaveFile, bytes: &[u8], at: usize) -
 #[test]
 fn a_file_begins_with_its_name_and_its_version() {
     let bytes = sample().to_bytes().unwrap();
-    assert_eq!(bytes[..12], *b"NVENSAVE\x01\0\0\0");
+    assert_eq!(bytes[..12], *b"NVENSAVE\x02\0\0\0");
 }
 
 #[test]
@@ -304,7 +304,7 @@ fn a_file_beyond_the_limit_is_refused() {
 
 /// A file with this head, a right digest and nothing after it.
 fn with_head(head: &[u8]) -> Vec<u8> {
-    let mut bytes = [&MAGIC[..], &1_u32.to_le_bytes()].concat();
+    let mut bytes = [&MAGIC[..], &2_u32.to_le_bytes()].concat();
     bytes.extend(u32::try_from(head.len()).unwrap().to_le_bytes());
     bytes.extend(head);
     bytes.extend(Sha256::of(&bytes).as_bytes());
@@ -333,7 +333,6 @@ fn a_head_beyond_its_limit_is_neither_read_nor_written() {
 fn sections_out_of_order_or_twice_are_refused() {
     for (first, second, accepted) in [("a", "b", true), ("b", "a", false), ("a", "a", false)] {
         let mut head = SectionWriter::default();
-        head.raw(&[0; 32]);
         head.u64(1);
         head.list([""; 0], |_, _| Ok(())).unwrap();
         head.list([first, second], |head, name| {

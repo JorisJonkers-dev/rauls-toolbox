@@ -24,13 +24,19 @@ const HEAD: usize = MAGIC.len() + 4 + 4;
 /// What a list of saves can show, and what a load compares with the present game.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SaveHeader {
-    /// The digest of the launch plan with which the game ran.
-    pub plan_digest: Sha256,
     /// The plugins, in their order.
     pub plugins: Vec<PluginKey>,
     /// The number of the last tick that was made. The simulation goes on from the section [`SectionId::CORE`], not
     /// from this number.
     pub tick: u64,
+}
+
+impl SaveHeader {
+    /// The head of a save with these plugins, after this tick.
+    #[must_use]
+    pub const fn new(plugins: Vec<PluginKey>, tick: u64) -> Self {
+        Self { plugins, tick }
+    }
 }
 
 /// A save file.
@@ -45,7 +51,8 @@ pub struct SaveFile {
 
 impl Contract for SaveFile {
     const NAME: &'static str = "save file";
-    const CURRENT: u32 = 1;
+    /// Version 1 had the digest of the launch plan at the start of its head, which nobody read.
+    const CURRENT: u32 = 2;
     const POLICY: ReadPolicy = ReadPolicy::AllSince(1);
 }
 
@@ -191,7 +198,6 @@ impl SaveFile {
     /// [`SaveFile::MAX_HEAD_BYTES`] in the head.
     pub fn to_bytes(&self) -> Result<Vec<u8>, SaveError> {
         let mut head = SectionWriter::default();
-        head.raw(self.header.plan_digest.as_bytes());
         head.u64(self.header.tick);
         head.list(&self.header.plugins, |head, plugin| {
             head.text(plugin.as_str())
@@ -220,7 +226,8 @@ impl SaveFile {
         Ok(bytes)
     }
 
-    /// Reads a file. What it accepts, [`SaveFile::to_bytes`] writes again byte for byte.
+    /// Reads a file. What it accepts of the present version, [`SaveFile::to_bytes`] writes again byte for byte. An older one
+    /// is written in the present version.
     ///
     /// # Errors
     ///
@@ -255,8 +262,11 @@ impl SaveFile {
         check(Part::Head, &bytes[..HEAD + head.len()], written)?;
 
         let mut head = SectionReader::new(Part::Head, head);
+        if version == 1 {
+            // The digest of the launch plan. Everything after it is as in version 2.
+            head.array::<{ nvbase_digest::LEN }>()?;
+        }
         let header = SaveHeader {
-            plan_digest: head.array()?.into(),
             tick: head.u64()?,
             plugins: head.list(SectionReader::plugin)?,
         };
@@ -366,15 +376,28 @@ mod tests;
 /// The tests that read committed files.
 #[cfg(test)]
 mod committed_tests {
+    use std::fmt::Write as _;
+
     use super::*;
     use crate::fixtures::{sample, seeds};
 
-    /// The committed save of version 1 holds [`sample`]. When this test fails, saves that players have can no longer be
-    /// read: a change of the layout needs a new version beside this one. `UPDATE_GOLDEN=1` writes the file anew, which
-    /// is right only while no release has written version 1.
+    /// The save of version 1, as the program wrote it that made version 1. It holds [`sample`]. Nothing writes it again.
+    const VERSION_1: &str = include_str!("../saves/version-1.hex");
+
+    fn bytes_of(digits: &str) -> Vec<u8> {
+        let digits: Vec<u8> = digits.bytes().filter(u8::is_ascii_hexdigit).collect();
+        let pairs = digits.chunks(2).map(|pair| {
+            let pair = std::str::from_utf8(pair).unwrap();
+            u8::from_str_radix(pair, 16).unwrap()
+        });
+        pairs.collect()
+    }
+
+    /// The committed save of the present version holds [`sample`]. When this test fails, saves that players have can no
+    /// longer be read: a change of the layout needs a new version beside this one. `UPDATE_GOLDEN=1` writes the file anew,
+    /// which is right only while no release has written version 2.
     #[test]
-    fn a_save_of_version_1_is_read_and_written_as_ever() {
-        use std::fmt::Write as _;
+    fn a_save_of_version_2_is_read_and_written_as_ever() {
         let mut text = String::new();
         for line in sample().to_bytes().unwrap().chunks(32) {
             for byte in line {
@@ -382,18 +405,49 @@ mod committed_tests {
             }
             text.push('\n');
         }
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/saves/version-1.hex");
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/saves/version-2.hex");
         if std::env::var_os("UPDATE_GOLDEN").is_some() {
             std::fs::write(path, &text).unwrap();
         }
         let committed = std::fs::read_to_string(path).unwrap().replace("\r\n", "\n");
         assert_eq!(committed, text);
-        let digits: Vec<u8> = committed.bytes().filter(|byte| *byte != b'\n').collect();
-        let bytes: Vec<u8> = digits
-            .chunks(2)
-            .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap())
-            .collect();
-        assert_eq!(SaveFile::read(&bytes).unwrap(), sample());
+        assert_eq!(SaveFile::read(&bytes_of(&committed)).unwrap(), sample());
+    }
+
+    #[test]
+    fn a_save_of_version_1_is_read_and_goes_on_as_version_2() {
+        let bytes = bytes_of(VERSION_1);
+        assert_eq!(bytes[8..12], [1, 0, 0, 0]);
+        let save = SaveFile::read(&bytes).unwrap();
+        assert_eq!(save, sample());
+        let written = save.to_bytes().unwrap();
+        assert_eq!(written[8..12], [2, 0, 0, 0]);
+        assert_eq!(SaveFile::read(&written).unwrap(), save);
+    }
+
+    /// Nobody reads what stands there, and a changed byte is damage all the same.
+    #[test]
+    fn a_changed_byte_in_the_digest_of_a_plan_is_damage() {
+        let bytes = bytes_of(VERSION_1);
+        for at in HEAD..HEAD + nvbase_digest::LEN {
+            let mut other = bytes.clone();
+            other[at] ^= 1;
+            let error = SaveFile::read(&other).unwrap_err();
+            let (part, damage) = (Part::Head, Damage::Digest);
+            assert_eq!(error, SaveError::Damaged { part, damage }, "{at}");
+        }
+    }
+
+    #[test]
+    fn a_newer_version_is_refused_with_its_number() {
+        let mut bytes = sample().to_bytes().unwrap();
+        bytes[8] = 3;
+        match SaveFile::read(&bytes) {
+            Err(SaveError::Version { part, refused }) => {
+                assert_eq!((part, refused.found), (Part::Head, 3));
+            }
+            other => panic!("{other:?}"),
+        }
     }
 
     /// The inputs from which fuzzing starts are made here and nowhere else. `UPDATE_GOLDEN=1` writes them.

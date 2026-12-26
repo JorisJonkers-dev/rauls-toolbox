@@ -177,11 +177,10 @@ mod tests {
     }
 
     fn file(plugins: &Plugins) -> SaveFile {
-        SaveFile::new(SaveHeader {
-            plan_digest: [0; 32].into(),
-            plugins: plugins.order().iter().cloned().collect(),
-            tick: 9,
-        })
+        SaveFile::new(SaveHeader::new(
+            plugins.order().iter().cloned().collect(),
+            9,
+        ))
     }
 
     fn doing(task: FormId, now: Now) -> Doing {

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #![no_main]
 use libfuzzer_sys::fuzz_target;
-use nvbase_digest::Sha256;
 use nvdata_resolve::LoadOrder;
 use nvsim_save::{
     Packed, SaveError, SaveFile, SaveHeader, SaveSection, Section, SectionId, SectionReader,
@@ -196,11 +195,7 @@ impl SaveSection for Counted {
 // The input is the body of a section, which is read as it is and through two steps.
 fuzz_target!(|data: &[u8]| {
     let empty = LoadOrder::default();
-    let mut save = SaveFile::new(SaveHeader {
-        plan_digest: Sha256::of(b""),
-        plugins: Vec::new(),
-        tick: 0,
-    });
+    let mut save = SaveFile::new(SaveHeader::new(Vec::new(), 0));
     save.insert(Section::new(Anything::ID, Anything::VERSION, data.to_vec()));
     save.insert(Section::new(Counted::ID, 1, data.to_vec()));
     let brought_up = save.get::<Counted>(&SessionKeys::new(&empty));

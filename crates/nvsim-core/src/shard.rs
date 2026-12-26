@@ -285,11 +285,7 @@ impl ShardMap {
         shards: &BTreeSet<ShardId>,
         keys: &SessionKeys<'_>,
     ) -> Result<ShardSnapshot, SaveError> {
-        let mut file = SaveFile::new(SaveHeader {
-            plan_digest: [0; nvbase_digest::LEN].into(),
-            plugins: Vec::new(),
-            tick: tick.0,
-        });
+        let mut file = SaveFile::new(SaveHeader::new(Vec::new(), tick.0));
         let mut by_store: BTreeMap<StoreId, BTreeSet<Place>> = BTreeMap::new();
         for shard in shards {
             by_store.entry(shard.store).or_default().insert(shard.place);
@@ -746,11 +742,7 @@ mod tests {
             digests.insert(*hashes.digest().as_bytes());
             // Its place is written and read.
             let state: Pieces<u64> = [(place, Vec::new())].into();
-            let mut out = SaveFile::new(SaveHeader {
-                plan_digest: [0; 32].into(),
-                plugins: Vec::new(),
-                tick: 0,
-            });
+            let mut out = SaveFile::new(SaveHeader::new(Vec::new(), 0));
             let order = order();
             let keys = SessionKeys::new(&order);
             out.put::<CutSection<Counts>>(&state, &keys).unwrap();

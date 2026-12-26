@@ -41,11 +41,7 @@ impl SaveSection for Alone {
 const CORE: u32 = <nvsim_core::CoreSection<Command> as SaveSection>::VERSION;
 
 fn empty() -> SaveFile {
-    SaveFile::new(SaveHeader {
-        plan_digest: [0; nvbase_digest::LEN].into(),
-        plugins: Vec::new(),
-        tick: 0,
-    })
+    SaveFile::new(SaveHeader::new(Vec::new(), 0))
 }
 
 /// The bytes of a command for another machine.

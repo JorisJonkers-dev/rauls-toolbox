@@ -346,11 +346,7 @@ mod tests {
     type Core = CoreSection<Order>;
 
     fn empty() -> SaveFile {
-        SaveFile::new(SaveHeader {
-            plan_digest: [0; 32].into(),
-            plugins: Vec::new(),
-            tick: 0,
-        })
+        SaveFile::new(SaveHeader::new(Vec::new(), 0))
     }
 
     fn written(core: &Core) -> Vec<u8> {

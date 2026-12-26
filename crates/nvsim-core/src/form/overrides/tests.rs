@@ -92,11 +92,7 @@ impl Game {
 }
 
 fn empty() -> SaveFile {
-    SaveFile::new(SaveHeader {
-        plan_digest: [0; 32].into(),
-        plugins: Vec::new(),
-        tick: 0,
-    })
+    SaveFile::new(SaveHeader::new(Vec::new(), 0))
 }
 
 const fn holding(count: u32) -> Chest {

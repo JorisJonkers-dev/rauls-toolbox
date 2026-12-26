@@ -135,11 +135,10 @@ impl Game {
 
     pub fn save(&self) -> SaveFile {
         let keys = self.keys();
-        let mut save = SaveFile::new(SaveHeader {
-            plan_digest: [0; 32].into(),
-            plugins: self.plugins.order().iter().cloned().collect(),
-            tick: self.sim.world().tick().0,
-        });
+        let mut save = SaveFile::new(SaveHeader::new(
+            self.plugins.order().iter().cloned().collect(),
+            self.sim.world().tick().0,
+        ));
         save.put::<CoreSection<TimeCommand>>(&self.sim.core(), &keys)
             .unwrap();
         let stores = self.sim.world().stores();

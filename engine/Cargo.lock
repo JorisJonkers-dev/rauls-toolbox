@@ -5097,7 +5097,6 @@ dependencies = [
 name = "nvsim-game"
 version = "0.0.0"
 dependencies = [
- "nvbase-digest",
  "nvbase-discover",
  "nvdata-nif",
  "nvdata-records",

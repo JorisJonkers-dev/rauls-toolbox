@@ -8,11 +8,7 @@ use crate::{Schema, Values};
 
 /// A save of this game.
 fn saved(play: &Play) -> SaveFile {
-    let mut file = SaveFile::new(SaveHeader {
-        plan_digest: Sha256::of(b"a plan"),
-        plugins: Vec::new(),
-        tick: 3,
-    });
+    let mut file = SaveFile::new(SaveHeader::new(Vec::new(), 3));
     save(&mut file, &play.stores, &play.keys()).unwrap();
     file
 }
@@ -135,11 +131,7 @@ impl SaveSection for Forged {
 
 fn forged(write: impl Fn(&mut SectionWriter) -> Result<(), SaveError> + 'static) -> SaveFile {
     let play = Play::new();
-    let mut file = SaveFile::new(SaveHeader {
-        plan_digest: Sha256::of(b"a header that this program never writes"),
-        plugins: Vec::new(),
-        tick: 7,
-    });
+    let mut file = SaveFile::new(SaveHeader::new(Vec::new(), 7));
     file.put::<Forged>(&(Box::new(write) as Writing), &play.keys())
         .unwrap();
     file
