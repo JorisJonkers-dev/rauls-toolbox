@@ -146,6 +146,7 @@ fn exported(
         None => Layer::from(list),
     };
     if let Some(base) = &base {
+        another_id(base, &list.id).map_err(refused)?;
         // The list has to work together with the one that it is based on.
         library(env).whole(&list).map_err(|error| {
             refused(format!(
@@ -172,6 +173,16 @@ fn exported(
         picks: list.picks.len(),
         id: list.id,
     }))
+}
+
+/// Why a list on top of `base` cannot have the id `id`: a list that it is based on has it.
+pub(super) fn another_id(base: &Stack, id: &str) -> Result<(), String> {
+    if base.layers.iter().any(|below| below.id == id) {
+        return Err(format!(
+            "the new list would be called `{id}`, and so is a list that it is based on; --id gives it another name"
+        ));
+    }
+    Ok(())
 }
 
 /// The names of the Mods of `base` that `list` takes out.

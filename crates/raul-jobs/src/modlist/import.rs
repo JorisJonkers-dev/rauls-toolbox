@@ -3,6 +3,7 @@
 //! `raul modlist import`: a list from a file, or a Profile of Mod Organizer 2, as a list of this machine. No Instance is made
 //! and no Mod is copied.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -20,6 +21,7 @@ use raul_modlist::{
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use super::export::another_id;
 use super::{PAGE, library};
 use crate::env::Env;
 use crate::instance::{WITH_PATHS, clean};
@@ -148,7 +150,11 @@ fn from_mo2(
         read.profile,
         list.mods.len()
     ));
-    let unknown = unknown(&list, &read);
+    // The list below can know more about a Mod than Mod Organizer 2 does.
+    let folders = list.mods.iter().map(|entry| entry.name.clone());
+    let folders: BTreeMap<String, String> = folders
+        .map(|name| (name.to_ascii_lowercase(), name))
+        .collect();
     let layer = match &request.based_on {
         None => Layer::from(list),
         Some(name) => {
@@ -161,14 +167,17 @@ fn from_mo2(
                 )));
             }
             let why = format!("the Profile `{}` does not have it", read.profile);
-            on_top_of(&base, list, &why)
+            let layer = on_top_of(&base, list, &why);
+            another_id(&base, &layer.id).map_err(Failure::refused)?;
+            layer
         }
     };
+    let whole = library.whole(&layer).map_err(|error| refused(&error))?;
     Ok(Found {
-        whole: library.whole(&layer).map_err(|error| refused(&error))?,
+        unknown: unknown(&whole.list, &folders, &read),
+        whole,
         layer,
         profile: Some(read.profile),
-        unknown,
     })
 }
 
@@ -201,12 +210,20 @@ fn meta_of(read: &Mo2ProfileRead, folder: &Path) -> Meta {
     }
 }
 
-/// What `list` does not say, because nothing in the Mod Organizer 2 instance says it.
-fn unknown(list: &ModList, read: &Mo2ProfileRead) -> Vec<String> {
+/// What `list` does not say of the Mods in `folders`, because nothing in the Mod Organizer 2 instance says it. `folders` are
+/// the names of the folders by the same names in lower case.
+fn unknown(
+    list: &ModList,
+    folders: &BTreeMap<String, String>,
+    read: &Mo2ProfileRead,
+) -> Vec<String> {
     let (mut no_page, mut no_folder, mut no_file) = (Vec::new(), Vec::new(), Vec::new());
     for entry in &list.mods {
+        let Some(folder) = folders.get(&entry.name.to_ascii_lowercase()) else {
+            continue;
+        };
         match &entry.source {
-            Source::Manual { .. } if read.mods.join(&entry.name).is_dir() => {
+            Source::Manual { .. } if read.mods.join(folder).is_dir() => {
                 no_page.push(entry.name.clone());
             }
             Source::Manual { .. } => no_folder.push(entry.name.clone()),

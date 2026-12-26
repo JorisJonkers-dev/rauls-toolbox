@@ -122,6 +122,19 @@ fn a_profile_of_mod_organizer_can_come_in_on_top_of_a_list() {
         (&json!("night-lamps"), &json!("made-up"))
     );
     assert_eq!(lamps["get"]["file_id"], "701");
+
+    // What the list below knows is not asked of a person.
+    let own = "[[mods]]\nid = \"signs\"\nname = \"signs\"\n\
+               source = { type = \"nexus\", game = \"newvegas\", mod = 90, file = 900 }\n";
+    let world = world_with(own);
+    let folder = organizer(&world);
+    let request = json!({"from_mo2": folder, "based_on": "made-up"});
+    let done = world.ok(IMPORT, request);
+    let no_page = done.value["unknown"][0].as_str().unwrap();
+    assert!(
+        no_page.starts_with("1 Mod(s) have no page") && no_page.ends_with(": My own"),
+        "{no_page}"
+    );
 }
 
 #[test]
@@ -182,6 +195,10 @@ fn what_cannot_come_in_is_refused_and_nothing_is_written() {
             "no profile `Noon`; it has: Evening",
         ),
         (json!({"from_mo2": folder, "id": "Not An Id"}), "Not An Id"),
+        (
+            json!({"from_mo2": folder, "based_on": "made-up", "id": "made-up"}),
+            "--id gives it another name",
+        ),
         (json!({"from_mo2": other}), "is for `Oblivion`"),
     ] {
         let why = world.refused(IMPORT, request);

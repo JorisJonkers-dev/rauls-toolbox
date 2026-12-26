@@ -175,6 +175,8 @@ fn a_profile_is_written_as_a_layer_on_the_list_that_it_came_from() {
         .collect();
     assert_eq!(names, ["Gamma", "Beta", "Alpha", "Fog", "Far view"]);
     assert_eq!(mods[2]["from"], "made-up");
+    let why = world.refused(EXPORT, json!({"based_on": "made-up", "id": "made-up"}));
+    assert!(why.ends_with("--id gives it another name"), "{why}");
     let why = world.refused(EXPORT, json!({"based_on": "nobody"}));
     assert!(why.contains("nobody"), "{why}");
 }
