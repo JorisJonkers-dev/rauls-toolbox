@@ -97,7 +97,7 @@ fn walls() -> Vec<ModelPart> {
 }
 
 /// The files of its textures.
-fn textures(pixels: u32) -> [File; 2] {
+pub(super) fn textures(pixels: u32) -> [File; 2] {
     let planks = |at: Vec2| {
         let plank = at.y * 5.0;
         let along = Vec2::new(at.x * 0.25, at.y);
@@ -118,7 +118,7 @@ fn textures(pixels: u32) -> [File; 2] {
 }
 
 /// A block between two corners, with a texture that is there once in two metres.
-fn slab(from: Vec3, to: Vec3, name: &str) -> ModelPart {
+pub(super) fn slab(from: Vec3, to: Vec3, name: &str) -> ModelPart {
     let sides = to - from;
     let mut part = block(sides.to_array(), 1.0);
     let uv = part.uv.iter_mut().flatten().enumerate();

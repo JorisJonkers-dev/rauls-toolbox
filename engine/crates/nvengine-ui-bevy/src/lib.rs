@@ -34,8 +34,8 @@ use bevy::ui_render::UiRenderPlugin;
 use nvengine_ui::PlayerId;
 
 pub use engine_menus::{Playing, open_pause, open_start};
-pub use free::Pictures;
-pub use menus::{Answered, MenuSystems, Menus, MenusPlugin, open};
+pub use free::{Fonts, Pictures};
+pub use menus::{Answered, MenuSystems, Menus, MenusPlugin, ThemeOfMenus, open};
 pub use settings::{CLEAR_COLOURS, COLOUR, LESS_MOTION, LOOK, SIZE};
 
 /// Draws the menu on top.

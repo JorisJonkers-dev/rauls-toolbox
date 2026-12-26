@@ -12,7 +12,7 @@ use nvsim_world::Space;
 
 use super::hills::WORLD;
 use super::{Hills, Place, Records, Size, Stand};
-use crate::models::{block, model, moved, named, squares, surface, texture};
+use crate::models::{File, block, model, moved, named, squares, surface, texture};
 use crate::things::{FENCE, Thing, UNSEEN, at};
 
 /// The first of its models.
@@ -68,21 +68,42 @@ impl Place for Street {
     fn files(&self, _: Size) -> Vec<(String, Vec<u8>)> {
         let models = models().into_iter();
         let models = models.map(|(name, parts)| model(name, parts));
-        let textures = [
-            ("wall", squares(0x00b8_ac98, 0x00b2_a692)),
-            ("roof", squares(0x006e_4438, 0x0068_4034)),
-            ("dark", squares(0x0024_2826, 0x0020_2422)),
-            ("wood", squares(0x0064_5040, 0x005c_4a3a)),
-            ("tank", squares(0x008c_7466, 0x0084_6c5e)),
-            ("crate", squares(0x009a_7448, 0x0086_6440)),
-        ];
-        let textures = textures.map(|(name, bytes)| surface(name, bytes));
-        models.chain(textures).collect()
+        models.chain(textures()).collect()
+    }
+}
+
+/// The files of their textures.
+pub(super) fn textures() -> [File; 6] {
+    [
+        ("wall", squares(0x00b8_ac98, 0x00b2_a692)),
+        ("roof", squares(0x006e_4438, 0x0068_4034)),
+        ("dark", squares(0x0024_2826, 0x0020_2422)),
+        ("wood", squares(0x0064_5040, 0x005c_4a3a)),
+        ("tank", squares(0x008c_7466, 0x0084_6c5e)),
+        ("crate", squares(0x009a_7448, 0x0086_6440)),
+    ]
+    .map(|(name, bytes)| surface(name, bytes))
+}
+
+/// The blocks that a body bumps into at one of the models, each between two corners. Nobody comes as high as a roof.
+pub(super) fn bumps(name: &str) -> Vec<[Vec3; 2]> {
+    let around = |half: f32, deep: f32, high: f32, x: f32, z: f32| {
+        [
+            Vec3::new(x - half, 0.0, z - deep),
+            Vec3::new(x + half, high, z + deep),
+        ]
+    };
+    match name {
+        "wide" => vec![around(4.5, 3.0, 3.2, 0.0, 0.0)],
+        "deep" => vec![around(3.0, 4.5, 3.2, 0.0, 0.0)],
+        "pole" => vec![around(0.14, 0.14, 7.5, 0.0, 0.0)],
+        "tower" => LEGS.map(|(x, z)| around(0.125, 0.125, 7.0, x, z)).to_vec(),
+        _ => vec![around(0.6, 0.6, 1.2, 0.0, 0.0)],
     }
 }
 
 /// The models by name, each with its parts.
-fn models() -> [(&'static str, Vec<ModelPart>); 5] {
+pub(super) fn models() -> [(&'static str, Vec<ModelPart>); 5] {
     [
         ("wide", house(9.0, 6.0)),
         ("deep", house(6.0, 9.0)),
@@ -93,7 +114,7 @@ fn models() -> [(&'static str, Vec<ModelPart>); 5] {
 }
 
 /// What stands where: the name of a model, and metres to the east and to the south.
-const THINGS: [(&str, f32, f32); 30] = [
+pub(super) const THINGS: [(&str, f32, f32); 30] = [
     // North.
     ("wide", -17.0, -30.0),
     ("deep", 3.0, -34.0),
@@ -173,7 +194,7 @@ fn house(width: f32, depth: f32) -> Vec<ModelPart> {
 }
 
 /// A roof with two slopes and two ends.
-fn roof(width: f32, high: f32, depth: f32, above: f32) -> ModelPart {
+pub(super) fn roof(width: f32, high: f32, depth: f32, above: f32) -> ModelPart {
     let turned = depth > width;
     let (long, short) = if turned {
         (depth, width)
@@ -228,13 +249,16 @@ fn pole() -> Vec<ModelPart> {
     ]
 }
 
+/// Where the legs of a tower are, from its middle.
+const LEGS: [(f32, f32); 4] = [(-1.5, -1.5), (1.5, -1.5), (1.5, 1.5), (-1.5, 1.5)];
+
 fn tower() -> Vec<ModelPart> {
     let mut parts = vec![
         part([3.6, 2.8, 3.6], Vec3::Y * 8.4, "tank", 2.0),
         roof(4.0, 1.2, 4.1, 9.8),
         part([4.4, 0.2, 4.4], Vec3::Y * 6.9, "wood", 2.0),
     ];
-    for (x, z) in [(-1.5, -1.5), (1.5, -1.5), (1.5, 1.5), (-1.5, 1.5)] {
+    for (x, z) in LEGS {
         parts.push(part([0.25, 7.0, 0.25], Vec3::new(x, 3.5, z), "wood", 1.0));
     }
     for high in [2.4, 4.8] {

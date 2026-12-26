@@ -1,0 +1,225 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! Somebody plays the made-up village with the keyboard and the mouse: from the first screen through its quest, with a save
+//! and a load on the way.
+//!
+//! Joins every plugin group that [`nvengine_app::play`] wires with a game of `nvsim-game`. The parts have tests of their own;
+//! only this one shows that they make a game together. Nothing is drawn, so it needs no graphics driver.
+
+#[path = "../examples/first_walk/hands.rs"]
+#[expect(dead_code, reason = "some of it is for pictures")]
+mod hands;
+#[path = "../examples/first_walk/saltwell.rs"]
+mod saltwell;
+#[path = "../examples/first_walk/walk.rs"]
+mod walk;
+
+use bevy::app::App;
+use bevy::input::keyboard::KeyCode;
+use bevy::math::Vec3;
+use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow, Window};
+use nvdata_testkit::TempDir;
+use nvengine_app::{Names, Notes};
+use nvengine_testkit::places::village::{
+    ASKED, CLAPPER, COIN, DONE, FOUND, ODO, QUEST, REWARD, TESSA, Village, talk,
+};
+use nvengine_testkit::places::{Place as _, Size};
+use nvengine_ui::screens::{conversation, pause, start};
+use nvengine_world::CameraSpace;
+use nvsim_actors::stores::players::{PLAYERS, body_of};
+use nvsim_core::PeerId;
+use nvsim_items::stores::held::HELD;
+use nvsim_quests::stores::progress::QUESTS;
+use nvsim_testkit::id;
+use nvsim_time::stores::clock::clock_in;
+
+use hands::Hands;
+use saltwell::{Saltwell, saltwell};
+
+const SMALL: Size = Size {
+    cells_around: 1,
+    pixels: 16,
+};
+
+fn begin(home: &TempDir) -> (Hands, Saltwell) {
+    let village = saltwell(SMALL, Village::MORNING, home.path());
+    let hands = Hands::on(village.play.clone(), None);
+    (hands, village)
+}
+
+/// How many of an object the player carries.
+fn carries(hands: &Hands, base: u32) -> u32 {
+    let stores = hands.game().unwrap().world().stores();
+    let body = body_of(stores.get(PLAYERS), PeerId(0)).unwrap();
+    let held = stores.get(HELD).get(body);
+    held.map_or(0, |held| held.count_of(&id(0, base)))
+}
+
+/// The stage of the quest.
+fn stage(hands: &Hands) -> Option<i16> {
+    let stores = hands.game().unwrap().world().stores();
+    stores.get(QUESTS).get(id(0, QUEST))?.stage()
+}
+
+/// The hour of the day in the game.
+fn hour(hands: &Hands) -> f32 {
+    let stores = hands.game().unwrap().world().stores();
+    clock_in(stores).now().hour()
+}
+
+fn is_told(app: &App, note: &str) -> bool {
+    let notes = app.world().resource::<Notes>();
+    notes.texts().any(|text| text.contains(note))
+}
+
+#[test]
+fn the_quest_can_be_played_from_the_first_screen_to_its_end() {
+    let home = TempDir::new("walk");
+    let (mut hands, _village) = begin(&home);
+    walk::begins(&mut hands, "new-game");
+    assert!(hands.feet().distance(Village::gate().feet) < 0.1);
+    let seen_from = |hands: &Hands| hands.app.world().resource::<CameraSpace>().0;
+    assert_eq!(seen_from(&hands), Some(Village.space()));
+
+    hands.walks_to(TESSA.feet + Vec3::new(0.3, 0.0, 1.8));
+    walk::speaks_to(&mut hands, TESSA);
+    let names = hands.app.world().resource::<Names>();
+    let world = hands.game().unwrap().world();
+    assert_eq!(names.of_reference(world, TESSA.id()), TESSA.name);
+    walk::listens(&mut hands);
+    walk::says(&mut hands, talk::WHAT_IS_MISSING);
+    walk::leaves(&mut hands);
+    assert_eq!(stage(&hands), Some(ASKED));
+    assert!(is_told(&hands.app, "Ask Odo Brandt"));
+
+    hands.walks_to(ODO.feet + Vec3::new(1.8, 0.0, 0.4));
+    walk::speaks_to(&mut hands, ODO);
+    walk::listens(&mut hands);
+    walk::says(&mut hands, talk::ABOUT_THE_CLAPPER);
+    walk::leaves(&mut hands);
+    assert_eq!(stage(&hands), Some(FOUND));
+
+    walk::goes_into_the_house(&mut hands);
+    walk::takes(&mut hands, CLAPPER);
+    assert_eq!(carries(&hands, CLAPPER.local()), 1);
+    let (feet, now) = (hands.feet(), hour(&hands));
+
+    // A save, and the way back to the first screen.
+    walk::pauses_and(&mut hands, "save");
+    hands.waits_until("the game is saved", |app| is_told(app, "is saved"));
+    hands.presses(KeyCode::Escape);
+    walk::pauses_and(&mut hands, "first-screen");
+    // The question whether to leave counts a moment after it is seen.
+    hands.waits(30);
+    hands.chooses("leave");
+    let first = start::id().to_string();
+    hands.waits_until("the first screen is there", |app| Hands::is_in(app, &first));
+    assert!(hands.game().is_none());
+    hands.waits(1);
+    assert_eq!(hands.app.world().resource::<Notes>().texts().len(), 0);
+    assert_eq!(seen_from(&hands), None);
+
+    // Another run of the program goes on with it.
+    drop(hands);
+    let (mut hands, _village) = begin(&home);
+    walk::begins(&mut hands, "load");
+    assert!(hands.feet().distance(feet) < 0.1, "{}", hands.feet());
+    assert!((hour(&hands) - now).abs() < 0.1);
+    assert_eq!(
+        (stage(&hands), carries(&hands, CLAPPER.local())),
+        (Some(FOUND), 1)
+    );
+
+    walk::leaves_the_house(&mut hands);
+    hands.walks_to(TESSA.feet + Vec3::new(1.2, 0.0, 1.6));
+    walk::speaks_to(&mut hands, TESSA);
+    walk::listens(&mut hands);
+    hands.waits_until("she says thanks and no more", |app| Hands::is_in(app, ""));
+    assert_eq!(stage(&hands), Some(DONE));
+    assert_eq!(carries(&hands, CLAPPER.local()), 0);
+    assert_eq!(carries(&hands, COIN), REWARD);
+
+    // And the day goes on.
+    let now = hour(&hands);
+    hands.waits(60);
+    assert!(hour(&hands) > now);
+}
+
+#[test]
+fn the_world_rests_in_a_conversation_and_in_the_pause() {
+    let home = TempDir::new("walk-rests");
+    let (mut hands, _village) = begin(&home);
+    walk::begins(&mut hands, "new-game");
+    hands.walks_to(TESSA.feet + Vec3::new(0.3, 0.0, 1.8));
+
+    let stands = |hands: &mut Hands| {
+        // What was on its way is there.
+        hands.waits(5);
+        let now = hour(hands);
+        hands.waits(60);
+        assert!((hour(hands) - now).abs() < f32::EPSILON);
+    };
+    walk::speaks_to(&mut hands, TESSA);
+    stands(&mut hands);
+    let talk = conversation::id().to_string();
+    assert!(Hands::is_in(&hands.app, &talk));
+    hands.waits(30);
+    hands.presses(KeyCode::Escape);
+    hands.waits_until("the conversation is over", |app| Hands::is_in(app, ""));
+
+    let now = hour(&hands);
+    hands.waits(60);
+    assert!(hour(&hands) > now);
+
+    hands.presses(KeyCode::Escape);
+    let menu = pause::id().to_string();
+    hands.waits_until("the pause is there", |app| Hands::is_in(app, &menu));
+    stands(&mut hands);
+    hands.presses(KeyCode::Escape);
+    hands.waits_until("the pause is over", |app| Hands::is_in(app, ""));
+    let now = hour(&hands);
+    hands.waits(60);
+    assert!(hour(&hands) > now);
+}
+
+#[test]
+fn the_pointer_is_held_while_somebody_plays_and_free_in_a_menu() {
+    let home = TempDir::new("walk-pointer");
+    let (mut hands, _village) = begin(&home);
+    let window = hands
+        .app
+        .world_mut()
+        .spawn((Window::default(), PrimaryWindow))
+        .id();
+    let is_held = |hands: &mut Hands, has_focus: bool| {
+        let mut entity = hands.app.world_mut().entity_mut(window);
+        entity.get_mut::<Window>().unwrap().focused = has_focus;
+        hands.waits(1);
+        let pointer = hands.app.world().get::<CursorOptions>(window).unwrap();
+        assert_ne!(pointer.visible, pointer.grab_mode == CursorGrabMode::Locked);
+        !pointer.visible
+    };
+    assert!(!is_held(&mut hands, true));
+    walk::begins(&mut hands, "new-game");
+    assert!(is_held(&mut hands, true));
+    assert!(!is_held(&mut hands, false));
+    assert!(is_held(&mut hands, true));
+    hands.presses(KeyCode::Escape);
+    assert!(!is_held(&mut hands, true));
+}
+
+#[test]
+fn who_steps_away_has_nothing_in_front_and_a_thing_is_taken_once() {
+    let home = TempDir::new("walk-takes");
+    let (mut hands, _village) = begin(&home);
+    walk::begins(&mut hands, "new-game");
+    // Without the quest too: whoever finds the clapper first can bring it later.
+    walk::goes_into_the_house(&mut hands);
+    walk::looks_at_item(&mut hands, CLAPPER);
+    walk::takes(&mut hands, CLAPPER);
+    hands.presses(KeyCode::KeyE);
+    hands.waits(10);
+    assert_eq!(carries(&hands, CLAPPER.local()), 1);
+    assert_eq!(stage(&hands), None);
+    assert!(is_told(&hands.app, CLAPPER.name));
+}

@@ -97,20 +97,34 @@ impl MadeUpWorld {
     /// Panics like [`MadeUpWorld::plugins`], and when a record gives no form.
     #[must_use]
     pub fn start(&self) -> Simulation {
+        let grants = Grants::new().with_everything(CommandSource::Lab);
         let plugins = self.plugins();
-        let setup = Setup {
-            order: plugins.order().clone(),
-            records: plugins.records(),
-            schema: schema(),
-            plan_digest: [7; 32].into(),
-            mods: Vec::new(),
-            grants: Grants::new().with_everything(CommandSource::Lab),
-            systems: Vec::new(),
-        };
-        let started = Simulation::start(setup, |plugin| plugins.open(plugin));
+        let started = Simulation::start(setup(&plugins, grants), |plugin| plugins.open(plugin));
         let (simulation, problems) = started.expect("the plugins are sound");
         assert_eq!(problems, []);
         simulation
+    }
+
+    /// A game in it before its first tick, with these permissions. Its scripts can call the functions of
+    /// [`nvsim_testkit::village`], as those of the [`Village`](crate::places::Village) do.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the plugins give no game, or one with a record that is wrong.
+    ///
+    /// # Panics
+    ///
+    /// Panics like [`MadeUpWorld::plugins`].
+    pub fn begin(&self, grants: Grants) -> Result<Simulation, String> {
+        let plugins = self.plugins();
+        let setup = setup(&plugins, grants);
+        let functions = nvsim_testkit::village::functions();
+        let started = Simulation::start_with(functions, setup, |plugin| plugins.open(plugin));
+        let (simulation, problems) = started.map_err(|why| why.to_string())?;
+        match problems.first() {
+            None => Ok(simulation),
+            Some(problem) => Err(format!("a record is wrong: {problem:?}")),
+        }
     }
 
     fn files(&self) -> impl Iterator<Item = File> {
@@ -130,10 +144,14 @@ impl MadeUpWorld {
             all.worldspaces.extend(records.worldspaces);
             all.outside.extend(records.outside);
             all.rooms.extend(records.rooms);
+            all.groups.extend(records.groups);
         }
         let mut ids = Ids::default();
         ids.take(&all.top);
         ids.take_cells(&all.rooms);
+        for group in &all.groups {
+            ids.take_group(group);
+        }
 
         let mut kinds: Vec<GroupSpec> = Vec::new();
         for record in all.top {
@@ -145,6 +163,7 @@ impl MadeUpWorld {
             kinds[kind].entries.push(Entry::Record(record));
         }
         let mut groups = kinds;
+        groups.append(&mut all.groups);
         groups.push(inner_cells(all.rooms));
         for (number, cells) in all.worldspaces {
             // The cell that stands for all of it holds what is persistent.
@@ -166,6 +185,19 @@ impl MadeUpWorld {
     }
 }
 
+/// What a game of these plugins starts with.
+fn setup(plugins: &Plugins, grants: Grants) -> Setup<'_> {
+    Setup {
+        order: plugins.order().clone(),
+        records: plugins.records(),
+        schema: schema(),
+        plan_digest: [7; 32].into(),
+        mods: Vec::new(),
+        grants,
+        systems: Vec::new(),
+    }
+}
+
 /// The ids that are taken.
 #[derive(Default)]
 struct Ids(BTreeSet<u32>);
@@ -175,6 +207,15 @@ impl Ids {
         for record in records {
             let id = record.form_id;
             assert!(self.0.insert(id), "two records have the id {id:#x}");
+        }
+    }
+
+    fn take_group(&mut self, group: &GroupSpec) {
+        for entry in &group.entries {
+            match entry {
+                Entry::Record(record) => self.take(std::slice::from_ref(record)),
+                Entry::Group(group) => self.take_group(group),
+            }
         }
     }
 
@@ -220,7 +261,7 @@ mod tests {
         assert_eq!(
             [plugin, files].map(|sum| sum.to_hex()),
             [
-                "624384895a3a56c0a3f87338044ce0ac2e5999f269b1f81a3a87794ea6c36fde",
+                "2f546d3cdefbe60ac87b82802712b556eca92c19a2f86dd3cbafebe4badcb3d3",
                 "11fecd81e5b7bceece12da661bcfdfee9a263cba76a88cbd2e9c9bcd9647821c",
             ]
         );

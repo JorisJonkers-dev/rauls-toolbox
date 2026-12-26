@@ -6,11 +6,11 @@ Role: `testkit`. **Only tests and examples use it**, under `[dev-dependencies]`.
 
 | Item | Is |
 | --- | --- |
-| `MadeUpWorld` | Some places as one plugin and one archive. `plugins` gives the first and `archive` the second, and `start` a game before its first tick. `size` makes it larger, `and` adds a plugin of the test, and `with_files` puts more files into the archive. |
+| `MadeUpWorld` | Some places as one plugin and one archive. `plugins` gives the first and `archive` the second, and `start` a game before its first tick. `begin` does that with the permissions of the test and with the script functions of the village of [nvsim-testkit](../../../crates/nvsim-testkit), whose numbers are made up. `size` makes it larger, `and` adds a plugin of the test, and `with_files` puts more files into the archive. |
 | `places` | The places, one file for each, and `ALL` of them in one list |
 | `things` | The objects that several places have. Two of them are for tests: `LOST` has a model that is in no archive, and `UNSEEN` has none. |
 | `ScriptedPlayer` | A list of what somebody does. It gives one `Wish` of [nvsim-actors](../../../crates/nvsim-actors) for each tick. |
-| `person` | A made-up person: the file of 18 bones, bodies in clothes of any colour, the plain figure, and a `Stance` that says how they stand, walk and run. `person` puts all of it together as a `FigureState`. |
+| `person` | A made-up person: the file of 18 bones, bodies in clothes of any colour, the plain figure, a `Stance` that says how they stand, walk and run, and the same three as the files of `animations`. `person` puts all of it together as a `FigureState`. |
 | `DigestBackend`, `Digests`, `made_up_sky` | A backend of [nvengine-render](../nvengine-render#a-test-of-what-is-drawn) that hashes a frame in the place of drawing it, and a sky to hash |
 
 `DigestBackend` counts every part of a figure: where it stands, each part of the plain figure with its corners, and the files and the bones of the skin.
@@ -26,7 +26,11 @@ The unit tests in `src/` of [nvengine-render](../nvengine-render), [nvengine-wor
 | `Street` | Houses, poles, two water towers and crates in the valley of the `Hills`, which it needs | 0x380 to 0x4ff |
 | `Room` | An inner cell with a table and a window | 8, 0x300 to 0x30f |
 
+| `Village` | A village in which somebody can play: the houses of the `Street` around a bell, a house that is open, five people who talk, a quest and things to take. It needs the `Hills`, and it is not in `ALL`. | 0x500 to 0x7ff |
+
 The objects of `things` have the ids 1 to 7.
+
+What is seen of the village and what is played there are in one plugin. Each model has its solid shapes in the same file, as those of a game do. `Village::names` and `Village::bodies` say what a game does not read from the records yet, and `Village::hour` makes a plugin with which a new game begins at another hour.
 
 A `Place` says:
 

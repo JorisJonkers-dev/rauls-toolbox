@@ -1,0 +1,193 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! One function that makes the program in which a game is played.
+
+mod plan;
+
+use std::collections::BTreeMap;
+use std::fmt;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use bevy::a11y::AccessibilityPlugin;
+use bevy::app::{App, PluginGroup, PluginGroupBuilder, Startup};
+use bevy::asset::Assets;
+use bevy::ecs::change_detection::Mut;
+use bevy::ecs::resource::Resource;
+use bevy::ecs::system::{Res, ResMut};
+use bevy::image::Image;
+use bevy::winit::WinitPlugin;
+use nvdata_resolve::FormId;
+use nvengine_actors::{ActorPlugins, FilesOfPeople};
+use nvengine_assets::{AssetPlugins, AssetSource, GameFiles, Layers};
+use nvengine_audio::AudioPlugins;
+use nvengine_loop::Saves;
+use nvengine_render_wgpu::{Target, WgpuPlugins};
+use nvengine_settings::{SettingValue, Settings, SettingsFile, use_file};
+use nvengine_ui::{Game, PlayerId};
+use nvengine_ui_bevy::{Menus, MenusPlugin, Pictures, Playing, UiPlugins, open_start};
+use nvsim_core::Grants;
+use nvsim_game::Simulation;
+use nvsim_world::Space;
+
+use crate::beside::BesidePlugins;
+use crate::pointer::PointerPlugin;
+use crate::rest::RestPlugin;
+use crate::session::SessionPlugin;
+use crate::talk::TalkPlugin;
+use crate::{EnginePlugins, Names};
+
+/// Makes the simulation of a new game, before its first tick, in which everybody may do what the grants say. The text says
+/// why there is none. A save goes on in such a simulation too, so it is called again for each game that the player begins,
+/// loads from the first screen or goes on with.
+pub type Starts = Arc<dyn Fn(Grants) -> Result<Simulation, String> + Send + Sync>;
+
+/// Where a new game begins, and as whom.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Enters {
+    /// The object that the body of the player is.
+    pub base: FormId,
+    /// The worldspace or the room.
+    pub space: Space,
+    /// Where the feet are: X, Y and Z in the units of a plugin.
+    pub at: [f32; 3],
+    /// How the body is turned, like [`Look::around`](nvsim_actors::Look::around).
+    pub around: u16,
+}
+
+/// Everything that makes one game out of the engine. Whoever starts the engine makes it: from the launch plan of a game, or
+/// from a made-up world. It stays the same while the program runs.
+#[derive(Resource, Clone)]
+// state: presentation
+pub struct Play {
+    /// The game whose look and whose options the menus have.
+    pub game: Game,
+    /// The name on the first screen. When it is empty, it is that of the engine.
+    pub name: String,
+    /// Where the files are: models, textures, sounds.
+    pub files: Layers,
+    /// What makes a game.
+    pub starts: Starts,
+    /// Where a new one begins.
+    pub enters: Enters,
+    /// The files of the people. Without any everybody is a plain figure.
+    pub people: FilesOfPeople,
+    /// What things and people are called.
+    pub names: Names,
+    /// The folder with what the player chose in the settings. Without one a choice holds until the program ends.
+    pub settings: Option<PathBuf>,
+    /// The settings that whoever starts the program chose for the player.
+    pub chosen: BTreeMap<String, SettingValue>,
+    /// The folder of the saves of this game. It is made with the first one.
+    pub saves: PathBuf,
+    /// The folder with the pictures behind the first screen. Without one, what lies behind it is seen.
+    pub pictures: Option<PathBuf>,
+}
+
+impl fmt::Debug for Play {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Play")
+            .field("game", &self.game)
+            .field("name", &self.name)
+            .field("files", &self.files)
+            .field("enters", &self.enters)
+            .field("saves", &self.saves)
+            .finish_non_exhaustive()
+    }
+}
+
+/// What a program that plays a game has besides [`EnginePlugins`]: the people, the sound, the menus, and what follows them.
+/// They come after `AssetPlugins` of `nvengine-assets`, and after `WgpuPlugins` of `nvengine-render-wgpu` when something is
+/// drawn. A [`Play`] has to be there before the first frame.
+#[derive(Debug, Clone, Copy)]
+pub struct GamePlugins {
+    /// Whether there is a picture. Without one the menus are there all the same, and nobody sees them.
+    pub is_drawn: bool,
+}
+
+impl PluginGroup for GamePlugins {
+    fn build(self) -> PluginGroupBuilder {
+        let player = PlayerId(0);
+        let group = PluginGroupBuilder::start::<Self>()
+            .add_group(ActorPlugins)
+            .add_group(AudioPlugins);
+        let group = if self.is_drawn {
+            group.add_group(UiPlugins { player })
+        } else {
+            group.add(MenusPlugin { player })
+        };
+        let is_drawn = self.is_drawn;
+        group
+            .add(SessionPlugin)
+            .add(RestPlugin)
+            .add(PointerPlugin)
+            .add(TalkPlugin)
+            .add_group(BesidePlugins { is_drawn })
+    }
+}
+
+/// The program in which this game is played. It begins with the first screen, and there the player begins a game or goes on
+/// with one. Where the pictures go is the `target`; without one nothing is drawn, and everything else is the same.
+///
+/// It is the one function that wires a game: a made-up world and an original game go through it in the same way.
+pub fn play(play: Play, target: Option<Target>) -> App {
+    let mut app = App::new();
+    if matches!(target, Some(Target::Window(_))) {
+        app.add_plugins((AccessibilityPlugin, WinitPlugin::default()));
+        #[cfg(feature = "controller")]
+        app.add_plugins(bevy::gilrs::GilrsPlugin);
+    }
+    app.add_plugins((EnginePlugins, AssetPlugins));
+    let is_drawn = target.is_some();
+    if let Some(target) = target {
+        app.add_plugins(WgpuPlugins(target));
+    }
+    app.add_plugins(GamePlugins { is_drawn });
+    give(&mut app, play);
+    app.add_systems(
+        Startup,
+        |mut menus: ResMut<'_, Menus>, playing: Res<'_, Playing>| {
+            open_start(&mut menus, &playing);
+        },
+    );
+    app
+}
+
+/// Gives every crate what the game has for it.
+fn give(app: &mut App, play: Play) {
+    if let Some(folder) = &play.settings {
+        use_file(app, SettingsFile::new(folder));
+    }
+    choose(&mut app.world_mut().resource_mut::<Settings>(), &play);
+    if let Some(folder) = &play.pictures
+        && app.world().contains_resource::<Pictures>()
+    {
+        app.world_mut()
+            .resource_scope(|world, mut roles: Mut<'_, Pictures>| {
+                roles.read(folder, &mut world.resource_mut::<Assets<Image>>());
+            });
+    }
+    app.insert_resource(GameFiles(Arc::new(AssetSource::mount(&play.files))))
+        .insert_resource(Saves::in_folder(&play.saves))
+        .insert_resource(play.people.clone())
+        .insert_resource(play.names.clone())
+        .insert_resource(Playing {
+            game: play.game,
+            name: play.name.clone(),
+            ..Playing::default()
+        })
+        .insert_resource(play);
+}
+
+/// Takes what was chosen for the player. One that is no setting stops nothing.
+fn choose(settings: &mut Settings, play: &Play) {
+    for (name, value) in &play.chosen {
+        if let Err(why) = settings.set(name, value.clone()) {
+            let why = why.to_string();
+            tracing::warn!(
+                why,
+                "a setting that was chosen for this start does not count"
+            );
+        }
+    }
+}

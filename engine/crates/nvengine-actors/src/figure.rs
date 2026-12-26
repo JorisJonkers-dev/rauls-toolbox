@@ -1,15 +1,29 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! What stands there for a person as long as nobody has a skin: a plain figure made by code.
+//! What is drawn of a person: their skin when they have files, and always a plain figure made by code, which is seen as long
+//! as the skin is not there.
 //!
-//! It is a body like a capsule, and a head with a nose, so that one sees where the person looks. All of it is plain data
-//! with the axes and the unit of the picture: X to the right, Y up, -Z ahead, in metres.
+//! The plain figure is a body like a capsule, and a head with a nose, so that one sees where the person looks. All of it is
+//! plain data with the axes and the unit of the picture: X to the right, Y up, -Z ahead, in metres.
 
 use std::f32::consts::{FRAC_PI_2, TAU};
+use std::sync::Arc;
 
+use bevy::app::{App, Plugin, Update};
+use bevy::ecs::change_detection::{DetectChanges, Ref};
 use bevy::ecs::component::Component;
-use bevy::math::{Quat, Vec3};
+use bevy::ecs::entity::Entity;
+use bevy::ecs::resource::Resource;
+use bevy::ecs::schedule::IntoScheduleConfigs;
+use bevy::ecs::system::{Commands, Query, Res, ResMut};
+use bevy::math::{Affine3A, Quat, Vec3};
 use bevy::transform::components::Transform;
+use nvengine_loop::Stage;
+use nvengine_render::{FigureState, Figures, InstanceId, PlainPart, Shape, SkinState};
+
+use crate::own::Me;
+use crate::person::{LooksUp, Person, PlayedBy};
+use crate::pose::{Posed, go_on};
 
 /// How high the middle of the head is, which is also the height of the eyes of a player at first. All measures are
 /// choices of this engine.
@@ -25,8 +39,8 @@ const NOSE_LENGTH: f32 = 0.09;
 const SIDES: u16 = 16;
 const RINGS: u16 = 5;
 
-/// The figure of a person in this frame: where its two parts are. A skin takes its place later, and then the person has
-/// this component no more.
+/// The plain figure of a person in this frame: where its two parts are in the world. Whoever has a skin has it too, for as
+/// long as the skin is not there.
 ///
 /// The player whose eyes the picture is seen through has none, because nobody sees their own body yet.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
@@ -51,25 +65,14 @@ impl Figure {
     }
 }
 
-/// A closed surface: its points, the direction in which the surface looks at each, and three points for every triangle,
-/// counterclockwise as seen from outside.
-#[derive(Debug, Clone, PartialEq, Default)]
-pub struct Shape {
-    /// The points.
-    pub points: Vec<Vec3>,
-    /// One for each point, with the length 1.
-    pub normals: Vec<Vec3>,
-    /// The numbers of the points.
-    pub triangles: Vec<[u16; 3]>,
-}
-
 /// The shapes of the two parts of a [`Figure`]. Everybody has the same ones.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Resource, Debug, Clone)]
+// state: presentation
 pub struct FigureShapes {
     /// It stands on the zero of its axes.
-    pub body: Shape,
+    pub body: Arc<Shape>,
     /// The head with its nose. It turns around the zero of its axes.
-    pub head: Shape,
+    pub head: Arc<Shape>,
 }
 
 impl FigureShapes {
@@ -77,13 +80,34 @@ impl FigureShapes {
     #[must_use]
     pub fn new() -> Self {
         let mut head = Shape::default();
-        head.add(&round(HEAD, HEAD, 0.0, 0.0), Quat::IDENTITY);
+        add(&mut head, &round(HEAD, HEAD, 0.0, 0.0), Quat::IDENTITY);
         // The nose is long and thin, and its other half is inside the head. What points up points ahead then.
         let nose = round(NOSE, NOSE_LENGTH, HEAD, HEAD);
-        head.add(&nose, Quat::from_rotation_x(-FRAC_PI_2));
+        add(&mut head, &nose, Quat::from_rotation_x(-FRAC_PI_2));
         let mut body = Shape::default();
-        body.add(&round(BODY, BODY, BODY, SHOULDERS - BODY), Quat::IDENTITY);
+        let outline = round(BODY, BODY, BODY, SHOULDERS - BODY);
+        add(&mut body, &outline, Quat::IDENTITY);
+        let [body, head] = [body, head].map(Arc::new);
         Self { body, head }
+    }
+
+    /// The figure of somebody who looks so far up, in radians. It is the one of the last frame when that is the same.
+    fn plain(&self, looks_up: f32, before: Option<Arc<[PlainPart]>>) -> Arc<[PlainPart]> {
+        let turned = Quat::from_rotation_x(looks_up);
+        if let Some(before) = before
+            && before.last().is_some_and(|head| head.rotation == turned)
+        {
+            return before;
+        }
+        let part = |shape: &Arc<Shape>, up: f32, rotation: Quat| PlainPart {
+            shape: Arc::clone(shape),
+            place: Vec3::Y * up,
+            rotation,
+        };
+        Arc::new([
+            part(&self.body, 0.0, Quat::IDENTITY),
+            part(&self.head, HEAD_AT, turned),
+        ])
     }
 }
 
@@ -113,36 +137,139 @@ fn round(radius: f32, long: f32, low: f32, high: f32) -> Vec<Outline> {
     below.into_iter().rev().chain(end(high, 1.0)).collect()
 }
 
-impl Shape {
-    /// Adds what an outline makes that goes around Y, turned like this.
-    fn add(&mut self, outline: &[Outline], turned: Quat) {
-        let first = self.points.len();
-        for side in 0..=SIDES {
-            // The last side is the first one again, with the same points to the last bit.
-            let (sine, cosine) = (TAU * f32::from(side % SIDES) / f32::from(SIDES)).sin_cos();
-            for [out, up, normal_out, normal_up] in outline {
-                let around = |out: f32, up: f32| turned * Vec3::new(out * cosine, up, -out * sine);
-                self.points.push(around(*out, *up));
-                self.normals.push(around(*normal_out, *normal_up));
-            }
+/// Adds what an outline makes to a shape when it goes around Y, turned like this.
+fn add(shape: &mut Shape, outline: &[Outline], turned: Quat) {
+    let first = shape.points.len();
+    for side in 0..=SIDES {
+        // The last side is the first one again, with the same points to the last bit.
+        let (sine, cosine) = (TAU * f32::from(side % SIDES) / f32::from(SIDES)).sin_cos();
+        for [out, up, normal_out, normal_up] in outline {
+            let around = |out: f32, up: f32| turned * Vec3::new(out * cosine, up, -out * sine);
+            shape.points.push(around(*out, *up));
+            shape.normals.push(around(*normal_out, *normal_up));
         }
-        let number = |side: u16, at: usize| {
-            let number = first + usize::from(side) * outline.len() + at;
-            u16::try_from(number).expect("a figure has few points")
-        };
-        for side in 0..SIDES {
-            for at in 1..outline.len() {
-                let [low, high] = [number(side, at - 1), number(side, at)];
-                let [next_low, next_high] = [number(side + 1, at - 1), number(side + 1, at)];
-                for corners in [[low, next_low, next_high], [low, next_high, high]] {
-                    let [a, b, c] = corners.map(|corner| self.points[usize::from(corner)]);
-                    // At its ends every second one has no width.
-                    if a != b && b != c && a != c {
-                        self.triangles.push(corners);
-                    }
+    }
+    let number = |side: u16, at: usize| {
+        let number = first + usize::from(side) * outline.len() + at;
+        u16::try_from(number).expect("a figure has few points")
+    };
+    for side in 0..SIDES {
+        for at in 1..outline.len() {
+            let [low, high] = [number(side, at - 1), number(side, at)];
+            let [next_low, next_high] = [number(side + 1, at - 1), number(side + 1, at)];
+            for corners in [[low, next_low, next_high], [low, next_high, high]] {
+                let [a, b, c] = corners.map(|corner| shape.points[usize::from(corner)]);
+                // At its ends every second one has no width.
+                if a != b && b != c && a != c {
+                    shape.triangles.push(corners);
                 }
             }
         }
+    }
+}
+
+/// The skin of somebody who has files with a model. What is the same as in the last frame is not made again.
+fn skin(posed: &Ref<'_, Posed>, before: Option<SkinState>) -> Option<SkinState> {
+    let models = &posed.files.models;
+    if models.is_empty() {
+        return None;
+    }
+    let (skeleton, moves) = (posed.rig.skeleton(), &posed.files.moves);
+    let bones = || -> Arc<[Affine3A]> {
+        let places = skeleton.places(&posed.pose).into_iter();
+        places.map(|place| place.affine()).collect()
+    };
+    let same = |before: &SkinState| {
+        let had = before.models.iter().map(AsRef::as_ref);
+        *before.skeleton == *moves.skeleton && had.eq(models.iter().map(String::as_str))
+    };
+    Some(match before.filter(same) {
+        Some(before) if !posed.is_changed() => before,
+        Some(before) => SkinState {
+            bones: bones(),
+            ..before
+        },
+        None => SkinState {
+            skeleton: moves.skeleton.as_str().into(),
+            models: models.iter().map(|model| model.as_str().into()).collect(),
+            bones: bones(),
+        },
+    })
+}
+
+/// A person as [`stand`] sees them.
+type Stands<'a> = (
+    Entity,
+    &'a PlayedBy,
+    &'a Transform,
+    &'a LooksUp,
+    Option<&'a Figure>,
+);
+
+/// Gives a [`Figure`] to everybody but the player whose picture this is, and puts it where the person is.
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Bevy hands a system its parameters by value"
+)]
+pub fn stand(
+    mut commands: Commands<'_, '_>,
+    me: Res<'_, Me>,
+    people: Query<'_, '_, Stands<'static>>,
+) {
+    for (entity, player, feet, looks_up, figure) in &people {
+        if player.0 == Some(me.0) {
+            commands.entity(entity).remove::<Figure>();
+            continue;
+        }
+        let new = Figure::of(*feet, looks_up.0);
+        if figure != Some(&new) {
+            commands.entity(entity).insert(new);
+        }
+    }
+}
+
+/// A person as [`fill`] sees them.
+type Seen<'a> = (&'a Person, &'a Figure, &'a LooksUp, Option<Ref<'a, Posed>>);
+
+/// Says how everybody is drawn who has a [`Figure`].
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Bevy hands a system its parameters by value"
+)]
+pub fn fill(
+    shapes: Res<'_, FigureShapes>,
+    people: Query<'_, '_, Seen<'static>>,
+    mut figures: ResMut<'_, Figures>,
+) {
+    let mut before = std::mem::take(&mut figures.0);
+    let states = people.iter().map(|(person, figure, looks_up, posed)| {
+        let id = InstanceId(person.0);
+        let (plain, skinned) = before
+            .remove(&id)
+            .map_or((None, None), |before| (Some(before.plain), before.skin));
+        let state = FigureState {
+            place: figure.body.translation,
+            rotation: figure.body.rotation,
+            plain: shapes.plain(looks_up.0, plain),
+            skin: posed.and_then(|posed| skin(&posed, skinned)),
+        };
+        (id, state)
+    });
+    figures.0 = states.collect();
+}
+
+/// Writes the [`Figures`] of every frame from the people who are there. The player whose picture this is does not see their
+/// own body yet.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct FigurePlugin;
+
+impl Plugin for FigurePlugin {
+    fn build(&self, app: &mut App) {
+        let systems = (stand, fill).chain().after(Stage::Mirror).after(go_on);
+        app.init_resource::<Me>()
+            .init_resource::<FigureShapes>()
+            .init_resource::<Figures>()
+            .add_systems(Update, systems.before(Stage::Present));
     }
 }
 
@@ -219,5 +346,23 @@ mod tests {
         let nose = figure.head.rotation * Vec3::NEG_Z;
         let half = 0.5_f32.sqrt();
         assert!(nose.distance(Vec3::new(half, half, 0.0)) < 1e-5, "{nose}");
+    }
+
+    #[test]
+    fn the_head_looks_up_by_itself_and_a_figure_that_is_the_same_is_not_made_again() {
+        let shapes = FigureShapes::new();
+        let first = shapes.plain(FRAC_PI_2 / 2.0, None);
+        assert_eq!(
+            (first[0].place, first[0].rotation),
+            (Vec3::ZERO, Quat::IDENTITY)
+        );
+        assert_eq!(first[1].place, Vec3::new(0.0, HEAD_AT, 0.0));
+        let half = 0.5_f32.sqrt();
+        let nose = first[1].rotation * Vec3::NEG_Z;
+        assert!(nose.distance(Vec3::new(0.0, half, -half)) < 1e-5, "{nose}");
+        let again = shapes.plain(FRAC_PI_2 / 2.0, Some(Arc::clone(&first)));
+        assert!(Arc::ptr_eq(&first, &again));
+        let other = shapes.plain(0.0, Some(first));
+        assert!(!Arc::ptr_eq(&other, &again) && Arc::ptr_eq(&other[1].shape, &again[1].shape));
     }
 }

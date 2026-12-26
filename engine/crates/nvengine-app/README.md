@@ -1,9 +1,33 @@
 # nvengine-app
 
-The plugin wiring of the engine, and the start of its run log.
+The plugin wiring of the engine, the one function that starts a game with it, and the start of its run log.
 
-Each engine crate exports one plugin group. This crate lists the groups, so adding a feature never edits a long wiring file.
+Each engine crate exports one plugin group. `EnginePlugins` lists the groups, so adding a feature never edits a long wiring file.
+
+## A game
+
+`play(Play, Option<Target>)` makes the program in which a game is played. A `Play` says everything that is of one game: where its files are, what makes its simulation, where and as whom a new game begins, what people and things are called, and where the settings and the saves lie. `Play::of_plan` makes one from the launch plan of an original game, and the example `first_walk` makes one from a made-up village. Nothing behind `play` knows which of them it was. Without a target nothing is drawn and everything else is the same, which is how the tests play.
+
+`GamePlugins` is what such a program has besides `EnginePlugins`: the people, the sound, the menus, and the files here that let them work together.
+
+| File | Does |
+| --- | --- |
+| `src/session.rs` | Begins, saves, loads and leaves a game, as the player wants it in the first screen and in the pause. There is one save. |
+| `src/rest.rs` | Lets the world rest while whoever plays alone is in a menu, by the command of the simulation for it. A conversation rests the world by itself. |
+| `src/pointer.rs` | Holds the pointer of the mouse in the window while somebody plays, and lets it go in a menu and when they go to another window. |
+| `src/talk.rs` | Shows a conversation, and hands on what the player says. |
+| `src/beside.rs` | What is on the screen beside the world without a menu: the point in the middle, the name of what is in front of the player, and the notes. The menu files of the original game will take its place. |
+
+What is in front of the player is found by his look and a rough size for everything of one kind, up to three metres away. A wall does not stop the look yet. The size, the distance, the six seconds of a note and the key are choices of this engine.
+
+## The run log
 
 `run_log::start` starts the log of a run with `nvdiag-log`, or joins the run of the launcher that started the engine. It is here because one crate has to do it for the program; every other crate of the engine writes with the `tracing` macros. The folders of the launch plan have a name in the log, such as `$GAME` and `$MODS`, and other paths are hidden.
+
+## The example
+
+`cargo run -p nvengine-app --example first_walk` opens a window with a made-up village in which somebody can play: [how to use it](../../../docs/features/engine-first-walk.md). `examples/first_walk/hands.rs` plays with a keyboard and a mouse that nobody holds, for the tests and for the pictures.
+
+The features `controller` and `sound` link the libraries for a controller and for the sound device. They are off, so that a machine which only builds and checks the engine need not have them.
 
 `nvengine` is a placeholder prefix; the engine has no name yet.

@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! A launch plan starts a game through the same function as the made-up village.
+//!
+//! It joins `nvplay-contract` and the plugin files of `nvengine-loop` with [`nvengine_app::play`]. The plugins on the disk are
+//! made up; that an original game starts this way too is shown where its files are, by the tests of `nvdev-systest`.
+
+#[path = "../examples/first_walk/hands.rs"]
+#[expect(dead_code, reason = "this test only walks a little")]
+mod hands;
+#[path = "../examples/first_walk/walk.rs"]
+#[expect(dead_code, reason = "this test only walks a little")]
+mod walk;
+
+use std::io::Read as _;
+
+use bevy::math::Vec3;
+use nvdata_testkit::TempDir;
+use nvengine_actors::MOUSE_SPEED;
+use nvengine_app::{Enters, Play};
+use nvengine_loop::PluginFilesError;
+use nvengine_settings::{SettingValue, Settings};
+use nvengine_testkit::MadeUpWorld;
+use nvengine_testkit::places::village::{TESSA, VISITOR};
+use nvengine_testkit::places::{Hills, Place, Village};
+use nvengine_ui::Game;
+use nvengine_world::axes::to_plugin;
+use nvplay_contract::plan::LaunchPlan;
+use nvsim_testkit::id;
+
+use hands::Hands;
+
+#[test]
+fn a_launch_plan_starts_a_game() {
+    let folder = TempDir::new("walk-plan");
+    let path = |name: &str| folder.path().join(name).to_string_lossy().into_owned();
+    let plugins = MadeUpWorld::of(&[&Hills, &Village]).plugins();
+    for plugin in plugins.order().iter() {
+        let mut bytes = Vec::new();
+        let mut file = plugins.open(plugin).unwrap();
+        file.read_to_end(&mut bytes).unwrap();
+        std::fs::write(path(plugin.as_str()), bytes).unwrap();
+    }
+    let speed = MOUSE_SPEED.name().to_owned();
+    let plan = LaunchPlan {
+        data_folders: vec![folder.path().to_string_lossy().into_owned()],
+        plugins: vec![MadeUpWorld::PLUGIN.to_owned()],
+        saves_folder: path("saves"),
+        overwrite_folder: path("overwrite"),
+        setting_overrides: [(speed, SettingValue::Integer(59))].into(),
+        ..LaunchPlan::default()
+    };
+    let gate = Village::gate();
+    let enters = Enters {
+        base: id(0, VISITOR),
+        space: Village.space(),
+        at: to_plugin(gate.feet),
+        around: gate.look.around(),
+    };
+    let missing = LaunchPlan {
+        plugins: vec!["Nowhere.esm".to_owned()],
+        ..plan.clone()
+    };
+    let error = Play::of_plan(&missing.sealed(), enters).unwrap_err();
+    assert!(matches!(error, PluginFilesError::Missing(_)), "{error}");
+
+    let village = Play::of_plan(&plan.sealed(), enters).unwrap();
+    assert_eq!(village.game, Game::NewVegas);
+    let mut hands = Hands::on(village, None);
+    let settings = hands.app.world().resource::<Settings>();
+    assert_eq!(settings.get(MOUSE_SPEED), 59);
+    walk::begins(&mut hands, "new-game");
+    assert!(hands.feet().distance(gate.feet) < 0.1);
+    hands.walks_to(TESSA.feet + Vec3::new(0.3, 0.0, 1.8));
+    walk::speaks_to(&mut hands, TESSA);
+    walk::listens(&mut hands);
+}

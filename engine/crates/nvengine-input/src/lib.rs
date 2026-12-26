@@ -20,6 +20,7 @@ mod action;
 mod bridge;
 mod control;
 mod devices;
+mod grants;
 mod hands;
 mod held;
 mod map;
@@ -32,6 +33,7 @@ pub use control::{
     ActionKind, Binding, Control, Device, NotABinding, RawInput, Side, read_bindings,
     write_bindings,
 };
+pub use grants::grant_here;
 pub use hands::{Hands, HandsPlugin, Pointed, Typed};
 pub use held::{ActionChange, InputChange};
 pub use map::{Conflict, InputMap, NotBound};
