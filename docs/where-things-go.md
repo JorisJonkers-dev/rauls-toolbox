@@ -58,6 +58,7 @@ crates/<package-name>/          one crate each: nvmod-core, loot-api, raul, ...
 engine/crates/<package-name>/   one crate each: nvengine, nvengine-app, ...
 catalogue/<product>/            feature catalogues, not crates
 fuzz/<component>/               fuzz workspaces of several crates, not crates
+python/                         the library for Python, a workspace of its own
 notices/<source>/               licence notices and provenance, plain files
 docs/components/<component>.md  the overview of a component
 docs/features/<feature>.md      what a feature does and how to use it; changed with the feature
