@@ -73,6 +73,11 @@ The moon on every day of 2281, at midnight in Greenwich.
 | [![The settings: the pages at the top, sliders and switches on the left, and a panel about the chosen one with a picture](menu-new-vegas-settings.jpg)](menu-new-vegas-settings.jpg) | [![The same page in green](menu-fallout-3-settings.jpg)](menu-fallout-3-settings.jpg) |
 | The settings of the display, with one that was changed. What is grey is not built yet | The same page in Fallout 3 |
 
+[![The settings again: on the right a picture of a road at a house, parted by a line. To its left the stones are dull, to its right they shine](menu-graphics-preview.jpg)](menu-graphics-preview.jpg)
+
+Beside each graphics option the engine draws [what it does](../features/graphics-previews.md): before to the left of the line, after to
+its right.
+
 They are menus of our own, with the entries of both games in the same order, and work with a keyboard, a mouse and a controller. What the
 menus say about the world, the quest and the player is made up, by code. A mod that brings a menu of its own gets that one shown instead.
 The letters are free fonts, and the photographs are free ones of the National Park Service: storm clouds over the desert by Cathy Bell, the
@@ -108,6 +113,7 @@ A picture here shows the program of the day it was made. When something looks di
 - **The world and the sky** come from the example `first_picture`. [The first picture](../features/engine-first-picture.md) and [the
   sky](../features/engine-sky.md) have the commands with the place, the date and the direction.
 - **The menus** come from the example `menus` with `--pictures <folder>` ([the menus of the engine](../features/engine-menus.md)).
+- **The preview of a graphics option** comes from the example `previews` of `nvengine-wgpu-preview` with `pages=yes`.
 - **Raul** is the preview on the site, in a window of 1280 by 800, dark.
 - Save photographs of the world and menus over one as JPEG, and windows as PNG, below 400 KB each. The list of images in
   [guard.toml](../../guard.toml) lets this folder through. It cannot see what is in a picture, so whoever adds and whoever reviews

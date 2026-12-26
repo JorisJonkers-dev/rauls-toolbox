@@ -87,4 +87,12 @@ id = "effect_cost"
 title = "Shows what each effect costs in milliseconds"
 status = "partial"
 origin = "ours"
-notes = "Ours: every part of the screen is timed by its own name, and the page of settings shows the time beside the switch. The owner's fork has it: docs/research/graphics-of-others-2026-12-26.md. Built: the times of the graphics card by the name of the part and of the setting, and what is not measured is said to be so. Missing: the page does not show them. Needs: rendering.settings.effect_switches."
+notes = "Ours: every part of the screen is timed by its own name, and the page of settings shows the time beside the switch. The owner's fork has it: docs/research/graphics-of-others-2026-12-26.md. Built: the times of the graphics card by the name of the part and of the setting, and what is not measured is said to be so. The page of settings shows what the preview of an option costs. Missing: the time of each part in the game itself, on a page. Needs: rendering.settings.effect_switches."
+
+[[item]]
+id = "previews"
+title = "Shows beside each graphics option what it does, before and after"
+status = "partial"
+origin = "ours"
+evidence = ["engine/crates/nvengine-wgpu-preview/tests/drawn.rs#fn changes", "engine/crates/nvengine-wgpu-preview/tests/drawn.rs#fn same", "engine/crates/nvengine-wgpu-preview/tests/drawn.rs#fn leaves"]
+notes = "Ours: the engine draws it with the value itself, in a game from where the player stands and otherwise in a small place that comes along. Built: every graphics option that is there, with its time on the graphics card and its memory where that changes, on the page and on the whole screen; a value is tried and counts when the player applies it. Missing: a program that one plays does not have it yet. Needs: rendering.settings.effect_cost."
