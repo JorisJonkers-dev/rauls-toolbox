@@ -14,15 +14,13 @@ use nvengine_codemod::{
 };
 use nvengine_codemod_wasm::WasmRuntime;
 
-use crate::frame::{component, old_text, parse};
+use crate::frame::{self, parse};
+use crate::layout::{
+    ARGS, GIVEN, HEAP, HELPERS, INPUT, LAST, LONG, NEW, PAGE, PAGES, PAGES_PER_BYTE, REPLY, RESULT,
+    TEXTS, TURN, placed,
+};
 use crate::made_up::Units;
 use crate::watched::REMEMBERS;
-
-const PAGE: u64 = 64 * 1024;
-
-/// The pages that a program starts with, and those for one byte of the tests.
-const PAGES: u32 = 3;
-const PAGES_PER_BYTE: u32 = 4;
 
 pub const UNITS: Units = Units {
     step: 100_000,
@@ -30,9 +28,6 @@ pub const UNITS: Units = Units {
     byte: PAGES_PER_BYTE as u64 * PAGE,
     spare_bytes: PAGES as u64 * PAGE,
 };
-
-/// The steps of one turn of the loop that takes time.
-const TURN: u64 = 7;
 
 /// This runtime always stops a mod.
 pub const LAX: &[bool] = &[false];
@@ -81,75 +76,6 @@ impl ModRuntime for Compiled {
         self.0.load(manifest, &program, names, budget)
     }
 }
-
-// Where things are in the memory of a program. A value takes 16 bytes and what is kept takes 32.
-const RESULT: u32 = 0;
-const GIVEN: u32 = 32;
-const REPLY: u32 = 64;
-const NUMBER: u32 = 96;
-const LAST: u32 = 128;
-const INPUT: u32 = 160;
-const REMEMBERED: u32 = 192;
-const TEXTS: u32 = 1024;
-const ARGS: u32 = 8 * 1024;
-const NEW: u32 = 16 * 1024;
-/// So much of the memory is empty that the longest text of the tests is there without a copy.
-const LONG: u32 = 64 * 1024;
-const HEAP: u32 = 132 * 1024;
-
-const HELPERS: &str = r"
-(global $new (mut i32) (i32.const 0))
-(func $take-time (param $turns i64)
-  (loop $turn (br_if $turn (i64.gt_s
-    (local.tee $turns (i64.sub (local.get $turns) (i64.const 1))) (i64.const 0)))))
-(func $copy (param $to i32) (param $from i32)
-  (i64.store (local.get $to) (i64.load (local.get $from)))
-  (i64.store offset=8 (local.get $to) (i64.load offset=8 (local.get $from))))
-(func $number (param $name i32) (param $bytes i32) (result i32)
-  (call $function-number (local.get $name) (local.get $bytes) (i32.const {NUMBER}))
-  (select (i32.load offset=4 (i32.const {NUMBER})) (i32.const -1) (i32.load8_u (i32.const {NUMBER}))))
-(func $call-row (param $function i32) (param $args i32)
-  (call $call (local.get $function) (i32.const {ARGS}) (local.get $args) (i32.const {REPLY}))
-  (if (i32.eqz (i32.or (i32.load8_u (i32.const {REPLY})) (i32.load8_u offset=8 (i32.const {REPLY}))))
-    (then (call $copy (i32.const {LAST}) (i32.add (i32.const {REPLY}) (i32.const 16))))))
-(func $remember (param $line i32) (param $bytes i32) (local $count i32)
-  (local.set $count (i32.add (i32.load (i32.const {REMEMBERED})) (i32.const 1)))
-  (i32.store (i32.const {REMEMBERED}) (local.get $count))
-  (i32.store8 (i32.sub (i32.add (local.get $line) (local.get $bytes)) (i32.const 1))
-    (i32.add (i32.const 48) (local.get $count)))
-  (call $log (local.get $line) (local.get $bytes) (i32.const {REPLY})))
-(func $give-new (param $name i32) (param $bytes i32) (param $named i32) (param $about i32)
-  (param $value i32) (local $at i32)
-  (local.set $at (i32.add (i32.const {NEW}) (i32.mul (global.get $new) (i32.const 32))))
-  (global.set $new (i32.add (global.get $new) (i32.const 1)))
-  (i32.store (local.get $at) (local.get $name))
-  (i32.store offset=4 (local.get $at) (local.get $bytes))
-  (i32.store8 offset=8 (local.get $at) (local.get $named))
-  (i32.store offset=12 (local.get $at) (local.get $about))
-  (call $copy (i32.add (local.get $at) (i32.const 16)) (local.get $value)))
-(func $same (param $a i32) (param $a-bytes i32) (param $b i32) (param $b-bytes i32) (result i32)
-  (if (i32.ne (local.get $a-bytes) (local.get $b-bytes)) (then (return (i32.const 0))))
-  (block $end (loop $byte
-    (br_if $end (i32.eqz (local.get $a-bytes)))
-    (local.set $a-bytes (i32.sub (local.get $a-bytes) (i32.const 1)))
-    (if (i32.ne (i32.load8_u (i32.add (local.get $a) (local.get $a-bytes)))
-                (i32.load8_u (i32.add (local.get $b) (local.get $a-bytes))))
-      (then (return (i32.const 0))))
-    (br $byte)))
-  (i32.const 1))
-(func $take (param $old i32) (param $count i32) (param $from i32) (param $from-bytes i32)
-  (param $to i32) (param $to-bytes i32)
-  (block $end (loop $kept
-    (br_if $end (i32.eqz (local.get $count)))
-    (if (call $same (i32.load (local.get $old)) (i32.load offset=4 (local.get $old))
-          (local.get $from) (local.get $from-bytes))
-      (then (call $give-new (local.get $to) (local.get $to-bytes)
-        (i32.load8_u offset=8 (local.get $old)) (i32.load offset=12 (local.get $old))
-        (i32.add (local.get $old) (i32.const 16)))))
-    (local.set $old (i32.add (local.get $old) (i32.const 32)))
-    (local.set $count (i32.sub (local.get $count) (i32.const 1)))
-    (br $kept))))
-";
 
 /// The bytes as a string of the text format.
 fn quoted(bytes: &[u8]) -> String {
@@ -336,17 +262,7 @@ pub fn compile(id: &str, text: &str, old: bool) -> Vec<u8> {
     let nothing_yet = format!(
         "(i32.store8 (i32.const {RESULT}) (i32.const 0)) (i32.store8 (i32.const {LAST}) (i32.const 0))"
     );
-    let helpers = [
-        ("{ARGS}", ARGS),
-        ("{REPLY}", REPLY),
-        ("{NUMBER}", NUMBER),
-        ("{LAST}", LAST),
-        ("{REMEMBERED}", REMEMBERED),
-        ("{NEW}", NEW),
-    ];
-    let helpers = helpers.iter().fold(HELPERS.to_owned(), |text, (name, at)| {
-        text.replace(name, &at.to_string())
-    });
+    let helpers = placed(HELPERS);
     let texts = quoted(&code.texts);
     let (payload, count) = (INPUT + 8, GIVEN + 4);
     let body = format!(
@@ -371,8 +287,6 @@ pub fn compile(id: &str, text: &str, old: bool) -> Vec<u8> {
   (i32.store (i32.const {count}) (global.get $new))
   (i32.const {GIVEN}))"#
     );
-    if old {
-        return parse(&old_text(pages, HEAP, &body));
-    }
-    component(pages, HEAP, &body)
+    let frame = if old { frame::old_text } else { frame::text };
+    parse(&frame(pages, HEAP, &body))
 }

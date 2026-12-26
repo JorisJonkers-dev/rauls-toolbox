@@ -20,7 +20,7 @@ use crate::interpreter::{
     SourceFile,
 };
 use crate::picture::{Picture, made_by};
-use crate::program::{CompileLimits, look_through};
+use crate::program::{CompileLimits, Placed, look_through};
 use crate::state::{Numbers, State, Stop, charge, enter, price, steps};
 use crate::values::{Crosses, OldValue, WitReply, WitValue, size};
 
@@ -140,12 +140,16 @@ impl WasmRuntime {
             let words = "there is no interpreter for its language and its version of";
             Trap::Failed(format!("{words} `{PACKAGE}` here"))
         })?;
-        let (picture, read_steps) = brought.picture(files, memory_bytes)?;
+        let (picture, reading, ready) = brought.picture(files, memory_bytes)?;
         let bytes = picture.to_bytes();
         let most = brought.known.limits.picture_bytes;
         // The same words as for one that is loaded.
         Picture::open(&bytes, most).map_err(Trap::Failed)?;
-        Ok(MadePicture { bytes, read_steps })
+        Ok(MadePicture {
+            bytes,
+            read_steps: reading,
+            ready_steps: ready,
+        })
     }
 
     fn interpreter(&self, digest: Sha256) -> Option<&Arc<Brought>> {
@@ -317,8 +321,8 @@ impl ModRuntime for WasmRuntime {
             let source = match manifest.runtime {
                 RuntimeKind::Component => {
                     let most = &CompileLimits::MOD;
-                    let (component, parts) = self.sandbox.compile(program, most)?;
-                    Source::Program(self.sandbox.prepare(interface, &component, parts)?)
+                    let (component, placed) = self.sandbox.compile(program, most)?;
+                    Source::Program(self.sandbox.prepare(interface, &component, placed)?)
                 }
                 language @ RuntimeKind::Luau => self.beside(language, interface, program)?,
             };
@@ -392,11 +396,11 @@ impl Sandbox {
         &self,
         program: &[u8],
         most: &CompileLimits,
-    ) -> std::result::Result<(Component, u64), String> {
-        let parts = look_through(program, most)?;
+    ) -> std::result::Result<(Component, Placed), String> {
+        let placed = look_through(program, most)?;
         let component = Component::from_binary(&self.engine, program)
             .map_err(|error| format!("it is damaged, or needs what no mod gets here: {error:#}"))?;
-        Ok((component, parts))
+        Ok((component, placed))
     }
 
     /// Compiles an interpreter. It is a mod for the engine, and has the functions for pictures too.
@@ -405,7 +409,7 @@ impl Sandbox {
         known: Interpreter,
         program: &[u8],
     ) -> std::result::Result<Brought, String> {
-        let (component, parts) = self.compile(program, &known.limits.compile)?;
+        let (component, placed) = self.compile(program, &known.limits.compile)?;
         // It says itself for which version it was built, by what it has.
         let mut newest_first = Interface::ALL.into_iter().rev();
         let interface = newest_first.find(|interface| {
@@ -413,7 +417,7 @@ impl Sandbox {
             component.get_export_index(None, &guest).is_some()
         });
         let interface = interface.ok_or_else(|| format!("it has no `{PACKAGE}/guest`"))?;
-        let compiled = self.prepare(interface, &component, parts)?;
+        let compiled = self.prepare(interface, &component, placed)?;
         let place = functions(&component, PICTURE)?;
         let exports = PictureExports {
             read: place("read")?,
@@ -439,7 +443,7 @@ impl Sandbox {
         &self,
         interface: Interface,
         component: &Component,
-        parts: u64,
+        placed: Placed,
     ) -> std::result::Result<Compiled, String> {
         let part = |name| part(interface, name);
         let given = [part("types"), part("host")];
@@ -478,7 +482,7 @@ impl Sandbox {
         Ok(Compiled {
             prepared,
             exports,
-            parts,
+            placed,
         })
     }
 }

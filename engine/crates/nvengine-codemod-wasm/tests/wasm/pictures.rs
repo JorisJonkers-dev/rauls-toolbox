@@ -3,11 +3,13 @@
 //! The picture of a mod beside an interpreter of the engine: what is refused, what a new instance
 //! costs, and that mods share the interpreter and nothing else.
 
+use std::num::NonZeroU64;
 use std::sync::Arc;
 
 use nvbase_digest::Sha256;
 use nvengine_codemod::{
-    Budget, HookId, Interface, Limit, Manifest, ModRuntime, Names, Over, Ran, RuntimeKind, Trap,
+    Budget, Cost, HookId, Interface, Limit, Manifest, ModRuntime, Names, Over, Ran, RuntimeKind,
+    Trap,
 };
 use nvengine_codemod_wasm::{InterpreterLimits, MadePicture, SourceFile, WasmRuntime};
 use nvsim_script::Value;
@@ -151,8 +153,87 @@ fn a_picture_that_asks_for_too_much_is_stopped() {
     let limit = Limit::Memory;
     let too_large = Err(Trap::OverBudget(Over { limit, most }));
     assert_eq!(by_hand(65_536, 1), too_large);
+    // Many small pieces take long to lay, and that is known before the first one.
+    let steps =
+        "a new instance of it would take more than 3000000 steps, because its picture is large";
+    assert_eq!(by_hand(2, 30_000), Err(Trap::Failed(steps.to_owned())));
 }
 
+/// The numbers stand here so that a system on which they are others fails, as in `same.rs`.
+#[test]
+fn a_new_instance_is_counted_apart_and_the_same_everywhere() {
+    let turns = "(local $left i32) (local.set $left (i32.const 1000))
+        (loop $turn (br_if $turn (local.tee $left (i32.sub (local.get $left) (i32.const 1)))))";
+    let data = "x".repeat(16_000);
+    let more = format!("(data (i32.const 32768) \"{data}\")");
+    let program = language(&format!("{turns} {}", int("(i64.const 5)")), "", &more);
+    let cost = |instructions, text: &[u8]| {
+        let limits = InterpreterLimits {
+            instructions_per_step: NonZeroU64::new(instructions).unwrap(),
+            memory_bytes: 65_536,
+            ..LARGEST
+        };
+        let mut runtime = with(&[(program.clone(), limits)]);
+        let made = picture(&runtime, text).unwrap();
+        let ran = open_with(&mut runtime, &made.bytes, BUDGET);
+        assert_eq!(ran.cost, Cost::default());
+        let mut opened = ran.result.unwrap();
+        let first = call(&mut opened, &Value::Nothing);
+        assert_eq!(first.result, Ok(Value::Int(5)));
+        let first = first.cost;
+        assert_eq!(call(&mut opened, &Value::Nothing).cost, first);
+        opened.clear();
+        assert_eq!(call(&mut opened, &Value::Nothing).cost, first);
+        (made.read_steps, made.ready_steps, first)
+    };
+    let of_call = |steps| Cost {
+        steps,
+        memory_bytes: 0,
+    };
+    assert_eq!(cost(1, b"A"), (55, 12_716, of_call(5_014)));
+    // A longer mod costs more to read and to lay, and its calls cost the same.
+    assert_eq!(cost(1, &[b'A'; 8_000]), (9_054, 14_328, of_call(5_014)));
+    // Only the steps of the call are counted in larger units.
+    assert_eq!(cost(7, b"A"), (55, 12_716, of_call(717)));
+}
+
+#[test]
+fn a_new_instance_has_a_limit_of_its_own() {
+    let program = counter();
+    let ready = |ready_steps| {
+        let limits = InterpreterLimits {
+            ready_steps,
+            ..LARGEST
+        };
+        picture(&with(&[(program.clone(), limits)]), b"A")
+    };
+    let needed = ready(LARGEST.ready_steps).unwrap().ready_steps;
+    assert!(ready(needed).is_ok());
+    let words = |most| {
+        let words = "a new instance of it would take more than";
+        format!("{words} {most} steps, because its picture is large")
+    };
+    for most in [needed - 1, 10] {
+        assert_eq!(ready(most), Err(Trap::Failed(words(most))));
+    }
+    // It can be more than a call may take, and the mod does not notice.
+    let mut runtime = with(&[(program, LARGEST)]);
+    let made = picture(&runtime, b"A").unwrap().bytes;
+    let budget = Budget {
+        steps: needed / 100,
+        ..BUDGET
+    };
+    let mut opened = open_with(&mut runtime, &made, budget).result.unwrap();
+    let ran = opened.on_hook(
+        HookId(0),
+        &Value::Nothing,
+        &mut Row(|_, _| Value::Nothing),
+        budget,
+    );
+    assert_eq!(ran.result, Ok(Value::Int(65_001)));
+}
+
+/// The budget of a call is that of every mod, in steps of so many instructions.
 #[test]
 fn a_mod_beside_an_interpreter_is_stopped_at_the_same_limits() {
     let forever = "(loop $forever (br $forever))";
@@ -167,6 +248,7 @@ fn a_mod_beside_an_interpreter_is_stopped_at_the_same_limits() {
     };
     let limits = InterpreterLimits {
         memory_bytes: 65_536,
+        instructions_per_step: NonZeroU64::new(3).unwrap(),
         ..LARGEST
     };
     for (does, over) in [(forever, steps), (grows, memory)] {

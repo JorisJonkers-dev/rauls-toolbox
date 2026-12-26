@@ -5,6 +5,7 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
+use std::num::NonZeroU64;
 use std::sync::Arc;
 
 use nvengine_codemod::{Budget, Limit, Names, Over, Trap};
@@ -64,7 +65,17 @@ pub struct State {
     pub numbers: Option<Arc<Numbers>>,
     /// What the call that runs now may cost.
     pub budget: Budget,
+    /// The instructions that count as one step of the budget: one, or as many as an interpreter
+    /// has in its [`InterpreterLimits`](crate::InterpreterLimits).
+    pub instructions: NonZeroU64,
     pub held: Held,
+}
+
+impl State {
+    /// The instructions for all steps of the budget.
+    pub const fn all_instructions(&self) -> u64 {
+        self.budget.steps.saturating_mul(self.instructions.get())
+    }
 }
 
 /// The memory of a program: that of its memories and tables together. It never gets less, because a
@@ -162,8 +173,9 @@ pub fn over(limit: Limit, most: u64) -> wasmtime::Error {
 
 /// The steps that the program took so far in this call.
 pub fn steps(store: &StoreContextMut<'_, State>) -> Result<u64> {
-    let steps = store.data().budget.steps;
-    Ok(steps.saturating_sub(store.get_fuel()?))
+    let state = store.data();
+    let instructions = state.all_instructions().saturating_sub(store.get_fuel()?);
+    Ok(instructions.div_ceil(state.instructions.get()))
 }
 
 /// What the engine charges for bytes that it copies.

@@ -4,8 +4,8 @@
 //! whether it can be made ready in a reasonable time.
 
 use wasmparser::{
-    BinaryReaderError, ComponentInstance, ElementItems, FunctionBody, Instance, Operator, Parser,
-    Payload,
+    BinaryReaderError, ComponentInstance, DataKind, ElementItems, FunctionBody, Instance, Operator,
+    Parser, Payload,
 };
 
 /// The most of a program that is compiled, by what takes the compiler long. A program of a mod has
@@ -48,6 +48,15 @@ impl CompileLimits {
 /// How deep components stand inside the outermost one.
 const MOST_NESTING: usize = 1;
 
+/// What Wasmtime puts into place for each new instance of a program.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Placed {
+    /// Functions, globals, entries of tables and more, once for each instance that the program makes.
+    pub parts: u64,
+    /// The bytes of its data.
+    pub data: u64,
+}
+
 /// What stands in a program.
 #[derive(Debug, Default)]
 struct Found {
@@ -56,18 +65,19 @@ struct Found {
     work: u64,
     most_work: u64,
     data: usize,
+    data_bytes: u64,
     instances: usize,
     /// Everything that has a place in an instance: functions, globals, entries of tables and more.
     parts: usize,
 }
 
-/// Looks through a program, and gives how many parts Wasmtime has to put into place for each new
-/// instance. It says nothing about a component that is damaged, because Wasmtime does.
+/// Looks through a program, and gives what Wasmtime has to put into place for each new instance. It
+/// says nothing about a component that is damaged, because Wasmtime does.
 ///
 /// # Errors
 ///
 /// Returns why the program is not compiled.
-pub fn look_through(program: &[u8], most: &CompileLimits) -> Result<u64, String> {
+pub fn look_through(program: &[u8], most: &CompileLimits) -> Result<Placed, String> {
     if Parser::is_core_wasm(program) {
         return Err("it is a WebAssembly module, and a mod is a WebAssembly component".to_owned());
     }
@@ -125,7 +135,10 @@ pub fn look_through(program: &[u8], most: &CompileLimits) -> Result<u64, String>
         }
     }
     let parts = found.parts.saturating_mul(found.instances);
-    Ok(parts.try_into().unwrap_or(u64::MAX))
+    Ok(Placed {
+        parts: parts.try_into().unwrap_or(u64::MAX),
+        data: found.data_bytes,
+    })
 }
 
 impl Found {
@@ -155,6 +168,12 @@ impl Found {
             }
             Payload::DataSection(data) => {
                 self.data += data.count() as usize;
+                for piece in data.clone() {
+                    let piece = piece?;
+                    if matches!(piece.kind, DataKind::Active { .. }) {
+                        self.data_bytes += piece.data.len() as u64;
+                    }
+                }
                 data.count()
             }
             Payload::ElementSection(elements) => {

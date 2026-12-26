@@ -4,6 +4,7 @@
 //! limits, and how one reads a mod and gets its picture back.
 
 use std::fmt;
+use std::num::NonZeroU64;
 use std::sync::Arc;
 
 use nvbase_digest::Sha256;
@@ -11,7 +12,7 @@ use nvengine_codemod::{Budget, Interface, RuntimeKind, Trap};
 use wasmtime::component::{ComponentExportIndex, Instance, TypedFunc};
 use wasmtime::{AsContextMut, Result, Store};
 
-use crate::instance::{Compiled, function};
+use crate::instance::{Compiled, function, ready_steps};
 use crate::picture::{PAGE, Picture};
 use crate::program::CompileLimits;
 use crate::state::{Held, State, Stop, charge, price, why};
@@ -47,8 +48,13 @@ pub struct InterpreterLimits {
     pub memory_bytes: u64,
     /// The most bytes of the picture of a mod.
     pub picture_bytes: usize,
+    /// The most steps for a new instance with its picture. No mod is charged for them.
+    pub ready_steps: u64,
     /// The most steps for reading a mod, which is done once for each version of it.
     pub read_steps: u64,
+    /// The instructions that count as one step of a mod, because an interpreter needs many for
+    /// what a compiled program does with one.
+    pub instructions_per_step: NonZeroU64,
 }
 
 impl InterpreterLimits {
@@ -67,7 +73,9 @@ impl InterpreterLimits {
         },
         memory_bytes: 32 * 1024 * 1024,
         picture_bytes: 8 * 1024 * 1024,
+        ready_steps: 3_000_000,
         read_steps: 2_000_000_000,
+        instructions_per_step: NonZeroU64::new(221).unwrap(),
     };
 }
 
@@ -99,6 +107,9 @@ pub struct MadePicture {
     pub bytes: Vec<u8>,
     /// The steps that reading the files took.
     pub read_steps: u64,
+    /// The steps for a new instance with this picture. The engine makes one in every tick in which
+    /// the mod is called.
+    pub ready_steps: u64,
 }
 
 /// The places of the functions that only an interpreter has.
@@ -140,6 +151,7 @@ impl Brought {
         let state = State {
             numbers: None,
             budget,
+            instructions: NonZeroU64::MIN,
             held: Held {
                 most: memory_bytes,
                 free: limits.memory_bytes,
@@ -163,8 +175,8 @@ impl Brought {
         laid.map_err(|error| why(&error, NO_BUDGET))
     }
 
-    /// Lets the interpreter read a mod that may hold so much memory, and gives the picture of it, and the
-    /// steps for reading the mod.
+    /// Lets the interpreter read a mod that may hold so much memory, and gives the picture of it. With it
+    /// come the steps for reading the mod and those for a new instance with the picture.
     ///
     /// # Errors
     ///
@@ -173,7 +185,7 @@ impl Brought {
         &self,
         files: &[SourceFile<'_>],
         memory_bytes: u64,
-    ) -> std::result::Result<(Picture, u64), Trap> {
+    ) -> std::result::Result<(Picture, u64, u64), Trap> {
         let budget = Budget {
             steps: self.known.limits.read_steps,
             memory_bytes,
@@ -183,7 +195,7 @@ impl Brought {
         made.map_err(|error| why(&error, budget))
     }
 
-    fn read(&self, files: &[SourceFile<'_>], memory_bytes: u64) -> Result<(Picture, u64)> {
+    fn read(&self, files: &[SourceFile<'_>], memory_bytes: u64) -> Result<(Picture, u64, u64)> {
         let mut empty = self.empty(memory_bytes)?;
         let before = empty.memory(&self.exports)?;
         let mut empty = self.empty(memory_bytes)?;
@@ -204,15 +216,15 @@ impl Brought {
 
         // What it was given back has to be what it had, or a mod would start as another one.
         let mut again = self.empty(memory_bytes)?;
-        self.lay(&picture, &again.instance, &mut again.store)?;
+        let ready = self.lay(&picture, &again.instance, &mut again.store)?;
         if again.memory(&self.exports)? != after {
             let words = "its interpreter does not come back from a picture as it was";
             return Err(failed(words.to_owned()));
         }
-        Ok((picture, steps))
+        Ok((picture, steps, ready))
     }
 
-    /// Lays a picture into a new instance, and gives the steps for that.
+    /// Lays a picture into a new instance, and gives the steps that the instance has cost with it.
     ///
     /// # Errors
     ///
@@ -223,14 +235,35 @@ impl Brought {
         instance: &Instance,
         store: &mut Store<State>,
     ) -> Result<u64> {
-        store.set_fuel(u64::MAX)?;
+        let most = self.known.limits.ready_steps;
+        let too_many = || {
+            let words = "a new instance of it would take more than";
+            failed(format!(
+                "{words} {most} steps, because its picture is large"
+            ))
+        };
+        let placed = &self.compiled.placed;
+        let before = ready_steps(placed.data, placed.parts, 0).saturating_add(picture.price());
+        let left = most.checked_sub(before).ok_or_else(too_many)?;
+        store.set_fuel(left)?;
         let lays = Lays::of(self, instance, store)?;
-        for (at, piece) in &picture.pieces {
+        let mut pieces = picture.pieces.iter();
+        let laid = pieces.try_for_each(|(at, piece)| {
             lays.place.call(&mut *store, (picture.pages, *at))?;
-            lays.lay.call(&mut *store, (Arc::clone(piece),))?;
+            lays.lay.call(&mut *store, (Arc::clone(piece),))
+        });
+        if laid.is_err() && store.get_fuel()? == 0 {
+            return Err(too_many());
         }
-        let taken = u64::MAX - store.get_fuel()?;
-        Ok(picture.price().saturating_add(taken))
+        laid?;
+        let taken = left - store.get_fuel()?;
+        let steps = ready_steps(placed.data, placed.parts, store.data().held.bytes)
+            .saturating_add(picture.price())
+            .saturating_add(taken);
+        if steps > most {
+            return Err(too_many());
+        }
+        Ok(steps)
     }
 }
 

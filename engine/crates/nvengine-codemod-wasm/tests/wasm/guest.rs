@@ -10,7 +10,7 @@ use nvengine_codemod::{
 use nvengine_codemod_wasm::WasmRuntime;
 use nvsim_script::Value;
 
-use crate::frame::component;
+use crate::frame::{parse, text};
 
 pub const BUDGET: Budget = Limits::DEFAULT.call;
 
@@ -27,6 +27,11 @@ pub fn manifest(interface: Interface) -> Manifest {
         interface.major, interface.minor
     );
     parse_manifest(&text).unwrap()
+}
+
+/// A component whose module has this body and starts with so many pages of memory.
+pub fn component(pages: u32, heap: u32, body: &str) -> Vec<u8> {
+    parse(&text(pages, heap, body))
 }
 
 /// A component whose hook does this. It gets the value as `$case`, `$payload` and `$bytes`, and

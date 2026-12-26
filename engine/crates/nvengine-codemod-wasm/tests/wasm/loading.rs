@@ -5,7 +5,7 @@
 use nvengine_codemod::{Budget, Limit, Over, Trap};
 
 use crate::frame;
-use crate::guest::{BUDGET, HEAP, body, hook, load};
+use crate::guest::{self, BUDGET, HEAP, body, hook, load};
 
 /// Why a program is not loaded.
 fn refused(program: &[u8]) -> String {
@@ -182,7 +182,7 @@ fn a_program_that_starts_with_too_much_memory_is_not_loaded() {
         other => panic!("{other:?}"),
     };
     let most = (Limit::Memory, BUDGET.memory_bytes);
-    let pages = |pages| frame::component(pages, HEAP, &body("(unreachable)", ""));
+    let pages = |pages| guest::component(pages, HEAP, &body("(unreachable)", ""));
     assert_eq!(memory(&pages(257)), most);
     assert!(load(&pages(256), BUDGET).result.is_ok());
     // Tables count too, and so does everything together.

@@ -2,6 +2,7 @@
 
 //! One loaded program, and the calls into it.
 
+use std::num::NonZeroU64;
 use std::sync::Arc;
 
 use nvengine_codemod::{
@@ -17,6 +18,7 @@ use wasmtime::{AsContextMut, Result, Store};
 
 use crate::interpreter::Brought;
 use crate::picture::Picture;
+use crate::program::Placed;
 use crate::runtime::HOST;
 use crate::state::{Held, Numbers, State, Stop, charge, over, price, steps, why};
 use crate::values::{Crosses, WitDelivery, WitKept, across, size};
@@ -41,8 +43,8 @@ pub struct Exports {
 pub struct Compiled {
     pub prepared: InstancePre<State>,
     pub exports: Exports,
-    /// How much Wasmtime has to put into place for an instance.
-    pub parts: u64,
+    /// What Wasmtime has to put into place for an instance.
+    pub placed: Placed,
 }
 
 impl Compiled {
@@ -58,7 +60,7 @@ impl Compiled {
 
 /// The steps for a new instance, by the bytes that are copied for it, the parts that are put into place
 /// and the bytes of its memory.
-fn ready_steps(copied: u64, parts: u64, memory: u64) -> u64 {
+pub fn ready_steps(copied: u64, parts: u64, memory: u64) -> u64 {
     READY_STEPS
         .saturating_add(price(copied) + memory / EMPTY_BYTES_PER_STEP)
         .saturating_add(parts)
@@ -99,7 +101,8 @@ type Migrate<V> = TypedFunc<(u32, Vec<WitKept<V>>), (Vec<WitKept<V>>,)>;
 /// An instance that can be called.
 struct Ready<V> {
     store: Store<State>,
-    /// What making it cost, until a call has paid for it.
+    /// What making it cost, until a call has paid for it. For an interpreter with a picture it is
+    /// nothing: that work is not the one of the mod, and it has a limit of its own.
     unpaid: u64,
     on_events: TypedFunc<(WitDelivery<V>,), ()>,
     on_hook: TypedFunc<(u32, V), (V,)>,
@@ -109,14 +112,18 @@ struct Ready<V> {
 
 impl<V: Crosses> Ready<V> {
     fn new(program: &Program<V>, budget: Budget) -> Result<Self> {
-        // What an interpreter has for itself.
-        let free = match &program.source {
-            Source::Program(_) => 0,
-            Source::Picture(brought, _) => brought.known.limits.memory_bytes,
+        // What an interpreter has for itself, and how many of its instructions are a step.
+        let (free, instructions) = match &program.source {
+            Source::Program(_) => (0, NonZeroU64::MIN),
+            Source::Picture(brought, _) => {
+                let limits = &brought.known.limits;
+                (limits.memory_bytes, limits.instructions_per_step)
+            }
         };
         let state = State {
             numbers: Some(Arc::clone(&program.numbers)),
             budget,
+            instructions,
             held: Held {
                 most: budget.memory_bytes,
                 free,
@@ -125,14 +132,17 @@ impl<V: Crosses> Ready<V> {
         };
         let compiled = program.source.compiled();
         let (mut store, instance) = compiled.instantiate(state)?;
-        // The data of the program was copied into its memory, which Wasmtime counts by the byte.
-        let copied = u64::MAX - store.get_fuel()?;
-        let laid = match &program.source {
-            Source::Program(_) => 0,
-            Source::Picture(brought, picture) => brought.lay(picture, &instance, &mut store)?,
+        let unpaid = match &program.source {
+            // The data of the program was copied into its memory, which Wasmtime counts by the byte.
+            Source::Program(Compiled { placed, .. }) => {
+                let copied = u64::MAX - store.get_fuel()?;
+                ready_steps(copied, placed.parts, store.data().held.bytes)
+            }
+            Source::Picture(brought, picture) => {
+                brought.lay(picture, &instance, &mut store)?;
+                0
+            }
         };
-        let unpaid = ready_steps(copied, compiled.parts, store.data().held.bytes);
-        let unpaid = unpaid.saturating_add(laid);
         let Exports {
             on_events,
             on_hook,
@@ -229,7 +239,8 @@ impl<V: Crosses> Program<V> {
             let state = ready.store.data_mut();
             state.budget = budget;
             state.held.most = budget.memory_bytes;
-            ready.store.set_fuel(budget.steps)?;
+            let instructions = state.all_instructions();
+            ready.store.set_fuel(instructions)?;
             let unpaid = std::mem::take(&mut ready.unpaid);
             let paid = charge(&mut ready.store.as_context_mut(), unpaid);
             let result = paid.and_then(|()| HOST.set(host, || run(&mut ready)));
