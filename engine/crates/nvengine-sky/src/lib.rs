@@ -183,7 +183,7 @@ impl Plugin for RealSkyPlugin {
         let [one, other] = PLACES.map(|place| place.0);
         let place = SettingDef::choice(
             PLACE,
-            "Place of the sky",
+            "Sky location",
             "From where the real sky is seen: from where the game is set, or always from one of the two cities. When both games are played in one, the place of the game changes with the land in which you are.",
             &[WHERE_THE_GAME_IS, one, other],
             WHERE_THE_GAME_IS,
@@ -191,24 +191,24 @@ impl Plugin for RealSkyPlugin {
         let size = |key, label, about| SettingDef::number(key, label, about, 1..=10, 5);
         let sun = size(
             SUN_SIZE,
-            "Size of the sun",
+            "Sun size",
             "How many times its real size the sun is drawn. 1 is the real size.",
         );
         let moon = size(
             MOON_SIZE,
-            "Size of the moon",
+            "Moon size",
             "How many times its real size the moon is drawn. 1 is the real size.",
         );
         let stars = SettingDef::number(
             STARS,
-            "Strength of the stars",
-            "How strong the stars of the real sky are, in percent. With 100 all are equally wide, and with more the bright ones get larger.",
+            "Star brightness",
+            "How bright the stars of the real sky are, in percent. With 100 all are equally wide, and with more the bright ones get larger.",
             0..=400,
             200,
         );
         let milky_way = SettingDef::number(
             MILKY_WAY,
-            "Brightness of the Milky Way",
+            "Milky Way brightness",
             "How bright the Milky Way of the real sky is, in percent. With 0 there is none.",
             0..=300,
             100,

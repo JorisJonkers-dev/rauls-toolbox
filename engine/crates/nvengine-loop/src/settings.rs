@@ -24,8 +24,8 @@ pub fn defs() -> [SettingDef; 2] {
     [
         SettingDef::number(
             TICKS_PER_SECOND,
-            "Steps of the game per second",
-            "How often the game works out what happens. More steps are finer and need a faster \
+            "Simulation rate",
+            "How many times per second the game works out what happens. More are finer and need a faster \
              processor. The number is saved with the game, and a new one counts after you save and \
              load.",
             20..=240,
@@ -35,8 +35,8 @@ pub fn defs() -> [SettingDef; 2] {
         .of_the_game(),
         SettingDef::number(
             MOST_TICKS_PER_FRAME,
-            "Most steps per picture",
-            "How many steps the game may catch up on between two pictures. When the computer is too \
+            "Max simulation steps per frame",
+            "How many steps the game may catch up on between two frames. When the computer is too \
              slow, a low number makes the game run slower, and a high one makes it stutter.",
             1..=60,
             clock.most_at_once().get().into(),

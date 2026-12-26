@@ -21,9 +21,9 @@ pub const CELLS_AROUND: SettingKey<i64> = SettingKey::new("world.cells-around");
 pub(crate) fn defs() -> [SettingDef; 1] {
     [SettingDef::number(
         CELLS_AROUND,
-        "Cells around you",
-        "How far you see the ground and the things on it: so many cells in each direction, and one is \
-         59 metres wide. More cells need a faster computer.",
+        "Draw distance",
+        "How far you see the ground and the things on it, in cells of 59 metres in each \
+         direction. More cells need a faster computer.",
         1..=16,
         4,
     )]

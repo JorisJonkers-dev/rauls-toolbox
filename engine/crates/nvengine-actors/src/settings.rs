@@ -36,7 +36,7 @@ pub fn defs() -> [SettingDef; 5] {
     [
         SettingDef::number(
             MOUSE_SPEED,
-            "Mouse speed",
+            "Mouse sensitivity",
             "How far you turn when you move the mouse. The number is in thousandths of a degree for each step that \
              the mouse counts, so a mouse that counts finer needs a lower one.",
             1..=1000,
@@ -44,14 +44,14 @@ pub fn defs() -> [SettingDef; 5] {
         ),
         SettingDef::number(
             STICK_SPEED,
-            "Stick speed",
+            "Stick sensitivity",
             "How fast you turn when the stick of the controller is all the way out, in degrees per second.",
             30..=720,
             180,
         ),
         SettingDef::switch(
             INVERTED,
-            "Up is down",
+            "Invert Y axis",
             "Whether you look down when you move the mouse away from you or push the stick up.",
             false,
         ),
@@ -65,7 +65,7 @@ pub fn defs() -> [SettingDef; 5] {
         ),
         SettingDef::number(
             HEIGHT_OF_EYES,
-            "Height of your eyes",
+            "Camera height",
             "How high your eyes are above the ground, in centimetres. It changes what you see and nothing in the game.",
             100..=220,
             165,

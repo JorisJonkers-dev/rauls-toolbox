@@ -12,7 +12,7 @@ pub fn menu_actions() -> [ActionDef; 8] {
         (
             MenuStep::Confirm,
             "menu.confirm",
-            ["Confirm", "Uses what is marked in a menu."],
+            ["Confirm", "Selects the highlighted option."],
             "key:Enter key:NumpadEnter pad:South",
         ),
         (
@@ -24,25 +24,25 @@ pub fn menu_actions() -> [ActionDef; 8] {
         (
             MenuStep::Up,
             "menu.up",
-            ["Up", "Marks what is above."],
+            ["Up", "Moves up."],
             "key:ArrowUp pad:DPadUp pad:LeftStickY+",
         ),
         (
             MenuStep::Down,
             "menu.down",
-            ["Down", "Marks what is below."],
+            ["Down", "Moves down."],
             "key:ArrowDown pad:DPadDown pad:LeftStickY-",
         ),
         (
             MenuStep::Left,
             "menu.left",
-            ["Left", "Marks what is to the left."],
+            ["Left", "Moves left."],
             "key:ArrowLeft pad:DPadLeft pad:LeftStickX-",
         ),
         (
             MenuStep::Right,
             "menu.right",
-            ["Right", "Marks what is to the right."],
+            ["Right", "Moves right."],
             "key:ArrowRight pad:DPadRight pad:LeftStickX+",
         ),
         (
