@@ -11,24 +11,49 @@ import bevy_pbr::render::{
     pbr_functions::{alpha_discard, main_pass_post_lighting_processing},
     pbr_types::STANDARD_MATERIAL_FLAGS_UNLIT_BIT,
 };
+@if(all(BINDLESS, SHADED))
+import bevy_render::bindless::{bindless_samplers_filtering, bindless_textures_2d};
 import nvengine_wgpu_seam::{light::lit, place::{Pixel, ViewValues, in_place}};
 
 @if(BINDLESS) {
 /// Where the values of a material are in the list.
 struct Numbers {
     values: u32,
+    shade: u32,
+    shade_sampler: u32,
 }
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<storage> numbers: array<Numbers>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(101) var<storage> values: binding_array<ViewValues>;
 }
 @else {
 @group(constants::MATERIAL_BIND_GROUP) @binding(50) var<storage> values: ViewValues;
+@group(constants::MATERIAL_BIND_GROUP) @binding(51) var shade: texture_2d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(52) var shade_sampler: sampler;
+}
+
+@if(SHADED) {
+/// How far a pixel of 1 in the picture of a shade goes: `FaceColours::REACH` of `nvengine-assets`.
+const REACH: f32 = 0.5;
+
+/// The colour of a skin with that of one person on it. The two are added as a texture stores colours.
+fn shaded(colour: vec3f, in: VertexOutput) -> vec3f {
+    @if(BINDLESS)
+    let one = numbers[mesh[in.instance_index].material_and_lightmap_bind_group_slot & 0xffffu];
+    @if(BINDLESS)
+    let more = textureSample(bindless_textures_2d[one.shade], bindless_samplers_filtering[one.shade_sampler], in.uv).rgb;
+    @else
+    let more = textureSample(shade, shade_sampler, in.uv).rgb;
+    let stored = pow(colour, vec3(1.0 / 2.2)) + more * REACH;
+    return pow(clamp(stored, vec3(0.0), vec3(1.0)), vec3(2.2));
+}
 }
 
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var surface = pbr_input_from_standard_material(in, is_front);
     let flags = surface.material.flags;
+    @if(SHADED)
+    surface.material.base_color = vec4(shaded(surface.material.base_color.rgb, in), surface.material.base_color.a);
     surface.material.base_color = alpha_discard(flags, surface.material.alpha_cutoff, surface.material.base_color);
     let colour = surface.material.base_color;
 

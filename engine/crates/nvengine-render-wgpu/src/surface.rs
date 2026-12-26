@@ -4,10 +4,18 @@
 
 use bevy::app::App;
 use bevy::asset::{Asset, Handle, embedded_asset};
+use bevy::color::Color;
+use bevy::image::Image;
 use bevy::material::AlphaMode;
-use bevy::pbr::{ExtendedMaterial, MaterialExtension, MaterialPlugin, StandardMaterial};
+use bevy::mesh::MeshVertexBufferLayoutRef;
+use bevy::pbr::{
+    ExtendedMaterial, MaterialExtension, MaterialExtensionKey, MaterialExtensionPipeline,
+    MaterialPlugin, StandardMaterial,
+};
 use bevy::reflect::TypePath;
-use bevy::render::render_resource::{AsBindGroup, Face};
+use bevy::render::render_resource::{
+    AsBindGroup, Face, RenderPipelineDescriptor, SpecializedMeshPipelineError,
+};
 use bevy::render::storage::ShaderBuffer;
 use bevy::shader::ShaderRef;
 use nvengine_assets::{AlphaUse, Part};
@@ -26,8 +34,9 @@ pub type SurfaceMaterial = ExtendedMaterial<StandardMaterial, InPlace>;
 #[derive(Asset, TypePath, AsBindGroup, Debug, Clone)]
 #[cfg_attr(
     not(target_vendor = "apple"),
-    bindless(index_table(range(50..51), binding(100)))
+    bindless(index_table(range(50..53), binding(100)))
 )]
+#[bind_group_data(SurfaceKey)]
 pub struct InPlace {
     #[cfg_attr(
         not(target_vendor = "apple"),
@@ -35,11 +44,44 @@ pub struct InPlace {
     )]
     #[cfg_attr(target_vendor = "apple", storage(50, read_only))]
     values: Handle<ShaderBuffer>,
+    /// What the colour of somebody's skin adds to its texture.
+    #[texture(51)]
+    #[sampler(52)]
+    shade: Option<Handle<Image>>,
+}
+
+/// What another shader is made for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[repr(C)]
+pub struct SurfaceKey {
+    is_shaded: bool,
+}
+
+impl From<&InPlace> for SurfaceKey {
+    fn from(material: &InPlace) -> Self {
+        Self {
+            is_shaded: material.shade.is_some(),
+        }
+    }
 }
 
 impl MaterialExtension for InPlace {
     fn fragment_shader() -> ShaderRef {
         "embedded://nvengine_render_wgpu/surface.wesl".into()
+    }
+
+    fn specialize(
+        _: &MaterialExtensionPipeline,
+        descriptor: &mut RenderPipelineDescriptor,
+        _: &MeshVertexBufferLayoutRef,
+        key: MaterialExtensionKey<Self>,
+    ) -> Result<(), SpecializedMeshPipelineError> {
+        if key.bind_group_data.is_shaded
+            && let Some(fragment) = &mut descriptor.fragment
+        {
+            fragment.shader_defs.push("SHADED".into());
+        }
+        Ok(())
     }
 }
 
@@ -63,8 +105,35 @@ pub fn in_place(base: StandardMaterial, values: &ViewBuffer) -> SurfaceMaterial 
     let values = values.0.clone();
     SurfaceMaterial {
         base,
-        extension: InPlace { values },
+        extension: InPlace {
+            values,
+            shade: None,
+        },
     }
+}
+
+/// What one person has in the place of the looks of a part.
+#[derive(Debug, Clone, Default)]
+pub struct Own {
+    /// The texture with the colours.
+    pub colour: Option<Handle<Image>>,
+    /// Red, green and blue as a texture stores them, with which the colours are multiplied.
+    pub tint: Option<[u8; 3]>,
+    /// What is added to the colours: the picture that the shades of a face make for one person, from -1 to 1.
+    pub shade: Option<Handle<Image>>,
+}
+
+/// The surface of a part of a model on one person.
+pub fn of_person(part: &Part, own: Own, values: &ViewBuffer) -> SurfaceMaterial {
+    let mut surface = of_part(part, values);
+    if own.colour.is_some() {
+        surface.base.base_color_texture = own.colour;
+    }
+    if let Some([red, green, blue]) = own.tint {
+        surface.base.base_color = Color::srgb_u8(red, green, blue);
+    }
+    surface.extension.shade = own.shade;
+    surface
 }
 
 /// The surface of a part of a model.
