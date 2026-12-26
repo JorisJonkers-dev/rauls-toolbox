@@ -283,9 +283,9 @@ fn an_option_in_a_menu_out_of_a_file_changes_its_setting() {
     laid.opens(open_start);
     laid.to("settings");
     laid.uses();
-    laid.to("page display");
+    laid.to("page interface");
     laid.step(Direction::Left);
-    laid.to(LESS_MOTION.name());
+    laid.goes_to(&[Direction::Down], LESS_MOTION.name());
     for on in [true, false] {
         laid.uses();
         let settings = laid.app.world().resource::<Settings>();
@@ -319,6 +319,8 @@ fn the_player_chooses_between_our_menus_and_those_of_files() {
         ("files", [true, true]),
     ];
     let (mut laid, _folders) = made_up(Game::NewVegas, Hand::Right, "auto", &files);
+    // Our own has its entries at the right in this look.
+    laid.set(LOOK.name(), SettingValue::Text("original".to_owned()));
     for (face, [start, pause]) in cases {
         laid.set(MENU_FILES.name(), SettingValue::Text(face.to_owned()));
         laid.opens(open_start);

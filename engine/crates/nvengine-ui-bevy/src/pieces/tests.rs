@@ -5,8 +5,7 @@ use std::time::Duration;
 
 use nvengine_ui::parts::{bar, button, choice, column, field, list, slider, switch, text};
 use nvengine_ui::{
-    Arrangement, Branch, Cut, Decor, Drawn, ENGLISH, Limits, Picture, Source, UiAction, UiModel,
-    UiTree,
+    Arrangement, Branch, Decor, Drawn, ENGLISH, Keys, Limits, Picture, UiAction, UiModel, UiTree,
 };
 
 use super::*;
@@ -27,7 +26,7 @@ fn scrolled(
     let tree = UiTree::check(&UiModel::new("menu", menu), &Limits::OF_THE_ENGINE).unwrap();
     let is = |id: &str| tree.parts().iter().position(|part| part.id.as_str() == id);
     let focus = focus.map(|id| is(id).unwrap());
-    let texts = &ENGLISH;
+    let (texts, keys) = (&ENGLISH, &Keys::new());
     let shown = Shown {
         of_mod: None,
         tree: &tree,
@@ -37,6 +36,7 @@ fn scrolled(
         writing,
         scroll,
         texts,
+        keys,
     };
     let pieces = pieces(&shown, &Theme::CALM, SCREEN);
     // Bevy makes them in this order, each in one that is there.
@@ -102,9 +102,17 @@ fn the_name_of_a_mod_stands_above_its_menu() {
         writing: None,
         scroll: &BTreeMap::new(),
         texts: &ENGLISH,
+        keys: &Keys::new(),
     };
     let pieces = pieces(&shown, &Theme::CALM, SCREEN);
     assert_eq!(texts(&pieces), ["Mod: bells", "Settings"]);
+}
+
+#[test]
+fn what_stands_beside_the_others_is_left_out_when_everything_is_below_each_other() {
+    let here = column("here", [text("place", Look::Plain, "Saltwell")]);
+    let menu = column("all", [button("a", "A", act()), here.beside()]);
+    assert_eq!(texts(&drawn(menu, None, None)), ["A"]);
 }
 
 #[test]
@@ -211,12 +219,7 @@ fn a_line_is_full_by_the_part_of_the_way() {
 
 #[test]
 fn pictures_that_take_turns_share_a_number_only_with_those_of_their_place() {
-    let picture = || Picture {
-        from: Source::Free("one".to_owned()),
-        cut: Cut::Whole,
-        tint: None,
-        solid: 255,
-    };
+    let picture = || Picture::free("one");
     let turns = |many: usize| {
         let all = (0..many).map(|_| picture()).collect();
         let second = Duration::from_secs(1);
@@ -240,6 +243,7 @@ fn pictures_that_take_turns_share_a_number_only_with_those_of_their_place() {
         writing: None,
         scroll: &BTreeMap::new(),
         texts: &ENGLISH,
+        keys: &Keys::new(),
     };
     let pieces = pieces(&shown, &Theme::CALM, SCREEN);
     let turns = pieces.iter().filter_map(|piece| piece.shows.as_ref()?.turn);

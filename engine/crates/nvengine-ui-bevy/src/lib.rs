@@ -22,10 +22,13 @@ mod engine_menus;
 mod files;
 mod free;
 mod hear;
+mod keys;
+mod measure;
 mod menus;
 mod pieces;
 mod settings;
 pub mod settings_page;
+mod tones;
 
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder};
 use bevy::sprite::SpritePlugin;
@@ -35,7 +38,7 @@ use bevy::ui::UiPlugin;
 use bevy::ui_render::UiRenderPlugin;
 use nvengine_ui::PlayerId;
 
-pub use engine_menus::{Playing, open_pause, open_start};
+pub use engine_menus::{Playing, close_loading, open_pause, open_start, show_loading};
 pub use files::{BindingsOfMenus, ColoursOfTheGame};
 pub use free::{Fonts, Pictures};
 pub use menus::{Answered, MenuSystems, Menus, MenusPlugin, ThemeOfMenus, open};
