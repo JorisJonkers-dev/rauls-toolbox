@@ -11,9 +11,13 @@ use std::time::Duration;
 
 use nvbase_fetch::Fetcher;
 use nvbase_jobs::{CancelToken, Failure, Outcome};
+use nvbase_keys::KeyStore;
+use nvbase_time::Clock;
+use nvplay_ownership::Store;
 use raul_core::instance_lock::stop::Holding;
 use raul_core::nexus::{KeySource, Secret};
 use raul_engine::EngineAdapter;
+use raul_store::GameStore;
 
 /// Something that is held until it is dropped.
 pub trait Held {}
@@ -88,6 +92,27 @@ pub trait NexusKeys: Debug + Send + Sync {
     ///
     /// A refusal when a place cannot be cleared.
     fn clear(&self) -> Result<bool, Failure>;
+}
+
+/// The stores that sold the game, and where Raul keeps what comes of a sign-in. No secret in here prints itself.
+pub trait Stores: Debug + Send + Sync {
+    /// The store itself.
+    fn game_store(&self, store: Store) -> &dyn GameStore;
+
+    /// Where the session with `store` is kept.
+    fn session(&self, store: Store) -> &dyn KeyStore;
+
+    /// Where the number is kept that makes the hash of an account another one on each machine.
+    fn salt(&self) -> &dyn KeyStore;
+
+    /// The clock by which a check gets old.
+    fn clock(&self) -> &dyn Clock;
+}
+
+/// Reads what the player types while a job runs.
+pub trait Typing: Debug + Send + Sync {
+    /// The next line, or None when there is no more. When it is `hidden`, a terminal does not show it.
+    fn line(&self, hidden: bool) -> Option<String>;
 }
 
 /// The engines that are programs of their own and speak `nvplay-contract`.

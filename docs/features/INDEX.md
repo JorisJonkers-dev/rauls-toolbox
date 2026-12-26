@@ -38,6 +38,7 @@ One line per page, sorted by title.
 - [Saves: list, back up, restore, transfer, check, delete](saves.md): list the saves of a Profile, back them up with hashes, restore, copy them to another Profile, check their Plugins, and move old ones to the trash.
 - [Setting up an Instance in one run](setup-pipeline.md): make an Instance that is ready to play with `raul setup`, and go on after a stop or start again.
 - [Settings and keys of the engine](engine-settings.md): change what the new engine lets you choose, and which key does what; it keeps your choices in `engine-settings.toml`.
+- [Signing in to Steam or GOG](store-sign-in.md): show once that you own the game, with `raul account login` or on the Settings page of the window, so that the engine of this project starts it.
 - [Staging a profile](staging.md): build the merged `Data` folder of a Profile with `raul profile stage`.
 - [Synthetic worlds](synthetic-worlds.md): write a made-up game install, mod archives and an installer package to try the programs on by hand.
 - [The clickable design demo](front-end-demo.md): the Vue front end of Raul, built as a clickable demo with mock data: every page and dialog of the design is shown, and the sidebar, the dialogs and the gallery work, but the actions only partly do what the real app does.

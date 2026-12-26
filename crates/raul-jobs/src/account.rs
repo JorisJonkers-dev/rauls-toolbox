@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The accounts that Raul uses: `raul account`. There is one, the API key of Nexus Mods. The key comes from standard
-//! input, from the environment or from a field of the window, never from the command line or a request, and nothing here
-//! ever says it: no outcome, no plan, no message and no log.
+//! The accounts that Raul uses: `raul account`. Here is the API key of Nexus Mods; the accounts of the stores are in
+//! [`store`]. The key comes from standard input, from the environment or from a field of the window, never from the command
+//! line or a request, and nothing here ever says it: no outcome, no plan, no message and no log.
+
+mod asking;
+mod copies;
+mod store;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -21,6 +25,9 @@ use serde_json::Value;
 use crate::env::Env;
 use crate::family::Family;
 use crate::instance::clean;
+
+pub use asking::Answers;
+pub(crate) use store::login_for_window;
 
 const PAGE: &str = "nexus-key";
 
@@ -359,8 +366,8 @@ pub(crate) fn family(env: &Env) -> Result<Family, SpecError> {
     .finish()?;
     let again = "Give the key on standard input: `raul account nexus-key set < file`";
     let (for_plan, for_clear, for_status) = (env.clone(), env.clone(), env.clone());
-    Ok(Family::new()
-        .group(&["account"], "Set and check the accounts that Raul uses.")
+    let family = Family::new().group(&["account"], "Set and check the accounts that Raul uses.");
+    Ok(store::jobs(env, family)?
         .group(
             &["account", "nexus-key"],
             "The API key with which Raul asks Nexus Mods.",

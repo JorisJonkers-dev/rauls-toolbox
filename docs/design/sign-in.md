@@ -30,6 +30,7 @@ Nothing more is asked for 30 days. When a check is older than 7 days, `raul play
 - A folder is known by the name, the size and the first 64 KiB of the main file of the game in it. You may move it. Mods do not change it.
 - `ownership.json` also has the latest time that Raul has seen, so a clock that is set back does not add days.
 - No server of this project takes part, and nothing goes to anyone but the store.
+- The record is an honest answer and no lock. It is a readable file without a signature, so whoever edits it, or copies it with the game to another computer, gets past the question. The engine is open source, so a signature would stop nobody who wants to.
 
 ## What goes wrong
 
@@ -64,7 +65,7 @@ flowchart LR
 
 - **Steam** has a sign-in service that is asked over HTTPS, `IAuthenticationService`, and `IPlayerService/GetOwnedGames` for the games. Valve documents the second; the first is in its public list of interfaces without a text. New Vegas is app 22380 or 22490, Fallout 3 is 22300 or 22370.
 - **GOG** has the sign-in page of its own client, with the identity that the public [description of its interface](https://gogapidocs.readthedocs.io/) gives for it.
-- **A start never waits for a store.** The check at a start reads one file.
+- **A start does not wait for a store** while an earlier check still counts: it reads one file, and a new check goes on beside the game. It waits only when the engine would refuse to start without a new one.
 
 ## The made-up store cannot reach a release
 
@@ -95,4 +96,5 @@ steamroom has a type for the list of licences but no ready call to read it. Sign
 | The GOG identity | The one of GOG's own client, as other open programs use it | Ask GOG for one |
 | Family Sharing | Counts when Steam lists the game | Only games that the account bought |
 | A clock that is set back | One day of slack, then a new check | No slack |
+| The record | A readable file. Whoever edits it gets past the question | Sign it with a key in the keyring, which the engine then has to open at each start |
 | The folder | Known by its main file. The files are not yet held against the manifest of the store | Verify every file, when the download exists |

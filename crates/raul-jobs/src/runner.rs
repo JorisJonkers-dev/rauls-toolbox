@@ -22,7 +22,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::BuildError;
-use crate::account::{self, TypedKey};
+use crate::account::{self, Answers, TypedKey};
 use crate::env::Env;
 
 /// How a run ended, for the window.
@@ -341,6 +341,25 @@ impl Runner {
             let request = Value::Object(serde_json::Map::new());
             done(run_guarded(job, request, progress, cancel))
         }))
+    }
+
+    /// Signs the player in to a store, as `raul account login` does with the same `request`. What the store asks comes as
+    /// parts of the result, and what the player types to it goes into the second value: never into a request, which may be
+    /// kept, shown and logged.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the request does not fit, or when this runner is over jobs without a machine ([`Runner::new`]).
+    pub fn sign_in(&self, request: &Value) -> Result<(RunHandle, Answers), StartError> {
+        let env = self.env.as_ref();
+        let job = env.and_then(|env| account::login_for_window(env).ok());
+        let (job, answers) =
+            job.ok_or_else(|| StartError::UnknownJob("account_login".to_owned()))?;
+        let request = fitting(job.as_ref(), request)?;
+        let handle = spawn(job, true, |job, progress, cancel| {
+            done(run_guarded(job, request, progress, cancel))
+        });
+        Ok((handle, answers))
     }
 }
 

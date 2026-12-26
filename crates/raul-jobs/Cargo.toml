@@ -9,7 +9,7 @@ version.workspace = true
 
 [package.metadata.raul]
 role = "service"
-edge = ["src/config_file.rs"]
+edge = ["src/account/asking.rs", "src/account/copies.rs", "src/config_file.rs"]
 
 # Nothing uses these yet. They are here so that the families of commands can land in any order without a change of this
 # file and of the lock file. The ticket next to each brings the use and takes the line out.

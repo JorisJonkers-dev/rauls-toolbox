@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The built `raul` program as a person or script runs it: `game find` on a made-up install, `game find` from the
-//! settings, `doctor` refused for want of an Instance, `mcp` listing its tools, the run log, Ctrl-C, and whether the
-//! development lab is in the build.
+//! settings, `doctor` refused for want of an Instance, `mcp` listing its tools, the run log, Ctrl-C, whether the
+//! development lab is in the build, and a sign-in that reads its answers from the input.
 //!
 //! Every run gets a made-up home and configuration folder, so no run looks at the machine's own folders.
 //!
@@ -15,6 +15,8 @@
 use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
+
+use raul_store_testkit::PASSWORD;
 
 /// The program, with nothing of the machine's environment: a made-up home and a configuration folder inside it.
 fn program(home: &Path) -> Command {
@@ -408,4 +410,46 @@ fn a_game_is_ended_from_another_terminal_and_its_output_is_in_the_log() {
         .expect("a line")
         .expect("utf8");
     assert!(line.contains("a made-up line of the game"), "{line}");
+}
+
+/// The built program knows no other stores than the real ones, so this gives it nothing with which it would ask one: GOG is
+/// asked only once an address with a code is pasted. The program also has no `PATH`, so there is no `curl` for it.
+#[test]
+fn a_sign_in_reads_the_answers_from_the_input_and_shows_none_of_them() {
+    let temp = tempfile::tempdir().expect("temp dir");
+    let mut child = program(temp.path())
+        .args(["account", "login", "--gog"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("raul starts");
+    let mut input = child.stdin.take().expect("its input");
+    // A made-up password in place of the address, three times.
+    for _ in 0..3 {
+        writeln!(input, "{PASSWORD}").expect("raul reads");
+    }
+    drop(input);
+    let out = child.wait_with_output().expect("raul ends");
+    let said = text(&out.stdout) + &text(&out.stderr);
+    assert_eq!(out.status.code(), Some(2), "{said}");
+    assert!(said.contains("https://auth.gog.com/"), "{said}");
+    assert!(said.contains("Try once more"), "{said}");
+    assert!(!said.contains(PASSWORD), "{said}");
+    let mut found = Vec::new();
+    holding(PASSWORD, temp.path(), &mut found);
+    assert_eq!(found, Vec::<std::path::PathBuf>::new());
+    assert!(temp.path().join("state").is_dir(), "the run has a log");
+}
+
+/// The files under `folder` that hold `secret`.
+fn holding(secret: &str, folder: &Path, found: &mut Vec<std::path::PathBuf>) {
+    for entry in std::fs::read_dir(folder).expect("a folder") {
+        let path = entry.expect("an entry").path();
+        if path.is_dir() {
+            holding(secret, &path, found);
+        } else if text(&std::fs::read(&path).expect("a file")).contains(secret) {
+            found.push(path);
+        }
+    }
 }
