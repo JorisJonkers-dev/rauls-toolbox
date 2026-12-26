@@ -6,10 +6,13 @@
 //! C24 of `specs/menus/start-pause-settings.md`. What is on them is in C25 to C29, and where that is a `[hypothesis]` in
 //! C32, C33 and C36.
 //!
-//! An option that the engine has is the setting of the engine, at the place of the original. One that it does not have yet
-//! stays at its place, shows how it is in an unchanged game, can have the focus, and says that nothing happens with it
-//! (P26). A setting of ours comes after them on the page to which the first word of its name belongs, and below a line that
-//! says where ours begin (P27).
+//! An option that the engine has is the setting of the engine, at the place of the original and with a name that players know.
+//! One that it does not have yet stays at its place, can have the focus, and says that it is not there yet (P26). It has no
+//! value, because none is in force, and says what it is in an unchanged game. A setting of ours comes after them on the page to
+//! which the first word of its name belongs, and below a line that says where ours begin (P27).
+//!
+//! What the original has about the display while playing and about subtitles is on a page of ours, together with what concerns
+//! the menus. Most games of today have such a page.
 //!
 //! This knows no setting of the engine. Whoever does gives each of them as an [`Option`] with its part.
 
@@ -17,18 +20,19 @@ use std::time::Duration;
 
 use nvplay_contract::game::Game;
 
-use super::pause::May;
 use crate::arrange::{
-    Around, Arrangement, Asked, Decor, Drawn, Font, Letters, Paint, Placed, Side, Tint,
+    AboutBox, Around, Arrangement, Asked, Decor, Drawn, Dress, Font, Letters, Paint, Picture, Placed, Side,
+    Tint,
 };
-use crate::looks::{DisplayColour, GameLook, REST, page_for_play};
+use crate::looks::{DisplayColour, GameLook, REST, drawn as px, page_for_play};
 use crate::model::{Branch, MenuId, NodeId, UiAction, UiModel};
-use crate::parts::{Kind, Look, button, choice, column, list, page, slider, switch, tabs, text};
+use crate::parts::{Kind, Look, button, column, list, page, tabs, text};
 use crate::picture::{self, Is};
 use crate::places::Rect;
 use crate::question;
+use crate::stand_in::modern::{self, Page, quiet, strong};
 use crate::stand_in::{self, Shares, StandIns, letters};
-use crate::texts::Texts;
+use crate::texts::{Texts, filled};
 
 /// How it looks where its parts stand in a card.
 const PICTURE: &picture::Picture = &[("title", &[("look", Is::Word("title"))])];
@@ -128,30 +132,35 @@ const PLAY: &[Original] = &[
     ),
 ];
 
-/// The other three pages, the same in both: C27 to C29 and C32.
+/// The other pages, the same in both: C27 to C29 and C32.
 const OTHERS: &[Original] = &[
     original!("display", "render.brightness", brightness, Starts::Of(50)),
-    original!("display", "ui.colour.wrist", wrist_colour, Starts::Colour),
     original!(
-        "display",
+        "interface",
         "ui.colour.display",
         display_colour,
         Starts::Colour
     ),
-    original!("display", "ui.display-solid", display_solid, Starts::Of(80)),
     original!(
-        "display",
+        "interface",
+        "ui.display-solid",
+        display_solid,
+        Starts::Of(80)
+    ),
+    original!("interface", "ui.colour.wrist", wrist_colour, Starts::Colour),
+    original!(
+        "interface",
         "ui.subtitles.talks",
         subtitles_of_talks,
         Starts::At(true)
     ),
     original!(
-        "display",
+        "interface",
         "ui.subtitles.others",
         subtitles_of_others,
         Starts::At(false)
     ),
-    original!("display", "ui.crosshair", crosshair, Starts::At(true)),
+    original!("interface", "ui.crosshair", crosshair, Starts::At(true)),
     original!("sound", "audio.volume", loudness, Starts::Of(100)),
     original!("sound", "audio.effects-volume", effects, Starts::Of(100)),
     original!("sound", "audio.steps-volume", steps, Starts::Of(100)),
@@ -183,11 +192,15 @@ pub fn page_of(name: &str) -> &str {
         let id = of_mod.split('.').next().unwrap_or_default();
         return &name[..OF_A_MOD.len() + id.len()];
     }
-    match name.split('.').next().unwrap_or_default() {
+    let mut words = name.split('.');
+    match words.next().unwrap_or_default() {
         "game" | "sim" | "save" => "play",
-        "ui" | "render" | "sky" | "window" => "display",
+        "render" | "sky" | "window" | "world" => "display",
+        // What one sees, and how one looks around.
+        "view" if matches!(words.next(), Some("field-of-view" | "height-of-eyes")) => "display",
+        "ui" => "interface",
         "audio" => "sound",
-        "input" => "controls",
+        "input" | "view" => "controls",
         "session" | "net" => "session",
         _ => "engine",
     }
@@ -205,13 +218,12 @@ pub fn id_of_question() -> MenuId {
 #[must_use]
 pub fn question(texts: &Texts, actions: [UiAction; 2], open_for: Duration) -> UiModel {
     let [stay, reset] = actions;
-    let known = text("lost", Look::Plain, texts.use_defaults_about);
     let answers = [
         ("stay", texts.keep_settings, stay.clone()),
-        ("reset", texts.use_defaults, reset),
+        ("reset", texts.reset, reset),
     ];
     let title = texts.use_defaults_question;
-    question::menu(id_of_question(), title, [known], answers, stay, open_for)
+    question::menu(id_of_question(), title, [], answers, stay, open_for)
 }
 
 /// The settings. `actions` are what happens with the entry that gives every setting of a page its default, for the name of a
@@ -229,6 +241,7 @@ pub fn menu(
         ("play", texts.page_play),
         ("display", texts.page_display),
         ("sound", texts.page_sound),
+        ("interface", texts.page_interface),
         ("controls", texts.page_controls),
         ("session", texts.page_session),
         ("engine", texts.page_engine),
@@ -243,6 +256,16 @@ pub fn menu(
             pages.push((name.to_owned(), format!("{}: {of_mod}", texts.of_mod)));
         }
     }
+    let changed = settings.iter().flat_map(|setting| &setting.parts);
+    let changed = changed.filter(|part| part.is_changed()).count();
+    let changed = match changed {
+        0 => None,
+        1 => Some(texts.one_differs.to_owned()),
+        many => Some(filled(
+            texts.some_differ,
+            &[("number", &many.to_string())],
+        )),
+    };
     let (reset, back) = actions;
     let mut take = |is: &dyn Fn(&str) -> bool| {
         let (these, others): (Vec<_>, Vec<_>) = std::mem::take(&mut settings)
@@ -255,11 +278,12 @@ pub fn menu(
         let mut rows = Vec::new();
         let of_page = play.clone().chain(OTHERS);
         for option in of_page.filter(|option| option.page == name) {
-            let before = rows.len();
-            rows.extend(take(&|setting| setting == option.is));
-            if rows.len() == before {
-                rows.push(option.not_built(texts, game));
+            let mut here = take(&|setting| setting == option.is);
+            match here.next() {
+                Some(part) => rows.push(part.called((option.text)(texts))),
+                None => rows.push(option.not_built(texts, game)),
             }
+            rows.extend(here);
         }
         if name == "controls" {
             rows.extend(take(&|setting| setting.starts_with(KEYS)));
@@ -279,7 +303,7 @@ pub fn menu(
         // It is the last row, so the way down the page leads to it.
         rows.push(defaults.about(texts.use_defaults_about));
         let rows = [list(&format!("list {id}"), rows)];
-        let page = page(&format!("page {id}"), &title, rows);
+        let page = page(&format!("page {id}"), &title, rows).about(about_page(texts, &name));
         // The names of the pages are where one begins, as in the column that was there before.
         Some(if name == "play" { page.starts() } else { page })
     });
@@ -288,28 +312,40 @@ pub fn menu(
         tabs("pages", pages).with("steps", true),
         button("back", texts.back, back),
     ];
+    let changed = changed.map(|changed| text("changed", Look::Quiet, &changed).beside());
+    let all = all.into_iter().chain(changed);
     UiModel::new(id(), column("all", all).with("wide", true)).drawn_by(PICTURE)
 }
 
+/// What is on a page.
+fn about_page<'a>(texts: &'a Texts, page: &str) -> &'a str {
+    match page {
+        "play" => texts.about_play,
+        "display" => texts.about_display,
+        "sound" => texts.about_sound,
+        "interface" => texts.about_interface,
+        "controls" => texts.about_controls,
+        "session" => texts.about_session,
+        "engine" => texts.about_engine,
+        _ => texts.about_mod,
+    }
+}
+
 impl Original {
-    /// The option as it is in an unchanged game. Nothing happens with it.
+    /// The option as long as the engine does not have it. It has no value, and says what it is in an unchanged game.
     fn not_built(&self, texts: &Texts, game: Game) -> Branch {
-        let id = name_of_part(self.is);
-        let label = (self.text)(texts);
-        let of_these = |all: &[fn(&Texts) -> &'static str], chosen: usize| {
-            let all: Vec<_> = all.iter().map(|text| text(texts).to_owned()).collect();
-            choice(&id, label, &all, &all[chosen])
-        };
-        let part = match &self.starts {
-            Starts::At(on) => switch(&id, label, *on),
-            Starts::Of(share) => slider(&id, label, *share, [0, 100, 5]),
-            Starts::One(all, chosen) => of_these(all, *chosen),
+        let starts = match &self.starts {
+            Starts::At(on) => if *on { texts.on } else { texts.off }.to_owned(),
+            Starts::Of(share) => share.to_string(),
+            Starts::One(all, chosen) => all[*chosen](texts).to_owned(),
             Starts::Colour => {
                 let is_green = GameLook::from(game).colour() == DisplayColour::Green;
-                of_these(COLOURS, usize::from(is_green))
+                COLOURS[usize::from(is_green)](texts).to_owned()
             }
         };
-        May::NotBuilt.entry(part, texts, "")
+        let part = Branch::new(&*name_of_part(self.is), "button", (self.text)(texts));
+        let part = part.noted(texts.not_yet).locked(texts.not_built);
+        part.known(&[[texts.fact_at_first, &starts]])
     }
 }
 
@@ -335,11 +371,16 @@ pub(crate) fn stand_ins(all: &mut StandIns) {
 
 /// The pages at the right, where the entries of the first screen and of the pause are, and the rows of the page that is
 /// chosen in the left two thirds.
+///
+/// That is the look like the original. The modern one is [`modern`].
 fn stand_in(menu: &Asked<'_>) -> Arrangement {
     /// The letters of an option.
     const ROW: f32 = 25.0;
     /// No row is wider than this, as a share of the height, so that a value is not far from its word.
     const WIDEST: f32 = 1.3;
+    if menu.theme.modern {
+        return modern(menu);
+    }
     let shares = Shares::of(menu);
     let mut all = shares.arrangement();
     let column = shares.column();
@@ -382,7 +423,7 @@ fn stand_in(menu: &Asked<'_>) -> Arrangement {
                 place(&part.id, Placed::at(rows).with(letters))
             }
             Kind::Button { .. } if part.parent == Some(0) => place(&part.id, in_column(back)),
-            Kind::Text { .. } if part.parent == Some(0) => {
+            Kind::Text { .. } if part.id.as_str() == "title" => {
                 let letters = Letters {
                     font: Font::Heading,
                     ..letters(title, 100, Side::Start)
@@ -404,6 +445,181 @@ fn stand_in(menu: &Asked<'_>) -> Arrangement {
     let paint = Paint::new(Tint::FirstScreen, 45);
     all.decor.push(Decor::below(rule, Drawn::Fill(paint)));
     all
+}
+
+/// How the modern one stands: the names of the pages at the top, the rows of the one that is shown on the left, and on the right
+/// a panel that says everything about the row with the focus. Without room for the panel there is only its sentence, below the
+/// rows.
+fn modern(menu: &Asked<'_>) -> Arrangement {
+    let page = Page::of(menu);
+    let theme = menu.theme;
+    let mut all = page.arrangement();
+    let places = Places::on(page);
+    let shown = place_parts(menu, page, places, &mut all);
+    if places.panel.width > 0.0 {
+        all.about_box = Some(panel(theme, page, places.panel, shown));
+    } else {
+        all.about = Some(modern::about(menu));
+    }
+    all.around = Around::Backdrop;
+    let keys = menu.keys;
+    let is_changed = menu
+        .focus
+        .is_some_and(|focus| menu.tree.parts()[focus].changed);
+    let put_back = is_changed.then_some(&keys.put_back);
+    all.decor.extend([
+        modern::veil(menu, 0.90),
+        modern::hints(
+            menu,
+            &[
+                (&[&keys.back], menu.texts.key_back),
+                (&[&keys.left, &keys.right], menu.texts.key_change),
+                (put_back.as_slice(), menu.texts.key_put_back),
+            ],
+        ),
+    ]);
+    all
+}
+
+/// The places of the modern settings.
+#[derive(Clone, Copy)]
+struct Places {
+    /// How large the letters of the title are.
+    size: f32,
+    title: Rect,
+    names: Rect,
+    rows: Rect,
+    /// Its width is 0 when there is no room for it.
+    panel: Rect,
+}
+
+impl Places {
+    fn on(page: Page) -> Self {
+        /// How high the letters of the title are.
+        const TITLE: f32 = 88.0;
+        /// How high the name of a page is.
+        const NAME: f32 = 62.0;
+        /// The room between the rows and the panel.
+        const BETWEEN: f32 = 84.0;
+    let size = TITLE * page.low;
+    let top = 72.0 * page.low * page.low;
+    let end = page.wide - page.side;
+    // The title is about so wide.
+    let beside = page.side + 2.87 * size + 56.0;
+    let is_wide = end - beside > 1200.0;
+    let title = Page::at(page.side, top, 3.2 * size, 0.95 * size);
+    let names = if is_wide {
+        let down = top + (0.95 * size - NAME) / 2.0;
+        [beside, down, end - beside, NAME]
+    } else {
+        [page.side, top + size + 4.0, end - page.side, NAME]
+    };
+    let rows = if is_wide {
+        top + 0.95 * size + 34.0
+    } else {
+        names[1] + NAME + 16.0
+    };
+    let [left, down, wide, high] = names;
+    let names = Page::at(left, down, wide, high);
+    let left = page.side - modern::INSIDE;
+    let room = end - left;
+    let panel = if room > 1040.0 && page.high > 700.0 {
+        (0.38 * room).clamp(400.0, 660.0)
+    } else {
+        0.0
+    };
+    let below = page.foot() - if panel > 0.0 { 40.0 } else { 62.0 };
+    let wide = if panel > 0.0 {
+        (room - panel - BETWEEN).min(1180.0)
+    } else {
+        room
+    };
+    // It ends where a line ends, so none is cut there.
+    let high = modern::ROW * ((below - rows) / modern::ROW).floor();
+    let first = rows + if is_wide { 16.0 } else { 0.0 };
+    Self {
+        size,
+        title,
+        names,
+        rows: Page::at(left, rows, wide, high),
+        panel: Page::at(end - panel, first, panel, below - first),
+    }
+    }
+}
+
+/// Puts the parts where they belong, and says which page is shown.
+fn place_parts<'a>(menu: &Asked<'a>, page: Page, at: Places, all: &mut Arrangement) -> &'a str {
+    let theme = menu.theme;
+    let title = Placed::at(at.title).with(modern::title(theme, at.size));
+    let names = Placed::at(at.names).with(strong(theme, 28.0));
+    let parts = menu.tree.parts();
+    let mut shown = "";
+    for part in parts {
+        let of_page = part
+            .parent
+            .filter(|one| matches!(parts[*one].kind, Kind::Page { .. }));
+        let placed = match part.kind {
+            Kind::Tabs { shown: one, .. } => {
+                let name = part.children.get(one).map(|page| parts[*page].id.as_str());
+                shown = name.unwrap_or_default();
+                names
+            }
+            Kind::List { .. } if of_page.is_some() => {
+                let letters = Letters {
+                    lines: 0,
+                    ..modern::letters(theme, 24.0)
+                };
+                Placed::at(at.rows).with(letters)
+            }
+            // It is drawn with the other keys.
+            Kind::Button { .. } if part.parent == Some(0) => {
+                let rect = Page::at(page.side - 8.0, page.foot() - 7.0, 150.0, 48.0);
+                if menu.focus.is_some_and(|focus| parts[focus].id == part.id) {
+                    let frame = Drawn::Frame(modern::ours(theme.accent), px(2.0));
+                    all.decor.push(Decor::among(rect, frame));
+                }
+                Placed::shown_by_decor(rect)
+            }
+            Kind::Text { look, .. } if part.parent == Some(0) => {
+                if look == Look::Quiet {
+                    modern::at_the_foot(menu)
+                } else {
+                    title
+                }
+            }
+            _ => continue,
+        };
+        if let Kind::List { .. } = part.kind {
+            let close = Dress {
+                letters: None,
+                gap: Some(0.0),
+            };
+            all.dress.insert(part.id.clone(), close);
+        }
+        all.placed.insert(part.id.clone(), placed);
+    }
+    shown.strip_prefix("page ").unwrap_or_default()
+}
+
+/// The panel about the row with the focus, with the picture of the page that is shown.
+fn panel(theme: &crate::Theme, page: Page, rect: Rect, shown: &str) -> AboutBox {
+    let picture = Picture {
+        round: [px(7.0), 0.0],
+        ..Picture::toned(crate::looks::beside_the_settings(shown))
+    };
+    let lines = |letters: Letters, lines| Letters { lines, ..letters };
+    AboutBox {
+        rect,
+        picture: (page.high > 800.0).then_some((picture, 0.564 * rect.width)),
+        letters: [
+            lines(strong(theme, 34.0), 2),
+            lines(quiet(theme, 24.0), 7),
+            quiet(theme, 20.0),
+            strong(theme, 24.0),
+        ],
+        inside: px(32.0),
+        round: px(8.0),
+    }
 }
 
 #[cfg(test)]

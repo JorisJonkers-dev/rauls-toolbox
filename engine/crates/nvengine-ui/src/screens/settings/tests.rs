@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use super::*;
+use crate::parts::switch;
 use crate::places::Direction::Down;
 use crate::testing::{Screen, as_text};
 use crate::texts::ENGLISH;
@@ -46,7 +47,10 @@ fn pages(menu: &UiModel) -> Vec<(String, Vec<String>)> {
 fn the_pages_of_the_original_come_first_and_the_page_for_play_is_that_of_the_game() {
     let new_vegas = pages(&of(Game::NewVegas, &[]));
     let names: Vec<_> = new_vegas.iter().map(|(name, _)| name.as_str()).collect();
-    assert_eq!(names, ["Play", "Display", "Sound", "Controls"]);
+    assert_eq!(
+        names,
+        ["Gameplay", "Display", "Audio", "Interface", "Controls"]
+    );
     assert_eq!(
         new_vegas[0].1,
         [
@@ -68,7 +72,13 @@ fn the_pages_of_the_original_come_first_and_the_page_for_play_is_that_of_the_gam
 #[test]
 fn an_option_that_the_engine_does_not_have_is_there_and_says_so() {
     let mut screen = Screen::with_lists_of(99);
-    screen.show(of(Game::NewVegas, &["audio.volume"]));
+    let seen = screen.show(of(Game::NewVegas, &["audio.volume"]));
+    // It has no value: none is in force.
+    assert!(
+        seen.contains("  [Difficulty] Not available yet (cannot be used now)\n"),
+        "{seen}"
+    );
+    assert!(!seen.contains(ENGLISH.normal), "{seen}");
     // The names of the pages are first, and the first page is behind the first name.
     assert_eq!(screen.focus(), "page play");
     assert_eq!(screen.go(&[Down]), "game.kill-camera");
@@ -77,28 +87,25 @@ fn an_option_that_the_engine_does_not_have_is_there_and_says_so() {
     assert_eq!(screen.go(&[Down, Down]), "game.difficulty");
     assert_eq!(
         screen.says(),
-        "Difficulty, choice, Normal (Very easy, Easy, Normal, Hard, Very hard), cannot be used now. \
-         The engine does not have this yet."
+        "Difficulty, Not available yet, button, cannot be used now. Not available yet."
     );
     // The one that the engine has is at its place, and nothing says that it could not be used.
     screen.turn();
     screen.turn();
     assert_eq!(screen.focus(), "audio.volume");
-    assert_eq!(screen.says(), "audio.volume, switch, On.");
+    assert_eq!(screen.says(), "Master volume, switch, On.");
 }
 
 #[test]
-fn a_colour_that_cannot_be_chosen_yet_is_that_of_the_game() {
+fn an_option_that_the_engine_does_not_have_says_what_it_is_in_the_game() {
     for (played, colour) in [(Game::NewVegas, "Amber"), (Game::Fallout3, "Green")] {
-        let mut screen = Screen::with_lists_of(99);
-        screen.show(of(played, &[]));
-        screen.turn();
-        while screen.focus() != "ui.colour.wrist" {
-            let before = screen.focus().to_owned();
-            assert_ne!(screen.go(&[Down]), before);
-        }
-        let says = format!("Colour of the wrist computer, choice, {colour} (");
-        assert!(screen.says().starts_with(&says), "{}", screen.says());
+        let tree = tree(&of(played, &[]));
+        let fact = |id: &str| tree.parts()[tree.find(&id.into()).unwrap()].facts.clone();
+        let says = |is: &str| vec![[ENGLISH.fact_at_first.to_owned(), is.to_owned()]];
+        assert_eq!(fact("ui.colour.wrist"), says(colour));
+        assert_eq!(fact("ui.display-solid"), says("80"));
+        assert_eq!(fact("ui.crosshair"), says("On"));
+        assert_eq!(fact("game.difficulty"), says("Normal"));
     }
 }
 
@@ -116,18 +123,20 @@ fn our_settings_come_after_those_of_the_original_on_the_page_of_their_first_word
         "mod.bells.night",
         "sim.speed",
         "view.inverted",
+        "bell.other",
     ];
     let pages = pages(&of(Game::NewVegas, &ours));
     let names: Vec<_> = pages.iter().map(|(name, _)| name.as_str()).collect();
     assert_eq!(
         names,
         [
-            "Play",
+            "Gameplay",
             "Display",
-            "Sound",
+            "Audio",
+            "Interface",
             "Controls",
-            "Session",
-            "Engine",
+            "Multiplayer",
+            "Advanced",
             "Mod: bells"
         ]
     );
@@ -136,11 +145,15 @@ fn our_settings_come_after_those_of_the_original_on_the_page_of_their_first_word
         all[all.len() - rows..].to_vec()
     };
     assert_eq!(end_of(0, 2), ["additions play", "sim.speed"]);
-    assert_eq!(end_of(1, 3), ["additions display", "ui.size", "sky.stars"]);
+    assert_eq!(
+        end_of(1, 3),
+        ["additions display", "view.field-of-view", "sky.stars"]
+    );
     assert_eq!(end_of(2, 2), ["additions sound", "audio.interface-volume"]);
+    assert_eq!(end_of(3, 2), ["additions interface", "ui.size"]);
     // The keys are of the original, and so is a setting that is one of its options.
     assert_eq!(
-        pages[3].1,
+        pages[4].1,
         [
             "view.mouse-speed",
             "view.inverted",
@@ -150,9 +163,9 @@ fn our_settings_come_after_those_of_the_original_on_the_page_of_their_first_word
         ]
     );
     // A page that is all ours says it by its name.
-    assert_eq!(pages[4].1, ["session.name"]);
-    assert_eq!(pages[5].1, ["view.field-of-view"]);
-    assert_eq!(pages[6].1, ["mod.bells.loud", "mod.bells.night"]);
+    assert_eq!(pages[5].1, ["session.name"]);
+    assert_eq!(pages[6].1, ["bell.other"]);
+    assert_eq!(pages[7].1, ["mod.bells.loud", "mod.bells.night"]);
 }
 
 #[test]
@@ -162,7 +175,7 @@ fn everything_is_reached_and_every_page_goes_back_to_its_defaults() {
     screen.show(menu.clone());
     screen.reaches_everything();
     let tree = tree(&menu);
-    for page in ["play", "display", "mod.bells"] {
+    for page in ["play", "interface", "mod.bells"] {
         let part = tree.find(&format!("reset {page}").as_str().into()).unwrap();
         let action = tree.parts()[part].action.as_ref().unwrap();
         assert_eq!(action.args.text("page"), Some(page));
@@ -174,7 +187,7 @@ fn a_step_back_leads_to_the_name_of_the_page_and_then_out() {
     let mut screen = Screen::with_lists_of(99);
     screen.show(of(Game::NewVegas, &["save.on-rest"]));
     screen.turn();
-    assert_eq!(screen.go(&[Down]), "ui.colour.wrist");
+    assert_eq!(screen.go(&[Down]), "reset display");
     assert_eq!(screen.back(), []);
     assert_eq!(screen.focus(), "page display");
     let answers = screen.back();
@@ -214,7 +227,7 @@ fn the_defaults_of_a_page_come_after_a_question_that_keeps_all_first() {
     let actions = || [UiAction::new("stay"), UiAction::new("reset")];
     let wants = |answers: Vec<crate::UiAnswer>| {
         let targets = answers.into_iter().map(|answer| match answer.did {
-            crate::Did::Used { action, .. } => action.target,
+            crate::Did::Used { action, .. } | crate::Did::PutBack { action, .. } => action.target,
             crate::Did::Closed => "closed".to_owned(),
         });
         targets.collect::<Vec<_>>()
@@ -229,6 +242,28 @@ fn the_defaults_of_a_page_come_after_a_question_that_keeps_all_first() {
     assert_eq!(wants(screen.press()), ["stay"]);
     screen.go(&[Down]);
     assert_eq!(wants(screen.press()), ["reset"]);
+}
+
+#[test]
+fn it_says_how_many_options_are_not_as_at_first() {
+    let of = |changed: &[bool]| {
+        let part = |(at, is_changed): (usize, &bool)| {
+            let name = format!("ui.bell-{at}");
+            let part = switch(&name, "Bell", true).does(UiAction::new("set"));
+            let part = if *is_changed { part.changed() } else { part };
+            Setting {
+                name,
+                parts: vec![part],
+            }
+        };
+        let settings = changed.iter().enumerate().map(part).collect();
+        let reset = |_: &str| UiAction::new("reset");
+        let actions = (reset, UiAction::new("back"));
+        as_text(&menu(&ENGLISH, Game::NewVegas, settings, actions))
+    };
+    assert!(!of(&[false, false]).contains("changed"));
+    assert!(of(&[false, true]).ends_with(ENGLISH.one_differs));
+    assert!(of(&[true, true, false]).ends_with("2 settings changed"));
 }
 
 #[test]
