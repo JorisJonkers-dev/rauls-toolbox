@@ -42,10 +42,14 @@ its folder. The same text is in the window.
   place, how many turn with the camera, and of how many a picture of the engine shows all that the file says. A part is one
   shape of a model that is not hidden, and it counts once in a row. These rows count parts and no loss. A texture that no
   file has is in another table.
-- **What the engine makes of the files**: pictures of models, models that bones move, skeletons, animations, textures and
-  sounds. A texture that a part mirrors counts once more there, because it needs six sides. After it stands what the engine
-  does not use of files that it reads, with each thing that a picture does not show of a part, and why it makes nothing of
-  others.
+- **What the engine makes of the files**: pictures of models, models that bones move, skeletons, animations, textures,
+  sounds and the tiles of menus. A texture that a part mirrors counts once more there, because it needs six sides. After it
+  stands what the engine does not use of files that it reads, with each thing that a picture does not show of a part, and why
+  it makes nothing of others. Each menu is put together with the files that it puts in and worked out once without a running
+  game: the report counts the files that it puts in by the folder in which they were, those that nobody has, the steps that read
+  a tile that is not there, the traits that depend on themselves, and the words of the game whose number nobody knows. A piece
+  that only other menus put in counts once with each of them and not as a menu. The menus of the games are not in play yet; the
+  code that works them out here is the one that will do it there.
 - **The start of the game** from its own plugins: how many things stand in the world and how many of them have a model that
   the engine makes, the ground of the cells, the time and the memory. Then for each type of record how many of them the
   game uses, and what is wrong with the plugins.
@@ -114,6 +118,12 @@ The task sets `NVENGINE_GAME_DATA_REQUIRED=1` itself.
 - That a picture shows all of a part means that the engine looks at everything that the file says of it. Nobody compared
   such a picture with the original game.
 - The engine hears a damaged piece of a sound as silence and tells nobody, so such a sound counts as made.
+- No public page says where the name of a file that a menu puts in counts from `[hypothesis]`. The lane looks in
+  `menus/prefabs`, in `menus`, in the data folder and beside the file that asks, in this order. The numbers by folder show
+  which of these is right. When most files are missing, the right one is another. A mod can put in files of the game, which
+  lie elsewhere, so for mods the report does not say what is missing.
+- A menu is worked out without the values that the game sets while it runs, and nothing of it is drawn. So the report cannot
+  say whether a menu looks right.
 - The report starts a game with its own plugins alone. The mods folder says no order for the plugins in it, so no game is
   started with them. Fallout 3 is started by the rules of New Vegas, as the engine does it today.
 - The memory in the report is that of the whole test up to then, so for the second game it can be that of the first one. Only
