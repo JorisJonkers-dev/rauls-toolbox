@@ -53,7 +53,7 @@ paths = ["crates/nvbase-*/"]
 
 [[area]]
 name = "nvdata"
-paths = ["crates/nvdata-*/", "catalogue/nvdata/", "catalogue/tally_ids_gen.rs", "fuzz/nvdata/", "notices/nvforever/", "notices/nvre/"]
+paths = ["crates/nvdata-*/", "catalogue/nvdata/", "catalogue/tally_ids_gen.rs", "fuzz/nvdata/", "notices/nvforever/", "notices/nvre/", "docs/reference/"]
 
 [[area]]
 name = "nvplay"
