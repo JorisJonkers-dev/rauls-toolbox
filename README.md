@@ -7,7 +7,7 @@ One repository, two products for Fallout: New Vegas and Fallout 3:
 - **A new engine**, `nvengine`: a clean-room engine, being built to play both games from your own
   data files, natively on Windows, macOS and Linux. It cannot play them yet.
 
-[<img alt="Made-up people in different clothes walk over a village square, drawn by the engine" src="docs/pictures/people-walking.jpg" width="49%">](docs/pictures/README.md)
+[<img alt="Two people stand at a fire in a barrel on the village square while the sun goes down, drawn by the engine" src="docs/pictures/walk-evening-at-the-fire.jpg" width="49%">](docs/pictures/README.md)
 [<img alt="The bright middle of the Milky Way behind a dark hill, drawn by the engine" src="docs/pictures/milky-way-over-the-rocks.jpg" width="49%">](docs/pictures/README.md)
 [<img alt="A thin moon and a bright planet at dusk over the roofs, drawn by the engine" src="docs/pictures/crescent-and-jupiter.jpg" width="49%">](docs/pictures/README.md)
 [<img alt="Raul's window with a list of made-up mods in groups" src="docs/pictures/raul-mods.png" width="49%">](docs/pictures/README.md)
