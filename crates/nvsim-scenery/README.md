@@ -4,7 +4,11 @@ What only looks: the records of a place that no rule, no script and no save asks
 
 Role: `domain`. No file, no clock, no process. The design is in [original-places.md](../../docs/design/original-places.md), which says which group of work builds which kind.
 
-**It is empty.** The crate is there so that several kinds can be built side by side without a file that all of them change. `nvsim-game` joins it with the first of them.
+| Kind | Has |
+| --- | --- |
+| [`far`](src/far/mod.rs) | Whose far land a worldspace shows (`far_world`): its own, or that of its parent. What the record of a placed thing says of being seen from afar (`FarMarksForm`): from afar, from very far, a stand-in, and three numbers for the distance that no page explains. Those are kept and nothing uses them. |
+
+The other kinds that the first line names are not built yet. Each has a folder of its own, so that they can be built side by side without a file that all of them change.
 
 **It has no store.** A form is what a record says, and never changes. So nothing here is in the hash of a game or in a save. What a script, a rule or another player can find out is state and belongs elsewhere: where water is to [nvsim-world](../nvsim-world), and light and the weather to the crates `nvsim-light` and `nvsim-weather` that the design plans.
 

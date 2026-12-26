@@ -145,6 +145,8 @@ One file in `src/domains/`, like `world.rs`. It exports the `Command` and the `E
 
 The section of a domain that asks for the forms of another one when it loads says `comes_last`, like the one of the scripts, whose variables belong to references.
 
+`src/domains/scenery.rs` is the one for [`nvsim-scenery`](../nvsim-scenery/README.md), which has forms and nothing else: its `Command` and its `Event` have no variant.
+
 A system that needs what the plugins say goes into `systems_from`, which makes it when the forms are there, like `time.globals`. The systems in `Setup`, which only a test has, run after those of all domains.
 
 Two domains that do not fit together, such as two stores with one name, are a `StartError`, before the first tick.

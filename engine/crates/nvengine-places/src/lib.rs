@@ -2,8 +2,8 @@
 
 //! What a place consists of, on its way into the picture.
 //!
-//! Each kind of thing, such as light or water, is a folder below `src/` that the build finds. It reads the rows of the
-//! simulation and writes its field of `Place` in `nvengine-render`. There is none yet; the README says how to add one.
+//! Each kind of thing, such as the [far land](far), is a folder below `src/` that the build finds. It reads the rows of the
+//! simulation and writes its field of `Place` in `nvengine-render`. The README says how to add one.
 //!
 //! [`PlacesPlugins`] is this crate's one plugin group.
 

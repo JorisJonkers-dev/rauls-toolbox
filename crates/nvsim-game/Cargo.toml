@@ -28,6 +28,7 @@ nvsim-moddata = { path = "../nvsim-moddata" }
 nvsim-physics = { path = "../nvsim-physics" }
 nvsim-quests = { path = "../nvsim-quests" }
 nvsim-save = { path = "../nvsim-save" }
+nvsim-scenery = { path = "../nvsim-scenery" }
 nvsim-script = { path = "../nvsim-script" }
 nvsim-time = { path = "../nvsim-time" }
 nvsim-weather = { path = "../nvsim-weather" }

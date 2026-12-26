@@ -36,6 +36,9 @@ The settings that are there now:
 | `loop.ticks-per-second`: how often the game works out what happens in a second | 20 to 240 | 60 | after you save and load; it is saved with the game and not in this file |
 | `loop.most-ticks-per-frame`: how many of those steps it may catch up on between two pictures | 1 to 60 | 5 | at once |
 | `world.cells-around`: how many cells of the ground, and the things on it, are shown on each side of the camera | 1 to 16 | 4 | at once |
+| `far.land`: how many cells away the finest land of the far view is seen. Each coarser one is seen twice as far | 1 to 32 | 8 | at once |
+| `far.things`, `far.trees`: how many cells away far things and far trees are seen. Things that are marked for it are seen three times as far | 0 to 128 | 24 | at once |
+| `far.memory`: the most memory of the graphics card for the far view, in megabytes | 32 to 4096 | 350 | at once |
 | `sky.real`: whether the sky is [the real one](engine-sky.md) | on or off | on | at once |
 | `sky.place`: from where the real sky is seen. `game` is where the game is set | `game`, `las-vegas`, `washington` | `game` | at once |
 | `sky.sun-size`, `sky.moon-size`: how many times their real size the sun and the moon are drawn | 1 to 10 | 5 | at once |
@@ -61,6 +64,8 @@ The settings that are there now:
 
 ## Limits and known faults
 
+- The far view is read from the files of the game and is not drawn yet, so the settings that begin with `far.` change nothing
+  that you see.
 - The wheel of the mouse, typed text, and settings for how fast a stick or the mouse moves something are not there yet.
 - A direction that you hold makes one step in a menu, and does not repeat it.
 - Two controllers count as one.

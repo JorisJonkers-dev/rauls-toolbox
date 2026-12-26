@@ -108,6 +108,17 @@ impl From<nvdata_land::Error> for Error {
     }
 }
 
+impl From<nvdata_lod::Error> for Error {
+    fn from(error: nvdata_lod::Error) -> Self {
+        use nvdata_lod::Error as Far;
+        match error {
+            Far::Settings(why) => Self::BadSettings(why),
+            Far::Trees(why) => Self::Malformed(why),
+            Far::WorldName(name) => Self::BadWorldName(name),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::Error;

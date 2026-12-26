@@ -13,6 +13,7 @@ libfuzzer-sys = "0.4.13"
 nvdata-esm = { path = "../../crates/nvdata-esm" }
 nvdata-inflate = { path = "../../crates/nvdata-inflate" }
 nvdata-land = { path = "../../crates/nvdata-land" }
+nvdata-lod = { path = "../../crates/nvdata-lod" }
 nvdata-records = { path = "../../crates/nvdata-records" }
 nvdata-resolve = { path = "../../crates/nvdata-resolve" }
 nvdata-text = { path = "../../crates/nvdata-text" }
@@ -115,6 +116,13 @@ bench = false
 [[bin]]
 name = "cell_world"
 path = "fuzz_targets/cell_world.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "far_land"
+path = "fuzz_targets/far_land.rs"
 test = false
 doc = false
 bench = false

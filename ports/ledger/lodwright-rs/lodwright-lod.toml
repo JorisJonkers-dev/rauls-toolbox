@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "lodwright-lod"
+source = "lodwright-rs"
+upstream_path = "crates/lodwright-core"
+upstream_commit = "683044e217d8567779cf0bde7bb0c8a86f0a6468"
+home = "crates/nvdata-lod"
+kind = "adapted"
+scan = "clear"
+license = "GPL-3.0-only AND MPL-2.0"
+reason = "The names of the files of far land, the settings of a worldspace and the lists of far trees, moved to the data family so that the engine can use them; came through lodwright-core"
+notices = ["notices/lodwright-rs/LICENSES/MPL-2.0.txt", "crates/nvdata-lod/LICENSE-MPL-2.0", "notices/lodwright-rs/THIRD-PARTY-NOTICES.md", "notices/lodwright-rs/provenance/"]

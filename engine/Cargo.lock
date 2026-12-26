@@ -4138,6 +4138,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvdata-lod"
+version = "0.0.0"
+dependencies = [
+ "nvdata-nif",
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvdata-menu"
 version = "0.0.0"
 dependencies = [
@@ -4303,6 +4311,7 @@ dependencies = [
  "nvengine-input",
  "nvengine-loop",
  "nvengine-mirror",
+ "nvengine-places",
  "nvengine-render",
  "nvengine-render-wgpu",
  "nvengine-settings",
@@ -4503,6 +4512,23 @@ version = "0.0.0"
 dependencies = [
  "bevy",
  "nvbase-discover",
+ "nvdata-lod",
+ "nvdata-nif",
+ "nvdata-testkit",
+ "nvdata-vfs",
+ "nvengine-assets",
+ "nvengine-loop",
+ "nvengine-mirror",
+ "nvengine-render",
+ "nvengine-settings",
+ "nvengine-world",
+ "nvplay-contract",
+ "nvsim-core",
+ "nvsim-game",
+ "nvsim-scenery",
+ "nvsim-testkit",
+ "nvsim-world",
+ "tracing",
 ]
 
 [[package]]
@@ -4896,6 +4922,7 @@ dependencies = [
  "nvsim-physics",
  "nvsim-quests",
  "nvsim-save",
+ "nvsim-scenery",
  "nvsim-script",
  "nvsim-time",
  "nvsim-weather",
@@ -5000,6 +5027,18 @@ dependencies = [
  "nvbase-digest",
  "nvbase-schema",
  "nvdata-resolve",
+ "workspace-hack",
+]
+
+[[package]]
+name = "nvsim-scenery"
+version = "0.0.0"
+dependencies = [
+ "nvbase-discover",
+ "nvdata-records",
+ "nvdata-resolve",
+ "nvsim-core",
+ "nvsim-world",
  "workspace-hack",
 ]
 

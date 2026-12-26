@@ -15,7 +15,7 @@ generator skips worlds without one, and that the vanilla `wastelandnv.dlodsettin
 Public sources say it holds the cell coordinates of the world's south-west corner and (a GECK wiki talk page,
 excerpt only) can limit which blocks and levels show. The byte layout is not published for Fallout; it was measured
 on two of the owner's own files (`game-dlodsettings-layout`, numbers only). The code follows this layout
-(`crates/lodwright-core/src/lod.rs`).
+(`crates/nvdata-lod/src/settings.rs`).
 
 24 bytes, little endian:
 

@@ -1461,6 +1461,7 @@ dependencies = [
  "lodwright-testkit",
  "miniz_oxide",
  "nvdata-land",
+ "nvdata-lod",
  "workspace-hack",
 ]
 
@@ -1475,6 +1476,7 @@ dependencies = [
  "nvbase-files",
  "nvdata-bsa",
  "nvdata-dds",
+ "nvdata-lod",
  "nvdata-nif",
  "nvdata-vfs",
  "workspace-hack",
@@ -2008,6 +2010,14 @@ dependencies = [
  "nvdata-testkit",
  "nvdata-text",
  "proptest",
+ "workspace-hack",
+]
+
+[[package]]
+name = "nvdata-lod"
+version = "0.0.0"
+dependencies = [
+ "nvdata-nif",
  "workspace-hack",
 ]
 
@@ -2867,6 +2877,7 @@ dependencies = [
  "nvsim-physics",
  "nvsim-quests",
  "nvsim-save",
+ "nvsim-scenery",
  "nvsim-script",
  "nvsim-testkit",
  "nvsim-time",
@@ -3019,7 +3030,12 @@ name = "nvsim-scenery"
 version = "0.0.0"
 dependencies = [
  "nvbase-discover",
+ "nvdata-records",
+ "nvdata-resolve",
+ "nvdata-testkit",
  "nvsim-core",
+ "nvsim-testkit",
+ "nvsim-world",
  "workspace-hack",
 ]
 

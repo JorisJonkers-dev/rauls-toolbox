@@ -26,6 +26,7 @@ use nvengine_extenders::ExtenderPlugins;
 use nvengine_input::InputPlugins;
 use nvengine_loop::LoopPlugins;
 use nvengine_mirror::MirrorPlugins;
+use nvengine_places::PlacesPlugins;
 use nvengine_render::RenderPlugins;
 use nvengine_settings::SettingsPlugins;
 use nvengine_sky::SkyPlugins;
@@ -52,6 +53,7 @@ impl PluginGroup for EnginePlugins {
             .add_group(WorldPlugins)
             .add_group(RenderPlugins)
             .add_group(SkyPlugins)
+            .add_group(PlacesPlugins)
             .add_group(ExtenderPlugins)
     }
 }

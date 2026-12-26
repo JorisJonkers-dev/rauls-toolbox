@@ -13,9 +13,28 @@ role = "adapter"
 
 [dependencies]
 bevy.workspace = true
+nvdata-lod = { path = "../../../crates/nvdata-lod" }
+nvdata-vfs = { path = "../../../crates/nvdata-vfs" }
+nvengine-assets = { path = "../nvengine-assets" }
+nvengine-loop = { path = "../nvengine-loop" }
+nvengine-render = { path = "../nvengine-render" }
+nvengine-settings = { path = "../nvengine-settings" }
+nvengine-world = { path = "../nvengine-world" }
+nvsim-scenery = { path = "../../../crates/nvsim-scenery" }
+nvsim-world = { path = "../../../crates/nvsim-world" }
+tracing.workspace = true
 
 [build-dependencies]
 nvbase-discover = { path = "../../../crates/nvbase-discover" }
+
+[dev-dependencies]
+nvdata-nif = { path = "../../../crates/nvdata-nif" }
+nvdata-testkit = { path = "../../../crates/nvdata-testkit" }
+nvengine-mirror = { path = "../nvengine-mirror" }
+nvplay-contract = { path = "../../../crates/nvplay-contract" }
+nvsim-core = { path = "../../../crates/nvsim-core" }
+nvsim-game = { path = "../../../crates/nvsim-game" }
+nvsim-testkit = { path = "../../../crates/nvsim-testkit" }
 
 [lints]
 workspace = true
