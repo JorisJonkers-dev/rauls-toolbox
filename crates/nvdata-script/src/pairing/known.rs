@@ -2,7 +2,9 @@
 
 //! The functions that are known by name before anything is read: those of the list and those of the rows.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
+
+use serde::Deserialize;
 
 use crate::catalogue::Catalogue;
 use crate::names::{Names, State};
@@ -32,6 +34,13 @@ const RANGES: &[(&str, u16, u16)] = &[
     ("showoff", 0x3C93, 0x3D74),
 ];
 
+const CONDITIONS: &str = include_str!("conditions.toml");
+
+#[derive(Deserialize)]
+struct Conditions {
+    numbers: BTreeMap<String, u16>,
+}
+
 /// What is known of a function.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KnownFunction {
@@ -54,6 +63,8 @@ pub struct Known {
     functions: Vec<KnownFunction>,
     /// The place in `functions` of every name, in lower case.
     places: HashMap<String, usize>,
+    /// The functions that a condition can name, by their numbers.
+    conditions: BTreeMap<u16, String>,
     pub(super) table: FunctionTable,
 }
 
@@ -68,6 +79,7 @@ impl Known {
             game,
             functions: Vec::new(),
             places: HashMap::new(),
+            conditions: BTreeMap::new(),
             table: FunctionTable::from_catalogue(catalogue)?,
         };
         for row in catalogue
@@ -99,6 +111,11 @@ impl Known {
             };
             known.add(std::iter::once(&*listed.name), function);
         }
+        // A test reads the file, so it does read.
+        if let Ok(conditions) = toml::from_str::<Conditions>(CONDITIONS) {
+            let numbers = conditions.numbers.into_iter();
+            known.conditions = numbers.map(|(name, number)| (number, name)).collect();
+        }
         Ok(known)
     }
 
@@ -115,6 +132,12 @@ impl Known {
     pub fn get(&self, name: &str) -> Option<&KnownFunction> {
         let place = self.places.get(&name.to_ascii_lowercase())?;
         self.functions.get(*place)
+    }
+
+    /// The name of the function that a condition names by this number.
+    #[must_use]
+    pub fn condition(&self, number: u16) -> Option<&str> {
+        self.conditions.get(&number).map(String::as_str)
     }
 
     /// Whose number it is, by the ranges that a page states. No page that was read states those of Fallout 3.

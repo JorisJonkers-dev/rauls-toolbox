@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! What the compiled scripts of one mod call.
+//! What one mod calls: its compiled scripts, its conditions and its text files.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -8,7 +8,7 @@ use std::hash::{DefaultHasher, Hash as _, Hasher as _};
 
 use super::fit::{FIRST_OF_THE_EXTENDER, Fitted, Misfit, calls, fit, steps, unread};
 use super::known::Known;
-use super::words::Text;
+use super::words::{Kind, Text};
 use crate::decode::{decode, op};
 use crate::unit::VarDecl;
 
@@ -62,6 +62,8 @@ impl Scripts {
 pub struct Calls {
     /// The compiled scripts.
     pub scripts: Scripts,
+    /// How many text files were read.
+    pub texts: u64,
     /// The calls whose name and number are both known, by the name in lower case.
     pub(super) pairs: BTreeMap<(String, u16), u64>,
     /// The calls inside the arguments of a call, each with its name, for every such statement of a script. The key stands
@@ -71,6 +73,8 @@ pub struct Calls {
     pub(super) words: BTreeMap<String, u64>,
     /// Calls of which only the number is known.
     pub(super) numbers: BTreeMap<u16, u64>,
+    /// Conditions by the number of their function.
+    pub(super) conditions: BTreeMap<u16, u64>,
     /// How the names of `pairs` are written.
     pub(super) spelling: BTreeMap<String, String>,
 }
@@ -80,6 +84,7 @@ impl fmt::Debug for Calls {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Calls")
             .field("scripts", &self.scripts)
+            .field("texts", &self.texts)
             .finish_non_exhaustive()
     }
 }
@@ -182,15 +187,34 @@ impl Calls {
         lists
     }
 
+    /// Adds a condition that asks the function with this number.
+    pub fn condition(&mut self, number: u16) {
+        *self.conditions.entry(number).or_default() += 1;
+    }
+
+    /// Adds the calls of a script that is only a text, by its words.
+    pub fn text(&mut self, text: &str, known: &Known) {
+        self.texts += 1;
+        let text = Text::read(text);
+        let lines = text.lines.iter();
+        for line in lines.filter(|line| !matches!(line.kind, Kind::Begin | Kind::ScriptName)) {
+            for word in text.callable(&line.bits) {
+                *self.words.entry(key_of(word, known)).or_default() += 1;
+            }
+        }
+    }
+
     /// Adds the calls of another part of the same mod.
     pub fn merge(&mut self, other: Self) {
         self.scripts.add(&other.scripts);
+        self.texts += other.texts;
         add_all(&mut self.pairs, other.pairs);
         for (key, lists) in other.inside {
             self.inside.entry(key).or_default().extend(lists);
         }
         add_all(&mut self.words, other.words);
         add_all(&mut self.numbers, other.numbers);
+        add_all(&mut self.conditions, other.conditions);
         for (key, name) in other.spelling {
             let own = self.spelling.entry(key).or_insert_with(|| name.clone());
             if name < *own {

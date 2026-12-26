@@ -16,6 +16,8 @@ use crate::row::parse_group;
 use crate::table::FunctionTable;
 use crate::unit::{VarDecl, VarType};
 
+mod places;
+
 const FAMILIES: &str = r#"
 [[family]]
 id = "first"
@@ -356,6 +358,7 @@ proptest! {
     ) {
         let (known, mut calls) = (known(), Calls::default());
         calls.script(&Script { bytes: &bytes, text: Some(&text), variables: &[] }, &known, inside);
+        calls.text(&text, &known);
         prop_assert_eq!(calls.scripts.all, 1);
     }
 }
