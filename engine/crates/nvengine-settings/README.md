@@ -33,6 +33,8 @@ A setting belongs to the player and counts at once, unless its declaration says 
 
 A preset, such as a look of [nvengine-looks](../nvengine-looks), sets many settings at once with `Settings::give`. A given value takes the place of the default and never that of a choice. It is in no file, because the next start works it out again. It is for settings of the player that count at once.
 
+**A value can be tried before it is chosen.** `Settings::try_out` puts it in force, and nobody has chosen it: it is in no file and `is_chosen` knows nothing of it. `take_tried` makes a choice of all that is tried, and `drop_tried` brings back what was there. Only a setting of the player that counts at once can be tried, which `can_try` says. `hold_before` puts the value from before in force for a moment, so that a preview can draw both.
+
 ## The file of the player
 
 `engine-settings.toml` has what the player chose, and nothing else. A setting that is not in it has its default, also when a later engine has another default.
