@@ -496,3 +496,41 @@ fn a_body_that_nobody_answers_goes_on_for_half_a_second_and_stands_still() {
     let end = far.pictures.last().unwrap().feet.x - FLAT[0];
     assert!((end - 30.0 * 350.0 / 60.0).abs() < 0.1, "{end}");
 }
+
+#[test]
+fn while_the_world_rests_the_body_is_where_the_simulation_has_it() {
+    // It runs when the rest begins, and lets go of the key in the middle of it.
+    fn lets_go(number: u32) -> Wish {
+        if (30..130).contains(&number) {
+            RUN
+        } else {
+            STAND
+        }
+    }
+    for link in LINKS {
+        for (wants, goes_on) in [(lets_go as fn(u32) -> Wish, false), (|_| RUN, true)] {
+            let late = Play {
+                rests: 100..160,
+                ..Play::new(link, FLAT, wants)
+            };
+            let Played { pictures, .. } = play(&late, true);
+            let in_ticks = |ticks: Range<u32>| {
+                let pictures = pictures.iter();
+                pictures.filter(move |picture| ticks.contains(&(picture.at * 60 / 1000)))
+            };
+            // A clump can bring the ticks of a tenth of a second at once, and the link is slow. The eyes need a third of a
+            // second to come back.
+            let resting = in_ticks(152..158);
+            let mut last = Vec3::ZERO;
+            for picture in resting {
+                let off = picture.feet.distance(picture.simulated);
+                assert!(off < 1.5, "{late:?}: {picture:?}");
+                last = picture.simulated;
+            }
+            let after = in_ticks(200..205).next().unwrap();
+            let way = after.feet.x - last.x;
+            assert_eq!(way > 50.0, goes_on, "{late:?}: {way}");
+            assert!(goes_on || way.abs() < 0.01, "{late:?}: {way}");
+        }
+    }
+}

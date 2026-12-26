@@ -160,8 +160,7 @@ impl Ahead {
     /// The player wants this in one more tick. The simulation will answer with this number.
     pub fn ask(&mut self, number: u64, wish: Wish) {
         if self.waiting.len() == KEPT {
-            self.waiting.clear();
-            self.from = body_of(&self.newest);
+            self.forget();
         }
         self.waiting.push_back(Asked {
             number,
@@ -230,8 +229,22 @@ impl Ahead {
         !self.waiting.is_empty()
     }
 
-    /// Moves the body on by every wish that waits.
-    pub fn go(&mut self, mover: &Mover<'_>) -> Steps {
+    /// Nothing waits any more, and the body is where the simulation has it. Gives how many wishes no picture has shown.
+    fn forget(&mut self) -> usize {
+        self.from = body_of(&self.newest);
+        let new = self.waiting.drain(..).filter(|asked| asked.is_new);
+        new.count()
+    }
+
+    /// Moves the body on by every wish that waits. Without a mover nobody moves now, as while the world rests: then nothing
+    /// is worked out, and what waited is forgotten.
+    pub fn go(&mut self, mover: Option<&Mover<'_>>) -> Steps {
+        let Some(mover) = mover else {
+            let at_once = std::mem::take(&mut self.is_elsewhere);
+            let rows = self.forget().max(at_once.into());
+            let rows = vec![self.newest; rows];
+            return Steps { rows, at_once };
+        };
         let before = self.space.replace(mover.space);
         if before.is_some_and(|space| space != mover.space) {
             self.go_from(body_of(&self.newest));

@@ -65,8 +65,8 @@ impl Default for WishCommand {
     }
 }
 
-/// Asks the simulation how it would move a body if it made a tick now. The answer is nothing when there is no
-/// such body.
+/// Asks the simulation how it would move a body if it made a tick now. The answer is nothing when it would not: there is no
+/// such body, or the world rests.
 ///
 /// It exists because `nvsim-game` cannot answer yet. Until it can, the default gives nothing, and a body is where the
 /// simulation has it. The README says what the answer has to be. Whoever is alone never needs it.
@@ -205,10 +205,7 @@ impl OwnBody {
         if !ahead.waits() {
             return;
         }
-        let Some(mover) = mover(*id) else {
-            return;
-        };
-        let steps = ahead.go(&mover);
+        let steps = ahead.go(mover(*id).as_ref());
         for row in &steps.rows {
             if steps.at_once {
                 *eyes = Eyes::new(row);
