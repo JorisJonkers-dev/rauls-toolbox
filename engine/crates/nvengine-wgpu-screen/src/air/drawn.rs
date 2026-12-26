@@ -219,11 +219,16 @@ fn under_the_plain_sky_both_are_off(air: &mut Air) {
     let is_on = |air: &Air, name| air.0.app.world().resource::<Costs>().beside(name).is_some();
     let names = [GOD_RAYS.name(), VOLUMETRIC_LIGHTING.name()];
     assert_eq!(names.map(|name| is_on(air, name)), [true; 2]);
-    // The names under which they are timed. Every machine has the time of the processor.
-    let store = air.0.app.world().resource::<DiagnosticsStore>();
+    // The names under which they are timed. Every machine has the time of the processor. It comes some frames after the
+    // picture that it belongs to, and later on a slow machine.
     for pass in ["god_rays", "volumetric_lighting"] {
         let path = DiagnosticPath::from_components(["render", pass, "elapsed_cpu"]);
-        assert!(store.get(&path).is_some(), "`{pass}` is no pass");
+        let is_timed = (0..200).any(|_| {
+            air.0.app.update();
+            let store = air.0.app.world().resource::<DiagnosticsStore>();
+            store.get(&path).is_some()
+        });
+        assert!(is_timed, "`{pass}` is no pass");
     }
 
     air.set(REAL.name(), SettingValue::Bool(false));
