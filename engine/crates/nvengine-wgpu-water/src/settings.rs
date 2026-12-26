@@ -80,6 +80,18 @@ impl Fineness {
     }
 }
 
+/// The setting for how large the scene is drawn beside the window, in percent. It belongs to the effects of the screen, and an engine
+/// without them has none.
+const RENDER_SCALE: &str = "graphics.render-scale";
+
+/// Whether water bends what lies in it now. It does not while the scene is drawn smaller than the window: Bevy draws what needs a
+/// copy of the picture only in the full size.
+pub fn bends(settings: &Settings) -> bool {
+    let scale = settings.value(RENDER_SCALE);
+    let is_smaller = matches!(scale, Some(SettingValue::Integer(percent)) if *percent < 100);
+    Fineness::chosen(settings).bends && !is_smaller
+}
+
 /// What a word of the settings means. An unknown one is the first.
 fn word<T: Copy>(settings: &Settings, key: SettingKey<String>, words: &[(&str, T)]) -> T {
     let chosen = settings.value(key.name());
@@ -121,8 +133,7 @@ pub fn add(app: &mut App) {
             switch: WATER_QUALITY.name(),
             // The plainest water is drawn together with all other things that one can see through, so it has no time of its own.
             passes: |settings| {
-                let bends = Fineness::chosen(settings).bends;
-                Some(if bends {
+                Some(if bends(settings) {
                     &["main_transmissive_pass_3d"]
                 } else {
                     &[]

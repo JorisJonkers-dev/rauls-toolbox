@@ -5,6 +5,7 @@
 //! It is a flat sheet. All that moves on it is in the shader, so that a sheet as large as a cell costs the same as a small one.
 
 use std::collections::BTreeMap;
+use std::mem::replace;
 use std::time::Duration;
 
 use bevy::asset::{Asset, Assets, Handle};
@@ -13,7 +14,7 @@ use bevy::ecs::entity::Entity;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::system::{Commands, Res, ResMut};
 use bevy::ecs::world::{FromWorld, World};
-use bevy::image::Image;
+use bevy::image::{Image, ImageSampler};
 use bevy::material::AlphaMode;
 use bevy::math::{Rect, Vec2, Vec3};
 use bevy::mesh::{Mesh, Mesh3d, MeshVertexBufferLayoutRef};
@@ -29,11 +30,9 @@ use bevy::transform::components::Transform;
 use nvengine_assets::{AssetLoader, TextureKind};
 use nvengine_render::Scene;
 use nvengine_render::place::{PlaceFrame, Shared, WaterId, WaterLook, WaterState, WaterSurface};
-use nvengine_settings::Settings;
 use nvengine_wgpu_seam::ViewBuffer;
 
 use crate::mirror::{Mirror, NotMirrored};
-use crate::settings::Fineness;
 use crate::sky::SkyBuffer;
 use crate::{noise, numbers};
 
@@ -156,6 +155,8 @@ struct Kind {
     material: Handle<SurfaceMaterial>,
     /// Its numbers, with the place of the waves.
     numbers: Handle<ShaderBuffer>,
+    /// From how many places the picture of its waves was read when the material was made.
+    samples: Option<u16>,
 }
 
 impl FromWorld for Waters {
@@ -181,16 +182,28 @@ impl Waters {
 }
 
 /// Gives all water the picture of the mirror image when it is another one, and tells it when it has to bend what is behind it.
+///
+/// A material is drawn as its textures were read when it was made. So it is made again when a setting changes from how many places
+/// its waves are read.
 pub fn hold(
     mirror: Res<'_, Mirror>,
-    settings: Res<'_, Settings>,
-    waters: Res<'_, Waters>,
+    images: Res<'_, Assets<Image>>,
+    mut waters: ResMut<'_, Waters>,
     mut materials: ResMut<'_, Assets<SurfaceMaterial>>,
 ) {
-    let bends = Fineness::chosen(&settings).bends;
-    for kind in &waters.kinds {
+    let bends = mirror.bends;
+    for kind in &mut waters.kinds {
         let old = materials.get(&kind.material);
-        if old.is_some_and(|old| old.mirror_image != mirror.picture || old.bends != bends)
+        let image = old.and_then(|old| images.get(&old.noise));
+        let samples = image.and_then(|image| match &image.sampler {
+            ImageSampler::Descriptor(sampler) => Some(sampler.anisotropy_clamp),
+            ImageSampler::Default => None,
+        });
+        let is_read_in_another_way = replace(&mut kind.samples, samples) != samples;
+        let is_other = |old: &SurfaceMaterial| {
+            is_read_in_another_way || old.mirror_image != mirror.picture || old.bends != bends
+        };
+        if old.is_some_and(is_other)
             && let Some(mut material) = materials.get_mut(&kind.material)
         {
             material.mirror_image = mirror.picture.clone();
@@ -248,6 +261,7 @@ pub fn lay(
                 look: look.clone(),
                 material: material.clone(),
                 numbers,
+                samples: None,
             });
             material
         });
@@ -279,5 +293,97 @@ pub fn lay(
                 .insert(&kind.numbers, numbers::buffer(&kind.look, *time))
                 .expect("the buffer is there for as long as its kind");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use bevy::app::{App, TaskPoolPlugin};
+    use bevy::asset::{AssetApp, AssetEvent, AssetPlugin};
+    use bevy::ecs::message::Messages;
+    use bevy::ecs::system::RunSystemOnce;
+    use bevy::image::ImageSamplerDescriptor;
+    use nvengine_render::place::{WaterFog, WaveState};
+
+    use super::*;
+
+    fn look() -> WaterLook {
+        let fog = WaterFog {
+            near: 0.0,
+            far: 1.0,
+            amount: 1.0,
+        };
+        let wave = WaveState {
+            direction: Vec2::X,
+            speed: 0.0,
+            scale: 1.0,
+            height: 0.0,
+        };
+        WaterLook {
+            shallow: Vec3::ONE,
+            deep: Vec3::ONE,
+            mirror: Vec3::ONE,
+            opacity: 1.0,
+            mirrors_things: false,
+            mirrored: 0.0,
+            mirrored_from_side: 0.0,
+            sun: 1.0,
+            fog_above: fog,
+            fog_below: fog,
+            noise: None,
+            waves: [wave; 3],
+        }
+    }
+
+    /// The picture of the waves changes without a word to anybody, as the setting for sharp textures does it.
+    #[test]
+    fn a_material_is_made_again_when_its_waves_are_read_in_another_way() {
+        let mut app = App::new();
+        app.add_plugins((TaskPoolPlugin::default(), AssetPlugin::default()))
+            .init_asset::<Image>()
+            .init_asset::<Mesh>()
+            .init_asset::<ShaderBuffer>()
+            .init_asset::<SurfaceMaterial>()
+            .init_resource::<Mirror>()
+            .init_resource::<Waters>();
+        let world = app.world_mut();
+        let noise = world.resource::<Waters>().noise.clone();
+        let mirror = world.resource::<Mirror>();
+        let material = SurfaceMaterial {
+            view: Handle::default(),
+            water: Handle::default(),
+            sky: Handle::default(),
+            noise: noise.clone(),
+            mirror: mirror.buffer.clone(),
+            mirror_image: mirror.picture.clone(),
+            heights: false,
+            bends: false,
+        };
+        let mut materials = world.resource_mut::<Assets<SurfaceMaterial>>();
+        let material = materials.add(material);
+        world.resource_mut::<Waters>().kinds.push(Kind {
+            look: Shared(look().into()),
+            material,
+            numbers: Handle::default(),
+            samples: None,
+        });
+        let mut made_again = |samples: u16| {
+            let world = app.world_mut();
+            let mut images = world.resource_mut::<Assets<Image>>();
+            let image = images.get_mut_untracked(noise.id()).unwrap();
+            image.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
+                anisotropy_clamp: samples,
+                ..ImageSamplerDescriptor::linear()
+            });
+            world.run_system_once(hold).unwrap();
+            app.update();
+            let world = app.world_mut();
+            let mut events = world.resource_mut::<Messages<AssetEvent<SurfaceMaterial>>>();
+            let changed = |event: &AssetEvent<_>| matches!(event, AssetEvent::Modified { .. });
+            events.drain().filter(changed).count()
+        };
+        made_again(8);
+        let counts = [8, 16, 16, 8].map(&mut made_again);
+        assert_eq!(counts, [0, 1, 0, 1]);
     }
 }

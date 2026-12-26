@@ -60,19 +60,19 @@ struct Ground {
 fn on_picture(place: vec3<f32>) -> vec3<f32> {
     let clip = view.clip_from_world * vec4(place, 1.0);
     let part = vec2(clip.x, -clip.y) / clip.w * 0.5 + 0.5;
-    return vec3(view.viewport.xy + part * view.viewport.zw, clip.z / clip.w);
+    return vec3(view.main_pass_viewport.xy + part * view.main_pass_viewport.zw, clip.z / clip.w);
 }
 
 /// The nearest pixel to a place on the picture or beside it.
 fn inside(pixel: vec2<f32>) -> vec2<f32> {
-    let first = view.viewport.xy;
-    return clamp(pixel, first + 0.5, first + view.viewport.zw - 0.5);
+    let first = view.main_pass_viewport.xy;
+    return clamp(pixel, first + 0.5, first + view.main_pass_viewport.zw - 0.5);
 }
 
 @if(DEPTH_PREPASS)
 /// The place that is seen in a pixel, when there is anything.
 fn seen_at(pixel: vec2<f32>, depth: f32) -> vec3<f32> {
-    let part = (pixel - view.viewport.xy) / view.viewport.zw;
+    let part = (pixel - view.main_pass_viewport.xy) / view.main_pass_viewport.zw;
     return position_ndc_to_world(vec3(uv_to_ndc(part), depth));
 }
 
@@ -114,8 +114,8 @@ fn in_water(at: vec2<f32>, other: vec2<f32>, height: f32) -> vec2<f32> {
 /// is nothing: it never goes more than half as far as there is room.
 fn within(start: vec2<f32>, to: vec2<f32>) -> vec2<f32> {
     let way = to - start;
-    let first = view.viewport.xy;
-    let room = 0.5 * select(start - first, first + view.viewport.zw - start, way > vec2(0.0));
+    let first = view.main_pass_viewport.xy;
+    let room = 0.5 * select(start - first, first + view.main_pass_viewport.zw - start, way > vec2(0.0));
     let part = way / max(room, vec2(0.5));
     let square = part * part;
     return start + way / sqrt(sqrt(1.0 + square * square));
@@ -283,7 +283,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let seen = above * mirrored + sparks_here * at_shore + lit * hidden * (1.0 - mirrored);
     let through = (1.0 - mirrored) * (1.0 - hidden);
     @if(BENDS) {
-        let part = (ground.pixel - view.viewport.xy) / view.viewport.zw;
+        let part = ground.pixel / vec2<f32>(textureDimensions(view_transmission_texture));
         let behind = textureSampleLevel(view_transmission_texture, view_transmission_sampler, part, 0.0).rgb;
         return vec4(seen + behind * through, 1.0);
     }

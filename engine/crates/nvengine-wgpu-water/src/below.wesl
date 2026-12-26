@@ -22,7 +22,7 @@ fn vertex(@location(0) corner: vec3<f32>) -> Corner {
 
 @fragment
 fn fragment(in: Corner) -> @location(0) vec4<f32> {
-    let part = (in.position.xy - view.viewport.xy) / view.viewport.zw;
+    let part = (in.position.xy - view.main_pass_viewport.xy) / view.main_pass_viewport.zw;
     let clip = vec2(part.x * 2.0 - 1.0, 1.0 - part.y * 2.0);
     // The way to the place that is one metre ahead.
     let ahead = vec3(clip.x / view.clip_from_view[0][0], clip.y / view.clip_from_view[1][1], -1.0);

@@ -33,13 +33,13 @@ use bevy::render::diagnostic::{DiagnosticsRecorder, RecordDiagnostics};
 use bevy::render::render_resource::{CommandEncoder, CommandEncoderDescriptor, TextureFormat};
 use bevy::render::renderer::{PendingCommandBuffers, RenderDevice};
 use bevy::render::storage::ShaderBuffer;
-use bevy::render::view::Msaa;
+use bevy::render::view::{Msaa, NoIndirectDrawing};
 use bevy::transform::components::Transform;
 use nvengine_settings::Settings;
 use nvengine_wgpu_seam::SceneCamera;
 
 use crate::eye::{Eye, chosen};
-use crate::settings::{Fineness, Reflections};
+use crate::settings::{Fineness, Reflections, bends};
 use crate::surface::Sheet;
 
 /// Under this name the time is found that the graphics card needs for the whole mirror image.
@@ -69,6 +69,8 @@ pub struct Mirror {
     pub buffer: Handle<ShaderBuffer>,
     /// How fine it was when they were written.
     fineness: Option<Fineness>,
+    /// Whether the water bends what lies in it, which takes a copy of the picture.
+    pub bends: bool,
     /// What it shows in this frame, or nothing when no water has it.
     shows: Option<Shows>,
 }
@@ -92,6 +94,7 @@ impl FromWorld for Mirror {
             size,
             buffer: buffers.add(ShaderBuffer::default()),
             fineness: None,
+            bends: false,
             shows: None,
         }
     }
@@ -219,6 +222,9 @@ pub fn follow(
         entity
     } else {
         let plain = (Tonemapping::None, DebandDither::Disabled, Msaa::Off);
+        // The card would work out by itself what it has to draw. That pays for a scene of many thousand things, and takes a
+        // millisecond for each camera before the first one is drawn. The processor has left out already what is not seen.
+        let plain = (plain, NoIndirectDrawing);
         let how = (Camera3d::default(), CameraRenderGraph::new(MirrorImage));
         let second = commands.spawn((MirrorCamera, how, camera, place, lens, paper, plain));
         second.id()
@@ -249,8 +255,10 @@ pub fn equip(
     mut commands: Commands<'_, '_>,
     cameras: Query<'_, '_, (Entity, Has<ScreenSpaceTransmission>), AnyCamera>,
     settings: Res<'_, Settings>,
+    mut mirror: ResMut<'_, Mirror>,
 ) {
-    let bends = Fineness::chosen(&settings).bends;
+    let bends = bends(&settings);
+    mirror.bends = bends;
     for (camera, has_it) in cameras {
         if bends && !has_it {
             commands

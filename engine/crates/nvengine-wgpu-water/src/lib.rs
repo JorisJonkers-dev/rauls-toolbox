@@ -60,12 +60,14 @@ impl Plugin for WaterPlugin {
                 PostUpdate,
                 (
                     // The first camera is where it stays in this frame, and the second one is seen by all that comes after.
-                    (mirror::look, (mirror::follow, surface::hold))
+                    (
+                        (mirror::equip, mirror::look),
+                        (mirror::follow, surface::hold),
+                    )
                         .chain()
                         .before(CameraUpdateSystems)
                         .before(TransformSystems::Propagate),
                     below::follow.before(VisibilitySystems::VisibilityPropagate),
-                    mirror::equip,
                     mirror::leave_out.after(VisibilitySystems::CheckVisibility),
                     mirror::without_shadows
                         .after(SimulationLightSystems::UpdateDirectionalLightCascades)

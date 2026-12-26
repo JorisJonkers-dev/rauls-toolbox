@@ -10,6 +10,8 @@
 
 #[path = "drawn/below.rs"]
 mod below;
+#[path = "drawn/cameras.rs"]
+mod cameras;
 #[path = "drawn/colours.rs"]
 mod colours;
 #[path = "drawn/lake.rs"]
@@ -70,6 +72,14 @@ const TESTS: &[(&str, fn())] = &[
     (
         "drawn::from_in_the_water_one_sees_out_straight_above",
         below::from_below,
+    ),
+    (
+        "drawn::water_is_the_same_with_several_samples_for_a_pixel",
+        cameras::with_samples,
+    ),
+    (
+        "drawn::water_is_the_same_in_a_smaller_picture",
+        cameras::in_half_the_size,
     ),
     (
         "drawn::the_mirror_image_takes_time_only_when_it_is_wanted",
