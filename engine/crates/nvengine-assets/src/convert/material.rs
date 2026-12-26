@@ -232,7 +232,7 @@ fn textures(shader: &Shader, part: &ModelPart) -> Vec<MaterialTexture> {
     let textures = roles.into_iter().enumerate().filter_map(|(slot, role)| {
         Some(MaterialTexture {
             role,
-            path: part.texture(slot)?.to_owned(),
+            path: in_the_data_folder(part.texture(slot)?).to_owned(),
             kind: match role {
                 TextureRole::Colour | TextureRole::Glow | TextureRole::Skin | TextureRole::Hair => {
                     TextureKind::colours(edges)
@@ -246,6 +246,26 @@ fn textures(shader: &Shader, part: &ModelPart) -> Vec<MaterialTexture> {
         })
     });
     textures.collect()
+}
+
+/// The path of a texture below the data folder. The blocks of far land of the game name that folder too: `[observed]`, row
+/// `game-lod-terrain-block-nif` of `notices/lodwright-rs/provenance/sources.toml`. It is left out only before the folder of
+/// the textures, so a path that means a folder of that name inside the data folder stays as it is.
+fn in_the_data_folder(path: &str) -> &str {
+    const DATA: &str = "data";
+    const TEXTURES: &str = "textures";
+    let below = |path: &str, folder: &str| {
+        let (first, _) = path.split_at_checked(folder.len())?;
+        let rest = first.eq_ignore_ascii_case(folder).then_some(folder.len())?;
+        let slashes = path[rest..]
+            .bytes()
+            .take_while(|byte| b"/\\".contains(byte));
+        Some(rest + slashes.count()).filter(|end| *end > rest)
+    };
+    match below(path, DATA).map(|end| &path[end..]) {
+        Some(rest) if below(rest, TEXTURES).is_some() => rest,
+        _ => path,
+    }
 }
 
 #[cfg(test)]
@@ -546,6 +566,38 @@ mod tests {
         let without = Material::of(&part(ShaderFlags::default(), 1)).features();
         assert!(!without.has(Feature::Parallax) && !without.has(Feature::Mirror));
         assert!(without.has(Feature::Directions) && without.has(Feature::Glow));
+    }
+
+    #[test]
+    fn a_path_that_names_the_data_folder_means_the_file_in_it() {
+        let read = |path: &str| {
+            let textures = vec![path.to_owned()];
+            let part = ModelPart {
+                textures,
+                ..ModelPart::default()
+            };
+            Material::of(&part).textures.remove(0).path
+        };
+        for (path, expected) in [
+            ("Data\\Textures\\Made\\Up.dds", "Textures\\Made\\Up.dds"),
+            ("data/textures/up.dds", "textures/up.dds"),
+            ("DATA\\/textures\\up.dds", "textures\\up.dds"),
+            ("data\\textures\\data\\up.dds", "textures\\data\\up.dds"),
+        ] {
+            assert_eq!(read(path), expected);
+        }
+        // Everything else is handed on as it is.
+        for path in [
+            "textures\\data\\textures\\up.dds",
+            "data\\data\\textures\\up.dds",
+            "data\\up.dds",
+            "database\\textures\\up.dds",
+            "data\\textures.dds",
+            "data",
+            "dat\u{e9}\\textures\\up.dds",
+        ] {
+            assert_eq!(read(path), path);
+        }
     }
 
     #[test]
