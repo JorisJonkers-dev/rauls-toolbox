@@ -20,7 +20,7 @@ use nvplay_contract::digest::ALGORITHM;
 use nvplay_contract::game::{Day, Game, Played};
 use nvplay_contract::plan::{LaunchPlan, PlanProblem};
 use nvsim_core::{FormProblem, Grants, ModId};
-use nvsim_game::{Setup, Simulation, StartError};
+use nvsim_game::{GameTable, Setup, Simulation, StartError, ValueNames};
 use nvsim_time::FirstDay;
 
 use crate::models::{ModelFiles, Opened};
@@ -157,15 +157,25 @@ impl PluginFiles {
         Schema::builtin(layouts).expect("the layouts are valid")
     }
 
-    /// The day on which a new game begins.
-    fn first_day(&self) -> FirstDay {
+    /// What the simulation has to know of this game beside its plugins. With both games in one that is what
+    /// the one that runs has.
+    fn table(&self) -> GameTable {
         let Day { year, month, day } = self.played.first_day;
-        FirstDay::new(year, month, day).expect("a test has started every game of the table")
+        let first_day = FirstDay::new(year, month, day);
+        let own = self.played.runs().own();
+        let settings = own.settings.iter();
+        GameTable {
+            first_day: first_day.expect("a test has started every game of the table"),
+            value_names: ValueNames::new(own.values.count, own.values.own),
+            settings: settings
+                .filter_map(|setting| Some((setting.name, setting.number?)))
+                .collect(),
+        }
     }
 
     /// Reads the plugins and starts the simulation of their game on its first day, before its first
     /// tick. It comes with everything that is wrong with the plugins: first what is wrong with their records, then
-    /// the records that give no form, both in load order.
+    /// the records that give no form and the settings with a value that no rule can use, both in load order.
     ///
     /// What is in the world holds a body as its model says. Each model is read when the first thing with it
     /// is near a player, and [`Simulation::models`] tells what was left out.
@@ -204,7 +214,7 @@ impl PluginFiles {
             systems: Vec::new(),
         };
         let open = |plugin: &_| self.open(plugin);
-        let (simulation, forms) = Simulation::start_on(self.first_day(), setup, open)?;
+        let (simulation, forms) = Simulation::start_as(&self.table(), setup, open)?;
         let models = Arc::clone(&self.models);
         let simulation = simulation.with_models(move |path| models.read(path));
         let records = records.problems.into_iter().map(PluginProblem::Records);
@@ -258,6 +268,7 @@ mod tests {
     use nvdata_testkit::{TempDir, write_file};
     use nvplay_contract::game::PLAYED;
     use nvsim_core::{CommandSource, Tick};
+    use nvsim_game::{ValueRules, used_settings};
     use nvsim_testkit::{id, placed};
     use nvsim_time::stores::clock::clock_in;
     use nvsim_world::rows::reference::ReferenceRow;
@@ -454,6 +465,65 @@ mod tests {
         }
         let days = PLAYED.each_ref().map(|played| played.first_day.year);
         assert_eq!(days, [2281, 2277, 2277]);
+    }
+
+    #[test]
+    fn every_game_of_the_table_has_its_own_rules_as_long_as_no_plugin_has_others() {
+        let root = TempDir::new("engine-plugins-rules");
+        write_file(root.path(), "game/Base.esm", &plugin(&[], &[]));
+        // The setting is a whole number, and the other one an infinite one, which no rule can use.
+        let setting = |local, name: &[u8], value: [u8; 4]| {
+            let record = RecordSpec::new(b"GMST", local).sub(b"EDID", name);
+            record.sub(b"DATA", &value)
+        };
+        let settings = [
+            setting(0x10, b"iHoursToRespawnCell\0", 9_i32.to_le_bytes()),
+            setting(0x11, b"fAVDCritLuckMult\0", f32::INFINITY.to_le_bytes()),
+        ];
+        write_file(root.path(), "mod/Fast.esp", &plugin(&[], &settings));
+        let used: Vec<_> = used_settings().collect();
+        for played in &PLAYED {
+            let own = played.runs().own();
+            let number = |name: &str| {
+                let mut settings = own.settings.iter();
+                settings.find(|setting| setting.name == name)?.number
+            };
+            // The table and the simulation know of the same settings.
+            assert_eq!(own.settings.len(), used.len());
+            for setting in own.settings {
+                assert!(used.contains(&setting.name), "{}", setting.name);
+            }
+            let start = |plugins: &[&str]| {
+                let plan = plan_for(&root, plugins, played.games);
+                let plugins = PluginFiles::find(&plan).unwrap();
+                plugins.start(Vec::new(), Grants::new()).unwrap()
+            };
+            let names = ValueNames::new(own.values.count, own.values.own);
+            let values = ValueRules::new(names, number);
+            let (simulation, problems) = start(&["Base.esm"]);
+            assert!(problems.is_empty(), "{problems:?}");
+            assert_eq!(simulation.rules().values, values);
+            let hours = simulation.rules().time.hours_to_respawn;
+            assert_eq!(hours, Some(72), "{}", played.name);
+
+            let (simulation, problems) = start(&["Base.esm", "Fast.esp"]);
+            assert_eq!(simulation.rules().values, values);
+            assert_eq!(simulation.rules().time.hours_to_respawn, Some(9));
+            let [problem] = &problems[..] else {
+                panic!("{problems:?}")
+            };
+            let problem = problem.to_string();
+            assert!(problem.starts_with("Fast.esp: "), "{problem}");
+            assert!(problem.contains("fAVDCritLuckMult"), "{problem}");
+        }
+        // What a point of Agility gives, and what one of the skills is called.
+        let differs = |played: &Played| {
+            let own = played.runs().own();
+            (own.settings[2].number, own.values.own[0].1)
+        };
+        let differ = PLAYED.each_ref().map(differs);
+        let new_vegas = (Some(3.0), "Guns");
+        assert_eq!(differ, [new_vegas, (Some(2.0), "Small Guns"), new_vegas]);
     }
 
     #[test]
