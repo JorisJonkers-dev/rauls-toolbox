@@ -93,10 +93,26 @@ classDiagram
     +max_host_calls: u32
     +max_nesting: u8
   }
-  class WasmRuntime
-  class LuauRuntime
+  class WasmRuntime {
+    <<today>>
+    +bring(program) Result~(), NotBrought~
+    +picture(manifest, files) Result~MadePicture, Trap~
+  }
+  class Interpreter {
+    <<today>>
+    +runtime: RuntimeKind
+    +digest: Digest
+    +limits: InterpreterLimits
+  }
+  class Picture {
+    <<today>>
+    +interpreter: Digest
+    +pages: u32
+    +pieces: Vec~Piece~
+  }
   ModRuntime <|.. WasmRuntime
-  ModRuntime <|.. LuauRuntime
+  WasmRuntime o-- Interpreter : the list of the engine
+  Picture --> Interpreter : made by
   ModRuntime ..> ModInstance : creates
   CodeModHost --> ModRuntime
   CodeModHost o-- ModManifest
@@ -178,8 +194,8 @@ input, and a button for something the mod may not do is refused when the mod is 
 - Steps of work, memory, commands and calls are counted apart, because one number cannot stand for
   all of them. A built-in function of a runtime that can do much work in one step, such as
   repeating a text, is charged by its result.
-- Units never depend on time, so the same call costs the same on every machine. Whether Luau can
-  count this way has to be tried before that runtime is built.
+- Units never depend on time, so the same call costs the same on every machine. Luau inside the
+  engine cannot count this way, so it runs [as an interpreter in the sandbox](#mods-that-are-text-p62-p63-p70).
 - Luau starts with an empty environment plus a list of allowed functions: nothing that reads files,
   the clock or the system, and nothing that loads code.
 - When a call fails, its commands are dropped, the mod's memory is cleared, and the mod goes on
@@ -190,6 +206,98 @@ input, and a button for something the mod may not do is refused when the mod is 
   and the player is told. Mods that depend on it are disabled too. Its data stays.
 - `log` never counts as a failure. A line over the limit is dropped and counted
   ([logging.md](logging.md)).
+
+## Mods that are text (P62, P63, P70)
+
+A mod in Luau, Python or Ruby is a text file. The engine brings the interpreter of the language, as a
+program for the same sandbox. It is compiled once and serves all mods of its language. What each mod
+adds is a **picture**: the bytes of memory that are different after the interpreter has read the mod.
+The [trials](../research/languages-in-the-sandbox-2026-12-26.md) are where the numbers here come
+from, unless another source is named.
+
+```mermaid
+flowchart LR
+  text[The text of a mod] -->|read once, at install| interpreter[The interpreter in the sandbox]
+  interpreter -->|the memory that changed| picture[The picture, a file on this computer]
+  picture --> instance[A new instance, in each tick with a call]
+  compiled[The interpreter, compiled once] --> instance
+  instance -->|the calls of mod.wit| engine[The engine]
+```
+
+A tick begins with a new instance and the picture laid into it, so rule 2 and P1 hold for these mods
+as for all others. The text is not read again.
+
+### A component, or a plain module
+
+The sandbox takes components, and a component hides its memory: nobody outside can write a picture
+into it. The trial had used a plain module, where the engine can. Both ways were tried on paper, and
+the first one with Luau 0.748 and mruby as real interpreters.
+
+| | A component that takes the picture through functions of its own | A plain module, whose memory the engine writes |
+| --- | --- | --- |
+| One interface for all mods | The types of `mod.wit` are checked by Wasmtime, as for every mod | We write by hand how each value of `mod.wit` lies in memory, a second time. The two can drift apart |
+| The same steps on every system | Yes: laying the picture is counted from its bytes and by instructions | Yes |
+| What a stranger can do with a bad picture | Change the memory of his own interpreter. Wasmtime checks each place, and the engine reads no byte of it itself. So he can do what a compiled mod can do | The same, and each pointer that comes out of that memory is checked by our own code |
+| Code of ours | Four small functions in each interpreter | About 500 lines in the engine that write and check the values, as an estimate |
+| The time for a new instance | Some microseconds more, for a call for each piece | A copy |
+
+**The component was taken.** Its one price is that an interpreter needs four functions next to those of a
+mod: `read`, `take`, `place` and `lay`, in
+[`interpreter.wit`](../../engine/crates/nvengine-codemod-wasm/wit/interpreter.wit). The usual tools
+build them. `place` says where the next piece goes, and Wasmtime puts it there when `lay` is called: the
+interpreter copies nothing.
+
+A third way is a component whose memory comes from a small module that holds the whole picture. On
+Linux Wasmtime can then share all of it between instances: about 0.035 ms for a tick in place of 0.13.
+It was left out for now. Each interpreter would have to be cut from its data by a tool of ours, and
+Windows and macOS would gain nothing. A picture is made from the text on each computer, so this can
+be changed later without a change for any mod.
+
+### The rules
+
+- **The engine has a list** with the digest of each interpreter and the limits that it needs. A program that
+  is not on it is never taken as an interpreter. The list is empty today.
+- **The limits of an interpreter are not those of a mod.** It is no stranger, but one file that the engine
+  knows. A program that comes with a mod has the limits that it had, and WebAssembly exceptions are off for it.
+- **A picture is checked before it is used**: its size, its digest, and the digest of the interpreter that
+  made it. It is made on the computer of the player and never fetched, and is treated as bytes of a
+  stranger all the same. A picture that does not fit is made again from the text.
+- **The author pays for his own work only.** The steps for a new instance and its picture are not taken from
+  the budget of the mod. They have a limit of their own, because the picture of a large mod is large.
+  The memory that the interpreter needs for itself is not counted for the mod either.
+- **A step of a mod is some instructions of the interpreter**, a fixed number for each language. The budgets of
+  the host stay the same for every mod, in steps.
+- **The data of an interpreter is shared, not copied**, until an instance writes to it. Wasmtime can do
+  that on Linux only for a program that it has compiled itself, and then it counts no steps for that data.
+  So the engine takes the size of the data from the program, and the steps are the same on every system. A
+  test compares the two.
+- **What an interpreter throws is never collected.** It stays until the end of the tick and counts as
+  memory. A collector would run at other places on another version, and the instance is short.
+
+### What the languages need
+
+The least limits under which each one ran in the trials. The engine can give each interpreter its own
+numbers, up to the last row.
+
+| | Work in branches, one function / all | Code | Pieces of data | Instances | Memory | Steps for the new instance | Instructions for a step | Exceptions |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A program of a mod | 50 M / 500 M | 4 MiB | 4,000 | 16 | 16 MiB | in its budget | 1 | off |
+| Luau | 105 M / 240 M | 0.9 MiB | 10,004 | 4 | 3 MiB | 0.4 M | 2 to 23 | on |
+| Ruby by mruby | 210 M / 422 M | 1.1 MiB | 7,033 | 4 | 0.4 MiB | 0.1 M | 5 to 173 | on |
+| Python by CPython | 681 M / 1,427 M | 6.5 MiB | 1,552 | 39 | 11 MiB | 2.5 M | 3 to 83 | off |
+| Python by RustPython | 920 M / 2,045 M | 13.7 MiB | 10,004 | 4 | 17 MiB | 1.9 M | 5 to 221 | off |
+| Ruby by CRuby | 2,021 M / 7,134 M | 6.0 MiB | 14,284 | 4 | 30 MiB | 0.5 M | 4 to 102 | off |
+| The most that is allowed | 2,100 M / 7,500 M | 16 MiB | 15,000 | 40 | 32 MiB, and that of the mod | 3 M | 221 | |
+
+The last column but one shows why one number for each language is rough: a loop needs many times more than
+a mod that works with texts. A time limit is no way out, because it is not the same on every computer.
+
+What Wasmtime 48.0.12 does is from its documentation, read on 2026-12-26, and each of it has a test here:
+[`Config`](https://docs.rs/wasmtime/48.0.12/wasmtime/struct.Config.html) for sharing data
+(`memory_init_cow`), exceptions and the collector,
+[`Collector`](https://docs.rs/wasmtime/48.0.12/wasmtime/enum.Collector.html) for the one that never
+collects, [`Store`](https://docs.rs/wasmtime/48.0.12/wasmtime/struct.Store.html) for the steps, and
+[`ResourceLimiter`](https://docs.rs/wasmtime/48.0.12/wasmtime/trait.ResourceLimiter.html) for the memory.
 
 ## Data that lasts (D10, D28, D30)
 

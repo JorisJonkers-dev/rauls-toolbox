@@ -13,7 +13,7 @@ Partly built. A mod can be written in Rust, and tests play two in small made-up 
 - **Functions that are called on something.** A script changes the lamp that hangs somewhere with `Lamp.SetRadius 200`. A mod cannot do that yet, because it can give only the parameters, and the one of `SetRadius` is a kind of lamp. In the test of the example below it is the lamp itself.
 - **No event says that somebody used a thing,** and no engine offers an event yet. The lamp below is told when it is switched on, by the made-up game of its test.
 - **Nobody asks the player** whether a mod may do what it wants to.
-- **Luau scripts** are planned and cannot run.
+- **Mods that are only text**, in Luau, Python or Ruby, cannot run yet. The sandbox can take an interpreter and a mod beside it, and [the limits are known](#mods-that-are-only-text). No interpreter is there: Luau is the first that is planned.
 - Raul installs a code mod like any other files. It does not know what one is.
 
 ## How to use it
@@ -143,6 +143,30 @@ A program is refused before it runs, with the reason in words, when
 | has code that runs when it is loaded | use a language without it. C++ and Go have it, Rust has not |
 | is made of several components with code | build one |
 | has more than 32 MiB, 20,000 functions, 4 MiB of code or very large functions | make it smaller. A mod with a few common libraries is far below that |
+
+### Mods that are only text
+
+This is what is ready for them, and what they will cost. No such mod runs today.
+
+The author writes a text file and a manifest, and builds nothing. The engine brings the interpreter of the language, in one version that is the same for all players. When a mod is installed, the interpreter reads its text once, and what it then has in its memory is kept as a picture on this computer. A mistake in the text shows then, with the words of the interpreter. In the game the text is not read again.
+
+Such a mod has the same rules, permissions and limits as every other. Two things are different:
+
+- **Its own work costs more steps.** An interpreter needs many instructions for one line of a script, so a step of such a mod is a number of instructions, fixed for each language.
+- **What the interpreter needs is not charged to the mod.** Every tick in which the mod is called begins with a new instance, and that has a limit of its own.
+
+What each language needed in [the trials](../research/languages-in-the-sandbox-2026-12-26.md), on an AMD Ryzen 7 5800X3D:
+
+| Language | The interpreter is ready after | A tick with a call | Instructions, compared with Rust: with texts / in a loop |
+| --- | --- | --- | --- |
+| Luau | 1.4 s | 0.14 ms | 1.8 / 23 times |
+| Ruby, by mruby | 1.6 s | 0.14 ms | 5 / 173 times |
+| Python, by RustPython without its library | 13 s | 1.0 ms | 5 / 221 times |
+| Ruby, by CRuby | 11 s | 1.4 ms | 5 / 102 times |
+
+The first column is needed once at each start of the game today. The largest limits that the engine can give an interpreter are 3 million steps for a new instance, 32 MiB of memory of its own, 8 MiB for the picture of a mod, and 221 instructions for a step.
+
+A picture is refused by name, and is made again from the text of the mod, when it is damaged or too large, or when another interpreter made it.
 
 ## Limits and known faults
 
