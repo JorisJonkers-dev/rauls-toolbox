@@ -8,8 +8,12 @@
 # name, so a new binary joins the group by following the naming rule. The tests run one at a time. In an
 # ordinary run they skip with a clear message when NVENGINE_GAME_DATA is not set; `cargo xtask game-data`
 # runs them with the variables set and NVENGINE_GAME_DATA_REQUIRED=1.
+#
+# The tests that draw take turns. Where there is no graphics card, each of them keeps every core busy, so five at once
+# took four times as long as alone, and one ran into its limit on Windows on 26 December 2026.
 [test-groups]
 game-data = { max-threads = 1 }
+drawing = { max-threads = 1 }
 
 [profile.default]
 fail-fast = true
@@ -52,9 +56,12 @@ slow-timeout = { period = "60s", terminate-after = 15 }
 # shaders for every program anew. The Windows runners have no graphics card: 115 s to over 180 s there, 10 s to 75 s on the
 # others. The second is a program of its own, so its shaders are compiled once more, and so is each of those of
 # nvengine-wgpu-screen, one for every folder of effects. The last draws every menu in every look: 160 s on a Windows runner
-# before the menus had photographs, and there is more to draw since. More periods, not a retry.
+# before the menus had photographs, and there is more to draw since. More periods, not a retry. They begin before all others,
+# because they are the longest and take turns.
 [[profile.default.overrides]]
 filter = "test(=the_made_up_world_is_in_the_picture) | test(=a_made_up_part_draws_through_the_seam) | test(/^drawn::/) | test(=the_menus_are_in_the_picture)"
+test-group = "drawing"
+priority = 100
 slow-timeout = { period = "60s", terminate-after = 8 }
 
 # CI: run everything, report everything. tally reads the JUnit file per platform; skipped
