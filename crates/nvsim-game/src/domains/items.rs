@@ -7,9 +7,8 @@ pub use nvsim_items::{ItemCommand as Command, ItemEvent as Event};
 use nvdata_resolve::FormId;
 use nvsim_conditions::{Question, Unanswered};
 use nvsim_core::{Access, Change};
-use nvsim_items::stores::held::HELD;
 use nvsim_items::stores::lying::take_reference;
-use nvsim_items::{CARRIED, ItemsSection};
+use nvsim_items::{CARRIED, ItemsSection, count_of};
 use nvsim_world::CellPlace;
 use nvsim_world::forms::reference::ReferenceForm;
 use nvsim_world::stores::attended::ATTENDED;
@@ -26,18 +25,18 @@ fn cell_of(change: &Change<'_, crate::Event>, id: FormId) -> Option<FormId> {
     near.find_map(|(cell, there)| (*there == place).then_some(cell))
 }
 
-/// How many things of one form somebody holds. What somebody has who was never looked into is drawn at the first look, and
-/// a question changes nothing, so there is no answer until then.
+/// How many things of one form somebody holds. A question changes nothing, so there is no answer about somebody who was
+/// never looked into and whose things take luck.
 fn count(change: &Change<'_, crate::Event>, question: &Question) -> Result<f32, Unanswered> {
     let holder = question.on.ok_or(Unanswered::Nobody)?;
-    let held = change.read(HELD).get(holder);
-    let held = held.ok_or(Unanswered::UnknownFunction)?;
-    let item = question.parameters[0].form;
+    // A thing of a plugin that is not there is no form, and nobody has it.
+    let item = question.parameters[0].form.unwrap_or(FormId::MAX);
+    let count = count_of(change, holder, item).ok_or(Unanswered::UnknownFunction)?;
     #[allow(
         clippy::cast_precision_loss,
         reason = "a condition has no other number"
     )]
-    Ok(item.map_or(0, |item| held.count_of(&item)) as f32)
+    Ok(count as f32)
 }
 
 /// Hands the parts of this domain over. The build calls it.

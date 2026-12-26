@@ -81,14 +81,16 @@ mod tests {
     use crate::commands::{add, look, move_, remove, seed};
     use crate::rows::held::HeldRow;
     use crate::testing::{
-        ANN, BOX, CELL, CHEST, COIN, CRATE, CUP, Game, OTHER_CELL, SMITH, bare, entry, list, of,
-        person, placed,
+        ANN, BOX, CELL, CHEST, COIN, CRATE, CUP, Game, OTHER_CELL, SMITH, bare, entry, list, made,
+        of, person, placed, room,
     };
     use crate::{Contents, Thing};
     use nvdata_testkit::plugin_file::RecordSpec;
     use nvsim_core::CommandSource;
     use nvsim_time::TimeCommand;
     use nvsim_time::commands::{enter, leave, pass};
+    use nvsim_world::WorldCommand;
+    use nvsim_world::commands::place;
 
     const LIST: u32 = 0x60;
     /// A container without the mark, and one of it that is in no cell that is reset here.
@@ -199,6 +201,32 @@ mod tests {
         assert_eq!(game.holds(of(CRATE)), None);
         assert_eq!(game.holds(of(SAFE_BOX)), safe);
         assert_eq!(game.holds(of(ANN)), Some(vec![]));
+    }
+
+    #[test]
+    fn at_a_reset_the_body_of_a_player_keeps_all() {
+        let mut game = game(1);
+        let (base, at) = (of(SMITH), [0.0; 3]);
+        let space = room();
+        game.send_as(
+            CommandSource::Lab,
+            WorldCommand::from(place::Command { base, space, at }),
+        );
+        assert_eq!(game.tick().len(), 1);
+        let holder = made(0);
+        let gives = add::Command {
+            holder,
+            thing: Thing::plain(of(COIN)),
+            count: 2,
+        };
+        game.does(gives).unwrap();
+        let _ = look(&mut game, CRATE);
+        let before = game.holds(holder);
+        assert_eq!(before.as_ref().map(Vec::len), Some(2));
+        // The chest that stands in the same cell loses its things.
+        reset(&mut game, OTHER_CELL);
+        assert_eq!(game.holds(of(CRATE)), None);
+        assert_eq!(game.holds(holder), before);
     }
 
     #[test]

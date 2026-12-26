@@ -34,6 +34,7 @@ pub use bridge::ScriptInventory;
 pub use commands::ItemCommand;
 pub use contents::Contents;
 pub use events::ItemEvent;
+pub use holder::count_of;
 pub use luck::Luck;
 pub use refill::{CellOf, Refill};
 pub use section::ItemsSection;
