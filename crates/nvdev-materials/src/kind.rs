@@ -118,7 +118,7 @@ kinds! {
     CheckedFloor: "checked-floor", Walls, [72.0 * INCH, 72.0 * INCH], [1, 1], [146, 60, 50], No, Both;
 
     /// The road: grey asphalt with stones, cracks, sealed cracks and patches. It is as wide as a lane, which runs down.
-    Asphalt: "asphalt", Ground, [144.0 * INCH, 144.0 * INCH], [1, 1], [112, 108, 103], No, Both;
+    Asphalt: "asphalt", Ground, [144.0 * INCH, 144.0 * INCH], [1, 1], [130, 125, 117], No, Both;
     /// The pavement for people: slabs of 5 feet with joints, cracks and stains.
     Slabs: "slabs", Ground, [120.0 * INCH, 120.0 * INCH], [1, 1], [168, 162, 150], No, Both;
     /// A kerb, along. The upper 6 of its 15 inches are its top, the next 6 its face, and the lowest 3 the gutter.

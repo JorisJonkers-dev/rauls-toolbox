@@ -4,12 +4,13 @@
 
 use crate::Order;
 mod boards;
+mod ground;
 mod roofs;
 mod tiles;
 mod walls;
 
 use crate::grid::{Spot, Tile};
-use crate::kind::Kind;
+use crate::kind::{INCH, Kind};
 use crate::number::{Rgb, blend, lit, rgb};
 use crate::surface::{Dot, Finish, Surface};
 
@@ -60,6 +61,15 @@ pub(crate) fn surface(order: &Order) -> Surface {
         Kind::CheckedFloor => tiles::checked(&task),
         Kind::CorrugatedMetal => roofs::corrugated(&task),
         Kind::Shingles => roofs::shingles(&task),
+        Kind::Asphalt => ground::asphalt(&task),
+        Kind::Slabs => ground::slabs(&task),
+        Kind::Kerb => ground::kerb(&task),
+        Kind::Concrete => ground::concrete(&task),
+        Kind::Gravel => ground::gravel(&task),
+        Kind::DryEarth => ground::earth(&task),
+        Kind::Sand => ground::sand(&task),
+        Kind::DoubleLine => ground::lines(&task, &[5.0 * INCH, 13.0 * INCH]),
+        Kind::SingleLine => ground::lines(&task, &[9.0 * INCH]),
         kind => plain(&task, kind),
     }
 }

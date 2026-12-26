@@ -91,7 +91,15 @@ impl Lines {
             let step = way.step * dice.between(0.5, 1.5);
             let next = [at[0] + heading[0] * step, at[1] + heading[1] * step];
             let end = way.width * (1.0 - part * part) * dice.between(0.6, 1.25);
-            self.straight(at, next, [width, end]);
+            // It breaks to one side and back on the way, for it goes from grain to grain.
+            let out = 0.34 * step * dice.between(-1.0, 1.0);
+            let half = [
+                0.5 * (at[0] + next[0]) - out * heading[1],
+                0.5 * (at[1] + next[1]) + out * heading[0],
+            ];
+            let between = 0.5 * (width + end) * dice.between(0.6, 1.2);
+            self.straight(at, half, [width, between]);
+            self.straight(half, next, [between, end]);
             (at, width) = (next, end);
             if dice.part() < way.branch {
                 let side = if dice.part() < 0.5 { -1.0 } else { 1.0 } * dice.between(0.5, 1.4);
