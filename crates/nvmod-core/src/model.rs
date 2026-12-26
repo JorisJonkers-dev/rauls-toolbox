@@ -295,10 +295,20 @@ pub fn load_instance(text: &str) -> Result<LoadedInstance, LoadError> {
     let value: Value = serde_json::from_str(text).map_err(|e| malformed(&e))?;
     let version = version_of(&value, &["schema_version", "schema"])?;
     match version {
-        NEW_VEGAS_SCHEMA_VERSION..=INSTANCE_SCHEMA_VERSION => Ok(LoadedInstance {
-            instance: serde_json::from_value(value).map_err(|e| malformed(&e))?,
-            migrated_from: None,
-        }),
+        NEW_VEGAS_SCHEMA_VERSION..=INSTANCE_SCHEMA_VERSION => {
+            let instance: Instance = serde_json::from_value(value).map_err(|e| malformed(&e))?;
+            // The version is what an older program goes by, so a file in which the two disagree is read as neither game.
+            if instance.clone().of(instance.game).schema_version != version {
+                return Err(LoadError::Malformed(format!(
+                    "schema {version} is not the one of an Instance of {}",
+                    crate::games::values(instance.game).name
+                )));
+            }
+            Ok(LoadedInstance {
+                instance,
+                migrated_from: None,
+            })
+        }
         1 => migrate_instance_v1(value).map(|instance| LoadedInstance {
             instance,
             migrated_from: Some(1),
@@ -530,6 +540,9 @@ mod tests {
             r#"{"schema_version":2,"base":"/x"}"#,
             r#"{"schema":1,"base":"/x"}"#,
             r#"{"schema_version":-1}"#,
+            // A version that says one game while the file says, or leaves out, the other.
+            r#"{"schema_version":3,"base":"/x","storefront":"gog"}"#,
+            r#"{"schema_version":2,"game":"fallout3","base":"/x","storefront":"gog"}"#,
         ] {
             assert!(
                 matches!(load_instance(text), Err(LoadError::Malformed(_))),

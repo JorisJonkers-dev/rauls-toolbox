@@ -180,8 +180,10 @@ fn version_of(path: &Path) -> Option<Version4> {
 
 /// The file names of the DLLs of the script extender's plugins in the Staging tree's `Data`, sorted.
 pub(crate) fn staged_dlls(data: &Path, game: &GameValues) -> Vec<String> {
-    let own = game.extender.folder;
-    let Ok(entries) = std::fs::read_dir(data.join(own).join("plugins")) else {
+    let entries = find_ci(data, game.extender.folder)
+        .and_then(|own| find_ci(&own, "plugins"))
+        .and_then(|plugins| std::fs::read_dir(plugins).ok());
+    let Some(entries) = entries else {
         return Vec::new();
     };
     let mut dlls: Vec<String> = entries

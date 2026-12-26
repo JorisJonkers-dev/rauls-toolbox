@@ -84,6 +84,15 @@ pub(crate) fn transfer_on(
     force: bool,
 ) -> Result<TransferReport, Error> {
     let fs = env.fs;
+    if from.1.game != to.1.game {
+        return Err(Error::Refused(format!(
+            "`{}` is of {} and `{}` of {}, and a save of one is none for the other",
+            from.0,
+            values(from.1.game).name,
+            to.0,
+            values(to.1.game).name
+        )));
+    }
     let same = from.1.dir == to.1.dir
         || (env.canonical)(&from.1.dir)
             .zip((env.canonical)(&to.1.dir))
@@ -195,6 +204,11 @@ mod tests {
         let refused = transfer_on(&env(&fs), ("A", &of("/a")), ("C", &of("/c")), false);
         assert!(
             matches!(&refused, Err(Error::Refused(why)) if why.starts_with("no .fose co-save")),
+            "{refused:?}"
+        );
+        let refused = transfer_on(&env(&fs), ("A", &of("/a")), ("NV", &at("/d")), true);
+        assert!(
+            matches!(&refused, Err(Error::Refused(why)) if why.contains("`NV` of")),
             "{refused:?}"
         );
     }

@@ -15,7 +15,7 @@ use crate::{
     InstallError, ListsEnv, Plan, Scratch, content_root, extract, final_paths, fomod, plan_fomod,
     plan_plain, resolve_ci,
 };
-use nvmod_instance::{GameValues, NvmodInstance};
+use nvmod_instance::NvmodInstance;
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::fs;
@@ -79,7 +79,6 @@ impl Session {
             limits,
             read("plugins.txt").as_deref(),
             read("loadorder.txt").as_deref(),
-            instance.game(),
         )
     }
 
@@ -88,17 +87,16 @@ impl Session {
         limits: extract::Limits,
         plugins: Option<&[u8]>,
         order: Option<&[u8]>,
-        game: &GameValues,
     ) -> Result<Session, String> {
         let scratch = Scratch::new()?;
         // A folder (such as the output of the TTW installer) is read in place; an archive is extracted first.
         let root = if archive.is_dir() {
-            content_root(archive, game)
+            content_root(archive)
         } else {
             let extracted = scratch.0.join("x");
             fs::create_dir_all(&extracted).map_err(|e| e.to_string())?;
             extract::extract(archive, &extracted, limits)?;
-            content_root(&extracted, game)
+            content_root(&extracted)
         };
         refuse_scripted(&root)?;
         let module = match resolve_ci(&root, "fomod/ModuleConfig.xml") {
