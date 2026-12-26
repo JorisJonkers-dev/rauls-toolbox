@@ -18,8 +18,8 @@ use nvengine_loop::{Deltas, Frame, LoopPlugins, Stage};
 use nvengine_mirror::{MirrorIndices, MirrorPlugins};
 use nvengine_render::{
     CameraState, CellId, FigureState, Figures, GroundPoint, GroundState, InstanceId,
-    LandDirections, LandTexture, LayerState, RenderBackend, RenderCaps, RenderPlugins, Renderer,
-    Scene, SceneFrame, Sky,
+    LandDirections, LandTexture, LayerState, MeshState, RenderBackend, RenderCaps, RenderPlugins,
+    Renderer, Scene, SceneFrame, SceneStage, Sky,
 };
 use nvengine_testkit::person::{ARMS, Stance, person};
 use nvengine_testkit::{DigestBackend, Digests, made_up_sky};
@@ -506,4 +506,46 @@ fn the_triangles_of_a_quarter_cover_it_once_and_face_up() {
         squares[usize::try_from(south * i32::from(side - 1) + west).unwrap()] += 1;
     }
     assert!(squares.iter().all(|triangles| *triangles == 2));
+}
+
+/// A place of one thing and the ground of one cell, as code makes it.
+fn stage() -> SceneStage {
+    let thing = MeshState {
+        model: "made/up.nif".into(),
+        place: Vec3::X,
+        rotation: Quat::IDENTITY,
+        size: 1.0,
+    };
+    let point = GroundPoint {
+        place: Vec3::ZERO,
+        normal: Vec3::Y,
+        colour: [255; 3],
+    };
+    let ground = GroundState {
+        points: vec![point; GroundState::SIDE * GroundState::SIDE],
+        quarters: Default::default(),
+    };
+    SceneStage {
+        things: [(InstanceId(id(5)), thing)].into(),
+        ground: [(CellId(id(6)), Arc::new(ground))].into(),
+    }
+}
+
+#[test]
+fn a_stage_is_in_the_scene_while_no_game_runs_and_goes_with_its_resource() {
+    let mut app = app();
+    app.insert_resource(stage());
+    let scene = frame(&mut app, Vec::new(), 1.0);
+    assert_eq!(stands(scene, 5), Some([1.0, 1.0]));
+    assert!(scene.ground.current(CellId(id(6))).is_some());
+    // Nothing of it is new in the next frame.
+    assert_eq!(changed(frame(&mut app, Vec::new(), 1.0)), []);
+
+    app.world_mut().remove_resource::<SceneStage>();
+    let scene = frame(&mut app, Vec::new(), 1.0);
+    assert_eq!(stands(scene, 5), None);
+    assert!(scene.ground.current(CellId(id(6))).is_none());
+    // A game that comes after it has its things as always.
+    let scene = frame(&mut app, vec![delta(&[(1, 3.0)], &[], &[])], 1.0);
+    assert_eq!(changed(scene), [id(1)]);
 }
