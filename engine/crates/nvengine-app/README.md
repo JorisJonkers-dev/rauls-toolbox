@@ -12,7 +12,7 @@ Each engine crate exports one plugin group. `EnginePlugins` lists the groups, so
 
 | File | Does |
 | --- | --- |
-| `src/session.rs` | Begins, saves, loads and leaves a game, as the player wants it in the first screen and in the pause. There is one save. |
+| `src/session.rs` | Begins, saves, loads and leaves a game, as the player wants it in the menus and with his keys. A new character gets its number here, and nowhere else. `session/card.rs` says what a save tells about the game, `session/shelf.rs` makes the saves into what the menus show, and `session/keys.rs` has the keys and the settings. |
 | `src/share.rs` | Says how much of a frame goes to what comes in, which is cells, things, files and their bytes on the card: an eighth in play and more behind a loading screen, so that a new place comes in over many frames and makes none of them late. |
 | `src/arrive.rs` | Opens the loading screen when a game begins or is loaded, at a door and after a fast journey, and says how much of the place is read and in the picture. What begins a game waits until the player sees the screen. |
 | `src/arrive/journey.rs` | `Journey` makes a place far away ready before the player is sent there, while he sees the loading screen. Whoever sends him asks it first. |
@@ -20,6 +20,8 @@ Each engine crate exports one plugin group. `EnginePlugins` lists the groups, so
 | `src/pointer.rs` | Holds the pointer of the mouse in the window while somebody plays, and lets it go in a menu and when they go to another window. |
 | `src/talk.rs` | Shows a conversation, and hands on what the player says. |
 | `src/beside.rs` | What is on the screen beside the world without a menu: the point in the middle, the name of what is in front of the player, and the notes. The menu files of the original game will take its place. |
+
+A save waits up to 30 frames for its picture, which `Shots` of `nvengine-render-wgpu` makes, and goes on without it when nothing is drawn. The time of a save is shown by the clock of the player, for which the crate `jiff` reads the time zone of the system.
 
 What is in front of the player is found by his look and a rough size for everything of one kind, up to three metres away. A wall does not stop the look yet. The size, the distance, the six seconds of a note and the key are choices of this engine.
 

@@ -52,6 +52,7 @@ impl Hands {
         app.cleanup();
         let mut hands = Self { app };
         hands.waits(2);
+        hands.waits_for_the_saves();
         hands
     }
 
@@ -60,6 +61,20 @@ impl Hands {
         for _ in 0..frames {
             self.app.update();
         }
+    }
+
+    /// Lets frames pass until the saves were read and none is being written, however long the disk takes.
+    pub fn waits_for_the_saves(&mut self) {
+        let is_through = |app: &App| {
+            let saves = app.world().resource::<Saves>();
+            saves.list().is_some() && !saves.is_writing()
+        };
+        while !is_through(&self.app) {
+            self.app.update();
+            std::thread::yield_now();
+        }
+        // The menus know of it.
+        self.waits(2);
     }
 
     /// Lets frames pass until every file that is needed here is loaded, however long the disk takes.
@@ -92,7 +107,7 @@ impl Hands {
             }
             self.app.update();
             let saves = self.app.world().get_resource::<Saves>();
-            let is_saving = saves.is_some_and(|saves| saves.writing().is_some());
+            let is_saving = saves.is_some_and(Saves::is_writing);
             if !is_saving || begun.elapsed() > DISK {
                 frames += 1;
             }

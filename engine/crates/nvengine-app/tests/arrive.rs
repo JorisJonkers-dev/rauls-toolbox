@@ -39,7 +39,7 @@ use nvengine_settings::{SettingValue, Settings};
 use nvengine_testkit::places::village::Village;
 use nvengine_testkit::places::{Place as _, Size};
 use nvengine_ui::screens::loading::hints::{HINTS, actions};
-use nvengine_ui::screens::{loading, start};
+use nvengine_ui::screens::{load, loading, start};
 use nvengine_ui::{PlainText, Theme};
 use nvengine_ui_bevy::{LoadingScreen, Menus};
 use nvengine_world::{CameraSpace, CameraSystems};
@@ -147,6 +147,7 @@ fn begins(hands: &mut Hands, entry: &str) {
     let first = start::id().to_string();
     hands.waits_until("the first screen is there", |app| Hands::is_in(app, &first));
     hands.chooses(entry);
+    walk::goes_through_the_pages(hands);
 }
 
 #[test]
@@ -228,7 +229,7 @@ fn whoever_goes_far_waits_behind_the_loading_screen_until_the_place_is_ready() {
 }
 
 #[test]
-fn a_save_that_cannot_be_read_leads_back_to_the_first_screen() {
+fn a_save_that_cannot_be_read_leads_back_to_where_it_was_chosen() {
     let home = TempDir::new("arrive-broken");
     let (mut hands, _village) = begin(&home);
     begins(&mut hands, "new-game");
@@ -239,21 +240,33 @@ fn a_save_that_cannot_be_read_leads_back_to_the_first_screen() {
         notes.texts().any(|text| text.contains("Game saved"))
     });
     drop(hands);
-    for file in std::fs::read_dir(home.path().join("saves")).unwrap() {
-        std::fs::write(file.unwrap().path(), "no save").unwrap();
+    // What it says about itself is whole, so it is in the list. The state behind that is not.
+    let folders = std::fs::read_dir(home.path().join("saves")).unwrap();
+    let files = folders.flat_map(|folder| std::fs::read_dir(folder.unwrap().path()).unwrap());
+    for file in files {
+        let file = file.unwrap().path();
+        let mut bytes = std::fs::read(&file).unwrap();
+        *bytes.last_mut().unwrap() ^= 1;
+        std::fs::write(file, bytes).unwrap();
     }
 
     let (mut hands, _village) = begin(&home);
     begins(&mut hands, "load");
     assert!(screen(&mut hands.app).is_some());
     until_it_is_gone(&mut hands);
-    assert!(Hands::is_in(&hands.app, &start::id().to_string()));
     assert!(hands.game().is_none());
     let notes = hands.app.world().resource::<Notes>();
     assert!(
         notes.texts().any(|text| text.contains("cannot be loaded")),
         "{notes:?}"
     );
+    // The player can take another save, or go back to the first screen.
+    for page in [load::id_of_save(), load::id_of_saves(), load::id()] {
+        assert!(Hands::is_in(&hands.app, &page.to_string()), "{page}");
+        hands.chooses("back");
+        hands.waits(2);
+    }
+    assert!(Hands::is_in(&hands.app, &start::id().to_string()));
 }
 
 #[test]

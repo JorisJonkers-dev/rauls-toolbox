@@ -8,7 +8,7 @@ use bevy::math::Vec3;
 use nvengine_app::InFront;
 use nvengine_loop::RunningGame;
 use nvengine_testkit::places::village::{CLAPPER, Item, Villager, talk};
-use nvengine_ui::screens::{conversation, pause, start};
+use nvengine_ui::screens::{conversation, load, pause, start};
 use nvsim_testkit::id;
 
 use crate::hands::Hands;
@@ -16,12 +16,14 @@ use crate::hands::Hands;
 /// How high the chest of somebody is.
 const CHEST: f32 = 1.35;
 
-/// Begins with this entry of the first screen, and is in the world.
+/// Begins with this entry of the first screen, and is in the world. In a page that comes up he takes the first thing: the name
+/// that a new character has, or the newest save of the first character.
 #[track_caller]
 pub fn begins(hands: &mut Hands, entry: &str) {
     let first = start::id().to_string();
     hands.waits_until("the first screen is there", |app| Hands::is_in(app, &first));
     hands.chooses(entry);
+    goes_through_the_pages(hands);
     hands.waits_until("the game runs", |app| {
         app.world().contains_resource::<RunningGame>()
     });
@@ -30,6 +32,24 @@ pub fn begins(hands: &mut Hands, entry: &str) {
     hands.waits_until("the menus are gone", |app| Hands::is_in(app, ""));
     // The player comes in with the first tick, and the camera is at the eyes in the picture after it.
     hands.waits(5);
+}
+
+/// Takes the first of everything on the pages that come before a game: the character and its newest save, or the name that is
+/// there for a new one.
+pub fn goes_through_the_pages(hands: &mut Hands) {
+    let pages = [
+        (load::id(), "character"),
+        (load::id_of_saves(), "save"),
+        (load::id_of_save(), "load"),
+        (load::id_of_new(), "begin"),
+    ];
+    for (page, entry) in pages {
+        if Hands::is_in(&hands.app, &page.to_string()) {
+            // The answers of a question count a moment after it is seen.
+            hands.waits(30);
+            hands.chooses(entry);
+        }
+    }
 }
 
 /// Looks at this one from where the player stands, and speaks to them.
