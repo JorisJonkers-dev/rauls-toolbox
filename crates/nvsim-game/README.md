@@ -98,10 +98,9 @@ A body is moved by a sixtieth of a second in every tick, also when the rate of t
 | --- | --- | --- |
 | A person, `NPC_` | The player talks to them and leads the conversation. One who is dead or who talks already is refused, and so is the body of a player | `src/domains/dialogue.rs` |
 | A thing that can be carried | The player takes it. The first who does has it, and the next is refused | `src/domains/items.rs` |
+| A door, `DOOR` | The player is on the other side in the same tick, turned as the door says. One with a lock opens for who has the key and for its owner, and stays locked | `src/domains/world.rs` |
 
-Anything else is refused with "there is nothing to do with it". While the world rests nobody uses anything.
-
-The simulation does not read placed people (`ACHR`) yet. Until then a reference (`REFR`) with a person as its object stands for one, and that is how the tests place them.
+Anything else is refused with "there is nothing to do with it", and so is a door that leads nowhere. What is switched off cannot be used. While the world rests nobody uses anything.
 
 Nobody acts for another. `Use` and `Steer` name no body: `in_reach` in `nvsim-actors/src/reach.rs` and `src/stores/wishes.rs` there take the one of the sender, whom the host knows from the link. The commands of a conversation can name a player, for the console and code mods. `commands::by` in `nvsim-dialogue/src/lib.rs` does not look at that name when a player sends one, and takes the sender.
 

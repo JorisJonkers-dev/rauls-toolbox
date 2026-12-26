@@ -10,8 +10,10 @@ use std::collections::BTreeMap;
 use nvbase_digest::Sha256;
 use nvdata_resolve::FormId;
 use nvsim_actors::stores::players::{PLAYERS, body_of};
-use nvsim_core::{Answer, CommandEnvelope, CommandSource, Grants, PeerId, Precision, Stores, Tick};
-use nvsim_game::{Command, Setup, Simulation};
+use nvsim_core::{
+    Answer, CommandEnvelope, CommandSource, Grants, PeerId, Precision, SimSystem, Stores, Tick,
+};
+use nvsim_game::{Command, Event, Setup, Simulation};
 use nvsim_save::SaveFile;
 use nvsim_script::FunctionTable;
 use nvsim_testkit::records::players;
@@ -32,18 +34,7 @@ impl Played {
         let players = players(1).into_iter().chain(players(4));
         let grants = Grants::new().with_everything(CommandSource::Lab);
         let grants = players.fold(grants, |grants, player| nvsim_game::plays(grants, &player));
-        let setup = Setup {
-            order: plugins.order().clone(),
-            records: plugins.records(),
-            schema: schema(),
-            plan_digest: [0; 32].into(),
-            mods: Vec::new(),
-            grants,
-            systems: Vec::new(),
-        };
-        let open = |plugin: &_| plugins.open(plugin);
-        let (game, problems) = Simulation::start_with(functions, setup, open).unwrap();
-        assert_eq!(problems, []);
+        let game = simulation(plugins, functions, grants, Vec::new());
         Self { game, seq: 0 }
     }
 
@@ -123,6 +114,28 @@ impl Played {
         let ids = stores.ids();
         ids.map(|store| (store.0, of(store))).collect()
     }
+}
+
+/// The simulation of these plugins, which have no problem, with these systems beside those of the domains.
+pub fn simulation(
+    plugins: &Plugins,
+    functions: FunctionTable,
+    grants: Grants,
+    systems: Vec<Box<dyn SimSystem<Event>>>,
+) -> Simulation {
+    let setup = Setup {
+        order: plugins.order().clone(),
+        records: plugins.records(),
+        schema: schema(),
+        plan_digest: [0; 32].into(),
+        mods: Vec::new(),
+        grants,
+        systems,
+    };
+    let open = |plugin: &_| plugins.open(plugin);
+    let (game, problems) = Simulation::start_with(functions, setup, open).unwrap();
+    assert_eq!(problems, []);
+    game
 }
 
 /// A form of the first plugin.

@@ -5,6 +5,7 @@
 use nvdata_resolve::FormId;
 use nvsim_core::{Change, Origin, Refusal};
 use nvsim_world::forms::reference;
+use nvsim_world::stores::disabled::{DISABLED, is_enabled};
 use nvsim_world::stores::positions::POSITIONS;
 use nvsim_world::stores::spaces::{SPACES, space_of};
 
@@ -41,7 +42,7 @@ impl Used {
 /// # Errors
 ///
 /// Returns [`Refusal::Impossible`] with the reason when no player sent it, or one who has no body in the world, and when
-/// the thing is not in the world, in another space, or too far away.
+/// the thing is not in the world, switched off, in another space, or too far away.
 pub fn in_reach<E>(change: &Change<'_, E>, thing: FormId) -> Result<Used, Refusal> {
     let player = match change.origin() {
         Origin::Command { source, .. } => player_of(source),
@@ -58,6 +59,9 @@ pub fn in_reach<E>(change: &Change<'_, E>, thing: FormId) -> Result<Used, Refusa
     let (_, own, from) = find(body).ok_or_else(no_body)?;
     let (base, space, to) =
         find(thing).ok_or_else(|| impossible(format!("{thing} is not in the world")))?;
+    if !is_enabled(change.read(DISABLED), thing) {
+        return Err(impossible(format!("{thing} is switched off")));
+    }
     if space != own {
         return Err(impossible(format!("{thing} is somewhere else")));
     }
@@ -77,7 +81,7 @@ const fn impossible(reason: String) -> Refusal {
 mod tests {
     use nvsim_core::CommandSource;
     use nvsim_testkit::cell;
-    use nvsim_world::commands::place;
+    use nvsim_world::commands::{enable, place};
     use nvsim_world::{Space, WorldCommand};
 
     use crate::ActorCommand;
@@ -100,29 +104,40 @@ mod tests {
         let elsewhere = places(OTHER_ROOM, [0.0; 3]);
         game.host(joins(BOB, 71, [0.0; 3])).unwrap();
         assert_eq!(game.body(BOB), Some(made(2)));
-        let mut uses = |source, thing| {
+        let uses = |game: &mut Game, source, thing| {
             let command = ActorCommand::from(use_::Command { thing });
             game.does(source, command).unwrap_err()
         };
         let bob = || CommandSource::Peer(BOB);
         // This crate knows no kind of thing, so what is in reach is refused for that.
         let useless = format!("there is nothing to do with {near}");
-        assert_eq!(uses(bob(), near), useless);
+        assert_eq!(uses(&mut game, bob(), near), useless);
         assert_eq!(
-            uses(bob(), elsewhere),
+            uses(&mut game, bob(), elsewhere),
             format!("{elsewhere} is somewhere else")
         );
         let nothing = id(0, 0x99);
         assert_eq!(
-            uses(bob(), nothing),
+            uses(&mut game, bob(), nothing),
             format!("{nothing} is not in the world")
         );
         assert_eq!(
-            uses(CommandSource::Lab, near),
+            uses(&mut game, CommandSource::Lab, near),
             "only a player uses something"
         );
+        for (on, reason) in [
+            (false, format!("{near} is switched off")),
+            (true, useless.clone()),
+        ] {
+            let command = WorldCommand::from(enable::Command {
+                reference: near,
+                on,
+            });
+            game.host(command).unwrap();
+            assert_eq!(uses(&mut game, bob(), near), reason);
+        }
         let nobody = "this player has no body in the world";
-        assert_eq!(uses(CommandSource::Peer(ANN), near), nobody);
+        assert_eq!(uses(&mut game, CommandSource::Peer(ANN), near), nobody);
 
         game.host(puts(made(2), [-40.0, 0.0, 0.0])).unwrap();
         let command = || ActorCommand::from(use_::Command { thing: near });

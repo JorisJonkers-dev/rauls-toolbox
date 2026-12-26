@@ -48,6 +48,7 @@ pub use doing::{Doing, Now, Route, Stage};
 pub use events::AiEvent;
 pub use ground::{Joint, Marks, Mesh, Parts, RawTriangle, Side, Triangle};
 pub use grounds::{Doorway, Exit, Grounds, On, Piece, Spot};
+pub use lines::turned;
 pub use marks::Round;
 pub use schedule::Schedule;
 pub use section::{AiSection, Routes, Tasks};
