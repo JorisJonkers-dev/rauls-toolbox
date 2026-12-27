@@ -63,6 +63,7 @@ static SOUND: LazyLock<Vec<u8>> = LazyLock::new(|| {
         ],
         parts: vec![part(Some(skin)), part(None)],
         left_out: Vec::new(),
+        hangs_from: None,
     };
     let file = figure.to_file().and_then(|file| file.write());
     file.expect("a sound figure")
