@@ -4552,6 +4552,7 @@ dependencies = [
  "nvsim-light",
  "nvsim-scenery",
  "nvsim-testkit",
+ "nvsim-weather",
  "nvsim-world",
  "tracing",
 ]

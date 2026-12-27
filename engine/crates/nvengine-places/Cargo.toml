@@ -27,6 +27,7 @@ nvengine-world = { path = "../nvengine-world" }
 nvsim-core = { path = "../../../crates/nvsim-core" }
 nvsim-light = { path = "../../../crates/nvsim-light" }
 nvsim-scenery = { path = "../../../crates/nvsim-scenery" }
+nvsim-weather = { path = "../../../crates/nvsim-weather" }
 nvsim-world = { path = "../../../crates/nvsim-world" }
 tracing.workspace = true
 

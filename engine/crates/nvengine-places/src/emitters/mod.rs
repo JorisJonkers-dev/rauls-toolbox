@@ -9,7 +9,6 @@
 //! | File | Holds |
 //! | --- | --- |
 //! | `file.rs` | What in a model gives particles |
-//! | `time.rs` | [`Place::time`], by which everything moves that moves by itself |
 //!
 //! **Which things.** Those of the scene of the last frame, so exactly those whose model is seen. What moves is one frame late.
 //!
@@ -25,7 +24,6 @@
 mod file;
 #[cfg(test)]
 mod tests;
-mod time;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -47,6 +45,7 @@ use nvengine_world::{CameraSystems, ReferenceMirror};
 use nvsim_scenery::addon::addon;
 use nvsim_world::rows::reference::ReferenceRow;
 
+use crate::time::TimeSystems;
 use file::{Gives, GivesConverter, Node};
 
 /// The things whose particles are in the place, and those that could have some.
@@ -340,10 +339,9 @@ pub fn register(app: &mut App) {
         .run_if(resource_exists::<RowHistory<ReferenceMirror>>);
     app.init_resource::<Emitters>().add_systems(
         Update,
-        (time::follow, show)
-            .chain()
-            .run_if(has_place)
+        show.run_if(has_place)
             .after(Stage::Mirror)
+            .after(TimeSystems)
             .after(CameraSystems)
             .before(Stage::Present),
     );
