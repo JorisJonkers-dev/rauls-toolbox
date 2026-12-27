@@ -6,6 +6,19 @@ How to read an entry is on the [first page](README.md), and [every name](names.m
 
 ## Functions
 
+### AddFormToFormList
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `addFormToFormList` in Luau, `add_form_to_form_list` in Python, Ruby and Rust
+- **Parameters:**
+  - `form_1` (`form1` in Luau): `form`
+  - `form_2` (`form2` in Luau): `form`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=ListAddForm))
+
 ### AddItem
 
 Called on a container or on somebody. Gives so many of a thing, or what a levelled list gives. With 1 at the end the player sees no message.
@@ -21,6 +34,87 @@ Called on a container or on somebody. Gives so many of a thing, or what a levell
 - **Works:** yes, since version 1 of the table
 - **From:** The game ([page](https://geckwiki.com/index.php?title=How_to_give_an_NPC_random_but_persistent_clothing))
 
+### AddItemHealthPercent
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `addItemHealthPercent` in Luau, `add_item_health_percent` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+  - `number_1` (`number1` in Luau): `int`
+  - `number_2` (`number2` in Luau): `float`
+  - `number_3` (`number3` in Luau): `int`. It may be left out
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=AddItemHealthPercentOwner))
+
+### AddItemToLeveledList
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `addItemToLeveledList` in Luau, `add_item_to_leveled_list` in Python, Ruby and Rust
+- **Parameters:**
+  - `form_1` (`form1` in Luau): `form`
+  - `form_2` (`form2` in Luau): `form`
+  - `number_1` (`number1` in Luau): `int`
+  - `number_2` (`number2` in Luau): `int`
+  - `number_3` (`number3` in Luau): `float`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=RemoveFormFromLeveledList))
+
+### AddNote
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `addNote` in Luau, `add_note` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=AddNoteNS))
+
+### Drop
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `drop` in every language
+- **Parameters:**
+  - `form`: `form`
+  - `number`: `int`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=DropAlt))
+
+### DropMe
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `dropMe` in Luau, `drop_me` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=DropMeAlt))
+
+### EquipItem
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `equipItem` in Luau, `equip_item` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+  - `number_1` (`number1` in Luau): `int`. It may be left out
+  - `number_2` (`number2` in Luau): `int`. It may be left out
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=Force_an_actor_to_equip_new_stuff))
+
 ### GetBaseForm
 
 Called on a reference. For an actor made through a levelled list it returns the base form that was placed in the cell.
@@ -33,6 +127,64 @@ Called on a reference. For an actor made through a levelled list it returns the 
 - **Permission:** `world.read`
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** xNVSE ([page](https://geckwiki.com/index.php?title=GetBaseForm))
+
+### GetCasinoWinningsLevel
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getCasinoWinningsLevel` in Luau, `get_casino_winnings_level` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetCasinoBan))
+
+### GetContainer
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getContainer` in Luau, `get_container` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `form`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=OnDrop))
+
+### GetContainerInventoryCount
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getContainerInventoryCount` in Luau, `get_container_inventory_count` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetInventoryWeight))
+
+### GetEquipped
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getEquipped` in Luau, `get_equipped` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetEquippedItemRefForItem))
+
+### GetHasNote
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getHasNote` in Luau, `get_has_note` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetNoteRead))
 
 ### GetInventoryObject
 
@@ -47,6 +199,17 @@ Called on a container. Returns the base form of the item at a position, counted 
 - **Permission:** `inventory.read`
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** xNVSE ([page](https://geckwiki.com/index.php?title=GetInventoryObject))
+
+### GetIsLockBroken
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getIsLockBroken` in Luau, `get_is_lock_broken` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=SetLockedOut))
 
 ### GetItemCount
 
@@ -72,6 +235,28 @@ Called on a door. Returns the door it is paired with for travel in both directio
 - **Permission:** `world.read`
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** xNVSE ([page](https://geckwiki.com/index.php?title=GetLinkedDoor))
+
+### GetLocked
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getLocked` in Luau, `get_locked` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetTerminalLock))
+
+### GetLockLevel
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getLockLevel` in Luau, `get_lock_level` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetTerminalLock))
 
 ### GetNumItems
 
@@ -99,6 +284,17 @@ Called on a reference that can be locked. Returns the key that opens it.
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** xNVSE ([page](https://geckwiki.com/index.php?title=GetOpenKey))
 
+### GetOpenState
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getOpenState` in Luau, `get_open_state` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=SetOpenKey))
+
 ### GetOwner
 
 Called on a reference. Returns its owner, which is a character or a faction.
@@ -123,6 +319,30 @@ Returns the base weight of a base form: the given one, or that of the reference 
 - **Permission:** `forms.read`
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** xNVSE ([page](https://geckwiki.com/index.php?title=GetWeight))
+
+### IsInList
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `isInList` in Luau, `is_in_list` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=PickOneOf))
+
+### IsOwner
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `isOwner` in Luau, `is_owner` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=HasOwnership))
 
 ### IsRefInList
 
@@ -274,6 +494,48 @@ Puts a form in a place of a form list. The page gives a form as the result and d
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** xNVSE ([page](https://geckwiki.com/index.php?title=ListReplaceNthForm))
 
+### OpenTeammateContainer
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `openTeammateContainer` in Luau, `open_teammate_container` in Python, Ruby and Rust
+- **Parameters:**
+  - `number`: `int`. It may be left out
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetTeammates))
+
+### RemoveAllItems
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `removeAllItems` in Luau, `remove_all_items` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`. It may be left out
+  - `number_1` (`number1` in Luau): `int`. It may be left out
+  - `number_2` (`number2` in Luau): `int`. It may be left out
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetInvRefsForItem))
+
+### RemoveAllTypedItems
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `removeAllTypedItems` in Luau, `remove_all_typed_items` in Python, Ruby and Rust
+- **Parameters:**
+  - `form_1` (`form1` in Luau): `form`
+  - `number_1` (`number1` in Luau): `int`. It may be left out
+  - `number_2` (`number2` in Luau): `int`. It may be left out
+  - `number_3` (`number3` in Luau): `int`. It may be left out
+  - `form_2` (`form2` in Luau): `form`. It may be left out
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetInvRefsForItem))
+
 ### RemoveItem
 
 Called on a container or on somebody. Destroys so many of a thing that are held. With 1 at the end the player sees no message.
@@ -288,6 +550,30 @@ Called on a container or on somebody. Destroys so many of a thing that are held.
 - **Permission:** `inventory.write`
 - **Works:** yes, since version 1 of the table
 - **From:** The game ([page](https://geckwiki.com/index.php?title=RemoveItemTarget))
+
+### RemoveMe
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `removeMe` in Luau, `remove_me` in Python, Ruby and Rust
+- **Parameters:**
+  - `unknown`: `any`. It may be left out
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=UnequipMe))
+
+### RemoveNote
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `removeNote` in Luau, `remove_note` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=AddNoteNS))
 
 ### SetBaseItemValue
 
@@ -316,6 +602,30 @@ Called on a reference. Sets its current condition. It is not meant for actors.
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** xNVSE ([page](https://geckwiki.com/index.php?title=SetCurrentHealth))
 
+### SetItemValue
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `setItemValue` in Luau, `set_item_value` in Python, Ruby and Rust
+- **Parameters:**
+  - `number`: `int`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=SetBaseItemValue))
+
+### SetMerchantContainer
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `setMerchantContainer` in Luau, `set_merchant_container` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetMerchantContainer))
+
 ### SetWeight
 
 Sets the base weight of a base form: the given one, or that of the reference the function is called on.
@@ -329,6 +639,20 @@ Sets the base weight of a base form: the given one, or that of the reference the
 - **Permission:** `forms.write`
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** xNVSE ([page](https://geckwiki.com/index.php?title=SetWeight))
+
+### UnequipItem
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `unequipItem` in Luau, `unequip_item` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+  - `number_1` (`number1` in Luau): `int`. It may be left out
+  - `number_2` (`number2` in Luau): `int`. It may be left out
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetEquippedObject))
 
 ## Not described yet
 
@@ -389,17 +713,14 @@ Nobody has written down here what these take and what they return. The link lead
 - [`GetDoorTeleportX`](https://geckwiki.com/index.php?title=GetDoorTeleportX/Y/Z/Rot): xNVSE
 - [`GetDoorTeleportY`](https://geckwiki.com/index.php?title=GetDoorTeleportX/Y/Z/Rot): xNVSE
 - [`GetDoorTeleportZ`](https://geckwiki.com/index.php?title=GetDoorTeleportX/Y/Z/Rot): xNVSE
-- `GetEquipped`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetEquippedCurrentHealth`](https://geckwiki.com/index.php?title=GetEquippedCurrentHealth): xNVSE, FOSE
 - [`GetEquippedItemRefForItem`](https://geckwiki.com/index.php?title=GetEquippedItemRefForItem): ShowOff xNVSE
 - [`GetFirstRefForItem`](https://geckwiki.com/index.php?title=GetFirstRefForItem): xNVSE
 - [`GetFormRecipeOutputs`](https://geckwiki.com/index.php?title=GetFormRecipeOutputs): JIP LN NVSE
 - [`GetFormRecipes`](https://geckwiki.com/index.php?title=GetFormRecipes): JIP LN NVSE
 - `GetGold`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `GetHasNote`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetHotkeyItemRef`](https://geckwiki.com/index.php?title=GetHotkeyItemRef): JIP LN NVSE
 - [`GetInventoryWeight`](https://geckwiki.com/index.php?title=GetInventoryWeight): JIP LN NVSE, ButcherPete FOSE
-- `GetIsLockBroken`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - `GetIsObjectType`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - `GetIsUsedItem`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - `GetIsUsedItemEquipType`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
@@ -413,9 +734,7 @@ Nobody has written down here what these take and what they return. The link lead
 - [`GetLevItemIndexByForm`](https://geckwiki.com/index.php?title=GetLevItemIndexByForm): JIP LN NVSE, Command Extender
 - [`GetLevItemIndexByLevel`](https://geckwiki.com/index.php?title=GetLevItemIndexByLevel): JIP LN NVSE, Command Extender
 - [`GetListForms`](https://geckwiki.com/index.php?title=GetListForms): xNVSE
-- `GetLocked`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetLockedOut`](https://geckwiki.com/index.php?title=GetLockedOut): JIP LN NVSE
-- `GetLockLevel`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetNextRefForItem`](https://geckwiki.com/index.php?title=GetNextRefForItem): xNVSE
 - [`GetNoteImage`](https://geckwiki.com/index.php?title=GetNoteImage): JohnnyGuitar NVSE
 - [`GetNoteQuestList`](https://geckwiki.com/index.php?title=GetNoteQuestList): JohnnyGuitar NVSE
@@ -428,7 +747,6 @@ Nobody has written down here what these take and what they return. The link lead
 - [`GetNthLevItemCount`](https://geckwiki.com/index.php?title=GetNthLevItemCount): JIP LN NVSE, Command Extender
 - [`GetNthLevItemLevel`](https://geckwiki.com/index.php?title=GetNthLevItemLevel): JIP LN NVSE, Command Extender
 - [`GetNumLevItems`](https://geckwiki.com/index.php?title=GetNumLevItems): JIP LN NVSE, Command Extender
-- `GetOpenState`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetPaired`](https://geckwiki.com/index.php?title=GetPaired): xNVSE
 - [`GetPasswordNote`](https://geckwiki.com/index.php?title=GetPasswordNote): JIP LN NVSE
 - [`GetRecipeCategory`](https://geckwiki.com/index.php?title=GetRecipeCategory): JIP LN NVSE
@@ -453,12 +771,10 @@ Nobody has written down here what these take and what they return. The link lead
 - [`HasOwnership`](https://geckwiki.com/index.php?title=HasOwnership): xNVSE
 - `IsCellOwner`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`IsEquipped`](https://geckwiki.com/index.php?title=IsEquipped): xNVSE
-- `IsInList`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`IsInventoryRef`](https://geckwiki.com/index.php?title=IsInventoryRef): xNVSE
 - [`IsItemUnique`](https://geckwiki.com/index.php?title=IsItemUnique): JIP LN NVSE
 - [`IsLoadDoor`](https://geckwiki.com/index.php?title=IsLoadDoor): xNVSE, ButcherPete FOSE
 - [`IsOwned`](https://geckwiki.com/index.php?title=IsOwned): xNVSE, ButcherPete FOSE
-- `IsOwner`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`LeveledListAddForm`](https://geckwiki.com/index.php?title=LeveledListAddForm): JIP LN NVSE, Command Extender
 - [`LeveledListClear`](https://geckwiki.com/index.php?title=LeveledListClear): JIP LN NVSE, Command Extender
 - [`LeveledListHasFormDeep`](https://geckwiki.com/index.php?title=LeveledListHasFormDeep): JIP LN NVSE

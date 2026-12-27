@@ -58,6 +58,17 @@ Makes this climate count until the function is called without one. It shows at o
 - **Works:** yes, since version 1 of the table
 - **From:** JIP LN NVSE ([page](https://geckwiki.com/index.php?title=ForceClimate))
 
+### GetAnimAction
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getAnimAction` in Luau, `get_anim_action` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=IsBlockingOrAiming))
+
 ### GetClimateNightSkyModel
 
 Returns the path of the model of the night sky of a climate.
@@ -192,6 +203,18 @@ Returns a number of the light of an inner cell: 0 to 2 the light around, 3 to 5 
 - **Permission:** `light.read`
 - **Works:** yes, since version 1 of the table
 - **From:** JohnnyGuitar NVSE ([page](https://geckwiki.com/index.php?title=GetInteriorLightingTraitNumeric))
+
+### GetIsCurrentWeather
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getIsCurrentWeather` in Luau, `get_is_current_weather` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
 
 ### GetLightFlag
 
@@ -407,6 +430,28 @@ Returns where the wind blows to, in degrees: 0 is north, 90 east, -90 west, and 
 - **Permission:** `weather.read`
 - **Works:** yes, since version 1 of the table
 - **From:** JIP LN NVSE ([page](https://geckwiki.com/index.php?title=GetWindDirection))
+
+### IsIdlePlaying
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `isIdlePlaying` in Luau, `is_idle_playing` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=IsIdlePlayingEx))
+
+### IsRaining
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `isRaining` in Luau, `is_raining` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=TriggerLightningFX))
 
 ### IsWeatherInRegion
 
@@ -726,6 +771,20 @@ Lets the wind blow to there, in the degrees of `GetWindDirection`.
 - **Works:** yes, since version 1 of the table
 - **From:** JIP LN NVSE ([page](https://geckwiki.com/index.php?title=SetWindDirection))
 
+### SwapTexture
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `swapTexture` in Luau, `swap_texture` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+  - `text_1` (`text1` in Luau): `text`
+  - `text_2` (`text2` in Luau): `text`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=DrawGraphicsToDDSTextureAndSave))
+
 ### TriggerLightningFX
 
 Makes one flash of lightning with its thunder. It works only while the player is outside and it rains.
@@ -756,7 +815,6 @@ Nobody has written down here what these take and what they return. The link lead
 - [`GetActiveAnims`](https://geckwiki.com/index.php?title=GetActiveAnims): kNVSE
 - [`GetActiveIMODs`](https://geckwiki.com/index.php?title=GetActiveIMODs): JIP LN NVSE
 - [`GetAimZoomFirstPersonOnly`](https://geckwiki.com/index.php?title=GetAimZoomFirstPersonOnly): itr-nvse
-- `GetAnimAction`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetAnimationAttributes`](https://geckwiki.com/index.php?title=GetAnimationAttributes): kNVSE
 - [`GetAnimationsByAnimGroup`](https://geckwiki.com/index.php?title=GetAnimationsByAnimGroup): kNVSE
 - [`GetAnimCurrentTime`](https://geckwiki.com/index.php?title=GetAnimCurrentTime): kNVSE
@@ -772,7 +830,6 @@ Nobody has written down here what these take and what they return. The link lead
 - [`GetImageSpaceModTrait`](https://geckwiki.com/index.php?title=GetImageSpaceModTrait): JIP LN NVSE, ButcherPete FOSE
 - [`GetImageSpaceTrait`](https://geckwiki.com/index.php?title=GetImageSpaceTrait): JIP LN NVSE, ButcherPete FOSE
 - [`GetIMODAnimatable`](https://geckwiki.com/index.php?title=GetIMODAnimatable): JohnnyGuitar NVSE
-- `GetIsCurrentWeather`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetLandTextureNthGrass`](https://geckwiki.com/index.php?title=GetLandTextureNthGrass): JIP LN NVSE
 - [`GetLandTextureNumGrasses`](https://geckwiki.com/index.php?title=GetLandTextureNumGrasses): JIP LN NVSE
 - [`GetLandTextureTextureSet`](https://geckwiki.com/index.php?title=GetLandTextureTextureSet): JIP LN NVSE
@@ -807,10 +864,8 @@ Nobody has written down here what these take and what they return. The link lead
 - [`IsAnimPlayingAlt`](https://geckwiki.com/index.php?title=IsAnimPlayingAlt): kNVSE
 - [`IsAnimSequencePlaying`](https://geckwiki.com/index.php?title=IsAnimSequencePlaying): kNVSE
 - `IsCloudy`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `IsIdlePlaying`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - `IsLastIdlePlayed`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - `IsPleasant`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `IsRaining`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - `IsSnowing`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`LandTextureAddGrass`](https://geckwiki.com/index.php?title=LandTextureAddGrass): JIP LN NVSE
 - [`LandTextureRemoveGrass`](https://geckwiki.com/index.php?title=LandTextureRemoveGrass): JIP LN NVSE

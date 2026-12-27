@@ -42,7 +42,7 @@ The body of a row, the code that runs, lives in the crate of its domain and is b
 | `opcode`, `opcode_source` | no | The number in compiled scripts, and the evidence for that number |
 | `built` | no | `true` when a body is bound to the row |
 | `since` | with `built` | The version of the table in which the row got its body ([below](#a-row-without-a-body)) |
-| `trailer`, and `encoding` on a parameter | no | How a call is laid out in compiled bytes, where it is not the usual way |
+| `trailer`, and `encoding` on a parameter | no | How a call is laid out in compiled bytes, where it is not the usual way: `axis`, `string`, `enum:<list>` for a word that has a number, and `in_trailer` for a value of a message ([below](#a-row-of-a-function-that-is-only-called)) |
 
 ### Kinds of values
 
@@ -151,9 +151,15 @@ What needs this: xNVSE has all 207 functions that the reference labels as those 
 
 ### A row without an opcode
 
-The pages that document a function rarely state its opcode, so the opcode is optional and has evidence of its own: `opcode_source`, in one of the forms of `source`. A row of the game or of an extender that has an opcode and no `opcode_source` breaks a rule, and so does an `opcode_source` without an opcode. An opcode is never guessed and never taken from code.
+The pages that document a function rarely state its opcode, so the opcode is optional and has evidence of its own: `opcode_source`, in one of the forms of `source`. The opcodes of the game are counted in the scripts of a player who has it ([game-function-numbers](../../specs/observations/game-function-numbers.md)); those of the extenders are not known yet. A row of the game or of an extender that has an opcode and no `opcode_source` breaks a rule, and so does an `opcode_source` without an opcode. An opcode is never guessed and never taken from code.
 
 A row without an opcode is not in the decoder's table. A compiled script names a function by its opcode only, so no compiled script reaches such a row: the decoder counts its call as an opcode that is not in the table. What remains is the call by name through the table of `nvsim-script` (`FunctionTable::call`), which is how code that knows the name calls a function, once the row has a body and says `built`.
+
+### A row of a function that is only called
+
+The groups `vanilla_called_*` have the functions that the scripts of the two games call and that no page we have describes. A public page has the name of each. The opcode, the parameters and their layout come from the calls, so a parameter has the name of its type, and what the function does is open. `any` is the result of a function whose result the scripts use and whose kind is not certain, and `nothing` that of one whose result no script uses. Such a row lets a script be compiled and shown. Whoever writes the body looks for the page first and gives the row its real words.
+
+A message such as `ShowMessage` has a count of values and the values behind its parameters, and a number of 32 bits behind those: the `trailer`. A parameter with the encoding `in_trailer` gives the first of these values a name.
 
 ### A row without a body
 
@@ -221,7 +227,7 @@ Ported from NVForever (ledger `nvforever-script-decode`, licence GPL-3.0-or-late
 | `decompile` | Canonical text of a program, with a `Names` lookup for another script's variables |
 | `resolve` | `ScriptIndex`: which script a form runs, which variables another script has, as a viewer at a place in the load order sees them |
 
-What is not here: the opcodes of the function rows (no page states one, so `decode` with a real script still counts every call as an opcode not in the table and reads its parameters as tagged values) and the compiler (port 7). The interpreter is in [`nvsim-script`](../nvsim-script/README.md#running-a-script).
+What is not here: the opcodes of the extenders (`decode` counts the call of one as an opcode that is not in the table and reads its parameters as tagged values), the numbers of the words of lists, such as the actor values, and the compiler, which is in [`nvdata-script-compile`](../nvdata-script-compile/README.md). The interpreter is in [`nvsim-script`](../nvsim-script/README.md#running-a-script).
 
 ## The `source` field
 

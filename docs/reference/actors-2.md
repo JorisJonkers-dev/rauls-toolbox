@@ -1,0 +1,211 @@
+# Actors, their values, perks, factions, AI, page 2 of 2
+
+[page 1](actors.md), page 2
+
+Written from the rows of [nvdata-script](../../crates/nvdata-script/README.md). Do not edit this page: change a row and run `UPDATE_GOLDEN=1 cargo nextest run -p nvdata-script the_overview_page_is_up_to_date`.
+
+How to read an entry is on the [first page](README.md), and [every name](names.md) is on a page of its own.
+
+## Not described yet
+
+Nobody has written down here what these take and what they return. The link leads to the public page of each. None of them works yet.
+
+- [`GetYieldTimer`](https://geckwiki.com/index.php?title=GetYieldTimer): JohnnyGuitar NVSE
+- `HasFriendDisposition`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
+- [`HasPerkRank`](https://geckwiki.com/index.php?title=HasPerkRank): JIP LN NVSE, Command Extender
+- [`HolsterWeapon`](https://geckwiki.com/index.php?title=HolsterWeapon): JIP LN NVSE, Command Extender
+- [`InitExtraMiscStat`](https://geckwiki.com/index.php?title=InitExtraMiscStat): JohnnyGuitar NVSE
+- [`IsActorAlt`](https://geckwiki.com/index.php?title=IsActorAlt): ShowOff xNVSE
+- `IsActorAVictim`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
+- `IsActorEvil`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
+- [`IsActorInvisibleToPlayer`](https://geckwiki.com/index.php?title=IsActorInvisibleToPlayer): ShowOff xNVSE
+- `IsActorUsingATorch`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
+- `IsAlwaysHardcore`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
+- [`IsAnimPlayingExCond`](https://geckwiki.com/index.php?title=IsAnimPlayingExCond): ShowOff xNVSE
+- [`IsAttacking`](https://geckwiki.com/index.php?title=IsAttacking): JIP LN NVSE
+- `IsContinuingPackagePCNear`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
+- [`IsEquippedWeaponScoped`](https://geckwiki.com/index.php?title=IsEquippedWeaponScoped): JIP LN NVSE
+- [`IsEquippedWeaponSilenced`](https://geckwiki.com/index.php?title=IsEquippedWeaponSilenced): JIP LN NVSE
+- `IsFacingUp`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
+- [`IsFleeing`](https://geckwiki.com/index.php?title=IsFleeing): JIP LN NVSE
+- `IsGreetingPlayer`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
+- `IsGuard`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
+- `IsHorseStolen`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
+- [`IsIdlePlayingEx`](https://geckwiki.com/index.php?title=IsIdlePlayingEx): JIP LN NVSE, ButcherPete FOSE
+- [`IsInAir`](https://geckwiki.com/index.php?title=IsInAir): JIP LN NVSE, Command Extender
+- [`IsInCombatWith`](https://geckwiki.com/index.php?title=IsInCombatWith): JIP LN NVSE
+- `IsInDangerousWater`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
+- [`IsInWater`](https://geckwiki.com/index.php?title=IsInWater): JIP LN NVSE, ButcherPete FOSE
+- [`IsJumping`](https://geckwiki.com/index.php?title=IsJumping): ShowOff xNVSE
+- `IsKillerObject`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
+- `IsLeftUp`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
+- `IsPCAMurderer`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
+- [`IsPlayerLookingAround`](https://geckwiki.com/index.php?title=IsPlayerLookingAround): ShowOff xNVSE
+- [`IsPlayerOverencumbered`](https://geckwiki.com/index.php?title=IsPlayerOverencumbered): SUP NVSE
+- `IsPlayersLastRiddenHorse`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
+- [`IsPlayerSwimming`](https://geckwiki.com/index.php?title=IsPlayerSwimming): xNVSE, Command Extender
+- [`IsRaceInList`](https://geckwiki.com/index.php?title=IsRaceInList): JIP LN NVSE
+- `IsRidingHorse`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
+- `IsRunning`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
+- [`IsSaying`](https://geckwiki.com/index.php?title=IsSaying): itr-nvse
+- `IsShieldOut`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
+- [`IsSpellTargetAlt`](https://geckwiki.com/index.php?title=IsSpellTargetAlt): JIP LN NVSE, ButcherPete FOSE
+- [`IsSpellTargetList`](https://geckwiki.com/index.php?title=IsSpellTargetList): JIP LN NVSE
+- `IsSwimming`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
+- `IsTorchOut`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
+- [`IsTrait`](https://geckwiki.com/index.php?title=IsTrait): JIP LN NVSE
+- `IsTrespassing`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
+- `IsWaiting`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
+- [`Jump`](https://geckwiki.com/index.php?title=Jump): JohnnyGuitar NVSE, Command Extender
+- [`KillAll2`](https://geckwiki.com/index.php?title=KillAll2): SUP NVSE
+- [`KillAllHostiles`](https://geckwiki.com/index.php?title=KillAllHostiles): ShowOff xNVSE
+- [`LNGetAggroRadius`](https://geckwiki.com/index.php?title=LNGetAggroRadius): JIP LN NVSE
+- [`LNSetActorTemplate`](https://geckwiki.com/index.php?title=LNSetActorTemplate): JIP LN NVSE
+- [`LNSetAggroRadius`](https://geckwiki.com/index.php?title=LNSetAggroRadius): JIP LN NVSE
+- [`ModActorValueAlt`](https://geckwiki.com/index.php?title=ModActorValueAlt): JohnnyGuitar NVSE
+- [`ModBaseActorValue`](https://geckwiki.com/index.php?title=ModBaseActorValue): JIP LN NVSE
+- [`ModChallenge`](https://geckwiki.com/index.php?title=ModChallenge): itr-nvse
+- [`ModExtraMiscStat`](https://geckwiki.com/index.php?title=ModExtraMiscStat): JohnnyGuitar NVSE
+- [`MoveAwayFrom`](https://geckwiki.com/index.php?title=MoveAwayFrom): JIP LN NVSE
+- [`PathToPoint`](https://geckwiki.com/index.php?title=PathToPoint): JohnnyGuitar NVSE
+- [`PathToRef`](https://geckwiki.com/index.php?title=PathToRef): JohnnyGuitar NVSE
+- [`PlayIdleEx`](https://geckwiki.com/index.php?title=PlayIdleEx): JIP LN NVSE, ButcherPete FOSE
+- [`PushActorAwayAlt`](https://geckwiki.com/index.php?title=PushActorAwayAlt): JIP LN NVSE
+- [`PushActorNoRagdoll`](https://geckwiki.com/index.php?title=PushActorNoRagdoll): JIP LN NVSE
+- [`RefillAmmo`](https://geckwiki.com/index.php?title=RefillAmmo): itr-nvse, ButcherPete FOSE
+- [`RefillPlayerAmmo`](https://geckwiki.com/index.php?title=RefillPlayerAmmo): ShowOff xNVSE
+- [`ReloadEquippedModels`](https://geckwiki.com/index.php?title=ReloadEquippedModels): JIP LN NVSE
+- [`RemoveAllPackages`](https://geckwiki.com/index.php?title=RemoveAllPackages): xNVSE
+- [`RemoveAllPerks`](https://geckwiki.com/index.php?title=RemoveAllPerks): JIP LN NVSE
+- [`RemoveBaseEffectListEffect`](https://geckwiki.com/index.php?title=RemoveBaseEffectListEffect): JIP LN NVSE
+- [`RemovePackageAt`](https://geckwiki.com/index.php?title=RemovePackageAt): xNVSE
+- [`ResetFallTime`](https://geckwiki.com/index.php?title=ResetFallTime): JIP LN NVSE, ButcherPete FOSE
+- [`RestoreActorValueAlt`](https://geckwiki.com/index.php?title=RestoreActorValueAlt): JohnnyGuitar NVSE
+- [`ResurrectActorEx`](https://geckwiki.com/index.php?title=ResurrectActorEx): itr-nvse
+- [`ResurrectAll`](https://geckwiki.com/index.php?title=ResurrectAll): itr-nvse
+- [`RewardKarmaAlt`](https://geckwiki.com/index.php?title=RewardKarmaAlt): JohnnyGuitar NVSE
+- `SameFaction`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
+- `SameFactionAsPC`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
+- `SameRace`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
+- `SameRaceAsPC`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
+- `SameSex`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
+- `SameSexAsPC`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
+- [`SendStealingAlarm`](https://geckwiki.com/index.php?title=SendStealingAlarm): JohnnyGuitar NVSE
+- [`SendTrespassAlarmAlt`](https://geckwiki.com/index.php?title=SendTrespassAlarmAlt): JohnnyGuitar NVSE
+- [`SetActorDiveBreath`](https://geckwiki.com/index.php?title=SetActorDiveBreath): JIP LN NVSE
+- [`SetActorGravityMult`](https://geckwiki.com/index.php?title=SetActorGravityMult): JIP LN NVSE, ButcherPete FOSE
+- [`SetActorLevelingData`](https://geckwiki.com/index.php?title=SetActorLevelingData): JIP LN NVSE
+- [`SetActorTemplateFlag`](https://geckwiki.com/index.php?title=SetActorTemplateFlag): JIP LN NVSE
+- [`SetActorTiltAngle`](https://geckwiki.com/index.php?title=SetActorTiltAngle): JIP LN NVSE
+- [`SetActorValueAlt`](https://geckwiki.com/index.php?title=SetActorValueAlt): JohnnyGuitar NVSE
+- [`SetActorVelocity`](https://geckwiki.com/index.php?title=SetActorVelocity): JIP LN NVSE, ButcherPete FOSE
+- [`SetActorVoiceType`](https://geckwiki.com/index.php?title=SetActorVoiceType): JIP LN NVSE
+- [`SetAlertNS`](https://geckwiki.com/index.php?title=SetAlertNS): itr-nvse
+- [`SetAllyTemp`](https://geckwiki.com/index.php?title=SetAllyTemp): ShowOff xNVSE
+- [`SetBaseActorValue`](https://geckwiki.com/index.php?title=SetBaseActorValue): ewmb NVSE
+- [`SetBaseFactionRank`](https://geckwiki.com/index.php?title=SetBaseFactionRank): JIP LN NVSE
+- [`SetBaseKarma`](https://geckwiki.com/index.php?title=SetBaseKarma): JIP LN NVSE
+- [`SetBodyPartData`](https://geckwiki.com/index.php?title=SetBodyPartData): JIP LN NVSE
+- [`SetBodyPartDataRagdoll`](https://geckwiki.com/index.php?title=SetBodyPartDataRagdoll): JIP LN NVSE
+- [`SetBodyPartDataSkeleton`](https://geckwiki.com/index.php?title=SetBodyPartDataSkeleton): JIP LN NVSE
+- [`SetBodyPartFlag`](https://geckwiki.com/index.php?title=SetBodyPartFlag): JIP LN NVSE
+- [`SetBodyPartName`](https://geckwiki.com/index.php?title=SetBodyPartName): JIP LN NVSE
+- [`SetBodyPartReplacementModel`](https://geckwiki.com/index.php?title=SetBodyPartReplacementModel): JIP LN NVSE
+- [`SetBodyPartTraitForm`](https://geckwiki.com/index.php?title=SetBodyPartTraitForm): JIP LN NVSE
+- [`SetBodyPartTraitNumeric`](https://geckwiki.com/index.php?title=SetBodyPartTraitNumeric): JIP LN NVSE
+- [`SetCasinoBan`](https://geckwiki.com/index.php?title=SetCasinoBan): itr-nvse
+- [`SetChallengeFlags`](https://geckwiki.com/index.php?title=SetChallengeFlags): JIP LN NVSE
+- [`SetChallengeForm1`](https://geckwiki.com/index.php?title=SetChallengeForm1): JIP LN NVSE
+- [`SetChallengeForm2`](https://geckwiki.com/index.php?title=SetChallengeForm2): JIP LN NVSE
+- [`SetChallengeInterval`](https://geckwiki.com/index.php?title=SetChallengeInterval): JIP LN NVSE
+- [`SetChallengeThreshold`](https://geckwiki.com/index.php?title=SetChallengeThreshold): JIP LN NVSE
+- [`SetChallengeValue1`](https://geckwiki.com/index.php?title=SetChallengeValue1): JIP LN NVSE
+- [`SetChallengeValue2`](https://geckwiki.com/index.php?title=SetChallengeValue2): JIP LN NVSE
+- [`SetChallengeValue3`](https://geckwiki.com/index.php?title=SetChallengeValue3): JIP LN NVSE
+- [`SetClassFlag`](https://geckwiki.com/index.php?title=SetClassFlag): JIP LN NVSE
+- [`SetClassTraitNumeric`](https://geckwiki.com/index.php?title=SetClassTraitNumeric): JIP LN NVSE
+- [`SetCombatDisabled`](https://geckwiki.com/index.php?title=SetCombatDisabled): JIP LN NVSE
+- [`SetCombatStyleFlag`](https://geckwiki.com/index.php?title=SetCombatStyleFlag): JIP LN NVSE
+- [`SetCombatStyleTraitNumeric`](https://geckwiki.com/index.php?title=SetCombatStyleTraitNumeric): JIP LN NVSE
+- [`SetCreatureBaseScale`](https://geckwiki.com/index.php?title=SetCreatureBaseScale): ShowOff xNVSE
+- [`SetCreatureCombatSkill`](https://geckwiki.com/index.php?title=SetCreatureCombatSkill): itr-nvse
+- [`SetCreatureDamage`](https://geckwiki.com/index.php?title=SetCreatureDamage): JIP LN NVSE
+- [`SetCreatureFootWeight`](https://geckwiki.com/index.php?title=SetCreatureFootWeight): ShowOff xNVSE
+- [`SetCreatureReach`](https://geckwiki.com/index.php?title=SetCreatureReach): ShowOff xNVSE
+- [`SetCreatureSoundsTemplate`](https://geckwiki.com/index.php?title=SetCreatureSoundsTemplate): JIP LN NVSE
+- [`SetCreatureTurningSpeed`](https://geckwiki.com/index.php?title=SetCreatureTurningSpeed): ShowOff xNVSE
+- [`SetCRESkeletonModel`](https://geckwiki.com/index.php?title=SetCRESkeletonModel): JIP LN NVSE, Command Extender
+- [`SetCurrentAmmoRounds`](https://geckwiki.com/index.php?title=SetCurrentAmmoRounds): JIP LN NVSE
+- [`SetDeathItem`](https://geckwiki.com/index.php?title=SetDeathItem): JIP LN NVSE
+- [`SetEnemyTemp`](https://geckwiki.com/index.php?title=SetEnemyTemp): ShowOff xNVSE
+- [`SetEquippedData`](https://geckwiki.com/index.php?title=SetEquippedData): JIP LN NVSE
+- [`SetExcludedCombatActions`](https://geckwiki.com/index.php?title=SetExcludedCombatActions): JIP LN NVSE
+- [`SetEyes`](https://geckwiki.com/index.php?title=SetEyes): xNVSE, FOSE
+- [`SetFactionFlags`](https://geckwiki.com/index.php?title=SetFactionFlags): JohnnyGuitar NVSE
+- [`SetFactionReputationType`](https://geckwiki.com/index.php?title=SetFactionReputationType): JIP LN NVSE
+- [`SetFallDamageMult`](https://geckwiki.com/index.php?title=SetFallDamageMult): itr-nvse
+- [`SetFullNameAlt`](https://geckwiki.com/index.php?title=SetFullNameAlt): JIP LN NVSE
+- [`SetHair`](https://geckwiki.com/index.php?title=SetHair): xNVSE, FOSE
+- [`SetHairColor`](https://geckwiki.com/index.php?title=SetHairColor): xNVSE
+- [`SetHairColorAlt`](https://geckwiki.com/index.php?title=SetHairColorAlt): itr-nvse
+- [`SetHairLength`](https://geckwiki.com/index.php?title=SetHairLength): xNVSE, FOSE
+- [`SetImpactMaterialType`](https://geckwiki.com/index.php?title=SetImpactMaterialType): JIP LN NVSE
+- [`SetIsPCAMurderer`](https://geckwiki.com/index.php?title=SetIsPCAMurderer): ShowOff xNVSE
+- [`SetLevelUpMenuCurrentPage`](https://geckwiki.com/index.php?title=SetLevelUpMenuCurrentPage): ShowOff xNVSE
+- [`SetNoWeaponSearch`](https://geckwiki.com/index.php?title=SetNoWeaponSearch): itr-nvse
+- [`SetNPCSkeletonModel`](https://geckwiki.com/index.php?title=SetNPCSkeletonModel): JIP LN NVSE, Command Extender
+- [`SetNthPackage`](https://geckwiki.com/index.php?title=SetNthPackage): xNVSE
+- [`SetNthPerkEntryForm`](https://geckwiki.com/index.php?title=SetNthPerkEntryForm): JIP LN NVSE, Command Extender
+- [`SetNthPerkEntryFunction`](https://geckwiki.com/index.php?title=SetNthPerkEntryFunction): JIP LN NVSE, Command Extender
+- [`SetNthPerkEntryString`](https://geckwiki.com/index.php?title=SetNthPerkEntryString): JIP LN NVSE, Command Extender
+- [`SetNthPerkEntryValue1`](https://geckwiki.com/index.php?title=SetNthPerkEntryValue1): JIP LN NVSE, Command Extender
+- [`SetNthPerkEntryValue2`](https://geckwiki.com/index.php?title=SetNthPerkEntryValue2): JIP LN NVSE, Command Extender
+- [`SetOnAnimActionEventHandler`](https://geckwiki.com/index.php?title=SetOnAnimActionEventHandler): JIP LN NVSE
+- [`SetOnCrippledLimbEventHandler`](https://geckwiki.com/index.php?title=SetOnCrippledLimbEventHandler): JIP LN NVSE
+- [`SetOnFireWeaponEventHandler`](https://geckwiki.com/index.php?title=SetOnFireWeaponEventHandler): JIP LN NVSE
+- [`SetOnHealthDamageEventHandler`](https://geckwiki.com/index.php?title=SetOnHealthDamageEventHandler): JIP LN NVSE
+- [`SetOnPlayGroupEventHandler`](https://geckwiki.com/index.php?title=SetOnPlayGroupEventHandler): JIP LN NVSE
+- [`SetOnRagdollEventHandler`](https://geckwiki.com/index.php?title=SetOnRagdollEventHandler): JIP LN NVSE
+- [`SetOnReloadWeaponEventHandler`](https://geckwiki.com/index.php?title=SetOnReloadWeaponEventHandler): JIP LN NVSE
+- [`SetOwningFactionRequiredRank`](https://geckwiki.com/index.php?title=SetOwningFactionRequiredRank): xNVSE
+- [`SetPackageFlag`](https://geckwiki.com/index.php?title=SetPackageFlag): JIP LN NVSE
+- [`SetPackageLocationRadius`](https://geckwiki.com/index.php?title=SetPackageLocationRadius): xNVSE
+- [`SetPackageLocationReference`](https://geckwiki.com/index.php?title=SetPackageLocationReference): xNVSE
+- [`SetPackageTargetDistance`](https://geckwiki.com/index.php?title=SetPackageTargetDistance): xNVSE
+- [`SetPackageTargetReference`](https://geckwiki.com/index.php?title=SetPackageTargetReference): xNVSE
+- [`SetPCHasSleepWaitOverride`](https://geckwiki.com/index.php?title=SetPCHasSleepWaitOverride): ShowOff xNVSE
+- [`SetPerkFlag`](https://geckwiki.com/index.php?title=SetPerkFlag): JIP LN NVSE
+- [`SetPerkLevel`](https://geckwiki.com/index.php?title=SetPerkLevel): JIP LN NVSE, Command Extender
+- [`SetPerkRank`](https://geckwiki.com/index.php?title=SetPerkRank): JIP LN NVSE, Command Extender
+- [`SetPlayerCanPickpocketEquippedItems`](https://geckwiki.com/index.php?title=SetPlayerCanPickpocketEquippedItems): ShowOff xNVSE
+- [`SetPlayerCurrentAmmoRounds`](https://geckwiki.com/index.php?title=SetPlayerCurrentAmmoRounds): xNVSE, Command Extender
+- [`SetPlayerMovementFlags`](https://geckwiki.com/index.php?title=SetPlayerMovementFlags): JohnnyGuitar NVSE
+- [`SetPreventWeaponSwitch`](https://geckwiki.com/index.php?title=SetPreventWeaponSwitch): itr-nvse
+- [`SetRace`](https://geckwiki.com/index.php?title=SetRace): JIP LN NVSE
+- [`SetRaceAlt`](https://geckwiki.com/index.php?title=SetRaceAlt): itr-nvse
+- [`SetServiceFlag`](https://geckwiki.com/index.php?title=SetServiceFlag): JIP LN NVSE
+- [`SetSpeedMult`](https://geckwiki.com/index.php?title=SetSpeedMult): JIP LN NVSE, Command Extender
+- [`SetVATSTargetable`](https://geckwiki.com/index.php?title=SetVATSTargetable): JIP LN NVSE
+- [`SetWeaponOut`](https://geckwiki.com/index.php?title=SetWeaponOut): JIP LN NVSE, Command Extender
+- [`SetWeaponVATSTraitNumeric`](https://geckwiki.com/index.php?title=SetWeaponVATSTraitNumeric): JohnnyGuitar NVSE
+- [`SetWheelDisabled`](https://geckwiki.com/index.php?title=SetWheelDisabled): JIP LN NVSE
+- [`SetYieldTimer`](https://geckwiki.com/index.php?title=SetYieldTimer): JohnnyGuitar NVSE
+- [`ShowBarberMenuEx`](https://geckwiki.com/index.php?title=ShowBarberMenuEx): JohnnyGuitar NVSE
+- [`ShowPerkMenu`](https://geckwiki.com/index.php?title=ShowPerkMenu): ShowOff xNVSE
+- [`ShowSkillMenu`](https://geckwiki.com/index.php?title=ShowSkillMenu): ShowOff xNVSE
+- [`StopIdle`](https://geckwiki.com/index.php?title=StopIdle): JIP LN NVSE, Command Extender
+- [`StopVATSCam`](https://geckwiki.com/index.php?title=StopVATSCam): JohnnyGuitar NVSE
+- [`TestEquippedSlots`](https://geckwiki.com/index.php?title=TestEquippedSlots): JIP LN NVSE
+- [`ToggleCreatureModel`](https://geckwiki.com/index.php?title=ToggleCreatureModel): JIP LN NVSE, Command Extender
+- [`ToggleNoGunWobble`](https://geckwiki.com/index.php?title=ToggleNoGunWobble): JIP LN NVSE
+- [`ToggleNoHealthReset`](https://geckwiki.com/index.php?title=ToggleNoHealthReset): JIP LN NVSE
+- [`ToggleTeammateKillable`](https://geckwiki.com/index.php?title=ToggleTeammateKillable): JIP LN NVSE
+- [`TravelToRef`](https://geckwiki.com/index.php?title=TravelToRef): JIP LN NVSE
+- [`Turn`](https://geckwiki.com/index.php?title=Turn): JIP LN NVSE, Command Extender
+- [`UnequipItems`](https://geckwiki.com/index.php?title=UnequipItems): ShowOff xNVSE
+- [`UnforceAV`](https://geckwiki.com/index.php?title=UnforceAV): JohnnyGuitar NVSE
+- [`UnsetAV`](https://geckwiki.com/index.php?title=UnsetAV): JohnnyGuitar NVSE
+- [`Update3D`](https://geckwiki.com/index.php?title=Update3D): xNVSE, Command Extender
+- [`Update3DAlt`](https://geckwiki.com/index.php?title=Update3DAlt): JohnnyGuitar NVSE
+- [`UpdatePlayer3D`](https://geckwiki.com/index.php?title=UpdatePlayer3D): JIP LN NVSE
+- [`UseAidItem`](https://geckwiki.com/index.php?title=UseAidItem): itr-nvse

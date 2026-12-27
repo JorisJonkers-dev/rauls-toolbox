@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use crate::row::{
-    BlockEvent, Function, Group, Param, ParseError, Source, ValueType, is_id, parse_group,
+    BlockEvent, Encoding, Function, Group, Param, ParseError, Source, ValueType, is_id, parse_group,
 };
 use crate::{GROUP_FILES, SYNTHETIC_OPCODES_FROM};
 
@@ -347,6 +347,18 @@ fn param_problem(function: &Function) -> Option<&'static str> {
     if params.any(|param| param.kind.is_some() && param.ty != ValueType::Form) {
         return Some("only a parameter of the type `form` has a `kind`");
     }
+    let block = function.params_of_the_block().count();
+    if block < function.params.len() {
+        if !function.has_format_vars() {
+            return Some("a parameter is `in_trailer`, and the trailer has no `format_vars`");
+        }
+        let mut last = function.params[block..].iter();
+        if !last.all(|param| param.optional && param.encoding == Encoding::InTrailer) {
+            return Some(
+                "a parameter that is `in_trailer` may be left out and stands behind all others",
+            );
+        }
+    }
     if let Some(instead) = function.on.as_ref().and_then(|on| on.or.as_ref()) {
         let mut params = function.params.iter();
         let stands =
@@ -471,6 +483,34 @@ mod tests {
         );
         let problems = Catalogue::from_groups(vec![bad_name, nothing, order]).problems();
         assert_eq!(problems.len(), 3, "{problems:?}");
+    }
+
+    #[test]
+    fn a_value_among_those_of_a_message_stands_last_and_needs_the_trailer() {
+        let value = "{ name = \"value\", type = \"float\", encoding = \"in_trailer\"";
+        let form = "{ name = \"message\", type = \"form\", optional = true }";
+        let trailer = "trailer = [\"format_vars\", \"int32\"]";
+        for (params, trailer, is_sound) in [
+            (
+                format!("{form}, {value}, optional = true }}"),
+                trailer,
+                true,
+            ),
+            (format!("{form}, {value}, optional = true }}"), "", false),
+            (format!("{form}, {value} }}"), trailer, false),
+            (
+                format!("{value}, optional = true }}, {form}"),
+                trailer,
+                false,
+            ),
+        ] {
+            let extra = format!("params = [{params}]\n{trailer}");
+            let catalogue = Catalogue::from_groups(vec![group("one", &row("A", 0xFF10, &extra))]);
+            assert_eq!(catalogue.problems().is_empty(), is_sound, "{extra}");
+            let row = catalogue.by_name("a").expect("a row");
+            assert_eq!(row.has_format_vars(), !trailer.is_empty());
+            assert_eq!(row.params_of_the_block().count(), 1);
+        }
     }
 
     #[test]

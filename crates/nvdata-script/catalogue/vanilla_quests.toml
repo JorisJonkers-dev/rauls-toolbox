@@ -11,6 +11,8 @@ origin = "vanilla"
 
 [[function]]
 name = "GetStage"
+opcode = 0x103A
+opcode_source = "observation:game-function-numbers"
 returns = "int"
 source = "https://geckwiki.com/index.php?title=SetStageAlt"
 summary = "Returns the highest stage of a quest that was ever set."
@@ -24,6 +26,8 @@ since = 1
 
 [[function]]
 name = "SetStage"
+opcode = 0x1039
+opcode_source = "observation:game-function-numbers"
 returns = "nothing"
 source = "https://geckwiki.com/index.php?title=Bethsoft_Tutorial_Basic_Quest"
 summary = "Sets a stage of a quest, which starts the quest and does what the stage holds."
@@ -38,6 +42,8 @@ since = 1
 
 [[function]]
 name = "StartQuest"
+opcode = 0x1036
+opcode_source = "observation:game-function-numbers"
 returns = "nothing"
 source = "https://geckwiki.com/index.php?title=Quest_scripts"
 summary = "Starts a quest."
@@ -51,6 +57,8 @@ since = 1
 
 [[function]]
 name = "StopQuest"
+opcode = 0x1037
+opcode_source = "observation:game-function-numbers"
 returns = "nothing"
 source = "https://geckwiki.com/index.php?title=Quest_scripts"
 summary = "Stops a quest. Its script runs no more."
@@ -64,6 +72,8 @@ since = 1
 
 [[function]]
 name = "GetObjectiveDisplayed"
+opcode = 0x11A5
+opcode_source = "observation:game-function-numbers"
 returns = "int"
 source = "https://geckwiki.com/index.php?title=DecompileScript"
 summary = "Returns 1 when an objective of a quest is shown to the player, and 0 when it is not."
@@ -78,6 +88,8 @@ since = 1
 
 [[function]]
 name = "GetObjectiveCompleted"
+opcode = 0x11A4
+opcode_source = "observation:game-function-numbers"
 returns = "int"
 source = "https://geckwiki.com/index.php?title=DecompileScript"
 summary = "Returns 1 when an objective of a quest is completed, and 0 when it is not."
@@ -92,6 +104,8 @@ since = 1
 
 [[function]]
 name = "SetObjectiveDisplayed"
+opcode = 0x11A3
+opcode_source = "observation:game-function-numbers"
 returns = "nothing"
 source = "https://geckwiki.com/index.php?title=Quest_and_Dialogue_Tutorial"
 summary = "Shows an objective of a quest to the player with 1, which starts the quest, and hides it with 0."
@@ -107,6 +121,8 @@ since = 1
 
 [[function]]
 name = "SetObjectiveCompleted"
+opcode = 0x11A2
+opcode_source = "observation:game-function-numbers"
 returns = "nothing"
 source = "https://geckwiki.com/index.php?title=Quest_and_Dialogue_Tutorial"
 summary = "Marks an objective of a quest as completed with 1, and takes that back with 0."

@@ -82,8 +82,8 @@ fn trailers_and_block_events_are_looked_up() {
 fn the_built_in_catalogue_makes_a_table() {
     let catalogue = Catalogue::builtin().expect("the built-in catalogue reads");
     let table = FunctionTable::from_catalogue(&catalogue).expect("a table");
-    // The table holds the rows that compiled bytes can name. The rows from documentation have no opcode yet, so
-    // the decoder still counts their calls as opcodes it does not know.
+    // The table holds the rows that compiled bytes can name. Those of an extender have no opcode yet, so
+    // the decoder counts their calls as opcodes it does not know.
     let with_opcode = catalogue
         .functions()
         .filter(|function| function.opcode.is_some())

@@ -10,6 +10,8 @@ origin = "vanilla"
 
 [[function]]
 name = "SetWeather"
+opcode = 0x1104
+opcode_source = "observation:game-function-numbers"
 returns = "nothing"
 source = "https://geckwiki.com/index.php?title=RefreshCurrentClimate"
 summary = "Lets this weather come where the script asks."

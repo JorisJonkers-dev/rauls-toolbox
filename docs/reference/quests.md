@@ -6,6 +6,43 @@ How to read an entry is on the [first page](README.md), and [every name](names.m
 
 ## Functions
 
+### AddAchievement
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `addAchievement` in Luau, `add_achievement` in Python, Ruby and Rust
+- **Parameters:**
+  - `number`: `int`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=Toggling_Objects_Tutorial))
+
+### AddTopic
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `addTopic` in Luau, `add_topic` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=Quest_and_Dialogue_Tutorial))
+
+### CastImmediateOnSelf
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `castImmediateOnSelf` in Luau, `cast_immediate_on_self` in Python, Ruby and Rust
+- **Other old names:** `CIOS`
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=CastImmediate))
+
 ### ClearActiveQuest
 
 Clears the active quest of the player, and with it the quest targets on the map and the compass.
@@ -16,6 +53,42 @@ Clears the active quest of the player, and with it the quest targets on the map 
 - **Permission:** `quests.write`
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** JIP LN NVSE ([page](https://geckwiki.com/index.php?title=ClearActiveQuest))
+
+### CompleteQuest
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `completeQuest` in Luau, `complete_quest` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=FailQuest))
+
+### Dispel
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `dispel` in every language
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=CastImmediate))
+
+### ForceActiveQuest
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `forceActiveQuest` in Luau, `force_active_quest` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=SetCurrentQuest))
 
 ### GetCurrentObjective
 
@@ -55,6 +128,18 @@ Returns 1 when an objective of a quest is shown to the player, and 0 when it is 
 - **Works:** yes, since version 1 of the table
 - **From:** The game ([page](https://geckwiki.com/index.php?title=DecompileScript))
 
+### GetQuestCompleted
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getQuestCompleted` in Luau, `get_quest_completed` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=FailQuest))
+
 ### GetQuestObjectiveCount
 
 Returns how many objectives a quest has.
@@ -68,6 +153,18 @@ Returns how many objectives a quest has.
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** xNVSE ([page](https://geckwiki.com/index.php?title=GetQuestObjectiveCount))
 
+### GetQuestRunning
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getQuestRunning` in Luau, `get_quest_running` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetQuestFailed))
+
 ### GetStage
 
 Returns the highest stage of a quest that was ever set.
@@ -80,6 +177,66 @@ Returns the highest stage of a quest that was ever set.
 - **Works:** yes, since version 1 of the table
 - **From:** The game ([page](https://geckwiki.com/index.php?title=SetStageAlt))
 
+### GetStageDone
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getStageDone` in Luau, `get_stage_done` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+  - `number`: `int`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### GetTalkedToPC
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getTalkedToPC` in Luau, `get_talked_to_pc` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### HasMagicEffect
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `hasMagicEffect` in Luau, `has_magic_effect` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=ActorHasEffect))
+
+### IncrementScriptedChallenge
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `incrementScriptedChallenge` in Luau, `increment_scripted_challenge` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=CrippleLimb))
+
+### IsImageSpaceActive
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `isImageSpaceActive` in Luau, `is_image_space_active` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetActiveIMODs))
+
 ### IsQuestItem
 
 Returns 1 when an item is marked as a quest item.
@@ -91,6 +248,73 @@ Returns 1 when an item is marked as a quest item.
 - **Permission:** `forms.read`
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** xNVSE ([page](https://geckwiki.com/index.php?title=IsQuestItem))
+
+### IsSpellTarget
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `isSpellTarget` in Luau, `is_spell_target` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=IsSpellTargetAlt))
+
+### PlayMagicShaderVisuals
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `playMagicShaderVisuals` in Luau, `play_magic_shader_visuals` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+  - `number`: `float`. It may be left out
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=ToggleObjectCollision))
+
+### ResetQuest
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `resetQuest` in Luau, `reset_quest` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=ResetAllVariables))
+
+### Say
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `say` in every language
+- **Parameters:**
+  - `form_1` (`form1` in Luau): `form`
+  - `number_1` (`number1` in Luau): `int`. It may be left out
+  - `form_2` (`form2` in Luau): `form`. It may be left out
+  - `number_2` (`number2` in Luau): `int`. It may be left out
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=SayToDone))
+
+### SayTo
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `sayTo` in Luau, `say_to` in Python, Ruby and Rust
+- **Parameters:**
+  - `form_1` (`form1` in Luau): `form`
+  - `form_2` (`form2` in Luau): `form`
+  - `number_1` (`number1` in Luau): `int`. It may be left out
+  - `number_2` (`number2` in Luau): `int`. It may be left out
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=OnDeath))
 
 ### SetCurrentQuest
 
@@ -159,6 +383,19 @@ Sets or clears the quest item mark of a base form: the given one, or that of the
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** xNVSE ([page](https://geckwiki.com/index.php?title=SetQuestItem))
 
+### SetQuestObject
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `setQuestObject` in Luau, `set_quest_object` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+  - `number`: `int`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=SetQuestItem))
+
 ### SetStage
 
 Sets a stage of a quest, which starts the quest and does what the stage holds.
@@ -172,6 +409,35 @@ Sets a stage of a quest, which starts the quest and does what the stage holds.
 - **Works:** yes, since version 1 of the table
 - **From:** The game ([page](https://geckwiki.com/index.php?title=Bethsoft_Tutorial_Basic_Quest))
 
+### SetTalkingActivatorActor
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `setTalkingActivatorActor` in Luau, `set_talking_activator_actor` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`. It may be left out
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=Engine_Bugs_(Fallout_New_Vegas)))
+
+### StartConversation
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `startConversation` in Luau, `start_conversation` in Python, Ruby and Rust
+- **Parameters:**
+  - `form_1` (`form1` in Luau): `form`
+  - `form_2` (`form2` in Luau): `form`. It may be left out
+  - `form_3` (`form3` in Luau): `form`. It may be left out
+  - `form_4` (`form4` in Luau): `form`. It may be left out
+  - `number_1` (`number1` in Luau): `int`. It may be left out
+  - `number_2` (`number2` in Luau): `int`. It may be left out
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=How_to_script_conversation_between_two_or_more_NPCs))
+
 ### StartQuest
 
 Starts a quest.
@@ -184,6 +450,18 @@ Starts a quest.
 - **Works:** yes, since version 1 of the table
 - **From:** The game ([page](https://geckwiki.com/index.php?title=Quest_scripts))
 
+### StopMagicShaderVisuals
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `stopMagicShaderVisuals` in Luau, `stop_magic_shader_visuals` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetPlayingEffectShaders))
+
 ### StopQuest
 
 Stops a quest. Its script runs no more.
@@ -195,6 +473,21 @@ Stops a quest. Its script runs no more.
 - **Permission:** `quests.write`
 - **Works:** yes, since version 1 of the table
 - **From:** The game ([page](https://geckwiki.com/index.php?title=Quest_scripts))
+
+### TriggerScreenSplatter
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `triggerScreenSplatter` in Luau, `trigger_screen_splatter` in Python, Ruby and Rust
+- **Parameters:**
+  - `number_1` (`number1` in Luau): `int`
+  - `number_2` (`number2` in Luau): `float`
+  - `number_3` (`number3` in Luau): `float`
+  - `number_4` (`number4` in Luau): `float`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=TriggerScreenSplatterEx))
 
 ## Not described yet
 
@@ -243,29 +536,23 @@ Nobody has written down here what these take and what they return. The link lead
 - [`GetObjectiveText`](https://geckwiki.com/index.php?title=GetObjectiveText): JIP LN NVSE
 - [`GetParentTopic`](https://geckwiki.com/index.php?title=GetParentTopic): JohnnyGuitar NVSE
 - `GetPersuasionNumber`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `GetQuestCompleted`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetQuestCompletedAlt`](https://geckwiki.com/index.php?title=GetQuestCompletedAlt): AnhNVSE
 - [`GetQuestDelay`](https://geckwiki.com/index.php?title=GetQuestDelay): JohnnyGuitar NVSE
 - [`GetQuestFailed`](https://geckwiki.com/index.php?title=GetQuestFailed): JohnnyGuitar NVSE, Command Extender
 - [`GetQuestFlag`](https://geckwiki.com/index.php?title=GetQuestFlag): JIP LN NVSE
 - [`GetQuestObjectives`](https://geckwiki.com/index.php?title=GetQuestObjectives): JIP LN NVSE
-- `GetQuestRunning`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetQuests`](https://geckwiki.com/index.php?title=GetQuests): JIP LN NVSE
 - [`GetSaidOnce`](https://geckwiki.com/index.php?title=GetSaidOnce): JohnnyGuitar NVSE
 - `GetSpellUsageNum`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetSpellUsageNumEx`](https://geckwiki.com/index.php?title=GetSpellUsageNumEx): ShowOff xNVSE
-- `GetStageDone`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `GetTalkedToPC`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - `GetTalkedToPCParam`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetTempEffects`](https://geckwiki.com/index.php?title=GetTempEffects): JIP LN NVSE
 - [`GetTopicInfo`](https://geckwiki.com/index.php?title=GetTopicInfo): JohnnyGuitar NVSE
 - [`GetTopicPrompt`](https://geckwiki.com/index.php?title=GetTopicPrompt): ppNVSE
 - `GetTotalPersuasionNumber`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `HasMagicEffect`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - `IsActorTalkingThroughActivator`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`IsInDialogueWithPlayer`](https://geckwiki.com/index.php?title=IsInDialogueWithPlayer): JohnnyGuitar NVSE
 - [`IsSkillMagazine`](https://geckwiki.com/index.php?title=IsSkillMagazine): JIP LN NVSE
-- `IsSpellTarget`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - `IsTalkingActivatorActor`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`ModNthTempEffectTimeLeft`](https://geckwiki.com/index.php?title=ModNthTempEffectTimeLeft): JohnnyGuitar NVSE
 - [`RemoveNthEffect`](https://geckwiki.com/index.php?title=RemoveNthEffect): JIP LN NVSE

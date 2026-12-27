@@ -6,6 +6,30 @@ How to read an entry is on the [first page](README.md), and [every name](names.m
 
 ## Functions
 
+### Activate
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `activate` in every language
+- **Parameters:**
+  - `form`: `form`. It may be left out
+  - `number`: `int`. It may be left out
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetMineArmed))
+
+### ClearDestruction
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `clearDestruction` in Luau, `clear_destruction` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=RemoveDestructionStage))
+
 ### Disable
 
 Called on a reference. It is not drawn any more, and an actor does nothing; its script runs on. With 1 it fades away. One with an enable parent cannot be disabled.
@@ -19,6 +43,18 @@ Called on a reference. It is not drawn any more, and an actor does nothing; its 
 - **Works:** yes, since version 1 of the table
 - **From:** The game ([page](https://geckwiki.com/index.php?title=DisableAlt))
 
+### DisableNavmesh
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `disableNavmesh` in Luau, `disable_navmesh` in Python, Ruby and Rust
+- **Parameters:**
+  - `text`: `text`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=DisableNavMeshAlt))
+
 ### Enable
 
 Called on a reference that is disabled. It is in the world again, and an actor acts again. With 0 it appears at once. One with an enable parent cannot be enabled.
@@ -31,6 +67,56 @@ Called on a reference that is disabled. It is in the world again, and an actor a
 - **Permission:** `world.write`
 - **Works:** yes, since version 1 of the table
 - **From:** The game ([page](https://geckwiki.com/index.php?title=EnableAlt))
+
+### EnableFastTravel
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `enableFastTravel` in Luau, `enable_fast_travel` in Python, Ruby and Rust
+- **Parameters:**
+  - `number_1` (`number1` in Luau): `int`
+  - `number_2` (`number2` in Luau): `int`. It may be left out
+  - `number_3` (`number3` in Luau): `int`. It may be left out
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetPCHasScriptedFastTravelOverride))
+
+### EnableNavmesh
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `enableNavmesh` in Luau, `enable_navmesh` in Python, Ruby and Rust
+- **Parameters:**
+  - `text`: `text`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=EnableNavMeshAlt))
+
+### EnterTrigger
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `enterTrigger` in Luau, `enter_trigger` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=OnTriggerEnter))
+
+### GetAngle
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getAngle` in Luau, `get_angle` in Python, Ruby and Rust
+- **Parameters:**
+  - `axis`: `text`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetAngleEx))
 
 ### GetCellClimate
 
@@ -68,6 +154,17 @@ Returns the template from which a cell takes values of its light.
 - **Permission:** `light.read`
 - **Works:** yes, since version 1 of the table
 - **From:** JIP LN NVSE ([page](https://geckwiki.com/index.php?title=GetCellLightingTemplate))
+
+### GetDisabled
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getDisabled` in Luau, `get_disabled` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetVATSTargetable))
 
 ### GetDistance
 
@@ -121,6 +218,149 @@ Returns the id of a form or reference as hexadecimal text.
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** xNVSE ([page](https://geckwiki.com/index.php?title=GetFormIDString))
 
+### GetFurnitureMarkerID
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getFurnitureMarkerID` in Luau, `get_furniture_marker_id` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### GetHeadingAngle
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getHeadingAngle` in Luau, `get_heading_angle` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetHeadingAngleAlt))
+
+### GetInCell
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getInCell` in Luau, `get_in_cell` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetParentCell))
+
+### GetInCellParam
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getInCellParam` in Luau, `get_in_cell_param` in Python, Ruby and Rust
+- **Parameters:**
+  - `form_1` (`form1` in Luau): `form`
+  - `form_2` (`form2` in Luau): `form`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### GetInSameCell
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getInSameCell` in Luau, `get_in_same_cell` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetInGrid))
+
+### GetInWorldspace
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getInWorldspace` in Luau, `get_in_worldspace` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### GetInZone
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getInZone` in Luau, `get_in_zone` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### GetIsID
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getIsID` in Luau, `get_is_id` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetEditorID))
+
+### GetIsReference
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getIsReference` in Luau, `get_is_reference` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=Using_Complex_Conditions))
+
+### GetLineOfSight
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getLineOfSight` in Luau, `get_line_of_sight` in Python, Ruby and Rust
+- **Other old names:** `GetLOS`
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### GetLinkedRef
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getLinkedRef` in Luau, `get_linked_ref` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `form`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetLinkedChildren))
+
+### GetMapMarkerVisible
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getMapMarkerVisible` in Luau, `get_map_marker_visible` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetMapMarkerHidden))
+
 ### GetNumRefs
 
 Returns how many references such a scan would visit in the loaded cells around the player.
@@ -150,6 +390,17 @@ Returns how many references a scan of the named cell would visit.
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** xNVSE ([page](https://geckwiki.com/index.php?title=GetNumRefsInCell))
 
+### GetOwnerLastTarget
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getOwnerLastTarget` in Luau, `get_owner_last_target` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `form`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=OnHit))
+
 ### GetParentCell
 
 Called on a reference. Returns the cell it is in.
@@ -163,6 +414,17 @@ Called on a reference. Returns the cell it is in.
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** xNVSE ([page](https://geckwiki.com/index.php?title=GetParentCell))
 
+### GetParentRef
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getParentRef` in Luau, `get_parent_ref` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `form`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=SetEnableParent))
+
 ### GetParentWorldspace
 
 Called on a reference. Returns the worldspace it is in.
@@ -175,6 +437,29 @@ Called on a reference. Returns the worldspace it is in.
 - **Permission:** `world.read`
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** xNVSE ([page](https://geckwiki.com/index.php?title=GetParentWorldspace))
+
+### GetPos
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getPos` in Luau, `get_pos` in Python, Ruby and Rust
+- **Parameters:**
+  - `axis`: `text`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetPosEx))
+
+### GetScale
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getScale` in Luau, `get_scale` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetNPCHeight))
 
 ### GetSelfAlt
 
@@ -212,6 +497,196 @@ Returns the climate of a worldspace.
 - **Works:** yes, since version 1 of the table
 - **From:** JIP LN NVSE ([page](https://geckwiki.com/index.php?title=GetWorldspaceClimate))
 
+### HasLoaded3D
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `hasLoaded3D` in Luau, `has_loaded3d` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=CallPerRef))
+
+### IsCurrentFurnitureObj
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `isCurrentFurnitureObj` in Luau, `is_current_furniture_obj` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### IsCurrentFurnitureRef
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `isCurrentFurnitureRef` in Luau, `is_current_furniture_ref` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### IsInInterior
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `isInInterior` in Luau, `is_in_interior` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### IsPlayerGrabbedRef
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `isPlayerGrabbedRef` in Luau, `is_player_grabbed_ref` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### IsPlayerInRegion
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `isPlayerInRegion` in Luau, `is_player_in_region` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetPlayerRegions))
+
+### IsPlayerMovingIntoNewSpace
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `isPlayerMovingIntoNewSpace` in Luau, `is_player_moving_into_new_space` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### MarkForDelete
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `markForDelete` in Luau, `mark_for_delete` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=DisableAlt))
+
+### MoveTo
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `moveTo` in Luau, `move_to` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+  - `number_1` (`number1` in Luau): `float`. It may be left out
+  - `number_2` (`number2` in Luau): `float`. It may be left out
+  - `number_3` (`number3` in Luau): `float`. It may be left out
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=MoveToContainer))
+
+### MoveToMarkerWithFade
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `moveToMarkerWithFade` in Luau, `move_to_marker_with_fade` in Python, Ruby and Rust
+- **Other old names:** `MoveToFade`
+- **Parameters:**
+  - `form`: `form`
+  - `number_1` (`number1` in Luau): `float`. It may be left out
+  - `number_2` (`number2` in Luau): `float`. It may be left out
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=MoveToCell))
+
+### PlaceAtMe
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `placeAtMe` in Luau, `place_at_me` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+  - `number_1` (`number1` in Luau): `int`. It may be left out
+  - `number_2` (`number2` in Luau): `int`. It may be left out
+  - `number_3` (`number3` in Luau): `int`. It may be left out
+- **Returns:** `form`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=PlaceAtCell))
+
+### PlaceAtReticle
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `placeAtReticle` in Luau, `place_at_reticle` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+  - `number_1` (`number1` in Luau): `int`
+  - `number_2` (`number2` in Luau): `float`
+  - `number_3` (`number3` in Luau): `float`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=PlaceAtReticleAlt))
+
+### PushActorAway
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `pushActorAway` in Luau, `push_actor_away` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+  - `number`: `int`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetIsRagdolled))
+
+### ResetInterior
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `resetInterior` in Luau, `reset_interior` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=OnReset))
+
+### SetAngle
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `setAngle` in Luau, `set_angle` in Python, Ruby and Rust
+- **Parameters:**
+  - `axis`: `text`
+  - `number`: `float`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=FaceObject))
+
 ### SetCellClimate
 
 Gives a cell another climate.
@@ -239,6 +714,32 @@ Sets a mark of a cell with 1 and takes it away with 0, with the numbers of GetCe
 - **Works:** yes, since version 1 of the table
 - **From:** JIP LN NVSE ([page](https://geckwiki.com/index.php?title=SetCellFlag))
 
+### SetCellFullName
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `setCellFullName` in Luau, `set_cell_full_name` in Python, Ruby and Rust
+- **Parameters:**
+  - `form_1` (`form1` in Luau): `form`
+  - `form_2` (`form2` in Luau): `form`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=LNSetName))
+
+### SetCellImageSpace
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `setCellImageSpace` in Luau, `set_cell_image_space` in Python, Ruby and Rust
+- **Parameters:**
+  - `form_1` (`form1` in Luau): `form`
+  - `form_2` (`form2` in Luau): `form`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetCellImageSpace))
+
 ### SetCellLightingTemplate
 
 Gives a cell the template from which it takes values of its light.
@@ -251,6 +752,43 @@ Gives a cell the template from which it takes values of its light.
 - **Permission:** `light.write`
 - **Works:** yes, since version 1 of the table
 - **From:** JIP LN NVSE ([page](https://geckwiki.com/index.php?title=SetCellLightingTemplate))
+
+### SetCellOwnership
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `setCellOwnership` in Luau, `set_cell_ownership` in Python, Ruby and Rust
+- **Parameters:**
+  - `form_1` (`form1` in Luau): `form`
+  - `form_2` (`form2` in Luau): `form`. It may be left out
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetOwnerOfCell))
+
+### SetDestroyed
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `setDestroyed` in Luau, `set_destroyed` in Python, Ruby and Rust
+- **Parameters:**
+  - `number`: `int`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=SetInteractionDisabled))
+
+### SetLastExtDoorActivated
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `setLastExtDoorActivated` in Luau, `set_last_ext_door_activated` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetPCLastExteriorDoor))
 
 ### SetName
 
@@ -266,6 +804,55 @@ Sets the name of a base form: the given one, or that of the reference the functi
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** xNVSE ([page](https://geckwiki.com/index.php?title=SetName))
 
+### SetOpenState
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `setOpenState` in Luau, `set_open_state` in Python, Ruby and Rust
+- **Parameters:**
+  - `number`: `int`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetOpenKey))
+
+### SetOwnership
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `setOwnership` in Luau, `set_ownership` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`. It may be left out
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetOwner))
+
+### SetPos
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `setPos` in Luau, `set_pos` in Python, Ruby and Rust
+- **Parameters:**
+  - `axis`: `text`
+  - `number`: `float`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=SetPosEx))
+
+### SetScale
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `setScale` in Luau, `set_scale` in Python, Ruby and Rust
+- **Parameters:**
+  - `number`: `float`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=SetNPCHeight))
+
 ### SetWorldspaceClimate
 
 Gives a worldspace another climate, and returns a climate.
@@ -278,6 +865,31 @@ Gives a worldspace another climate, and returns a climate.
 - **Permission:** a code mod cannot call it, because it changes something and returns a value at once
 - **Works:** yes, since version 1 of the table
 - **From:** JIP LN NVSE ([page](https://geckwiki.com/index.php?title=SetWorldspaceClimate))
+
+### SetZoneRespawns
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `setZoneRespawns` in Luau, `set_zone_respawns` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+  - `number`: `int`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetZoneRespawns))
+
+### Unlock
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `unlock` in every language
+- **Parameters:**
+  - `number`: `int`. It may be left out
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=Useful_Scripts))
 
 ## Not described yet
 
@@ -307,7 +919,6 @@ Nobody has written down here what these take and what they return. The link lead
 - [`Get3DDistanceFromHitToNiNode`](https://geckwiki.com/index.php?title=Get3DDistanceFromHitToNiNode): JohnnyGuitar NVSE
 - [`Get3DDistanceToNiNode`](https://geckwiki.com/index.php?title=Get3DDistanceToNiNode): JohnnyGuitar NVSE
 - [`GetAcousticSpace`](https://geckwiki.com/index.php?title=GetAcousticSpace): JohnnyGuitar NVSE
-- `GetAngle`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetAngleEx`](https://geckwiki.com/index.php?title=GetAngleEx): JIP LN NVSE
 - [`GetAngularVelocity`](https://geckwiki.com/index.php?title=GetAngularVelocity): JIP LN NVSE
 - [`GetAngularVelocityAlt`](https://geckwiki.com/index.php?title=GetAngularVelocityAlt): JIP LN NVSE
@@ -331,7 +942,6 @@ Nobody has written down here what these take and what they return. The link lead
 - [`GetContactRefs`](https://geckwiki.com/index.php?title=GetContactRefs): JIP LN NVSE
 - [`GetCoverPointsInRadius`](https://geckwiki.com/index.php?title=GetCoverPointsInRadius): itr-nvse
 - [`GetCrosshairRefEx`](https://geckwiki.com/index.php?title=GetCrosshairRefEx): JIP LN NVSE, ButcherPete FOSE
-- `GetDisabled`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetDistanceToGround`](https://geckwiki.com/index.php?title=GetDistanceToGround): itr-nvse
 - [`GetDistanceToTerrain`](https://geckwiki.com/index.php?title=GetDistanceToTerrain): itr-nvse
 - [`GetEditorPosition`](https://geckwiki.com/index.php?title=GetEditorPosition): JIP LN NVSE
@@ -340,28 +950,18 @@ Nobody has written down here what these take and what they return. The link lead
 - [`GetExteriorCell`](https://geckwiki.com/index.php?title=GetExteriorCell): JIP LN NVSE
 - [`GetFormFlag`](https://geckwiki.com/index.php?title=GetFormFlag): JIP LN NVSE, ButcherPete FOSE
 - [`GetFormRefs`](https://geckwiki.com/index.php?title=GetFormRefs): JIP LN NVSE
-- `GetFurnitureMarkerID`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetHasContact`](https://geckwiki.com/index.php?title=GetHasContact): JIP LN NVSE
 - [`GetHasContactBase`](https://geckwiki.com/index.php?title=GetHasContactBase): JIP LN NVSE
 - [`GetHasContactType`](https://geckwiki.com/index.php?title=GetHasContactType): JIP LN NVSE
 - [`GetHasPhantom`](https://geckwiki.com/index.php?title=GetHasPhantom): JIP LN NVSE
-- `GetHeadingAngle`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetHeadingAngleX`](https://geckwiki.com/index.php?title=GetHeadingAngleX): xNVSE
-- `GetInCell`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `GetInCellParam`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetInGridInCell`](https://geckwiki.com/index.php?title=GetInGridInCell): xNVSE
-- `GetInSameCell`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetInteractionDisabled`](https://geckwiki.com/index.php?title=GetInteractionDisabled): JIP LN NVSE
 - [`GetInteractionDisabledType`](https://geckwiki.com/index.php?title=GetInteractionDisabledType): JIP LN NVSE
-- `GetInWorldspace`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `GetInZone`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `GetIsID`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetIsImmobile`](https://geckwiki.com/index.php?title=GetIsImmobile): JIP LN NVSE
 - [`GetIsItem`](https://geckwiki.com/index.php?title=GetIsItem): JIP LN NVSE
-- `GetIsReference`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetLinearVelocity`](https://geckwiki.com/index.php?title=GetLinearVelocity): JohnnyGuitar NVSE
 - [`GetLinearVelocityAlt`](https://geckwiki.com/index.php?title=GetLinearVelocityAlt): JIP LN NVSE
-- `GetLineOfSight`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetLinkedChildren`](https://geckwiki.com/index.php?title=GetLinkedChildren): JIP LN NVSE
 - [`GetLocationName`](https://geckwiki.com/index.php?title=GetLocationName): JohnnyGuitar NVSE
 - [`GetMapMarkerHidden`](https://geckwiki.com/index.php?title=GetMapMarkerHidden): JIP LN NVSE
@@ -369,7 +969,6 @@ Nobody has written down here what these take and what they return. The link lead
 - [`GetMapMarkerRep`](https://geckwiki.com/index.php?title=GetMapMarkerRep): JIP LN NVSE
 - [`GetMapMarkerTravel`](https://geckwiki.com/index.php?title=GetMapMarkerTravel): JIP LN NVSE
 - [`GetMapMarkerType`](https://geckwiki.com/index.php?title=GetMapMarkerType): JIP LN NVSE
-- `GetMapMarkerVisible`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetMaterialPropertyValue`](https://geckwiki.com/index.php?title=GetMaterialPropertyValue): JIP LN NVSE, JIP PP LN NVSE
 - [`GetNameOfClass`](https://geckwiki.com/index.php?title=GetNameOfClass): xNVSE
 - [`GetNearestNavMeshTriangle`](https://geckwiki.com/index.php?title=GetNearestNavMeshTriangle): JohnnyGuitar NVSE
@@ -397,7 +996,6 @@ Nobody has written down here what these take and what they return. The link lead
 - [`GetPlayerRegions`](https://geckwiki.com/index.php?title=GetPlayerRegions): JIP LN NVSE
 - [`GetPointInNavMesh`](https://geckwiki.com/index.php?title=GetPointInNavMesh): JohnnyGuitar NVSE
 - [`GetPointRayCastPos`](https://geckwiki.com/index.php?title=GetPointRayCastPos): JIP LN NVSE
-- `GetPos`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetPosEx`](https://geckwiki.com/index.php?title=GetPosEx): JIP LN NVSE
 - [`GetPrimitiveBound`](https://geckwiki.com/index.php?title=GetPrimitiveBound): JIP LN NVSE
 - [`GetRaceFlag`](https://geckwiki.com/index.php?title=GetRaceFlag): JohnnyGuitar NVSE
@@ -416,7 +1014,6 @@ Nobody has written down here what these take and what they return. The link lead
 - [`GetRefType`](https://geckwiki.com/index.php?title=GetRefType): JIP LN NVSE
 - [`GetRegionMapName`](https://geckwiki.com/index.php?title=GetRegionMapName): JohnnyGuitar NVSE
 - [`GetRigidBodyMass`](https://geckwiki.com/index.php?title=GetRigidBodyMass): JIP LN NVSE
-- `GetScale`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - `GetStartingAngle`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - `GetStartingPos`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetSwitchNodeIndex`](https://geckwiki.com/index.php?title=GetSwitchNodeIndex): JohnnyGuitar NVSE
@@ -437,25 +1034,19 @@ Nobody has written down here what these take and what they return. The link lead
 - [`GetZoneMinLevel`](https://geckwiki.com/index.php?title=GetZoneMinLevel): AnhNVSE
 - [`GetZoneOwner`](https://geckwiki.com/index.php?title=GetZoneOwner): AnhNVSE
 - [`GetZoneRespawns`](https://geckwiki.com/index.php?title=GetZoneRespawns): ShowOff xNVSE
-- `HasLoaded3D`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`HasPrimitive`](https://geckwiki.com/index.php?title=HasPrimitive): JIP LN NVSE
 - [`HasRuntimeNode`](https://geckwiki.com/index.php?title=HasRuntimeNode): JIP PP LN NVSE
 - [`InsertNode`](https://geckwiki.com/index.php?title=InsertNode): JIP LN NVSE, JIP PP LN NVSE
 - [`IsAnimPlayingEx`](https://geckwiki.com/index.php?title=IsAnimPlayingEx): JIP LN NVSE
 - [`IsCellExpired`](https://geckwiki.com/index.php?title=IsCellExpired): JohnnyGuitar NVSE, Command Extender
 - [`IsCellVisited`](https://geckwiki.com/index.php?title=IsCellVisited): JohnnyGuitar NVSE, Command Extender
-- `IsCurrentFurnitureObj`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `IsCurrentFurnitureRef`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`IsGrabbable`](https://geckwiki.com/index.php?title=IsGrabbable): JIP LN NVSE
-- `IsInInterior`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - `IsInMyOwnedCell`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`IsMapMarker`](https://geckwiki.com/index.php?title=IsMapMarker): JIP LN NVSE
 - [`IsMobile`](https://geckwiki.com/index.php?title=IsMobile): JIP LN NVSE
 - `IsMoving`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`IsNifBlockInterpolated`](https://geckwiki.com/index.php?title=IsNifBlockInterpolated): SUP NVSE
 - [`IsParentActivateOnly`](https://geckwiki.com/index.php?title=IsParentActivateOnly): JIP LN NVSE
-- `IsPlayerGrabbedRef`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `IsPlayerMovingIntoNewSpace`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`IsPointOnNavmesh`](https://geckwiki.com/index.php?title=IsPointOnNavmesh): itr-nvse
 - [`IsRefMidClone`](https://geckwiki.com/index.php?title=IsRefMidClone): Vheyes-nvse
 - `IsTurning`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it

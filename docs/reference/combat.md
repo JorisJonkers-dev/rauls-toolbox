@@ -6,6 +6,18 @@ How to read an entry is on the [first page](README.md), and [every name](names.m
 
 ## Functions
 
+### FireWeapon
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `fireWeapon` in Luau, `fire_weapon` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=ForceFireWeapon))
+
 ### GetArmorDT
 
 Returns the damage threshold of an armour: of the given base form, or of the reference the function is called on.
@@ -18,6 +30,17 @@ Returns the damage threshold of an armour: of the given base form, or of the ref
 - **Permission:** `forms.read`
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** xNVSE ([page](https://geckwiki.com/index.php?title=GetArmorDT))
+
+### GetArmorRating
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getArmorRating` in Luau, `get_armor_rating` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
 
 ### GetAttackDamage
 
@@ -32,6 +55,28 @@ Returns the attack damage of a weapon, a creature or a water type: of the given 
 - **Permission:** `forms.read`
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** xNVSE ([page](https://geckwiki.com/index.php?title=GetAttackDamage))
+
+### GetDestroyed
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getDestroyed` in Luau, `get_destroyed` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### GetDestructionStage
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getDestructionStage` in Luau, `get_destruction_stage` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetDestructionDataNumStages))
 
 ### GetWeaponAnimType
 
@@ -59,6 +104,17 @@ Returns the clip size of a weapon: of the given base form, or of the reference t
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** xNVSE ([page](https://geckwiki.com/index.php?title=GetWeaponClipRounds))
 
+### GetWeaponHealthPerc
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getWeaponHealthPerc` in Luau, `get_weapon_health_perc` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
 ### GetWeaponSkill
 
 Returns the skill a weapon uses, as the code of an actor value: for the given base form, or for the reference the function is called on.
@@ -85,6 +141,18 @@ Returns the type of a weapon as a number: of the given base form, or of the refe
 - **Permission:** `forms.read`
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** xNVSE ([page](https://geckwiki.com/index.php?title=GetWeaponType))
+
+### IsWeaponInList
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `isWeaponInList` in Luau, `is_weapon_in_list` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=RemoveFormFromFormList))
 
 ### SetAttackDamage
 
@@ -115,6 +183,37 @@ Sets the clip size of a weapon: of the given base form, or of the reference the 
 - **Permission:** `forms.write`
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** xNVSE ([page](https://geckwiki.com/index.php?title=SetWeaponClipRounds))
+
+### TriggerHitShader
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `triggerHitShader` in Luau, `trigger_hit_shader` in Python, Ruby and Rust
+- **Parameters:**
+  - `number`: `float`. It may be left out
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=SetCameraShake))
+
+### UseWeapon
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `useWeapon` in Luau, `use_weapon` in Python, Ruby and Rust
+- **Parameters:**
+  - `form_1` (`form1` in Luau): `form`
+  - `form_2` (`form2` in Luau): `form`
+  - `form_3` (`form3` in Luau): `form`
+  - `number_1` (`number1` in Luau): `int`
+  - `number_2` (`number2` in Luau): `int`. It may be left out
+  - `number_3` (`number3` in Luau): `int`. It may be left out
+  - `number_4` (`number4` in Luau): `int`. It may be left out
+  - `number_5` (`number5` in Luau): `int`. It may be left out
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=FireWeaponEx))
 
 ## Not described yet
 
@@ -148,7 +247,6 @@ Nobody has written down here what these take and what they return. The link lead
 - [`GetArmorArmorRatingAlt`](https://geckwiki.com/index.php?title=GetArmorArmorRatingAlt): AnhNVSE
 - [`GetArmorAudioTemplate`](https://geckwiki.com/index.php?title=GetArmorAudioTemplate): JIP LN NVSE
 - [`GetArmorClass`](https://geckwiki.com/index.php?title=GetArmorClass): JIP LN NVSE
-- `GetArmorRating`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - `GetArmorRatingUpperBody`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetArmorRCT`](https://geckwiki.com/index.php?title=GetArmorRCT): JIP LN NVSE
 - [`GetAttachedMod`](https://geckwiki.com/index.php?title=GetAttachedMod): ppNVSE
@@ -161,11 +259,9 @@ Nobody has written down here what these take and what they return. The link lead
 - [`GetCalculatedWeaponDPS`](https://geckwiki.com/index.php?title=GetCalculatedWeaponDPS): JohnnyGuitar NVSE
 - `GetClothingValue`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetCurrentSightingNode`](https://geckwiki.com/index.php?title=GetCurrentSightingNode): ppNVSE
-- `GetDestroyed`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetDestructionDataHealth`](https://geckwiki.com/index.php?title=GetDestructionDataHealth): JIP LN NVSE, ButcherPete FOSE
 - [`GetDestructionDataNumStages`](https://geckwiki.com/index.php?title=GetDestructionDataNumStages): JIP LN NVSE, ButcherPete FOSE
 - [`GetDestructionDataTargetable`](https://geckwiki.com/index.php?title=GetDestructionDataTargetable): JIP LN NVSE, ButcherPete FOSE
-- `GetDestructionStage`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetDetonationTimer`](https://geckwiki.com/index.php?title=GetDetonationTimer): JIP LN NVSE
 - [`GetEquippedWeaponModFlags`](https://geckwiki.com/index.php?title=GetEquippedWeaponModFlags): xNVSE
 - [`GetEquippedWeaponType`](https://geckwiki.com/index.php?title=GetEquippedWeaponType): ShowOff xNVSE
@@ -237,7 +333,6 @@ Nobody has written down here what these take and what they return. The link lead
 - [`GetWeaponFlags2`](https://geckwiki.com/index.php?title=GetWeaponFlags2): xNVSE, Command Extender
 - [`GetWeaponHandGrip`](https://geckwiki.com/index.php?title=GetWeaponHandGrip): xNVSE, FOSE
 - [`GetWeaponHasScope`](https://geckwiki.com/index.php?title=GetWeaponHasScope): xNVSE, FOSE
-- `GetWeaponHealthPerc`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetWeaponImpulseDistance`](https://geckwiki.com/index.php?title=GetWeaponImpulseDistance): JIP LN NVSE
 - [`GetWeaponIsAutomatic`](https://geckwiki.com/index.php?title=GetWeaponIsAutomatic): xNVSE, FOSE
 - [`GetWeaponItemMod`](https://geckwiki.com/index.php?title=GetWeaponItemMod): xNVSE
@@ -281,7 +376,6 @@ Nobody has written down here what these take and what they return. The link lead
 - [`IsEquippedWeaponRanged`](https://geckwiki.com/index.php?title=IsEquippedWeaponRanged): ShowOff xNVSE
 - [`IsFormInstance`](https://geckwiki.com/index.php?title=IsFormInstance): ppNVSE
 - [`IsPowerArmor`](https://geckwiki.com/index.php?title=IsPowerArmor): xNVSE, FOSE
-- `IsWeaponInList`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`IsWeaponInstance`](https://geckwiki.com/index.php?title=IsWeaponInstance): ppNVSE
 - [`IsWeaponMelee`](https://geckwiki.com/index.php?title=IsWeaponMelee): ShowOff xNVSE
 - [`IsWeaponRanged`](https://geckwiki.com/index.php?title=IsWeaponRanged): ShowOff xNVSE

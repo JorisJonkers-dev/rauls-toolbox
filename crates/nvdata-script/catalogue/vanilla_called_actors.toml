@@ -1,0 +1,1068 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Functions of the game about actors, their values, their fights and what they think of others, that the scripts of the two games call and
+# that no page we have describes. A public page has the name, which is the `source` of the row. The number, the
+# parameters and how each of them stands in a program are counted in the calls (the observation
+# `game-function-numbers`). A parameter that no call leaves out counts as needed, and one has the name of its type:
+# what a parameter means, what the function does and what it changes are open. `unknown` is a parameter that can be
+# there, and that no call gives. A function whose result no script uses
+# has `nothing` as its result, and `any` where a script uses one that is not a form.
+
+origin = "vanilla"
+
+[[function]]
+name = "GetActorValue"
+alias = "GetAV"
+opcode = 0x100E
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=ActorValueToString"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "actor_value", type = "text", encoding = "enum:actor_value" }]
+
+[[function]]
+name = "SetActorValue"
+alias = "SetAV"
+opcode = 0x100F
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SetBaseActorValue"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "actor_value", type = "text", encoding = "enum:actor_value" },
+    { name = "number", type = "int" },
+]
+
+[[function]]
+name = "ModActorValue"
+alias = "ModAV"
+opcode = 0x1010
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=ModBaseActorValue"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "actor_value", type = "text", encoding = "enum:actor_value" },
+    { name = "number", type = "int" },
+]
+
+[[function]]
+name = "PlayGroup"
+opcode = 0x1013
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=PlayAnimSequence"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "animation_group", type = "text", encoding = "enum:animation_group" },
+    { name = "number", type = "int" },
+]
+
+[[function]]
+name = "StopCombat"
+opcode = 0x1017
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SetCombatDisabled"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "AddSpell"
+opcode = 0x101C
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=AddSpellNS"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "RemoveSpell"
+opcode = 0x101D
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=Useful_Scripts"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "GetDetected"
+opcode = 0x102D
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=GetDetectionValue"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "GetDead"
+opcode = 0x102E
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=GetDetectionValue"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "GetSleeping"
+opcode = 0x1031
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "GetAlarmed"
+opcode = 0x103D
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "GetIsCreature"
+opcode = 0x1040
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=IsActorAlt"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "GetShouldAttack"
+opcode = 0x1042
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "GetIsSex"
+opcode = 0x1046
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=GetConditionFormOneFloat"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "sex", type = "text", encoding = "enum:sex" }]
+
+[[function]]
+name = "GetInFaction"
+opcode = 0x1047
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=GetFactions"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "GetLevel"
+opcode = 0x1050
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "GetArmorRating"
+opcode = 0x1051
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "GetDeadCount"
+opcode = 0x1054
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "GetIsAlerted"
+opcode = 0x105B
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "EvaluatePackage"
+opcode = 0x105E
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=RemoveAllPackages"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "SendAssaultAlarm"
+opcode = 0x105F
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SendStealingAlarm"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "form_1", type = "form", optional = true },
+    { name = "form_2", type = "form", optional = true },
+]
+
+[[function]]
+name = "GetPlayerControlsDisabled"
+opcode = 0x1062
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=ToggleVanityWheel"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "unknown", type = "any", optional = true }]
+
+[[function]]
+name = "IsWeaponOut"
+opcode = 0x1065
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=SetWeaponOut"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "CreateDetectionEvent"
+opcode = 0x1068
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=GetDetectionValue"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "form", type = "form" },
+    { name = "number", type = "int" },
+]
+
+[[function]]
+name = "GetKnockedState"
+opcode = 0x106B
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "GetCurrentAIPackage"
+opcode = 0x106E
+opcode_source = "observation:game-function-numbers"
+returns = "form"
+source = "https://geckwiki.com/index.php?title=GetInterruptPackage"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "SetEnemy"
+opcode = 0x1078
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SetEnemyTemp"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "form_1", type = "form" },
+    { name = "form_2", type = "form" },
+    { name = "number_1", type = "int", optional = true },
+    { name = "number_2", type = "int", optional = true },
+]
+
+[[function]]
+name = "SetAlly"
+opcode = 0x1079
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SetEnemyTemp"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "form_1", type = "form" },
+    { name = "form_2", type = "form" },
+    { name = "number_1", type = "int", optional = true },
+    { name = "number_2", type = "int", optional = true },
+]
+
+[[function]]
+name = "HasBeenEaten"
+opcode = 0x107F
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=DonnerReedKuruParty"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "GetPCIsRace"
+opcode = 0x1082
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "GetPCIsSex"
+opcode = 0x1083
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "sex", type = "text", encoding = "enum:sex" }]
+
+[[function]]
+name = "KillActor"
+alias = "Kill"
+opcode = 0x108B
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=KillAllHostiles"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "form", type = "form", optional = true },
+    { name = "number_1", type = "int", optional = true },
+    { name = "number_2", type = "int", optional = true },
+]
+
+[[function]]
+name = "ResurrectActor"
+alias = "Resurrect"
+opcode = 0x108C
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=KillAllHostiles"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "number", type = "int", optional = true }]
+
+[[function]]
+name = "IsTalking"
+opcode = 0x108D
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "GetCurrentAIProcedure"
+opcode = 0x108F
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "AddScriptPackage"
+opcode = 0x1097
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=AddPackageAt"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "RemoveScriptPackage"
+opcode = 0x1098
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=RemovePackageAt"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "GetSitting"
+opcode = 0x109F
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "GetIsCurrentPackage"
+opcode = 0x10A1
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=GetInterruptPackage"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "IsPCSleeping"
+opcode = 0x10AF
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "SetCombatStyle"
+opcode = 0x10B1
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=GetCombatStyle"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "GetIgnoreCrime"
+opcode = 0x10C0
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "GetPCEnemyofFaction"
+opcode = 0x10C5
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "GetDestroyed"
+opcode = 0x10CB
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "GetVATSMode"
+opcode = 0x10E0
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=IsInKillCam"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "GetCombatTarget"
+opcode = 0x10E8
+opcode_source = "observation:game-function-numbers"
+returns = "form"
+source = "https://geckwiki.com/index.php?title=GetCombatTargets"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "GetIsGhost"
+opcode = 0x10ED
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=CastImmediate"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "GetUnconscious"
+opcode = 0x10F2
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "SetRestrained"
+opcode = 0x10F3
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SetCombatDisabled"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "number", type = "int" }]
+
+[[function]]
+name = "GetRestrained"
+opcode = 0x10F4
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "ForceFlee"
+opcode = 0x10F5
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=IsFleeing"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "form_1", type = "form", optional = true },
+    { name = "form_2", type = "form", optional = true },
+]
+
+[[function]]
+name = "StopCombatAlarmOnActor"
+opcode = 0x1101
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=Scripting_for_Beginners"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "ForceActorValue"
+alias = "ForceAV"
+opcode = 0x110E
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=UnforceAV"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "actor_value", type = "text", encoding = "enum:actor_value" },
+    { name = "number", type = "int" },
+]
+
+[[function]]
+name = "GetBaseActorValue"
+opcode = 0x1115
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=SetBaseActorValue"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "actor_value", type = "text", encoding = "enum:actor_value" }]
+
+[[function]]
+name = "SetActorFullName"
+opcode = 0x111C
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SetName"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "IsSneaking"
+opcode = 0x111E
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "GetFriendHit"
+opcode = 0x1120
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "IsInCombat"
+opcode = 0x1121
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=IsInCombatWith"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "IsAnimPlaying"
+opcode = 0x1128
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=IsAnimPlayingAlt"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "animation_group", type = "text", encoding = "enum:animation_group", optional = true }]
+
+[[function]]
+name = "SetActorAlpha"
+opcode = 0x1129
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=GetActorAlpha"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "number", type = "float" }]
+
+[[function]]
+name = "SetLevel"
+opcode = 0x1133
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://www.nexusmods.com/newvegas/mods/58277"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "number", type = "int" }]
+
+[[function]]
+name = "ModPCMiscStat"
+opcode = 0x1137
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=ShowOff:OnPCMiscStatChange"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "misc_stat", type = "text", encoding = "enum:misc_stat" },
+    { name = "number", type = "int" },
+]
+
+[[function]]
+name = "TriggerHitShader"
+opcode = 0x1144
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SetCameraShake"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "number", type = "float", optional = true }]
+
+[[function]]
+name = "ResetHealth"
+opcode = 0x1150
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SetCurrentHealth"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "SendTrespassAlarm"
+opcode = 0x115C
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SendTrespassAlarmAlt"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "IsActor"
+opcode = 0x1161
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=IsActorAlt"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "IsEssential"
+opcode = 0x1162
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "IsChild"
+opcode = 0x116D
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "GetLastPlayerAction"
+opcode = 0x116F
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "IsPlayerActionActive"
+opcode = 0x1170
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "number", type = "int" }]
+
+[[function]]
+name = "AddPerk"
+opcode = 0x1176
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=GetAltPerkRank"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "form", type = "form" },
+    { name = "number", type = "int", optional = true },
+]
+
+[[function]]
+name = "RewardXP"
+opcode = 0x1177
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=RewardXPExact"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "number", type = "int" }]
+
+[[function]]
+name = "AddToFaction"
+opcode = 0x117F
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=Adding_items_to_vendors"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "form", type = "form" },
+    { name = "number", type = "int" },
+]
+
+[[function]]
+name = "DamageActorValue"
+alias = "DamageAV"
+opcode = 0x1181
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=GetActorValueDamage"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "actor_value", type = "text", encoding = "enum:actor_value" },
+    { name = "number", type = "float" },
+]
+
+[[function]]
+name = "RestoreActorValue"
+alias = "RestoreAV"
+opcode = 0x1182
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=UnforceAV"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "actor_value", type = "text", encoding = "enum:actor_value" },
+    { name = "number", type = "float" },
+]
+
+[[function]]
+name = "GetHitLocation"
+opcode = 0x1187
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=GetHitLocationLingering"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "IsPC1stPerson"
+opcode = 0x1188
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=ToggleFirstPerson"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "GetCauseofDeath"
+opcode = 0x118D
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "IsLimbGone"
+opcode = 0x118E
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=GetNumCrippledLimbs"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "number_1", type = "int" },
+    { name = "number_2", type = "int", optional = true },
+]
+
+[[function]]
+name = "IsWeaponInList"
+opcode = 0x118F
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=RemoveFormFromFormList"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "PlayIdle"
+opcode = 0x1190
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=StopIdle"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "text", type = "text", encoding = "string" }]
+
+[[function]]
+name = "IsKiller"
+opcode = 0x1199
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=GetKiller"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "UseWeapon"
+opcode = 0x119C
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=FireWeaponEx"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "form_1", type = "form" },
+    { name = "form_2", type = "form" },
+    { name = "form_3", type = "form" },
+    { name = "number_1", type = "int" },
+    { name = "number_2", type = "int", optional = true },
+    { name = "number_3", type = "int", optional = true },
+    { name = "number_4", type = "int", optional = true },
+    { name = "number_5", type = "int", optional = true },
+]
+
+[[function]]
+name = "RemovePerk"
+opcode = 0x11A8
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=DecompileScript"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "form", type = "form" },
+    { name = "number", type = "int", optional = true },
+]
+
+[[function]]
+name = "GetHealthPercentage"
+opcode = 0x11AF
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "GetIsCreatureType"
+opcode = 0x11B6
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=GetCreatureTurningSpeed"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "number", type = "int" }]
+
+[[function]]
+name = "HasPerk"
+opcode = 0x11C1
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=GetAltPerkRank"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "GetFactionRelation"
+opcode = 0x11C2
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "SetPlayerTeammate"
+opcode = 0x11C5
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=ToggleTeammateKillable"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "number", type = "int" }]
+
+[[function]]
+name = "GetPlayerTeammate"
+opcode = 0x11C6
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=ToggleTeammateKillable"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "GetActorFactionPlayerEnemy"
+opcode = 0x11CC
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "IsPlayerTagSkill"
+opcode = 0x11CE
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "actor_value", type = "text", encoding = "enum:actor_value" }]
+
+[[function]]
+name = "GetDestructionStage"
+opcode = 0x11D7
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=GetDestructionDataNumStages"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "FireWeapon"
+opcode = 0x11E2
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=ForceFireWeapon"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "SetVatsTarget"
+opcode = 0x11EB
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=GetVATSTargets"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "number", type = "int" }]
+
+[[function]]
+name = "GetPermanentActorValue"
+opcode = 0x11EF
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=UnforceAV"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "actor_value", type = "text", encoding = "enum:actor_value" }]
+
+[[function]]
+name = "GetKillingBlowLimb"
+opcode = 0x11F0
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "GetWeaponHealthPerc"
+opcode = 0x11F4
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "ResetAI"
+opcode = 0x11FA
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=RemoveAllPackages"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "IsCombatTarget"
+opcode = 0x1203
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "RewardKarma"
+opcode = 0x1204
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=RewardKarmaAlt"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "number", type = "int" }]
+
+[[function]]
+name = "AttachAshPile"
+opcode = 0x1211
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=AttachAshPileEx"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "number", type = "int", optional = true }]
+
+[[function]]
+name = "SetCriticalStage"
+opcode = 0x1212
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=AttachAshPileEx"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "critical_stage", type = "text", encoding = "enum:critical_stage" }]
+
+[[function]]
+name = "IsInCriticalStage"
+opcode = 0x1213
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=AttachAshPileEx"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "critical_stage", type = "text", encoding = "enum:critical_stage" }]
+
+[[function]]
+name = "GetXPForNextLevel"
+opcode = 0x1215
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=RewardXPExact"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "SetSPECIALPoints"
+opcode = 0x1218
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://www.nexusmods.com/newvegas/mods/66347"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "number", type = "int" }]
+
+[[function]]
+name = "IsGoreDisabled"
+opcode = 0x1226
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "SetPCCanUsePowerArmor"
+opcode = 0x1229
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=GetPCCanUsePowerArmor"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "number", type = "int" }]
+
+[[function]]
+name = "GetReputation"
+opcode = 0x123D
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "form", type = "form" },
+    { name = "number", type = "int" },
+]
+
+[[function]]
+name = "GetReputationThreshold"
+opcode = 0x123F
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "form", type = "form" },
+    { name = "number", type = "int" },
+]
+
+[[function]]
+name = "IsHardcore"
+opcode = 0x124A
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "GetChallengeCompleted"
+opcode = 0x1266
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=GetChallengeProgress"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "ResetXP"
+opcode = 0x126D
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=RewardXPExact"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "SetActorRefEssential"
+opcode = 0x1273
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://www.nexusmods.com/newvegas/mods/58277"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "number", type = "int" }]

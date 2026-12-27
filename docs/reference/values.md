@@ -119,6 +119,17 @@ Returns the name of a key, by its scan code.
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** xNVSE ([page](https://geckwiki.com/index.php?title=GetKeyName))
 
+### GetRandomPercent
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getRandomPercent` in Luau, `get_random_percent` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetRandomInRange))
+
 ### GetStringGameSetting
 
 Returns the value of a game setting that holds text.
@@ -481,7 +492,6 @@ Nobody has written down here what these take and what they return. The link lead
 - [`GetRaceHairs`](https://geckwiki.com/index.php?title=GetRaceHairs): xNVSE
 - [`GetRaceName`](https://geckwiki.com/index.php?title=GetRaceName): xNVSE
 - [`GetRandomizerSeed`](https://geckwiki.com/index.php?title=GetRandomizerSeed): ShowOff xNVSE
-- `GetRandomPercent`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetRandomPercentSeeded`](https://geckwiki.com/index.php?title=GetRandomPercentSeeded): ShowOff xNVSE
 - [`GetRefs`](https://geckwiki.com/index.php?title=GetRefs): xNVSE
 - [`GetRefsInCell`](https://geckwiki.com/index.php?title=GetRefsInCell): xNVSE
