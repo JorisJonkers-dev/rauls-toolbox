@@ -224,6 +224,8 @@ Under a real sky the one light throws shadows, from the sun by day and from the 
 
 People throw shadows like everything else, the plain figures too. The street of the example takes 0.7 ms more with them on the Radeon RX 7900 XTX at 1920 by 1080 pixels, and 12 ms more with llvmpipe. That is measured over the whole frame, with the work of the processor, and with a flat plate under the street in the place of the hills. It grows with the number of things that are close, because each is drawn again. The three pictures keep 50 MB on the card. A frame at 60 pictures in a second has 16.7 ms, and shadows may take up to 2 ms of them on such a card. Nothing makes them less detailed by itself when they take longer.
 
+**The three pictures take turns** (`src/turns.rs`) when the game is fast enough, which is while frames are drawn beside the game and take 5 ms or less. At 400 frames in a second and more a frame draws one of the three anew: the nearest in every second frame, each of the others in every fourth. Between 200 and 400 it draws two, the nearest always. A picture that is kept is looked at with the numbers with which it was drawn, so the shadow of what stands still is where it always was, however the camera moves. One that no longer holds all that the camera sees is drawn at once, and none gets older than 10 ms, the nearest 5 ms. With a second camera, such as that of a mirror in the water, all are drawn.
+
 ## A picture in memory
 
 With `Target::Memory` nothing is drawn until `Picture::of` asks for it. It lets the app draw, copies that frame and waits for the copy. So a picture is always of a frame that began after the call, however far the graphics card is behind. A frame that asked for a shader which was not there yet does not count, and the next one is drawn.
@@ -259,6 +261,8 @@ Its step with many things is in `tests/picture/many.rs`: 8,000 things of 100 mod
 Its steps with the normals and the movement are in `tests/picture/before.rs`. The yard, the hills, a room, the ground with bumps, the tiles that lean and a person are the same to the last bit when a part asks for both. A box that the game moves, an arm that bends and somebody who takes the place of somebody else have the movement that their places say, and the strips of the ground and the tiles face to the sides to which their textures lean.
 
 Its steps with what is mixed are in `tests/picture/mixed.rs`. Tiles of two kinds stand by turns, some before others, and each colour is one that is worked out by hand. They may take a few draw calls. 150 panes of three kinds, large and small, near and far, then make the same picture as in the order of Bevy, to the last bit and in fewer calls.
+
+Its steps with frames that follow each other are in `tests/picture/flow.rs`. A frame that is drawn beside the game comes one later and is the same. While the maps of the shadows take turns the camera runs and turns and a box moves away, and at any moment the picture is the one with all maps drawn anew.
 
 Where there is no driver at all, this program has another test in its place, and the name says so: `all_left_out_because_there_is_no_graphics_driver`.
 

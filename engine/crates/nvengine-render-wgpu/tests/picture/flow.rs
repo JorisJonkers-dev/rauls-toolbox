@@ -5,20 +5,22 @@
 use std::time::Duration;
 
 use bevy::app::PreUpdate;
-use bevy::camera::Camera;
+use bevy::camera::{Camera, RenderTarget};
 use bevy::ecs::query::With;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::schedule::common_conditions::resource_exists;
 use bevy::ecs::system::Single;
-use bevy::math::Vec3;
+use bevy::math::{Quat, Vec3};
+use bevy::pbr::SkipGpuPreprocess;
 use bevy::render::RenderApp;
-use nvengine_render_wgpu::{draw_after_the_game, draw_beside_the_game};
+use nvengine_render_wgpu::{Picture, draw_after_the_game, draw_beside_the_game};
 use nvengine_testkit::places::yard::BOX;
 use nvengine_testkit::places::{Place, Yard};
 use nvengine_wgpu_seam::SceneCamera;
 
 use super::Shown;
+use super::sky::civil;
 
 /// The camera draws in every frame while this is there.
 #[derive(Resource)]
@@ -69,4 +71,87 @@ pub fn beside(shown: &mut Shown) {
     draw_after_the_game(&mut shown.app);
     assert!(is_here(shown), "also when nothing was drawn");
     shown.app.world_mut().remove_resource::<EachFrame>();
+}
+
+/// So many frames draw every map of the shadows once.
+const ROUND: u8 = 4;
+/// So many of a thousand pixels may differ by more than [`CLOSE`] of 255. The dots of a map that is kept lie elsewhere than those
+/// of a new one, so the edge of a shadow is not the same to the last bit.
+const EDGES: usize = 5;
+const CLOSE: u8 = 12;
+
+/// While frames are short the maps of the shadows take turns. The camera runs and turns and a thing moves away, and each time every
+/// map had its turn, the picture is the one that has all of them drawn anew.
+pub fn kept_shadows(shown: &mut Shown) {
+    const FRAME: Duration = Duration::from_millis(2);
+    let mut camera = Yard.stands()[0].camera();
+    shown.go(Yard.space(), camera);
+    let without = shown.picture();
+    shown.sky_at(0, civil(2281, 10, 19, 10.0));
+    assert_ne!(shown.picture(), without, "the light throws shadows");
+
+    shown.app.insert_resource(EachFrame);
+    let aside = BOX.middle + Vec3::new(1.5, 0.0, 0.8);
+    let mut kept = 0;
+    let mut number = 0_u8;
+    let mut frame = |shown: &mut Shown| {
+        // 3 cm and half a degree, which is a run and a quick turn. After some time it goes back.
+        let side = if number % 32 < 16 { 1.0 } else { -1.0 };
+        number = number.wrapping_add(1);
+        camera.place.x += 0.03 * side;
+        camera.rotation *= Quat::from_rotation_y(0.009 * side);
+        shown.app.insert_resource(camera);
+        shown.pass(FRAME);
+    };
+    for round in 0..8 {
+        draw_beside_the_game(&mut shown.app);
+        // Until it is known how short a frame is, each of them draws every map.
+        for _ in 0..16 {
+            frame(shown);
+        }
+        let to = if round % 2 == 0 { aside } else { BOX.middle };
+        shown.send(BOX.moved_to(to));
+        // The tick that moves it is in the first ones, and then it stands between two ticks for a while.
+        for _ in 0..16 + ROUND + round % ROUND {
+            frame(shown);
+        }
+        // Only between two frames can somebody look at what was drawn.
+        draw_after_the_game(&mut shown.app);
+        let world = shown.app.sub_app_mut(RenderApp).world_mut();
+        kept += world.query::<&SkipGpuPreprocess>().iter(world).count();
+        let copy = last(shown);
+        let far = far_apart(&copy, &shown.picture());
+        assert!(
+            far <= EDGES,
+            "{far} of a thousand pixels after round {round}"
+        );
+    }
+    println!("{kept} maps were kept");
+    assert!(kept >= 8, "each last frame kept one or two");
+    shown.app.world_mut().remove_resource::<EachFrame>();
+    shown.send(BOX.moved_to(BOX.middle));
+    shown.pass(Duration::from_millis(100));
+    shown.real_sky(false);
+}
+
+/// The picture that the camera drew last.
+fn last(shown: &mut Shown) -> Picture {
+    let world = shown.app.world_mut();
+    let mut eyes = world.query_filtered::<&RenderTarget, With<SceneCamera>>();
+    let RenderTarget::Image(paper) = eyes.single(world).unwrap() else {
+        unreachable!("the check draws into memory")
+    };
+    let paper = paper.handle.clone();
+    Picture::copy_of(&shown.app, &paper)
+}
+
+/// How many of a thousand pixels are not close to each other.
+fn far_apart(one: &Picture, other: &Picture) -> usize {
+    let pairs = one.pixels().zip(other.pixels());
+    let all = one.pixels().count();
+    let far = pairs.filter(|((_, a), (_, b))| {
+        let off = a.iter().zip(b).map(|(a, b)| a.abs_diff(*b));
+        off.max().unwrap_or(0) > CLOSE
+    });
+    far.count() * 1000 / all
 }
