@@ -100,8 +100,7 @@ const MORE: &[Step] = &[
     step(uses, "begin", Some("new-character")),
     step(alone, "", None),
     step(open_pause, "settings", None),
-    step(uses, "game.difficulty", None),
-    step(back, "page controls", None),
+    step(uses, "page controls", None),
     step(uses, "input.bind.menu.confirm", Some("controls")),
     step(alone, "", None),
     step(open_pause, "first-screen", None),
@@ -237,7 +236,7 @@ fn take(shown: &mut Shown, step: &Step) -> bool {
     }
     let wanted = NodeId::from(step.to);
     // The names of the pages are above the list or beside it.
-    let ways = [Down, Up, Right, Left, Up, Down];
+    let ways = [Down, Up, Right, Down, Left, Up, Down];
     for way in ways {
         for _ in 0..60 {
             let menus = &mut app.world_mut().resource_mut::<Menus>().0;

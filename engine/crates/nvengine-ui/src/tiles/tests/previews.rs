@@ -44,6 +44,7 @@ fn front(hand: Hand) -> Front {
         ..Keys::new()
     });
     front.open(&settings_with(false, false));
+    front.goes_to_the_names();
     for (part, is_page) in [("page display", true), (OPTION, false)] {
         for _ in 0..30 {
             if front.focus() == part {

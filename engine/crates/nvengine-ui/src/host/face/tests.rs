@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-use crate::arrange::Placed;
+use crate::arrange::{Paint, Placed};
 use crate::model::{UiModel, UiRequest};
 use crate::parts::{column, field};
 use crate::places::{Places, Rect};
@@ -17,6 +17,8 @@ struct Seen {
     draws: usize,
     is_arranged: bool,
     below: Vec<(String, bool)>,
+    /// How many veils lie above each other.
+    veils: usize,
 }
 
 fn name(tree: &UiTree) -> String {
@@ -34,6 +36,11 @@ impl UiRenderer for Seen {
         self.is_arranged = shown.arrangement.is_some();
         let below = shown.below.iter();
         self.below = below.map(|one| (name(&one.tree), one.has_parts)).collect();
+        let below = shown.below.iter().map(|one| &one.arrangement);
+        let decor = shown.arrangement.into_iter().chain(below);
+        let decor = decor.flat_map(|one| &one.decor);
+        let veils = decor.filter(|decor| matches!(decor.what, Drawn::Veil(_)));
+        self.veils = veils.count();
     }
 
     fn places(&mut self) -> Option<Places> {
@@ -57,6 +64,11 @@ impl Faces for ByName {
             around,
             ..Arrangement::default()
         };
+        if menu.menu.as_str().ends_with("page") {
+            let veil = Drawn::Veil(Paint::dark(200));
+            all.around = Around::Backdrop;
+            all.decor.push(Decor::below(Rect::default(), veil));
+        }
         if menu.menu.as_str() != "without its field" {
             let first = menu.tree.parts()[0].id.clone();
             all.placed.insert(first, Placed::at(Rect::default()));
@@ -72,6 +84,10 @@ fn open(host: &mut UiHost, menu: &str) {
 }
 
 fn below(menus: &[&str]) -> Vec<(String, bool)> {
+    seen(menus).below
+}
+
+fn seen(menus: &[&str]) -> Seen {
     let mut host = UiHost::new(PlayerId(1));
     host.use_faces(Arc::new(ByName));
     for menu in menus {
@@ -82,7 +98,18 @@ fn below(menus: &[&str]) -> Vec<(String, bool)> {
         ..Seen::default()
     };
     host.show(&mut seen, &Theme::CALM);
-    seen.below
+    seen
+}
+
+#[test]
+fn the_world_is_as_dark_behind_the_second_page_as_behind_the_first() {
+    assert_eq!(seen(&["pause", "a page"]).veils, 1);
+    let two = seen(&["pause", "a page", "another page"]);
+    assert_eq!((two.veils, two.below.len()), (1, 2));
+    assert_eq!(
+        seen(&["pause", "a page", "another page", "question"]).veils,
+        1
+    );
 }
 
 #[test]

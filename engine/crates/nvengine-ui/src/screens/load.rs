@@ -651,7 +651,7 @@ fn stand_in(menu: &Asked<'_>) -> Arrangement {
     } else {
         all.about = Some(about);
     }
-    all.decor.push(stand_in::dark(shares, 215));
+    all.decor.push(stand_in::veil(shares, Paint::dark(215)));
     // A thin line above the rows.
     let rule = Rect {
         top: top - 0.8 * menu.theme.gap,

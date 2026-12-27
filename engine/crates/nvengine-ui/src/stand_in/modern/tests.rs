@@ -488,7 +488,9 @@ fn behind(all: &Arrangement, theme: &Theme, [x, y]: [f32; 2]) -> [f64; 3] {
     decor.sort_by(|one, other| one.depth.total_cmp(&other.depth));
     for one in decor.into_iter().filter(|decor| is_here(decor.rect)) {
         match &one.what {
-            Drawn::Fill(paint) => light = over(light, theme.palette.paint(*paint)),
+            Drawn::Fill(paint) | Drawn::Veil(paint) => {
+                light = over(light, theme.palette.paint(*paint));
+            }
             Drawn::Panel(_) => light = over(light, theme.ground),
             Drawn::Picture(picture) => light = brightest(picture),
             Drawn::Turns(pictures, ..) => {

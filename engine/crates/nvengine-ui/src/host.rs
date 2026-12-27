@@ -251,6 +251,9 @@ impl UiHost {
     }
 
     fn touch(&mut self) {
+        if let Some(open) = self.front_mut() {
+            open.sees_the_names();
+        }
         self.changed = true;
         self.reveal = true;
     }

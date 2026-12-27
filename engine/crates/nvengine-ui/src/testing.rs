@@ -152,6 +152,7 @@ impl Screen {
         assert_eq!(reached, all, "with the directions");
         let mut reached = BTreeSet::new();
         let mut mouse = self.clone();
+        mouse.goes_to_the_top();
         // The names of the pages can be pressed, and each page is another one to go through.
         let mut pages: Vec<_> = all.iter().filter(|id| id.starts_with("page ")).collect();
         for _ in 0..=mouse.lines().len() * (1 + pages.len()) {
@@ -171,9 +172,24 @@ impl Screen {
             }
             if mouse.sees() == before && !pages.is_empty() {
                 mouse.presses(pages.remove(0));
+                mouse.goes_to_the_top();
             }
         }
         assert_eq!(reached, all, "with the mouse");
+    }
+
+    /// Turns the wheel until the list is at its upper end. A page can begin further down, with the first part with which something
+    /// happens.
+    fn goes_to_the_top(&mut self) {
+        loop {
+            let before = self.sees();
+            for at in 0..before.lines().count() {
+                self.host.wheel([0.0, small(at)], -1.0);
+            }
+            if self.sees() == before {
+                return;
+            }
+        }
     }
 
     /// Presses this part with the mouse, wherever it is seen.

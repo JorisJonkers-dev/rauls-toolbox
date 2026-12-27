@@ -335,7 +335,7 @@ impl<'a> Build<'a> {
         let (within, rect) = self.clipped(root, decor.clip, decor.rect, unit);
         let palette = self.theme.palette;
         match &decor.what {
-            Drawn::Fill(paint) => {
+            Drawn::Fill(paint) | Drawn::Veil(paint) => {
                 self.filled(within, at(rect), palette.paint(*paint));
             }
             Drawn::Fade { from, to, across } => {
