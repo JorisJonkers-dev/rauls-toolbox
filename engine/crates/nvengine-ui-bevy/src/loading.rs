@@ -97,6 +97,12 @@ impl LoadingScreen {
         self.curtain.is_open() && self.curtain.dark() <= 0.0
     }
 
+    /// Whether nobody sees the world, because this screen or the dark before and after it is over all of it.
+    #[must_use]
+    pub const fn covers(&self) -> bool {
+        self.curtain.is_open()
+    }
+
     /// Whether it is on the screen, or on its way there or back.
     #[must_use]
     pub fn is_there(&self) -> bool {

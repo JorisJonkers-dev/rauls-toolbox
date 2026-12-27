@@ -19,7 +19,7 @@ use bevy::render::render_resource::PipelineCache;
 use bevy::render::renderer::{RenderGraph, RenderGraphSystems};
 use nvengine_loop::Frame;
 use nvengine_ui::MenuId;
-use nvengine_ui_bevy::Menus;
+use nvengine_ui_bevy::{LoadingScreen, Menus};
 use nvsim_game::Event;
 use nvsim_world::WorldEvent;
 
@@ -29,11 +29,12 @@ fn count(clock: &Clock, what: Happens, count: usize) {
     clock.happens(Of::Main, what, u32::try_from(count).unwrap_or(u32::MAX));
 }
 
-/// Ticks, cells and menus.
+/// Ticks, cells, menus and the loading screen.
 fn of_the_game(
     frames: Res<'_, Frames>,
     frame: Res<'_, Frame>,
     menus: Option<Res<'_, Menus>>,
+    screen: Option<Res<'_, LoadingScreen>>,
     mut top: Local<'_, Option<MenuId>>,
 ) {
     let clock = &frames.0;
@@ -47,6 +48,9 @@ fn of_the_game(
             )
         });
         count(clock, Happens::Cell, cells.count());
+    }
+    if screen.is_some_and(|screen| screen.covers()) {
+        count(clock, Happens::Hidden, 1);
     }
     let Some(menus) = menus.filter(DetectChanges::is_changed) else {
         return;

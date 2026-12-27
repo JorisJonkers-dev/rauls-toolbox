@@ -88,11 +88,13 @@ pub enum Happens {
     TextureSize,
     /// The render world asked for a new pipeline.
     Pipeline,
+    /// The player sees the loading screen and nothing of the place.
+    Hidden,
 }
 
 impl Happens {
     /// All of them.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Tick,
         Self::Cell,
         Self::Menu,
@@ -100,6 +102,7 @@ impl Happens {
         Self::Mesh,
         Self::TextureSize,
         Self::Pipeline,
+        Self::Hidden,
     ];
 
     /// The word behind its count.
@@ -113,6 +116,7 @@ impl Happens {
             Self::Mesh => "meshes",
             Self::TextureSize => "KiB of textures",
             Self::Pipeline => "pipelines",
+            Self::Hidden => "behind the loading screen",
         }
     }
 
