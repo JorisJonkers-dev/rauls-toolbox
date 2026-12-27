@@ -64,7 +64,7 @@ Every person has an entity that this crate makes from their row alone. It stands
 - **One reference cannot have two rows here.** The store in the simulation has one row for each form. Two people with the number of one player can only come from a fault. Then the one that was the player's body stays it, and without one it is the lowest id, so every machine takes the same one.
 - **Somebody who leaves in the tick in which they came**, or in a later tick of the same frame, never gets an entity.
 - **Somebody who comes back** is a new entity and is there at once. Nothing glides from where they stood before.
-- **The people of the plugins** have no row yet, because the simulation gives one for the players alone. `src/bystander.rs` lets them stand where their reference is, when its object is a person. They have an entity like everybody else, only near the camera, and it goes when the simulation has a row for them. They are turned as their plugin has them, and one that is switched off is not there. Whoever comes nearer than five metres is looked at. That is a choice of this engine and no claim about the original.
+- **The people and the creatures of the plugins** have a row while the simulation moves them: near a player, in a game in which somebody has a task. `src/bystander.rs` lets everybody else stand where their reference is. They have an entity like everybody else, only near the camera, and it goes when the simulation has a row for them. They are turned as their plugin has them, and one that is switched off is not there. Whoever comes nearer than five metres is looked at. That is a choice of this engine and no claim about the original.
 
 ## How people move
 
