@@ -45,7 +45,8 @@ This crate never links Bevy and needs no GPU.
 - The scripts run in the order of the ids of their references. [`nvsim-game`](../nvsim-game/README.md) says when in a tick. After a tick that was full, that order begins in the middle and goes round.
 - **A script that stops is named and not skipped.** It begins again in the next tick. `ScriptEvent::Stopped` says the script, the place, the reason and the count, the first time, the tenth, the hundredth and so on. A script without a program is said once.
 - **A tick has room for 100,000 steps** (`STEPS_OF_A_TICK`). The script that is running then goes on to its end. The others wait, and the next tick begins with them, so every script gets its turn. `ScriptEvent::Waits` says when that begins.
-- The simulation does not know which cells are loaded, so every reference in the world counts as loaded.
+- **A tick asks for the references that were made in play, and for no other list of them.** The references of the plugins with something to run are known when the game starts. So a tick costs as much as there are scripts, however many things are placed: `Around::made` says it to whoever answers, and `crates/nvsim-game/tests/made_in_play.rs` counts it.
+- The system does not ask which cells are near a player, so every reference in the world counts as loaded.
 
 ## The scripts of a stage and of a line
 
@@ -80,6 +81,7 @@ A test makes its scripts by code, with `Script` of [`nvsim-testkit`](../nvsim-te
 | --- | --- |
 | `src/vm/tests.rs` | The language, over a host of a few maps |
 | `src/section.rs`, `src/game_mode.rs` | The save, and the scripts of a tick, over a made-up world |
+| `crates/nvsim-game/tests/made_in_play.rs` | The order of the scripts while things are made, moved, switched off and taken, and how many forms a tick looks at |
 | `crates/nvsim-game/tests/scripts.rs` | Whole games: the hash after every tick with and without a save, committed hashes, and scripts that cannot go on |
 
 ## Capabilities

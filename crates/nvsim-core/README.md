@@ -71,6 +71,8 @@ The build script of the crate calls `nvbase_discover::modules` on the folder wit
 - **They are state.** The forms, the numbers and who made each form (`Creator`) are part of the hash. The domain of a kind saves its forms and gives them back with `Stores::put_back`; the section `core` holds the numbers and the makers.
 - **A system that makes a form has to state that it runs scripts**, so it runs alone. The number depends on what was made before it.
 
+`Forms::made_ids_of` gives these forms alone, in the order of their ids. A system that asks for `Forms::ids_of` in every tick goes through everything that the plugins place, which is hundreds of thousands of references in a real game. For the test of such a system the feature `counted` counts how many forms this thread has looked at: `forms_looked_at`.
+
 ### Forms changed in play
 
 `Change::change_form` gives a form another value, also one of a plugin. It is there for a script function that changes an object itself and not one reference to it. From then on every `Forms` gives the new value, for every reference of that object. The `FormTable` stays as it is, and so do the forms of other domains for that record.
