@@ -6,6 +6,8 @@
 //! [`Forms`] is what the simulation asks. What play changes is state in a [`Store`](crate::Store), beside the form. A
 //! change of the form itself is state too, in the [`Overrides`], which [`Forms`] reads first.
 
+#[cfg(feature = "counted")]
+mod counted;
 pub(crate) mod made;
 mod overrides;
 mod problem;
@@ -20,6 +22,8 @@ use std::fmt;
 
 use nvdata_resolve::{FormId, LocalId, RecordKind};
 
+#[cfg(feature = "counted")]
+pub use counted::forms_looked_at;
 pub use made::Creator;
 use made::RunTimeForms;
 use overrides::Codec;
@@ -211,6 +215,8 @@ impl<'a> Forms<'a> {
     /// Panics like [`FormTable::get`].
     #[must_use]
     pub fn get<F: Form>(self, id: FormId) -> Option<&'a F> {
+        #[cfg(feature = "counted")]
+        counted::one();
         if id.is_run_time() {
             self.made.get(id)
         } else {
@@ -222,6 +228,8 @@ impl<'a> Forms<'a> {
     /// `F` is there is what [`Forms::get`] says.
     #[must_use]
     pub fn kind(self, id: FormId) -> Option<FormKind> {
+        #[cfg(feature = "counted")]
+        counted::one();
         if id.is_run_time() {
             self.made.kind(id)
         } else {
@@ -234,6 +242,8 @@ impl<'a> Forms<'a> {
     /// not. For a form that was made in play it is the kind of that form.
     #[must_use]
     pub fn record_kind(self, id: FormId) -> Option<FormKind> {
+        #[cfg(feature = "counted")]
+        counted::one();
         if id.is_run_time() {
             self.made.kind(id)
         } else {
@@ -256,9 +266,21 @@ impl<'a> Forms<'a> {
         // The ids of the forms made in play stand between those of the first 255 plugins and those of the rest.
         let (before, after) = self.table.ids_around::<F>(FormId::run_time(LocalId::MAX));
         let plugins = |ids: &'a [FormId]| ids.iter().copied();
-        plugins(before)
+        let ids = plugins(before)
             .chain(self.made.ids_of::<F>())
-            .chain(plugins(after))
+            .chain(plugins(after));
+        #[cfg(feature = "counted")]
+        let ids = ids.inspect(|_| counted::one());
+        ids
+    }
+
+    /// The ids of those that were made in play, in the order of the ids. It takes as long as there are forms that were made
+    /// in play, however many the plugins have, so a system can ask in every tick.
+    pub fn made_ids_of<F: Form>(self) -> impl Iterator<Item = FormId> + use<'a, F> {
+        let ids = self.made.ids_of::<F>();
+        #[cfg(feature = "counted")]
+        let ids = ids.inspect(|_| counted::one());
+        ids
     }
 }
 
@@ -310,6 +332,7 @@ mod tests {
         // The plugin at position 255 has the place after that of the forms made in play.
         let ids: Vec<FormId> = forms.ids_of::<Chest>().collect();
         assert_eq!(ids, [id(0, 0x12), own, id(256, 0x12)]);
+        assert_eq!(forms.made_ids_of::<Chest>().collect::<Vec<_>>(), [own]);
         assert!(ids.is_sorted());
 
         // A record of which no form is made is no form, and it is there.
