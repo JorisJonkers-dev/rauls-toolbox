@@ -1,0 +1,7 @@
+1scn MadeUpErrand
+short iStep
+begin MenuMode 1012
+if IsModLoaded "Made Up.esp"
+set iStep to iStep - 1 - 2 ; a guess
+endif
+end

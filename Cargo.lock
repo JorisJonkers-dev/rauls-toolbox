@@ -2096,6 +2096,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvdata-script-compile"
+version = "0.0.0"
+dependencies = [
+ "nvdata-script",
+ "nvdata-testkit",
+ "nvdata-text",
+ "proptest",
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvdata-shapes"
 version = "0.0.0"
 dependencies = [

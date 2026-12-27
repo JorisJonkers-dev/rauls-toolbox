@@ -1,0 +1,6 @@
+0scn Later
+Begin GameMode
+let a := 5
+while a > 3
+loop
+end

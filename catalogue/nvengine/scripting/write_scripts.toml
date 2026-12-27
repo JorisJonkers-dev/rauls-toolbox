@@ -8,20 +8,23 @@ notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2
 [[item]]
 id = "compile"
 title = "Turn script text into a compiled script"
-status = "missing"
-notes = "First version. [documented] docs/PLAN.md 8.8."
+status = "partial"
+evidence = ["crates/nvdata-script-compile/src/lib.rs"]
+notes = "First version. [documented] docs/PLAN.md 8.8. Built: the plain language becomes the program that the decoder gives. Missing: the language of the extender, and the bytes of a compiled script."
 
 [[item]]
 id = "find_mistakes"
 title = "Say in which line a mistake is and what was expected"
-status = "missing"
-notes = "First version. [documented] specs/script/language-script-types-and-blocks.md C20; specs/mcm/menu-protocol.md C15."
+status = "implemented"
+evidence = ["crates/nvdata-script-compile/src/problem.rs"]
+notes = "First version. [documented] specs/script/language-script-types-and-blocks.md C20; specs/mcm/menu-protocol.md C15. Built: every mistake with its line, its word and what was expected, and a near name."
 
 [[item]]
 id = "name_checks"
 title = "Refuse a name that means two things"
-status = "missing"
-notes = "First version. [documented] specs/script/language-variables-and-values.md C2, C3."
+status = "implemented"
+evidence = ["crates/nvdata-script-compile/src/scope.rs"]
+notes = "First version. [documented] specs/script/language-variables-and-values.md C2, C3. Built: two variables, a variable and a form, and a name that is a function too."
 
 [[item]]
 id = "compile_extended"
