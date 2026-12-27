@@ -786,7 +786,7 @@ fn said(part: &Part, texts: &Texts, writing: Option<&str>) -> String {
     }
 }
 
-/// Which ways a value can still go: 0 for only up, 1 for both, 2 for only down.
+/// Which ways a value can still go: 0 for only down, 1 for both, 2 for only up.
 fn ways(kind: &Kind) -> f32 {
     let (is_first, is_last) = match kind {
         Kind::Switch { on, .. } => (!on, *on),
@@ -799,8 +799,8 @@ fn ways(kind: &Kind) -> f32 {
         _ => return 1.0,
     };
     match (is_first, is_last) {
-        (true, false) => 0.0,
-        (false, true) => 2.0,
+        (true, false) => 2.0,
+        (false, true) => 0.0,
         _ => 1.0,
     }
 }

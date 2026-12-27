@@ -81,7 +81,7 @@ pub struct Sets {
     /// How wide the place at the right end of a row is in which this engine writes the number of a slider, because the games
     /// have only a line for it.
     pub number: Option<f32>,
-    /// Which ways a value can still go: 0 for only up, 1 for both, 2 for only down.
+    /// Which ways a value can still go: 0 for only down, 1 for both, 2 for only up.
     pub ways: Option<String>,
     /// Whether it is on.
     pub on: Option<String>,
