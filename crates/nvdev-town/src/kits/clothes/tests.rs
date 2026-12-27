@@ -1,0 +1,292 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! What holds for all clothes, and for some outfits on a body that moves. The bodies are the stand-ins of the people, so
+//! the tests say the same on every machine; one runs on the model itself when somebody asks for it.
+
+use std::collections::BTreeSet;
+
+use super::math::{V, dot, less};
+use super::outfits::Cut;
+use super::*;
+use crate::kit::{Covers, Part, problems};
+use crate::kits::people::cast::{Cast, Picture};
+use crate::kits::people::folk::FOLK;
+use crate::kits::people::maths::{Place, Quat};
+use crate::kits::people::{bones, pose, source};
+
+#[test]
+fn the_kit_has_no_problem() {
+    let bodies = people::kit().bodies().unwrap();
+    let found = problems(&[kit()], &With { seed: 1, bodies });
+    assert!(found.is_empty(), "{found:#?}");
+    let all = wardrobe(bodies);
+    // A record names a model for a man and one for a woman.
+    let files: BTreeSet<String> = all.iter().map(|piece| piece.name.file()).collect();
+    for record in records::all() {
+        for sub in record
+            .subs
+            .iter()
+            .filter(|sub| [*b"MODL", *b"MOD3"].contains(&sub.sig))
+        {
+            let path = std::str::from_utf8(&sub.data)
+                .unwrap()
+                .trim_end_matches('\0');
+            assert!(
+                files.contains(&format!(r"meshes\{path}")),
+                "nobody makes {path}"
+            );
+        }
+    }
+    // Nobody wears a garment of another size than his own, and no garment has more triangles than it may have.
+    for piece in all.iter() {
+        let name = piece.name.piece.clone() + "_" + piece.name.state.word();
+        let most = Cut::named(&name).unwrap().garment.most;
+        // Its front faces to the outside, or the engine would light its other side. Into a ring, such as a belt, one looks from
+        // above.
+        let rings = Covers::NECKLACE.and(Covers::HEADBAND).and(Covers::BACK);
+        let most_inside = if Cut::named(&name).unwrap().garment.covers.meets(rings) {
+            0.5
+        } else {
+            0.3
+        };
+        let inside = icon::inside(piece);
+        assert!(
+            inside < most_inside,
+            "{name}: {inside} of what one sees is its inside"
+        );
+        assert!(
+            piece.triangles() <= most + most / 50 + 40,
+            "{name}: {} and not {most}",
+            piece.triangles()
+        );
+    }
+}
+
+#[test]
+fn everybody_wears_what_fits_and_nobody_the_same() {
+    let mut known = BTreeSet::new();
+    for (who, outfit) in FOLK.iter().zip(OUTFITS) {
+        assert_eq!(who.wears, outfit);
+        let words: Vec<&str> = outfit
+            .iter()
+            .filter_map(|name| Cut::named(name))
+            .map(|cut| cut.garment.word)
+            .collect();
+        assert_eq!(words.len(), outfit.len(), "{outfit:?}");
+        assert!(known.insert(words), "{outfit:?} is there twice");
+        let mut covers = Covers::NONE;
+        let mut layer = 0;
+        for name in outfit {
+            let cut = Cut::named(name).unwrap();
+            assert_eq!(
+                (cut.female, WEIGHTS[cut.weight].1),
+                (who.female, who.weight),
+                "{name}"
+            );
+            assert!(
+                !covers.meets(cut.garment.covers),
+                "{}: two things in one place: {name}",
+                who.name
+            );
+            assert!(
+                cut.garment.layer >= layer,
+                "{}: {name} goes below what is on already",
+                who.name
+            );
+            covers = covers.and(cut.garment.covers);
+            layer = cut.garment.layer;
+        }
+        // Everybody has something around the body, on the legs and on the feet.
+        assert!(
+            covers.meets(Covers::UPPER_BODY.and(Covers::MASK).and(Covers::OVER_1)),
+            "{}",
+            who.name
+        );
+        assert!(covers.has(Covers::OVER_3), "{} is without shoes", who.name);
+    }
+}
+
+/// Nobody draws the skin below a shirt with long sleeves, trousers and boots, so it cannot come through them. What is left is
+/// the neck with what one sees in an open collar, and the wrists.
+#[test]
+fn what_clothes_hide_is_not_there() {
+    let cast = people::cast();
+    let who = &FOLK[0];
+    let all = cast.whole(who);
+    let mut seen = BTreeSet::new();
+    for drawn in all
+        .iter()
+        .filter(|drawn| matches!(drawn.picture, Picture::Body { .. }))
+    {
+        let skin = drawn.part.skin.as_ref().expect("a body has bones");
+        let used: BTreeSet<u32> = drawn.part.triangles.iter().flatten().copied().collect();
+        seen.extend(
+            used.iter()
+                .map(|point| skin.weights[*point as usize])
+                .map(|weights| {
+                    let most = weights
+                        .into_iter()
+                        .reduce(|a, b| if b.1 > a.1 { b } else { a });
+                    usize::from(most.expect("four bones").0)
+                }),
+        );
+    }
+    assert!(!seen.is_empty(), "the neck is there");
+    let [left, right] = bones::ARMS;
+    let bare = [
+        bones::CHEST,
+        bones::NECK,
+        bones::HEAD,
+        left,
+        left + 2,
+        left + 3,
+        right,
+        right + 2,
+        right + 3,
+    ];
+    assert!(seen.iter().all(|bone| bare.contains(bone)), "{seen:?}");
+}
+
+/// How somebody stands, by the ways of all bones.
+type Stance = [Place; bones::BONES];
+
+fn moved(part: &Part, places: &Stance) -> Part {
+    let mut part = part.clone();
+    let weights = part
+        .skin
+        .clone()
+        .expect("everything on a body has bones")
+        .weights;
+    for (n, weights) in weights.iter().enumerate() {
+        part.at[n] = bones::moved(places, weights, part.at[n]);
+        part.normals[n] = bones::turned(places, weights, part.normals[n]);
+    }
+    part
+}
+
+/// The points of a part that are not at its edge.
+fn within(part: &Part) -> Vec<usize> {
+    let mut lines = std::collections::BTreeMap::<[u32; 2], u32>::new();
+    for [a, b, c] in &part.triangles {
+        for [a, b] in [[a, b], [b, c], [c, a]] {
+            *lines.entry([*a.min(b), *a.max(b)]).or_default() += 1;
+        }
+    }
+    let edge: BTreeSet<u32> = lines
+        .iter()
+        .filter(|(_, times)| **times == 1)
+        .flat_map(|(line, _)| *line)
+        .collect();
+    (0..part.at.len())
+        .filter(|n| !edge.contains(&u32::try_from(*n).unwrap()))
+        .collect()
+}
+
+/// How far a point is above the nearest spot of the cloth that is not its edge. Nothing: there is no cloth near it.
+fn above(cloth: &[(&Part, Vec<usize>)], at: V) -> Option<f32> {
+    let mut near = (0.025_f32 * 0.025, None);
+    for (part, points) in cloth {
+        for n in points {
+            let way = less(at, part.at[*n]);
+            let far = dot(way, way);
+            if far < near.0 {
+                near = (far, Some(dot(way, part.normals[*n])));
+            }
+        }
+    }
+    near.1
+}
+
+/// How many points of what is below come through the cloth when somebody moves, of how many that lie below it.
+fn through(below: &[Part], cloth: &[Part], stances: &[Stance]) -> [usize; 2] {
+    let rest = |parts: &[Part]| -> Vec<Vec<usize>> { parts.iter().map(within).collect() };
+    let inner = rest(cloth);
+    let with = |parts: &[Part], at: V| {
+        let all: Vec<(&Part, Vec<usize>)> = parts.iter().zip(inner.clone()).collect();
+        above(&all, at)
+    };
+    let mut count = [0; 2];
+    for part in below {
+        let hidden: Vec<usize> = (0..part.at.len())
+            .filter(|n| with(cloth, part.at[*n]).is_some_and(|far| far < 0.0))
+            .collect();
+        for stance in stances {
+            let part = moved(part, stance);
+            let cloth: Vec<Part> = cloth.iter().map(|part| moved(part, stance)).collect();
+            let all: Vec<(&Part, Vec<usize>)> = cloth.iter().zip(inner.clone()).collect();
+            let out = hidden
+                .iter()
+                .filter(|n| above(&all, part.at[**n]).is_some_and(|far| far > 0.003));
+            count = [count[0] + out.count(), count[1] + hidden.len()];
+        }
+    }
+    count
+}
+
+/// How many triangles somebody may have, with hair and clothes.
+const MOST: usize = 25_000;
+
+/// Dresses some of the twelve, lets them stand, walk and run, and counts what comes through.
+fn moves_with_its_body(cast: &Cast, bodies: &dyn Bodies, numbers: &[usize], most: [f32; 2]) {
+    for number in numbers {
+        let who = &FOLK[*number];
+        let joints = &cast.model(who).human.joints;
+        let as_it = |(pose, hip): (bones::Pose, V)| bones::places(joints, &pose, hip);
+        let stances: Vec<Stance> = [
+            who.way.at(joints, 0.1, 1.0),
+            pose::WALK.at(0.1, 0.0),
+            pose::RUN.at(0.3, 0.0),
+        ]
+        .iter()
+        .map(|stance| as_it(stance.pose(joints)))
+        .chain([as_it(([Quat::NONE; bones::BONES], [0.0; 3]))])
+        .collect();
+        let skin = cast
+            .whole(who)
+            .into_iter()
+            .filter(|drawn| matches!(drawn.picture, Picture::Body { .. } | Picture::Hands { .. }));
+        let skin: Vec<Part> = skin.map(|drawn| drawn.part).collect();
+        let clothes = outfits_of(bodies, &[*number]);
+        let all = cast
+            .whole(who)
+            .iter()
+            .map(|drawn| drawn.part.triangles.len())
+            .chain(clothes.iter().map(Piece::triangles))
+            .sum::<usize>();
+        assert!(all <= MOST, "{} has {all} triangles", who.name);
+        for (place, piece) in clothes.iter().enumerate() {
+            let name = &piece.name.piece;
+            let [out, of] = through(&skin, &piece.near, &stances);
+            println!("{}: {name}: {out} of {of} points of the skin", who.name);
+            #[allow(clippy::cast_precision_loss, reason = "a few thousand points")]
+            let share = |[out, of]: [usize; 2]| out as f32 / of.max(1) as f32;
+            assert!(
+                share([out, of]) <= most[0],
+                "{name}: {out} of {of} points of the skin come through"
+            );
+            for other in &clothes[..place] {
+                let [out, of] = through(&other.near, &piece.near, &stances);
+                println!("  over {}: {out} of {of}", other.name.piece);
+                assert!(
+                    share([out, of]) <= most[1],
+                    "{name}: {out} of {of} points of {} come through",
+                    other.name.piece
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn clothes_go_with_a_body_that_walks_and_runs() {
+    let cast = people::cast();
+    moves_with_its_body(cast, people::kit().bodies().unwrap(), &[3, 5], [0.08, 0.04]);
+}
+
+#[test]
+#[ignore = "needs the model of MakeHuman, which `nvdev-town fetch` brings; no test reaches the net"]
+fn clothes_go_with_the_model_itself() {
+    let cast = Cast::new(source::read(&source::folder()).expect("somebody has fetched the model"));
+    let all: Vec<usize> = (0..FOLK.len()).collect();
+    moves_with_its_body(&cast, &people::Of(&cast), &all, [0.03, 0.03]);
+}
