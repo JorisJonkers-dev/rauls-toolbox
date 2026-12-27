@@ -66,8 +66,8 @@ impl<F> Forms<F> for NoForms {
 
 /// The numbers of functions and block types that the catalogue does not have.
 ///
-/// A program names both by a number, and no row of a real function has one yet. The number of a row always comes first;
-/// this is asked for the others.
+/// A program names both by a number. The number of a row always comes first; this is asked for the others, such as the
+/// functions of an extender, whose numbers no page states.
 pub trait Numbers {
     /// The number of a function whose row has no opcode.
     fn function(&self, row: &Function) -> Option<u16>;

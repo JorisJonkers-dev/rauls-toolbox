@@ -237,7 +237,7 @@ pub enum NotKnown {
     ComparisonOfAComparison,
     /// `5.`, and `5.5a`.
     NumberShape,
-    /// A name with letters other than a to z, or that begins with a digit.
+    /// A name with letters other than a to z.
     NameShape,
     /// One name for a variable and a function, or for a function and a form.
     TwoMeanings,
@@ -251,19 +251,15 @@ pub enum NotKnown {
     ParameterOfTheBlock,
     /// A block without the parameter that its page shows.
     BlockWithoutItsParameter,
-    /// A text without quotation marks.
-    TextWithoutMarks,
-    /// A word of a list, such as an actor value, between quotation marks.
-    WordInMarks,
-    /// The values behind a message.
+    /// What a parameter can be that no script of the games gives.
+    KindOfTheParameter,
+    /// Something else than a variable that holds a number, as a value of a message.
     ValuesOfAMessage,
-    /// A variable that a result script declares.
-    VariableInAResultScript,
 }
 
 impl NotKnown {
     /// Every one.
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 13] = [
         Self::MinusInFront,
         Self::MinusBehindACall,
         Self::ComparisonOfAComparison,
@@ -275,10 +271,8 @@ impl NotKnown {
         Self::NumberOfTheBlock,
         Self::ParameterOfTheBlock,
         Self::BlockWithoutItsParameter,
-        Self::TextWithoutMarks,
-        Self::WordInMarks,
+        Self::KindOfTheParameter,
         Self::ValuesOfAMessage,
-        Self::VariableInAResultScript,
     ];
 
     /// What is not known, and what to write instead where there is something.
@@ -298,9 +292,7 @@ impl NotKnown {
             Self::NumberShape => {
                 "whether a number can end with anything but a digit. Write `5` and not `5.`"
             }
-            Self::NameShape => {
-                "whether a name can begin with a digit or have letters other than a to z"
-            }
+            Self::NameShape => "whether a name can have letters other than a to z",
             Self::TwoMeanings => "which one is meant, because two things have this name",
             Self::VariableOfARefVariable => {
                 "whether a variable of another script can be reached through a `ref` variable. \
@@ -312,52 +304,51 @@ impl NotKnown {
             Self::BlockWithoutItsParameter => {
                 "whether this block type can stand without its parameter"
             }
-            Self::TextWithoutMarks => {
-                "whether a text can stand without quotation marks. Write it between two of them"
+            Self::KindOfTheParameter => "what this parameter can be",
+            Self::ValuesOfAMessage => {
+                "whether this can be a value of a message. Put a number into a variable and give that"
             }
-            Self::WordInMarks => {
-                "whether such a word can stand between quotation marks. Write it without them"
-            }
-            Self::ValuesOfAMessage => "how the values behind a message are written",
-            Self::VariableInAResultScript => "whether a result script can declare a variable",
         }
     }
 }
 
-/// A place where the compiler took the reading that is most likely, and no page says that it is the right one. The
-/// program is made all the same.
+/// A place where the order of two operators changes the value, and where an author can expect another order than the one
+/// that the game has. The program is made all the same.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Note {
-    /// The operator that shows the guess.
+    /// The operator that is worked out last.
     pub place: Place,
-    /// Which guess.
-    pub guess: Guess,
+    /// The order that the program has.
+    pub order: Order,
 }
 
 impl fmt::Display for Note {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "line {}: {}", self.place.line, self.guess)
+        write!(f, "line {}: {}", self.place.line, self.order)
     }
 }
 
-/// What the compiler guesses. `[hypothesis]`, both: no page ranks the operators of the plain language
-/// (language-expressions-and-calls, open questions).
+/// In which order the plain language works out operators where no brackets say it. No page ranks them. `[observed]`, both:
+/// the compiled scripts of the two games have this order wherever their text shows it (the observation
+/// `script-operator-order`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum Guess {
+pub enum Order {
     /// Operators of one rank are worked out from left to right.
     LeftToRight,
-    /// `&&` is worked out before `||`, as in the language of the script extender (xnvse-expressions C3).
-    AndBeforeOr,
+    /// `||` is worked out before `&&`. In the language of the script extender it is the other way round
+    /// (xnvse-expressions C3).
+    OrBeforeAnd,
 }
 
-impl fmt::Display for Guess {
+impl fmt::Display for Order {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::LeftToRight => {
-                "it is a guess that this is worked out from left to right; brackets make it certain"
+                "this is worked out from left to right; brackets make it plain"
             }
-            Self::AndBeforeOr => {
-                "it is a guess that `&&` is worked out before `||`; brackets make it certain"
+            Self::OrBeforeAnd => {
+                "`||` is worked out before `&&` here, and in the language of the script extender it is the other way \
+                 round; brackets make it plain"
             }
         })
     }

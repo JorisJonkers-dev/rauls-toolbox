@@ -16,6 +16,7 @@ pub const BEARING: u16 = 0xFF14;
 pub const SAY: u16 = 0xFF15;
 pub const SKILL: u16 = 0xFF16;
 pub const PLACE: u16 = 0xFF17;
+pub const SHOUT: u16 = 0xFF18;
 pub const ECHO: u16 = 0xFF1B;
 
 /// The code of the block type `MadeUpTick`, which takes nothing, and of `MadeUpMeet`, which takes a value.
@@ -83,7 +84,7 @@ pub fn catalogue() -> Catalogue {
         ),
         row(
             "Shout",
-            Some(0xFF18),
+            Some(SHOUT),
             "nothing",
             "trailer = [\"format_vars\", \"int32\"]\n\
              params = [{ name = \"words\", type = \"text\", encoding = \"string\" }]",
@@ -131,6 +132,7 @@ impl Forms<u32> for World {
             ("Door", Named::Form(DOOR)),
             ("Errand", Named::Form(ERRAND)),
             ("Days", Named::Global(DAYS)),
+            ("2ndDoor", Named::Form(0x700)),
             // The name of a function too.
             ("Shout", Named::Form(0x600)),
         ];
@@ -151,8 +153,9 @@ impl Forms<u32> for World {
     }
 
     fn code(&self, kind: &str, word: &str) -> Option<u16> {
-        let is_known = kind == "made_up_skill" && word.eq_ignore_ascii_case("juggling");
-        is_known.then_some(77)
+        // The test of the real catalogue asks for its lists too.
+        let is_a_list = kind == "made_up_skill" || !kind.contains("made_up");
+        (is_a_list && word.eq_ignore_ascii_case("juggling")).then_some(77)
     }
 
     fn near(&self, name: &str) -> Option<String> {

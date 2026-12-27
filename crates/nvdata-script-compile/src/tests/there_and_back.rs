@@ -13,7 +13,7 @@ use super::made_up::*;
 
 /// The names of the variables, by their number, and those of the entries of the reference list.
 const VARIABLES: [&str; 3] = ["iTurns", "fForce", "rThing"];
-const REFS: [&str; 4] = ["Lever", "Errand", "Days", "rThing"];
+const REFS: [&str; 4] = ["Lever", "Errand", "rThing", "Days"];
 const ERRANDS: [&str; 2] = ["Step", "Helper"];
 
 fn entry(at: u16) -> RefIndex {
@@ -43,7 +43,7 @@ fn remote(index: u16) -> VarRef {
 fn global() -> VarRef {
     VarRef {
         on: None,
-        var: VarSlot::Global { global: entry(3) },
+        var: VarSlot::Global { global: entry(4) },
     }
 }
 
@@ -77,14 +77,20 @@ impl Writer {
 
     fn arg(arg: &Arg) -> String {
         match arg {
-            Arg::Int(value) => value.to_string(),
+            // The text has the number of a message only when it is another than 0.
+            Arg::Int32(0) => String::new(),
+            Arg::Int(value) | Arg::Int32(value) => value.to_string(),
             Arg::Float(value) => number(*value),
             Arg::Ref(at) => Self::slot(*at),
             Arg::Var(var) => Self::var(*var),
             Arg::Enum(77) => "juggling".to_owned(),
             Arg::Axis(letter) => letter.to_string(),
             Arg::String(text) => format!("\"{text}\""),
-            other => panic!("{other:?}"),
+            Arg::FormatVars(values) => {
+                let values: Vec<String> = values.iter().map(Self::arg).collect();
+                values.join(" ")
+            }
+            Arg::Enum(_) | Arg::Raw(_) => panic!("{arg:?}"),
         }
     }
 
@@ -103,7 +109,7 @@ impl Writer {
 
     /// The rank of an operator, as this test understands it.
     fn rank(op: Op) -> usize {
-        let ranks = ["||", "&&", "== != < <= > >=", "+ -", "* / %"];
+        let ranks = ["&&", "||", "== != < <= > >=", "+ -", "* / %"];
         let of = |ops: &&str| ops.split(' ').any(|one| one == op.symbol());
         ranks.iter().position(of).expect("an operator")
     }
@@ -227,7 +233,7 @@ fn axis() -> impl Strategy<Value = Arg> {
 
 /// What a call runs on: nothing, a form or the `ref` variable.
 fn on() -> impl Strategy<Value = Option<u16>> {
-    prop::sample::select(vec![None, Some(1), Some(2), Some(4)])
+    prop::sample::select(vec![None, Some(1), Some(2), Some(3)])
 }
 
 /// A call that returns a value.
@@ -276,6 +282,16 @@ fn statements() -> impl Strategy<Value = Vec<Stmt>> {
                 let args = [Some(Arg::String(text)), times];
                 call(None, SAY, args.into_iter().flatten().collect())
             }),
+            (prop::collection::vec(number_variable(), 0..4), 0..=i32::MAX).prop_map(
+                |(values, last)| {
+                    let words = Arg::String("hello".to_owned());
+                    call(
+                        None,
+                        SHOUT,
+                        vec![words, Arg::FormatVars(values), Arg::Int32(last)],
+                    )
+                }
+            ),
             (on(), form(), prop::collection::vec(float(), 0..=2))
                 .prop_map(|(on, place, more)| call(on, PLACE, [vec![place], more].concat())),
         ];
@@ -296,12 +312,12 @@ fn statements() -> impl Strategy<Value = Vec<Stmt>> {
 fn block() -> impl Strategy<Value = Block> {
     let param = prop_oneof![
         any::<i32>().prop_map(Arg::Int),
-        prop::sample::select(vec![1, 2, 4]).prop_map(|at| Arg::Ref(entry(at))),
+        prop::sample::select(vec![1, 2, 3]).prop_map(|at| Arg::Ref(entry(at))),
         Just(Arg::Var(variable(1))),
     ];
     let head = prop_oneof![
         Just((TICK, None)),
-        prop::option::of(param.prop_map(|param| vec![param])).prop_map(|params| (MEET, params)),
+        prop::option::of(param).prop_map(|param| (MEET, Some(param.into_iter().collect()))),
     ];
     (head, statements()).prop_map(|((event, params), body)| Block {
         event,
@@ -310,7 +326,8 @@ fn block() -> impl Strategy<Value = Block> {
     })
 }
 
-/// A program whose first block names every entry of the reference list in its order.
+/// A program whose first block names every entry of the reference list in its order: first what a statement calls
+/// something on, then the rest.
 fn program() -> impl Strategy<Value = Program> {
     let zero = || {
         Expr(vec![Token::Num {
@@ -318,8 +335,8 @@ fn program() -> impl Strategy<Value = Program> {
             text: "0".to_owned(),
         }])
     };
-    let place = |at| Stmt::Call {
-        call: call(None, PLACE, vec![Arg::Ref(entry(at))]),
+    let ring = |at| Stmt::Call {
+        call: call(Some(at), RING, vec![]),
     };
     let set = move |target| Stmt::Set {
         target,
@@ -328,7 +345,7 @@ fn program() -> impl Strategy<Value = Program> {
     let first = Block {
         event: TICK,
         params: None,
-        body: vec![place(1), set(remote(1)), set(global()), place(4)],
+        body: vec![ring(1), ring(2), ring(3), set(global())],
     };
     prop::collection::vec(block(), 0..3).prop_map(move |more| Program {
         script_name: true,

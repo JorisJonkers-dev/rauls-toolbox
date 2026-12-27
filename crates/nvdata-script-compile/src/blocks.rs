@@ -2,8 +2,9 @@
 
 //! The documented block types: what a `Begin` can name, and what stands behind the name.
 //!
-//! The catalogue of `nvdata-script` has a row for a block type only when its number in a program is known, and that is
-//! so for none today (`script-block-codes`). This list is what the pages say without the number.
+//! The catalogue of `nvdata-script` has the numbers of the block types, and says which have parameters in a program:
+//! `[observed]`, the observation `script-block-codes`. This list is what the pages say, and what the calls of the games
+//! show where no page is saved.
 
 use nvdata_script::unit::ScriptKind;
 
@@ -31,7 +32,7 @@ pub(crate) enum Takes {
     MaybeNumber(&'static str),
     /// A form or a number, for a row that says only that there is something. It may be left out.
     MaybeAny(&'static str),
-    /// Not known: the page is not in the archive (docs/source-archive.md), or two pages disagree.
+    /// Not known: the page has a parameter, and the programs of the games have none.
     NotKnown,
 }
 
@@ -49,28 +50,35 @@ const fn block(name: &'static str, group: Group, takes: Takes) -> BlockType {
 
 /// Every documented block type of the game. `[documented]`: the names of the first two parts are those of
 /// language-script-types-and-blocks C6, and what each takes is on its own page,
-/// `https://geckwiki.com/index.php?title=<name>`. The three of the last part have a page and are not in that list.
+/// `https://geckwiki.com/index.php?title=<name>`. The three of the last part have a page and are not in that list. No
+/// page is saved for the effect blocks, `GameMode`, `OnDestructionStageChange`, `OnEquip`, `OnRelease` and `OnUnequip`:
+/// what these take is `[observed]`, the observation `script-block-codes`.
 pub(crate) const BLOCKS: &[BlockType] = &[
-    block("ScriptEffectStart", Group::Effect, Takes::NotKnown),
-    block("ScriptEffectUpdate", Group::Effect, Takes::NotKnown),
-    block("ScriptEffectFinish", Group::Effect, Takes::NotKnown),
-    block("GameMode", Group::General, Takes::NotKnown),
+    block("ScriptEffectStart", Group::Effect, Takes::Nothing),
+    block("ScriptEffectUpdate", Group::Effect, Takes::Nothing),
+    block("ScriptEffectFinish", Group::Effect, Takes::Nothing),
+    block("GameMode", Group::General, Takes::Nothing),
     block("MenuMode", Group::General, Takes::MaybeNumber("menu")),
     //
-    // Its page has nothing behind it, and the example of https://geckwiki.com/index.php?title=Lerp has a form there.
-    block("OnActivate", Group::Reference, Takes::NotKnown),
+    // Its page has nothing behind it. The example of https://geckwiki.com/index.php?title=Lerp has a form there, and
+    // so have scripts of the games.
+    block(
+        "OnActivate",
+        Group::Reference,
+        Takes::MaybeForm("reference"),
+    ),
     block("OnActorEquip", Group::Reference, Takes::Form("item")),
     block("OnActorUnequip", Group::Reference, Takes::Form("item")),
     block("OnAdd", Group::Reference, Takes::MaybeForm("container")),
-    block("OnCombatEnd", Group::Reference, Takes::MaybeForm("actor")),
+    block("OnCombatEnd", Group::Reference, Takes::NotKnown),
     block("OnDeath", Group::Reference, Takes::MaybeForm("actor")),
     block(
         "OnDestructionStageChange",
         Group::Reference,
-        Takes::NotKnown,
+        Takes::MaybeNumber("stage"),
     ),
     block("OnDrop", Group::Reference, Takes::MaybeForm("container")),
-    block("OnEquip", Group::Reference, Takes::NotKnown),
+    block("OnEquip", Group::Reference, Takes::MaybeForm("actor")),
     block("OnHit", Group::Reference, Takes::MaybeForm("actor")),
     block("OnHitWith", Group::Reference, Takes::MaybeForm("weapon")),
     block("OnLoad", Group::Reference, Takes::Nothing),
@@ -83,7 +91,7 @@ pub(crate) const BLOCKS: &[BlockType] = &[
     block("OnPackageChange", Group::Reference, Takes::Form("package")),
     block("OnPackageDone", Group::Reference, Takes::Form("package")),
     block("OnPackageStart", Group::Reference, Takes::Form("package")),
-    block("OnRelease", Group::Reference, Takes::NotKnown),
+    block("OnRelease", Group::Reference, Takes::Nothing),
     block("OnSell", Group::Reference, Takes::MaybeForm("seller")),
     block(
         "OnStartCombat",
@@ -101,7 +109,7 @@ pub(crate) const BLOCKS: &[BlockType] = &[
         Group::Reference,
         Takes::MaybeForm("reference"),
     ),
-    block("OnUnequip", Group::Reference, Takes::NotKnown),
+    block("OnUnequip", Group::Reference, Takes::MaybeForm("actor")),
     block("SayToDone", Group::Reference, Takes::MaybeForm("topic")),
     //
     block("OnClose", Group::Reference, Takes::Nothing),

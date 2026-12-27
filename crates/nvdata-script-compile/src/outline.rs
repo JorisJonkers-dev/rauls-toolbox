@@ -9,7 +9,7 @@ use nvdata_script::unit::VarType;
 
 use crate::Shape;
 use crate::near::near;
-use crate::problem::{Found, NotKnown, Problem, What};
+use crate::problem::{Found, Problem, What};
 use crate::words::{Kind, Line, Place, Word};
 
 /// Some words of one line.
@@ -277,10 +277,8 @@ impl<'a> Reader<'a, '_> {
         let Some(name) = self.name(line, "the name of the variable") else {
             return;
         };
-        if self.shape == Shape::Result {
-            let what = What::NotKnown(NotKnown::VariableInAResultScript);
-            self.wrong(&line.words[0], what);
-        } else if self.block.is_some() || !self.outline.sections.is_empty() {
+        // `[observed]`: result scripts declare variables too (the observation `script-words-as-they-are`).
+        if self.block.is_some() || !self.outline.sections.is_empty() {
             // `[documented]`: language-variables-and-values C2.
             self.wrong(&line.words[0], What::VariableTooLate);
         }
