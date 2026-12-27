@@ -14,19 +14,16 @@ pub mod grow;
 #[cfg(test)]
 mod testing;
 mod tree;
-mod water;
 
 use nvsim_core::FormKinds;
 
 pub use grass::{FromWater, GrassForm, GrassesForm, WaterSide};
 pub use grow::{Grasses, Soil, Tuft, grow};
 pub use tree::TreeForm;
-pub use water::water_of_cell;
 
 /// Adds the forms of grass and trees. The build calls it.
 pub fn register(kinds: &mut FormKinds) {
     kinds.add::<GrassForm>();
     kinds.add::<GrassesForm>();
     kinds.add::<TreeForm>();
-    water::register(kinds);
 }
