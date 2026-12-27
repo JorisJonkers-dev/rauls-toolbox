@@ -11,8 +11,8 @@ It is written as the files that a game has, a plugin and an archive, so the engi
 
 ## State
 
-Partly built. The plan of the town, the land, the weathers, the files, the houses, the streets, the poles with their wires and lamps, the
-road stop, and the cars, yards and furniture are there. The people come as a kit of their own; until it is there, nobody is in the
+Partly built. The plan of the town, the desert around it, the weathers, the files, the houses, the streets, the poles with their wires and
+lamps, the road stop, and the cars, yards and furniture are there. The people come as a kit of their own; until it is there, nobody is in the
 town and nothing else changes.
 
 ## How to use it
@@ -29,7 +29,7 @@ That writes three files into `.synth/town/`, which Git does not see:
 | --- | --- |
 | `Town.esm` | The world with its land, cells and weathers, every kind of thing, where each one stands, the rooms, and the people |
 | `Town.bsa` | The models, those that are seen from afar, and the pictures of the materials |
-| `views.json` | Twelve views to look at: where the eye is, what it looks at, the hour and the weather |
+| `views.json` | Fifteen views to look at: where the eye is, what it looks at, the hour and the weather |
 
 Open the folder with the example `town_walk` of `nvengine-app` to walk through it.
 
@@ -87,6 +87,25 @@ Four bodies of cars lie on flat tyres, on their axles or burnt out, thirteen in 
 sheds stand in the yards, and what a family left is a list for each lot. The three houses that can be entered have furniture. Between
 them lie rubble, drifts of sand, paper, tins and dry plants, more of them where a lot is ruined.
 
+### The desert
+
+The town lies in a desert after the Mojave, 800 metres from side to side:
+
+- **The ground** has six kinds: earth, paler earth where plants grow, a skin of dark stones on old flats, gravel, sand with ripples,
+  and mud that dried and split. Water and wind say what lies where.
+- **Three washes** are dug into it. They come from the mountains and from the rocks, go below the county road through its two
+  culverts, and end at the dunes. One bank is steep and the other flat, with bars of gravel and dried pools in the bed.
+- **Dunes** up to eight metres high lie in the south-east, with a slow side to the wind, a sharp crest, and a steep side behind it. Some
+  of the sand lies on the county road.
+- **Rocks**: swells of granite with piles of round boulders, ledges, and ten table mountains. Their cliffs are made of hard and soft
+  beds with joints through them, and what broke off lies on the slope below, from the size of a fist to that of a car.
+- **Beyond the land** a plain goes on to three ranges of mountains, each bluer than the one before it. Nobody can walk there.
+- **Plants**: barrel cactus, cholla, prickly pear, beavertail, Joshua tree, yucca, creosote and burrobush, each young, grown, old and dead.
+  They stand where they would: thick along a wash, Joshua trees in groves, each cactus in gardens of its own, few on the flats and none
+  on a road. Between them small bushes and dry grass grow by themselves on the paler earth.
+
+The same seed gives the same desert.
+
 ### A new kit
 
 A kit is a folder below `crates/nvdev-town/src/kits/` with a `mod.rs` that has `pub fn kit() -> &'static dyn Kit`. The build finds
@@ -102,7 +121,13 @@ it, and no list names it. The words that it is written in are in `crates/nvdev-t
 - What people wear, their faces and their hair have no records of their own: the views name their files.
 - Nothing moves in the wind. The kits say of washing, wires and hanging lamps how they swing, and `write` makes no
   [file with marks](wind-marks.md) of it yet, because it is not settled where such a file lies.
-- The far models are for things that are seen from the other end of the town. There is no far model of the land.
+- The far models are for things that are seen from the other end of the town. The land is loaded up to about 400 metres from the eye.
+  Beyond that one sees a coarse form of it, with the cliffs, that belongs to the desert.
+- The desert has more to draw than the plan foresees, because the plan has no row for it: up to 170,000 triangles and 360 things in a
+  view. The things of one view and those of another differ much, as its Joshua trees are seen from far away.
+- The small bushes and the grass that grow by themselves are drawn only by an engine that reads the records of grass.
+- No moon shines on the town at night. Its light is the one that the weathers give the night, so one sees the way and few colours. An
+  engine that does not read that light from the weather draws open ground much darker.
 - The town is no quest and no story. Nobody in it speaks.
 
 ## Where it lives
