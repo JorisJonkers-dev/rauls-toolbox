@@ -20,6 +20,7 @@ mod png;
 mod rays;
 mod shown;
 mod stage;
+mod systems;
 #[cfg(test)]
 mod tests;
 mod tour;
@@ -63,7 +64,8 @@ With --game:
 --look <degrees>     where to look from there, clockwise from the north
 --sheet <folder>     writes the pictures with their numbers, and a page that shows them. --picture <file> writes one
 --what <x>,<y>       says which things are in this pixel of the first picture
---kinds              says how much of a picture each way to look makes, and writes it without each of them";
+--kinds              says how much of a picture each way to look makes, and writes it without each of them
+--systems            says how long each system takes in a frame. That needs a program built with `--features systems`";
 
 /// What the words on the command line say.
 #[derive(Debug, Clone, PartialEq)]
@@ -76,6 +78,7 @@ struct Words {
     /// Pixels of which somebody wants to know what is in them.
     what: Vec<[u32; 2]>,
     kinds: bool,
+    systems: bool,
     view: Option<String>,
     around: Option<String>,
     picture: Option<PathBuf>,
@@ -124,6 +127,7 @@ impl Words {
             tour: None,
             what: Vec::new(),
             kinds: false,
+            systems: false,
             view: None,
             around: None,
             picture: None,
@@ -142,6 +146,10 @@ impl Words {
             }
             if word == "--kinds" {
                 all.kinds = true;
+                continue;
+            }
+            if word == "--systems" {
+                all.systems = true;
                 continue;
             }
             let value = words.next()?;
@@ -195,11 +203,11 @@ impl Words {
         let is_whole = match (&all.around, &all.view, &all.picture) {
             _ if is_game => {
                 let is_of_a_town = all.around.is_some() || all.view.is_some() || all.numbers;
-                let asks = all.kinds || !all.what.is_empty();
+                let asks = all.kinds || all.systems || !all.what.is_empty();
                 !is_of_a_town && (writes || !asks) && (all.at.is_none() || all.tour.is_none())
             }
             _ if all.at.is_some() || all.tour.is_some() => false,
-            _ if all.kinds || !all.what.is_empty() => false,
+            _ if all.kinds || all.systems || !all.what.is_empty() => false,
             _ if all.numbers => all.around.is_none() && !writes,
             (Some(_), view, _) => view.is_none() && writes,
             (None, None, Some(_)) => false,
@@ -221,6 +229,12 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     };
     println!("Drawing with {adapter}.");
+    if words.systems
+        && let Err(why) = systems::listen()
+    {
+        eprintln!("{why}");
+        return ExitCode::FAILURE;
+    }
     match run(&words) {
         Ok(code) => code,
         Err(why) => {
@@ -331,7 +345,9 @@ mod words {
             (at.space, at.place, at.look),
             (space, [1.0, -2.0, 3.5], Some(90.0))
         );
-        let asks = words("--game folder --tour 3 --sheet out --what 960,540 --kinds").unwrap();
+        let asks = words("--game folder --tour 3 --sheet out --what 960,540 --kinds --systems");
+        let asks = asks.unwrap();
+        assert!(asks.kinds && asks.systems);
         assert_eq!((asks.tour, asks.what), (Some(3), vec![[960, 540]]));
         for wrong in [
             "",
@@ -348,6 +364,7 @@ mod words {
             "town --mods mod",
             "town --tour 3 --sheet out",
             "town --sheet out --kinds",
+            "town --sheet out --systems",
             "town --set graphics.bloom",
             "--game",
             "--game folder --view junction",

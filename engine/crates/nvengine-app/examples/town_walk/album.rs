@@ -15,6 +15,7 @@ use nvengine_looks::Quality;
 use nvengine_loop::RunningGame;
 use nvengine_places::far::FarLand;
 use nvengine_render::CameraState;
+use nvengine_render_wgpu::Work;
 use nvengine_settings::Settings;
 use nvsim_time::stores::clock::clock_in;
 use nvsim_world::Space;
@@ -223,13 +224,20 @@ pub fn of_game(town: &Town, words: &Words) -> Result<(), String> {
             std::fs::write(&file, table).map_err(|error| format!("{}: {error}", file.display()))?;
         }
         let around = Around::of(shown.app.world());
-        let costs = measure(&mut shown, &before);
+        let (costs, systems) = measure(&mut shown, &before);
+        if words.systems {
+            let table = systems.table();
+            println!("\n{table}");
+            let file = file.with_file_name(format!("{name}-systems.txt"));
+            std::fs::write(&file, table).map_err(|error| format!("{}: {error}", file.display()))?;
+        }
         let lines = Lines {
             name: &name,
             place,
             pixels: Pixels::of(&picture),
             around,
             costs,
+            work: Work::of(&shown.app),
             came_after,
         };
         let text = lines.write(shown.app.world());
