@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The features of water that a test shows (docs/testing.md). The steps of tests/drawn.rs, which draw, are named in the rows themselves.
+test	covers
+engine/crates/nvengine-wgpu-water/src/eye.rs::the_largest_water_is_chosen_and_keeps_the_image_for_a_while	rendering.water.object_reflections
+engine/crates/nvengine-wgpu-water/src/eye.rs::the_plane_of_the_water_is_in_front_of_the_mirrored_eye	rendering.water.object_reflections
