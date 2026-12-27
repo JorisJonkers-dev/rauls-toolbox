@@ -108,6 +108,12 @@ fn all_steps() {
     );
     step("the moon hides what is behind it", sky::hidden);
     step("the Milky Way is in place", sky::milky_way);
+    step("the sky goes over into the fog", sky::in_the_fog);
+    step("at the horizon the sky is the fog", sky::fog_at_the_horizon);
+    step(
+        "no fog has an edge before the sky",
+        sky::no_bank_at_the_horizon,
+    );
     step("another picture is seen at once", sky::other_maps);
     step("the moon of 2021 is that of NASA", sky::year_of_nasa);
     step(

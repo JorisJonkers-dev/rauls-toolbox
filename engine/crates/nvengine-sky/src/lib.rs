@@ -37,8 +37,8 @@ pub use state::GALAXY;
 
 use crate::look::Taste;
 use crate::of_game::GameSky;
-pub use crate::weather::WeatherNow;
 use crate::weather::{Colours, GameWeather, TheSun};
+pub use crate::weather::{WeatherFog, WeatherNow};
 
 /// NASA's map of the moon, byte for byte as NASA publishes it: a JPEG file of 2048 by 1024 pixels.
 ///
@@ -211,11 +211,11 @@ fn still((was, there): (Civil, Place), (is, here): (Civil, Place), step: f64) ->
     there == here && day(was) == day(is) && (was.seconds() - is.seconds()).abs() < step
 }
 
-/// When [`WeatherNow`] is written. Whoever reads it comes after this.
+/// When [`WeatherNow`] and [`WeatherFog`] are written. Whoever reads them comes after this.
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct WeatherSystems;
 
-/// Keeps the [`Sky`] of the scene up to date, and the [`WeatherNow`].
+/// Keeps the [`Sky`] of the scene up to date, the [`WeatherNow`] and the [`WeatherFog`].
 #[derive(Debug, Clone, Copy, Default)]
 pub struct RealSkyPlugin;
 
@@ -269,6 +269,7 @@ impl Plugin for RealSkyPlugin {
             .init_resource::<GameWeather>()
             .init_resource::<TheSun>()
             .init_resource::<WeatherNow>()
+            .init_resource::<WeatherFog>()
             .init_resource::<CameraSpace>()
             .init_resource::<Sky>()
             .add_systems(

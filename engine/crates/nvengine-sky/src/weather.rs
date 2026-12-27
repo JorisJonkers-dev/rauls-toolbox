@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The weather that is on where the camera is, and the light that it gives by day and at night.
+//! The weather that is on where the camera is, and the light and the fog that it gives by day and at night.
 //!
 //! The simulation says which weather is on, which one goes, and how far that is. The form of a weather has a colour of each
 //! kind for six times of the day. How high the real sun stands chooses between them: `docs/design/original-places.md`, "The
@@ -17,17 +17,19 @@ mod tests;
 use std::collections::BTreeMap;
 use std::f32::consts::PI;
 
+use bevy::color::{ColorToComponents, LinearRgba, Srgba};
 use bevy::ecs::change_detection::DetectChangesMut;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::system::{Res, ResMut};
-use bevy::math::Vec3;
+use bevy::math::{FloatExt, Vec3};
 use nvdata_resolve::FormId;
 use nvengine_loop::{Deltas, RunningGame};
-use nvengine_render::place::LampState;
+use nvengine_render::place::{FogState, LampState};
 use nvengine_render::{LightState, light_of_number};
 use nvengine_world::CameraSpace;
+use nvengine_world::axes::UNITS_PER_METRE;
 use nvsim_core::{Forms, ProjectionDelta};
-use nvsim_weather::forms::weather::{ColorKind, KINDS, TIMES, TimeOfDay, Weather};
+use nvsim_weather::forms::weather::{ColorKind, Fog, KINDS, TIMES, TimeOfDay, Weather};
 use nvsim_weather::rows::weather::WeatherRow;
 use nvsim_world::Space;
 
@@ -80,10 +82,58 @@ impl GameWeather {
     }
 }
 
-/// The colours of a weather, or of two of which one goes over into the other, by [`ColorKind`] and in there by [`TimeOfDay`].
-/// They are the numbers of the files, with 1 for 255.
+/// Where a fog begins, where it hides everything, both in metres, and the power with which it grows between them.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Colours([[Vec3; TIMES]; KINDS]);
+struct Thickness {
+    near: f32,
+    far: f32,
+    power: f32,
+}
+
+impl Thickness {
+    /// That of a record. A fog that does not end behind its beginning is none, as in a room. Six weathers of both games have
+    /// only zeros `[observed]`.
+    fn of(fog: &Fog) -> Option<Self> {
+        let is_real = fog.near.is_finite() && fog.far.is_finite();
+        let has_fog = is_real && fog.far > fog.near && fog.far > 0.0;
+        has_fog.then(|| Self {
+            near: fog.near / UNITS_PER_METRE,
+            far: fog.far / UNITS_PER_METRE,
+            power: if fog.power > 0.0 { fog.power } else { 1.0 },
+        })
+    }
+
+    /// The same fog when only this share of it is there: it needs so many times the way.
+    fn thinner(self, share: f32) -> Option<Self> {
+        (share > 0.0).then(|| Self {
+            far: self.near + (self.far - self.near) / share,
+            ..self
+        })
+    }
+
+    /// The fog on the way from one to another one, from 0 to 1.
+    fn between(from: Option<Self>, to: Option<Self>, share: f32) -> Option<Self> {
+        match (from, to) {
+            (Some(from), Some(to)) => Some(Self {
+                near: from.near.lerp(to.near, share),
+                far: from.far.lerp(to.far, share),
+                power: from.power.lerp(to.power, share),
+            }),
+            (Some(from), None) => from.thinner(1.0 - share),
+            (None, Some(to)) => to.thinner(share),
+            (None, None) => None,
+        }
+    }
+}
+
+/// The colours and the fog of a weather, or of two of which one goes over into the other.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Colours {
+    /// By [`ColorKind`] and in there by [`TimeOfDay`]. They are the numbers of the files, with 1 for 255.
+    kinds: [[Vec3; TIMES]; KINDS],
+    /// How thick the fog is by day and at night.
+    fog: [Option<Thickness>; 2],
+}
 
 impl Colours {
     fn of(weather: &Weather) -> Self {
@@ -101,31 +151,39 @@ impl Colours {
                 }
             }
         }
-        Self(colours)
+        Self {
+            kinds: colours,
+            fog: [&weather.fog_by_day, &weather.fog_by_night].map(Thickness::of),
+        }
     }
 
     /// The colours on the way to those of `other`, from 0 to 1.
     fn toward(&self, other: &Self, share: f32) -> Self {
         let mut mixed = *self;
-        let colours = mixed.0.as_flattened_mut().iter_mut();
-        for (colour, to) in colours.zip(other.0.as_flattened()) {
+        let colours = mixed.kinds.as_flattened_mut().iter_mut();
+        for (colour, to) in colours.zip(other.kinds.as_flattened()) {
             *colour = colour.lerp(*to, share);
         }
+        for (fog, to) in mixed.fog.iter_mut().zip(other.fog) {
+            *fog = Thickness::between(*fog, to, share);
+        }
         mixed
+    }
+
+    /// The number of a kind between two times of the day.
+    fn number(&self, kind: ColorKind, [(one, part), (other, _)]: [(TimeOfDay, f32); 2]) -> Vec3 {
+        let times = &self.kinds[kind as usize];
+        times[other as usize].lerp(times[one as usize], part)
     }
 
     /// The light with the sun here. That of the sun and of the moon is as strong as if nothing stood in its way, also while
     /// they are below the horizon.
     pub fn light(&self, sun: SunPlace) -> WeatherLight {
-        let number = |kind: ColorKind, [(one, part), (other, _)]: [(TimeOfDay, f32); 2]| {
-            let times = &self.0[kind as usize];
-            times[other as usize].lerp(times[one as usize], part)
-        };
-        let around = number(ColorKind::Around, sun.times_with_the_night());
+        let around = self.number(ColorKind::Around, sun.times_with_the_night());
         let shade = light_of_number(around);
         // A surface without gloss spreads what comes from one side over half a ball.
         let from_one_side = |times| {
-            let both = around + number(ColorKind::Sunlight, times);
+            let both = around + self.number(ColorKind::Sunlight, times);
             (light_of_number(both) - shade) * LampState::WHITE * PI
         };
         WeatherLight {
@@ -134,6 +192,31 @@ impl Colours {
             moon: from_one_side(sun.times_of_the_night()),
         }
     }
+
+    /// The fog with the sun here. Its colour goes with the time of the day as every other one, and so does how thick it is
+    /// between the day and the night.
+    pub fn fog(&self, sun: SunPlace) -> Option<FogState> {
+        let times = sun.times_with_the_night();
+        let [day, night] = self.fog;
+        let Thickness { near, far, power } =
+            Thickness::between(day, night, share_of_the_night(times))?;
+        let colour = Srgba::from_vec3(self.number(ColorKind::Fog, times));
+        Some(FogState {
+            colour: LinearRgba::from(colour).to_vec3(),
+            near,
+            far,
+            power,
+            end: None,
+        })
+    }
+}
+
+/// How much of these two times is night.
+fn share_of_the_night(times: [(TimeOfDay, f32); 2]) -> f32 {
+    let at_night = times
+        .iter()
+        .filter(|(time, _)| matches!(time, TimeOfDay::Night | TimeOfDay::Midnight));
+    at_night.map(|(_, share)| share).sum()
 }
 
 /// The light of a weather, in the units of [`LightState`].
@@ -161,6 +244,14 @@ pub struct SunPlace {
 }
 
 impl SunPlace {
+    /// High at noon, for a game that does not say where its sun is.
+    const NOON: Self = Self {
+        height: 60.0,
+        highest: 60.0,
+        lowest: -60.0,
+        rises: false,
+    };
+
     /// The two times of the day between which the sun is. The first has this share and the other one the rest.
     ///
     /// The night is not among them, for the light of the sun itself.
@@ -234,7 +325,12 @@ impl WeatherNow {
     }
 }
 
-/// Works out which weathers count now, and at which time of the day.
+/// The fog of the weather where the camera is. There is none in most rooms, and in a weather without fog.
+#[derive(Resource, Debug, Default, Clone, Copy, PartialEq)]
+// state: presentation
+pub struct WeatherFog(pub Option<FogState>);
+
+/// Works out which weathers count now, at which time of the day, and their fog.
 #[allow(
     clippy::needless_pass_by_value,
     reason = "Bevy hands a system its parameters by value"
@@ -244,10 +340,14 @@ pub fn tell(
     space: Res<'_, CameraSpace>,
     sun: Res<'_, TheSun>,
     mut now: ResMut<'_, WeatherNow>,
+    mut fog: ResMut<'_, WeatherFog>,
 ) {
     let row = space.0.and_then(|space| weather.row(space));
     let is_now = row.map_or_else(WeatherNow::default, |row| WeatherNow::of(row, sun.0));
     now.set_if_neq(is_now);
+    let colours = weather.now.as_ref();
+    let is_fog = colours.and_then(|colours| colours.fog(sun.0.unwrap_or(SunPlace::NOON)));
+    fog.set_if_neq(WeatherFog(is_fog));
 }
 
 /// Where the sun is now where the game is set, also when the sky is not the real one.

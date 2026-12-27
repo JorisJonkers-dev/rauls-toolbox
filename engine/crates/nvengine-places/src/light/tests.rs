@@ -9,8 +9,10 @@ use nvengine_assets::AssetPlugins;
 use nvengine_input::InputPlugins;
 use nvengine_loop::LoopPlugins;
 use nvengine_mirror::MirrorPlugins;
+use nvengine_render::place::FogState;
 use nvengine_render::{LightState, RenderPlugins, Scene};
 use nvengine_settings::SettingValue;
+use nvengine_sky::WeatherFog;
 use nvengine_world::WorldPlugins;
 use nvsim_actors::rows::person::PersonRow;
 use nvsim_actors::{FIRST, Look};
@@ -245,7 +247,7 @@ fn a_limit_makes_far_lamps_darker_and_takes_none_away_that_is_near() {
 }
 
 #[test]
-fn a_room_has_its_light_and_its_fog_and_one_like_the_outside_has_neither() {
+fn a_room_has_its_light_and_its_fog_and_outside_there_is_that_of_the_weather() {
     let mut app = app();
     let rooms = |app: &mut App, ticks| {
         app.world_mut().resource_mut::<Next>().rooms = ticks;
@@ -275,9 +277,32 @@ fn a_room_has_its_light_and_its_fog_and_one_like_the_outside_has_neither() {
     }
     app.insert_resource(CameraSpace(Some(Space::World(id(0, STREET)))));
     assert_eq!(rooms(&mut app, vec![]), (None, false));
-    // Outside the weather can write it, and nobody takes that away.
-    app.world_mut().resource_mut::<Place>().light = expected;
-    assert_eq!(rooms(&mut app, vec![]), (expected, false));
+    // A weather without fog takes none away that a program has, and the light outside is nobody's here.
+    let own = FogState {
+        colour: Vec3::X,
+        near: 1.0,
+        far: 2.0,
+        power: 1.0,
+        end: None,
+    };
+    let mut place = app.world_mut().resource_mut::<Place>();
+    (place.light, place.fog) = (expected, Some(own));
+    assert_eq!(rooms(&mut app, vec![]), (expected, true));
+    let fog = |app: &App| app.world().resource::<Scene>().frame().place.fog;
+    let of_the_weather = FogState { far: 900.0, ..own };
+    app.insert_resource(WeatherFog(Some(of_the_weather)));
+    assert_eq!(rooms(&mut app, vec![]), (expected, true));
+    assert_eq!(fog(&app), Some(of_the_weather));
+    // In the room it is that of the room, and with the weather goes its fog.
+    app.insert_resource(CameraSpace(Some(inside(HALL))));
+    rooms(&mut app, vec![]);
+    assert_eq!(fog(&app), room::fog(&lit().light.unwrap()));
+    app.insert_resource(CameraSpace(Some(Space::World(id(0, STREET)))));
+    rooms(&mut app, vec![]);
+    assert_eq!(fog(&app), Some(of_the_weather));
+    app.insert_resource(WeatherFog(None));
+    rooms(&mut app, vec![]);
+    assert_eq!(fog(&app), None);
 }
 
 /// The body of the player here.

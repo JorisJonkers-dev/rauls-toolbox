@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The light of a room, its fog, and the lamps around the camera.
+//! The light of a room, the fog of a room or of the weather, and the lamps around the camera.
 //!
 //! The rows of `nvsim-light` say what is there. Here they become [`Place::light`], [`Place::fog`] and [`Place::lamps`], in the
 //! axes and the units of the scene and as they are at the moment of the frame. How the light of a lamp falls off on its way
@@ -17,7 +17,7 @@
 //! more all around, because light goes over a border. No lamp is ever left out because there are too many.
 //!
 //! **In which room.** That of [`CameraSpace`]. A room that states no light and one that behaves like the outside write
-//! nothing, and then the light of the sky counts: claim C6 of `specs/light/rooms-and-lamps.md`, a `[hypothesis]`.
+//! nothing, and then the light of the sky and the fog of the weather count: claim C6 of `specs/light/rooms-and-lamps.md`, a `[hypothesis]`.
 
 #![allow(
     clippy::needless_pass_by_value,
@@ -43,6 +43,7 @@ use nvengine_loop::{Deltas, Frame, RunningGame, Stage, follow as follow_rows};
 use nvengine_render::place::{LampState, SourceId};
 use nvengine_render::{CameraState, Place};
 use nvengine_settings::{Settings, declare};
+use nvengine_sky::{WeatherFog, WeatherSystems};
 use nvengine_world::axes::to_plugin;
 use nvengine_world::{CELLS_AROUND, CameraSpace, CameraSystems, Spot};
 use nvsim_core::ProjectionDelta;
@@ -63,8 +64,10 @@ struct Lights {
     due: BTreeSet<FormId>,
     /// From where the scene was seen in the last frame.
     seen_from: Option<View>,
-    /// The light and the fog of the scene are those of a room.
+    /// The light of the scene is that of a room.
     in_a_room: bool,
+    /// The fog of the scene is that of a room or of a weather.
+    has_fog: bool,
 }
 
 /// The rows of a lamp after the last two ticks.
@@ -151,9 +154,11 @@ fn follow(
     }
 }
 
-/// Writes the light and the fog of the room in which the camera is, and nothing where there is none.
+/// Writes the light and the fog of the room in which the camera is. Outside there is the fog of the weather, and its light comes
+/// with the sky. Where neither says anything it writes nothing.
 fn show_room(
     space: Res<'_, CameraSpace>,
+    weather: Option<Res<'_, WeatherFog>>,
     mut lights: ResMut<'_, Lights>,
     mut place: ResMut<'_, Place>,
 ) {
@@ -164,13 +169,19 @@ fn show_room(
     let light = room
         .filter(|room| !room.is_like_outside)
         .and_then(|room| room.light);
-    if light.is_none() && !lights.in_a_room {
-        // Outside somebody else can write these two.
-        return;
+    // Where there is no room and no weather a program can have a light and a fog of its own.
+    if light.is_some() || lights.in_a_room {
+        place.light = light.as_ref().map(room::light);
+    }
+    let fog = match &light {
+        Some(light) => room::fog(light),
+        None => weather.and_then(|weather| weather.0),
+    };
+    if light.is_some() || fog.is_some() || lights.has_fog {
+        place.fog = fog;
     }
     lights.in_a_room = light.is_some();
-    place.light = light.as_ref().map(room::light);
-    place.fog = light.as_ref().and_then(room::fog);
+    lights.has_fog = fog.is_some();
 }
 
 /// Writes the lamps that others are now than in the last frame.
@@ -267,6 +278,7 @@ pub fn register(app: &mut App) {
             .chain()
             .after(Stage::Mirror)
             .after(CameraSystems)
+            .after(WeatherSystems)
             .before(Stage::Present),
     );
 }
