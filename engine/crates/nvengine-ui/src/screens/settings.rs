@@ -195,7 +195,7 @@ pub fn page_of(name: &str) -> &str {
     let mut words = name.split('.');
     match words.next().unwrap_or_default() {
         "game" | "sim" | "save" => "play",
-        "render" | "sky" | "window" | "world" => "display",
+        "far" | "render" | "sky" | "window" | "world" => "display",
         // What one sees, and how one looks around.
         "view" if matches!(words.next(), Some("field-of-view" | "height-of-eyes")) => "display",
         "ui" => "interface",
@@ -221,7 +221,12 @@ pub fn is_seen(name: &str) -> bool {
         && page_of(name) != "interface"
         || matches!(
             name,
-            "view.field-of-view" | "view.height-of-eyes" | "world.cells-around"
+            "far.land"
+                | "far.things"
+                | "far.trees"
+                | "view.field-of-view"
+                | "view.height-of-eyes"
+                | "world.cells-around"
         )
 }
 
