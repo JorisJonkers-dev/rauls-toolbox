@@ -122,6 +122,20 @@ took more than usual in it, when that is at least a third of the delay:
 | other programs | The system gave the processor to another program. Such a run says little. |
 | unknown | Nothing of this has a third. |
 
+To know which systems a cause was, build the lab with the feature `systems`. Then every line of a stutter ends with the systems that
+took 2 ms or more by themselves while its frame went on, the four longest first:
+
+```sh
+mise exec -- cargo run --release -p nvengine-app --features systems --example frame_lab -- quick --town ../.synth/town
+```
+
+```text
+...; slow systems: prepare_view_targets 312.0 (at most 0.4 with the processor), extract_meshes 2.6
+```
+
+The time with the processor is there from 20 ms on, on Linux. When it is much shorter than the system, that system waited: for a
+driver, for a file or for another thread. Listening makes every frame longer, so do not compare the times of such a build.
+
 The last line is the verdict. It has the slowest place, the worst frame, and what changed since the baseline:
 
 ```text

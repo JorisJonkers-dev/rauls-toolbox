@@ -2,6 +2,7 @@
 
 //! Goes from place to place and takes the time there.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -88,6 +89,8 @@ pub struct Measured {
     pub frames: Vec<Frame>,
     pub passes: Vec<Pass>,
     pub stutters: Vec<Stutter>,
+    /// The systems that were slow in a stutter, by the number of its frame. Only a program with the feature `systems` knows them.
+    pub slow: BTreeMap<u64, String>,
     pub ticks: u64,
     pub work: Option<Work>,
     /// Whether somebody came there, and after so many milliseconds everything was there.
@@ -105,6 +108,7 @@ impl Measured {
     pub fn adds(&mut self, again: Self) {
         self.frames.extend(again.frames);
         self.stutters.extend(again.stutters);
+        self.slow.extend(again.slow);
         self.ticks += again.ticks;
         self.passes = again.passes;
         self.work = again.work;
@@ -350,6 +354,11 @@ impl Trip {
         frames.retain(is_of_this);
         let mut stutters = self.watch.stutters();
         stutters.retain(|stutter| is_of_this(&stutter.frame));
+        let slow = stutters.iter().map(|Stutter { frame, .. }| {
+            let systems = self.keeps.slow.during(&self.clock, frame);
+            (frame.number, systems)
+        });
+        let slow = slow.filter(|(_, systems)| !systems.is_empty()).collect();
         self.shown.draws(false);
         self.shown.app.insert_resource(FreeCamera(None));
         Ok(Measured {
@@ -357,6 +366,7 @@ impl Trip {
             frames,
             passes,
             stutters,
+            slow,
             ticks,
             work,
             comes,

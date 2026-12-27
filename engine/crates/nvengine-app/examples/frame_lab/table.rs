@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
-use nvengine_app::frames::{Cause, Frame, Happens, Part};
+use nvengine_app::frames::{Cause, Frame, Happens, Part, Stutter};
 
 use crate::trip::Measured;
 
@@ -246,6 +246,14 @@ pub fn of_passes(all: &[Measured]) -> String {
     text
 }
 
+/// The systems that were slow in a stutter, when somebody knows them.
+fn systems(place: &Measured, stutter: &Stutter) -> String {
+    let systems = place.slow.get(&stutter.frame.number);
+    systems.map_or(String::new(), |systems| {
+        format!("; slow systems: {systems}")
+    })
+}
+
 /// The worst stutters of each place in a line each, and how much of the time each cause took.
 pub fn of_stutters(all: &[Measured]) -> String {
     let mut text = String::new();
@@ -262,7 +270,7 @@ pub fn of_stutters(all: &[Measured]) -> String {
         let mut worst: Vec<_> = place.stutters.iter().collect();
         worst.sort_by(|one, other| other.above.total_cmp(&one.above));
         for stutter in worst.iter().take(WORST) {
-            let _ = writeln!(text, "  {stutter}");
+            let _ = writeln!(text, "  {stutter}{}", systems(place, stutter));
         }
     }
     text
@@ -281,7 +289,7 @@ pub fn every_stutter(all: &[Measured]) -> String {
                 }
             }
             let card = stutter.frame.card.unwrap_or_default();
-            let _ = writeln!(text, " the card {card:.1}");
+            let _ = writeln!(text, " the card {card:.1}{}", systems(place, stutter));
         }
     }
     text
@@ -351,6 +359,7 @@ mod tests {
                 took: 0.25,
             }],
             stutters: Vec::new(),
+            slow: BTreeMap::new(),
             ticks: 1,
             work: None,
             comes: true,
