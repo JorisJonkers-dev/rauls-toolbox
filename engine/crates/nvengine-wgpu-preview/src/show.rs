@@ -52,7 +52,7 @@ use nvsim_world::Space;
 
 use crate::cost::{Shaders, memory, of_the_world};
 use crate::landing::{self, Landing, fire};
-use crate::views::{Air, At, View, view};
+use crate::views::{Air, At, Tint, View, view};
 
 /// For so many frames in a row every shader has to be there before a picture counts as whole.
 const CALM: usize = 4;
@@ -530,7 +530,7 @@ fn stage(mut set: Set<'_, '_>, mut open: Option<ResMut<'_, Open>>, mut built: Lo
     set.put_up(landing, seen, view, eye.place);
     set.plant_and_burn(landing, grass, time);
     set.fill_air(dust, view.air);
-    let tint = view.is_tinted.then(landing::tint);
+    let tint = view.tint.map(landing::tint);
     if set.place.screen != tint {
         set.place.screen = tint;
     }
@@ -718,7 +718,12 @@ impl Set<'_, '_> {
             place.grasses.retain(|id, _| !grass.contains_key(id));
         }
         // The place of a game writes its own look in this frame, before this or after it.
-        if place.screen == Some(landing::tint()) {
+        let ours = [Tint::HotLand, Tint::ColdNight].map(landing::tint);
+        if place
+            .screen
+            .as_ref()
+            .is_some_and(|screen| ours.contains(screen))
+        {
             place.screen = None;
         }
         // A game that began has a time of its own.

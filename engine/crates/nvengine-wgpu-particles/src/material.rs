@@ -15,6 +15,7 @@ use bevy::render::render_resource::{
 use bevy::render::storage::ShaderBuffer;
 use bevy::shader::ShaderRef;
 use nvengine_assets::material::Factor;
+use nvengine_wgpu_seam::own_light;
 
 use crate::file::Kind;
 
@@ -96,19 +97,25 @@ impl Material for ParticleMaterial {
             ("ADDS", kind.adds()),
             ("MULTIPLIES", kind.multiplies()),
             ("LIT", kind.is_lit),
+            ("SHINES", kind.shines()),
+            ("BY_ALPHA", kind.shines() && kind.own == Factor::Alpha),
         ];
         if let Some(fragment) = &mut descriptor.fragment {
             let names = names.into_iter().filter(|(_, is_on)| *is_on);
             let names = names.map(|(name, _)| name.into());
             fragment.shader_defs.extend(names);
             for target in fragment.targets.iter_mut().flatten() {
-                target.blend = Some(BlendState {
-                    color: BlendComponent {
-                        src_factor: factor(kind.own),
-                        dst_factor: factor(kind.behind),
-                        operation: BlendOperation::Add,
-                    },
-                    alpha: BlendComponent::OVER,
+                target.blend = Some(if kind.shines() {
+                    own_light::ADDED
+                } else {
+                    BlendState {
+                        color: BlendComponent {
+                            src_factor: factor(kind.own),
+                            dst_factor: factor(kind.behind),
+                            operation: BlendOperation::Add,
+                        },
+                        alpha: BlendComponent::OVER,
+                    }
                 });
             }
         }
@@ -116,19 +123,17 @@ impl Material for ParticleMaterial {
     }
 }
 
+/// The picture itself has an alpha of 1. More than that is a mark of [`own_light`] and counts for no mixture.
 const fn factor(factor: Factor) -> BlendFactor {
     match factor {
-        Factor::One => BlendFactor::One,
-        Factor::Zero => BlendFactor::Zero,
+        Factor::One | Factor::BehindAlpha => BlendFactor::One,
+        Factor::Zero | Factor::NotBehindAlpha | Factor::AlphaSaturated => BlendFactor::Zero,
         Factor::Colour => BlendFactor::Src,
         Factor::NotColour => BlendFactor::OneMinusSrc,
         Factor::BehindColour => BlendFactor::Dst,
         Factor::NotBehindColour => BlendFactor::OneMinusDst,
         Factor::Alpha => BlendFactor::SrcAlpha,
         Factor::NotAlpha => BlendFactor::OneMinusSrcAlpha,
-        Factor::BehindAlpha => BlendFactor::DstAlpha,
-        Factor::NotBehindAlpha => BlendFactor::OneMinusDstAlpha,
-        Factor::AlphaSaturated => BlendFactor::SrcAlphaSaturated,
     }
 }
 

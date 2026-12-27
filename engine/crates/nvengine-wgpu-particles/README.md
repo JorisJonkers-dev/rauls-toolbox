@@ -81,7 +81,7 @@ What the numbers mean is `[documented]` in [particles.md](../../../specs/nif/par
 
 ## Tests
 
-`tests/drawn.rs` draws effects of plain numbers into memory at fixed ages: how large a particle is, that a near one hides a far one, that light is added, the light and the fog of the place in numbers worked out by hand, the length of a trail, that the same time has the same picture, and that nothing is worked out behind the camera. Where there is no graphics driver, it has one test whose name says so.
+`tests/drawn.rs` draws effects of plain numbers into memory at fixed ages: how large a particle is, that a near one hides a far one, that light is added, the light and the fog of the place in numbers worked out by hand, the length of a trail, that the same time has the same picture, and that nothing is worked out behind the camera. `tests/by_night.rs` puts a flame, the glass of a lamp, a wall in the light of a lamp and a faint beam into a night without colour, as the image space of a game makes it. With `graphics.lights-keep-colour` the flame and the glass have their own hue to two degrees, also in a room with a warm tint and more contrast, the beam changes by at most 3 of 255, and no other pixel changes. Where there is no graphics driver, each has one test whose name says so.
 
 ## The example
 

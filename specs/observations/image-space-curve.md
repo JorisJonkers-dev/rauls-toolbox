@@ -41,6 +41,7 @@ The original game, New Vegas and then Fallout 3, each with its script extender. 
 3. Two at a time, for the order: saturation 0 with the orange tint at 0.5; brightness 1.5 with contrast 2 around 0.25; the orange tint at 0.5 with contrast 2 around 0.25.
 4. The numbers of 2 with no mark set, and with only their own mark.
 5. For five image spaces of the main plugin, all numbers of one at once.
+6. In the game as it is: a fire in a barrel in the Capital Wasteland, in the usual weather there, at noon and at 23:00. Which red, green and blue does the brightest part of the flame show, and which its edge?
 
 ## Recorded values
 
@@ -54,11 +55,11 @@ The original game, New Vegas and then Fallout 3, each with its script extender. 
 
 ## Expected
 
-The grey card of 128 shows 0.5 with every saturation, 0.75 with a brightness of 1.5, 0.75 with a contrast of 2 around 0.25, and (0.5, 0.375, 0.25) with the orange tint at 0.5. With brightness 1.5 and contrast 2 around 0.25 it is cut off at white; in the other order it would be 1.13 as well, so the card of 64 decides: 0.5 and not 0.38. All is the same with other marks.
+The grey card of 128 shows 0.5 with every saturation, 0.75 with a brightness of 1.5, 0.75 with a contrast of 2 around 0.25, and (0.5, 0.375, 0.25) with the orange tint at 0.5. With brightness 1.5 and contrast 2 around 0.25 it is cut off at white; in the other order it would be 1.13 as well, so the card of 64 decides: 0.5 and not 0.38. All is the same with other marks. The flame is orange at noon. At 23:00 its red, green and blue are less than a third of the brightest of them apart.
 
 ## Proved wrong by
 
-With the orange tint at 0.5, a green of the card of 128 that is not 0.38: 0.5 would be a flat cover, and 0.40 to 0.44 would be the numbers of light. Or a number that does nothing without its mark.
+With the orange tint at 0.5, a green of the card of 128 that is not 0.38: 0.5 would be a flat cover, and 0.40 to 0.44 would be the numbers of light. Or a number that does nothing without its mark. Or a flame that is as orange at 23:00 as at noon: then what shines by itself does not take part in the colours of a place, or is so much brighter than white that it is cut off.
 
 ## Result
 

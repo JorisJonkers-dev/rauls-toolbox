@@ -23,8 +23,8 @@ evidence = ["engine/crates/nvengine-wgpu-screen/src/eye/drawn.rs#fn glow"]
 id = "colour_grading"
 title = "Gives each place and time its own colours"
 status = "partial"
-notes = "Original: an image space sets saturation, contrast, brightness and a tint [documented] GECK Wiki, GetImageSpaceTrait. Built: the image space of a room or a worldspace with the modifiers of its weather by the time of the day, by a formula that is a [hypothesis] of specs/weather/image-spaces.md C13. Missing: the formula of the game is not measured, and no program with which one plays shows a game yet. RTX: first had one warm tint and now takes the grading of the game [documented] New Vegas RTX releases. Needs: world_streaming.worlds.cell_settings, rendering.sky.weather_change."
-evidence = ["engine/crates/nvengine-wgpu-screen/src/image_space/drawn.rs#fn each"]
+notes = "Original: an image space sets saturation, contrast, brightness and a tint [documented] GECK Wiki, GetImageSpaceTrait. Built: the image space of a room or a worldspace with the modifiers of its weather by the time of the day, by a formula that is a [hypothesis] of specs/weather/image-spaces.md C13. Missing: the formula of the game is not measured, and no program with which one plays shows a game yet. Ours: with an option fire and lamps keep their colour at night. RTX: first had one warm tint and now takes the grading of the game [documented] New Vegas RTX releases. Needs: world_streaming.worlds.cell_settings, rendering.sky.weather_change."
+evidence = ["engine/crates/nvengine-wgpu-screen/src/image_space/drawn.rs#fn each", "engine/crates/nvengine-wgpu-particles/tests/by_night.rs#fn by_night"]
 
 [[item]]
 id = "timed_effects"

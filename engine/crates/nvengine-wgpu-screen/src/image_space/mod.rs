@@ -14,6 +14,9 @@
 //!
 //! It belongs to the original look and is no addition, so it is always on. The player can have less of the tint, with
 //! [`COLOUR_FILTER`].
+//!
+//! **Fire and lamps.** At night these numbers leave a flame nearly no colour. That is what the files say, so the original look has it
+//! so. With [`LIGHTS_KEEP_COLOUR`] what shines by itself keeps its own colour, and so does nothing else.
 
 mod pass;
 
@@ -26,6 +29,7 @@ use bevy::ecs::system::{Commands, Query, Res};
 use bevy::math::Vec4;
 use bevy::render::extract_component::ExtractComponent;
 use bevy::render::render_resource::ShaderType;
+use nvengine_looks::{Line, add_line};
 use nvengine_render::Scene;
 use nvengine_render::place::{CoverState, ScreenState};
 use nvengine_settings::{SettingDef, SettingKey, Settings, declare};
@@ -36,7 +40,10 @@ use crate::Effect;
 /// How much of the tint of a place is seen, in percent. 100 is what the game has.
 pub const COLOUR_FILTER: SettingKey<i64> = SettingKey::new("graphics.colour-filter");
 
-/// Adds the setting, the system and the pass.
+/// Whether fire and lamps keep their own colour through the colours of a place. The game has nothing like it.
+pub const LIGHTS_KEEP_COLOUR: SettingKey<bool> = SettingKey::new("graphics.lights-keep-colour");
+
+/// Adds the settings, the system and the pass.
 pub fn register(app: &mut App) -> Vec<Effect> {
     declare(
         app,
@@ -47,8 +54,17 @@ pub fn register(app: &mut App) -> Vec<Effect> {
              Wasteland, and that of many rooms. 100 is as in the game, and 0 leaves the colours as they are.",
             0..=100,
             100,
-        )],
+        ),
+        SettingDef::switch(
+            LIGHTS_KEEP_COLOUR,
+            "Fire and lamps keep their colour",
+            "A fire stays orange where the game takes the colours out of a place, such as at night in the Capital Wasteland. \
+             Everything else looks as before.",
+            false,
+        )
+        .graphics_addition()],
     );
+    add_line(app, Line::of(LIGHTS_KEEP_COLOUR).beautiful([true; 4]));
     pass::add(app);
     app.add_systems(Update, equip.in_set(PartSystems));
     vec![Effect {
@@ -79,11 +95,14 @@ pub struct Colours {
     contrast: f32,
     contrast_middle: f32,
     brightness: f32,
+    /// 1 when fire and lamps keep their own colour, otherwise 0.
+    lights: f32,
 }
 
 impl Colours {
-    /// Those of a place with so much of its tint, from 0 to 1. Nothing when they change nothing.
-    fn of(screen: &ScreenState, filter: f32) -> Option<Self> {
+    /// Those of a place with so much of its tint, from 0 to 1, and with lights that keep their colour or do not. Nothing when they
+    /// change nothing.
+    fn of(screen: &ScreenState, filter: f32, lights: bool) -> Option<Self> {
         let cover = |CoverState { colour, share }: &CoverState, part: f32| {
             let share = (share * part).clamp(0.0, 1.0);
             // A colour of which nothing is seen is no difference.
@@ -100,6 +119,7 @@ impl Colours {
             contrast: screen.contrast,
             contrast_middle: screen.contrast_middle,
             brightness: screen.brightness,
+            lights: f32::from(u8::from(lights)),
         };
         let neutral = Self {
             tint: Vec4::ZERO,
@@ -135,8 +155,9 @@ fn equip(
 ) {
     #[expect(clippy::cast_precision_loss, reason = "it is at most 100")]
     let filter = settings.get(COLOUR_FILTER) as f32 / 100.0;
+    let lights = settings.get(LIGHTS_KEEP_COLOUR);
     let screen = scene.frame().place.screen.as_ref();
-    let colours = screen.and_then(|screen| Colours::of(screen, filter));
+    let colours = screen.and_then(|screen| Colours::of(screen, filter, lights));
     for (camera, before) in &cameras {
         if colours.as_ref() == before {
             continue;

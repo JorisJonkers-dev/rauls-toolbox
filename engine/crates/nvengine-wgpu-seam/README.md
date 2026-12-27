@@ -15,6 +15,7 @@ Role: `adapter`. The design is in [original-places.md](../../../docs/design/orig
 | `nvengine_wgpu_seam::numbers` | The piece that turns a colour into what light is multiplied with: `by_power` ([why](#colours-and-light)) |
 | `nvengine_wgpu_seam::light` | The piece for a material that is lit: `lit`, for the light of the sun and of the lamps |
 | `nvengine_wgpu_seam::gloss` | The piece for a material whose files have gloss: `reflectance_of` or `reflectance_by_colour`, and `roughness_of`, give Bevy's `PbrInput` its numbers |
+| `own_light::ADDED`, `nvengine_wgpu_seam::own_light` | What a material of fire is mixed with and gives back, `added`, so that a pass after the scene knows how much of a pixel shines by itself: `is_a_light` |
 | `nvengine_wgpu_seam::surface::bumps` | The piece for a material whose files have directions: `way_of` reads one, and `in_world` turns it to where the texture lies |
 | `SceneSun`, `SceneLamp` | The marks of the entities that are the [light from one side and the lamps](#the-marks-of-the-lights) |
 | `CameraNeeds` | What the parts need of the camera: pictures of the depths, the [normals and the movement](#the-normals-and-the-movement), and colours brighter than white |
@@ -29,7 +30,7 @@ A part is a Bevy plugin. It reads the [`Scene`](../nvengine-render) and nothing 
 
 1. **Its systems** are in `PartSystems`. They bring entities of its own up to date with what the scene lists as changed.
 2. **Its materials** have `ViewBuffer` as a storage buffer. The values change in every frame and the materials do not.
-3. **Its shaders** work out the colour of a pixel and give it to `in_place`, with the share of the light around that the surface gives back. So the light around and the fog are the same on every surface. A surface that the sun and the lamps light fills Bevy's `PbrInput` and calls `lit`, whose answer is what `in_place` takes. The colour in there has to go through [`by_power`](#colours-and-light) once. One that shines by itself gives its colour to `behind_fog` alone.
+3. **Its shaders** work out the colour of a pixel and give it to `in_place`, with the share of the light around that the surface gives back. So the light around and the fog are the same on every surface. A surface that the sun and the lamps light fills Bevy's `PbrInput` and calls `lit`, whose answer is what `in_place` takes. The colour in there has to go through [`by_power`](#colours-and-light) once. One that shines by itself gives its colour to `behind_fog` alone. When it is added to what is behind it, as fire is, it also uses `own_light::ADDED`.
 4. **What it needs of the camera** it sets in `CameraNeeds` when it is built. Every camera of the scene gets it, also one that was there before the part.
 
 `tests/part.rs` has the smallest one. Its shader is `tests/square.wesl`.

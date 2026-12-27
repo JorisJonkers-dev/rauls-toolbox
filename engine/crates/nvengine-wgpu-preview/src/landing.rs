@@ -51,6 +51,8 @@ use paint::between;
 use plants::Meadow;
 use shape::Shape;
 
+use crate::views::Tint;
+
 /// How long a side of a cell is, in the units of a plugin.
 const CELL: f32 = 4096.0;
 /// How many cells of ground there are around the middle, in each direction.
@@ -68,9 +70,13 @@ pub const DUST: (Vec3, Vec3) = (Vec3::new(-14.0, 2.2, 16.0), Vec3::new(7.8, 4.2,
 pub const DUST_ON_THE_ROAD: (Vec3, Vec3) =
     (Vec3::new(-18.0, 4.0, -4.0), Vec3::new(52.0, 9.0, 46.0));
 
-/// A look of the screen as a game gives it to a hot land, for the option that takes it away. The numbers are made up.
-pub fn tint() -> ScreenState {
+/// A look of the screen as a game gives it to such a land, for the options that change something of it. The numbers are made up.
+pub fn tint(tint: Tint) -> ScreenState {
     let cover = |colour, share| CoverState { colour, share };
+    let (saturation, tint) = match tint {
+        Tint::HotLand => (1.0, cover(Vec3::new(1.0, 0.75, 0.3), 0.5)),
+        Tint::ColdNight => (0.5, cover(Vec3::new(0.45, 0.65, 0.6), 0.6)),
+    };
     ScreenState {
         eye: EyeState {
             speed: 0.9,
@@ -82,11 +88,11 @@ pub fn tint() -> ScreenState {
             from: 0.35,
             strength: 1.5,
         },
-        saturation: 1.0,
+        saturation,
         contrast: 1.0,
         contrast_middle: 0.5,
         brightness: 1.0,
-        tint: cover(Vec3::new(1.0, 0.75, 0.3), 0.5),
+        tint,
         fade: cover(Vec3::ZERO, 0.0),
         blur: 0.0,
         double: 0.0,

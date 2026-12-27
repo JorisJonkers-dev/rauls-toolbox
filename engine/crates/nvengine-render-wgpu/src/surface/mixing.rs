@@ -13,6 +13,7 @@ use bevy::render::render_resource::{
 };
 use nvengine_assets::material::{Compare, Factor, Mixture};
 use nvengine_assets::{AlphaUse, Part};
+use nvengine_wgpu_seam::own_light;
 
 use super::SurfaceMaterial;
 
@@ -32,6 +33,8 @@ pub struct Mixing {
     hides: bool,
     /// Its alpha changes with the angle at which it is seen.
     fades: bool,
+    /// It only adds light of its own to what is behind it, as a flame does.
+    shines: bool,
 }
 
 impl Mixing {
@@ -47,6 +50,11 @@ impl Mixing {
             // Something that is only mixed hides nothing here, whatever its file says, because its clear spots would hide too.
             hides: is_cut && material.depth.hides,
             fades: part.look.unlit && material.fade.is_some(),
+            shines: part.look.unlit
+                && matches!(
+                    (mixture.own, mixture.behind),
+                    (Factor::Alpha | Factor::One, Factor::One)
+                ),
         }
     }
 
@@ -58,6 +66,8 @@ impl Mixing {
             (multiplies(factors), "MULTIPLIES"),
             (self.is_cut, "CUT_AND_MIXED"),
             (self.fades, "FADES"),
+            (self.shines, "SHINES"),
+            (self.shines && factors[0] == Factor::Alpha, "BY_ALPHA"),
         ]
         .into_iter()
         .filter_map(|(is_on, word)| is_on.then_some(word))
@@ -69,13 +79,17 @@ impl Mixing {
             && let Some(fragment) = &mut descriptor.fragment
         {
             for target in fragment.targets.iter_mut().flatten() {
-                target.blend = Some(BlendState {
-                    color: BlendComponent {
-                        src_factor: factor(own),
-                        dst_factor: factor(behind),
-                        operation: BlendOperation::Add,
-                    },
-                    alpha: BlendComponent::OVER,
+                target.blend = Some(if self.shines {
+                    own_light::ADDED
+                } else {
+                    BlendState {
+                        color: BlendComponent {
+                            src_factor: factor(own),
+                            dst_factor: factor(behind),
+                            operation: BlendOperation::Add,
+                        },
+                        alpha: BlendComponent::OVER,
+                    }
                 });
             }
         }
@@ -97,19 +111,17 @@ fn multiplies([own, behind]: [Factor; 2]) -> bool {
     behind == Factor::Colour || (own, behind) == (Factor::BehindColour, Factor::Zero)
 }
 
+/// The picture itself has an alpha of 1. More than that is a mark of [`own_light`] and counts for no mixture.
 const fn factor(factor: Factor) -> BlendFactor {
     match factor {
-        Factor::One => BlendFactor::One,
-        Factor::Zero => BlendFactor::Zero,
+        Factor::One | Factor::BehindAlpha => BlendFactor::One,
+        Factor::Zero | Factor::NotBehindAlpha | Factor::AlphaSaturated => BlendFactor::Zero,
         Factor::Colour => BlendFactor::Src,
         Factor::NotColour => BlendFactor::OneMinusSrc,
         Factor::BehindColour => BlendFactor::Dst,
         Factor::NotBehindColour => BlendFactor::OneMinusDst,
         Factor::Alpha => BlendFactor::SrcAlpha,
         Factor::NotAlpha => BlendFactor::OneMinusSrcAlpha,
-        Factor::BehindAlpha => BlendFactor::DstAlpha,
-        Factor::NotBehindAlpha => BlendFactor::OneMinusDstAlpha,
-        Factor::AlphaSaturated => BlendFactor::SrcAlphaSaturated,
     }
 }
 
