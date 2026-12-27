@@ -721,11 +721,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvdata-font"
+version = "0.0.0"
+dependencies = [
+ "nvdata-text",
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvdata-fuzz"
 version = "0.0.0"
 dependencies = [
  "libfuzzer-sys",
  "nvdata-esm",
+ "nvdata-font",
  "nvdata-inflate",
  "nvdata-land",
  "nvdata-lod",

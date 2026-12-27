@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "formats.fonts"
+title = "Fonts of the menus"
+origin = "original"
+notes = "The table of the letters and the picture with them, by counts over the font files of both games (specs/menus/fonts.md)."
+
+[[item]]
+id = "font_table"
+title = "Read where each letter of a font is and how much room it takes"
+status = "implemented"
+notes = "A table gives the box of each letter in its picture, its size, the room before and after it and how far it is above the line. A letter that the font lacks is told apart from a blank."
+evidence = ["crates/nvdata-font/src/font.rs"]
+
+[[item]]
+id = "font_sheet"
+title = "Read the picture with the letters of a font"
+status = "implemented"
+notes = "The pixels with their size. Those that nobody sees get the colour beside them, so that a letter that is drawn larger has no dark edge."
+evidence = ["crates/nvdata-font/src/sheet.rs"]
+
+[[item]]
+id = "font_text"
+title = "Measure a text, break it into lines and set it with a font"
+status = "implemented"
+notes = "A line breaks at blanks. Letters that the font lacks come as runs for another font, with the width that this one says."
+evidence = ["crates/nvdata-font/src/write.rs"]
+
+[[item]]
+id = "font_hostile_input"
+title = "Refuse a damaged font with a reason"
+status = "implemented"
+notes = "Files that are too short, numbers that are none, letters beyond their picture and a font without letters are refused without a panic."
+evidence = ["crates/nvdata-font/src/font.rs", "crates/nvdata-font/src/sheet.rs"]
