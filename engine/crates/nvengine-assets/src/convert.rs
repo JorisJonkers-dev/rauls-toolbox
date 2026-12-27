@@ -9,6 +9,7 @@ mod face;
 mod kf;
 mod material;
 mod nif;
+mod segments;
 mod skeleton;
 mod skin;
 
@@ -25,6 +26,7 @@ pub use face::{ColoursConverter, ShapesConverter};
 pub use kf::KfConverter;
 pub(crate) use material::material;
 pub use nif::NifConverter;
+pub use segments::SEGMENT;
 pub use skeleton::SkeletonConverter;
 pub use skin::SkinConverter;
 
