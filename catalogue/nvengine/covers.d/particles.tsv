@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The features of fire, smoke and dust that a test shows (docs/testing.md). The steps of tests/drawn.rs, which draw, are named in the rows themselves.
+test	covers
+crates/nvsim-scenery/src/addon/mod.rs::a_model_finds_its_addon_node_by_the_number	rendering.effects.attached_effects
+engine/crates/nvengine-particles/tests/ages.rs::its_smoke_rises_and_gets_wider	rendering.effects.particles
+engine/crates/nvengine-particles/tests/ages.rs::sparks_have_a_trail_behind_them_and_flames_have_a_picture	rendering.effects.particles
+engine/crates/nvengine-particles/tests/ages.rs::the_flames_of_a_camp_fire_stay_over_the_hearth	rendering.effects.particles
+engine/crates/nvengine-particles/tests/ages.rs::there_are_never_more_than_the_file_allows	rendering.effects.particles
+engine/crates/nvengine-particles/tests/ages.rs::whoever_looks_at_every_frame_sees_what_one_sees_who_comes_late	rendering.effects.particles
+engine/crates/nvengine-places/src/emitters/tests.rs::a_fire_gives_particles_where_it_stands_and_a_box_gives_none	rendering.effects.particles
+engine/crates/nvengine-places/src/emitters/tests.rs::a_model_fastens_an_addon_node_by_its_number_and_all_share_one_limit	rendering.effects.attached_effects
+engine/crates/nvengine-wgpu-particles/src/batch.rs::a_fire_stands_over_its_place_and_the_box_has_all_of_it	rendering.effects.particles
+engine/crates/nvengine-wgpu-particles/src/batch.rs::the_farthest_puff_of_smoke_comes_first	rendering.effects.particles
+engine/crates/nvengine-wgpu-particles/src/file.rs::the_two_factors_of_a_surface_say_how_it_is_mixed	rendering.effects.particles
+engine/crates/nvengine-wgpu-particles/src/settings.rs::over_the_limit_every_fire_has_fewer_and_never_more_than_fit	rendering.effects.particles
