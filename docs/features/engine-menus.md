@@ -19,19 +19,23 @@ Everything in these pictures is made up or free: the world, the quest and the na
 of the National Park Service: the storm by Cathy Bell, the memorial by Victoria Stauffenberg and the evening beside the settings by Brad
 Sutton ([all of them](../../notices/free-pictures/NOTICE.md)).
 
-They are menus of our own, nearly white on nearly black. Amber for New Vegas and green for Fallout 3 are kept for what you have chosen,
+**When you play New Vegas or Fallout 3, you see the main menu, the pause menu and the settings of that game**: the engine reads them
+out of the files of your game, with its pictures, its letters and its colour. There is no picture of them here, because nothing of
+the games is in this project. What the pictures above show are the menus of our own, which you see in a world without such files, when a
+file cannot be used, and when you choose them in the settings.
+
+Those are nearly white on nearly black. Amber for New Vegas and green for Fallout 3 are kept for what you have chosen,
 what you have changed and how full something is. They have the entries of both games, in the same order, and the words that you know from
 other games. Whoever wants menus closer to those of the originals takes **Original** as the menu style in the settings.
 
-A mod that brings its own main menu, pause menu or settings gets that one shown instead, as its maker made it, and with a setting you see
-the menus of the game itself. For the two original games that does not work yet, because nobody has found out which part of their files
-is which entry, so today every menu of them is ours.
+A mod that brings its own main menu, pause menu or settings gets that one shown, as its maker made it.
 
 ## State
 
-Partly built, as an example for whoever works on the engine. The menus work and change real settings, and those of a made-up
-game come out of its menu files. Missing: a program that plays the two games with them, the calls with which a mod asks for a menu, and
-for the two original games the list of which tile of their menu files is which part. No menu file of a real game was tried yet.
+Partly built, as an example for whoever works on the engine. The menus work and change real settings. The main menu, the pause menu and
+the settings were drawn out of the files of New Vegas and of Fallout 3, without mods; no menu of a real mod was tried yet. Missing: the
+calls with which a mod asks for a menu, the model behind the pause menu of the two games, sharp letters of the games on a high screen,
+and every other menu of theirs. A question, and the list of the saved games, are ours in every game.
 
 [The loading screen](loading-screens.md) opens in every game that the engine plays. What the simulation does not have is left out and never made up:
 in a game that the engine runs, the pause menu shows the day, the clock, the moon, health and action points, and no level and no quest.
@@ -50,7 +54,8 @@ The first time it builds Bevy's renderer, which takes some minutes. Then a windo
 `--look fallout-3` after `--` shows the look of Fallout 3, `--look original` the one that is closer to the original menus, and
 `--look plain` a plain one. Such a run keeps
 nothing that you choose in it, so the look that you chose before is there again the next time. With `--files` the game has menu files,
-and a made-up mod adds a button to each of them, so those menus are shown out of the files.
+and a made-up mod adds a button to each of them, so those menus are shown out of the files. With `--data` and the folder `Data` of a game that
+you have, the menus are those of that game; nothing is written there.
 
 | | Keyboard | Mouse | Controller |
 | --- | --- | --- | --- |
@@ -92,7 +97,7 @@ They are on the page **Interface**, but for the last one, which is under **Contr
 | **High contrast** (`ui.clear-colours`): white letters on black, and a frame around the line that you are on | on or off | off | at once |
 | **Menu style** (`ui.look`): how the menus look | `auto`, the modern one in the colours of the game that you play; `original`, closer to the menus of that game; `new-vegas`; `fallout-3`; `plain` | `auto` | at once |
 | **HUD colour** (`ui.colour.display`): the one colour of the menus, and that of what you see while you play | `auto`, that of the game; `amber`; `green`; `blue`; `white` | `auto` | at once |
-| **Menus from mods** (`ui.menu-files`): whether the main menu, the pause menu and the settings are ours or come out of menu files | `auto`, out of a file when a mod brings it; `ours`, always our own; `files`, always out of a file, also out of that of the game | `auto` | at once |
+| **Menus** (`ui.menu-files`): whether the main menu, the pause menu and the settings are those of the game or ours | `game`, those of the game that you play, or of a mod that changes them; `mods`, ours except where a mod brings a menu; `ours`, always our own | `game` | at once |
 | **Reduce motion** (`ui.less-motion`): nothing fades, and nothing moves by itself | on or off | off | at once |
 | **Loading spinner** (`ui.loading-spinner`) and **Loading screen hints** (`ui.loading-hints`): what turns while a place loads, and whether hints are shown | see [the loading screen](loading-screens.md#the-settings) | `auto`, on | with the next one |
 | `input.bind.ui.menu`: opens the pause menu while you play | keys and buttons | Escape; Start on a controller | at once |
@@ -135,11 +140,19 @@ its settings their defaults, after a question. How the file with them works is i
 
 ## Menus out of the files of a game
 
-- **A menu of a mod is shown by itself.** With `auto` a menu comes out of its file when a mod replaces that file, or adds something to a
-  piece that the file puts in. Every other menu is ours. A mod that only makes the pictures anew changes nothing, because our own menus
-  have none of those; with `files` you see them.
-- **What you installed by hand counts as a mod too**: a loose file in the folder of the game that covers one in an archive of the game.
-  A loose file that covers nothing counts as the game's.
+- **The menus are those of your game.** With `game` the main menu, the pause menu and the settings come out of the file that wins, that of
+  the game or that of a mod, so a mod that makes only the pictures anew counts too. With `mods` a menu is ours until a mod replaces its
+  file or adds something to a piece that the file puts in.
+- **The entries are those of this engine**, in the lists of the game. So the settings have the options of this engine under those of the
+  game, with a line and a number, or a value with two arrows for a choice. The arrows are on the line that you are on, as in the game.
+  The keys for a step have the names that are on them, such as Num Enter and Page Down.
+- **The letters are those of the game**, by the numbers that its settings files give them. A letter that such a font does not have, for a
+  language that the game was not made for, is one of the free fonts of this engine.
+- **What you installed by hand counts as a mod too**, for `mods`: a loose file in the folder of the game that covers one in an archive of
+  the game. A loose file that covers nothing counts as the game's.
+- **An entry that you cannot choose now is as dim as the game has it.** On a bright picture, such as the one of Fallout 3, it is hard to read.
+- **With a controller in the hand** a menu shows the pictures of its buttons where the file has a place for them, such as beside Back in
+  the settings.
 - **The file that wins counts**, the same as for a model or a sound, for the menu, for what it puts in and for each picture.
 - **What a mod adds can be used.** Everything in a menu file that can be clicked is an entry of the menu, so the directions of a
   controller lead to it and it has a text for a screen reader. The file itself shows what follows from the click. A mod whose button
@@ -152,7 +165,7 @@ its settings their defaults, after a question. How the file with them works is i
   only that piece.
 - **The menu style is that of our own menus.** A menu out of a file keeps the look of its file.
 - **The colours are those of the file**, and where it names the colour of the display, the one that you chose. With `auto` that is the one in
-  the settings files of the game, as soon as a program hands them to the menus.
+  the settings files of the game. The main menu of Fallout 3 has a paler green of its own, which is in those files too.
 
 ## For who makes a menu
 

@@ -14,6 +14,20 @@ reading and drawing the files stays, because the mods need it, and [existing-mod
 says how a mod's display stands beside ours. Where a sentence below still puts the file of the game
 first, or asks a stand-in to stand at the same places as the original, P22 counts.
 
+**Changed again on 2026-12-27.** The owner: "We also want to get closer to the UI of fallout again, and
+UIO and all of these many improvements." What follows, for this page and for [existing-mods.md](existing-mods.md):
+
+- A menu comes out of the file that wins, that of the game or that of a mod, for both games. That is the
+  value `game` of `ui.menu-files`, and it is the default (P22).
+- Such a menu has the fonts of the game, its pictures, and the colour that the player chose in the game (P30).
+- Our own modern menu stays. It is there without the files, in the place of a file that is refused (P25), for a
+  menu whose tiles nobody has bound yet, and for whoever chooses `ours`. With `mods` it is there except where a
+  mod brings the file, which was the rule of the day before.
+- The first screen, the pause and the settings are bound. The other menus keep ours until they are: the display
+  while playing (#728) and the loading screens (#703) are next.
+- UIO and the mods for the display add to the files of the game. Their pieces are in a menu as soon as that menu
+  comes out of its file; over a menu of ours P41 counts.
+
 On 2026-12-25 the owner had asked for all menus of the engine to look and work like those of Fallout: New Vegas and
 Fallout 3, as near as possible, with those menus and their options as the base (P22), and for a first
 screen, loading screens, films and letters that come from the player's own files or, where there
@@ -33,12 +47,11 @@ page says how the engine gets there.
    player's own installation while the engine runs.
 2. **The player's own files come first, and all of them are used**: the menu files, the pictures,
    the fonts, the loading screens with their texts, the music, the films, for New Vegas, for
-   Fallout 3 and for both in one. Whatever a mod puts in their place is used the same way. The menu
-   files are the exception since P22 changed: the game's own are drawn only when the setting asks.
-3. **Our own menu, called the stand-in on this page, is the default.** It has the same menus and the
-   same options as the two games, in the colour of the game that is played, with free letters, in a
-   modern arrangement of its own. A mod's file wins for the menu that it brings, unless the
-   setting says `ours`. A file that is refused or that the engine cannot fill yet leaves ours in place (P25).
+   Fallout 3 and for both in one. Whatever a mod puts in their place is used the same way.
+3. **Our own menu, called the stand-in on this page, is there where no file can be used.** It has the same menus
+   and the same options as the two games, in the colour of the game that is played, with free letters, in a
+   modern arrangement of its own. A file that is refused or that the engine cannot fill yet leaves ours in place
+   (P25), and a setting chooses ours for every menu (P22).
 4. **A menu has one logic and two faces**, the file and the stand-in. The logic says what is in the
    menu and what the player may do, and it is the same for both.
 5. **There is one tree of parts and one host**, as [engine-side.md](engine-side.md#menus) says. The
@@ -96,7 +109,7 @@ anything anywhere on the screen.
 | Crate | Role | Workspace | Holds | State |
 | --- | --- | --- | --- | --- |
 | `nvdata-menu` | `domain` | root | A menu file as a document: elements, attributes, entities, files inside files through a seam, the file with several pictures in one, limits, and why a file is refused | new; the name is reserved in [PLAN.md](../PLAN.md) 8.3 |
-| `nvdata-font` | `domain` | root | A font file of the game as a table of letters and a picture | new, when its layout is known |
+| `nvdata-font` | `domain` | root | A font file of the game as a table of letters and a picture, and a text measured, broken and set with it | `today` |
 | `nvdata-bink` | `domain` | root | A film of the game: the container, and the decoder of picture and sound | new |
 | `nvsim-menu` | `domain` | root | The tile tree: tiles, traits, operators, templates and rows, the values that scripts set, paths for scripts. No screen and no device | new; reserved in PLAN 8.3 as the headless tile tree |
 | `nvengine-ui` | `domain` | engine | `today`: parts, host, answers, plain text. New: screens, arrangements, the stand-ins, the looks of the two games, bindings, the list of free pictures | grows |
@@ -120,7 +133,7 @@ A measurement gives numbers and names of fields, never a file or a picture.
 | Menu files | The tutorial on menu files of the GECK wiki and the pages of the script functions for menus (saved): elements, traits, operators, files in files, templates ([menu-files](../../specs/menus/menu-files.md)). The pages of the Construction Set wiki on the same format are asked for [below](#pages-to-save) | Which elements, traits, operators, entities and files both games use (`menu-folder-inventory`); the size of the screen in their units (`menu-screen-units`); which ids and traits the program fills (`menu-bound-traits`) | `nvdata-menu`, `nvsim-menu` |
 | The file that holds several pictures in one | Only the trait that names it | Its lines, as the number and kind of their fields (`menu-folder-inventory`) | `nvdata-menu` |
 | Pictures of the interface | The format of the textures is public and is read `today` | How many there are, their sizes and shapes, as counts (`menu-folder-inventory`) | `nvdata-dds`, `nvengine-assets` |
-| Fonts | That fonts have numbers, a file each, a height and a height of the line (the function pages). The layout of the file: nothing found | The layout, from the sizes and the regular parts of the files (`menu-font-file-layout`) | `nvdata-font` |
+| Fonts | That fonts have numbers, a file each, a height and a height of the line (the function pages). The layout of the file: nothing found | The layout, from the sizes and the regular parts of the files (`menu-font-file-layout`, done: [fonts](../../specs/menus/fonts.md)) | `nvdata-font` `today` |
 | The settings files of the game | The function pages name the five colours and the fonts by number | The names of those settings and the values as shipped (`menu-default-colours`) | `nvdata-ini` `today` |
 | Loading screens: two kinds of record in the plugins | The function pages: a texture, a type, the colour of the text. The layouts of both records are in this repository as a lead | How many there are of each kind, with a place and with the mark for the first screen; whether the layouts fit every record (the record lane of the system test) | `nvdata-records` `today` |
 | Texts of the menus | Game settings that hold a text, and records of messages, both on the GECK wiki | Nothing: the engine shows what the player's plugins hold | `nvdata-records` `today` |
@@ -429,10 +442,11 @@ sequenceDiagram
 
 A font of the game is an asset like a texture: `nvengine-assets` opens the file that wins, a
 converter hands the bytes to `nvdata-font`, and what draws gets the picture with all letters and the
-table that says where each one is. The layout of a font file is not published. Request
-`menu-font-file-layout` reads the player's own files as data. Until `nvdata-font` exists, a menu
-file is shown with the free fonts by the number of the font, and what does not fit its line is cut
-with a mark.
+table that says where each one is. The layout of a font file is not published; it was worked out from
+counts over the player's own files ([fonts](../../specs/menus/fonts.md)). A font that is missing or refused is
+the free one that stands for its number, and what does not fit its line is cut with a mark then. The
+sharp letters of the table above are not built: on a high screen the letters of the game are drawn
+larger than their picture and are soft (P30).
 
 ## Pictures, the first screen and loading screens
 
@@ -785,7 +799,7 @@ For the owner, beside those: what targeting does in a session, which the feature
 
 ## For observation
 
-Twelve requests, all written with this page in [specs/observations/](../../specs/observations/).
+Thirteen requests, the last one from 2026-12-27 and the others written with this page, in [specs/observations/](../../specs/observations/).
 The first four read the player's files as data; the others are answered by a person at the original
 game, with a ruler on the screen or with a documented script function.
 
@@ -803,6 +817,7 @@ game, with a ruler on the screen or with a documented script function.
 | `menu-layout-wrist-computer` | 3 | The places on every page of the wrist computer |
 | `menu-layout-other-menus` | 3 | The places in the menus for things, talk, the character, locks, computers and games |
 | `menu-bound-traits` | 3 | Which id and which trait of a menu the program fills, menu by menu |
+| `menu-half-solid-mixing` | 3 | How a menu mixes what is half solid with what is behind it, so how dark a shade and the edge of a letter are |
 
 ## Pages to save
 
