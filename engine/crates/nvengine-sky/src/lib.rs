@@ -24,7 +24,7 @@ use std::sync::Arc;
 
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, Update};
 use bevy::ecs::resource::Resource;
-use bevy::ecs::schedule::IntoScheduleConfigs;
+use bevy::ecs::schedule::{IntoScheduleConfigs, SystemSet};
 use bevy::ecs::system::{Local, Res, ResMut};
 use nvengine_loop::{Stage, follow as follow_rows};
 use nvengine_render::{CameraState, Sky, SkyState, StarState};
@@ -37,7 +37,8 @@ pub use state::GALAXY;
 
 use crate::look::Taste;
 use crate::of_game::GameSky;
-use crate::weather::{Colours, GameWeather};
+use crate::weather::{Colours, GameWeather, TheSun};
+pub use crate::weather::WeatherNow;
 
 /// NASA's map of the moon, byte for byte as NASA publishes it: a JPEG file of 2048 by 1024 pixels.
 ///
@@ -95,6 +96,42 @@ const STEPS: f32 = 8000.0;
 /// How far the stars turn in a second, in radians.
 const TURN: f64 = std::f64::consts::TAU / 86_164.0;
 
+/// So many seconds of the game go by before the height of the sun is worked out again for the look of the screen. That is one
+/// part in three hundred of the way from one time of the day to the next, and one step of a screen has 255.
+const SUN_STEP: f64 = 10.0;
+
+/// The date and the time of the sky and the place from which it is seen, if there is one.
+fn when(time: &SkyTime, game: &GameSky, settings: &Settings) -> Option<(Civil, Place)> {
+    let name: String = settings.get(PLACE);
+    // The setting takes only the names of places and the word for that of the game.
+    let place = Place::named(&name).unwrap_or(game.place);
+    Some((time.0.or(game.time)?, place))
+}
+
+/// Finds the sun, also when the sky is not the real one.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "Bevy hands a system its parameters by value"
+)]
+fn find_sun(
+    time: Res<'_, SkyTime>,
+    game: Res<'_, GameSky>,
+    settings: Res<'_, Settings>,
+    mut known: Local<'_, Option<(Civil, Place)>>,
+    mut sun: ResMut<'_, TheSun>,
+) {
+    let now = when(&time, &game, &settings);
+    let stays = match (*known, now) {
+        (Some(known), Some(now)) => still(known, now, SUN_STEP),
+        (None, None) => true,
+        _ => false,
+    };
+    if !stays {
+        *known = now;
+        sun.0 = now.map(|(civil, place)| state::sun_at(civil, place));
+    }
+}
+
 /// What the sky was worked out for, and what stays with it.
 #[derive(Default)]
 struct Known {
@@ -122,7 +159,7 @@ fn follow(
     mut sky: ResMut<'_, Sky>,
 ) {
     let real: bool = settings.get(REAL);
-    let Some(civil) = time.0.or(game.time).filter(|_| real) else {
+    let Some((civil, place)) = when(&time, &game, &settings).filter(|_| real) else {
         if let Some(own) = std::mem::take(&mut *known).shown {
             // Only what this made: a program can show a sky of its own while the real one is off.
             if sky.0.as_ref().is_some_and(|sky| Arc::ptr_eq(sky, &own)) {
@@ -131,9 +168,6 @@ fn follow(
         }
         return;
     };
-    let name: String = settings.get(PLACE);
-    // The setting takes only the names of places and the word for that of the game.
-    let place = Place::named(&name).unwrap_or(game.place);
     let step = f64::from(camera.field_of_view / STEPS) / TURN;
     let taste = taste(&settings);
     if known.taste == Some(taste)
@@ -177,7 +211,11 @@ fn still((was, there): (Civil, Place), (is, here): (Civil, Place), step: f64) ->
     there == here && day(was) == day(is) && (was.seconds() - is.seconds()).abs() < step
 }
 
-/// Keeps the [`Sky`] of the scene up to date.
+/// When [`WeatherNow`] is written. Whoever reads it comes after this.
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct WeatherSystems;
+
+/// Keeps the [`Sky`] of the scene up to date, and the [`WeatherNow`].
 #[derive(Debug, Clone, Copy, Default)]
 pub struct RealSkyPlugin;
 
@@ -224,10 +262,13 @@ impl Plugin for RealSkyPlugin {
         declare(app, [real, place, sun, moon, stars, milky_way]);
         follow_rows::<ClockRow>(app);
         follow_rows::<WeatherRow>(app);
-        let systems = ((of_game::follow, weather::follow), follow).chain();
+        let look = (find_sun, weather::tell).chain().in_set(WeatherSystems);
+        let systems = ((of_game::follow, weather::follow), (follow, look)).chain();
         app.init_resource::<SkyTime>()
             .init_resource::<GameSky>()
             .init_resource::<GameWeather>()
+            .init_resource::<TheSun>()
+            .init_resource::<WeatherNow>()
             .init_resource::<CameraSpace>()
             .init_resource::<Sky>()
             .add_systems(

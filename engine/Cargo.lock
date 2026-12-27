@@ -4555,6 +4555,7 @@ dependencies = [
  "nvengine-particles",
  "nvengine-render",
  "nvengine-settings",
+ "nvengine-sky",
  "nvengine-world",
  "nvplay-contract",
  "nvsim-actors",
