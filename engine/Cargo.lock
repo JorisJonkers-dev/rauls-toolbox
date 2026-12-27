@@ -4325,6 +4325,7 @@ dependencies = [
  "nvengine-ui",
  "nvengine-ui-bevy",
  "nvengine-wgpu-particles",
+ "nvengine-wgpu-plants",
  "nvengine-wgpu-screen",
  "nvengine-world",
  "nvplay-contract",
