@@ -22,6 +22,7 @@
 pub mod alone;
 mod camera;
 mod light;
+pub mod mixture;
 pub mod movement;
 pub mod normals;
 pub mod own_light;
@@ -60,6 +61,7 @@ impl Plugin for SeamPlugin {
             .init_resource::<ViewBuffer>()
             .configure_sets(Update, PartSystems.after(Stage::Present))
             .add_systems(PostUpdate, (camera::equip, view::send));
+        mixture::add(app);
         movement::add(app);
         normals::add(app);
     }

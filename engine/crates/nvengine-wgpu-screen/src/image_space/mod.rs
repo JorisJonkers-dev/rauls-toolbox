@@ -16,7 +16,8 @@
 //! [`COLOUR_FILTER`].
 //!
 //! **Fire and lamps.** At night these numbers leave a flame nearly no colour. That is what the files say, so the original look has it
-//! so. With [`LIGHTS_KEEP_COLOUR`] what shines by itself keeps its own colour, and so does nothing else.
+//! so. With [`LIGHTS_KEEP_COLOUR`] what shines by itself adds its light to what is behind it and not its number, and keeps its own
+//! colour. Nothing else does.
 
 mod pass;
 
@@ -25,7 +26,7 @@ use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::query::With;
 use bevy::ecs::schedule::IntoScheduleConfigs;
-use bevy::ecs::system::{Commands, Query, Res};
+use bevy::ecs::system::{Commands, Query, Res, ResMut};
 use bevy::math::Vec4;
 use bevy::render::extract_component::ExtractComponent;
 use bevy::render::render_resource::ShaderType;
@@ -33,7 +34,7 @@ use nvengine_looks::{Line, add_line};
 use nvengine_render::Scene;
 use nvengine_render::place::{CoverState, ScreenState};
 use nvengine_settings::{SettingDef, SettingKey, Settings, declare};
-use nvengine_wgpu_seam::{CameraNeeds, PartSystems, SceneCamera};
+use nvengine_wgpu_seam::{CameraNeeds, PartSystems, SceneCamera, ViewValues};
 
 use crate::Effect;
 
@@ -45,6 +46,7 @@ pub const LIGHTS_KEEP_COLOUR: SettingKey<bool> = SettingKey::new("graphics.light
 
 /// Adds the settings, the system and the pass.
 pub fn register(app: &mut App) -> Vec<Effect> {
+    app.init_resource::<ViewValues>();
     declare(
         app,
         [SettingDef::number(
@@ -58,8 +60,8 @@ pub fn register(app: &mut App) -> Vec<Effect> {
         SettingDef::switch(
             LIGHTS_KEEP_COLOUR,
             "Fire and lamps keep their colour",
-            "A fire stays orange where the game takes the colours out of a place, such as at night in the Capital Wasteland. \
-             Everything else looks as before.",
+            "A fire stays orange where the game makes it grey, as at night in the Capital Wasteland, or white, as before a bright \
+             sky. Everything else looks as before.",
             false,
         )
         .graphics_addition()],
@@ -152,10 +154,13 @@ fn equip(
     cameras: Query<'_, '_, (Entity, Option<&Colours>), With<SceneCamera>>,
     settings: Res<'_, Settings>,
     scene: Res<'_, Scene>,
+    mut values: ResMut<'_, ViewValues>,
 ) {
     #[expect(clippy::cast_precision_loss, reason = "it is at most 100")]
     let filter = settings.get(COLOUR_FILTER) as f32 / 100.0;
     let lights = settings.get(LIGHTS_KEEP_COLOUR);
+    // A flame that adds its number gets white where another one is behind it.
+    values.adds_light = lights;
     let screen = scene.frame().place.screen.as_ref();
     let colours = screen.and_then(|screen| Colours::of(screen, filter, lights));
     for (camera, before) in &cameras {

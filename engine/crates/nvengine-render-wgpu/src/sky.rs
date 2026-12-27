@@ -40,7 +40,7 @@ use bevy::render::storage::ShaderBuffer;
 use bevy::shader::ShaderRef;
 use bevy::transform::components::Transform;
 use nvengine_render::{SkyState, StarState};
-use nvengine_wgpu_seam::ViewBuffer;
+use nvengine_wgpu_seam::{ViewBuffer, mixture, own_light};
 
 use crate::backend::{Inbox, WgpuBackend};
 
@@ -179,7 +179,7 @@ impl Material for StarMaterial {
         _: &MaterialPipeline,
         descriptor: &mut RenderPipelineDescriptor,
         layout: &MeshVertexBufferLayoutRef,
-        _: MaterialPipelineKey<Self>,
+        key: MaterialPipelineKey<Self>,
     ) -> Result<(), SpecializedMeshPipelineError> {
         let attributes = [
             Mesh::ATTRIBUTE_POSITION.at_shader_location(0),
@@ -188,6 +188,12 @@ impl Material for StarMaterial {
         ];
         descriptor.vertex.buffers = vec![layout.0.get_layout(&attributes)?];
         descriptor.primitive.cull_mode = None;
+        // Their light is added in every look, because the real sky is no work of the game. The mark in the alpha says how much.
+        let targets = descriptor.fragment.iter_mut();
+        for target in targets.flat_map(|shows| shows.targets.iter_mut().flatten()) {
+            target.blend = Some(own_light::ADDED);
+        }
+        mixture::draw(descriptor, key.mesh_key);
         Ok(())
     }
 }

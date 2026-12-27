@@ -17,8 +17,8 @@ import bevy_pbr::render::{
     pbr_types::{PbrInput, StandardMaterial, STANDARD_MATERIAL_FLAGS_ALPHA_MODE_BLEND, STANDARD_MATERIAL_FLAGS_ALPHA_MODE_RESERVED_BITS, STANDARD_MATERIAL_FLAGS_DOUBLE_SIDED_BIT, STANDARD_MATERIAL_FLAGS_UNLIT_BIT},
 };
 import nvengine_wgpu_seam::{
-    gloss::{reflectance_by_colour, roughness_of}, light::lit, numbers::{by_power, to_light, to_number},
-    own_light::{added, brightest}, place::{ViewValues, added_behind_fog, before_fog, behind_fog, multiplied_behind_fog}, surface::bumps::{along_corners, along_pixels, in_world, way_of},
+    gloss::{reflectance_by_colour, roughness_of}, light::lit, mixture::mixture::mixed, numbers::{by_power, to_light, to_number},
+    own_light::{added, mark}, place::{ViewValues, added_behind_fog, before_fog, behind_fog, multiplied_behind_fog}, surface::bumps::{along_corners, along_pixels, in_world, way_of},
 };
 @if(BINDLESS && (BUMPS || CUT_AND_MIXED || FADES))
 import bevy_pbr::render::pbr_bindings::material_indices;
@@ -225,13 +225,15 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     var out: FragmentOutput;
     out.color = main_pass_post_lighting_processing(surface, vec4(seen, colour.a));
     @if(SHINES && BY_ALPHA)
-    out.color = added(out.color.rgb * colour.a);
+    out.color = added(out.color.rgb, colour.a, now);
     @if(SHINES && !BY_ALPHA)
-    out.color = added(out.color.rgb);
+    out.color = added(out.color.rgb, 1.0, now);
+    @if(!SHINES)
+    out.color = vec4(mixed(out.color.rgb), out.color.a);
     // In a mixture the alpha says how much of the part is seen.
     @if(!SHINES)
     if (flags & STANDARD_MATERIAL_FLAGS_ALPHA_MODE_RESERVED_BITS) != STANDARD_MATERIAL_FLAGS_ALPHA_MODE_BLEND && colour.a >= 1.0 {
-        out.color.a += brightest(added_behind_fog(own, place, view.world_position, now));
+        out.color.a += mark(added_behind_fog(own, place, view.world_position, now), now);
     }
     return out;
 }

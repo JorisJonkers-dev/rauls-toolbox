@@ -50,6 +50,8 @@ pub struct ViewValues {
     pub wind: Option<WindState>,
     /// The square of the cells that are near: east and south, as x and z of a place.
     pub near: Option<Rect>,
+    /// What shines adds its light to what is behind it, and not its number. The game has nothing like it.
+    pub adds_light: bool,
 }
 
 impl ViewValues {
@@ -74,6 +76,7 @@ impl ViewValues {
             fog: place.fog,
             wind: place.wind,
             near: place.near,
+            adds_light: false,
         }
     }
 
@@ -93,6 +96,7 @@ impl ViewValues {
             sunlight,
             fog,
             near,
+            adds_light,
             ..
         } = *self;
         let (colour, power, range) = fog.map_or((Vec3::ZERO, 1.0, [0.0; 4]), |fog| {
@@ -105,7 +109,12 @@ impl ViewValues {
             around.extend(time).into(),
             colour.extend(power).into(),
             range,
-            [east, south, f32::from(sunlight as u8), 0.0],
+            [
+                east,
+                south,
+                f32::from(sunlight as u8),
+                f32::from(u8::from(adds_light)),
+            ],
             [near.min.x, near.min.y, near.max.x, near.max.y],
             before,
         ]

@@ -15,6 +15,7 @@ Role: `adapter`. The design is in [original-places.md](../../../docs/design/orig
 | `nvengine_wgpu_seam::numbers` | The piece that turns a colour into what light is multiplied with: `by_power` ([why](#colours-and-light)) |
 | `nvengine_wgpu_seam::light` | The piece for a material that is lit: `lit`, for the light of the sun and of the lamps |
 | `nvengine_wgpu_seam::gloss` | The piece for a material whose files have gloss: `reflectance_of` or `reflectance_by_colour`, and `roughness_of`, give Bevy's `PbrInput` its numbers |
+| `mixture::draw`, `nvengine_wgpu_seam::mixture` | What a material that one can see through calls in its `specialize`, and `mixed`, through which its shader gives its colour: see [what one can see through](#what-one-can-see-through). `mixture::IsLightAgain` is the set of the pass after which the picture is light again |
 | `own_light::ADDED`, `nvengine_wgpu_seam::own_light` | What a material of fire is mixed with and gives back, `added`, so that a pass after the scene knows how much of a pixel shines by itself: `is_a_light` |
 | `nvengine_wgpu_seam::surface::bumps` | The piece for a material whose files have directions: `way_of` reads one, and `in_world` turns it to where the texture lies |
 | `SceneSun`, `SceneLamp` | The marks of the entities that are the [light from one side and the lamps](#the-marks-of-the-lights) |
@@ -127,6 +128,24 @@ Now a number is a power everywhere where light is multiplied: `light_of_number` 
 - **What has no light on it** does not need it: fire, a beam of light, the sky, the fog, the menus.
 - **The colours of the corners of a thing** are multiplied with its texture before that, by Bevy, with the curve of a screen. So a dark corner is still a little darker than in the games: at most by 7 of 255, where both are dark and the light is white. The ground has its corners right.
 
+### What one can see through
+
+The graphics card mixes a part that one can see through with what is in the picture, and that is light. A tenth of white over black is a tenth of the light then, and a screen shows that with 89 of 255 and not with 26. So thin mist over a dark floor was thick, and with every layer more so. The games mix the numbers, `[hypothesis]`: claim C32 of [surfaces](../../../specs/nif/surfaces.md), with the request [`nif-surface-mixture`](../../../specs/observations/nif-surface-mixture.md).
+
+So the picture has numbers while such parts are drawn. One pass turns it before them and one after (`mixture/turn.wesl`), and between the two the graphics card mixes numbers by itself. That is exact for any number of layers, and no material has to know what is behind it. A picture in which nothing is seen through has neither pass.
+
+| A material that | Does this |
+| --- | --- |
+| is mixed with what is behind it | Calls `mixture::draw(descriptor, key.mesh_key)` at the end of its `specialize`, and gives `mixed(light)` to the picture instead of `light`. The alpha stays as it is |
+| only adds light of its own, such as fire | Does the same, has the mixture `own_light::ADDED` and gives back `added(light, alpha, values)` |
+| copies what is behind it, such as water that bends it | Nothing: it is drawn before the first pass, and gives light |
+
+- **Fire** adds its number in the original look, as in the games `[hypothesis]`: two flames of a half are white together. With `ViewValues::adds_light` it adds its light, so it keeps its colour before a bright sky and a faint beam stays faint before a wall. The picture has numbers all the same then. The mark of the fire in the alpha says how much of a pixel is such light, and the second pass takes that out before it turns the rest. Which of the three colours it has is what came on top of the numbers from before the first pass, which are kept in a picture with a step for each of a screen. Where smoke is before the fire too, its colour is a little nearer to that of the smoke.
+- **Only a camera with `Hdr` and one sample** has numbers, and in every place of a game the camera has `Hdr`, because the colours of the place need it. With several samples light is mixed as before.
+- **The alpha of the picture is the mark of what shines by itself, and nothing else.** It is 1, and `added` and `mark` of `own_light.wesl` alone add to it. Between the two passes nobody reads it: a mixture that asks for it stops a test (`own_light::reads_the_mark`). The second pass reads it, and after that the colours of the place do. A finished picture has 8 bits, where everything from 1 on is 1, so a screenshot, a picture beside a save and the preview in the settings are whole
+- **What comes after what one can see through**, such as light in dust, is drawn after `IsLightAgain`.
+- While the two passes are compiled nothing is drawn that one can see through, or it would be far too bright for some pictures.
+
 ## Who fills it
 
 The backend puts `SceneCamera` on its camera, adds `SeamPlugin`, and writes `ViewValues` before `PartSystems`. `ViewValues::of` works them out from a frame. In `alone` the app does it.
@@ -138,6 +157,8 @@ The light of a sky is worked out by the backend, so `ViewValues::of` has none fo
 ## Tests
 
 The unit tests need no graphics card. `tests/part.rs` draws a made-up part through the seam and counts pixels: a lamp of the scene is a square of its colour, in its place and in its size, as seen from the camera of the scene. The shader draws the square without its colour when one of the values of the view is another than the one that the scene has. Then the square is white, and the test compares the light around and the fog on it with numbers that are worked out by hand.
+
+`tests/mixture.rs` puts glass, flames and a lamp before a black, a grey and a white wall, in one and in several layers, and compares each with what its numbers or its light give, within 2 of 255: without `Hdr`, with it, with flames that add light, in a quarter of the picture and with four samples.
 
 `tests/pictures.rs` shows the normals and the movement on the pane and compares every pixel with what the places of a box and of the camera give: the box turns and is carried, the camera turns and walks, and between that everything rests. It does so with one sample and with four, in the whole picture and in a quarter of it. Then a material moves its corners by the time and the wind.
 

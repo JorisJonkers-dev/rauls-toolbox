@@ -6,16 +6,30 @@
 // a pass after it knows how much of a pixel is the flame, and how much is a wall in the light of the flame. Only a camera that keeps
 // what is brighter than white has room for a number above 1.
 
-import nvengine_wgpu_seam::numbers::to_number;
+import nvengine_wgpu_seam::{mixture::mixture::mixed, numbers::to_number, place::ViewValues};
 
 /// How bright the brightest of the three colours is.
 fn brightest(colour: vec3<f32>) -> f32 {
     return max(colour.r, max(colour.g, colour.b));
 }
 
+/// What a surface adds to the alpha of the picture for the light that it gives by itself. Without `ViewValues::adds_light` nobody
+/// asks for it.
+fn mark(light: vec3<f32>, values: ViewValues) -> f32 {
+    return select(0.0, brightest(light), values.wind.w != 0.0);
+}
+
 /// What a material gives back that only adds light of its own to what is behind it, with the mixture `own_light::ADDED`.
-fn added(light: vec3<f32>) -> vec4<f32> {
-    return vec4(light, brightest(light));
+///
+/// In the games the number of a flame is added to the number behind it `[hypothesis]`, and no mark is needed for that. With
+/// `ViewValues::adds_light` it is light that is added, as in the real world, and `turn.wesl` knows it by its mark.
+fn added(light: vec3<f32>, alpha: f32, values: ViewValues) -> vec4<f32> {
+    @if(BY_NUMBERS) {
+        if values.wind.w == 0.0 {
+            return vec4(mixed(light) * alpha, 0.0);
+        }
+    }
+    return vec4(light * alpha, brightest(light) * alpha);
 }
 
 /// How much of a pixel of the finished scene is fire or a lamp, from 0 to 1.
