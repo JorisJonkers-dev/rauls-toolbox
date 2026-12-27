@@ -127,8 +127,8 @@ itself** has the three one after the other, with the time of each, so it says wh
 are from that round. Two milliseconds of the game pass in a frame, because 500 frames in a second are the aim, so a tick comes in one
 of eight.
 
-`--release` builds quickly and is right for looking. To measure, build with `--profile play`, which is how the engine is made for
-play: the program is optimized as a whole and takes some minutes longer to build.
+Build with `--release`, for looking and for measuring. Players get the engine as `--profile play` makes it, which is optimized as a
+whole. A frame takes about 5 % less with that, and it takes several times as long to build.
 
 ## The file of the views
 
