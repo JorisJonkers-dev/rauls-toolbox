@@ -428,6 +428,28 @@ fn above(shown: &mut Shown, sheet: Vec3, step: impl FnOnce(&mut Shown, &CameraSt
     });
 }
 
+/// Goes above both sheets under the lamp, one after the other. The step gets where each tile is that leans, and to where it faces.
+pub fn on_sheets(
+    shown: &mut Shown,
+    mut step: impl FnMut(&mut Shown, &CameraState, Vec<(Vec3, Vec3)>),
+) {
+    for (sheet, turn) in [(SHEET, 0.0), (TURNED, PI)] {
+        let turn = Quat::from_rotation_y(turn);
+        let rows = ROWS.iter().enumerate();
+        let tiles = rows.flat_map(|(row, lies)| {
+            (0..8).zip(0..8).map(move |(column, side)| {
+                let at = sheet + turn * middle(row, column);
+                (at, turn * lies.faces(lean(side)))
+            })
+        });
+        let tiles = tiles.collect();
+        above(shown, sheet, |shown, camera| {
+            hang(shown, [LAMP]);
+            step(shown, camera, tiles);
+        });
+    }
+}
+
 /// Each tile is lit by the way its texture leans, whatever its file says of the ways of a texture, from behind, in a mirror
 /// and when the thing is turned.
 pub fn leaning(shown: &mut Shown) {

@@ -67,7 +67,7 @@ fn vec([x, y]: [u32; 2]) -> Vec2 {
     Vec2::new(x as f32, y as f32)
 }
 
-fn pixel(picture: &Picture, at: Vec2) -> [u8; 4] {
+pub fn pixel(picture: &Picture, at: Vec2) -> [u8; 4] {
     let mut found = picture
         .pixels()
         .filter(|(place, _)| vec(*place) == at.floor());

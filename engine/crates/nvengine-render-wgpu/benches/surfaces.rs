@@ -16,7 +16,10 @@ use std::time::{Duration, Instant};
 
 use bevy::app::App;
 use bevy::core_pipeline::core_3d::Opaque3d;
+use bevy::core_pipeline::prepass::{MotionVectorPrepass, NormalPrepass};
 use bevy::diagnostic::{DiagnosticsPlugin, DiagnosticsStore};
+use bevy::ecs::entity::Entity;
+use bevy::ecs::query::With;
 use bevy::image::Image;
 use bevy::math::Vec3;
 use bevy::render::RenderApp;
@@ -34,6 +37,7 @@ use nvengine_render_wgpu::{Picture, Target, adapter};
 use nvengine_settings::{SettingValue, Settings};
 use nvengine_testkit::MadeUpWorld;
 use nvengine_testkit::places::Room;
+use nvengine_wgpu_seam::{CameraNeeds, SceneCamera};
 use nvengine_world::CameraSpace;
 use nvengine_world::axes::to_plugin;
 use nvsim_testkit::{CellSpec, id, inner_cells, object};
@@ -338,4 +342,30 @@ fn main() {
         );
         println!("  told to draw: {told:?} times");
     }
+    compare_with_the_normals(&mut app);
+}
+
+/// What the pictures of the normals and of the movement cost when every part has bumps. No part asks for them otherwise.
+fn compare_with_the_normals(app: &mut App) {
+    let mut times: [Vec<f64>; 2] = Default::default();
+    for _ in 0..TURNS {
+        for (asks, times) in [false, true].into_iter().zip(&mut times) {
+            let world = app.world_mut();
+            let mut needs = world.resource_mut::<CameraNeeds>();
+            (needs.normals, needs.movement) = (asks, asks);
+            let mut cameras = world.query_filtered::<Entity, With<SceneCamera>>();
+            let camera = cameras.single(world).expect("there is one");
+            let mut camera = world.entity_mut(camera);
+            camera.remove::<(NormalPrepass, MotionVectorPrepass)>();
+            enter(app, WHOLE);
+            let passes = turn(app).into_iter();
+            let ours = |pass: &str| pass.contains("prepass") || pass == "main_opaque_pass_3d";
+            times.push(passes.filter(|(pass, _)| ours(pass)).map(|one| one.1).sum());
+        }
+    }
+    let [none, both] = times.map(middle);
+    println!(
+        "\nevery texture, without the normals and the movement and with both: {none:.3}, {both:.3}, {:+.3}",
+        both - none
+    );
 }

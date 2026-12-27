@@ -27,7 +27,7 @@ const LINED: &str = "meshes\\made\\lined.nif";
 /// It has a file, and there is no model in it.
 const DAMAGED: &str = "meshes\\made\\damaged.nif";
 /// Where they hang. The ground is far below the picture.
-const HIGH: Vec3 = Vec3::new(0.0, 500.0, 0.0);
+pub const HIGH: Vec3 = Vec3::new(0.0, 500.0, 0.0);
 /// How far the camera is from them.
 const FAR: f32 = 20.0;
 
@@ -48,14 +48,14 @@ pub fn files() -> Vec<(String, Vec<u8>)> {
     vec![skeleton(), body("body", &clothes), lined, damaged]
 }
 
-fn show(shown: &mut Shown, people: impl IntoIterator<Item = FigureState>) {
+pub fn show(shown: &mut Shown, people: impl IntoIterator<Item = FigureState>) {
     let id = |number: u32| InstanceId(FormId::from_parts(0, 0x900 + number).unwrap());
     let people = (0..).zip(people).map(|(number, state)| (id(number), state));
     shown.app.insert_resource(Figures(people.collect()));
 }
 
 /// A camera south of them that sees so many metres from the lower edge of the picture to the upper one.
-fn camera(middle: Vec3, high: f32) -> CameraState {
+pub fn camera(middle: Vec3, high: f32) -> CameraState {
     CameraState {
         place: middle + Vec3::Z * FAR,
         rotation: Quat::IDENTITY,
@@ -88,7 +88,7 @@ fn is_between(area: &Area, camera: &CameraState, ends: [(Vec3, f32); 2]) -> bool
 }
 
 /// Bent like this, the arm that is towards the camera, of somebody who looks to the right and hangs there.
-fn bent(at: Vec3, angle: f32) -> (FigureState, [(Vec3, f32); 2]) {
+pub fn bent(at: Vec3, angle: f32) -> (FigureState, [(Vec3, f32); 2]) {
     let arm = ARMS[1];
     let turn = Quat::from_rotation_x(angle);
     let stance = Stance::default().with(arm + 1, turn);

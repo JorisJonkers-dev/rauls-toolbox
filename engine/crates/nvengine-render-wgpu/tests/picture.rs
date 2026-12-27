@@ -16,6 +16,8 @@
 //! A machine without a graphics driver has nothing to draw with. This program then has another test,
 //! whose name says that everything is left out.
 
+#[path = "picture/before.rs"]
+mod before;
 #[path = "picture/ground.rs"]
 mod ground;
 #[path = "picture/light.rs"]
@@ -57,6 +59,7 @@ use nvengine_testkit::MadeUpWorld;
 use nvengine_testkit::places::yard::{BOARD, BOX, POST};
 use nvengine_testkit::places::{Hills, Place, Room, Size, Yard};
 use nvengine_testkit::things::LOST;
+use nvengine_wgpu_seam::pane::PanePlugin;
 use nvsim_core::CommandSource;
 use nvsim_testkit::id;
 use nvsim_world::WorldCommand;
@@ -152,6 +155,15 @@ fn all_steps() {
     step("a thing shines as its textures say", surfaces::shining);
     step("a thing glows in the dark", surfaces::glowing);
     step("a thing is mixed with what is behind it", surfaces::mixing);
+    step(
+        "nothing changes when somebody asks for the normals and the movement",
+        before::change_nothing,
+    );
+    step("a thing that moves has its movement", before::of_a_thing);
+    step("so has an arm that bends", before::of_people);
+    step("the ground faces where it leans", before::of_the_ground);
+    step("so do things", before::of_things);
+    step("both pictures are gone", before::gone);
     step("another backend leaves nothing", another_backend);
 }
 
@@ -221,6 +233,7 @@ impl Shown {
             println!("{:?} error of the card: {}", error.ty, error.description);
             RenderErrorPolicy::StopRendering
         }));
+        app.add_plugins(PanePlugin);
         // What `App::run` does before the first frame.
         app.finish();
         app.cleanup();

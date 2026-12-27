@@ -2,9 +2,14 @@
 //
 // What things and people look like: the surface of Bevy's own material, in the light of the lamps and the sun and behind
 // the fog of the place. The numbers are those of `InPlace` in `surface.rs`.
+//
+// With `PREPASS_PIPELINE` this draws the picture of the normals instead, for what has bumps.
 
+@if(PREPASS_PIPELINE)
+import bevy_pbr::{prepass::io::{FragmentOutput, VertexOutput}, render::pbr_prepass_functions::prepass_sample_color_and_alpha_discard};
+@if(!PREPASS_PIPELINE)
+import bevy_pbr::render::forward_io::{FragmentOutput, VertexOutput};
 import bevy_pbr::render::{
-    forward_io::{FragmentOutput, VertexOutput},
     mesh_bindings::mesh,
     mesh_view_bindings::view,
     pbr_fragment::pbr_input_from_standard_material,
@@ -17,14 +22,18 @@ import nvengine_wgpu_seam::{
 };
 @if(BINDLESS && (BUMPS || CUT_AND_MIXED || FADES))
 import bevy_pbr::render::pbr_bindings::material_indices;
-@if(BINDLESS && (CUT_AND_MIXED || FADES))
+@if(BINDLESS && (CUT_AND_MIXED || FADES || PREPASS_PIPELINE))
 import bevy_pbr::render::pbr_bindings::material_array;
-@if(!BINDLESS && (CUT_AND_MIXED || FADES))
+@if(!BINDLESS && (CUT_AND_MIXED || FADES || PREPASS_PIPELINE))
 import bevy_pbr::render::pbr_bindings::material;
 @if(!BINDLESS && BUMPS)
 import bevy_pbr::render::pbr_bindings::{normal_map_sampler, normal_map_texture};
 @if(BINDLESS && (BUMPS || SHADED))
 import bevy_render::bindless::{bindless_samplers_filtering, bindless_textures_2d};
+@if(PREPASS_PIPELINE)
+import nvengine_wgpu_seam::normals::stored::to_picture;
+@if(MOTION_VECTOR_PREPASS)
+import nvengine_wgpu_seam::movement::corners::moved;
 
 /// What is known of the textures of a material.
 struct Found {
@@ -91,20 +100,22 @@ fn read_directions(in: VertexOutput) -> vec4<f32> {
 }
 
 @if(BUMPS)
-/// Turns the surface as its texture says. The back of a sheet has a dent where its front has a bump.
-fn turn_by_bumps(surface: ptr<function, PbrInput>, stored: vec4<f32>, in: VertexOutput, is_front: bool) {
+/// Where the front of the surface faces, as its texture says.
+fn turned(stored: vec4<f32>, in: VertexOutput) -> vec3<f32> {
     let out = in.world_normal;
     @if(VERTEX_TANGENTS)
     let along = along_corners(out, in.world_tangent);
     @else
     let along = along_pixels(out, in.world_position.xyz, in.uv);
+    return in_world(way_of(stored.rgb), along, out);
+}
 
-    let has_a_back = ((*surface).material.flags & STANDARD_MATERIAL_FLAGS_DOUBLE_SIDED_BIT) != 0u;
-    let is_back = has_a_back && !winding_corrected_front_facing((*surface).flags, is_front);
-    let side = select(1.0, -1.0, is_back);
-    // Bevy turns it to the camera only for a mesh without directions.
-    (*surface).world_normal = side * out;
-    (*surface).N = side * in_world(way_of(stored.rgb), along, out);
+@if(BUMPS)
+/// -1 where the back of a sheet is seen, which has a dent where its front has a bump, and 1 elsewhere.
+fn side_of(material_flags: u32, in: VertexOutput, is_front: bool) -> f32 {
+    let has_a_back = (material_flags & STANDARD_MATERIAL_FLAGS_DOUBLE_SIDED_BIT) != 0u;
+    let is_back = has_a_back && !winding_corrected_front_facing(mesh[in.instance_index].flags, is_front);
+    return select(1.0, -1.0, is_back);
 }
 
 @if(BUMPS)
@@ -121,7 +132,7 @@ fn polish(surface: ptr<function, PbrInput>, gloss: f32) {
     }
 }
 
-@if(CUT_AND_MIXED || FADES)
+@if(CUT_AND_MIXED || FADES || PREPASS_PIPELINE)
 /// The numbers of Bevy's material as the backend set them.
 fn stored_material(in: VertexOutput) -> StandardMaterial {
     @if(BINDLESS)
@@ -150,13 +161,30 @@ fn at_most(glow: vec3<f32>) -> vec3<f32> {
     return glow * (BRIGHTEST / max(BRIGHTEST, max(glow.r, max(glow.g, glow.b))));
 }
 
+@if(PREPASS_PIPELINE)
+@fragment
+fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
+    var out: FragmentOutput;
+    let side = side_of(stored_material(in).flags, in, is_front);
+    out.normal = to_picture(side * turned(read_directions(in), in));
+    @if(MOTION_VECTOR_PREPASS)
+    out.motion_vector = moved(in.world_position.xyz, in.previous_world_position.xyz);
+    // This comes last, because the neighbours of a pixel that is left out need it.
+    prepass_sample_color_and_alpha_discard(in);
+    return out;
+}
+
+@if(!PREPASS_PIPELINE)
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var surface = pbr_input_from_standard_material(in, is_front);
     // This comes before a pixel is left out, because its neighbours need it.
     @if(BUMPS) {
         let stored = stored_directions(in);
-        turn_by_bumps(&surface, stored, in, is_front);
+        let side = side_of(surface.material.flags, in, is_front);
+        // Bevy turns it to the camera only for a mesh without directions.
+        surface.world_normal = side * in.world_normal;
+        surface.N = side * turned(stored, in);
         polish(&surface, stored.a);
     }
     surface.material.emissive = vec4(at_most(surface.material.emissive.rgb), surface.material.emissive.a);
