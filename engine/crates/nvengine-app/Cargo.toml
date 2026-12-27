@@ -16,6 +16,8 @@ role = "app"
 controller = ["bevy/bevy_gilrs"]
 # The sound device of the machine. On Linux it is built against ALSA, for the same reason.
 sound = ["nvengine-audio/device"]
+# Bevy says when each system begins and ends, and its name. `town_walk --systems` makes a table of it.
+systems = ["bevy/debug", "bevy/detailed_trace"]
 
 [dependencies]
 bevy = { workspace = true, features = ["bevy_ui_render", "bevy_winit", "x11"] }
