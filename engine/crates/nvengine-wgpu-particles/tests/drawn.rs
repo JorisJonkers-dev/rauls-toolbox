@@ -256,10 +256,10 @@ fn lit_and_in_the_fog(app: &mut App) {
     let shade = picture(app, &[emitter_of(SHADE, 2.0)]);
     let [red, green, blue] = pixel(&shade, MIDDLE, MIDDLE);
     assert!(
-        (130..150).contains(&red) && (90..110).contains(&green),
+        (92..104).contains(&red) && (66..77).contains(&green),
         "{red} {green}"
     );
-    assert!((180..192).contains(&blue), "{blue}");
+    assert!((112..129).contains(&blue), "{blue}");
     let far = picture(
         app,
         &[

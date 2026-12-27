@@ -42,6 +42,8 @@ pub struct ViewValues {
     pub around: Vec3,
     /// How a surface adds the light of the sun and of lamps to that.
     pub sunlight: Sunlight,
+    /// The place is a room, with a light of its own and nothing above it.
+    pub is_a_room: bool,
     /// The fog.
     pub fog: Option<FogState>,
     /// The wind.
@@ -68,6 +70,7 @@ impl ViewValues {
             } else {
                 Sunlight::OfBevy
             },
+            is_a_room: place.light.is_some() && place.dome.is_none(),
             fog: place.fog,
             wind: place.wind,
             near: place.near,
@@ -88,6 +91,7 @@ impl ViewValues {
         let Self {
             around,
             sunlight,
+            is_a_room,
             fog,
             near,
             ..
@@ -102,7 +106,12 @@ impl ViewValues {
             around.extend(time).into(),
             colour.extend(power).into(),
             range,
-            [east, south, f32::from(sunlight as u8), 0.0],
+            [
+                east,
+                south,
+                f32::from(sunlight as u8),
+                f32::from(u8::from(is_a_room)),
+            ],
             [near.min.x, near.min.y, near.max.x, near.max.y],
             before,
         ]
@@ -214,7 +223,7 @@ mod tests {
             [21.0, 20.0, 20.0, 1.5],
             [0.25, 0.5, 0.75, 3.0],
             [2.0, 40.0, 50.0, 1.0],
-            [0.0, 0.5, 1.0, 0.0],
+            [0.0, 0.5, 1.0, 1.0],
             [-1.0, -2.0, 3.0, 4.0],
             [1.25, 0.25, 0.0, 0.0],
         ];
@@ -277,7 +286,7 @@ mod tests {
         frame.sky = Some(Arc::new(sky));
         assert_eq!(
             ViewValues::of(&frame).numbers([0.0; 4])[3],
-            [0.0, 0.5, 1.0, 0.0]
+            [0.0, 0.5, 1.0, 1.0]
         );
         frame.place.light = None;
         assert_eq!(

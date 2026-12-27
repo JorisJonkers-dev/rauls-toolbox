@@ -28,7 +28,7 @@ use nvsim_world::Space;
 
 use super::Shown;
 use super::light::{
-    falls_to, hang, in_the_dark, is_lit, light_at, of_number, place, shows, sunny,
+    falls_to, hang, in_the_dark, in_the_fog, is_lit, light_at, of_number, place, shows, sunny,
 };
 use super::shapes::{LAMP, gives_back, lean};
 use super::world::thing;
@@ -626,11 +626,13 @@ pub fn mixing(shown: &mut Shown) {
         let picture = shown.picture();
         for column in 1..4 {
             let away = camera.place.distance(at(column)) / 24.0;
-            // What is multiplied goes to white with the fog, so it leaves the fog before it alone. It cannot know how bright the
-            // ground was, so this is exact only for a ground as bright as the fog.
+            // What is multiplied goes to white with the fog, and what is added to nothing, so both leave the fog before them
+            // alone. They cannot know how bright the ground was.
+            let foggy = |light| in_the_fog(light, colour, away);
             let expected = match column {
-                3 => GREY.lerp(colour, away) * COLOUR.lerp(Vec3::ONE, away),
-                _ => expected[column].lerp(colour, away),
+                3 => foggy(GREY) * (foggy(COLOUR) + 1.0 - foggy(Vec3::ONE)),
+                1 => foggy(GREY) + (foggy(COLOUR) - foggy(Vec3::ZERO)) * ALPHA,
+                _ => foggy(GREY) + foggy(COLOUR) - foggy(Vec3::ZERO),
             };
             let expected = expected.min(Vec3::ONE);
             let seen = light_at(&picture, camera, at(column));

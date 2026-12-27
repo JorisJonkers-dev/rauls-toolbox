@@ -233,7 +233,7 @@ struct Overhead;
 
 /// In a room nothing of the sky is seen. It is kept, because whoever goes out sees it again at once.
 fn hide(painted: Res<'_, Painted>, mut parts: Query<'_, '_, &mut Visibility, With<Overhead>>) {
-    let seen = if painted.inbox.with(|news| news.in_a_room) {
+    let seen = if painted.inbox.with(|news| news.view.is_a_room) {
         Visibility::Hidden
     } else {
         Visibility::Inherited
