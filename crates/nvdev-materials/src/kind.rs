@@ -66,7 +66,7 @@ macro_rules! kinds {
         }
 
         impl Kind {
-            /// Every material, in the order of the ticket: walls, ground, things, cloth, layers.
+            /// Every material: walls, ground, things, cloth, layers, and then what came later.
             pub const ALL: &'static [Self] = &[$(Self::$kind,)*];
 
             /// What the material is like before it is made.
@@ -170,4 +170,11 @@ kinds! {
     RustRuns: "rust-runs", Layers, [2.0, 2.0], [1, 1], [122, 66, 34], Mixed, Across;
     /// Dirty water that ran down from a sill or a roof. It begins at the upper edge.
     WaterRuns: "water-runs", Layers, [2.0, 2.0], [1, 1], [58, 50, 42], Mixed, Across;
+
+    // The number of a material is a part of its seed, so what came later is at the end: the others look as they did.
+    /// Rock of the desert with the dark film of its age. With little wear it is one mass with a coarse grain, as a boulder is;
+    /// with much it lies in beds, along, of which hard ones stand out and soft ones are washed back.
+    Rock: "rock", Ground, [4.0, 4.0], [1, 1], [172, 136, 104], No, Both;
+    /// Mud that a flood left, dried and split into plates whose edges curl up.
+    CrackedMud: "cracked-mud", Ground, [2.5, 2.5], [1, 1], [188, 164, 134], No, Both;
 }

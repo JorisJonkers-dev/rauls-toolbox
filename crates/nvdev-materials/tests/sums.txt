@@ -35,3 +35,5 @@ single-line 6dce9ec3145736b5
 foot-dirt 5bdfd8ebdcef9283
 rust-runs bf3887fc637f54f9
 water-runs 58b7e6d7abe66422
+rock f1fc4c1b5a0f5bce
+cracked-mud 9a2a6498f53de014
