@@ -9,11 +9,11 @@
 
 use std::collections::VecDeque;
 
-use bevy::app::{App, Plugin};
+use bevy::app::{App, Plugin, Update};
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::common_conditions::resource_exists;
 use bevy::ecs::schedule::{IntoScheduleConfigs, MainThreadExecutor};
-use bevy::ecs::system::{Res, ResMut};
+use bevy::ecs::system::{Query, Res, ResMut};
 use bevy::render::pipelined_rendering::{
     PipelinedRenderingPlugin, RenderAppChannels, RenderExtractApp,
 };
@@ -21,8 +21,12 @@ use bevy::render::render_resource::PollType;
 use bevy::render::renderer::{RenderDevice, RenderQueue};
 use bevy::render::{Render, RenderApp, RenderSystems};
 use bevy::tasks::ComputeTaskPool;
+use bevy::window::{PresentMode, Window};
+use nvengine_settings::{SettingDef, SettingKey, Settings, declare};
 use wgpu::SubmissionIndex;
 
+/// Whether a window waits for the screen.
+const V_SYNC: SettingKey<bool> = SettingKey::new("window.v-sync");
 /// How many frames the card may have before it when somebody wants to give it the next one. A window of Bevy has the same number.
 const AHEAD: usize = 2;
 
@@ -31,13 +35,41 @@ const AHEAD: usize = 2;
 #[derive(Resource, Default)]
 struct Given(VecDeque<SubmissionIndex>);
 
-/// Adds what [`draw_beside_the_game`] needs, which does nothing until then.
+/// Adds the wait for the screen, and what [`draw_beside_the_game`] needs, which does nothing until then.
 pub fn add(app: &mut App) {
+    declare(app, [def()]);
+    app.add_systems(Update, wait_for_the_screen);
     if let Some(drawing) = app.get_sub_app_mut(RenderApp) {
         let waits = wait_for_the_card.in_set(RenderSystems::PrepareViews);
         let gives = give.in_set(RenderSystems::Cleanup);
         let both = (waits, gives).run_if(resource_exists::<Given>);
         drawing.add_systems(Render, both);
+    }
+}
+
+fn def() -> SettingDef {
+    let about = "Every picture waits for the screen, so none is cut in two, and there are no more of them than the screen can \
+                 show. Without it there are as many as this machine can make.";
+    SettingDef::switch(V_SYNC, "V-Sync", about, true)
+}
+
+/// Lets each window wait for the screen or not, as the player chose.
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Bevy hands a system its parameters by value"
+)]
+fn wait_for_the_screen(settings: Res<'_, Settings>, mut windows: Query<'_, '_, &mut Window>) {
+    let mode = if settings.get(V_SYNC) {
+        PresentMode::Fifo
+    } else {
+        // The screen shows the newest picture whenever it is ready for one, and what it could not show is thrown away. Where
+        // a card cannot do that, Bevy takes the way in which a picture can be cut in two.
+        PresentMode::Mailbox
+    };
+    for mut window in &mut windows {
+        if window.present_mode != mode {
+            window.present_mode = mode;
+        }
     }
 }
 
@@ -100,4 +132,31 @@ fn wait_for_the_card(mut given: ResMut<'_, Given>, device: Res<'_, RenderDevice>
 )]
 fn give(mut given: ResMut<'_, Given>, queue: Res<'_, RenderQueue>) {
     given.0.push_back(queue.submit([]));
+}
+
+#[cfg(test)]
+mod tests {
+    use nvengine_settings::SettingValue;
+
+    use super::*;
+
+    #[test]
+    fn a_window_waits_for_the_screen_until_the_player_says_no() {
+        let mut app = App::new();
+        add(&mut app);
+        let window = app.world_mut().spawn(Window::default()).id();
+        let mut shown = |waits: Option<bool>| {
+            if let Some(waits) = waits {
+                let mut settings = app.world_mut().resource_mut::<Settings>();
+                settings
+                    .set(V_SYNC.name(), SettingValue::Bool(waits))
+                    .unwrap();
+            }
+            app.update();
+            app.world().get::<Window>(window).unwrap().present_mode
+        };
+        assert_eq!(shown(None), PresentMode::Fifo);
+        assert_eq!(shown(Some(false)), PresentMode::Mailbox);
+        assert_eq!(shown(Some(true)), PresentMode::Fifo);
+    }
 }

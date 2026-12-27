@@ -37,6 +37,8 @@ When another backend takes its place, everything that it drew goes.
 - **Beside each other**: a thread draws the last frame while the next one is played, and the graphics card draws the one before. So a frame takes as long as the slowest of the three. A window always draws so.
 - **One after the other**: a picture is of the frame that was just played, and nothing goes on when `App::update` returns. So an app that draws into memory begins, and a `Picture` always goes back to it, because a check needs a picture that is the same in every run.
 
+A window waits for the screen as long as the setting `window.v-sync` is on, which it is at first. When it is off nothing limits the pictures, and the screen shows the newest whenever it is ready for one, so none is cut in two. Only where a card cannot do that a picture can be.
+
 A program that draws into memory and wants to know how fast a window would be calls `draw_beside_the_game`, then `App::update` as often as it likes, and at the end `draw_after_the_game`. Between the two nobody can look at the render world, because the other thread has it. The card may have two frames before it, as with a window of Bevy, and then the drawing waits. Without that the frames would pile up before the card, and the time of one would say nothing.
 
 ## People
