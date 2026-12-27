@@ -146,6 +146,13 @@ impl World {
     }
 
     pub fn with(plugins: &[Plugin<'_>]) -> Self {
+        let (world, problems) = Self::with_problems(plugins);
+        assert_eq!(problems, [] as [String; 0]);
+        world
+    }
+
+    /// The world of these plugins, and what is wrong with their records.
+    pub fn with_problems(plugins: &[Plugin<'_>]) -> (Self, Vec<String>) {
         let plugins = Plugins::new(plugins);
         let mut kinds = FormKinds::new();
         nvsim_world::forms::register(&mut kinds);
@@ -153,16 +160,16 @@ impl World {
         let open = |plugin: &_| plugins.open(plugin);
         let (table, problems) =
             FormTable::build(&kinds, plugins.order(), plugins.records(), schema(), open).unwrap();
-        assert_eq!(problems, []);
         let table = Arc::new(table);
         let mut start = Start::new(&table);
         nvsim_world::stores::register(&mut start);
         crate::stores::register(&mut start);
-        Self {
+        let world = Self {
             stores: start.finish().unwrap(),
             events: EventLog::new(0, EventSeq(0)),
             tick: Tick(1),
-        }
+        };
+        (world, problems.iter().map(ToString::to_string).collect())
     }
 
     /// Hands in the rules that follow from these settings, before the first tick, with the usual names.
