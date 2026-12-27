@@ -6,7 +6,7 @@ mod plan;
 
 use std::collections::BTreeMap;
 use std::fmt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use bevy::a11y::AccessibilityPlugin;
@@ -21,8 +21,11 @@ use nvengine_audio::AudioPlugins;
 use nvengine_loop::Saves;
 use nvengine_render_wgpu::{Target, WgpuPlugins};
 use nvengine_settings::{SettingValue, Settings, SettingsFile, use_file};
+use nvengine_ui::tiles::{self, FontFiles};
 use nvengine_ui::{Game, PlayerId};
-use nvengine_ui_bevy::{Menus, MenusPlugin, Pictures, Playing, UiPlugins, open_start};
+use nvengine_ui_bevy::{
+    ColoursOfTheGame, FontsOfTheGame, Menus, MenusPlugin, Pictures, Playing, UiPlugins, open_start,
+};
 use nvengine_wgpu_particles::ParticlesPlugins;
 use nvengine_wgpu_plants::PlantsPlugins;
 use nvsim_core::Grants;
@@ -70,6 +73,8 @@ pub struct Play {
     pub starts: Starts,
     /// Where a new one begins.
     pub enters: Enters,
+    /// The settings files of the game, the weakest first. The menus have its colours and its fonts from them.
+    pub inis: Vec<PathBuf>,
     /// The files of the people. Without any everybody is a plain figure.
     pub people: FilesOfPeople,
     /// What things and people are called.
@@ -90,6 +95,7 @@ impl fmt::Debug for Play {
             .field("game", &self.game)
             .field("name", &self.name)
             .field("files", &self.files)
+            .field("inis", &self.inis)
             .field("enters", &self.enters)
             .field("saves", &self.saves)
             .finish_non_exhaustive()
@@ -166,6 +172,13 @@ fn give(app: &mut App, play: Play) {
     {
         pictures.read(folder);
     }
+    let said: Vec<_> = play.inis.iter().filter_map(|file| text_of(file)).collect();
+    if !said.is_empty() {
+        let said: Vec<_> = said.iter().map(String::as_str).collect();
+        let colours = tiles::palette(play.game, &said);
+        app.insert_resource(ColoursOfTheGame(Some(colours)))
+            .insert_resource(FontsOfTheGame(FontFiles::of(&said)));
+    }
     app.insert_resource(GameFiles(Arc::new(AssetSource::mount(&play.files))))
         .insert_resource(Saves::in_folder(&play.saves))
         .insert_resource(play.people.clone())
@@ -176,6 +189,18 @@ fn give(app: &mut App, play: Play) {
             ..Playing::default()
         })
         .insert_resource(play);
+}
+
+/// What a settings file says. One that cannot be read leaves the menus as they are without it.
+fn text_of(file: &Path) -> Option<String> {
+    match std::fs::read(file) {
+        Ok(bytes) => Some(String::from_utf8_lossy(&bytes).into_owned()),
+        Err(why) => {
+            let file = file.display();
+            tracing::warn!(%file, %why, "a settings file of the game cannot be read");
+            None
+        }
+    }
 }
 
 /// Takes what was chosen for the player. One that is no setting stops nothing.

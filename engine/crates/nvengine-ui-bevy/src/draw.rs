@@ -12,6 +12,7 @@ use std::time::Duration;
 use bevy::app::{App, PostUpdate, Update};
 use bevy::camera::Camera;
 use bevy::camera::visibility::Visibility;
+use bevy::ecs::bundle::Bundle;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
@@ -32,9 +33,10 @@ use nvengine_ui::{Places, Rect, Shown, Side, Theme, UiRenderer};
 
 use crate::art::{self, Fitted};
 use crate::free::{self, Fonts};
+use crate::letters::{self, Sheets};
 use crate::loading;
 use crate::menus::{MenuSystems, Menus, ThemeOfMenus};
-use crate::pieces::{Piece, Spot, pieces};
+use crate::pieces::{Piece, Spot, Words, pieces};
 use crate::spinner::{self, Spinning};
 
 /// The menus are drawn over everything else.
@@ -91,6 +93,7 @@ pub fn add(app: &mut App) {
     loading::draw(app);
     app.init_resource::<Drawing>()
         .init_resource::<Spinning>()
+        .init_resource::<Sheets>()
         .add_systems(
             Update,
             (
@@ -98,6 +101,7 @@ pub fn add(app: &mut App) {
                 show,
                 bring_up_to_date,
                 let_go,
+                letters::systems(),
                 art::systems(),
                 spinner::systems(),
             )
@@ -171,6 +175,7 @@ fn bring_up_to_date(
     let shape = |piece: &Piece| {
         let has = [
             piece.words.is_some(),
+            piece.written.is_some(),
             piece.shows.is_some(),
             piece.spins.is_some(),
         ];
@@ -236,29 +241,10 @@ fn dress(entity: &mut EntityCommands<'_>, piece: &Piece, had_a_fade: bool, fonts
         ScrollPosition(Vec2::new(0.0, piece.down)),
     ));
     if let Some(words) = &piece.words {
-        entity.insert((
-            Text(words.text.clone()),
-            TextFont {
-                font: fonts.source(words.font),
-                font_size: FontSize::Px(words.size),
-                weight: words.weight,
-                ..TextFont::default()
-            },
-            LineHeight::RelativeToFont(words.line),
-            TextColor(words.colour),
-            TextLayout {
-                justify: match words.set {
-                    Side::Start => Justify::Left,
-                    Side::Middle => Justify::Center,
-                    Side::End => Justify::Right,
-                },
-                linebreak: if words.breaks {
-                    LineBreak::WordBoundary
-                } else {
-                    LineBreak::NoWrap
-                },
-            },
-        ));
+        entity.insert(text(words, fonts));
+    }
+    if let Some(written) = &piece.written {
+        entity.insert(written.clone());
     }
     if let Some((fade, across)) = &piece.fade {
         let stop = |(at, colour): &(f32, _)| ColorStop::percent(*colour, 100.0 * at);
@@ -283,6 +269,33 @@ fn dress(entity: &mut EntityCommands<'_>, piece: &Piece, had_a_fade: bool, fonts
         Some(spot) => entity.insert(Where(spot.clone())),
         None => entity.remove::<Where>(),
     };
+}
+
+/// A text in letters of a file.
+pub fn text(words: &Words, fonts: &Fonts) -> impl Bundle + use<> {
+    (
+        Text(words.text.clone()),
+        TextFont {
+            font: fonts.source(words.font),
+            font_size: FontSize::Px(words.size),
+            weight: words.weight,
+            ..TextFont::default()
+        },
+        LineHeight::RelativeToFont(words.line),
+        TextColor(words.colour),
+        TextLayout {
+            justify: match words.set {
+                Side::Start => Justify::Left,
+                Side::Middle => Justify::Center,
+                Side::End => Justify::Right,
+            },
+            linebreak: if words.breaks {
+                LineBreak::WordBoundary
+            } else {
+                LineBreak::NoWrap
+            },
+        },
+    )
 }
 
 /// A box that is somewhere else or of another size.

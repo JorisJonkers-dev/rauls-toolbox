@@ -4122,6 +4122,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvdata-font"
+version = "0.0.0"
+dependencies = [
+ "nvdata-text",
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvdata-inflate"
 version = "0.0.0"
 dependencies = [
@@ -4360,6 +4368,7 @@ dependencies = [
  "nvdata-bsa",
  "nvdata-dds",
  "nvdata-face",
+ "nvdata-font",
  "nvdata-nif",
  "nvdata-testkit",
  "nvdata-vfs",
@@ -4733,6 +4742,7 @@ name = "nvengine-ui"
 version = "0.0.0"
 dependencies = [
  "nvbase-discover",
+ "nvdata-font",
  "nvdata-ini",
  "nvdata-menu",
  "nvdata-resolve",
@@ -4753,6 +4763,7 @@ dependencies = [
  "bevy",
  "image",
  "nvbase-digest",
+ "nvdata-font",
  "nvdata-testkit",
  "nvengine-app",
  "nvengine-assets",

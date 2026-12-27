@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! Shows the menus: the first screen, the pause and the settings of the engine in the looks of both games, and a menu of a
-//! made-up mod, over a made-up world. No game and no file of one is needed.
+//! made-up mod, over a made-up world. No game and no file of one is needed, and whoever has a game can see its own menus.
 //!
 //! Run it in `engine/`: `mise exec -- cargo run -p nvengine-ui-bevy --example menus`. With words after `--` it writes
 //! pictures; [`HELP`] has them.
@@ -46,6 +46,8 @@ Without words: a window that begins with the first screen.
 --look new-vegas|fallout-3|original|plain   the look of the menus for this run, which keeps nothing that you choose in it. Without it the look
                                    is the one that you chose in the settings, and first that of New Vegas; for pictures those of both games
 --files                            a made-up game with menu files of its own, and a mod that adds a button to its menus
+--data <folder>                    the menus out of the data folder of a game that you have, for the look of that game. Nothing in it is changed.
+                                   Pictures of it show the work of others, so they are for you alone
 --pictures <folder>                a picture of every menu for screens of 16:9, 21:9 and 4:3 instead of a window";
 
 /// The looks by the words of the setting, and which game they are of.
@@ -67,12 +69,7 @@ type Look = (&'static str, Game);
 
 fn main() -> ExitCode {
     let words = Words::read(std::env::args_os().skip(1));
-    let Some(Words {
-        look,
-        files,
-        folder,
-    }) = words
-    else {
+    let Some(Words { look, from, folder }) = words else {
         eprintln!("{HELP}");
         return ExitCode::FAILURE;
     };
@@ -84,12 +81,24 @@ fn main() -> ExitCode {
     };
     println!("Drawing with {adapter}.");
     match folder {
-        None => window(look, files),
+        None => window(look, &from),
         Some(folder) => {
             let looks = look.map_or_else(|| LOOKS[..2].to_vec(), |look| vec![look]);
-            pictures::write(&folder, &looks, files)
+            pictures::write(&folder, &looks, &from)
         }
     }
+}
+
+/// Where the menu files come from.
+#[derive(Debug, Default, PartialEq)]
+enum From {
+    /// There are none.
+    #[default]
+    Nowhere,
+    /// They are made up.
+    MadeUp,
+    /// Out of this data folder.
+    Game(PathBuf),
 }
 
 /// What the words on the command line say.
@@ -97,7 +106,7 @@ fn main() -> ExitCode {
 struct Words {
     look: Option<Look>,
     /// Whether the game has menu files.
-    files: bool,
+    from: From,
     /// Where the pictures go, when there are to be any.
     folder: Option<PathBuf>,
 }
@@ -108,7 +117,9 @@ impl Words {
         let mut all = Self::default();
         while let Some(word) = words.next() {
             if word == "--files" {
-                all.files = true;
+                all.from = From::MadeUp;
+            } else if word == "--data" {
+                all.from = From::Game(words.next()?.into());
             } else if word == "--look" {
                 let next = words.next()?;
                 all.look = Some(*LOOKS.iter().find(|(name, _)| next == *name)?);
@@ -232,9 +243,21 @@ struct Shown {
     _folders: [TempDir; 2],
 }
 
-/// The engine in a made-up village with its menus and the mod, and with menu files when `files` says so. It keeps the settings in
-/// this folder.
-fn show(target: Target, settings: &Path, look: Option<Look>, files: bool) -> Shown {
+/// The archives of a game, in the order of their names.
+fn archives(data: &Path) -> Vec<PathBuf> {
+    let all = std::fs::read_dir(data).into_iter().flatten().flatten();
+    let is_one = |path: &PathBuf| {
+        path.extension()
+            .is_some_and(|kind| kind.eq_ignore_ascii_case("bsa"))
+    };
+    let mut all: Vec<_> = all.map(|file| file.path()).filter(is_one).collect();
+    all.sort();
+    all
+}
+
+/// The engine in a made-up village with its menus and the mod, and with menu files from where `from` says. It keeps the settings
+/// in this folder.
+fn show(target: Target, settings: &Path, look: Option<Look>, from: &From) -> Shown {
     let mut app = App::new();
     if matches!(target, Target::Window(_)) {
         app.add_plugins((AccessibilityPlugin, WinitPlugin::default()));
@@ -250,13 +273,17 @@ fn show(target: Target, settings: &Path, look: Option<Look>, files: bool) -> Sho
     std::fs::write(&archive, world.archive()).expect("the folder can be written");
     let of_a_mod = TempDir::new("menus-mod");
     let named = |name: &str, folder: &TempDir| (name.to_owned(), folder.path().to_owned());
-    let layers = Layers {
+    let mut layers = Layers {
         folders: vec![named("Game", &folder), named("Bells", &of_a_mod)],
         archives: vec![archive],
         ..Layers::default()
     };
+    if let From::Game(data) = from {
+        layers.folders[0].1.clone_from(data);
+        layers.archives = archives(data).into_iter().chain(layers.archives).collect();
+    }
     let game = look.map_or(Game::NewVegas, |(_, played)| played);
-    if files {
+    if *from == From::MadeUp {
         app.insert_resource(made_up::write(game, folder.path(), of_a_mod.path()));
     }
     app.add_plugins((EnginePlugins, AssetPlugins, WgpuPlugins(target)))
@@ -310,7 +337,7 @@ fn looks_at_the_village() -> impl Resource {
     camera
 }
 
-fn window(look: Option<Look>, files: bool) -> ExitCode {
+fn window(look: Option<Look>, from: &From) -> ExitCode {
     let folder: PathBuf = std::env::temp_dir().join("nvengine-menus-example");
     if let Err(error) = std::fs::create_dir_all(&folder) {
         eprintln!("The folder {} cannot be made: {error}", folder.display());
@@ -333,7 +360,7 @@ fn window(look: Option<Look>, files: bool) -> ExitCode {
         title: "The menus of the engine".to_owned(),
         ..Window::default()
     };
-    let mut shown = show(Target::Window(Box::new(window)), &folder, look, files);
+    let mut shown = show(Target::Window(Box::new(window)), &folder, look, from);
     shown.app.add_systems(
         Startup,
         |mut menus: ResMut<'_, Menus>, playing: Res<'_, Playing>| {
@@ -380,12 +407,18 @@ mod tests {
         let read = |words: &str| Words::read(words.split_whitespace().map(Into::into));
         let all = Words {
             look: Some(LOOKS[1]),
-            files: true,
+            from: From::MadeUp,
             folder: Some("there".into()),
         };
         assert_eq!(read("--files --pictures there --look fallout-3"), Some(all));
         assert_eq!(read(""), Some(Words::default()));
-        for wrong in ["--look", "--look none", "--pictures", "files"] {
+        let from = From::Game("there".into());
+        let of_a_game = Words {
+            from,
+            ..Words::default()
+        };
+        assert_eq!(read("--data there"), Some(of_a_game));
+        for wrong in ["--look", "--look none", "--pictures", "--data", "files"] {
             assert_eq!(read(wrong), None, "{wrong}");
         }
     }

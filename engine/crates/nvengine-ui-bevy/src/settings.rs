@@ -15,7 +15,7 @@ pub const CLEAR_COLOURS: SettingKey<bool> = SettingKey::new("ui.clear-colours");
 pub const LOOK: SettingKey<String> = SettingKey::new("ui.look");
 /// The colour of the display and of the menus. The original has it on the page for the display.
 pub const COLOUR: SettingKey<String> = SettingKey::new("ui.colour.display");
-/// Which face the first screen, the pause and the settings have: our own, or that of the menu files of the game and its mods.
+/// Which face the first screen, the pause and the settings have: that of the menu files of the game and its mods, or our own.
 pub const MENU_FILES: SettingKey<String> = SettingKey::new("ui.menu-files");
 /// Whether nothing on the screen moves by itself.
 pub const LESS_MOTION: SettingKey<bool> = SettingKey::new("ui.less-motion");
@@ -35,10 +35,11 @@ const COLOURS: [(&str, DisplayColour); 4] = [
     ("white", DisplayColour::White),
 ];
 
+/// The first one is the default.
 const FACES: [(&str, WhichFace); 3] = [
-    (OF_THE_GAME, WhichFace::Auto),
+    ("game", WhichFace::Files),
+    ("mods", WhichFace::Auto),
     ("ours", WhichFace::Ours),
-    ("files", WhichFace::Files),
 ];
 
 pub fn defs() -> [SettingDef; 8] {
@@ -82,10 +83,10 @@ pub fn defs() -> [SettingDef; 8] {
         ),
         SettingDef::choice(
             MENU_FILES,
-            "Menus from mods",
-            "Auto uses the menu of a mod that has one, and the built-in menus otherwise. Files also uses the menu files of the game.",
+            "Menus",
+            "Game uses the menus of the game and of its mods, when their files are there. Mods uses only those of mods. Ours uses the built-in menus.",
             &FACES.map(|(word, _)| word),
-            OF_THE_GAME,
+            FACES[0].0,
         ),
         SettingDef::switch(
             LESS_MOTION,
@@ -112,7 +113,7 @@ pub fn defs() -> [SettingDef; 8] {
 /// The face that this word means.
 pub fn face(word: &str) -> WhichFace {
     let face = FACES.iter().find(|(one, _)| *one == word);
-    face.map_or_default(|(_, face)| *face)
+    face.map_or(FACES[0].1, |(_, face)| *face)
 }
 
 /// The theme that the player chose, while this game is played. The settings files of that game can say its colours.
@@ -130,11 +131,13 @@ pub fn theme(settings: &Settings, game: Game, colours: Option<Palette>) -> Theme
     let clear = settings.get(CLEAR_COLOURS);
     let is_of_the_game = look == game.into() || look == GameLook::Original(game);
     let own = colours.filter(|_| colour.is_none() && is_of_the_game);
+    let chosen = colour.unwrap_or(DisplayColour::OfTheLook);
     Theme {
+        of_files: GameLook::from(game).of_files(chosen, clear, colours),
         percent: u16::try_from(settings.get(SIZE)).unwrap_or(100),
         still: settings.get(LESS_MOTION),
         ..own.map_or_else(
-            || look.theme(colour.unwrap_or(DisplayColour::OfTheLook), clear),
+            || look.theme(chosen, clear),
             |own| look.theme_in(own, clear),
         )
     }

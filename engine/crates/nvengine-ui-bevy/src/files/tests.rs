@@ -85,9 +85,13 @@ fn the_colours_of_the_game_count_in_its_own_look_until_the_player_chooses_one() 
     assert_eq!(theme(COLOUR.name(), "auto"), new_vegas.theme_in(own, false));
     let green = new_vegas.theme(DisplayColour::Green, false);
     assert_eq!(theme(COLOUR.name(), "green"), green);
-    assert_eq!(theme(COLOUR.name(), "auto").palette.wrist, blue);
-    // They are those of one game, and not of the other one.
+    assert_eq!(theme(COLOUR.name(), "auto").of_files.wrist, blue);
+    // Those of our own menus are those of the look. The files stay those of the game that is played.
     let other = GameLook::Fallout3.theme(DisplayColour::OfTheLook, false);
-    assert_eq!(theme(LOOK.name(), "fallout-3"), other);
-    assert_eq!(theme(LOOK.name(), "plain"), Theme::CALM);
+    let with = |theme: Theme| Theme {
+        of_files: own,
+        ..theme
+    };
+    assert_eq!(theme(LOOK.name(), "fallout-3"), with(other));
+    assert_eq!(theme(LOOK.name(), "plain"), with(Theme::CALM));
 }

@@ -61,7 +61,7 @@ So a text can need six lines on a small screen, and `lines` in `screens/loading.
 
 ## The files of a game
 
-`files.rs` makes the menus of the engine anew when `GameFiles` or the game in `Playing` is another one, and hands them the files of `nvengine-assets`, where the copy that wins is the one that every model and sound has too. Whether a menu is shown out of its file says the setting `ui.menu-files`: by itself only when a mod brings the file or a piece of it. `AssetSource::is_of_a_mod` knows that. The run log has one line for each menu out of a file, and one for each that should be and cannot, with the reason.
+`files.rs` makes the menus of the engine anew when `GameFiles` or the game in `Playing` is another one, and hands them the files of `nvengine-assets`, where the copy that wins is the one that every model and sound has too. Whether a menu is shown out of its file says the setting `ui.menu-files`: with `game`, the default, whenever there is a file that can be used, and with `mods` only when a mod brings the file or a piece of it. `AssetSource::is_of_a_mod` knows that. The run log has one line for each menu out of a file, and one for each that should be and cannot, with the reason.
 
 A menu file and its pieces are read when the menu opens for the first time, in that frame, and never again as long as the same files are mounted. Its pictures come later, on another thread, as all do. A press reaches the tile of a part before anything else follows from it, and the tile knows it for one frame.
 
@@ -75,7 +75,11 @@ Our own pictures are free photographs in `assets/pictures`, with their makers in
 
 ## The fonts
 
-`FONTS` in `free.rs` is the one place that says which file has the letters for which use: Barlow Semi Condensed for what is read while playing and in the menus, League Gothic for headings, VT323 for the screens of computers, and Inter for the plain look and for every letter that is asked of nothing else. A menu file names its fonts by a number, and until something reads the font files of the games, 5 has the letters of computers, 8 those of headings, and every other number those of the menus. The first three are in `assets/fonts`, with their makers in [this list](../../../notices/free-fonts/NOTICE.md). `font/InterVariable.ttf` is Inter 4.1 under the SIL Open Font License 1.1, with its licence and its origin beside it. The font that Bevy brings along has only the letters of English, all equally wide.
+`FONTS` in `free.rs` is the one place that says which file has the letters for which use: Barlow Semi Condensed for what is read while playing and in the menus, League Gothic for headings, VT323 for the screens of computers, and Inter for the plain look and for every letter that is asked of nothing else. A menu file names its fonts by a number. Without the font files of the game, 5 has the letters of computers, 8 those of headings, and every other number those of the menus. The first three are in `assets/fonts`, with their makers in [this list](../../../notices/free-fonts/NOTICE.md). `font/InterVariable.ttf` is Inter 4.1 under the SIL Open Font License 1.1, with its licence and its origin beside it. The font that Bevy brings along has only the letters of English, all equally wide.
+
+**The fonts of a game** are pictures with a table. `FontsOfTheGame` says which file is which number; whoever starts the game sets it from the settings files of the game, and without it the numbers have the files that both games ship with. A text with such a font is a `Written`: `letters/mod.rs` sets its lines with `nvdata-font` and gives every letter a box of its own with a part of the picture. A letter that the font lacks is one box with a text of the free font that stands for the number, as high as the others. The letters are pictures of one size, so on a screen higher than 1440 they are soft (P30). Bevy mixes light and the games mix the numbers of a picture (C58), so `solid_in_light` of `nvengine-assets` makes the dark edge of a letter and a dim text as strong as they are there.
+
+`ColoursOfTheGame` are the colours out of the same settings files.
 
 ## Tests
 

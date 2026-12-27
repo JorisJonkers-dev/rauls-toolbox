@@ -23,7 +23,7 @@ use nvengine_ui::{Device, Direction, NodeId, UiRequest};
 use nvengine_ui_bevy::{Menus, Pictures, Playing, open_pause, open_start, show_loading};
 
 use crate::bells::{self, Bells};
-use crate::{Look, Shown};
+use crate::{From, Look, Shown};
 
 /// The shapes of the screens, and what the names of their files end with. The first one gets a picture of every menu, and the
 /// others of the first screen, the pause and the settings.
@@ -63,7 +63,8 @@ const STEPS: &[Step] = &[
     step(loads, "", Some("load")),
 ];
 
-/// Only in one shape: more pages, the question before leaving, and a menu of a mod with the keyboard on the screen.
+/// Only in one shape: more pages, the question before leaving, a menu of a mod with the keyboard on the screen, and the first
+/// screen and the settings with a controller in the hand.
 const MORE: &[Step] = &[
     step(alone, "", None),
     step(open_pause, "settings", None),
@@ -76,10 +77,15 @@ const MORE: &[Step] = &[
     step(bells_alone, "loud", Some("mod")),
     step(with_a_controller, "ringer", None),
     step(uses, "", Some("keyboard")),
+    step(alone, "", None),
+    step(open_start, "go-on", Some("start-controller")),
+    step(nothing, "settings", None),
+    step(uses, "page display", None),
+    step(uses, "sky.moon-size", Some("settings-controller")),
 ];
 
 /// Writes the pictures into this folder.
-pub fn write(folder: &Path, looks: &[Look], files: bool) -> ExitCode {
+pub fn write(folder: &Path, looks: &[Look], from: &From) -> ExitCode {
     let settings = std::env::temp_dir().join("nvengine-menus-pictures");
     if let Err(error) = std::fs::create_dir_all(folder) {
         eprintln!("The folder {} cannot be made: {error}", folder.display());
@@ -88,13 +94,13 @@ pub fn write(folder: &Path, looks: &[Look], files: bool) -> ExitCode {
     for look in looks {
         for (number, (shape, [width, height])) in SHAPES.into_iter().enumerate() {
             let target = Target::Memory { width, height };
-            let mut shown = crate::show(target, &settings, Some(*look), files);
+            let mut shown = crate::show(target, &settings, Some(*look), from);
             begin(&mut shown.app);
             let more = if number == 0 { MORE } else { &[] };
             for step in STEPS.iter().chain(more) {
                 let is_there = take(&mut shown, step);
                 let Some(name) = step.picture else { continue };
-                wait_for_the_pictures(&mut shown.app, files);
+                wait_for_the_pictures(&mut shown.app, *from != From::Nowhere);
                 let file = folder.join(format!("{}-{name}-{shape}.ppm", look.0));
                 let saved = save(&mut shown.app, [width, height], &file);
                 if let Err(error) = saved {
