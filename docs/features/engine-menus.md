@@ -157,7 +157,6 @@ a question. How the file with them works is in [Settings and keys of the engine]
   they are dimmer.
 - **With a controller in the hand** a menu shows the pictures of its buttons where the file has a place for them, such as beside Back in
   the settings.
-- **The file that wins counts**, the same as for a model or a sound, for the menu, for what it puts in and for each picture.
 - **What a mod adds can be used.** Everything in a menu file that can be clicked is an entry of the menu, so the directions of a
   controller lead to it and it has a text for a screen reader. The file itself shows what follows from the click. A mod whose button
   runs a script needs the script functions, which are not there yet.
@@ -170,6 +169,27 @@ a question. How the file with them works is in [Settings and keys of the engine]
 - **The menu style is that of our own menus.** A menu out of a file keeps the look of its file.
 - **The colours are those of the file**, and where it names the colour of the display, the one that you chose. With `auto` that is the one in
   the settings files of the game. The main menu of Fallout 3 has a paler green of its own, which is in those files too.
+
+### What comes from where
+
+Your mods lie over the game in the order that Raul gives them. Of each file the last one counts, whoever brought the others, so one mod
+can change the picture behind the main menu and another one its letters.
+
+| What you see | Where it comes from | What a mod does to change it |
+| --- | --- | --- |
+| Where everything stands | the menu file, `menus/options/start_menu.xml` for all three menus, with the pieces that it puts in | brings that file or a piece, loose or in an archive |
+| The picture behind the main menu | `textures/interface/main/main_background.dds` | brings that picture |
+| The name of the game, frames, lines and arrows | the pictures that the menu file names | brings those pictures, or a menu file that names others |
+| The letters | the font files that the settings files of the game name under `[Fonts]`, each with its picture | brings those files, or a settings file that names others |
+| The colours | the settings files of the game, unless you chose a colour here | brings a settings file |
+| The entries, the options and their texts | this engine | adds an entry of its own, which is a button of its file |
+| The ground behind what you read, the preview of an option and the line with the keys | this engine | nothing |
+
+**Tale of Two Wastelands** is one game: New Vegas, with both wastelands in it. So its menus are those of New Vegas, with every file in
+the table that Tale of Two Wastelands or another mod lays over them. That was tried with a made-up game under two made-up mods, and
+not yet with the real one.
+
+**No music plays in the main menu yet**, neither that of the game nor that of a mod.
 
 ## For who makes a menu
 
