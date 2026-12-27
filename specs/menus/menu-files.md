@@ -637,7 +637,7 @@ The tutorial says of itself that it is incomplete, and it points to the pages on
 
 ### C52
 
-- claim: In menus/options/start_menu.xml the elements have the same ids in both games, 24 of them, and New Vegas has two more. The lists of C49 in it are 0, which stands at the right end of the screen, 1, which stands to the left of it and is narrow, and 2, which is in the middle, nine rows high and in front of a dark picture. The picture 3 stands at the left end of the screen, the button 5 at the lower right. Three templates in the file make rows with a text (lb_item_template), with a text and a line (lb_meter_template), and with a text, a value and an arrow on both sides (lb_toggle_template).
+- claim: In menus/options/start_menu.xml the elements have the same ids in both games, 24 of them, and New Vegas has two more. The lists of C49 in it are 0, which stands at the right end of the screen, 1, which stands to the left of it and is narrow, and 2, which is in the middle, nine rows high and in front of a dark picture. The picture 3 stands at the left end of the screen, the button 5 at the lower right. Three templates in the file make rows with a text (lb_item_template), with a text and a line (lb_meter_template), and with a text, a value and an arrow on both sides (lb_toggle_template). Rows of the last two show the arrow on the left while their user2 is less than 2, and the one on the right while it is more than 0.
 - tag: observed
 - source: observation:menu-folder-inventory
 - method: counted over the 121 menu files of New Vegas and the 99 of Fallout 3 in their unchanged archives; where an element stands was worked out from its properties for a screen of 1280 by 960

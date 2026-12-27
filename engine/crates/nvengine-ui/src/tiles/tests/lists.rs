@@ -409,6 +409,57 @@ fn an_entry_that_cannot_be_used_is_made_dim_by_the_file_or_by_the_engine_and_not
     }
 }
 
+/// In the files of both games the arrow on the left is there below 2, and the one on the right above 0.
+#[test]
+fn the_arrows_of_a_row_say_which_way_its_value_can_still_go() {
+    let arrow = |says: &str, there: Part| {
+        let visible = [copy("parent()", "user2"), there];
+        Part::called("text", says)
+            .with("string", says)
+            .works("visible", visible)
+    };
+    let row = Part::called("rect", "row")
+        .with("locus", "&true;")
+        .with("width", 500)
+        .with("height", 48)
+        .works("y", [copy("me()", "_y")])
+        .put(arrow("less", Part::step("lt", 2)))
+        .put(arrow("more", Part::step("gt", 0)));
+    let mut menu = menu(48, "all");
+    menu.part = menu.part.put(Part::called("template", "arrows").put(row));
+    menu.binding
+        .push_str("rows.switch = { template = \"arrows\", sets = { ways = \"user2\" } }\n");
+    menu.binding = menu.binding.replace(
+        "template = \"line\", gives = { user3 = 25 }, sets = { text = \"string\",",
+        "template = \"arrows\", sets = { ways = \"user2\",",
+    );
+    let folder = Arc::default();
+    folder_with_shared(&folder);
+    let mut front = front_with(menu, &folder);
+    let does = || UiAction::new("a");
+    for (row, less, more) in [
+        (parts::slider("row", "How far", 0, [0, 100, 1]), false, true),
+        (parts::slider("row", "How far", 9, [0, 100, 1]), true, true),
+        (
+            parts::slider("row", "How far", 100, [0, 100, 1]),
+            true,
+            false,
+        ),
+        (parts::switch("row", "Whether", false), false, true),
+        (parts::switch("row", "Whether", true), true, false),
+    ] {
+        front.open(&UiModel::new(
+            "engine:made-up",
+            parts::list("all", [row.does(does())]),
+        ));
+        let words = front.words();
+        assert_eq!(
+            ["less", "more"].map(|arrow| words.contains(&arrow)),
+            [less, more]
+        );
+    }
+}
+
 /// A picture for a button is only seen by somebody who has one.
 #[test]
 fn a_controller_in_the_hand_is_a_value_of_the_menu_and_of_all_that_menus_share() {
