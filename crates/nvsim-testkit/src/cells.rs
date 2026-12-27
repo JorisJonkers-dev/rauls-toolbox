@@ -5,7 +5,7 @@
 //! The groups are those of `specs/esm/group-hierarchy.md` (claims C4 and C8) and `specs/esm/container.md` (claim C8). The
 //! numbers of blocks and sub-blocks are left at 0, because nothing reads them.
 
-use nvdata_testkit::plugin_file::{GroupSpec, RecordSpec};
+use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
 
 /// The types of the groups that are made here.
 const WORLD_CHILDREN: i32 = 1;
@@ -96,6 +96,22 @@ pub fn inner_cells(cells: Vec<CellSpec>) -> GroupSpec {
     GroupSpec::top(b"CELL").group(in_block(INNER_BLOCK, INNER_SUB_BLOCK, cells))
 }
 
+/// The file of a plugin with these records, and with one room that holds these references. A player who comes into the room is
+/// near all of them.
+#[must_use]
+pub fn one_room(
+    records: impl IntoIterator<Item = RecordSpec>,
+    room: u32,
+    held: Vec<RecordSpec>,
+) -> PluginFile {
+    let records = records.into_iter();
+    let others = records.fold(GroupSpec::top(b"MISC"), GroupSpec::record);
+    let room = CellSpec::new(cell(room, None), held);
+    PluginFile::new()
+        .group(others)
+        .group(inner_cells(vec![room]))
+}
+
 /// The top group with one worldspace: its record, the cell that stands for all of it and holds its persistent references,
 /// and the cells of its grid.
 #[must_use]
@@ -107,8 +123,6 @@ pub fn worldspace(world: RecordSpec, stand_in: CellSpec, cells: Vec<CellSpec>) -
 
 #[cfg(test)]
 mod tests {
-    use nvdata_testkit::plugin_file::PluginFile;
-
     use super::*;
     use crate::{Plugins, id, placed};
 

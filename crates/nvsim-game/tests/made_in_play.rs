@@ -36,6 +36,8 @@ const STONE: u32 = 8;
 const CHEST: u32 = 9;
 /// Who the players are. They have the script too.
 const PERSON: u32 = 0x50;
+/// One who has none.
+const WITHOUT: u32 = 0x51;
 /// The references of the plugin: a lamp and the chest.
 const PLACED: u32 = 0x60;
 const HOLDS: u32 = 0x61;
@@ -81,6 +83,7 @@ fn with_things(count: u32) -> Plugins {
         object(STONE),
         holder(*b"CONT", CHEST, LAMP, 1),
         person.sub(b"SCRI", &SCRIPT.to_le_bytes()),
+        healthy(RecordSpec::new(b"NPC_", WITHOUT), 100),
     ];
     let others = records
         .into_iter()
@@ -114,10 +117,10 @@ fn ran(game: &mut Played) -> Vec<FormId> {
     assert_eq!(all_made(forms).collect::<Vec<_>>(), made);
     let is_placed = |id: &FormId| game.stores().get(POSITIONS).get(*id).is_some();
     let has_script = |id: &FormId| {
-        nvsim_world::forms::reference::find(forms, *id)
+        let base = nvsim_world::forms::reference::find(forms, *id)
             .unwrap()
-            .base
-            != of(STONE)
+            .base;
+        ![STONE, WITHOUT].map(of).contains(&base)
     };
     let expected = [of(PLACED)].into_iter().chain(made);
     let expected: Vec<_> = expected.filter(is_placed).filter(has_script).collect();
@@ -147,8 +150,16 @@ fn takes(reference: FormId) -> ItemCommand {
 }
 
 fn come(player: u16) -> ActorCommand {
-    let (x, y) = (1000.0 + 100.0 * f32::from(player), 1000.0);
-    joins(player, PERSON, [x, y, ground([x, y, 0.0])])
+    joins(
+        player,
+        PERSON,
+        field([1000.0 + 100.0 * f32::from(player), 1000.0]),
+    )
+}
+
+/// This place on the ground.
+fn field([x, y]: [f32; 2]) -> [f32; 3] {
+    [x, y, ground([x, y, 0.0])]
 }
 
 fn goes(player: u16) -> ActorCommand {
@@ -160,6 +171,8 @@ fn goes(player: u16) -> ActorCommand {
 fn scripts_of_what_was_made_in_play_run_in_the_order_of_the_ids_whatever_happens_to_it() {
     let plugins = with_things(3);
     let mut game = start(&plugins);
+    // Somebody without a script is near the field all the time.
+    game.lab(joins(4, WITHOUT, field([900.0, 1000.0])));
     assert_eq!(ran(&mut game), [of(PLACED)]);
 
     // Two lamps, a player, a stone, another player and a lamp are made in turns.
@@ -219,6 +232,7 @@ fn looked_at(what: impl FnOnce()) -> u64 {
 fn a_tick_looks_at_as_many_forms_in_a_place_of_8000_things_as_in_an_empty_one() {
     let [few, many] = [0, 8_000].map(|count| {
         let mut game = start(&with_things(count));
+        game.lab(joins(4, WITHOUT, field([900.0, 1000.0])));
         // The first ticks find out what is near.
         game.ticks(3);
         // To look for what was made in play among everything is what a tick must not do, and it would be seen here.
@@ -227,5 +241,5 @@ fn a_tick_looks_at_as_many_forms_in_a_place_of_8000_things_as_in_an_empty_one() 
         looked_at(|| game.ticks(1))
     });
     assert_eq!(many, few);
-    assert!(many < 100, "{many}");
+    assert!(many < 500, "{many}");
 }

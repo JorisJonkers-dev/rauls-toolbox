@@ -22,7 +22,7 @@ use nvsim_script::stores::globals::GLOBALS;
 use nvsim_script::vm::rules::GAME_MODE;
 use nvsim_testkit::records::{healthy, holder, quest};
 use nvsim_testkit::script::{Script, a_global, global, num, op, scripted, set_global};
-use nvsim_testkit::{Plugins, cell, placed};
+use nvsim_testkit::{Plugins, one_room, placed};
 use nvsim_world::Space;
 use nvsim_world::stores::positions::POSITIONS;
 
@@ -45,14 +45,15 @@ fn plugins() -> Plugins {
         scripted(7, 0x20),
         holder(*b"CONT", 8, COIN, 3),
         RecordSpec::new(b"MISC", COIN),
-        placed(CHEST, 8, [100.0, 0.0, 0.0]),
-        placed(0x61, 7, [0.0; 3]),
         // The older program did not look at these.
         healthy(RecordSpec::new(b"NPC_", PERSON), 100),
         quest(QUEST, true),
-        cell(ROOM, None),
     ];
-    Plugins::new(&[("Base.esm", &[], &records)])
+    let held = vec![
+        placed(CHEST, 8, [100.0, 0.0, 0.0]),
+        placed(0x61, 7, [0.0; 3]),
+    ];
+    Plugins::from_files(&[("Base.esm", one_room(records, ROOM, held))])
 }
 
 fn start() -> Played {
