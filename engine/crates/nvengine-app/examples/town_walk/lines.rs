@@ -4,16 +4,18 @@
 //! picture consists of. They have counts, kinds and numbers of records, and no text of the game.
 
 use std::collections::{BTreeMap, HashSet};
+use std::f32::consts::PI;
 use std::fmt::{Display, Write as _};
 use std::path::Path;
 use std::time::Duration;
 
 use bevy::ecs::world::World;
+use bevy::math::Vec3;
 use nvengine_actors::FilesOfPeople;
 use nvengine_assets::{AssetError, AssetReport};
 use nvengine_loop::RunningGame;
 use nvengine_places::far::FarLand;
-use nvengine_render::place::CoverState;
+use nvengine_render::place::{CoverState, LampState, PlaceFrame};
 use nvengine_render::{Scene, Sky};
 use nvengine_render_wgpu::Work;
 use nvengine_sky::WeatherNow;
@@ -28,6 +30,10 @@ use crate::album::Pixels;
 use crate::numbers::Numbers;
 use crate::pictures::clock;
 use crate::places::{Place, Why};
+
+/// How far from the camera a lamp counts, in metres, and how many of them the text has.
+const NEAR_LAMP: f32 = 15.0;
+const LAMPS: usize = 4;
 
 /// What the game has around the camera.
 #[derive(Debug, Default)]
@@ -215,6 +221,7 @@ impl Lines<'_> {
                 ),
             );
         }
+        says_light(text, &world.resource::<Scene>().frame().place, stop.eye);
     }
 
     /// What stands there, and what the scene has of it.
@@ -322,4 +329,37 @@ impl Text {
     fn line(&mut self, name: &str, value: impl Display) {
         let _ = writeln!(self.0, "{name}: {value}");
     }
+}
+
+/// The light that the files give a place, so that one can tell a dark place from a lamp that gives no light. Each is said as what
+/// a white surface shows under it, where 1 is the white of the screen.
+fn says_light(text: &mut Text, place: &PlaceFrame, eye: Vec3) {
+    if let Some(light) = &place.light {
+        let around = light.around / LampState::WHITE;
+        let direct = light.direct / (PI * LampState::WHITE);
+        text.line(
+            "light of the place",
+            format!("{around:.3} from all sides, {direct:.3} from one side"),
+        );
+    }
+    if let Some(fog) = &place.fog {
+        let (colour, near, far) = (fog.colour, fog.near, fog.far);
+        text.line(
+            "fog",
+            format!("{colour:.2} from {near:.0} to {far:.0} metres"),
+        );
+    }
+    let lamps = place.lamps.keys().filter_map(|id| place.lamps.current(id));
+    let far = |lamp: &LampState| lamp.place.distance(eye);
+    let mut lamps: Vec<_> = lamps.filter(|lamp| far(lamp) < NEAR_LAMP).collect();
+    lamps.sort_by(|one, other| far(one).total_cmp(&far(other)));
+    let one = |lamp: &&LampState| {
+        let (colour, radius) = (lamp.colour, lamp.radius);
+        format!("{colour:.2} up to {radius:.1} m, {:.1} m away", far(lamp))
+    };
+    let named: Vec<_> = lamps.iter().take(LAMPS).map(one).collect();
+    text.line(
+        &format!("lamps within {NEAR_LAMP:.0} metres"),
+        format!("{}: {}", lamps.len(), named.join("; ")),
+    );
 }
