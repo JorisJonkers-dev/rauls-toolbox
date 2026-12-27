@@ -131,6 +131,10 @@ fn all_steps() {
         "a person has the hair, the skin and the face of the record",
         people::own_looks,
     );
+    step(
+        "a part hangs from the bone that its file names",
+        people::hangs,
+    );
     step("who is not seen has nothing on the card", people::forty);
     step("people throw shadows", people::shadows);
     step(
