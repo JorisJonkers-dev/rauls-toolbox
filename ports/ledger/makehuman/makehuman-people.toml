@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "makehuman-people"
+source = "makehuman"
+upstream_path = ["makehuman/data/3dobjs/base.obj", "makehuman/data/targets"]
+upstream_commit = "1f508f6083b2f823dab15de924b3bde72e08d77c"
+home = "crates/nvdev-town/src/kits/people"
+kind = "direct"
+scan = "clear"
+license = "CC0-1.0"
+reason = "The base mesh and the targets from which the bodies and the heads of the made-up town are worked out. The home holds no copy: source.toml there names each file with its digest, and it is fetched when somebody asks. Assets and no code, so the mark stands in that list"
+notices = ["notices/makehuman/CC0-1.0.txt", "notices/makehuman/NOTICE.md"]
