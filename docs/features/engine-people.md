@@ -30,7 +30,7 @@ To see people of your own game beside each other, without a world around them:
 
 ```sh
 cd engine
-mise exec -- cargo run -p nvengine-app --example people_of_a_game -- <folder with plugins> <folder for pictures> [FormIDs]
+mise exec -- cargo run -p nvengine-app --example people_of_a_game -- <folder of the game> <folder for pictures> [FormIDs]
 ```
 
 Pictures of a game are for you alone and never go into this repository.

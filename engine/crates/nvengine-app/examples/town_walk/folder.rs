@@ -12,7 +12,6 @@ use nvengine_app::{Enters, Play, Starts};
 use nvengine_input::grant_here;
 use nvengine_loop::RunningGame;
 use nvengine_world::axes::to_plugin;
-use nvplay_contract::plan::LaunchPlan;
 use nvsim_actors::forms::person::Person as PersonForm;
 use nvsim_core::{Forms, Grants};
 use nvsim_world::Space;
@@ -42,13 +41,13 @@ impl Town {
             Some(views) => (views.plugins.clone(), views.archives.clone()),
             None => (Vec::new(), Vec::new()),
         };
-        let plugins = or_all(plugins, || files_in(&folder, &["esm", "esp"]))?;
+        let plugins = or_all(plugins, || game::files_in(&folder, &["esm", "esp"]))?;
         if plugins.is_empty() {
             return Err(format!("there is no plugin in {}", folder.display()));
         }
-        let archives = or_all(archives, || files_in(&folder, &["bsa"]))?;
+        let archives = or_all(archives, || game::files_in(&folder, &["bsa"]))?;
         let archives = archives.iter().map(|name| folder.join(name));
-        let launch = plan(vec![folder.clone()], archives.collect(), plugins, home);
+        let launch = game::plan(vec![folder.clone()], archives.collect(), plugins, home);
 
         // Where a game begins is known when the plugins are read, which the plan does.
         let nowhere = Enters {
@@ -103,53 +102,12 @@ impl Town {
     }
 }
 
-/// The launch plan of these folders. The archives come before the loose files, as in a game, and are here in the order in which
-/// it loads them. Of two with the same file the one that is loaded first wins, and a plan has the weakest first.
-pub fn plan(
-    folders: Vec<PathBuf>,
-    archives: Vec<PathBuf>,
-    plugins: Vec<String>,
-    home: &Path,
-) -> LaunchPlan {
-    let text = |path: PathBuf| path.to_string_lossy().into_owned();
-    let plan = LaunchPlan {
-        data_folders: folders.into_iter().map(text).collect(),
-        archives: archives.into_iter().rev().map(text).collect(),
-        plugins,
-        saves_folder: text(home.join("saves")),
-        overwrite_folder: text(home.join("overwrite")),
-        ..LaunchPlan::default()
-    };
-    plan.sealed()
-}
-
 /// These names, or all when there are none.
 fn or_all(
     names: Vec<String>,
     all: impl FnOnce() -> Result<Vec<String>, String>,
 ) -> Result<Vec<String>, String> {
     if names.is_empty() { all() } else { Ok(names) }
-}
-
-/// The names of the files in a folder that end like this: first all with the first ending, and those in their order.
-pub fn files_in(folder: &Path, endings: &[&str]) -> Result<Vec<String>, String> {
-    let mut found = Vec::new();
-    let entries =
-        std::fs::read_dir(folder).map_err(|error| format!("{}: {error}", folder.display()))?;
-    for entry in entries {
-        let name = entry.map_err(|error| error.to_string())?.file_name();
-        let name = name.to_string_lossy().into_owned();
-        let ending = Path::new(&name).extension();
-        let ending = ending.map(|ending| ending.to_string_lossy().to_lowercase());
-        let place = endings
-            .iter()
-            .position(|one| Some(*one) == ending.as_deref());
-        if let Some(place) = place {
-            found.push((place, name));
-        }
-    }
-    found.sort();
-    Ok(found.into_iter().map(|(_, name)| name).collect())
 }
 
 /// Lets the player of this machine play, and go to another place, turn the clock and choose the weather too, which the views
