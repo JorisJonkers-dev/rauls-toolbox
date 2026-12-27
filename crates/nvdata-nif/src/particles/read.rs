@@ -9,7 +9,7 @@ use super::modifiers::{Modifier, ModifierKind, Spawn};
 use super::pass::Pass;
 use super::system::{Data, System, SystemKind};
 use super::{Object, ObjectKind, Particles};
-use crate::block::{AvObject, NiNode, NiTriShape, read_node, read_tri_shape};
+use crate::block::{AvObject, Body, NiNode, NiTriShape, read_node, read_tri_shape};
 use crate::fields::{Fields, number};
 use crate::file::NifFile;
 use crate::io::Reader;
@@ -146,7 +146,8 @@ impl<'a> Reading<'a> {
         self.walk.enter(block)?;
         if let Some(node) = self.walk.node(block)? {
             let turns = self.walk.billboard(block)?;
-            self.node(next, in_model, &node, ObjectKind::Node(turns), waiting)?;
+            let number = self.node(next, in_model, &node, ObjectKind::Node(turns), waiting)?;
+            self.objects[number].addon = self.addon(block);
         } else if self.links().kind(block) == MASTER {
             if let Err(error) = self.master(next, in_model, waiting) {
                 self.named(&error, block);
@@ -161,6 +162,20 @@ impl<'a> Reading<'a> {
             self.links().leave_out(block, Why::Unknown);
         }
         Ok(())
+    }
+
+    /// The number behind the fields of a `BSValueNode`: claim C45.
+    fn addon(&self, block: usize) -> Option<u32> {
+        let links = &self.walk.links;
+        let Body::Opaque(bytes) = links.body(block) else {
+            return None;
+        };
+        if links.kind(block) != b"BSValueNode" {
+            return None;
+        }
+        let mut r = Reader::new(bytes);
+        read_node(&mut r, links.profile()).ok()?;
+        r.u32().ok()
     }
 
     fn is_master(&self, object: usize) -> bool {
@@ -280,6 +295,7 @@ impl<'a> Reading<'a> {
             transform,
             hidden: av.flags & HIDDEN != 0,
             shown,
+            addon: None,
             in_model,
             kind,
         });
