@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The weather that is on where the camera is, and the light that it gives by day.
+//! The weather that is on where the camera is, and the light that it gives by day and at night.
 //!
 //! The simulation says which weather is on, which one goes, and how far that is. The form of a weather has a colour of each
 //! kind for six times of the day. How high the real sun stands chooses between them: `docs/design/original-places.md`, "The
@@ -35,7 +35,7 @@ use nvsim_world::Space;
 /// degrees. In the climates of both games they lie one to two hours apart, and in one hour the sun goes up by some ten degrees.
 const LOW: f32 = 2.0;
 const HIGH: f32 = 14.0;
-/// From here on it is night, in degrees. The light of the real sky is that of a night there too.
+/// From here on it is night, in degrees. The air of the real sky is that of a night there too.
 const NIGHT: f32 = -8.0;
 
 /// The weather of the game in the space of the camera.
@@ -88,7 +88,20 @@ pub struct Colours([[Vec3; TIMES]; KINDS]);
 impl Colours {
     fn of(weather: &Weather) -> Self {
         let number = |colour: [u8; 3]| Vec3::from_array(colour.map(f32::from)) / 255.0;
-        Self(weather.colors.map(|times| times.map(number)))
+        let mut colours = weather.colors.map(|times| times.map(number));
+        // Many weathers of New Vegas have six times and no light around at midnight. Nobody filled that in: there the night
+        // counts for every kind, as in a weather of Fallout 3.
+        for (time, other) in [
+            (TimeOfDay::Noon, TimeOfDay::Day),
+            (TimeOfDay::Midnight, TimeOfDay::Night),
+        ] {
+            if colours[ColorKind::Around as usize][time as usize] == Vec3::ZERO {
+                for row in &mut colours {
+                    row[time as usize] = row[other as usize];
+                }
+            }
+        }
+        Self(colours)
     }
 
     /// The colours on the way to those of `other`, from 0 to 1.
@@ -101,31 +114,37 @@ impl Colours {
         mixed
     }
 
-    /// The light by day, with the sun here. The light around is as strong and the light of the sun as if nothing stood in its
-    /// way, also while it is below the horizon.
-    pub fn light(&self, sun: SunPlace) -> DayLight {
-        let [(one, part), (other, _)] = sun.times();
-        let number = |kind: ColorKind| {
+    /// The light with the sun here. That of the sun and of the moon is as strong as if nothing stood in its way, also while
+    /// they are below the horizon.
+    pub fn light(&self, sun: SunPlace) -> WeatherLight {
+        let number = |kind: ColorKind, [(one, part), (other, _)]: [(TimeOfDay, f32); 2]| {
             let times = &self.0[kind as usize];
             times[other as usize].lerp(times[one as usize], part)
         };
-        let [around, of_the_sun] = [ColorKind::Around, ColorKind::Sunlight].map(number);
+        let around = number(ColorKind::Around, sun.times_with_the_night());
         let shade = light_of_number(around);
-        DayLight {
+        // A surface without gloss spreads what comes from one side over half a ball.
+        let from_one_side = |times| {
+            let both = around + number(ColorKind::Sunlight, times);
+            (light_of_number(both) - shade) * LampState::WHITE * PI
+        };
+        WeatherLight {
             around: shade * LampState::WHITE / LightState::OF_A_SKY,
-            // A surface without gloss spreads what comes from one side over half a ball.
-            direct: (light_of_number(around + of_the_sun) - shade) * LampState::WHITE * PI,
+            sun: from_one_side(sun.times()),
+            moon: from_one_side(sun.times_of_the_night()),
         }
     }
 }
 
 /// The light of a weather, in the units of [`LightState`].
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct DayLight {
+pub struct WeatherLight {
     /// The light from the whole sky. With it alone a surface shows its colour multiplied with that of the weather.
     pub around: Vec3,
     /// The light of the sun. A surface that faces it shows its colour multiplied with the sum of both.
-    pub direct: Vec3,
+    pub sun: Vec3,
+    /// The same of a full moon that is high. A weather has one colour for what comes from one side, and at night it is this one.
+    pub moon: Vec3,
 }
 
 /// Where the sun is on its way through the day, as far as it chooses between the times of a weather.
@@ -144,7 +163,7 @@ pub struct SunPlace {
 impl SunPlace {
     /// The two times of the day between which the sun is. The first has this share and the other one the rest.
     ///
-    /// The colours of the night are not among them. The light of a night is that of the real sky.
+    /// The night is not among them, for the light of the sun itself.
     fn times(self) -> [(TimeOfDay, f32); 2] {
         let low = if self.rises {
             TimeOfDay::Sunrise
@@ -161,29 +180,33 @@ impl SunPlace {
         [(TimeOfDay::Noon, share), (TimeOfDay::Day, 1.0 - share)]
     }
 
-    /// The same with the night and its middle among them, for what of a weather counts at night too.
-    fn times_with_the_night(self) -> [(TimeOfDay, f32); 2] {
-        if self.height >= LOW {
-            return self.times();
-        }
-        let on_the_way = |from: f32, to: f32| ((self.height - from) / (to - from)).clamp(0.0, 1.0);
-        if self.height >= NIGHT {
-            let share = on_the_way(NIGHT, LOW);
-            let [_, (low, _)] = self.times();
-            return [(low, share), (TimeOfDay::Night, 1.0 - share)];
-        }
-        let share = on_the_way(NIGHT, self.lowest.min(NIGHT - 1.0));
+    /// The night and its middle, in the same way. By day it is the night as it begins.
+    fn times_of_the_night(self) -> [(TimeOfDay, f32); 2] {
+        let lowest = self.lowest.min(NIGHT - 1.0);
+        let share = ((self.height - NIGHT) / (lowest - NIGHT)).clamp(0.0, 1.0);
         [
             (TimeOfDay::Midnight, share),
             (TimeOfDay::Night, 1.0 - share),
         ]
+    }
+
+    /// The whole day and the night, for all that is not the light of the sun or of the moon itself.
+    fn times_with_the_night(self) -> [(TimeOfDay, f32); 2] {
+        if self.height >= LOW {
+            return self.times();
+        }
+        if self.height < NIGHT {
+            return self.times_of_the_night();
+        }
+        let share = (self.height - NIGHT) / (LOW - NIGHT);
+        let [_, (low, _)] = self.times();
+        [(low, share), (TimeOfDay::Night, 1.0 - share)]
     }
 }
 
 /// Which weathers count where the camera is, each at a time of the day and with its share. Together the shares are 1. Where
 /// no weather is, as in most rooms, there is none.
 ///
-/// These are the times of what a weather changes at night too, such as the look of the screen.
 #[derive(Resource, Debug, Default, Clone, PartialEq)]
 // state: presentation
 pub struct WeatherNow(pub Vec<(FormId, TimeOfDay, f32)>);

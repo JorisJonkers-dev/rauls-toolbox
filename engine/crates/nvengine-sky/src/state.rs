@@ -23,8 +23,8 @@ pub const GALAXY: [[f64; 3]; 3] = [
     [-0.867_666_149_0, -0.198_076_373_4, 0.455_983_776_2],
 ];
 
-/// The sky at this time in this place. `stars` are those of the year. By day the light on the ground is that of the weather,
-/// when there is one.
+/// The sky at this time in this place. `stars` are those of the year. The light on the ground is that of the weather, when
+/// there is one.
 pub fn sky(
     civil: Civil,
     place: Place,
@@ -89,7 +89,7 @@ pub fn sky(
             },
             around: look.around,
         },
-        is_of_weather: weather.is_some() && !by_moon,
+        is_of_weather: weather.is_some(),
     }
 }
 

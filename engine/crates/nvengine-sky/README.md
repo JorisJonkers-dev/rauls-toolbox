@@ -31,7 +31,8 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 `src/weather.rs` follows the weather that the simulation has in the worldspace of the camera (`WeatherRow` of [nvsim-weather](../../../crates/nvsim-weather)). Its form gives the light around and that of the sun for six times of the day, and the height of the real sun chooses between them: from 2 degrees down the colours of its rising or its setting, at 14 degrees those of the day, and at its highest place of this day those of noon. While one weather goes over into another, the colours of both are mixed.
 
 - **What the numbers mean** is claim C36 of [the spec](../../../specs/weather/weather-climate-and-day.md), a `[hypothesis]`: a surface shows its colour multiplied by the sum of the two, in the numbers of a file. `SkyState::is_of_weather` says so to a backend.
-- **The night has none of it.** Between 0 and 8 degrees below the horizon the light goes over into that of the real sky, and the colours of a weather for the night and for midnight are not used. In the files they are about as bright as the day, and the look of the screen for the night takes only about a third of that.
+- **The night has it too.** From 2 degrees above the horizon to 8 below it the light around goes over into that of the weather at night, and from there to the lowest place of the sun into that at midnight. The weather also has a colour for what comes from one side. By day that is the light of the sun, and at night that of the moon: all of it when the moon is full and high, a fourth when half of it is lit, and none when it is not up. In the files a night is about as bright as the day, and the look of the screen for the night makes it dark and blue. With the light of the real sky in its place a night was darkened twice.
+- **A midnight without a light around** was never filled in, which is so in 42 of the 109 weathers of the two games together. There the night counts, for every kind of colour.
 - **Without a weather**, in a made-up world or a room, everything is as before.
 - **What else of a weather goes by the time of the day** asks `WeatherNow`: which weathers are on, each at which time and with which share. There the night counts from 8 degrees below the horizon and midnight at the lowest place of the sun. It is there also when the sky is the plain one. The look of the screen in [nvengine-places](../nvengine-places#the-look-of-the-screen) is the first to use it.
 - **Two players** in two regions of one worldspace can have two weathers. The rows do not say which player the camera belongs to, so both see that of the first.
@@ -46,7 +47,7 @@ At the normal height of a picture that is every two seconds of the clock of the 
 
 `src/look.rs` has every number of brightness and colour, in one table for twelve heights of the sun and a few constants. **They are a choice of this engine.** They come neither from the game nor from a measurement:
 
-- By night the ground gets far more light than a real one, or nobody could walk there. A full moon makes it lighter, and hides the faint stars.
+- By night the ground gets far more light than a real one, or nobody could walk there. A full moon makes it lighter, and hides the faint stars. Where a weather is on, its colours say how light the ground is.
 - The moon is as bright as a white wall at night, and pale by day. A full moon has a glow in the air around it.
 - Bright and faint stars are closer to each other than in nature, because a screen has fewer steps than an eye. The bright ones are drawn larger instead, so that Orion and the Big Dipper stand out.
 - The sun and the moon are five times as large as they are. The real size looks lost on a screen.
@@ -72,5 +73,5 @@ It finds the bright stars in the photograph and compares them with the almanac. 
 ## Open
 
 - The original games have no real sky, so nothing says what a player of Tale of Two Wastelands should see in a worldspace that a mod adds to Fallout 3.
-- Of a weather only the light by day is drawn: no clouds, no fog, no rain and none of its nights. The climate records of the game are not read here. When the sun rises in the original game, and which moon it shows, is not looked at here.
+- Of a weather only the light is drawn: no clouds, no fog and no rain. The climate records of the game are not read here. When the sun rises in the original game, and which moon it shows, is not looked at here.
 - The light of cities is left out. There are no eclipses: the moon does not cover the sun, which with both drawn five times as large would happen far too often, and it does not darken in the shadow of the earth.
