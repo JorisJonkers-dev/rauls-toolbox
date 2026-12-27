@@ -74,10 +74,7 @@ impl DomainSection for WorldSection {
     fn of(stores: &Stores, keys: &SessionKeys<'_>, asleep: Self) -> Result<Self, SaveError> {
         let forms = stores.forms();
         let mut section = asleep;
-        for id in forms
-            .ids_of::<ReferenceForm>()
-            .filter(|id| id.is_run_time())
-        {
+        for id in forms.made_ids_of::<ReferenceForm>() {
             if let Some(form) = forms.get::<ReferenceForm>(id) {
                 let space = form.space.map(|space| SpaceKey::of(space, *keys));
                 let placed = Placed {
@@ -96,7 +93,11 @@ impl DomainSection for WorldSection {
             let id = keys.from_stable(key);
             crossed.at.is_some() || id.is_none_or(|id| positions.get(id).is_none())
         });
-        for (id, position) in positions.iter().filter(|(id, _)| !has_crossed(*id)) {
+        // Nobody can change where a plugin puts a reference, so all others stand there.
+        for id in positions.touched().filter(|id| !has_crossed(*id)) {
+            let Some(position) = positions.get(id) else {
+                continue;
+            };
             let placed = find(forms, id).map(|form| form.position);
             if placed != Some(*position) {
                 let key = keys.to_stable(id)?;
