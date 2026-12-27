@@ -4,7 +4,8 @@
 // `PbrInput` of Bevy with what it knows of the pixel, and gives the answer of `lit` to `in_place`.
 //
 // Bevy's are: which lamps reach a pixel, the shadows, the cone of a spot, the light of the sun, and the gloss. Ours are the
-// light of a lamp, because it gets less by the curve of `falloff.wesl` and can be below 0, and that no light is left out.
+// light of a lamp, because it gets less by the curve of `falloff.wesl` and can be below 0, how the lights of a place of the games are
+// added, and that no light is left out.
 
 import bevy_pbr::render::{
     clustered_forward::{
@@ -52,8 +53,9 @@ fn lit(surface: PbrInput, values: ViewValues) -> Pixel {
     let view_z = position_world_to_view(surface.world_position.xyz).z;
     let has_shadows = (surface.flags & MESH_FLAGS_SHADOW_RECEIVER_BIT) != 0u;
     // The lamps come first. The other way round the software driver of Mesa (llvmpipe) crashes in a surface with holes.
-    let lamps = of_lamps(surface, &input, view_z, has_shadows);
-    let light = lamps + of_suns(surface, &input, view_z, has_shadows, values);
+    let lamps = of_lamps(surface, &input, view_z, has_shadows, values);
+    let suns = of_suns(surface, &input, view_z, has_shadows, values);
+    let light = on_white(suns.white, lamps.white, values) * input.diffuse_color + suns.back + lamps.back;
 
     // A rough surface gives back the light around by its colour. A glossy one mirrors it too, as Bevy's own material does.
     let mirrored = calculate_F0(colour, material.metallic, material.reflectance);
@@ -68,25 +70,12 @@ fn lit(surface: PbrInput, values: ViewValues) -> Pixel {
     return Pixel(shines, gives_back * surface.diffuse_occlusion, surface.world_position.xyz);
 }
 
-/// The light of the sun, or of the moon, or the light from one side of a room.
-fn of_suns(
-    surface: PbrInput, input: ptr<function, LightingInput>, view_z: f32, has_shadows: bool, values: ViewValues,
-) -> vec3<f32> {
-    var light = vec3(0.0);
-    for (var id = 0u; id < lights.n_directional_lights; id++) {
-        var share = 1.0;
-        if has_shadows && (lights.directional_lights[id].flags & DIRECTIONAL_LIGHT_FLAGS_SHADOWS_ENABLED_BIT) != 0u {
-            share = fetch_directional_shadow(
-                id, surface.world_position, surface.world_normal, view_z, surface.frag_coord.xy,
-            ) * surface.directional_shadow_factor;
-        }
-        if values.wind.z == OF_BEVY {
-            light += directional_light(id, input, true) * share;
-        } else {
-            light += of_weather(id, input, share, values);
-        }
-    }
-    return light;
+/// What lights do at a place.
+struct Falls {
+    /// What falls on a white surface without gloss. It is light, or a sum of numbers: `on_white`.
+    white: vec3<f32>,
+    /// What this surface gives back beside that by its gloss. It is light everywhere.
+    back: vec3<f32>,
 }
 
 /// The numbers of `Sunlight` in `view.rs`.
@@ -96,65 +85,132 @@ const BY_NUMBERS: f32 = 1.0;
 /// How a number of a file becomes light.
 const TO_LIGHT: f32 = POWER;
 
-/// The light of the sun in a weather of the game. What a surface gives back of it follows from the angle between the two alone,
-/// as with a lamp, and not from its gloss: that is light on top. `share` is what no shadow takes.
-fn of_weather(id: u32, input: ptr<function, LightingInput>, share: f32, values: ViewValues) -> vec3<f32> {
+/// The number for which a white surface shows this light.
+fn number_of(light: vec3<f32>) -> vec3<f32> {
+    return pow(light * view.exposure, vec3(1.0 / TO_LIGHT));
+}
+
+/// The light on a white surface that comes on top of the light around. In a place of the games the numbers of all of it are added, and
+/// not the light. That is claim C36 of `specs/weather/weather-climate-and-day.md` outside, and claim C33 of
+/// `specs/light/rooms-and-lamps.md` in a room and for lamps. Both are a `[hypothesis]`.
+///
+/// So `lamps` is a sum of numbers there. `suns` is one with `BY_NUMBERS`, which has the light around in it, and light with `AS_LIGHT`.
+fn on_white(suns: vec3<f32>, lamps: vec3<f32>, values: ViewValues) -> vec3<f32> {
+    let rule = values.wind.z;
+    if rule == OF_BEVY || (rule != BY_NUMBERS && all(lamps == vec3(0.0))) {
+        return suns + lamps;
+    }
+    let around = values.around.rgb;
+    var number = suns;
+    if rule != BY_NUMBERS {
+        number = number_of(around + suns);
+    }
+    number += lamps;
+    if all(number == number_of(around)) {
+        return vec3(0.0);
+    }
+    return pow(max(number, vec3(0.0)), vec3(TO_LIGHT)) / view.exposure - around;
+}
+
+/// The light of the sun, or of the moon, or the light from one side of a room. With `BY_NUMBERS` what falls on white has the number
+/// of the light around in it.
+fn of_suns(
+    surface: PbrInput, input: ptr<function, LightingInput>, view_z: f32, has_shadows: bool, values: ViewValues,
+) -> Falls {
+    var falls = Falls(vec3(0.0), vec3(0.0));
+    if values.wind.z == BY_NUMBERS {
+        falls.white = number_of(values.around.rgb);
+    }
+    for (var id = 0u; id < lights.n_directional_lights; id++) {
+        var share = 1.0;
+        if has_shadows && (lights.directional_lights[id].flags & DIRECTIONAL_LIGHT_FLAGS_SHADOWS_ENABLED_BIT) != 0u {
+            share = fetch_directional_shadow(
+                id, surface.world_position, surface.world_normal, view_z, surface.frag_coord.xy,
+            ) * surface.directional_shadow_factor;
+        }
+        if values.wind.z == OF_BEVY {
+            falls.back += directional_light(id, input, true) * share;
+        } else {
+            add_of_a_file(id, input, share, values, &falls);
+        }
+    }
+    return falls;
+}
+
+/// Adds the light of the sun in a weather of the game, or that from one side of a room. What a surface gives back of it follows from
+/// the angle between the two alone, as with a lamp, and not from its gloss: that is light on top. `share` is what no shadow takes.
+fn add_of_a_file(
+    id: u32, input: ptr<function, LightingInput>, share: f32, values: ViewValues, falls: ptr<function, Falls>,
+) {
     let sun = &lights.directional_lights[id];
     var angles = derive_lighting_input((*input).layers[LAYER_BASE].N, (*input).V, (*sun).direction_to_light.xyz);
     let reaches = share * angles.NdotL;
     if reaches <= 0.0 {
-        return vec3(0.0);
+        return;
     }
     // What a white surface gives back that faces the sun.
     let full = (*sun).color.rgb / PI;
-    var light = full * reaches;
-    let gloss = light * specular(input, &angles, (*input).layers[LAYER_BASE].roughness, 1.0) * PI;
+    let light = full * reaches;
+    (*falls).back += light * specular(input, &angles, (*input).layers[LAYER_BASE].roughness, 1.0) * PI;
     if values.wind.z == BY_NUMBERS {
-        light = by_numbers(full, values.around.rgb, reaches);
+        let before = (*falls).white;
+        let around = values.around.rgb;
+        (*falls).white = mix(before, number_of(around + full) + (before - number_of(around)), reaches);
+    } else {
+        (*falls).white += light;
     }
-    return light * (*input).diffuse_color + gloss;
 }
 
-/// What the sun adds to the light around on a white surface when the numbers of both are added, and not the light: claim C36
-/// of `specs/weather/weather-climate-and-day.md`, a `[hypothesis]`. `full` is the light of the sun on one that faces it, and
-/// `reaches` how much of it there is here, from 0 to 1.
-fn by_numbers(full: vec3<f32>, around: vec3<f32>, reaches: f32) -> vec3<f32> {
-    let white = view.exposure;
-    let shade = pow(around * white, vec3(1.0 / TO_LIGHT));
-    let in_the_sun = pow((around + full) * white, vec3(1.0 / TO_LIGHT));
-    return max(pow(mix(shade, in_the_sun, reaches), vec3(TO_LIGHT)) / white - around, vec3(0.0));
-}
-
-/// The light of every lamp and spot whose cluster has this pixel.
-fn of_lamps(surface: PbrInput, input: ptr<function, LightingInput>, view_z: f32, has_shadows: bool) -> vec3<f32> {
+/// The light of every lamp and spot whose cluster has this pixel. In a place of the games what falls on white is the sum of their
+/// numbers.
+fn of_lamps(
+    surface: PbrInput, input: ptr<function, LightingInput>, view_z: f32, has_shadows: bool, values: ViewValues,
+) -> Falls {
     let cluster = view_fragment_cluster_index(surface.frag_coord.xy, view_z, surface.is_orthographic);
     let ranges = unpack_clusterable_object_index_ranges(cluster);
-    var light = vec3(0.0);
+    var falls = Falls(vec3(0.0), vec3(0.0));
     for (var at = ranges.first_point_light_index_offset; at < ranges.first_rect_light_index_offset; at++) {
         let id = get_clusterable_object_id(at);
         let is_spot = at >= ranges.first_spot_light_index_offset;
-        var one = of_lamp(id, is_spot, input);
+        let one = of_lamp(id, is_spot, input, values.wind.z);
         // Most lamps of a cluster do not reach the pixel, and a shadow costs the most.
-        if all(one == vec3(0.0)) {
+        if all(one.white == vec3(0.0)) {
             continue;
         }
+        var share = 1.0;
         if has_shadows && (clustered_lights.data[id].flags & POINT_LIGHT_FLAGS_SHADOWS_ENABLED_BIT) != 0u {
             if is_spot {
-                one *= fetch_spot_shadow(
+                share = fetch_spot_shadow(
                     id, surface.world_position, surface.world_normal, clustered_lights.data[id].shadow_map_near_z,
                     surface.frag_coord.xy,
                 );
             } else {
-                one *= fetch_point_shadow(id, surface.world_position, surface.world_normal, surface.frag_coord.xy);
+                share = fetch_point_shadow(id, surface.world_position, surface.world_normal, surface.frag_coord.xy);
             }
         }
-        light += one;
+        falls.white += one.white * share;
+        falls.back += one.back * share;
     }
-    return light;
+    return falls;
 }
 
-/// The light of one lamp without a shadow. A white surface that faces a lamp close by gives back what the lamp gives.
-fn of_lamp(id: u32, is_spot: bool, input: ptr<function, LightingInput>) -> vec3<f32> {
+/// The light that a surface without gloss gives back of the lamps alone.
+fn of_lamps_alone(
+    surface: PbrInput, input: ptr<function, LightingInput>, view_z: f32, has_shadows: bool, values: ViewValues,
+) -> vec3<f32> {
+    let lamps = of_lamps(surface, input, view_z, has_shadows, values).white;
+    var suns = vec3(0.0);
+    if values.wind.z == BY_NUMBERS {
+        suns = number_of(values.around.rgb);
+    }
+    return on_white(suns, lamps, values) * (*input).diffuse_color;
+}
+
+/// One lamp without a shadow. A white surface that faces a lamp close by gives back what the lamp gives.
+///
+/// The curve of a lamp is one of its number in a place of the games, so the light that arrives gets less with the power of it. In the
+/// light of the engine itself it is one of the light. With `BY_NUMBERS` the angle takes from the number too, and else from the light.
+fn of_lamp(id: u32, is_spot: bool, input: ptr<function, LightingInput>, rule: f32) -> Falls {
     let lamp = &clustered_lights.data[id];
     let way = (*lamp).position_radius.xyz - (*input).P;
     let away = length(way);
@@ -165,11 +221,18 @@ fn of_lamp(id: u32, is_spot: bool, input: ptr<function, LightingInput>) -> vec3<
         share *= in_cone(id, to_lamp);
     }
     if share <= 0.0 {
-        return vec3(0.0);
+        return Falls(vec3(0.0), vec3(0.0));
     }
     var angles = derive_lighting_input((*input).layers[LAYER_BASE].N, (*input).V, to_lamp);
-    let gloss = specular(input, &angles, (*input).layers[LAYER_BASE].roughness, 1.0) * PI;
-    return (*lamp).color_inverse_square_range.rgb * share * angles.NdotL * ((*input).diffuse_color + gloss);
+    let gives = (*lamp).color_inverse_square_range.rgb;
+    let arrives = gives * select(pow(share, TO_LIGHT), share, rule == OF_BEVY) * angles.NdotL;
+    var falls = Falls(arrives, arrives * specular(input, &angles, (*input).layers[LAYER_BASE].roughness, 1.0) * PI);
+    if rule != OF_BEVY {
+        let turned = select(pow(angles.NdotL, 1.0 / TO_LIGHT), angles.NdotL, rule == BY_NUMBERS);
+        // A lamp that takes light away has numbers below 0.
+        falls.white = sign(gives) * number_of(abs(gives)) * share * turned;
+    }
+    return falls;
 }
 
 /// How much of the light of a spot goes this way, from 0 outside of its cone to 1 within. The numbers are made by Bevy from

@@ -150,17 +150,17 @@ Things, people and the ground have Bevy's own material and shaders of this engin
 - The two lists of lamps in boxes start with room for 1,000 lamps of which each reaches a quarter of all boxes. When that is too little Bevy makes the lists longer, and some lamps can be missing for the few frames until then.
 - A lamp that is switched off or on is so in the same frame.
 
-A lamp gives less light on its way by its radius and its exponent. White light from close by shows a white wall as white. A lamp with a colour below 0 takes light away, also from the light around, and never more than there is. A spot is a cone that gets darker on the last fifth of the way to its side, and is at most 170 degrees wide. A lamp with the mark for a shadow throws one, a spot as well as one that shines to all sides.
+A lamp gives less light on its way by its radius and its exponent, in the numbers that a file and a screen have: at half of its radius a white wall shows half of the number that it shows close by. White light from close by shows a white wall as white. A lamp with a colour below 0 takes light away, also from the light around, and never more than there is. A spot is a cone that gets darker on the last fifth of the way to its side, and is at most 170 degrees wide. A lamp with the mark for a shadow throws one, a spot as well as one that shines to all sides.
 
 **What a surface shows** is the number of its colour multiplied with that of the light, also in the dark: see [colours and light](../nvengine-wgpu-seam#colours-and-light).
 
-**A room.** A place that has a light of its own and nothing above it is a room. Its light takes the place of that of the sky, and nothing of the sky is seen. The light from one side throws no shadow there: claim C7 of [rooms-and-lamps](../../../specs/light/rooms-and-lamps.md), a `[hypothesis]`. What is behind everything is the colour of the fog, or black. Where the place ends, by its fog, the camera ends too.
+**A room.** A place that has a light of its own and nothing above it is a room. Its light takes the place of that of the sky, and nothing of the sky is seen. Its lamps, the light from one side and the light around are added in the numbers that a file and a screen have: claim C33 of [rooms-and-lamps](../../../specs/light/rooms-and-lamps.md), a `[hypothesis]`. So two lamps that each show a white wall with half of white show it as white together. With `graphics.natural-shading` a side that a light only grazes is lighter here too. The light from one side throws no shadow there: claim C7 of [rooms-and-lamps](../../../specs/light/rooms-and-lamps.md), a `[hypothesis]`. What is behind everything is the colour of the fog, or black. Where the place ends, by its fog, the camera ends too.
 
 **Outside** nothing changed when this came. Bevy gives back 0.4524 of the light from all sides on a rough surface. The strength of both skies was chosen under that, so here the light of a sky counts with that share. The light of a room is that of its record.
 
-By day the light outside is that of the weather of the game, when there is one ([nvengine-sky](../nvengine-sky#the-light-of-the-weather)). Then `SkyState::is_of_weather` is set, and a surface adds the light of the sun to that around in the numbers that a file and a screen have, and not as light: claim C36 of [the spec](../../../specs/weather/weather-climate-and-day.md), a `[hypothesis]`. How much of the sun it gives back follows from the angle between the two alone, so it is as bright from every side, and its gloss is light on top. What faces the sun and what lies in the shade is the same either way. Between the two a side is darker by numbers: in the weathers of the games at most by a tenth of white, on a white surface that gets about two fifths of the sun. With `graphics.natural-shading` the light is added as light, so no side is darker than without it, and all others are lighter.
+By day the light outside is that of the weather of the game, when there is one ([nvengine-sky](../nvengine-sky#the-light-of-the-weather)). Then `SkyState::is_of_weather` is set, and a surface adds the light of the sun to that around in the numbers that a file and a screen have, and not as light: claim C36 of [the spec](../../../specs/weather/weather-climate-and-day.md), a `[hypothesis]`. How much of the sun it gives back follows from the angle between the two alone, so it is as bright from every side, and its gloss is light on top. What faces the sun and what lies in the shade is the same either way. A lamp in such a light is added in the same way. Between the two a side is darker by numbers: in the weathers of the games at most by a tenth of white, on a white surface that gets about two fifths of the sun. With `graphics.natural-shading` the light is added as light, so no side is darker than without it, and all others are lighter.
 
-What this engine chose, because nothing is known about the game: that the curves work on light and not on the numbers of a colour, how a cone gets darker, and the colour behind a room.
+What this engine chose, because nothing is known about the game: that the fog is mixed as light and not in the numbers of a colour, how a cone gets darker, and the colour behind a room.
 
 ### What lamps cost
 
@@ -168,13 +168,13 @@ What this engine chose, because nothing is known about the game: that the curves
 
 | | 1920 by 1080 | 1280 by 800 | Aim, middle and small class |
 | --- | --- | --- | --- |
-| The card, with 100 lamps in view | 0.16 ms | 0.09 ms | 1.0 and 2.0 ms |
-| The card, with 800 lamps in view | 0.20 ms | 0.13 ms | |
+| The card, with 100 lamps in view | 0.20 ms | 0.11 ms | 1.0 and 2.0 ms |
+| The card, with 800 lamps in view | 0.25 ms | 0.14 ms | |
 | The main thread, with 100 lamps in view | 0.2 ms | 0.2 ms | 0.3 and 0.6 ms |
 | The main thread, with 800 lamps in view | 0.3 ms | 0.2 ms | |
 | The main thread, with `graphics.light-distance` at 60 metres | 0.3 ms | 0.3 ms | |
 
-The card is far above both classes, and nobody has measured on one of theirs. The times of the card were the same in each run. The machine had other work, so those of the main thread go up and down by 0.1 ms, and the time in which the processor gives the work to the card by more than the lamps cost. The one frame in which 1,000 lamps come takes up to 3 ms longer than one in which 1,000 other things come.
+The card is far above both classes, and nobody has measured on one of theirs. The times of the card went up and down by 0.02 ms. Before the lamps of a room were added in the numbers of a file they were 0.16 and 0.20 ms at the large size. The machine had other work, so those of the main thread go up and down by 0.1 ms, and the time in which the processor gives the work to the card by more than the lamps cost. The one frame in which 1,000 lamps come takes up to 3 ms longer than one in which 1,000 other things come.
 
 ## The sky
 

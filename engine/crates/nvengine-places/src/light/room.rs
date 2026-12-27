@@ -19,26 +19,27 @@ pub fn numbers(colour: [u8; 3]) -> Vec3 {
     Vec3::from_array(colour.map(f32::from)) / 255.0
 }
 
-/// A colour of a record that falls on things as light.
-fn shining(colour: [u8; 3]) -> Vec3 {
-    light_of_number(numbers(colour))
-}
-
 /// A colour of a record as a screen shows it. That it is stored like the colours of a texture is a `[hypothesis]`, as with
 /// those of the ground.
 fn seen([red, green, blue]: [u8; 3]) -> Vec3 {
     LinearRgba::from(Srgba::rgb_u8(red, green, blue)).to_vec3()
 }
 
-/// The light of the room. White light around shows a white wall as white, and so does a white directed light that falls on it
-/// straight.
+/// The light of the room. White light around shows a white wall as white.
+///
+/// A wall that the directed light falls on straight shows the sum of the numbers of both: claim C33 of
+/// `specs/light/rooms-and-lamps.md`. So that light is what is missing from the light around to the light of the sum, as with the sun
+/// of a weather.
 pub fn light(room: &RoomLight) -> LightState {
     let fade = room.directional_fade.unwrap_or(1.0).max(0.0);
+    let around = numbers(room.ambient);
+    let both = light_of_number(around + numbers(room.directional) * fade);
+    let around = light_of_number(around);
     LightState {
         from: from(room.rotation_xy, room.rotation_z),
         // What comes from one side is spread over half a ball by a surface without gloss.
-        direct: shining(room.directional) * fade * LampState::WHITE * PI,
-        around: shining(room.ambient) * LampState::WHITE,
+        direct: (both - around) * LampState::WHITE * PI,
+        around: around * LampState::WHITE,
     }
 }
 
@@ -108,7 +109,19 @@ mod tests {
             "{around}"
         );
         let direct = light.direct / LampState::WHITE / PI;
-        assert!((direct - Vec3::X * 0.5).length() < 1e-5, "{direct}");
+        let half = light_of_number(Vec3::X * 0.5);
+        assert!((direct - half).length() < 1e-5, "{direct}");
+        // What faces the directed light shows the sum of the two numbers, and not of their light.
+        let grey = RoomLight {
+            ambient: [51; 3],
+            directional: [102; 3],
+            directional_fade: None,
+            ..ROOM
+        };
+        let grey = super::light(&grey);
+        let both = (grey.around + grey.direct / PI) / LampState::WHITE;
+        let expected = light_of_number(Vec3::splat(0.6));
+        assert!((both - expected).length() < 1e-5, "{both}");
     }
 
     #[test]

@@ -27,7 +27,9 @@ use nvsim_testkit::{CellSpec, id, inner_cells, object};
 use nvsim_world::Space;
 
 use super::Shown;
-use super::light::{falls_to, hang, in_the_dark, is_lit, light_at, of_number, place, sunny};
+use super::light::{
+    falls_to, hang, in_the_dark, is_lit, light_at, of_number, place, shows, sunny,
+};
 use super::shapes::{LAMP, gives_back, lean};
 use super::world::thing;
 
@@ -460,13 +462,12 @@ pub fn leaning(shown: &mut Shown) {
             hang(shown, [LAMP]);
             let picture = shown.picture();
             let turn = Quat::from_rotation_y(turn);
-            let coloured = |row: usize, column: usize, way: Vec3, colour: Vec3| {
+            let coloured = |row: usize, column: usize, way: Vec3, colour: f32| {
                 let at = sheet + turn * middle(row, column);
-                let to_lamp = (LAMP.place - at).normalize();
-                let expected = (turn * way).dot(to_lamp).max(0.0) * falls_to(&LAMP, at);
-                is_lit(light_at(&picture, camera, at), expected * colour);
+                let expected = falls_to(&LAMP, at, turn * way) * colour;
+                shows(light_at(&picture, camera, at), expected);
             };
-            let check = |row, column, way| coloured(row, column, way, Vec3::ONE);
+            let check = |row, column, way| coloured(row, column, way, 1.0);
             for (row, lies) in ROWS.iter().enumerate() {
                 for (column, side) in (0..8).enumerate() {
                     check(row, column, lies.faces(lean(side)));
@@ -478,7 +479,7 @@ pub fn leaning(shown: &mut Shown) {
             }
             // The colour of a corner is stored as that of a texture, and counts once.
             for column in 2..4 {
-                coloured(ROWS.len(), column, Vec3::Y, of_number(128.0 / 255.0));
+                coloured(ROWS.len(), column, Vec3::Y, 128.0 / 255.0);
             }
         });
     }

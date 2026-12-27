@@ -83,31 +83,8 @@ fn all_steps() {
     step("each thing is where the plugin puts it", each_thing);
     step("a thing that moved is somewhere else", what_moved);
     step("the picture is seen from the camera", another_camera);
-    step("shadows lie away from the sun and the moon", sky::shadows);
     step("a model that is missing is a magenta cube", missing_model);
-    step(
-        "a real sky that is off again leaves nothing",
-        sky::off_again,
-    );
-    step("the sun, the moon and a star are in place", sky::bodies);
-    step(
-        "the sun and the moon are brighter than white for a camera that keeps it",
-        sky::brighter_than_white,
-    );
-    step(
-        "a bright star is wider than a faint one",
-        sky::width_of_stars,
-    );
-    step("the moon hides what is behind it", sky::hidden);
-    step("the Milky Way is in place", sky::milky_way);
-    step("the sky goes over into the fog", sky::in_the_fog);
-    step("at the horizon the sky is the fog", sky::fog_at_the_horizon);
-    step(
-        "no fog has an edge before the sky",
-        sky::no_bank_at_the_horizon,
-    );
-    step("another picture is seen at once", sky::other_maps);
-    step("the moon of 2021 is that of NASA", sky::year_of_nasa);
+    of_the_sky(&mut step);
     step(
         "the hills are where their rule has them",
         ground::hills_in_place,
@@ -158,6 +135,10 @@ fn all_steps() {
         light::of_a_room,
     );
     step(
+        "the lights of a room are added in the numbers of a file",
+        light::of_many_lamps,
+    );
+    step(
         "the light of a weather is added in the numbers of a file",
         light::of_a_weather,
     );
@@ -174,6 +155,34 @@ fn all_steps() {
 
 /// Draws what a step has to show, and looks at it.
 type Step<'a> = &'a mut dyn FnMut(&str, fn(&mut Shown));
+
+/// The sun, the moon, the stars and the fog before them.
+fn of_the_sky(step: Step) {
+    step("shadows lie away from the sun and the moon", sky::shadows);
+    step(
+        "a real sky that is off again leaves nothing",
+        sky::off_again,
+    );
+    step("the sun, the moon and a star are in place", sky::bodies);
+    step(
+        "the sun and the moon are brighter than white for a camera that keeps it",
+        sky::brighter_than_white,
+    );
+    step(
+        "a bright star is wider than a faint one",
+        sky::width_of_stars,
+    );
+    step("the moon hides what is behind it", sky::hidden);
+    step("the Milky Way is in place", sky::milky_way);
+    step("the sky goes over into the fog", sky::in_the_fog);
+    step("at the horizon the sky is the fog", sky::fog_at_the_horizon);
+    step(
+        "no fog has an edge before the sky",
+        sky::no_bank_at_the_horizon,
+    );
+    step("another picture is seen at once", sky::other_maps);
+    step("the moon of 2021 is that of NASA", sky::year_of_nasa);
+}
 
 /// What the textures of the ground and of a thing do with light.
 fn of_surfaces(step: Step) {

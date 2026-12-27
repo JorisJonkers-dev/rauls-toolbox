@@ -13,18 +13,19 @@ use bevy::render::storage::ShaderBuffer;
 use nvengine_render::SceneFrame;
 use nvengine_render::place::{FogState, WindState};
 
-/// How a surface adds the light of the sun to that around. The numbers are those of `light.wesl`.
+/// How a surface adds the light of the sun and of lamps to that around. The numbers are those of `light.wesl`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[repr(u8)]
 pub enum Sunlight {
-    /// As the material of Bevy does. So it is in the light of the engine itself: a room, a night, and a world without a
-    /// weather.
+    /// As the material of Bevy does. So it is in the light of the engine itself, which is that of a world without a weather.
     #[default]
     OfBevy = 0,
-    /// That of a weather of the game: by the angle alone, and in the numbers that a file and a screen have. That is claim C36
-    /// of `specs/weather/weather-climate-and-day.md`, a `[hypothesis]`.
+    /// Those of a weather and of a room of the game: by the angle alone, and in the numbers that a file and a screen have. That is
+    /// claim C36 of `specs/weather/weather-climate-and-day.md` and claim C33 of `specs/light/rooms-and-lamps.md`, each a
+    /// `[hypothesis]`.
     ByNumbers = 1,
-    /// The same, but added as light.
+    /// The same, but a side that a light only grazes is as light as in the real world: the angle takes from the light and not from
+    /// its number.
     AsLight = 2,
 }
 
@@ -39,7 +40,7 @@ pub struct ViewValues {
     pub time: Duration,
     /// The light from all sides, by colour, in candela per square metre, with that of a lightning.
     pub around: Vec3,
-    /// How a surface adds the light of the sun to that.
+    /// How a surface adds the light of the sun and of lamps to that.
     pub sunlight: Sunlight,
     /// The fog.
     pub fog: Option<FogState>,
@@ -60,9 +61,12 @@ impl ViewValues {
         Self {
             time: place.time,
             around: light.map_or(Vec3::ZERO, |light| light.around) + flash.unwrap_or_default(),
-            sunlight: match &frame.sky {
-                Some(sky) if place.light.is_none() && sky.is_of_weather => Sunlight::ByNumbers,
-                _ => Sunlight::OfBevy,
+            sunlight: if place.light.is_some()
+                || frame.sky.as_ref().is_some_and(|sky| sky.is_of_weather)
+            {
+                Sunlight::ByNumbers
+            } else {
+                Sunlight::OfBevy
             },
             fog: place.fog,
             wind: place.wind,
@@ -210,7 +214,7 @@ mod tests {
             [21.0, 20.0, 20.0, 1.5],
             [0.25, 0.5, 0.75, 3.0],
             [2.0, 40.0, 50.0, 1.0],
-            [0.0, 0.5, 0.0, 0.0],
+            [0.0, 0.5, 1.0, 0.0],
             [-1.0, -2.0, 3.0, 4.0],
             [1.25, 0.25, 0.0, 0.0],
         ];
@@ -264,14 +268,17 @@ mod tests {
     }
 
     #[test]
-    fn the_light_of_a_weather_is_added_by_numbers_and_that_of_a_room_never() {
+    fn the_lights_of_a_weather_and_of_a_room_are_added_by_numbers() {
         let sky = SkyState {
             is_of_weather: true,
             ..made_up_sky()
         };
         let mut frame = frame();
         frame.sky = Some(Arc::new(sky));
-        assert_eq!(ViewValues::of(&frame).numbers([0.0; 4])[3][2], 0.0);
+        assert_eq!(
+            ViewValues::of(&frame).numbers([0.0; 4])[3],
+            [0.0, 0.5, 1.0, 0.0]
+        );
         frame.place.light = None;
         assert_eq!(
             ViewValues::of(&frame).numbers([0.0; 4])[3],

@@ -15,7 +15,7 @@ import bevy_pbr::render::{
     view_transformations::{position_world_to_clip, position_world_to_view},
 };
 import nvengine_wgpu_plants::stand::{Corner, kind, leaf, standing, values};
-import nvengine_wgpu_seam::{light::of_lamps, numbers::by_power, place::{Pixel, in_place}};
+import nvengine_wgpu_seam::{light::of_lamps_alone, numbers::by_power, place::{Pixel, in_place}};
 
 struct Passed {
     @invariant @builtin(position) position: vec4<f32>,
@@ -96,7 +96,7 @@ fn of_lamps_on(surface: PbrInput, view_z: f32) -> vec3<f32> {
     // number, which is drawn as black.
     input.F_ab = vec2(1.0, 0.0);
     let has_shadows = (surface.flags & MESH_FLAGS_SHADOW_RECEIVER_BIT) != 0u;
-    return of_lamps(surface, &input, view_z, has_shadows);
+    return of_lamps_alone(surface, &input, view_z, has_shadows, values);
 }
 
 /// The light of the sun on a leaf and through it. Both need the same shadow, so they are worked out together.
