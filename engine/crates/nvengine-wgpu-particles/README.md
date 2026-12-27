@@ -10,6 +10,7 @@ Role: `adapter`. The design is in [original-places.md](../../../docs/design/orig
 | --- | --- |
 | `ParticlesPlugins` | The one plugin group of this crate. It comes after the plugins that draw, which bring the seam with them |
 | `Drawn` | How many particles there were in the last frame, and how many emitters wait for their file |
+| `Effects` | The systems of a model, made ready. `Effects::of` makes them out of what code made, and `AssetLoader::put` gives them a path, so an emitter without a file has them |
 | `PARTICLE_DENSITY` | The setting |
 
 ## The setting
