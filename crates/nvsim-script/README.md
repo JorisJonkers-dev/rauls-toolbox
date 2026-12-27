@@ -7,7 +7,7 @@ Role: `domain`. No file, no clock, no process.
 | Item | Purpose |
 | --- | --- |
 | `vm` | Runs one event of a decoded script over a small `Host`. The rules of the language are one function each in `vm::rules`. |
-| `GameMode` | The system that runs the block `GameMode` of every placed reference with a script, once in every tick |
+| `GameMode` | The system that runs the block `GameMode` of the script of every placed reference that is loaded, once in every tick |
 | `run_once` | Runs the script of a stage or of a line of dialogue, when the quest or the conversation is there |
 | `forms` | What the plugins say: a script with its plan, a global, and which record has which script |
 | `stores` | State in play, with the functions that change it: the variables, the globals, how often a script stopped, and where the next tick goes on |
@@ -45,8 +45,9 @@ This crate never links Bevy and needs no GPU.
 - The scripts run in the order of the ids of their references. [`nvsim-game`](../nvsim-game/README.md) says when in a tick. After a tick that was full, that order begins in the middle and goes round.
 - **A script that stops is named and not skipped.** It begins again in the next tick. `ScriptEvent::Stopped` says the script, the place, the reason and the count, the first time, the tenth, the hundredth and so on. A script without a program is said once.
 - **A tick has room for 100,000 steps** (`STEPS_OF_A_TICK`). The script that is running then goes on to its end. The others wait, and the next tick begins with them, so every script gets its turn. `ScriptEvent::Waits` says when that begins.
-- **A tick asks for the references that were made in play, and for no other list of them.** The references of the plugins with something to run are known when the game starts. So a tick costs as much as there are scripts, however many things are placed: `Around::made` says it to whoever answers, and `crates/nvsim-game/tests/made_in_play.rs` counts it.
-- The system does not ask which cells are near a player, so every reference in the world counts as loaded.
+- **A tick costs as much as there are scripts near the players**, however many things and scripts there are elsewhere: `crates/nvsim-game/tests/loaded.rs` and `made_in_play.rs` count the forms that it looks at.
+- **Only what is loaded runs.** That is so by the claims C9 and C12 of `specs/script/language-script-types-and-blocks.md`, also for what is switched off. This crate knows no cells, so whoever makes the system gives those that are loaded: `GameMode::of_loaded`. In the game they are near a player, and [`nvsim-game`](../nvsim-game/README.md#the-scripts) keeps a list of them for every cell. A script far away keeps its variables, and goes on with them when somebody comes. `GameMode::new` is for a world of one place, such as that of the playground, in which everything is loaded.
+- **What is in an inventory runs nothing yet.** By claim C9 it counts as loaded when its container is. Here it is a number in a list, which has neither an id nor variables of its own. When somebody drops it, it is a new reference, and its script begins anew.
 
 ## The scripts of a stage and of a line
 
@@ -58,10 +59,11 @@ Such a script calls no other. One that sets a stage puts the scripts of that sta
 
 From `cargo bench -p nvsim-script --bench tick`, on a desktop with an 8-core x86-64 processor. A tick at 60 per second is 16,667 µs.
 
-| A game with 1,000 scripted references | A tick, middle of 300 |
+| A game with 1,000 scripted references near a player | A tick, middle of 300 |
 | --- | --- |
-| A small script: it counts, decides in three arms, and uses a global and a variable of another reference | 0.9 ms |
-| The same among 100,000 references without a script | 1.0 ms |
+| A small script: it counts, decides in three arms, and uses a global and a variable of another reference | 1.1 ms |
+| The same among 100,000 references without a script | 1.3 ms |
+| The same with 100,000 more scripts far from every player | 1.3 ms |
 | 20 times as long, so that the tick is full at 100,000 steps | 3.9 ms |
 
 ## How to add the next thing
@@ -82,6 +84,7 @@ A test makes its scripts by code, with `Script` of [`nvsim-testkit`](../nvsim-te
 | `src/vm/tests.rs` | The language, over a host of a few maps |
 | `src/section.rs`, `src/game_mode.rs` | The save, and the scripts of a tick, over a made-up world |
 | `crates/nvsim-game/tests/made_in_play.rs` | The order of the scripts while things are made, moved, switched off and taken, and how many forms a tick looks at |
+| `crates/nvsim-game/tests/loaded.rs` | Which scripts run while players and things come, go, are carried and go through doors |
 | `crates/nvsim-game/tests/scripts.rs` | Whole games: the hash after every tick with and without a save, committed hashes, and scripts that cannot go on |
 
 ## Capabilities

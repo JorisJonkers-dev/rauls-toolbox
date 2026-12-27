@@ -72,6 +72,17 @@ impl CellPlace {
         }
     }
 
+    /// The places for which [`CellPlace::is_around`] says yes with this one in the middle.
+    pub(crate) fn around(self, reach: u8) -> Vec<Self> {
+        let Self::Grid(world, [x, y]) = self else {
+            return vec![self];
+        };
+        let reach = i32::from(reach);
+        let ways = |number: i32| number.saturating_sub(reach)..=number.saturating_add(reach);
+        let column = |x| ways(y).map(move |y| Self::Grid(world, [x, y]));
+        ways(x).flat_map(column).collect()
+    }
+
     /// Writes it: 1, the worldspace and the two numbers, or 2 and the cell.
     pub(crate) fn write(
         self,
@@ -142,6 +153,18 @@ mod tests {
 
     fn square(x: i32, y: i32) -> CellPlace {
         CellPlace::Grid(id(0, 1), [x, y])
+    }
+
+    #[test]
+    fn the_places_around_one_are_those_that_say_so() {
+        let world = id(0, 1);
+        let middle = CellPlace::Grid(world, [3, -4]);
+        let around: std::collections::BTreeSet<_> = middle.around(2).into_iter().collect();
+        assert_eq!(around.len(), 25);
+        assert!(around.iter().all(|place| place.is_around(middle, 2)));
+        assert_eq!(middle.around(0), [middle]);
+        let room = CellPlace::Room(world);
+        assert_eq!(room.around(2), [room]);
     }
 
     #[test]

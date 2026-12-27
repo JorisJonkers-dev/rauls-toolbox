@@ -79,7 +79,7 @@ A cell near a player is **attended**, and only there do things act (decision D27
 - **An arrival is told once**, with `WorldEvent::CellReached`, and `WorldEvent::CellLeft` comes when the last player is away. In one tick the cells that were left come first, each group in the order of the ids. What is attended is in the save, so the first tick after a load tells nothing that was told before it.
 - **At a border** a body keeps its middle cell until it is 512 units, an eighth of a cell, beyond it, and has to go as far to be back. So nobody who walks along a border makes cells come and go. The size is our choice.
 - **Two machines agree.** The decision takes positions in the same steps of 1/16 of a unit in which the hash compares them, so two positions that count as equal give one cell. The middle cell of every player is state, and is in the hash and in the save.
-- **Where there is no cell**, beyond the edge of a worldspace, nothing is told, but the square is there: `Near::holds` says of any place whether it is near, and what stands there acts. More than 2^24 cells from the middle of the world a player attends nothing.
+- **Where there is no cell**, beyond the edge of a worldspace, nothing is told, but the square is there: `Near::holds` says of any place whether it is near, and what stands there acts. `Near::places` gives all of them, for whoever keeps a list by cell. More than 2^24 cells from the middle of the world a player attends nothing.
 - **A door** ends one space and begins the other in one tick. There is no margin between spaces.
 - **A place that is not a number** cannot come in, because `Position` refuses it. A body in no space, or in one that no plugin has, attends nothing.
 

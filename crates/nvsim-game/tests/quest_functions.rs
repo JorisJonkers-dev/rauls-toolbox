@@ -9,6 +9,7 @@
 mod place;
 
 use nvbase_digest::Sha256;
+use nvdata_resolve::FormId;
 use nvdata_testkit::plugin_file::RecordSpec;
 use nvsim_core::{CommandEnvelope, CommandSource, Grants, PeerId, Precision};
 use nvsim_game::{Command, Event, Setup, Simulation};
@@ -22,11 +23,11 @@ use nvsim_script::vm::rules::GAME_MODE;
 use nvsim_testkit::script::{
     Arg, Line, On, Part, Script, a_global, count, global, num, op, scripted, set_global,
 };
-use nvsim_testkit::{Plugins, id, object, placed, schema};
+use nvsim_testkit::{Plugins, id, object, one_room, placed, schema};
 use nvsim_world::WorldCommand;
 use nvsim_world::commands::move_;
 
-use nvsim_testkit::records::{quest, stage};
+use nvsim_testkit::records::{first_made, healthy, holder, joins_in, quest, stage};
 use nvsim_testkit::village::{PLAYER, call, functions, number};
 use place::Played;
 
@@ -34,10 +35,12 @@ const QUEST: u32 = 0x40;
 const COIN: u32 = 0x41;
 const SWORD: u32 = 0x42;
 const THANKS: u32 = 0x43;
-/// The well at which the quest is, with the script, and two people with 5 and 2 coins.
+/// The well at which the quest is, with the script. Ann with 5 coins and Bob with 2 are in its room. Bob is a character that the
+/// plugin has.
 const WELL: u32 = 0x50;
-const ANN: u32 = 0x51;
 const BOB: u32 = 0x52;
+/// Where all three are.
+const ROOM: u32 = 0x80;
 /// The objects of the three.
 const STONE: u32 = 7;
 const RICH: u32 = 8;
@@ -102,29 +105,25 @@ fn well() -> Script {
 
 fn plugins() -> Plugins {
     let bare = |kind: [u8; 4], local| RecordSpec::new(&kind, local);
-    let coins = |local, count: i32| {
-        let entry = [COIN.to_le_bytes(), count.to_le_bytes()].concat();
-        bare(*b"CONT", local).sub(b"CNTO", &entry)
-    };
     let stage = |quest: RecordSpec, number: i16| quest.sub(b"INDX", &number.to_le_bytes());
     let quest = bare(*b"QUST", QUEST).sub(b"DATA", &[0, 0]);
     let quest = stage(stage(stage(quest, 10), 20), 30);
     let records = [
         well().record(0x20),
         scripted(STONE, 0x20),
-        coins(RICH, 5),
-        coins(POOR, 2),
+        healthy(holder(*b"NPC_", RICH, COIN, 5), 100),
+        holder(*b"CONT", POOR, COIN, 2),
         quest.sub(b"QOBJ", &1_i32.to_le_bytes()),
         bare(*b"CMNY", COIN),
         bare(*b"WEAP", SWORD),
         bare(*b"MESG", THANKS),
-        placed(WELL, STONE, [0.0; 3]),
-        // The two characters stand for people here, because only what is placed has a position in this world yet.
-        placed(ANN, RICH, [900.0, 0.0, 0.0]),
-        placed(BOB, POOR, [900.0, 50.0, 0.0]),
         object(6),
     ];
-    Plugins::new(&[("Base.esm", &[], &records)])
+    let held = vec![
+        placed(WELL, STONE, [0.0; 3]),
+        placed(BOB, POOR, [900.0, 50.0, 0.0]),
+    ];
+    Plugins::from_files(&[("Base.esm", one_room(records, ROOM, held))])
 }
 
 fn start(plugins: &Plugins) -> Simulation {
@@ -148,15 +147,15 @@ fn start(plugins: &Plugins) -> Simulation {
 fn tick(game: &mut Simulation) -> Sha256 {
     let sim = game.sim_mut();
     let next = sim.next_tick();
-    let plays = |(local, peer)| {
-        let character = id(0, local);
-        let seat = Some(Seat::Peer(PeerId(peer)));
-        Command::from(QuestCommand::from(player::Command { character, seat }))
-    };
     let commands = match next.0 {
-        1 => [(ANN, 1), (BOB, 2)].map(plays).to_vec(),
+        1 => {
+            let (character, seat) = (id(0, BOB), Some(Seat::Peer(PeerId(2))));
+            let bob = QuestCommand::from(player::Command { character, seat });
+            let ann = joins_in(ROOM, 1, RICH, [900.0, 0.0, 0.0]);
+            vec![ann.into(), bob.into()]
+        }
         5 => {
-            let (reference, to) = (id(0, ANN), [30.0, 40.0, 0.0]);
+            let (reference, to) = (ann(), [30.0, 40.0, 0.0]);
             vec![Command::from(WorldCommand::from(move_::Command {
                 reference,
                 to,
@@ -179,6 +178,11 @@ fn tick(game: &mut Simulation) -> Sha256 {
     sim.world().hash(Precision::Exact)
 }
 
+/// Ann comes with a body of her own, because a script runs only near such a player.
+fn ann() -> FormId {
+    first_made()
+}
+
 fn progress(game: &Simulation) -> Progress {
     let quests = game.sim().world().stores().get(QUESTS);
     quests.get(id(0, QUEST)).cloned().unwrap_or_default()
@@ -188,8 +192,8 @@ fn progress(game: &Simulation) -> Progress {
 fn have(game: &Simulation, thing: u32) -> [u32; 2] {
     let held = game.sim().world().stores();
     let held = held.get(nvsim_items::stores::held::HELD);
-    [ANN, BOB].map(|who| {
-        let contents = held.get(id(0, who));
+    [ann(), id(0, BOB)].map(|who| {
+        let contents = held.get(who);
         contents.map_or(0, |contents| contents.count_of(&id(0, thing)))
     })
 }
@@ -237,7 +241,7 @@ fn a_script_plays_a_quest_from_its_start_to_the_reward() {
     let [(6, ScriptEvent::MessageShown(shown))] = &told[..] else {
         panic!("one message in the sixth tick and no script that stopped: {told:?}")
     };
-    assert_eq!(shown.to, [ANN, BOB].map(|who| id(0, who)));
+    assert_eq!(shown.to, [id(0, BOB), ann()]);
     assert_eq!(shown.message, id(0, THANKS));
 }
 
