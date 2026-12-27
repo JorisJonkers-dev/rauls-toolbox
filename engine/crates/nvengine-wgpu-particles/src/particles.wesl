@@ -123,7 +123,7 @@ fn with_light(colour: vec3<f32>, in: Seen) -> Pixel {
     surface.N = normalize(surface.V + vec3(0.0, 1.0, 0.0));
     surface.world_normal = surface.N;
     surface.flags = MESH_FLAGS_SHADOW_RECEIVER_BIT;
-    return lit(surface);
+    return lit(surface, values);
 }
 
 @fragment
