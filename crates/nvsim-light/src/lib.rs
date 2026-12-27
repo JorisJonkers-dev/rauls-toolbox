@@ -18,6 +18,7 @@ mod marks;
 mod near;
 mod numbered;
 mod room_light;
+pub mod screen;
 mod section;
 #[cfg(test)]
 mod testing;
