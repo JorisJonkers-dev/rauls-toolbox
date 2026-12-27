@@ -3,7 +3,7 @@
 // The stars and the planets, each on a small square. The names are those of `StarNumbers` in `sky.rs`.
 
 import bevy_pbr::render::mesh_view_bindings::view;
-import nvengine_wgpu_seam::place::{ViewValues, hidden_sky};
+import nvengine_wgpu_seam::place::{ViewValues, added_to_sky};
 
 struct Stars {
     from_stars: mat3x3<f32>,
@@ -86,7 +86,7 @@ fn vertex(
     clip.y += corner.y * SIDE * spread * 2.0 / size.y * clip.w;
     out.position = vec4(clip.xy, 0.0, clip.w);
     out.place = corner * SIDE;
-    out.light = colour * min(light, MOST) * (1.0 - hidden_sky(direction.y, values));
+    out.light = added_to_sky(colour * min(light, MOST), direction.y, values);
     return out;
 }
 

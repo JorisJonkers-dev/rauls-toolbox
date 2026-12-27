@@ -4,7 +4,7 @@
 // `AirNumbers` in `sky.rs`. All light is linear, and what comes from behind the air is added to it.
 
 import bevy_pbr::render::mesh_view_bindings::view;
-import nvengine_wgpu_seam::place::{ViewValues, hidden_sky, sky_in_fog};
+import nvengine_wgpu_seam::place::{ViewValues, added_to_sky, hidden_sky, sky_in_fog};
 
 struct Air {
     overhead: vec4<f32>,
@@ -193,7 +193,7 @@ fn fragment(in: Corner) -> @location(0) vec4<f32> {
     // The earth is in front of what is below the horizon.
     let above = clamp(to.y / pixel + 0.5, 0.0, 1.0);
     let bodies = (sun(to, pixel) + moon(to, right, down, pixel)) * above;
-    let behind = milky_way(to, pixel) * (1.0 - hidden_sky(to.y, values));
+    let behind = added_to_sky(milky_way(to, pixel), to.y, values);
     let colour = min(colour_of_air(to) + behind + bodies, vec3(BRIGHTEST));
     // A screen has 256 steps for each colour, which are seen as bands in a dark sky. Less than one step,
     // up or down, hides them. Red, green and blue do not go up in the same pixels.

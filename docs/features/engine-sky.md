@@ -85,8 +85,9 @@ In a program of the engine there are six [settings](engine-settings.md):
   this engine does is a guess `[hypothesis]`. A made-up world without a weather keeps the light of the real sky.
 - **Far away everything fades into the fog of the weather.** How near it begins, how thick it is and which colour it has is what the
   files say for this weather, by day and at night. At the horizon the sky goes over into the same colour, so far hills
-  have no hard edge against it, and in a thick fog the stars are gone. How the fog gets thicker with the distance is a guess
-  `[hypothesis]`, and that the sky takes part in it is a choice of this engine.
+  have no hard edge against it, and in a thick fog the stars are gone. What is dark and close by stays dark: a thin fog lays no veil
+  over it. How the fog gets thicker with the distance and how it is mixed with what is behind it is a guess `[hypothesis]`, and that
+  the sky takes part in it is a choice of this engine.
 - **Each place colours the picture as the game says.** A desert is warm and sandy, a room has a tint of its own, and the weather
   changes it from the morning over noon to the night. That is so in both looks, and the sky gets the same colours as the land.
   How the game works out the colours is a guess `[hypothesis]`, chosen by its picture. With **Colour filter**

@@ -29,7 +29,7 @@ use nvengine_sky::{
 use nvplay_contract::describe::SettingValue;
 use nvsim_almanac::{Moment, Moon, refracted, turn};
 
-use super::light::{is, light_at, place};
+use super::light::{self, is, light_at, numbers, place};
 use super::{BOARD, BOX, HEIGHT, POST, Shown, WIDTH, moon, seen};
 
 impl Shown {
@@ -102,9 +102,16 @@ pub fn no_bank_at_the_horizon(shown: &mut Shown) {
                 [
                     0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5, 9.5, 10.5, 11.5, 12.5,
                 ]
-                .map(|degrees| light_at(picture, &camera, camera.place + at(degrees) * 10.0).y)
+                .map(|degrees| {
+                    numbers(light_at(
+                        picture,
+                        &camera,
+                        camera.place + at(degrees) * 10.0,
+                    ))
+                    .y
+                })
             };
-            // How much the way up bends at its sharpest place.
+            // How much the way up bends at its sharpest place, in the numbers of a screen, because those are what an eye sees.
             let corner = |light: &[f32]| {
                 light
                     .windows(3)
@@ -116,7 +123,7 @@ pub fn no_bank_at_the_horizon(shown: &mut Shown) {
             for colour in colours {
                 let most = clear
                     .iter()
-                    .map(|light| (light - colour.y).abs())
+                    .map(|number| (number - numbers(colour).y).abs())
                     .fold(0.0, f32::max);
                 for (near, far, power) in fogs {
                     place(shown).fog = Some(FogState {
@@ -129,7 +136,7 @@ pub fn no_bank_at_the_horizon(shown: &mut Shown) {
                     let foggy = up(&shown.picture());
                     let sharp = (corner(&foggy) - corner(&clear)) / most;
                     assert!(
-                        sharp < 0.12,
+                        sharp < 0.1,
                         "{hour} o'clock, {turn} beside the sun, the fog {colour} to {far}: {sharp} in {foggy:?}"
                     );
                 }
@@ -658,7 +665,7 @@ pub fn in_the_fog(shown: &mut Shown) {
             let thick = shown.picture();
             place(shown).fog = None;
             let [clear, thin] = [clear, thin].map(|picture| ahead(&picture, &camera));
-            is(thin, clear.lerp(colour, share));
+            is(thin, light::in_the_fog(clear, colour, share));
             for (_, [r, g, b, _]) in thick.pixels() {
                 is(LinearRgba::from(Srgba::rgb_u8(r, g, b)).to_vec3(), colour);
             }

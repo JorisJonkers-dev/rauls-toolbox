@@ -18,7 +18,7 @@ import bevy_pbr::render::{
 };
 import nvengine_wgpu_seam::{
     gloss::{reflectance_by_colour, roughness_of}, light::lit, numbers::{by_power, to_light, to_number},
-    own_light::{added, brightest}, place::{ViewValues, behind_fog, in_place}, surface::bumps::{along_corners, along_pixels, in_world, way_of},
+    own_light::{added, brightest}, place::{ViewValues, added_behind_fog, before_fog, behind_fog, multiplied_behind_fog}, surface::bumps::{along_corners, along_pixels, in_world, way_of},
 };
 @if(BINDLESS && (BUMPS || CUT_AND_MIXED || FADES))
 import bevy_pbr::render::pbr_bindings::material_indices;
@@ -211,16 +211,16 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     var own = colour.rgb;
     if (flags & STANDARD_MATERIAL_FLAGS_UNLIT_BIT) == 0u {
         surface.material.base_color = vec4(by_power(colour.rgb), colour.a);
-        seen = in_place(lit(surface, now), view.world_position, now);
+        seen = before_fog(lit(surface, now), now);
         own = surface.material.emissive.rgb * mix(1.0, view.exposure, surface.material.emissive.a);
-    } else {
-        seen = behind_fog(seen, place, view.world_position, now);
     }
-    // What is behind has its fog already. So a part that is added to it brings none, and is less itself the more fog there is.
+    // What is behind has its fog already. So a part that is added to it or multiplied with it brings none.
     @if(ADDS)
-    seen -= behind_fog(vec3(0.0), place, view.world_position, now);
-    @if(MULTIPLIES)
-    seen += 1.0 - behind_fog(vec3(1.0), place, view.world_position, now);
+    seen = added_behind_fog(seen, place, view.world_position, now);
+    @elif(MULTIPLIES)
+    seen = multiplied_behind_fog(seen, place, view.world_position, now);
+    @else
+    seen = behind_fog(seen, place, view.world_position, now);
 
     var out: FragmentOutput;
     out.color = main_pass_post_lighting_processing(surface, vec4(seen, colour.a));
@@ -231,8 +231,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // In a mixture the alpha says how much of the part is seen.
     @if(!SHINES)
     if (flags & STANDARD_MATERIAL_FLAGS_ALPHA_MODE_RESERVED_BITS) != STANDARD_MATERIAL_FLAGS_ALPHA_MODE_BLEND && colour.a >= 1.0 {
-        let fog = behind_fog(vec3(0.0), place, view.world_position, now);
-        out.color.a += brightest(behind_fog(own, place, view.world_position, now) - fog);
+        out.color.a += brightest(added_behind_fog(own, place, view.world_position, now));
     }
     return out;
 }

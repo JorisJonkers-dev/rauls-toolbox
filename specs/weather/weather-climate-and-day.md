@@ -502,6 +502,18 @@ What the records of weathers, climates and regions say, which weather is on at a
 - confidence: medium
 - falsified-by: Another count of the same plugins.
 
+### C40
+
+- claim: The fog outside is mixed with what is behind it in the numbers that the files and the screen have, with 1 for the byte 255, as in a room (claim C34 of [rooms-and-lamps](../light/rooms-and-lamps.md)). So half of the way into the fog shows the number in the middle between the two.
+- tag: hypothesis
+- source: none
+- method: the request fog-curve
+- tried: rung 1: the page of the record names the colour, the two distances and the power, and gives no curve.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A black card in half of a grey fog of 128 that shows another number than 64.
+
 ## Open questions
 
 - Which weather comes when, and how fast: C12, C15, C16, C17 and C19. Request: [weather-choice](../observations/weather-choice.md).
@@ -512,5 +524,5 @@ What the records of weathers, climates and regions say, which weather is on at a
 - What GetWindSpeed and GetCurrentWeatherPercent give, and in which unit. Their pages are not in the archive, so nothing answers them yet.
 - What ForceWeather does, and which function of the game lets go of a weather that a script has set. No page that was read says it, so ForceWeather has no row in the table of the script functions.
 - How the light around and the sunlight are added, and what the image space of a worldspace changes of them (C36). Request: [light-of-a-weather](../observations/light-of-a-weather.md).
-- How thick the fog is at a distance, and when that of the night counts (C38). Request: [fog-curve](../observations/fog-curve.md).
+- How thick the fog is at a distance, when that of the night counts, and in which numbers it is mixed (C38 and C40). Request: [fog-curve](../observations/fog-curve.md).
 - What the harm by the sun of a weather does. No page that was read says it.
