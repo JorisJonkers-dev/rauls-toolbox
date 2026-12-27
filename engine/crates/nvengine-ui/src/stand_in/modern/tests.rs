@@ -10,6 +10,7 @@ use crate::Font;
 use crate::arrange::{Picture, Source};
 use crate::model::{NodeId, Owner, UiAction, UiModel};
 use crate::moment::{Moon, When};
+use crate::outfit::{Numbers, Outfit};
 use crate::parts::Kind;
 use crate::screens::loading::hints::{HINTS, actions};
 use crate::screens::loading::spinner::Spinner;
@@ -19,6 +20,7 @@ use crate::screens::settings::{self, Setting};
 use crate::screens::start::{self, LastSave, SavedAt, Start};
 use crate::stand_in::StandIns;
 use crate::texts::ENGLISH;
+use crate::tiles::GameFonts;
 use crate::tree::{Limits, UiTree};
 use crate::{DisplayColour, Faces as _, Game, GameLook, Keys};
 
@@ -343,11 +345,71 @@ fn no_hint_is_longer_than_two_lines_on_any_screen() {
                 text = text.replace(&format!("{{{action}}}"), "Numpad subtract");
             }
             assert!(
-                loading::lines(&text, wide) <= 2,
+                loading::lines(theme, &text, wide) <= 2,
                 "{text}: {wide} on {screen:?}"
             );
         }
     });
+}
+
+/// How wide the letters of a game are, as a part of the size that this project says for them: those of names in large letters, and
+/// all others `[observed]`, in pictures of its menus that this engine drew.
+const OF_A_GAME: [f32; 2] = [0.59, 0.645];
+
+#[test]
+fn the_loading_screen_has_room_for_the_wider_letters_of_a_game() {
+    let wide = |text: &str, letter: f32, size: f32, theme: &Theme| {
+        letter * size / theme.letter * f32::from(u16::try_from(text.chars().count()).unwrap())
+    };
+    let numbers = Numbers {
+        title: 2,
+        names: 1,
+        text: 1,
+        filled: 1,
+    };
+    let outfit = Outfit {
+        numbers,
+        fonts: GameFonts::default(),
+        notch: None,
+        arrows: [None, None],
+        line: None,
+    };
+    for look in LOOKS {
+        let theme = outfit.dress(&look.theme(DisplayColour::OfTheLook, false));
+        let menus = pages().into_iter().filter(|menu| menu.id == loading::id());
+        for (menu, screen) in menus.flat_map(|menu| SCREENS.map(|screen| (menu.clone(), screen))) {
+            let (tree, all) = arranged(&menu, &theme, screen, None);
+            let text_of = |id: &str| tree.parts()[tree.find(&id.into()).unwrap()].kind.text();
+            let [title, tip] = ["title", "tip"].map(|id| &all.placed[&NodeId::from(id)]);
+            let here = format!("{:?} on {screen:?}", text_of("title"));
+            let letters = title.letters.unwrap();
+            let longest = text_of("title")
+                .split(' ')
+                .map(|word| wide(word, OF_A_GAME[0], letters.size, &theme));
+            let is_least = letters.size <= px(40.0 * theme.letter) + 0.01;
+            assert!(
+                is_least || longest.fold(0.0, f32::max) <= title.rect.width,
+                "{here}"
+            );
+            assert!(title.rect.bottom() <= tip.rect.top + 0.01, "{here}");
+            let Some(day) = all.placed.get(&NodeId::from("day")) else {
+                continue;
+            };
+            let begins = day.rect.right()
+                - wide(
+                    text_of("day"),
+                    OF_A_GAME[1],
+                    day.letters.unwrap().size,
+                    &theme,
+                );
+            let moon = all
+                .decor
+                .iter()
+                .find(|decor| matches!(decor.what, Drawn::Moon(_)));
+            assert!(day.rect.left <= begins + 0.01, "{here}");
+            assert!(moon.is_none_or(|moon| moon.rect.right() < begins), "{here}");
+        }
+    }
 }
 
 /// How high a line is, as a part of its letters.
@@ -512,7 +574,7 @@ fn every_text_can_be_read_over_the_brightest_picture() {
                         .wide
                             * px(1.0)
                     } else {
-                        about_as_wide(text, letters.size)
+                        about_as_wide(theme, text, letters.size)
                     };
                     let wide = wide.min(rect.width);
                     if letters.set == Side::End {
@@ -530,7 +592,8 @@ fn every_text_can_be_read_over_the_brightest_picture() {
         }
         if let Some(about) = &all.about {
             let text = "x".repeat(60);
-            let width = about_as_wide(&text, about.letters.unwrap().size).min(about.rect.width);
+            let width =
+                about_as_wide(theme, &text, about.letters.unwrap().size).min(about.rect.width);
             let rect = Rect {
                 width,
                 ..about.rect
@@ -547,7 +610,7 @@ fn every_text_can_be_read_over_the_brightest_picture() {
                     read("keys", rect, theme.quiet_letters);
                 }
                 Drawn::Words(text, letters) => {
-                    assert!(about_as_wide(text, letters.size) <= decor.rect.width + 0.01);
+                    assert!(about_as_wide(theme, text, letters.size) <= decor.rect.width + 0.01);
                     read(text, decor.rect, theme.palette.paint(letters.paint));
                 }
                 _ => {}

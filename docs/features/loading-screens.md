@@ -9,7 +9,8 @@ time you see the loading screen, and never a place that is half there.
 
 Built, and part of every game that the engine plays. It is there in the made-up village of [the first walk](engine-first-walk.md), when a
 game begins and when one is loaded. Not built yet: the loading screens that are in the files of the two games and of their mods. Today
-every picture and every text is ours.
+every picture and every text is ours. With the files of a game the letters, the colour and the lines are
+[those of that game](engine-menus.md#the-settings-of-your-game).
 
 ## How to use it
 

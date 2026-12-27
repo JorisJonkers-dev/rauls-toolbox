@@ -572,7 +572,7 @@ impl Build<'_> {
         let room = (self.room - 2.0 * inside).max(0.0);
         let (size, font, letters) = match look {
             Look::Written => (theme.title, theme.strong, theme.letters),
-            Look::Title => (theme.title, Font::Heading, theme.letters),
+            Look::Title => (theme.title, theme.title_font, theme.letters),
             Look::Heading => (theme.heading, theme.strong, theme.accent),
             Look::Quiet if !dressed => (theme.quiet, theme.font, theme.quiet_letters),
             Look::Warning => (theme.plain, theme.font, theme.warning),
@@ -593,12 +593,19 @@ impl Build<'_> {
             _ if self.is_before_a_button(at) => [drawn(6.0), drawn(22.0)],
             _ => [drawn(6.0); 2],
         };
-        self.pieces[words].node.padding = UiRect {
+        let around = UiRect {
             left: px(INSIDE),
             right: px(INSIDE),
             top: px(above),
             bottom: px(under),
         };
+        let words = &mut self.pieces[words];
+        if words.written.is_some() {
+            // This box is as large as its letters.
+            words.node.margin = around;
+        } else {
+            words.node.padding = around;
+        }
     }
 
     /// Whether the next part below this one is a button, or begins with one as the answers of a conversation do.

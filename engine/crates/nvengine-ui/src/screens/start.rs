@@ -404,7 +404,7 @@ fn modern(menu: &Asked<'_>) -> Arrangement {
         let rect = Page::at(page.side, top + 18.0, wide, 39.0);
         place("line", Placed::at(rect).with(quiet(theme, 28.0)));
         top += 56.0;
-        of_entries = of_entries.max(modern::about_as_wide(&line, 28.0).min(wide));
+        of_entries = of_entries.max(modern::about_as_wide(theme, &line, 28.0).min(wide));
     }
     let top = (top + 40.0).max(highest + 40.0);
     place("entries", modern::entries(menu, top, Side::End));

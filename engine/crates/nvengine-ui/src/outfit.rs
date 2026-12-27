@@ -7,9 +7,11 @@
 //! All of that is read out of the files of the player while the engine runs ([`tiles`](crate::tiles)). For a picture that is not
 //! there whoever draws has one of the same shape.
 
+use std::sync::Arc;
+
 use serde::Deserialize;
 
-use crate::arrange::{Paint, Picture};
+use crate::arrange::{Arrangement, Asked, Paint, Picture};
 use crate::contrast;
 use crate::looks::drawn;
 use crate::stand_in::modern::ours;
@@ -110,6 +112,24 @@ impl Outfit {
             palette: theme.of_files,
             ..*theme
         }
+    }
+
+    /// A menu of ours in this outfit. Where its parts stand says `arranges`, which gets the menu with the theme that is dressed.
+    pub(crate) fn on(
+        self: &Arc<Self>,
+        menu: &Asked<'_>,
+        arranges: impl FnOnce(&Asked<'_>) -> Option<Arrangement>,
+    ) -> Option<Arrangement> {
+        let theme = self.dress(menu.theme);
+        let all = arranges(&Asked {
+            theme: &theme,
+            ..*menu
+        })?;
+        Some(Arrangement {
+            fonts: self.fonts.clone(),
+            outfit: Some(Arc::clone(self)),
+            ..all
+        })
     }
 
     /// How many of the four fonts, the bar, the two arrows and the line are not there, where these fonts were asked for.

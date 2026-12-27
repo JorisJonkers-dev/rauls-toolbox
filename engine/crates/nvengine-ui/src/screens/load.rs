@@ -737,7 +737,7 @@ fn modern(menu: &Asked<'_>) -> Arrangement {
     all.around = Around::Backdrop;
     let keys = menu.keys;
     all.decor.extend([
-        modern::veil(menu, 0.90),
+        modern::veil_of_a_page(menu),
         modern::hints(
             menu,
             &[
