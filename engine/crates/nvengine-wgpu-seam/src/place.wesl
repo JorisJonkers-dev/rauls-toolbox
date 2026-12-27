@@ -20,6 +20,9 @@ struct ViewValues {
     wind: vec4<f32>,
     /// The square of near cells: its west, north, east and south side. It has no size when there is none.
     near: vec4<f32>,
+    /// What moved things in the last picture: its time, and where the wind blew to, east and south. The last one is free.
+    /// `movement::corners` has what a material does with it.
+    before: vec4<f32>,
 }
 
 /// What a material knows of a pixel.

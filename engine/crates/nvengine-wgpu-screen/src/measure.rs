@@ -67,10 +67,14 @@ impl Folders {
             let CameraNeeds {
                 depths,
                 brighter_than_white,
+                normals,
+                movement,
             } = watched.effect.needs;
             CameraNeeds {
                 depths: sum.depths || depths,
                 brighter_than_white: sum.brighter_than_white || brighter_than_white,
+                normals: sum.normals || normals,
+                movement: sum.movement || movement,
             }
         })
     }
