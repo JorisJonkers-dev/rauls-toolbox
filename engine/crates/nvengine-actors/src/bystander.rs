@@ -109,7 +109,7 @@ impl Said<'_> {
         }
         let forms = self.game.as_ref().map(|game| game.world().stores().forms());
         let is_person = |id| forms.is_some_and(|forms| forms.get::<PersonForm>(id).is_some());
-        for delta in self.deltas.start.iter().chain(&self.deltas.ticks) {
+        for delta in self.deltas.all() {
             for id in &delta.removed {
                 everybody.put(*id, None);
             }

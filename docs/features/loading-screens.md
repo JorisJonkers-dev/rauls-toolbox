@@ -55,8 +55,6 @@ It comes and goes by itself. To see it, start [the first walk](engine-first-walk
 
 ## Limits and known faults
 
-- In a large game the window stands still once when a game begins or is loaded, for about two seconds, because everything that is
-  placed gets into the picture at once. The spinner then goes on from where it was.
 - Before a save is read, nobody knows which place it is, so the screen says "Loading" at first and has the name a moment later.
 - No game has a fast journey yet. The screen is ready for it: it opens before you go, while the engine reads what is around the
   place, and stays until you are there.

@@ -225,7 +225,7 @@ pub fn go_on(
     mut people: Query<'_, '_, One<'static>>,
 ) {
     let seconds = seconds_of_a_tick(&picture.settings);
-    let ticks: Vec<_> = deltas.start.iter().chain(&deltas.ticks).map(said).collect();
+    let ticks: Vec<_> = deltas.all().map(said).collect();
     for (entity, person, player, feet, moving, posed) in &mut people {
         if player.0 == Some(picture.me.0) {
             if moving.is_some() {

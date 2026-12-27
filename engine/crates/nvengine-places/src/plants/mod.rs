@@ -138,7 +138,7 @@ fn plant(
     let Some(game) = game else { return };
     let forms = game.world().stores().forms();
     let trees = &mut plants.trees;
-    for delta in references.start.iter().chain(&references.ticks) {
+    for delta in references.all() {
         trees.take(delta, forms);
     }
     let world = match space.0 {

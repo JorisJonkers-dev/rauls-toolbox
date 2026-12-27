@@ -93,7 +93,7 @@ pub fn keep(
         return;
     };
     let forms = game.world().stores().forms();
-    for delta in deltas.start.iter().chain(&deltas.ticks) {
+    for delta in deltas.all() {
         for id in &delta.removed {
             usable.0.put(*id, None);
         }

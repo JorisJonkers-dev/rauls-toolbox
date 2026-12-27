@@ -26,7 +26,7 @@ After the last tick, `Mirror::between` gets the last two rows of every form that
 
 `RowHistory` lists what that was: `shown` has the forms that this frame shows otherwise than the last one, and `left` those that lost their entity. Whoever follows a mirror goes by these two lists and looks at nothing else. To ask Bevy which components changed looks at all of them, and a game has some hundred thousand references.
 
-A full delivery, as after a load, removes every entity of the mirror and makes new ones. Nothing glides from where it stood in the game before.
+A full delivery, as after a load, removes every entity of the mirror and makes new ones. Nothing glides from where it stood in the game before. `RowHistory::is_new` says so for the frame, in which nobody goes by `left`. The rows and the index of the game before are gone at once, and its entities in the next frames, 20,000 in each.
 
 ## How to show one more kind of row
 

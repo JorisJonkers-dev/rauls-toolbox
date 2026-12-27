@@ -30,6 +30,8 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 
 `Step` hands the wall time of the frame to the loop of the simulation, which makes the ticks that are due: none in a fast frame, several in a slow one, and never more than its clock allows. `Deltas` then has one delivery for every tick, the oldest first. It has a full one before them in the first frame of a game and after a load, also in a frame without a tick. When the game is gone, that one is full and empty, so whoever shows rows drops them all.
 
+A large game has a million references, and the picture would stand still for two seconds if their rows came in one frame. So `Deltas::start` has at most 20,000 rows of a kind, and `Deltas::more` has as many of the others in each frame after it, while the game goes on. No tick says anything of a form whose row has not come. `Deltas::all` goes through everything of a frame, and `Deltas::left` says how many rows are still to come. A test and a picture say how long a frame is, and get all rows at once.
+
 `Frame::fraction` is the time since the last tick in parts of a tick. What is drawn stands that far between the last two ticks, so a picture is one tick behind the simulation.
 
 ## Ahead of the ticks

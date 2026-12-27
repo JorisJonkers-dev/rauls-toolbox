@@ -173,7 +173,7 @@ pub fn follow(
     space: Res<'_, CameraSpace>,
     mut weather: ResMut<'_, GameWeather>,
 ) {
-    for delta in rows.start.iter().chain(&rows.ticks) {
+    for delta in rows.all() {
         weather.take(delta);
     }
     let here = game.as_deref().zip(space.0);
