@@ -2224,6 +2224,7 @@ dependencies = [
  "nvdata-dds",
  "nvdata-esm",
  "nvdata-face",
+ "nvdata-font",
  "nvdata-inflate",
  "nvdata-menu",
  "nvdata-nif",

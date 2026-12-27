@@ -443,6 +443,30 @@ fn a_texture_that_a_part_mirrors_needs_six_sides() {
     );
 }
 
+/// The three menus of the engine that are filled with its entries, and why one is not there.
+#[test]
+fn a_menu_that_the_engine_shows_is_counted_with_the_reason_for_which_it_is_not() {
+    let world = TempDir::new("every-asset-shown");
+    let data = world.path().join("fnv").join("Data");
+    let damaged = format!("<menu name=\"{SECRET}\"><{SECRET}></menu>");
+    write_file(&data, "menus/options/start_menu.xml", damaged.as_bytes());
+    let shared = Element::called("menu", SECRET);
+    write_file(&data, "menus/globals.xml", &shared.bytes());
+    let Seen { findings, table } = looked_at(&Roots {
+        game: data,
+        fallout3: None,
+        mods: None,
+    });
+    assert_eq!(findings.failures(), []);
+    let first = "the first screen, out of its file";
+    let row = [MADE_ROWS, first, "xml", ""];
+    let made = ["made", "refused"].map(|column| table.number(GAME, row, column));
+    assert_eq!(made, [0, 1], "{}", table.text());
+    let row = [REFUSED_ROWS, first, "crossed", ""];
+    assert_eq!(table.number(GAME, row, "files"), 1);
+    assert!(!table.text().contains(SECRET), "{}", table.text());
+}
+
 #[test]
 fn every_menu_is_worked_out_and_what_is_left_out_of_it_is_counted() {
     let world = TempDir::new("every-asset-menus");
