@@ -27,7 +27,7 @@ use nvsim_world::rows::reference::ReferenceRow;
 use crate::album::Pixels;
 use crate::numbers::Numbers;
 use crate::pictures::clock;
-use crate::places::{Place, Why, is_on};
+use crate::places::{Place, Why};
 
 /// What the game has around the camera.
 #[derive(Debug, Default)]
@@ -47,7 +47,8 @@ pub struct Around {
 impl Around {
     pub fn of(world: &World) -> Self {
         let mut around = Self::default();
-        let forms = world.resource::<RunningGame>().world().stores().forms();
+        let stores = world.resource::<RunningGame>().world().stores();
+        let forms = stores.forms();
         let near = world.resource::<Near>();
         let files = world.resource::<FilesOfPeople>();
         let report = world.resource::<AssetReport>();
@@ -61,11 +62,13 @@ impl Around {
             if spot.is_none() || !near.shows(spot) {
                 continue;
             }
-            if !is_on(forms, one) {
+            // What switches another thing can itself be switched by a third one, and the simulation knows them all.
+            let row = ReferenceRow::row_beside(id, &one.position, stores);
+            if row.is_disabled {
                 around.off += 1;
                 continue;
             }
-            if let Some(model) = ReferenceRow::row(id, &one.position, forms).model {
+            if let Some(model) = row.model {
                 around.with_model += 1;
                 around.not_shown += usize::from(wrong.contains(&plain(&model)));
             } else if forms.get::<PersonForm>(one.base).is_some()
