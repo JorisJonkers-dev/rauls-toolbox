@@ -66,9 +66,11 @@ All of them count while playing. The numbers, and that the finer land is the nea
 
 ## The light
 
-`src/light/` shows the light and the fog of a room and the lamps around the camera, from the rows of [nvsim-light](../../../crates/nvsim-light). What the numbers of a record mean is in [rooms-and-lamps.md](../../../specs/light/rooms-and-lamps.md), and most of it is a `[hypothesis]`.
+`src/light/` shows the light of a room, the fog of a room or of the weather outside, and the lamps around the camera, from the rows of [nvsim-light](../../../crates/nvsim-light). What the numbers of a record mean is in [rooms-and-lamps.md](../../../specs/light/rooms-and-lamps.md), and most of it is a `[hypothesis]`.
 
 **The room.** It is the one in which the camera is, in the same frame in which the camera comes through a door. A room that states no light and one that behaves like the outside write nothing, so there the light of the sky counts.
+
+**The fog outside** is that of the weather, which [nvengine-sky](../nvengine-sky#the-fog-of-the-weather) works out as `WeatherFog`. A weather without fog leaves alone what a program has put there.
 
 **The lamps.** Every lamp of a room is in the scene when it is on, and outside every lamp of the cells that are shown and of one more all around. None is ever left out because there are too many. Only the lamps that are other ones now are written again. One that is switched off is out in the frame that shows its tick.
 

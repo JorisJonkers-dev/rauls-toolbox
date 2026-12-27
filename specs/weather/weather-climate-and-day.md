@@ -478,6 +478,30 @@ What the records of weathers, climates and regions say, which weather is on at a
 - confidence: medium
 - falsified-by: Another count of the same plugins.
 
+### C38
+
+- claim: Outside, every surface fades into the colour that the weather has for the fog at this time of the day, by its distance from the camera, with the near and the far distance and the power for the day from the morning to the evening and with those for the night at night. A weather whose far distance is 0 has no fog.
+- tag: hypothesis
+- source: none
+- method: the request fog-curve. The page names the colour and the two sets of three numbers and says nothing of when each of them counts.
+- tried: rung 1: the page of the record, https://tes5edit.github.io/fopdoc/FalloutNV/Records/WTHR.html.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A white card in a made-up weather with a red fog by day and thin air at night that keeps its fog after sunset, or that has the fog of the night in the evening.
+
+### C39
+
+- claim: In both games played as one, 6 of the 109 weathers have no fog by day and 5 none at night: both distances are 0. In half of them the fog of the day ends within 50,000 units, and in a fourth within 16,000. The power is from 0.2 to 1, and most have 0.4 to 0.6.
+- tag: observed
+- source: observation:weather-times-of-day
+- method: counted in the plugins of both games, read as data
+- tried: rung 1: the page of the record gives no usual values.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: Another count of the same plugins.
+
 ## Open questions
 
 - Which weather comes when, and how fast: C12, C15, C16, C17 and C19. Request: [weather-choice](../observations/weather-choice.md).
@@ -488,4 +512,5 @@ What the records of weathers, climates and regions say, which weather is on at a
 - What GetWindSpeed and GetCurrentWeatherPercent give, and in which unit. Their pages are not in the archive, so nothing answers them yet.
 - What ForceWeather does, and which function of the game lets go of a weather that a script has set. No page that was read says it, so ForceWeather has no row in the table of the script functions.
 - How the light around and the sunlight are added, and what the image space of a worldspace changes of them (C36). Request: [light-of-a-weather](../observations/light-of-a-weather.md).
+- How thick the fog is at a distance, and when that of the night counts (C38). Request: [fog-curve](../observations/fog-curve.md).
 - What the harm by the sun of a weather does. No page that was read says it.

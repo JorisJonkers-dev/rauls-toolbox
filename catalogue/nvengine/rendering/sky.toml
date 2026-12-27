@@ -58,8 +58,9 @@ notes = "Original: a weather names a model for what falls and when it fades in a
 [[item]]
 id = "distance_fog"
 title = "Thickens the fog with distance, for day and for night"
-status = "missing"
-notes = "Original: a weather gives a near and a far distance and a power for day and night; a room has its own fog and a distance where drawing ends [documented] GECK Wiki, GetWeatherTraitNumeric and GetInteriorLightingTraitNumeric. RTX: open desert is hazier and rooms stay clear [documented] New Vegas RTX releases. Needs: rendering.sky.sky_colours, rendering.lighting.room_light."
+status = "partial"
+notes = "Original: a weather gives a near and a far distance and a power for day and night; a room has its own fog and a distance where drawing ends [documented] GECK Wiki, GetWeatherTraitNumeric and GetInteriorLightingTraitNumeric. RTX: open desert is hazier and rooms stay clear [documented] New Vegas RTX releases. Built: rooms have theirs, and outside there is that of the weather by the time of the day, on the land, on the things and at the horizon of the sky. Missing: when the numbers for the night count and how the power is meant are a [hypothesis] of specs/weather/weather-climate-and-day.md C38, and nothing ends where the fog hides all. Needs: rendering.sky.sky_colours, rendering.lighting.room_light."
+evidence = ["engine/crates/nvengine-render-wgpu/tests/picture/sky.rs#fn in_the_fog"]
 
 [[item]]
 id = "sun_glare"

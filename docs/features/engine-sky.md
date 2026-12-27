@@ -83,6 +83,10 @@ In a program of the engine there are six [settings](engine-settings.md):
   the light around. The colours of the morning, the day, noon, the evening and the night follow the real sun, and one weather goes
   over into the next. That the game adds the light of the sun and that of the shade as
   this engine does is a guess `[hypothesis]`. A made-up world without a weather keeps the light of the real sky.
+- **Far away everything fades into the fog of the weather.** How near it begins, how thick it is and which colour it has is what the
+  files say for this weather, by day and at night. At the horizon the sky goes over into the same colour, so far hills
+  have no hard edge against it, and in a thick fog the stars are gone. How the fog gets thicker with the distance is a guess
+  `[hypothesis]`, and that the sky takes part in it is a choice of this engine.
 - **Each place colours the picture as the game says.** A desert is warm and sandy, a room has a tint of its own, and the weather
   changes it from the morning over noon to the night. That is so in both looks, and the sky gets the same colours as the land.
   How the game works out the colours is a guess `[hypothesis]`, chosen by its picture. With **Colour filter**
@@ -124,14 +128,14 @@ A player reads both credits in the settings, in the description of `sky.real`.
 
 - **What the original game does is left out**: when its sun rises and sets, its moon and its stars and its climates. The
   files of its sky are not read.
-- **Of a weather there is only its light.** Its clouds, its fog and its rain are not drawn yet, so a rainy day has a blue sky.
+- **Of a weather there is only its light and its fog.** Its clouds and its rain are not drawn yet, so a rainy day has a blue sky.
 - When two players are in two parts of one land with a weather each, both see the light of the first one's.
 - No light of a city that hides the stars.
 - **No eclipses yet.** The moon does not cover the sun. With both drawn five times as large it would do so at many new moons at which
   it passes the sun by in truth.
 - The photograph is of 2008 and 2009. Its faint stars stay where they were then, which nobody can see.
 - The moon is a smooth ball. Its mountains throw no shadows, which NASA's pictures show where day and night meet.
-- Below the horizon there is no ground yet, and the sky just gets darker.
+- Below the horizon there is no ground yet, and the sky just gets darker. So where the ground ends one still sees an edge.
 - A star does not twinkle.
 - Shadows end 150 metres from the camera, and those of the sun and the moon have the same sharp edge.
 

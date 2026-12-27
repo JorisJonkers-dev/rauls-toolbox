@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use bevy::asset::RenderAssetUsages;
 use bevy::camera::{Camera3d, Hdr};
+use bevy::color::{ColorToComponents, LinearRgba, Srgba};
 use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::query::With;
@@ -17,6 +18,7 @@ use bevy::image::{CompressedImageFormats, Image, ImageSampler, ImageType};
 use bevy::math::{DMat3, DVec3, Quat, Vec2, Vec3};
 use bevy::render::view::ColorGrading;
 use bevy::transform::components::Transform;
+use nvengine_render::place::FogState;
 use nvengine_render::{CameraState, MilkyWayState, Sky, SkyState, StarState};
 use nvengine_render_wgpu::Picture;
 use nvengine_settings::{SettingKey, Settings};
@@ -27,6 +29,7 @@ use nvengine_sky::{
 use nvplay_contract::describe::SettingValue;
 use nvsim_almanac::{Moment, Moon, refracted, turn};
 
+use super::light::{is, light_at, place};
 use super::{BOARD, BOX, HEIGHT, POST, Shown, WIDTH, moon, seen};
 
 impl Shown {
@@ -69,6 +72,73 @@ impl Shown {
 
 pub fn civil(year: i32, month: u8, day: u8, hour: f64) -> Civil {
     Civil::new(year, month, day, hour * 3600.0).unwrap()
+}
+
+/// Between the horizon and the sky above it the fog has no edge, as a bank of clouds would have: at no hour, to no side, and with a
+/// fog that is darker than the sky as with one that is lighter. The hour before the sun is down is the hardest, because its sky is
+/// the brightest one over a fog that is dark already.
+pub fn no_bank_at_the_horizon(shown: &mut Shown) {
+    let before = *shown.app.world().resource::<CameraState>();
+    // Thin and thick ones. The thinnest of the games lies in the last three degrees, and there a corner is no edge any more.
+    let fogs = [
+        (0.0, 1500.0, 0.8),
+        (0.0, 2857.0, 0.6),
+        (-107.0, 4286.0, 0.2),
+        (0.0, 229.0, 0.4),
+    ];
+    let colours = [Vec3::new(0.05, 0.03, 0.04), Vec3::new(0.9, 0.7, 0.5)];
+    for hour in [6.3, 9.0, 13.0, 16.9, 17.3, 17.5, 17.8, 23.0] {
+        let real = shown.sky_at(0, civil(2281, 10, 19, hour));
+        let sun = DVec3::from_array(real.sun.direction).as_vec3();
+        for turn in [0.2_f32, 3.0] {
+            let side = Quat::from_rotation_y(turn) * Vec3::new(sun.x, 0.0, sun.z).normalize();
+            let at = |degrees: f32| {
+                side * degrees.to_radians().cos() + Vec3::Y * degrees.to_radians().sin()
+            };
+            let camera = looks(at(7.0), 0.35);
+            shown.app.insert_resource(camera);
+            // From just above the horizon up to 13 degrees, one after the other.
+            let up = |picture: &Picture| {
+                [
+                    0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5, 9.5, 10.5, 11.5, 12.5,
+                ]
+                .map(|degrees| light_at(picture, &camera, camera.place + at(degrees) * 10.0).y)
+            };
+            // How much the way up bends at its sharpest place.
+            let corner = |light: &[f32]| {
+                light
+                    .windows(3)
+                    .map(|three| (three[0] - 2.0 * three[1] + three[2]).abs())
+                    .fold(0.0, f32::max)
+            };
+            place(shown).fog = None;
+            let clear = up(&shown.picture());
+            for colour in colours {
+                let most = clear
+                    .iter()
+                    .map(|light| (light - colour.y).abs())
+                    .fold(0.0, f32::max);
+                for (near, far, power) in fogs {
+                    place(shown).fog = Some(FogState {
+                        colour,
+                        near,
+                        far,
+                        power,
+                        end: None,
+                    });
+                    let foggy = up(&shown.picture());
+                    let sharp = (corner(&foggy) - corner(&clear)) / most;
+                    assert!(
+                        sharp < 0.12,
+                        "{hour} o'clock, {turn} beside the sun, the fog {colour} to {far}: {sharp} in {foggy:?}"
+                    );
+                }
+            }
+        }
+    }
+    place(shown).fog = None;
+    shown.app.insert_resource(before);
+    shown.real_sky(false);
 }
 
 /// A camera far above the world that looks past this direction, so that it is not in the middle.
@@ -553,6 +623,101 @@ pub fn milky_way(shown: &mut Shown) {
     assert!(andromeda > 1.5 * beside, "{andromeda} {beside}");
     shown.real_sky(false);
     shown.app.insert_resource(before);
+}
+
+/// Straight up a thin fog changes next to nothing, and a thick one hides all of the sky with its stars.
+pub fn in_the_fog(shown: &mut Shown) {
+    let before = *shown.app.world().resource::<CameraState>();
+    // One that is brighter than the sky, so it hides as much of it as a lit hill would have before itself.
+    let colour = Vec3::new(0.9, 0.7, 0.5);
+    let of = |far: f32| FogState {
+        colour,
+        near: 0.0,
+        far,
+        power: 1.0,
+        end: None,
+    };
+    // By day, and in a night without a moon.
+    for time in [civil(2281, 10, 19, 13.0), civil(2281, 10, 12, 23.0)] {
+        shown.sky_at(0, time);
+        for (degrees, share) in [
+            // Straight up one looks through 150 of 4000 metres, and so high up a thin fog is thinner still.
+            (89.0_f32, 0.0014),
+            // Twice as long a way, of which there is a little more than half.
+            (30.0, 0.0405),
+            (0.0, 1.0),
+        ] {
+            let up = degrees.to_radians();
+            // To the north, where the sun never is.
+            let camera = looks(Vec3::new(0.0, up.sin(), -up.cos()), 0.5);
+            shown.app.insert_resource(camera);
+            let clear = shown.picture();
+            place(shown).fog = Some(of(4000.0));
+            let thin = shown.picture();
+            place(shown).fog = Some(of(100.0));
+            let thick = shown.picture();
+            place(shown).fog = None;
+            let [clear, thin] = [clear, thin].map(|picture| ahead(&picture, &camera));
+            is(thin, clear.lerp(colour, share));
+            for (_, [r, g, b, _]) in thick.pixels() {
+                is(LinearRgba::from(Srgba::rgb_u8(r, g, b)).to_vec3(), colour);
+            }
+        }
+    }
+    shown.app.insert_resource(before);
+    shown.real_sky(false);
+}
+
+/// The land far away has the colour of the fog, so a hill there has an edge as soon as the sky right above the horizon has another
+/// one. It has none, at any hour, to any side, and in fogs as near and as far, and as even and as uneven, as those of the games:
+/// claim C39 of `specs/weather/weather-climate-and-day.md`.
+pub fn fog_at_the_horizon(shown: &mut Shown) {
+    let before = *shown.app.world().resource::<CameraState>();
+    let fogs = [
+        (-107.0, 4286.0, 0.2),
+        (57.0, 4286.0, 1.0),
+        (0.0, 229.0, 0.4),
+    ];
+    // One that is darker than every sky by day, and lighter than every one at night.
+    let colour = Vec3::new(0.05, 0.03, 0.04);
+    for hour in [6.3, 9.0, 13.0, 16.9, 17.5, 23.0] {
+        let real = shown.sky_at(0, civil(2281, 10, 19, hour));
+        let sun = DVec3::from_array(real.sun.direction).as_vec3();
+        // Beside the sun, where the glow of the evening is, and away from it.
+        for turn in [0.2_f32, 3.0] {
+            let side = Quat::from_rotation_y(turn) * Vec3::new(sun.x, 0.0, sun.z).normalize();
+            let camera = looks((side + Vec3::Y * 0.3_f32.to_radians()).normalize(), 0.1);
+            shown.app.insert_resource(camera);
+            for (near, far, power) in fogs {
+                place(shown).fog = Some(FogState {
+                    colour,
+                    near,
+                    far,
+                    power,
+                    end: None,
+                });
+                is(ahead(&shown.picture(), &camera), colour);
+            }
+        }
+    }
+    place(shown).fog = None;
+    shown.app.insert_resource(before);
+    shown.real_sky(false);
+}
+
+/// A camera far above the world that looks there.
+fn looks(to: Vec3, field_of_view: f32) -> CameraState {
+    CameraState {
+        place: Vec3::Y * 500.0,
+        rotation: Transform::default().looking_to(to, Vec3::Y).rotation,
+        field_of_view,
+    }
+}
+
+/// What is in the middle of its picture.
+fn ahead(picture: &Picture, camera: &CameraState) -> Vec3 {
+    let there = camera.place + camera.rotation * Vec3::NEG_Z * 10.0;
+    light_at(picture, camera, there)
 }
 
 /// With another file for the moon or for the Milky Way the picture is another one, and with the first file

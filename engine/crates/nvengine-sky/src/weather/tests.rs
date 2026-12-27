@@ -31,11 +31,14 @@ const OTHER: u32 = 0x21;
 /// Grey colours, all of them black but for the light around and that of the sun at these times of the day.
 fn grey(numbers: impl Fn(TimeOfDay) -> [f32; 2]) -> Colours {
     use TimeOfDay::{Day, Midnight, Night, Noon, Sunrise, Sunset};
-    let mut colours = Colours([[Vec3::ZERO; TIMES]; KINDS]);
+    let mut colours = Colours {
+        kinds: [[Vec3::ZERO; TIMES]; KINDS],
+        fog: [None; 2],
+    };
     for time in [Sunrise, Day, Sunset, Night, Noon, Midnight] {
         let [around, sun] = numbers(time).map(Vec3::splat);
-        colours.0[ColorKind::Around as usize][time as usize] = around;
-        colours.0[ColorKind::Sunlight as usize][time as usize] = sun;
+        colours.kinds[ColorKind::Around as usize][time as usize] = around;
+        colours.kinds[ColorKind::Sunlight as usize][time as usize] = sun;
     }
     colours
 }
@@ -84,8 +87,8 @@ fn a_white_surface_shows_the_numbers_of_the_weather_added_up() {
 fn each_colour_has_its_own_number() {
     let mut colours = grey(|_| [0.0; 2]);
     let (around, of_the_sun) = (Vec3::new(0.2, 0.4, 0.6), Vec3::new(0.7, 0.3, 0.1));
-    colours.0[ColorKind::Around as usize] = [around; TIMES];
-    colours.0[ColorKind::Sunlight as usize] = [of_the_sun; TIMES];
+    colours.kinds[ColorKind::Around as usize] = [around; TIMES];
+    colours.kinds[ColorKind::Sunlight as usize] = [of_the_sun; TIMES];
     let [shade, in_the_sun] = by_day(&colours.light(sun(5.0, 50.0, false)));
     is(shade, around);
     is(in_the_sun, around + of_the_sun);
@@ -305,13 +308,57 @@ fn a_time_without_a_light_around_is_that_of_its_neighbour() {
         };
         let colours = Colours::of(&weather);
         let of = |time: TimeOfDay| {
-            [around, horizon].map(|kind| colours.0[kind][time as usize].x * 255.0)
+            [around, horizon].map(|kind| colours.kinds[kind][time as usize].x * 255.0)
         };
         [TimeOfDay::Noon, TimeOfDay::Midnight].map(of)
     };
     assert_eq!(shown(bytes), [[102.0, 50.0], [204.0, 100.0]]);
     bytes[around][TimeOfDay::Midnight as usize] = [9; 3];
     assert_eq!(shown(bytes)[1], [9.0, 255.0]);
+}
+
+#[test]
+fn a_weather_has_the_fog_of_the_day_and_of_the_night_and_goes_from_one_to_the_other() {
+    let fog = |near, far, power| Fog { near, far, power };
+    let mut weather = Weather {
+        fog_by_day: fog(-70.0, 7000.0, 0.5),
+        fog_by_night: fog(700.0, 2100.0, 1.0),
+        ..Weather::default()
+    };
+    let colours = &mut weather.colors[ColorKind::Fog as usize];
+    colours[TimeOfDay::Day as usize] = [255, 188, 0];
+    colours[TimeOfDay::Sunset as usize] = [255; 3];
+    colours[TimeOfDay::Night as usize] = [0, 0, 188];
+    let seen = |weather: &Weather, height| Colours::of(weather).fog(sun(height, 60.0, false));
+    let of = |fog: FogState| [fog.near, fog.far, fog.power];
+    let day = seen(&weather, HIGH).unwrap();
+    assert_eq!(of(day), [-1.0, 100.0, 0.5]);
+    // 188 is half of the light of 255.
+    assert!(
+        day.colour.distance(Vec3::new(1.0, 0.5, 0.0)) < 0.01,
+        "{day:?}"
+    );
+    assert_eq!(day.end, None);
+    let night = seen(&weather, NIGHT).unwrap();
+    assert_eq!(of(night), [10.0, 30.0, 1.0]);
+    assert!(night.colour.distance(Vec3::Z * 0.5) < 0.01, "{night:?}");
+    // The evening has the fog of the day, and goes over into that of the night.
+    assert_eq!(of(seen(&weather, LOW).unwrap()), of(day));
+    let between = seen(&weather, f32::midpoint(LOW, NIGHT)).unwrap();
+    assert_eq!(of(between), [4.5, 65.0, 0.75]);
+
+    // A night without fog: it gets thinner and is gone.
+    weather.fog_by_night = fog(0.0, 0.0, 0.5);
+    let between = seen(&weather, f32::midpoint(LOW, NIGHT)).unwrap();
+    assert_eq!(of(between), [-1.0, 201.0, 0.5]);
+    assert_eq!(seen(&weather, NIGHT), None);
+    // The same between two weathers.
+    let [with, without] = [weather, Weather::default()].map(|weather| Colours::of(&weather));
+    let half = with.toward(&without, 0.5).fog(sun(HIGH, 60.0, false));
+    assert_eq!(of(half.unwrap()), [-1.0, 201.0, 0.5]);
+    let back = without.toward(&with, 0.5).fog(sun(HIGH, 60.0, false));
+    assert_eq!(of(back.unwrap()), [-1.0, 201.0, 0.5]);
+    assert_eq!(with.toward(&without, 1.0).fog(sun(HIGH, 60.0, false)), None);
 }
 
 #[test]

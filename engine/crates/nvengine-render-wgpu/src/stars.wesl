@@ -3,6 +3,7 @@
 // The stars and the planets, each on a small square. The names are those of `StarNumbers` in `sky.rs`.
 
 import bevy_pbr::render::mesh_view_bindings::view;
+import nvengine_wgpu_seam::place::{ViewValues, hidden_sky};
 
 struct Stars {
     from_stars: mat3x3<f32>,
@@ -14,6 +15,7 @@ struct Stars {
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var<uniform> stars: Stars;
+@group(constants::MATERIAL_BIND_GROUP) @binding(1) var<storage, read> values: ViewValues;
 
 /// How far the light of a star spreads in a picture of a thousand lines, in pixels. A star is a point, and
 /// without this it would come and go between two pixels.
@@ -84,7 +86,7 @@ fn vertex(
     clip.y += corner.y * SIDE * spread * 2.0 / size.y * clip.w;
     out.position = vec4(clip.xy, 0.0, clip.w);
     out.place = corner * SIDE;
-    out.light = colour * min(light, MOST);
+    out.light = colour * min(light, MOST) * (1.0 - hidden_sky(direction.y, values));
     return out;
 }
 

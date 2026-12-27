@@ -36,9 +36,11 @@ use bevy::render::render_resource::{
     AsBindGroup, ColorWrites, RenderPipelineDescriptor, ShaderType, SpecializedMeshPipelineError,
     TextureFormat,
 };
+use bevy::render::storage::ShaderBuffer;
 use bevy::shader::ShaderRef;
 use bevy::transform::components::Transform;
 use nvengine_render::{SkyState, StarState};
+use nvengine_wgpu_seam::ViewBuffer;
 
 use crate::backend::{Inbox, WgpuBackend};
 
@@ -80,6 +82,8 @@ struct AirMaterial {
     #[texture(3)]
     #[sampler(4)]
     milky_way: Handle<Image>,
+    #[storage(5, read_only)]
+    values: Handle<ShaderBuffer>,
 }
 
 impl Material for AirMaterial {
@@ -140,6 +144,8 @@ struct StarNumbers {
 struct StarMaterial {
     #[uniform(0)]
     numbers: StarNumbers,
+    #[storage(1, read_only)]
+    values: Handle<ShaderBuffer>,
 }
 
 impl Material for StarMaterial {
@@ -241,6 +247,7 @@ fn hide(painted: Res<'_, Painted>, mut parts: Query<'_, '_, &mut Visibility, Wit
 fn paint(
     mut commands: Commands<'_, '_>,
     mut painted: ResMut<'_, Painted>,
+    values: Res<'_, ViewBuffer>,
     mut airs: ResMut<'_, Assets<AirMaterial>>,
     mut stars: ResMut<'_, Assets<StarMaterial>>,
     mut meshes: ResMut<'_, Assets<Mesh>>,
@@ -277,9 +284,11 @@ fn paint(
             numbers: AirNumbers::default(),
             map: Handle::default(),
             milky_way: Handle::default(),
+            values: values.0.clone(),
         });
         let points = stars.add(StarMaterial {
             numbers: StarNumbers::default(),
+            values: values.0.clone(),
         });
         let always = (
             Overhead,

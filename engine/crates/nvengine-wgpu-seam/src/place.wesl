@@ -6,7 +6,10 @@
 //     @group(constants::MATERIAL_BIND_GROUP) @binding(0) var<storage, read> values: ViewValues;
 
 import bevy_pbr::render::mesh_view_bindings::view;
-import nvengine_wgpu_seam::{fog::fog_curve, numbers::shown};
+import nvengine_wgpu_seam::{fog::{fog_curve, fog_of_bright_sky, fog_of_sky}, numbers::shown};
+
+/// How much of the light of each colour an eye sees.
+const TO_AN_EYE: vec3<f32> = vec3(0.2126, 0.7152, 0.0722);
 
 /// The values of a view. The order is that of `ViewValues::numbers` in `view.rs`.
 struct ViewValues {
@@ -55,4 +58,31 @@ fn behind_fog(colour: vec3<f32>, place: vec3<f32>, camera: vec3<f32>, values: Vi
     // Past the end nothing is seen, however thin the fog is there.
     let share = select(fog_curve(away, range.x, range.y, values.fog.w), 1.0, away >= range.z);
     return mix(colour, values.fog.rgb, share);
+}
+
+/// How much of the sky in one direction the fog hides, from 0 to 1. `up` is the sine of its angle with the horizon.
+fn hidden_sky(up: f32, values: ViewValues) -> f32 {
+    let range = values.fog_range;
+    if range.w == 0.0 {
+        return 0.0;
+    }
+    return fog_of_sky(up, range.x, range.y, values.fog.w);
+}
+
+/// The sky in one direction with the fog before it. `air` is the sky without what the sun and the moon add to it, and `all` is with
+/// it. `up` is the sine of the angle with the horizon, where nothing is left but the fog.
+fn sky_in_fog(up: f32, air: vec3<f32>, all: vec3<f32>, values: ViewValues) -> vec3<f32> {
+    let range = values.fog_range;
+    if range.w == 0.0 {
+        return all;
+    }
+    let fog = values.fog.rgb;
+    let bright = max(dot(all, TO_AN_EYE), 1.0e-6);
+    // Below the horizon there is ground, and none of it is brighter than the fog that it is in.
+    let darker = select(0.0, saturate(1.0 - dot(fog, TO_AN_EYE) / bright), up >= 0.0);
+    let even = fog_of_bright_sky(up, range.x, range.y, values.fog.w);
+    let share = mix(fog_of_sky(up, range.x, range.y, values.fog.w), even, darker);
+    // What shines is brighter than the air around it, so it is seen through more fog.
+    let twice = even * even;
+    return mix(all, fog, mix(twice * twice, share, saturate(dot(air, TO_AN_EYE) / bright)));
 }

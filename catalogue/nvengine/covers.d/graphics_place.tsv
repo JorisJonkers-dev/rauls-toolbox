@@ -8,5 +8,6 @@ crates/nvsim-light/src/screen/tests.rs::of_several_modifiers_the_strongest_tint_
 engine/crates/nvengine-places/src/screen/tests.rs::a_place_has_every_number_of_its_image_space	rendering.screen.colour_grading
 engine/crates/nvengine-places/src/screen/tests.rs::a_place_without_an_image_space_has_no_look_and_leaves_that_of_a_program	rendering.screen.colour_grading
 engine/crates/nvengine-places/src/screen/tests.rs::a_weather_changes_it_at_its_time_of_the_day	rendering.screen.colour_grading
+engine/crates/nvengine-sky/src/weather/tests.rs::a_weather_has_the_fog_of_the_day_and_of_the_night_and_goes_from_one_to_the_other	rendering.sky.distance_fog
 engine/crates/nvengine-sky/src/weather/tests.rs::no_time_of_the_day_comes_or_goes_at_once	rendering.screen.colour_grading
 engine/crates/nvengine-sky/src/weather/tests.rs::the_weathers_that_count_are_told_with_their_time_also_when_the_sky_is_not_the_real_one	rendering.screen.colour_grading

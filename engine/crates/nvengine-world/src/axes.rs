@@ -21,7 +21,7 @@ const AXES: [Vec3; 3] = [
 
 /// How many units of a plugin file a metre has: `[documented]` for the physics of the game, claim
 /// C3.
-const UNITS_PER_METRE: f32 = 70.0;
+pub const UNITS_PER_METRE: f32 = 70.0;
 
 /// The place in Bevy of a position with the axes and the unit of a plugin file.
 ///

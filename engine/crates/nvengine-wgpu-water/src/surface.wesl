@@ -272,7 +272,7 @@ fn glitter(place: vec4<f32>, pixel: vec2<f32>, normal: vec3<f32>, to_eye: vec3<f
 
 /// What is seen in one direction from a place on the water: the mirror image, or the sky where there is none.
 fn seen_in(place: vec3<f32>, to: vec3<f32>) -> vec3<f32> {
-    let sky = from_here(colour_of_sky(sky, to), place);
+    let sky = from_here(colour_of_sky(sky, to, values), place);
     // It has the fog of the whole way in it already.
     let image = in_image(place, to, FAR);
     return mix(sky, image.colour, image.share);

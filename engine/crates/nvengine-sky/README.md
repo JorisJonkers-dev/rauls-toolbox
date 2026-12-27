@@ -37,6 +37,14 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 - **What else of a weather goes by the time of the day** asks `WeatherNow`: which weathers are on, each at which time and with which share. There the night counts from 8 degrees below the horizon and midnight at the lowest place of the sun. It is there also when the sky is the plain one. The look of the screen in [nvengine-places](../nvengine-places#the-look-of-the-screen) is the first to use it.
 - **Two players** in two regions of one worldspace can have two weathers. The rows do not say which player the camera belongs to, so both see that of the first.
 
+## The fog of the weather
+
+`WeatherFog` is the fog where the camera is, for [nvengine-places](../nvengine-places#the-light), which puts it into the scene. Everything in the place fades into it by its distance, and the sky does at the horizon.
+
+- **The numbers are those of the record**: a colour for each time of the day, chosen as for the light around, and a near end, a far end and a power for the day and for the night. The morning, the noon and the evening have those of the day `[hypothesis]`, claim C38 of [the spec](../../../specs/weather/weather-climate-and-day.md). Between the day and the night, and between two weathers, all of them go over evenly.
+- **A fog that ends where it begins is none.** Then the one that goes gets thinner and is gone at the end, and does not stop at once.
+- **The colour of the fog is not that of the horizon**, neither in the files nor of the real sky here. So the sky takes the colour of the fog, and not the other way round.
+
 ## A frame
 
 Three systems run after the mirrors and before the scene is made. Two of them are the ones above, and the last one asks the almanac only when the sky would look different: another weather, another place, another day, or so many seconds that the sky turned by the eight-thousandth part of the height of the picture. That is an eighth of a line on a screen with a thousand lines. Otherwise the scene keeps the same `Arc`, by which a backend knows that nothing changed. The stars are read once for each year.
@@ -73,5 +81,5 @@ It finds the bright stars in the photograph and compares them with the almanac. 
 ## Open
 
 - The original games have no real sky, so nothing says what a player of Tale of Two Wastelands should see in a worldspace that a mod adds to Fallout 3.
-- Of a weather only the light is drawn: no clouds, no fog and no rain. The climate records of the game are not read here. When the sun rises in the original game, and which moon it shows, is not looked at here.
+- Of a weather only the light and the fog are drawn: no clouds and no rain. The climate records of the game are not read here. When the sun rises in the original game, and which moon it shows, is not looked at here.
 - The light of cities is left out. There are no eclipses: the moon does not cover the sun, which with both drawn five times as large would happen far too often, and it does not darken in the shadow of the earth.
