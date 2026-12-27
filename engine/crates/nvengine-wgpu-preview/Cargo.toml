@@ -12,6 +12,7 @@ role = "adapter"
 
 [dependencies]
 bevy = { workspace = true, features = ["bevy_pbr", "bevy_ui"] }
+nvdata-lod = { path = "../../../crates/nvdata-lod" }
 nvdata-nif = { path = "../../../crates/nvdata-nif" }
 nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
 nvengine-assets = { path = "../nvengine-assets" }
@@ -36,6 +37,7 @@ nvengine-app = { path = "../nvengine-app" }
 nvengine-looks = { path = "../nvengine-looks" }
 nvengine-render-wgpu = { path = "../nvengine-render-wgpu" }
 nvengine-testkit = { path = "../nvengine-testkit" }
+nvengine-wgpu-far = { path = "../nvengine-wgpu-far" }
 nvengine-wgpu-water = { path = "../nvengine-wgpu-water" }
 nvsim-core = { path = "../../../crates/nvsim-core" }
 

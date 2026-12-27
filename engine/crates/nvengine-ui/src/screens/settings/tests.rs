@@ -294,6 +294,7 @@ fn what_one_sees_of_the_world_has_a_preview_and_nothing_else_does() {
     for name in [
         "graphics.god-rays",
         "sky.stars",
+        "far.land",
         "world.cells-around",
         "view.field-of-view",
     ] {
@@ -302,6 +303,7 @@ fn what_one_sees_of_the_world_has_a_preview_and_nothing_else_does() {
     for name in [
         "ui.size",
         "audio.volume",
+        "far.memory",
         "view.mouse-speed",
         "game.needs",
         "preview split",
