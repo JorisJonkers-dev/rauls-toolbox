@@ -74,6 +74,10 @@ With --game:
 --systems            says how long each system takes in a frame. That needs a program built with `--features systems`";
 
 /// What the words on the command line say.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a word that is there or not"
+)]
 #[derive(Debug, Clone, PartialEq)]
 struct Words {
     folder: PathBuf,
