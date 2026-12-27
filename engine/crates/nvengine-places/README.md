@@ -8,6 +8,7 @@ Each kind has a folder of its own, so that several can be built side by side wit
 
 | Kind | Writes |
 | --- | --- |
+| [`emitters`](#fire-and-smoke) | `emitters` and `time` of the place |
 | [`far`](#the-far-land) | `far_land`, `far_things`, `far_trees` and `near` of the place |
 | [`light`](#the-light) | `light`, `fog` and `lamps` of the place |
 
@@ -24,6 +25,14 @@ which adds the systems of the kind. They run after the stage `Mirror` and before
 The rows are those of [nvsim-scenery](../../../crates/nvsim-scenery), [nvsim-world](../../../crates/nvsim-world) and [nvsim-light](../../../crates/nvsim-light), and of the crate `nvsim-weather` that the design plans. A rule of the game belongs there and not here.
 
 `cargo fmt` does not find these folders, because only made code names them: `rustfmt --edition 2024 <file>` does it.
+
+## Fire and smoke
+
+`src/emitters/` says which of the things around the camera give particles. Every thing of the scene whose model has a system of particles becomes an emitter with the id of the thing. So does every addon node in a model, with the model and the limit of the record that has its number. All nodes with one number share the limit evenly.
+
+**The seed** is made from the id of the thing, so two fires are not alike and one fire is the same on every machine. **The age** hangs on `time` of the place, which goes with the steps of the game and rests while it does. What was placed or switched on while the game ran began then. All else has always burned: `[hypothesis]`.
+
+The emitters are those of the things of the last frame. So they are there exactly when their model is seen, and what moves is one frame late. A thing that is gone, switched off or too far away has none, and when it comes back it goes on as if it had never been away.
 
 ## The far land
 
