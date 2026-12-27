@@ -27,6 +27,17 @@ struct Held {
     late: u64,
 }
 
+impl Held {
+    /// The solids of these contents, which somebody asks for in this tick.
+    fn find(&mut self, cell: CellKey, contents: &Contents) -> Option<Arc<Solids>> {
+        let (solids, used) = self.cells.get_mut(&cell)?;
+        solids.are_of(contents).then(|| {
+            *used = self.tick;
+            Arc::clone(solids)
+        })
+    }
+}
+
 impl SolidsCache {
     /// An empty one.
     #[must_use]
@@ -39,6 +50,13 @@ impl SolidsCache {
         let mut held = self.held();
         let tick = held.tick;
         held.cells.insert(solids.cell(), (solids, tick));
+    }
+
+    /// Whether the solids of these contents are there. They are kept for as long as if a tick had asked for them now, so
+    /// whoever hands in what a body will need does it once.
+    #[must_use]
+    pub fn keeps(&self, cell: CellKey, contents: &Contents) -> bool {
+        self.held().find(cell, contents).is_some()
     }
 
     /// How often solids were asked for that nobody had handed in or made before. It is no part of the game: it says
@@ -62,13 +80,10 @@ impl SolidsCache {
     /// The solids of these contents, made now when nobody was earlier.
     fn get(&self, cell: CellKey, contents: Contents) -> Arc<Solids> {
         let mut held = self.held();
-        let tick = held.tick;
-        if let Some((solids, used)) = held.cells.get_mut(&cell)
-            && solids.are_of(&contents)
-        {
-            *used = tick;
-            return Arc::clone(solids);
+        if let Some(solids) = held.find(cell, &contents) {
+            return solids;
         }
+        let tick = held.tick;
         let solids = Arc::new(Solids::of(cell, contents));
         held.late += 1;
         held.cells.insert(cell, (Arc::clone(&solids), tick));
@@ -126,6 +141,25 @@ mod tests {
         cache.warm(early);
         assert!(cache.get(cell, contents(24.0)).are_of(&contents(24.0)));
         assert_eq!(cache.late(), 2);
+    }
+
+    #[test]
+    fn whoever_makes_solids_beforehand_learns_which_are_there_and_keeps_them() {
+        let cache = SolidsCache::new();
+        let cells = [at([0, 0]), at([1, 0])];
+        for cell in cells {
+            assert!(!cache.keeps(cell, &contents(8.0)));
+            cache.warm(Arc::new(Solids::of(cell, contents(8.0))));
+            assert!(cache.keeps(cell, &contents(8.0)));
+            assert!(!cache.keeps(cell, &contents(16.0)));
+        }
+        for _ in 0..KEPT {
+            assert!(cache.keeps(cells[0], &contents(8.0)));
+            cache.end_tick();
+        }
+        assert!(cache.keeps(cells[0], &contents(8.0)));
+        assert!(!cache.keeps(cells[1], &contents(8.0)));
+        assert_eq!(cache.late(), 0);
     }
 
     #[test]

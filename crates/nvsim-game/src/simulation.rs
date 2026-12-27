@@ -255,6 +255,13 @@ impl Simulation {
         self.ground.models()
     }
 
+    /// How often a tick had to read a model or work out what is solid in a cell, because nobody had made what
+    /// [`NeededSoon`](crate::NeededSoon) gives. It is no part of the game: a tick is slow then and never different.
+    #[must_use]
+    pub fn made_in_ticks(&self) -> u64 {
+        self.ground.models().late() + self.ground.cache().late()
+    }
+
     /// Goes on from other stores. Every way in which the stores of a game are replaced comes here: a save, and the state
     /// that a machine gets when it joins. A repair of a session changes values in the stores that are there, which marks
     /// them like any other change.

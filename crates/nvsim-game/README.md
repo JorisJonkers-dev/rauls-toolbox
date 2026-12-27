@@ -117,6 +117,8 @@ Somebody whom no player plays and who has not walked yet stands where the plugin
 - A thing that is moved, turned or switched off is different in the next tick. One that can be carried holds nobody.
 - A door that leads to another cell holds, and so does one with a lock. Any other door is a way through, because nothing opens it yet.
 - A model that nobody has read before the tick that needs it is read in that tick. The tick is slow then and its result is the same. `Models::warm` reads one beforehand, on any thread, and `Models::late` counts those that came too late.
+- `NeededSoon` says what to make beforehand: first the models and then what is solid, for every cell in which a body can move, for two rings of cells around those, and for the cells into which a door near a player leads. The nearest comes first. Whoever runs the game asks it between two ticks and makes the `NeededPiece` on another thread. `Simulation::made_in_ticks` counts what the ticks had to make themselves.
+- The first ticks after a start, a load or a jump to a place far away come before anybody could make something, so they read it themselves.
 
 Which thing is in which cell is worked out from the stores once and then kept up with what they say has changed. It is no state: a save does not have it, and it is forgotten when the stores are replaced by a load.
 

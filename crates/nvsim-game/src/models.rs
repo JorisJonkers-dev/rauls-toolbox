@@ -88,6 +88,11 @@ impl Models {
         self.get(path, false);
     }
 
+    /// Whether nobody has read this model yet, so that it is worth to call [`Models::warm`].
+    pub(crate) fn lacks(&self, path: &str) -> bool {
+        self.read.get().is_some() && !self.held().models.contains_key(&path.to_ascii_lowercase())
+    }
+
     /// How often a tick had to read a model itself. It is no part of the game: it says whether whoever calls
     /// [`Models::warm`] is early enough.
     #[must_use]
@@ -283,7 +288,9 @@ mod tests {
     #[test]
     fn a_model_that_was_read_beforehand_is_not_late() {
         let models = models(file(&blocks(&[WALL], STATIC), None));
+        assert!(models.lacks("meshes\\made\\up.nif"));
         models.warm("meshes\\made\\up.nif");
+        assert!(!models.lacks("meshes\\Made\\Up.nif"));
         assert!(models.solid("meshes\\made\\up.nif").is_some());
         assert_eq!(models.late(), 0);
     }
@@ -324,6 +331,7 @@ mod tests {
     fn nothing_is_solid_before_somebody_says_where_the_files_are() {
         let models = Models::default();
         assert!(models.solid("meshes\\made\\up.nif").is_none());
+        assert!(!models.lacks("meshes\\made\\up.nif"));
         assert_eq!((models.late(), models.left_out().len()), (0, 0));
     }
 }
