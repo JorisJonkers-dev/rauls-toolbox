@@ -147,6 +147,7 @@ fn the_systems_run_in_the_order_of_the_design() {
         "actors.show",
         "light.near",
         "time.globals",
+        "world.who-is-where",
     ];
     assert_eq!(order, expected);
 }

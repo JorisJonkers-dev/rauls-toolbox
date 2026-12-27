@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use nvdata_resolve::FormId;
 use nvsim_ai::forms::placed;
-use nvsim_core::{Access, FormKind, Forms, Projection as _, Tick};
+use nvsim_core::{Access, Change, FormKind, Forms, Projection as _, SimSystem, SystemId, Tick};
 use nvsim_items::CARRIED;
 use nvsim_physics::{CellKey, Contents, Rules, Solids, SolidsCache, Thing};
 use nvsim_script::runs_in_a_tick;
@@ -23,6 +23,7 @@ use nvsim_world::stores::spaces::{SPACES, space_of};
 use nvsim_world::stores::turns::{TURNS, turn_of};
 use nvsim_world::{CellPlace, Position, Space};
 
+use crate::Event;
 use crate::domains::script::References;
 use crate::models::Models;
 use crate::reads::Reads;
@@ -39,6 +40,33 @@ pub struct Ground {
     cache: Arc<SolidsCache>,
     rules: Rules,
     index: Mutex<Index>,
+}
+
+/// Looks at the end of every tick, also while the world rests and none of the others looks.
+///
+/// The stores remember their changes for a second. Whoever looks later goes through everything that is placed, which takes
+/// hundreds of milliseconds in a large game, and a pause or a conversation is longer than a second. While the world rests
+/// next to nothing changes, so a look costs nothing.
+#[derive(Debug)]
+pub struct Looks(pub Arc<Ground>);
+
+impl Looks {
+    /// Its name.
+    pub const ID: SystemId = SystemId("world.who-is-where");
+}
+
+impl SimSystem<Event> for Looks {
+    fn id(&self) -> SystemId {
+        Self::ID
+    }
+
+    fn access(&self) -> Access {
+        Ground::reads(Access::new())
+    }
+
+    fn run(&self, change: &mut Change<'_, Event>) {
+        self.0.look(change);
+    }
 }
 
 /// Which things, which people and which scripts are in which cell.
@@ -113,9 +141,15 @@ impl Ground {
         self.index().look(now);
     }
 
-    /// Forgets who is where. The stores are others now, and they do not say what is different.
-    pub fn forget(&self) {
-        *self.index() = Index::default();
+    /// Finds out anew who is where, which goes through everything that is placed. That is for a game that starts and for stores
+    /// that are others now, because they do not say what is different. No tick has to do it then. It is called between two
+    /// ticks.
+    pub fn begin_again(&self, now: &impl Reads) {
+        let mut index = self.index();
+        *index = Index::default();
+        index.look(now);
+        // Nothing more changes in the last tick, and after a load the stores remember nothing before its end.
+        index.seen = Some(now.now());
     }
 
     /// The people and the creatures in a cell who are switched on, players too, in the order of the ids.

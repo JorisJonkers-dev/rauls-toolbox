@@ -4,6 +4,8 @@
 
 pub use nvsim_world::{WorldCommand as Command, WorldEvent as Event};
 
+use std::sync::Arc;
+
 use nvsim_actors::stores::players::PLAYERS;
 use nvsim_actors::stores::wishes::ask;
 use nvsim_actors::{Look, Used, Wish};
@@ -17,6 +19,7 @@ use nvsim_world::stores::spaces::{SPACES, behind, send_reference, space_of};
 use nvsim_world::{Around, Attend, Body, WorldSection};
 
 use crate::Parts;
+use crate::ground::Looks;
 use crate::parts::{Kept, Phase};
 
 /// Where the players are, which `nvsim-world` does not know itself.
@@ -71,6 +74,9 @@ pub fn register(parts: &mut Parts) {
     parts.stores.push(nvsim_world::stores::register);
     parts.systems_from.push((Phase::Near, |given| {
         Some(Box::new(Attend::new(Players, given.forms)))
+    }));
+    parts.systems_from.push((Phase::End, |given| {
+        Some(Box::new(Looks(Arc::clone(given.ground))))
     }));
     parts.used_as([*b"DOOR"], pass);
     parts.sections.push(Kept::of::<WorldSection>());
