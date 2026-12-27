@@ -99,7 +99,7 @@ A menu of the engine has two faces, our own and that of its menu file. `WhichFac
 | `Ours` | Always our own |
 | `Files` | Always the file, also that of the game itself |
 
-Who brings a file says `MenuFiles::is_of_a_mod`. The two faces know nothing of each other: `FileMenus` gets ours as a `Faces`, so another design of our menus is another one of those.
+Who brings a file says `MenuFiles::is_of_a_mod`: one that a mod brings as the game has it is still that of the game. The two faces know nothing of each other: `FileMenus` gets ours as a `Faces`, so another design of our menus is another one of those.
 
 The menu stays the one of `screens`, with its entries, its words and what follows from a press. Only where its parts stand and what is seen there comes from the file. So the ways of a controller, a screen reader and the tests are those of every other menu.
 

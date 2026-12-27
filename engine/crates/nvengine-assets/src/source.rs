@@ -169,6 +169,18 @@ fn read_loose(path: &Path) -> Result<Vec<u8>, AssetError> {
     Ok(bytes)
 }
 
+fn extract(archive: &Path, index: &Archive, name: &str) -> Result<Vec<u8>, AssetError> {
+    let entry = index.find(name).ok_or(AssetError::Missing)?;
+    // A file of its own for each read, so that the threads do not wait for each other.
+    let mut file = File::open(archive).map_err(|error| AssetError::Read(error.kind()))?;
+    let read = index.extract(&mut file, entry, MAX_FILE);
+    read.map_err(|error| match error {
+        ArchiveError::TooLarge { .. } => AssetError::TooLarge,
+        ArchiveError::Io(kind) => AssetError::Read(kind),
+        error => AssetError::Archive(error),
+    })
+}
+
 impl AssetSource {
     /// Looks through the folders and reads the index of every archive. This takes a while for a
     /// large game, so it belongs in the start of the engine and not in a frame.
@@ -273,6 +285,10 @@ impl AssetSource {
     /// archive there counts as that of a mod, because somebody put it there by hand. The original files of the kind that this is
     /// asked for, such as the menus, lie in archives `[hypothesis]` (C44 of `specs/menus/menu-files.md`), so a loose one that
     /// covers nothing stays the game's.
+    ///
+    /// A copy with the same bytes as one of the game is the game's too, whoever brings it: Tale of Two Wastelands has larger
+    /// archives in the place of those of the game, and the menus in them are the same ones `[observed]`. To compare them this reads
+    /// the disk.
     #[must_use]
     pub fn is_of_a_mod(&self, path: &str) -> bool {
         let Ok(winner) = self.winner(path) else {
@@ -284,12 +300,31 @@ impl AssetSource {
             let opened = self.archive_of(copy)?;
             Some(is_in_the_game(&opened.path))
         };
-        if let Some(is_of_the_game) = is_packed_by_the_game(winner) {
-            return !is_of_the_game;
+        let copies = self.vfs.providers(path);
+        let is_of_the_game = is_packed_by_the_game(winner).unwrap_or_else(|| {
+            let is_there = winner.disk_path.as_deref().is_some_and(is_in_the_game);
+            let mut copies = copies.iter();
+            is_there && !copies.any(|copy| is_packed_by_the_game(copy) == Some(true))
+        });
+        if is_of_the_game {
+            return false;
         }
-        let is_there = winner.disk_path.as_deref().is_some_and(is_in_the_game);
-        let mut copies = self.vfs.providers(path).iter();
-        !is_there || copies.any(|copy| is_packed_by_the_game(copy) == Some(true))
+        let (others, bytes) = (&copies[..copies.len() - 1], self.read(winner));
+        let is_the_same = |copy: Result<Vec<u8>, AssetError>| copy.is_ok() && copy == bytes;
+        let is_in_another = others.iter().any(|copy| {
+            let loose = copy.disk_path.as_deref().is_some_and(is_in_the_game);
+            (loose || is_packed_by_the_game(copy) == Some(true)) && is_the_same(self.read(copy))
+        });
+        !is_in_another && !self.in_what_it_replaces(winner).is_some_and(is_the_same)
+    }
+
+    /// The bytes of the file in the archive of the game that has the name of the one with this copy. Only one archive of a name is
+    /// ever open, so nobody else has them.
+    fn in_what_it_replaces(&self, copy: &Provider) -> Option<Result<Vec<u8>, AssetError>> {
+        let archive = self.archive_of(copy)?.path.file_name()?;
+        let archive = self.game.as_ref()?.join(archive);
+        let index = read_index(&archive).ok()?;
+        Some(extract(&archive, &index, &copy.spelling))
     }
 
     /// The bytes of the file at `path`, in any case and with either separator: the copy that wins.
@@ -301,21 +336,15 @@ impl AssetSource {
     /// Returns [`AssetError`] when nobody has the file, when it is too large, or when it cannot be
     /// read. A copy that loses is never used in its place.
     pub fn open(&self, path: &str) -> Result<Vec<u8>, AssetError> {
-        let provider = self.winner(path)?;
-        if let Some(path) = &provider.disk_path {
+        self.read(self.winner(path)?)
+    }
+
+    fn read(&self, copy: &Provider) -> Result<Vec<u8>, AssetError> {
+        if let Some(path) = &copy.disk_path {
             return read_loose(path);
         }
-        let opened = self.archive_of(provider).ok_or(AssetError::Missing)?;
-        let entry = opened.index.find(&provider.spelling);
-        let entry = entry.ok_or(AssetError::Missing)?;
-        // A file of its own for each read, so that the threads do not wait for each other.
-        let mut file = File::open(&opened.path).map_err(|error| AssetError::Read(error.kind()))?;
-        let read = opened.index.extract(&mut file, entry, MAX_FILE);
-        read.map_err(|error| match error {
-            ArchiveError::TooLarge { .. } => AssetError::TooLarge,
-            ArchiveError::Io(kind) => AssetError::Read(kind),
-            error => AssetError::Archive(error),
-        })
+        let opened = self.archive_of(copy).ok_or(AssetError::Missing)?;
+        extract(&opened.path, &opened.index, &copy.spelling)
     }
 }
 
@@ -425,6 +454,38 @@ mod tests {
             "menus/in bells.xml",
             "menus/written.xml",
         ] {
+            assert!(source.is_of_a_mod(file), "{file}");
+        }
+    }
+
+    #[test]
+    fn a_file_that_a_mod_brings_as_the_game_has_it_is_that_of_the_game() {
+        let dir = TempDir::new("assets-the-same");
+        let [same, other, new] = ["menus/same.xml", "menus/other.xml", "menus/new.xml"];
+        let game = folder(&dir, "Game", &[]);
+        let loose: [(&str, &[u8]); 2] = [("menus/a.xml", b"game"), ("menus/b.xml", b"bells")];
+        let bells = folder(&dir, "Bells", &loose);
+        let pack = |root: &Path, name: &str, files: &[(&str, &str)]| {
+            let add = |all: BsaBuilder, file: &(&str, &str)| all.file(file.0, file.1.as_bytes());
+            let packed = files.iter().fold(BsaBuilder::new(), add).build();
+            std::fs::write(root.join(name), packed).unwrap();
+            root.join(name)
+        };
+        // Of two archives with one name, only that of the mod is open. It brings more than that of the game.
+        pack(&game.1, "Misc.bsa", &[(same, "game"), (other, "game")]);
+        let misc = [(same, "game"), (other, "bells"), (new, "game")];
+        let misc = pack(&bells.1, "Misc.bsa", &misc);
+        let both = [("menus/a.xml", "game"), ("menus/b.xml", "game")];
+        let both = pack(&game.1, "Both.bsa", &both);
+        let source = AssetSource::mount(&Layers {
+            folders: vec![game, bells],
+            archives: vec![both, misc],
+            ..Layers::default()
+        });
+        for file in [same, "menus/a.xml"] {
+            assert!(!source.is_of_a_mod(file), "{file}");
+        }
+        for file in [other, new, "menus/b.xml"] {
             assert!(source.is_of_a_mod(file), "{file}");
         }
     }
