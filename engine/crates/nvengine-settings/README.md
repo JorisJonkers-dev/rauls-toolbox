@@ -40,7 +40,7 @@ A preset, such as a look of [nvengine-looks](../nvengine-looks), sets many setti
 `engine-settings.toml` has what the player chose, and nothing else. A setting that is not in it has its default, also when a later engine has another default.
 
 - **Whoever starts the engine says in which folder it is.** It is one file for all games on the machine, so it is never in the folder of an Instance or of the saves. It is not the `settings.toml` or the `config.toml` of Raul, and it has nothing to do with the settings of the original game.
-- **It is written at the end of a frame in which somebody chose something.** When that fails, the run log says so. The next change tries again, and so does the end of the engine.
+- **It is written after a frame in which somebody chose something**, by a task beside the frames, so no frame waits for the disk. What is chosen while it writes comes with the next write, and the engine does not end before everything is there. When a write fails, the run log says so. The next change tries again, and so does the end of the engine.
 - **It is written whole**, so a crash or a full disk leaves the old one.
 - **It loses nothing that the player did not change.** A name that nobody knows can be of a mod that is not there now, and a value that does not fit can be of a newer engine. Both stay in the file, `Settings::left_aside` names them, and the default counts. The run log has them too. Comments and the order of the lines are not kept.
 - **A setting of the game is refused in it**, because every save has its own value. It is named in the same way.
