@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //
 // How a texture of directions turns a surface. The ground, things and people import it as `nvengine_wgpu_seam::surface::bumps`,
-// so a bump is a bump on all of them. The request `nif-surface-green` asks which way green goes, and its answer changes
-// `way_of` alone.
+// so a bump is a bump on all of them. Which way green goes stands in `way_of` alone.
 
 /// Where a spot faces, seen from the surface: how far to where the first number of a place in the texture grows, how far to
 /// where the second one grows, and how far out of the surface.
 ///
-/// These are red, green and blue of the file, each from -1 at 0 to 1 at 255. That is claim C18 of `specs/nif/surfaces.md`, a
-/// `[hypothesis]`. The other rule for green would give it the other sign, and then bumps would be dents in one direction.
+/// These are red, green and blue of the file, each from -1 at 0 to 1 at 255. That is claim C18 of `specs/nif/surfaces.md`,
+/// `[observed]` in the textures of both games. A mod with the other rule for green has dents in place of bumps in one direction.
 fn way_of(stored: vec3<f32>) -> vec3<f32> {
     return stored * 2.0 - 1.0;
 }

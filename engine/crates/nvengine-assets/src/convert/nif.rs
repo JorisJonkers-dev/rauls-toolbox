@@ -93,17 +93,21 @@ pub(super) fn draft(part: &ModelPart) -> Result<Draft, String> {
     if let Some(uv) = &part.uv {
         mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uv.clone());
     }
+    let material = material(part);
     if let Some(colours) = &part.colours {
-        // `[hypothesis]`: they are stored like the colours of a texture.
-        let linear =
-            |&[r, g, b, a]: &[f32; 4]| LinearRgba::from(Srgba::new(r, g, b, a)).to_f32_array();
+        let has_alpha = material.vertices.is_none_or(|vertices| vertices.alpha);
+        // `[hypothesis]`: they are stored like the colours of a texture. Their alpha is 1 where it does not count.
+        let linear = |&[r, g, b, a]: &[f32; 4]| {
+            let a = if has_alpha { a } else { 1.0 };
+            LinearRgba::from(Srgba::new(r, g, b, a)).to_f32_array()
+        };
         let colours: Vec<[f32; 4]> = colours.iter().map(linear).collect();
         mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colours);
     }
     Ok(Draft {
         mesh,
         tangents,
-        material: material(part),
+        material,
         look: Look {
             unlit: part.unlit,
             double_sided: part.double_sided,
@@ -136,6 +140,7 @@ fn alpha_use(alpha: Alpha) -> AlphaUse {
 mod tests {
     use bevy::mesh::VertexAttributeValues;
     use nvdata_nif::model::{AlphaTest, Tangents};
+    use nvdata_nif::surface::{Shader, ShaderFlag, Surface};
 
     use super::*;
     use crate::material::TextureRole;
@@ -302,12 +307,34 @@ mod tests {
         let [red, green, blue, alpha] = colours[0];
         assert_eq!(
             [red, green, alpha].map(f32::to_bits),
-            [1.0, 0.0, 0.25].map(f32::to_bits)
+            [1.0, 0.0, 1.0].map(f32::to_bits)
         );
         assert!((blue - 0.214).abs() < 0.001, "{blue}");
         let colour = draft.material.texture(TextureRole::Colour).unwrap();
         assert_eq!(colour.path, "Textures\\Made\\Up.dds");
         assert!(draft.look.double_sided && !draft.look.unlit);
+    }
+
+    #[test]
+    fn the_alpha_of_the_corners_counts_with_its_flag_alone() {
+        for (flag, expected) in [(None, 1.0_f32), (Some(ShaderFlag::VERTEX_ALPHA), 0.25)] {
+            let shader = Shader::default();
+            let flags = flag.map_or(shader.flags, |flag| shader.flags.with(flag));
+            let draft = convert(ModelPart {
+                colours: Some(vec![[1.0, 1.0, 1.0, 0.25]; 3]),
+                surface: Some(Surface {
+                    shader: Some(Shader { flags, ..shader }),
+                    ..Surface::default()
+                }),
+                ..flat()
+            });
+            let Some(VertexAttributeValues::Float32x4(colours)) =
+                draft.mesh.attribute(Mesh::ATTRIBUTE_COLOR)
+            else {
+                panic!("colours")
+            };
+            assert_eq!(colours[0][3].to_bits(), expected.to_bits(), "{flag:?}");
+        }
     }
 
     #[test]

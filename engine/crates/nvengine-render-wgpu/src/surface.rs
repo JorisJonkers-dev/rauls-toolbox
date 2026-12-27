@@ -8,6 +8,8 @@
 //!
 //! The shine is a [setting](SPECULAR), so a material is made dull, and one system gives it its shine.
 
+mod mixing;
+
 use bevy::app::{App, PostUpdate};
 use bevy::asset::{Asset, AssetEvent, AssetEventSystems, Assets, Handle, embedded_asset};
 use bevy::color::{Alpha, Color, LinearRgba};
@@ -34,11 +36,25 @@ use nvengine_looks::{Line, add_line};
 use nvengine_settings::{SettingDef, SettingKey, Settings, declare};
 use nvengine_wgpu_seam::ViewBuffer;
 
+use mixing::Mixing;
+pub use mixing::{is_seen, throws_a_shadow};
+
 /// Whether things and people shine where their textures say so. It is off in the original style, as the shine of the ground is.
 pub const SPECULAR: SettingKey<bool> = SettingKey::new("graphics.specular");
 
 /// What of a material is drawn beyond a plain picture.
-const DRAWN: [Feature; 3] = [Feature::Directions, Feature::Gloss, Feature::Glow];
+// `every_asset` of `nvengine-systest` counts with the same list.
+const DRAWN: [Feature; 8] = [
+    Feature::Directions,
+    Feature::Gloss,
+    Feature::Glow,
+    Feature::Alpha,
+    Feature::Mixture,
+    Feature::CutAndMixture,
+    Feature::ViewFade,
+    // The mesh has them so.
+    Feature::VertexNoAlpha,
+];
 
 /// Bevy's own material, lit by `surface.wesl`.
 pub type SurfaceMaterial = ExtendedMaterial<StandardMaterial, InPlace>;
@@ -71,6 +87,7 @@ pub struct InPlace {
     has_bumps: bool,
     /// The spot that a light makes on it, when it has one and a texture that says where.
     gloss: Option<Gloss>,
+    mixing: Mixing,
 }
 
 /// What another shader is made for.
@@ -79,6 +96,7 @@ pub struct InPlace {
 pub struct SurfaceKey {
     is_shaded: bool,
     has_bumps: bool,
+    mixing: Mixing,
 }
 
 impl SurfaceKey {
@@ -87,6 +105,7 @@ impl SurfaceKey {
         Self {
             is_shaded: false,
             has_bumps: image(part, TextureRole::Direction).is_some(),
+            mixing: Mixing::of(part),
         }
     }
 }
@@ -96,6 +115,7 @@ impl From<&InPlace> for SurfaceKey {
         Self {
             is_shaded: material.shade.is_some(),
             has_bumps: material.has_bumps,
+            mixing: material.mixing,
         }
     }
 }
@@ -120,6 +140,9 @@ impl MaterialExtension for InPlace {
             return Ok(());
         }
         let key = key.bind_group_data;
+        fragment
+            .shader_defs
+            .extend(key.mixing.words().map(ShaderDefVal::from));
         let has_places = mesh.0.contains(Mesh::ATTRIBUTE_UV_0);
         // Bevy would read the directions without their alpha. `surface.wesl` reads both at once.
         fragment
@@ -137,6 +160,7 @@ impl MaterialExtension for InPlace {
                 fragment.shader_defs.push(word(name));
             }
         }
+        key.mixing.set(descriptor);
         Ok(())
     }
 }
@@ -223,6 +247,7 @@ pub fn in_place(base: StandardMaterial, values: &ViewBuffer) -> SurfaceMaterial 
             shade: None,
             has_bumps: false,
             gloss: None,
+            mixing: Mixing::default(),
         },
     }
 }
@@ -285,7 +310,7 @@ pub fn of_person(part: &Part, own: Own, values: &ViewBuffer) -> SurfaceMaterial 
 pub fn of_part(part: &Part, values: &ViewBuffer) -> SurfaceMaterial {
     let look = part.look;
     let glow = glow(part);
-    let base = StandardMaterial {
+    let mut base = StandardMaterial {
         base_color_texture: part.colour.clone(),
         normal_map_texture: image(part, TextureRole::Direction).cloned(),
         emissive: glow.unwrap_or(LinearRgba::BLACK),
@@ -302,18 +327,24 @@ pub fn of_part(part: &Part, values: &ViewBuffer) -> SurfaceMaterial {
         },
         ..plain()
     };
+    mixing::mix(&mut base, part);
     let mut surface = in_place(base, values);
-    let has_bumps = SurfaceKey::of(part).has_bumps;
-    // Without the texture nobody knows where it shines, and a black spot is none.
-    let gloss = part
-        .material
-        .gloss
-        .filter(|gloss| has_bumps && gloss.colour != [0.0; 3]);
+    let SurfaceKey {
+        has_bumps, mixing, ..
+    } = SurfaceKey::of(part);
+    // Without the texture nobody knows where it shines.
+    let gloss = part.material.gloss.filter(|_| has_bumps);
     let gloss = gloss.map(|gloss| Gloss {
+        // Nine of ten glossy parts of the games have black here, so it cannot mean that nothing is seen: claim C27 of
+        // `specs/nif/surfaces.md`, a `[hypothesis]`.
+        colour: match gloss.colour {
+            [0.0, 0.0, 0.0] => [1.0; 3],
+            colour => colour,
+        },
         sharpness: gloss.sharpness.max(0.0),
-        ..gloss
     });
     surface.extension.has_bumps = has_bumps;
     surface.extension.gloss = gloss;
+    surface.extension.mixing = mixing;
     surface
 }

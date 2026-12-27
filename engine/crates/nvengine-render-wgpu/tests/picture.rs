@@ -151,6 +151,7 @@ fn all_steps() {
     step("a thing leans as its textures say", surfaces::leaning);
     step("a thing shines as its textures say", surfaces::shining);
     step("a thing glows in the dark", surfaces::glowing);
+    step("a thing is mixed with what is behind it", surfaces::mixing);
     step("another backend leaves nothing", another_backend);
 }
 

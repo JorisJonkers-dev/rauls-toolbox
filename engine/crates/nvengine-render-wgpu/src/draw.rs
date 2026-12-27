@@ -23,6 +23,7 @@ use bevy::ecs::query::With;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, Query, Res, ResMut};
+use bevy::light::NotShadowCaster;
 use bevy::math::Vec3;
 use bevy::mesh::{Mesh, Mesh3d};
 use bevy::pbr::MeshMaterial3d;
@@ -55,7 +56,8 @@ struct Drawn {
     models: HashMap<AssetId<Model>, Vec<DrawnPart>>,
 }
 
-type DrawnPart = (Handle<Mesh>, Handle<SurfaceMaterial>);
+/// The last one says whether it throws a shadow.
+type DrawnPart = (Handle<Mesh>, Handle<SurfaceMaterial>, bool);
 
 struct Thing {
     entity: Entity,
@@ -194,16 +196,22 @@ fn dress(
                 (
                     part.mesh.clone(),
                     materials.add(surface::of_part(part, &values)),
+                    surface::throws_a_shadow(part),
                 )
             };
-            model.parts.iter().map(part).collect()
+            let seen = model.parts.iter().filter(|part| surface::is_seen(part));
+            seen.map(part).collect()
         });
         commands
             .entity(entity)
             .remove::<Waits>()
             .with_children(|thing| {
-                for (mesh, material) in parts {
-                    thing.spawn((Mesh3d(mesh.clone()), MeshMaterial3d(material.clone())));
+                for (mesh, material, throws_a_shadow) in parts {
+                    let part = (Mesh3d(mesh.clone()), MeshMaterial3d(material.clone()));
+                    let mut part = thing.spawn(part);
+                    if !*throws_a_shadow {
+                        part.insert(NotShadowCaster);
+                    }
                 }
             });
     }

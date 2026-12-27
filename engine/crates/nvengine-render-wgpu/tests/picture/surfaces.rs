@@ -6,24 +6,27 @@
 //! to one side, the same files as on the ground. So a tile and the ground agree on which way a bump goes when both of them
 //! are lit as the texture says.
 //!
-//! The second model has tiles whose material differs, in a row for each thing that a material can have.
+//! The second model has tiles whose material differs, in a row for each thing that a material can have. In its last row each
+//! tile lies over a grey one, and the two are mixed.
 
 use std::f32::consts::{FRAC_PI_2, PI};
 
 use bevy::math::{Quat, Vec3};
-use nvdata_nif::model::{Model, ModelPart, Tangents};
-use nvdata_nif::surface::{Material, Shader, ShaderFlag, Surface};
+use nvdata_nif::model::{Alpha, AlphaTest, Model, ModelPart, Tangents};
+use nvdata_nif::surface::{
+    AlphaRule, Edges, Fade, Material, Shader, ShaderFlag, ShaderKind, Surface,
+};
 use nvdata_testkit::dds::{Layout, masked_file};
 use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
 use nvengine_render::CameraState;
-use nvengine_render::place::LampState;
+use nvengine_render::place::{FogState, LampState};
 use nvengine_settings::SettingValue;
 use nvengine_world::axes::to_plugin;
 use nvsim_testkit::{CellSpec, id, inner_cells, object};
 use nvsim_world::Space;
 
 use super::Shown;
-use super::light::{falls_to, hang, in_the_dark, is, light_at};
+use super::light::{falls_to, hang, in_the_dark, is, light_at, place};
 use super::shapes::{LAMP, gives_back, lean};
 use super::world::thing;
 
@@ -136,6 +139,10 @@ fn different() -> [Vec<([&'static str; 3], bool, Material)>; 2] {
         glow_scale,
         ..Material::default()
     };
+    let too_bright = Material {
+        glow: [1.0, 0.5, 0.5],
+        ..glow(1.0, 8.0)
+    };
     let white = [1.0; 3];
     [
         vec![
@@ -145,6 +152,7 @@ fn different() -> [Vec<([&'static str; 3], bool, Material)>; 2] {
             (["black", "shiny", ""], false, spot(200.0, white)),
             (["black", "up", ""], true, spot(200.0, white)),
             (["black", "", ""], true, spot(200.0, white)),
+            (["black", "shiny", ""], true, spot(200.0, [0.0; 3])),
         ],
         vec![
             (["bright", "up", "red"], false, glow(1.0, 1.0)),
@@ -152,12 +160,161 @@ fn different() -> [Vec<([&'static str; 3], bool, Material)>; 2] {
             (["bright", "up", "red"], false, glow(0.0, 1.0)),
             (["bright", "", ""], false, glow(0.5, 1.0)),
             (["black", "", ""], false, glow(1.0, 1.0)),
+            (["black", "up", "bright"], false, too_bright),
         ],
     ]
 }
 
 const SHINE: usize = 0;
 const GLOW: usize = 1;
+const MIXED: usize = 2;
+
+/// What the tiles of the last row have in their colours and in their alpha, and the grey of those under them.
+const COLOUR: Vec3 = Vec3::new(1.0, HALF_STORED, 0.0);
+const ALPHA: f32 = 128.0 / 255.0;
+const GREY: Vec3 = Vec3::splat(HALF_STORED);
+/// The light of 128 of 255 in a texture.
+const HALF_STORED: f32 = 0.215_861;
+
+/// A tile without light that is mixed with what is under it.
+struct Mixed {
+    /// The number of what it is multiplied with, and that of what is behind it.
+    factors: [u16; 2],
+    /// It is left out where its alpha is not greater than this.
+    cut: Option<u8>,
+    texture: &'static str,
+    /// Whether its corners have the colours, in place of a texture.
+    corners: bool,
+    alpha: f32,
+    fade: Fade,
+    outside: bool,
+}
+
+const ALIKE: Fade = Fade {
+    start: 1.0,
+    stop: 0.0,
+    start_alpha: 1.0,
+    stop_alpha: 1.0,
+};
+
+/// By its alpha, as most of what is mixed.
+const USUAL: Mixed = Mixed {
+    factors: [6, 7],
+    cut: None,
+    texture: "clear",
+    corners: false,
+    alpha: 1.0,
+    fade: ALIKE,
+    outside: false,
+};
+
+const MIXTURES: [Mixed; 10] = [
+    USUAL,
+    Mixed {
+        factors: [6, 0],
+        ..USUAL
+    },
+    Mixed {
+        factors: [0, 0],
+        ..USUAL
+    },
+    // A painted shadow of the games: it has no texture, and no flag that says that its colours count.
+    Mixed {
+        factors: [1, 2],
+        texture: "",
+        corners: true,
+        ..USUAL
+    },
+    Mixed {
+        cut: Some(100),
+        ..USUAL
+    },
+    Mixed {
+        cut: Some(128),
+        ..USUAL
+    },
+    Mixed {
+        alpha: 0.5,
+        ..USUAL
+    },
+    // Seen from right above it has three quarters less.
+    Mixed {
+        fade: Fade {
+            start: 0.0,
+            stop: 1.0,
+            start_alpha: 1.0,
+            stop_alpha: 0.25,
+        },
+        ..USUAL
+    },
+    Mixed {
+        texture: "",
+        ..USUAL
+    },
+    Mixed {
+        outside: true,
+        ..USUAL
+    },
+];
+
+impl Mixed {
+    fn part(&self, at: Vec3) -> ModelPart {
+        let [own, behind] = self.factors;
+        let test = self.cut.map_or(0, |_| 1 << 9 | 4 << 10);
+        let shader = Shader::default();
+        let flags = shader.flags;
+        let shader = Shader {
+            kind: ShaderKind::NoLighting(Edges(3), self.fade),
+            flags: if self.outside {
+                flags.with(ShaderFlag::OUTSIDE_GLOW)
+            } else {
+                flags
+            },
+            ..shader
+        };
+        ModelPart {
+            surface: Some(Surface {
+                shader: Some(shader),
+                material: Some(Material {
+                    alpha: self.alpha,
+                    ..Material::default()
+                }),
+                alpha: Some(AlphaRule {
+                    flags: 1 | own << 1 | behind << 5 | test,
+                    threshold: self.cut.unwrap_or(0),
+                }),
+                ..Surface::default()
+            }),
+            unlit: true,
+            alpha: Alpha {
+                blend: true,
+                test: self.cut.map(|threshold| AlphaTest {
+                    function: 4,
+                    threshold,
+                }),
+            },
+            colours: self.corners.then(|| vec![[1.0, ALPHA, 0.0, 1.0]; 4]),
+            ..ROWS[0].tile(at, &[self.texture])
+        }
+    }
+
+    /// The grey one under it, which has no light either.
+    fn under(at: Vec3) -> ModelPart {
+        let kind = ShaderKind::NoLighting(Edges(3), ALIKE);
+        let shader = Shader {
+            kind,
+            ..Shader::default()
+        };
+        ModelPart {
+            surface: Some(Surface {
+                shader: Some(shader),
+                ..Surface::default()
+            }),
+            unlit: true,
+            ..ROWS[0].tile(at - Vec3::Y * 0.1, &["grey"])
+        }
+    }
+}
 
 /// The plugin with the room.
 pub fn plugin() -> PluginFile {
@@ -220,7 +377,14 @@ pub fn files() -> Vec<(String, Vec<u8>)> {
             }
         })
     });
-    let red = masked_file(4, 4, 1, &Layout::ARGB8888, |_, _, _| 0xffff_0000);
+    let mixed = MIXTURES.iter().enumerate().flat_map(|(column, mixed)| {
+        let at = middle(MIXED, column);
+        [Mixed::under(at), mixed.part(at)]
+    });
+    let texture = |name: &str, pixel: u32| {
+        let file = masked_file(4, 4, 1, &Layout::ARGB8888, |_, _, _| pixel);
+        (format!("textures/made/{name}.dds"), file)
+    };
     let model = |name: &str, parts: Vec<ModelPart>| {
         let left_out = Vec::new();
         let file = Model { parts, left_out }.to_file();
@@ -229,8 +393,10 @@ pub fn files() -> Vec<(String, Vec<u8>)> {
     };
     vec![
         model("leaning", leaning.chain(smooth).collect()),
-        model("materials", different.collect()),
-        ("textures/made/red.dds".to_owned(), red),
+        model("materials", different.chain(mixed).collect()),
+        texture("red", 0xffff_0000),
+        texture("grey", 0xff80_8080),
+        texture("clear", 0x80ff_8000),
     ]
 }
 
@@ -280,7 +446,7 @@ pub fn leaning(shown: &mut Shown) {
 }
 
 /// Things of the game shine by their texture, and here they do as soon as the setting is on. A higher exponent makes a spot that
-/// is brighter in its middle and smaller, its colour is that of the material, and there is none without the flag, without a
+/// is brighter in its middle and smaller, its colour is that of the material or white when that is black, and there is none without the flag, without a
 /// gloss and without a texture that has one.
 pub fn shining(shown: &mut Shown) {
     let specular = |shown: &mut Shown, on| {
@@ -298,12 +464,13 @@ pub fn shining(shown: &mut Shown) {
                 lamp,
             )
         };
-        for column in 0..6 {
+        for column in 0..7 {
             assert_eq!(shine(shown, column, 0.0, 0.3), Vec3::ZERO, "{column}");
         }
         specular(shown, true);
         let [sharp, dull] = [0, 1].map(|column| shine(shown, column, 0.0, 0.3).x);
         assert!(sharp > 3.0 * dull && dull > 0.005, "{sharp} {dull}");
+        assert_eq!(shine(shown, 6, 0.0, 0.3), Vec3::splat(sharp));
         // Seen flat, every surface mirrors white too, so the lamp is nearly above the tile whose spot is red.
         let at = DIFFERENT + middle(SHINE, 2);
         let place = at + Vec3::new(4.0, 40.0, 0.0);
@@ -332,6 +499,8 @@ pub fn glowing(shown: &mut Shown) {
             Vec3::ZERO,
             Vec3::splat(half),
             Vec3::ZERO,
+            // It is brought down to twice as bright as white, with each of its colours.
+            Vec3::new(1.0, 2.0 * half, 2.0 * half),
         ];
         for (column, expected) in expected.into_iter().enumerate() {
             let seen = light_at(&picture, camera, DIFFERENT + middle(GLOW, column));
@@ -340,5 +509,63 @@ pub fn glowing(shown: &mut Shown) {
                 "{column}: {seen} for {expected}"
             );
         }
+    });
+}
+
+/// What is mixed comes together with what is under it as its file says: by the alpha of its texture, of the whole part and of
+/// the angle, added, multiplied, or left out where it is too clear. What cannot be drawn right is not there. In a fog a part
+/// that is added fades away and never brings the fog a second time.
+pub fn mixing(shown: &mut Shown) {
+    above(shown, DIFFERENT, |shown, camera| {
+        let at = |column| DIFFERENT + middle(MIXED, column);
+        let angle = (camera.place - at(7)).normalize().y;
+        let over = |alpha: f32| GREY.lerp(COLOUR, alpha);
+        let expected = [
+            over(ALPHA),
+            GREY + COLOUR * ALPHA,
+            GREY + COLOUR,
+            GREY * COLOUR,
+            over(ALPHA),
+            GREY,
+            over(ALPHA * 0.5),
+            over(ALPHA * (1.0 - 0.75 * angle)),
+            GREY,
+            GREY,
+        ];
+        let picture = shown.picture();
+        for (column, expected) in expected.into_iter().enumerate() {
+            let seen = light_at(&picture, camera, at(column));
+            let expected = expected.min(Vec3::ONE);
+            assert!(
+                seen.abs_diff_eq(expected, 0.012),
+                "{column}: {seen} for {expected}"
+            );
+        }
+        // Half of the way through this fog.
+        let colour = Vec3::new(0.0, 0.0, 0.5);
+        place(shown).fog = Some(FogState {
+            colour,
+            near: 0.0,
+            far: 24.0,
+            power: 1.0,
+            end: None,
+        });
+        let picture = shown.picture();
+        for column in 1..4 {
+            let away = camera.place.distance(at(column)) / 24.0;
+            // What is multiplied goes to white with the fog, so it leaves the fog before it alone. It cannot know how bright the
+            // ground was, so this is exact only for a ground as bright as the fog.
+            let expected = match column {
+                3 => GREY.lerp(colour, away) * COLOUR.lerp(Vec3::ONE, away),
+                _ => expected[column].lerp(colour, away),
+            };
+            let expected = expected.min(Vec3::ONE);
+            let seen = light_at(&picture, camera, at(column));
+            assert!(
+                seen.abs_diff_eq(expected, 0.02),
+                "{column} in the fog: {seen} for {expected}"
+            );
+        }
+        place(shown).fog = None;
     });
 }

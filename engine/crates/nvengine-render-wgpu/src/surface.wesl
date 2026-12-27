@@ -9,14 +9,18 @@ import bevy_pbr::render::{
     mesh_view_bindings::view,
     pbr_fragment::pbr_input_from_standard_material,
     pbr_functions::{alpha_discard, main_pass_post_lighting_processing, winding_corrected_front_facing},
-    pbr_types::{PbrInput, STANDARD_MATERIAL_FLAGS_DOUBLE_SIDED_BIT, STANDARD_MATERIAL_FLAGS_UNLIT_BIT},
+    pbr_types::{PbrInput, StandardMaterial, STANDARD_MATERIAL_FLAGS_DOUBLE_SIDED_BIT, STANDARD_MATERIAL_FLAGS_UNLIT_BIT},
 };
 import nvengine_wgpu_seam::{
     gloss::{reflectance_by_colour, roughness_of}, light::lit, place::{Pixel, ViewValues, in_place},
     surface::bumps::{along_corners, along_pixels, in_world, way_of},
 };
-@if(BINDLESS && BUMPS)
+@if(BINDLESS && (BUMPS || CUT_AND_MIXED || FADES))
 import bevy_pbr::render::pbr_bindings::material_indices;
+@if(BINDLESS && (CUT_AND_MIXED || FADES))
+import bevy_pbr::render::pbr_bindings::material_array;
+@if(!BINDLESS && (CUT_AND_MIXED || FADES))
+import bevy_pbr::render::pbr_bindings::material;
 @if(!BINDLESS && BUMPS)
 import bevy_pbr::render::pbr_bindings::{normal_map_sampler, normal_map_texture};
 @if(BINDLESS && (BUMPS || SHADED))
@@ -88,13 +92,43 @@ fn turn_by_bumps(surface: ptr<function, PbrInput>, stored: vec4<f32>, in: Vertex
 /// Lets the surface shine as its texture says. The colour of the spot of light is in the place of `reflectance`, and its
 /// exponent in that of the roughness. The colour is black for a surface that is dull, and then its roughness is one.
 ///
-/// That the colour is multiplied with the gloss is claim C27 of `specs/nif/surfaces.md`, a `[hypothesis]`.
+/// That the colour is multiplied with the gloss is claim C27 of `specs/nif/surfaces.md`, a `[hypothesis]`. As on every real
+/// surface, light that comes in flat is mirrored without that colour.
 fn polish(surface: ptr<function, PbrInput>, gloss: f32) {
     let spot = (*surface).material.reflectance;
     if any(spot > vec3(0.0)) {
         (*surface).material.reflectance = reflectance_by_colour(spot * gloss);
         (*surface).material.perceptual_roughness = roughness_of((*surface).material.perceptual_roughness);
     }
+}
+
+@if(CUT_AND_MIXED || FADES)
+/// The numbers of Bevy's material as the backend set them.
+fn stored_material(in: VertexOutput) -> StandardMaterial {
+    @if(BINDLESS)
+    return material_array[material_indices[mesh[in.instance_index].material_and_lightmap_bind_group_slot & 0xffffu].material];
+    @else
+    return material;
+}
+
+@if(FADES)
+/// What the alpha is multiplied with at this angle. The colour of the light that goes through a material has the two cosines
+/// here, and what the alpha is multiplied with at each of them: claim C8 of `specs/nif/surfaces.md`. The back of a sheet
+/// is like its front, a `[hypothesis]`.
+fn by_angle(in: VertexOutput) -> f32 {
+    let ends = stored_material(in).attenuation_color;
+    let to_camera = normalize(view.world_position - in.world_position.xyz);
+    let facing = abs(dot(normalize(in.world_normal), to_camera));
+    return mix(ends.z, ends.w, saturate((facing - ends.x) / (ends.y - ends.x)));
+}
+
+/// The brightest that a glow gets, where 1 is white. The strength in the files of the games goes up to more than 10, and what is
+/// brighter than white makes a halo. This is a choice of this engine.
+const BRIGHTEST: f32 = 2.0;
+
+/// A glow that is not too bright. It keeps its colour, and what its texture has in the dark stays as bright as its file says.
+fn at_most(glow: vec3<f32>) -> vec3<f32> {
+    return glow * (BRIGHTEST / max(BRIGHTEST, max(glow.r, max(glow.g, glow.b))));
 }
 
 @fragment
@@ -106,9 +140,16 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         turn_by_bumps(&surface, stored, in, is_front);
         polish(&surface, stored.a);
     }
+    surface.material.emissive = vec4(at_most(surface.material.emissive.rgb), surface.material.emissive.a);
     let flags = surface.material.flags;
     @if(SHADED)
     surface.material.base_color = vec4(shaded(surface.material.base_color.rgb, in), surface.material.base_color.a);
+    @if(FADES)
+    surface.material.base_color.a *= by_angle(in);
+    @if(CUT_AND_MIXED)
+    if surface.material.base_color.a < stored_material(in).thickness {
+        discard;
+    }
     surface.material.base_color = alpha_discard(flags, surface.material.alpha_cutoff, surface.material.base_color);
     let colour = surface.material.base_color;
 
@@ -120,7 +161,12 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let now = values[numbers[mesh[in.instance_index].material_and_lightmap_bind_group_slot & 0xffffu].values];
     @else
     let now = values;
-    let seen = in_place(pixel, view.world_position, now);
+    var seen = in_place(pixel, view.world_position, now);
+    // What is behind has its fog already. So a part that is added to it brings none, and is less itself the more fog there is.
+    @if(ADDS)
+    seen -= in_place(Pixel(vec3(0.0), vec3(0.0), pixel.place), view.world_position, now);
+    @if(MULTIPLIES)
+    seen += 1.0 - in_place(Pixel(vec3(1.0), vec3(0.0), pixel.place), view.world_position, now);
 
     var out: FragmentOutput;
     out.color = main_pass_post_lighting_processing(surface, vec4(seen, colour.a));

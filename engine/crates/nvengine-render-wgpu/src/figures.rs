@@ -523,6 +523,7 @@ impl Workshop<'_> {
             .matcher
             .fit((skeleton_path, skeleton), (model_path, model));
         let parts = model.parts.iter().zip(fit.parts);
+        let parts = parts.filter(|(part, _)| surface::is_seen(part));
         let parts = parts.map(|(part, fit)| FittedPart {
             kind: Kind::of(part, self.meshes.get(&part.mesh)),
             mesh: part.mesh.clone(),

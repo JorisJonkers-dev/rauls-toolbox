@@ -9,28 +9,29 @@ notes = "How the set is tested, its numbers, its order and its sources: docs/res
 id = "colour_and_shape_maps"
 title = "Shades surfaces from their colour, normal and gloss maps"
 status = "partial"
-notes = "Original: a texture set holds colour, normal with gloss, mask, glow, height and environment maps [documented] GECK Wiki, GetTextureSetTexture. RTX: uses the normal, gloss and height maps of the player's texture mods [documented] New Vegas RTX README. Built: the colour map, in the light of the sun or the moon. Every texture of a part and the directions that a normal map needs are in its material (specs/nif/surfaces.md), and nobody draws them. Missing: a picture with the normal and gloss maps. Needs: rendering.scene.static_meshes, Foundations: textures."
-evidence = ["engine/crates/nvengine-render-wgpu/tests/picture.rs#fn each_thing"]
+notes = "Original: a texture set holds colour, normal with gloss, mask, glow, height and environment maps [documented] GECK Wiki, GetTextureSetTexture. RTX: uses the normal, gloss and height maps of the player's texture mods [documented] New Vegas RTX README. Built: the colour map, the normal map and the gloss, in the light of the sun, the moon and the lamps, for things, people and the ground. Which way a normal map leans was counted in the files of both games (specs/nif/surfaces.md, C18 and C20). The gloss is seen with the setting graphics.specular. How strongly the original shines is not known. Missing: the height and the environment maps, which have rows of their own, and a comparison with the original. Needs: rendering.scene.static_meshes, Foundations: textures."
+evidence = ["engine/crates/nvengine-render-wgpu/tests/picture.rs#fn each_thing", "engine/crates/nvengine-render-wgpu/tests/picture/surfaces.rs#pub fn leaning", "engine/crates/nvengine-render-wgpu/tests/picture/surfaces.rs#pub fn shining"]
 
 [[item]]
 id = "transparency"
 title = "Draws cut-out and see-through surfaces such as fences, leaves and glass"
 status = "partial"
-notes = "Original: a texture set can ask for blending or for cutting out [documented] GECK Wiki, GetTextureSetFlag. Built: cut-out surfaces, seen as a fence with holes. How a surface is mixed, where it is cut and in which order it comes are in the material of a part (specs/nif/surfaces.md). Missing: glass and other see-through surfaces, which are handed to the renderer and were never looked at. Needs: rendering.materials.colour_and_shape_maps."
-evidence = ["engine/crates/nvengine-render-wgpu/tests/picture.rs#fn each_thing", "engine/crates/nvengine-assets/src/convert/nif.rs#fn alpha_is_cut_where_it_is_tested_and_mixed_where_it_is_not"]
+notes = "Original: a texture set can ask for blending or for cutting out [documented] GECK Wiki, GetTextureSetFlag. Built: cut-out surfaces, seen as a fence with holes; glass, light that is added, painted shadows, and surfaces that are cut and mixed, each by the numbers of its file; an alpha of the whole part and one that changes with the angle (specs/nif/surfaces.md). Missing: the order that a file asks for, decals, and a comparison with the original. Needs: rendering.materials.colour_and_shape_maps."
+evidence = ["engine/crates/nvengine-render-wgpu/tests/picture.rs#fn each_thing", "engine/crates/nvengine-assets/src/convert/nif.rs#fn alpha_is_cut_where_it_is_tested_and_mixed_where_it_is_not", "engine/crates/nvengine-render-wgpu/tests/picture/surfaces.rs#pub fn mixing"]
 
 [[item]]
 id = "vertex_colours"
 title = "Tints surfaces with the colours stored in the model"
 status = "partial"
-notes = "Original: a flag of the shape switches this on, and a second one makes the stored colour see-through [documented] NifTools nif.xml. Built: the colours of a model are handed to what is drawn. The flags of a shape switch the colours and their alpha on in its material (specs/nif/surfaces.md). Missing: a picture that shows the tint, and one that leaves the stored alpha out. Needs: rendering.materials.colour_and_shape_maps."
+notes = "Original: a flag of the shape switches this on, and a second one makes the stored colour see-through [documented] NifTools nif.xml. Built: the colours of a model tint what is drawn. Hardly a file of the games has the first flag, so they count without it [hypothesis] specs/nif/surfaces.md C13; their alpha counts with the second one. Missing: a picture that leaves the stored alpha out. Needs: rendering.materials.colour_and_shape_maps."
+evidence = ["engine/crates/nvengine-render-wgpu/tests/picture/surfaces.rs#pub fn mixing"]
 
 [[item]]
 id = "glow"
 title = "Lets signs, screens and lamps glow in the dark"
 status = "partial"
-notes = "Original: a glow map and a glow colour of the material [documented] GECK Wiki, GetTextureSetTexture and GetMaterialPropertyValue. RTX: glowing signs also light what is around them [documented] New Vegas RTX releases. Built: the map, the colour and its strength are read and in the material of a part (specs/nif/surfaces.md). Missing: a picture. Needs: rendering.materials.colour_and_shape_maps."
-evidence = ["engine/crates/nvengine-assets/src/convert/material.rs#fn the_properties_give_the_rest"]
+notes = "Original: a glow map and a glow colour of the material [documented] GECK Wiki, GetTextureSetTexture and GetMaterialPropertyValue. RTX: glowing signs also light what is around them [documented] New Vegas RTX releases. Built: the map or else the colours of the part, times the colour and its strength, for things and people, at most twice as bright as white. Missing: the glow colour of a surface without light, light on what is around, and a comparison with the original. Needs: rendering.materials.colour_and_shape_maps."
+evidence = ["engine/crates/nvengine-assets/src/convert/material.rs#fn the_properties_give_the_rest", "engine/crates/nvengine-render-wgpu/tests/picture/surfaces.rs#pub fn glowing"]
 
 [[item]]
 id = "external_emittance"

@@ -326,9 +326,9 @@ fn the_numbers_are_those_of_the_files_that_were_put_in() {
         let row = [PART_ROWS, "what a picture of the engine shows", shown, ""];
         [number(row, "files"), number(row, "parts")]
     };
-    // Those with a skin have no texture, so nothing is missing from them.
-    assert_eq!(shown("all that its file says"), [2, 2]);
-    assert_eq!(shown("less than its file says"), [2, 2]);
+    // Two of them have a texture of directions, which is drawn.
+    assert_eq!(shown("all that its file says"), [4, 4]);
+    assert_eq!(shown("less than its file says"), [0, 0]);
 
     let of_mod = [MADE_ROWS, "the picture of a model", "nif", ""];
     assert_eq!(table.number(RootKind::Mods, of_mod, "made"), 1);
