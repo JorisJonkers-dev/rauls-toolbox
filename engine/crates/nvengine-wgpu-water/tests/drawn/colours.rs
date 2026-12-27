@@ -6,6 +6,7 @@ use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
 
 use bevy::math::{Quat, Vec3};
 use bevy::transform::components::Transform;
+use nvengine_render::place::WaterLook;
 use nvengine_wgpu_seam::alone::SIDE;
 
 use crate::lake::{Lake, QUALITIES, QUALITY, at, level, still};
@@ -52,6 +53,32 @@ pub fn by_depth() {
             );
             x += 20.0;
         }
+    }
+}
+
+/// Deep black water mirrors all light, and there is no sky, so its image is black too. What is left is the water's own colour of the
+/// mirror in a light of 0.8: all of it, half of it beside half of the image, and nothing.
+pub fn of_the_mirror() {
+    for (image, expected) in [(0.0, [170, 124, 80]), (0.5, [124, 89, 56]), (1.0, [0; 3])] {
+        let look = WaterLook {
+            shallow: Vec3::ZERO,
+            deep: Vec3::ZERO,
+            mirror: Vec3::from(GROUND),
+            image,
+            opacity: 1.0,
+            mirrored: 1.0,
+            ..still()
+        };
+        let mut lake = Lake::new().with(level(0.0, look));
+        let bottom = Transform::from_xyz(0.0, -8.5, 0.0);
+        lake.block(Vec3::new(20.0, 1.0, 20.0), bottom, GROUND);
+        let picture = lake.picture(Vec3::Y * 10.0, down());
+        let seen = at(&picture, SIDE / 2, SIDE / 2);
+        let near = seen.iter().zip(expected).all(|(a, b)| a.abs_diff(b) <= 1);
+        assert!(
+            near,
+            "{seen:?} with {image} of the image, and not {expected:?}"
+        );
     }
 }
 

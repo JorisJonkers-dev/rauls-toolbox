@@ -20,6 +20,7 @@ pub fn pond() -> WaterState {
         shallow: Vec3::new(0.13, 0.20, 0.15),
         deep: Vec3::new(0.02, 0.055, 0.055),
         mirror: Vec3::ONE,
+        image: 1.0,
         opacity: 0.25,
         mirrors_things: true,
         mirrored: 0.02,

@@ -7,6 +7,7 @@ Role: `adapter`. The design is in [original-places.md](../../../docs/design/orig
 | Item | Is |
 | --- | --- |
 | `WaterPlugins` | The one plugin group of this crate. It comes after the plugins that draw, which bring the seam with them. |
+| `WavePicture` | The picture of waves that a file holds, as this crate draws with it. A loading screen can wait for it. |
 
 ## The settings
 
@@ -31,9 +32,9 @@ Times of a Radeon RX 7900 XTX, by the [example](#the-example) at noon, at sunset
 | Quality | Mirror image | Surface |
 | --- | --- | --- |
 | `low` | 0.20 to 0.43 ms | drawn with other things |
-| `medium` | 0.22 to 0.42 ms | 0.15 to 0.17 ms |
-| `high` | 0.55 to 0.81 ms | 0.17 to 0.20 ms |
-| `ultra` | 0.66 to 0.90 ms | 0.19 to 0.25 ms |
+| `medium` | 0.22 to 0.42 ms | 0.15 to 0.23 ms |
+| `high` | 0.38 to 0.81 ms | 0.17 to 0.31 ms |
+| `ultra` | 0.43 to 0.90 ms | 0.18 to 0.38 ms |
 
 Water needs the depths of the scene before it is drawn. That picture costs 0.04 ms more, with every step.
 
@@ -41,16 +42,19 @@ Water needs the depths of the scene before it is drawn. That picture costs 0.04 
 
 Each level water is one flat sheet, and everything on it is worked out for each pixel.
 
-**The colour** goes from shallow to deep by how much water one looks through. Light goes steeper through water than through the air. So from each pixel of the surface it is followed down in the direction in which it is seen, in some steps, until the picture of the depths says that the ground is before it. The fog of the record says from where to where the water gets thicker. It does so along a curve that ends level, because a line would be seen around the deep water otherwise. At the shore the way is nothing, so the water is clear there and has no edge.
+**The colour** goes from shallow to deep by how much water one looks through. Light goes steeper through water than through the air. So from each pixel of the surface it is followed down in the direction in which it is seen, in some steps, until the picture of the depths says that the ground is before it. The fog of the record says from where to where the water gets thicker. In some records it begins before the surface; over the first centimetres it counts for little then too. It does so along a curve that ends level, because a line would be seen around the deep water otherwise. At the shore the way is nothing, so the water is clear there and has no edge.
+
+**The far water** can show the mirror image like any other water, but it is never the reason for which one is chosen: a river far below the horizon is mostly hidden by land, and would take the image from the pond before the camera. Far water that is higher than the camera is not drawn, because there is always land before it. As long as no far land is drawn, far water of another height than all near water is left out too: a lake goes on behind the near cells, and a pond in the hills would hang in the air.
 
 **What lies in the water** is taken from where the light comes from, so the ground seems higher than it is and moves with the waves. For that the water is drawn after all things that one cannot see through, with one copy of the picture. Only a pixel that shows something below the surface is taken, so nobody who stands before a lake is seen in it. Near the sides of the picture the light is bent less, because past them there is nothing to see. With `low` the water lies over what is straight behind it, and no copy is made.
 
 **The waves** are three layers of a picture that lies on the water. Each goes its way with its direction, speed, size and height, by the time of the scene and nothing else, so the same time has the same waves. The size is that of one picture in metres, the speed is in metres for each second, and the height is how far it lifts the surface up and down in metres. That is what a reader of the player's files has to give; how the numbers of a record become these is a `[hypothesis]` of that reader. Water stays flat: the waves turn the light and move nothing.
 
-- A record can name the picture. Its red is read as the height, from low to high: `[hypothesis]`.
-- Where it names none, a picture that code makes takes its place: a sum of 72 plain waves, with smaller ones on top that are 3.7 times shorter. Its smaller levels know how steep the waves were that they lost. So water far away has a wider light on it, and does not flicker. A pixel also looks into the mirror image in several places, as far apart as these waves would turn the light, which draws the image out towards the eye.
+- A record can name the picture. Its red is read as the height, from low to high: `[hypothesis]`. On the thread that reads the file it is turned into a picture of how steep the water is at each point. One with more than 512 points along a side is made smaller first. A file that is missing or damaged is in the asset report, and the water has the own waves then.
+- Where it names none, a picture that code makes takes its place: a sum of 72 plain waves, with smaller ones on top that are 3.7 times shorter.
+- The smaller levels of both know how steep the waves were that they lost. So water far away has a wider light on it, and does not flicker. A pixel also looks into the mirror image in several places, as far apart as these waves would turn the light, which draws the image out towards the eye. The same looks are spread over the pixel by how much the slope changes to the next one. Where so much of the image lies in a pixel that they would leave gaps, there are up to four times as many, or the edges in the image would fall apart into dots.
 
-**The sky** in the water is worked out from the colours of the sky: that of the real sky, of a dome, or the one colour behind a place without a sky. How much is mirrored grows from straight above to the side, by the two numbers of the record.
+**The sky** in the water is worked out from the colours of the sky: that of the real sky, of a dome, or the one colour behind a place without a sky. How much is mirrored grows from straight above to the side, by the two numbers of the look. `WaterLook::image` says how much of that is the image and how much one colour of the water itself.
 
 **The mirror image.** For the water that takes most of the picture the whole scene is drawn once more, as an eye sees it that is as far below the surface as the camera is above it. Each pixel of the water looks up in that picture what is in the direction to which its wave turns the light.
 
@@ -68,7 +72,7 @@ Each level water is one flat sheet, and everything on it is worked out for each 
 
 The time for all of it is in the diagnostics of Bevy as `render/water_mirror/elapsed_gpu`, and beside the setting on the page. That of the surface is `render/main_transmissive_pass_3d/elapsed_gpu`. With `low` the surface is drawn together with everything else that one can see through, so it has no time of its own.
 
-**The sun and the moon** glitter on the slopes that turn their light to the eye. The narrower the record has that light, the smoother is the water between the waves. Water in the shadow of a house or a hill does not glitter. The path of the moon stays darker than the moon: a night has more light than the disc that is drawn would give, so that one can see something, and the path has only a small part of it.
+**The sun and the moon** glitter on the slopes that turn their light to the eye. The narrower the record has that light, the smoother is the water between the waves. A wave with the sun in it is at most 2.5 times as bright as white: with all of the light those beside it would be white too, and by day the water under a high sun would be one white field. Water in the shadow of a house or a hill does not glitter. The path of the moon stays darker than the moon: a night has more light than the disc that is drawn would give, so that one can see something, and the path has only a small part of it. Shadows end 150 metres away. For what is farther the shader looks into the mirror image: where a hill is seen in the direction of the sun, its path on the water ends. For that the sky leaves the alpha of the image at 0, and every thing makes it 1. In the light of a weather of the game the sun counts here with its number alone, and not with what it adds to the light around.
 
 **In the water** everything lies behind the fog that the record has for somebody who is in it, in the colour of deep water, up to the surface and no farther. It comes as soon as one corner of the picture is in the water, over that part of the picture and no other, so there is no frame without water on the way in. The surface from below lets one see out straight above, 49 degrees to each side, and mirrors the water beside that.
 

@@ -2,11 +2,11 @@
 
 //! Waves, and the sky and the sun in the water.
 
-use std::f32::consts::FRAC_PI_2;
+use std::f32::consts::{FRAC_PI_2, PI};
 use std::sync::Arc;
 use std::time::Duration;
 
-use bevy::image::Image;
+use bevy::camera::Exposure;
 use bevy::light::DirectionalLight;
 use bevy::math::{Quat, Vec2, Vec3};
 use bevy::transform::components::Transform;
@@ -17,6 +17,7 @@ use nvengine_render::place::{DomeState, WaterLook, WaveState};
 use nvengine_render::{AirState, Sky};
 use nvengine_testkit::made_up_sky;
 use nvengine_wgpu_seam::alone::SIDE;
+use nvengine_wgpu_water::WavePicture;
 
 use crate::lake::{Lake, at, id, level, still};
 
@@ -28,6 +29,18 @@ fn dome() -> DomeState {
         below: Vec3::ZERO,
         discs: Vec::new(),
         night: None,
+    }
+}
+
+/// A sky without a light of its own.
+fn without_air() -> AirState {
+    AirState {
+        overhead: Vec3::ZERO,
+        horizon: Vec3::ZERO,
+        above_glow: Vec3::ZERO,
+        glow: Vec3::ZERO,
+        glow_strength: 0.0,
+        halo: Vec3::ZERO,
     }
 }
 
@@ -124,14 +137,7 @@ pub fn the_path_of_the_moon() {
         look.sun = 5000.0;
         let mut lake = Lake::new().with(level(0.0, look));
         let mut sky = made_up_sky();
-        sky.air = AirState {
-            overhead: Vec3::ZERO,
-            horizon: Vec3::ZERO,
-            above_glow: Vec3::ZERO,
-            glow: Vec3::ZERO,
-            glow_strength: 0.0,
-            halo: Vec3::ZERO,
-        };
+        sky.air = without_air();
         sky.sun.direction = sun;
         sky.moon.direction = moon;
         sky.moon.glow = Vec3::ZERO;
@@ -150,6 +156,67 @@ pub fn the_path_of_the_moon() {
     // Half of the disc, which is white, is 188 on a screen.
     let [red, ..] = middle_with(Vec3::NEG_Y, to_light);
     assert!((60..=188).contains(&red), "the path is {red} of 255");
+}
+
+/// A wave with the sun in it is 2.5 times white, however bright the sun is, so what is beside it gets darker. The row looks 11.9 degrees
+/// farther down than where the sun is seen, so a slope of half of that would fit. With a sun of 100 there are exp(-tan(5.9)^2 *
+/// 201) = 0.116 as many of those, and 0.29 of white is 147 on a screen.
+pub fn a_sun_that_is_far_brighter_than_white() {
+    let down = 20.0_f32.to_radians();
+    let to_light = Vec3::new(0.0, down.sin(), -down.cos());
+    let beside = |illuminance: f32| {
+        let mut lake = Lake::new().with(level(0.0, mirror()));
+        let light = DirectionalLight {
+            illuminance,
+            ..DirectionalLight::default()
+        };
+        let light = (light, Transform::default().looking_to(-to_light, Vec3::Y));
+        lake.0.world_mut().spawn(light);
+        let picture = lake.picture(Vec3::Y * 2.0, Quat::from_rotation_x(-down));
+        assert_eq!(at(&picture, SIDE / 2, SIDE / 2)[0], 255);
+        at(&picture, SIDE / 2, 96)[0]
+    };
+    for illuminance in [100_000.0, 1.0e7] {
+        let seen = beside(illuminance);
+        assert!(seen.abs_diff(147) <= 3, "{seen} with {illuminance} lux");
+    }
+}
+
+/// The light around is 0.2 of the white of a screen here, and the sun adds 0.5 to that where a surface faces it. As numbers of a file
+/// these are 0.481 and 0.850 (as light, by the power of 2.2), so the number of the sun alone is 0.369, which is a light of 0.112. The
+/// water in the middle mirrors the sun straight, with slopes that make 0.477 of it times pi: 0.167, which is 114 on a screen. With
+/// the light of the engine itself it is 0.749, which is 224.
+pub fn the_sun_of_a_weather() {
+    let down = 20.0_f32.to_radians();
+    let to_light = Vec3::new(0.0, down.sin(), -down.cos());
+    let white = Exposure::default().exposure();
+    let middle_with = |is_of_weather: bool| {
+        let mut look = mirror();
+        look.sun = 2.5;
+        look.deep = Vec3::ZERO;
+        look.shallow = Vec3::ZERO;
+        let mut lake = Lake::new().with(level(0.0, look));
+        let mut sky = made_up_sky();
+        sky.air = without_air();
+        sky.sun.direction = to_light;
+        sky.moon.direction = Vec3::NEG_Y;
+        sky.moon.glow = Vec3::ZERO;
+        sky.light.around = Vec3::splat(0.2 / white);
+        sky.is_of_weather = is_of_weather;
+        lake.place().light = None;
+        let world = lake.0.world_mut();
+        world.insert_resource(Sky(Some(sky.into())));
+        let light = DirectionalLight {
+            illuminance: 0.5 * PI / white,
+            ..DirectionalLight::default()
+        };
+        world.spawn((light, Transform::default().looking_to(-to_light, Vec3::Y)));
+        let picture = lake.picture(Vec3::Y * 2.0, Quat::from_rotation_x(-down));
+        at(&picture, SIDE / 2, SIDE / 2)[0]
+    };
+    let [of_engine, of_weather] = [false, true].map(middle_with);
+    assert!(of_engine.abs_diff(224) <= 3, "{of_engine}");
+    assert!(of_weather.abs_diff(114) <= 3, "{of_weather}");
 }
 
 /// The picture rises evenly from its left to its right side, by one step of 255 from each of its 256 pixels to the next. The water
@@ -189,7 +256,7 @@ pub fn from_a_file() {
         };
         lake.place().waters.insert(id(1), level(0.0, look));
         lake.0.update();
-        while lake.0.world().resource::<Loads<Image>>().pending() > 0 {
+        while lake.0.world().resource::<Loads<WavePicture>>().pending() > 0 {
             lake.0.update();
         }
         let picture = lake.picture(Vec3::new(0.5, 1.0, 0.0), Quat::from_rotation_x(-FRAC_PI_2));

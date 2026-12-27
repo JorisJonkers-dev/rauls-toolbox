@@ -196,6 +196,7 @@ fn look() -> WaterLook {
         shallow: Vec3::new(0.10, 0.20, 0.17),
         deep: Vec3::new(0.012, 0.045, 0.055),
         mirror: Vec3::ONE,
+        image: 1.0,
         opacity: 0.25,
         mirrors_things: true,
         mirrored: 0.02,
