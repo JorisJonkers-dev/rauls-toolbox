@@ -73,6 +73,32 @@ source = "https://docs.example.org/MadeUpMove"
 summary = "Moves."
 "#;
 
+/// Rows that say how the arguments stand in the bytes.
+const ROWS_WITH_NUMBERS: &str = r#"origin = "vanilla"
+
+[[function]]
+name = "MadeUpAsk"
+opcode = 0x1001
+opcode_source = "https://docs.example.org/numbers"
+returns = "int"
+source = "https://docs.example.org/MadeUpAsk"
+summary = "Asks."
+params = [
+    { name = "what", type = "text", encoding = "enum:coins" },
+    { name = "number", type = "int" },
+]
+
+[[function]]
+name = "MadeUpGive"
+opcode = 0x1002
+opcode_source = "https://docs.example.org/numbers"
+returns = "nothing"
+source = "https://docs.example.org/MadeUpGive"
+summary = "Shows a message."
+params = [{ name = "message", type = "form" }]
+trailer = ["format_vars", "int32"]
+"#;
+
 const ASK: u16 = 0x1001;
 const GIVE: u16 = 0x1002;
 const MOVE: u16 = 0x1003;
@@ -123,7 +149,11 @@ fn variables(names: &[&str]) -> Vec<VarDecl> {
 
 /// What a mod with these scripts calls. Each has the variables `count` and `who`.
 fn calls_of(scripts: &[(&str, &[Ins])]) -> Calls {
-    let (known, mut calls) = (known(), Calls::default());
+    calls_by(&known(), scripts)
+}
+
+fn calls_by(known: &Known, scripts: &[(&str, &[Ins])]) -> Calls {
+    let mut calls = Calls::default();
     let variables = variables(&["count", "who"]);
     for (text, ins) in scripts {
         let script = Script {
@@ -131,7 +161,7 @@ fn calls_of(scripts: &[(&str, &[Ins])]) -> Calls {
             text: Some(text),
             variables: &variables,
         };
-        calls.script(&script, &known, inside);
+        calls.script(&script, known, inside);
     }
     calls
 }
@@ -297,6 +327,36 @@ fn a_text_in_quotes_can_be_a_number_of_a_list() {
         let calls = calls_of(&[(text, &ins)]);
         assert_eq!(calls.scripts.fitting, fitting, "{text}");
         assert_eq!(calls.pairs.len() as u64, fitting);
+    }
+}
+
+#[test]
+fn a_row_that_says_how_the_arguments_stand_refuses_no_text_that_fits() {
+    let known = known_with(ROWS_WITH_NUMBERS, Game::NewVegas);
+    let ask = arg::block(&[arg::code(7), arg::int(3)]);
+    let message = |last| {
+        let values = arg::block(&[arg::local('s', 1)]);
+        let parts = [
+            arg::block(&[arg::reference(1)]),
+            values,
+            arg::bare_int(last),
+        ];
+        parts.concat()
+    };
+    for (number, bytes, text, fitting, with_more) in [
+        (ASK, ask.clone(), "MadeUpAsk Found 3", 1, 0),
+        (ASK, ask.clone(), "MadeUpAsk \"Coins found\", 3", 1, 0),
+        (ASK, ask, "MadeUpAsk \"Coins found\" 4", 0, 0),
+        (GIVE, message(0), "MadeUpGive Coin count", 1, 0),
+        (GIVE, message(1), "MadeUpGive Coin count 1", 1, 0),
+        (GIVE, message(1), "MadeUpGive Coin, count, 1", 1, 0),
+        (GIVE, message(1), "MadeUpGive Coin count 2", 1, 1),
+        (GIVE, message(0), "MadeUpGive Coin who", 0, 0),
+    ] {
+        let calls = calls_by(&known, &[(text, &[Ins::Call(None, number, Some(bytes))])]);
+        let scripts = calls.scripts;
+        assert_eq!(scripts.fitting, fitting, "{text}");
+        assert_eq!(scripts.fitting_with_more, with_more, "{text}");
     }
 }
 

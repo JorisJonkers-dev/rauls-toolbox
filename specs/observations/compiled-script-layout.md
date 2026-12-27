@@ -55,4 +55,4 @@ One script of either of the first two kinds.
 
 Supported. None of the 26,351 scripts is refused. No statement and no part of an expression is left unexplained, the stored length of every block is the number of bytes up to its end, and the parameters of every call whose function has a row are read to their end. 6 scripts of New Vegas have a count of statements in an `If` that is not the distance to the next part of it. Fewer than 100 scripts have an `EndIf`, an `Else` or an `ElseIf` with no `If`, or an `Else` in the middle of an `If`, so the original compiler takes them.
 
-The text says the same as the bytes in 26,338 of the 26,351 scripts. The other 13 have a text that was changed after they were compiled, or a line that the original leaves out in a way that is not understood.
+The text says the same as the bytes in 26,337 of the 26,351 scripts. The other 14 have a text that was changed after they were compiled, or a line that the original leaves out in a way that is not understood.

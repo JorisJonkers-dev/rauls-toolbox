@@ -237,6 +237,13 @@ mod made_up {
             .map(|one| one.name)
     }
 
+    /// The number of a function in its row, or this one.
+    fn number(name: &str, otherwise: u16) -> u16 {
+        let catalogue = Catalogue::builtin().unwrap();
+        let number = catalogue.by_name(name).and_then(|row| row.opcode);
+        number.map_or(otherwise, |number| u16::try_from(number).unwrap())
+    }
+
     /// A plugin with these scripts and conditions.
     fn plugin(scripts: &[(Vec<u8>, String)], conditions: &[u16]) -> Vec<u8> {
         let mut group = GroupSpec::top(b"SCPT");
@@ -287,11 +294,11 @@ mod made_up {
             panic!("the game has two functions with a body");
         };
         let without = of_the_game(|far| far != State::Body).next().unwrap();
-        let three = ScdaBuilder::new()
-            .call(0x1111)
-            .call(0x1112)
-            .call(0x1113)
-            .build();
+        let numbers = [first, second, &without].map(|name| number(name, 0x1300));
+        let three = numbers
+            .iter()
+            .fold(ScdaBuilder::new(), |script, number| script.call(*number));
+        let three = three.build();
         let text = format!("scn ScriptOfTheOwner\n{first} ; of the owner\n{second}\n{without}\n");
         // Its text was changed after it was compiled.
         let changed = text
@@ -348,9 +355,10 @@ mod made_up {
         assert_eq!(uses(&count, &without), [2, 2, 1]);
         assert_eq!(uses(&count, "Print"), [1, 1, 0]);
         assert_eq!(uses(&count, "GetDistance"), [2, 3, 0]);
-        let numbers = count.functions.iter().filter_map(|one| one.number);
-        let numbers: std::collections::BTreeSet<u16> = numbers.collect();
-        assert_eq!(numbers, [0x1111, 0x1112, 0x1113].into());
+        for (name, number) in [first, second, &without].into_iter().zip(numbers) {
+            let mut same = count.functions.iter().filter(|one| one.name == *name);
+            assert_eq!(same.next().unwrap().number, Some(number));
+        }
         let far = |name: &str| {
             count
                 .functions

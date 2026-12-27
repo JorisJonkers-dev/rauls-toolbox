@@ -112,16 +112,18 @@ copy of a script is no other script.
 | | New Vegas with its add-ons | Fallout 3 with its add-ons |
 | --- | ---: | ---: |
 | Compiled scripts | 14,514 | 11,841 |
-| Their text fits | 14,503 | 11,835 |
+| Their text fits | 14,503 | 11,834 |
 | There is no text | 3 | 1 |
-| Functions that are called | 440 | 368 |
-| Of these, with a certain number | 323 | 278 |
+| Functions that are called | 427 | 361 |
+| Of these, with a certain number | 339 | 295 |
 | Of these, seen with it in one script only | 43 | 47 |
-| Names that share their number with another name | 60 | 26 |
+| Of these, with the number of their row only | 3 | 14 |
+| Names that share their number with another name | 34 | 20 |
 
-All 230 functions that have a number in both games have the same one in both. Where a condition can name a function too,
-its number in a script is that of the condition and 0x1000 more: 109 functions of New Vegas and 89 of Fallout 3, and none
-is another. A called function without a certain number stands in conditions only, or shares its number with another name,
+All 247 functions that have a number in both games have the same one in both. Where a condition can name a function too,
+its number in a script is that of the condition and 0x1000 more, and none is another
+([the numbers](../../specs/observations/game-function-numbers.md)). They stand in the rows since, so a mod that calls one of
+them needs no text for it. A called function without a certain number stands in conditions only, or shares its number with another name,
 and one of New Vegas was seen with two numbers.
 
 **What is in the files.** Names of functions and numbers. A name that is not on our list of functions is written only when it

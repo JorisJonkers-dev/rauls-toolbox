@@ -431,8 +431,13 @@ impl<'t, 'p> Both<'_, 't, 'p> {
         for arg in args {
             at = match arg {
                 Arg::FormatVars(args) => self.arguments(bits, at, args)?,
-                // The compiler adds it: no word of the text is it.
-                Arg::Int32(_) => at,
+                // The compiler adds it, and the text can have it behind the values of a message: `[observed]`, the
+                // observation `script-message-values`.
+                Arg::Int32(number) => {
+                    let behind = at + usize::from(bits.get(at).is_some_and(|bit| bit.is_sign(",")));
+                    let own = self.argument(bits, behind, &Arg::Int(*number));
+                    own.unwrap_or(at)
+                }
                 arg => {
                     let at = at + usize::from(bits.get(at).is_some_and(|bit| bit.is_sign(",")));
                     self.argument(bits, at, arg).ok_or(Misfit::Arguments)?
@@ -460,8 +465,9 @@ impl<'t, 'p> Both<'_, 't, 'p> {
             Arg::Float(value) => number
                 .filter(|(number, _)| is_near(*number, *value))
                 .map(|(_, ends)| ends),
-            // The name of a form can stand in quotes too: `[observed]`, two scripts of the two games.
-            Arg::Ref(_) if matches!(first.piece, Piece::Quoted(_)) => Some(at + 1),
+            // The name of a form can stand in quotes too, and a word of a list: `[observed]`, two scripts of the two games
+            // and the observation `script-words-as-they-are`.
+            Arg::Ref(_) | Arg::Enum(_) if matches!(first.piece, Piece::Quoted(_)) => Some(at + 1),
             Arg::Ref(_) => name
                 .filter(|name| name.owner.is_none())
                 .map(|name| name.ends),

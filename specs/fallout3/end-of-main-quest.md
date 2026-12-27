@@ -150,7 +150,7 @@ What the main quest does with the game in Fallout 3: how it begins and ends, and
 
 ### C11
 
-- claim: The calendar of Fallout 3 does not stand in 2277 from the first scene on: scripts set the year to 2268, to 2274 and to 2277, and a day and a month with them.
+- claim: Scripts of Fallout 3 set the year of the calendar to 2268, to 2274 and to 2277, one script each, and others set the month and the day.
 - tag: observed
 - source: observation:fallout3-function-list
 - method: counted the scripts that give the variables of the clock a number; which scene each belongs to was not read
@@ -158,7 +158,7 @@ What the main quest does with the game in Fallout 3: how it begins and ends, and
 - date: 2026-12-27
 - by: JorisJonkers-dev
 - confidence: medium
-- falsified-by: In every scene before the way out the variable GameYear holds 2277.
+- falsified-by: No compiled script of Fallout 3 sets the variable GameYear to 2268 or to 2274.
 
 ## Data or program
 
@@ -180,7 +180,7 @@ Where the rule of each claim lives: in the plugins that the player owns (a recor
 
 ## Open questions
 
-- What the calendar shows at each moment of the beginning: the birth, the first steps, the birthday, the test and the way out. C9 knows only the last of them, and C11 is a guess for the others. The first day of a new game depends on it.
+- What the calendar shows at each moment of the beginning: the birth, the first steps, the birthday, the test and the way out. C9 knows only the last of them. C11 has the years that scripts set, and not in which scene. The first day of a new game depends on it.
 - What exactly can be changed at the way out: the page says only that it is the last chance.
 - Which function or film ends the game, and whether the program of Fallout 3 does something of its own there (the first screen, the saved game). Request fallout3-end-and-add-ons.
 - Whether a saved game from before the add-on goes on after it was added.
