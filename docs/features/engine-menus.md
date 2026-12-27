@@ -187,7 +187,7 @@ game**:
   letters of the game are the settings ours in everything.
 - **When you want the settings of the original**, take **Original** or **Plain** as the menu style. Then they stand as in the file of the game: the
   options in its list with its lines, and the preview in the place that the file leaves free.
-- **When a mod brings that file**, you get the settings of the mod, whatever menu style you have.
+- **When a mod brings another file for them**, you get the settings of the mod, whatever menu style you have.
 
 **The saved games, each question and the loading screen** are arranged by us too, and have the same look. Those of the game itself are
 not shown: it has no page with characters, and its loading screen knows nothing of the hints and of how much is loaded here. They keep the look of
@@ -211,8 +211,11 @@ other has an `.override` file beside it ([more](mod-conflicts-view.md#the-overri
 | The ground behind what you read, the preview of an option and the line with the keys | this engine | nothing |
 
 **Tale of Two Wastelands** is one game: New Vegas, with both wastelands in it. So its menus are those of New Vegas, with every file in
-the table that Tale of Two Wastelands or another mod lays over them. That was tried with a made-up game under two made-up mods, and
-not yet with the real one.
+the table that Tale of Two Wastelands or another mod lays over them. It brings larger archives with the names of those of New Vegas,
+and they win: from them come all menu files, all fonts and nearly all pictures of the menus, among them its name and its ground. The
+add-ons of New Vegas give the rest, a few pictures of their own. The menu files in them are those of New Vegas to the byte, so they
+count as the game's and not as those of a mod. `[observed]` in an installation of it: `town_walk --menus` says which archive each
+file is read from ([how to](engine-town-walk.md)).
 
 **No music plays in the main menu yet**, neither that of the game nor that of a mod.
 
