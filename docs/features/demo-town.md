@@ -11,9 +11,9 @@ It is written as the files that a game has, a plugin and an archive, so the engi
 
 ## State
 
-Partly built. The plan of the town, the land, the weathers, the files and the houses are there. The streets, the poles and lamps, the
-road stop, the cars and yards, and the people come as kits of their own, each in its own change; until a kit is there, its things
-are missing from the town and nothing else changes.
+Partly built. The plan of the town, the land, the weathers, the files, the houses, the streets, and the poles with their wires and lamps
+are there. The road stop, the cars and yards, and the people come as kits of their own, each in its own change; until a kit is there,
+its things are missing from the town and nothing else changes.
 
 ## How to use it
 
