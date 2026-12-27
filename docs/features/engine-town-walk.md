@@ -92,11 +92,11 @@ Without `--sheet` or `--picture` a window opens at the first place, and Page Dow
 `--hour`, `--size`, `--quality`, `--style` and `--set` work here too. The places of a tour have six hours in turn, four by day, one at a
 low sun and one at night.
 
-The folder then has one picture for each place and beside it a text with the same name: where it is, how high the sun is, what
-stands there and what of it is not shown and why, by its kind, how much of the picture is black, white or magenta, its brightness,
-the time of a frame, the draw calls and the memory. A picture in which something looks wrong, such as much white or magenta, is marked
-in its text. `files.txt` has the files that could not be used or not wholly, and `index.html` shows the pictures one by one with their
-texts, with the arrow keys.
+The folder then has one picture for each place and beside it a text with the same name: where it is, how high the sun is, which weather
+counts and which colours the place has, what stands there and what of it is not shown and why, by its kind, how much of the picture is
+black, white or magenta, its brightness, the time of a frame, the draw calls and the memory. A picture in which something looks wrong,
+such as much white or magenta, is marked in its text. `files.txt` has the files that could not be used or not wholly, and `index.html`
+shows the pictures one by one with their texts, with the arrow keys.
 
 **These pictures are made from the files of the game. Keep them for yourself**: they belong into no repository, no issue and no
 pull request ([LEGAL.md](../../LEGAL.md#the-copyright-rules)).

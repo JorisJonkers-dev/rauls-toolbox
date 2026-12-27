@@ -13,8 +13,10 @@ use nvengine_actors::FilesOfPeople;
 use nvengine_assets::{AssetError, AssetReport};
 use nvengine_loop::RunningGame;
 use nvengine_places::far::FarLand;
+use nvengine_render::place::CoverState;
 use nvengine_render::{Scene, Sky};
 use nvengine_render_wgpu::Work;
+use nvengine_sky::WeatherNow;
 use nvengine_world::axes::to_plugin;
 use nvengine_world::{Near, Spot};
 use nvsim_core::Projection;
@@ -196,6 +198,19 @@ impl Lines<'_> {
             text.line(
                 "sun",
                 format!("{up:.0} degrees over the horizon on day {day} of month {month} in {year}"),
+            );
+        }
+        let now = world.resource::<WeatherNow>().0.iter();
+        let now = now.map(|(id, time, share)| format!("{share:.2} of {id} by {time:?}"));
+        text.line("weather", now.collect::<Vec<_>>().join(", "));
+        if let Some(screen) = &world.resource::<Scene>().frame().place.screen {
+            let CoverState { colour, share } = &screen.tint;
+            text.line(
+                "colours of the place",
+                format!(
+                    "saturation {:.2}, contrast {:.2} around {:.2}, brightness {:.2}, {share:.2} of the tint {colour:.2}",
+                    screen.saturation, screen.contrast, screen.contrast_middle, screen.brightness
+                ),
             );
         }
     }
