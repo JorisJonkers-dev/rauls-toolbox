@@ -34,6 +34,7 @@ use nvsim_world::commands::move_;
 use crate::folder::Town;
 use crate::guide::{Guide, Stop};
 use crate::keeps::Keeps;
+use crate::pace::Listens;
 use crate::passes::{self, Pass};
 use crate::places::Finder;
 use crate::rays::Lands;
@@ -99,6 +100,8 @@ pub struct Measured {
     pub there: Option<f64>,
     /// How many threads of the processor other programs had meanwhile, if the system says so.
     pub others: Option<f64>,
+    /// How fast the card ran meanwhile, in megahertz, if its driver says so.
+    pub clock: Option<f64>,
     /// The memory of the program after it and what it has in the memory of the card, in bytes.
     pub memory: [u64; 2],
 }
@@ -119,6 +122,7 @@ impl Measured {
             .map(|(one, other)| one.max(other));
         let others = self.others.zip(again.others);
         self.others = others.map(|(one, other)| one.max(other));
+        self.clock = again.clock;
         self.memory = again.memory;
     }
 }
@@ -306,6 +310,7 @@ impl Trip {
         self.is_at(&step.name, PLAYS);
         let since = Moment::now();
         let worked_before = worked();
+        let listens = Listens::begins();
         let begins = Instant::now();
         let first = self.clock.number() + 1;
         let tick = self.tick();
@@ -331,6 +336,7 @@ impl Trip {
             }
         }
         let last = self.clock.number();
+        let clock = listens.and_then(Listens::ends);
         let others = worked_before.zip(worked()).map(|(before, now)| {
             let [all, own] = [0, 1].map(|of| now[of] - before[of]);
             (all - own).max(0.0) / begins.elapsed().as_secs_f64()
@@ -372,6 +378,7 @@ impl Trip {
             comes,
             there,
             others,
+            clock,
             memory: [memory(), card_memory()],
         })
     }

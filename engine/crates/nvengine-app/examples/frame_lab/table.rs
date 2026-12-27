@@ -137,7 +137,7 @@ pub fn of_frames(all: &[Measured]) -> String {
             took.worst,
             Took::half(frames, Frame::main),
             Took::half(frames, Frame::render),
-            Took::card(frames).map_or("?".to_owned(), |card| format!("{card:.2}")),
+            card(place),
             by_ticks(false),
             by_ticks(true),
             frames.len(),
@@ -152,6 +152,17 @@ pub fn of_frames(all: &[Measured]) -> String {
         );
     }
     text
+}
+
+/// What the card worked on the frame in the middle, and how fast it ran.
+fn card(place: &Measured) -> String {
+    let Some(card) = Took::card(&place.frames) else {
+        return "?".to_owned();
+    };
+    place.clock.map_or_else(
+        || format!("{card:.2}"),
+        |clock| format!("{card:.2} at {clock:.0} MHz"),
+    )
 }
 
 /// How many cells came near or were left.
@@ -365,6 +376,7 @@ mod tests {
             comes: true,
             there: None,
             others: None,
+            clock: None,
             memory: [0; 2],
         }
     }
@@ -399,8 +411,13 @@ mod tests {
 
     #[test]
     fn the_tables_have_a_column_or_a_row_for_each_place() {
-        let all = [place("hill", &[1.5; 9]), place("door", &[2.0; 9])];
+        let mut all = [place("hill", &[1.5; 9]), place("door", &[2.0; 9])];
+        all[1].clock = Some(1550.0);
+        for frame in &mut all[1].frames {
+            frame.card = Some(1.25);
+        }
         let frames = of_frames(&all);
+        assert!(frames.contains("| 1.25 at 1550 MHz |"), "{frames}");
         let width = |line: &str| line.matches('|').count();
         let mut widths = frames.lines().map(width);
         let head = widths.next();
