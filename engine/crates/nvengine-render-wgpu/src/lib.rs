@@ -25,6 +25,7 @@ mod grouped;
 mod joined;
 mod light;
 mod picture;
+mod shaders;
 mod sky;
 mod surface;
 mod turns;
@@ -139,6 +140,7 @@ impl Plugin for BackendPlugin {
         grouped::add(app);
         joined::add(app);
         turns::add(app);
+        shaders::add(app);
         if let Target::Memory { width, height } = self.0 {
             picture::add(app, width, height);
         }

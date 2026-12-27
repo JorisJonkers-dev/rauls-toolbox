@@ -2,6 +2,8 @@
 
 //! Models that the bones of a skeleton move, and how one is put on a skeleton.
 
+use std::time::Duration;
+
 use bevy::asset::Asset;
 use bevy::ecs::system::SystemParamItem;
 use bevy::math::{Affine3A, Mat4};
@@ -254,6 +256,10 @@ impl EngineAsset for SkinnedModel {
             bones: vec![vec![bone]],
             ..Self::default()
         }
+    }
+
+    fn later(&self) -> Duration {
+        self.drafts.iter().map(Draft::later).sum()
     }
 
     fn complete(&mut self, needs: &mut SystemParamItem<'_, '_, Self::Needs>) {

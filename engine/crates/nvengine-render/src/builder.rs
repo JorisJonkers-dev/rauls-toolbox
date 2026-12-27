@@ -8,12 +8,15 @@ use std::sync::Arc;
 use bevy::ecs::change_detection::DetectChanges;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::system::{Local, Res, ResMut, SystemParam};
+use bevy::math::Vec3;
 use nvdata_resolve::FormId;
 use nvengine_loop::{Frame, RunningGame};
 use nvengine_mirror::RowHistory;
 use nvengine_settings::Settings;
 use nvengine_world::axes::{to_bevy, to_plugin, turn_to_bevy};
-use nvengine_world::{CELLS_AROUND, CameraSpace, Cells, Near, ReferenceMirror, Spot, Things};
+use nvengine_world::{
+    CELLS_AROUND, CameraSpace, Cells, Near, Portion, ReferenceMirror, Spot, Things,
+};
 use nvsim_world::rows::reference::ReferenceRow;
 
 use crate::figure::Figures;
@@ -63,6 +66,7 @@ pub struct SceneBuilder<'w, 's> {
     settings: Res<'w, Settings>,
     cells: Res<'w, Cells>,
     near: ResMut<'w, Near>,
+    portion: Res<'w, Portion>,
     /// Where each thing is that has a model.
     things: Local<'s, Things>,
     /// The cells whose ground is in the scene.
@@ -101,7 +105,7 @@ impl SceneBuilder<'_, '_> {
             self.things.put(*id, None);
             scene.meshes.remove(InstanceId(*id));
         }
-        let new = self.follow();
+        self.follow();
         // Between two ticks this has what moves too, and then the scene sees that both states are the same.
         for id in self.rows.shown() {
             let id = InstanceId(*id);
@@ -118,21 +122,32 @@ impl SceneBuilder<'_, '_> {
                 scene.meshes.remove(id);
             }
         }
-        if let Some(new) = &new {
-            self.leave(scene);
-            for spot in new {
-                for id in self.things.at(*spot) {
-                    show(&self.rows, scene, InstanceId(id));
-                }
-            }
-        }
+        self.leave(scene);
         if self.cells.is_changed() {
             let all: Vec<_> = self.near.spots().collect();
-            self.lay(scene, &all);
-        } else if let Some(new) = &new {
-            self.lay(scene, new);
+            for spot in all {
+                self.lay(scene, spot);
+            }
         }
+        self.come(scene);
         self.people(scene);
+    }
+
+    /// Shows the cells that are new, with everything in them, as many as the portion of this frame allows.
+    fn come(&mut self, scene: &mut SceneFrame) {
+        if self.near.coming() == 0 {
+            return;
+        }
+        let portion = self.portion.begins();
+        while let Some(spot) = self.near.take() {
+            for id in self.things.at(spot) {
+                show(&self.rows, scene, InstanceId(id));
+            }
+            self.lay(scene, spot);
+            if portion.is_over() {
+                break;
+            }
+        }
     }
 
     /// Shows everybody who is near, as they are in this frame.
@@ -159,48 +174,59 @@ impl SceneBuilder<'_, '_> {
         }
     }
 
-    /// Moves what is near to where the camera is, and gives the spots that are new.
-    fn follow(&mut self) -> Option<Vec<Spot>> {
-        let place = to_plugin(self.camera.place);
-        let camera = self.space.0.and_then(|space| Spot::of(space, place));
+    /// Moves what is near to where the camera is.
+    fn follow(&mut self) {
+        let CameraState {
+            place, rotation, ..
+        } = *self.camera;
+        let camera = self
+            .space
+            .0
+            .and_then(|space| Spot::of(space, to_plugin(place)));
         let around = u32::try_from(self.settings.get(CELLS_AROUND)).unwrap_or(0);
-        self.near.follow(camera, around)
+        let [east, north, _] = to_plugin(rotation * Vec3::NEG_Z);
+        self.near.follow(camera, around, [east, north]);
     }
 
-    /// Takes away what is not near any more.
+    /// Takes away the cells that are not near any more, with everything in them, as many as the portion of this frame allows.
     fn leave(&mut self, scene: &mut SceneFrame) {
-        let far = |id: &InstanceId| !self.near.shows(self.things.spot(id.0));
-        let far: Vec<_> = scene.meshes.keys().filter(far).collect();
-        for id in far {
-            scene.meshes.remove(id);
-        }
-        self.ground.retain(|spot, id| {
-            let stays = self.near.shows(Some(*spot));
-            if !stays {
-                scene.ground.remove(*id);
+        let Some(mut spot) = self.near.leaves() else {
+            return;
+        };
+        let portion = self.portion.begins();
+        loop {
+            for id in self.things.at(spot) {
+                scene.meshes.remove(InstanceId(id));
             }
-            stays
-        });
+            if let Some(ground) = self.ground.remove(&spot) {
+                scene.ground.remove(ground);
+            }
+            if portion.is_over() {
+                break;
+            }
+            let Some(next) = self.near.leaves() else {
+                break;
+            };
+            spot = next;
+        }
     }
 
-    /// Lays the ground of these cells.
-    fn lay(&mut self, scene: &mut SceneFrame, spots: &[Spot]) {
-        for spot in spots {
-            let land = self.cells.land(*spot);
-            let id = land.map(|(id, _)| CellId(id));
-            let before = match id {
-                Some(id) => self.ground.insert(*spot, id),
-                None => self.ground.remove(spot),
-            };
-            if let Some(before) = before.filter(|before| Some(*before) != id) {
-                scene.ground.remove(before);
-            }
-            if let Some((_, land)) = land
-                && let Some(id) = id
-            {
-                let state = Arc::new(GroundState::new(spot.grid, land));
-                scene.ground.set(id, Arc::clone(&state), state);
-            }
+    /// Lays the ground of this cell.
+    fn lay(&mut self, scene: &mut SceneFrame, spot: Spot) {
+        let land = self.cells.land(spot);
+        let id = land.map(|(id, _)| CellId(id));
+        let before = match id {
+            Some(id) => self.ground.insert(spot, id),
+            None => self.ground.remove(&spot),
+        };
+        if let Some(before) = before.filter(|before| Some(*before) != id) {
+            scene.ground.remove(before);
+        }
+        if let Some((_, land)) = land
+            && let Some(id) = id
+        {
+            let state = Arc::new(GroundState::new(spot.grid, land));
+            scene.ground.set(id, Arc::clone(&state), state);
         }
     }
 }

@@ -7,6 +7,8 @@ use std::collections::HashMap;
 use std::marker::PhantomData;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
 
 use bevy::app::{App, Plugin, PreUpdate};
 use bevy::asset::{AssetApp, AssetId, AssetTrackingSystems, Assets, Handle};
@@ -15,6 +17,7 @@ use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Res, ResMut, StaticSystemParam, SystemParam};
 use bevy::tasks::{IoTaskPool, Task, TaskPool, block_on};
 use nvdata_vfs::VPath;
+use nvengine_world::Portion;
 
 use crate::convert::{ConvertCtx, Converter, EngineAsset};
 use crate::report::AssetReport;
@@ -33,6 +36,14 @@ type Convert<A> = fn(&[u8], &ConvertCtx<<A as EngineAsset>::Kind>) -> Result<A, 
 struct Loading<A: EngineAsset> {
     key: Key<A>,
     task: Task<Result<A, AssetProblem>>,
+    /// How many nanoseconds it costs [later](EngineAsset::later), when the task is finished.
+    later: Arc<AtomicU64>,
+}
+
+impl<A: EngineAsset> Loading<A> {
+    fn later(&self) -> Duration {
+        Duration::from_nanos(self.later.load(Ordering::Acquire))
+    }
 }
 
 enum Known<A: EngineAsset> {
@@ -99,9 +110,15 @@ impl<A: EngineAsset> AssetLoader<'_, A> {
         let extension = extension.to_owned();
         let convert = self.loads.converters.get(extension.as_str()).copied();
         // The pool is there when Bevy's own plugin made it, and made here otherwise.
+        let later = Arc::new(AtomicU64::new(0));
+        let of_it = Arc::clone(&later);
         let task = IoTaskPool::get_or_init(TaskPool::default).spawn(async move {
             let convert = convert.ok_or(AssetError::NoConverter(extension));
-            read(&source, &path, convert, kind).map_err(|reason| AssetProblem {
+            let asset = read(&source, &path, convert, kind);
+            let later = asset.as_ref().map_or_default(EngineAsset::later);
+            let nanos = u64::try_from(later.as_nanos()).unwrap_or(u64::MAX);
+            of_it.store(nanos, Ordering::Release);
+            asset.map_err(|reason| AssetProblem {
                 from: source.provider(&path),
                 path,
                 reason,
@@ -109,7 +126,7 @@ impl<A: EngineAsset> AssetLoader<'_, A> {
         });
         let known = Known::Loading(handle.clone());
         self.loads.known.insert(key.clone(), known);
-        self.loads.loading.push(Loading { key, task });
+        self.loads.loading.push(Loading { key, task, later });
         handle
     }
 }
@@ -155,9 +172,15 @@ fn read<A: EngineAsset>(
     result.map_err(AssetError::Format)
 }
 
-/// Puts every asset that is ready in its place, or its placeholder.
+/// Puts the assets that are ready in their place, or their placeholders, until the time of this frame is over. One that is too
+/// large for the rest of it waits until it is the first one.
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Bevy hands a system its parameters by value"
+)]
 fn finish<A: EngineAsset>(
     mut loads: ResMut<Loads<A>>,
+    portion: Res<Portion>,
     mut assets: ResMut<Assets<A>>,
     mut report: ResMut<AssetReport>,
     mut needs: StaticSystemParam<A::Needs>,
@@ -166,7 +189,15 @@ fn finish<A: EngineAsset>(
         return;
     }
     let Loads { loading, known, .. } = &mut *loads;
-    for Loading { key, task } in loading.extract_if(.., |one| one.task.is_finished()) {
+    let portion = portion.begins();
+    let mut is_first = true;
+    let ready = loading.extract_if(.., |one| {
+        let fits = || portion.has_room_for(one.later());
+        one.task.is_finished() && (std::mem::take(&mut is_first) || fits())
+    });
+    for one in ready {
+        portion.costs(one.later());
+        let Loading { key, task, .. } = one;
         let mut asset = block_on(task).unwrap_or_else(|problem| {
             report.add(problem);
             A::placeholder(key.1)
@@ -175,13 +206,15 @@ fn finish<A: EngineAsset>(
         if let Some(gaps) = asset.gaps() {
             report.count(&key.0, gaps);
         }
-        let Some(Known::Loading(handle)) = known.get(&key) else {
-            continue;
-        };
-        let id = handle.id();
-        // The handle in `known` kept the place, so there is always one.
-        let _ = assets.insert(id, asset);
-        known.insert(key, Known::Loaded(id));
+        if let Some(Known::Loading(handle)) = known.get(&key) {
+            let id = handle.id();
+            // The handle in `known` kept the place, so there is always one.
+            let _ = assets.insert(id, asset);
+            known.insert(key, Known::Loaded(id));
+        }
+        if portion.is_over() {
+            break;
+        }
     }
 }
 
@@ -219,6 +252,7 @@ impl<C: Converter> Plugin for ConverterPlugin<C> {
 mod tests {
     use std::path::PathBuf;
     use std::thread::{self, ThreadId};
+    use std::time::Duration;
 
     use bevy::app::Update;
     use bevy::asset::Asset;
@@ -302,6 +336,52 @@ mod tests {
         settle::<Image>(&mut app);
         assert_eq!(red(&app, &handle), 20);
         assert_eq!(problems(&app), []);
+    }
+
+    #[test]
+    fn a_frame_takes_no_more_files_than_it_has_time_for_and_the_first_come_first() {
+        let dir = TempDir::new("loader-time");
+        let paths: Vec<_> = (0..20).map(|at| format!("textures/{at}.dds")).collect();
+        let made: Vec<_> = (0..20).map(texture).collect();
+        let files = paths.iter().zip(&made);
+        let files: Vec<_> = files.map(|(path, file)| (&path[..], &file[..])).collect();
+        let mut app = app(&dir, &[("Game", &files), ("Made", &[("a.made", b"a")])]);
+        app.add_plugins(ConverterPlugin::<MadeConverter>::default());
+        let handles: Vec<Handle<Image>> = paths
+            .iter()
+            .map(|path| load(&mut app, path, TextureKind::Colour))
+            .collect();
+        let other = load::<Made>(&mut app, "a.made", ());
+        let are_read = |app: &App| {
+            let images = &app.world().resource::<Loads<Image>>().loading;
+            let made = &app.world().resource::<Loads<Made>>().loading;
+            images.iter().all(|one| one.task.is_finished())
+                && made.iter().all(|one| one.task.is_finished())
+        };
+        while !are_read(&app) {
+            thread::yield_now();
+        }
+
+        // A frame without any time takes one of each kind.
+        app.insert_resource(Portion::of(Some(Duration::ZERO)));
+        for frame in 1..=3 {
+            app.update();
+            let images = app.world().resource::<Assets<Image>>();
+            let there = handles.iter().map(|handle| images.contains(handle));
+            let there: Vec<_> = there.collect();
+            assert_eq!(there.iter().filter(|there| **there).count(), frame);
+            assert!(there[..frame].iter().all(|there| *there), "{there:?}");
+            assert_eq!(app.world().resource::<Loads<Image>>().pending(), 20 - frame);
+            assert!(app.world().resource::<Assets<Made>>().contains(&other));
+        }
+        // Without a limit it takes all.
+        // What a texture costs later counts, so ten need more than this.
+        app.insert_resource(Portion::of(Some(Duration::from_millis(1))));
+        app.update();
+        assert!((7..17).contains(&app.world().resource::<Loads<Image>>().pending()));
+        app.insert_resource(Portion::default());
+        app.update();
+        assert_eq!(app.world().resource::<Loads<Image>>().pending(), 0);
     }
 
     #[test]

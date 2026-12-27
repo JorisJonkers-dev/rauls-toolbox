@@ -2,8 +2,11 @@
 
 //! Textures as engine assets, and what stands in for one.
 
+use std::time::Duration;
+
 use bevy::asset::RenderAssetUsages;
 use bevy::image::{Image, ImageAddressMode, ImageSampler, ImageSamplerDescriptor};
+use nvengine_world::Portion;
 use wgpu_types::{
     Extent3d, TextureDimension, TextureFormat, TextureViewDescriptor, TextureViewDimension,
 };
@@ -132,6 +135,9 @@ pub(crate) fn image(
     image
 }
 
+/// How long a texture of no size takes on its way to the card. In a place far away with 1000 of them, on a Ryzen 7 5800X3D, that
+/// was as long as their bytes.
+const LATER: Duration = Duration::from_micros(100);
 /// The side of the placeholder for colours, and of one of its squares, in pixels.
 const SIDE: u32 = 8;
 const SQUARE: u32 = 4;
@@ -139,6 +145,10 @@ const SQUARE: u32 = 4;
 impl EngineAsset for Image {
     type Kind = TextureKind;
     type Needs = ();
+
+    fn later(&self) -> Duration {
+        LATER + Portion::on_the_way(self.data.as_ref().map_or(0, Vec::len))
+    }
 
     /// Squares of magenta and black for colours, which nobody mistakes for a texture of a mod. For
     /// values it is a direction straight out of the surface, because squares would be read as a

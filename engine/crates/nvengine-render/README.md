@@ -30,7 +30,8 @@ Everything is in the stage `Present`, after the mirrors. The scene of the last f
 - A mesh is a placed reference whose object has a model, and `MeshState` names the file of it. A reference without a model is seen as nothing, so it is not in the frame. That the game does the same is a `[hypothesis]`.
 - A mesh is turned about its place, and it is as many times as large as its model as `size` says, along all its axes alike and around that place. `turn_to_bevy` of [nvengine-world](../nvengine-world) gives the turn, and nothing here knows the axes of a file. What a size does is a `[hypothesis]`: claim C16 of [placed-reference](../../../specs/records/placed-reference.md).
 - A mesh has its state after the last tick and after the one before it. `fraction` says how far the frame is between the two, so what moves or turns is drawn that far between them, and a turn goes the short way round. A frame without a tick changes `fraction` and nothing else.
-- Only what is near the camera is in the frame: what `Near` of [nvengine-world](../nvengine-world#what-is-near) shows.
+- Only what is near the camera is in the frame: what `Near` of [nvengine-world](../nvengine-world#what-is-near) shows. The cells of a new place come one after another, as many in a frame as its `Portion` allows, each with its ground and its things.
+- `StillToCome` is where a backend says how much of the scene it has not put into its picture yet. The loading screen stays until that is nothing.
 - `changed` names what is new, what has other states than in the last frame, and what is gone. What is gone has no state. So a backend uploads only that and needs to look at nothing else.
 - For a backend that was just switched on, everything is new, whether it is the first or takes the place of another.
 - The sky is shared and not copied. As long as nobody made a new one, the frame has the same `Arc`, and by that a backend knows that there is nothing to do.
