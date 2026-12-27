@@ -16,7 +16,7 @@ import bevy_pbr::prepass::io::{FragmentOutput, VertexOutput};
 @if(BINDLESS)
 import bevy_pbr::render::mesh_bindings::mesh;
 @if(BINDLESS)
-import bevy_render::bindless::{bindless_samplers_filtering, bindless_textures_2d};
+import bevy_render::bindless::{bindless_samplers_filtering, bindless_textures_2d_array};
 @if(!PREPASS_PIPELINE)
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
@@ -34,9 +34,11 @@ import nvengine_wgpu_seam::normals::stored::to_picture;
 import nvengine_wgpu_seam::movement::corners::moved;
 
 /// For the first texture and the eight on it: 1 if it has directions, 1 if they have a gloss, and the exponent of the shine.
-/// `strength` is 1 when the ground may shine at all, and 0 when it is as dull as in the game.
+/// `layers` has the layer of each texture on its page (`pages.rs`), by its number in `Cover` counted from 100. `strength` is 1 when
+/// the ground may shine at all, and 0 when it is as dull as in the game.
 struct Shines {
     each: array<vec4<f32>, 9>,
+    layers: array<vec4<u32>, 7>,
     strength: f32,
 }
 
@@ -50,29 +52,29 @@ struct Shines {
 @else {
 /// It is the one with which every texture of the ground is read.
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var tiles: sampler;
-@group(constants::MATERIAL_BIND_GROUP) @binding(101) var base: texture_2d<f32>;
-@group(constants::MATERIAL_BIND_GROUP) @binding(102) var layer_0: texture_2d<f32>;
-@group(constants::MATERIAL_BIND_GROUP) @binding(103) var layer_1: texture_2d<f32>;
-@group(constants::MATERIAL_BIND_GROUP) @binding(104) var layer_2: texture_2d<f32>;
-@group(constants::MATERIAL_BIND_GROUP) @binding(105) var layer_3: texture_2d<f32>;
-@group(constants::MATERIAL_BIND_GROUP) @binding(106) var layer_4: texture_2d<f32>;
-@group(constants::MATERIAL_BIND_GROUP) @binding(107) var layer_5: texture_2d<f32>;
-@group(constants::MATERIAL_BIND_GROUP) @binding(108) var layer_6: texture_2d<f32>;
-@group(constants::MATERIAL_BIND_GROUP) @binding(109) var layer_7: texture_2d<f32>;
-@group(constants::MATERIAL_BIND_GROUP) @binding(110) var opacity_0: texture_2d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(101) var base: texture_2d_array<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(102) var layer_0: texture_2d_array<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(103) var layer_1: texture_2d_array<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(104) var layer_2: texture_2d_array<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(105) var layer_3: texture_2d_array<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(106) var layer_4: texture_2d_array<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(107) var layer_5: texture_2d_array<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(108) var layer_6: texture_2d_array<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(109) var layer_7: texture_2d_array<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(110) var opacity_0: texture_2d_array<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(111) var points: sampler;
-@group(constants::MATERIAL_BIND_GROUP) @binding(112) var opacity_4: texture_2d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(112) var opacity_4: texture_2d_array<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(114) var<storage> values: ViewValues;
 @group(constants::MATERIAL_BIND_GROUP) @binding(115) var<uniform> shines: Shines;
-@group(constants::MATERIAL_BIND_GROUP) @binding(116) var base_way: texture_2d<f32>;
-@group(constants::MATERIAL_BIND_GROUP) @binding(117) var way_0: texture_2d<f32>;
-@group(constants::MATERIAL_BIND_GROUP) @binding(118) var way_1: texture_2d<f32>;
-@group(constants::MATERIAL_BIND_GROUP) @binding(119) var way_2: texture_2d<f32>;
-@group(constants::MATERIAL_BIND_GROUP) @binding(120) var way_3: texture_2d<f32>;
-@group(constants::MATERIAL_BIND_GROUP) @binding(121) var way_4: texture_2d<f32>;
-@group(constants::MATERIAL_BIND_GROUP) @binding(122) var way_5: texture_2d<f32>;
-@group(constants::MATERIAL_BIND_GROUP) @binding(123) var way_6: texture_2d<f32>;
-@group(constants::MATERIAL_BIND_GROUP) @binding(124) var way_7: texture_2d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(116) var base_way: texture_2d_array<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(117) var way_0: texture_2d_array<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(118) var way_1: texture_2d_array<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(119) var way_2: texture_2d_array<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(120) var way_3: texture_2d_array<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(121) var way_4: texture_2d_array<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(122) var way_5: texture_2d_array<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(123) var way_6: texture_2d_array<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(124) var way_7: texture_2d_array<f32>;
 }
 
 /// How often a texture is there along a side, and the points along it.
@@ -99,26 +101,35 @@ fn material_of(in: VertexOutput) -> u32 {
     return 0u;
 }
 
+/// The layer of a texture on its page, by its number.
+fn layer_of(material: u32, number: u32) -> u32 {
+    let at = number - 100u;
+    @if(BINDLESS)
+    return all_shines[numbers[material][15]].layers[at / 4u][at % 4u];
+    @else
+    return shines.layers[at / 4u][at % 4u];
+}
+
 @if(BINDLESS) {
 /// A texture of the ground, by its number.
 fn read(material: u32, number: u32, place: Place) -> vec4<f32> {
     let texture = numbers[material][number - 100u];
     let tiles = numbers[material][0];
-    return textureSampleGrad(bindless_textures_2d[texture], bindless_samplers_filtering[tiles], place.uv, place.across, place.down);
+    return textureSampleGrad(bindless_textures_2d_array[texture], bindless_samplers_filtering[tiles], place.uv, layer_of(material, number), place.across, place.down);
 }
 
 /// The colours of the first texture, which is everywhere.
 fn first_colours(material: u32, uv: vec2<f32>) -> vec3<f32> {
     let texture = numbers[material][1];
     let tiles = numbers[material][0];
-    return textureSample(bindless_textures_2d[texture], bindless_samplers_filtering[tiles], uv).rgb;
+    return textureSample(bindless_textures_2d_array[texture], bindless_samplers_filtering[tiles], uv, layer_of(material, COLOURS)).rgb;
 }
 
 /// How much each layer covers there: the first four, or the last four.
 fn opacities(material: u32, number: u32, at: vec2<f32>) -> vec4<f32> {
     let texture = numbers[material][number - 100u];
     let points = numbers[material][11];
-    return textureSampleLevel(bindless_textures_2d[texture], bindless_samplers_filtering[points], at, 0.0);
+    return textureSampleLevel(bindless_textures_2d_array[texture], bindless_samplers_filtering[points], at, layer_of(material, number), 0.0);
 }
 
 fn shine_of(material: u32, layer: u32) -> vec4<f32> {
@@ -134,36 +145,37 @@ fn read(material: u32, number: u32, place: Place) -> vec4<f32> {
     let uv = place.uv;
     let across = place.across;
     let down = place.down;
+    let layer = layer_of(material, number);
     switch number {
-        case 102u: { return textureSampleGrad(layer_0, tiles, uv, across, down); }
-        case 103u: { return textureSampleGrad(layer_1, tiles, uv, across, down); }
-        case 104u: { return textureSampleGrad(layer_2, tiles, uv, across, down); }
-        case 105u: { return textureSampleGrad(layer_3, tiles, uv, across, down); }
-        case 106u: { return textureSampleGrad(layer_4, tiles, uv, across, down); }
-        case 107u: { return textureSampleGrad(layer_5, tiles, uv, across, down); }
-        case 108u: { return textureSampleGrad(layer_6, tiles, uv, across, down); }
-        case 109u: { return textureSampleGrad(layer_7, tiles, uv, across, down); }
-        case 116u: { return textureSampleGrad(base_way, tiles, uv, across, down); }
-        case 117u: { return textureSampleGrad(way_0, tiles, uv, across, down); }
-        case 118u: { return textureSampleGrad(way_1, tiles, uv, across, down); }
-        case 119u: { return textureSampleGrad(way_2, tiles, uv, across, down); }
-        case 120u: { return textureSampleGrad(way_3, tiles, uv, across, down); }
-        case 121u: { return textureSampleGrad(way_4, tiles, uv, across, down); }
-        case 122u: { return textureSampleGrad(way_5, tiles, uv, across, down); }
-        case 123u: { return textureSampleGrad(way_6, tiles, uv, across, down); }
-        default: { return textureSampleGrad(way_7, tiles, uv, across, down); }
+        case 102u: { return textureSampleGrad(layer_0, tiles, uv, layer, across, down); }
+        case 103u: { return textureSampleGrad(layer_1, tiles, uv, layer, across, down); }
+        case 104u: { return textureSampleGrad(layer_2, tiles, uv, layer, across, down); }
+        case 105u: { return textureSampleGrad(layer_3, tiles, uv, layer, across, down); }
+        case 106u: { return textureSampleGrad(layer_4, tiles, uv, layer, across, down); }
+        case 107u: { return textureSampleGrad(layer_5, tiles, uv, layer, across, down); }
+        case 108u: { return textureSampleGrad(layer_6, tiles, uv, layer, across, down); }
+        case 109u: { return textureSampleGrad(layer_7, tiles, uv, layer, across, down); }
+        case 116u: { return textureSampleGrad(base_way, tiles, uv, layer, across, down); }
+        case 117u: { return textureSampleGrad(way_0, tiles, uv, layer, across, down); }
+        case 118u: { return textureSampleGrad(way_1, tiles, uv, layer, across, down); }
+        case 119u: { return textureSampleGrad(way_2, tiles, uv, layer, across, down); }
+        case 120u: { return textureSampleGrad(way_3, tiles, uv, layer, across, down); }
+        case 121u: { return textureSampleGrad(way_4, tiles, uv, layer, across, down); }
+        case 122u: { return textureSampleGrad(way_5, tiles, uv, layer, across, down); }
+        case 123u: { return textureSampleGrad(way_6, tiles, uv, layer, across, down); }
+        default: { return textureSampleGrad(way_7, tiles, uv, layer, across, down); }
     }
 }
 
 fn first_colours(material: u32, uv: vec2<f32>) -> vec3<f32> {
-    return textureSample(base, tiles, uv).rgb;
+    return textureSample(base, tiles, uv, layer_of(material, COLOURS)).rgb;
 }
 
 fn opacities(material: u32, number: u32, at: vec2<f32>) -> vec4<f32> {
     if number == 110u {
-        return textureSampleLevel(opacity_0, points, at, 0.0);
+        return textureSampleLevel(opacity_0, points, at, layer_of(material, number), 0.0);
     }
-    return textureSampleLevel(opacity_4, points, at, 0.0);
+    return textureSampleLevel(opacity_4, points, at, layer_of(material, number), 0.0);
 }
 
 fn shine_of(material: u32, layer: u32) -> vec4<f32> {

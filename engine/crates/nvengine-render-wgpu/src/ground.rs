@@ -19,20 +19,18 @@ use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, Local, ParamSet, Res, ResMut};
 use bevy::image::{Image, ImageAddressMode, ImageSampler, ImageSamplerDescriptor};
-use bevy::math::{Vec3, Vec4};
+use bevy::math::{UVec4, Vec3, Vec4};
 use bevy::mesh::{Indices, Mesh, Mesh3d, MeshVertexBufferLayoutRef, PrimitiveTopology};
 use bevy::pbr::{
     ExtendedMaterial, MaterialExtension, MaterialExtensionKey, MaterialExtensionPipeline,
     MaterialPlugin, MeshMaterial3d, StandardMaterial,
 };
 use bevy::reflect::TypePath;
-use bevy::render::render_asset::RenderAssets;
 use bevy::render::render_resource::{
-    AsBindGroup, AsBindGroupShaderType, Extent3d, RenderPipelineDescriptor, ShaderType,
-    SpecializedMeshPipelineError, TextureDimension, TextureFormat,
+    AsBindGroup, Extent3d, RenderPipelineDescriptor, ShaderType, SpecializedMeshPipelineError,
+    TextureDimension, TextureFormat,
 };
 use bevy::render::storage::ShaderBuffer;
-use bevy::render::texture::GpuImage;
 use bevy::shader::{Shader, ShaderRef};
 use nvengine_assets::{AssetLoader, TextureKind};
 use nvengine_looks::{Line, add_line};
@@ -44,6 +42,7 @@ use nvengine_settings::{SettingDef, SettingKey, Settings, declare};
 use nvengine_wgpu_seam::{ViewBuffer, normals};
 
 use crate::backend::{Inbox, WgpuBackend};
+use crate::pages::{Here, OnPages, Picture, bind_on_pages};
 use crate::surface;
 
 /// Whether the ground shines where its textures say so. It is off in the original style, because the ground of the game does
@@ -71,79 +70,103 @@ pub type GroundMaterial = ExtendedMaterial<StandardMaterial, Cover>;
 /// Where the card can, one list has the textures of every quarter, as with [things](crate::surface::InPlace) and for the same
 /// reason not on the systems of Apple. Without that each quarter is drawn by itself, and hundreds of them are in the picture of a
 /// wide land: once for the depth, once for the shadows of each distance and once for the colours.
-#[derive(Asset, TypePath, AsBindGroup, Debug, Clone)]
+///
+/// Each texture is a layer of a [page](crate::pages).
+#[derive(Asset, TypePath, Debug, Clone)]
+pub struct Cover {
+    /// How every texture of the ground is read. Only its sampler is used: one for all of them, because some graphics
+    /// cards take no more than 16 in one material.
+    plain: Handle<Image>,
+    /// The colours of the texture that covers all of it, and of those on it.
+    colours: [Option<Handle<Image>>; LAYERS + 1],
+    /// The directions of each texture, with the gloss in the alpha. One without them has no picture here, and its shine says
+    /// so.
+    ways: [Option<Handle<Image>>; LAYERS + 1],
+    /// How much the first four layers cover at each point of the quarter, one in each colour, and the same of the last four.
+    opacities: [Handle<Image>; 2],
+    /// The values of the view.
+    values: Handle<ShaderBuffer>,
+    /// What the records say. A file without a gloss is found when the graphics card has it.
+    shines: Shines,
+}
+
+/// The number of the first one of [`Cover::colours`], which are followed by the rest.
+const COLOURS_AT: u32 = 101;
+/// The same of [`Cover::ways`].
+const WAYS_AT: u32 = 116;
+/// Those of [`Cover::opacities`].
+const OPACITIES_AT: [u32; 2] = [110, 112];
+
+/// What the graphics card gets of a [`Cover`].
+#[derive(AsBindGroup)]
 #[cfg_attr(
     not(target_vendor = "apple"),
     bindless(index_table(range(100..125), binding(125)))
 )]
 #[data(115, Shines, binding_array(126))]
-#[bind_group_data(CoverKey)]
-pub struct Cover {
-    /// How every texture of the ground is read. Only its sampler is used: one for all of them, because some graphics
-    /// cards take no more than 16 in one material.
+pub struct Bound {
     #[texture(113)]
     #[sampler(100)]
     plain: Handle<Image>,
-    #[texture(101)]
-    base: Handle<Image>,
-    #[texture(102)]
+    #[texture(101, dimension = "2d_array")]
+    base: Option<Handle<Image>>,
+    #[texture(102, dimension = "2d_array")]
     layer_0: Option<Handle<Image>>,
-    #[texture(103)]
+    #[texture(103, dimension = "2d_array")]
     layer_1: Option<Handle<Image>>,
-    #[texture(104)]
+    #[texture(104, dimension = "2d_array")]
     layer_2: Option<Handle<Image>>,
-    #[texture(105)]
+    #[texture(105, dimension = "2d_array")]
     layer_3: Option<Handle<Image>>,
-    #[texture(106)]
+    #[texture(106, dimension = "2d_array")]
     layer_4: Option<Handle<Image>>,
-    #[texture(107)]
+    #[texture(107, dimension = "2d_array")]
     layer_5: Option<Handle<Image>>,
-    #[texture(108)]
+    #[texture(108, dimension = "2d_array")]
     layer_6: Option<Handle<Image>>,
-    #[texture(109)]
+    #[texture(109, dimension = "2d_array")]
     layer_7: Option<Handle<Image>>,
-    /// How much the first four layers cover at each point of the quarter, one in each colour.
-    #[texture(110)]
+    #[texture(110, dimension = "2d_array")]
     #[sampler(111)]
     opacity_0: Handle<Image>,
-    /// The same of the last four.
-    #[texture(112)]
+    #[texture(112, dimension = "2d_array")]
     opacity_4: Handle<Image>,
-    /// The values of the view.
+    #[texture(116, dimension = "2d_array")]
+    base_way: Option<Handle<Image>>,
+    #[texture(117, dimension = "2d_array")]
+    way_0: Option<Handle<Image>>,
+    #[texture(118, dimension = "2d_array")]
+    way_1: Option<Handle<Image>>,
+    #[texture(119, dimension = "2d_array")]
+    way_2: Option<Handle<Image>>,
+    #[texture(120, dimension = "2d_array")]
+    way_3: Option<Handle<Image>>,
+    #[texture(121, dimension = "2d_array")]
+    way_4: Option<Handle<Image>>,
+    #[texture(122, dimension = "2d_array")]
+    way_5: Option<Handle<Image>>,
+    #[texture(123, dimension = "2d_array")]
+    way_6: Option<Handle<Image>>,
+    #[texture(124, dimension = "2d_array")]
+    way_7: Option<Handle<Image>>,
     #[cfg_attr(
         not(target_vendor = "apple"),
         storage(114, read_only, binding_array(127))
     )]
     #[cfg_attr(target_vendor = "apple", storage(114, read_only))]
     values: Handle<ShaderBuffer>,
-    /// What the records say. A file without a gloss is found when the graphics card has it.
     shines: Shines,
-    /// The directions of each texture, with the gloss in the alpha. One without them has no picture here, and its shine says
-    /// so.
-    #[texture(116)]
-    base_way: Option<Handle<Image>>,
-    #[texture(117)]
-    way_0: Option<Handle<Image>>,
-    #[texture(118)]
-    way_1: Option<Handle<Image>>,
-    #[texture(119)]
-    way_2: Option<Handle<Image>>,
-    #[texture(120)]
-    way_3: Option<Handle<Image>>,
-    #[texture(121)]
-    way_4: Option<Handle<Image>>,
-    #[texture(122)]
-    way_5: Option<Handle<Image>>,
-    #[texture(123)]
-    way_6: Option<Handle<Image>>,
-    #[texture(124)]
-    way_7: Option<Handle<Image>>,
 }
+
+/// The numbers from 100 up, in fours.
+const FOURS: usize = 7;
 
 /// How each texture shines, the first one and those on it: 1 if it has directions, 1 if they have a gloss, and the exponent.
 #[derive(ShaderType, Debug, Clone, Copy, PartialEq, Default)]
 struct Shines {
     each: [Vec4; LAYERS + 1],
+    /// The layer that each texture has on its page, by its number counted from 100. That is known when the graphics card has it.
+    layers: [UVec4; FOURS],
     /// 1 with [`SPECULAR`], and 0 without it.
     strength: f32,
 }
@@ -168,28 +191,95 @@ impl Shines {
 /// The shader of the ground. It has a name, because the same one draws the picture of the normals.
 const SHADER: Handle<Shader> = uuid_handle!("7a0d9c3e-54c1-4c0f-9d0b-3f6f2f1d6070");
 
-impl AsBindGroupShaderType<Shines> for Cover {
-    fn as_bind_group_shader_type(&self, images: &RenderAssets<GpuImage>) -> Shines {
-        let ways = [
-            &self.base_way,
-            &self.way_0,
-            &self.way_1,
-            &self.way_2,
-            &self.way_3,
-            &self.way_4,
-            &self.way_5,
-            &self.way_6,
-            &self.way_7,
-        ];
+impl From<&Bound> for Shines {
+    fn from(bound: &Bound) -> Self {
+        bound.shines
+    }
+}
+
+impl OnPages for Cover {
+    type Bound = Bound;
+
+    fn bound(&self, here: &Here<'_>) -> Bound {
         let mut shines = self.shines;
-        for (shine, ways) in shines.each.iter_mut().zip(ways) {
-            if !surface::has_gloss(ways.as_ref(), images) {
+        for (shine, ways) in shines.each.iter_mut().zip(&self.ways) {
+            if !surface::has_gloss(ways.as_ref(), here.images) {
                 shine.y = 0.0;
             }
         }
-        shines
+        for picture in self.pictures() {
+            let number = picture.texture as usize - 100;
+            shines.layers[number / 4][number % 4] = here.layer(picture.image);
+        }
+        let [
+            base,
+            layer_0,
+            layer_1,
+            layer_2,
+            layer_3,
+            layer_4,
+            layer_5,
+            layer_6,
+            layer_7,
+        ] = self.colours.clone();
+        let [
+            base_way,
+            way_0,
+            way_1,
+            way_2,
+            way_3,
+            way_4,
+            way_5,
+            way_6,
+            way_7,
+        ] = self.ways.clone();
+        let [opacity_0, opacity_4] = self.opacities.clone();
+        Bound {
+            plain: self.plain.clone(),
+            base,
+            layer_0,
+            layer_1,
+            layer_2,
+            layer_3,
+            layer_4,
+            layer_5,
+            layer_6,
+            layer_7,
+            opacity_0,
+            opacity_4,
+            base_way,
+            way_0,
+            way_1,
+            way_2,
+            way_3,
+            way_4,
+            way_5,
+            way_6,
+            way_7,
+            values: self.values.clone(),
+            shines,
+        }
+    }
+
+    fn pictures(&self) -> impl Iterator<Item = Picture<'_>> {
+        let colours = (COLOURS_AT..).zip(&self.colours);
+        let ways = (WAYS_AT..).zip(&self.ways);
+        let layers = colours
+            .chain(ways)
+            .map(|(texture, image)| (texture, image.as_ref()));
+        let opacities = OPACITIES_AT
+            .into_iter()
+            .zip(self.opacities.iter().map(Some));
+        // One sampler reads all of the ground, and it stands in the bindings by itself.
+        layers.chain(opacities).map(|(texture, image)| Picture {
+            texture,
+            sampler: None,
+            image,
+        })
     }
 }
+
+bind_on_pages!(Cover, CoverKey);
 
 /// By what the shader of a quarter differs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -401,55 +491,24 @@ fn cover(
     values: &ViewBuffer,
     loader: &mut AssetLoader<'_, Image>,
 ) -> Cover {
-    let mut both = textures(quarter).map(|texture| {
+    let mut colours = [const { None }; LAYERS + 1];
+    let mut ways = [const { None }; LAYERS + 1];
+    for (at, texture) in textures(quarter).enumerate() {
         let Some(files) = texture else {
-            return (laid.plain.clone(), None);
+            colours[at] = Some(laid.plain.clone());
+            continue;
         };
+        colours[at] = Some(loader.load(&files.colours, TextureKind::Colour));
         let directions = files.directions.as_ref();
-        (
-            loader.load(&files.colours, TextureKind::Colour),
-            directions.map(|directions| loader.load(&directions.file, TextureKind::Values)),
-        )
-    });
-    let (base, base_way) = both.next().expect("every quarter has a first texture");
-    let mut layers = [const { (None, None) }; LAYERS];
-    for (layer, (colours, way)) in layers.iter_mut().zip(both) {
-        *layer = (Some(colours), way);
+        ways[at] = directions.map(|files| loader.load(&files.file, TextureKind::Values));
     }
-    let [
-        (layer_0, way_0),
-        (layer_1, way_1),
-        (layer_2, way_2),
-        (layer_3, way_3),
-        (layer_4, way_4),
-        (layer_5, way_5),
-        (layer_6, way_6),
-        (layer_7, way_7),
-    ] = layers;
     Cover {
         plain: laid.plain.clone(),
-        base,
-        layer_0,
-        layer_1,
-        layer_2,
-        layer_3,
-        layer_4,
-        layer_5,
-        layer_6,
-        layer_7,
-        opacity_0: opacity_0.unwrap_or_else(|| laid.nothing.clone()),
-        opacity_4: opacity_4.unwrap_or_else(|| laid.nothing.clone()),
+        colours,
+        ways,
+        opacities: [opacity_0, opacity_4].map(|one| one.unwrap_or_else(|| laid.nothing.clone())),
         values: values.0.clone(),
         shines: Shines::new(quarter, laid.strength),
-        base_way,
-        way_0,
-        way_1,
-        way_2,
-        way_3,
-        way_4,
-        way_5,
-        way_6,
-        way_7,
     }
 }
 
