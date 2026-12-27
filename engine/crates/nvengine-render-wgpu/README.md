@@ -143,6 +143,8 @@ What this engine chose, because nothing is known about the game:
 
 Both halls are drawn with two calls, because what differs in its textures alone is still drawn at once. The machine had other work, and at the larger size the time of the whole picture went up and down by 0.2 ms, but the difference by 0.01 ms. Nobody has measured on a smaller card.
 
+**In the picture of the normals** ([the seam](../nvengine-wgpu-seam#the-normals-and-the-movement)) the ground, things and people face where their bumps say, because the shader that lights them draws that picture too. A part without bumps faces there where its corners say. What is mixed with what is behind it is not in the picture.
+
 ## The light
 
 Things, people and the ground have Bevy's own material and shaders of this engine around it, `src/surface.wesl` and `src/ground.wesl`. Both call the pieces of [nvengine-wgpu-seam](../nvengine-wgpu-seam#what-the-shaders-do), and that page says what of the light is Bevy's and what is ours. A surface on which no light falls, by the mark in its file, is behind the fog too.
@@ -229,6 +231,8 @@ Its steps with the ground are in `tests/picture/ground.rs`. A ray for each of 3,
 Its steps with bumps and gloss are in `tests/picture/shapes.rs`, on a flat cell under one lamp. Eight strips have directions that lean to eight sides, and each is as bright as its angle to the lamp says. On black ground only the shine is seen. There is none until the setting is on, and then a high exponent makes it brighter in its middle and smaller, and with the mark of the set or with an alpha of 0 there is none.
 
 Its steps with the surfaces of things are in `tests/picture/surfaces.rs`. Tiles lie, stand and hang in rows, some in a mirror and some without the directions of their corners, and each of eight leaning textures makes them as bright as the angle to the lamp says. In the dark each tile glows in the colours that are worked out by hand. Ten tiles without light lie over a grey one, each mixed in another way, and are compared with numbers too, some of them in a fog.
+
+Its steps with the normals and the movement are in `tests/picture/before.rs`. The yard, the hills, a room, the ground with bumps, the tiles that lean and a person are the same to the last bit when a part asks for both. A box that the game moves, an arm that bends and somebody who takes the place of somebody else have the movement that their places say, and the strips of the ground and the tiles face to the sides to which their textures lean.
 
 Where there is no driver at all, this program has another test in its place, and the name says so: `all_left_out_because_there_is_no_graphics_driver`.
 

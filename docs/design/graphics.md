@@ -120,7 +120,7 @@ documentation of the version in use.
 | --- | --- | --- | --- |
 | `nvengine-looks` | `domain` | The two looks and the four presets as one table of data: for each, the value of every setting that it sets. No Bevy renderer | new |
 | `nvengine-wgpu-screen` | `adapter` | What is added through the camera: one folder for each package, found by the build, as in `nvengine-places`. [original-places.md](original-places.md#parts) names the crate for V4 | new; it has its area `today` |
-| `nvengine-wgpu-seam` | `adapter` | `today`: the mark of the camera, the depths, colours brighter than white. New: the normals and the movement of a picture, and a mark on the sun and on each lamp | grows once |
+| `nvengine-wgpu-seam` | `adapter` | The mark of the camera, the depths, colours brighter than white, the normals and the movement of a picture, and a mark on the sun and on each lamp | `today` |
 | `nvengine-places` | `adapter` | Two folders: `glow/`, which makes lamps of shapes that glow, and `shade/`, which chooses the lamps that throw a shadow. Plain data, no renderer | grows |
 | `nvengine-render-wgpu` | `adapter` | Two folders in the queue of the backend: `shadows/` and `surface/fine/` | grows |
 

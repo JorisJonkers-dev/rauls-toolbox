@@ -15,9 +15,12 @@ Role: `adapter`. The design is in [original-places.md](../../../docs/design/orig
 | `nvengine_wgpu_seam::light` | The piece for a material that is lit: `lit`, for the light of the sun and of the lamps |
 | `nvengine_wgpu_seam::gloss` | The piece for a material whose files have gloss: `reflectance_of` or `reflectance_by_colour`, and `roughness_of`, give Bevy's `PbrInput` its numbers |
 | `nvengine_wgpu_seam::surface::bumps` | The piece for a material whose files have directions: `way_of` reads one, and `in_world` turns it to where the texture lies |
-| `SceneSun`, `SceneLamp` | The marks of the entities that are the light from one side and the lamps |
-| `CameraNeeds` | What the parts need of the camera: a picture of the depths, and colours brighter than white |
+| `SceneSun`, `SceneLamp` | The marks of the entities that are the [light from one side and the lamps](#the-marks-of-the-lights) |
+| `CameraNeeds` | What the parts need of the camera: pictures of the depths, the [normals and the movement](#the-normals-and-the-movement), and colours brighter than white |
+| `nvengine_wgpu_seam::normals::stored`, `normals` | The piece that reads and writes a stored normal, and what a material says so that its normals are right |
+| `nvengine_wgpu_seam::movement::corners` | The piece for a material that moves its corners by itself |
 | `alone` | An app in which a part draws into memory without the backend, for its tests |
+| `pane` | A pane before the camera that shows the normals or the movement as colours, for tests and for whoever builds with them |
 
 ## A part
 
@@ -30,6 +33,71 @@ A part is a Bevy plugin. It reads the [`Scene`](../nvengine-render) and nothing 
 
 `tests/part.rs` has the smallest one. Its shader is `tests/square.wesl`.
 
+## The normals and the movement
+
+Both are drawn before the scene has a colour, for every camera of the scene, while a part asks for them in `CameraNeeds`. When none asks, no camera has them and a frame costs what it did. The camera of a mirror image is no camera of the scene, so it has neither.
+
+| | The normals | The movement |
+| --- | --- | --- |
+| Asked for with | `CameraNeeds::normals` | `CameraNeeds::movement` |
+| A pixel has | The direction in the world to which its surface faces | How far that came since the last picture what it shows: to the right, where 1 is the whole width, and down, where 1 is the whole height |
+| It is stored as | Three numbers of 10 bits, `normal * 0.5 + 0.5` | Two half numbers |
+| In a material, a pixel is read with | `prepass_normal` of `bevy_pbr::prepass::utils`, or `from_picture` of `normals::stored` on the stored number | `prepass_motion_vector` of the same |
+| A pass of its own finds the picture in | `ViewPrepassTextures::normal` | `ViewPrepassTextures::motion_vectors` |
+| Where nothing is but the sky | Black. `from_picture` makes no direction of it, a vector of length 0 | How far the turn of the camera moved the sky. A sun or a moon that goes over the sky by itself has none |
+
+What a reader has to know:
+
+- **What one can see through is in neither.** Water, glass and whatever else is mixed with what is behind it have there the surface behind them, also a part that is cut and mixed. A material with holes is in both, without its holes.
+- **With several samples for each pixel** both pictures have as many. The shader gets `texture_multisampled_2d`, and `MULTISAMPLED` is set in a material.
+- **With a render scale below 100 percent** the pictures are as large as before and only their corner is filled, as that of the depths. So a pass multiplies the place that it reads by the share that is drawn. The numbers of the movement are shares of the drawn part, so they are the same with every scale.
+- **What a pixel shows was at `place - movement` in the last picture**, with places from 0 to 1. That can be outside of it.
+- **Something that is new has not moved**: ground that comes, a thing that appears, and somebody who comes into the picture.
+- **When the camera jumps**, such as through a door, the movement is that of the jump, and what it leads to is not what was there. A part that keeps what it drew has to begin anew then.
+
+### What a material has to do
+
+Most have to do nothing. Bevy knows the place and the bones of a thing in this picture and in the last one, and its own shader draws both. That is so for a material that is made from Bevy's one as an `ExtendedMaterial`, too.
+
+| A material that | Does this |
+| --- | --- |
+| uses Bevy's `PbrInput` | Calls `normals::work_out` where it says how it is drawn. Bevy would take the rounded normals from the picture otherwise: the scene would look a little different as soon as a part asks, and bumps would be there twice |
+| turns the normal by itself, by a texture that Bevy does not know | Has a shader for the picture of the normals that turns it in the same way, and calls `normals::draw_with` with it. `ground.wesl` and `surface.wesl` of the backend are two |
+| moves its corners by itself, by the time or the wind | Has a shader for the corners in `prepass_vertex_shader`, which its shadows need anyway, and says there where the corner was |
+| can be seen through | Nothing. It is in neither picture |
+
+For the third one the values of the view have the time and the wind of the last picture. Put what moves a corner into a function of the corner and of `ViewValues`, and call it twice:
+
+```wgsl
+out.world_position = vec4(swayed(corner, values), 1.0);
+@if(MOTION_VECTOR_PREPASS)
+out.previous_world_position = vec4(swayed(corner, as_before(values)), 1.0);
+```
+
+`as_before` is in `movement::corners`, and `tests/swaying.wesl` is a whole shader that does it. The rest is Bevy's. A shader of its own for the pixels writes `moved(place, before)` from the same file. A thing that is carried and moves its corners as well takes the corner of the last picture from `get_previous_world_from_local` of `bevy_pbr::render::mesh_functions`.
+
+Water has nothing to do, because one can see through it. Grass, trees and flags in the wind have to do this.
+
+### What they cost
+
+`cargo bench -p nvengine-render-wgpu --bench before` draws the made-up village and the hills with each of them while the camera turns. This is what the passes take that draw the pictures, on a Radeon RX 7900 XTX, village and hills:
+
+| | 1920 by 1080 | The same with four samples | 3840 by 2160 |
+| --- | --- | --- | --- |
+| None of them | 0 | 0 | 0 |
+| The normals | 0.03 and 0.03 ms | 0.06 and 0.04 ms | 0.14 and 0.12 ms |
+| The movement | 0.03 and 0.03 ms | 0.05 and 0.05 ms | 0.10 and 0.07 ms |
+| The normals and the movement | 0.03 and 0.04 ms | 0.08 and 0.07 ms | 0.17 and 0.14 ms |
+| Both, and the depths | 0.04 and 0.04 ms | 0.16 and 0.10 ms | 0.19 and 0.18 ms |
+
+The scene itself takes no longer with the normals and the movement. With four samples and the depths too it does, by 0.07 ms in the village and 0.01 ms on the hills. 2,000 parts that fill the picture and all have bumps cost most: both pictures make them 0.01 ms slower at 1920 by 1080 and 0.11 ms at 3840 by 2160 (`--bench surfaces`). The machine had other work, and at the larger size the time of the scene went up and down by 0.05 ms. Nobody has measured on a smaller card, nor four samples at the larger size.
+
+## The marks of the lights
+
+A part finds the light from one side with `With<SceneSun>` and the lamps with `With<SceneLamp>`. It may read them, and switch on what Bevy has for a light: a field such as `contact_shadows_enabled`, or a component beside it such as `VolumetricLight`. It does so once for each light that is new (`Added<SceneLamp>`), in `PartSystems`, and that stays for as long as the light is there. The colour, the strength, the reach, the cone, the place and whether there is a shadow at all come from the scene, and the backend writes them whenever they change. A part never moves a light and never takes one away.
+
+A lamp that becomes a spot is a new light.
+
 ## What the shaders do
 
 | File | Holds | Whose |
@@ -39,6 +107,9 @@ A part is a Bevy plugin. It reads the [`Scene`](../nvengine-render) and nothing 
 | `falloff.wesl` | `lamp_falloff`: how the light of a lamp gets less, by its radius and its exponent | Ours, a `[hypothesis]`: the request `lamp-falloff` |
 | `gloss.wesl` | `reflectance_of` and `roughness_of`: how strongly and how widely a surface shines, by the gloss and the exponent of its files | Ours, a `[hypothesis]`: the request [`nif-surface-gloss`](../../../specs/observations/nif-surface-gloss.md) |
 | `surface/bumps.wesl` | `way_of`, `along_corners`, `along_pixels` and `in_world`: from the numbers of a texture of directions to a direction in the world, with the directions of the corners or without them | Ours. Which way the numbers go is `[observed]`, claims C18 and C20 of [surfaces](../../../specs/nif/surfaces.md) |
+| `normals/stored.wesl` | `to_picture` and `from_picture`: a normal as the picture has it, and back | Ours |
+| `movement/corners.wesl` | `as_before`: the values of the view with the time and the wind of the last picture. `moved`: how far a pixel came, from its place in the world now and before | Ours |
+| `movement/sky.wesl` | The movement of the sky, for a pass of Bevy whose own shader is wrong while the camera turns | Ours |
 | `light.wesl` | `lit`: the sun and every lamp that reaches the pixel. Which lamps those are, the shadows, the cone of a spot, the light of the sun and the gloss come from functions of Bevy. That a lamp follows `lamp_falloff`, that it can take light away, and that a white wall close to a white lamp is white are ours. | Both |
 
 An answer to one of the three requests changes one file.
@@ -54,6 +125,8 @@ The light of a sky is worked out by the backend, so `ViewValues::of` has none fo
 ## Tests
 
 The unit tests need no graphics card. `tests/part.rs` draws a made-up part through the seam and counts pixels: a lamp of the scene is a square of its colour, in its place and in its size, as seen from the camera of the scene. The shader draws the square without its colour when one of the values of the view is another than the one that the scene has. Then the square is white, and the test compares the light around and the fog on it with numbers that are worked out by hand.
+
+`tests/pictures.rs` shows the normals and the movement on the pane and compares every pixel with what the places of a box and of the camera give: the box turns and is carried, the camera turns and walks, and between that everything rests. It does so with one sample and with four, in the whole picture and in a quarter of it. Then a material moves its corners by the time and the wind.
 
 A part writes its test in the same way: `alone::main` runs one function, which begins with `alone::app` and looks at `alone::picture`. Where there is no graphics driver, the test has the name `all_left_out_because_there_is_no_graphics_driver`.
 

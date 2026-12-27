@@ -85,7 +85,7 @@ hash and no save, so this costs memory only: some hundreds of records for each k
 | `nvengine-sky` | `domain` | engine | `today`: the look of the real sky. New: the weather in the picture, and the sky of the original | grows |
 | `nvengine-particles` | `domain` | engine | A particle system as a function of its file, its seed and its age. No Bevy | new |
 | `nvengine-render-wgpu` | `adapter` | engine | `today`: the backend. New: lamps, fog, the normal and gloss of the ground, the sky of the game, marks, effects on a person | grows, three groups |
-| `nvengine-wgpu-seam` | `adapter` | engine | What the backend and its parts share: the mark of the camera, the set of systems, the values of a view, what a part needs of the camera | new, V0 |
+| `nvengine-wgpu-seam` | `adapter` | engine | What the backend and its parts share: the mark of the camera, the set of systems, the values of a view, what a part needs of the camera, the pictures of the normals and the movement, the marks of the lights | `today` |
 | `nvengine-wgpu-screen`, `-far`, `-water`, `-particles`, `-plants` | `adapter` | engine | One part of the backend each, with its own shaders, example and drawing test | new |
 
 **The backend becomes a small family (P36).** P11 keeps Bevy's render graph inside the wgpu
@@ -95,14 +95,17 @@ of its own gets a crate of its own, a **part**. A part is a Bevy plugin that rea
 frame and nothing else of the engine. It gets four things from one small crate, the **seam**,
 `nvengine-wgpu-seam`: the mark of the camera, the set of systems after which the scene is in, the
 values of the view that every surface shares (fog, light around, wind, time, the square of near
-cells), and a way to say what it needs of the camera, such as a picture of the depths. Nothing
-outside the family sees Bevy's renderer, as before. The program lists the parts.
+cells), and a way to say what it needs of the camera, such as a picture of the depths, of the
+normals or of the movement. It finds the sun and the lamps by their marks. Nothing outside the
+family sees Bevy's renderer, as before. The program lists the parts.
 
 V0 makes the seam, before any group draws: its types, and the one shared piece of shader that every
 material of a place calls for fog and the light around. In V0 that piece changes nothing; V1 gives
 it its body, and the backend fills the values. So a part is built and tested against the seam
 alone, with an example that fills the values itself, and waits neither for V1 nor for the
-backend. After V0 only V1 edits the seam, and then once package G5 of [graphics.md](graphics.md).
+backend. After V0 only V1 edited the seam, and then once package G5 of [graphics.md](graphics.md),
+which is done. From here on a part that needs something more of the seam asks for it in a Task of
+its own.
 The other way is one folder for each part inside the one crate, found by the build: fewer crates,
 but every part builds and tests the whole backend.
 
@@ -825,7 +828,7 @@ writes a `[hypothesis]` where the page is missing ([pages to save](#pages-to-sav
 | `engine/crates/nvengine-render-wgpu/` | #504, then #556, V1, G7 of graphics.md, V3, V10, then G10 and G11. No other group edits it |
 | `engine/crates/nvengine-render/src/frame.rs`, `builder.rs`, the digest | #504, then V0 alone. After it a kind is its own file |
 | `engine/crates/nvengine-places/`, `crates/nvsim-scenery/` | One folder for each group, found by the build. V0 makes the crates |
-| `engine/crates/nvengine-wgpu-seam/` | V0 makes it, then V1, then once G5 of graphics.md. A part that needs one more value asks V1 or waits for V14 |
+| `engine/crates/nvengine-wgpu-seam/` | V0, V1 and G5 of graphics.md made it, one after the other. A part that needs one more value asks for it in a Task of its own, or waits for V14 |
 | `engine/crates/nvengine-assets/` | It is there `today`. #556 holds it; after it a new kind of converted thing is a file of its own: V8b for particle systems. V5 and V9 use the converters that are there |
 | `crates/nvsim-light/` | V1 makes it; V4 and V11 have a folder each |
 | `crates/nvsim-actors/` | V10 adds one folder, `src/shown/`, and edits no other file of it |
