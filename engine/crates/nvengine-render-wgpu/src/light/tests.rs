@@ -2,6 +2,8 @@
 
 //! The systems without a graphics card: what they make is read from the entities.
 
+use std::ops::Range;
+
 use bevy::ecs::query::Added;
 use nvdata_resolve::FormId;
 use nvengine_render::place::{FogState, SpotState};
@@ -122,6 +124,43 @@ fn a_lamp_is_one_entity_for_as_long_as_it_is_there() {
     lighting.backend = WgpuBackend::default();
     lighting.app.update();
     assert_eq!(lighting.lamps(), []);
+}
+
+#[test]
+fn the_card_is_asked_only_for_many_lamps() {
+    let mut lighting = Lighting::new();
+    let may = GlobalClusterGpuSettings {
+        initial_z_slice_list_capacity: 1,
+        initial_index_list_capacity: 1,
+    };
+    lighting.app.insert_resource(GlobalClusterSettings {
+        supports_storage_buffers: true,
+        clustered_decals_are_usable: false,
+        gpu_clustering: Some(may),
+        max_uniform_buffer_clusterable_objects: 204,
+        view_cluster_bindings_max_indices: 16_384,
+    });
+    ask_the_card(&mut lighting.app);
+    let few = u16::try_from(FEW).unwrap();
+    let has_shaders = lighting.app.world().resource::<HasShaders>().clone();
+    let mut room_on_the_card = |lamps: Range<u16>, off: Option<u16>| {
+        lighting.frame(|frame| {
+            lamps.for_each(|number| set(frame, number, lamp(4.0)));
+            if let Some(off) = off {
+                frame.place.lamps.remove(id(off));
+            }
+        });
+        let settings = lighting.app.world().resource::<GlobalClusterSettings>();
+        let card = settings.gpu_clustering.as_ref();
+        card.map(|card| card.initial_index_list_capacity)
+    };
+    // It begins, so that it has its shaders when it is asked later.
+    assert_eq!(room_on_the_card(0..few, None), Some(PLACES[1]));
+    has_shaders.0.store(true, Ordering::Relaxed);
+    assert_eq!(room_on_the_card(0..0, None), None);
+    // One more, in the frame in which it comes, and then one less.
+    assert_eq!(room_on_the_card(few..few + 1, None), Some(PLACES[1]));
+    assert_eq!(room_on_the_card(0..0, Some(3)), None);
 }
 
 #[test]
