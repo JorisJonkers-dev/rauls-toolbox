@@ -11,6 +11,7 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | `WgpuBackend` | The `RenderBackend`. It writes down what a frame changes. |
 | `Picture` | A picture in memory, to count its pixels. `Picture::of` draws one frame and waits for it. `Picture::at_once` draws exactly one and does not wait for shaders, as a window does. `Picture::copy_of` copies any other picture that a camera drew, such as one for a menu. |
 | `NATURAL_SHADING` | The setting `graphics.natural-shading`, which is off, and on in the style Enhanced: see [outside](#the-light) |
+| `SOFT_UNDER_CLOUDS` | The setting `graphics.soft-light-under-clouds`, which is off, and on in the style Enhanced: see [outside](#the-light) |
 | `adapter` | The name of what there is to draw with, or nothing. Bevy stops the program when there is nothing, so a program asks here first. |
 
 [A first picture](../../../docs/features/engine-first-picture.md) says how to see it.
@@ -162,6 +163,8 @@ By day the light outside is that of the weather of the game, when there is one (
 
 **The fog** outside is mixed in the numbers of a screen too, as in a room: claim C40 of [the spec](../../../specs/weather/weather-climate-and-day.md), a `[hypothesis]`. That counts for land, things, people, plants, water, smoke and the sky alike, so none of them stands out of it.
 
+Under clouds `SkyState::clear` says how much of the light of the sun comes through as it is. With `graphics.soft-light-under-clouds` up to four fifths of the rest comes from all sides, so shadows are weak. Level ground gets as much light as before, because what is lost counts there with the height of the sun. The four fifths are a choice of this engine.
+
 What this engine chose, because nothing is known about the game: how a cone gets darker, and the colour behind a room.
 
 ### What lamps cost
@@ -186,6 +189,8 @@ A real sky is two entities, and both are behind everything else that is drawn:
 
 1. **The air, the Milky Way, the sun and the moon** are one triangle over the whole picture (`src/sky.wesl`). A pixel works out in which direction it looks, and what is there. The moon is a ball: the pixel asks which point of it is seen, looks that up in the map, and lights it from the side of the sun. Nine looks in a pixel make its edge smooth, and only the pixels at the moon do them.
 2. **Each star is a small square** that the graphics card puts in its place (`src/stars.wesl`). The squares go to the card once a year. Turning the sky is one matrix. A star behind the moon or below the horizon has no size. A bright one gets a larger square, and its middle is never much brighter than white, so its edge stays soft.
+
+**Clouds** are in front of either sky (`src/sky/clouds.rs` and `clouds.wesl`). Each part of the model of the game is a layer: one entity around every camera, of which only the direction of a point counts. They are drawn after the stars in the order of the parts, and before everything else that is mixed with what is behind it. A pixel shows the number of the picture times the number of the colour, as [claim C44](../../../specs/weather/weather-climate-and-day.md) has it. Then the fog comes over it as over the sky. Where a layer is thin, its number is mixed with that of the sky and not its light, or a thin bright cloud would look thick. Nothing of a layer is seen below the horizon. The movement is in the shader, so in a frame in which no colour changes nothing is written. While the weather changes a layer has two pictures, and the shader mixes them before the sky comes through. A model or a picture that no file has is left out, and nothing stands in its place. Four layers over the whole picture take 0.01 to 0.04 ms of the time of a Radeon RX 7900 XTX at 1920 by 1080.
 
 What it takes:
 

@@ -85,6 +85,7 @@ Without `--sheet` or `--picture` a window opens at the first place, and Page Dow
 | `--tour <number>` | So many places, instead of 10. |
 | `--at <id> <x> <y> <z>` | This place, with the eyes there: the number of the worldspace or the room as tools write it, such as `0000003C`, and the place in the units of the game. |
 | `--look <degrees>` | Where to look from there, clockwise from the north. Without it: where there is most to be seen. |
+| `--weather <id>` | The weather there, by the number of its record, instead of the one that the game chooses. |
 | `--what <x>,<y>` | Says which things are in this pixel of the first picture, the nearest first, with the part of the model and how far they are. |
 | `--kinds` | Leaves out everything with one way to look, such as a mixture or a light of its own, one after the other, and says how much of the picture changes. So a kind that is drawn wrong is found. |
 
@@ -131,7 +132,7 @@ world. Ids are the numbers of records in the first plugin.
 
 ## Limits and known faults
 
-- The weather of a view is on in the game, but the engine draws only its light and its colours of the picture: no clouds, no
+- The weather of a view is on in the game, but the engine draws only its light, its fog, its clouds and its colours of the picture: no
   haze, no dust and no rain. Those come with the packages of [the graphics](../design/graphics.md).
 - The colours of a game are those of its files, by [a formula that is a guess](../design/original-places.md). `--set
   graphics.colour-filter=0` shows a place without its tint.

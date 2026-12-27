@@ -9,7 +9,7 @@ use bevy::math::Vec3;
 use nvengine_app::EnginePlugins;
 use nvengine_assets::AssetPlugins;
 use nvengine_looks::{LOOK, LooksPlugins, QUALITY};
-use nvengine_render::Scene;
+use nvengine_render::{Scene, SkyState};
 use nvengine_settings::{SettingDef, SettingKey, SettingValue, Settings, declare};
 use nvengine_sky::{Civil, REAL, SkyTime};
 use nvengine_wgpu_seam::SceneCamera;
@@ -17,7 +17,8 @@ use nvengine_wgpu_seam::SceneCamera;
 use super::fog::LitFog;
 use super::rays::RaysFrom;
 use super::{
-    Fineness, FogBox, GOD_RAYS, OF_THE_MOON, REAL_SKY, VOLUMETRIC_LIGHTING, plainness_of_a_sun,
+    Fineness, FogBox, GOD_RAYS, OF_THE_MOON, REAL_SKY, VOLUMETRIC_LIGHTING, plainness,
+    plainness_of_a_sun,
 };
 use crate::ScreenPlugins;
 
@@ -98,6 +99,24 @@ fn light_is_seen_best_in_the_air_from_a_low_sun_and_least_from_the_moon() {
     }
     let least = hours.into_iter().fold(1.0, f32::min);
     assert!(OF_THE_MOON < least / 2.0, "the moon is {OF_THE_MOON}");
+}
+
+#[test]
+fn thick_clouds_let_no_beam_through() {
+    let mut made = Made::new();
+    made.at(9 * 60);
+    made.app.update();
+    let sky = made.app.world().resource::<Scene>().frame().sky.clone();
+    let sky = sky.expect("the sky is real");
+    let under = |clear: f32| {
+        plainness(&SkyState {
+            clear,
+            ..SkyState::clone(&sky)
+        })
+    };
+    assert!(under(1.0) > 0.4, "{}", under(1.0));
+    assert!((under(0.5) - under(1.0) / 2.0).abs() < 1e-6);
+    assert_eq!(under(0.0), 0.0);
 }
 
 #[test]

@@ -28,8 +28,9 @@ notes = "Original: a weather gives a colour for the stars [documented] GECK Wiki
 [[item]]
 id = "clouds"
 title = "Moves layers of clouds at the speed that the weather sets"
-status = "missing"
-notes = "Original: there are four layers, each with a texture, a colour and a speed [documented] GECK Wiki, GetWeatherTexture and GetWeatherTraitNumeric. RTX: draws volumetric clouds; the 1.3.0 presets made them 12 to 30 percent cheaper [documented] press article, see the note. Needs: rendering.sky.sky_colours."
+status = "partial"
+notes = "Original: there are four layers, each with a texture, a colour and a speed [documented] GECK Wiki, GetWeatherTexture and GetWeatherTraitNumeric. RTX: draws volumetric clouds; the 1.3.0 presets made them 12 to 30 percent cheaper [documented] press article, see the note. Built: the layers of the weather that is on, on the shapes of the model of the game, in front of the sun, the moon and the stars. Missing: which way and how fast they move and how a colour counts are a [hypothesis] of specs/weather/weather-climate-and-day.md C41, C43 and C44. Needs: rendering.sky.sky_colours."
+evidence = ["engine/crates/nvengine-render-wgpu/tests/picture/clouds.rs#fn over_the_sky"]
 
 [[item]]
 id = "weather_choice"
@@ -40,8 +41,9 @@ notes = "Original: a climate lists weathers with a chance, and a region can brin
 [[item]]
 id = "weather_change"
 title = "Blends from one weather to the next"
-status = "missing"
-notes = "Original: a weather gives the speed of the change [documented] GECK Wiki, GetWeatherTraitNumeric. Needs: rendering.sky.weather_choice."
+status = "partial"
+notes = "Original: a weather gives the speed of the change [documented] GECK Wiki, GetWeatherTraitNumeric. Built: the light, the fog, the colours of the picture and the clouds go from those of one weather to those of the next by the share that the simulation says. Missing: rain, dust and lightning. Needs: rendering.sky.weather_choice."
+evidence = ["engine/crates/nvengine-sky/src/weather/clouds/tests.rs#fn while_a_weather_comes_both_have_their_clouds_and_the_shares_are_one", "engine/crates/nvengine-sky/src/weather/tests.rs#fn the_light_is_that_of_the_weather_where_the_camera_is"]
 
 [[item]]
 id = "weather_by_script"

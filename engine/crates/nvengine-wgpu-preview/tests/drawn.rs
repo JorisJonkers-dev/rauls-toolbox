@@ -252,7 +252,10 @@ fn one() {
     let sky = |page: &OnThePage| page.app.world().resource::<Sky>().0.clone();
     page.go_to("graphics.natural-shading");
     page.settle();
-    assert!(sky(&page).is_some_and(|sky| sky.is_of_weather));
+    assert!(sky(&page).is_some_and(|sky| sky.is_of_weather && sky.clear > 0.0));
+    page.go_to("graphics.soft-light-under-clouds");
+    page.settle();
+    assert!(sky(&page).is_some_and(|sky| sky.is_of_weather && sky.clear == 0.0));
     page.go_to("graphics.style");
     page.settle();
     assert!(sky(&page).is_some_and(|sky| !sky.is_of_weather));

@@ -199,8 +199,8 @@ mod tests {
                     strength: 0.5,
                 }),
                 clouds: Some(CloudsState {
-                    layers: Vec::new(),
                     flash: Vec3::X,
+                    ..CloudsState::default()
                 }),
                 near: Some(Rect::new(-1.0, -2.0, 3.0, 4.0)),
                 ..PlaceFrame::default()

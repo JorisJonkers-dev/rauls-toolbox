@@ -35,7 +35,7 @@ use nvengine_assets::{AssetLoader, Model};
 use nvengine_loop::{RunningGame, Stage};
 use nvengine_places::light::settings::{DISTANCE, share};
 use nvengine_render::place::{GrassId, GrassState};
-use nvengine_render::{CameraState, LightState, Place, SceneStage, Sky, SkyState};
+use nvengine_render::{AirState, CameraState, LightState, Place, SceneStage, Sky, SkyState};
 use nvengine_settings::{SettingValue, Settings};
 use nvengine_sky::{Civil, REAL, SkyTime};
 use nvengine_ui::screens::settings::{AFTER, BEFORE, place_of_the_preview};
@@ -51,7 +51,7 @@ use nvsim_world::Space;
 
 use crate::cost::{Shaders, memory, of_the_world};
 use crate::landing::{self, Landing, fire};
-use crate::views::{Air, At, Tint, View, view};
+use crate::views::{Air, At, Tint, View, Weather, view};
 
 /// For so many frames in a row every shader has to be there before a picture counts as whole.
 const CALM: usize = 4;
@@ -136,7 +136,7 @@ struct Open {
     seen_from: CameraState,
     time: SkyTime,
     /// The sky that was there, and the same one in the light of a weather, while that is shown.
-    weather: Option<[Arc<SkyState>; 2]>,
+    weather: Option<(Weather, [Arc<SkyState>; 2])>,
     shown: Option<Shown>,
     images: [Handle<Image>; 2],
     /// Which of the two is drawn.
@@ -296,7 +296,7 @@ impl Turning<'_, '_> {
         *self.camera = open.seen_from;
         *self.time = open.time;
         let is_real = self.settings.get(REAL);
-        shine(&mut self.sky, &mut open.weather, is_real, false);
+        shine(&mut self.sky, &mut open.weather, is_real, None);
         for role in [BEFORE, AFTER] {
             self.pictures.take_away(role);
         }
@@ -491,9 +491,11 @@ struct Built {
 fn stage(mut set: Set<'_, '_>, mut open: Option<ResMut<'_, Open>>, mut built: Local<'_, Built>) {
     if let Some(open) = &mut open {
         let view = open.shown.as_ref().and_then(|shown| view(&shown.option));
-        let is_wanted = view.is_some_and(|view| view.is_in_a_weather) && set.game.is_none();
+        let wanted = view
+            .filter(|_| set.game.is_none())
+            .and_then(|view| view.weather);
         let is_real = set.settings.get(REAL);
-        shine(&mut set.sky, &mut open.weather, is_real, is_wanted);
+        shine(&mut set.sky, &mut open.weather, is_real, wanted);
     }
     let shown = open.as_ref().and_then(|open| open.shown.as_ref());
     if set.game.is_some() {
@@ -538,6 +540,9 @@ fn stage(mut set: Set<'_, '_>, mut open: Option<ResMut<'_, Open>>, mut built: Lo
 /// weather of a game shade is much darker. This is a choice for a clear day, and no weather has just these numbers.
 const SHADE_OF_A_WEATHER: f32 = 0.3;
 
+/// The air under thick clouds, as light. It is as bright as the lower part of the sky of a clear day.
+const GREY: Vec3 = Vec3::new(0.36, 0.4, 0.42);
+
 /// Makes the light of the sky like that of a weather, or puts back what was there. What faces the sun is as bright in both, and in
 /// the shade it is darker.
 ///
@@ -545,22 +550,22 @@ const SHADE_OF_A_WEATHER: f32 = 0.3;
 /// comes back, because who made it has forgotten it already.
 fn shine(
     sky: &mut ResMut<'_, Sky>,
-    weather: &mut Option<[Arc<SkyState>; 2]>,
+    weather: &mut Option<(Weather, [Arc<SkyState>; 2])>,
     is_real: bool,
-    is_wanted: bool,
+    wanted: Option<Weather>,
 ) {
-    let is_wanted = is_real && is_wanted;
+    let wanted = wanted.filter(|_| is_real);
     let is_ours = weather.as_ref().zip(sky.0.as_ref());
-    let is_ours = is_ours.is_some_and(|([_, ours], sky)| Arc::ptr_eq(ours, sky));
-    if is_ours && is_wanted {
+    let is_ours = is_ours.is_some_and(|((_, [_, ours]), sky)| Arc::ptr_eq(ours, sky));
+    if is_ours && wanted.is_some() && wanted == weather.as_ref().map(|(is, _)| *is) {
         return;
     }
     let before = weather.take().filter(|_| is_ours);
-    if let Some([own, _]) = before {
+    if let Some((_, [own, _])) = before {
         sky.0 = is_real.then_some(own);
     }
-    let own = sky.0.as_ref().filter(|sky| is_wanted && !sky.is_of_weather);
-    let Some(own) = own.map(Arc::clone) else {
+    let own = sky.0.as_ref().filter(|sky| !sky.is_of_weather);
+    let Some((wanted, own)) = wanted.zip(own.map(Arc::clone)) else {
         return;
     };
     let LightState {
@@ -569,7 +574,7 @@ fn shine(
         around,
     } = own.light;
     let left_out = around * (1.0 - SHADE_OF_A_WEATHER);
-    let ours = Arc::new(SkyState {
+    let mut ours = SkyState {
         is_of_weather: true,
         light: LightState {
             from,
@@ -578,9 +583,20 @@ fn shine(
             around: around - left_out,
         },
         ..SkyState::clone(&own)
-    });
+    };
+    if wanted == Weather::Grey {
+        ours.clear = 0.0;
+        ours.air = AirState {
+            overhead: GREY,
+            horizon: GREY,
+            glow_strength: 0.0,
+            halo: Vec3::ZERO,
+            ..ours.air
+        };
+    }
+    let ours = Arc::new(ours);
     sky.0 = Some(Arc::clone(&ours));
-    *weather = Some([own, ours]);
+    *weather = Some((wanted, [own, ours]));
 }
 
 impl Set<'_, '_> {
@@ -656,7 +672,10 @@ impl Set<'_, '_> {
         let limit = self.settings.get(DISTANCE) as f32;
         let [_, _, hour, _] = view.when;
         let is_dark = !(6..18).contains(&hour);
-        let inside = landing.lamps_inside.iter().filter(|_| view.is_in_a_weather);
+        let inside = landing
+            .lamps_inside
+            .iter()
+            .filter(|_| view.weather.is_some());
         let lamps = landing.lamps.iter().filter(|_| is_dark).chain(inside);
         let lamps = lamps.filter_map(|(id, lamp)| {
             let share = share(limit, lamp.place.distance(eye) - lamp.radius);

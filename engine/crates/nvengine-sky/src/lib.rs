@@ -37,6 +37,7 @@ pub use state::GALAXY;
 
 use crate::look::Taste;
 use crate::of_game::GameSky;
+pub use crate::weather::clouds::{CloudPictures, WeatherClouds};
 use crate::weather::{Colours, GameWeather, TheSun};
 pub use crate::weather::{WeatherFog, WeatherNow};
 
@@ -211,11 +212,11 @@ fn still((was, there): (Civil, Place), (is, here): (Civil, Place), step: f64) ->
     there == here && day(was) == day(is) && (was.seconds() - is.seconds()).abs() < step
 }
 
-/// When [`WeatherNow`] and [`WeatherFog`] are written. Whoever reads them comes after this.
+/// When [`WeatherNow`], [`WeatherFog`] and [`WeatherClouds`] are written. Whoever reads them comes after this.
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct WeatherSystems;
 
-/// Keeps the [`Sky`] of the scene up to date, the [`WeatherNow`] and the [`WeatherFog`].
+/// Keeps the [`Sky`] of the scene up to date, the [`WeatherNow`], the [`WeatherFog`] and the [`WeatherClouds`].
 #[derive(Debug, Clone, Copy, Default)]
 pub struct RealSkyPlugin;
 
@@ -262,7 +263,9 @@ impl Plugin for RealSkyPlugin {
         declare(app, [real, place, sun, moon, stars, milky_way]);
         follow_rows::<ClockRow>(app);
         follow_rows::<WeatherRow>(app);
-        let look = (find_sun, weather::tell).chain().in_set(WeatherSystems);
+        let look = (find_sun, weather::tell, weather::clouds::tell)
+            .chain()
+            .in_set(WeatherSystems);
         let systems = ((of_game::follow, weather::follow), (follow, look)).chain();
         app.init_resource::<SkyTime>()
             .init_resource::<GameSky>()
@@ -270,6 +273,8 @@ impl Plugin for RealSkyPlugin {
             .init_resource::<TheSun>()
             .init_resource::<WeatherNow>()
             .init_resource::<WeatherFog>()
+            .init_resource::<WeatherClouds>()
+            .init_resource::<CloudPictures>()
             .init_resource::<CameraSpace>()
             .init_resource::<Sky>()
             .add_systems(

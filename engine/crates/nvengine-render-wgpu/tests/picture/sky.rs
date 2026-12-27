@@ -61,7 +61,7 @@ impl Shown {
     }
 
     /// The real sky as the scene has it. Then it is off, and a step can show a sky of its own.
-    fn take_sky(&mut self) -> Arc<SkyState> {
+    pub fn take_sky(&mut self) -> Arc<SkyState> {
         self.app.update();
         let sky = self.app.world().resource::<Sky>().0.clone();
         self.real_sky(false);
@@ -713,7 +713,7 @@ pub fn fog_at_the_horizon(shown: &mut Shown) {
 }
 
 /// A camera far above the world that looks there.
-fn looks(to: Vec3, field_of_view: f32) -> CameraState {
+pub fn looks(to: Vec3, field_of_view: f32) -> CameraState {
     CameraState {
         place: Vec3::Y * 500.0,
         rotation: Transform::default().looking_to(to, Vec3::Y).rotation,
@@ -722,7 +722,7 @@ fn looks(to: Vec3, field_of_view: f32) -> CameraState {
 }
 
 /// What is in the middle of its picture.
-fn ahead(picture: &Picture, camera: &CameraState) -> Vec3 {
+pub fn ahead(picture: &Picture, camera: &CameraState) -> Vec3 {
     let there = camera.place + camera.rotation * Vec3::NEG_Z * 10.0;
     light_at(picture, camera, there)
 }

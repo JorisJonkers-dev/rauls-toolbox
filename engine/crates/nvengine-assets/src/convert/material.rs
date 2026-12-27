@@ -71,7 +71,10 @@ pub(crate) fn material(part: &ModelPart) -> Material {
                 .vertex_colours
                 .and_then(surface::VertexColours::role)
                 .unwrap_or(VertexRole::Light),
-            alpha: shader.flags.has(ShaderFlag::VERTEX_ALPHA),
+            // The models of the sky do not have the flag, and their corners say where a cloud ends: claims C41 and C42 of
+            // `specs/weather/weather-climate-and-day.md`.
+            alpha: shader.flags.has(ShaderFlag::VERTEX_ALPHA)
+                || matches!(shader.kind, ShaderKind::Sky(..)),
         });
         material.textures = textures(shader, part);
     }

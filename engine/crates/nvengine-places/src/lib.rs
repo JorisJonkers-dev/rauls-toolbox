@@ -11,6 +11,8 @@
 
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder};
 
+mod small_copy;
+
 include!(concat!(env!("OUT_DIR"), "/kinds.rs"));
 
 /// Adds the systems of every kind of thing.

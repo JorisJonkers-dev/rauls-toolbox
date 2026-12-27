@@ -36,11 +36,17 @@ use nvengine_render::place::{LampState, SourceId};
 use nvengine_settings::{SettingDef, SettingKey, Settings, declare};
 use nvengine_wgpu_seam::{PartSystems, SceneLamp, SceneSun, Sunlight, ViewValues};
 
-use crate::backend::{Inbox, WgpuBackend};
+use crate::backend::{Inbox, News, WgpuBackend};
 use crate::draw::{FAR, NEAR};
 
 /// Whether light gets less with the angle as real light does, also in the light of a weather or of a room of the game.
 pub const NATURAL_SHADING: SettingKey<bool> = SettingKey::new("graphics.natural-shading");
+
+/// Whether the light of the sun is soft under thick clouds.
+pub const SOFT_UNDER_CLOUDS: SettingKey<bool> = SettingKey::new("graphics.soft-light-under-clouds");
+/// So much of the light of the sun comes from the whole sky under the thickest clouds. With all of it nothing would have a shadow, and
+/// no wall would look solid.
+const SPREAD: f32 = 0.8;
 
 /// The sun in lux and the light of the sky in candela per square metre. They are a choice of this
 /// engine and say nothing about the game. Together they show a white surface that faces the sun as
@@ -82,8 +88,9 @@ struct Lights {
 
 /// Adds the systems that keep the lights up to date with this backend.
 pub fn add(app: &mut App, backend: &WgpuBackend) {
-    declare(app, [def()]);
+    declare(app, [def(), soft_def()]);
     add_line(app, Line::of(NATURAL_SHADING).beautiful([true; 4]));
+    add_line(app, Line::of(SOFT_UNDER_CLOUDS).beautiful([true; 4]));
     app.insert_resource(Lights {
         inbox: backend.inbox(),
         sun: None,
@@ -101,6 +108,13 @@ fn def() -> SettingDef {
     let about = "A side that the sun or a lamp only grazes is as light as in the real world. Without it such a side is darker, \
                  as in the game. What faces the light and what lies in the shade is the same with both.";
     SettingDef::switch(NATURAL_SHADING, "Natural shading", about, false).graphics_addition()
+}
+
+fn soft_def() -> SettingDef {
+    let about = "Under thick clouds most of the sunlight comes from the whole sky, so shadows are soft and weak. The ground is as \
+                 light as before. Without it things throw the same hard shadow under a grey sky as under a blue one, as in the game.";
+    SettingDef::switch(SOFT_UNDER_CLOUDS, "Soft light under clouds", about, false)
+        .graphics_addition()
 }
 
 /// Adds the one light from one side. The light from all sides is not Bevy's: the shared piece of shader adds it.
@@ -155,12 +169,37 @@ fn shadows() -> CascadeShadowConfig {
     shadows.build()
 }
 
+/// The light from one side that is left when clouds spread this much of it, and what comes from all sides instead, in candela per
+/// square metre. Level ground gets as much from both as it had from the one.
+fn spread(light: LightState, by: f32) -> (LightState, Vec3) {
+    let lost = light.direct * by;
+    let left = LightState {
+        direct: light.direct - lost,
+        ..light
+    };
+    (left, lost * light.from.y.max(0.0) / PI)
+}
+
+/// How much the clouds of this frame spread, when the player wants to see that.
+fn spreads(news: &News, settings: &Settings) -> f32 {
+    if news.spread > 0.0 && settings.get(SOFT_UNDER_CLOUDS) {
+        news.spread * SPREAD
+    } else {
+        0.0
+    }
+}
+
 /// Turns the one light to where it comes from, when it is another one than before.
 fn shine(
     mut lights: ResMut<'_, Lights>,
+    settings: Res<'_, Settings>,
     mut suns: Query<'_, '_, (&mut DirectionalLight, &mut Transform), With<SceneSun>>,
 ) {
-    let now = lights.inbox.with(|news| news.sun);
+    let now = lights.inbox.with(|news| {
+        let (light, has_shadows) = news.sun?;
+        let (light, _) = spread(light, spreads(news, &settings));
+        Some((light, has_shadows))
+    });
     if lights.sun == now {
         return;
     }
@@ -277,7 +316,13 @@ fn spot(lamp: &LampState, before: SpotLight) -> Option<(SpotLight, Transform)> {
 
 /// Writes what every surface shares, before a part reads it.
 fn share(lights: Res<'_, Lights>, settings: Res<'_, Settings>, mut values: ResMut<'_, ViewValues>) {
-    let mut now = lights.inbox.with(|news| news.view);
+    let mut now = lights.inbox.with(|news| {
+        let mut view = news.view;
+        if let Some((light, _)) = news.sun {
+            view.around += spread(light, spreads(news, &settings)).1;
+        }
+        view
+    });
     if now.sunlight == Sunlight::ByNumbers && settings.get(NATURAL_SHADING) {
         now.sunlight = Sunlight::AsLight;
     }

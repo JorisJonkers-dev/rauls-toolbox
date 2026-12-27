@@ -11,6 +11,7 @@
 //! reaches it, and all of that in the numbers that a file and a screen have. That is a `[hypothesis]`: claim C36 of
 //! `specs/weather/weather-climate-and-day.md`.
 
+pub mod clouds;
 #[cfg(test)]
 mod tests;
 
@@ -29,9 +30,11 @@ use nvengine_render::{LightState, light_of_number};
 use nvengine_world::CameraSpace;
 use nvengine_world::axes::UNITS_PER_METRE;
 use nvsim_core::{Forms, ProjectionDelta};
-use nvsim_weather::forms::weather::{ColorKind, Fog, KINDS, TIMES, TimeOfDay, Weather};
+use nvsim_weather::forms::weather::{Color, ColorKind, Fog, KINDS, TIMES, TimeOfDay, Weather};
 use nvsim_weather::rows::weather::WeatherRow;
 use nvsim_world::Space;
+
+use clouds::CloudPictures;
 
 /// How high the sun is when the colours of its rising or its setting count, and from where on those of the day do, in
 /// degrees. In the climates of both games they lie one to two hours apart, and in one hour the sun goes up by some ten degrees.
@@ -71,9 +74,16 @@ impl GameWeather {
     }
 
     /// The colours of the weather in this space.
-    fn colours(&self, forms: Forms<'_>, space: Space) -> Option<Colours> {
+    fn colours(&self, forms: Forms<'_>, space: Space, pictures: &CloudPictures) -> Option<Colours> {
         let row = self.row(space)?;
-        let of = |weather: Option<FormId>| forms.get(weather?).map(Colours::of);
+        let of = |weather: Option<FormId>| {
+            let weather = forms.get(weather?)?;
+            let cover = clouds::cover(weather, pictures);
+            Some(Colours {
+                cover,
+                ..Colours::of(weather)
+            })
+        };
         let on = of(row.on)?;
         Some(match of(row.from) {
             Some(from) => from.toward(&on, row.share),
@@ -126,6 +136,23 @@ impl Thickness {
     }
 }
 
+/// A colour of a file, with 1 for 255.
+fn by_number(colour: Color) -> Vec3 {
+    Vec3::from_array(colour.map(f32::from)) / 255.0
+}
+
+/// The time of the day whose colours count at this time. Many weathers of New Vegas have six times and no light around at midnight.
+/// Nobody filled that in: there the night counts for every kind, as in a weather of Fallout 3.
+fn filled(weather: &Weather, time: TimeOfDay) -> TimeOfDay {
+    let other = match time {
+        TimeOfDay::Noon => TimeOfDay::Day,
+        TimeOfDay::Midnight => TimeOfDay::Night,
+        _ => return time,
+    };
+    let is_empty = weather.colors[ColorKind::Around as usize][time as usize] == [0; 3];
+    if is_empty { other } else { time }
+}
+
 /// The colours and the fog of a weather, or of two of which one goes over into the other.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Colours {
@@ -133,27 +160,23 @@ pub struct Colours {
     kinds: [[Vec3; TIMES]; KINDS],
     /// How thick the fog is by day and at night.
     fog: [Option<Thickness>; 2],
+    /// How much of the sky the clouds hide, from 0 to 1.
+    cover: f32,
 }
 
 impl Colours {
     fn of(weather: &Weather) -> Self {
-        let number = |colour: [u8; 3]| Vec3::from_array(colour.map(f32::from)) / 255.0;
-        let mut colours = weather.colors.map(|times| times.map(number));
-        // Many weathers of New Vegas have six times and no light around at midnight. Nobody filled that in: there the night
-        // counts for every kind, as in a weather of Fallout 3.
-        for (time, other) in [
-            (TimeOfDay::Noon, TimeOfDay::Day),
-            (TimeOfDay::Midnight, TimeOfDay::Night),
-        ] {
-            if colours[ColorKind::Around as usize][time as usize] == Vec3::ZERO {
-                for row in &mut colours {
-                    row[time as usize] = row[other as usize];
-                }
+        let mut colours = weather.colors.map(|times| times.map(by_number));
+        for time in [TimeOfDay::Noon, TimeOfDay::Midnight] {
+            let filled = filled(weather, time);
+            for row in &mut colours {
+                row[time as usize] = row[filled as usize];
             }
         }
         Self {
             kinds: colours,
             fog: [&weather.fog_by_day, &weather.fog_by_night].map(Thickness::of),
+            cover: 0.0,
         }
     }
 
@@ -167,6 +190,7 @@ impl Colours {
         for (fog, to) in mixed.fog.iter_mut().zip(other.fog) {
             *fog = Thickness::between(*fog, to, share);
         }
+        mixed.cover = mixed.cover.lerp(other.cover, share);
         mixed
     }
 
@@ -174,6 +198,22 @@ impl Colours {
     fn number(&self, kind: ColorKind, [(one, part), (other, _)]: [(TimeOfDay, f32); 2]) -> Vec3 {
         let times = &self.kinds[kind as usize];
         times[other as usize].lerp(times[one as usize], part)
+    }
+
+    /// The same as light that a screen shows as this number.
+    fn shown(&self, kind: ColorKind, times: [(TimeOfDay, f32); 2]) -> Vec3 {
+        LinearRgba::from(Srgba::from_vec3(self.number(kind, times))).to_vec3()
+    }
+
+    /// The colours of the sky with the sun here: straight up, and at the horizon.
+    pub fn air(&self, sun: SunPlace) -> [Vec3; 2] {
+        let times = sun.times_with_the_night();
+        [ColorKind::SkyAbove, ColorKind::Horizon].map(|kind| self.shown(kind, times))
+    }
+
+    /// How much of the light of the sun comes through the clouds as it is.
+    pub fn clear(&self) -> f32 {
+        clouds::clear(self.cover)
     }
 
     /// The light with the sun here. That of the sun and of the moon is as strong as if nothing stood in its way, also while
@@ -200,9 +240,8 @@ impl Colours {
         let [day, night] = self.fog;
         let Thickness { near, far, power } =
             Thickness::between(day, night, share_of_the_night(times))?;
-        let colour = Srgba::from_vec3(self.number(ColorKind::Fog, times));
         Some(FogState {
-            colour: LinearRgba::from(colour).to_vec3(),
+            colour: self.shown(ColorKind::Fog, times),
             near,
             far,
             power,
@@ -364,12 +403,13 @@ pub fn follow(
     rows: Res<'_, Deltas<WeatherRow>>,
     game: Option<Res<'_, RunningGame>>,
     space: Res<'_, CameraSpace>,
+    pictures: Res<'_, CloudPictures>,
     mut weather: ResMut<'_, GameWeather>,
 ) {
     for delta in rows.start.iter().chain(&rows.ticks) {
         weather.take(delta);
     }
     let here = game.as_deref().zip(space.0);
-    weather.now =
-        here.and_then(|(game, space)| weather.colours(game.world().stores().forms(), space));
+    weather.now = here
+        .and_then(|(game, space)| weather.colours(game.world().stores().forms(), space, &pictures));
 }

@@ -81,12 +81,19 @@ pub struct At {
     pub place: [f32; 3],
     /// Where to look, in degrees clockwise from the north. Without it: where most things are.
     pub look: Option<f32>,
+    /// The weather there, instead of the one that the game chooses.
+    pub weather: Option<FormId>,
+}
+
+/// The number of a record as tools write it: two digits for the plugin, then six.
+pub fn number(id: &str) -> Option<FormId> {
+    let id = u32::from_str_radix(id, 16).ok()?;
+    FormId::from_parts(id >> 24, id & 0xff_ffff).ok()
 }
 
 impl At {
-    /// The number of a record as tools write it: two digits for the plugin, then six. The place is that of the eyes.
+    /// The [`number`] of the space. The place is that of the eyes.
     pub fn of(id: &str, at: [&str; 3]) -> Option<Self> {
-        let id = u32::from_str_radix(id, 16).ok()?;
         let mut numbers = [0.0; 3];
         for (number, text) in numbers.iter_mut().zip(at) {
             *number = text
@@ -95,9 +102,10 @@ impl At {
                 .filter(|number: &f32| number.is_finite())?;
         }
         Some(Self {
-            space: FormId::from_parts(id >> 24, id & 0xff_ffff).ok()?,
+            space: number(id)?,
             place: numbers,
             look: None,
+            weather: None,
         })
     }
 
@@ -122,7 +130,7 @@ impl At {
             lens: None,
             space,
             hour,
-            weather: None,
+            weather: self.weather,
         })
     }
 }
