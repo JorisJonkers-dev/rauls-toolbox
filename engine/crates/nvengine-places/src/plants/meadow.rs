@@ -14,8 +14,9 @@ use nvengine_render::{CellId, Place};
 use nvengine_world::axes::{direction_to_bevy, to_bevy};
 use nvengine_world::{Cells, Spot};
 use nvsim_core::Forms;
-use nvsim_scenery::plants::{Grasses, Soil, Tuft, grow, water_of_cell};
+use nvsim_scenery::plants::{Grasses, Soil, Tuft, grow};
 use nvsim_world::Space;
+use nvsim_world::water::water_of_cell;
 
 /// The side of a cell, in the unit of a plugin.
 const CELL: f32 = 4096.0;
@@ -144,7 +145,8 @@ impl Meadow {
                 continue;
             };
             let (grasses, density) = (Arc::clone(&self.grasses), wanted.density);
-            let (ground, water) = (Arc::clone(&land.ground), water_of_cell(forms, cell));
+            let ground = Arc::clone(&land.ground);
+            let water = water_of_cell(forms, cell).map(|water| water.height);
             // The pool is there when Bevy's own plugin made it, and made here otherwise.
             let pool = AsyncComputeTaskPool::get_or_init(TaskPool::default);
             let task = pool.spawn(async move {
