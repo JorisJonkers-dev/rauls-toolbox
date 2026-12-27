@@ -44,7 +44,7 @@ pub(crate) const DENIM: Cloth = Cloth {
     uneven: 0.55,
     white: 0.60,
     hair: 0.10,
-    folds: 0.0070,
+    folds: 0.0022,
     seam: Some(rgb(182, 128, 66)),
     shine: 0.07,
 };
@@ -55,7 +55,7 @@ pub(crate) const COTTON: Cloth = Cloth {
     uneven: 0.35,
     white: 0.10,
     hair: 0.05,
-    folds: 0.0060,
+    folds: 0.0018,
     seam: Some(rgb(206, 198, 178)),
     shine: 0.08,
 };
@@ -66,7 +66,7 @@ pub(crate) const WOOL: Cloth = Cloth {
     uneven: 0.50,
     white: 0.22,
     hair: 1.0,
-    folds: 0.0050,
+    folds: 0.0018,
     seam: None,
     shine: 0.03,
 };
@@ -77,7 +77,7 @@ pub(crate) const CANVAS: Cloth = Cloth {
     uneven: 0.60,
     white: 0.12,
     hair: 0.12,
-    folds: 0.0040,
+    folds: 0.0022,
     seam: Some(rgb(174, 160, 122)),
     shine: 0.05,
 };
@@ -333,7 +333,7 @@ pub(crate) fn leather(task: &Task) -> Surface {
     let height = tile.grid(|spot| {
         let (pebble, crease, tone) = grain.at(spot);
         let (lies, sewn, hole) = seam(spot, 0.0052, task.seed(8));
-        0.0050 * fold.at(spot) + 0.00026 * pebble * (0.7 + 0.6 * tone)
+        0.0020 * fold.at(spot) + 0.00026 * pebble * (0.7 + 0.6 * tone)
             - 0.00024 * crease
             - 0.0006 * cracked.at(spot)
             + 0.0012 * lies
