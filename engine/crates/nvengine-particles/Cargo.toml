@@ -1,0 +1,20 @@
+[package]
+name = "nvengine-particles"
+description = "Where the fire, smoke, steam and dust of a model are after so many seconds, as a function of its file, a seed and its age"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[package.metadata.raul]
+role = "domain"
+
+[dependencies]
+nvdata-nif = { path = "../../../crates/nvdata-nif" }
+
+[dev-dependencies]
+nvdata-testkit = { path = "../../../crates/nvdata-testkit" }
+
+[lints]
+workspace = true

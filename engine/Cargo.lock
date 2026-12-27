@@ -4324,6 +4324,7 @@ dependencies = [
  "nvengine-testkit",
  "nvengine-ui",
  "nvengine-ui-bevy",
+ "nvengine-wgpu-particles",
  "nvengine-wgpu-screen",
  "nvengine-world",
  "nvplay-contract",
@@ -4517,6 +4518,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvengine-particles"
+version = "0.0.0"
+dependencies = [
+ "nvdata-nif",
+ "nvdata-testkit",
+]
+
+[[package]]
 name = "nvengine-places"
 version = "0.0.0"
 dependencies = [
@@ -4532,6 +4541,7 @@ dependencies = [
  "nvengine-input",
  "nvengine-loop",
  "nvengine-mirror",
+ "nvengine-particles",
  "nvengine-render",
  "nvengine-settings",
  "nvengine-world",
@@ -4766,6 +4776,33 @@ dependencies = [
  "serde",
  "toml",
  "tracing",
+]
+
+[[package]]
+name = "nvengine-wgpu-particles"
+version = "0.0.0"
+dependencies = [
+ "bevy",
+ "nvdata-land",
+ "nvdata-nif",
+ "nvdata-resolve",
+ "nvdata-testkit",
+ "nvengine-actors",
+ "nvengine-app",
+ "nvengine-assets",
+ "nvengine-looks",
+ "nvengine-loop",
+ "nvengine-particles",
+ "nvengine-render",
+ "nvengine-render-wgpu",
+ "nvengine-settings",
+ "nvengine-sky",
+ "nvengine-testkit",
+ "nvengine-wgpu-screen",
+ "nvengine-wgpu-seam",
+ "nvengine-world",
+ "nvsim-core",
+ "nvsim-world",
 ]
 
 [[package]]
