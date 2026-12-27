@@ -88,6 +88,7 @@ Without `--sheet` or `--picture` a window opens at the first place, and Page Dow
 | `--look <degrees>` | Where to look from there, clockwise from the north. Without it: where there is most to be seen. |
 | `--weather <id>` | The weather there, by the number of its record, instead of the one that the game chooses. |
 | `--what <x>,<y>` | Says which things are in this pixel of the first picture, the nearest first, with the part of the model and how far they are. |
+| `--menus` | Writes the menus instead, over the place of `--at` or over one that is found: the main menu, the loading screen, the pause menu, the saved games and every page of the settings. What it saves on the way goes with it. For a written town too. |
 | `--kinds` | Leaves out everything with one way to look, such as a mixture or a light of its own, one after the other, and says how much of the picture changes. So a kind that is drawn wrong is found. |
 | `--systems` | Says [how long each system takes](#where-the-time-goes) in a frame. |
 

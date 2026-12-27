@@ -1,0 +1,246 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! The menus of a game that runs, as pictures: the first screen, the wait until somebody is in the world, the pause, the saved
+//! games and the settings.
+//!
+//! Somebody with a keyboard goes through them. What he saves on the way is real, and goes when the program ends.
+
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use bevy::app::App;
+use bevy::input::keyboard::KeyCode;
+use bevy::math::Vec3;
+use bevy::time::TimeUpdateStrategy;
+use nvdata_testkit::TempDir;
+use nvengine_app::{Enters, Play};
+use nvengine_assets::AssetSource;
+use nvengine_looks::{Look, Quality};
+use nvengine_loop::RunningGame;
+use nvengine_render_wgpu::{Picture, Target};
+use nvengine_ui::screens::{load, pause, start};
+use nvengine_ui_bevy::{LoadingScreen, Menus};
+use nvengine_world::axes::to_plugin;
+use nvsim_core::Grants;
+
+use crate::Words;
+use crate::folder::{Town, around};
+use crate::hands::{Hands, shows_the_menus};
+use crate::places::Finder;
+use crate::png::Image;
+use crate::shown::{FRAME, choose, program};
+
+/// How high the eyes are above the feet.
+const EYES: f32 = 1.7;
+/// So many pages has the menu of the settings at most.
+const PAGES: usize = 12;
+
+/// The pictures, with a number before each name, so that they stand in the order in which they were taken.
+struct Album<'a> {
+    hands: Hands,
+    folder: &'a Path,
+    size: [u32; 2],
+    taken: usize,
+}
+
+impl Album<'_> {
+    /// Takes one when everything that the menu shows is there.
+    fn take(&mut self, name: &str) -> Result<(), String> {
+        self.hands.waits_for_files();
+        // Its pictures come up softly, and an answer counts after a moment.
+        self.hands.waits(90);
+        self.take_now(name)
+    }
+
+    /// Takes one of this frame.
+    fn take_now(&mut self, name: &str) -> Result<(), String> {
+        let picture = Picture::of(&mut self.hands.app);
+        let pixels = picture.pixels().map(|(_, [r, g, b, _])| [r, g, b]);
+        let pixels: Vec<_> = pixels.collect();
+        self.taken += 1;
+        let file = self.folder.join(format!("{:02}-{name}.png", self.taken));
+        let size = self.size;
+        let written = Image { size, pixels }.write(&file);
+        written.map_err(|error| format!("{}: {error}", file.display()))
+    }
+
+    /// The loading screen as soon as it is there, and when the game behind it is.
+    fn take_the_wait(&mut self, name: &str) -> Result<(), String> {
+        let is_seen = |app: &App| app.world().resource::<LoadingScreen>().is_seen();
+        self.hands
+            .waits_until("the loading screen is there", is_seen);
+        self.take_now(name)?;
+        self.hands.waits(15);
+        if is_seen(&self.hands.app) {
+            self.take_now(&format!("{name}-later"))?;
+        }
+        self.hands.waits_for_files();
+        self.hands
+            .waits_until("the game goes on", |app| Hands::is_in(app, ""));
+        self.hands.waits(30);
+        Ok(())
+    }
+
+    /// Saves. Only what is drawn can be the picture of a save, and here a frame is drawn when somebody asks for it.
+    fn saves(&mut self, does: impl FnOnce(&mut Hands)) {
+        does(&mut self.hands);
+        for _ in 0..8 {
+            let _ = Picture::at_once(&mut self.hands.app);
+        }
+        self.hands.waits_for_the_saves();
+    }
+
+    /// Goes back until this menu is on top, or none when the name is empty.
+    fn goes_back_to(&mut self, menu: &str) -> Result<(), String> {
+        for _ in 0..12 {
+            if Hands::is_in(&self.hands.app, menu) {
+                self.hands.waits(30);
+                return Ok(());
+            }
+            self.hands.presses(KeyCode::Escape);
+            self.hands.waits(5);
+        }
+        Err(format!("nothing leads back to `{menu}`"))
+    }
+}
+
+/// Where a new game begins: at the place that the words name, or at one that is found. Without either it is where the folder says.
+fn begins(play: &Play, words: &Words) -> Result<Enters, String> {
+    if words.game.is_none() && words.at.is_none() {
+        return Ok(play.enters);
+    }
+    let game = RunningGame::new((play.starts)(Grants::new())?);
+    let files = AssetSource::mount(&play.files);
+    let mut finder = Finder::new(game.world().stores().forms(), &files);
+    let stop = if let Some(at) = &words.at {
+        at.stop(&mut finder, 10.0)?
+    } else {
+        let found = finder.places(1, &[10.0]);
+        let first = found
+            .first()
+            .ok_or("nothing in this game says where to begin")?;
+        first.stop
+    };
+    Ok(Enters {
+        space: stop.space,
+        at: to_plugin(stop.eye - EYES * Vec3::Y),
+        around: around(stop.looks_at - stop.eye),
+        ..play.enters
+    })
+}
+
+/// How many files for menus each folder and each archive gives, of those that win.
+fn origins(files: &AssetSource) -> String {
+    let mut all: BTreeMap<_, BTreeMap<_, usize>> = BTreeMap::new();
+    for path in files.paths() {
+        let path = path.as_str().to_lowercase().replace('\\', "/");
+        let kinds = ["menus/", "textures/interface/", "textures/fonts/"];
+        let kind = kinds.into_iter().find(|kind| path.starts_with(kind));
+        let from = files.provider(&path);
+        if let (Some(kind), Some(from)) = (kind, from) {
+            *all.entry(kind)
+                .or_default()
+                .entry(from.to_string())
+                .or_default() += 1;
+        }
+    }
+    let lines = all.iter().map(|(kind, from)| {
+        let from = from
+            .iter()
+            .map(|(from, count)| format!("{count} of {from}"));
+        format!("{kind}: {}\n", from.collect::<Vec<_>>().join(", "))
+    });
+    lines.collect()
+}
+
+/// Goes through the menus of this game and writes a picture of each into the folder of the words.
+pub fn write(town: &Town, words: &Words) -> Result<(), String> {
+    let folder = words.sheet.as_deref();
+    let folder = folder.ok_or("nobody said where the pictures go")?;
+    std::fs::create_dir_all(folder).map_err(|error| format!("{}: {error}", folder.display()))?;
+    let home = TempDir::new("town-walk-menus");
+    let free = Path::new(env!("CARGO_MANIFEST_DIR")).join("../nvengine-ui-bevy/assets/pictures");
+    let mut play = town.play.clone();
+    play.enters = begins(&play, words)?;
+    play.saves = home.path().join("saves");
+    play.pictures = Some(free);
+    print!("{}", origins(&AssetSource::mount(&play.files)));
+
+    let size = words.size();
+    let [width, height] = size;
+    let mut app = program(play, Target::Memory { width, height });
+    let look = words.style.unwrap_or(Look::Beautiful);
+    choose(
+        app.world_mut(),
+        look,
+        words.quality.unwrap_or(Quality::High),
+    )?;
+    words.sets(app.world_mut())?;
+    app.insert_resource(TimeUpdateStrategy::ManualDuration(FRAME));
+    app.finish();
+    app.cleanup();
+    let mut hands = Hands { app };
+    hands.waits(2);
+    shows_the_menus(&mut hands.app);
+    hands.waits_for_the_saves();
+    let mut album = Album {
+        hands,
+        folder,
+        size,
+        taken: 0,
+    };
+
+    let is_first = |app: &App| Hands::is_in(app, start::id().as_str());
+    album
+        .hands
+        .waits_until("the first screen is there", is_first);
+    album.take("start")?;
+    album.hands.chooses("new-game");
+    album.take("new-character")?;
+    album.hands.chooses("begin");
+    album.take_the_wait("wait")?;
+    for _ in 0..2 {
+        album.saves(|hands| hands.presses(KeyCode::F5));
+    }
+
+    album.hands.presses(KeyCode::Escape);
+    let is_paused = |app: &App| Hands::is_in(app, pause::id().as_str());
+    album.hands.waits_until("the pause is there", is_paused);
+    album.take("pause")?;
+    album.saves(|hands| hands.chooses("save"));
+    album.hands.chooses("load");
+    album.take("characters")?;
+    album.hands.chooses("character");
+    album.take("saves")?;
+    album.hands.chooses("save");
+    album.take("save")?;
+    album.hands.chooses("rename");
+    album.take("name")?;
+    // Each question about a save is in the place of the one before it.
+    album.goes_back_to(load::id_of_saves().as_str())?;
+    album.hands.chooses("save");
+    album.hands.waits(30);
+    album.hands.chooses("delete");
+    album.take("delete")?;
+    album.goes_back_to(pause::id().as_str())?;
+    album.hands.chooses("first-screen");
+    album.take("leave")?;
+    album.goes_back_to(pause::id().as_str())?;
+
+    album.hands.chooses("settings");
+    album.take("settings")?;
+    let focus = |app: &App| app.world().resource::<Menus>().0.focus().cloned();
+    for _ in 1..PAGES {
+        let before = focus(&album.hands.app);
+        album.hands.presses(KeyCode::PageDown);
+        album.hands.waits(2);
+        // Each page has options of its own, and on the last one nothing follows.
+        if focus(&album.hands.app) == before {
+            break;
+        }
+        album.take("settings")?;
+    }
+    album.goes_back_to("")?;
+    album.hands.presses(KeyCode::F9);
+    album.take_the_wait("wait-of-the-key")
+}
