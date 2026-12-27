@@ -144,12 +144,16 @@ fn dressed(mut shape: ModelPart, surface: &Surface, pictures: &mut Pictures) -> 
         },
     };
     let mut whole = shape.whole_surface();
-    if let Some(shader) = whole.shader.as_mut().filter(|_| !surface.glows) {
-        let mut flags = shader.flags.with(ShaderFlag::SPECULAR);
-        if fades || facts.group == Group::Layers {
-            flags = flags.with(ShaderFlag::DECAL);
+    if let Some(shader) = whole.shader.as_mut() {
+        let mut flags = shader.flags;
+        if !surface.glows {
+            flags = flags.with(ShaderFlag::SPECULAR);
+            if fades || facts.group == Group::Layers {
+                flags = flags.with(ShaderFlag::DECAL);
+            }
         }
         if fades {
+            // Without it a corner is as solid as the picture, also in a shape without light.
             flags = flags.with(ShaderFlag::VERTEX_ALPHA);
         }
         shader.flags = flags;
@@ -510,6 +514,33 @@ mod tests {
         assert!(!has(hard, ShaderFlag::DECAL) && !has(hard, ShaderFlag::VERTEX_ALPHA));
         assert!(film.alpha.blend && film.alpha.test.is_none());
         assert!(has(film, ShaderFlag::DECAL) && has(film, ShaderFlag::VERTEX_ALPHA));
+    }
+
+    #[test]
+    fn a_sheet_that_glows_fades_where_its_corners_say_so() {
+        let mut light = Part::new(Surface::new(Material::Glass, State::Kept).glows());
+        light.flat(&[[0.0, 1.0, 0.0], [1.0, 1.0, 0.0], [1.0, 0.0, 0.0]]);
+        light.tint = vec![[255, 255, 255, 25], [255, 255, 255, 25], [255, 255, 255, 6]];
+        let piece = Piece {
+            near: vec![light],
+            ..Piece::new(Name::new("houses", "daylight_1", State::Kept))
+        };
+        let bytes = file(&piece, false, &[], &mut Pictures::default());
+        let seen = Model::read(&bytes).unwrap();
+        let [sheet] = &seen.parts[..] else {
+            panic!("{} shapes", seen.parts.len());
+        };
+        assert!(sheet.unlit && sheet.alpha.blend);
+        let flags = &sheet
+            .surface
+            .as_ref()
+            .unwrap()
+            .shader
+            .as_ref()
+            .unwrap()
+            .flags;
+        assert!(flags.has(ShaderFlag::VERTEX_ALPHA));
+        assert!(!flags.has(ShaderFlag::SPECULAR) && !flags.has(ShaderFlag::DECAL));
     }
 
     #[test]

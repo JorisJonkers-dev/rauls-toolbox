@@ -1026,7 +1026,7 @@ const AT: Point = [MODULE, 1.4, -0.5];
 pub(super) fn daylight(heap: &mut Heap, dice: &mut Dice, way: Point) {
     let shines = way[2] < -0.1;
     let (way, strength) = if shines {
-        (unit(way), 0.10)
+        (unit(way), 0.05)
     } else {
         (unit([0.0, -0.7, -0.7]), 0.025)
     };
