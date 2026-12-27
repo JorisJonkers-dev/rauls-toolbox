@@ -255,8 +255,15 @@ impl Lines<'_> {
         text.line(
             "a frame",
             format!(
-                "{:.1} ms, one of a hundred {:.1} ms, of it the card {:.1} ms",
-                costs.frame, costs.slow, costs.card
+                "{:.2} ms, one of a hundred {:.2} ms",
+                costs.frame, costs.slow
+            ),
+        );
+        text.line(
+            "each by itself",
+            format!(
+                "the game {:.2} ms, drawing {:.2} ms, the card {:.2} ms",
+                costs.game, costs.drawing, costs.card
             ),
         );
         text.line(

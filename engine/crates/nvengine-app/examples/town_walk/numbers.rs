@@ -4,11 +4,15 @@
 //!
 //! What is counted is what the camera of the picture sees: a thing behind it costs nothing here, and neither does what is drawn
 //! once more for a shadow. The time holds all of it.
+//!
+//! It is timed in two ways. First the game, the drawing and the graphics card come one after the other, and each has its own time. Then
+//! they work beside each other, as in a window, and that is how long a frame takes.
 
 use std::any::TypeId;
 use std::collections::BTreeSet;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
+use bevy::app::App;
 use bevy::asset::AssetId;
 use bevy::camera::Camera3d;
 use bevy::camera::visibility::VisibleEntities;
@@ -22,12 +26,17 @@ use bevy::render::render_asset::RenderAssets;
 use bevy::render::render_resource::{PollType, TextureUsages};
 use bevy::render::renderer::RenderDevice;
 use bevy::render::texture::GpuImage;
+use nvengine_render_wgpu::{draw_after_the_game, draw_beside_the_game};
 
 use crate::shown::{FRAME, Shown};
 use crate::systems::Systems;
 
-/// How many frames are timed, which is four seconds of the game.
-const TIMED: usize = 240;
+/// How much of the game passes in a frame that is timed. 500 frames in a second are the aim, so most of them have no tick.
+const PASSES: Duration = Duration::from_millis(2);
+/// How many frames are timed in each way, which is a second of the game.
+const TIMED: usize = 500;
+/// So many come before them, and make what is kept afterwards.
+const FIRST: usize = 30;
 
 /// The sizes at which it is measured. The plan counts at the first one.
 pub const SIZES: [[u32; 2]; 2] = [[2560, 1440], [1920, 1080]];
@@ -35,10 +44,13 @@ pub const SIZES: [[u32; 2]; 2] = [[2560, 1440], [1920, 1080]];
 /// What a view costs, or may cost.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Numbers {
-    /// How long a frame takes in milliseconds: the one in the middle, and that which only one of a hundred is slower than.
+    /// How long a frame takes in milliseconds, when all three work beside each other: the one in the middle, and that which only one
+    /// of a hundred is slower than.
     pub frame: f64,
     pub slow: f64,
-    /// How long of the first the program waits for the graphics card.
+    /// How long each takes by itself: the game, the drawing by the processor, and what the graphics card still has to do then.
+    pub game: f64,
+    pub drawing: f64,
     pub card: f64,
     pub triangles: u64,
     pub drawn: u64,
@@ -50,6 +62,8 @@ pub struct Numbers {
 pub const MOST: Numbers = Numbers {
     frame: 16.6,
     slow: 16.6,
+    game: 16.6,
+    drawing: 16.6,
     card: 16.6,
     triangles: 1_000_000,
     drawn: 2_000,
@@ -68,37 +82,75 @@ pub fn textures(shown: &mut Shown) -> BTreeSet<AssetId<Texture>> {
 pub fn measure(shown: &mut Shown, before: &BTreeSet<AssetId<Texture>>) -> (Numbers, Systems) {
     let mut systems = Systems::default();
     shown.draws(true);
-    shown.passes(FRAME);
-    let (mut frames, mut waits) = (Vec::new(), Vec::new());
-    // The first ones make what is kept afterwards.
-    for number in 0..TIMED + 30 {
-        let listens = (number >= 30).then(Systems::begins).flatten();
-        let begins = Instant::now();
-        shown.app.update();
-        let given = Instant::now();
-        if let Some(began) = listens {
-            systems.ends(began);
-        }
-        let card = shown.app.sub_app(RenderApp).world();
-        let card = card.resource::<RenderDevice>();
-        card.poll(PollType::wait_indefinitely())
-            .expect("the graphics card finishes its work");
-        if number >= 30 {
-            frames.push(begins.elapsed().as_secs_f64() * 1000.0);
-            waits.push(given.elapsed().as_secs_f64() * 1000.0);
+    shown.passes(PASSES);
+    let [mut games, mut drawings, mut cards] = [const { Vec::new() }; 3];
+    for number in 0..FIRST + TIMED {
+        let listens = (number >= FIRST).then(Systems::begins).flatten();
+        let took = in_turn(&mut shown.app, || {
+            if let Some(began) = listens {
+                systems.ends(began);
+            }
+        });
+        if number >= FIRST {
+            for (times, took) in [&mut games, &mut drawings, &mut cards]
+                .into_iter()
+                .zip(took)
+            {
+                times.push(took);
+            }
         }
     }
     let (triangles, drawn) = seen(shown);
+    let textures = memory(shown.app.sub_app(RenderApp).world(), before);
+    draw_beside_the_game(&mut shown.app);
+    let mut frames = Vec::new();
+    for number in 0..FIRST + TIMED {
+        let begins = Instant::now();
+        shown.app.update();
+        if number >= FIRST {
+            frames.push(milliseconds(begins));
+        }
+    }
+    draw_after_the_game(&mut shown.app);
     shown.draws(false);
+    shown.passes(FRAME);
     let numbers = Numbers {
         frame: at(&mut frames, 50),
         slow: at(&mut frames, 99),
-        card: at(&mut waits, 50),
+        game: at(&mut games, 50),
+        drawing: at(&mut drawings, 50),
+        card: at(&mut cards, 50),
         triangles,
         drawn,
-        textures: memory(shown.app.sub_app(RenderApp).world(), before),
+        textures,
     };
     (numbers, systems)
+}
+
+/// One frame of an app that draws after the game, as `App::update` does it: how long the game takes, the drawing after it, and the
+/// card until it is done with all. The processor is done when `is_given` is called.
+fn in_turn(app: &mut App, is_given: impl FnOnce()) -> [f64; 3] {
+    let begins = Instant::now();
+    let parts = app.sub_apps_mut();
+    parts.main.run_default_schedule();
+    let game = milliseconds(begins);
+    let played = Instant::now();
+    for part in parts.sub_apps.values_mut() {
+        part.extract(parts.main.world_mut());
+        part.update();
+    }
+    parts.main.world_mut().clear_trackers();
+    let drawing = milliseconds(played);
+    let given = Instant::now();
+    is_given();
+    let card = app.sub_app(RenderApp).world().resource::<RenderDevice>();
+    card.poll(PollType::wait_indefinitely())
+        .expect("the graphics card finishes its work");
+    [game, drawing, milliseconds(given)]
+}
+
+fn milliseconds(since: Instant) -> f64 {
+    since.elapsed().as_secs_f64() * 1000.0
 }
 
 /// The time that this part of a hundred does not pass.
@@ -155,9 +207,11 @@ impl Numbers {
     /// A row of the table.
     fn row(&self, name: &str) -> String {
         format!(
-            "| {name} | {:.1} | {:.1} | {:.1} | {} | {} | {:.0} |",
+            "| {name} | {:.1} | {:.1} | {:.1} | {:.1} | {:.1} | {} | {} | {:.0} |",
             self.frame,
             self.slow,
+            self.game,
+            self.drawing,
             self.card,
             thousands(self.triangles),
             thousands(self.drawn),
@@ -196,8 +250,8 @@ pub fn table([width, height]: [u32; 2], quality: &str, all: &[(String, Numbers)]
     let mut lines = vec![
         format!("At {width}x{height} with the quality {quality}:"),
         String::new(),
-        "| View | A frame, ms | One of a hundred, ms | Of it the card, ms | Triangles | Drawn objects | Textures, MiB |".to_owned(),
-        "| --- | --- | --- | --- | --- | --- | --- |".to_owned(),
+        "| View | A frame, ms | One of a hundred, ms | The game, ms | Drawing, ms | The card, ms | Triangles | Drawn objects | Textures, MiB |".to_owned(),
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |".to_owned(),
     ];
     lines.extend(all.iter().map(|(name, numbers)| numbers.row(name)));
     lines.push(MOST.row("**The most**"));
@@ -223,8 +277,12 @@ mod tests {
             ..MOST
         };
         let table = table([1920, 1080], "high", &[("well".to_owned(), well)]);
-        assert!(table.contains("| well | 16.6 | 16.6 | 16.6 | 1,234,567 | 90 | 700 |"));
-        assert!(table.contains("| **The most** | 16.6 | 16.6 | 16.6 | 1,000,000 | 2,000 | 700 |"));
+        assert!(
+            table.contains("| well | 16.6 | 16.6 | 16.6 | 16.6 | 16.6 | 1,234,567 | 90 | 700 |")
+        );
+        assert!(table.contains(
+            "| **The most** | 16.6 | 16.6 | 16.6 | 16.6 | 16.6 | 1,000,000 | 2,000 | 700 |"
+        ));
         assert!(
             table.ends_with("well: too much are the triangles."),
             "{table}"
