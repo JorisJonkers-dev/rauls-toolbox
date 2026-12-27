@@ -21,7 +21,8 @@
 //! [`ATTENDED`](stores::attended::ATTENDED) holds them.
 //!
 //! Cells and their land come from the plugins and never change: a [`CellForm`](forms::cell::CellForm) and a
-//! [`LandForm`](forms::land::LandForm), and a [`CellRow`](rows::cell::CellRow) for readers outside.
+//! [`LandForm`](forms::land::LandForm), and a [`CellRow`](rows::cell::CellRow) for readers outside. So does their
+//! [`water`].
 //!
 //! Each of these is one file in the folder of its kind, and the build finds the files. The README says how to add one.
 
@@ -43,6 +44,7 @@ mod stand;
 #[cfg(test)]
 mod testing;
 mod turn;
+pub mod water;
 
 use nvsim_core::{Level, Permission};
 
@@ -64,9 +66,20 @@ pub use turn::{NotATurn, Turn};
 /// The permission to change what is in the world, `world.write`.
 pub const WRITE: Permission = Permission::new("world", Level::Write);
 
-/// What the records of the plugins become: one module per file of `src/forms/`.
+/// What the records of the plugins become: one module per file of `src/forms/`, and [`water`].
 pub mod forms {
-    include!(concat!(env!("OUT_DIR"), "/forms.rs"));
+    pub use found::*;
+    use nvsim_core::FormKinds;
+
+    mod found {
+        include!(concat!(env!("OUT_DIR"), "/forms.rs"));
+    }
+
+    /// Adds the kinds of every file, and those of the water.
+    pub fn register(kinds: &mut FormKinds) {
+        found::register(kinds);
+        crate::water::register(kinds);
+    }
 }
 
 /// The state of this domain, with the functions that change it: one module per file of `src/stores/`.
