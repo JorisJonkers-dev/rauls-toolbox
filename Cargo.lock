@@ -2254,6 +2254,7 @@ dependencies = [
  "nvbase-digest",
  "nvbase-discover",
  "nvbase-fetch",
+ "nvbase-fetch-curl",
  "nvbase-jobs",
  "nvdata-bsa",
  "nvdata-dds",
