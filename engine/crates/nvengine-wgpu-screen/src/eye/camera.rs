@@ -6,13 +6,14 @@ use bevy::asset::Assets;
 use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
-use bevy::ecs::query::With;
+use bevy::ecs::query::{Has, With};
 use bevy::ecs::system::{Commands, Query, Res, ResMut};
 use bevy::post_process::auto_exposure::{AutoExposure, AutoExposureCompensationCurve};
 use bevy::post_process::bloom::Bloom;
 use bevy::render::RenderApp;
 use bevy::render::extract_component::ExtractComponent;
 use bevy::render::sync_world::{RenderEntity, SyncToRenderWorld};
+use bevy::time::Time;
 use nvengine_render::{Scene, SceneFrame};
 use nvengine_settings::Settings;
 use nvengine_wgpu_seam::SceneCamera;
@@ -129,8 +130,37 @@ pub fn equip(
     }
 }
 
+/// On the camera of the scene: the eye adapts within a few frames and not over some seconds. It is for a picture that shows how it
+/// is once the eye has adapted, such as the preview of an option.
+#[derive(Component, Debug, Clone, Copy, Default)]
+// state: presentation
+pub struct AdaptsAtOnce;
+
+/// How many stops the eye goes in a second.
+pub fn set_speed(
+    mut cameras: Query<'_, '_, (&Eye, &mut AutoExposure, Has<AdaptsAtOnce>), With<SceneCamera>>,
+    time: Option<Res<'_, Time>>,
+) {
+    let passed = time.map_or(0.0, |time| time.delta_secs());
+    for (eye, mut meter, at_once) in &mut cameras {
+        let Some(adapting) = eye.adapting else {
+            continue;
+        };
+        let speed = if at_once {
+            [Adapting::at_once(passed); 2]
+        } else {
+            adapting.speed()
+        };
+        if [meter.speed_brighten, meter.speed_darken].map(f32::to_bits) != speed.map(f32::to_bits) {
+            [meter.speed_brighten, meter.speed_darken] = speed;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use bevy::app::App;
     use bevy::ecs::system::RunSystemOnce;
     use bevy::render::view::ColorGrading;
@@ -156,6 +186,38 @@ mod tests {
             None => settings.reset(name).unwrap(),
         };
         app.world_mut().run_system_once(equip).unwrap();
+    }
+
+    #[test]
+    fn an_eye_that_adapts_at_once_goes_most_of_the_way_in_a_frame_and_is_slow_again_later() {
+        let (mut app, camera) = app();
+        set(&mut app, AUTO_EXPOSURE.name(), SettingValue::Bool(true));
+        let speed = |app: &mut App, passed: u8| {
+            let mut time = Time::<()>::default();
+            time.advance_by(Duration::from_millis(passed.into()));
+            app.insert_resource(time);
+            app.world_mut().run_system_once(set_speed).unwrap();
+            let meter = app.world().entity(camera).get::<AutoExposure>().unwrap();
+            // What Bevy makes of it: this share of the way that is left.
+            let share = |speed: f32| {
+                speed * 0.001 * f32::from(passed) / meter.exponential_transition_distance
+            };
+            [meter.speed_brighten, meter.speed_darken].map(share)
+        };
+        let slow = speed(&mut app, 16);
+        assert!(slow.iter().all(|share| *share < 0.02), "{slow:?}");
+        app.world_mut().entity_mut(camera).insert(AdaptsAtOnce);
+        // More than all of the way would swing from one side to the other.
+        for passed in [1, 16, 250] {
+            let fast = speed(&mut app, passed);
+            assert!(
+                fast.iter().all(|share| (0.8..1.0).contains(share)),
+                "{fast:?}"
+            );
+        }
+        assert!(speed(&mut app, 0).iter().all(|share| share.is_finite()));
+        app.world_mut().entity_mut(camera).remove::<AdaptsAtOnce>();
+        assert_eq!(speed(&mut app, 16), slow);
     }
 
     #[test]
