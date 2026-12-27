@@ -315,7 +315,7 @@ pub fn hear_back(
     let mut answers = answers
         .filter(|answered| player_of(&answered.source) == Some(me.0))
         .peekable();
-    for delta in deltas.start.iter().chain(&deltas.ticks) {
+    for delta in deltas.all() {
         let answered = answered_by(delta.tick, &mut answers);
         own.follow(me.0, delta, answered, seconds);
     }

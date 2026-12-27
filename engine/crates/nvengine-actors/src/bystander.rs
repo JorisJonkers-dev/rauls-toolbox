@@ -126,7 +126,7 @@ impl Said<'_> {
                 forms.get::<PersonForm>(id).is_some() || CreatureLook::is_of(forms, id)
             })
         };
-        for delta in self.deltas.start.iter().chain(&self.deltas.ticks) {
+        for delta in self.deltas.all() {
             for id in &delta.removed {
                 everybody.put(*id, None);
             }

@@ -101,6 +101,13 @@ impl SceneBuilder<'_, '_> {
             scene.ground.begin();
         }
         // After a load a reference of the same form is another one, so the old one goes first.
+        if self.rows.is_new() {
+            *self.things = Things::default();
+            let old: Vec<_> = scene.meshes.keys().collect();
+            for id in old {
+                scene.meshes.remove(id);
+            }
+        }
         for id in self.rows.left() {
             self.things.put(*id, None);
             scene.meshes.remove(InstanceId(*id));

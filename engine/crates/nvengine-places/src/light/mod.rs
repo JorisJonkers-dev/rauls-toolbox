@@ -155,10 +155,10 @@ fn follow(
     lamps: Res<'_, Deltas<LampRow>>,
     mut lights: ResMut<'_, Lights>,
 ) {
-    for delta in rooms.start.iter().chain(&rooms.ticks) {
+    for delta in rooms.all() {
         lights.take_rooms(delta);
     }
-    for delta in lamps.start.iter().chain(&lamps.ticks) {
+    for delta in lamps.all() {
         lights.take_lamps(delta);
     }
 }

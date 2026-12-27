@@ -25,13 +25,14 @@ use bevy::image::Image;
 use bevy::math::Vec3;
 use bevy::time::{Real, Time};
 use nvengine_assets::{Animation, FaceColours, FaceShapes, Loads, Model, Skeleton, SkinnedModel};
-use nvengine_loop::{RunningGame, Stage};
+use nvengine_loop::{Deltas, RunningGame, Stage};
 use nvengine_render::{CameraState, StillToCome};
 use nvengine_ui::UiAnswer;
 use nvengine_ui::screens::{load, start};
 use nvengine_ui_bevy::{Answered, Coming, DarkSystems, LoadingScreen, Playing};
 use nvengine_world::{CameraSpace, Near, Portion};
 use nvsim_world::Space;
+use nvsim_world::rows::reference::ReferenceRow;
 
 pub use self::journey::Journey;
 use crate::session::Session;
@@ -169,12 +170,15 @@ fn begins(answer: &UiAnswer) -> Option<bool> {
     }
 }
 
+/// So many references of a game that begins count as much as one file.
+const AS_ONE: usize = 1000;
 /// So few things that wait for their place in the picture are there after a few frames, so no screen opens for them.
 const FEW: usize = 200;
 
 /// How many files are on their way for what is seen of a place, and what else of it is not in the picture yet.
 #[derive(SystemParam)]
 struct Files<'w> {
+    references: Option<Res<'w, Deltas<ReferenceRow>>>,
     near: Option<Res<'w, Near>>,
     things: Option<Res<'w, StillToCome>>,
     to_the_card: Option<Res<'w, ToTheCard>>,
@@ -204,13 +208,19 @@ impl Files<'_> {
         let cells = self.near.as_ref().map_or(0, |near| near.coming());
         let things = self.things.as_ref().map_or(0, |left| left.all());
         let bytes = self.to_the_card.as_ref().map_or(0, |bytes| bytes.0);
-        cells + things + usize::from(bytes > 0)
+        self.unknown() + cells + things + usize::from(bytes > 0)
+    }
+
+    /// How much of the game the picture does not know at all yet.
+    fn unknown(&self) -> usize {
+        let references = self.references.as_ref().map_or(0, |rows| rows.left());
+        references.div_ceil(AS_ONE)
     }
 
     /// Whether so much is missing that nobody should see it come.
     fn are_many(&self) -> bool {
         let cells = self.near.as_ref().is_some_and(|near| near.coming() > 0);
-        self.left() > 0 || cells || self.unseen() > FEW
+        self.left() > 0 || self.unknown() > 0 || cells || self.unseen() > FEW
     }
 }
 
