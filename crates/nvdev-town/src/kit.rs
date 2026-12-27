@@ -280,6 +280,7 @@ pub struct Part {
     /// Where each point is in the picture: 1 is a whole tile, to the right and down.
     pub uv: Vec<[f32; 2]>,
     /// Dirt and shade at each point, which the colour is multiplied with; the last number is how solid it is. Empty: white.
+    /// A part that is not solid everywhere is a film: it is mixed with what is behind it.
     pub tint: Vec<[u8; 4]>,
     /// The numbers of the points of each triangle.
     pub triangles: Vec<[u32; 3]>,

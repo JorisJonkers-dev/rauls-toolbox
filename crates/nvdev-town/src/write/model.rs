@@ -44,16 +44,23 @@ pub(super) fn file(piece: &Piece, far: bool, bones: &[Bone], pictures: &mut Pict
     file.write().expect("the file is sound")
 }
 
-/// Parts with one surface become one part, so that the card draws them at once.
+/// Parts with one surface become one part, so that the card draws them at once. A film that fades stays apart from what is
+/// solid.
 fn joined(parts: &[Part]) -> Vec<Part> {
     let mut all: Vec<Part> = Vec::new();
     for part in parts {
-        match all.iter_mut().find(|other| other.surface == part.surface) {
+        let same = |other: &&mut Part| other.surface == part.surface && fades(other) == fades(part);
+        match all.iter_mut().find(same) {
             Some(other) => other.append(part),
             None => all.push(part.clone()),
         }
     }
     all
+}
+
+/// Whether one sees through a part at one of its points, as its tint says.
+fn fades(part: &Part) -> bool {
+    part.tint.iter().any(|tint| tint[3] < u8::MAX)
 }
 
 /// A part as shapes of a file, each with the numbers that its points have in the part.
@@ -115,7 +122,13 @@ fn dressed(mut shape: ModelPart, surface: &Surface, pictures: &mut Pictures) -> 
     shape.double_sided = facts.group == Group::Cloth
         || facts.through == Through::Holes
         || surface.kind == Material::Glass;
+    let fades = shape.colours.iter().flatten().any(|tint| tint[3] < 1.0);
     shape.alpha = match facts.through {
+        // A film on something else, such as sand on a street.
+        Through::No if fades => Alpha {
+            blend: true,
+            test: None,
+        },
         Through::No => Alpha::default(),
         Through::Holes => Alpha {
             blend: false,
@@ -133,10 +146,10 @@ fn dressed(mut shape: ModelPart, surface: &Surface, pictures: &mut Pictures) -> 
     let mut whole = shape.whole_surface();
     if let Some(shader) = whole.shader.as_mut().filter(|_| !surface.glows) {
         let mut flags = shader.flags.with(ShaderFlag::SPECULAR);
-        if facts.group == Group::Layers {
+        if fades || facts.group == Group::Layers {
             flags = flags.with(ShaderFlag::DECAL);
         }
-        if shape.colours.iter().flatten().any(|tint| tint[3] < 1.0) {
+        if fades {
             flags = flags.with(ShaderFlag::VERTEX_ALPHA);
         }
         shader.flags = flags;
@@ -468,6 +481,35 @@ mod tests {
         assert!(matches!(&second.form, Form::Hull { points, .. } if points.len() == 4));
         assert!(matches!(&third.form, Form::Mesh { triangles, .. } if triangles.len() == 2));
         assert!((first.place.rotation[0][0] - 0.5_f32.cos()).abs() < 1e-4);
+    }
+
+    #[test]
+    fn a_film_that_fades_is_mixed_and_what_is_solid_stays_hard() {
+        let sand = Surface::new(Material::Sand, State::Kept);
+        let sheet = |at: f32, edge: u8| {
+            let mut part = Part::new(sand);
+            part.flat(&[[0.0, at, 0.0], [1.0, at, 0.0], [1.0, at, -1.0]]);
+            part.tint = vec![[255; 4], [200, 190, 180, 255], [255, 255, 255, edge]];
+            part
+        };
+        let piece = Piece {
+            near: vec![sheet(0.0, 255), sheet(0.1, 0), sheet(0.2, 255)],
+            ..Piece::new(Name::new("streets", "sand_1", State::Kept))
+        };
+        let bytes = file(&piece, false, &[], &mut Pictures::default());
+        let seen = Model::read(&bytes).unwrap();
+        let [hard, film] = &seen.parts[..] else {
+            panic!("{} shapes", seen.parts.len());
+        };
+        let has = |part: &ModelPart, flag| {
+            let shader = part.surface.as_ref().unwrap().shader.as_ref().unwrap();
+            shader.flags.has(flag)
+        };
+        assert_eq!(hard.triangles.len(), 2);
+        assert_eq!(hard.alpha, Alpha::default());
+        assert!(!has(hard, ShaderFlag::DECAL) && !has(hard, ShaderFlag::VERTEX_ALPHA));
+        assert!(film.alpha.blend && film.alpha.test.is_none());
+        assert!(has(film, ShaderFlag::DECAL) && has(film, ShaderFlag::VERTEX_ALPHA));
     }
 
     #[test]
