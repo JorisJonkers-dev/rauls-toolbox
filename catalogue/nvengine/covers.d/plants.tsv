@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The features of grass and trees that a test shows (docs/testing.md). The steps of tests/drawn.rs, which draw, are named in the rows themselves.
+test	covers
+crates/nvsim-scenery/src/plants/grass.rs::a_texture_of_the_land_lists_its_grasses_each_once	rendering.land.grass
+crates/nvsim-scenery/src/plants/grow/tests.rs::a_cell_has_the_same_grass_on_every_system	rendering.land.grass
+crates/nvsim-scenery/src/plants/grow/tests.rs::near_water_grass_keeps_to_its_rule	rendering.land.grass
+crates/nvsim-scenery/src/plants/grow/tests.rs::on_a_hill_grass_stands_where_its_texture_lies_and_nowhere_else	rendering.land.grass
+crates/nvsim-scenery/src/plants/grow/tests.rs::the_slope_counts_from_the_least_to_the_most_degree	rendering.land.grass
+crates/nvsim-scenery/src/plants/grow/tests.rs::two_cells_beside_each_other_have_no_seam	rendering.land.grass
+crates/nvsim-scenery/src/plants/tree.rs::a_tree_names_its_file_and_the_size_of_its_flat_picture	rendering.land.trees
+engine/crates/nvengine-places/src/plants/bright.rs::a_tree_gets_the_brightness_of_its_leaves_and_never_less_than_its_own	rendering.land.trees
+engine/crates/nvengine-places/src/plants/tests.rs::a_tree_has_the_picture_of_its_kind_and_the_size_of_its_record	rendering.land.trees
+engine/crates/nvengine-places/src/plants/tests.rs::grass_grows_in_the_cells_that_are_near_enough_and_stays_in_its_cell	rendering.land.grass
+engine/crates/nvengine-places/src/plants/tests.rs::the_player_says_how_dense_it_grows_and_whether_at_all	rendering.land.grass
+engine/crates/nvengine-places/src/plants/tests.rs::trees_come_and_go_with_the_near_cells	rendering.land.trees
+engine/crates/nvengine-places/src/wind/tests.rs::the_wind_of_the_weather_blows_in_the_worldspace_and_not_in_a_room	rendering.land.plants_in_the_wind
+engine/crates/nvengine-places/src/wind/tests.rs::the_wind_turns_step_by_step_and_blows_at_once_in_another_space	rendering.land.plants_in_the_wind
+engine/crates/nvengine-wgpu-plants/src/thin.rs::grass_gets_thinner_step_by_step_and_ends_at_its_distance	rendering.land.grass_distance
+engine/crates/nvengine-wgpu-plants/src/wind.rs::a_blade_bends_from_its_root_and_keeps_its_length	rendering.land.plants_in_the_wind
+engine/crates/nvengine-wgpu-plants/src/wind.rs::what_stands_side_by_side_moves_together	rendering.land.plants_in_the_wind
+engine/crates/nvengine-wgpu-plants/src/wind.rs::without_wind_nothing_moves	rendering.land.plants_in_the_wind
