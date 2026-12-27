@@ -39,6 +39,15 @@ The rows are those of [the provenance records](../../notices/lodwright-rs/README
 | `game-lod-water-shape`, `game-lod-water-placeholder` | `[observed]` | A part of a block of land without a picture is water, or an empty shape before it. |
 | `xedit-tree-lod-files`, `game-tree-lod-dtl`, `game-tree-lod-lst` | `[documented]`, `[observed]` | The lists of trees and of their kinds. |
 
+### Lists with a rest
+
+`[observed]`, counted over the archives of both games on 2026-12-27:
+
+- New Vegas has no `.dtl` file. Fallout 3 has 108 with 32,275 trees, and 38 of them have more bytes than their count of groups covers: 32 to 6,640 bytes, 62,856 together. How many it is does not follow from the number of the groups or of the trees.
+- The rest is the end of an older and longer list over which the shorter one was written: 98.6 percent of it are 1,915 whole trees and 84 heads of groups. 1,598 of those trees are in the list itself, at the same place.
+- Every rest is a multiple of 8 bytes long. To show it would put trees twice, and others that the makers took away.
+- The last eight bytes of a tree are its group again and a word without a known meaning. `lodwright` writes zeros there, as xEdit does.
+
 That the settings of Fallout 3 have the same layout is a `[hypothesis]`: the measured files are of New Vegas. Nothing depends on it, because the blocks say themselves where the grid begins. The meaning of the segments of a block is not known (section 4 of the spec on objects), so they are not here.
 
 ## Tests
