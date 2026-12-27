@@ -4785,7 +4785,6 @@ dependencies = [
  "nvengine-world",
  "nvsim-core",
  "nvsim-world",
- "tracing",
 ]
 
 [[package]]
