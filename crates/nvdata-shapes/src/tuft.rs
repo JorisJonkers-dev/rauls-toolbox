@@ -2,8 +2,9 @@
 //! A tuft of grass from its flat picture.
 //!
 //! Each corner of a blade stays where the picture has it, to the right and up. Only its place in the depth is new. So from the
-//! front the tuft has the outline of the picture to the pixel, whatever is done to the depth, and that is what makes it the
-//! plant that a player knows.
+//! front the tuft has the outline of the picture, whatever is done to the depth, and that is what makes it the plant that a
+//! player knows. A blade has few corners, so the outline is not exact: at least `LEAST_COVERED` of what is seen in the picture
+//! is covered, and a pointed tip reaches a little past the end of its blade.
 
 use crate::blades::{Blade, Wanted, bundle, find};
 use crate::chance::{Chance, spread};
@@ -34,7 +35,7 @@ pub struct Tuft {
     pub shape: Shape,
     /// How many blades and branches the picture has.
     pub blades: usize,
-    /// Which share of what is seen in the picture the blades cover from the front.
+    /// Which share of what is seen in the picture the blades and the loose cards cover from the front.
     pub covered: f32,
 }
 
