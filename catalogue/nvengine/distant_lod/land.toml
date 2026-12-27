@@ -9,14 +9,15 @@ notes = "How the set is tested, its numbers, its order and its sources: docs/res
 id = "distant_terrain"
 title = "Draws the land beyond the loaded cells"
 aliases = ["distant_lod.features.distant_terrain"]
-status = "missing"
-notes = "Original: each world has its own models and textures for this [documented] Nexus wiki, LOD Generation. RTX: distant land is traced too [documented] New Vegas RTX README. Needs: rendering.scene.frame_drawing, distant_lod.distance.start_of_the_grid, Foundations: meshes and textures."
+status = "partial"
+notes = "Original: each world has its own models and textures for this [documented] Nexus wiki, LOD Generation. RTX: distant land is traced too [documented] New Vegas RTX README. Built: the blocks of the files are drawn with their colours, their directions, the sun and the fog. Missing: shadows, and the noise of the original. Needs: rendering.scene.frame_drawing, distant_lod.distance.start_of_the_grid, Foundations: meshes and textures."
+evidence = ["engine/crates/nvengine-app/tests/drawn/far.rs#fn to_the_horizon", "engine/crates/nvengine-wgpu-far/tests/drawn/land.rs#fn where_its_file_says"]
 
 [[item]]
 id = "four_levels"
 title = "Shows land in coarser blocks the farther away it is"
-status = "missing"
-notes = "Original: blocks cover 4, 8, 16 or 32 cells on a side [documented] docs/components/lodwright/spec/terrain-lod.md. Needs: distant_lod.land.distant_terrain, distant_lod.distance.level_by_distance."
+status = "partial"
+notes = "Original: blocks cover 4, 8, 16 or 32 cells on a side [documented] docs/components/lodwright/spec/terrain-lod.md. Built: finer blocks take the place of a coarse one when all four are there. Missing: how far the original goes with each level. Needs: distant_lod.land.distant_terrain, distant_lod.distance.level_by_distance."
 
 [[item]]
 id = "land_colours"
@@ -27,8 +28,9 @@ notes = "Original: a colour and a normal texture for each block [documented] Nex
 [[item]]
 id = "joined_land"
 title = "Joins loaded and distant land without gaps or overlap"
-status = "missing"
-notes = "Original: how the original hides distant land under the loaded cells is [hypothesis], settled by pictures at the edge of the loaded grid with made-up land of two heights. Needs: distant_lod.land.distant_terrain, rendering.land.land_surface."
+status = "partial"
+notes = "Original: how the original hides distant land under the loaded cells is [hypothesis], settled by pictures at the edge of the loaded grid with made-up land of two heights. Built: the far land is cut where the near ground is drawn, and a wall closes the edge between two heights. Missing: pictures of the original beside it. Needs: distant_lod.land.distant_terrain, rendering.land.land_surface."
+evidence = ["engine/crates/nvengine-app/tests/drawn/far.rs#fn to_the_horizon", "engine/crates/nvengine-wgpu-far/tests/drawn/land.rs#fn until_the_near_ground_is_drawn", "engine/crates/nvengine-wgpu-far/tests/drawn/land.rs#fn with_walls_below_its_edges"]
 
 [[item]]
 id = "distant_water"

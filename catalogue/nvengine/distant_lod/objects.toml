@@ -9,8 +9,9 @@ notes = "How the set is tested, its numbers, its order and its sources: docs/res
 id = "merged_objects"
 title = "Shows distant buildings and rocks from their simpler copies"
 aliases = ["distant_lod.features.lod_models"]
-status = "missing"
-notes = "Original: simpler models are merged into one block with one shared texture [documented] Nexus wiki, LOD Generation. Needs: distant_lod.distance.level_by_distance, Foundations: meshes and textures."
+status = "partial"
+notes = "Original: simpler models are merged into one block with one shared texture [documented] Nexus wiki, LOD Generation. Built: the blocks are drawn, and each cell of a block goes by itself. Missing: lit windows. Needs: distant_lod.distance.level_by_distance, Foundations: meshes and textures."
+evidence = ["engine/crates/nvengine-wgpu-far/tests/drawn/things.rs#fn by_their_cells"]
 
 [[item]]
 id = "marked_objects"
@@ -21,8 +22,9 @@ notes = "Original: [documented] GECK Wiki, GetReferenceFlag, which also names a 
 [[item]]
 id = "flat_trees"
 title = "Shows distant trees as flat pictures"
-status = "missing"
-notes = "Original: all worlds share one picture with all trees, and each block lists where they stand [documented] Nexus wiki, LOD Generation. Needs: distant_lod.distance.level_by_distance, Foundations: tree lists."
+status = "partial"
+notes = "Original: all worlds share one picture with all trees, and each block lists where they stand [documented] Nexus wiki, LOD Generation. Built: two crossed pictures for each tree of the lists. Missing: how the original turns them. Needs: distant_lod.distance.level_by_distance, Foundations: tree lists."
+evidence = ["engine/crates/nvengine-wgpu-far/tests/drawn/trees.rs#fn cut_by_their_pictures"]
 
 [[item]]
 id = "gone_is_gone"
