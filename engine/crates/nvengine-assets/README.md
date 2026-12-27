@@ -67,7 +67,8 @@ The claims are those of [specs/nif/surfaces.md](../../../specs/nif/surfaces.md).
 
 - **Values are not colours.** Directions, heights and masks are loaded without the curve of colours. The colours, the glow, the skin, the hair and the surroundings are loaded with it: `[hypothesis]`, claim C25.
 - **A plain picture** has the colours of the texture and of the vertices, in the light or without it, from one side or from both, covered, cut or mixed by its alpha. Everything else is a `Feature`, and `Material::features` gives those that a part asks for.
-- **A backend says what it draws**: it puts `DrawnFeatures` in before the first model is loaded. Only the textures of those features are loaded, and only for directions by a texture or a look of depth do the meshes get `ATTRIBUTE_TANGENT`. By default nothing is in it.
+- **A backend says what it draws**: it puts `DrawnFeatures` in before the first model is loaded. Only the textures of those features are loaded, and only when the backend draws directions by a texture or a look of depth do the meshes get `ATTRIBUTE_TANGENT`. By default nothing is in it.
+- **The corners of all models are of one kind.** A backend draws many things at once only then. So a mesh gets what its file does not have and nobody can see: white as the colour of its corners, a place in the texture if it has no texture, and `ATTRIBUTE_TANGENT` if it has no directions. A corner takes up to 40 bytes more for it.
 - **A part is drawn completely** when `material.features().without(drawn).is_empty()`.
 - **Nothing is dropped in silence.** `AssetReport::gaps` has each feature that is not drawn, and each type of block that is not known or damaged, once, with the number of files and how often. The run log gets one line for each kind and not one for each part.
 

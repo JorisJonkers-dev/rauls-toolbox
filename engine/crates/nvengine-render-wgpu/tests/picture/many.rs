@@ -48,7 +48,7 @@ const CELL: f32 = 4096.0 / 70.0;
 /// The most that a frame may tell the card to draw for one picture: that with the colours, that of the depth before it, and that of
 /// the shadows at one distance. The five kinds of surfaces and the two of ground make seven at most. When each quarter of the
 /// ground is drawn by itself there are up to 64 more.
-const FOR_A_PICTURE: usize = 12;
+const FOR_A_PICTURE: usize = 7;
 /// The sun has a picture of the shadows for each of so many distances.
 const DISTANCES: usize = 4;
 /// So many places may be written in a frame in which nothing moves but the camera: its own.
@@ -237,7 +237,8 @@ pub fn few_draws(shown: &mut Shown) {
     assert!(things > 6_000 && there > things);
     assert!(looked_at <= LOOKED_AT);
     assert!(places <= WRITTEN && in_world <= WRITTEN);
-    assert!(work.picture > 5 && work.before > 5 && work.shadows > 5);
+    // Something is drawn at all.
+    assert!(work.picture >= 5 && work.before >= 5 && work.shadows >= 5);
     // There each material is drawn by itself: see `InPlace`.
     if cfg!(not(target_vendor = "apple")) {
         assert!(work.picture <= FOR_A_PICTURE && work.before <= FOR_A_PICTURE);
