@@ -6,7 +6,7 @@
 
 mod bench;
 
-use std::f32::consts::FRAC_PI_2;
+use std::f32::consts::{FRAC_PI_2, PI};
 use std::time::Duration;
 
 use bevy::app::App;
@@ -14,8 +14,9 @@ use bevy::asset::{Assets, RenderAssetUsages};
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::query::With;
+use bevy::math::Quat;
 use bevy::mesh::{Indices, Mesh, Mesh3d, PrimitiveTopology};
-use bevy::pbr::{MeshMaterial3d, StandardMaterial};
+use bevy::pbr::{MeshMaterial3d, ScreenSpaceTransmission, StandardMaterial};
 use bevy::time::TimeUpdateStrategy;
 use nvengine_looks::{LOOK, Look, LooksPlugins};
 use nvengine_render::CameraState;
@@ -26,6 +27,7 @@ use nvengine_wgpu_screen::eye::{
     AUTO_EXPOSURE, BLOOM, BLOOM_STRENGTH, BRIGHTNESS, COLOUR_TEMPERATURE, CONTRAST, DITHERING,
     SATURATION, TONE_MAPPING,
 };
+use nvengine_wgpu_seam::SceneCamera;
 use nvengine_wgpu_seam::alone::{self, SIDE};
 
 type Light = [f32; 3];
@@ -206,6 +208,7 @@ pub fn drawn() {
         ("a slow ramp has no steps", dithering),
         ("what is bright glows, and the rest does not", glow),
         ("the eye comes to rest", eye),
+        ("what goes out of sight as the eye goes off is gone", turned),
         ("each colour setting does its own", colours),
     ] {
         println!("{name}");
@@ -306,6 +309,39 @@ fn dithering(shown: &mut Shown) {
     for (x, y) in pixels() {
         let want = step(x, y);
         assert_eq!(cards[at(x, y)], [want, want, want, 255], "{x} {y}");
+    }
+}
+
+/// Another look while the player turns: the sheet goes out of sight in the very frame in which the eye goes off.
+fn turned(shown: &mut Shown) {
+    let turn = |shown: &mut Shown, angle: f32| {
+        let mut camera = shown.0.world_mut().resource_mut::<CameraState>();
+        camera.rotation = Quat::from_rotation_y(angle);
+    };
+    shown.show(|_, _| [0.5; 3]);
+    // Water that bends what is behind it is on a list of its own. It comes first, so that the sheet is as before in the end.
+    for bends in [true, false] {
+        let world = shown.0.world_mut();
+        let mut paints = world.resource_mut::<Assets<StandardMaterial>>();
+        for (_, paint) in paints.iter_mut() {
+            paint.specular_transmission = if bends { 1.0 } else { 0.0 };
+        }
+        if bends {
+            let mut cameras = world.query_filtered::<Entity, With<SceneCamera>>();
+            let camera = cameras.single(world).unwrap();
+            let copies = ScreenSpaceTransmission::default();
+            world.entity_mut(camera).insert(copies);
+        }
+        shown.set(AUTO_EXPOSURE.name(), SettingValue::Bool(true));
+        let _ = shown.picture();
+        turn(shown, PI);
+        shown.all_off();
+        let behind = shown.picture();
+        let is_gone = behind.iter().all(|pixel| *pixel == [0, 0, 0, 255]);
+        assert!(is_gone, "bends: {bends}");
+        turn(shown, 0.0);
+        let again = shown.middle();
+        assert!((again - 0.5).abs() < 0.01, "bends: {bends}, {again}");
     }
 }
 
