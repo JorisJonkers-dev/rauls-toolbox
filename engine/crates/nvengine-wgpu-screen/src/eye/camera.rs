@@ -2,17 +2,29 @@
 
 //! What the settings and the place make of the camera of the scene.
 
+use bevy::app::App;
 use bevy::asset::Assets;
+use bevy::core_pipeline::core_3d::{
+    AlphaMask3d, Opaque3d, Transparent3d, extract_camera_prepass_phase,
+    extract_core_3d_camera_phases,
+};
+use bevy::core_pipeline::prepass::{AlphaMask3dPrepass, Opaque3dPrepass};
 use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::ecs::component::Component;
-use bevy::ecs::entity::Entity;
+use bevy::ecs::entity::{Entity, EntityHashMap};
 use bevy::ecs::query::{Has, With};
-use bevy::ecs::system::{Commands, Query, Res, ResMut};
+use bevy::ecs::schedule::IntoScheduleConfigs;
+use bevy::ecs::system::{Commands, Local, Query, Res, ResMut, SystemParam};
+use bevy::pbr::Transmissive3d;
 use bevy::post_process::auto_exposure::{AutoExposure, AutoExposureCompensationCurve};
 use bevy::post_process::bloom::Bloom;
-use bevy::render::RenderApp;
 use bevy::render::extract_component::ExtractComponent;
+use bevy::render::render_phase::{
+    SortedRenderPhase, ViewBinnedRenderPhases, ViewSortedRenderPhases,
+};
 use bevy::render::sync_world::{RenderEntity, SyncToRenderWorld};
+use bevy::render::view::RetainedViewEntity;
+use bevy::render::{Extract, ExtractSchedule, RenderApp};
 use bevy::time::Time;
 use nvengine_render::{Scene, SceneFrame};
 use nvengine_settings::Settings;
@@ -114,7 +126,7 @@ pub fn equip(
                 });
             }
             // Bevy leaves something of it in the render world, and goes on to measure and to change the exposure. So the
-            // camera gets a new place there.
+            // camera gets a new place there, and `forget` does the rest.
             None if before.adapting.is_some() => {
                 camera
                     .remove::<(AutoExposure, SyncToRenderWorld, RenderEntity)>()
@@ -127,6 +139,58 @@ pub fn equip(
         } else {
             camera.insert(eye);
         }
+    }
+}
+
+/// Bevy keeps for a camera what is to be drawn, and takes out of it what went out of sight since the last frame. That it knows from
+/// the place of the camera in the render world, and a new place knows of nothing before: what goes out of sight in that very
+/// frame would be drawn for ever, and into a picture of another format. So for a new place all of it goes, and what is in sight is
+/// put in again in the same frame.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "Bevy hands a system its parameters by value"
+)]
+fn forget(
+    cameras: Extract<'_, '_, Query<'_, '_, (Entity, RenderEntity), With<SceneCamera>>>,
+    mut places: Local<'_, EntityHashMap<Entity>>,
+    mut lists: Lists<'_>,
+) {
+    for (camera, place) in &cameras {
+        if places.insert(camera, place).is_none_or(|old| old == place) {
+            continue;
+        }
+        let stays = |view: &RetainedViewEntity| view.main_entity.id() != camera;
+        lists.whole.retain(|view, _| stays(view));
+        lists.cut.retain(|view, _| stays(view));
+        lists.clear.retain(|view, _| stays(view));
+        lists.whole_depths.retain(|view, _| stays(view));
+        lists.cut_depths.retain(|view, _| stays(view));
+        // Bevy keeps the system that makes this list to itself, so that may have run before. The list stays, and only its things go.
+        let bent = lists.bent.iter_mut().filter(|(view, _)| !stays(view));
+        bent.for_each(|(_, list)| *list = SortedRenderPhase::default());
+    }
+}
+
+/// What is to be drawn for each camera: what hides everything behind it, what has holes, what one sees through, what bends the
+/// picture behind it as water does, and of the first two the depths alone.
+#[derive(SystemParam)]
+struct Lists<'w> {
+    whole: ResMut<'w, ViewBinnedRenderPhases<Opaque3d>>,
+    cut: ResMut<'w, ViewBinnedRenderPhases<AlphaMask3d>>,
+    clear: ResMut<'w, ViewSortedRenderPhases<Transparent3d>>,
+    bent: ResMut<'w, ViewSortedRenderPhases<Transmissive3d>>,
+    whole_depths: ResMut<'w, ViewBinnedRenderPhases<Opaque3dPrepass>>,
+    cut_depths: ResMut<'w, ViewBinnedRenderPhases<AlphaMask3dPrepass>>,
+}
+
+/// Adds what the render world needs when [`equip`] gives the camera a new place there.
+pub fn add_to_the_renderer(app: &mut App) {
+    if let Some(app) = app.get_sub_app_mut(RenderApp) {
+        // Those two make the lists of a camera that has none.
+        let forget = forget
+            .before(extract_core_3d_camera_phases)
+            .before(extract_camera_prepass_phase);
+        app.add_systems(ExtractSchedule, forget);
     }
 }
 
@@ -161,7 +225,6 @@ pub fn set_speed(
 mod tests {
     use std::time::Duration;
 
-    use bevy::app::App;
     use bevy::ecs::system::RunSystemOnce;
     use bevy::render::view::ColorGrading;
     use nvengine_settings::SettingValue;
