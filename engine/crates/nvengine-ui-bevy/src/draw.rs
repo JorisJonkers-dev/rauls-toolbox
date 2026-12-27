@@ -40,7 +40,7 @@ use crate::free::{self, Fonts};
 use crate::letters::{self, Sheets};
 use crate::loading;
 use crate::menus::{MenuSystems, Menus, ThemeOfMenus};
-use crate::pieces::{Piece, Spot, Words, pieces};
+use crate::pieces::{Piece, Spot, Words, pieces, whole_lines};
 use crate::spinner::{self, Spinning};
 
 /// The menus are drawn over everything else.
@@ -56,6 +56,8 @@ const GO: usize = 500;
 struct Drawing {
     /// How wide and how high the screen is, in the unit of the theme.
     screen: Option<[f32; 2]>,
+    /// How large one of its dots is in that unit.
+    dot: f32,
     /// The boxes that are there, each with its entity. Those of the menu that was closed last stay for a while.
     there: Vec<(Entity, Piece)>,
     /// How long nobody sees them already.
@@ -75,8 +77,9 @@ impl UiRenderer for Drawing {
 
     fn draw(&mut self, shown: Option<&Shown<'_>>, theme: &Theme) {
         let screen = self.screen.unwrap_or([Theme::SCREEN; 2]);
-        let wanted = shown.map(|shown| pieces(shown, theme, screen));
-        self.wanted = Some(wanted.unwrap_or_default());
+        let mut wanted = shown.map_or_else(Vec::new, |shown| pieces(shown, theme, screen));
+        whole_lines(&mut wanted, self.dot);
+        self.wanted = Some(wanted);
         self.places = None;
         self.is_new = true;
     }
@@ -123,8 +126,14 @@ fn scale(
     mut scale: ResMut<'_, UiScale>,
     mut drawing: ResMut<'_, Drawing>,
 ) {
-    let sizes = cameras.iter().filter_map(Camera::logical_target_size);
-    let Some(size) = sizes.max_by(|one, other| one.y.total_cmp(&other.y)) else {
+    let sizes = cameras.iter().filter_map(|camera| {
+        Some((
+            camera.logical_target_size()?,
+            camera.target_scaling_factor()?,
+        ))
+    });
+    let largest = sizes.max_by(|(one, _), (other, _)| one.y.total_cmp(&other.y));
+    let Some((size, dots)) = largest else {
         return;
     };
     if size.x <= 0.0 || size.y <= 0.0 {
@@ -135,8 +144,10 @@ fn scale(
         scale.0 = new;
     }
     let screen = Some((size / scale.0).to_array());
-    if drawing.screen != screen {
+    let dot = 1.0 / (scale.0 * dots);
+    if (drawing.screen, drawing.dot) != (screen, dot) {
         drawing.screen = screen;
+        drawing.dot = dot;
     }
 }
 
