@@ -379,11 +379,11 @@ The page [Normal Maps](https://cs.uesp.net/wiki/Normal_map) of the makers' wiki 
 
 ### C27
 
-- claim: Specular light needs bit 0 of the first flags. Its strength at a spot is the gloss there, and the glossiness is the exponent: a larger one makes a smaller spot. The specular colour is multiplied with it, but a black one is no colour and counts as white.
+- claim: Specular light needs bit 0 of the first flags. Its strength at a spot is the gloss there, and the glossiness is the exponent: a larger one makes a smaller spot. The specular colour is multiplied with it, but a black one is no colour and counts as white, and one above 1 counts as 1.
 - tag: hypothesis
 - source: none
-- method: rung 1, 2026-12-26: the size. Rung 2, 2026-12-27: how often the colour is black
-- tried: rung 1: the manual of the Blender add-on says that a larger glossiness makes a sharper and smaller spot, and not by which rule. Rung 2: 39,606 of 43,558 shapes with the flag in New Vegas and 37,954 of 39,617 in Fallout 3 have a black specular colour, and 2,483 and 1,660 textures whose gloss differs from spot to spot are on such shapes alone. If black meant no light, nobody would have seen them. Request: nif-surface-gloss
+- method: rung 1, 2026-12-26: the size. Rung 2, 2026-12-27: how often the colour is black, and above 1
+- tried: rung 1: the manual of the Blender add-on says that a larger glossiness makes a sharper and smaller spot, and not by which rule. Rung 2: 39,606 of 43,558 shapes with the flag in New Vegas and 37,954 of 39,617 in Fallout 3 have a black specular colour, and 2,483 and 1,660 textures whose gloss differs from spot to spot are on such shapes alone. If black meant no light, nobody would have seen them. Of all models of a Tale of Two Wastelands installation 7 shapes in 4 files have more than 1, each 255 in all three colours. Three of them are hats whose second model, for a hat on the ground, has 1. Request: nif-surface-gloss
 - date: 2026-12-27
 - by: JorisJonkers-dev
 - confidence: low
