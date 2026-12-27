@@ -11,6 +11,7 @@ use std::collections::BTreeSet;
 
 use nvplay_contract::game::Game;
 
+use crate::looks::{ONLY_IN_FALLOUT_3 as F3, ONLY_IN_NEW_VEGAS as VEGAS};
 use crate::texts::filled;
 
 /// What is so while a place is loaded. A hint that says something else is not shown.
@@ -77,8 +78,6 @@ const fn hint(text: &'static str, only: &'static [Only], from: &'static str) -> 
     Hint { text, only, from }
 }
 
-const VEGAS: Only = Only::In(Game::NewVegas);
-const F3: Only = Only::In(Game::Fallout3);
 
 /// All hints.
 pub const HINTS: &[Hint] = &[

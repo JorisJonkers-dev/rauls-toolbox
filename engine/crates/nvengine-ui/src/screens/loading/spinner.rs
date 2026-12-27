@@ -5,6 +5,8 @@
 
 use nvplay_contract::game::Game;
 
+use crate::looks::spinner_of;
+
 /// A thing that turns, trembles or glows while something is loaded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Spinner {
@@ -64,10 +66,7 @@ impl Spinner {
     /// The one that belongs to a game.
     #[must_use]
     pub const fn of(game: Game) -> Self {
-        match game {
-            Game::NewVegas => Self::Wheel,
-            Game::Fallout3 => Self::Radiation,
-        }
+        spinner_of(game)
     }
 }
 
