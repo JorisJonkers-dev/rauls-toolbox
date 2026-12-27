@@ -14,6 +14,7 @@ Role: `domain`. No file, no clock of the machine, no process. The plan is in [co
 | `src/rows/person.rs` | `PersonRow`: what the picture gets of a person |
 | `src/stores/persons.rs` | The rows of all people in the world, put together for whoever reads them |
 | `src/forms/` | What the plugins say of a person: the record, and who is placed as whom |
+| `src/forms/looks/` | What the plugins say of the looks of a person: race, face, hair, eyes and clothes, and what of their things they wear |
 | `src/values.rs` | `ActorValue`: the 77 values by their number, with their limits |
 | `src/values/people.rs` | `People`: at which number a value of somebody stands |
 | `src/values/worked_out.rs` | What a value is that no record has a field for |
@@ -195,7 +196,7 @@ The section `actors` holds every character, and for one that is played the place
 - **What happened** is the difference to the row that the reader saw last: `now.happened.since(before.happened)`. A reader that is told of two ticks at once still sees the jump and the landing. The first row that it sees of a person is nothing new, and neither is one that is `added` again or one of a full delivery, because the counters begin at 0 when somebody comes into the world and after a load. A counter that went back is nothing new either. A later event of this kind, such as a use or a hit, is one more counter.
 - **Between two rows** the turn goes the shorter way: `to.wrapping_sub(from)`, read as an `i16`.
 - **Coming and going is not in the row.** A person who comes into the world is `added` to the delivery, and one who leaves it is `removed`. Whoever leaves and comes back in one tick was there all the time for a reader, and the counters go on.
-- **What a person looks like** is in the `ReferenceRow` of the same id.
+- **What a person looks like** is not in the row. The `ReferenceRow` of the same id says of which record they are one, and `forms::looks::Look::of` reads the looks from that.
 - **More fields come**, such as how a person sits, sneaks or aims, or how fast the feet go on something that carries the body. The row can only be made with `PersonRow::standing`, whose fields are then set, so a new field breaks no reader and no example.
 - **The rows are no state.** Everything in them follows from stores that are hashed, compared and saved, but for the counters, which are for the readers of one machine. So the rows are in no comparison and in no save. One system of this crate writes the store `PERSONS`, and nothing else may.
 
