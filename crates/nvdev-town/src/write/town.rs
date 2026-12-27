@@ -3,6 +3,8 @@
 //! What the kits put into the town.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::panic::resume_unwind;
+use std::thread;
 
 use nvdata_testkit::plugin_file::RecordSpec;
 
@@ -214,13 +216,17 @@ fn wrong_piece(piece: &Piece, bones: &[Bone]) -> Vec<String> {
     found
 }
 
-/// What is wrong with the files that a kit brings itself. `paths` holds those of its pieces and of the kits before it.
-fn wrong_files(kit: &dyn Kit, paths: &mut BTreeSet<String>) -> Vec<String> {
-    let name = kit.name();
+/// What is wrong with the files that the kit with this name brings itself. `paths` holds those of its pieces and of the kits
+/// before it.
+fn wrong_files(
+    name: &str,
+    files: &[(String, Vec<u8>)],
+    paths: &mut BTreeSet<String>,
+) -> Vec<String> {
     let own = format!(r"\town\{name}\");
     let mut found = Vec::new();
-    for (path, bytes) in kit.files() {
-        if !path.contains(&own) || path.to_ascii_lowercase() != path || path.contains('/') {
+    for (path, bytes) in files {
+        if !path.contains(&own) || path.to_ascii_lowercase() != *path || path.contains('/') {
             found.push(format!(
                 r"{name}: {path} is not a path like meshes{own}file.nif in small letters"
             ));
@@ -239,7 +245,68 @@ fn wrong_files(kit: &dyn Kit, paths: &mut BTreeSet<String>) -> Vec<String> {
 /// alone, and that of the town with every kit.
 #[must_use]
 pub fn problems(kits: &[&dyn Kit], with: &With) -> Vec<String> {
+    made(kits, with).wrong
+}
+
+/// What the kits made.
+pub(super) struct Made {
+    /// The pieces of all of them, each with its id.
+    pub(super) pieces: Vec<(u32, Piece)>,
+    /// The files that they bring themselves.
+    pub(super) files: Vec<(String, Vec<u8>)>,
+    /// Everything in its place.
+    pub(super) town: Town,
+    /// What is wrong with it: see [`problems`].
+    pub(super) wrong: Vec<String>,
+}
+
+/// The pieces of each kit. Every kit makes its own on a thread, and the order stays.
+fn pieces(kits: &[&dyn Kit], with: &With) -> Vec<Vec<Piece>> {
+    thread::scope(|scope| {
+        let hands = kits.iter().map(|kit| scope.spawn(|| kit.pieces(with)));
+        let hands: Vec<_> = hands.collect();
+        let made = hands.into_iter().map(thread::ScopedJoinHandle::join);
+        made.map(|made| made.unwrap_or_else(|why| resume_unwind(why)))
+            .collect()
+    })
+}
+
+/// Two people with one name, and those who have the name of something else.
+fn wrong_people(town: &Town, editor_ids: &mut EditorIds) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut people = BTreeSet::new();
+    for (person, ..) in &town.people {
+        let id = known_as(person.name);
+        if !people.insert(person.name) {
+            found.push(format!("two people are called {}", person.name));
+        } else if !town
+            .records
+            .iter()
+            .any(|record| record.sig == *b"NPC_" && own_id(record).as_ref() == Some(&id))
+        {
+            found.extend(editor_ids.take(&id, person.name));
+        }
+    }
+    found
+}
+
+/// Rooms in which nothing stands, and those that have the name of something else.
+fn wrong_rooms(town: &Town, editor_ids: &mut EditorIds) -> Vec<String> {
+    let mut found = Vec::new();
+    for (room, number) in town.rooms.iter().zip(0..) {
+        found.extend(editor_ids.take(&room_id(room), &format!("the room {room}")));
+        let here = Space::Room(number);
+        if town.has_room(room) && !town.puts.iter().any(|put| put.space == here) {
+            found.push(format!("the room {room} is empty"));
+        }
+    }
+    found
+}
+
+/// Asks each kit once for all that it has, and looks at it.
+pub(super) fn made(kits: &[&dyn Kit], with: &With) -> Made {
     let map = Map::tamarisk();
+    let (mut all, mut brought) = (Vec::new(), Vec::new());
     let mut town = Town::new(map.clone());
     let mut found = Vec::new();
     let mut ids: BTreeMap<u32, &str> = BTreeMap::new();
@@ -256,7 +323,7 @@ pub fn problems(kits: &[&dyn Kit], with: &With) -> Vec<String> {
     let mut own = BTreeSet::new();
     let mut paths = BTreeSet::new();
     let bones = with.bodies.body(false, 0.5).bones;
-    for kit in kits {
+    for (kit, pieces) in kits.iter().zip(pieces(kits, with)) {
         let name = kit.name();
         // The ids below the first kit are those of the land and the cells, and what is placed has its ids above the kits.
         if kit.ids() == 0 || !kit.ids().is_multiple_of(IDS) || kit.ids() >= FIRST_PUT {
@@ -265,12 +332,12 @@ pub fn problems(kits: &[&dyn Kit], with: &With) -> Vec<String> {
         if let Some(other) = ids.insert(kit.ids(), name) {
             found.push(format!("{name}: it has the ids of {other}"));
         }
-        for piece in kit.pieces(with) {
+        for piece in &pieces {
             let file = piece.name.file();
             if piece.name.kit != name {
                 found.push(format!("{file}: it is a piece of {name}"));
             }
-            let wrong = wrong_piece(&piece, &bones);
+            let wrong = wrong_piece(piece, &bones);
             found.extend(wrong.iter().map(|problem| format!("{file}: {problem}")));
             if names.contains(&piece.name) {
                 found.push(format!("{file}: there are two of it"));
@@ -287,9 +354,12 @@ pub fn problems(kits: &[&dyn Kit], with: &With) -> Vec<String> {
                 paths.insert(piece.name.far_file());
             }
             paths.insert(file);
-            names.insert(piece.name);
+            names.insert(piece.name.clone());
         }
-        found.extend(wrong_files(*kit, &mut paths));
+        all.extend((kit.ids()..).zip(pieces));
+        let files = kit.files();
+        found.extend(wrong_files(name, &files, &mut paths));
+        brought.extend(files);
         let before = town.records.len();
         kit.place(&map, &mut town);
         for record in &town.records[before..] {
@@ -309,19 +379,7 @@ pub fn problems(kits: &[&dyn Kit], with: &With) -> Vec<String> {
             }
         }
     }
-    let mut people = BTreeSet::new();
-    for (person, ..) in &town.people {
-        let id = known_as(person.name);
-        if !people.insert(person.name) {
-            found.push(format!("two people are called {}", person.name));
-        } else if !town
-            .records
-            .iter()
-            .any(|record| record.sig == *b"NPC_" && own_id(record).as_ref() == Some(&id))
-        {
-            found.extend(editor_ids.take(&id, person.name));
-        }
-    }
+    found.extend(wrong_people(&town, &mut editor_ids));
     let stands: BTreeSet<_> = town.puts.iter().map(|put| &put.piece).collect();
     for name in stands {
         let file = name.file();
@@ -333,14 +391,13 @@ pub fn problems(kits: &[&dyn Kit], with: &With) -> Vec<String> {
             found.push(format!("{file}: it is put there, and it grows by itself"));
         }
     }
-    for (room, number) in town.rooms.iter().zip(0..) {
-        found.extend(editor_ids.take(&room_id(room), &format!("the room {room}")));
-        let here = Space::Room(number);
-        if town.has_room(room) && !town.puts.iter().any(|put| put.space == here) {
-            found.push(format!("the room {room} is empty"));
-        }
+    found.extend(wrong_rooms(&town, &mut editor_ids));
+    Made {
+        pieces: all,
+        files: brought,
+        town,
+        wrong: found,
     }
-    found
 }
 
 #[cfg(test)]
