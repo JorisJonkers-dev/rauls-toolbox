@@ -38,7 +38,7 @@ pub use deltas::{Deltas, Followed, follow};
 pub use frame::Frame;
 pub use game::{LOG_LIMIT, NoNumberLeft, RunningGame};
 pub use plugins::{PluginFiles, PluginFilesError, PluginProblem};
-pub use saves::{Draws, NotSaved, SaveFolder, Saved, Saves};
+pub use saves::{Draws, NotSaved, SaveFolder, SaveReader, Saved, Saves};
 pub use settings::{MOST_TICKS_PER_FRAME, TICKS_PER_SECOND};
 
 /// The world of the simulation, to read it.

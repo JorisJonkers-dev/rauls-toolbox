@@ -34,6 +34,7 @@ use nvengine_world::{CameraSpace, Near, Portion};
 use nvsim_world::Space;
 
 pub use self::journey::Journey;
+use crate::session::Session;
 use crate::share::ToTheCard;
 use crate::{Names, Play};
 
@@ -275,6 +276,7 @@ fn watch(
     mut screen: ResMut<'_, LoadingScreen>,
     here: Here<'_>,
     files: Files<'_>,
+    session: Option<Res<'_, Session>>,
     time: Option<Res<'_, Time<Real>>>,
 ) {
     let place = here.place();
@@ -291,7 +293,7 @@ fn watch(
     if is_far && arrival.way.is_none() {
         arrival.way = Some(Way::default());
     }
-    let is_waiting = arrival.waits.is_some();
+    let is_waiting = arrival.waits.is_some() || session.is_some_and(|session| session.is_making());
     let Some(way) = &mut arrival.way else {
         return;
     };

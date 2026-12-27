@@ -12,6 +12,7 @@
 
 mod card;
 mod keys;
+mod making;
 mod shelf;
 
 use std::hash::{BuildHasher, RandomState};
@@ -31,6 +32,7 @@ use nvengine_ui::screens::pause::{self, Here, Leaving, May, Saved};
 use nvengine_ui::screens::{load, start};
 use nvengine_ui::{Moon, UiAnswer, When};
 use nvengine_ui_bevy::{MenuSystems, Menus, Pictures, Playing, close_load};
+use nvengine_world::Portion;
 use nvsim_actors::commands::{join, renumber};
 use nvsim_actors::stores::players::{PLAYERS, body_of};
 use nvsim_actors::{ActorCommand, ActorValue, CharacterId, FIRST, People};
@@ -49,6 +51,7 @@ use crate::rest::is_paused;
 use crate::{Names, Play, talk};
 
 use card::Played;
+use making::{Begins, Made, Making};
 use shelf::Shelf;
 
 /// The number of every character in a save from before each of them had its own.
@@ -73,7 +76,15 @@ impl Plugin for SessionPlugin {
             .add_systems(Startup, |mut saves: ResMut<'_, Saves>| saves.look())
             .add_systems(
                 Update,
-                (keys::load, follow, by_itself, hear_of_the_save, save, tell)
+                (
+                    keys::load,
+                    follow,
+                    take_up,
+                    by_itself,
+                    hear_of_the_save,
+                    save,
+                    tell,
+                )
                     .chain()
                     .in_set(MenuSystems::Follow)
                     .before(SceneSystems),
@@ -96,6 +107,8 @@ pub(crate) struct Session {
     /// The save that is being written, and for how many frames it has waited for its picture. The player hears how it ends.
     writing: Option<(SaveKind, u32)>,
     way: Way,
+    /// The game that the player waits for.
+    making: Making,
 }
 
 /// Where the player is, and for how long when he went there himself.
@@ -126,6 +139,11 @@ impl Way {
 }
 
 impl Session {
+    /// Whether a game is made, which takes seconds. Until it is there nothing of its place is on the way.
+    pub(crate) const fn is_making(&self) -> bool {
+        self.making.is_busy()
+    }
+
     /// Another game runs from now on.
     fn begins(&mut self, played: Played, from: Option<SaveName>) {
         *self = Self {
@@ -181,23 +199,27 @@ fn new_game(play: &Play) -> Result<RunningGame, String> {
     Ok(RunningGame::new(simulation))
 }
 
-/// Goes on from this save, and says who plays it. `there_are` is how many characters there are already.
-fn go_on(
-    saves: &mut Saves,
+fn not_loaded(why: &impl ToString) -> String {
+    format!("The save cannot be loaded: {}", why.to_string())
+}
+
+/// Whoever this save belongs to, as far as the list of the saves says.
+fn owner(saves: &Saves, name: &SaveName) -> Option<Played> {
+    let list = saves.list().map_or(&[][..], |list| &list[..]);
+    let entry = list.iter().find(|save| save.name == *name)?;
+    Played::of(entry.card()?)
+}
+
+/// Brings the player into a game that goes on from a save, and says who he is: its `owner`, or a new one with this name.
+fn goes_on(
     game: &mut RunningGame,
     enters: &Enters,
-    name: &SaveName,
-    new_name: impl FnOnce() -> String,
-) -> Result<Played, String> {
-    let loaded = saves.load(game, name, &[]);
-    loaded.map_err(|why| format!("The save cannot be loaded: {why}"))?;
-    let list = saves.list().map_or(&[][..], |list| &list[..]);
-    let entry = list.iter().find(|save| save.name == *name);
+    owner: Option<Played>,
+    new_name: String,
+) -> Played {
     let time = game.ticks_per_second().get();
     let time = Duration::from_secs(game.world().tick().0 / u64::from(time));
-    let card = entry.and_then(|entry| entry.card());
-    let played = card.and_then(Played::of);
-    let played = played.unwrap_or_else(|| Played::new(new_number(), new_name(), time));
+    let played = owner.unwrap_or_else(|| Played::new(new_number(), new_name, time));
 
     // The one of this machine has a body, unless the save is from a time when somebody else had this place.
     let players = game.world().stores().get(PLAYERS);
@@ -211,7 +233,7 @@ fn go_on(
         let named = renumber::Command { from, to };
         send(game, game.next_tick(), ActorCommand::from(named).into());
     }
-    Ok(played)
+    played
 }
 
 /// Brings the player into the world, when he is not in it already as he is in a save. A character that the save has stands
@@ -302,33 +324,24 @@ pub(crate) fn follow(
                 } else {
                     name
                 };
-                new_game(&play).map(|mut new| {
-                    let played = Played::new(new_number(), name, Duration::ZERO);
-                    enter(&mut new, &play.enters, played.id);
-                    commands.insert_resource(new);
-                    session.begins(played, None);
-                    plays_on(&mut menus, &mut notes);
-                })
+                session.making.wants(Begins::New(name));
+                Ok(())
             }
             Wish::GoOn(name) => {
                 let next = next_name(&menus, &saves);
-                // One that runs already has its files, so it only gets the other state.
-                let mut new = match &game {
-                    Some(_) => Ok(None),
-                    None => new_game(&play).map(Some),
-                };
-                let gone_on = new.as_mut().map_err(|why| why.clone()).and_then(|new| {
-                    let game = new.as_mut().or(game.as_deref_mut());
-                    let game = game.ok_or("There is no game to go on with.")?;
-                    go_on(&mut saves, game, &play.enters, &name, || next)
-                });
-                gone_on.map(|played| {
-                    if let Ok(Some(new)) = new {
-                        commands.insert_resource(new);
-                    }
-                    session.begins(played, Some(name));
-                    plays_on(&mut menus, &mut notes);
-                })
+                if let Some(game) = &mut game {
+                    // It has its files already, so it only gets the other state.
+                    let loaded = saves.load(game, &name, &[]);
+                    loaded.map_err(|why| not_loaded(&why)).map(|_| {
+                        let owner = owner(&saves, &name);
+                        let played = goes_on(game, &play.enters, owner, next);
+                        session.begins(played, Some(name));
+                        plays_on(&mut menus, &mut notes);
+                    })
+                } else {
+                    session.making.wants(Begins::Saved(name, next));
+                    Ok(())
+                }
             }
             Wish::Save(kind) => {
                 session.wants(kind);
@@ -362,6 +375,32 @@ pub(crate) fn follow(
         if let Err(why) = done {
             notes.tell(why);
         }
+    }
+}
+
+/// Puts the game that the player waits for into the world, when it is made.
+fn take_up(
+    mut commands: Commands<'_, '_>,
+    mut menus: ResMut<'_, Menus>,
+    mut saves: ResMut<'_, Saves>,
+    mut session: ResMut<'_, Session>,
+    mut notes: ResMut<'_, Notes>,
+    portion: Option<Res<'_, Portion>>,
+    play: Res<'_, Play>,
+) {
+    if !session.is_making() {
+        return;
+    }
+    // A test and a picture count on it that every run has the same frames.
+    let waits = portion.is_none_or(|portion| !portion.is_limited());
+    match session.making.goes_on(&play, &mut saves, waits) {
+        Some(Ok(Made { game, played, from })) => {
+            commands.insert_resource(game);
+            session.begins(played, from);
+            plays_on(&mut menus, &mut notes);
+        }
+        Some(Err(why)) => notes.tell(why),
+        None => {}
     }
 }
 
