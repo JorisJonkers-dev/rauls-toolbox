@@ -64,9 +64,18 @@ const PLAIN: [u8; 4] = [126, 118, 102, 255];
 /// Bevy's own material, with the colours and the shape of the ground.
 pub type GroundMaterial = ExtendedMaterial<StandardMaterial, Cover>;
 
-/// What a quarter is covered with. The numbers are those in `ground.wesl`.
+/// What a quarter is covered with. The numbers are those in `ground.wesl`, which counts on it that those of the layers follow each
+/// other.
+///
+/// Where the card can, one list has the textures of every quarter, as with [things](crate::surface::InPlace) and for the same
+/// reason not on the systems of Apple. Without that each quarter is drawn by itself, and hundreds of them are in the picture of a
+/// wide land: once for the depth, once for the shadows of each distance and once for the colours.
 #[derive(Asset, TypePath, AsBindGroup, Debug, Clone)]
-#[uniform(115, Shines)]
+#[cfg_attr(
+    not(target_vendor = "apple"),
+    bindless(index_table(range(100..125), binding(125)))
+)]
+#[data(115, Shines, binding_array(126))]
 #[bind_group_data(CoverKey)]
 pub struct Cover {
     /// How every texture of the ground is read. Only its sampler is used: one for all of them, because some graphics
@@ -100,7 +109,11 @@ pub struct Cover {
     #[texture(112)]
     opacity_4: Handle<Image>,
     /// The values of the view.
-    #[storage(114, read_only)]
+    #[cfg_attr(
+        not(target_vendor = "apple"),
+        storage(114, read_only, binding_array(127))
+    )]
+    #[cfg_attr(target_vendor = "apple", storage(114, read_only))]
     values: Handle<ShaderBuffer>,
     /// What the records say. A file without a gloss is found when the graphics card has it.
     shines: Shines,
