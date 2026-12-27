@@ -15,11 +15,11 @@ use crate::ground::CellId;
 /// Which water it is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum WaterId {
-    /// That of a cell.
+    /// That of a cell, or of several beside each other that have the same, by the first of them.
     Cell(CellId),
     /// Water that was placed as a thing.
     Placed(InstanceId),
-    /// The far water of a worldspace. It is seen only outside [`Place::near`](super::Place::near).
+    /// A piece of the water of a worldspace that is far away, by the first of its cells. It is never over a near cell.
     Far(FormId),
 }
 
@@ -62,8 +62,10 @@ pub struct WaterLook {
     pub shallow: Vec3,
     /// Where it is deep, and all around somebody who is in it.
     pub deep: Vec3,
-    /// By what the mirror image is multiplied.
+    /// The colour that is mixed with the mirror image.
     pub mirror: Vec3,
+    /// How much of that mix is the image, from 0 to 1.
+    pub image: f32,
     /// How much it hides of what is below, from 0 to 1.
     pub opacity: f32,
     /// Whether it mirrors things and not only the sky.
@@ -113,6 +115,7 @@ digest!(WaterLook {
     shallow in LIGHT,
     deep in LIGHT,
     mirror in LIGHT,
+    image in LIGHT,
     opacity in LIGHT,
     mirrors_things,
     mirrored in LIGHT,

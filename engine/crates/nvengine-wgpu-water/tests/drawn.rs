@@ -32,6 +32,10 @@ const TESTS: &[(&str, fn())] = &[
         "drawn::the_colour_goes_from_shallow_to_deep_by_the_water_below",
         colours::by_depth,
     ),
+    (
+        "drawn::a_colour_of_its_own_is_mixed_with_the_mirror_image",
+        colours::of_the_mirror,
+    ),
     ("drawn::the_shore_has_no_edge", colours::at_the_shore),
     ("drawn::water_bends_what_lies_in_it", colours::bent),
     (
@@ -45,6 +49,14 @@ const TESTS: &[(&str, fn())] = &[
     (
         "drawn::the_path_of_the_moon_is_darker_than_the_moon",
         waves::the_path_of_the_moon,
+    ),
+    (
+        "drawn::water_beside_the_sun_in_it_is_not_white",
+        waves::a_sun_that_is_far_brighter_than_white,
+    ),
+    (
+        "drawn::the_sun_of_a_weather_has_its_own_number_in_the_water",
+        waves::the_sun_of_a_weather,
     ),
     (
         "drawn::a_picture_of_waves_comes_from_the_files",
@@ -68,6 +80,14 @@ const TESTS: &[(&str, fn())] = &[
     ),
     ("drawn::waves_bend_the_mirror_image", mirror::in_waves),
     (
+        "drawn::many_things_in_one_pixel_of_the_mirror_image_are_mixed",
+        mirror::of_a_fence_in_steep_waves,
+    ),
+    (
+        "drawn::a_hill_takes_the_sun_out_of_the_water",
+        mirror::of_a_hill_before_the_sun,
+    ),
+    (
         "drawn::on_the_way_into_the_water_no_frame_is_without_it",
         below::on_the_way_in,
     ),
@@ -78,6 +98,10 @@ const TESTS: &[(&str, fn())] = &[
     (
         "drawn::from_in_the_water_one_sees_out_straight_above",
         below::from_below,
+    ),
+    (
+        "drawn::far_water_is_seen_only_where_a_near_one_goes_on",
+        below::far_away,
     ),
     (
         "drawn::water_is_the_same_with_several_samples_for_a_pixel",

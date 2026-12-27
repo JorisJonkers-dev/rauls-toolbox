@@ -24,12 +24,12 @@ struct Water {
     shallow: vec4<f32>,
     /// The colour where it is deep, and how narrow the light of the sun on it is.
     deep: vec4<f32>,
-    /// By what the mirror image is multiplied, and how strong it is.
+    /// The colour that is mixed with the mirror image, and how much of the light the surface mirrors straight down.
     mirror: vec4<f32>,
     /// Seen from above: from where to where the water gets thicker, how thick it is there, and how much more it mirrors when it is
     /// seen from the side.
     above: vec4<f32>,
-    /// The same three for somebody who is in it. The last one is free.
+    /// The same three for somebody who is in it, and how much of that mix is the image.
     below: vec4<f32>,
     waves: array<Wave, 3>,
 }
@@ -63,8 +63,10 @@ fn depth_of(fog: vec4<f32>, way: f32) -> f32 {
 
 /// How much of what is behind so many metres of water is hidden, from 0 to 1.
 fn hides(opacity: f32, fog: vec4<f32>, way: f32) -> f32 {
-    let murky = opacity * (1.0 - exp(-way / CLEAR));
-    let foggy = fog.z * depth_of(fog, way);
+    let past_edge = 1.0 - exp(-way / CLEAR);
+    let murky = opacity * past_edge;
+    // The fog of some water begins before its surface, and it would have an edge at the shore then.
+    let foggy = fog.z * depth_of(fog, way) * select(1.0, past_edge, fog.x < 0.0);
     return 1.0 - (1.0 - murky) * (1.0 - foggy);
 }
 
@@ -97,8 +99,8 @@ fn ruffle(
         let wave = water.waves[i];
         let one = layer(wave, noise, noise_sampler, place, right, down);
         sum = Ruffle(sum.slope + one.slope, sum.unseen + one.unseen);
-        // A picture of the game has its own small waves.
-        @if(HEIGHTS)
+        // The picture of a file has its own small waves.
+        @if(WAVES_OF_FILE)
         continue;
         // On every other layer the small ones go to the other side.
         let aside = vec2(select(ASIDE.x, -ASIDE.x, i == 1), ASIDE.y);
@@ -126,20 +128,9 @@ fn layer(
     let turn = mat2x2(wave.to.x, -wave.to.y, wave.to.y, wave.to.x) * wave.pictures;
     let at = turn * place - vec2(wave.gone.x, 0.0);
     let steep = wave.height * wave.pictures;
-    @if(HEIGHTS) {
-        // The picture has nothing but heights, from 0 to 1, so the slope is what is between two of its pixels.
-        let pixel = 1.0 / vec2<f32>(textureDimensions(noise));
-        let here = textureSampleGrad(noise, noise_sampler, at, turn * right, turn * down).r;
-        let along = textureSampleGrad(noise, noise_sampler, at + vec2(pixel.x, 0.0), turn * right, turn * down).r;
-        let across = textureSampleGrad(noise, noise_sampler, at + vec2(0.0, pixel.y), turn * right, turn * down).r;
-        let rises = 2.0 * steep * (vec2(along, across) - here) / pixel;
-        return Ruffle(to_world(rises, wave.to), 0.0);
-    }
-    @else {
-        let point = textureSampleGrad(noise, noise_sampler, at, turn * right, turn * down);
-        let unseen = max(point.a - dot(point.xy, point.xy), 0.0) * steep * steep;
-        return Ruffle(to_world(point.xy * steep, wave.to), unseen);
-    }
+    let point = textureSampleGrad(noise, noise_sampler, at, turn * right, turn * down);
+    let unseen = max(point.a - dot(point.xy, point.xy), 0.0) * steep * steep;
+    return Ruffle(to_world(point.xy * steep, wave.to), unseen);
 }
 
 /// What rises along and across a way, to the east and to the south.

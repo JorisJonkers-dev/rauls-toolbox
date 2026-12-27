@@ -9,10 +9,12 @@ use std::mem::replace;
 use std::time::Duration;
 
 use bevy::asset::{Asset, Assets, Handle};
+use bevy::camera::visibility::Visibility;
+use bevy::ecs::change_detection::DetectChangesMut;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::resource::Resource;
-use bevy::ecs::system::{Commands, Res, ResMut};
+use bevy::ecs::system::{Commands, Query, Res, ResMut};
 use bevy::ecs::world::{FromWorld, World};
 use bevy::image::{Image, ImageSampler};
 use bevy::material::AlphaMode;
@@ -27,12 +29,13 @@ use bevy::render::storage::ShaderBuffer;
 use bevy::shader::ShaderRef;
 use bevy::shape::Plane3d;
 use bevy::transform::components::Transform;
-use nvengine_assets::{AssetLoader, TextureKind};
+use nvengine_assets::AssetLoader;
 use nvengine_render::Scene;
 use nvengine_render::place::{PlaceFrame, Shared, WaterId, WaterLook, WaterState, WaterSurface};
 use nvengine_wgpu_seam::ViewBuffer;
 
 use crate::mirror::{Mirror, NotMirrored};
+use crate::noise::WavePicture;
 use crate::sky::SkyBuffer;
 use crate::{noise, numbers};
 
@@ -54,8 +57,8 @@ pub struct SurfaceMaterial {
     #[texture(6)]
     #[sampler(7)]
     mirror_image: Handle<Image>,
-    /// Whether the noise is a picture with nothing but heights.
-    heights: bool,
+    /// Whether the noise is the picture of a file, which has its own small waves.
+    is_of_file: bool,
     /// Whether it bends what is behind it.
     bends: bool,
 }
@@ -63,14 +66,14 @@ pub struct SurfaceMaterial {
 /// What needs a shader of its own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Kinds {
-    heights: bool,
+    is_of_file: bool,
     bends: bool,
 }
 
 impl From<&SurfaceMaterial> for Kinds {
     fn from(material: &SurfaceMaterial) -> Self {
         Self {
-            heights: material.heights,
+            is_of_file: material.is_of_file,
             bends: material.bends,
         }
     }
@@ -111,9 +114,9 @@ impl Material for SurfaceMaterial {
         if let Some(depth) = &mut descriptor.depth_stencil {
             depth.depth_write_enabled = Some(true);
         }
-        let Kinds { heights, bends } = key.bind_group_data;
+        let Kinds { is_of_file, bends } = key.bind_group_data;
         if let Some(fragment) = &mut descriptor.fragment {
-            let names = [("HEIGHTS", heights), ("BENDS", bends)];
+            let names = [("WAVES_OF_FILE", is_of_file), ("BENDS", bends)];
             let names = names.into_iter().filter(|(_, is_on)| *is_on);
             fragment
                 .shader_defs
@@ -155,7 +158,9 @@ struct Kind {
     material: Handle<SurfaceMaterial>,
     /// Its numbers, with the place of the waves.
     numbers: Handle<ShaderBuffer>,
-    /// From how many places the picture of its waves was read when the material was made.
+    /// The picture of its waves when its record names one. It comes some frames later.
+    waves: Option<Handle<WavePicture>>,
+    /// From how many places that picture was read when the material was made.
     samples: Option<u16>,
 }
 
@@ -181,31 +186,39 @@ impl Waters {
     }
 }
 
-/// Gives all water the picture of the mirror image when it is another one, and tells it when it has to bend what is behind it.
+/// Gives all water the pictures of the mirror image and of its waves when they are other ones, and tells it when it has to bend what
+/// is behind it.
 ///
 /// A material is drawn as its textures were read when it was made. So it is made again when a setting changes from how many places
 /// its waves are read.
 pub fn hold(
     mirror: Res<'_, Mirror>,
     images: Res<'_, Assets<Image>>,
+    of_files: Res<'_, Assets<WavePicture>>,
     mut waters: ResMut<'_, Waters>,
     mut materials: ResMut<'_, Assets<SurfaceMaterial>>,
 ) {
     let bends = mirror.bends;
-    for kind in &mut waters.kinds {
-        let old = materials.get(&kind.material);
-        let image = old.and_then(|old| images.get(&old.noise));
+    let Waters { kinds, noise, .. } = &mut *waters;
+    for kind in kinds {
+        let of_file = kind.waves.as_ref().and_then(|waves| of_files.get(waves));
+        let of_file = of_file.and_then(|waves| waves.picture.as_ref());
+        let noise = of_file.unwrap_or(noise);
+        let image = images.get(noise);
         let samples = image.and_then(|image| match &image.sampler {
             ImageSampler::Descriptor(sampler) => Some(sampler.anisotropy_clamp),
             ImageSampler::Default => None,
         });
         let is_read_in_another_way = replace(&mut kind.samples, samples) != samples;
         let is_other = |old: &SurfaceMaterial| {
-            is_read_in_another_way || old.mirror_image != mirror.picture || old.bends != bends
+            let has_other_waves = is_read_in_another_way || old.noise != *noise;
+            has_other_waves || old.mirror_image != mirror.picture || old.bends != bends
         };
-        if old.is_some_and(is_other)
+        if materials.get(&kind.material).is_some_and(is_other)
             && let Some(mut material) = materials.get_mut(&kind.material)
         {
+            material.noise = noise.clone();
+            material.is_of_file = of_file.is_some();
             material.mirror_image = mirror.picture.clone();
             material.bends = bends;
         }
@@ -220,7 +233,7 @@ pub fn lay(
     mut waters: ResMut<'_, Waters>,
     mut buffers: ResMut<'_, Assets<ShaderBuffer>>,
     mut materials: ResMut<'_, Assets<SurfaceMaterial>>,
-    mut files: AssetLoader<'_, Image>,
+    mut files: AssetLoader<'_, WavePicture>,
 ) {
     let PlaceFrame {
         time, waters: all, ..
@@ -244,23 +257,22 @@ pub fn lay(
         let material = known.map(|kind| kind.material.clone());
         let material = material.unwrap_or_else(|| {
             let numbers = buffers.add(numbers::buffer(look, waters.time));
-            let noise = look.noise.as_ref();
-            let picture = noise.map(|file| files.load(file, TextureKind::Values));
             let material = materials.add(SurfaceMaterial {
                 view: view.0.clone(),
                 water: numbers.clone(),
                 sky: sky.buffer.clone(),
-                noise: picture.unwrap_or_else(|| waters.noise.clone()),
+                noise: waters.noise.clone(),
                 mirror: mirror.buffer.clone(),
                 mirror_image: mirror.picture.clone(),
-                heights: noise.is_some(),
-                // It is told in the same frame.
+                // Both are told in the same frame, as far as they are known.
+                is_of_file: false,
                 bends: false,
             });
             waters.kinds.push(Kind {
                 look: look.clone(),
                 material: material.clone(),
                 numbers,
+                waves: look.noise.as_ref().map(|file| files.load(file, ())),
                 samples: None,
             });
             material
@@ -296,6 +308,26 @@ pub fn lay(
     }
 }
 
+/// Hides far water that is higher than the camera: there is always land before it. As long as no far land is drawn, it hides that of
+/// another height than all near water too. A lake goes on behind the near cells, and a pond in the hills would hang in the air as a
+/// dark plate. With the far land that second rule has to go.
+pub fn hide(scene: Res<'_, Scene>, mut sheets: Query<'_, '_, (&Sheet, &mut Visibility)>) {
+    let eye = scene.frame().camera.place.y;
+    let near = sheets.iter().map(|(sheet, _)| sheet);
+    let near = near.filter(|sheet| !matches!(sheet.of, WaterId::Far(_)));
+    let near: Vec<_> = near.map(|sheet| sheet.height).collect();
+    for (sheet, mut visibility) in &mut sheets {
+        let goes_on = near.iter().any(|near| (near - sheet.height).abs() < 0.01);
+        let is_far = matches!(sheet.of, WaterId::Far(_));
+        let is_hidden = is_far && (sheet.height >= eye || !goes_on);
+        visibility.set_if_neq(if is_hidden {
+            Visibility::Hidden
+        } else {
+            Visibility::Inherited
+        });
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use bevy::app::{App, TaskPoolPlugin};
@@ -323,6 +355,7 @@ mod tests {
             shallow: Vec3::ONE,
             deep: Vec3::ONE,
             mirror: Vec3::ONE,
+            image: 1.0,
             opacity: 1.0,
             mirrors_things: false,
             mirrored: 0.0,
@@ -344,6 +377,7 @@ mod tests {
             .init_asset::<Mesh>()
             .init_asset::<ShaderBuffer>()
             .init_asset::<SurfaceMaterial>()
+            .init_asset::<WavePicture>()
             .init_resource::<Mirror>()
             .init_resource::<Waters>();
         let world = app.world_mut();
@@ -356,7 +390,7 @@ mod tests {
             noise: noise.clone(),
             mirror: mirror.buffer.clone(),
             mirror_image: mirror.picture.clone(),
-            heights: false,
+            is_of_file: false,
             bends: false,
         };
         let mut materials = world.resource_mut::<Assets<SurfaceMaterial>>();
@@ -365,6 +399,7 @@ mod tests {
             look: Shared(look().into()),
             material,
             numbers: Handle::default(),
+            waves: None,
             samples: None,
         });
         let mut made_again = |samples: u16| {

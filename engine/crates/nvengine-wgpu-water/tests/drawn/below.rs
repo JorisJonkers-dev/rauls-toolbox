@@ -2,11 +2,12 @@
 
 //! The camera in the water, and on its way into it.
 
-use bevy::math::{Quat, Vec3};
-use nvengine_render::place::WaterLook;
+use bevy::math::{Quat, Rect, Vec3};
+use nvdata_resolve::FormId;
+use nvengine_render::place::{WaterId, WaterLook, WaterSurface};
 use nvengine_wgpu_seam::alone::SIDE;
 
-use crate::lake::{Lake, at, level, still};
+use crate::lake::{Lake, at, id, level, still};
 
 /// Blue water before a red wall under a black sky. A black pixel would be one that nothing was drawn on.
 fn lake() -> Lake {
@@ -102,4 +103,33 @@ pub fn from_below() {
         outside[0] < 5 && outside[2] > 100,
         "one sees water: {outside:?}"
     );
+}
+
+/// Far water is seen where a lake goes on behind the near cells. A water in the hills is over the eye, and far away there is always
+/// land before it, or it lies at another height than the lake. That of a cell can be over somebody who stands in a hole beside it.
+pub fn far_away() {
+    let far = WaterId::Far(FormId::from_parts(0, 1).unwrap());
+    let is_seen = |of: WaterId, height: f32, near: f32| {
+        let mut lake = Lake::new();
+        // The near water is behind the eye.
+        let mut behind = level(near, still());
+        behind.surface = WaterSurface::Level {
+            height: near,
+            area: Rect::new(-50.0, 10.0, 50.0, 100.0),
+        };
+        lake.place().waters.insert(id(2), behind);
+        let mut water = level(height, still());
+        // It begins 10 m ahead, so nobody is in it.
+        water.surface = WaterSurface::Level {
+            height,
+            area: Rect::new(-50.0, -100.0, 50.0, -10.0),
+        };
+        lake.place().waters.insert(of, water);
+        let picture = lake.picture(Vec3::Y, Quat::IDENTITY);
+        picture.iter().any(|pixel| pixel[..3] != [0; 3])
+    };
+    assert!(is_seen(far, 0.0, 0.0), "the lake goes on");
+    assert!(!is_seen(far, 0.0, -1.0), "another water");
+    assert!(!is_seen(far, 3.0, 3.0), "far water over the eye");
+    assert!(is_seen(id(1), 3.0, 0.0), "near water over the eye");
 }

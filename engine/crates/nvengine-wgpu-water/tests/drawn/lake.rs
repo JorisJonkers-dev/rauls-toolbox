@@ -42,6 +42,7 @@ pub fn still() -> WaterLook {
         shallow: Vec3::new(0.2, 0.6, 0.5),
         deep: Vec3::new(0.0, 0.1, 0.2),
         mirror: Vec3::ONE,
+        image: 1.0,
         opacity: 0.5,
         mirrors_things: false,
         mirrored: 0.0,
