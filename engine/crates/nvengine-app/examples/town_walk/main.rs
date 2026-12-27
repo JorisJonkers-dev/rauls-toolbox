@@ -31,7 +31,7 @@ use std::process::ExitCode;
 
 use bevy::app::AppExit;
 use bevy::ecs::world::World;
-use bevy::window::{PresentMode, Window, WindowResolution};
+use bevy::window::{Window, WindowResolution};
 use nvengine_app::Play;
 use nvengine_looks::{LOOK, Look, Quality};
 use nvengine_render_wgpu::{Target, adapter};
@@ -282,7 +282,6 @@ fn window(mut town: Town, words: &Words, home: &Path) -> Result<ExitCode, String
     let window = Window {
         title: town.play.name.clone(),
         resolution: WindowResolution::new(width, height),
-        present_mode: PresentMode::AutoVsync,
         ..Window::default()
     };
     let mut app = shown::program(town.play.clone(), Target::Window(Box::new(window)));

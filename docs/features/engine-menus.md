@@ -99,9 +99,9 @@ They are on the page **Interface**, but for the last one, which is under **Contr
 
 The settings have the pages **Gameplay**, **Display**, **Audio** and **Controls**, with the options of the originals in their order. An
 option that this engine does not have yet is grey and says "Not available yet", and none of them shows a value, because none is in force.
-Below them, under **More options**, are the settings that are new in this engine. **Interface** and **Advanced** have those that belong to
-none of the four, and each mod with settings has a page of its own. The last line of a page gives all its settings their defaults, after
-a question. How the file with them works is in [Settings and keys of the engine](engine-settings.md).
+Below them, under **More options**, are the settings that are new in this engine, such as **V-Sync** on the page Display. **Interface** and
+**Advanced** have those that belong to none of the four, and each mod with settings has a page of its own. The last line of a page gives all
+its settings their defaults, after a question. How the file with them works is in [Settings and keys of the engine](engine-settings.md).
 
 ## What happens
 
