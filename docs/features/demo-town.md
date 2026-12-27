@@ -11,9 +11,9 @@ It is written as the files that a game has, a plugin and an archive, so the engi
 
 ## State
 
-Partly built. The plan of the town, the land, the weathers, the files, the houses, the streets, and the poles with their wires and lamps
-are there. The road stop, the cars and yards, and the people come as kits of their own, each in its own change; until a kit is there,
-its things are missing from the town and nothing else changes.
+Partly built. The plan of the town, the land, the weathers, the files, the houses, the streets, the poles with their wires and lamps, the
+road stop, and the cars, yards and furniture are there. The people come as a kit of their own; until it is there, nobody is in the
+town and nothing else changes.
 
 ## How to use it
 
@@ -72,6 +72,21 @@ A house has one of four states, and each side can have its own:
 
 The south block is kept or worn, and the north block is broken or ruined.
 
+### The road stop
+
+- **Dot's Diner**, a long low building of ribbed steel with round corners of glass blocks. It can be entered: a counter with stools,
+  booths, and a pass to the kitchen.
+- **Pallas Gasoline**, a filling station with an office, two bays with a pit in one, and a canopy over two pumps.
+- Signs of glass tubes on pylons and roofs, two billboards, the water tower with the name of the town, and a shelter where the bus stopped.
+
+A tube or a lamp that burns also gives light, and one on a broken piece is dark.
+
+### Cars, yards and rooms
+
+Four bodies of cars lie on flat tyres, on their axles or burnt out, thirteen in all. Fences, mailboxes, washing, swings, drums and
+sheds stand in the yards, and what a family left is a list for each lot. The three houses that can be entered have furniture. Between
+them lie rubble, drifts of sand, paper, tins and dry plants, more of them where a lot is ruined.
+
 ### A new kit
 
 A kit is a folder below `crates/nvdev-town/src/kits/` with a `mod.rs` that has `pub fn kit() -> &'static dyn Kit`. The build finds
@@ -81,11 +96,12 @@ it, and no list names it. The words that it is written in are in `crates/nvdev-t
 
 - A house costs more than the plan of the town gives it: from 38,000 to 54,000 triangles and not 18,000. The engine does not
   draw far models yet, so a view over the whole town draws every house as if one stood before it: 4,080 things, twice the limit.
-- The rooms are empty. Furniture comes with the kit of the cars and yards.
+- The road stop has up to a fifth more things to draw in a view than the plan gives it, and a car up to 16,000 triangles and not 12,000.
 - The weathers are in the files, and [the sky of the engine](engine-sky.md) does not read them yet: each view has a clear sky, also
   those in dust and in rain.
 - What people wear, their faces and their hair have no records of their own: the views name their files.
-- Things that swing in the wind have no mark for it in the files yet, so nothing moves.
+- Nothing moves in the wind. The kits say of washing, wires and hanging lamps how they swing, and `write` makes no
+  [file with marks](wind-marks.md) of it yet, because it is not settled where such a file lies.
 - The far models are for things that are seen from the other end of the town. There is no far model of the land.
 - The town is no quest and no story. Nobody in it speaks.
 
