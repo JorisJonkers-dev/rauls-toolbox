@@ -288,12 +288,23 @@ impl<H: Host> Run<'_, H> {
     fn call(&mut self, call: &Call) -> Result<Value, Why> {
         let opcode = u32::from(call.opcode);
         let on = call.on.map(|on| self.form(on)).transpose()?;
-        for _ in &call.args {
+        let mut args = Vec::new();
+        for arg in &call.args {
+            match arg {
+                // The values of a message come behind its parameters, one by one.
+                Arg::FormatVars(values) => args.extend(values),
+                // The number behind them is for the one who shows the message, and no body takes it yet: `[hypothesis]`,
+                // the observation `script-message-values`.
+                Arg::Int32(_) => {}
+                _ => args.push(arg),
+            }
+        }
+        for _ in &args {
             self.count()?;
         }
         let row = self.host.functions().by_opcode(opcode);
         let row = row.ok_or_else(|| CallError::UnknownFunction(format!("{opcode:#06x}")))?;
-        let args = call.args.iter().enumerate();
+        let args = args.into_iter().enumerate();
         let args: Result<Vec<Value>, Why> =
             args.map(|(at, arg)| self.argument(row, at, arg)).collect();
         let args = args?;
@@ -304,14 +315,14 @@ impl<H: Host> Run<'_, H> {
     /// `[documented]`, claim C6 of `specs/script/language-variables-and-values.md`.
     fn argument(&self, row: &Function, at: usize, arg: &Arg) -> Result<Value, Why> {
         let held = match arg {
-            Arg::Int(number) | Arg::Int32(number) => Held::Number((*number).into()),
+            Arg::Int(number) => Held::Number((*number).into()),
             Arg::Enum(code) => Held::Number((*code).into()),
             Arg::Float(number) => Held::number(*number)?,
             Arg::Ref(entry) => self.entry(*entry)?,
             Arg::Var(var) => self.get(*var)?,
             Arg::Axis(letter) => return Ok(Value::Text(letter.to_string())),
             Arg::String(text) => return Ok(Value::Text(text.clone())),
-            Arg::FormatVars(_) | Arg::Raw(_) => return Err(Why::Damaged),
+            Arg::FormatVars(_) | Arg::Int32(_) | Arg::Raw(_) => return Err(Why::Damaged),
         };
         // The table refuses what does not fit the row, and an argument that the row does not have.
         let value = match (row.params.get(at).map(|param| param.ty), held) {

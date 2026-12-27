@@ -5,14 +5,15 @@ use std::collections::BTreeMap;
 use nvdata_resolve::FormId;
 use nvdata_script::ir::{Arm, Block, Expr, Program, Stmt, Token};
 use nvdata_script::{Catalogue, decode, parse_group, table, unit::RefSlot, unit::VarType};
+use nvdata_testkit::script_blob::arg;
 use nvsim_core::Origin;
 use nvsim_testkit::script::{
     Arg, Entry, Ins, Line, On, Part, Script, Var, count, global, num, op, set, set_global, var,
 };
 
 use super::*;
-use crate::capabilities::WITH_A_TRAIT;
-use crate::{CallError, FunctionTable, Recording, Value};
+use crate::capabilities::{MessageShown, WITH_A_TRAIT};
+use crate::{CallError, FunctionTable, Recording, Value, form_at};
 
 /// The rows that the scripts of these tests call.
 const ROWS: &str = r#"
@@ -52,12 +53,27 @@ opcode = 0xFF43
 returns = "nothing"
 source = "synthetic"
 summary = "Has no body yet."
+
+[[function]]
+name = "MadeUpShout"
+opcode = 0xFF44
+returns = "nothing"
+source = "synthetic"
+summary = "Shows a message with its values."
+built = true
+needs = ["ui"]
+params = [
+    { name = "message", type = "form" },
+    { name = "value", type = "float", optional = true, encoding = "in_trailer" },
+]
+trailer = ["format_vars", "int32"]
 "#;
 
 const TWICE: u16 = 0xFF40;
 const SELF: u16 = 0xFF41;
 const RING: u16 = 0xFF42;
 const LATER: u16 = 0xFF43;
+const SHOUT: u16 = 0xFF44;
 
 fn functions() -> FunctionTable {
     let group = parse_group("example", ROWS).unwrap();
@@ -78,6 +94,11 @@ fn functions() -> FunctionTable {
         if *loudness == 0.0 {
             return Err(CallError::Failed("nobody hears it".to_owned()));
         }
+        Ok(Value::Nothing)
+    });
+    table.register("MadeUpShout", |ctx, args| {
+        let message = form_at(args, 0, "message")?;
+        ctx.ui()?.show_message(&[], message, &args[1..]);
         Ok(Value::Nothing)
     });
     assert_eq!(table.problems(), []);
@@ -335,6 +356,43 @@ fn a_function_is_called_as_a_statement_and_in_an_expression() {
     assert_eq!(host.own(3), Held::NOTHING);
 }
 
+/// The observation `script-message-values`: a program has the values with a count in front, and a number behind them. The
+/// body gets the values only, and more of them than its row names.
+#[test]
+fn a_message_hands_its_values_to_the_body_one_by_one() {
+    let shout = |values: &[Vec<u8>]| {
+        let mut bytes = arg::block(&[arg::reference(1)]);
+        bytes.extend(u16::try_from(values.len()).unwrap().to_le_bytes());
+        bytes.extend(values.concat());
+        bytes.extend(7_i32.to_le_bytes());
+        Line::Raw(Ins::Call(None, SHOUT, Some(bytes)))
+    };
+    let lines = [
+        set("a", [num("3")]),
+        shout(&[]),
+        shout(&[arg::local('s', 1), arg::global(2), arg::local('s', 1)]),
+    ];
+    let script = Script::new().int("a").block(EVENT, lines);
+    let rows = Catalogue::from_groups(vec![parse_group("example", ROWS).unwrap()]);
+    let table = table::FunctionTable::from_catalogue(&rows).unwrap();
+    let decoded = decode::decode(&script.bytes(), &table).unwrap();
+    assert_eq!(decoded.report.issues, []);
+    let mut host = Fake::new(&[VarType::Integer]);
+    let forms = [OWN, FLOAT].map(|form| RefSlot::Form(id(form)));
+    let plan = Plan::new(decoded.program);
+    let ran = run(&plan, &forms, EVENT, Limits::DEFAULT, &mut host);
+    assert_eq!(ran.stop, None);
+    let shown = |args: &[f64]| MessageShown {
+        to: vec![],
+        message: id(OWN),
+        args: args.iter().copied().map(Value::Float).collect(),
+    };
+    assert_eq!(
+        host.asked.ui.messages,
+        [shown(&[]), shown(&[3.0, 0.5, 3.0])]
+    );
+}
+
 #[test]
 fn a_return_ends_the_run_and_blocks_of_other_events_do_not_run() {
     let script = Script::new()
@@ -486,8 +544,8 @@ fn a_script_that_cannot_go_on_stops_and_says_why() {
         Why::NoNumber(id(OWN))
     );
 
-    let unknown = CallError::UnknownFunction("0xff44".to_owned());
-    assert_eq!(stops(call(On::Own, 0xFF44)), unknown.into());
+    let unknown = CallError::UnknownFunction("0xff4f".to_owned());
+    assert_eq!(stops(call(On::Own, 0xFF4F)), unknown.into());
     let no_body = CallError::NoBody("MadeUpLater".to_owned());
     assert_eq!(stops(call(On::Own, LATER)), no_body.into());
     assert!(matches!(

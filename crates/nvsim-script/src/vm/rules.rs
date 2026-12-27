@@ -12,8 +12,8 @@ use nvdata_script::unit::VarType;
 
 use super::{Held, Why};
 
-/// The code of the block type `GameMode` in a compiled script. `[hypothesis]`: no page that was read gives the codes.
-/// `observation:script-block-codes` reads them from the data files of a player.
+/// The code of the block type `GameMode` in a compiled script. `[observed]`: `observation:script-block-codes`, which has
+/// those of the other types too.
 pub const GAME_MODE: u16 = 0;
 
 /// From here on a number of this width has no fraction, and turning it into a whole number of 64 bits could fail.
