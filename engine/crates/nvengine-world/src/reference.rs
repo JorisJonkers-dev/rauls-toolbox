@@ -12,8 +12,7 @@ use nvsim_world::rows::reference::ReferenceRow;
 
 use crate::axes::{to_bevy, turn_to_bevy};
 
-/// A placed reference of the simulation. Its `Transform` is where it stands in this frame, how it is turned and how large it
-/// is.
+/// A placed reference of the simulation. [`Stands`] says where it is in this frame.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 // state: mirror
 pub struct PlacedReference {
@@ -23,12 +22,20 @@ pub struct PlacedReference {
     pub base: FormId,
 }
 
+/// Where a placed reference stands in this frame, how it is turned and how large it is.
+///
+/// It is not the bare `Transform`, because Bevy looks through all of those in every frame to find what moved. A game has
+/// several hundred thousand references and shows a few thousand of them, and nearly all never move.
+#[derive(Component, Debug, Clone, Copy, PartialEq)]
+// state: mirror
+pub struct Stands(pub Transform);
+
 /// Shows placed references.
 #[derive(Debug)]
 pub struct ReferenceMirror;
 
 impl Writes<PlacedReference> for ReferenceMirror {}
-impl Writes<Transform> for ReferenceMirror {}
+impl Writes<Stands> for ReferenceMirror {}
 
 impl Mirror for ReferenceMirror {
     type Rows = ReferenceRow;
@@ -78,7 +85,7 @@ impl Mirror for ReferenceMirror {
         let place = Transform::from_translation(from.lerp(to, fraction))
             .with_rotation(before.slerp(after, fraction))
             .with_scale(Vec3::splat(current.size.times()));
-        out.insert(entity, place);
+        out.insert(entity, Stands(place));
     }
 }
 
@@ -160,7 +167,7 @@ mod tests {
             let shown = entity.get::<PlacedReference>().unwrap();
             let (id, base) = (id(0x10), id(7));
             assert_eq!(*shown, PlacedReference { id, base });
-            *entity.get::<Transform>().unwrap()
+            entity.get::<Stands>().unwrap().0
         };
         (0..frames).map(frame).collect()
     }

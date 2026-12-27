@@ -2,8 +2,8 @@
 
 //! What the plugins place in the world, as entities.
 //!
-//! Every placed reference of the simulation has an entity with a [`PlacedReference`] and a
-//! `Transform`, which stands between the last two places of the reference, and between its last two
+//! Every placed reference of the simulation has an entity with a [`PlacedReference`] and with
+//! [`Stands`], which is between the last two places of the reference, and between its last two
 //! turns. It has nothing to see of its own.
 //!
 //! [`Cells`] has the land of the cells, and [`Near`] says which cells and which things are near the camera.
@@ -27,7 +27,7 @@ use nvengine_settings::declare;
 pub use camera::CameraSystems;
 pub use cells::Cells;
 pub use near::{CELLS_AROUND, CameraSpace, Near, Spot, Things};
-pub use reference::{PlacedReference, ReferenceMirror};
+pub use reference::{PlacedReference, ReferenceMirror, Stands};
 
 /// Keeps the [`Cells`] of the game, and declares how far the camera sees. What draws moves [`Near`] to where the camera
 /// is, because it knows that.

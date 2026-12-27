@@ -15,11 +15,10 @@ use bevy::app::App;
 use bevy::ecs::entity::Entity;
 use bevy::math::Vec3;
 use bevy::time::TimeUpdateStrategy;
-use bevy::transform::components::Transform;
 use nvengine_app::EnginePlugins;
 use nvengine_loop::{Frame, RunningGame};
 use nvengine_mirror::MirrorIndices;
-use nvengine_world::PlacedReference;
+use nvengine_world::{PlacedReference, Stands};
 use nvsim_core::{CommandSource, Grants, Origin, Precision};
 use nvsim_game::{Setup, Simulation};
 use nvsim_save::SaveFile;
@@ -71,8 +70,8 @@ fn move_to(app: &mut App, to: [f32; 3]) {
 fn shown(app: &mut App) -> (Entity, Vec3) {
     let mut all = app
         .world_mut()
-        .query::<(Entity, &PlacedReference, &Transform)>();
-    let (entity, reference, place) = all.single(app.world()).unwrap();
+        .query::<(Entity, &PlacedReference, &Stands)>();
+    let (entity, reference, Stands(place)) = all.single(app.world()).unwrap();
     let (id, base) = (id(0, 0x10), id(0, 7));
     assert_eq!(*reference, PlacedReference { id, base });
     let index = app.world().resource::<MirrorIndices>();
