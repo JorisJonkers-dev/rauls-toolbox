@@ -52,7 +52,7 @@ How the game makes a picture of all this is on no page. What is known and what i
 
 A node that turns with the camera is a plain node here, and is named with `Why::Movement`.
 
-What it reads rests on the claims C1 to C13 of [the spec](../../specs/nif/skins-and-animations.md).
+What it reads rests on the claims C1 to C13 and C38 of [the spec](../../specs/nif/skins-and-animations.md).
 
 ## Animations
 

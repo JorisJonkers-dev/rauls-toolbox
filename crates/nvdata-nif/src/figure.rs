@@ -2,14 +2,15 @@
 //! A model that can move, as plain data: the tree of its nodes, its parts with the node that each hangs from, and the
 //! skin of a part that bones move. A file that holds only a skeleton is one without parts.
 //!
-//! What is known of these blocks is in `specs/nif/skins-and-animations.md`, and the claims C1 to C13 here are its
-//! claims. [`Model`](crate::model::Model) is for what stands still: it gives the parts in the space of the model.
+//! What is known of these blocks is in `specs/nif/skins-and-animations.md`, and the claims C1 to C13 and C38 here are
+//! its claims. [`Model`](crate::model::Model) is for what stands still: it gives the parts in the space of the model.
 
 mod skin;
 mod write;
 
 use std::collections::HashMap;
 
+use crate::block::Body;
 use crate::file::NifFile;
 use crate::links::{Result, wrong};
 use crate::model::{LeftOut, ModelPart, Shown, Transform, Walk, Why};
@@ -22,6 +23,8 @@ pub struct Figure {
     pub nodes: Vec<Node>,
     /// The parts, in the order of their nodes.
     pub parts: Vec<FigurePart>,
+    /// The name of the bone of another figure from which this one hangs as a whole, when the file says one (claim C38).
+    pub hangs_from: Option<String>,
     /// What the file has besides them, each block once, in the order in which it was come upon.
     pub left_out: Vec<LeftOut>,
 }
@@ -82,6 +85,9 @@ impl Figure {
                 waiting.push(Next::top(block));
             }
         }
+        figure.hangs_from = waiting
+            .last()
+            .and_then(|first| fastened(&walk, first.block));
         while let Some(next) = waiting.pop() {
             figure.visit(&mut walk, &next, &mut numbers, &mut waiting)?;
         }
@@ -188,6 +194,22 @@ impl Figure {
         }
         Ok(())
     }
+}
+
+/// The name of the text at the root of a file that says from which bone it hangs.
+const FASTENED: &str = "Prn";
+
+/// The text of this name at a node. One that is damaged says nothing: the model is as whole without it.
+fn fastened(walk: &Walk<'_>, node: usize) -> Option<String> {
+    let Body::Node(node) = walk.links.body(node) else {
+        return None;
+    };
+    let mut extra = node.av.net.extra_data.iter();
+    extra.find_map(|extra| {
+        let block = usize::try_from(*extra).ok()?;
+        let text = walk.links.named_text(block)?;
+        (text.0 == FASTENED && !text.1.is_empty()).then_some(text.1)
+    })
 }
 
 /// A block that waits for its turn.
