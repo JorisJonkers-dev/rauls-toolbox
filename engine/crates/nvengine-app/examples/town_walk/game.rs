@@ -47,9 +47,10 @@ pub fn plan_of(folder: &Path, mods: &[PathBuf], home: &Path) -> Result<LaunchPla
         files.next().unwrap_or_default()
     });
 
-    let listed = data
-        .parent()
-        .map(|folder| listed(&folder.join(DEFAULT_INI)));
+    // The menus have their fonts and their colours from it too.
+    let ini = data.parent().map(|folder| folder.join(DEFAULT_INI));
+    let ini = ini.filter(|ini| ini.is_file());
+    let listed = ini.as_deref().map(listed);
     let mut found = Vec::new();
     for folder in folders() {
         found.extend(
@@ -63,7 +64,14 @@ pub fn plan_of(folder: &Path, mods: &[PathBuf], home: &Path) -> Result<LaunchPla
     let games = Played::with(game, &plugins).games.to_vec();
     let folders = folders().cloned().collect();
     let plan = plan(folders, archives, plugins, home);
-    Ok(LaunchPlan { games, ..plan }.sealed())
+    let inis = ini.iter().map(|ini| ini.to_string_lossy().into_owned());
+    let inis = inis.collect();
+    Ok(LaunchPlan {
+        games,
+        inis,
+        ..plan
+    }
+    .sealed())
 }
 
 fn has(names: &[String], name: &str) -> bool {
