@@ -83,7 +83,7 @@ Without `--sheet` or `--picture` a window opens at the first place, and Page Dow
 | `--game <folder>` | The folder of the game, or its data folder. This word is the first one. |
 | `--mods <folder>` | Puts the folder of a mod over the game. The word can come again, and the last folder wins. |
 | `--tour <number>` | So many places, instead of 10. |
-| `--at <id> <x> <y> <z>` | This place, with the eyes there: the number of the worldspace or the room as tools write it, such as `0000003C`, and the place in the units of the game. |
+| `--at <id> <x> <y> <z>` | This place, with the eyes there: the number of the worldspace or the room as tools write it, such as `0000003C`, and the place in the units of the game. Eyes inside a person show a slice of that person. |
 | `--look <degrees>` | Where to look from there, clockwise from the north. Without it: where there is most to be seen. |
 | `--what <x>,<y>` | Says which things are in this pixel of the first picture, the nearest first, with the part of the model and how far they are. |
 | `--kinds` | Leaves out everything with one way to look, such as a mixture or a light of its own, one after the other, and says how much of the picture changes. So a kind that is drawn wrong is found. |
