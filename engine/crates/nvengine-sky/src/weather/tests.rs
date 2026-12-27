@@ -10,7 +10,7 @@ use bevy::time::TimeUpdateStrategy;
 use nvdata_testkit::plugin_file::RecordSpec;
 use nvengine_loop::{LoopPlugins, Stage};
 use nvengine_render::{CameraState, Sky, SkyState};
-use nvengine_settings::SettingsPlugins;
+use nvengine_settings::{SettingValue, Settings, SettingsPlugins};
 use nvsim_almanac::{Civil, Place, refracted};
 use nvsim_core::{EventSeq, Grants, Tick};
 use nvsim_game::{Setup, Simulation};
@@ -19,7 +19,7 @@ use nvsim_testkit::{Plugins, id, schema};
 use super::*;
 use crate::state::sun_place;
 use crate::tests::without_stars;
-use crate::{SkyPlugins, SkyTime};
+use crate::{SkyPlugins, SkyTime, WeatherNow};
 
 /// Two weathers of the made-up game: one with a strong sun, and one with none.
 const CLEAR: u32 = 0x10;
@@ -56,6 +56,7 @@ const fn sun(height: f32, highest: f32, rises: bool) -> SunPlace {
     SunPlace {
         height,
         highest,
+        lowest: -40.0,
         rises,
     }
 }
@@ -125,6 +126,60 @@ fn the_height_of_the_sun_chooses_between_the_times_of_the_day() {
 }
 
 #[test]
+fn the_night_and_its_middle_are_among_the_times_of_what_counts_at_night() {
+    use TimeOfDay::{Day, Midnight, Night, Noon, Sunrise, Sunset};
+    for (height, rises, expected) in [
+        (50.0, false, [(Noon, 1.0), (Day, 0.0)]),
+        (8.0, true, [(Day, 0.5), (Sunrise, 0.5)]),
+        (2.0, true, [(Day, 0.0), (Sunrise, 1.0)]),
+        // Half of the way from 2 degrees above the horizon to 8 below it.
+        (-3.0, true, [(Sunrise, 0.5), (Night, 0.5)]),
+        (-3.0, false, [(Sunset, 0.5), (Night, 0.5)]),
+        // Half of the way to the lowest place of the night, and there.
+        (-24.0, false, [(Midnight, 0.5), (Night, 0.5)]),
+        (-40.0, true, [(Midnight, 1.0), (Night, 0.0)]),
+    ] {
+        let times = sun(height, 50.0, rises).times_with_the_night();
+        for ((time, share), (expected, of_it)) in times.into_iter().zip(expected) {
+            assert_eq!(time, expected, "at {height}");
+            assert!((share - of_it).abs() < 1e-6, "{times:?} at {height}");
+        }
+    }
+}
+
+#[test]
+fn no_time_of_the_day_comes_or_goes_at_once() {
+    for (place, month) in [
+        (Place::LAS_VEGAS, 10),
+        (Place::WASHINGTON, 6),
+        (Place::WASHINGTON, 12),
+    ] {
+        let shares = (0..24 * 60).map(|minute| {
+            let civil = Civil::new(2281, month, 13, f64::from(minute) * 60.0).unwrap();
+            let mut shares = [0.0_f32; TIMES];
+            for (time, share) in crate::state::sun_at(civil, place).times_with_the_night() {
+                shares[time as usize] += share;
+            }
+            assert!((shares.iter().sum::<f32>() - 1.0).abs() < 1e-5);
+            shares
+        });
+        let shares: Vec<_> = shares.collect();
+        for (minute, two) in (0..).zip(shares.windows(2)) {
+            let far = two[0].iter().zip(two[1]).map(|(one, two)| one - two);
+            let most = far.fold(0.0, |most: f32, far| most.max(far.abs()));
+            // At noon and at midnight the sun changes its side, and then none of the two counts.
+            assert!(most < 0.03, "{month}: {two:?} at minute {minute}");
+        }
+        let most = |time: TimeOfDay| {
+            let of_it = shares.iter().map(|shares| shares[time as usize]);
+            of_it.fold(0.0, f32::max)
+        };
+        assert!(most(TimeOfDay::Noon) > 0.99 && most(TimeOfDay::Midnight) > 0.99);
+        assert!(most(TimeOfDay::Sunrise) > 0.95 && most(TimeOfDay::Sunset) > 0.95);
+    }
+}
+
+#[test]
 fn the_sun_gets_as_high_on_a_day_as_it_says_all_day() {
     for (place, month, day) in [
         (Place::LAS_VEGAS, 10, 13),
@@ -149,6 +204,10 @@ fn the_sun_gets_as_high_on_a_day_as_it_says_all_day() {
             .unwrap();
         for now in day.iter().filter(|now| now.height > 1.0) {
             assert!((now.highest - top.height).abs() < 0.5, "{now:?} of {top:?}");
+        }
+        let lowest = day.iter().map(|now| now.height).fold(0.0, f32::min);
+        for now in day.iter().filter(|now| now.height < -2.0) {
+            assert!((now.lowest - lowest).abs() < 0.5, "{now:?} of {lowest}");
         }
         // It rises until then, and not after it.
         let ups = day.iter().filter(|now| now.height > 1.0 && now.rises);
@@ -354,4 +413,56 @@ fn the_light_is_that_of_the_weather_where_the_camera_is() {
         [0.2, 0.8],
     );
     assert_eq!(after(&mut app, vec![delta(false, &[], &[BOB])]), None);
+}
+
+#[test]
+fn the_weathers_that_count_are_told_with_their_time_also_when_the_sky_is_not_the_real_one() {
+    const ANN: u32 = 0x800;
+    let mut app = app();
+    let mut told = |rows: Vec<ProjectionDelta<WeatherRow>>, at: Option<Civil>| {
+        app.insert_resource(SkyTime(at));
+        app.world_mut().resource_mut::<Next>().0 = rows;
+        app.update();
+        app.world().resource::<WeatherNow>().0.clone()
+    };
+    let noon = civil(12 * 60 - 20);
+    assert_eq!(told(vec![], Some(noon)), [], "nobody has a weather yet");
+    let clear = delta(true, &[(ANN, row(WORLD, CLEAR, None, 0.3))], &[]);
+    let [(weather, time, share), (_, other, rest)] = told(vec![clear], Some(noon))[..] else {
+        panic!("the noon and the day");
+    };
+    assert_eq!((weather, time), (id(0, CLEAR), TimeOfDay::Noon));
+    assert!(share > 0.95 && other == TimeOfDay::Day && (share + rest - 1.0).abs() < 1e-6);
+
+    // Two weathers at two times of the day are four parts, and together they are 1.
+    let change = delta(
+        false,
+        &[(ANN, row(WORLD, DARK, Some(CLEAR), 0.25))],
+        &[],
+    );
+    let parts = told(vec![change], Some(civil(7 * 60)));
+    let of = |local: u32| -> f32 {
+        let of_it = parts.iter().filter(|(weather, ..)| *weather == id(0, local));
+        of_it.map(|(.., share)| share).sum()
+    };
+    assert_eq!(parts.len(), 4, "{parts:?}");
+    assert!((of(DARK) - 0.25).abs() < 1e-6 && (of(CLEAR) - 0.75).abs() < 1e-6);
+
+    // Without a time there is no sun, and then it is day.
+    let parts = told(vec![], None);
+    assert!(parts.iter().all(|(_, time, _)| *time == TimeOfDay::Day));
+
+    let night = Some(civil(0));
+    let settings = &mut app.world_mut().resource_mut::<Settings>();
+    settings
+        .set(crate::REAL.name(), SettingValue::Bool(false))
+        .unwrap();
+    app.insert_resource(SkyTime(night));
+    app.update();
+    assert_eq!(app.world().resource::<Sky>().0, None);
+    let WeatherNow(parts) = app.world().resource();
+    assert_eq!(parts[0].1, TimeOfDay::Midnight, "{parts:?}");
+    app.insert_resource(CameraSpace(Some(Space::Inside(id(0, 0x30)))));
+    app.update();
+    assert_eq!(app.world().resource::<WeatherNow>().0, []);
 }

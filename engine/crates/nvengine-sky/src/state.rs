@@ -110,7 +110,12 @@ fn seen(direction: [f64; 3]) -> Vec3 {
     single(refracted(direction))
 }
 
-/// Where the sun is on its way through the day, from the way to where it is seen.
+/// Where the sun is on its way through the day at this time in this place.
+pub fn sun_at(civil: Civil, place: Place) -> SunPlace {
+    sun_place(seen(Sky::at(civil, place).sun.direction), place)
+}
+
+/// The same from the way to where it is seen.
 pub fn sun_place(sun: Vec3, place: Place) -> SunPlace {
     #[allow(clippy::cast_possible_truncation, reason = "the engine draws with f32")]
     let latitude = place.latitude.to_radians() as f32;
@@ -121,6 +126,7 @@ pub fn sun_place(sun: Vec3, place: Place) -> SunPlace {
     SunPlace {
         height: height(sun).to_degrees(),
         highest: 90.0 - (latitude - above_the_equator).abs().to_degrees(),
+        lowest: (latitude + above_the_equator).abs().to_degrees() - 90.0,
         rises: sun.x > 0.0,
     }
 }

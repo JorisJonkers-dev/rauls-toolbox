@@ -17,6 +17,7 @@ mod tests;
 use std::collections::BTreeMap;
 use std::f32::consts::PI;
 
+use bevy::ecs::change_detection::DetectChangesMut;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::system::{Res, ResMut};
 use bevy::math::Vec3;
@@ -34,6 +35,8 @@ use nvsim_world::Space;
 /// degrees. In the climates of both games they lie one to two hours apart, and in one hour the sun goes up by some ten degrees.
 const LOW: f32 = 2.0;
 const HIGH: f32 = 14.0;
+/// From here on it is night, in degrees. The light of the real sky is that of a night there too.
+const NIGHT: f32 = -8.0;
 
 /// How a number of a file becomes light. With it the product of two numbers is the product of the light of both.
 const TO_LIGHT: f32 = 2.2;
@@ -60,14 +63,17 @@ impl GameWeather {
         self.rows.extend(rows.copied());
     }
 
-    /// The colours of the weather in this space. Two players in one worldspace can have two weathers, when they are in two
-    /// of its regions. Nothing here knows which one the camera belongs to, so both see that of the first.
-    fn colours(&self, forms: Forms<'_>, space: Space) -> Option<Colours> {
+    /// The weather in this space. Two players in one worldspace can have two weathers, when they are in two of its regions.
+    /// Nothing here knows which one the camera belongs to, so both see that of the first.
+    fn row(&self, space: Space) -> Option<&WeatherRow> {
         let (Space::World(space) | Space::Inside(space)) = space;
-        let row = self
-            .rows
-            .values()
-            .find(|row| row.is_outside && row.space == space)?;
+        let mut rows = self.rows.values();
+        rows.find(|row| row.is_outside && row.space == space)
+    }
+
+    /// The colours of the weather in this space.
+    fn colours(&self, forms: Forms<'_>, space: Space) -> Option<Colours> {
+        let row = self.row(space)?;
         let of = |weather: Option<FormId>| forms.get(weather?).map(Colours::of);
         let on = of(row.on)?;
         Some(match of(row.from) {
@@ -137,6 +143,8 @@ pub struct SunPlace {
     pub height: f32,
     /// How high it gets on this day.
     pub highest: f32,
+    /// How low it gets in this night. It is less than 0 but in the summer of the far north.
+    pub lowest: f32,
     /// Whether it is on its way up.
     pub rises: bool,
 }
@@ -160,7 +168,71 @@ impl SunPlace {
         let share = on_the_way(HIGH, self.highest.max(HIGH + 1.0));
         [(TimeOfDay::Noon, share), (TimeOfDay::Day, 1.0 - share)]
     }
+
+    /// The same with the night and its middle among them, for what of a weather counts at night too.
+    fn times_with_the_night(self) -> [(TimeOfDay, f32); 2] {
+        if self.height >= LOW {
+            return self.times();
+        }
+        let on_the_way = |from: f32, to: f32| ((self.height - from) / (to - from)).clamp(0.0, 1.0);
+        if self.height >= NIGHT {
+            let share = on_the_way(NIGHT, LOW);
+            let [_, (low, _)] = self.times();
+            return [(low, share), (TimeOfDay::Night, 1.0 - share)];
+        }
+        let share = on_the_way(NIGHT, self.lowest.min(NIGHT - 1.0));
+        [(TimeOfDay::Midnight, share), (TimeOfDay::Night, 1.0 - share)]
+    }
 }
+
+/// Which weathers count where the camera is, each at a time of the day and with its share. Together the shares are 1. Where
+/// no weather is, as in most rooms, there is none.
+///
+/// These are the times of what a weather changes at night too, such as the look of the screen.
+#[derive(Resource, Debug, Default, Clone, PartialEq)]
+// state: presentation
+pub struct WeatherNow(pub Vec<(FormId, TimeOfDay, f32)>);
+
+impl WeatherNow {
+    /// The weather of this row with the sun here. Without a sun it is day.
+    fn of(row: &WeatherRow, sun: Option<SunPlace>) -> Self {
+        let day = [(TimeOfDay::Day, 1.0), (TimeOfDay::Noon, 0.0)];
+        let times = sun.map_or(day, SunPlace::times_with_the_night);
+        let share = match (row.on, row.from) {
+            (Some(_), Some(_)) => row.share.clamp(0.0, 1.0),
+            // One that comes or goes alone is there as a whole.
+            (Some(_), None) => 1.0,
+            (None, _) => 0.0,
+        };
+        let weathers = [(row.on, share), (row.from, 1.0 - share)];
+        let parts = weathers.into_iter().filter_map(|(weather, share)| {
+            let of = |(time, part): (TimeOfDay, f32)| Some((weather?, time, part * share));
+            Some(times.into_iter().filter_map(of))
+        });
+        Self(parts.flatten().filter(|(_, _, part)| *part > 0.0).collect())
+    }
+}
+
+/// Works out which weathers count now, and at which time of the day.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "Bevy hands a system its parameters by value"
+)]
+pub fn tell(
+    weather: Res<'_, GameWeather>,
+    space: Res<'_, CameraSpace>,
+    sun: Res<'_, TheSun>,
+    mut now: ResMut<'_, WeatherNow>,
+) {
+    let row = space.0.and_then(|space| weather.row(space));
+    let is_now = row.map_or_else(WeatherNow::default, |row| WeatherNow::of(row, sun.0));
+    now.set_if_neq(is_now);
+}
+
+/// Where the sun is now where the game is set, also when the sky is not the real one.
+#[derive(Resource, Debug, Default)]
+// state: presentation
+pub struct TheSun(pub Option<SunPlace>);
 
 /// Follows the weather of the game in the space of the camera.
 #[allow(
