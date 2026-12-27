@@ -36,6 +36,7 @@ use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, Query, Res, ResMut, SystemParam};
 use bevy::ecs::world::World;
 use bevy::image::Image;
+use bevy::light::NotShadowCaster;
 use bevy::math::Affine3A;
 use bevy::mesh::skinning::{SkinnedMesh, SkinnedMeshInverseBindposes};
 use bevy::mesh::{Indices, Mesh, Mesh3d, MeshVertexAttributeId, PrimitiveTopology};
@@ -110,6 +111,7 @@ struct FittedPart {
     binds: Handle<SkinnedMeshInverseBindposes>,
     /// The numbers of its bones in the skeleton.
     bones: Vec<u16>,
+    throws_a_shadow: bool,
     kind: Kind,
 }
 
@@ -482,8 +484,11 @@ impl Worn {
             let looks = (mesh, MeshMaterial3d(part.material.clone()));
             // The place of the part does not move its corners. It is there for the box around them.
             let place = (Transform::IDENTITY, ChildOf(figure));
-            let part = commands.spawn((looks, skin, DynamicSkinnedMeshBounds, place));
-            part.id()
+            let mut entity = commands.spawn((looks, skin, DynamicSkinnedMeshBounds, place));
+            if !part.throws_a_shadow {
+                entity.insert(NotShadowCaster);
+            }
+            entity.id()
         };
         let fits = fits.into_iter().map(|fitted| {
             let parts = fitted.parts.iter().map(&mut part).collect();
@@ -530,6 +535,7 @@ impl Workshop<'_> {
             material: self.materials.add(surface::of_part(part, &self.values)),
             binds: self.binds.add(SkinnedMeshInverseBindposes::from(fit.binds)),
             bones: fit.bones,
+            throws_a_shadow: surface::throws_a_shadow(part),
         });
         let rest = skeleton.places(&skeleton.rest());
         Fitted {
