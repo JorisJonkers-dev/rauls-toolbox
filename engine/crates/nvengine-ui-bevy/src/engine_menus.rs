@@ -131,7 +131,7 @@ fn start_menu(texts: &Texts, playing: &Playing) -> UiModel {
     start::menu(texts, &start)
 }
 
-fn pause_menu(texts: &Texts, playing: &Playing) -> UiModel {
+pub(crate) fn pause_menu(texts: &Texts, playing: &Playing) -> UiModel {
     let pause = Pause {
         company: playing.company,
         can: playing.in_the_pause,
