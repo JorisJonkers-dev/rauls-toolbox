@@ -33,6 +33,7 @@ const AHEAD: usize = 2;
 /// The frames that the card has and may not have drawn yet, the oldest first. A window lends its next picture only when the card
 /// is done with an earlier one. Memory lends as many as one wants, so the frames would pile up before the card.
 #[derive(Resource, Default)]
+// state: presentation
 struct Given(VecDeque<SubmissionIndex>);
 
 /// Adds the wait for the screen, and what [`draw_beside_the_game`] needs, which does nothing until then.
