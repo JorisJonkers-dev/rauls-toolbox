@@ -47,7 +47,7 @@ What is shared stays out of it:
 
 - **Add single plugins of Bevy, and not `AntiAliasPlugin` or `PostProcessPlugin`.** Those bring all of them, and Bevy stops when one is added twice. When two folders need the same one, both ask `App::is_plugin_added` first.
 - **No line of a manifest.** The parts of Bevy for G2 to G4 are in [Cargo.toml](Cargo.toml), each with what it is for.
-- **`Hdr` and `DepthPrepass` are lent.** This crate gives them to the camera while an effect needs them and takes them back with the last one. So no folder removes one, and none sets the resource `CameraNeeds`, which holds for good. Bevy adds some by itself, such as `Hdr` with `Bloom`, so an effect that uses one has to name it in `needs`.
+- **`Hdr`, `DepthPrepass`, `NormalPrepass` and `MotionVectorPrepass` are lent.** This crate gives them to the camera while an effect needs them and takes them back with the last one. So no folder removes one, and none sets the resource `CameraNeeds`, which holds for good. Bevy adds some by itself, such as `Hdr` with `Bloom`, so an effect that uses one has to name it in `needs`.
 - **Every other component of the camera has one owner:** `Msaa` and the size of the inner picture `sharp`, `Tonemapping`, `DebandDither`, `ColorGrading` and the exposure `eye`.
 - **The original look is the picture without this crate to the last bit**, also after the enhanced one: with the step `high`, and as long as the player switched no effect on by hand. `tests/drawn.rs` looks at that with every folder.
 - `cargo fmt` does not find these folders, because only made code names them: `rustfmt --edition 2024 <file>` does it. `embedded_asset!` finds a shader beside `mod.rs`.
