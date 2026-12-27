@@ -39,6 +39,10 @@ pub struct Saves {
     last: Option<Saved>,
 }
 
+/// Loads saves on another thread, for a game that is not in the app yet. [`Saves::reader`] gives it.
+#[derive(Clone)]
+pub struct SaveReader(Arc<Mutex<Store>>);
+
 struct Writing {
     name: SaveName,
     tick: Tick,
@@ -97,6 +101,29 @@ impl fmt::Debug for Saves {
             .field("writing", &self.writing())
             .field("last", &self.last)
             .finish_non_exhaustive()
+    }
+}
+
+impl fmt::Debug for SaveReader {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("SaveReader").finish_non_exhaustive()
+    }
+}
+
+impl SaveReader {
+    /// The same as [`Saves::load`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StoreError`] like [`Saves::load`].
+    pub fn load(
+        &self,
+        game: &mut RunningGame,
+        name: &SaveName,
+        without: &[SectionId],
+    ) -> Result<LoadReport, StoreError> {
+        let file = nvsim_save::load_without(&*locked(&self.0), name, without)?;
+        Ok(game.load_without(file, without)?)
     }
 }
 
@@ -179,8 +206,15 @@ impl Saves {
         without: &[SectionId],
     ) -> Result<LoadReport, StoreError> {
         self.wait();
-        let file = nvsim_save::load_without(&*locked(&self.store), name, without)?;
-        Ok(game.load_without(file, without)?)
+        SaveReader(Arc::clone(&self.store)).load(game, name, without)
+    }
+
+    /// What loads a save on another thread. There is none while a save is being written, which can be the one that somebody
+    /// wants to load.
+    #[must_use]
+    pub fn reader(&self) -> Option<SaveReader> {
+        let reader = || SaveReader(Arc::clone(&self.store));
+        self.writing.is_none().then(reader)
     }
 
     /// Whether the thread is through and nobody has looked yet.

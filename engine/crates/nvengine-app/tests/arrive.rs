@@ -20,6 +20,8 @@ mod saltwell;
 #[expect(dead_code, reason = "this test does not play the quest")]
 mod walk;
 
+use std::sync::mpsc::channel;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use bevy::app::{App, Update};
@@ -31,7 +33,7 @@ use bevy::image::Image;
 use bevy::math::Vec3;
 use bevy::time::TimeUpdateStrategy;
 use nvdata_testkit::TempDir;
-use nvengine_app::{Journey, Names, Notes};
+use nvengine_app::{Journey, Names, Notes, Play};
 use nvengine_assets::{AssetLoader, Loads, TextureKind};
 use nvengine_input::ActionId;
 use nvengine_loop::Stage;
@@ -46,7 +48,7 @@ use nvengine_world::{CameraSpace, CameraSystems};
 use nvsim_testkit::id;
 use nvsim_world::Space;
 
-use hands::Hands;
+use hands::{FRAME, Hands};
 use saltwell::{Saltwell, saltwell};
 
 /// A cellar that is made up. Nothing of it is in the simulation.
@@ -164,6 +166,44 @@ fn a_new_game_begins_behind_the_loading_screen() {
     assert!(Hands::is_in(&hands.app, ""));
     // Half a second at least.
     assert!(frames >= 30, "{frames}");
+}
+
+#[test]
+fn the_loading_screen_goes_on_while_a_game_is_made() {
+    let home = TempDir::new("arrive-made");
+    let (mut hands, _village) = begin(&home);
+    // The plugins of this game are read for as long as the test wants.
+    let (begun, has_begun) = channel();
+    let (goes_on, may_go_on) = channel();
+    let both = Mutex::new((begun, may_go_on));
+    let mut play = hands.app.world_mut().resource_mut::<Play>();
+    let starts = Arc::clone(&play.starts);
+    play.starts = Arc::new(move |grants| {
+        let both = both.lock().unwrap();
+        both.0.send(()).unwrap();
+        both.1.recv().unwrap();
+        starts(grants)
+    });
+    begins(&mut hands, "new-game");
+    // Somebody plays, and nobody counts the frames.
+    hands.app.insert_resource(TimeUpdateStrategy::Automatic);
+    while has_begun.try_recv().is_err() {
+        hands.waits(1);
+    }
+    for _ in 0..30 {
+        hands.waits(1);
+        assert!(hands.game().is_none());
+        assert!(hands.app.world().resource::<LoadingScreen>().covers());
+    }
+    goes_on.send(()).unwrap();
+    while hands.game().is_none() {
+        hands.waits(1);
+    }
+    hands
+        .app
+        .insert_resource(TimeUpdateStrategy::ManualDuration(FRAME));
+    until_it_is_gone(&mut hands);
+    assert!(Hands::is_in(&hands.app, ""));
 }
 
 #[test]

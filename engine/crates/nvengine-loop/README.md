@@ -12,7 +12,7 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | `PluginFiles::for_a_session` | What is played, for a session: the game and its plugins with the digest of each file. It reads every plugin whole, so it is called when a session begins, on another thread, and never for a player alone. 1 GB takes 0.6 seconds on a Ryzen 7 5800X3D, 5 seconds without SHA-256 in the processor, and longer from a slow disk. |
 | `RunningGame` | Resource: the simulation in the hands of the engine. Put it in to start a game, take it out to end one. It sends commands, saves and loads. What a load did not find as it was left is in its `LoadReport` and in the run log. `load_without` goes on without damaged sections. `played` says which game it is, and `plugin_of` which plugin first had a form. |
 | `TICKS_PER_SECOND`, `MOST_TICKS_PER_FRAME` | The two settings of the clock |
-| `Saves`, `SaveFolder` | `Saves` is the resource that writes the game to the disk and loads it. `SaveFolder` is the seam `SaveStore` of `nvsim-save` over `nvbase-files` |
+| `Saves`, `SaveReader`, `SaveFolder` | `Saves` is the resource that writes the game to the disk and loads it. `Saves::reader` loads one on another thread, for a game that is not in the app yet. `SaveFolder` is the seam `SaveStore` of `nvsim-save` over `nvbase-files` |
 | `follow`, `Deltas` | `follow` asks for one kind of row, and from then on the resource `Deltas` of that kind has what this frame changed |
 | `Frame` | Resource: how many ticks the frame made, how far it is between two ticks, the events, and the answers to commands |
 

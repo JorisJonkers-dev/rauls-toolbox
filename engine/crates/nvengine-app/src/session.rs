@@ -9,6 +9,8 @@
     reason = "Bevy hands a system its parameters by value"
 )]
 
+mod making;
+
 use std::time::Duration;
 
 use bevy::app::{App, Plugin, Update};
@@ -17,12 +19,13 @@ use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, Res, ResMut};
 use bevy::math::Vec3;
 use nvengine_input::{grant_here, send};
-use nvengine_loop::{Frame, RunningGame, Saves};
+use nvengine_loop::{Frame, RunningGame, SaveReader, Saves};
 use nvengine_render::Sky;
 use nvengine_ui::screens::pause::{self, Here, Leaving, May, Saved};
 use nvengine_ui::screens::start;
 use nvengine_ui::{Moon, When};
 use nvengine_ui_bevy::{Answered, MenuSystems, Menus, Playing};
+use nvengine_world::Portion;
 use nvsim_actors::commands::join;
 use nvsim_actors::stores::players::{PLAYERS, body_of};
 use nvsim_actors::{ActorCommand, ActorValue, CharacterId, FIRST, People};
@@ -33,6 +36,7 @@ use nvsim_time::stores::clock::clock_in;
 use nvsim_world::Space;
 use nvsim_world::stores::spaces::{SPACES, space_of};
 
+use self::making::{Begins, Making};
 use crate::arrive::Answers;
 use crate::beside::Notes;
 use crate::menu::close;
@@ -51,7 +55,7 @@ impl Plugin for SessionPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Session>().add_systems(
             Update,
-            (follow, hear_of_the_save, tell)
+            (follow, take_up, hear_of_the_save, tell)
                 .chain()
                 .in_set(MenuSystems::Follow),
         );
@@ -78,6 +82,15 @@ pub(crate) struct Session {
     since_save: Option<Duration>,
     /// A save is being written, and the player hears how it ends.
     is_saving: bool,
+    /// The game that the player waits for.
+    making: Making,
+}
+
+impl Session {
+    /// Whether a game is made, which takes seconds. Until it is there nothing of its place is on the way.
+    pub(crate) const fn is_making(&self) -> bool {
+        self.making.is_busy()
+    }
 }
 
 /// What whoever plays alone may do: everything that a player does, to come into the world, and to let it rest.
@@ -89,12 +102,13 @@ fn alone() -> Grants {
 }
 
 /// A game before its first tick: a new one, or the one of the save.
-fn begin(play: &Play, saves: Option<&mut Saves>) -> Result<RunningGame, String> {
+fn begin(play: &Play, saves: Option<&SaveReader>) -> Result<RunningGame, String> {
     let simulation =
         (play.starts)(alone()).map_err(|why| format!("The game cannot begin: {why}"))?;
     let mut game = RunningGame::new(simulation);
     if let Some(saves) = saves {
-        load(saves, &mut game)?;
+        let loaded = saves.load(&mut game, &newest(), &[]);
+        loaded.map_err(|why| not_loaded(&why))?;
     }
     enter(&mut game, &play.enters);
     Ok(game)
@@ -102,8 +116,12 @@ fn begin(play: &Play, saves: Option<&mut Saves>) -> Result<RunningGame, String> 
 
 fn load(saves: &mut Saves, game: &mut RunningGame) -> Result<(), String> {
     let loaded = saves.load(game, &newest(), &[]);
-    loaded.map_err(|why| format!("The save cannot be loaded: {why}"))?;
+    loaded.map_err(|why| not_loaded(&why))?;
     Ok(())
+}
+
+fn not_loaded(why: &impl ToString) -> String {
+    format!("The save cannot be loaded: {}", why.to_string())
 }
 
 /// Brings the player into the world, when he is not in it already as he is in a save. A character that the save has stands
@@ -146,19 +164,10 @@ pub(crate) fn follow(
 ) {
     for Answered(answer) in &answers.read() {
         if let Some(wish) = start::Wish::of(answer) {
-            let begun = match wish {
-                start::Wish::NewGame => begin(&play, None),
-                start::Wish::GoOn | start::Wish::Load => begin(&play, Some(&mut saves)),
-                _ => continue,
-            };
-            match begun {
-                Ok(new) => {
-                    session.since_save = (wish != start::Wish::NewGame).then_some(Duration::ZERO);
-                    commands.insert_resource(new);
-                    notes.forget();
-                    close(&mut menus, start::id());
-                }
-                Err(why) => notes.tell(why),
+            match wish {
+                start::Wish::NewGame => session.making.wants(Begins::New),
+                start::Wish::GoOn | start::Wish::Load => session.making.wants(Begins::Saved),
+                _ => {}
             }
         } else if let Some(wish) = pause::Wish::of(answer)
             && let Some(game) = &mut game
@@ -186,6 +195,35 @@ pub(crate) fn follow(
                 _ => {}
             }
         }
+    }
+}
+
+/// Puts the game that the player waits for into the world, when it is made.
+fn take_up(
+    mut commands: Commands<'_, '_>,
+    mut menus: ResMut<'_, Menus>,
+    mut saves: ResMut<'_, Saves>,
+    mut session: ResMut<'_, Session>,
+    mut notes: ResMut<'_, Notes>,
+    portion: Option<Res<'_, Portion>>,
+    play: Res<'_, Play>,
+) {
+    if !session.is_making() {
+        return;
+    }
+    // A test and a picture count on it that every run has the same frames.
+    let waits = portion.is_none_or(|portion| !portion.is_limited());
+    let Some((begins, made)) = session.making.goes_on(&play, &mut saves, waits) else {
+        return;
+    };
+    match made {
+        Ok(new) => {
+            session.since_save = (begins == Begins::Saved).then_some(Duration::ZERO);
+            commands.insert_resource(new);
+            notes.forget();
+            close(&mut menus, start::id());
+        }
+        Err(why) => notes.tell(why),
     }
 }
 
