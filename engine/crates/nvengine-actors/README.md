@@ -16,7 +16,9 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | `Bystanders` | Resource: the people of the plugins who are near, as long as the simulation moves nobody but the players |
 | `Me` | Resource: the number of the player whose picture this is |
 | `OwnBody` | Resource: which body is theirs, and where they look |
+| `FreeCamera` | Resource: the place from which the picture is seen instead of through their eyes, such as for a view or a flight. The body stays where it is. |
 | `Wish`, `Wishes` | What the player wants their body to do in one tick, and all of this frame |
+| `WishSystems` | The system that makes the wishes and sends them. Whoever sends another command for the player's body comes after it |
 | `WishCommand` | Resource: how a `Wish` becomes a command. At first that is `steer` of `nvsim-actors` |
 | `MoverOf`, `Mover` | Resource: how the simulation would move the player's body now. Only a guest needs it, see [below](#when-the-simulation-answers-late) |
 
@@ -168,6 +170,8 @@ The view is counted in whole numbers, 65,536 for each step of a `Look`, so nothi
 All of it follows from the rows and from how far the frame is between two ticks, so the frame rate changes nothing.
 
 **The camera is in the space of the body.** `CameraSpace` of `nvengine-world` gets the worldspace or the inner cell of the own body, so the picture shows what is there. It follows the row of the reference, so it changes with the tick in which somebody goes through a door.
+
+**A `FreeCamera` comes before the body**, for the place of the camera and for its space.
 
 **Without an own body** the camera stays where it is, nothing that the player does is kept, and there are no wishes. That is so before the player has joined, after they left, and between a load and the first picture of it. When a body comes, the player looks where it looks.
 

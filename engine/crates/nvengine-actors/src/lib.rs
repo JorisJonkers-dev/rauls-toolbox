@@ -29,7 +29,7 @@ mod view;
 mod wish;
 
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, Update};
-use bevy::ecs::schedule::IntoScheduleConfigs;
+use bevy::ecs::schedule::{IntoScheduleConfigs, SystemSet};
 use nvengine_input::declare_actions;
 use nvengine_loop::{Stage, follow};
 use nvengine_mirror::MirrorPlugin;
@@ -40,12 +40,17 @@ use nvsim_actors::rows::person::PersonRow;
 
 pub use bystander::{BystanderPlugin, Bystanders};
 pub use figure::{Figure, FigurePlugin, FigureShapes};
-pub use own::{Me, MoverOf, OwnBody, WishCommand, Wishes};
+pub use own::{FreeCamera, Me, MoverOf, OwnBody, WishCommand, Wishes};
 pub use person::{LooksUp, Person, PersonMirror, PlayedBy};
 pub use pose::{Does, FilesOfPeople, MoveFiles, Moving, PersonFiles, PosePlugin, Posed, Rig, Way};
 pub use predict::{Mover, Near};
 pub use settings::{FIELD_OF_VIEW, HEIGHT_OF_EYES, INVERTED, MOUSE_SPEED, STICK_SPEED};
 pub use wish::Wish;
+
+/// The system that makes the [`Wishes`] of a frame and sends them, between the stages `Input` and `Step`. Whoever sends another
+/// command for the body of the player, such as one that takes it out of the world, comes after it.
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct WishSystems;
 
 /// Shows the world through the eyes of the player's own body, and turns what the player does into wishes.
 #[derive(Debug, Clone, Copy, Default)]
@@ -59,6 +64,7 @@ impl Plugin for OwnBodyPlugin {
         app.init_resource::<Me>()
             .init_resource::<CameraState>()
             .init_resource::<CameraSpace>()
+            .init_resource::<FreeCamera>()
             .init_resource::<OwnBody>()
             .init_resource::<WishCommand>()
             .init_resource::<MoverOf>()
@@ -66,7 +72,10 @@ impl Plugin for OwnBodyPlugin {
             .add_systems(
                 Update,
                 (
-                    own::steer.after(Stage::Input).before(Stage::Step),
+                    own::steer
+                        .in_set(WishSystems)
+                        .after(Stage::Input)
+                        .before(Stage::Step),
                     (own::hear_back, own::see, own::be_there)
                         .chain()
                         .in_set(CameraSystems)
