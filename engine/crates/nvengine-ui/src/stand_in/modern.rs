@@ -242,12 +242,12 @@ pub fn veil(menu: &Asked<'_>, share: f32) -> Decor {
 
 /// What lies between a page that fills the screen and what is behind it.
 pub fn veil_of_a_page(menu: &Asked<'_>) -> Decor {
-    if menu.theme.worn {
-        let veil = Outfit::veil(menu.theme);
-        Decor::below(Page::of(menu).all(), Drawn::Fill(veil))
+    let paint = if menu.theme.worn {
+        Outfit::veil(menu.theme)
     } else {
-        veil(menu, 0.90)
-    }
+        dark(menu.theme, 0.90)
+    };
+    Decor::below(Page::of(menu).all(), Drawn::Veil(paint))
 }
 
 /// It gets darker and lighter over the whole screen: at each share of the way so much of the light is gone.

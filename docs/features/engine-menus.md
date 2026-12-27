@@ -65,7 +65,7 @@ you have, the menus are those of that game; nothing is written there.
 | Leave a slider that stands beside something else | up and down | point at the other part | up and down |
 | Open a page of the settings | Page Up and Page Down, or Enter on its name | press its name | the shoulder buttons, or the lower button on its name |
 | Give a setting its default | R | | left button |
-| Back to the names of the pages | Escape or left | press another name | right button or left |
+| Back to the names of the pages | left, and Escape after you went to another page | press another name | right button or left |
 | Scroll | goes along with the arrows | wheel | goes along |
 | Leave a text as it was, leave the menu | Escape | Back | right button |
 | Open the menu again | Escape | | Start |
@@ -113,7 +113,8 @@ its settings their defaults, after a question. How the file with them works is i
 - **One part has the focus.** In a list of entries it is a full bar with dark letters on it, and in the settings a row with a line around
   it, so you see it without its colour too. What it is for stands below the entries, and in the settings in the panel on the right, with
   its value, its default and when a new value counts. While a new value waits for a restart or for a save to be loaded, the panel
-  says the value that is in force until then.
+  says the value that is in force until then. A menu and each of its pages begin with the first part with which something happens,
+  and not with one that is not available yet.
 - **What you changed has a dot** in the settings, and at the lower right end stands how many settings are not at their defaults.
 - **The line at the lower end says which keys do what.** It has the names of the keys that you chose, and those of a controller while you
   use one.

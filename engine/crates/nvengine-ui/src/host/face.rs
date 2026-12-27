@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use super::UiHost;
 use super::open::Open;
-use crate::arrange::{Around, Arrangement, Asked, Faces};
+use crate::arrange::{Around, Arrangement, Asked, Decor, Drawn, Faces};
 use crate::model::Owner;
 use crate::renderer::Below;
 use crate::theme::Theme;
@@ -79,13 +79,21 @@ impl UiHost {
         let has_keys = writing.is_some_and(|writing| writing.keys.is_some());
         let next = self.open.iter().rev().skip(usize::from(!has_keys));
         let mut below = Vec::new();
+        let is_veil = |decor: &Decor| matches!(decor.what, Drawn::Veil(_));
+        let mut has_veil = on_top
+            .as_ref()
+            .is_some_and(|on_top| on_top.decor.iter().any(is_veil));
         for open in next {
             if seen == Around::Nothing {
                 break;
             }
-            let Some(arrangement) = arrange(open, None, false) else {
+            let Some(mut arrangement) = arrange(open, None, false) else {
                 break;
             };
+            if has_veil {
+                arrangement.decor.retain(|decor| !is_veil(decor));
+            }
+            has_veil |= arrangement.decor.iter().any(is_veil);
             let has_parts = seen == Around::Everything;
             seen = seen.min(arrangement.around);
             below.push(Below {

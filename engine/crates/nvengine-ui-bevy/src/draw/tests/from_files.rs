@@ -144,6 +144,7 @@ fn a_controller_reaches_every_part_of_the_menus_out_of_files() {
         }
         laid.to("settings");
         laid.uses();
+        laid.goes_to_the_names();
         assert_eq!(laid.go(&[]), "page play");
         // The page is shown whose name has the focus, and its options are at the other side.
         let names = laid.far(Direction::Down);

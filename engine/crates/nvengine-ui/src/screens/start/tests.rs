@@ -2,7 +2,7 @@
 
 use super::super::MOMENT;
 use super::*;
-use crate::places::Direction::Down;
+use crate::places::Direction::{Down, Up};
 use crate::testing::Screen;
 use crate::texts::ENGLISH;
 
@@ -159,11 +159,36 @@ fn without_a_saved_game_going_on_is_there_and_says_why_it_does_nothing() {
         ..ALL
     };
     let mut screen = Screen::with_lists_of(99);
-    let seen = screen.show(of("", can));
-    assert_eq!(screen.focus(), "go-on");
+    screen.show(of("", can));
+    // It begins with the first entry that does something.
+    assert_eq!(screen.focus(), "new-game");
+    assert_eq!(screen.go(&[Up]), "go-on");
+    let seen = screen.sees();
     assert!(seen.contains(ENGLISH.nothing_saved), "{seen}");
     assert_eq!(screen.press(), []);
     screen.reaches_everything();
+}
+
+#[test]
+fn going_on_has_the_focus_as_soon_as_the_saved_games_are_known() {
+    let can = Can {
+        go_on: May::NotNow,
+        ..ALL
+    };
+    let begins = || {
+        let mut screen = Screen::with_lists_of(99);
+        screen.show(of("", can));
+        screen
+    };
+    let mut screen = begins();
+    screen.show(of("", ALL));
+    assert_eq!(screen.focus(), "go-on");
+    // Whoever went to another entry stays there.
+    let mut screen = begins();
+    screen.go(&[Down, Down]);
+    let focus = screen.focus().to_owned();
+    screen.show(of("", ALL));
+    assert_eq!(screen.focus(), focus);
 }
 
 #[test]
@@ -178,6 +203,7 @@ fn only_an_entry_that_needs_a_saved_game_says_that_there_is_none() {
     };
     let mut screen = Screen::with_lists_of(99);
     screen.show(of("", can));
+    screen.go(&[Up; 8]);
     for (entry, why) in [
         ("go-on", ENGLISH.nothing_saved),
         ("new-game", ENGLISH.not_now),

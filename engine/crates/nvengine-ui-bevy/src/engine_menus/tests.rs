@@ -83,11 +83,11 @@ fn the_first_screen_leads_to_the_settings_and_back() {
         ..Playing::default()
     });
     let start = player.opens(open_start);
-    assert!(start.starts_with("# Nine Bells\n> [Continue] (cannot be used now)\n"));
+    assert!(start.starts_with("# Nine Bells\n  [Continue] (cannot be used now)\n"));
+    let settings = player.uses("settings");
     assert!(
-        player
-            .uses("settings")
-            .starts_with("# Settings\n> [Gameplay*]")
+        settings.starts_with("# Settings\n  [Gameplay*]"),
+        "{settings}"
     );
     // The step back leads to where one was.
     assert!(player.back().contains("> [Settings]"));

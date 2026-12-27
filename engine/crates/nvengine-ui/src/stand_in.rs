@@ -190,6 +190,11 @@ pub const fn dark(shares: Shares, solid: u8) -> Decor {
     Decor::below(shares.all(), Drawn::Fill(Paint::dark(solid)))
 }
 
+/// Something dark between a page and what is behind it, over the whole screen.
+pub const fn veil(shares: Shares, paint: Paint) -> Decor {
+    Decor::below(shares.all(), Drawn::Veil(paint))
+}
+
 /// It gets dark towards the right, where light letters stand.
 pub fn dark_at_the_right(shares: Shares, solid: u8) -> Decor {
     let right = Rect {
@@ -316,12 +321,13 @@ pub fn boxed(menu: &Asked<'_>, stands: Side, solid: u8) -> Arrangement {
     };
     let mut all = shares.arrangement();
     all.placed.insert(parts[0].id.clone(), placed);
-    all.decor.push(if menu.theme.modern {
+    let paint = if menu.theme.modern {
         // As dark for the eye as in the look like the original.
-        modern::veil(menu, f32::from(solid) / 290.0)
+        modern::dark(menu.theme, f32::from(solid) / 290.0)
     } else {
-        dark(shares, solid)
-    });
+        Paint::dark(solid)
+    };
+    all.decor.push(veil(shares, paint));
     all.around = Around::Backdrop;
     all
 }

@@ -223,6 +223,14 @@ impl Front {
         focus.expect("something has the focus").to_string()
     }
 
+    /// Goes to the name of the page that is shown.
+    fn goes_to_the_names(&mut self) {
+        self.host.turn(true);
+        self.host.turn(false);
+        self.host.back();
+        self.draw();
+    }
+
     fn go(&mut self, way: Direction) -> String {
         self.host.navigate(way);
         self.draw();
@@ -416,7 +424,9 @@ fn the_line_with_the_focus_is_lit_by_the_file() {
         });
         solid.collect::<Vec<_>>()
     };
-    assert_eq!(front.focus(), "go-on");
+    while front.focus() != "go-on" {
+        front.go(Direction::Up);
+    }
     // Nothing happens with it yet, so all of it is less solid.
     assert_eq!(plate_of(&front, "go-on"), [81]);
     while front.focus() != "settings" {
@@ -440,6 +450,7 @@ fn the_settings_are_filled_from_templates_and_scroll() {
         let menus = screens::screens(hand);
         let mut front = Front::new(game, Folder::of(&menus), &menus);
         front.open(&settings_menu(game));
+        front.goes_to_the_names();
         assert_eq!(front.focus(), "page play");
         while front.focus() != "page display" {
             front.go(Direction::Down);
@@ -518,6 +529,7 @@ fn a_file_says_values_and_which_page_is_shown() {
     assert_eq!(marks(&front), 1, "one page is shown");
     let count =
         |front: &Front, word: &str| front.words().iter().filter(|one| **one == word).count();
+    front.goes_to_the_names();
     front.go(Direction::Down);
     front.press();
     front.draw();
@@ -981,6 +993,7 @@ fn the_rows_of_a_page_go_with_it_when_each_page_has_a_window_of_its_own() {
         front.words().into_iter().map(ToOwned::to_owned).collect()
     };
     let before = words(&front);
+    front.goes_to_the_names();
     while front.focus() != "page display" {
         front.go(Direction::Down);
     }

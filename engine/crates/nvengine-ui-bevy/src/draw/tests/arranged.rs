@@ -176,6 +176,8 @@ fn everything_is_reached(size: [u32; 2], percent: i64, of: (Game, &str)) {
         let whole = laid.screen(size.map(|length| f32::from(u16::try_from(length).unwrap())));
         let mut reached = BTreeSet::from([laid.go(&[])]);
         if screen == Screen::Settings {
+            laid.goes_to_the_names();
+            reached.insert(laid.go(&[]));
             reached.extend(laid.far(along));
             let pages = reached.clone().into_iter();
             for page in pages.filter(|name| name.starts_with("page ")) {

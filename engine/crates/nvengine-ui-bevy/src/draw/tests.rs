@@ -117,6 +117,15 @@ impl Laid {
         &mut self.app.world_mut().resource_mut::<Menus>().into_inner().0
     }
 
+    /// Goes to the name of the page of the settings that is shown.
+    fn goes_to_the_names(&mut self) {
+        let menus = self.menus();
+        menus.turn(true);
+        menus.turn(false);
+        menus.back();
+        self.settle();
+    }
+
     /// The frames until everything is where it has to be: the size of the screen is known after the first
     /// one, the places after the next, and the lists have scrolled in the one after that.
     fn settle(&mut self) {

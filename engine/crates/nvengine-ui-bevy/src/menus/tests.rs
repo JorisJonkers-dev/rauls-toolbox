@@ -160,7 +160,7 @@ fn a_setting_that_was_changed_on_the_page_is_there_after_a_restart() {
     }
     let page = played.pad(South);
     let names =
-        "> [Gameplay*]    [Display]    [Audio]    [Interface]    [Controls]    [Advanced]\n";
+        "  [Gameplay*]    [Display]    [Audio]    [Interface]    [Controls]    [Advanced]\n";
     assert!(page.starts_with(&format!("# Settings\n{names}")), "{page}");
     // Those of ours are in the order of their names, below the options of the original.
     let page = played.keys(&[PageDown, PageDown, PageDown]);

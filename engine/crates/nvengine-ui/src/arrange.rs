@@ -341,6 +341,9 @@ impl Decor {
 pub enum Drawn {
     /// Its place is full of this.
     Fill(Paint),
+    /// The same, so that a page over the whole screen can be read. Of several pages above each other only the upper one has it, or
+    /// it would be darker behind each of them than behind the one before.
+    Veil(Paint),
     /// It goes over from one into the other: from the top to the bottom, or from the left to the right.
     Fade {
         /// The upper one, or the left one.

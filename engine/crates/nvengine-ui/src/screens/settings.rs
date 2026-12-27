@@ -351,17 +351,23 @@ pub fn menu_with_preview(
     };
     let pages = pages.into_iter().filter_map(|(name, title)| {
         let mut rows = Vec::new();
+        let mut is_built = false;
         let of_page = play.clone().chain(OTHERS);
         for option in of_page.filter(|option| option.page == name) {
             let mut here = take(&|setting| setting == option.is);
             match here.next() {
-                Some(part) => rows.push(part.called((option.text)(texts))),
+                Some(part) => {
+                    is_built = true;
+                    rows.push(part.called((option.text)(texts)));
+                }
                 None => rows.push(option.not_built(texts, game)),
             }
             rows.extend(here);
         }
         if name == "controls" {
-            rows.extend(take(&|setting| setting.starts_with(KEYS)));
+            let keys: Vec<_> = take(&|setting| setting.starts_with(KEYS)).collect();
+            is_built |= !keys.is_empty();
+            rows.extend(keys);
         }
         // The id of a mod can be longer than the name of a part.
         let id = name_of_part(&name);
@@ -370,17 +376,15 @@ pub fn menu_with_preview(
             let id = format!("additions {id}");
             rows.push(text(&id, Look::Heading, texts.additions));
         }
+        is_built |= !added.is_empty();
         rows.extend(added);
         if rows.is_empty() {
             return None;
         }
-        let defaults = button(&format!("reset {id}"), texts.use_defaults, reset(&name));
         // It is the last row, so the way down the page leads to it.
-        rows.push(defaults.about(texts.use_defaults_about));
+        rows.push(defaults(texts, &id, reset(&name), is_built));
         let rows = [list(&format!("list {id}"), rows)];
-        let page = page(&format!("page {id}"), &title, rows).about(about_page(texts, &name));
-        // The names of the pages are where one begins, as in the column that was there before.
-        Some(if name == "play" { page.starts() } else { page })
+        Some(page(&format!("page {id}"), &title, rows).about(about_page(texts, &name)))
     });
     let all = [
         text("title", Look::Plain, texts.settings),
@@ -408,6 +412,17 @@ pub fn menu_with_preview(
     });
     let all = all.into_iter().chain(changed).chain(preview).chain(apply);
     UiModel::new(id(), column("all", all).with("wide", true)).drawn_by(PICTURE)
+}
+
+/// The row that gives a page its defaults. As long as the engine has no option of this page, there is nothing to put back, and the
+/// page begins with its first row and not here.
+fn defaults(texts: &Texts, id: &str, reset: UiAction, is_built: bool) -> Branch {
+    let row = button(&format!("reset {id}"), texts.use_defaults, reset);
+    if is_built {
+        row.about(texts.use_defaults_about)
+    } else {
+        row.locked(texts.not_now)
+    }
 }
 
 /// What is on a page.
@@ -529,7 +544,7 @@ fn stand_in(menu: &Asked<'_>) -> Arrangement {
     }
     all.about = Some(about);
     all.around = Around::Backdrop;
-    all.decor.push(stand_in::dark(shares, 215));
+    all.decor.push(stand_in::veil(shares, Paint::dark(215)));
     // A thin line above the rows.
     let rule = Rect {
         top: top - 0.8 * menu.theme.gap,
