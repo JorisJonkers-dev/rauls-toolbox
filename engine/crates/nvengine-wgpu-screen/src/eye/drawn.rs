@@ -269,6 +269,17 @@ fn film(shown: &mut Shown) {
         assert!(blue < green.max(1), "{green} {blue} at {x}");
     }
 
+    // A pale colour gets no darker in any part when more light comes, so clouds and sand in the sun keep their shape. One that is
+    // half as pale is at most a little so.
+    shown.show(|x, _| [ramp(x), ramp(x) * 0.8, ramp(x) * 0.55]);
+    let sand = shown.picture();
+    for part in [0, 1, 2] {
+        let row: Vec<u8> = (0..SIDE).map(|x| sand[at(x, 0)][part]).collect();
+        assert!(row.is_sorted(), "{part}: {row:?}");
+        let [white, twice] = [row[at(SIDE / 4, 0)], row[at(SIDE / 2, 0)]];
+        assert!(part == 0 || twice > white + 9, "{part}: {row:?}");
+    }
+
     // More light than the picture has a number for is as bright as a screen can be.
     shown.show(|x, _| [if x % 2 == 0 { f32::INFINITY } else { 0.5 }, 0.0, 0.0]);
     let lamp = shown.picture()[at(2, 2)];
