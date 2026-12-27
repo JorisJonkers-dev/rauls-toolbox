@@ -51,7 +51,7 @@ Words after `--` change the run:
 | `--look new-vegas`, `--look fallout-3`, `--look plain` | The menus have this look. In such a run no setting is kept. |
 | `--hour 19` | A new game begins at this hour, from 0 to 24, and not at nine in the morning. |
 | `--pictures <folder>` | Writes pictures of a walk through the village into a folder, without a window. |
-| `--measure` | Says how long a frame takes at 1920x1080, without a window: about 11 ms on a Radeon RX 7900 XTX, of which 4 ms wait for the graphics card. |
+| `--measure` | Says how long a frame takes at 1920x1080, without a window: about 2.8 ms on a Radeon RX 7900 XTX with a Ryzen 7 5800X3D, of which 0.8 ms wait for the graphics card. The slowest of a hundred is 3.4 ms. |
 
 ### The way through the quest
 
