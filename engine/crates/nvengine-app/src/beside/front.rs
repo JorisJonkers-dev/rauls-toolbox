@@ -136,9 +136,10 @@ impl Around<'_> {
         let ids = spots.into_iter().flat_map(|spot| self.usable.0.at(spot));
         let there = ids.filter(|id| Some(*id) != own).filter_map(|id| {
             let row = self.references.current(id)?;
-            let using = using(forms, row.base)?;
             let far = Vec3::from(row.position.xyz()).distance(feet.into());
-            (far <= REACH).then(|| (id, row.clone(), using, far))
+            // The cells around have many things, and only for the few in reach somebody looks for the record.
+            let using = (far <= REACH).then(|| using(forms, row.base))??;
+            Some((id, row.clone(), using, far))
         });
         there.collect()
     }
