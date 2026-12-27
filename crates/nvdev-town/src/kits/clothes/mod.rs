@@ -1,0 +1,227 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! The kit of clothes: sixteen garments that a small tailor cuts for a body, sews, and hangs on it until they lie still. The
+//! cloth falls by its own weight, so its folds are where a body makes them.
+//!
+//! Clothes lie in layers. Each outfit is put on from the skin outwards, and each garment knows what is below it. A garment is
+//! made for each sex and for three weights of a body, takes the weights of its bones from the skin below, and so moves with it.
+
+mod cloth;
+mod crease;
+mod feet;
+mod field;
+mod form;
+mod garments;
+mod hats;
+mod icon;
+mod legs;
+mod math;
+mod mesh;
+pub(super) mod outfits;
+mod over;
+pub(super) mod records;
+mod sewn;
+mod shell;
+mod things;
+mod top;
+mod wear;
+mod worn;
+
+#[cfg(test)]
+mod tests;
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+
+use nvbase_digest::Sha256;
+
+use super::people::{self, sheet, thin::thin};
+use crate::kit::{Bodies, Budget, Kind, Kit, Map, Name, Piece, Surface, Town, With};
+use form::Form;
+use garments::Dress;
+use outfits::{Cut, OUTFITS, WEIGHTS};
+use worn::Worn;
+
+/// The kit.
+#[must_use]
+pub fn kit() -> &'static dyn Kit {
+    &Clothes
+}
+
+struct Clothes;
+
+impl Kit for Clothes {
+    fn name(&self) -> &'static str {
+        "clothes"
+    }
+
+    fn ids(&self) -> u32 {
+        records::IDS
+    }
+
+    fn pieces(&self, with: &With) -> Vec<Piece> {
+        wardrobe(with.bodies).to_vec()
+    }
+
+    /// Nothing stands anywhere: the people have it, and their records name the records of the clothes.
+    fn place(&self, _map: &Map, town: &mut Town) {
+        for record in records::all() {
+            town.record(record);
+        }
+    }
+
+    /// The pictures for the list of things. They are kept, because a town asks for them twice.
+    fn files(&self) -> Vec<(String, Vec<u8>)> {
+        static KEPT: OnceLock<Vec<(String, Vec<u8>)>> = OnceLock::new();
+        KEPT.get_or_init(pictures).clone()
+    }
+
+    fn budget(&self) -> Budget {
+        Budget {
+            triangles: 80_000,
+            drawn: 60,
+            texture_mib: 110,
+        }
+    }
+}
+
+/// A picture of each garment for the list of things, drawn from its model.
+fn pictures() -> Vec<(String, Vec<u8>)> {
+    let bodies = people::kit().bodies().expect("the people have bodies");
+    let all = wardrobe(bodies);
+    let named = |name: &&str| {
+        all.iter()
+            .find(|piece| piece.name.file().ends_with(&format!(r"\{name}.nif")))
+    };
+    let drawn = records::all_names().into_iter().filter_map(|name| {
+        let path = format!(r"textures\{}", records::picture(name));
+        named(&name).map(|piece| (path, sheet::file(&icon::picture(piece), true)))
+    });
+    drawn.collect()
+}
+
+/// All clothes for these bodies: what the twelve wear, and the same for the other sex. A town asks for them several times, and to
+/// hang cloth takes long, so they are kept.
+fn wardrobe(bodies: &dyn Bodies) -> Arc<Vec<Piece>> {
+    static KEPT: Mutex<BTreeMap<String, Arc<Vec<Piece>>>> = Mutex::new(BTreeMap::new());
+    let points = bodies.body(false, 0.5).surface.at;
+    let bytes: Vec<u8> = points
+        .as_flattened()
+        .iter()
+        .flat_map(|n| n.to_le_bytes())
+        .collect();
+    let whose = Sha256::of(&bytes).to_string();
+    let mut kept = KEPT.lock().unwrap_or_else(PoisonError::into_inner);
+    let all = kept.entry(whose).or_insert_with(|| {
+        let numbers = 0..OUTFITS.len();
+        let all: Vec<_> = [false, true]
+            .into_iter()
+            .flat_map(|other| numbers.clone().map(move |number| cuts(number, other)))
+            .collect();
+        Arc::new(dressed(bodies, &all))
+    });
+    Arc::clone(all)
+}
+
+/// The garments of some of the outfits, each once.
+#[cfg(test)]
+fn outfits_of(bodies: &dyn Bodies, numbers: &[usize]) -> Vec<Piece> {
+    dressed(
+        bodies,
+        &numbers
+            .iter()
+            .map(|number| cuts(*number, false))
+            .collect::<Vec<_>>(),
+    )
+}
+
+/// What one of the twelve wears, or the same for the other sex.
+fn cuts(number: usize, other: bool) -> Vec<Cut> {
+    let all = OUTFITS[number].iter().filter_map(|name| Cut::named(name));
+    all.map(|cut| Cut {
+        female: cut.female != other,
+        ..cut
+    })
+    .collect()
+}
+
+fn dressed(bodies: &dyn Bodies, outfits: &[Vec<Cut>]) -> Vec<Piece> {
+    let whose = |outfit: &[Cut]| outfit.first().map(|cut| (cut.female, cut.weight));
+    let all: BTreeSet<(bool, usize)> = outfits.iter().filter_map(|outfit| whose(outfit)).collect();
+    // Each body is measured once, and then every outfit has a tailor of its own. All of them work at the same time.
+    let forms: BTreeMap<(bool, usize), Form> = std::thread::scope(|scope| {
+        let measured: Vec<_> = all
+            .into_iter()
+            .map(|(female, weight)| {
+                let of = move || Form::new(bodies.body(female, WEIGHTS[weight].1));
+                ((female, weight), scope.spawn(of))
+            })
+            .collect();
+        let form = |(who, of): (_, std::thread::ScopedJoinHandle<'_, Form>)| {
+            (who, of.join().expect("a body is measured"))
+        };
+        measured.into_iter().map(form).collect()
+    });
+    let made: Vec<Vec<Piece>> = std::thread::scope(|scope| {
+        let tailors: Vec<_> = outfits
+            .iter()
+            .filter_map(|outfit| Some((forms.get(&whose(outfit)?)?, outfit)))
+            .map(|(form, outfit)| scope.spawn(move || tailor(form, outfit)))
+            .collect();
+        tailors
+            .into_iter()
+            .map(|tailor| tailor.join().expect("a tailor finishes"))
+            .collect()
+    });
+    let mut known = BTreeSet::new();
+    made.into_iter()
+        .flatten()
+        .filter(|piece| known.insert(piece.name.clone()))
+        .collect()
+}
+
+/// Dresses a body in an outfit, from the skin outwards.
+fn tailor(form: &Form, outfit: &[Cut]) -> Vec<Piece> {
+    let mut all = Vec::new();
+    let mut worn = Worn::nothing();
+    for cut in outfit {
+        let dress = Dress {
+            form,
+            worn: &worn,
+            state: cut.state,
+        };
+        let mut sheets = (cut.garment.make)(&dress);
+        // A shoe is no cloth that a coat would have to go around.
+        for sheet in &sheets {
+            worn.add(form, &sheet.mesh);
+        }
+        let mut piece = Piece::new(Name::new("clothes", &cut.piece(), cut.state));
+        piece.kind = Kind::Worn {
+            covers: cut.garment.covers,
+            layer: cut.garment.layer,
+        };
+        let triangles: usize = sheets.iter().map(|sheet| sheet.mesh.triangles.len()).sum();
+        for (number, sheet) in sheets.iter_mut().enumerate() {
+            let seed = u32::try_from(number).unwrap_or(0) * 7 + 11;
+            wear::wear(&mut sheet.mesh, form, cut.state, seed);
+            let mut surface = Surface::new(sheet.kind, cut.state).colour(
+                if sheet.kind == crate::kit::Material::Steel {
+                    sheet.colour
+                } else {
+                    wear::washed(sheet.colour)
+                },
+            );
+            // Cloth that is worn through in many places hangs on nobody.
+            surface.wear = surface.wear.min(0.55);
+            if sheet.mesh.triangles.is_empty() {
+                continue;
+            }
+            let worth = sheet.mesh.worth();
+            let part = std::mem::take(&mut sheet.mesh).part(surface, form);
+            let share = part.triangles.len() * cut.garment.most / triangles.max(1);
+            piece.near.push(thin(&part, share, |point| worth[point]).0);
+        }
+        all.push(piece);
+    }
+    all
+}
