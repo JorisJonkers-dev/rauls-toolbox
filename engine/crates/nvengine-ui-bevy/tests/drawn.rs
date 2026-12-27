@@ -416,7 +416,8 @@ const OF_THE_GAME: u32 = 0xC0_00_00;
 const OF_THE_CONVERSION: u32 = 0x00_00_C0;
 
 /// Makes the files of a game, of a large conversion that brings another picture, and of a mod of loose files that brings
-/// another menu and larger letters. The first two have an archive each.
+/// another menu and larger letters. The first two have an archive each, and the one of the conversion wins through the override
+/// file beside it.
 fn game_and_mods(folders: &[TempDir; 3]) -> [PathBuf; 2] {
     let behind = format!("textures/{BEHIND}");
     let plain =
@@ -428,12 +429,12 @@ fn game_and_mods(folders: &[TempDir; 3]) -> [PathBuf; 2] {
         };
         FONT.into_iter().zip([maker.table(), maker.sheet()])
     };
-    let archive = |folder: &TempDir, files: Vec<(&str, Vec<u8>)>| {
+    let archive = |folder: &TempDir, name: &str, files: Vec<(&str, Vec<u8>)>| {
         let files = files.iter();
         let archive = files.fold(BsaBuilder::new(), |archive, (path, bytes)| {
             archive.file(path, bytes)
         });
-        let path = folder.path().join("made up.bsa");
+        let path = folder.path().join(format!("{name}.bsa"));
         std::fs::write(&path, archive.build()).unwrap();
         path
     };
@@ -448,9 +449,11 @@ fn game_and_mods(folders: &[TempDir; 3]) -> [PathBuf; 2] {
     for (path, bytes) in font(40.0) {
         put(of_a_mod, path, &bytes);
     }
+    put(conversion, "both worlds.override", &[]);
+    let of_the_conversion = vec![(behind.as_str(), plain(OF_THE_CONVERSION))];
     [
-        archive(game, of_the_game),
-        archive(conversion, vec![(&behind, plain(OF_THE_CONVERSION))]),
+        archive(game, "made up", of_the_game),
+        archive(conversion, "both worlds", of_the_conversion),
     ]
 }
 
@@ -491,7 +494,7 @@ fn under_mods(app: &mut App) {
         (1, OF_THE_CONVERSION, 24.0, Hand::Right),
         (2, OF_THE_CONVERSION, 40.0, Hand::Left),
     ] {
-        // A game has its files before it reads the first one. This app has to forget the pictures of the step before.
+        // The menu of the step before is closed when the files become others.
         seen(app);
         app.insert_resource(GameFiles(Arc::new(AssetSource::mount(&layers(mods)))));
         app.update();
