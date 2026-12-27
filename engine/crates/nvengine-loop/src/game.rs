@@ -12,7 +12,9 @@ use nvplay_contract::game::Played;
 use nvsim_core::{Answer, Answered, CommandEnvelope, CommandSource, EventSeq, Tick};
 use nvsim_game::{Command, LoadReport, Simulation};
 use nvsim_save::{SaveError, SaveFile, SectionId};
+use nvsim_world::{CellPlace, Position, Space};
 
+use crate::ahead::Ahead;
 use crate::deltas::Moment;
 use crate::{Frame, GameWorld};
 
@@ -40,6 +42,9 @@ pub struct RunningGame {
     refused: u64,
     /// It was started or loaded, and the settings do not know that yet.
     pub(crate) started: bool,
+    /// Makes what the next ticks need beside them.
+    ahead: Ahead,
+    expected: Option<(Space, [f32; 3])>,
 }
 
 /// A source has used up the numbers of its commands, so this one was not sent.
@@ -65,6 +70,8 @@ impl RunningGame {
             next_event,
             refused: 0,
             started: true,
+            ahead: Ahead::default(),
+            expected: None,
         }
     }
 
@@ -211,6 +218,13 @@ impl RunningGame {
         Ok(report)
     }
 
+    /// How often a tick had to read a file or work out what is solid, because nothing had made it before. Such a tick is
+    /// slow. See [`Simulation::made_in_ticks`].
+    #[must_use]
+    pub fn made_in_ticks(&self) -> u64 {
+        self.simulation.made_in_ticks()
+    }
+
     /// Whether a load can go on without this section when it is damaged. See
     /// [`Simulation::can_load_without`].
     #[must_use]
@@ -235,10 +249,34 @@ impl RunningGame {
         });
         frame.ticks = advance.ticks;
         frame.fraction = advance.fraction;
+        self.ahead.go_on(&self.simulation, advance.ticks > 0);
         for answered in &frame.answers {
             log(answered, &mut self.refused);
         }
         frame
+    }
+
+    /// Somebody goes to this place soon, by a way that the simulation cannot see, such as a fast journey. What the first tick
+    /// there needs is made before all else, until something else is expected.
+    pub fn expect(&mut self, place: Option<(Space, [f32; 3])>) {
+        self.expected = place;
+        let cell = place.and_then(|(space, xyz)| {
+            let position = Position::new(xyz).ok()?;
+            CellPlace::at(space, position)
+        });
+        self.ahead.expect(cell);
+    }
+
+    /// What was last [expected](Self::expect).
+    #[must_use]
+    pub const fn expected(&self) -> Option<(Space, [f32; 3])> {
+        self.expected
+    }
+
+    /// Whether all is made that the first tick at the expected place needs. Also when nothing more can be made beforehand.
+    #[must_use]
+    pub const fn is_ready(&self) -> bool {
+        self.ahead.is_ready()
     }
 }
 

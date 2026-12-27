@@ -6,6 +6,7 @@ use std::fmt::{Debug, Write as _};
 use std::sync::{Arc, Mutex};
 
 use nvdata_resolve::FormId;
+use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
 use nvsim_core::{CommandSource, Grants, SimSystem};
 use nvsim_game::{Command, Event as GameEvent, Setup, Simulation};
 use nvsim_testkit::{Plugin, Plugins, id, placed, schema, systems};
@@ -35,7 +36,11 @@ pub fn of(plugins: &[Plugin<'_>]) -> Simulation {
 }
 
 fn start(plugins: &[Plugin<'_>], systems: Vec<Box<dyn SimSystem<GameEvent>>>) -> Simulation {
-    let plugins = Plugins::new(plugins);
+    start_with(&Plugins::new(plugins), systems)
+}
+
+/// A simulation of these plugins with these systems, in which the lab may do everything.
+pub fn start_with(plugins: &Plugins, systems: Vec<Box<dyn SimSystem<GameEvent>>>) -> Simulation {
     let setup = Setup {
         order: plugins.order().clone(),
         records: plugins.records(),
@@ -47,6 +52,14 @@ fn start(plugins: &[Plugin<'_>], systems: Vec<Box<dyn SimSystem<GameEvent>>>) ->
     };
     let started = Simulation::start(setup, |plugin| plugins.open(plugin));
     started.unwrap().0
+}
+
+/// The file of a plugin with these records and one group.
+pub fn file(records: impl IntoIterator<Item = RecordSpec>, group: GroupSpec) -> PluginFile {
+    let file = records.into_iter().fold(PluginFile::new(), |file, record| {
+        file.group(GroupSpec::top(&record.sig).record(record))
+    });
+    file.group(group)
 }
 
 /// A command that moves a reference.

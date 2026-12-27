@@ -19,7 +19,7 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 ## From a launch plan to a simulation
 
 - `nvdata-vfs` says which copy of a plugin wins. Only loose files count: no archive is opened for a plugin.
-- The models are looked for in the folders and in the archives of the plan, and handed to the simulation, so that things hold a body with their own shapes. A model is read when the first thing with it is near a player. An archive that cannot be read is left out with a line in the log, and a model that cannot be read with one in `Simulation::models`. The picks of asset groups in a plan do not count yet.
+- The models are looked for in the folders and in the archives of the plan, and handed to the simulation, so that things hold a body with their own shapes. They are read before anybody comes near them (see [Ahead of the ticks](#ahead-of-the-ticks)). An archive that cannot be read is left out with a line in the log, and a model that cannot be read with one in `Simulation::models`. The picks of asset groups in a plan do not count yet.
 - A plugin that no folder has is an error, because the plan does not fit the disk any more. Everything that is wrong inside a plugin is a `PluginProblem`, and the simulation starts without what it names.
 - The launch plan says which game is played. `PluginFiles::played` gives the row of the table in `nvplay-contract` for it, with everything that depends on the game.
 - A new game begins on the first day of that row. `Simulation::start_on` gets it, because `nvsim` does not know the table.
@@ -31,6 +31,14 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 `Step` hands the wall time of the frame to the loop of the simulation, which makes the ticks that are due: none in a fast frame, several in a slow one, and never more than its clock allows. `Deltas` then has one delivery for every tick, the oldest first. It has a full one before them in the first frame of a game and after a load, also in a frame without a tick. When the game is gone, that one is full and empty, so whoever shows rows drops them all.
 
 `Frame::fraction` is the time since the last tick in parts of a tick. What is drawn stands that far between the last two ticks, so a picture is one tick behind the simulation.
+
+## Ahead of the ticks
+
+A tick needs the models of the things around every player, and what is solid there. Whatever is missing it makes itself, which can take many times as long as the rest of the tick. So a thread with the name `ahead` makes it before (`src/ahead.rs`): one piece after another and the nearest first, as `NeededSoon` of [`nvsim-game`](../../../crates/nvsim-game/README.md) says. `RunningGame` asks for the next piece after the ticks of a frame.
+
+- **No tick waits for the thread, and none comes out differently without it.** `RunningGame::made_in_ticks` counts what the ticks had to make themselves.
+- Whoever sends the player to a place far away says so with `RunningGame::expect` before. The thread then makes that place first, 16 cells in each piece, and `is_ready` says when a tick can bring somebody there without making anything itself. `Journey` of [nvengine-app](../nvengine-app) waits for it behind the loading screen.
+- The first ticks after a start or a load come before the thread could make anything. The loading screen is there for as long.
 
 ## The clock
 
