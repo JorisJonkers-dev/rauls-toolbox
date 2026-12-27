@@ -4,7 +4,7 @@ test	covers
 crates/nvdata-script/src/overview.rs::the_page_says_for_every_row_whether_it_has_a_body	scripting.extender_families.table_status
 crates/nvsim-game/tests/scripts.rs::a_game_that_is_saved_goes_on_like_one_that_never_was	scripting.language.values
 crates/nvsim-game/tests/scripts.rs::a_script_that_cannot_go_on_stops_alone_and_is_named	scripting.extender_families.missing_function scripting.language.stop_on_error
-crates/nvsim-game/tests/scripts.rs::the_script_of_every_placed_reference_runs_in_every_tick	scripting.language.own_copy scripting.language.run_compiled scripting.when_scripts_run.each_frame
+crates/nvsim-game/tests/scripts.rs::the_script_of_every_reference_near_a_player_runs_in_every_tick	scripting.language.own_copy scripting.language.run_compiled scripting.when_scripts_run.each_frame
 crates/nvsim-script/src/game_mode.rs::a_variable_of_another_reference_is_its_own	scripting.language.own_copy scripting.language.reach_others
 crates/nvsim-script/src/table.rs::a_bound_function_is_called_by_name_in_any_case_and_by_opcode	scripting.features.script_functions
 crates/nvsim-script/src/vm/tests.rs::a_form_is_equal_to_itself_and_true_and_no_number	scripting.language.values

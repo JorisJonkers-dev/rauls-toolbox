@@ -10,6 +10,7 @@ use nvsim_ai::forms::placed;
 use nvsim_core::{Access, FormKind, Forms, Projection as _, Tick};
 use nvsim_items::CARRIED;
 use nvsim_physics::{CellKey, Contents, Rules, Solids, SolidsCache, Thing};
+use nvsim_script::runs_in_a_tick;
 use nvsim_world::forms::cell::CellForm;
 use nvsim_world::forms::land::LandForm;
 use nvsim_world::forms::reference::find;
@@ -22,6 +23,7 @@ use nvsim_world::stores::spaces::{SPACES, space_of};
 use nvsim_world::stores::turns::{TURNS, turn_of};
 use nvsim_world::{CellPlace, Position, Space};
 
+use crate::domains::script::References;
 use crate::models::Models;
 use crate::reads::Reads;
 
@@ -39,7 +41,7 @@ pub struct Ground {
     index: Mutex<Index>,
 }
 
-/// Which things and which people are in which cell.
+/// Which things, which people and which scripts are in which cell.
 #[derive(Debug, Default)]
 struct Index {
     /// Up to the end of this tick everything is known. Nothing before the first look.
@@ -53,12 +55,20 @@ struct Residents {
     /// What could be solid.
     things: BTreeSet<FormId>,
     people: BTreeSet<FormId>,
+    /// Those of any kind whose script has something to run in a tick.
+    scripted: BTreeSet<FormId>,
     /// The solid things as the mover wants them, until one of them is different. It is cheap to compare a list with
     /// itself, so the mover gets the same one every tick.
     list: Option<Arc<[Thing]>>,
 }
 
-/// Which list of a cell a reference is in.
+/// In which lists of a cell a reference is. It follows from the forms, so it never changes.
+#[derive(Debug, Clone, Copy)]
+struct Lists {
+    kind: Option<Kind>,
+    has_script: bool,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
     Thing,
@@ -115,6 +125,19 @@ impl Ground {
         let there = there.flat_map(|cell| cell.people.iter().copied());
         let disabled = now.store(DISABLED);
         there.filter(|id| is_enabled(disabled, *id)).collect()
+    }
+
+    /// Everything near a player whose script runs in a tick, in the order of the ids. What is switched off is there too, and
+    /// so are the players themselves. How long this takes does not depend on how many there are elsewhere.
+    pub fn scripted(&self, near: &Near) -> Vec<FormId> {
+        let index = self.index();
+        let cells = near.places().filter_map(|it| index.cells.get(&key_of(it)));
+        // A reference is in one cell.
+        let mut there: Vec<_> = cells
+            .flat_map(|cell| cell.scripted.iter().copied())
+            .collect();
+        there.sort_unstable();
+        there
     }
 
     /// The solids of a cell and of those around it.
@@ -216,46 +239,68 @@ impl Index {
         if cell.is_none() && before.is_none() {
             return;
         }
-        let Some(kind) = kind_of(now.forms(), id) else {
+        let lists = Lists::of(now.forms(), id);
+        if lists.are_none() {
             return;
-        };
+        }
         if let Some(before) = before.filter(|before| cell != Some(*before)) {
             self.at.remove(&id);
             if let Some(cell) = self.cells.get_mut(&before) {
-                cell.leaves(kind, id);
+                cell.leaves(lists, id);
             }
         }
         let Some(cell) = cell else {
             return;
         };
         self.at.insert(id, cell);
-        self.cells.entry(cell).or_default().comes(kind, id);
+        self.cells.entry(cell).or_default().comes(lists, id);
+    }
+}
+
+impl Lists {
+    fn of(forms: Forms<'_>, id: FormId) -> Self {
+        Self {
+            kind: kind_of(forms, id),
+            has_script: runs_in_a_tick::<References>(forms, id),
+        }
+    }
+
+    const fn are_none(self) -> bool {
+        self.kind.is_none() && !self.has_script
     }
 }
 
 impl Residents {
     /// It is here, and may have been before.
-    fn comes(&mut self, kind: Kind, id: FormId) {
-        match kind {
-            Kind::Person => {
+    fn comes(&mut self, lists: Lists, id: FormId) {
+        match lists.kind {
+            Some(Kind::Person) => {
                 self.people.insert(id);
             }
-            Kind::Thing => {
+            Some(Kind::Thing) => {
                 self.things.insert(id);
                 self.list = None;
             }
+            None => {}
+        }
+        if lists.has_script {
+            self.scripted.insert(id);
         }
     }
 
-    fn leaves(&mut self, kind: Kind, id: FormId) {
-        match kind {
-            Kind::Person => {
+    fn leaves(&mut self, lists: Lists, id: FormId) {
+        match lists.kind {
+            Some(Kind::Person) => {
                 self.people.remove(&id);
             }
-            Kind::Thing => {
+            Some(Kind::Thing) => {
                 self.things.remove(&id);
                 self.list = None;
             }
+            None => {}
+        }
+        if lists.has_script {
+            self.scripted.remove(&id);
         }
     }
 }

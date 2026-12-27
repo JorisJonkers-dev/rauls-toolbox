@@ -114,8 +114,9 @@ mod tests {
     use nvsim_script::ScriptCommand;
     use nvsim_script::commands::set_global;
     use nvsim_script::vm::rules::GAME_MODE;
+    use nvsim_testkit::records::{healthy, joins_in};
     use nvsim_testkit::script::{Line, Script, a_global, global, num, op, scripted, set_global};
-    use nvsim_testkit::{Plugins, id, placed};
+    use nvsim_testkit::{Plugins, id, one_room, placed};
     use nvsim_time::commands::{pass, set_scale};
     use nvsim_time::stores::clock::clock_in;
     use nvsim_time::{Date, FirstDay};
@@ -129,6 +130,9 @@ mod tests {
     const HOUR: u32 = FIRST;
     const DAY: u32 = FIRST + 1;
     const SCALE: u32 = FIRST + 5;
+    /// Where the one with the script is, and whom a player plays who comes there so that it runs.
+    const ROOM: u32 = 0x80;
+    const PERSON: u32 = 8;
     /// A global that shows nothing.
     const OWN: u32 = 0x40;
 
@@ -156,14 +160,15 @@ mod tests {
             })
             .collect();
         let script = Script::new().block(GAME_MODE, lines);
-        let here = placed(0x10, 7, [0.0; 3]);
         records.extend([
             a_global(OWN, b'f', 0.0),
             script.record(0x20),
             scripted(7, 0x20),
-            here,
+            healthy(RecordSpec::new(b"NPC_", PERSON), 100),
         ]);
-        let plugins = Plugins::new(&[("Base.esm", &[], &records)]);
+        let here = placed(0x10, 7, [0.0; 3]);
+        let file = one_room(records, ROOM, vec![here]);
+        let plugins = Plugins::from_files(&[("Base.esm", file)]);
         let first_day = FirstDay::new(year, month, day).unwrap();
         let open = |plugin: &_| plugins.open(plugin);
         let started = Simulation::start_on(first_day, setup(&plugins), open);
@@ -188,6 +193,11 @@ mod tests {
         (clock.date().day, clock.now().hour())
     }
 
+    /// Somebody plays from the next tick on, so the script runs.
+    fn plays(game: &mut Simulation, seq: u64) {
+        lab::send(game, seq, joins_in(ROOM, 0, PERSON, [0.0; 3]).into());
+    }
+
     fn write(game: &mut Simulation, seq: u64, global: u32, number: f64) {
         let global = id(0, global);
         let command = ScriptCommand::from(set_global::Command { global, number });
@@ -199,6 +209,7 @@ mod tests {
         // At 8:00 it is 20:00 of the same day in the same tick, and the script has seen the 8.
         let evening = [global(HOUR), num("12"), op("+")];
         let mut game = game([set_global(OWN, [global(HOUR)]), set_global(HOUR, evening)]);
+        plays(&mut game, 1);
         game.sim_mut().run(1, |_| ());
         assert_eq!((holds(&game, OWN), holds(&game, HOUR)), (8.0, 20.0));
         assert_eq!(time(&game), (13, 20.0));
@@ -286,7 +297,8 @@ mod tests {
         let digest = |game: &Simulation| game.sim().world().stores().digest(Precision::Exact);
         let mut never_saved = start();
         write(&mut never_saved, 1, SCALE, 30.0);
-        for _ in 0..4 {
+        plays(&mut never_saved, 2);
+        for hour in (1..=4_u8).map(|times| 8.0 + 0.3 * f32::from(times)) {
             let save = never_saved.save().unwrap();
             let (mut loaded, mut joined) = (start(), start());
             loaded.load(save.clone()).unwrap();
@@ -296,6 +308,7 @@ mod tests {
             }
             assert_eq!(digest(&loaded), digest(&never_saved));
             assert_eq!(digest(&joined), digest(&never_saved));
+            assert!((holds(&loaded, HOUR) - hour).abs() < 0.01, "the script ran");
         }
     }
 }
