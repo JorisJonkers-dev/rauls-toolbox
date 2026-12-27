@@ -107,6 +107,9 @@ This draws it into memory and compares where each thing is with where it has to 
 - The light and the fog of a room and each lamp come from the records of the plugin. How they are drawn is on the page of [the
   backend that draws](../../engine/crates/nvengine-render-wgpu/README.md#the-light), and how a lamp flickers on that of [what a
   place consists of](../../engine/crates/nvengine-places/README.md#the-light). While the game rests no lamp flickers.
+- In a room the light around, the light from one side and all lamps are added in the numbers that the files have, as in the
+  light of a weather outside, and the fog of the room is mixed in them too. That the games do so is a `[hypothesis]`. With
+  `graphics.natural-shading` a side that a light only grazes is as light as in the real world.
 - However many lamps there are, none goes out because another one comes near. How far away lamps still give light can be set:
   `graphics.light-distance`, in metres. It is 0 as long as nobody changes it, and then every lamp does.
 - Things and people have the bumps and the glow of their textures, and shine with the setting `graphics.specular`. Glass, beams

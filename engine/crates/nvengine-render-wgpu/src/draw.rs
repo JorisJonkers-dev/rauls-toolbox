@@ -234,7 +234,7 @@ fn look(
     drawn: Res<'_, Drawn>,
     mut eyes: Query<'_, '_, (&mut Transform, &mut Projection, &mut Camera), With<SceneCamera>>,
 ) {
-    let news = |news: &mut News| (news.camera.take(), news.view.fog, news.in_a_room);
+    let news = |news: &mut News| (news.camera.take(), news.view.fog, news.view.is_a_room);
     let (Some(camera), fog, in_a_room) = drawn.inbox.with(news) else {
         return;
     };

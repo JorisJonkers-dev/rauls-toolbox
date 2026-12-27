@@ -6,7 +6,7 @@
 //     @group(constants::MATERIAL_BIND_GROUP) @binding(0) var<storage, read> values: ViewValues;
 
 import bevy_pbr::render::mesh_view_bindings::view;
-import nvengine_wgpu_seam::{fog::{fog_curve, fog_of_bright_sky, fog_of_sky}, numbers::shown};
+import nvengine_wgpu_seam::{fog::{fog_curve, fog_of_bright_sky, fog_of_sky}, numbers::{shown, to_light, to_number}};
 
 /// How much of the light of each colour an eye sees.
 const TO_AN_EYE: vec3<f32> = vec3(0.2126, 0.7152, 0.0722);
@@ -19,8 +19,8 @@ struct ViewValues {
     fog: vec4<f32>,
     /// Where the fog begins, where it is thickest, past where nothing is drawn, and whether there is fog: 1 or 0.
     fog_range: vec4<f32>,
-    /// Where the wind blows to, east and south, as long as it is strong. The third says how the light of the sun is added to
-    /// that around: `Sunlight` of `view.rs`. The last one is free.
+    /// Where the wind blows to, east and south, as long as it is strong. The third says how the lights are added to that around:
+    /// `Sunlight` of `view.rs`. The last one is 1 in a room and 0 elsewhere.
     wind: vec4<f32>,
     /// The square of near cells: its west, north, east and south side. It has no size when there is none.
     near: vec4<f32>,
@@ -57,6 +57,10 @@ fn behind_fog(colour: vec3<f32>, place: vec3<f32>, camera: vec3<f32>, values: Vi
     let away = distance(place, camera);
     // Past the end nothing is seen, however thin the fog is there.
     let share = select(fog_curve(away, range.x, range.y, values.fog.w), 1.0, away >= range.z);
+    if values.wind.w != 0.0 {
+        // In a room the numbers are mixed: claim C34 of `specs/light/rooms-and-lamps.md`, a `[hypothesis]`.
+        return to_light(mix(to_number(max(colour, vec3(0.0))), to_number(values.fog.rgb), share));
+    }
     return mix(colour, values.fog.rgb, share);
 }
 
