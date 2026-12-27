@@ -2,14 +2,15 @@
 
 //! Which files a person has, and what is played when one of them is missing.
 //!
-//! Nothing here knows how the files of the game are called. Whoever reads the records of a person fills
-//! [`FilesOfPeople`]. Until somebody does, it is empty and everybody is a plain [`Figure`](crate::Figure).
+//! Nothing here knows how the files of the game are called. [`LooksPlugin`](crate::LooksPlugin) reads the records of a person
+//! and fills [`FilesOfPeople`]. Whoever has none is a plain [`Figure`](crate::Figure).
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use bevy::ecs::resource::Resource;
 use nvdata_resolve::FormId;
+use nvengine_render::SkinModel;
 
 use super::does::Does::{self, InAir, Jumps, Lands, Runs, Stands, Walks};
 use super::does::Way::{self, Ahead, Back, Left, Right};
@@ -28,32 +29,48 @@ pub struct MoveFiles {
 }
 
 /// The files of a person.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct PersonFiles {
     /// What moves them. People who move alike have the same one, whatever they wear.
     pub moves: Arc<MoveFiles>,
     /// The models with a skin that they consist of, each a `.nif`: the body, the head and the clothes.
-    pub models: Vec<String>,
+    pub models: Arc<[SkinModel]>,
+    /// How large they are, where 1 is as large as the skeleton.
+    pub size: f32,
+}
+
+impl Default for PersonFiles {
+    fn default() -> Self {
+        Self {
+            moves: Arc::default(),
+            models: Arc::new([]),
+            size: 1.0,
+        }
+    }
 }
 
 /// Which files everybody has.
 ///
-/// It exists because nothing reads that from the records of a person yet. Whoever does writes it here, before
+/// Whoever wants somebody to look otherwise than their records say writes it here, before
 /// [`Stage::Present`](nvengine_loop::Stage::Present).
 #[derive(Resource, Debug, Clone, Default)]
 // state: presentation
 pub struct FilesOfPeople {
-    /// The files of everybody who has none of their own. Without them they are a plain figure.
+    /// The files of everybody who has none of the other two. Without them they are a plain figure.
     pub others: Option<Arc<PersonFiles>>,
-    /// The files of single people.
+    /// The files of single people. They come before what the records say.
     pub own: BTreeMap<FormId, Arc<PersonFiles>>,
+    /// What the records say of everybody who is near. [`LooksPlugin`](crate::LooksPlugin) writes it.
+    pub of_records: BTreeMap<FormId, Arc<PersonFiles>>,
 }
 
 impl FilesOfPeople {
     /// The files of a person, or nothing.
     #[must_use]
     pub fn of(&self, person: FormId) -> Option<&Arc<PersonFiles>> {
-        self.own.get(&person).or(self.others.as_ref())
+        let own = self.own.get(&person);
+        own.or_else(|| self.of_records.get(&person))
+            .or(self.others.as_ref())
     }
 }
 
@@ -123,16 +140,19 @@ mod tests {
             });
             Arc::new(PersonFiles {
                 moves,
-                models: Vec::new(),
+                ..PersonFiles::default()
             })
         };
-        let [anna, ben] = [1, 2].map(|local| FormId::from_parts(0, local).unwrap());
+        let [anna, ben, cleo] = [1, 2, 3].map(|local| FormId::from_parts(0, local).unwrap());
         let mut people = FilesOfPeople::default();
         people.own.insert(anna, files("anna"));
+        people.of_records.insert(anna, files("record"));
+        people.of_records.insert(cleo, files("record"));
         assert_eq!(people.of(ben), None);
         people.others = Some(files("others"));
         let skeleton = |person| people.of(person).unwrap().moves.skeleton.as_str();
-        assert_eq!([skeleton(anna), skeleton(ben)], ["anna", "others"]);
+        let all = [anna, ben, cleo].map(skeleton);
+        assert_eq!(all, ["anna", "others", "record"]);
     }
 
     #[test]

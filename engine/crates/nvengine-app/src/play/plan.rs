@@ -19,8 +19,8 @@ const MOST_LINES: usize = 100;
 impl Play {
     /// The game of a launch plan, which begins there. The plugins are looked for now, and read when the player begins.
     ///
-    /// What nobody reads from the records yet is missing in it: things and people have no names, and people no files, so they
-    /// are plain figures. Whoever knows some of that puts it in.
+    /// People look as their records say, and whoever wants somebody to look otherwise puts their files in. What nobody reads
+    /// from the records yet is missing in it: things and people have no names.
     ///
     /// # Errors
     ///

@@ -18,6 +18,7 @@
 mod bystander;
 mod eyes;
 mod figure;
+mod looks;
 mod own;
 mod person;
 mod pose;
@@ -40,6 +41,7 @@ use nvsim_actors::rows::person::PersonRow;
 
 pub use bystander::{BystanderPlugin, Bystanders};
 pub use figure::{Figure, FigurePlugin, FigureShapes};
+pub use looks::{LooksPlugin, files_of};
 pub use own::{FreeCamera, Me, MoverOf, OwnBody, WishCommand, Wishes};
 pub use person::{LooksUp, Person, PersonMirror, PlayedBy};
 pub use pose::{Does, FilesOfPeople, MoveFiles, Moving, PersonFiles, PosePlugin, Posed, Rig, Way};
@@ -96,6 +98,7 @@ impl PluginGroup for ActorPlugins {
             .add(MirrorPlugin::<PersonMirror>::default())
             .add(BystanderPlugin)
             .add(FigurePlugin)
+            .add(LooksPlugin)
             .add(PosePlugin)
             .add(OwnBodyPlugin)
     }

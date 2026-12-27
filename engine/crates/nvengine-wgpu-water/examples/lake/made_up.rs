@@ -126,12 +126,13 @@ fn people() -> FilesOfPeople {
     let own = Village::bodies().into_iter().map(|(who, body)| {
         let files = PersonFiles {
             moves: Arc::clone(&moves),
-            models: vec![body],
+            models: [body.into()].into(),
+            ..PersonFiles::default()
         };
         (who, Arc::new(files))
     });
     FilesOfPeople {
-        others: None,
         own: own.collect(),
+        ..FilesOfPeople::default()
     }
 }

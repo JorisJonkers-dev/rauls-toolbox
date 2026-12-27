@@ -85,8 +85,8 @@ You can find the clapper first and bring it later. In the evening two people at 
 - There is one save and no list of saves, no journal and no list of what you carry.
 - While a game begins or is loaded the picture stands still for a moment on [the loading screen](loading-screens.md): what makes the
   game does not let the window draw in between.
-- An original game cannot be started yet. The launch plan gives its plugins, its files and its settings, but nothing reads the names
-  and the bodies of people from it, and nobody chooses where a new game begins.
+- An original game cannot be started yet. The launch plan gives its plugins, its files, its settings and
+  [how people look](engine-people.md), but nothing reads the names of people from it, and nobody chooses where a new game begins.
 - The hours are not those of the plugin that has a script for them, and nobody goes to bed.
 
 ## Where it lives

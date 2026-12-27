@@ -17,7 +17,9 @@ use bevy::math::{Vec2, Vec3};
 use bevy::time::TimeUpdateStrategy;
 use bevy::ui::IsDefaultUiCamera;
 use nvengine_app::{InFront, Play, play};
-use nvengine_assets::{Animation, EngineAsset, Loads, Model, Skeleton, SkinnedModel};
+use nvengine_assets::{
+    Animation, EngineAsset, FaceColours, FaceShapes, Loads, Model, Skeleton, SkinnedModel,
+};
 use nvengine_loop::RunningGame;
 use nvengine_render::CameraState;
 use nvengine_render_wgpu::Target;
@@ -69,6 +71,8 @@ impl Hands {
                 + pending::<Skeleton>(&self.app)
                 + pending::<Animation>(&self.app)
                 + pending::<SkinnedModel>(&self.app)
+                + pending::<FaceShapes>(&self.app)
+                + pending::<FaceColours>(&self.app)
                 == 0;
             quiet = if is_quiet { quiet + 1 } else { 0 };
             std::thread::yield_now();

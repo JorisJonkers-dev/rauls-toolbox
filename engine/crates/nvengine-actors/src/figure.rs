@@ -23,7 +23,7 @@ use nvengine_render::{FigureState, Figures, InstanceId, PlainPart, Shape, SkinSt
 
 use crate::own::Me;
 use crate::person::{LooksUp, Person, PlayedBy};
-use crate::pose::{Posed, go_on};
+use crate::pose::{PersonFiles, Posed, go_on};
 
 /// How high the middle of the head is, which is also the height of the eyes of a player at first. All measures are
 /// choices of this engine.
@@ -170,18 +170,20 @@ fn add(shape: &mut Shape, outline: &[Outline], turned: Quat) {
 
 /// The skin of somebody who has files with a model. What is the same as in the last frame is not made again.
 fn skin(posed: &Ref<'_, Posed>, before: Option<SkinState>) -> Option<SkinState> {
-    let models = &posed.files.models;
+    let PersonFiles { models, size, .. } = &*posed.files;
     if models.is_empty() {
         return None;
     }
     let (skeleton, moves) = (posed.rig.skeleton(), &posed.files.moves);
     let bones = || -> Arc<[Affine3A]> {
         let places = skeleton.places(&posed.pose).into_iter();
-        places.map(|place| place.affine()).collect()
+        // Somebody who is taller is larger in every way: `[hypothesis]`, claim C17 of `specs/actors/looks-of-a-person.md`.
+        let size = Affine3A::from_scale(Vec3::splat(*size));
+        places.map(|place| size * place.affine()).collect()
     };
     let same = |before: &SkinState| {
-        let had = before.models.iter().map(AsRef::as_ref);
-        *before.skeleton == *moves.skeleton && had.eq(models.iter().map(String::as_str))
+        let models = Arc::ptr_eq(&before.models, models) || before.models == *models;
+        *before.skeleton == *moves.skeleton && models
     };
     Some(match before.filter(same) {
         Some(before) if !posed.is_changed() => before,
@@ -191,7 +193,7 @@ fn skin(posed: &Ref<'_, Posed>, before: Option<SkinState>) -> Option<SkinState> 
         },
         None => SkinState {
             skeleton: moves.skeleton.as_str().into(),
-            models: models.iter().map(|model| model.as_str().into()).collect(),
+            models: Arc::clone(models),
             bones: bones(),
         },
     })
